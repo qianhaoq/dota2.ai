@@ -1,27 +1,27 @@
 /**
- * Observed lane-wave front proxy from `trace.creep_kills` + hero positions (PR-06).
+ * Observed lane-wave front proxy from Trace v4 `trace.lane_kills` + hero positions (PR-06).
  *
  * Pure, deterministic, no IO, no clock.
  *
- * Dota 2 replay extracts do not yet record live lane-creep entity positions; however, whenever a
- * living hero kills or denies a lane creep (`kind === 'l' | 'd' | 'u'`) while standing in a lane
- * corridor, that hero's position at the kill second is an observed proxy for where the creep wave
- * stood at that second.
+ * Dota 2 replay extracts do not yet record live lane-creep entity positions; however, Trace v4
+ * records `trace.lane_kills` containing ONLY lane-creep kills whose locality is established:
+ *   - `[t, heroNameIdx, x, y]` when the combat log carried explicit non-zero kill coordinates; or
+ *   - `[t, heroNameIdx]` when a confirmed non-illusion hero (`attacker_illusion === false`) killed
+ *     or denied a lane creep with a direct basic attack (no spell/DoT `inflictor`), guaranteeing
+ *     the creep stood within the real hero's attack range.
  *
  * Strict invariants ("Unknown is not false"):
- * - Absent `trace.creep_kills` or `trace.states` -> returns `null` (never guesses).
- * - No lane-creep kill in that lane within `lookbackSec` (default 45 s) -> returns `null`.
- * - Killer standing in the jungle or dead (e.g. illusion / summon / global spell kill from afar)
- *   is ignored for that lane rather than projecting jungle coordinates onto a lane.
- * - If a MORE RECENT lane-creep kill inside `[t - lookbackSec, t]` has a missing hero position
- *   sample (`stateAt == null`), it could have occurred in any lane — any lane whose last placed
- *   observation is older than that unplaced kill returns `null` rather than reporting stale data.
+ * - Absent `trace.lane_kills` (pre-v4 traces that merged illusion & spell kills) -> returns `null`.
+ * - Illusion kills, unknown `attacker_illusion`, and spell/DoT kills without coordinates are never
+ *   in `trace.lane_kills` and therefore never fabricate a wave at the hero's position.
+ * - No verified-local lane-creep kill in that lane within `lookbackSec` (default 45 s) -> `null`.
+ * - If a MORE RECENT local kill inside `[t - lookbackSec, t]` lacks a position sample (`stateAt == null`),
+ *   any lane whose last placed observation is older than that unplaced kill returns `null`.
  */
 import { clock as traceClock, heroOfName, stateAt } from './query.js';
 
 export const WAVE_LOOKBACK_SEC = 45;
 export const WAVE_LANES = /** @type {const} */ (['top', 'mid', 'bot']);
-const LANE_CREEP_KINDS = new Set(['l', 'd', 'u']);
 /** Half-span of `x + y` from Radiant highground (-11000) to Dire highground (+11000). */
 const DIAG_HALF = 11000;
 
@@ -54,36 +54,50 @@ export function laneProgressForTeam(x, y, team) {
  * Observed wave fronts across all three lanes (`top`, `mid`, `bot`) at game second `t`,
  * expressed from `team`'s side (`2` Radiant or `3` Dire).
  *
- * Returns `null` when `trace.creep_kills` or `trace.states` is absent or `t` is non-finite.
+ * Returns `null` when `trace.lane_kills` is absent (pre-v4 trace), `t` is non-finite, or
+ * positions cannot be resolved (no `trace.states` and no explicit kill coordinates).
  * Otherwise returns `{ top, mid, bot }` where each lane is either an observation object or `null`.
  */
 export function observedWaveFrontsAt(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, team = 2 } = {}) {
-  if (!Array.isArray(trace?.creep_kills) || !Array.isArray(trace?.states) || !Number.isFinite(t)) return null;
+  if (!Array.isArray(trace?.lane_kills) || !Number.isFinite(t)) return null;
   if (!(team === 2 || team === 3)) return null;
+  const hasStates = Array.isArray(trace.states);
+  const hasAnyExplicitLoc = trace.lane_kills.some((r) => Array.isArray(r) && Number.isFinite(r[2]) && Number.isFinite(r[3]));
+  if (!hasStates && !hasAnyExplicitLoc) return null;
+
   const from = t - Math.max(1, lookbackSec);
   const latest = { top: null, mid: null, bot: null };
   let latestUnplacedT = -Infinity;
 
-  for (const row of trace.creep_kills) {
-    if (!Array.isArray(row) || !Number.isFinite(row[0]) || !LANE_CREEP_KINDS.has(row[2])) continue;
+  for (const row of trace.lane_kills) {
+    if (!Array.isArray(row) || !Number.isFinite(row[0])) continue;
     const rowT = row[0];
     if (rowT < from || rowT > t) continue;
     const hi = heroOfName(trace, row[1]);
-    if (hi < 0) {
-      if (rowT > latestUnplacedT) latestUnplacedT = rowT;
-      continue;
+    let x = null;
+    let y = null;
+    if (Number.isFinite(row[2]) && Number.isFinite(row[3]) && !(row[2] === 0 && row[3] === 0)) {
+      x = row[2];
+      y = row[3];
+    } else {
+      if (hi < 0 || !hasStates) {
+        if (rowT > latestUnplacedT) latestUnplacedT = rowT;
+        continue;
+      }
+      const st = trace.states[hi] ? stateAt(trace, hi, rowT) : null;
+      if (!st) {
+        if (rowT > latestUnplacedT) latestUnplacedT = rowT;
+        continue;
+      }
+      if (!st.alive) continue;
+      x = st.x;
+      y = st.y;
     }
-    const st = trace.states[hi] ? stateAt(trace, hi, rowT) : null;
-    if (!st) {
-      if (rowT > latestUnplacedT) latestUnplacedT = rowT;
-      continue;
-    }
-    if (!st.alive) continue;
-    const lane = laneCorridorOf(st.x, st.y);
+    const lane = laneCorridorOf(x, y);
     if (!lane) continue;
     const prev = latest[lane];
     if (!prev || rowT >= prev.rowT) {
-      const progress = laneProgressForTeam(st.x, st.y, team);
+      const progress = laneProgressForTeam(x, y, team);
       latest[lane] = {
         rowT,
         observed: true,
@@ -91,7 +105,7 @@ export function observedWaveFrontsAt(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC
         half: progress < 40 ? 'my_team_half' : progress > 60 ? 'enemy_half' : 'river',
         clock: traceClock(rowT),
         seconds_ago: Math.max(0, Math.round(t - rowT)),
-        by_side: trace.heroes[hi].team === team ? 'my_team' : 'enemy',
+        by_side: hi >= 0 ? (trace.heroes[hi].team === team ? 'my_team' : 'enemy') : null,
       };
     }
   }

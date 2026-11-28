@@ -34,13 +34,14 @@ describe('re-parsing older traces when the replay still exists (#365)', () => {
     expect(TRACE_BUILD_VERSION).toBe(4);
     expect(traceIsOutdated({ ...modernTrace, build: 2 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 3 })).toBe(true);
-    // No build number: read from the fields (item uses with their target column, smokes, runes, talents).
+    // No build number: read from the fields (item uses with their target column, smokes, runes, talents, lane_kills).
     const { build, ...rest } = modernTrace as any;
     const unnumbered = { ...rest, item_uses: [[100, 0, 1, 7, null]] };
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [] })).toBe(false);
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [] })).toBe(true);
-    expect(traceIsOutdated({ ...unnumbered, runes: [], talents: [] })).toBe(true);
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], talents: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [], lane_kills: [] })).toBe(false);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], lane_kills: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, runes: [], talents: [], lane_kills: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], talents: [], lane_kills: [] })).toBe(true);
   });
 
   it('re-parses an outdated trace before writing a new review when the replay is kept, upgrading what the review sees', async () => {

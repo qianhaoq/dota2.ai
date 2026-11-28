@@ -87,10 +87,10 @@ function buildV4Trace() {
     }));
   }
 
-  // Top lane creep kill by Axe at 890s (enemy half for Radiant).
-  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 890, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 90, networth: 6500 }, 1);
-  // Bot lane creep kill by Lion at 892s (Radiant half).
-  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 892, attacker: 'npc_dota_hero_lion', attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_ranged', target_hero: false, target_team: 3, last_hits: 15, networth: 2400 }, 2);
+  // Top lane creep kill by real non-illusion Axe basic attack at 890s (enemy half for Radiant).
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 890, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 90, networth: 6500 }, 1);
+  // Bot lane creep kill by real non-illusion Lion basic attack at 892s (Radiant half).
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 892, attacker: 'npc_dota_hero_lion', attacker_hero: true, attacker_illusion: false, attacker_team: 2, target: 'npc_dota_creep_badguys_ranged', target_hero: false, target_team: 3, last_hits: 15, networth: 2400 }, 2);
   // Fight at 908-914s (Axe kills Lina, Zeus, Crystal Maiden -> 3-death fight) + tower push at 920-922s.
   b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 908, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 450 }, 3);
   b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 910, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
@@ -187,23 +187,60 @@ describe('PR-06: observed wave front proxy (lanePressure)', () => {
     expect(check.problems.filter((p: any) => !p.soft)).toEqual([]);
   });
 
-  it('returns null when creep_kills is absent, outside lookback window, or invalidated by a newer unplaced lane-creep kill', () => {
+  it('returns null when lane_kills is absent (pre-v4), outside lookback window, or invalidated by a newer unplaced local kill', () => {
     expect(observedWaveFrontsAt(oldTrace, 900, { team: 2 })).toBeNull();
 
     const tr = buildV4Trace();
+    // Pre-v4 trace with creep_kills but no lane_kills -> returns null (never assumes locality).
+    const preV4: any = structuredClone(tr);
+    delete preV4.lane_kills;
+    expect(observedWaveFrontsAt(preV4, 910, { team: 2 })).toBeNull();
+
     // Past WAVE_LOOKBACK_SEC (45s): 892 + 50 = 942 -> all lanes null (never guesses).
     const stale: any = observedWaveFrontsAt(tr, 892 + WAVE_LOOKBACK_SEC + 5, { team: 2 });
     expect(stale).toEqual({ top: null, mid: null, bot: null });
 
-    // Blank Axe's position at 895s and add a lane-creep kill by Axe at 895s:
+    // Blank Axe's position at 895s and add a local lane-creep kill by Axe at 895s:
     // because 895s > 890s (top) and 895s > 892s (bot), both earlier lane fronts are invalidated to null!
     const trMissing: any = structuredClone(tr);
     const axeNpc = trMissing.names.indexOf('npc_dota_hero_axe');
-    trMissing.creep_kills.push([895, axeNpc, 'l', 91, 6540]);
+    trMissing.lane_kills.push([895, axeNpc]);
     for (let s = 893; s <= 897; s += 1) {
       trMissing.states[0].x[s - trMissing.t0] = null;
       trMissing.states[0].y[s - trMissing.t0] = null;
     }
     expect(observedWaveFrontsAt(trMissing, 910, { team: 2 })).toEqual({ top: null, mid: null, bot: null });
+  });
+
+  it('excludes illusion kills, unknown attacker_illusion, and spell kills without explicit coordinates (never fabricates owner lane)', () => {
+    const b = createTraceBuilder();
+    for (let t = 880; t <= 920; t += 1) {
+      // Real Axe stands in top lane enemy half (-2000, 6000) the whole time.
+      b.addState(heroState(t, 'axe', 2, 0, { x: -2000, y: 6000, level: 12 }));
+      b.addState(heroState(t, 'lina', 3, 5, { x: 2000, y: 2000, level: 12 }));
+    }
+    // 1) Illusion lane-creep kill (attacker_illusion: true) without coordinates -> MUST NOT fabricate top wave!
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 890, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 50, networth: 4000 }, 1);
+    // 2) Unknown attacker_illusion (omitted) -> MUST NOT fabricate top wave!
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 892, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 51, networth: 4040 }, 2);
+    // 3) Spell/global kill without coordinates (e.g. inflictor set) -> MUST NOT fabricate top wave!
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 894, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, inflictor: 'invoker_sun_strike', attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 52, networth: 4080 }, 3);
+    const trNoLoc = b.finish({ match_id: 999007 });
+    // All three still count in creep_kills for farm/LH, but none are admitted to lane_kills.
+    expect(trNoLoc.creep_kills).toHaveLength(3);
+    expect(trNoLoc.lane_kills).toEqual([]);
+    expect(observedWaveFrontsAt(trNoLoc, 900, { team: 2 })).toEqual({ top: null, mid: null, bot: null });
+
+    // 4) Explicit non-zero combat-log coordinates locate the wave at the actual creep position (bot lane), NOT the owner's top lane!
+    const b2 = createTraceBuilder();
+    for (let t = 880; t <= 920; t += 1) {
+      b2.addState(heroState(t, 'axe', 2, 0, { x: -2000, y: 6000, level: 12 }));
+      b2.addState(heroState(t, 'lina', 3, 5, { x: 2000, y: 2000, level: 12 }));
+    }
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 895, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, location_x: 2000, location_y: -6000 }, 1);
+    const trWithLoc = b2.finish({ match_id: 999008 });
+    const fronts: any = observedWaveFrontsAt(trWithLoc, 900, { team: 2 });
+    expect(fronts.top).toBeNull();
+    expect(fronts.bot).toMatchObject({ observed: true, half: 'my_team_half', clock: '14:55', seconds_ago: 5 });
   });
 });

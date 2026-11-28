@@ -140,7 +140,7 @@ export function createTraceBuilder() {
   let wardRows = 0;
   /** @type {Map<string, number>} */
   const damage = new Map();
-  const creepKills = []; const roshanDeaths = []; const tormentorDeaths = [];
+  const creepKills = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
   /** Smoke of Deceit and runes on heroes: [from, hero, by (smoke) or rune kind, to or null while it lasted to the end]. */
   const smokes = []; const runes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
@@ -268,7 +268,21 @@ export function createTraceBuilder() {
             // A kill by a hero or by its illusion: the gold and the last hit are the hero's either way.
             if (e.target === ROSHAN) roshanDeaths.push([t, id(e.attacker), side(e.attacker_team), row, flag(e.visible_radiant), flag(e.visible_dire)]);
             else if (e.target === TORMENTOR) tormentorDeaths.push([t, id(e.attacker), side(e.attacker_team), row]);
-            else creepKills.push([t, id(e.attacker), killKind(e), Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
+            else {
+              const kind = killKind(e);
+              const attackerId = id(e.attacker);
+              creepKills.push([t, attackerId, kind, Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
+              // Verified-local lane-creep kills for observed wave-front proxy (Trace v4):
+              // Keep explicit non-zero kill coordinates when present, or confirmed non-illusion direct
+              // basic attacks (no spell/DoT inflictor) whose position is local to the real hero.
+              // Illusion kills, unknown attacker_illusion, and spell/DoT kills without coordinates are omitted.
+              if (kind === 'l' || kind === 'd' || kind === 'u') {
+                const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
+                const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
+                if (hasExplicitLoc) laneKills.push([t, attackerId, Math.round(e.location_x), Math.round(e.location_y)]);
+                else if (directBasicAttack) laneKills.push([t, attackerId]);
+              }
+            }
           }
           break;
         case 'DOTA_COMBATLOG_GOLD': {
@@ -410,6 +424,9 @@ export function createTraceBuilder() {
         // killKind's. The last two are the log's own running numbers, null when the row has none. A trace without
         // this field was built before it was kept: it does not know.
         creep_kills: creepKills,
+        // Verified-local lane-creep kills (Trace v4): [t, hero] for confirmed non-illusion basic-attack kills,
+        // or [t, hero, x, y] when the combat log carried explicit non-zero coordinates. Absent on pre-v4 traces.
+        lane_kills: laneKills,
         // [game minute (negative before the horn), hero, the log's reason code, gold] — a loss is negative.
         ...(goldRows ? { gold: [...gold].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
         // [t, killer, the side that took it (0: the row does not say), event row, visible to Radiant, visible to
