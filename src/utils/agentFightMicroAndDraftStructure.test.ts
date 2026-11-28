@@ -85,8 +85,73 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       activated: true,
       clock: '15:02',
       hp_pct_at_bkb: 60,
-      delay_from_first_enemy_damage_s: 2,
+      delay_from_first_enemy_damage_s: { min: 1, max: 2 },
+      activated_after_first_damage: true,
     });
+  });
+
+  it('preserves unknown proximity when all fight positions are missing and clips stun overlap at fight.to', () => {
+    const tr: any = buildFightMicroTrace();
+    // Blank all position samples -> death spots are empty -> both stun_overlap_seconds and initiation_gap stay null.
+    const noPos: any = structuredClone(tr);
+    for (const st of noPos.states) {
+      st.x.fill(null);
+      st.y.fill(null);
+    }
+    const rNoPos: any = fightReport(noPos, { hero: 'axe' });
+    expect(rNoPos.fights[0].my_team.stun_overlap_seconds).toBeNull();
+    expect(rNoPos.fights[0].my_team.initiation_gap).toBeNull();
+
+    // Surviving enemy (Dire slot 8: Pudge) takes two 5s stuns at 908 and 909 in a fight ending at 909.
+    // Clipping at fight.to (909) leaves [908, 909] and [909, 909] -> 0s overlap (never 4s post-fight overlap).
+    const b = createTraceBuilder();
+    for (let t = 890; t <= 930; t += 1) {
+      b.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      b.addState(heroState(t, 'lion', 2, 1, { x: 200, y: 0 }));
+      b.addState(heroState(t, 'lina', 3, 5, { x: 100, y: 0, life_state: t >= 905 ? 2 : 0 }));
+      b.addState(heroState(t, 'zuus', 3, 6, { x: 120, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      b.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 140, y: 0, life_state: t >= 909 ? 2 : 0 }));
+      b.addState(heroState(t, 'pudge', 3, 8, { x: 150, y: 0, life_state: 0 }));
+    }
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_pudge', target_hero: true, value: 200 }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 908, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_pudge', target_hero: true, target_illusion: false, inflictor: 'modifier_axe_berserkers_call', stun_duration: 5.0 }, 2);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 909, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_pudge', target_hero: true, target_illusion: false, inflictor: 'modifier_lion_impale', stun_duration: 5.0 }, 3);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
+    const rClip: any = fightReport(b.finish({ match_id: 999009 }), { hero: 'axe' });
+    expect(rClip.fights[0].my_team.stun_overlap_seconds).toBe(0);
+  });
+
+  it('preserves 1-second damage-bucket uncertainty in bkb_timing delay and ordering', () => {
+    // BKB activated at 900.2 while enemy hit occurs at 900.9 (floored to 900 in trace.damage):
+    // bounds span [-0.8, 0.2] and ordering stays null (unknown) rather than falsely claiming delayed activation.
+    const bSame = createTraceBuilder();
+    for (let t = 890; t <= 930; t += 1) {
+      bSame.addState(heroState(t, 'axe', 2, 0, {
+        x: 0, y: 0, hp: 900, max_hp: 1000,
+        items: [{ name: 'item_black_king_bar', slot: 0, cooldown: t >= 901 ? 90 : 0 }],
+      }));
+      bSame.addState(heroState(t, 'lion', 2, 1, { x: 200, y: 0 }));
+      bSame.addState(heroState(t, 'lina', 3, 5, { x: 100, y: 0, life_state: t >= 905 ? 2 : 0 }));
+      bSame.addState(heroState(t, 'zuus', 3, 6, { x: 120, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bSame.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 140, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bSame.addEvent({ type: 'DOTA_COMBATLOG_ITEM', t: 900.2, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, inflictor: 'item_black_king_bar' }, 1);
+    bSame.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.9, attacker: 'npc_dota_hero_lina', attacker_hero: true, target: 'npc_dota_hero_axe', target_hero: true, value: 150 }, 2);
+    bSame.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 3);
+    bSame.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 4);
+    bSame.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 5);
+    const rSame: any = fightReport(bSame.finish({ match_id: 999010 }), { hero: 'axe' });
+    expect(rSame.fights[0].me_in_fight.bkb_timing.delay_from_first_enemy_damage_s).toEqual({ min: -0.8, max: 0.2 });
+    expect(rSame.fights[0].me_in_fight.bkb_timing.activated_after_first_damage).toBeNull();
+
+    // BKB activated strictly before first enemy damage bucket (899.5 vs 900.x): confirmed pre-damage (false).
+    const trPre: any = buildFightMicroTrace();
+    const preUses = trPre.item_uses.map((u: any) => (trPre.names[u[2]] === 'item_black_king_bar' ? [899.5, u[1], u[2]] : u));
+    const rPre: any = fightReport({ ...trPre, item_uses: preUses }, { hero: 'axe' });
+    expect(rPre.fights[0].me_in_fight.bkb_timing.delay_from_first_enemy_damage_s).toEqual({ min: -1.5, max: -0.5 });
+    expect(rPre.fights[0].me_in_fight.bkb_timing.activated_after_first_damage).toBe(false);
   });
 
   it('reports held-but-unused BKB and keeps fields null when source arrays or ally positions are blanked', () => {
@@ -137,6 +202,14 @@ describe('PR-08: 5v5 draft team_structure & bracket-aware prompt', () => {
     // Passive cleave is excluded from bkb_piercing_abilities.
     expect(s.bkb_piercing_abilities.map((a: any) => a.ability)).not.toContain('sven_great_cleave');
     expect(s.damage_profile_abilities.magical).toBeGreaterThan(0);
+
+    // Hidden-flagged active/Scepter piercing spells (Sun Strike, Walrus Kick, Tree Volley) are retained.
+    const hiddenCheck: any = buildTeamStructure(['invoker', 'tusk', 'tiny'], pd, 'en');
+    expect(hiddenCheck.bkb_piercing_abilities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ hero: 'invoker', ability: 'invoker_sun_strike' }),
+      expect.objectContaining({ hero: 'tusk', ability: 'tusk_walrus_kick', granted_by: 'scepter' }),
+      expect.objectContaining({ hero: 'tiny', ability: 'tiny_tree_channel', granted_by: 'scepter' }),
+    ]));
 
     // Unknown hero keeps aggregate counts null (unknown is not false).
     const unk: any = buildTeamStructure(['axe', 'not_a_real_hero'], pd, 'en');
