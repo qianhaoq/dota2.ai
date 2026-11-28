@@ -13,7 +13,7 @@ import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
  * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
  * that both do so meet on this one line when they merge, instead of both shipping as the same version.
  */
-const PIN = { version: 94, hash: '728c353d2c0d06e4eb5e08e6d9766cfa81ddfe0db40cc1cc6c87d8baef21af02' };
+const PIN = { version: 95, hash: 'dba228c7825e54162a81277e786247f11e52cb9c3ca6936be7ba82a5d6734ee6' };
 
 function promptHash() {
   const tools = AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));

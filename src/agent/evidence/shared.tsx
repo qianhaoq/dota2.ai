@@ -347,6 +347,8 @@ export const T = {
   fmNear: { en: 'Near your team as it fell', zh: '倒下时在我方附近', ru: 'Рядом с вашей командой при падении' },
   fmNobody: { en: 'nobody', zh: '没有人', ru: 'никого' },
   fmUnknown: { en: 'not known', zh: '不清楚', ru: 'неизвестно' },
+  fmIdleStretch: { en: 'Idle stretch (no farm/combat/warding)', zh: '无产出空窗（无补刀/交战/插眼）', ru: 'Простой (без фарма/боя/вардов)' },
+  fmIdleTotal: { en: 'Idle time after 10:00', zh: '10:00 后空窗总时长', ru: 'Простой после 10:00' },
   bpPlan: { push: { en: 'Lanes into towers', zh: '线优转推进', ru: 'Линии в пуш' }, gank: { en: 'Ganks and pressure', zh: '抓人带节奏', ru: 'Ганги и давление' }, split: { en: 'Split push', zh: '带线牵制', ru: 'Сплит-пуш' }, late: { en: 'Farm for late', zh: '发育拖后期', ru: 'Фарм в лейт' } } as Record<string, Tri>,
   bpGold: { en: 'Gold in items for each plan', zh: '各思路的装备金额', ru: 'Золото на предметы по планам' },
   bpBy: { en: 'by', zh: '截至', ru: 'к' }, bpAll: { en: 'in all', zh: '全场', ru: 'за игру' },

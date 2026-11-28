@@ -41,6 +41,18 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     );
   }
   if (data.kind === 'farm') {
+    // Individual post-10:00 idle stretch (`farm:<hero>:i<n>`).
+    if (typeof r.from === 'string' && typeof r.to === 'string' && typeof r.duration_s === 'number') {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.from}–{r.to}</b> · {t(T.fmIdleStretch)}</p>
+          <p className="ag-rec-line">
+            <span className="ag-chip is-warn">{r.duration_s}{t(T.sec)}</span>
+            {r.dominant_region && <span className="ag-chip">{N(r.dominant_region)}</span>}
+          </p>
+        </div>
+      );
+    }
     // One building the team took.
     if (r.building) {
       return (
@@ -71,6 +83,11 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
           </div>
         )}
         {most && <p className="ag-rec-line"><span>{t(T.fmMost)}</span>{most.my_team && <span className="ag-chip is-ally">{N(most.my_team)}</span>}{most.enemy && <span className="ag-chip is-enemy">{N(most.enemy)}</span>}</p>}
+        {r.my_idle_stretches_after_10_00?.total_seconds != null && (
+          <p className="ag-rec-line">
+            <span className="ag-chip">{t(T.fmIdleTotal)} <em>{r.my_idle_stretches_after_10_00.total_seconds}{t(T.sec)}</em></span>
+          </p>
+        )}
         {r.buildings_your_team_took_total != null && !gained && <p className="ag-rec-line"><span className="ag-chip">{t(T.winTook)} <em>{r.buildings_your_team_took_total}</em></span></p>}
       </div>
     );
