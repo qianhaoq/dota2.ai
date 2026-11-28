@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { attackOf, buildCheck, contactBeforeDeaths, effectsRemovedBy, observedPlacement, observedRemoval, observedTargetState } from '../../lib/agent/situationTools.js';
+import { attackOf, buildCheck, castsInKills, contactBeforeDeaths, effectsRemovedBy, observedPlacement, observedRemoval, observedTargetState, observedWays } from '../../lib/agent/situationTools.js';
 import { deathContext } from '../../packages/review-engine/src/trace/index.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { withHeroNames } from '../../lib/agent/review/toolkit.js';
 import { unnamedHeroes } from '../../lib/agent/review/verify.js';
 import { ANSWERS } from '../../lib/coach/knowledge.js';
 import { patchForGame } from '../../lib/agent/patchData.js';
+const all = (k: any) => [...k.items_acting_on_their_damage.stop_it, ...k.items_acting_on_their_damage.other_answers];
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -80,13 +81,26 @@ describe('build_check: the shop\'s items that act on the damage that killed the 
   it('against an attacker: what disarms, pushes, turns ethereal, blocks or returns attacks — whatever the role, cheapest first', () => {
     expect(pa.killer).toBe('phantom_assassin');
     expect(pa.items_acting_on_their_damage.against_their).toBe('attacks');
-    const by = Object.fromEntries(pa.items_acting_on_their_damage.items.map((i: any) => [i.item, i]));
+    const by = Object.fromEntries(all(pa).map((i: any) => [i.item, i]));
     expect(by.heavens_halberd.how).toContain('disarms_target');
     expect(by.force_staff.how).toContain('moves_a_unit');
     expect(by.ghost.how).toContain('physical_immunity');
     expect(by.blade_mail.how).toContain('returns_attack_damage');
-    const costs = pa.items_acting_on_their_damage.items.map((i: any) => i.cost);
-    expect(costs).toEqual([...costs].sort((a: number, b: number) => a - b));
+    // Two groups, each cheapest first: what keeps her damage off for a time, then every other answer.
+    const g = pa.items_acting_on_their_damage;
+    for (const list of [g.stop_it, g.other_answers]) { const c = list.map((i: any) => i.cost); expect(c).toEqual([...c].sort((a: number, b: number) => a - b)); }
+    const STOP = ['target_cannot_act', 'disarms_target', 'physical_immunity', 'makes_a_unit_invulnerable', 'removes_their_buffs', 'spell_immunity'];
+    for (const i of g.stop_it) expect(i.how.some((w: string) => STOP.includes(w))).toBe(true);
+    for (const i of g.other_answers) expect(i.how.some((w: string) => STOP.includes(w))).toBe(false);
+    expect(g.stop_it.map((i: any) => i.item)).toEqual(expect.arrayContaining(['ghost', 'heavens_halberd', 'cyclone']));
+    // A pull (Harpoon), a push (Force Staff) or a spell reflect (Lotus Orb) keeps no damage off (#515 review).
+    expect(g.stop_it.map((i: any) => i.item)).not.toEqual(expect.arrayContaining(['harpoon']));
+    expect(g.stop_it.map((i: any) => i.item)).not.toContain('force_staff');
+    expect(g.other_answers.map((i: any) => i.item)).toEqual(expect.arrayContaining(['blade_mail', 'crimson_guard', 'force_staff']));
+    const n = necro.items_acting_on_their_damage;
+    expect(n.stop_it.map((i: any) => i.item)).not.toContain('lotus_orb');
+    // other_answers is brief: no Valve text, no observations, only what tells the items apart (and a dispel's fields).
+    for (const i of g.other_answers) expect(Object.keys(i).every((k) => ['item', 'name', 'cost', 'how', 'player_first_held', 'applies_dispel', 'dispel_lands_on', 'their_effects_it_removes'].includes(k))).toBe(true);
     // Each with this patch's price and Valve's text, as every other item build_check lists.
     expect(by.heavens_halberd.cost).toBe(pd.items.heavens_halberd.cost);
     expect(by.heavens_halberd.does[0].valve_text).toContain('Prevents a target from attacking');
@@ -94,7 +108,7 @@ describe('build_check: the shop\'s items that act on the damage that killed the 
 
   it('against a caster: spell immunity, magic barriers, magic resistance — and never Ghost Scepter', () => {
     expect(necro.items_acting_on_their_damage.against_their).toBe('abilities');
-    const by = Object.fromEntries(necro.items_acting_on_their_damage.items.map((i: any) => [i.item, i]));
+    const by = Object.fromEntries(all(necro).map((i: any) => [i.item, i]));
     expect(by.black_king_bar.how).toContain('spell_immunity');
     expect(by.ghost).toBeUndefined();
   });
@@ -112,7 +126,7 @@ describe('build_check: how each item meets the enemy who killed the player', () 
   const r: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
   const [pa, necro] = r.answers_to_top_killers;
   const items = JSON.parse(readFileSync(new URL('../../lib/data/constants/items.json', import.meta.url), 'utf8'));
-  const by = (k: any) => Object.fromEntries(k.items_acting_on_their_damage.items.map((i: any) => [i.item, i]));
+  const by = (k: any) => Object.fromEntries(all(k).map((i: any) => [i.item, i]));
 
   it('how the enemy attacks, how each of their abilities is cast, and the big items they held with when', () => {
     const heroes = JSON.parse(readFileSync(new URL('../../lib/data/constants/heroes.json', import.meta.url), 'utf8'));
@@ -234,7 +248,7 @@ describe('build_check: how the killer killed the player, death by death', () => 
 
   it('an item whose effect has a duration says how long, in Valve\'s numbers', () => {
     const b: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
-    const by = Object.fromEntries(b.answers_to_top_killers[0].items_acting_on_their_damage.items.map((i: any) => [i.item, i]));
+    const by = Object.fromEntries(all(b.answers_to_top_killers[0]).map((i: any) => [i.item, i]));
     const pd = patchForGame(trace.match_id, match);
     const v = (k: string, a: string) => Number(pd.items[k].attrib.find((x: any) => x.key === a).value);
     expect(by.heavens_halberd.lasts_seconds).toBe(v('heavens_halberd', 'disarm_melee'));
@@ -274,7 +288,7 @@ describe('build_check: the player\'s own hero, for how an item sits with it', ()
     expect(b.my_hero).not.toHaveProperty('of_deaths_with_mana_known');
     expect(b.my_hero).not.toHaveProperty('at');
     // An item's mana regen and intelligence are among what it gives (Valve's stats).
-    const cyclone = b.answers_to_top_killers[0].items_acting_on_their_damage.items.find((i: any) => i.item === 'cyclone');
+    const cyclone = all(b.answers_to_top_killers[0]).find((i: any) => i.item === 'cyclone');
     expect(cyclone.gives).toMatchObject({ mana_regen: expect.any(Number), intelligence: expect.any(Number) });
   });
 });
@@ -435,5 +449,56 @@ describe('Eul\'s Scepter on Ursa, observed', () => {
     expect(overpower.removed).toBeGreaterThanOrEqual(5);
     // Never Earthshock's slow (on the player) from a dispel cast on Ursa.
     expect(got.some((r) => r.name === 'Earthshock')).toBe(false);
+  });
+});
+
+// #512 follow-up: a review model picks items by their `how`; Eul's read "makes_a_unit_invulnerable, applies_a_dispel"
+// (a save) though, put on Ursa, it stuns him and took Overpower off him. What the replays showed joins `how`.
+describe('observedWays: what the replays showed an item do to an enemy joins its how', () => {
+  it('stunned or hexed on enemy heroes → target_cannot_act; disarmed → disarms_target; their buffs removed → removes_their_buffs', () => {
+    expect(observedWays({ observed_on_its_target: { states: ['invulnerable', 'stunned'], on_enemy_heroes: 53 }, dispel_lands_on: 'an_enemy_target', their_effects_it_removes: [{ name: 'Overpower' }] }))
+      .toEqual(['target_cannot_act', 'removes_their_buffs']);
+    expect(observedWays({ observed_on_its_target: { states: ['disarmed', 'hexed', 'muted', 'silenced'], on_enemy_heroes: 65 } })).toEqual(['target_cannot_act', 'disarms_target']);
+  });
+  it('only what was seen on enemy heroes, and only removals of their effects by a dispel cast on them', () => {
+    // Ghost Scepter: disarmed, but only ever on the caster — it disarms its user, not an enemy.
+    expect(observedWays({ observed_on_its_target: { states: ['attack_immune', 'disarmed'] } })).toEqual([]);
+    // BKB removes what sits on the player: not "their buffs".
+    expect(observedWays({ dispel_lands_on: 'self_or_allies', their_effects_it_removes: [{ name: 'Earthshock' }] })).toEqual([]);
+    // Unknown (null) or none ([]) removals add nothing; no observations at all add nothing.
+    expect(observedWays({ dispel_lands_on: 'an_enemy_target', their_effects_it_removes: null })).toEqual([]);
+    expect(observedWays({ dispel_lands_on: 'an_enemy_target', their_effects_it_removes: [] })).toEqual([]);
+    expect(observedWays({})).toEqual([]);
+    expect(observedWays(null)).toEqual([]);
+  });
+  it('on the fixture, Eul\'s how says what it does to an enemy (stunned, observed), deduplicated', () => {
+    const t = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
+    const b: any = buildCheck(t, { hero: 'beastmaster' }, { lang: 'en', match });
+    const eul = all(b.answers_to_top_killers[0]).find((i: any) => i.item === 'cyclone');
+    expect(eul.how).toContain('target_cannot_act');
+    expect(new Set(eul.how).size).toBe(eul.how.length);
+  });
+});
+
+// Ursa cast Overpower before all 8 of his kills of Tidehunter: the count an item that removes it is weighed against.
+describe('castsInKills: in how many of the killer\'s kills each of their abilities was cast just before', () => {
+  const kit = [{ id: 'ursa_overpower', en: 'Overpower' }, { id: 'ursa_enrage', en: 'Enrage' }];
+  it('counts kills, not casts, by name, most first, with of_kills', () => {
+    const kills = [
+      { contact_seconds: 2, their_casts_in_the_15s_before: [{ ability: 'ursa_overpower' }, { ability: 'ursa_overpower' }, { ability: 'ursa_enrage' }] },
+      { contact_seconds: 3, their_casts_in_the_15s_before: [{ ability: 'ursa_overpower' }] },
+      { contact_seconds: null, their_casts_in_the_15s_before: [] },
+    ];
+    expect(castsInKills(kills, kit, 'en')).toEqual({ Overpower: 2, Enrage: 1, of_kills: 3 });
+  });
+  it('unknown (null) without kills or without the trace\'s cast list, never zero counts', () => {
+    expect(castsInKills(null, kit)).toBeNull();
+    expect(castsInKills([], kit)).toBeNull();
+    expect(castsInKills([{ contact_seconds: 2 }], kit)).toBeNull();
+  });
+  it('on the fixture, the top killer\'s count is build_check\'s', () => {
+    const b: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
+    const k = b.answers_to_top_killers[0];
+    expect(k.their_casts_in_their_kills).toEqual(castsInKills(k.how_they_killed_me, patchForGame(trace.match_id, match).heroAbilities(44), 'en'));
   });
 });
