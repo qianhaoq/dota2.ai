@@ -170,6 +170,34 @@ describe('PR-07: farm_report dead time (idle_stretches) and lane-vs-neutral gold
     expect(rBlind.my_idle_stretches_after_10_00.missing_position_seconds).toBe(3);
     expect(rBlind.stretches[1].my_idle_seconds_25s_plus).toBeNull();
     expect(rBlind.gaps).toContainEqual({ topic: 'idle_stretches', reason: 'position_samples_missing_after_10_00', missing_seconds: 3 });
+
+    // 3. State stream ending early (16:40) before Ancient kill (21:00) keeps idle totals null with missing tail count!
+    const earlyEnd: any = structuredClone(tr);
+    earlyEnd.n = 1001; // states cover 0..1000 (16:40)
+    const fortId = earlyEnd.names.push('npc_dota_badguys_fort') - 1;
+    earlyEnd.buildings = [[1260, fortId, 2, 9999]];
+    const rEarly: any = farmReport(earlyEnd, { hero: 'axe' });
+    expect(rEarly.my_idle_stretches_after_10_00.total_seconds).toBeNull();
+    expect(rEarly.my_idle_stretches_after_10_00.stretches_count).toBeNull();
+    expect(rEarly.my_idle_stretches_after_10_00.missing_position_seconds).toBe(260);
+    expect(rEarly.gaps).toContainEqual({ topic: 'idle_stretches', reason: 'position_samples_missing_after_10_00', missing_seconds: 260 });
+
+    // 4. Final partial minute (21:30 match with neutral gold at 21:20) is included in my_farm_gold_split_after_10_00!
+    const partialMin: any = structuredClone(tr);
+    const fortId2 = partialMin.names.push('npc_dota_badguys_fort') - 1;
+    partialMin.buildings = [[1290, fortId2, 2, 9998]];
+    const axeNpc = partialMin.names.indexOf('npc_dota_hero_axe');
+    partialMin.gold = [
+      [11, axeNpc, 13, 200],
+      [21, axeNpc, 14, 800],
+    ];
+    const rPartial: any = farmReport(partialMin, { hero: 'axe' });
+    expect(rPartial.my_farm_gold_split_after_10_00).toEqual({
+      lane_creeps: 200,
+      neutrals: 800,
+      lane_share_pct: 20,
+      neutral_share_pct: 80,
+    });
   });
 });
 
@@ -215,5 +243,30 @@ describe('PR-07: laneProcess support & early-laning signals', () => {
       { topic: 'lane_consumables_0_10', reason: 'no_purchases_in_trace' },
       { topic: 'neutral_activity_before_10', reason: 'no_creep_kills_or_gold_in_trace' },
     ]));
+  });
+
+  it('includes established part-time lane enemies in early_harass_damage_0_6 only while they are in the lane', () => {
+    const tr: any = buildPr07Trace();
+    const cmIdx = tr.heroes.findIndex((h: any) => h.key === 'crystal_maiden');
+    const existingCmNpc = tr.names.indexOf('npc_dota_hero_crystal_maiden');
+    const cmNpc = existingCmNpc >= 0 ? existingCmNpc : tr.names.push('npc_dota_hero_crystal_maiden') - 1;
+    const lionNpc = tr.names.indexOf('npc_dota_hero_lion');
+    const lionIdx = tr.heroes.findIndex((h: any) => h.key === 'lion');
+    // Move Crystal Maiden so she splits 44% bot (60..297s) and 56% top (298..599s): established part-time bot enemy!
+    for (let s = 298; s < 600; s += 1) {
+      tr.states[cmIdx].x[s - tr.t0] = -5500;
+      tr.states[cmIdx].y[s - tr.t0] = 3000;
+    }
+    // CM deals 240 attack damage to Lion while in bot (at 150s) and 150 attack damage while in top (at 330s, excluded).
+    tr.damage = [
+      ...tr.damage,
+      [150, cmNpc, lionNpc, -1, 240],
+      [330, cmNpc, lionNpc, -1, 150],
+    ];
+    const r: any = laneProcess(tr, lionIdx);
+    expect(r.part_time_in_this_lane.some((x: any) => x.hero === 'crystal_maiden')).toBe(true);
+    expect(r.early_harass_damage_0_6.part_time_lane_enemies).toEqual(['crystal_maiden']);
+    expect(r.early_harass_damage_0_6.taken).toBe(180 + 240);
+    expect(r.early_harass_damage_0_6.taken_attacks).toBe(180 + 240);
   });
 });
