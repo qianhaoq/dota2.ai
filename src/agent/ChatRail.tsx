@@ -76,7 +76,7 @@ export function stepLabel(step: ToolStep, lang: Lang): string {
   return base;
 }
 
-interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; error?: string; unverified?: string[]; refused?: 'refused' | 'daily' }
+interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; verified?: boolean; error?: string; unverified?: string[]; refused?: 'refused' | 'daily' }
 
 export const ChatRail = forwardRef<ChatHandle, {
   matchId: string;
@@ -134,26 +134,31 @@ export const ChatRail = forwardRef<ChatHandle, {
     trackEvent('chat_asked', { matchId, lang, hero });
     // The agent resolves the moment from the ref; the reader sees only their own words.
     const sent = about && context ? `${question}\n(about ${context.refs.join(', ')})` : question;
-    const history: ChatTurn[] = turns.filter((x) => x.a && !x.error).slice(-6).map((x) => ({ q: x.q, a: x.a, clean: (x.unverified ?? []).length === 0 }));
-    setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true }]);
+    const history: ChatTurn[] = turns.filter((x) => x.a && !x.error && x.verified === true).slice(-6).map((x) => ({ q: x.q, a: x.a, clean: x.verified === true && (x.unverified ?? []).length === 0 }));
+    setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true, verified: false }]);
     if (about) { setDraft(''); setContext(null); }
     const ac = new AbortController(); abort.current = ac;
+    let sawDone = false;
+    let sawError = false;
     try {
       await askAgent(matchId, { hero, lang, question: sent.slice(0, 500), history, ...(plan ? { plan } : {}), ...(model ? { model } : {}) }, {
         onStep: (step) => patch((x) => ({ ...x, steps: [...x.steps, step] })),
         onDelta: (delta) => patch((x) => ({ ...x, a: x.a + delta })),
         onReplace: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
         onText: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
-        onError: () => patch((x) => ({ ...x, error: t(T.failed) })),
+        onDone: () => { sawDone = true; },
+        onError: () => { sawError = true; patch((x) => ({ ...x, error: t(T.failed) })); },
       }, ac.signal);
-      patch((x) => ({ ...x, pending: false, error: x.a || x.error ? x.error : t(T.failed) }));
+      const finalized = sawDone && !sawError;
+      patch((x) => ({ ...x, pending: false, verified: finalized && Boolean(x.a), error: finalized && x.a ? x.error : (x.error ?? t(T.failed)) }));
     } catch (e) {
       const aborted = (e as Error).name === 'AbortError';
       const code = e instanceof AgentApiError ? (e.status === 429 ? T.rate : e.status === 503 ? T.busy : T.failed) : T.failed;
       // Refused by this site's limits: the same coach answers on the reader's own model (the DSH plugin).
       const refused = !aborted && e instanceof AgentApiError && (e.status === 429 || e.status === 503) ? (e.code === 'daily_cap' ? 'daily' as const : 'refused' as const) : undefined;
-      patch((x) => ({ ...x, pending: false, error: aborted ? undefined : t(code), refused }));
-      if (aborted) setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || x.a));
+      patch((x) => ({ ...x, pending: false, verified: false, error: aborted ? undefined : t(code), refused }));
+      // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
+      if (aborted) setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || x.verified === true));
     }
   }
 

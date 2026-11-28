@@ -205,4 +205,39 @@ describe('PR-04: SSE chat streaming + post-stream verifyText repair', () => {
     expect(out.streamed).toBe(false);
     expect(out.unverified).toEqual([{ kind: 'time', text: '19:19' }, { kind: 'number', text: '99999' }]);
   });
+
+  it('readChatStream fires onDone only on explicit done frame (never on truncated mid-stream EOF)', async () => {
+    const truncated = new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('data: {"delta":"19:19 unverified draft"}\n\n'));
+        c.close();
+      },
+    }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    let doneCount = 0;
+    let deltaText = '';
+    await readChatStream(truncated, {
+      onStep: () => {},
+      onDelta: (d) => { deltaText += d; },
+      onText: () => {},
+      onDone: () => { doneCount += 1; },
+      onError: () => {},
+    });
+    expect(deltaText).toBe('19:19 unverified draft');
+    expect(doneCount).toBe(0);
+
+    const complete = new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('data: {"delta":"verified"}\n\ndata: {"done":true}\n\n'));
+        c.close();
+      },
+    }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    await readChatStream(complete, {
+      onStep: () => {},
+      onDelta: () => {},
+      onText: () => {},
+      onDone: () => { doneCount += 1; },
+      onError: () => {},
+    });
+    expect(doneCount).toBe(1);
+  });
 });

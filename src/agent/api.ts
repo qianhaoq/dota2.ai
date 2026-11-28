@@ -331,6 +331,7 @@ export interface ChatEvents {
   onText: (text: string, unverified: { kind: string; text: string }[]) => void;
   onDelta?: (delta: string) => void;
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onDone?: () => void;
   onError: (code: string) => void;
 }
 
@@ -365,9 +366,12 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
         deliveredFinal = true;
         ev.onText(msg.text, msg.unverified ?? []);
       } else if (msg.error) ev.onError(String(msg.error));
-      else if (msg.done && !ev.onDelta && !deliveredFinal && streamed) {
-        deliveredFinal = true;
-        ev.onText(streamed, []);
+      else if (msg.done) {
+        if (!ev.onDelta && !deliveredFinal && streamed) {
+          deliveredFinal = true;
+          ev.onText(streamed, []);
+        }
+        ev.onDone?.();
       }
     }
   }
