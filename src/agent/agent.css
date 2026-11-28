@@ -2492,6 +2492,78 @@ details.ag-finding[open] {
 .ag-replay-hero.is-casting .ag-replay-ring { stroke-width: 4.5; }
 .ag-replay-hero text { fill: var(--text); font-size: 11px; font-weight: 600; }
 
+.ag-replay-bkb { fill: none; stroke: #f5c542; stroke-width: 2.2; opacity: 0.92; }
+.ag-replay-smoked { fill: none; stroke: #b47cff; stroke-width: 1.8; stroke-dasharray: 3 2; opacity: 0.9; }
+.ag-replay-cc { stroke: #080c12; stroke-width: 1; }
+.ag-replay-cc.is-stunned { fill: #ff5b5b; }
+.ag-replay-cc.is-silenced { fill: #c280ff; }
+.ag-replay-cc.is-rooted { fill: #58c98a; }
+.ag-replay-hp-bg { fill: rgba(5, 8, 12, 0.85); }
+.ag-replay-hp-fill.is-high { fill: #4fd17b; }
+.ag-replay-hp-fill.is-mid { fill: #e6b84c; }
+.ag-replay-hp-fill.is-low { fill: #ee5a52; }
+
+.ag-replay-cast-line { stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.65; }
+.ag-replay-cast-line.is-me { stroke: var(--war-gold); }
+.ag-replay-cast-line.is-ally { stroke: var(--ally); }
+.ag-replay-cast-line.is-enemy { stroke: var(--war-dire); }
+.ag-replay-cast-line.is-ultimate { stroke-width: 2.2; opacity: 0.9; }
+
+.ag-replay-speed {
+  display: inline-flex;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ag-replay-speed-btn {
+  background: transparent;
+  border: 0;
+  color: var(--text-2);
+  font-size: 11px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.ag-replay-speed-btn.is-on {
+  background: var(--war-gold);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.ag-replay-jump {
+  background: rgba(7, 10, 16, 0.72);
+  border: 1px solid var(--line-2);
+  color: var(--text-2);
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ag-replay-jump:hover,
+.ag-replay-jump:focus-visible {
+  border-color: var(--war-gold);
+  color: var(--text);
+}
+
+.ag-replay-jump-manual input {
+  width: 100%;
+  background: rgba(7, 10, 16, 0.8);
+  border: 1px solid var(--line-2);
+  color: var(--text);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.ag-replay-legend li.is-bkb::before { border-color: #f5c542; }
+.ag-replay-legend li.is-cc::before { border-color: #ff5b5b; background: #ff5b5b; }
+.ag-replay-legend li.is-smoked::before { border-color: #b47cff; border-style: dashed; }
+
 .ag-replay-ward path,
 .ag-replay-ward rect { stroke: #080c12; stroke-width: 1; }
 .ag-replay-ward.is-mine path,
@@ -2501,8 +2573,9 @@ details.ag-finding[open] {
 
 .ag-replay-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   margin-top: 12px;
 }
 

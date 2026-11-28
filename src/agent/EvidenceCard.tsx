@@ -28,7 +28,7 @@ const CARD_RENDERERS = [
   renderReferenceCard,
 ];
 
-function Record({ data, lang }: { data: EvidenceRecord; lang: Lang }) {
+export function EvidenceRecordView({ data, lang }: { data: EvidenceRecord; lang: Lang }) {
   const t = (b: Tri) => pickLang(b, lang);
   const N = (key: string | null | undefined) => (key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—');
   // A hero not in a fight, or at a moment: what the replay shows them doing, and where (a dead hero has no place).
@@ -40,6 +40,7 @@ function Record({ data, lang }: { data: EvidenceRecord; lang: Lang }) {
   }
   return renderTotalsFallback(ctx);
 }
+const Record = EvidenceRecordView;
 
 /** Records that are a moment of the game (not a count over it, a build, or a ten-minute stretch): those can be replayed on the map. */
 const MOMENT_REF = /^(death|resurrection|cast|immune|fight|fights|state|timeline):/;

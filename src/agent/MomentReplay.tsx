@@ -11,16 +11,36 @@ import { fetchMoment, type Moment } from './api';
  */
 
 type Lang = 'en' | 'zh' | 'ru';
+type Speed = 0.5 | 1 | 2;
+const SPEEDS: readonly Speed[] = [0.5, 1, 2];
+
+const FLAG_BKB = 1;
+const FLAG_STUNNED = 2;
+const FLAG_SILENCED = 4;
+const FLAG_ROOTED = 8;
+const FLAG_SMOKED = 16;
+
 const T = {
   loading: { en: 'Loading the moment…', zh: '正在取这一刻…', ru: 'Загрузка момента…' },
   failed: { en: 'This moment could not be loaded.', zh: '这一刻没有取到。', ru: 'Не удалось загрузить момент.' },
   play: { en: 'Play', zh: '播放', ru: 'Воспроизвести' },
   pause: { en: 'Pause', zh: '暂停', ru: 'Пауза' },
   scrub: { en: 'Game time', zh: '比赛时间', ru: 'Время матча' },
+  speed: { en: 'Playback speed', zh: '播放倍速', ru: 'Скорость воспроизведения' },
+  jumpBtn: { en: 'Locate in Dota 2', zh: '客户端定位', ru: 'В клиенте Dota 2' },
+  jumpCopied: { en: 'Copied time', zh: '已复制时间', ru: 'Скопировано' },
+  jumpText: {
+    en: 'Match #{id} · {t} (in Dota 2 client: Watch → Replays → search match ID {id}, load replay and scrub to {t})',
+    zh: '比赛 #{id} · {t}（在 Dota 2 客户端：观战 → 录像 → 搜索比赛编号 {id}，载入录像后拖到 {t}）',
+    ru: 'Матч #{id} · {t} (в клиенте Dota 2: Просмотр → Записи → найдите ID {id}, загрузите реплей и перейдите на {t})',
+  },
   label: { en: 'The map from {a} to {b}', zh: '{a} 到 {b} 的站位', ru: 'Карта с {a} по {b}' },
   you: { en: 'You', zh: '你', ru: 'Вы' },
   ally: { en: 'Allies', zh: '队友', ru: 'Союзники' },
   enemy: { en: 'Enemies', zh: '对手', ru: 'Враги' },
+  bkb: { en: 'BKB / Spell immune', zh: '黑皇杖 / 技能免疫', ru: 'БКБ / Невосприимчивость' },
+  disabled: { en: 'Disabled (stun / silence / root)', zh: '受控（眩晕 / 沉默 / 缠绕）', ru: 'Контроль (стан / безмолвие / корни)' },
+  smoked: { en: 'Smoked', zh: '开雾中', ru: 'В смоке' },
   died: { en: '{h} died', zh: '{h} 阵亡', ru: '{h} погиб' },
   reincarnation: { en: '{h} reincarnated', zh: '{h} 绝冥再生', ru: '{h}: перерождение' },
   aegis: { en: '{h} Aegis', zh: '{h} 不朽盾重生', ru: '{h}: Aegis' },
@@ -41,7 +61,7 @@ const T = {
 } as const;
 
 const S = 320;
-/** How long each second of the game stays on screen. */
+/** How long each second of the game stays on screen at 1x speed. */
 export const STEP_MS = 350;
 const TRAIL = 4;
 const clockOf = (t: number) => `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 60)}:${String(Math.abs(t) % 60).padStart(2, '0')}`;
@@ -49,17 +69,27 @@ const clockOf = (t: number) => `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 60
 export const heroIcon = (slug: string) => `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/${slug}.png`;
 const calm = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+export function clientJumpText(matchId: string, sec: number, lang: Lang): string {
+  return T.jumpText[lang].replace(/\{id\}/g, matchId).replace(/\{t\}/g, clockOf(Math.floor(sec)));
+}
+
 export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang; t: number; to?: number }> = ({ matchId, hero, lang, t, to }) => {
   const [data, setData] = useState<Moment | null>(null);
   const [failed, setFailed] = useState(false);
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(1);
+  const [copiedJump, setCopiedJump] = useState(false);
+  const [manualJump, setManualJump] = useState<string | null>(null);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clip = useId();
   const say = (b: Record<Lang, string>) => b[lang];
 
+  useEffect(() => () => { if (jumpTimer.current) clearTimeout(jumpTimer.current); }, []);
+
   useEffect(() => {
     let alive = true;
-    setData(null); setFailed(false); setPlaying(false);
+    setData(null); setFailed(false); setPlaying(false); setCopiedJump(false); setManualJump(null);
     fetchMoment(matchId, hero, lang, t, to).then((m) => {
       if (!alive) return;
       setData(m);
@@ -73,9 +103,9 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   useEffect(() => {
     if (!playing || !data) return undefined;
     if (i >= data.frames.length - 1) { setPlaying(false); return undefined; }
-    const id = setTimeout(() => setI((v) => v + 1), STEP_MS);
+    const id = setTimeout(() => setI((v) => v + 1), Math.round(STEP_MS / speed));
     return () => clearTimeout(id);
-  }, [playing, i, data]);
+  }, [playing, i, data, speed]);
 
   // The list of what happened follows the second shown: the row of that second is brought into its box (the
   // box scrolls, never the page).
@@ -95,6 +125,7 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   const py = (y: number) => S - ((y - box.y) / box.size) * S;
   const inside = (p: readonly number[] | null): p is [number, number, 0 | 1] => p != null && p[0] >= box.x && p[0] <= box.x + box.size && p[1] >= box.y && p[1] <= box.y + box.size;
   const N = (k: string) => data.names[k] ?? k;
+  const heroIdx = new Map(data.heroes.map((h, k) => [h.hero, k]));
   const outside = data.heroes.filter((_, k) => frame.at[k] != null && !inside(frame.at[k])).map((h) => N(h.hero));
   // A hero the replay has no position of at this second is not on the map: say so, or the gap reads as "was not there".
   const unsampled = data.heroes.filter((_, k) => frame.at[k] == null).map((h) => N(h.hero));
@@ -121,10 +152,61 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
     ...casts.map((c) => ({ t: c.t, kind: 'cast' as const, hero: c.hero, text: say(c.target ? T.castOn : T.cast).replace('{h}', N(c.hero)).replace('{a}', N(c.ability)).replace('{t}', c.target ? N(c.target) : ''), ultimate: c.ultimate === true })),
     ...data.deaths.map((d) => ({ t: d.t, kind: 'death' as const, hero: d.hero, text: say(d.resurrected_by ? T[d.resurrected_by] : T.died).replace('{h}', N(d.hero)), ultimate: false })),
   ].sort((a, b) => a.t - b.t);
-  // Who is casting in the second shown: their mark pulses once.
-  const casting = new Set(casts.filter((c) => Math.floor(c.t) === frame.t).map((c) => c.hero));
+  // Who is casting in the second shown: their mark pulses once, and targeted spells draw a faint caster -> target line.
+  const nowCasts = casts.filter((c) => Math.floor(c.t) === frame.t);
+  const casting = new Set(nowCasts.map((c) => c.hero));
+  const castLines = nowCasts
+    .map((c, idx) => {
+      if (!c.target || c.target === c.hero) return null;
+      const fromI = heroIdx.get(c.hero);
+      const toI = heroIdx.get(c.target);
+      if (fromI == null || toI == null) return null;
+      const fromP = frame.at[fromI];
+      const toP = frame.at[toI];
+      if (!inside(fromP) || !inside(toP)) return null;
+      return {
+        key: `${c.t}-${c.hero}-${c.ability}-${c.target}-${idx}`,
+        x1: px(fromP[0]),
+        y1: py(fromP[1]),
+        x2: px(toP[0]),
+        y2: py(toP[1]),
+        side: data.heroes[fromI].side,
+        ultimate: c.ultimate === true,
+        label: say(T.castOn).replace('{h}', N(c.hero)).replace('{a}', N(c.ability)).replace('{t}', N(c.target)),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  let anyBkb = false;
+  let anyDisabled = false;
+  let anySmoked = false;
+  for (const fr of data.frames) {
+    if (!Array.isArray(fr.states)) continue;
+    for (const st of fr.states) {
+      if (!st) continue;
+      const fl = st[2] ?? 0;
+      if (fl & FLAG_BKB) anyBkb = true;
+      if (fl & (FLAG_STUNNED | FLAG_SILENCED | FLAG_ROOTED)) anyDisabled = true;
+      if (fl & FLAG_SMOKED) anySmoked = true;
+    }
+  }
+
   const last = data.frames.length - 1;
   const toggle = () => { if (!playing && i >= last) setI(0); setPlaying((v) => !v); };
+  const copyJump = async () => {
+    const text = clientJumpText(matchId, frame.t, lang);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setManualJump(null);
+        setCopiedJump(true);
+        if (jumpTimer.current) clearTimeout(jumpTimer.current);
+        jumpTimer.current = setTimeout(() => setCopiedJump(false), 1800);
+        return;
+      }
+    } catch { /* fall through to manual input */ }
+    setManualJump(text);
+  };
 
   return (
     <figure className="ag-replay">
@@ -140,16 +222,56 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
           </g>
         ))}
         {data.heroes.map((h, k) => { const points = trail(k); return points ? <polyline key={`t${h.hero}`} className={`ag-replay-trail is-${h.side}`} points={points} /> : null; })}
+        {castLines.length > 0 && (
+          <g className="ag-replay-cast-lines">
+            {castLines.map((ln) => (
+              <line key={ln.key} className={`ag-replay-cast-line is-${ln.side}${ln.ultimate ? ' is-ultimate' : ''}`} x1={ln.x1.toFixed(1)} y1={ln.y1.toFixed(1)} x2={ln.x2.toFixed(1)} y2={ln.y2.toFixed(1)}>
+                <title>{ln.label}</title>
+              </line>
+            ))}
+          </g>
+        )}
         {order.map(({ h, k }) => {
           const p = frame.at[k];
           if (!inside(p)) return null;
           const slug = data.icons[h.hero];
+          const st = frame.states?.[k] ?? null;
+          const hpPct = p[2] === 1 && st && typeof st[0] === 'number' ? st[0] : null;
+          const flags = p[2] === 1 && st ? (st[2] ?? 0) : 0;
+          const isBkb = Boolean(flags & FLAG_BKB);
+          const isSmoked = Boolean(flags & FLAG_SMOKED);
+          const isStunned = Boolean(flags & FLAG_STUNNED);
+          const isSilenced = Boolean(flags & FLAG_SILENCED);
+          const isRooted = Boolean(flags & FLAG_ROOTED);
+          const isCc = isStunned || isSilenced || isRooted;
+          const hpTier = hpPct != null ? (hpPct <= 30 ? 'is-low' : hpPct <= 60 ? 'is-mid' : 'is-high') : '';
+          const ringR = h.side === 'me' ? 12 : 10;
           return (
-            <g key={h.hero} className={`ag-replay-hero is-${h.side} ${p[2] === 0 ? 'is-dead' : ''}${casting.has(h.hero) ? ' is-casting' : ''}`} transform={`translate(${px(p[0]).toFixed(1)} ${py(p[1]).toFixed(1)})`}>
+            <g
+              key={h.hero}
+              className={`ag-replay-hero is-${h.side} ${p[2] === 0 ? 'is-dead' : ''}${casting.has(h.hero) ? ' is-casting' : ''}${isBkb ? ' is-bkb' : ''}${isSmoked ? ' is-smoked' : ''}${isCc ? ' is-cc' : ''}`}
+              transform={`translate(${px(p[0]).toFixed(1)} ${py(p[1]).toFixed(1)})`}
+            >
               <title>{N(h.hero)}</title>
-              <circle r={h.side === 'me' ? 12 : 10} className="ag-replay-ring" />
+              {isSmoked && <circle r={ringR + 4.5} className="ag-replay-smoked" />}
+              {isBkb && <circle r={ringR + 2.5} className="ag-replay-bkb" />}
+              <circle r={ringR} className="ag-replay-ring" />
               {slug && <image href={heroIcon(slug)} x="-8" y="-8" width="16" height="16" clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice" />}
-              {h.side === 'me' && <text y="25" textAnchor="middle">{say(T.you)}</text>}
+              {isCc && (
+                <circle
+                  cx={ringR - 2}
+                  cy={-(ringR - 2)}
+                  r="3.2"
+                  className={`ag-replay-cc ${isStunned ? 'is-stunned' : isSilenced ? 'is-silenced' : 'is-rooted'}`}
+                />
+              )}
+              {hpPct != null && (
+                <g className="ag-replay-hp" transform={`translate(-9 ${ringR + 2})`}>
+                  <rect x="0" y="0" width="18" height="2.8" rx="1" className="ag-replay-hp-bg" />
+                  <rect x="0" y="0" width={(18 * hpPct / 100).toFixed(1)} height="2.8" rx="1" className={`ag-replay-hp-fill ${hpTier}`} />
+                </g>
+              )}
+              {h.side === 'me' && <text y={hpPct != null ? 28 : 25} textAnchor="middle">{say(T.you)}</text>}
             </g>
           );
         })}
@@ -160,10 +282,34 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
         </button>
         <input type="range" min={0} max={last} step={1} value={i} aria-label={say(T.scrub)} aria-valuetext={clockOf(frame.t)} onChange={(e) => { setPlaying(false); setI(Number(e.target.value)); }} />
         <output className={frame.t === data.t ? 'is-moment' : ''}>{clockOf(frame.t)}</output>
+        <div className="ag-replay-speed" role="group" aria-label={say(T.speed)}>
+          {SPEEDS.map((sp) => (
+            <button
+              key={sp}
+              type="button"
+              className={`ag-replay-speed-btn${speed === sp ? ' is-on' : ''}`}
+              aria-pressed={speed === sp}
+              onClick={() => setSpeed(sp)}
+            >
+              {sp}×
+            </button>
+          ))}
+        </div>
+        <button type="button" className="ag-replay-jump" onClick={() => { void copyJump(); }}>
+          {say(copiedJump ? T.jumpCopied : T.jumpBtn)}
+        </button>
       </div>
+      {manualJump && (
+        <p className="ag-replay-jump-manual">
+          <input readOnly value={manualJump} onFocus={(e) => e.currentTarget.select()} aria-label={say(T.jumpBtn)} />
+        </p>
+      )}
       {data.place_name && <p className="ag-replay-place">{clockOf(data.t)} · {data.place_name}</p>}
       <ul className="ag-replay-legend">
         <li className="is-me">{say(T.you)}</li><li className="is-ally">{say(T.ally)}</li><li className="is-enemy">{say(T.enemy)}</li>
+        {anyBkb && <li className="is-bkb">{say(T.bkb)}</li>}
+        {anyDisabled && <li className="is-cc">{say(T.disabled)}</li>}
+        {anySmoked && <li className="is-smoked">{say(T.smoked)}</li>}
         {(data.wards ?? []).length > 0 && <li className="is-ward">{say(T.wards)}: ◆ {say(T.observer)} · ■ {say(T.sentry)}</li>}
       </ul>
       {/* The list scrolls inside its box, so a keyboard has to be able to reach it (tabIndex) and scroll it. */}
