@@ -54,14 +54,16 @@ describe('death_context: was the death traded, and where were the allies who wer
     expect(at([[100, 'axe'], [101, 'lina']])).toBe(false);
   });
 
-  it('the record resolves, and the review and the chat are told what a trade means', () => {
+  // Owner, 2026-11-28: whether a death was traded is a fact the tools give, not something the prompts point the
+  // model at ("这次阵亡有没有换到人头 — 不必要"): neither prompt names it or rules on an untraded death.
+  it('the record resolves; the prompts do not rule on trades', () => {
     const r: any = runTraceTool(trace, 'death_context', { hero: 'beastmaster' });
     const rec = resolveRef(trace, 'death:beastmaster:4', { hero: 'beastmaster', lang: 'zh' })!;
     expect(rec.record.traded_within_15s).toBe(r.deaths[3].traded_within_15s);
     expect(rec.record).not.toHaveProperty('allies_elsewhere');
-    expect(deepReviewSystem('en')).toContain('traded_within_15s');
+    expect(deepReviewSystem('en')).not.toContain('traded_within_15s');
     expect(deepReviewSystem('en')).not.toContain('allies_within_2200');
-    expect(chatSystem('en')).toContain('A death not traded bought nothing');
+    expect(chatSystem('en')).not.toContain('A death not traded bought nothing');
   });
 
   it('the calibration script measures trades, not by how many allies were near', () => {
