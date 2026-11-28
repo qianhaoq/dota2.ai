@@ -361,7 +361,7 @@ const OBJECTIVE = /_(tower\d|melee_rax|range_rax|fort)(_(top|mid|bot))?$/;
  * `fell_at` is the building's death when it came during the push or within 15 s after; null when it stood.
  * Two towers beside each Ancient share one name: their damage cannot be told apart (`same_name`).
  */
-export function sieges(trace) {
+export function sieges(trace, { includeUnplaced = false } = {}) {
   const by = new Map();
   for (const [sec, a, target] of trace.damage ?? []) {
     const name = trace.names[target];
@@ -371,6 +371,7 @@ export function sieges(trace) {
     // Keyed by (second, hero): the damage log has a row per inflictor, and a hero's attack and spell in one second are one hero-second.
     let l = by.get(target); if (!l) by.set(target, (l = new Map())); l.set(`${sec}|${ah}`, [sec, ah]);
   }
+  const hasStates = Array.isArray(trace.states);
   const out = [];
   for (const [target, seen] of by) {
     const hits = [...seen.values()];
@@ -381,18 +382,20 @@ export function sieges(trace) {
     for (const h of hits) { const l = runs.at(-1); if (l && h[0] - l.to <= SIEGE_GAP) { l.to = h[0]; l.hits.push(h); } else runs.push({ from: h[0], to: h[0], hits: [h] }); }
     for (const r of runs) {
       if (r.hits.length < SIEGE_MIN_HITS) continue;
-      const placed = r.hits.map(([sec, h]) => ({ sec, at: stateAt(trace, h, sec) })).filter((x) => x.at);
-      if (!placed.length) continue;
-      // The middle of where the hitters stood: what the others' distances are measured from.
-      const spot = { x: Math.round(placed.reduce((n, p) => n + p.at.x, 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + p.at.y, 0) / placed.length) };
+      const placed = hasStates ? r.hits.map(([sec, h]) => ({ sec, at: trace.states[h] ? stateAt(trace, h, sec) : null })).filter((x) => x.at) : [];
+      if (!placed.length && !includeUnplaced) continue;
+      // The middle of where the hitters stood: what the others' distances are measured from (null when unplaced).
+      const spot = placed.length
+        ? { x: Math.round(placed.reduce((n, p) => n + p.at.x, 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + p.at.y, 0) / placed.length) }
+        : null;
       // An owner is near when alive within SIEGE_NEAR of a hitter, both at the second that hitter hit.
       const near = new Set();
       for (const { sec, at } of placed) {
-        trace.heroes.forEach((h, i) => { if (h.team !== owner || near.has(i)) return; const st = stateAt(trace, i, sec); if (st?.alive && dist(st, at) <= SIEGE_NEAR) near.add(i); });
+        trace.heroes.forEach((h, i) => { if (h.team !== owner || near.has(i)) return; const st = trace.states[i] ? stateAt(trace, i, sec) : null; if (st?.alive && dist(st, at) <= SIEGE_NEAR) near.add(i); });
       }
       const fell = deaths.find((d) => d >= r.from - 1 && d <= r.to + 15);
       // Dead when it began, whatever they did later (one who respawned and came near is also in `near`). Unknown position: not counted.
-      const deadAtStart = trace.heroes.filter((h, i) => h.team === owner && stateAt(trace, i, r.from)?.alive === false).length;
+      const deadAtStart = hasStates ? trace.heroes.filter((h, i) => h.team === owner && trace.states[i] && stateAt(trace, i, r.from)?.alive === false).length : 0;
       // hits: every [second, hero] of it, for a caller that needs who hit within part of it.
       out.push({ building: target, name, owner, from: r.from, to: r.to, hitters: [...new Set(r.hits.map((h) => h[1]))], hits: r.hits, near: [...near], dead_owners_at_start: deadAtStart, spot, fell_at: fell ?? null, same_name: /_tower4$/.test(name) });
     }

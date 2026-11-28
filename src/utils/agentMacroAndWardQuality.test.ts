@@ -183,6 +183,22 @@ describe('PR-05: macro_report', () => {
     expect(r.diebacks_within_60s_total).toBeNull();
   });
 
+  it('associates delayed ally smoke recipients (>3s later) with the same originating smoke cast', () => {
+    const tr: any = buildSyntheticTrace();
+    const lionNpc = tr.names.indexOf('npc_dota_hero_lion');
+    // Add a third ally hero? Instead use Lion (600->625) + delayed Axe (610->625) from the same Lion cast.
+    const axeNpc = tr.names.indexOf('npc_dota_hero_axe');
+    tr.smokes = [
+      [600, lionNpc, lionNpc, 625],
+      [610, axeNpc, lionNpc, 625],
+    ];
+    const r: any = macroReport(tr, { hero: 'axe' });
+    expect(r.my_team_smokes_total).toBe(1);
+    expect(r.smokes).toHaveLength(1);
+    expect(r.smokes[0].heroes).toEqual(['lion', 'axe']);
+    expect(r.smokes[0].used_by).toBe('lion');
+  });
+
   it('keeps unknown fields null with explicit gaps on older traces without smokes/runes/buybacks/net_worth', () => {
     const r: any = macroReport(oldTrace, { hero: 'beastmaster' });
     expect(r.smokes).toBeNull();
@@ -234,6 +250,33 @@ describe('PR-05: ward_report quality (lifespan & objective proximity)', () => {
     tr.states[0].y[idx1880] = 2254;
     tr.roshan_kills = [...tr.roshan_kills, [1880, axeNpc, 2, 99, null, null]];
     for (let s = 1207; s <= 1213; s += 1) {
+      tr.states[0].x[s - tr.t0] = null;
+      tr.states[0].y[s - tr.t0] = null;
+    }
+    const r: any = wardReport(tr, { hero: 'lion' });
+    expect(r.my_observers_placed_near_objective).toBeNull();
+    expect(r.objectives_with_unknown_location).toBe(1);
+    expect(r.gaps).toContainEqual({ topic: 'ward_objective_proximity', reason: 'objective_location_missing_for_some_objectives', count: 1 });
+  });
+
+  it('keeps my_observers_placed_near_objective null when a qualifying T2+ push has no hitter position samples', () => {
+    const tr: any = buildSyntheticTrace();
+    const axeNpc = tr.names.indexOf('npc_dota_hero_axe');
+    const t2Name = 'npc_dota_badguys_tower2_mid';
+    const t3Name = 'npc_dota_badguys_tower3_mid';
+    const t2Id = tr.names.push(t2Name) - 1;
+    const t3Id = tr.names.push(t3Name) - 1;
+    // Push 1 at 1210..1212 (ward-adjacent) with blanked hitter positions; Push 2 at 1880..1882 with valid hitter positions.
+    tr.roshan_kills = [];
+    tr.damage = [
+      [1210, axeNpc, t2Id, -1, 100],
+      [1211, axeNpc, t2Id, -1, 100],
+      [1212, axeNpc, t2Id, -1, 100],
+      [1880, axeNpc, t3Id, -1, 100],
+      [1881, axeNpc, t3Id, -1, 100],
+      [1882, axeNpc, t3Id, -1, 100],
+    ];
+    for (let s = 1208; s <= 1215; s += 1) {
       tr.states[0].x[s - tr.t0] = null;
       tr.states[0].y[s - tr.t0] = null;
     }
