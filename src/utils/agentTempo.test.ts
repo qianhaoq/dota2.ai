@@ -14,7 +14,7 @@ describe('tempo_report as evidence', () => {
 
   it('the agent can call it, told from the player\'s side', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
-    expect(kit.tools.map((t: any) => t.name)).toContain('tempo_report');
+    expect(kit.tools.map((t: any) => t.name)).toContain('economy_and_tempo');
     expect(kit.runTool('tempo_report', { hero: 'beastmaster' })).toMatchObject({ tool: 'tempo_report', ref: 'tempo:beastmaster', side: 'me' });
     expect(kit.runTool('tempo_report', { hero: 'phantom_assassin' })).toMatchObject({ side: 'enemy' });
   });

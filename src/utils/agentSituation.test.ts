@@ -209,7 +209,7 @@ describe('the review agent has both tools, and their records can be cited and sh
     expect(SITUATION_TOOLS.map((t) => [t.name, t.input_schema.required])).toEqual([['build_check', ['hero']], ['power_spikes', ['hero']]]);
     expect(KNOWLEDGE_TOOLS.map((t) => t.name).slice(-16, -6)).toEqual(['build_check', 'power_spikes', 'fight_report', 'game_state', 'siege_report', 'roshan_report', 'key_moments', 'ward_report', 'save_report', 'decision_points']);
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh', match });
-    expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['build_check', 'power_spikes']));
+    expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['item_analysis', 'power_spikes']));
     expect(kit.runTool('build_check', { hero: 'beastmaster' })).toMatchObject({ tool: 'build_check', ref: 'build:beastmaster' });
     expect(kit.runTool('power_spikes', { hero: 'beastmaster' })).toMatchObject({ tool: 'power_spikes', ref: 'spikes:beastmaster' });
     const system = deepReviewSystem('zh');

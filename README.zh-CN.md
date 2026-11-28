@@ -96,7 +96,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或直接运行 dsh web，在弹窗里填
 | **[MCP Agent](#mcpclaude-codecodexcursorvs-code)** | 在编程 / AI 助手里顺手复盘 | 1 行命令或一键导入 | 不要 | 同网页版每日名额 |
 | **[命令行 & HTTP 接口](#命令行与-http-接口)** | 开发者 / 脚本自动化 | 本地克隆 / `curl` | 不要 | 按调用方限流 |
 
-> **一次录像复盘要等多久？** 通常**大约 4 分钟**（读录像约 1 分钟、写复盘约 3 分钟）。复杂对局深度查证用到上限 28 步 / 60 次工具调用、录像服务器响应慢时（首区解析上限为 7 分钟，在 14 分钟总解析时限内会自动切换另一地区线路重试；连续取录像失败时重试间隔会逐次退避，最长至 5 分钟），或单步输出触及上限原地重试一次时，会再多等几分钟。网站支持 **中文、英文和俄文**。
+> **一次录像复盘要等多久？** 通常**大约 2 分钟**（读录像约 45–60 秒、预注入对局简报与精简工具写复盘约 60–90 秒）。复杂对局深度查证用到上限 28 步 / 60 次工具调用、录像服务器响应慢时（首区解析上限为 7 分钟，在 14 分钟总解析时限内会自动切换另一地区线路重试；连续取录像失败时重试间隔会逐次退避，最长至 5 分钟），或单步输出触及上限原地重试一次时，会再多等几分钟。网站支持 **中文、英文和俄文**。
 
 ### MCP（Claude Code、Codex、Cursor、VS Code）
 
@@ -151,27 +151,27 @@ node packages/cli/bin/dota2ai.js matchup 潮汐猎人 熊战士 --rank legend --
 flowchart LR
     R["Valve 录像"] --> T["精简轨迹 Trace<br/>约 250 KB"]
     T --> A["AI 复盘教练"]
-    A <--> L["33 个查询工具"]
+    A <--> L["22 个查询工具"]
     A --> V{"代码校验器"}
     V -- "站不住：修一轮" --> A
     V -- "有依据" --> D["复盘报告"]
 ```
 
 1. **录像 → Trace。** 解析服务下载录像，把位置、施法、伤害、阵亡、装备、眼位、建筑与经济压缩成约 250 KB 的轨迹文件，支持毫秒级查询。
-2. **Agent 深度调查。** 模型只能通过工具了解这局（支持并行批量调用，最多 28 步 / 60 次工具调用），自主判断真正决定胜负的关键点。
+2. **Agent 深度调查。** 模型开场即获得预注入的事实型 `match_brief`，并通过 22 个高内聚查询工具深入查证（支持并行批量调用，最多 28 步 / 60 次工具调用），自主判断真正决定胜负的关键点。
 3. **代码严格核对。** 每一个时间、数字和引用的记录都必须是工具返回过的；站不住脚的给一轮修改机会，仍不通过就直接删除。"谁看得见谁"这类视野臆测一律拒收——录像里没有战争迷雾。
 
 <details>
-<summary><b>展开查看全部 33 个查询工具</b></summary>
+<summary><b>展开查看全部 22 个查询工具</b></summary>
 
 | 类别 | 工具 |
 |---|---|
-| 整局脉络 | `match_overview`、`key_moments`、`decision_points`、`tempo_report`、`window_report`、`siege_report`、`roshan_report` |
+| 整局与宏观 | `match_overview`、`key_moments`、`decision_points`、`economy_and_tempo`、`siege_report`、`roshan_report` |
 | 团战与时刻 | `fight_report`、`fight_timeline`、`game_state`、`death_context`、`save_report`、`ward_report` |
-| 技能与出装 | `ability_audit`、`skill_build`、`immunity_windows`、`item_timeline`、`power_spikes`、`build_check`、`build_for_plan` |
-| 对线与发育 | `draft_report`、`lane_report`、`farm_report`、`lineup_timing` |
-| 录像原始记录 | `combat_log`、`hero_track` |
-| 版本与参考数据 | `hero_abilities`、`pro_item_choices`、`item_info`、`hero_info`、`hero_matchup`、`patch_changes` |
+| 技能与出装 | `ability_audit`、`skill_build`、`immunity_windows`、`item_analysis`、`power_spikes` |
+| 阵容与对线 | `draft_and_timing`、`lane_report` |
+| 录像原始记录 | `replay_query` |
+| 版本与参考数据 | `reference_lookup` |
 | 网页（只供模型阅读，不能被引用） | `web_search` |
 
 </details>

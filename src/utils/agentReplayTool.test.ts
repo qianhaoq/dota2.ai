@@ -327,7 +327,12 @@ describe('replay_review over MCP, on the real agent service and router', () => {
     const clock = { t: 1_000_000 };
     let runs = 0;
     // A model whose review never verifies: the job fails (reason unverified).
-    const bad = async (o: any) => { if (o.messages.at(-1).role === 'user') { runs++; return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] }; } return { toolCalls: [call('submit_review', submit, 's')] }; };
+    const unverifiedSubmit = {
+      ...submit,
+      findings: [{ title: '咆哮', claim: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }], fix: '留给她。' }],
+      chapters: [{ topic: 'midgame', title: '黑皇杖窗口', analysis: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }] }],
+    };
+    const bad = async (o: any) => { if (o.messages.at(-1).role === 'user') { runs++; return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] }; } return { toolCalls: [call('submit_review', unverifiedSubmit, 's')] }; };
     const instance = () => {
       const service: any = createAgentService({ traces: createFileTraceStore(dir), complete: bad, model: 'm', reviewDir, now: () => clock.t });
       const router: any = createAgentRouter({ service, resolveClientIp: () => '5.5.5.5' });

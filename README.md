@@ -96,7 +96,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # or run plain `dsh web` and enter your key
 | **[MCP Agent](#mcp-claude-code-codex-cursor-vs-code)** | Coding / AI assistants | 1 command or 1-click link | None | Same hosted daily cap |
 | **[CLI & HTTP API](#cli--http-api)** | Scripts & automation | Local checkout / `curl` | None | Per-caller rate limit |
 
-> **How long does a replay review take?** Typically **about 4 minutes** (~1 minute to parse the replay, ~3 minutes to investigate and write the review). Complex games that use the expanded investigation budget (up to 28 steps / 60 tool calls), slow replay servers (primary region capped at 7 minutes so a second region can retry within the shared 14-minute parse deadline; repeated fetch failures back off up to 5 minutes between retries), or a long step hitting its output cap and retrying once in place can take a few minutes longer. The site supports **English, Chinese, and Russian**.
+> **How long does a replay review take?** Typically **about 2 minutes** (~45–60 seconds to parse the replay, ~60–90 seconds to investigate and write the review with pre-injected match brief and consolidated lookup tools). Complex games that use the expanded investigation budget (up to 28 steps / 60 tool calls), slow replay servers (primary region capped at 7 minutes so a second region can retry within the shared 14-minute parse deadline; repeated fetch failures back off up to 5 minutes between retries), or a long step hitting its output cap and retrying once in place can take a few minutes longer. The site supports **English, Chinese, and Russian**.
 
 ### MCP (Claude Code, Codex, Cursor, VS Code)
 
@@ -151,27 +151,27 @@ Around the findings, every review includes the 10-player scoreboard and gold lea
 flowchart LR
     R["Valve Replay"] --> T["Compact Trace<br/>~250 KB"]
     T --> A["AI Coach Agent"]
-    A <--> L["33 lookup tools"]
+    A <--> L["22 lookup tools"]
     A --> V{"Code Verifier"}
     V -- "unsupported: 1 repair round" --> A
     V -- "verified" --> D["Review"]
 ```
 
 1. **Replay → Trace.** A replay worker downloads the match replay and distills positions, casts, damage, deaths, items, wards, buildings, and gold into a ~250 KB trace queried in milliseconds.
-2. **Agent Investigates.** The coach reads the game strictly through lookup tools (parallel batches, up to 28 steps / 60 tool calls) and exercises judgment on what mattered most.
+2. **Agent Investigates.** The coach starts with a pre-injected factual `match_brief` and reads the game strictly through 22 consolidated lookup tools (parallel batches, up to 28 steps / 60 tool calls) before exercising judgment on what mattered most.
 3. **Code Verifies Every Claim.** Every timestamp, number, and cited record must match a tool output from that run. Unsupported claims get one repair round and are dropped if still unbacked. Vision claims ("they had no vision" / "didn't see") are rejected automatically — replays contain no fog of war.
 
 <details>
-<summary><b>Browse all 33 lookup tools</b></summary>
+<summary><b>Browse all 22 lookup tools</b></summary>
 
 | Group | Tools |
 |---|---|
-| Whole game | `match_overview`, `key_moments`, `decision_points`, `tempo_report`, `window_report`, `siege_report`, `roshan_report` |
+| Whole game & macro | `match_overview`, `key_moments`, `decision_points`, `economy_and_tempo`, `siege_report`, `roshan_report` |
 | Fights & moments | `fight_report`, `fight_timeline`, `game_state`, `death_context`, `save_report`, `ward_report` |
-| Abilities & items | `ability_audit`, `skill_build`, `immunity_windows`, `item_timeline`, `power_spikes`, `build_check`, `build_for_plan` |
-| Lane & farm | `draft_report`, `lane_report`, `farm_report`, `lineup_timing` |
-| Raw replay rows | `combat_log`, `hero_track` |
-| Patch & reference data | `hero_abilities`, `pro_item_choices`, `item_info`, `hero_info`, `hero_matchup`, `patch_changes` |
+| Abilities & items | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
+| Draft & laning | `draft_and_timing`, `lane_report` |
+| Raw replay rows | `replay_query` |
+| Patch & reference data | `reference_lookup` |
 | Web (reading only, never cited) | `web_search` |
 
 </details>

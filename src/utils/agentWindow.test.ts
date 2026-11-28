@@ -92,7 +92,7 @@ describe('window_report as evidence', () => {
   const record = kit.runTool('window_report', { hero: 'beastmaster' });
 
   it('is a tool of the agent, and its refs resolve to the records a reader is shown', () => {
-    expect(kit.tools.map((t: any) => t.name)).toContain('window_report');
+    expect(kit.tools.map((t: any) => t.name)).toContain('economy_and_tempo');
     expect(record).toMatchObject({ tool: 'window_report', ref: 'window:beastmaster' });
     const whole: any = resolveRef(trace, 'window:beastmaster', { hero: 'beastmaster', lang: 'zh', match });
     expect(whole).toMatchObject({ kind: 'window', record: { highest_lead: { value: 3565 } } });

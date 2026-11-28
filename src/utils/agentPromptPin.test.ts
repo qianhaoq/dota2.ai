@@ -2,9 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
 import { TRUNCATION_RETRY_INSTRUCTION } from '../../lib/agent/loop.js';
-import { KNOWLEDGE_TOOLS } from '../../lib/agent/knowledgeTools.js';
-import { TRACE_TOOLS } from '../../packages/review-engine/src/trace/index.js';
-import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
+import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 
 /**
  * What the model is told: the system prompt in all languages, the translation prompt, the review it must hand in,
@@ -15,10 +13,10 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
  * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
  * that both do so meet on this one line when they merge, instead of both shipping as the same version.
  */
-const PIN = { version: 91, hash: '68bf1d493f920c7cad754e8267ca9d8a3c742dd565b3a31345414246855d96de' };
+const PIN = { version: 92, hash: '929d2414db2dca2629e232bb995b40ee499b206b6c9ec539f210d42a1367fb42' };
 
 function promptHash() {
-  const tools = [...TRACE_TOOLS, ...KNOWLEDGE_TOOLS, WEB_SEARCH_TOOL].map(({ name, description, input_schema }) => ({ name, description, input_schema }));
+  const tools = AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
   return createHash('sha256').update(JSON.stringify({ en: deepReviewSystem('en'), zh: deepReviewSystem('zh'), ru: deepReviewSystem('ru'), translate: TRANSLATE_SYSTEM, submit: SUBMIT_REVIEW, truncationRetry: TRUNCATION_RETRY_INSTRUCTION, tools })).digest('hex');
 }
 
