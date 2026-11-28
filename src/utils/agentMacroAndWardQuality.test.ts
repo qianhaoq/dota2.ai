@@ -225,6 +225,24 @@ describe('PR-05: ward_report quality (lifespan & objective proximity)', () => {
     expect(r.placements.every((p: any) => p.lifespan_s === null && p.still_standing_at_end === true)).toBe(true);
   });
 
+  it('keeps my_observers_placed_near_objective null with a gap when any recorded objective lacks a known location', () => {
+    const tr: any = buildSyntheticTrace();
+    const axeNpc = tr.names.indexOf('npc_dota_hero_axe');
+    // Add a second Roshan kill at 1880s (with a valid pit position) and blank Axe's position around the first kill (1210s).
+    const idx1880 = 1880 - tr.t0;
+    tr.states[0].x[idx1880] = -3100;
+    tr.states[0].y[idx1880] = 2254;
+    tr.roshan_kills = [...tr.roshan_kills, [1880, axeNpc, 2, 99, null, null]];
+    for (let s = 1207; s <= 1213; s += 1) {
+      tr.states[0].x[s - tr.t0] = null;
+      tr.states[0].y[s - tr.t0] = null;
+    }
+    const r: any = wardReport(tr, { hero: 'lion' });
+    expect(r.my_observers_placed_near_objective).toBeNull();
+    expect(r.objectives_with_unknown_location).toBe(1);
+    expect(r.gaps).toContainEqual({ topic: 'ward_objective_proximity', reason: 'objective_location_missing_for_some_objectives', count: 1 });
+  });
+
   it('reports observer_lifespans and macro sections in scripts/calibrate.mjs', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cal-macro-'));
     try {
