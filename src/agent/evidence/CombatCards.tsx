@@ -1,0 +1,333 @@
+import React from 'react';
+import { Bar, buildingLabel, MiniMap, pretty, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
+
+export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+  const chips = (list: { hero: string; dist?: number; hp_pct?: number | null; mana?: number | null; level?: number | null }[]) => (
+    list.length
+      ? list.map((h) => {
+        const meta = [
+          h.dist != null ? String(h.dist) : null,
+          h.hp_pct != null ? `${h.hp_pct}%` : null,
+          h.mana != null ? `${h.mana} MP` : null,
+          h.level != null ? `Lv${h.level}` : null,
+        ].filter(Boolean).join(' · ');
+        return <span key={h.hero} className="ag-chip">{N(h.hero)}{meta && <em>{meta}</em>}</span>;
+      })
+      : <span className="ag-none">{t(T.nobody)}</span>
+  );
+
+  if (data.kind === 'death') {
+    const max = Math.max(...r.damage_taken.map((d: any) => d.value), 1);
+    const ctrlLabel = (k: string) => (T.controlKind[k] ? t(T.controlKind[k]) : pretty(k));
+    const fmtDt = (v: number) => (v === 0 ? `0${t(T.sec)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}${t(T.sec)}`);
+    const unblocked = r.unblocked_seconds_from_first_damage;
+    const hasUnblocked = typeof unblocked === 'number'
+      || (unblocked != null && typeof unblocked === 'object' && typeof unblocked.min === 'number' && typeof unblocked.max === 'number');
+    const unblockedText = typeof unblocked === 'number'
+      ? `${unblocked}${t(T.sec)}`
+      : hasUnblocked
+        ? (unblocked.min === unblocked.max ? `${unblocked.min}${t(T.sec)}` : `${unblocked.min}–${unblocked.max}${t(T.sec)}`)
+        : '';
+    const unblockedZeroPossible = typeof unblocked === 'number'
+      ? unblocked === 0
+      : hasUnblocked && unblocked.min === 0;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} {N(r.killer)}</p>
+        <table className="ag-snap">
+          <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
+          <tbody>
+            {r.snapshots.map((s: any) => (
+              <tr key={s.dt}>
+                <th>{-s.dt}{t(T.sec)} {t(T.before)}</th>
+                <td>{s.me ? `${s.me.hp}/${s.me.max_hp}` : '—'}</td>
+                <td>{chips(s.enemies)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {Array.isArray(r.enemy_context_at_window_start) && r.enemy_context_at_window_start.length > 0 && (
+          <div className="ag-rec-block">
+            <p className="ag-rec-sub">{t(T.enemyCtxStart)}</p>
+            {r.enemy_context_at_window_start.map((e: any) => (
+              <p key={e.hero} className="ag-rec-line">
+                <span className="ag-chip is-enemy">
+                  {N(e.hero)}
+                  <em>{[e.dist != null ? String(e.dist) : null, e.hp_pct != null ? `${e.hp_pct}%` : null, e.mana != null ? `${e.mana} MP` : null, e.level != null ? `Lv${e.level}` : null].filter(Boolean).join(' · ')}</em>
+                </span>
+                {Array.isArray(e.ready_abilities) && e.ready_abilities.length > 0 && (
+                  <span className="ag-chip">{t(T.enemyReady)} · {e.ready_abilities.map((a: string) => N(a)).join(', ')}</span>
+                )}
+                {Array.isArray(e.on_cooldown_abilities) && e.on_cooldown_abilities.length > 0 && (
+                  <span className="ag-chip">{t(T.enemyCd)} · {e.on_cooldown_abilities.map((a: any) => `${N(a.ability)} ${a.cooldown_left}${t(T.sec)}`).join(', ')}</span>
+                )}
+                {Array.isArray(e.no_mana_abilities) && e.no_mana_abilities.length > 0 && (
+                  <span className="ag-chip">{t(T.enemyNoMana)} · {e.no_mana_abilities.map((a: string) => N(a)).join(', ')}</span>
+                )}
+                {Array.isArray(e.key_items) && e.key_items.length > 0 && (
+                  <span className="ag-chip">{t(T.enemyItems)} · {e.key_items.map((it: any) => `${N(it.item)}${it.ready === false && it.cooldown_left != null ? ` (${it.cooldown_left}${t(T.sec)})` : ''}`).join(', ')}</span>
+                )}
+              </p>
+            ))}
+          </div>
+        )}
+        {Array.isArray(r.attackers_arrived_after_window_start) && r.attackers_arrived_after_window_start.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(T.arrivedAfter)}</span>
+            {r.attackers_arrived_after_window_start.map((a: any) => (
+              <span key={a.hero} className="ag-chip is-enemy">
+                {N(a.hero)}
+                {a.alive_at_window_start === false
+                  ? <em>{t(T.deadAtStart)}</em>
+                  : <em>{[a.place_at_window_start ? N(a.place_at_window_start) : null, a.dist_at_window_start != null ? `${a.dist_at_window_start} ${t(T.away)}` : null].filter(Boolean).join(' · ')}</em>}
+              </span>
+            ))}
+          </p>
+        )}
+        {r.enemy_active_buffs_in_window && ((Array.isArray(r.enemy_active_buffs_in_window.smokes) && r.enemy_active_buffs_in_window.smokes.length > 0) || (Array.isArray(r.enemy_active_buffs_in_window.runes) && r.enemy_active_buffs_in_window.runes.length > 0)) && (
+          <p className="ag-rec-line">
+            <span>{t(T.enemyBuffs)}</span>
+            {(r.enemy_active_buffs_in_window.smokes ?? []).map((s: any, i: number) => (
+              <span key={`sm-${i}`} className="ag-chip is-enemy">{N(s.hero)} · {t(T.smoke)}<em>{s.from}{s.until ? `–${s.until}` : ''}</em></span>
+            ))}
+            {(r.enemy_active_buffs_in_window.runes ?? []).map((rn: any, i: number) => (
+              <span key={`rn-${i}`} className="ag-chip is-enemy">{N(rn.hero)} · {pretty(rn.rune)}<em>{rn.from}{rn.until ? `–${rn.until}` : ''}</em></span>
+            ))}
+          </p>
+        )}
+        {r.ready_not_cast.length > 0 && <p className="ag-rec-line"><span>{t(T.readyUnused)}</span>{r.ready_not_cast.map((a: string) => <span key={a} className="ag-chip is-warn">{N(a)}</span>)}</p>}
+        {Array.isArray(r.auto_triggered) && r.auto_triggered.length > 0 && (
+          <p className="ag-rec-line"><span>{t(T.autoTriggered)}</span>{r.auto_triggered.map((a: any, i: number) => <span key={i} className="ag-chip is-good">{N(a.ability)}{a.clock && <em>{a.clock}</em>}</span>)}</p>
+        )}
+        {r.controls_on_me.length > 0 && <p className="ag-rec-line"><span>{t(T.disables)}</span>{r.controls_on_me.map((c: any, i: number) => <span key={i} className="ag-chip">{N(c.modifier)} · {N(c.from)}{c.duration ? ` · ${c.duration}${t(T.sec)}` : ''}</span>)}</p>}
+        {r.observers_within_1600 && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.observers_within_1600.my_team}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.observers_within_1600.enemy}</span></p>}
+        {/* Known on its own: a trace with buybacks and no wards, or a death whose position was not sampled, still shows it. */}
+        {typeof r.bought_back === 'string' && <p className="ag-rec-line"><span className="ag-chip">{t(T.boughtBack)} {r.bought_back}</span></p>}
+        {r.reincarnation_at_death && T.reincStates[r.reincarnation_at_death.state] && (
+          <p className="ag-rec-line"><span>{t(T.reincAtDeath)}</span><span className="ag-chip is-warn">{t(T.reincStates[r.reincarnation_at_death.state])}{r.reincarnation_at_death.cooldown_left != null && ` · ${r.reincarnation_at_death.cooldown_left}${t(T.sec)}`}{r.reincarnation_at_death.mana != null && r.reincarnation_at_death.mana_cost != null && ` (${r.reincarnation_at_death.mana}/${r.reincarnation_at_death.mana_cost})`}</span></p>
+        )}
+        {typeof r.traded_within_15s === 'boolean' && <p className="ag-rec-line"><span className={`ag-chip ${r.traded_within_15s ? 'is-good' : 'is-warn'}`}>{t(T.traded[String(r.traded_within_15s)])}</span></p>}
+        {r.non_hero_death_without_enemy_hero_damage === true && <p className="ag-rec-line"><span className="ag-chip">{t(T.nonHeroDeath)}</span></p>}
+        {r.nearby_fight && typeof r.nearby_fight === 'object' && (
+          <p className="ag-rec-line">
+            <span>{t(T.nearbyFight)}</span>
+            <span className="ag-chip">{r.nearby_fight.clock} · {T.fightRel[r.nearby_fight.relation] ? t(T.fightRel[r.nearby_fight.relation]) : r.nearby_fight.relation}{r.nearby_fight.relation === 'before_fight' && r.nearby_fight.seconds_to_engaged != null ? ` · ${r.nearby_fight.seconds_to_engaged}${t(T.sec)}` : ''}{r.nearby_fight.distance != null && <em>{r.nearby_fight.distance}</em>}</span>
+          </p>
+        )}
+        {r.nearby_objective && typeof r.nearby_objective === 'object' && (
+          <p className="ag-rec-line">
+            <span>{t(T.nearbyObj)}</span>
+            <span className="ag-chip">{r.nearby_objective.kind === 'roshan' ? 'Roshan' : buildingLabel(r.nearby_objective.building, lang)}{r.nearby_objective.fell_at ? ` · ${r.nearby_objective.fell_at}` : r.nearby_objective.killed_at ? ` · ${r.nearby_objective.killed_at}` : ''}</span>
+          </p>
+        )}
+        {Array.isArray(r.enemy_ultimates_absorbed) && r.enemy_ultimates_absorbed.length > 0 && (
+          <p className="ag-rec-line"><span>{t(T.enemyUltsAbsorbed)}</span>{r.enemy_ultimates_absorbed.map((u: any, i: number) => <span key={i} className="ag-chip is-enemy">{N(u.hero)} · {N(u.ability)}</span>)}</p>
+        )}
+        {typeof r.disable_seconds_in_window === 'number' && r.disable_seconds_in_window > 0 && (
+          <p className="ag-rec-line"><span>{t(T.disableTotal)}</span><span className="ag-chip">{r.disable_seconds_in_window}{t(T.sec)}</span></p>
+        )}
+        {Array.isArray(r.control_intervals) && r.control_intervals.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(T.controlChain)}</span>
+            {r.control_intervals.map((iv: any, i: number) => (
+              <span key={`${iv.kind}-${iv.from_dt}-${i}`} className={`ag-chip ${iv.blocks_spells ? 'is-warn' : ''}`}>
+                {ctrlLabel(iv.kind)}
+                {iv.blocks_spells === false && ` (${t(T.nonSpellBlockNote)})`}
+                <em>{fmtDt(iv.from_dt)}→{fmtDt(iv.to_dt)} · {iv.seconds}{t(T.sec)}</em>
+              </span>
+            ))}
+          </p>
+        )}
+        {((typeof r.continuous_spell_block_to_death_seconds === 'number' && r.continuous_spell_block_to_death_seconds > 0) || hasUnblocked) && (
+          <p className="ag-rec-line">
+            {typeof r.continuous_spell_block_to_death_seconds === 'number' && r.continuous_spell_block_to_death_seconds > 0 && (
+              <span className="ag-chip is-warn">
+                {t(T.spellBlockToDeath)} <em>{r.continuous_spell_block_to_death_seconds}{t(T.sec)}</em>
+              </span>
+            )}
+            {hasUnblocked && (
+              <span className={`ag-chip ${unblockedZeroPossible ? 'is-warn' : ''}`}>
+                {t(T.unblockedAfterDmg)} <em>{unblockedText}</em>
+                {r.spell_blocked_at_first_damage === true && ` · ${t(T.blockedAtFirstDmg)}`}
+              </span>
+            )}
+          </p>
+        )}
+        <p className="ag-rec-sub">{t(T.damage)}</p>
+        <ul className="ag-bars">{r.damage_taken.slice(0, 5).map((d: any, i: number) => <Bar key={i} label={`${N(d.from)} · ${d.by === 'attack' ? t(T.attack) : N(d.by)}`} value={d.value} max={max} />)}</ul>
+      </div>
+    );
+  }
+  if (data.kind === 'resurrection') {
+    const heroes = (list: string[] | null, cls: string) => (list == null ? <span className="ag-none">–</span> : list.length ? list.map((h) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>) : <span className="ag-none">{t(T.nobody)}</span>);
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {r.hero && <>{N(r.hero)} · </>}{t(T.resurrectionBy[r.by] ?? T.resurrectionBy.reincarnation)}{r.killer && <> · {t(T.killer)} {N(r.killer)}</>}{r.at?.region && <> · {N(r.at.region)}</>}</p>
+        <p className="ag-rec-line">
+          {r.revived_at && <span className="ag-chip is-good">{t(T.revivedAt)} {r.revived_at}</span>}
+          {r.died_for_real_within_20s && <span className="ag-chip is-warn">{t(T.diedAfterRevive)} {r.died_for_real_within_20s.clock}{r.died_for_real_within_20s.seconds_after_revive != null && <em>+{r.died_for_real_within_20s.seconds_after_revive}{t(T.sec)}</em>}</span>}
+        </p>
+        <p className="ag-rec-line"><span>{t(T.enemies)}</span>{heroes(r.enemies_within_2200, 'is-enemy')}</p>
+      </div>
+    );
+  }
+  if (data.kind === 'cast') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">
+          <b>{r.clock}</b>
+          {r.target != null
+            ? <> · {t(T.target)} {N(r.target)}{r.target_hp && <em> {r.target_hp.hp}/{r.target_hp.max_hp}</em>}</>
+            : r.trigger ? <> · {t(r.trigger === 'auto' ? T.autoTriggered : T.manualCast)}</> : <> · {t(T.target)} {N(r.target)}</>}
+        </p>
+        <p className="ag-rec-line">
+          {r.target_spell_immune != null && <span className={`ag-chip ${r.target_spell_immune ? 'is-warn' : ''}`}>{t(r.target_spell_immune ? T.immune : T.notImmune)}</span>}
+          {r.target_stunned_seconds != null && <span className={`ag-chip ${r.target_stunned_seconds > 0 ? 'is-good' : 'is-warn'}`}>{r.target_stunned_seconds > 0 ? `${t(T.stunned)} ${r.target_stunned_seconds}${t(T.sec)}` : t(T.noStun)}</span>}
+        </p>
+        <p className="ag-rec-line">
+          <span>{t(T.near)}</span>
+          {r.allies_within_1300 == null && r.enemies_within_1300 == null
+            ? <span className="ag-none">{t(T.states.unknown)}</span>
+            : (() => {
+                const nearChips = [
+                  ...(Array.isArray(r.allies_within_1300)
+                    ? r.allies_within_1300.map((h: string) => ({ key: `a:${h}`, label: N(h), c: 'is-ally' }))
+                    : [{ key: 'a:unknown', label: `${t(T.mine)} · ${t(T.states.unknown)}`, c: '' }]),
+                  ...(Array.isArray(r.enemies_within_1300)
+                    ? r.enemies_within_1300.map((h: string) => ({ key: `e:${h}`, label: N(h), c: 'is-enemy' }))
+                    : [{ key: 'e:unknown', label: `${t(T.theirs)} · ${t(T.states.unknown)}`, c: '' }]),
+                ];
+                return nearChips.length
+                  ? nearChips.map((h) => <span key={h.key} className={`ag-chip ${h.c}`}>{h.label}</span>)
+                  : <span className="ag-none">{t(T.nobody)}</span>;
+              })()}
+        </p>
+        <p className="ag-rec-line"><span>{t(T.after)}</span>{r.deaths_within_12s.length ? r.deaths_within_12s.map((d: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[d.side] ?? ''}`}>{N(d.hero)} <em>+{d.dt}{t(T.sec)}</em></span>) : <span className="ag-none">{t(T.nobody)}</span>}</p>
+      </div>
+    );
+  }
+  if (data.kind === 'immune') {
+    const w = r.watched;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {N(r.hero)} · {t(T.window)}{r.seconds != null && ` ${r.seconds}${t(T.sec)}`}</p>
+        {w && (
+          <>
+            <p className="ag-rec-line"><span>{t(T.ult)}</span><span className={`ag-chip ${w.state === 'ready' ? 'is-good' : 'is-warn'}`}>{t(T.states[w.state] ?? T.states.unknown)}{w.cooldown_left ? ` · ${w.cooldown_left}${t(T.sec)}` : ''}</span></p>
+            {w.last_cast && <p className="ag-rec-line"><span>{t(T.lastCast)}</span><span className="ag-chip">{w.last_cast.clock} → {N(w.last_cast.target)} <em>−{w.last_cast.seconds_before}{t(T.sec)}</em></span></p>}
+            <p className="ag-rec-line"><span>{t(T.castDuring)}</span><span className={`ag-chip ${w.cast_on_this_hero_during.length ? 'is-good' : ''}`}>{w.cast_on_this_hero_during.length ? `${t(T.yes)} · ${w.cast_on_this_hero_during.map((c: any) => c.clock).join(', ')}` : t(T.no)}</span></p>
+          </>
+        )}
+      </div>
+    );
+  }
+  if (data.kind === 'fight') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)}</p>
+        <p className="ag-rec-line"><span>{t(T.lost)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.my_team_deaths}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.enemy_deaths}</span></p>
+        {r.my_team_gold_lead_before != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead_before}</span><span className="ag-chip">{t(T.goldAfter)} {r.my_team_gold_lead_2min_after ?? '—'}</span></p>}
+        <p className="ag-rec-line">{r.victims.map((v: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[v.side] ?? ''}`}>{N(v.hero)}</span>)}</p>
+        {r.resurrections?.length > 0 && <p className="ag-rec-line">{r.resurrections.map((x: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[x.side] ?? ''}`}>{N(x.hero)} · {t(T.resurrectionBy[x.by] ?? T.resurrectionBy.reincarnation)}<em>{x.clock}</em></span>)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'timeline') {
+    const pos = r.positions_at_first_death?.heroes ?? r.positions_at_start;
+    // Deaths, revivals, immunity and buildings always show; casts on a hero and key items fill what room is left, in order.
+    const key = (e: any) => e.kind === 'death' || e.kind === 'reincarnation' || e.kind === 'aegis' || e.kind === 'auto_trigger' || e.kind === 'spell_immune' || e.kind === 'building';
+    const room = Math.max(0, 48 - r.events.filter(key).length);
+    let extra = 0;
+    const rows = r.events.filter((e: any) => key(e) || ((e.kind !== 'cast' || e.target) && (extra += 1) <= room));
+    const max = Math.max(...r.damage_to_heroes_by_unit.map((d: any) => d.value), 1);
+    return (
+      <div className="ag-rec ag-rec--split">
+        <MiniMap heroes={pos} N={N as (k: string) => string} label={r.positions_at_first_death ? `${t(T.firstDeath)} · ${r.positions_at_first_death.clock}` : t(T.start)} />
+        <div>
+          <p className="ag-rec-sub">{t(T.events)} · {r.clock}</p>
+          <ol className="ag-events">
+            {rows.map((e: any, i: number) => (
+              <li key={i} className={`is-${e.kind} ${SIDE_CLASS[e.side] ?? ''}`}>
+                <time>{e.clock}</time>
+                {e.kind === 'death' && <span><b className="ag-x" aria-hidden="true">✕</b> {N(e.hero)} ← {N(e.killer)}</span>}
+                {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
+                {e.kind === 'auto_trigger' && <span>{N(e.hero)} · {N(e.ability)} · {t(T.autoTriggered)}</span>}
+                {e.kind === 'spell_immune' && <span>{N(e.hero)} · {t(T.window)}</span>}
+                {e.kind === 'item' && <span>{N(e.hero)} · {N(e.item)}</span>}
+                {e.kind === 'cast' && <span>{N(e.hero)} · {N(e.ability)} → {N(e.target)}</span>}
+                {e.kind === 'building' && <span>{pretty(e.building)}</span>}
+              </li>
+            ))}
+          </ol>
+          <p className="ag-rec-sub">{t(T.dealt)}</p>
+          <ul className="ag-bars">{r.damage_to_heroes_by_unit.slice(0, 4).map((d: any) => <Bar key={d.unit} label={N(d.unit)} value={d.value} max={max} />)}</ul>
+        </div>
+      </div>
+    );
+  }
+  if (data.kind === 'fights' && r.my_team) {
+    const side = (s: any, cls: string, label: string) => (
+      <div key={label}>
+        <p className="ag-rec-sub">{label} · {t(T.lost)} {s.deaths}</p>
+        <p className="ag-rec-line"><span>{t(T.tookPart)} {s.took_part_count}</span>{s.took_part.map((h: string) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>)}</p>
+        {s.ultimates_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.ultsReady)}</span>{s.ultimates_ready.map((u: any) => <span key={u.hero} className="ag-chip is-good">{N(u.hero)} · {N(u.ability)}</span>)}</p>}
+        {s.ultimates_not_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.ultsNot)}</span>{s.ultimates_not_ready.map((u: any) => <span key={u.hero} className="ag-chip is-warn">{N(u.hero)} · {T.why[u.why] ? t(T.why[u.why]) : u.why}{u.seconds_left != null && <em>{u.seconds_left}{t(T.sec)}</em>}</span>)}</p>}
+        {typeof s.observers_within_1600_of_the_fight === 'number' && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip">{s.observers_within_1600_of_the_fight}</span></p>}
+        {s.black_king_bars_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.bkbReady)}</span>{s.black_king_bars_ready.map((h: string) => <span key={h} className="ag-chip">{N(h)}</span>)}</p>}
+        {s.not_in_it.length > 0 && (
+          <p className="ag-rec-line"><span>{t(T.notInIt)}</span>{s.not_in_it.map((h: any) => (
+            <span key={h.hero} className="ag-chip">{N(h.hero)}{doingOf(h) && ` · ${doingOf(h)}`}{h.distance != null && <em>{h.distance} {t(T.away)}</em>}{h.respawn_in != null && <em>{t(T.respawn)} {h.respawn_in}{t(T.sec)}</em>}{h.tp_ready != null && <em>{t(T.tp[String(h.tp_ready)])}</em>}</span>
+          ))}</p>
+        )}
+      </div>
+    );
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)} · {t(T.engaged)} {r.engaged_at}</p>
+        {r.my_team_gold_lead != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></p>}
+        {r.me_in_fight && (
+          <p className="ag-rec-line">
+            <span>{t(T.meInFight)}</span>
+            {r.me_in_fight.died && <span className="ag-chip is-warn">{t(T.fightDied)}</span>}
+            {r.me_in_fight.hero_damage_dealt != null && <span className="ag-chip is-me">{t(T.dmgDealt)} <em>{r.me_in_fight.hero_damage_dealt}</em></span>}
+            {r.me_in_fight.hero_damage_taken != null && <span className="ag-chip">{t(T.dmgTaken)} <em>{r.me_in_fight.hero_damage_taken}</em></span>}
+            {r.me_in_fight.enemy_deaths_i_damaged != null && <span className="ag-chip">{t(T.enemyDeathsDamaged)} <em>{r.me_in_fight.enemy_deaths_i_damaged}</em></span>}
+            {typeof r.me_in_fight.ult_cast === 'boolean' && <span className={`ag-chip ${r.me_in_fight.ult_cast ? 'is-good' : 'is-warn'}`}>{t(T.ultCast)} · {t(r.me_in_fight.ult_cast ? T.yes : T.no)}</span>}
+            {Array.isArray(r.me_in_fight.key_items_used) && r.me_in_fight.key_items_used.length > 0 && (
+              <span className="ag-chip">{t(T.keyItemsUsed)} · {r.me_in_fight.key_items_used.map((it: string) => N(it)).join(', ')}</span>
+            )}
+          </p>
+        )}
+        {side(r.my_team, 'is-ally', t(T.mine))}
+        {side(r.enemy, 'is-enemy', t(T.theirs))}
+      </div>
+    );
+  }
+  if (data.kind === 'state') {
+    const yes = (v: boolean | null | undefined) => (v == null ? '–' : t(v ? T.yes : T.no));
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
+        <div className="ag-lane-scroll">
+          <table className="ag-lane">
+            <thead><tr>{T.stateCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+            <tbody>
+              {[['my_team', 'is-ally'], ['enemy', 'is-enemy']].flatMap(([k, cls]) => (r[k]?.heroes ?? []).map((h: any) => (
+                <tr key={h.hero} className={cls}>
+                  <th scope="row">{N(h.hero)}</th>
+                  <td>{h.alive === false ? `${t(T.doing.dead)}${h.respawn_in != null ? ` · ${t(T.respawn)} ${h.respawn_in}${t(T.sec)}` : ''}` : doingOf(h) || '–'}</td>
+                  <td>{h.level ?? '–'}</td>
+                  <td>{h.hp_pct != null ? `${h.hp_pct}%` : '–'}</td>
+                  <td>{h.ultimate ? (h.ultimate.ready === true ? t(T.yes) : h.ultimate.ready === false ? `${t(T.no)}${h.ultimate.seconds_left != null ? ` · ${h.ultimate.seconds_left}${t(T.sec)}` : ''}` : '–') : '–'}</td>
+                  <td>{yes(h.black_king_bar_ready)}</td>
+                  <td>{yes(h.tp_ready)}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}

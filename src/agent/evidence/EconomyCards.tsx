@@ -1,0 +1,273 @@
+import React from 'react';
+import { Bar, buildingLabel, pretty, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
+
+export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+  if (data.kind === 'item') {
+    const isEnemyCourier = Array.isArray(r.enemy_team_courier_deaths_during_delivery);
+    const courierDeaths = Array.isArray(r.my_team_courier_deaths_during_delivery)
+      ? r.my_team_courier_deaths_during_delivery
+      : Array.isArray(r.enemy_team_courier_deaths_during_delivery)
+        ? r.enemy_team_courier_deaths_during_delivery
+        : [];
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.first_held.clock}</b> · {N(r.item)} · {t(T.firstHeld)}</p>
+        {(r.first_purchased || (typeof r.delivery_delay_seconds === 'number' && r.delivery_delay_seconds > 0)) && (
+          <p className="ag-rec-line">
+            {r.first_purchased && (
+              <span className="ag-chip">
+                {t(T.purchased)} <em>{r.first_purchased.clock}</em>
+                {r.first_purchased.source && T.purchaseSource[r.first_purchased.source] && ` · ${t(T.purchaseSource[r.first_purchased.source])}`}
+              </span>
+            )}
+            {typeof r.delivery_delay_seconds === 'number' && r.delivery_delay_seconds > 0 && (
+              <span className={`ag-chip ${courierDeaths.length > 0 ? 'is-warn' : ''}`}>
+                {t(T.deliveryDelay)} <em>+{r.delivery_delay_seconds}{t(T.sec)}</em>
+              </span>
+            )}
+          </p>
+        )}
+        {courierDeaths.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(isEnemyCourier ? T.enemyCourierDiedDuringDelivery : T.courierDiedDuringDelivery)}</span>
+            {courierDeaths.map((d: any, i: number) => (
+              <span key={`${d.clock}-${i}`} className="ag-chip is-warn">
+                {d.clock}{d.killed_by ? ` ← ${N(d.killed_by)}` : ''}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (data.kind === 'farm') {
+    // One building the team took.
+    if (r.building) {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {buildingLabel(r.building, lang)}</p>
+          <p className="ag-rec-line"><span className="ag-chip">{t(T.fmAlive)} <em>{r.enemy_heroes_alive}</em></span></p>
+          <p className="ag-rec-line"><span>{t(T.fmNear)}</span>{r.enemy_heroes_near_your_team == null ? <span className="ag-chip">{t(T.fmUnknown)}</span> : r.enemy_heroes_near_your_team.length ? r.enemy_heroes_near_your_team.map((h: string) => <span key={h} className="ag-chip is-enemy">{N(h)}</span>) : <span className="ag-chip">{t(T.fmNobody)}</span>}</p>
+        </div>
+      );
+    }
+    const gained: Record<string, number | null> | undefined = r.gained ?? r.gained_over_the_game;
+    const most = r.gained_most ?? r.gained_most_over_the_game;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">{r.clock ? <b>{r.clock}</b> : N(r.hero)}{r.ahead ? ` · ${t(r.ahead === 'my_team' ? T.winOurs : T.winTheirs)}` : ''}{r.money ? ` · ${t(r.money === 'replay_net_worth' ? T.fmNw : T.fmGold)}` : ''}</p>
+        {gained && (
+          <div className="ag-lane-scroll">
+            <table className="ag-lane">
+              <thead><tr><th scope="col" />{gained ? <th scope="col">{t(T.fmGained)}</th> : null}{r.last_hits ? <th scope="col">{t(T.fmLh)}</th> : null}</tr></thead>
+              <tbody>
+                {Object.entries(gained).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1)).map(([h, v]) => (
+                  <tr key={h} className={most && (most.my_team === h || most.enemy === h) ? 'is-me' : ''}>
+                    <th scope="row">{N(h)}</th><td>{v ?? '–'}</td>{r.last_hits ? <td>{r.last_hits[h] ?? '–'}</td> : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {most && <p className="ag-rec-line"><span>{t(T.fmMost)}</span>{most.my_team && <span className="ag-chip is-ally">{N(most.my_team)}</span>}{most.enemy && <span className="ag-chip is-enemy">{N(most.enemy)}</span>}</p>}
+        {r.buildings_your_team_took_total != null && !gained && <p className="ag-rec-line"><span className="ag-chip">{t(T.winTook)} <em>{r.buildings_your_team_took_total}</em></span></p>}
+      </div>
+    );
+  }
+  if (data.kind === 'build_plan') {
+    const plans = Object.keys(r.gold_in_items_for_each_plan ?? {});
+    // The marks from the maps themselves (gold_in_items_for_each_plan_by_15_00, …): the record as served keeps
+    // those, while its lists (measured_at among them) are left out of a summary.
+    const marks: string[] = Object.keys(r).map((k) => k.match(/^gold_in_items_for_each_plan_by_(\d+)_00$/)).filter((m): m is RegExpMatchArray => Boolean(m)).map((m) => `${m[1]}:00`).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+    const sp = r.stated_plan;
+    return (
+      <div className="ag-rec">
+        {sp && (
+          <p className="ag-rec-line"><span>{t(T.bpYours)}</span><span className="ag-chip is-warn">{T.bpPlan[sp.plan] ? t(T.bpPlan[sp.plan]) : sp.plan}</span>
+            <span className="ag-chip">{t(T.bpFirst)} <em>{sp.first_item_for_it ? `${sp.first_item_for_it_name ?? N(sp.first_item_for_it)} ${sp.first_item_for_it_at}` : t(T.bpNone)}</em></span>
+            <span className="ag-chip">{t(T.bpBefore)} <em>{sp.gold_in_other_big_items_before_it}</em></span>
+            {sp.share_of_big_item_gold_for_it != null && <span className="ag-chip">{t(T.bpShare)} <em>{Math.round(sp.share_of_big_item_gold_for_it * 100)}%</em></span>}
+          </p>
+        )}
+        <div className="ag-lane-scroll">
+          <table className="ag-lane">
+            <caption className="ag-rec-sub">{t(T.bpGold)}</caption>
+            <thead><tr><th scope="col" /> {marks.map((m) => <th key={m} scope="col">{t(T.bpBy)} {m}</th>)}<th scope="col">{t(T.bpAll)}</th><th scope="col">{t(T.bpFirst)}</th></tr></thead>
+            <tbody>
+              {plans.map((p) => (
+                <tr key={p} className={sp?.plan === p ? 'is-me' : ''}>
+                  <th scope="row">{T.bpPlan[p] ? t(T.bpPlan[p]) : p}</th>
+                  {marks.map((m) => <td key={m}>{r[`gold_in_items_for_each_plan_by_${m.replace(':', '_')}`]?.[p] ?? '–'}</td>)}
+                  <td>{r.gold_in_items_for_each_plan[p]}</td>
+                  <td>{r.first_item_for_each_plan?.[p] ?? '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  if (data.kind === 'build') {
+    const pc = (v: number) => `${Math.round(v * 100)}%`;
+    const why = (list: string[]) => (list.length ? list : ['not_classified']).map((p) => (T.purpose[p] ? t(T.purpose[p]) : pretty(p))).join(' · ');
+    const d = r.damage_in_my_deaths;
+    return (
+      <div className="ag-rec">
+        {r.data_patch && <p className="ag-rec-sub">{t(T.dataPatch)} {r.data_patch}</p>}
+        <p className="ag-rec-line"><span>{t(T.buildDamage)}</span><span className="ag-chip">{t(T.buildAttacks)} <em>{pc(d.share_from_enemy_attacks)}</em></span><span className="ag-chip">{t(T.buildSpells)} <em>{pc(d.share_from_enemy_abilities_and_items)}</em></span></p>
+        <p className="ag-rec-line">{d.by_enemy.slice(0, 5).map((e: any) => <span key={e.enemy} className="ag-chip is-enemy">{N(e.enemy)} · {e.kills_of_me} {t(T.buildKills)} <em>{t(T.buildAttacks)} {pc(e.share_from_their_attacks)} · {t(T.buildSpells)} {pc(e.share_from_their_abilities_and_items)}</em></span>)}</p>
+        {r.my_big_items_in_order.length > 0 && (
+          <div className="ag-lane-scroll">
+            <table className="ag-lane">
+              <caption className="ag-rec-sub">{t(T.buildItems)}</caption>
+              <thead><tr>{T.buildCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+              <tbody>{r.my_big_items_in_order.map((i: any) => (
+                <tr key={i.item}>
+                  <td>
+                    {i.first_held}
+                    {typeof i.first_purchased === 'string' && typeof i.delivery_delay_seconds === 'number' && i.delivery_delay_seconds > 0 && (
+                      <div className="ag-rec-note">
+                        {t(T.purchased)} {i.first_purchased} (+{i.delivery_delay_seconds}{t(T.sec)})
+                        {Array.isArray(i.my_team_courier_deaths_during_delivery) && i.my_team_courier_deaths_during_delivery.length > 0 && (
+                          <> · {t(T.courierDiedDuringDelivery)}: {i.my_team_courier_deaths_during_delivery.map((cd: any) => `${cd.clock}${cd.killed_by ? ` ← ${N(cd.killed_by)}` : ''}`).join(', ')}</>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <th scope="row">{i.name}</th>
+                  <td>{i.cost ?? '–'}</td>
+                  <td>{why(i.built_for)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        {Array.isArray(r.my_team_courier_deaths) && r.my_team_courier_deaths.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(T.teamCourierDeaths)}</span>
+            {r.my_team_courier_deaths.map((cd: any, idx: number) => (
+              <span key={`${cd.clock}-${idx}`} className="ag-chip is-warn">
+                {cd.clock}{cd.killed_by ? ` ← ${N(cd.killed_by)}` : ''}
+              </span>
+            ))}
+          </p>
+        )}
+        {(r.answers_to_top_killers ?? []).filter((k: any) => k.pro_items_against_this_killer?.length).map((k: any) => (
+          <p key={k.killer} className="ag-rec-line"><span>{t(T.buildVsKiller)} {N(k.killer)}</span>{k.pro_items_against_this_killer.slice(0, 6).map((x: any) => <span key={x.item} className={`ag-chip ${x.player_first_held ? 'is-good' : ''}`}>{x.name} {pc(x.share_of_pro_games_against_this_hero)} ({t(T.buildUsually)} {pc(x.share_usually)}) <em>{x.player_first_held ?? t(T.never)}</em></span>)}</p>
+        ))}
+        {r.most_built_in_this_bracket && (
+          <>
+            <p className="ag-rec-sub">{r.most_built_in_this_bracket.bracket_name} · {r.most_built_in_this_bracket.role_name} · {r.most_built_in_this_bracket.public_games} {t(T.pubItemGames)} (STRATZ)</p>
+            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} />)}</ul>
+          </>
+        )}
+        {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} />)}</ul></>}
+        {(r.gap_closers.mine || r.gap_closers.enemies.length > 0) && <p className="ag-rec-line"><span>{t(T.buildGaps)}</span>{r.gap_closers.mine && <span className="ag-chip is-me">{t(T.buildYou)} · {r.gap_closers.mine.name} <em>{r.gap_closers.mine.first_held}</em></span>}{r.gap_closers.enemies.map((g: any) => <span key={g.enemy} className="ag-chip is-enemy">{N(g.enemy)} · {g.name} <em>{g.first_held}</em></span>)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'spikes') {
+    const pc = (v: number) => `${(v * 100).toFixed(0)}%`;
+    const lv = (x: any, n: number) => x.reached?.[`level_${n}`] ?? '–';
+    return (
+      <div className="ag-rec">
+        <div className="ag-lane-scroll">
+          <table className="ag-lane">
+            <thead><tr>{T.spikeCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+            <tbody>
+              <tr className={SIDE_CLASS.me ?? ''}><th scope="row">{N(r.hero)}</th><td>{lv(r.me, 6)}</td><td>{lv(r.me, 12)}</td><td>{lv(r.me, 18)}</td><td /><td /></tr>
+              {r.enemies.map((e: any) => { const m = e.my_hero_against_them_in_public_games; return (
+                <tr key={e.enemy} className={SIDE_CLASS.enemy ?? ''}><th scope="row">{N(e.enemy)}</th><td>{lv(e, 6)}</td><td>{lv(e, 12)}</td><td>{lv(e, 18)}</td><td>{e.kills_of_me_total}</td><td>{m ? `${pc(m.win_rate)} (${pc(m.my_hero_usually)}) · ${T.spikeMatchup[m.matchup] ? t(T.spikeMatchup[m.matchup]) : m.matchup}` : '–'}</td></tr>
+              ); })}
+            </tbody>
+          </table>
+        </div>
+        {r.me.ultimate?.cooldown_by_level && <p className="ag-rec-line"><span>{t(T.spikeUlt)}</span><span className="ag-chip">{r.me.ultimate.name} <em>{r.me.ultimate.cooldown_by_level.join(' / ')}</em></span></p>}
+        {r.me.big_items.length > 0 && <p className="ag-rec-line"><span>{t(T.buildYou)}</span>{r.me.big_items.map((i: any) => <span key={i.item} className="ag-chip is-me">{i.name} <em>{i.first_held}</em></span>)}</p>}
+        {r.enemies.filter((e: any) => e.kills_of_me_total > 0 && e.big_items.length > 0).slice(0, 2).map((e: any) => (
+          <p key={e.enemy} className="ag-rec-line"><span>{N(e.enemy)} · {t(T.spikeItems)}</span>{e.big_items.slice(0, 6).map((i: any) => <span key={i.item} className="ag-chip is-enemy">{i.name} <em>{i.first_held} · {i.kills_of_me_before} → {i.kills_of_me_from_then_on}</em></span>)}</p>
+        ))}
+      </div>
+    );
+  }
+  if (data.kind === 'pro_items') {
+    return (
+      <div className="ag-rec">
+        {r.public_items_in_this_bracket && (
+          <>
+            <p className="ag-rec-sub">{r.public_items_in_this_bracket.bracket_name} · {r.public_items_in_this_bracket.role_name} · {r.public_items_in_this_bracket.public_games} {t(T.pubItemGames)} · {r.public_items_in_this_bracket.window} (STRATZ)</p>
+            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games * 100)} max={100} />)}</ul>
+          </>
+        )}
+        {r.mid_game_items && <p className="ag-rec-sub">{r.mid_game_items.pro_games} {t(T.proShare)} · {r.mid_game_items.window}</p>}
+        {r.mid_game_items && <ul className="ag-bars">{(r.mid_game_items.items ?? []).map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games * 100)} max={100} />)}</ul>}
+        {r.built_more_against_these_enemies.length > 0 && <p className="ag-rec-line">{r.built_more_against_these_enemies.map((x: any, i: number) => <span key={i} className="ag-chip">{N(x.enemy)}: {x.name} {Math.round(x.share_of_pro_games_against_this_enemy * 100)}% <em>({Math.round(x.share_usually * 100)}%)</em> · {x.player_first_held ?? t(T.never)}</span>)}</p>}
+        <p className="ag-rec-note">{r.note}</p>
+      </div>
+    );
+  }
+  if (data.kind === 'skill_build') {
+    const sbName = (ab: string) => (ab.includes('+') ? ab.split('+').map((k) => N(k)).join(' / ') : N(ab));
+    const distRow = (label: string, snap: any) => snap && snap.abilities && (
+      <p className="ag-rec-line">
+        <span>{label} ({snap.clock})</span>
+        {Object.entries(snap.abilities as Record<string, number>).map(([ab, lv]) => (
+          <span key={ab} className="ag-chip">{sbName(ab)} <em>Lv{lv}</em></span>
+        ))}
+      </p>
+    );
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.skillBuild)}{r.data_patch && <> · {r.data_patch}</>}</p>
+        {r.upgrade_timeline == null ? (
+          <p className="ag-rec-note">{t(T.sbNoData)}</p>
+        ) : (
+          <>
+            {distRow(t(T.sbAtLv6), r.at_level_6)}
+            {distRow(t(T.sbAtLv10), r.at_level_10)}
+            {Array.isArray(r.maxed_order) && r.maxed_order.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.sbMaxed)}</span>
+                {r.maxed_order.map((m: any) => (
+                  <span key={m.ability} className="ag-chip">{N(m.ability)}<em>{m.clock}{m.hero_level != null ? ` · Lv${m.hero_level}` : ''}</em></span>
+                ))}
+              </p>
+            )}
+            {Array.isArray(r.ultimate_levels) && r.ultimate_levels.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.sbUlts)}</span>
+                {r.ultimate_levels.map((u: any, i: number) => (
+                  <span key={`${u.ability}-${u.level}-${i}`} className="ag-chip is-good">{N(u.ability)} Lv{u.level}<em>{u.clock}{u.hero_level != null ? ` · Lv${u.hero_level}` : ''}</em></span>
+                ))}
+              </p>
+            )}
+            {Array.isArray(r.talents) && r.talents.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.sbTalents)}</span>
+                {r.talents.map((tl: any, i: number) => (
+                  <span key={i} className="ag-chip">{tl.name ?? N(tl.ability)}</span>
+                ))}
+              </p>
+            )}
+            {r.upgrade_timeline.length > 0 && (
+              <>
+                <p className="ag-rec-sub">{t(T.sbTimeline)}</p>
+                <p className="ag-rec-line">
+                  {r.upgrade_timeline.map((u: any, i: number) => (
+                    <span key={`${u.ability}-${u.ability_level}-${i}`} className={`ag-chip ${u.ultimate ? 'is-good' : ''}`}>
+                      {u.clock} · {N(u.ability)} Lv{u.ability_level}
+                      {u.initial ? <em>{t(T.sbInitial)}</em> : u.granted_by === 'scepter' ? <em>{t(T.scepterGranted)}</em> : u.granted_by === 'shard' ? <em>{t(T.shardGranted)}</em> : u.hero_level != null ? <em>Lv{u.hero_level}</em> : null}
+                    </span>
+                  ))}
+                </p>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+  return null;
+}

@@ -2,9 +2,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createAgentService } from '../../../lib/agent/service.js';
 import { createFileStore, createJsonStore, createTraceStore } from '../../../lib/agent/stores.js';
-import { parseChatBody } from '../../../lib/agent/chat.js';
-import { parseFeedback } from '../../../lib/agent/feedback.js';
-import { planKey } from '../../../lib/agent/plans.js';
+import {
+  MATCH_ID,
+  chatPreconditionError,
+  createAgentHandlers,
+  parseChatRequest,
+} from '../../../lib/agent/httpContract.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
@@ -16,8 +19,6 @@ import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatch
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline } from './traceSource.js';
 
-const MATCH_ID = /^[1-9]\d{0,12}$/;
-const heroOf = (v) => (typeof v === 'string' && /^[A-Za-z][A-Za-z0-9 _-]{0,39}$/.test(v.trim()) ? v.trim() : null);
 /** Strip nested `undefined` so every return/stream value satisfies Typert's lossless JSON check. */
 const cleanJson = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 
@@ -227,6 +228,7 @@ export function createDshService({
     now,
     log,
   });
+  const agentHandlers = createAgentHandlers({ service: agent });
 
   // Profile persistence across random `dsh web` ports and DSH chat tools.
   const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] };
@@ -390,15 +392,12 @@ export function createDshService({
     };
 
     try {
-      // --- /api/agent/* ---
+      const queryObj = () => Object.fromEntries(u.searchParams.entries());
+      const reply = (r) => ({ status: r.status, body: r.body, ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
+      // --- /api/agent/* (shared contract via lib/agent/httpContract.js) ---
       let match;
       if (m === 'GET' && path === '/api/agent/matchup') {
-        const hero = u.searchParams.get('hero') ?? '';
-        const vs = u.searchParams.get('vs') ?? '';
-        const rank = u.searchParams.get('rank');
-        const brief = matchupBrief(hero, vs, { rank });
-        if (brief.error) return { status: 400, body: { code: 'invalid_input', error: brief.error } };
-        return { status: 200, body: { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh') } } };
+        return reply(agentHandlers.matchup(queryObj()));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
         const accountId = decodeURIComponent(match[1]);
@@ -408,9 +407,8 @@ export function createDshService({
       }
       if ((match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
-        if (!MATCH_ID.test(id)) return { status: 400, body: { code: 'invalid_match_id', error: 'Invalid match ID' } };
-        await models.refresh();
-        return { status: 200, body: await agent.availability(id) };
+        if (MATCH_ID.test(id)) await models.refresh();
+        return reply(await agentHandlers.availability(id));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/scoreboard$/))) {
         const id = decodeURIComponent(match[1]);
@@ -418,93 +416,25 @@ export function createDshService({
         return { status: 200, body: await loadScoreboard(id, signal) };
       }
       if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/prepare$/))) {
-        const id = decodeURIComponent(match[1]);
-        if (!MATCH_ID.test(id)) return { status: 400, body: { code: 'invalid_match_id', error: 'Invalid match ID' } };
-        const avail = await agent.availability(id);
-        if (avail.trace && !avail.trace_outdated) return { status: 200, body: { status: 'ready' } };
-        if (!avail.can_parse) return avail.trace ? { status: 200, body: { status: 'ready' } } : { status: 503, body: { status: 'unavailable' } };
-        const out = await agent.prepare(id);
-        return { status: out.status === 'running' ? 202 : 200, body: out };
+        return reply(await agentHandlers.prepare(decodeURIComponent(match[1])));
       }
       if ((match = path.match(/^\/api\/agent\/([^/]+)\/review$/))) {
         const id = decodeURIComponent(match[1]);
-        if (!MATCH_ID.test(id)) return { status: 400, body: { code: 'invalid_match_id', error: 'Invalid match ID' } };
-        await models.refresh();
-        if (m === 'GET') {
-          const hero = heroOf(u.searchParams.get('hero'));
-          if (!hero) return { status: 400, body: { code: 'invalid_hero', error: 'hero is required' } };
-          const planRaw = u.searchParams.get('plan');
-          const plan = planRaw == null || planRaw === '' ? null : planKey(planRaw) ?? false;
-          if (plan === false) return { status: 400, body: { code: 'invalid_plan', error: 'Unknown plan' } };
-          const modelRaw = u.searchParams.get('model');
-          const model = modelRaw == null || modelRaw === '' ? null : agent.modelOf(modelRaw);
-          if (model === false) return { status: 400, body: { code: 'invalid_model', error: 'Unknown model' } };
-          return { status: 200, body: await agent.status(id, hero, normalizeUiLang(u.searchParams.get('lang')), plan, model) };
-        }
-        if (m === 'POST') {
-          const b = parseBody();
-          const hero = heroOf(b.hero);
-          if (!hero) return { status: 400, body: { code: 'invalid_hero', error: 'hero is required' } };
-          const plan = b.plan == null || b.plan === '' ? null : planKey(b.plan) ?? false;
-          if (plan === false) return { status: 400, body: { code: 'invalid_plan', error: 'Unknown plan' } };
-          const model = b.model == null || b.model === '' ? null : agent.modelOf(b.model);
-          if (model === false) return { status: 400, body: { code: 'invalid_model', error: 'Unknown model' } };
-          const refresh = b.refresh === true || b.force === true;
-          const out = await agent.start(id, hero, normalizeUiLang(b.lang), { plan, model, ...(refresh ? { refresh: true } : {}) });
-          return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
-        }
+        if (MATCH_ID.test(id)) await models.refresh();
+        if (m === 'GET') return reply(await agentHandlers.reviewStatus(id, queryObj()));
+        if (m === 'POST') return reply(await agentHandlers.reviewStart(id, parseBody()));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/evidence$/))) {
-        const id = decodeURIComponent(match[1]);
-        const hero = heroOf(u.searchParams.get('hero'));
-        const ref = (u.searchParams.get('ref') ?? '').slice(0, 120);
-        if (!MATCH_ID.test(id) || !hero || !ref) return { status: 400, body: { code: 'invalid_input', error: 'hero and ref are required' } };
-        const out = await agent.evidence(id, hero, normalizeUiLang(u.searchParams.get('lang')), ref);
-        return out.status === 'ok' ? { status: 200, body: out } : { status: 404, body: { code: out.status, error: 'No such evidence' } };
+        return reply(await agentHandlers.evidence(decodeURIComponent(match[1]), queryObj()));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/moment$/))) {
-        const id = decodeURIComponent(match[1]);
-        const hero = heroOf(u.searchParams.get('hero'));
-        const t = Number(u.searchParams.get('t'));
-        const toParam = u.searchParams.get('to');
-        const to = toParam != null && toParam !== '' ? Number(toParam) : null;
-        if (!MATCH_ID.test(id) || !hero || !Number.isFinite(t) || (to != null && (!Number.isFinite(to) || to < t))) {
-          return { status: 400, body: { code: 'invalid_input', error: 'Invalid moment parameters' } };
-        }
-        const out = await agent.moment(id, hero, normalizeUiLang(u.searchParams.get('lang')), t, to);
-        return out.status === 'ok' ? { status: 200, body: out } : { status: 404, body: { code: out.status, error: 'No such moment' } };
+        return reply(await agentHandlers.moment(decodeURIComponent(match[1]), queryObj()));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/track$/))) {
-        const id = decodeURIComponent(match[1]);
-        const hero = heroOf(u.searchParams.get('hero'));
-        const viewerParam = u.searchParams.get('viewer');
-        const hasViewer = viewerParam != null && viewerParam !== '';
-        const viewer = hasViewer ? heroOf(viewerParam) : null;
-        const numParam = (v) => (typeof v === 'string' && /^-?\d{1,6}(\.\d{1,3})?$/.test(v) ? Number(v) : NaN);
-        const fromParam = u.searchParams.get('from');
-        const toParam = u.searchParams.get('to');
-        const hasFrom = fromParam != null && fromParam !== '';
-        const hasTo = toParam != null && toParam !== '';
-        const from = hasFrom ? numParam(fromParam) : null;
-        const to = hasTo ? numParam(toParam) : null;
-        if (!MATCH_ID.test(id) || !hero || (hasViewer && !viewer) || (hasFrom && !Number.isFinite(from)) || (hasTo && !Number.isFinite(to)) || (from != null && to != null && from > to)) {
-          return { status: 400, body: { code: 'invalid_input', error: 'Invalid track parameters' } };
-        }
-        const out = await agent.track(id, hero, normalizeUiLang(u.searchParams.get('lang')), { from, to, viewer });
-        if (out.status === 'invalid_window') return { status: 400, body: { code: out.status, error: 'Invalid time window' } };
-        return out.status === 'ok' ? { status: 200, body: out } : { status: 404, body: { code: out.status, error: 'No such track' } };
+        return reply(await agentHandlers.track(decodeURIComponent(match[1]), queryObj()));
       }
       if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/feedback$/))) {
-        const id = decodeURIComponent(match[1]);
-        const b = parseBody();
-        const hero = heroOf(b.hero);
-        const value = parseFeedback(b);
-        if (!MATCH_ID.test(id) || !hero || !value) return { status: 400, body: { code: 'invalid_input', error: 'Invalid feedback' } };
-        const plan = b.plan == null || b.plan === '' ? null : planKey(b.plan) ?? false;
-        const model = b.model == null || b.model === '' ? null : agent.modelOf(b.model);
-        if (plan === false || model === false) return { status: 400, body: { code: 'invalid_input', error: 'Invalid plan or model' } };
-        const out = await agent.feedback(id, hero, normalizeUiLang(b.lang), { plan, model, value });
-        return out.status === 'ok' ? { status: 200, body: { status: 'ok' } } : { status: 404, body: { code: out.status } };
+        return reply(await agentHandlers.feedback(decodeURIComponent(match[1]), parseBody()));
       }
 
       // --- /api/patch/* ---
@@ -573,21 +503,21 @@ export function createDshService({
     let match;
     if ((match = path.match(/^\/api\/agent\/([^/]+)\/chat$/))) {
       const id = decodeURIComponent(match[1]);
-      const body = parseChatBody(parsed);
-      if (!MATCH_ID.test(id) || body.error || !heroOf(body.hero)) {
-        yield { error: body.error || 'invalid_input' };
+      if (!MATCH_ID.test(id)) {
+        yield { error: 'invalid_input' };
         yield { done: true };
         return;
       }
       await models.refresh();
-      const model = body.model == null || body.model === '' ? null : agent.modelOf(body.model);
-      if (model === false) {
-        yield { error: 'invalid_model' };
+      const body = parseChatRequest(agent, parsed);
+      if (body.error) {
+        yield { error: body.error.body?.code || 'invalid_input' };
         yield { done: true };
         return;
       }
+      const { model } = body;
       const avail = await agent.availability(id);
-      const cannot = !avail.trace ? 'no_trace' : !avail.heroes.some((h) => h.hero === body.hero.trim().toLowerCase().replace(/[\s-]+/g, '_')) ? 'unknown_hero' : !avail.model_configured ? 'unavailable' : null;
+      const cannot = chatPreconditionError(avail, body.hero);
       if (cannot) {
         yield { error: cannot };
         yield { done: true };

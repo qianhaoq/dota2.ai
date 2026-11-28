@@ -1,0 +1,145 @@
+import React from 'react';
+import { pretty, T, TOTALS, type EvidenceRenderCtx, type Tri } from './shared';
+
+export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+  // Knowledge records (referenceTools.js): what an item is, a hero's base numbers, a matchup, patch notes.
+  // One row of the replay's log, and one hero over a window (replayQuery.js).
+  if (data.kind === 'log') {
+    // `from`/`to` name heroes on a damage row; on a gold row they are the minute's seconds, and the hero is `hero`.
+    const s = (x: any) => (typeof x === 'string' ? x : null);
+    const who = [r.by ?? s(r.from) ?? r.hero ?? r.on ?? r.last_hit, r.ability ?? r.item ?? r.source ?? r.effect ?? r.what ?? r.reason ?? r.rune ?? r.building, r.target ?? r.to_hero ?? s(r.to) ?? r.killer ?? r.used_by ?? (r.by ? r.on : null)];
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">{r.clock && <b>{r.clock}</b>}{r.minute != null && <b>{r.minute}:00</b>} · {T.logKind[r.kind] ? t(T.logKind[r.kind]) : r.kind}</p>
+        <p className="ag-rec-line">{who.filter((x): x is string => typeof x === 'string' && x !== '').map((x: string, i: number) => <span key={i} className="ag-chip">{N(x)}</span>)}{r.resurrected_by && T.resurrectionBy[r.resurrected_by] && <span className="ag-chip is-good">{t(T.resurrectionBy[r.resurrected_by])}</span>}{r.amount != null && <span className="ag-chip"><em>{r.amount}</em></span>}{r.gold != null && <span className="ag-chip"><em>{r.gold}</em></span>}{r.until && <span className="ag-chip">→ {r.until}</span>}</p>
+      </div>
+    );
+  }
+  if (data.kind === 'track') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {r.from}–{r.to}</p>
+        <table className="ag-lane"><tbody>
+          {(r.seconds ?? []).map((s: any) => (
+            <tr key={s.clock}><td>{s.clock}</td>
+              {s.known === false ? <td colSpan={4}>–</td> : <>
+                <td>{s.alive ? (s.place ? N(s.place) : '') : t(T.doing.dead)}</td>
+                <td>{s.doing && T.doing[s.doing] ? t(T.doing[s.doing]) : ''}</td>
+                <td>{s.hp_pct != null ? `${s.hp_pct}%` : '–'}</td>
+                <td>{s.mana ?? '–'}</td>
+              </>}
+            </tr>
+          ))}
+        </tbody></table>
+      </div>
+    );
+  }
+  if (data.kind === 'item_info') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.name ?? N(r.item)}</b>{r.cost != null && <> · {r.cost} {t(T.refGold)}</>}{r.patch && <> · {r.patch}</>}</p>
+        {Array.isArray(r.components) && r.components.length > 0 && <p className="ag-rec-line">{t(T.refRecipe)} {r.components.join(' + ')}</p>}
+        {(r.abilities ?? []).map((a: any, i: number) => <p key={i} className="ag-rec-line"><span className="ag-chip">{a.type}</span> <b>{a.title}</b> {a.text}</p>)}
+        {(r.hint ?? []).map((h: string, i: number) => <p key={`h${i}`} className="ag-rec-line">{h}</p>)}
+        {Array.isArray(r.bonuses) && r.bonuses.length > 0 && <p className="ag-rec-line">{r.bonuses.slice(0, 12).map((b: any) => <span key={b.key} className="ag-chip">{pretty(b.key)} <em>{b.value}</em></span>)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'hero_info') {
+    const b = r.base ?? {};
+    const shown: [string, any][] = [['health', b.health], ['mana', b.mana], ['armor', b.armor], ['magic_resistance', b.magic_resistance], ['attack_range', b.attack_range], ['base_attack_time', b.base_attack_time], ['move_speed', b.move_speed]];
+    const aghsLines = (list: any[] | null | undefined, label: Tri, prefix: string) => (Array.isArray(list) ? list : []).map((u: any, i: number) => (
+      <p key={`${prefix}-${u.ability}-${i}`} className="ag-rec-line">
+        <span className="ag-chip">{t(label)}{u.kind === 'granted_ability' ? ` · ${t(T.grantedAbility)}` : ''}</span>
+        <b>{u.name ?? N(u.ability)}</b>{u.description ? ` ${u.description}` : ''}
+      </p>
+    ));
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.name ?? N(r.hero)}</b>{r.primary_attribute && <> · {r.primary_attribute}</>}{r.attack_type && <> · {r.attack_type}</>}{r.data_patch && <> · {r.data_patch}</>}</p>
+        <p className="ag-rec-line">{shown.filter(([, v]) => v != null).map(([k, v]) => <span key={k} className="ag-chip">{pretty(k)} <em>{String(v)}</em></span>)}</p>
+        {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
+        {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}
+      </div>
+    );
+  }
+  if (data.kind === 'matchup') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.refVs)} <b>{N(r.against)}</b></p>
+        {(r.by_bracket ?? []).map((row: any, i: number) => (
+          <p key={i} className="ag-rec-line"><span>{row.bracket}</span>
+            {row.win ? <span className="ag-chip">{t(T.refWin)} <em>{row.win.win_rate}% / {row.win.own_win_rate}%</em> ({row.win.games})</span> : <span className="ag-chip">{t(T.refFew)}</span>}
+            {row.lane_when_they_met && <span className="ag-chip">{t(T.refLane)} <em>{row.lane_when_they_met.won}% / {row.lane_when_they_met.lost}%</em> ({row.lane_when_they_met.lanes})</span>}
+          </p>
+        ))}
+        {r.source && <p className="ag-rec-note">{r.source}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'patch_notes') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.about)}</b> · {r.notes_of}</p>
+        {(r.changes ?? []).length ? (r.changes ?? []).slice(0, 20).map((c: any, i: number) => <p key={i} className="ag-rec-line">{c.ability && <b>{c.ability} </b>}{c.text}</p>) : <p className="ag-rec-note">{t(T.refNoChange)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'abilities') {
+    const aghsLines = (list: any[] | null | undefined, label: Tri, prefix: string) => (Array.isArray(list) ? list : []).map((u: any, i: number) => (
+      <p key={`${prefix}-${u.ability}-${i}`} className="ag-rec-line">
+        <span className="ag-chip">{t(label)}{u.kind === 'granted_ability' ? ` · ${t(T.grantedAbility)}` : ''}</span>
+        <b>{u.name ?? N(u.ability)}</b>{u.description ? ` ${u.description}` : ''}
+      </p>
+    ));
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-sub">{r.source} · {r.patch}</p>
+        <p className="ag-rec-line">{r.abilities.map((a: any) => <span key={a.ability} className="ag-chip">{a.name}{a.ultimate ? ` · ${t(T.ultimate)}` : ''}{a.granted_by === 'scepter' ? ` · ${t(T.scepterGranted)}` : a.granted_by === 'shard' ? ` · ${t(T.shardGranted)}` : ''}{typeof a.goes_through_spell_immunity === 'boolean' ? ` · ${t(a.goes_through_spell_immunity ? T.pierces : T.noPierce)}` : ''}</span>)}</p>
+        {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
+        {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}
+      </div>
+    );
+  }
+  return null;
+}
+
+/** A tool's totals (audit:…, deaths:…, immunity:…): the counts themselves. */
+export function renderTotalsFallback({ r, t, N }: EvidenceRenderCtx): React.ReactElement {
+  const HIDDEN_DEATH_BUCKETS = new Set(['health_below_half_at_window_start', 'health_below_half_at_window_start_outside_fights']);
+  const flat: [string, string][] = [];
+  const late: [string, unknown][] = [];
+  for (const [k, v] of Object.entries(r)) {
+    if (k === 'ref' || k === 'ref_scope' || k === 'hero' || k === 'team' || k === 'ability') continue;
+    const label = (key: string) => (TOTALS[key] ? t(TOTALS[key]) : null);
+    // The amounts behind the shares would say the same thing twice.
+    if (k === 'damage_in_death_windows' || k === 'deaths_not_known' || k === 'casts_not_known') continue;
+    if (k === 'damage_share_in_death_windows' || k === 'deaths_where' || k === 'casts_where') { late.push([k, v]); continue; }
+    if (typeof v === 'number') flat.push([label(k) ?? pretty(k), String(v)]);
+    // A moment (learned_at) reads as its clock, not as its raw seconds.
+    else if (v && typeof v === 'object' && typeof (v as any).clock === 'string') flat.push([label(k) ?? pretty(k), (v as any).clock]);
+    else if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) if (typeof v2 === 'number') flat.push([`${label(k) ?? pretty(k)} · ${label(k2) ?? N(k2)}`, String(v2)]);
+  }
+  // What the deaths have in common, then where the damage came from: a count of deaths, a share as a percentage.
+  const tl = (key: string) => (TOTALS[key] ? t(TOTALS[key]) : pretty(key));
+  // The trade counts have a line of their own: the counters below are cut at 18, and these are what a review cites for
+  // its lone deaths (review of #303).
+  const TRADES = ['traded_within_15s', 'not_traded_within_15s'];
+  const trades: [string, string][] = [];
+  for (const [k, v] of late) {
+    if (!v || typeof v !== 'object') continue;
+    for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) {
+      if (k === 'deaths_where' && HIDDEN_DEATH_BUCKETS.has(k2)) continue;
+      if (k === 'deaths_where' && TRADES.includes(k2) && Array.isArray(v2)) { trades.push([tl(k2), String(v2.length)]); continue; }
+      if ((k === 'deaths_where' || k === 'casts_where') && Array.isArray(v2)) { if (v2.length) flat.push([tl(k2), String(v2.length)]); }
+      else if (k === 'damage_share_in_death_windows' && typeof v2 === 'number') { const cut = k2.indexOf(': '); flat.push([`${tl(k)} · ${cut > 0 ? `${N(k2.slice(0, cut))} ${tl(k2.slice(cut + 2))}` : N(k2)}`, `${Math.round(v2 * 100)}%`]); }
+    }
+  }
+  return (
+    <div className="ag-rec">
+      <p className="ag-rec-head">{r.clock ?? [r.hero, r.ability].filter(Boolean).map((x: string) => N(x)).join(' · ')}{r.watching ? `${r.hero ? ' · ' : ''}${t(T.watching)} ${N(r.watching.hero)} · ${N(r.watching.ability)}` : ''}</p>
+      {trades.length > 0 && <p className="ag-rec-line">{trades.map(([k, v]) => <span key={k} className="ag-chip">{k} <em>{v}</em></span>)}</p>}
+      {flat.length > 0 && <p className="ag-rec-line">{flat.slice(0, 18).map(([k, v]) => <span key={k} className="ag-chip">{k} <em>{v}</em></span>)}</p>}
+    </div>
+  );
+}

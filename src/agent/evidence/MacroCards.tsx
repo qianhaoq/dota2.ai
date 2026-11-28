@@ -1,0 +1,205 @@
+import React from 'react';
+import { buildingLabel, pretty, T, type EvidenceRenderCtx } from './shared';
+
+export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+  if (data.kind === 'window') {
+    const money = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
+    const itemChips = (list: any[]) => list.map((x: any) => <span key={x.ref} className="ag-chip">{x.clock} · {N(x.hero)} {x.name}</span>);
+    // One window (window:N).
+    if (r.ahead) {
+      const lastKey = Object.keys(r).find((k) => /_big_items_in_the_last_\d+s$/.test(k));
+      const sideOf = (k: string) => (k === 'my_team' ? t(T.mine) : t(T.theirs));
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(r.ahead === 'my_team' ? T.winOurs : T.winTheirs)} · {t(T.winPeak)} {r.peak_lead.value} ({r.peak_lead.clock})</p>
+          <p className="ag-rec-line"><span>{t(T.winTook)}</span><span className="ag-chip is-ally">{t(T.mine)} <em>{r.buildings_taken.my_team}</em></span><span className="ag-chip is-enemy">{t(T.theirs)} <em>{r.buildings_taken.enemy}</em></span></p>
+          <p className="ag-rec-line"><span>{t(T.winFights)}</span><span className="ag-chip">{r.fights_lost_fewer_heroes.my_team} · {r.fights_lost_fewer_heroes.enemy}</span></p>
+          {(['my_team', 'enemy'] as const).map((k) => r.big_items_finished[k].length > 0 && <p key={k} className="ag-rec-line"><span>{t(T.winItems)} · {sideOf(k)}</span>{itemChips(r.big_items_finished[k])}</p>)}
+          {lastKey && r[lastKey].length > 0 && <p className="ag-rec-line"><span>{t(T.winLast)} · {sideOf(lastKey.startsWith('enemy') ? 'enemy' : 'my_team')}</span>{itemChips(r[lastKey])}</p>}
+          <p className="ag-rec-note">{t(T.winEnded)} {r.ended.clock}{r.ended.by ? ` · ${t(T.winGameEnd)}` : ` · ${t(T.winLead)} ${money(r.ended.my_team_gold_lead)}`}</p>
+        </div>
+      );
+    }
+    // The whole game's lead and its windows (window).
+    if (!r.my_team_gold_lead_at) return <div className="ag-rec"><p className="ag-rec-note">{t(T.winNone)}</p></div>;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-line"><span>{t(T.winLead)}</span>{Object.entries(r.my_team_gold_lead_at as Record<string, number>).map(([c, v]) => <span key={c} className={`ag-chip ${v > 0 ? 'is-ally' : v < 0 ? 'is-enemy' : ''}`}>{c} <em>{money(v)}</em></span>)}</p>
+        <p className="ag-rec-line"><span className="ag-chip">{t(T.winHigh)} {r.highest_lead.clock} <em>{money(r.highest_lead.value)}</em></span><span className="ag-chip">{t(T.winLow)} {r.deepest_deficit.clock} <em>{money(r.deepest_deficit.value)}</em></span></p>
+      </div>
+    );
+  }
+  if (data.kind === 'decision' && r.kind === 'after_a_won_fight') {
+    const mine = r.won_by === 'my_team';
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.wonBy[r.won_by])} · {r.deaths.my_team} : {r.deaths.enemy}</p>
+        <p className="ag-rec-line"><span>{t(T.stillDead)} {r.losers_still_dead_10s_after}</span>{r.losers_respawn_in.map((x: any) => <span key={x.hero} className={`ag-chip ${mine ? 'is-enemy' : 'is-ally'}`}>{N(x.hero)}{x.seconds != null && <em>{x.seconds}{t(T.sec)}</em>}</span>)}</p>
+        <p className="ag-rec-line"><span className={`ag-chip ${r.winners_did === 'took_a_building' ? (mine ? 'is-good' : 'is-warn') : r.winners_did === 'neither' && mine ? 'is-warn' : ''}`}>{t(T.winnersDid[r.winners_did])}</span>
+          {r.buildings_winners_took.map((b: any, i: number) => <span key={i} className="ag-chip">{b.clock} · {buildingLabel(b.building, lang)}</span>)}
+          {r.roshan_at && <span className="ag-chip">{t(T.roshanBy[r.won_by])} {r.roshan_at}</span>}
+        </p>
+        {r.losers_richest && <p className="ag-rec-line"><span>{t(T.richest[r.won_by])}</span><span className={`ag-chip ${mine ? 'is-enemy' : 'is-ally'}`}>{N(r.losers_richest.hero)}{r.losers_richest.still_dead_10s_after === true ? r.losers_richest.respawn_in != null && <em>{r.losers_richest.respawn_in}{t(T.sec)}</em> : r.losers_richest.still_dead_10s_after === false && <em>{t(T.richestAlive)}</em>}</span></p>}
+        {r.losers_took_back.length > 0 && <p className="ag-rec-line"><span>{t(T.tookBack[r.won_by])}</span>{r.losers_took_back.map((b: any, i: number) => <span key={i} className="ag-chip">{b.clock} · {buildingLabel(b.building, lang)}</span>)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'decision' && r.kind === 'after_a_tower_fell') {
+    const mine = r.taken_by === 'my_team';
+    const chips = (list: any[], cls: string) => list.map((b: any, i: number) => <span key={i} className={`ag-chip ${cls}`}>{b.clock} · {buildingLabel(b.building, lang)}</span>);
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.towerBy[r.taken_by])} {buildingLabel(r.building, lang)}{r.after_won_fight && <> · {t(T.afterFight)}</>}</p>
+        <p className="ag-rec-line">
+          <span className={`ag-chip ${r.takers_did === 'took_another_building' ? (mine ? 'is-good' : 'is-warn') : ''}`}>{t(T.takersDid[r.takers_did])}</span>
+          {chips(r.buildings_takers_took_next, '')}
+          {r.roshan_at && <span className="ag-chip">{t(T.roshanBy[r.taken_by])} {r.roshan_at}</span>}
+        </p>
+        {r.owners_took_back.length > 0 && <p className="ag-rec-line"><span>{t(T.tradedBack[r.taken_by])}</span>{chips(r.owners_took_back, mine ? 'is-warn' : 'is-good')}</p>}
+        {r.hitting.length > 0 && <p className="ag-rec-line"><span>{t(T.hitting)} {r.hitting.length}</span>{r.hitting.map((h: string) => <span key={h} className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(h)}</span>)}</p>}
+        {T.meAtTower[r.me] && <p className="ag-rec-line"><span className="ag-chip is-me">{t(T.meAtTower[r.me])}{r.my_place && <> · {N(r.my_place)}</>}{r.distance_from_its_hitters != null && <em>{r.distance_from_its_hitters} {t(T.away)}</em>}</span></p>}
+      </div>
+    );
+  }
+  if (data.kind === 'decision' && r.kind === 'fight_after_a_big_item') {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.afterItems)} · {r.deaths.my_team} : {r.deaths.enemy}</p>
+        <p className="ag-rec-line">{r.items.map((it: any, i: number) => <span key={i} className={`ag-chip ${it.side === 'my_team' ? 'is-ally' : 'is-enemy'}`}>{N(it.hero)} · {N(it.item)}<em>{it.clock}</em></span>)}</p>
+        <p className="ag-rec-line">
+          <span className={`ag-chip ${r.lost_fewer === 'my_team' ? 'is-good' : r.lost_fewer === 'enemy' ? 'is-warn' : ''}`}>{t(T.lostFewer[r.lost_fewer])}</span>
+          {r.my_team_gold_lead != null && <><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></>}
+        </p>
+      </div>
+    );
+  }
+  // key_moments: the falling stretch with its fights, and where the player was when the chance was lost. The chance
+  // itself is a ruler for ranking, not a number the reader is shown.
+  if (data.kind === 'moments' && r.read === true) {
+    const split = r.falls_by_my_part ?? {};
+    const parts = ['in_it', 'dead', 'elsewhere', 'not_known'].filter((k) => typeof split[k] === 'number' && split[k] > 0);
+    return (
+      <div className="ag-rec">
+        {r.stretch && (
+          <p className="ag-rec-line"><span>{t(T.momentsStretch)} · {r.stretch.from}–{r.stretch.to}</span>
+            {(r.stretch.fights ?? []).map((f: any) => <span key={f.ref} className="ag-chip">{f.clock}{f.me && T.momentsPart[f.me] && <em>{t(T.momentsPart[f.me])}</em>}</span>)}
+          </p>
+        )}
+        <p className="ag-rec-line"><span>{t(T.momentsSplit)}</span>
+          {parts.length ? parts.map((k) => <span key={k} className="ag-chip">{t(T.momentsPart[k])}<em>{Math.round(split[k] * 100)}%</em></span>)
+            // "No fight lost any" only when every fight was read; with unread fights it is not known.
+            : <span className="ag-none">{r.fights_not_read > 0 ? t(T.momentsUnknown) : t(T.momentsNone)}</span>}
+        </p>
+        {r.fights_not_read > 0 && <p className="ag-rec-line"><span className="ag-none">{t(T.momentsNotRead)}</span><span className="ag-chip">{r.fights_not_read}</span></p>}
+      </div>
+    );
+  }
+  // One Tormentor kill (roshan:<hero>:t<n>): when, whose, and who landed it.
+  if (data.kind === 'roshan' && /:t\d+$/.test(String(r.ref ?? ''))) {
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b>{r.taken_by && T.tormentorBy[r.taken_by] && <> · {t(T.tormentorBy[r.taken_by])}</>}</p>
+        {r.killed_by && <p className="ag-rec-line"><span className="ag-chip">{t(T.tormentorKilledBy)} {N(r.killed_by)}</span></p>}
+      </div>
+    );
+  }
+  if (data.kind === 'roshan' && (r.aegis_holder || r.killed_by || r.attempt)) {
+    const mine = r.taken_by === 'my_team';
+    const heroes = (list: string[] | null, cls: string) => (list == null ? <span className="ag-none">–</span> : list.length ? list.map((h) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>) : <span className="ag-none">{t(T.nobody)}</span>);
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.roshanBy[r.taken_by])}{r.place && <> · {N(r.place)}</>}</p>
+        <p className="ag-rec-line">
+          {r.killed_by && <span className="ag-chip">{t(T.roshanKilledBy)} {N(r.killed_by)}</span>}
+          {r.aegis_holder
+            ? <span className="ag-chip">{t(T.aegisHolder)} {N(r.aegis_holder)}{r.aegis_stolen && <> · {t(T.aegisStolen)}</>} · {t(T.aegisEnd[r.aegis] ?? T.aegisEnd.unknown)}{(r.aegis_used_at ?? r.aegis_expired_at) && <em>{r.aegis_used_at ?? r.aegis_expired_at}</em>}</span>
+            : <span className="ag-chip">{t(T.aegisHolder)} · {t(T.roshanNoPickup)}</span>}
+          {r.me && T.roshanMe[r.me] && <span className="ag-chip is-me">{t(T.roshanMe[r.me])}</span>}
+        </p>
+        {r.attempt && (
+          <>
+            <p className="ag-rec-line"><span>{t(T.roshanAttempt)} · {t(T.roshanFrom)} {r.attempt.started} · {r.attempt.seconds}{t(T.sec)}</span>
+              {r.attempt.heroes_hitting.map((x: any) => <span key={x.hero} className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(x.hero)}<em>{x.damage}</em></span>)}
+              {r.attempt.other_side_hitting.map((x: any) => <span key={x.hero} className={`ag-chip ${mine ? 'is-enemy' : 'is-ally'}`}>{N(x.hero)}<em>{t(T.roshanOtherHit)} · {x.damage}</em></span>)}
+            </p>
+            {/* Where the other side stood when the attempt began: a place and a distance, never what they could see. */}
+            <p className="ag-rec-line"><span>{t(T.roshanOthers[r.taken_by])}</span>
+              {r.attempt.other_side_when_it_began.map((x: any) => <span key={x.hero} className={`ag-chip ${mine ? 'is-enemy' : 'is-ally'}`}>{N(x.hero)}<em>{x.dead ? t(T.dead) : x.place == null ? t(T.noPosition) : <>{N(x.place)}{x.distance != null && <> · {x.distance} {t(T.away)}</>}</>}</em></span>)}
+            </p>
+          </>
+        )}
+        {r.where_not_known
+          ? <p className="ag-rec-line"><span className="ag-none">{t(T.roshanWhereNotKnown)}</span></p>
+          : <p className="ag-rec-line"><span>{t(T.atRoshan)}</span>{heroes(r.taking_side_near, mine ? 'is-ally' : 'is-enemy')}{heroes(r.other_side_near, mine ? 'is-enemy' : 'is-ally')}</p>}
+        <p className="ag-rec-line"><span>{t(T.next300)}</span>
+          {[...r.buildings_taking_side_took_in_the_next_300s.map((b: any) => ({ ...b, cls: mine ? 'is-good' : 'is-warn' })), ...r.buildings_other_side_took_in_the_next_300s.map((b: any) => ({ ...b, cls: mine ? 'is-warn' : 'is-good' }))]
+            .sort((a: any, b: any) => a.clock.localeCompare(b.clock, undefined, { numeric: true }))
+            .map((b: any, i: number) => <span key={i} className={`ag-chip ${b.cls}`}>{b.clock} · {buildingLabel(b.building, lang)}</span>)}
+          {r.buildings_taking_side_took_in_the_next_300s.length + r.buildings_other_side_took_in_the_next_300s.length === 0 && <span className="ag-none">{t(T.nobody)}</span>}
+        </p>
+        {r.fights_in_the_next_300s.length > 0 && <p className="ag-rec-line"><span>{t(T.fightsAfter)}</span>{r.fights_in_the_next_300s.map((f: any) => <span key={f.fight} className="ag-chip">{f.clock} · {f.aegis_side_deaths} : {f.other_side_deaths}</span>)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'sieges' && r.building) {
+    const row = (h: any) => <span key={h.hero} className="ag-chip">{N(h.hero)}{doingOf(h) && ` · ${doingOf(h)}`}{h.distance != null && <em>{h.distance} {t(T.away)}</em>}{h.respawn_in != null && <em>{t(T.respawn)} {h.respawn_in}{t(T.sec)}</em>}{h.tp_ready != null && <em>{t(T.tp[String(h.tp_ready)])}</em>}</span>;
+    const list = (heroes: string[], cls: string) => (heroes.length ? heroes.map((h) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>) : <span className="ag-none">{t(T.nobody)}</span>);
+    const mine = r.pushed_by === 'my_team';
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}–{r.until}</b> · {buildingLabel(r.building, lang)} · {t(T.pushedBy[r.pushed_by])}</p>
+        <p className="ag-rec-line">
+          <span className={`ag-chip ${r.took_it ? (mine ? 'is-good' : 'is-warn') : ''}`}>{r.took_it ? `${t(T.tookIt)} ${r.fell_at}` : t(T.stood)}</span>
+          {T.meAt[r.me] && <span className="ag-chip is-me">{t(T.meAt[r.me])}</span>}
+        </p>
+        {/* The rows further down are from the push's start; this one is the player at the second the building fell. */}
+        {r.me_when_it_fell && <p className="ag-rec-line"><span className="ag-chip is-me">{t(T.meWhenFell)} · {r.me_when_it_fell.known === false ? t(T.placeUnknown) : doingOf(r.me_when_it_fell)}{r.me_when_it_fell.distance != null && <em>{r.me_when_it_fell.distance} {t(T.away)}</em>}{r.me_when_it_fell.respawn_in != null && <em>{t(T.respawn)} {r.me_when_it_fell.respawn_in}{t(T.sec)}</em>}</span></p>}
+        <p className="ag-rec-line"><span>{t(T.hitting)} {r.hitting.length}</span>{list(r.hitting, mine ? 'is-ally' : 'is-enemy')}</p>
+        <p className="ag-rec-line"><span>{t(T.ownersNear)} {r.owners_near.length}</span>{list(r.owners_near, mine ? 'is-enemy' : 'is-ally')}</p>
+        {r.owners_not_near.length > 0 && <p className="ag-rec-line"><span>{t(T.ownersAway)}</span>{r.owners_not_near.map(row)}</p>}
+        {r.pushing_side_not_hitting.length > 0 && <p className="ag-rec-line"><span>{t(T.pushOthers)}</span>{r.pushing_side_not_hitting.map(row)}</p>}
+      </div>
+    );
+  }
+  if (data.kind === 'tempo') {
+    const w = r.fights_where; const hit = r.buildings_team_took_where;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">{N(r.hero)} · {r.duration.clock}</p>
+        <div className="ag-lane-scroll">
+          <table className="ag-lane">
+            <thead><tr>{T.tempoCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+            <tbody>
+              {Object.keys(r.buildings_team_took_by_phase as Record<string, number>).map((p) => (
+                <tr key={p}>
+                  <th scope="row">{p}</th>
+                  {['buildings_team_took_by_phase', 'buildings_opponents_took_by_phase', 'team_hero_deaths_by_phase', 'opponents_hero_deaths_by_phase'].map((m) => <td key={m}>{r[m]?.[p] ?? '–'}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="ag-rec-line"><span>{t(T.tempoFirst)}</span>{(['by_team', 'by_opponents'] as const).map((k) => <span key={k} className="ag-chip">{t(T.tempoTeams[k.slice(3)])} <em>{r.first_building_taken[k] ?? '–'}</em></span>)}</p>
+        <p className="ag-rec-line"><span>{t(T.tempoWon)}</span><span className="ag-chip">{w.team_lost_fewer_heroes.length}</span><span className="ag-chip">{t(T.tempoThen)} <em>{w.team_lost_fewer_heroes_and_took_a_building_within_120s.length}</em></span></p>
+        <p className="ag-rec-line"><span>{t(T.tempoLost)}</span><span className="ag-chip">{w.opponents_lost_fewer_heroes.length}</span><span className="ag-chip">{t(T.tempoThen)} <em>{w.opponents_lost_fewer_heroes_and_took_a_building_within_120s.length}</em></span></p>
+        <p className="ag-rec-line"><span>{t(T.tempoThere)}</span><span className="ag-chip">{w.hero_was_there.length} / {r.fights_total}</span></p>
+        <p className="ag-rec-line"><span>{t(T.tempoHit)}</span><span className="ag-chip">{hit.hero_damaged_it.length} / {r.buildings_total.team_took}</span></p>
+      </div>
+    );
+  }
+  if (data.kind === 'phase') {
+    const pc = (v: number | null) => (v == null ? '–' : `${Math.round(v * 100)}%`);
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{r.clock}</b></p>
+        {r.buildings.length > 0 && <p className="ag-rec-line"><span>{t(T.tempoBuildings)}</span>{r.buildings.map((b: any, i: number) => <span key={i} className={`ag-chip ${b.taken_by === 'team' ? 'is-ally' : 'is-enemy'}`}>{b.clock} · {t(T.tempoTeams[b.taken_by === 'team' ? 'opponents' : 'team'])} {buildingLabel(b.building, lang)}</span>)}</p>}
+        {r.fights.length > 0 && <p className="ag-rec-line"><span>{t(T.tempoFights)}</span>{r.fights.map((f: any) => <span key={f.overview_fight} className="ag-chip">{f.clock} · {f.team_deaths} : {f.opponents_deaths}{f.hero_was_there === false ? <em>{t(T.tempoAway)}</em> : null}</span>)}</p>}
+        <p className="ag-rec-sub">{t(T.tempoAlive)} · {r.hero_alive_seconds} {t(T.sec)}</p>
+        <p className="ag-rec-line">{Object.entries(r.hero_share_of_alive_time as Record<string, number | null>).map(([k, v]) => <span key={k} className="ag-chip">{T.tempoShare[k] ? t(T.tempoShare[k]) : pretty(k)} <em>{pc(v)}</em></span>)}</p>
+        {r.hero_most_time_in && r.hero_most_time_in.length > 0 && <p className="ag-rec-line"><span>{t(T.tempoMost)}</span>{r.hero_most_time_in.map((x: any) => <span key={x.place} className="ag-chip">{N(x.place)} <em>{pc(x.share_of_alive_time)}</em></span>)}</p>}
+        <p className="ag-rec-line"><span>{t(T.tempoDamage)}</span><span className="ag-chip">{r.hero_damage_to_buildings}</span><span className="ag-chip">{t(T.tempoOfTeam)} <em>{r.team_heroes_damage_to_buildings}</em></span></p>
+      </div>
+    );
+  }
+  return null;
+}
