@@ -7,7 +7,7 @@ import { PATCH, useLiveNotes } from '../../lib/patch/data.js';
 import { runPatchTool } from '../../lib/patch/tools.js';
 import { advisorContext, advisorSystem } from '../../lib/patch/advisor.js';
 
-const SNAPSHOT = createRequire(import.meta.url)('../../lib/coach/data/patch-notes.json');
+const SNAPSHOT = createRequire(import.meta.url)('../../lib/data/reference/data/patch-notes.json');
 
 // Shaped like www.dota2.com/datafeed (checked against 7.42 / 7.42a on 2026-11-25).
 const T = Date.UTC(2026, 10, 18, 8) / 1000;

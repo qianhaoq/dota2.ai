@@ -6,16 +6,12 @@ import { parseChatBody } from '../../../lib/agent/chat.js';
 import { parseFeedback } from '../../../lib/agent/feedback.js';
 import { planKey } from '../../../lib/agent/plans.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
+import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
-import { buildCoachReport } from '../../../lib/coach/analyze.js';
-import { askMessages, fallbackAnswer, FALLBACK_NOTICE, parseAskBody } from '../../../lib/coach/ask.js';
-import { buildSurface } from '../../../lib/coach/cards.js';
-import { evaluateGoal, habitRef } from '../../../lib/coach/goals.js';
-import { matchupBrief, matchupLines } from '../../../lib/coach/matchupBrief.js';
+import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
 import { runPatchTool } from '../../../lib/patch/tools.js';
 import { createCoachHandlers } from 'dota2ai/handlers';
-import { findSeat } from 'dota2ai/coach';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline } from './traceSource.js';
@@ -33,28 +29,28 @@ export function resolveDataHome(config = {}, env = process.env) {
 
 const PATCH_IDS = { '7.39': 58, '7.40': 59, '7.41': 60, '7.42': 61 };
 
-/** Synthesize minimal OpenDota-shaped match metadata from a `CoachReport` when OpenDota itself is unreachable. */
-export function synthesizeMatchFromCoachReport(report) {
-  if (!report?.match || !Array.isArray(report.players)) return null;
-  const goldAdv = Array.isArray(report.timeline?.radiant_gold_adv)
-    ? report.timeline.radiant_gold_adv
-    : Array.isArray(report.match.gold_adv)
-      ? report.match.gold_adv
+/** Synthesize minimal OpenDota-shaped match metadata from a Scoreboard when OpenDota itself is unreachable. */
+export function synthesizeMatchFromScoreboard(board) {
+  if (!board?.match || !Array.isArray(board.players)) return null;
+  const goldAdv = Array.isArray(board.timeline?.radiant_gold_adv)
+    ? board.timeline.radiant_gold_adv
+    : Array.isArray(board.match.gold_adv)
+      ? board.match.gold_adv
       : null;
   let radiantIdx = 0;
   let direIdx = 0;
   return {
-    match_id: report.match.id,
-    start_time: report.match.start_time ?? null,
-    duration: report.match.duration ?? null,
-    radiant_win: report.match.radiant_win,
-    radiant_score: report.match.score?.[0] ?? 0,
-    dire_score: report.match.score?.[1] ?? 0,
-    ...(PATCH_IDS[report.match.patch] ? { patch: PATCH_IDS[report.match.patch] } : {}),
-    ...(report.match.turbo ? { game_mode: 23 } : {}),
-    ...(report.match.ranked ? { lobby_type: 7 } : {}),
+    match_id: board.match.id,
+    start_time: board.match.start_time ?? null,
+    duration: board.match.duration ?? null,
+    radiant_win: board.match.radiant_win,
+    radiant_score: board.match.score?.[0] ?? 0,
+    dire_score: board.match.score?.[1] ?? 0,
+    ...(PATCH_IDS[board.match.patch] ? { patch: PATCH_IDS[board.match.patch] } : {}),
+    ...(board.match.turbo ? { game_mode: 23 } : {}),
+    ...(board.match.ranked ? { lobby_type: 7 } : {}),
     ...(goldAdv ? { radiant_gold_adv: goldAdv } : {}),
-    players: report.players.map((p) => {
+    players: board.players.map((p) => {
       const isRadiant = Boolean(p.radiant);
       return {
         player_slot: isRadiant ? (radiantIdx += 1) - 1 : 128 + (direIdx += 1) - 1,
@@ -113,7 +109,7 @@ export function createDshService({
   const models = createDshModelRegistry({ ctx, primitives: llmPrimitives });
 
   // Short-TTL in-memory match cache + in-flight dedup + OpenDota outage cooldown so CN/blocked networks
-  // never stall repeatedly for 15s on api.opendota.com when dota2.ai (/api/coach/:id) is reachable.
+  // never stall repeatedly for 15s on api.opendota.com when dota2.ai (/api/agent/:id/scoreboard) is reachable.
   const MATCH_MEMO_TTL_MS = 5 * 60_000;
   const MATCH_MEMO_MAX = 128;
   const matchMemo = new Map();
@@ -125,7 +121,7 @@ export function createDshService({
     while (matchMemo.size > MATCH_MEMO_MAX) matchMemo.delete(matchMemo.keys().next().value);
   };
 
-  /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase coach report). */
+  /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase scoreboard). */
   async function getMatchDetail(matchId) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
@@ -146,7 +142,6 @@ export function createDshService({
           if (res.ok) {
             const raw = await res.json();
             if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
-              // Cache on disk once OpenDota has per-minute gold (`gold_t`), and memoize unparsed games in memory.
               if (Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
               memoPut(id, raw);
               return raw;
@@ -155,13 +150,12 @@ export function createDshService({
             openDotaBackoffUntil = now() + openDotaCooldownMs;
           }
         } catch {
-          // OpenDota timed out or is unreachable (common on CN networks): cool down and fall through to apiBase.
           openDotaBackoffUntil = now() + openDotaCooldownMs;
         }
       }
 
-      const report = await fetchCoachReportRemote(id);
-      const synth = synthesizeMatchFromCoachReport(report);
+      const board = await fetchScoreboardRemote(id);
+      const synth = synthesizeMatchFromScoreboard(board);
       if (synth) memoPut(id, synth);
       return synth;
     })().finally(() => {
@@ -172,17 +166,15 @@ export function createDshService({
     return task;
   }
 
-  async function fetchCoachReportRemote(matchId, query = '', signal) {
+  async function fetchScoreboardRemote(matchId, signal) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
-    const cacheKey = `${id}${query ? `.${query.replace(/[^A-Za-z0-9_-]/g, '_')}` : ''}.coach.json`;
-    if (!query) {
-      const hit = await matchDocs.get(cacheKey);
-      if (hit?.schema && hit.match?.parsed) return hit;
-    }
+    const cacheKey = `${id}.scoreboard.json`;
+    const hit = await matchDocs.get(cacheKey);
+    if (hit?.schema && hit.match?.parsed) return hit;
     const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
-    const res = await fetchImpl(`${apiBase}/api/coach/${encodeURIComponent(id)}${query ? `?${query}` : ''}`, { signal: bounded });
+    const res = await fetchImpl(`${apiBase}/api/agent/${encodeURIComponent(id)}/scoreboard`, { signal: bounded });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw Object.assign(new Error(body.error ?? `HTTP ${res.status}`), {
@@ -191,8 +183,18 @@ export function createDshService({
         retryAfterSec: body.retryAfterSec,
       });
     }
-    if (!query && body?.match?.parsed) await matchDocs.put(cacheKey, body);
+    if (body?.match?.parsed) await matchDocs.put(cacheKey, body);
     return body;
+  }
+
+  async function loadScoreboard(matchId, signal) {
+    const id = normalizeMatchId(matchId);
+    if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
+    const rawCached = await matchDocs.get(`${id}.raw.json`);
+    if (rawCached && Array.isArray(rawCached.players?.[0]?.gold_t)) {
+      return buildScoreboard(rawCached);
+    }
+    return fetchScoreboardRemote(id, signal);
   }
 
   const rawPipeline = createDshTracePipeline({
@@ -245,120 +247,60 @@ export function createDshService({
     return next;
   }
 
-  /** Answer a follow-up question on a CoachReport using DSH's host model (with deterministic fallback). */
-  async function askReportWithHostModel({ report, slot, lang, question, history = [], signal }) {
-    const complete = models.defaultComplete();
-    if (!complete) {
-      return { text: fallbackAnswer({ report, slot, lang, question }), fallback: true, notice: FALLBACK_NOTICE[lang] };
-    }
-    try {
-      const msgs = askMessages({ report, slot, lang, question, history });
-      const system = msgs.find((m) => m.role === 'system')?.content ?? '';
-      const rest = msgs.filter((m) => m.role !== 'system');
-      const reply = await complete({ system, messages: rest, tools: [], signal });
-      const text = String(reply?.text ?? '').trim();
-      if (!text) return { text: fallbackAnswer({ report, slot, lang, question }), fallback: true, notice: FALLBACK_NOTICE[lang] };
-      return { text, fallback: false, ...(reply?.usage ? { usage: reply.usage } : {}) };
-    } catch {
-      return { text: fallbackAnswer({ report, slot, lang, question }), fallback: true, notice: FALLBACK_NOTICE[lang] };
-    }
-  }
-
-  /** Best-effort replay trace availability check for `dota2ai_coach_cases` unparsed-match guidance (local first, then remote apiBase). */
-  async function replayAvailabilityForCases(matchId) {
-    const id = normalizeMatchId(matchId);
-    if (!id) return null;
-    const local = await agent.availability(id);
-    if (local.trace) return { trace: true, can_parse: true };
-    if (config.extractorBin || env.DOTA_EXTRACT_BIN) {
-      return { trace: false, can_parse: Boolean(local.can_parse) };
-    }
-    try {
-      const res = await fetchImpl(`${apiBase}/api/agent/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(3_000) });
-      if (!res.ok) return { trace: null, can_parse: local.can_parse ? true : null };
-      const remote = await res.json().catch(() => null);
-      if (!remote || typeof remote !== 'object') return { trace: null, can_parse: local.can_parse ? true : null };
-      return {
-        trace: typeof remote.trace === 'boolean' ? remote.trace : null,
-        can_parse: typeof remote.can_parse === 'boolean' ? (remote.can_parse || Boolean(remote.trace)) : (local.can_parse ? true : null),
-      };
-    } catch {
-      return { trace: null, can_parse: local.can_parse ? true : null };
-    }
-  }
-
-  // Base coach handlers (recent_matches, coach_report, coach_cases, hero_matchup) with local Host LLM overrides!
+  // Base handlers (`recent_matches`, `match_scoreboard`, `hero_matchup`, `replay_ask`) with local DSH overrides.
   const baseCoach = createCoachHandlers({
     env: { ...env, DOTA2AI_API_BASE: apiBase },
     fetchImpl,
     surface: 'native_dsh',
     toolPrefix: 'dota2ai_',
-    replayAvailability: replayAvailabilityForCases,
   });
   const coach = {
     ...baseCoach,
+    match_scoreboard: async (args, signal) => {
+      const board = await loadScoreboard(args?.match_id, signal);
+      return createCoachHandlers({
+        coach: { scoreboard: async () => board },
+        surface: 'native_dsh',
+        toolPrefix: 'dota2ai_',
+      }).match_scoreboard(args);
+    },
     hero_matchup: async (args) => {
       const brief = matchupBrief(String(args?.hero ?? ''), String(args?.vs ?? ''), { rank: args?.rank ? String(args.rank) : null });
       if (brief.error) throw Object.assign(new Error(brief.error), { code: 'INVALID_INPUT' });
       return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh') } };
     },
-    coach_ask: async (args, signal) => {
+    replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);
       const question = String(args?.question ?? '').trim();
       if (!question || question.length > 500) throw Object.assign(new Error('Invalid question'), { code: 'INVALID_INPUT' });
       const matchId = normalizeMatchId(args?.match_id);
       if (!matchId) throw Object.assign(new Error(`Not a match id: ${String(args?.match_id ?? '').trim() || '(empty)'}`), { code: 'INVALID_INPUT' });
-      // Prefer deep replay-backed chat (`runChat` + 20+ trace tools + `verifyText`) when this match's trace is cached!
+      await models.refresh();
       const avail = await agent.availability(matchId);
-      const resolvedHero = avail.trace ? resolveHero(avail.heroes, args?.hero) : null;
-      if (avail.trace && resolvedHero && models.isConfigured()) {
-        const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: [], signal });
-        if (out.status === 'ok') {
-          return {
-            match_id: Number(matchId),
-            hero: resolvedHero.hero,
-            lang,
-            answer: out.text,
-            source: 'replay',
-            surface: 'native_dsh',
-            unverified: out.unverified,
-            ...(out.usage ? { usage: out.usage } : {}),
-            ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
-          };
-        }
+      if (!avail.trace) {
+        throw Object.assign(
+          new Error('This match has no parsed replay trace yet. Call dota2ai_replay_review first to parse the Valve replay.'),
+          { code: 'NOT_FOUND', reason: 'no_trace' },
+        );
       }
-      const report = await fetchCoachReportRemote(matchId, '', signal);
-      const seat = findSeat(report, args?.hero);
-      const res = await askReportWithHostModel({ report, slot: seat, lang, question, signal });
-      return { match_id: report.match.id, seat, lang, surface: 'native_dsh', answer: res.text, ...(res.usage ? { usage: res.usage } : {}), ...(res.fallback ? { fallback: true } : {}) };
-    },
-    goal_check: async (args) => {
-      const matchId = normalizeMatchId(args?.match_id);
-      if (!matchId) throw Object.assign(new Error(`Not a match id: ${String(args?.match_id ?? '').trim() || '(empty)'}`), { code: 'INVALID_INPUT' });
-      let goal = args?.goal;
-      if (!goal || (typeof goal === 'object' && Object.keys(goal).length === 0)) {
-        const profile = await getProfile();
-        goal = profile.goal?.goal ?? null;
+      const resolvedHero = resolveHero(avail.heroes, args?.hero);
+      if (!resolvedHero) throw Object.assign(new Error(`Hero not in this match: ${args?.hero}`), { code: 'INVALID_INPUT' });
+      if (!models.isConfigured()) {
+        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
       }
-      if (!goal || typeof goal !== 'object') {
-        throw Object.assign(new Error('No goal provided and no active goal saved in DSH'), { code: 'INVALID_INPUT' });
-      }
-      const report = await fetchCoachReportRemote(matchId);
-      const seat = findSeat(report, args?.hero);
-      let replaySummary = null;
-      if (goal.kind === 'replay_habit') {
-        const avail = await agent.availability(matchId);
-        if (avail.trace) {
-          const heroCandidate = report.players?.[seat]?.hero?.id ?? report.players?.[seat]?.hero?.slug ?? args?.hero;
-          const resolvedHero = resolveHero(avail.heroes, heroCandidate);
-          const ref = resolvedHero ? habitRef(goal, resolvedHero.hero) : null;
-          if (ref) {
-            const ev = await agent.evidence(matchId, resolvedHero.hero, 'en', ref);
-            if (ev.status === 'ok') replaySummary = ev.record;
-          }
-        }
-      }
-      return { match_id: report.match.id, seat, ...evaluateGoal(goal, report, seat, replaySummary) };
+      const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: [], signal });
+      if (out.status !== 'ok') throw Object.assign(new Error('Could not answer from the replay right now'), { code: 'UPSTREAM' });
+      return {
+        match_id: Number(matchId),
+        hero: resolvedHero.hero,
+        lang,
+        answer: out.text,
+        source: 'replay',
+        surface: 'native_dsh',
+        unverified: out.unverified,
+        ...(out.usage ? { usage: out.usage } : {}),
+        ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
+      };
     },
   };
 
@@ -391,7 +333,7 @@ export function createDshService({
       return localReview(await replayReview({
         surface: 'native_dsh',
         toolName: 'dota2ai_replay_review',
-        coachToolName: 'dota2ai_coach_report',
+        coachToolName: 'dota2ai_match_scoreboard',
         read: () => ({ ok: true }),
         validMatch: (id) => MATCH_ID.test(String(id)),
         availability: (id) => agent.availability(String(id)),
@@ -400,8 +342,6 @@ export function createDshService({
         prepare: async (id) => {
           const matchId = String(id);
           const out = await agent.prepare(matchId);
-          // Brief grace window when a remote trace is already ready on dota2.ai (~300ms download)
-          // or fails immediately (e.g. replay_gone / rate_limited / no_replay_url), avoiding a bogus 20s poll wait.
           if (out.status === 'running' && prepareGraceMs > 0) {
             const deadline = Date.now() + prepareGraceMs;
             const pending = inFlightParse.get(matchId);
@@ -413,8 +353,6 @@ export function createDshService({
               ]);
               clearTimeout(timer);
             }
-            // Wait (bounded by `deadline`) for `executeParse` to finish updating state and flushing
-            // `<id>.parse.json` after `pipeline.run()` resolves (disk writes can lag on busy runners).
             let after = await agent.availability(matchId);
             while (!after.trace && after.parse?.status === 'running' && Date.now() < deadline) {
               await new Promise((r) => {
@@ -441,7 +379,7 @@ export function createDshService({
    * Handle a non-streaming `/api/*` request from the DSH standalone UI (`runtimeFetch`).
    * Returns `{ status: number, body: unknown, retryAfterSec?: number }`.
    */
-  async function handleRequest( { method = 'GET', url: rawUrl, body: rawBody = null }, signal) {
+  async function handleRequest({ method = 'GET', url: rawUrl, body: rawBody = null }, signal) {
     const u = new URL(rawUrl, 'http://dota2ai.local');
     const path = u.pathname;
     const m = method.toUpperCase();
@@ -454,11 +392,30 @@ export function createDshService({
     try {
       // --- /api/agent/* ---
       let match;
+      if (m === 'GET' && path === '/api/agent/matchup') {
+        const hero = u.searchParams.get('hero') ?? '';
+        const vs = u.searchParams.get('vs') ?? '';
+        const rank = u.searchParams.get('rank');
+        const brief = matchupBrief(hero, vs, { rank });
+        if (brief.error) return { status: 400, body: { code: 'invalid_input', error: brief.error } };
+        return { status: 200, body: { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh') } } };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
+        const accountId = decodeURIComponent(match[1]);
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const b = await res.json().catch(() => ({}));
+        return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
+      }
       if ((match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
         if (!MATCH_ID.test(id)) return { status: 400, body: { code: 'invalid_match_id', error: 'Invalid match ID' } };
         await models.refresh();
         return { status: 200, body: await agent.availability(id) };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/scoreboard$/))) {
+        const id = decodeURIComponent(match[1]);
+        if (!MATCH_ID.test(id)) return { status: 400, body: { code: 'invalid_match_id', error: 'Invalid match ID' } };
+        return { status: 200, body: await loadScoreboard(id, signal) };
       }
       if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/prepare$/))) {
         const id = decodeURIComponent(match[1]);
@@ -550,59 +507,6 @@ export function createDshService({
         return out.status === 'ok' ? { status: 200, body: { status: 'ok' } } : { status: 404, body: { code: out.status } };
       }
 
-      // --- /api/coach/* ---
-      if (m === 'GET' && path === '/api/coach/matchup') {
-        const hero = u.searchParams.get('hero') ?? '';
-        const vs = u.searchParams.get('vs') ?? '';
-        const rank = u.searchParams.get('rank');
-        const brief = matchupBrief(hero, vs, { rank });
-        if (brief.error) return { status: 400, body: { code: 'invalid_input', error: brief.error } };
-        return { status: 200, body: { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh') } } };
-      }
-      if (m === 'GET' && (match = path.match(/^\/api\/coach\/players\/([^/]+)\/recent$/))) {
-        const accountId = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/coach/players/${encodeURIComponent(accountId)}/recent`, { signal });
-        const b = await res.json().catch(() => ({}));
-        return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
-      }
-      if (m === 'GET' && (match = path.match(/^\/api\/coach\/([^/]+)\/cases$/))) {
-        const id = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/coach/${encodeURIComponent(id)}/cases${u.search}`, { signal });
-        const b = await res.json().catch(() => ({}));
-        return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
-      }
-      if (m === 'GET' && (match = path.match(/^\/api\/coach\/([^/]+)\/cards$/))) {
-        const id = decodeURIComponent(match[1]);
-        const seat = Number(u.searchParams.get('seat'));
-        if (!Number.isInteger(seat) || seat < 0 || seat > 9) return { status: 400, body: { code: 'invalid_seat', error: 'seat must be 0-9' } };
-        const report = await fetchCoachReportRemote(id, '', signal);
-        return { status: 200, body: buildSurface(report, seat) };
-      }
-      if (m === 'GET' && (match = path.match(/^\/api\/coach\/([^/]+)$/))) {
-        const id = decodeURIComponent(match[1]);
-        const rawCached = await matchDocs.get(`${id}.raw.json`);
-        if (rawCached && Array.isArray(rawCached.players?.[0]?.gold_t)) {
-          const overrides = {};
-          if (u.searchParams.has('slot') && u.searchParams.has('pos')) {
-            overrides[Number(u.searchParams.get('slot'))] = Number(u.searchParams.get('pos'));
-          }
-          return { status: 200, body: buildCoachReport(rawCached, { roleOverrides: overrides }) };
-        }
-        const report = await fetchCoachReportRemote(id, u.searchParams.toString(), signal);
-        return { status: 200, body: report };
-      }
-      if (m === 'POST' && (match = path.match(/^\/api\/review\/([^/]+)\/parse-request$/))) {
-        const id = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/review/${encodeURIComponent(id)}/parse-request`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody ?? {}),
-          signal,
-        });
-        const b = await res.json().catch(() => ({}));
-        return { status: res.status, body: b };
-      }
-
       // --- /api/patch/* ---
       if (m === 'GET' && path === '/api/patch') {
         await models.refresh();
@@ -628,7 +532,7 @@ export function createDshService({
   }
 
   /**
-   * Handle a streaming SSE `/api/*` request (`/api/agent/:id/chat`, `/api/coach/:id/ask`, `/api/patch/chat`).
+   * Handle a streaming SSE `/api/*` request (`/api/agent/:id/chat`, `/api/patch/chat`).
    * Yields JSON frame objects (`{ step }`, `{ text, unverified? }`, `{ error }`, `{ done: true }`).
    */
   async function* handleStream({ url: rawUrl, body: rawBody = null }, signal) {
@@ -637,7 +541,6 @@ export function createDshService({
     let parsed = {};
     try { parsed = typeof rawBody === 'string' ? JSON.parse(rawBody) : (rawBody ?? {}); } catch { parsed = {}; }
 
-    // Async queue so synchronous `onEvent({ type: 'tool_start' })` callbacks stream live as yields!
     async function* runWithSteps(runner) {
       const queue = [];
       let wake = null;
@@ -716,34 +619,6 @@ export function createDshService({
       return;
     }
 
-    if ((match = path.match(/^\/api\/coach\/([^/]+)\/ask$/))) {
-      const id = decodeURIComponent(match[1]);
-      const body = parseAskBody(parsed);
-      if (!MATCH_ID.test(id) || body.error) {
-        yield { notice: body.error || 'invalid_input', done: true };
-        return;
-      }
-      await models.refresh();
-      try {
-        const qs = body.pos != null ? `slot=${body.slot}&pos=${body.pos}` : '';
-        const report = await fetchCoachReportRemote(id, qs, signal);
-        const ans = await askReportWithHostModel({
-          report,
-          slot: body.slot,
-          lang: body.lang,
-          question: body.question,
-          history: body.history,
-          signal,
-        });
-        yield { text: ans.text, ...(ans.fallback ? { fallback: true } : {}) };
-        if (ans.notice) yield { notice: ans.notice };
-      } catch {
-        if (!signal?.aborted) yield { notice: FALLBACK_NOTICE[body.lang] ?? FALLBACK_NOTICE.en };
-      }
-      yield { done: true };
-      return;
-    }
-
     if (path === '/api/patch/chat') {
       const body = parseAdvisorBody(parsed);
       if (body.error) {
@@ -804,6 +679,6 @@ export function createDshService({
         yield cleanJson(frame);
       }
     },
-    shutdown: () => agent.shutdown(),
+    shutdown: () => agent.shutdown?.(),
   };
 }

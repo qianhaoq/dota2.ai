@@ -12,8 +12,8 @@ export const MCP_URL = 'https://dota2.ai/mcp';
 
 /** The tools `tools/list` returns on the hosted /mcp, in that order. */
 export const MCP_TOOLS = [
-  'replay_review', 'recent_matches', 'coach_report',
-  'coach_cases', 'coach_ask', 'goal_check', 'hero_matchup',
+  'replay_review', 'recent_matches', 'match_scoreboard',
+  'replay_ask', 'hero_matchup',
 ] as const;
 
 export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';
@@ -128,9 +128,9 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       lines: [AGENT_CLIENTS[0].line],
       clients: AGENT_CLIENTS,
       note: {
-        en: `Hosted, no install, no key. replay_review is the full review, written on dota2.ai's model within a daily limit; the other tools answer at once from match data.`,
-        zh: `线上直连，不用安装，不要 Key。replay_review 是完整的录像复盘，用 dota2.ai 自带的模型写、每天有名额上限；其余工具按比赛数据即时回答。`,
-        ru: `Работает онлайн, без установки и ключа. replay_review — полный разбор по реплею на модели dota2.ai, с дневным лимитом; остальные инструменты отвечают сразу по данным матча.`,
+        en: `Hosted, no install, no key. replay_review and replay_ask run on the match's parsed Valve replay within a daily limit; match_scoreboard, recent_matches and hero_matchup answer at once.`,
+        zh: `线上直连，不用安装，不要 Key。replay_review 与 replay_ask 基于录像跑完整复盘与追问（每天有名额上限）；match_scoreboard、recent_matches 和 hero_matchup 即时返回。`,
+        ru: `Работает онлайн, без установки и ключа. replay_review и replay_ask работают по реплею с дневным лимитом; match_scoreboard, recent_matches и hero_matchup отвечают сразу.`,
       },
     },
     {
@@ -138,7 +138,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       label: { en: 'CLI', zh: 'CLI', ru: 'CLI' },
       lines: [
         'git clone https://github.com/qianhaoq/dota2.ai && cd dota2.ai && npm ci',
-        `${CLI} coach ${matchId} --hero ${hero} --section why`,
+        `${CLI} scoreboard ${matchId} --hero ${hero}`,
         `${CLI} matchup tidehunter ursa --rank legend`,
       ],
       note: {
@@ -151,7 +151,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       mode: 'http',
       label: { en: 'HTTP', zh: 'HTTP', ru: 'HTTP' },
       lines: [
-        `curl https://dota2.ai/api/coach/${matchId}`,
+        `curl https://dota2.ai/api/agent/${matchId}/scoreboard`,
         `curl 'https://dota2.ai/api/agent/${matchId}'`,
       ],
       note: { en: 'JSON, no key. Rate-limited per caller.', zh: '返回 JSON，无需密钥；按调用方限流。', ru: 'JSON без API-ключа. Действуют лимиты запросов.' },
@@ -163,10 +163,10 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
 /** A prompt the user can paste into any agent. */
 export function agentPrompt(lang: 'en' | 'zh' | 'ru'): string {
   if (lang === 'zh') {
-    return `帮我复盘一场 Dota 2 比赛：比赛 ID <比赛ID>，我玩的是 <英雄>。能用 MCP 就连 ${MCP_URL}（replay_review 看录像出完整复盘，返回 parsing/reviewing 时隔一会再调；即时版用 coach_report）；否则按 https://dota2.ai/llms.txt 调用接口。只引用接口返回的数据，样本不足就直说。`;
+    return `帮我复盘一场 Dota 2 比赛：比赛 ID <比赛ID>，我玩的是 <英雄>。能用 MCP 就连 ${MCP_URL}（replay_review 看录像出完整复盘，返回 parsing/reviewing 时隔一会再调；记分板用 match_scoreboard）；否则按 https://dota2.ai/llms.txt 调用接口。只引用接口返回的数据，样本不足就直说。`;
   }
   if (lang === 'ru') {
-    return `Разбери мой матч в Dota 2: ID матча <ID>, я играл на <герое>. Если доступен MCP, подключись к ${MCP_URL} (replay_review для полного разбора по реплею — вызывай повторно при parsing/reviewing; coach_report для мгновенного отчёта); иначе используй API из https://dota2.ai/llms.txt. Опирайся только на данные API и прямо указывай, если выборка мала.`;
+    return `Разбери мой матч в Dota 2: ID матча <ID>, я играл на <герое>. Если доступен MCP, подключись к ${MCP_URL} (replay_review для полного разбора по реплею — вызывай повторно при parsing/reviewing; таблица матча — match_scoreboard); иначе используй API из https://dota2.ai/llms.txt. Опирайся только на данные API и прямо указывай, если выборка мала.`;
   }
-  return `Review my Dota 2 match: match ID <match id>, I played <hero>. If you can use MCP, connect to ${MCP_URL} (replay_review for the full review from the replay — call it again while it says parsing or reviewing; coach_report for the instant one); otherwise call the API described at https://dota2.ai/llms.txt. Quote only what it returns, and say when a sample is too small.`;
+  return `Review my Dota 2 match: match ID <match id>, I played <hero>. If you can use MCP, connect to ${MCP_URL} (replay_review for the full review from the replay — call it again while it says parsing or reviewing; match_scoreboard for the scoreboard); otherwise call the API described at https://dota2.ai/llms.txt. Quote only what it returns, and say when a sample is too small.`;
 }

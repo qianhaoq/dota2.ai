@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/bracket-items.json: mid-game item purchase rates,
+ * Regenerates lib/data/reference/data/bracket-items.json: mid-game item purchase rates,
  * win rates and median completion minutes in public matches, per rank bracket
  * and position (Pos 1–5 plus pooled core Pos 1–3 and support Pos 4–5), from
  * STRATZ (https://stratz.com — data credit required on every surface that
@@ -35,8 +35,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/coach/knowledge.js';
-import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES } from '../lib/coach/bracketItems.js';
+import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
+import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES } from '../lib/data/reference/bracketItems.js';
 import { isBigItemIn, patchData } from '../lib/agent/patchData.js';
 
 export const BRACKETS = Object.freeze({
@@ -650,9 +650,9 @@ async function main() {
   const WEEKS = Number(arg('weeks', 2));
   const INITIAL_BATCH = Number(arg('batch', 2));
   const CACHE = arg('cache', join(tmpdir(), 'dota2ai-stratz-bracket-items-v3'));
-  const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url), 'utf8'));
+  const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url), 'utf8'));
   const ITEMS = JSON.parse(readFileSync(new URL('../lib/data/constants/items.json', import.meta.url), 'utf8'));
-  const OUT = new URL('../lib/coach/data/bracket-items.json', import.meta.url);
+  const OUT = new URL('../lib/data/reference/data/bracket-items.json', import.meta.url);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const currentPd = patchData(null);

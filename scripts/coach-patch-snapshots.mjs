@@ -51,7 +51,7 @@ if (!BUILDER || !existsSync(join(BUILDER, 'tasks/updateconstants.ts'))) { consol
 const FIRST = arg('from', '7.40');
 const OUT = new URL('../lib/data/constants/patches/', import.meta.url);
 const INDEX = new URL('index.json', OUT);
-const CURRENT_MAJOR = JSON.parse(readFileSync(new URL('../lib/coach/data/abilities.json', import.meta.url))).patch;
+const CURRENT_MAJOR = JSON.parse(readFileSync(new URL('../lib/data/reference/data/abilities.json', import.meta.url))).patch;
 /** OpenDota's patch numbers, which name majors only. */
 const MAJOR_IDS = { '7.39': 58, '7.40': 59, '7.41': 60, '7.42': 61, '7.43': 62 };
 const POLL_MINUTES = 20;
@@ -154,7 +154,7 @@ function pruneItems(all) {
 // The abilities the site's hero table lists outside the numbered slots (Ringmaster's wheel: Funhouse Mirror,
 // Strongman Tonic …, plus any Scepter/Shard granted abilities absent from numbered slots) are added wherever
 // the release's data has them.
-const SITE_ABILITIES = JSON.parse(readFileSync(new URL('../lib/coach/data/abilities.json', import.meta.url))).heroes;
+const SITE_ABILITIES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/abilities.json', import.meta.url))).heroes;
 const { STATIC_HEROES } = await import('../packages/review-engine/src/staticHeroes.js');
 const SITE_BY_NPC = Object.fromEntries(Object.values(STATIC_HEROES).map((h) => [h.internalName, (SITE_ABILITIES[String(h.id)] ?? []).map((a) => a.id)]));
 const DMG = { Physical: 'P', Magical: 'M', Pure: 'U' };

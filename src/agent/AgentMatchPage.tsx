@@ -1,16 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Shell } from '../coach/CoachApp';
-import { fetchCoachReport } from '../coach/api';
+import { fetchScoreboard } from '../coach/api';
 import { markReviewed } from '../coach/accountInput';
-import { checkGoal, checkRules, habitCurve, needsReplay, replayRefs, useActiveGoal, type GoalCheck, type GoalRule, type ReplayRecords } from '../coach/goalStore';
 import type { CoachReport } from '../coach/types';
 import { SafeImg, useLang } from '../coach/ui';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
 import { parseMatchInput } from '../v2/parseMatchInput';
-import { AgentApiError, fetchAvailability, fetchEvidence, fetchReview, prepareMatch, startReview, type AgentHero, type Availability, type ParseState, type ReviewState } from './api';
+import { AgentApiError, fetchAvailability, fetchReview, prepareMatch, startReview, type AgentHero, type Availability, type ParseState, type ReviewState } from './api';
 import { ChatRail, stepLabel, type ChatHandle } from './ChatRail';
 import { MatchBoard } from './MatchBoard';
 import { planKey } from '../../lib/agent/plans.js';
@@ -277,7 +276,7 @@ export const AgentMatchPage: React.FC = () => {
     const ac = new AbortController();
     setAvail(null); setReport(null);
     void loadAvail(ac.signal);
-    fetchCoachReport(matchId, { signal: ac.signal }).then(setReport).catch((e) => { if (e.name !== 'AbortError') setReport('failed'); });
+    fetchScoreboard(matchId, { signal: ac.signal }).then(setReport).catch((e) => { if (e.name !== 'AbortError') setReport('failed'); });
     return () => ac.abort();
   }, [matchId, valid, loadAvail]);
 
@@ -302,7 +301,7 @@ export const AgentMatchPage: React.FC = () => {
     const key = search.get('hero');
     if (key) return roster.find((h) => h.hero === key) ?? null;
     const slot = search.has('p') ? Number(search.get('p')) : null;
-    const id = slot != null && board ? board.players[slot]?.hero.id : null;
+    const id = slot != null && board ? board.players?.[slot]?.hero.id : null;
     return id != null ? roster.find((h) => h.hero_id === id) ?? null : null;
   }, [roster, search, board]);
   const heroKey = hero?.hero ?? null;
@@ -533,23 +532,6 @@ export const AgentMatchPage: React.FC = () => {
   const [preparingFor, setPreparingFor] = useState<string | null>(null);
   /** The selections waiting on the parse request that is out now. */
   const joined = useRef<Set<string>>(new Set());
-  /**
-   * Check the goal set from an earlier game, without a review: fetch and parse the replay — no model call — and
-   * the check in the header reads its counts as soon as the trace is there. The review is not started: the
-   * reader's go is not given.
-   */
-  const [checkingOnly, setCheckingOnly] = useState<string | null>(null);
-  async function checkOnly() {
-    if (wait || hasTrace) return;
-    // Its own event: a goal check is not a request for a review, and the funnel must not count it as one.
-    trackEvent('goal_check_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}) });
-    setNotice(null); setCheckingOnly(selection);
-    await sendPrepare();
-  }
-  const checkOnlyRef = useRef(checkOnly);
-  checkOnlyRef.current = checkOnly;
-  const checkingOnlyRef = useRef(checkingOnly);
-  checkingOnlyRef.current = checkingOnly;
   async function go() {
     if (wait) return;
     const isStaleRefresh = stateRef.current?.status === 'ready' && stateRef.current.stale_version === true;
@@ -592,8 +574,6 @@ export const AgentMatchPage: React.FC = () => {
     const was = waited.current;
     waited.current = { sel: selection, wait };
     if (was.sel === selection && was.wait && !wait && intent) void goRef.current();
-    // A goal-only check that was refused with a wait goes again the same way: a goal check, not a review.
-    else if (was.sel === selection && was.wait && !wait && checkingOnlyRef.current === selection) void checkOnlyRef.current();
   }, [wait, intent, selection]);
   const waitNotice = wait ? t(wait.kind === 'rate' ? T.rateWait : T.busyWait).replace('{t}', clockOf(Math.max(0, Math.ceil((wait.until - Date.now()) / 1000)))) : null;
 
@@ -690,34 +670,6 @@ export const AgentMatchPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  // The player's seat on the scoreboard: used when checking a legacy saved goal against a later game.
-  const seat = board && hero ? board.players.find((p) => p.hero.id === hero.hero_id) ?? null : null;
-  // A goal set from an earlier game is checked against this one (same judge as the games page).
-  const activeGoalNow = useActiveGoal();
-  const [goalCheck, setGoalCheck] = useState<GoalCheck | null>(null);
-  const [ruleChecks, setRuleChecks] = useState<{ rule: GoalRule; check: GoalCheck }[]>([]);
-  // What a rule is counted on comes from this game's replay: the tool summaries its checks name, once the replay is parsed.
-  // `for` ties the counts to the selection they were read for, so another hero's never judge this one.
-  const wantsReplay = Boolean(activeGoalNow && needsReplay(activeGoalNow) && hasTrace && heroKey);
-  const [replayCounts, setReplayCounts] = useState<{ for: string; records: Record<string, unknown> } | null>(null);
-  const refs = useMemo(() => (wantsReplay && activeGoalNow && heroKey ? replayRefs(activeGoalNow, heroKey) : []), [wantsReplay, activeGoalNow, heroKey]);
-  useEffect(() => {
-    if (!wantsReplay || !heroKey) return undefined;
-    let alive = true;
-    // A summary that cannot be read stays out: its check is then "unknown", never a pass.
-    Promise.all(refs.map((ref) => fetchEvidence(matchId, heroKey, lang, ref).then((r) => [ref, r.record] as const).catch(() => null)))
-      .then((got) => { if (alive) setReplayCounts({ for: `${matchId}|${heroKey}`, records: Object.fromEntries(got.filter((x): x is readonly [string, unknown] => x !== null)) }); });
-    return () => { alive = false; };
-  }, [wantsReplay, refs, matchId, heroKey, lang]);
-  const replay = useMemo<ReplayRecords>(() => (heroKey && replayCounts && replayCounts.for === `${matchId}|${heroKey}` ? { hero: heroKey, records: replayCounts.records } : null), [replayCounts, matchId, heroKey]);
-  useEffect(() => {
-    setGoalCheck(activeGoalNow && board && seat ? checkGoal(activeGoalNow, board, seat.slot, replay) : null);
-    setRuleChecks(activeGoalNow && board && seat ? checkRules(activeGoalNow, board, seat.slot, replay) : []);
-  }, [activeGoalNow, board, seat, replay]);
-
-  // A goal from an earlier game that this game counts for, and that waits on this game's replay: it can be
-  // checked by itself, before (or instead of) a review.
-  const goalWaitsOnReplay = Boolean(activeGoalNow && needsReplay(activeGoalNow) && !hasTrace && (goalCheck?.result === 'unknown' || ruleChecks.some((r) => r.check.result === 'unknown')));
   const ask = (label: string, refs: string[]) => {
     setChatOpen(true);
     // Focus immediately if already mounted/visible, or on next frame when expanding from wide mode.
@@ -766,51 +718,6 @@ export const AgentMatchPage: React.FC = () => {
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 
-  // A habit's count game by game, from the game the goal came from to this one: whether it is going down.
-  // Read after this game's check is stored (goalCheck / ruleChecks), so this game is in it.
-  const curveLine = (goalId: string) => {
-    const curve = activeGoalNow && (goalCheck || ruleChecks.length) ? habitCurve(activeGoalNow, goalId) : null;
-    if (!curve) return null;
-    return (
-      <span className="ag-curve" aria-label={`${t(T.curve)}: ${curve.map((p) => p.count).join(' → ')}`}>
-        <span>{t(T.curve)}</span>
-        {curve.map((p, i) => (
-          <React.Fragment key={p.matchId}>
-            {i > 0 && <span aria-hidden="true"> → </span>}
-            <b className={p.matchId === Number(matchId) ? 'is-here' : ''} title={p.from ? t(T.curveFrom) : `#${p.matchId}`}>{p.count}</b>
-          </React.Fragment>
-        ))}
-      </span>
-    );
-  };
-  const headerExtra = (
-    <>
-      {goalCheck && activeGoalNow && (
-        <p className="ag-goalcheck">
-          <span>{t(T.goalCheck)}</span>
-          {/* The check's own label: it reads the same on any hero. The goal came from another game, so say which. */}
-          <b>{t(activeGoalNow.goal.label)}</b>
-          <Link to={`/r/${activeGoalNow.fromMatch}?lang=${lang}`} className="ag-link">{t(T.goalFrom).replace('{id}', String(activeGoalNow.fromMatch))}</Link>
-          <span className={`cx-goal-result is-${goalCheck.result}`}>{t(T.goalResult[goalCheck.result])}</span>
-          <em>{t(goalCheck.evidence)}</em>
-          {curveLine(activeGoalNow.id)}
-        </p>
-      )}
-      {ruleChecks.length > 0 && (
-        <ul className="ag-rulechecks" aria-label={t(T.ruleChecks)}>
-          {ruleChecks.map(({ rule, check }) => (
-            <li key={rule.finding} className="ag-goalcheck">
-              <span>{t(T.ruleChecks)}</span>
-              <b>{rule.when}{lang === 'zh' ? '：' : ': '}{rule.do}</b>
-              <span className={`cx-goal-result is-${check.result}`}>{t(T.goalResult[check.result])}</span>
-              <em>{t(check.evidence)}</em>
-              {curveLine(`${activeGoalNow!.id}#${rule.finding}`)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
   const header = (
     <MatchHeroBanner
       matchId={matchId}
@@ -819,17 +726,13 @@ export const AgentMatchPage: React.FC = () => {
       roster={roster}
       board={board}
       onPickHero={pickHero}
-      extra={headerExtra}
     />
   );
   const scoreboard = board && <MatchBoard report={board} hero={heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
-  // A parse the reader asked for to check the goal only: trying it again is the same request, not a review.
-  // Only while the parse is what failed: once the replay is parsed there is no goal-only request left to repeat.
-  const goalOnly = checkingOnly === selection && !intent && !hasTrace;
   // A reader who never asked for a review, on a page whose review status could not be read (a failed request, not a
   // failed review — that one carries a reason): trying again reads the status again; it does not ask for a review.
   const statusOnly = !intent && hasTrace && state?.status === 'failed' && !('reason' in state && state.reason);
-  const again = () => { if (goalOnly) void checkOnly(); else if (statusOnly) void loadReview(); else void go(); };
+  const again = () => { if (statusOnly) void loadReview(); else void go(); };
   const ownModel = ownModelFor?.sel === selection ? ownModelFor.kind : null;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
   const dead = (title: Bi, body: Bi, retry = false, own = false) => (
@@ -860,7 +763,7 @@ export const AgentMatchPage: React.FC = () => {
                 </p>
                 <div className="ag-pick-row">
                   {roster.filter((h) => h.team === team).map((h) => {
-                    const pl = board?.players.find((p) => p.hero.id === h.hero_id);
+                    const pl = board?.players?.find((p) => p.hero.id === h.hero_id);
                     const kda = Array.isArray(pl?.kda) ? `${pl.kda[0]} / ${pl.kda[1]} / ${pl.kda[2]}` : null;
                     const nw = typeof pl?.net_worth === 'number' && Number.isFinite(pl.net_worth)
                       ? (pl.net_worth >= 1000 ? `${(pl.net_worth / 1000).toFixed(1)}k` : String(Math.round(pl.net_worth)))
@@ -907,7 +810,7 @@ export const AgentMatchPage: React.FC = () => {
       ? t(T.cacheRegen).replace('{latest}', String(latestVersion))
       : t(T.cacheRegenPlain);
     const refreshFailedMsg = state.refresh_failed ? t(T.cacheRegenFailed) : null;
-    const heroPortraitUrl = board?.players.find((p) => p.hero.id === hero.hero_id)?.hero.img ?? null;
+    const heroPortraitUrl = board?.players?.find((p) => p.hero.id === hero.hero_id)?.hero.img ?? null;
     const hasSummary = (state.review.highlights?.length ?? 0) > 0 || (state.review.findings?.length ?? 0) > 0;
     const hasChapters = (state.review.chapters?.length ?? 0) > 0;
     const navItems = [
@@ -1039,8 +942,6 @@ export const AgentMatchPage: React.FC = () => {
 
   // Something is running, or the reader said go and the next request is about to leave.
   const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!hasTrace || state === null || state.status === 'none'));
-  // Parsing for the goal only: say that, not "working on your review".
-  const checkingGoal = checkingOnly === selection && !intent && state?.status !== 'running';
   if (working) {
     const live = journeyStep(avail, state);
     const steps = [T.s1, T.s2, T.s3, T.s4];
@@ -1048,7 +949,7 @@ export const AgentMatchPage: React.FC = () => {
       <Shell>
         {header}
         <div className="ag-state" role="status">
-          <h1>{t(checkingGoal ? T.checkingGoal : T.working)}</h1>
+          <h1>{t(T.working)}</h1>
           <p>{t(T.leave)}</p>
           {workTime && <p className="ag-worktime">{workTime}</p>}
           {callback.button}
@@ -1095,12 +996,6 @@ export const AgentMatchPage: React.FC = () => {
               </fieldset>
             )}
             <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(T.go)}</button>
-            {goalWaitsOnReplay && (
-              <p className="ag-checkonly">
-                <button type="button" className="ag-btn" onClick={checkOnly} disabled={Boolean(wait)}>{t(T.checkOnly)}</button>
-                <span>{t(T.checkOnlyWhy)}</span>
-              </p>
-            )}
             {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
             {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
             {ownModelNote}

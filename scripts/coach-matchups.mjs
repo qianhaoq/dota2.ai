@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/matchups.json: hero-vs-hero numbers from
+ * Regenerates lib/data/reference/data/matchups.json: hero-vs-hero numbers from
  * professional matches since the previous patch began (OpenDota SQL
  * explorer), so the coach can say whether a lane or a matchup was hard
  * *before* the game, not only that it was lost.
@@ -22,8 +22,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/matchups.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/matchups.json', import.meta.url);
 const get = async (url) => {
   for (let attempt = 0; attempt < 6; attempt++) {
     const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });

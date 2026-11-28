@@ -275,7 +275,7 @@ try {
   await fiber.inertia;
   await new Promise((r) => setTimeout(r, 50));
 
-  const names = ['replay_review', 'recent_matches', 'coach_report', 'coach_cases', 'coach_ask', 'goal_check', 'hero_matchup'].map((n) => `dota2ai_${n}`);
+  const names = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup'].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
   const call = async (name, a) => {
     const def = ctx.tools.get(name);
@@ -313,11 +313,11 @@ try {
   assert.equal(streamFrames.at(-1)?.done, true, 'patch advisor stream completes cleanly');
   assert.ok(streamFrames.some((f) => typeof f.text === 'string' && f.text.includes('Beastmaster')), 'patch advisor streamed answer from host llm');
 
-  const bad = await call('dota2ai_coach_report', {});
+  const bad = await call('dota2ai_match_scoreboard', {});
   assert.equal(bad.isError, true, 'missing match_id is refused');
 
   if (live) {
-    const roster = await call('dota2ai_coach_report', { match_id: 9100904020 });
+    const roster = await call('dota2ai_match_scoreboard', { match_id: 9100904020 });
     assert.equal(roster.isError, false, JSON.stringify(roster));
     assert.equal(roster.value.roster.length, 10);
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/item-vs.json: the finished items pro players on
+ * Regenerates lib/data/reference/data/item-vs.json: the finished items pro players on
  * hero h buy *more than usual* when hero v is on the enemy team — the
  * counter items pros actually reach for, measured, not curated.
  *
@@ -22,10 +22,10 @@
  * after a patch:  node scripts/coach-item-vs.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/coach/knowledge.js';
+import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
 
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/item-vs.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/item-vs.json', import.meta.url);
 const get = async (url) => {
   for (let attempt = 0; attempt < 6; attempt++) {
     const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });

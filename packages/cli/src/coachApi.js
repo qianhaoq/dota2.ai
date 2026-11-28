@@ -1,14 +1,12 @@
 /**
- * The dota2.ai coach API for terminals and agents (CLI, MCP stdio):
- *   GET  /api/coach/:id                      the full coach report
- *   GET  /api/coach/:id/cases?slot=          pro games on the same problem
- *   GET  /api/coach/players/:account/recent  a player's recent public games
- *   GET  /api/coach/matchup?hero=&vs=[&rank=]  hero vs hero: pro games + public games by rank (no match needed)
- *   POST /api/coach/:id/ask                  a follow-up question (SSE)
+ * The dota2.ai HTTP API client for terminals and agents (CLI, MCP stdio):
+ *   GET  /api/agent/:id/scoreboard             factual 10-player scoreboard
+ *   GET  /api/agent/players/:account/recent    a player's recent public games
+ *   GET  /api/agent/matchup?hero=&vs=[&rank=]  hero vs hero: pro games + public games by rank
+ *   POST /api/agent/:id/chat                   replay-backed follow-up question (SSE)
  * Origin: DOTA2AI_API_BASE, default https://dota2.ai. No keys needed.
  *
- * Errors carry `code`: INVALID_INPUT (exit 2), NOT_FOUND (exit 3: match or
- * account missing, or no data yet), UPSTREAM (exit 4).
+ * Errors carry `code`: INVALID_INPUT (exit 2), NOT_FOUND (exit 3), UPSTREAM (exit 4).
  */
 
 import { heroByInput, normalizeMatchId } from '@dota2ai/review-engine';
@@ -63,16 +61,16 @@ export function parseMatchId(raw) {
 }
 
 /**
- * Seat index (0-9) of a hero in a report: slug, replay key, English or Chinese name
- * (both static-heroes and Valve schinese), curated CN/EN nickname (e.g. 小鹿, 骷髅王, 蓝猫, PA, QOP), or hero id.
+ * Seat index (0-9) of a hero in a scoreboard: slug, replay key, English or Chinese name,
+ * curated CN/EN nickname (e.g. 小鹿, 骷髅王, 蓝猫, PA, QOP), or hero id.
  */
-export function findSeat(report, hero) {
+export function findSeat(scoreboard, hero) {
   if (hero == null || hero === '') return null;
   const raw = String(hero).trim();
   if (!raw) return null;
   const resolved = heroByInput(hero);
   const q = raw.toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s_'’-]+/g, '');
-  const p = report.players.find((x) => (resolved != null && x.hero.id === resolved.id)
+  const p = scoreboard.players.find((x) => (resolved != null && x.hero.id === resolved.id)
     || String(x.hero.id) === q
     || x.hero.slug.replace(/_/g, '') === q
     || x.hero.en.toLowerCase().replace(/[\s_'’-]+/g, '') === q
@@ -81,11 +79,15 @@ export function findSeat(report, hero) {
   return p.slot;
 }
 
-/**
- * @param {{ env?: Record<string, string|undefined>, fetchImpl?: typeof fetch, timeoutMs?: number }} [options]
- */
-// A follow-up can take the server's whole provider chain (40 s per model,
-// a second model, then the report fallback): give it room to finish.
+/** Resolve any hero input to the canonical replay hero key when known, else normalized string. */
+export function normalizeHeroKey(hero) {
+  const raw = String(hero ?? '').trim();
+  if (!raw) throw apiError('INVALID_INPUT', 'hero is required');
+  const resolved = heroByInput(raw);
+  if (resolved?.key) return resolved.key;
+  return raw.toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
+}
+
 export const ASK_TIMEOUT_MS = 180_000;
 
 export function createCoachApi({ env = process.env, fetchImpl = (...a) => globalThis.fetch(...a), timeoutMs = 30000, askTimeoutMs = ASK_TIMEOUT_MS } = {}) {
@@ -108,6 +110,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       const msg = body?.error ?? `HTTP ${res.status}`;
       if (res.status === 400) throw apiError('INVALID_INPUT', msg);
       if (res.status === 404 || res.status === 422) throw apiError('NOT_FOUND', msg, { reason: body?.code ?? null });
+      if (res.status === 429) throw apiError('RATE_LIMITED', msg, { status: res.status, retryAfterSec: Number(res.headers?.get?.('retry-after')) || undefined });
       throw apiError('UPSTREAM', msg, { status: res.status, retryAfterSec: Number(res.headers?.get?.('retry-after')) || undefined });
     }
     if (!body || typeof body !== 'object') throw apiError('UPSTREAM', 'dota2.ai returned no JSON');
@@ -116,33 +119,33 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
 
   return {
     base,
-    /** The full coach report (every seat). */
-    report: (matchId) => getJson(`/api/coach/${parseMatchId(matchId)}`),
-    /** Pro games on the same problem, for one seat (parsed matches only). */
-    cases: (matchId, seat, lang = 'en') => getJson(`/api/coach/${parseMatchId(matchId)}/cases?slot=${Number(seat)}&lang=${lang === 'zh' ? 'zh' : 'en'}`),
+    /** Factual 10-player scoreboard. */
+    scoreboard: (matchId) => getJson(`/api/agent/${parseMatchId(matchId)}/scoreboard`),
     /** A player's recent public games; `account` is a friend code or profile link. */
-    recent: (account) => getJson(`/api/coach/players/${parseAccount(account)}/recent`),
-    /** Hero vs hero from pro games: lane baseline, win rate, counter items both ways, Valve ability facts. */
-    matchup: (hero, vs, rank) => getJson(`/api/coach/matchup?hero=${encodeURIComponent(String(hero ?? ''))}&vs=${encodeURIComponent(String(vs ?? ''))}${rank ? `&rank=${encodeURIComponent(String(rank))}` : ''}`),
+    recent: (account) => getJson(`/api/agent/players/${parseAccount(account)}/recent`),
+    /** Hero vs hero from pro games and public ranked games by bracket. */
+    matchup: (hero, vs, rank) => getJson(`/api/agent/matchup?hero=${encodeURIComponent(String(hero ?? ''))}&vs=${encodeURIComponent(String(vs ?? ''))}${rank ? `&rank=${encodeURIComponent(String(rank))}` : ''}`),
     /**
-     * Ask a follow-up about one seat. Streams text to onText, resolves with the
-     * whole answer, whether it came from the report fallback (no AI), and the
-     * notice the server sent with it.
+     * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */
-    async ask(matchId, seat, question, { lang = 'en', onText = () => {} } = {}) {
-      const res = await request(`/api/coach/${parseMatchId(matchId)}/ask`, {
+    async ask(matchId, hero, question, { lang = 'en', onText = () => {} } = {}) {
+      const id = parseMatchId(matchId);
+      const heroKey = normalizeHeroKey(hero);
+      const res = await request(`/api/agent/${id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ question, slot: Number(seat), lang: lang === 'zh' ? 'zh' : 'en' }),
+        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: lang === 'zh' ? 'zh' : 'en', history: [] }),
       }, askTimeoutMs);
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         const msg = body?.error ?? `HTTP ${res.status}`;
-        throw apiError(res.status === 400 ? 'INVALID_INPUT' : res.status === 404 || res.status === 422 ? 'NOT_FOUND' : 'UPSTREAM', msg);
+        if (res.status === 400) throw apiError('INVALID_INPUT', msg);
+        if (res.status === 404 || res.status === 422) throw apiError('NOT_FOUND', msg);
+        if (res.status === 429) throw apiError('RATE_LIMITED', msg, { retryAfterSec: Number(res.headers?.get?.('retry-after')) || undefined });
+        throw apiError('UPSTREAM', msg);
       }
-      let text = '';
-      let fallback = false;
-      let notice = null;
+      let answer = '';
+      let unverified = [];
       let done = false;
       let buf = '';
       const decoder = new TextDecoder();
@@ -151,11 +154,14 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
         if (!line) return;
         let msg;
         try { msg = JSON.parse(line.slice(6)); } catch { return; }
-        if (typeof msg.text === 'string') { text += msg.text; onText(msg.text); }
-        if (msg.fallback) fallback = true;
-        if (msg.notice) notice = msg.notice;
+        if (typeof msg.text === 'string') { answer += msg.text; onText(msg.text); }
+        if (Array.isArray(msg.unverified)) unverified = msg.unverified;
         if (msg.done) done = true;
-        if (msg.error) throw apiError('UPSTREAM', String(msg.error));
+        if (msg.error) {
+          if (msg.error === 'no_trace') throw apiError('NOT_FOUND', 'This match has no parsed replay trace yet. Call replay_review first to parse the Valve replay.', { reason: 'no_trace' });
+          if (msg.error === 'unknown_hero') throw apiError('INVALID_INPUT', `Hero not in this match: ${hero}`);
+          throw apiError('UPSTREAM', String(msg.error));
+        }
       };
       for await (const chunk of res.body) {
         buf += decoder.decode(chunk, { stream: true });
@@ -163,10 +169,8 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
         while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }
       if (buf.trim()) take(buf);
-      // A stream that ends without the terminal frame was cut off: never
-      // hand a truncated answer over as a complete one (same as the web client).
-      if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: text });
-      return { text, fallback, notice };
+      if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: answer });
+      return { match_id: Number(id), hero: heroKey, lang: lang === 'zh' ? 'zh' : 'en', answer, source: 'replay', unverified };
     },
   };
 }

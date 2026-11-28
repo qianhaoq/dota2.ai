@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES, bracketItemsFor } from '../../lib/coach/bracketItems.js';
+import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES, bracketItemsFor } from '../../lib/data/reference/bracketItems.js';
 import { patchData, patchForGame } from '../../lib/agent/patchData.js';
 import { proItemChoices } from '../../lib/agent/knowledgeTools.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';

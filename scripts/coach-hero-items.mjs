@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/hero-items.json: for each hero, the finished
+ * Regenerates lib/data/reference/data/hero-items.json: for each hero, the finished
  * items pro players buy in the mid game (purchased 10:00–24:59), as a share
  * of that hero's pro games — from OpenDota's SQL explorer over professional
  * matches since the previous patch began (enough games per hero; the
@@ -20,8 +20,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/hero-items.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/hero-items.json', import.meta.url);
 const get = async (url) => {
   for (let attempt = 0; attempt < 5; attempt++) {
     const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });

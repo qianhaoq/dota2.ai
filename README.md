@@ -75,16 +75,14 @@ DEEPSEEK_API_KEY=sk-... dsh web      # or run plain `dsh web` and enter your key
 
 - **Sidebar `dota2.ai` app**: match lookup, recent games, patch advisor, 10-hero minimap moment replay, evidence cards, coach chat, and model switcher.
 - **Built-in `dota2ai` skill & clickable chat cards** that jump straight to the review page.
-- **7 session tools** sharing your local `$DSH_HOME/dota2ai` trace & review cache (details in [`packages/dsh`](packages/dsh/README.md)):
+- **5 session tools** sharing your local `$DSH_HOME/dota2ai` trace & review cache (details in [`packages/dsh`](packages/dsh/README.md)):
 
 | Tool | What it does |
 |---|---|
 | `dota2ai_replay_review` | Full fact-checked review from the replay (runs on your DSH model; polls cleanly while `parsing` / `reviewing`) |
 | `dota2ai_recent_matches` | Look up a player's recent public matches by Steam friend code or profile link |
-| `dota2ai_coach_report` | Instant match breakdown — roster without `hero`, or a specific section (`summary`, `why`, `lane`, `deaths`, `items`, `fights`, `plan`, `all`) |
-| `dota2ai_coach_cases` | Pro games illustrating the same problem |
-| `dota2ai_coach_ask` | Ask follow-up questions backed by the parsed replay |
-| `dota2ai_goal_check` | Check whether a later game met your saved next-game goal |
+| `dota2ai_match_scoreboard` | Factual 10-player scoreboard — roster, K/D/A, net worth, GPM, final items, gold curve, and `data_gaps` |
+| `dota2ai_replay_ask` | Ask follow-up questions backed by the parsed replay trace (fact-checked against the replay) |
 | `dota2ai_hero_matchup` | Hero-vs-hero matchup stats from pro games and rank brackets |
 
 ---
@@ -111,18 +109,18 @@ DEEPSEEK_API_KEY=sk-... dsh web      # or run plain `dsh web` and enter your key
 | **Cursor** | [One-click install in Cursor](https://cursor.com/en/install-mcp?name=dota2ai&config=eyJ1cmwiOiJodHRwczovL2RvdGEyLmFpL21jcCJ9) |
 | **Any other MCP client** | `https://dota2.ai/mcp` (Streamable HTTP) |
 
-`replay_review` writes the full replay review; `coach_report`, `recent_matches`, and `hero_matchup` answer immediately. Reference: [`packages/mcp`](packages/mcp/README.md). No MCP support? Tell any web-capable agent: *"Review my Dota 2 match 9100904020, I played Beastmaster, using the API at https://dota2.ai/llms.txt."*
+`replay_review` writes the full replay review and `replay_ask` answers replay-backed follow-up questions; `match_scoreboard`, `recent_matches`, and `hero_matchup` answer immediately. Reference: [`packages/mcp`](packages/mcp/README.md). No MCP support? Tell any web-capable agent: *"Review my Dota 2 match 9100904020, I played Beastmaster, using the API at https://dota2.ai/llms.txt."*
 
 ### CLI & HTTP API
 
 ```bash
 git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
 node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
-node packages/cli/bin/dota2ai.js coach 9091400302 --hero tidehunter --section why
+node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 ```
 
-Every CLI command supports `--lang en|zh` and `--json` ([`packages/cli`](packages/cli/README.md)). HTTP endpoints: `GET /api/agent/<match>` — see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh` and `--json` ([`packages/cli`](packages/cli/README.md)). HTTP endpoints: `GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard` — see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 
@@ -211,9 +209,9 @@ npm run start:dev        # Vite on :5173, Express on :8080
 | `OPENDOTA_API_KEY`, `STRATZ_API_TOKEN` | Higher API rate limits and secondary match/bracket source |
 
 ```text
-lib/agent/                        review agent: loop, tools, verifier, jobs, chat
+lib/agent/                        review agent: loop, tools, verifier, scoreboard, jobs, chat
 packages/review-engine/src/trace  pure replay trace builder & query tools
-lib/coach/                        rule-based analysis engine behind CLI and MCP
+lib/data/reference/               static Dota 2 matchups, timing, bracket items & patch snapshots
 src/agent/, src/coach/            review page; home and player pages
 packages/cli/, packages/mcp/      CLI and MCP server
 packages/dsh/                     DeepSeek Harness (DSH) native plugin

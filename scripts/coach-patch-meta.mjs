@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/patch-meta.json: every hero's games and wins in
+ * Regenerates lib/data/reference/data/patch-meta.json: every hero's games and wins in
  * public matches in the days before the current patch and in the days since,
  * overall and per rank bracket, from STRATZ (https://stratz.com — data credit
  * required on every surface that shows it).
  *
  * Source: heroStats.winDay — per hero and UTC day, matchCount and winCount.
  * The patch and the moment it went live are read from
- * lib/coach/data/patch-notes.json (Valve's own timestamp; run
+ * lib/data/reference/data/patch-notes.json (Valve's own timestamp; run
  * scripts/coach-patch-notes.mjs first).
  *
  * - before: the BEFORE_DAYS whole UTC days before the day the patch landed;
@@ -32,9 +32,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
 if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
-const NOTES = JSON.parse(readFileSync(new URL('../lib/coach/data/patch-notes.json', import.meta.url)));
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/patch-meta.json', import.meta.url);
+const NOTES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/patch-notes.json', import.meta.url)));
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/patch-meta.json', import.meta.url);
 
 const DAY = 86400;
 const BEFORE_DAYS = 7;

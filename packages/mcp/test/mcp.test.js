@@ -5,17 +5,17 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { attachMcp, createMcpServer } from '../src/index.js';
 
-it('SDK lists coach tools and reports unknown-hero errors cleanly', async () => {
-  const server = createMcpServer({ coach: { report: async () => { throw Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' }); } } });
+it('SDK lists the four default stdio tools and reports unknown-match errors cleanly', async () => {
+  const server = createMcpServer({ coach: { scoreboard: async () => { throw Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' }); } } });
   const client = new Client({ name: 'test', version: '1' });
   const [left, right] = InMemoryTransport.createLinkedPair();
   try {
     await server.connect(left);
     await client.connect(right);
     expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
-      'recent_matches', 'coach_report', 'coach_cases', 'coach_ask', 'goal_check', 'hero_matchup',
+      'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup',
     ]);
-    const error = await client.callTool({ name: 'coach_report', arguments: { match_id: 1 } });
+    const error = await client.callTool({ name: 'match_scoreboard', arguments: { match_id: 1 } });
     expect(error.isError).toBe(true);
     expect(error.content[0].text).toBe('Match not found');
   } finally {
@@ -29,7 +29,7 @@ it('stdio bin speaks MCP without stdout diagnostics', async () => {
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [new URL('../bin/dota2ai-mcp.js', import.meta.url).pathname] }));
     expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
-      'recent_matches', 'coach_report', 'coach_cases', 'coach_ask', 'goal_check', 'hero_matchup',
+      'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup',
     ]);
   } finally {
     await client.close();

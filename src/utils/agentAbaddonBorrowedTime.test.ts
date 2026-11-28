@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTraceBuilder, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
-import { ultimateOf as coachUltimateOf } from '../../lib/coach/chapters.js';
 import { ultimateOf, ultimatesOf } from '../../lib/agent/ultimates.js';
-import { evaluateHabit } from '../../lib/coach/goals.js';
 
 function makeAbaddonTrace(overrides: any = {}) {
   const n = overrides.n ?? 1600;
@@ -228,7 +226,6 @@ describe('Abaddon Borrowed Time auto-trigger & 0-mana recognition', () => {
       deaths_with_it_ready_and_not_cast: null,
     });
     expect(audit.gaps.some((g: any) => g.reason === 'auto_triggered_cooldowns_missing_in_trace')).toBe(true);
-    expect(evaluateHabit({ kind: 'replay_habit', habit: 'died_holding', max: 1, name: { en: 'Borrowed Time', zh: '回光返照' } }, audit, 30).result).toBe('unknown');
 
     const dc: any = runTraceTool(tr, 'death_context', { hero: 'abaddon' });
     const bt = dc.deaths[0].at_window_start.abilities.find((a: any) => a.ability === 'abaddon_borrowed_time');
@@ -369,9 +366,5 @@ describe('Abaddon Borrowed Time auto-trigger & 0-mana recognition', () => {
     expect(audit.auto_triggered_total).toBe(1);
     expect(audit.casts_not_known).toBeUndefined();
     expect(audit.casts_where.no_hero_target_near_enemies_at_most_one_damaged_and_none_died).toBeUndefined();
-  });
-
-  it('scoreboard-only coach chapters never audit Borrowed Time as an unused fight ultimate', () => {
-    expect(coachUltimateOf(102)).toBeNull();
   });
 });

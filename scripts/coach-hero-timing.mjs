@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/hero-timing.json: each hero's win rate by how
+ * Regenerates lib/data/reference/data/hero-timing.json: each hero's win rate by how
  * long the game lasted, in public matches, per rank bracket, from STRATZ
  * (https://stratz.com — data credit required on every surface that shows it).
  *
@@ -35,8 +35,8 @@ const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
 if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const WEEKS = Number(arg('weeks', 4));
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/hero-timing.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/hero-timing.json', import.meta.url);
 
 const BRACKETS = { hg: 'HERALD_GUARDIAN', ca: 'CRUSADER_ARCHON', la: 'LEGEND_ANCIENT', di: 'DIVINE_IMMORTAL' };
 /** Minutes that split a game's length into three groups. */

@@ -2,7 +2,6 @@ import React from 'react';
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store';
 import { configureDota2AiRuntime } from '../../../../src/runtime/dota2aiRuntime';
 import { clearAgentCaches } from '../../../../src/agent/api';
-import { clearCardsCache } from '../../../../src/coach/api';
 import coachCss from '../../../../src/coach/coach.css';
 import cardsCss from '../../../../src/coach/cards.css';
 import reviewCss from '../../../../src/coach/review.css';
@@ -91,7 +90,6 @@ export async function apply(ctx: any): Promise<void> {
       disposeProfile();
       disposeRuntime();
       clearAgentCaches();
-      clearCardsCache();
     });
 
     scope.slots.inject('main', () =>

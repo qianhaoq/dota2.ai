@@ -8,7 +8,7 @@ import { openReplayFile, parseLocalReplay, replayFormat } from '../../lib/upstre
 import { createOdotaParserClient as createClient, mergeGcAndParsed, replayMatchesScoreboard } from '../../lib/upstream/odotaParser.js';
 import { mapGcMatch } from '../../lib/upstream/steamGc.js';
 import { isMatchParsed } from '../../lib/matchReview/matchParse.js';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
+import { buildScoreboard } from '../../lib/agent/scoreboard.js';
 import { main, parseArgs, scoreboardLoader, storeMatch } from '../../scripts/parse-local-dem.mjs';
 
 /** Real game: the parser's output for its replay, and its scoreboard (see odotaParser.test.ts). */
@@ -201,9 +201,9 @@ describe('parseLocalReplay', () => {
     });
     expect(out.check).toMatchObject({ ok: true, kills: { matching: 9 } });
     expect(out.file).toMatchObject({ format: 'dem', demBytes: DEM.length });
-    const report = buildCoachReport(out.match) as any;
-    expect(report.match).toMatchObject({ parsed: true, source: 'steam_gc' });
-    expect(report.reviews).toHaveLength(10);
+    const boardOut = buildScoreboard(out.match) as any;
+    expect(boardOut.match).toMatchObject({ parsed: true, source: 'steam_gc' });
+    expect(boardOut.players).toHaveLength(10);
   });
 
   it('a scoreboard from OpenDota keeps what OpenDota gave (percentiles), and is labelled so', async () => {
@@ -213,8 +213,8 @@ describe('parseLocalReplay', () => {
     const out: any = await parseLocalReplay(deps({ loadScoreboard: async () => od }) as any);
     expect(out.match.data_source).toBe('opendota+odota_parser');
     expect(out.match.players[0].benchmarks).toEqual(od.players[0].benchmarks);
-    expect((buildCoachReport(out.match) as any).match.source).toBe('opendota');
-    expect((buildCoachReport(out.match) as any).data_gaps).toEqual([]);
+    expect((buildScoreboard(out.match) as any).match.source).toBe('opendota');
+    expect((buildScoreboard(out.match) as any).data_gaps).toEqual([]);
   });
 
   it('refuses a replay of another game, and gives the numbers', async () => {

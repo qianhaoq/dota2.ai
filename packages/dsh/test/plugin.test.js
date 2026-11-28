@@ -8,13 +8,13 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer } from '@dota2ai/mcp';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { TOOL_DOCS } from 'dota2ai/tools';
-import { buildCoachReport } from '../../../lib/coach/analyze.js';
+import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { runAgent } from '../../../lib/agent/loop.js';
 import { PARAMETERS, TOOL_NAMES, toolOptions } from '../src/tools.js';
 import { SKILL, headersFor, skillBody, skillRegistration } from '../src/skill.js';
 import { MAX_MODEL_KEY_LENGTH, createDshComplete, createDshModelRegistry, decodeModelKey, encodeModelKey } from '../src/llm.js';
 import { createDshTracePipeline, normalizeTraceGzip } from '../src/traceSource.js';
-import { createDshService, resolveDataHome, synthesizeMatchFromCoachReport } from '../src/service.js';
+import { createDshService, resolveDataHome, synthesizeMatchFromScoreboard } from '../src/service.js';
 import { TYPERT, TYPERT_REMOTE } from '../src/typert.js';
 import { createFileStore, createTraceStore } from '../../../lib/agent/stores.js';
 import { createAgentService } from '../../../lib/agent/service.js';
@@ -23,15 +23,15 @@ import { buildPlugin } from '../scripts/build.mjs';
 import { releaseManifest } from '../scripts/pack.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
-const report = buildCoachReport(fixture);
+const board = buildScoreboard(fixture);
 const traceFixturePath = new URL('../../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
 const traceGzBytes = readFileSync(traceFixturePath);
 const scoreboard9100904020 = JSON.parse(readFileSync(new URL('../../../src/fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
 
-/** The coach API shape (packages/cli/src/coachApi.js) over a fixture. */
+/** The API shape (packages/cli/src/coachApi.js) over a fixture. */
 const fixtureCoach = {
-  report: async (id) => {
-    if (String(id) === '9091400302') return report;
+  scoreboard: async (id) => {
+    if (String(id) === '9091400302') return board;
     throw Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' });
   },
 };
@@ -96,10 +96,10 @@ function scriptedDshLlm(turnHandler, { providers = [{ id: 'deepseek', name: 'Dee
 }
 
 describe('DSH tool definitions', () => {
-  it('offers the replay review and the six coach tools, prefixed so the dota_* coach plugin can sit next to it', () => {
+  it('offers the five prefixed tools so the plugin can sit next to other tools cleanly', () => {
     const tools = toolOptions({ coach: {}, replay: unusedReplay });
     expect(tools.map((t) => t.name)).toEqual(TOOL_NAMES);
-    expect(TOOL_NAMES).toEqual(['dota2ai_replay_review', 'dota2ai_recent_matches', 'dota2ai_coach_report', 'dota2ai_coach_cases', 'dota2ai_coach_ask', 'dota2ai_goal_check', 'dota2ai_hero_matchup']);
+    expect(TOOL_NAMES).toEqual(['dota2ai_replay_review', 'dota2ai_recent_matches', 'dota2ai_match_scoreboard', 'dota2ai_replay_ask', 'dota2ai_hero_matchup']);
     for (const t of tools) {
       const doc = TOOL_DOCS[t.name.replace('dota2ai_', '')];
       expect(t.description).toBe(doc.dsh ?? doc.description);
@@ -125,33 +125,33 @@ describe('DSH tool definitions', () => {
 
   it('answers in the configured language when the call names none, and keeps the one it names', async () => {
     const seen = [];
-    const coach = { coach_cases: async (args) => { seen.push(args.lang); return { ok: 1 }; } };
+    const coach = { replay_ask: async (args) => { seen.push(args.lang); return { ok: 1 }; } };
     const tools = byName(toolOptions({ coach, replay: unusedReplay, lang: 'zh' }));
-    await tools.dota2ai_coach_cases.execute({ match_id: 1, hero: 'ursa' });
-    await tools.dota2ai_coach_cases.execute({ match_id: 1, hero: 'ursa', lang: 'en' });
+    await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?' });
+    await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?', lang: 'en' });
     expect(seen).toEqual(['zh', 'en']);
   });
 
-  it('returns what the shared coach handlers return (the MCP shapes)', async () => {
+  it('returns what the shared handlers return (the MCP shapes)', async () => {
     const tools = byName(toolOptions({ coach: createCoachHandlers({ coach: fixtureCoach }), replay: unusedReplay }));
-    const roster = await tools.dota2ai_coach_report.execute({ match_id: 9091400302 });
+    const roster = await tools.dota2ai_match_scoreboard.execute({ match_id: 9091400302 });
     expect(roster.roster).toHaveLength(10);
-    expect(roster.note).toMatch(/never guess/);
-    const why = await tools.dota2ai_coach_report.execute({ match_id: 9091400302, hero: roster.roster[0].hero.slug, section: 'why' });
-    expect(why.section).toBe('why');
-    expect(why.url).toMatch(/^https:\/\/dota2\.ai\/r\/9091400302\?p=/);
+    expect(roster.note).toMatch(/replay_review/);
+    const seat = await tools.dota2ai_match_scoreboard.execute({ match_id: 9091400302, hero: roster.roster[0].hero.slug });
+    expect(seat.schema).toBe('dota2.ai/scoreboard@1');
+    expect(seat.url).toMatch(/^https:\/\/dota2\.ai\/r\/9091400302\?hero=/);
   });
 
   it('fails with our own words: known codes keep theirs, anything else hides the raw message', async () => {
     const thrower = (error) => async () => { throw error; };
     const coach = {
       recent_matches: thrower(Object.assign(new Error('dota2.ai request failed'), { code: 'UPSTREAM' })),
-      coach_report: thrower(Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' })),
+      match_scoreboard: thrower(Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' })),
       hero_matchup: thrower(new Error('ECONNRESET 10.0.0.1:443 secret upstream body')),
     };
     const tools = byName(toolOptions({ coach, replay: unusedReplay }));
     await expect(tools.dota2ai_recent_matches.execute({ account: '1' })).rejects.toThrow('dota2.ai request failed (temporary; retry later)');
-    await expect(tools.dota2ai_coach_report.execute({ match_id: 1 })).rejects.toThrow('Match not found');
+    await expect(tools.dota2ai_match_scoreboard.execute({ match_id: 1 })).rejects.toThrow('Match not found');
     await expect(tools.dota2ai_hero_matchup.execute({ hero: 'a', vs: 'b' })).rejects.toThrow(/^Coach request failed$/);
   });
 });
@@ -163,8 +163,7 @@ describe('the words of the DSH tools', () => {
     expect(tools.dota2ai_replay_review.description).toContain('panel_route');
     expect(tools.dota2ai_replay_review.description).not.toMatch(/limited per caller/);
     expect(TOOL_DOCS.replay_review.description).toMatch(/limited per caller/);
-    expect(tools.dota2ai_coach_ask.description).toContain('from the replay');
-    expect(tools.dota2ai_coach_ask.description).not.toContain('answered only from the report');
+    expect(tools.dota2ai_replay_ask.description).toContain('parsed Valve replay trace');
   });
 });
 
@@ -713,11 +712,11 @@ describe('DSH local service end-to-end (service.js)', () => {
         if (u.includes('/matches/9100904020')) {
           return new Response(JSON.stringify(scoreboard9100904020), { status: 200 });
         }
-        if (u.endsWith('/api/coach/9091400302')) {
-          return new Response(JSON.stringify(report), { status: 200 });
+        if (u.endsWith('/api/agent/9091400302/scoreboard')) {
+          return new Response(JSON.stringify(board), { status: 200 });
         }
-        if (u.endsWith('/api/coach/9100904020')) {
-          return new Response(JSON.stringify(buildCoachReport(scoreboard9100904020)), { status: 200 });
+        if (u.endsWith('/api/agent/9100904020/scoreboard')) {
+          return new Response(JSON.stringify(buildScoreboard(scoreboard9100904020)), { status: 200 });
         }
         return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
       });
@@ -814,13 +813,14 @@ describe('DSH local service end-to-end (service.js)', () => {
         { done: true },
       ]);
 
-      // 4b. `coach.coach_ask` resolves numeric hero IDs (`38`) and Chinese names (`兽王`) to replay-backed chat
+      // 4b. `coach.replay_ask` resolves numeric hero IDs (`38`) and Chinese names (`兽王`) to replay-backed chat
       for (const alias of [38, '38', '兽王']) {
-        const askOut = await svc.coach.coach_ask({ match_id: 9100904020, hero: alias, lang: 'zh', question: '36 分钟那次我怎么死的？' });
+        const askOut = await svc.coach.replay_ask({ match_id: 9100904020, hero: alias, lang: 'zh', question: '36 分钟那次我怎么死的？' });
         expect(askOut).toMatchObject({
           match_id: 9100904020,
           hero: 'beastmaster',
           source: 'replay',
+          surface: 'native_dsh',
           answer: '36:05 你满血 2915，被 斧王 先手。',
         });
       }
@@ -904,36 +904,21 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(patchFrames[0]).toMatchObject({ step: { tool: 'hero_patch', args: { hero: 'beastmaster' } } });
       expect(patchFrames.at(-1)).toEqual({ done: true });
 
-      // 6. Profile sync & `goal_check` reading saved goal
+      // 6. Profile sync & synthesized match fallback from scoreboard
       const saved = await svc.saveProfile({
         accountId: '86745912',
         reviewed: ['9100904020'],
-        goal: { id: 'g1', goal: { kind: 'deaths_per10_max', max: 3 } },
       });
       expect(saved.accountId).toBe('86745912');
       expect(await svc.getProfile()).toMatchObject({ accountId: '86745912', reviewed: ['9100904020'] });
-      const goalChecked = await svc.coach.goal_check({ match_id: 9091400302, hero: report.players[0].hero.slug, goal: {} });
-      expect(['met', 'missed', 'no_opportunity', 'unknown']).toContain(goalChecked.result);
 
-      // Saved `replay_habit` goals resolve their replay summary (`deaths:beastmaster`) from the cached trace.
-      await svc.saveProfile({
-        goal: {
-          id: 'habit-1',
-          goal: { kind: 'replay_habit', habit: 'nothing_pressed', max: 2, baseline: 4 },
-        },
-      });
-      const habitChecked = await svc.coach.goal_check({ match_id: 9100904020, hero: 'beastmaster', goal: {} });
-      expect(habitChecked.result).toBe('met');
-      expect(habitChecked.count).toBe(0);
-
-      // Synthesized match fallback preserves `report.timeline.radiant_gold_adv`, `isRadiant` team partitions, and core/support roles.
-      const synth = synthesizeMatchFromCoachReport(report);
+      // Synthesized match fallback preserves `board.timeline.radiant_gold_adv`, `isRadiant` team partitions, and core/support roles.
+      const synth = synthesizeMatchFromScoreboard(board);
       expect(Array.isArray(synth.radiant_gold_adv)).toBe(true);
-      expect(synth.radiant_gold_adv).toEqual(report.timeline.radiant_gold_adv);
-      const rebuilt = buildCoachReport(synth);
-      expect(rebuilt.players.map((p) => p.radiant)).toEqual(report.players.map((p) => p.radiant));
-      expect(rebuilt.reviews.map((r) => r.role.kind)).toEqual(report.reviews.map((r) => r.role.kind));
-      expect(rebuilt.reviews.map((r) => r.bracket?.key ?? null)).toEqual(report.reviews.map((r) => r.bracket?.key ?? null));
+      expect(synth.radiant_gold_adv).toEqual(board.timeline.radiant_gold_adv);
+      const rebuilt = buildScoreboard(synth);
+      expect(rebuilt.players.map((p) => p.radiant)).toEqual(board.players.map((p) => p.radiant));
+      expect(rebuilt.players.map((p) => p.role.kind)).toEqual(board.players.map((p) => p.role.kind));
 
       svc.shutdown();
     } finally {
@@ -1022,14 +1007,13 @@ describe('DSH local service end-to-end (service.js)', () => {
     }
   });
 
-  it('falls back cleanly when OpenDota stalls/fails, guides unparsed coach_cases to dota2ai_replay_review, and keeps hero/URL/surface parity (#485)', async () => {
+  it('falls back cleanly when OpenDota stalls/fails and keeps hero/URL/surface parity (#485)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-parity-485-'));
     const unparsedMatch = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.unparsed.json', import.meta.url), 'utf8'));
-    const unparsedReport = buildCoachReport(unparsedMatch);
+    const unparsedBoard = buildScoreboard(unparsedMatch);
     try {
       let openDotaCalls = 0;
-      let coachReportCalls = 0;
-      let remoteAvail = { trace: true, can_parse: true, parse: { status: 'none' } };
+      let scoreboardCalls = 0;
       const llm = scriptedDshLlm((opts) => {
         const last = opts.messages.at(-1);
         if (last.role === 'user') {
@@ -1051,17 +1035,13 @@ describe('DSH local service end-to-end (service.js)', () => {
             init?.signal?.addEventListener('abort', () => reject(init.signal.reason ?? new DOMException('Timed out', 'TimeoutError')), { once: true });
           });
         }
-        if (u.endsWith('/api/coach/9091400302')) {
-          coachReportCalls += 1;
-          return new Response(JSON.stringify(unparsedReport), { status: 200 });
+        if (u.endsWith('/api/agent/9091400302/scoreboard')) {
+          scoreboardCalls += 1;
+          return new Response(JSON.stringify(unparsedBoard), { status: 200 });
         }
-        if (u.endsWith('/api/coach/9100904020')) {
-          coachReportCalls += 1;
-          return new Response(JSON.stringify(buildCoachReport(scoreboard9100904020)), { status: 200 });
-        }
-        if (u.endsWith('/api/agent/9091400302')) {
-          if (remoteAvail === null) return new Response('unavailable', { status: 503 });
-          return new Response(JSON.stringify(remoteAvail), { status: 200 });
+        if (u.endsWith('/api/agent/9100904020/scoreboard')) {
+          scoreboardCalls += 1;
+          return new Response(JSON.stringify(buildScoreboard(scoreboard9100904020)), { status: 200 });
         }
         if (u.endsWith('/api/agent/9100904020')) {
           return new Response(JSON.stringify({ trace: true, can_parse: true, parse: { status: 'none' } }), { status: 200 });
@@ -1093,59 +1073,15 @@ describe('DSH local service end-to-end (service.js)', () => {
         prepareGraceMs: 120,
       });
 
-      // 1. Unparsed match `dota2ai_coach_cases` returns structured `no_parsed_match` guidance pointing to `dota2ai_replay_review`
-      //    and detects that `dota2.ai` already has the replay trace (`replay_trace_available: true`). Also accepts URL + CN alias (`潮汐`)!
-      const casesWithTrace = await svc.coach.coach_cases({
-        match_id: 'https://dota2.ai/r/9091400302?lang=zh',
-        hero: '潮汐',
-        lang: 'zh',
-      });
-      expect(casesWithTrace).toMatchObject({
-        status: 'no_parsed_match',
-        reason: 'needs_parse',
+      // 1. `dota2ai_match_scoreboard` accepts URL/hash match IDs + CN alias (`拍拍熊`), surfaces `data_gaps`, and points to `dota2ai_replay_review`.
+      const basicSeat = await svc.coach.match_scoreboard({ match_id: '#9091400302', hero: '拍拍熊' });
+      expect(basicSeat).toMatchObject({
         surface: 'native_dsh',
-        match_id: '9091400302',
-        hero: 'tidehunter',
-        match_parsed: false,
-        basic_report_available: true,
-        replay_trace_available: true,
-        replay_review_available: true,
         next_tool: 'dota2ai_replay_review',
       });
-      expect(casesWithTrace.message).toContain('dota2ai_replay_review');
-
-      // When dota2.ai does not have the trace yet, replay_trace_available is false while replay_review_available stays true.
-      remoteAvail = { trace: false, can_parse: true, parse: { status: 'none' } };
-      const casesNoTrace = await svc.coach.coach_cases({ match_id: '  9091400302  ', hero: '幽鬼' });
-      expect(casesNoTrace).toMatchObject({
-        status: 'no_parsed_match',
-        surface: 'native_dsh',
-        replay_trace_available: false,
-        replay_review_available: true,
-        next_tool: 'dota2ai_replay_review',
-      });
-
-      // When the availability probe cannot be reached, replay_trace_available stays null (unknown is never coerced to false).
-      remoteAvail = null;
-      const casesUnknownTrace = await svc.coach.coach_cases({ match_id: '9091400302', hero: '潮汐' });
-      expect(casesUnknownTrace).toMatchObject({
-        status: 'no_parsed_match',
-        surface: 'native_dsh',
-        replay_trace_available: null,
-        replay_review_available: true,
-        next_tool: 'dota2ai_replay_review',
-      });
-
-      // `dota2ai_coach_report` on an unparsed match surfaces `report_scope: 'basic_scoreboard_only'` and `data_gaps`.
-      const basicWhy = await svc.coach.coach_report({ match_id: '#9091400302', hero: '拍拍熊', section: 'why' });
-      expect(basicWhy).toMatchObject({
-        section: 'why',
-        surface: 'native_dsh',
-        report_scope: 'basic_scoreboard_only',
-        parsed: false,
-        next_tool: 'dota2ai_replay_review',
-      });
-      expect(basicWhy.data_gaps.length).toBeGreaterThan(0);
+      expect(basicSeat.player.hero.id).toBe(70);
+      expect(basicSeat.match.parsed).toBe(false);
+      expect(basicSeat.data_gaps.length).toBeGreaterThan(0);
 
       // 2. Cold `dota2ai_replay_review` downloads the server's ready trace inside the grace window and immediately starts reviewing
       //    (accepting full dota2.ai URL + CN alias `PA` / `兽王`), while OpenDota timeout cools down after 1 attempt instead of stalling repeatedly!
@@ -1164,7 +1100,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       }, { timeout: 5000 });
       // OpenDota timed out at most once and entered cooldown; subsequent calls went straight to apiBase.
       expect(openDotaCalls).toBeLessThanOrEqual(1);
-      expect(coachReportCalls).toBeGreaterThan(0);
+      expect(scoreboardCalls).toBeGreaterThan(0);
 
       // 3. Distinct failure/progress diagnostics on `dota2ai_replay_review`:
       //    - replay_gone settles immediately as `replay_unavailable`
@@ -1176,7 +1112,7 @@ describe('DSH local service end-to-end (service.js)', () => {
         reason: 'replay_gone',
         retryable: false,
       });
-      expect(goneOut.message).toContain('dota2ai_coach_report');
+      expect(goneOut.message).toContain('dota2ai_match_scoreboard');
 
       //    - non-final no_replay_url settles immediately as `failed` with exact `retry_in_sec`
       const notReadyOut = await svc.replay.review({ match_id: 6666666, hero: '骷髅王' });
@@ -1306,9 +1242,7 @@ describe('skill', () => {
     expect(reg.name).toBe(SKILL.name);
     expect(reg.source).toBe('runtime');
     expect(reg.content.startsWith('# dota2.ai coach')).toBe(true);
-    // `dota2ai_goal_check` stays registered in `TOOL_NAMES` for RPC/legacy compatibility,
-    // but SKILL.md intentionally stops pitching mechanical next-game goal checks.
-    for (const name of TOOL_NAMES.filter((n) => n !== 'dota2ai_goal_check')) {
+    for (const name of TOOL_NAMES) {
       expect(reg.content, name).toContain(name);
     }
     for (const field of ['verdict', 'highlights', 'findings', 'chapters']) {

@@ -5,7 +5,6 @@ import { TRACE_TOOLS, linkHeroNames, runTraceTool } from '../../packages/review-
 import { nearby } from '../../packages/review-engine/src/trace/query.js';
 import { ultimateOf, ultimatesOf } from '../../lib/agent/ultimates.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
-import { evaluateHabit, habitGoal } from '../../lib/coach/goals.js';
 import { chatSystem } from '../../lib/agent/chat.js';
 
 function makeTrace(overrides: any = {}) {
@@ -98,9 +97,6 @@ describe('death_context & ability_audit P1-1 enhancements', () => {
       casts: null,
     });
     expect(imp.gaps.some((g: any) => g.topic === 'ability_casts')).toBe(true);
-    // Goal evaluation never calls an unlogged attack modifier "never cast" or builds a bogus died_holding goal.
-    expect(habitGoal('died_holding', imp, { hero: 'enchantress', hero_id: 58, ability: 'enchantress_impetus', name: { en: 'Impetus', zh: '推进' } })).toBeNull();
-    expect(evaluateHabit({ kind: 'replay_habit', habit: 'died_holding', max: 1, name: { en: 'Impetus', zh: '推进' } }, imp, 30).result).toBe('unknown');
     // Evidence ref for a cast on an unlogged ability safely returns null instead of throwing.
     expect(resolveRef(tr, 'cast:enchantress:impetus:1', { hero: 'enchantress', lang: 'zh' })).toBeNull();
 

@@ -595,13 +595,6 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     expect(pathGlobs.length).toBeGreaterThan(0);
 
     const dshRoot = join(repoRoot, 'packages/dsh');
-    const goals = join(repoRoot, 'lib/coach/goals.js');
-    const vendoredGoals = {
-      name: 'vendored-goals',
-      setup(b: import('esbuild').PluginBuild) {
-        b.onResolve({ filter: /^\.\/vendor\/goals\.js$/ }, () => ({ path: goals }));
-      },
-    };
     const inlineLibJsonRequires = {
       name: 'inline-lib-json-requires',
       setup(b: import('esbuild').PluginBuild) {
@@ -648,7 +641,7 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
         target: 'node24',
         external: ['@deepseek-ai/*'],
         alias: workspaceAliases,
-        plugins: [vendoredGoals, inlineLibJsonRequires],
+        plugins: [inlineLibJsonRequires],
       }),
       build({
         entryPoints: [join(dshRoot, 'src/typert.js')],

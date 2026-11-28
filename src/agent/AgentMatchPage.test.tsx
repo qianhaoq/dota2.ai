@@ -38,7 +38,7 @@ function mockFetch(routes: Record<string, Handler | any>) {
   vi.stubGlobal('fetch', vi.fn(async (input: any, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, init });
-    const key = Object.keys(routes).find((k) => url.includes(k));
+    const key = Object.keys(routes).find((k) => (/^\/api\/agent\/\d+$/.test(k) ? url === k : url.includes(k)));
     const body = key ? await (typeof routes[key] === 'function' ? routes[key](url, init) : routes[key]) : null;
     if (body instanceof Response) return body;
     return new Response(JSON.stringify(body ?? { code: 'not_found' }), { status: body ? (body.__status ?? 200) : 404, headers: { 'content-type': 'application/json' } });
@@ -58,7 +58,7 @@ describe('AgentMatchPage', () => {
   it('no parsed replay yet: the roster comes from the scoreboard, and one click runs replay → parse → review', async () => {
     let polls = 0; let started = 0;
     const calls = mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       'ref=deaths': { status: 'ok', ref: 'deaths:beastmaster', kind: 'deaths', names: { phantom_assassin: 'Phantom Assassin' }, record: { deaths_total: 2, killed_by: { phantom_assassin: 2 }, deaths_where: { in_a_fight: ['8:27'], outside_fights: ['0:47'] } } },
       '/prepare': () => ({ status: 'running', stage: 'locating' }),
       '/review?': () => (started ? { status: 'running', steps: [{ tool: 'match_overview', args: {} }] } : { status: 'none' }),
@@ -98,7 +98,7 @@ describe('AgentMatchPage', () => {
     window.sessionStorage.setItem('dota2ai.review-intent.9100904020.beastmaster.en', '1');
     let prepared = 0;
     const calls = mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': () => { prepared += 1; return { status: 'running', stage: 'locating' }; },
       '/api/agent/9100904020': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: prepared ? { status: 'running', stage: 'downloading' } : { status: 'none' } }),
     });
@@ -111,7 +111,7 @@ describe('AgentMatchPage', () => {
 
   it('a reader who asked and is shown that the review cannot be had is counted once, with the server\'s reason; one who did not ask is not', async () => {
     window.sessionStorage.setItem('dota2ai.review-intent.8000000061.beastmaster.en', '1');
-    mockFetch({ '/api/coach/8000000061': board, '/api/agent/8000000061': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
+    mockFetch({ '/api/agent/8000000061/scoreboard': board, '/api/agent/8000000061': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
     page('/r/8000000061?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The replay of this game is no longer available' })).toBeTruthy();
     await waitFor(async () => expect((await events()).map((e: any) => e.event)).toContain('review_failed'));
@@ -120,7 +120,7 @@ describe('AgentMatchPage', () => {
     cleanup(); beacons.length = 0; window.sessionStorage.clear();
     // Another such game opened without asking (another game: the event is sent once a session per game): the page
     // says so, nobody was refused a review.
-    mockFetch({ '/api/coach/8000000062': board, '/api/agent/8000000062': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
+    mockFetch({ '/api/agent/8000000062/scoreboard': board, '/api/agent/8000000062': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
     page('/r/8000000062?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The replay of this game is no longer available' })).toBeTruthy();
     await new Promise((r) => setTimeout(r, 100));
@@ -162,7 +162,7 @@ describe('AgentMatchPage', () => {
     it('the reader said go: it says the download is slow and tries again by itself — no error, no second click', async () => {
       let prepared = 0;
       const calls = mockFetch({
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/prepare': () => { prepared += 1; return prepared === 1 ? failed : { status: 'running', stage: 'downloading' }; },
         '/api/agent/9100904020': () => availWith(prepared === 0 ? { status: 'none' } : prepared === 1 ? failed : { status: 'running', stage: 'downloading' }),
       });
@@ -179,7 +179,7 @@ describe('AgentMatchPage', () => {
     it('a few tries by itself, then the plain message and a button; a final failure, or a reader who never said go, is not retried', async () => {
       DOWNLOAD_RETRY.triesByItself = 2;
       let prepared = 0;
-      mockFetch({ '/api/coach/9100904020': board, '/prepare': () => { prepared += 1; return failed; }, '/api/agent/9100904020': () => availWith(prepared === 0 ? { status: 'none' } : failed) });
+      mockFetch({ '/api/agent/9100904020/scoreboard': board, '/prepare': () => { prepared += 1; return failed; }, '/api/agent/9100904020': () => availWith(prepared === 0 ? { status: 'none' } : failed) });
       page('/r/9100904020?hero=beastmaster&lang=en');
       fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
       await waitFor(() => expect(prepared).toBe(3), { timeout: 6000 });
@@ -191,7 +191,7 @@ describe('AgentMatchPage', () => {
 
     it('nobody said go: the plain message, nothing tried', async () => {
       let prepared = 0;
-      mockFetch({ '/api/coach/9100904020': board, '/prepare': () => { prepared += 1; return failed; }, '/api/agent/9100904020': () => availWith(failed) });
+      mockFetch({ '/api/agent/9100904020/scoreboard': board, '/prepare': () => { prepared += 1; return failed; }, '/api/agent/9100904020': () => availWith(failed) });
       page('/r/9100904020?hero=beastmaster&lang=en');
       expect(await screen.findByRole('heading', { name: 'The replay could not be read' })).toBeTruthy();
       await new Promise((r) => setTimeout(r, 300));
@@ -209,7 +209,7 @@ describe('AgentMatchPage', () => {
     it('the reader said go: the page keeps asking and goes again by itself when the server allows it — no second click', async () => {
       let prepared = 0; let allowed = false; let asks = 0;
       const calls = mockFetch({
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         // The first try fails for want of a replay address; the second one, once allowed, runs.
         '/prepare': () => { prepared += 1; return prepared === 1 ? notReady : { status: 'running', stage: 'locating' }; },
         '/api/agent/9100904020': () => { asks += 1; return availWith(prepared === 0 ? { status: 'none' } : prepared === 1 ? (allowed ? { status: 'none' } : notReady) : { status: 'running', stage: 'downloading' }); },
@@ -231,7 +231,7 @@ describe('AgentMatchPage', () => {
 
     it('a reader who never said go is not waited for: the plain message, and nothing asked again', async () => {
       let asks = 0;
-      mockFetch({ '/api/coach/9100904020': board, '/api/agent/9100904020': () => { asks += 1; return availWith(notReady); } });
+      mockFetch({ '/api/agent/9100904020/scoreboard': board, '/api/agent/9100904020': () => { asks += 1; return availWith(notReady); } });
       page('/r/9100904020?hero=beastmaster&lang=en');
       expect(await screen.findByRole('heading', { name: 'The replay is not ready yet' })).toBeTruthy();
       expect(screen.getByText(/Try again shortly\./)).toBeTruthy();
@@ -245,7 +245,7 @@ describe('AgentMatchPage', () => {
       REPLAY_NOT_READY.triesByItself = 2;
       let prepared = 0; let asks = 0; let lastAsk = 0;
       mockFetch({
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/prepare': () => { prepared += 1; lastAsk = asks; return notReady; },
         // Every third ask after a try the server allows another one; every try fails the same way.
         '/api/agent/9100904020': () => { asks += 1; return availWith(prepared === 0 || asks - lastAsk >= 3 ? { status: 'none' } : notReady); },
@@ -269,7 +269,7 @@ describe('AgentMatchPage', () => {
     // With a trace: the start answers slowly; the carry-on effect must not send a second one meanwhile.
     let starts = 0;
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/review?': { status: 'none' },
       '/review': async (_u: string, init?: RequestInit) => { if (init?.method !== 'POST') return null; starts += 1; await new Promise((r) => setTimeout(r, 300)); return { status: 'running', steps: [] }; },
       '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
@@ -283,7 +283,7 @@ describe('AgentMatchPage', () => {
     // Without a trace: prepare says running, the refresh right after it fails; the page still shows and polls the parse.
     let n = 0;
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': { status: 'running', stage: 'downloading' },
       '/api/agent/9100904020': () => { n += 1; return n === 1 ? { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } : n === 2 ? new Response('bad gateway', { status: 502 }) : { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'running', stage: 'extracting' } }; },
     });
@@ -328,7 +328,7 @@ describe('AgentMatchPage', () => {
   it('an availability answer for the match the reader left does not replace the new match\'s', async () => {
     let late: any;
     mockFetch({
-      '/api/coach/9100904020': board, '/api/coach/8000000009': board,
+      '/api/agent/9100904020/scoreboard': board, '/api/agent/8000000009/scoreboard': board,
       '/review?': { status: 'none' },
       // The first match answers late, with a parsed trace; the second has none.
       '/api/agent/9100904020': () => new Promise((r) => { late = () => r({ trace: true, model_configured: true, can_parse: true, heroes }); }),
@@ -349,7 +349,7 @@ describe('AgentMatchPage', () => {
 
   it('a failed first availability request is asked again, not read as "switched off"', async () => {
     let n = 0;
-    mockFetch({ '/api/coach/9100904020': board, '/review?': { status: 'none' }, '/api/agent/9100904020': () => { n += 1; return n === 1 ? new Response('bad gateway', { status: 502 }) : { trace: true, model_configured: true, can_parse: true, heroes }; } });
+    mockFetch({ '/api/agent/9100904020/scoreboard': board, '/review?': { status: 'none' }, '/api/agent/9100904020': () => { n += 1; return n === 1 ? new Response('bad gateway', { status: 502 }) : { trace: true, model_configured: true, can_parse: true, heroes }; } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     await waitFor(() => expect(n).toBe(1));
     expect(screen.queryByRole('heading', { name: 'Replay reviews are not switched on here' })).toBeNull();
@@ -389,7 +389,7 @@ describe('AgentMatchPage', () => {
   it('prepare answers "ready" and the next refresh fails: the page keeps asking until it has the trace', async () => {
     let n = 0; let started = 0;
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': { status: 'ready' },
       '/review?': () => (started ? { status: 'running', steps: [] } : { status: 'none' }),
       '/review': (_u: string, init?: RequestInit) => { if (init?.method === 'POST') { started += 1; return { status: 'running', steps: [] }; } return null; },
@@ -405,7 +405,7 @@ describe('AgentMatchPage', () => {
   it('a failed status request does not stop the wait: the page asks again', async () => {
     let n = 0;
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/review?': { status: 'running', steps: [] },
       // Running, then one request fails, then the trace is there.
       '/api/agent/9100904020': () => { n += 1; if (n === 2) return new Response('bad gateway', { status: 502 }); return n < 2 ? { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'running', stage: 'extracting' } } : { trace: true, model_configured: true, can_parse: true, heroes }; },
@@ -417,7 +417,7 @@ describe('AgentMatchPage', () => {
   }, 20000);
 
   it('a replay that is gone is said plainly, with the scoreboard and no review in its place', async () => {
-    mockFetch({ '/api/coach/8000000001': board, '/api/agent/8000000001': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
+    mockFetch({ '/api/agent/8000000001/scoreboard': board, '/api/agent/8000000001': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'replay_gone', final: true } } });
     page('/r/8000000001?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The replay of this game is no longer available' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
@@ -467,11 +467,11 @@ describe('AgentMatchPage', () => {
   });
 
   it('other dead ends: parsing switched off, a parse that failed (retry offered), a match nobody knows', async () => {
-    mockFetch({ '/api/coach/8000000002': board, '/api/agent/8000000002': { trace: false, model_configured: true, can_parse: false, heroes: [], parse: { status: 'none' } } });
+    mockFetch({ '/api/agent/8000000002/scoreboard': board, '/api/agent/8000000002': { trace: false, model_configured: true, can_parse: false, heroes: [], parse: { status: 'none' } } });
     page('/r/8000000002?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'Replay reviews are not switched on here' })).toBeTruthy();
     cleanup();
-    mockFetch({ '/api/coach/8000000003': board, '/api/agent/8000000003': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'download_failed', final: false } } });
+    mockFetch({ '/api/agent/8000000003/scoreboard': board, '/api/agent/8000000003': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'failed', reason: 'download_failed', final: false } } });
     page('/r/8000000003?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The replay could not be read' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
@@ -1405,7 +1405,7 @@ describe('AgentMatchPage', () => {
   });
 
   it('the page counts as opened before anything has loaded, so a reader who leaves while it loads is counted', async () => {
-    mockFetch({ '/api/agent/8000000033': () => new Promise(() => {}), '/api/coach/8000000033': () => new Promise(() => {}) });
+    mockFetch({ '/api/agent/8000000033/scoreboard': () => new Promise(() => {}), '/api/agent/8000000033': () => new Promise(() => {}) });
     page('/r/8000000033?lang=en');
     await waitFor(async () => expect((await events()).map((e) => e.event)).toEqual(['match_opened']));
     expect((await events())[0].props).toEqual({ matchId: '8000000033', lang: 'en' });
@@ -1514,7 +1514,7 @@ describe('AgentMatchPage', () => {
   it('a refused parse is picked up again when the reader comes back to it after its wait ran out elsewhere', async () => {
     let prepares = 0;
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': () => { if (++prepares > 20) throw new Error('prepare loop'); return prepares === 1 ? { __status: 429, code: 'rate_limited', retryAfterSec: 1 } : { __status: 202, status: 'running', stage: 'locating' }; },
       '/api/agent/9100904020': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], models: ['deepseek-flash', 'kimi-k3.1-pro'], default_model: 'deepseek-flash', model_meta: { 'kimi-k3.1-pro': { label: 'Kimi K3.1 Pro', minutes: [13, 13] } }, parse: prepares > 1 ? { status: 'running', stage: 'locating' } : { status: 'none' } }),
     });
@@ -1534,7 +1534,7 @@ describe('AgentMatchPage', () => {
     let prepares = 0;
     let release: (v: unknown) => void = () => {};
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': () => { prepares += 1; return prepares === 1 ? new Promise((r) => { release = r; }) : { __status: 202, status: 'running', stage: 'locating' }; },
       '/api/agent/9100904020': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: prepares > 1 ? { status: 'running', stage: 'locating' } : { status: 'none' } }),
     });
@@ -1558,7 +1558,7 @@ describe('AgentMatchPage', () => {
     let prepares = 0;
     let release: (v: unknown) => void = () => {};
     mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': () => { prepares += 1; return prepares === 1 ? new Promise((r) => { release = r; }) : { __status: 202, status: 'running', stage: 'locating' }; },
       '/api/agent/9100904020': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: prepares > 1 ? { status: 'running', stage: 'locating' } : { status: 'none' } }),
     });
@@ -1626,7 +1626,7 @@ describe('AgentMatchPage', () => {
   it('two quick clicks before the replay is parsed send one parse request', async () => {
     let release: (v: unknown) => void = () => {};
     const calls = mockFetch({
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/prepare': () => new Promise((r) => { release = r; }),
       '/api/agent/9100904020': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } },
     });
@@ -1786,7 +1786,7 @@ describe('AgentMatchPage', () => {
     mockFetch({
       'ref=overview': overview,
       '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     page('/r/9100904020?hero=beastmaster&lang=en');
@@ -1869,7 +1869,7 @@ describe('AgentMatchPage', () => {
     const goal = { kind: 'hold_item', items: ['blink', 'black_king_bar'], hero_id: 38, label: { en: 'On Beastmaster: finish with Blink Dagger or Black King Bar', zh: '用兽王时：出一件闪烁匕首或黑皇杖' }, finding: 1 };
     const check = { kind: 'replay_habit', habit: 'low_health', max: 1, baseline: 3, label: { en: 'At most 1 deaths that began below half health', zh: 'x' } };
     mockFetch({
-      '/api/coach/9100904020': { ...board, match: { id: 9100904020, patch: '7.42', start_time: 1795344198, duration: 2551 } },
+      '/api/agent/9100904020/scoreboard': { ...board, match: { id: 9100904020, patch: '7.42', start_time: 1795344198, duration: 2551 } },
       'ref=overview': overview,
       '/review?': { status: 'ready', review: { ...review, findings: [{ ...review.findings[0], rule: { when: 'Enemy carry holds BKB', do: 'hold Primal Roar', check } }], goal }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
       '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
@@ -1884,29 +1884,6 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByText(/At most 1 deaths/)).toBeNull();
   });
 
-  it('a later game is judged against the goal, at the top of its page', async () => {
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: '9100904020:beastmaster:agent', goal: { kind: 'hold_item', items: ['blink', 'black_king_bar'], hero_id: 38, label: { en: 'On Beastmaster: finish with Blink Dagger or Black King Bar', zh: 'x' } }, action: { en: 'On Beastmaster: finish with Blink Dagger or Black King Bar', zh: 'x' }, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 }));
-    const later = { match: { id: 9100999999, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: [board.players[0], { ...board.players[1], items: [{ key: 'blink', en: 'Blink Dagger', zh: '闪烁匕首' }] }], reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    mockFetch({ '/api/coach/9100999999': later, '/api/agent/9100999999': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } });
-    page('/r/9100999999?hero=beastmaster&lang=en');
-    expect(await screen.findByText('Your goal, in this game')).toBeTruthy();
-    expect(screen.getByText('Met')).toBeTruthy();
-    expect(screen.getByText('Finished with Blink Dagger')).toBeTruthy();
-    expect(JSON.parse(window.localStorage.getItem('dota2ai.coach.goalChecks')!)).toEqual([expect.objectContaining({ goalId: '9100904020:beastmaster:agent', matchId: 9100999999, result: 'met' })]);
-  });
-
-  it('a goal carried from another game shows its check, not that game\'s advice, and says which game it came from', async () => {
-    // A goal stored by an older page kept the whole advice paragraph of the game it came from (another hero's) as `action`.
-    const label = { en: 'At most 3 deaths to enemies who already have a Blink-type item', zh: '被已有跳刀类位移装的敌人击杀不超过 3 次' };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: '9091400302:3:deaths.high', goal: { kind: 'hold_item', items: ['blink'], hero_id: 38, label }, action: { en: 'As Tidehunter you start the fights.', zh: '潮汐猎人是开团的人。' }, findingId: 'deaths.high', fromMatch: 9091400302, fromStart: 1795344198, accountId: 77, heroId: 29, setAt: 1 }));
-    const later = { match: { id: 9100999999, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: [board.players[0], { ...board.players[1], items: [{ key: 'blink', en: 'Blink Dagger', zh: '闪烁匕首' }] }], reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    mockFetch({ '/api/coach/9100999999': later, '/api/agent/9100999999': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } });
-    page('/r/9100999999?hero=beastmaster&lang=en');
-    expect(await screen.findByText(label.en)).toBeTruthy();
-    expect(screen.queryByText(/Tidehunter/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'set after game #9091400302' }).getAttribute('href')).toBe('/r/9091400302?lang=en');
-  });
-
   it('renders clean logical review fields (verdict, highlights, findings, chapters) end-to-end on the match page', async () => {
     const coachRev = {
       ...review,
@@ -1914,7 +1891,7 @@ describe('AgentMatchPage', () => {
       chapters: [{ topic: 'midgame', title: 'High fight attendance', analysis: 'Joined almost every fight.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 cast.' }] }],
     };
     mockFetch({
-      '/api/coach/9100904020': { ...board, match: { id: 9100904020, patch: '7.42', start_time: 1795344198, duration: 2551 } },
+      '/api/agent/9100904020/scoreboard': { ...board, match: { id: 9100904020, patch: '7.42', start_time: 1795344198, duration: 2551 } },
       'ref=overview': overview,
       '/review?': { status: 'ready', review: coachRev, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
       '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
@@ -1926,161 +1903,6 @@ describe('AgentMatchPage', () => {
     expect(document.querySelector('.ag-encouragement')).toBeNull();
     expect(document.querySelector('.ag-goal')).toBeNull();
     expect(document.querySelector('.ag-rule-check')).toBeNull();
-  });
-
-  it('a later game is counted on the rules from its own replay; without the replay nothing is called met', async () => {
-    const check = { kind: 'replay_habit', habit: 'nothing_pressed', max: 1, baseline: 3, label: { en: 'At most 1 nothing pressed', zh: 'x' } };
-    const alone = { kind: 'replay_habit', habit: 'outnumbered_outside_fights', max: 2, baseline: 4, label: { en: 'At most 2 alone', zh: 'x' } };
-    const roar = { kind: 'replay_habit', habit: 'target_survived', max: 2, baseline: 4, hero: 'beastmaster', hero_id: 38, ability: 'primal_roar', name: { en: 'Primal Roar', zh: '原始咆哮' }, label: { en: 'At most 2 roars', zh: 'x' } };
-    const goal = { id: 'g', goal: check, action: check.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1, rules: [{ finding: 2, when: 'No teammate near you', do: 'stay on your side of the river', check: alone }, { finding: 3, when: 'The carry has not used Black King Bar', do: 'keep the roar', check: roar }] };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal));
-    const later = { match: { id: 9100999998, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    // Not parsed yet: both are unknown, and the page says what is needed.
-    mockFetch({ '/api/coach/9100999998': later, '/api/agent/9100999998': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } });
-    page('/r/9100999998?hero=beastmaster&lang=en');
-    expect(await screen.findAllByText('Your rule, in this game')).toHaveLength(2);
-    expect(screen.getAllByText('Can’t tell yet')).toHaveLength(3);
-    expect(screen.getAllByText('Needs this game\'s replay: check the goal or open its replay review.')).toHaveLength(3);
-    cleanup();
-    // Parsed: the same counts, from this game's replay.
-    const calls = mockFetch({
-      '/api/coach/9100999998': later,
-      'ref=deaths': { status: 'ok', ref: 'deaths:beastmaster', kind: 'deaths', names: {}, record: { deaths_total: 6, deaths_where: { nothing_cast_and_no_item_used: ['12:40'], three_or_more_enemy_heroes_dealing_damage_outside_fights: ['3:00', '9:10', '21:05'] }, deaths_not_known: { three_or_more_enemy_heroes_dealing_damage_outside_fights: 0 } } },
-      // The rule about the roar is counted on this game's audit of it.
-      'ref=audit%3Abeastmaster%3Aprimal_roar': { status: 'ok', ref: 'audit:beastmaster:primal_roar', kind: 'audit', names: {}, record: { learned_at: { t: 400, clock: '6:40' }, casts_total: 7, casts_where: { enemy_hero_target_alive_12s_later: ['9:00'] } } },
-      '/review?': { status: 'none' },
-      '/api/agent/9100999998': { trace: true, model_configured: true, can_parse: true, heroes },
-    });
-    page('/r/9100999998?hero=beastmaster&lang=en');
-    await waitFor(() => expect(screen.getAllByText('Met')).toHaveLength(2));
-    expect(screen.getByText('Missed')).toBeTruthy();
-    expect(screen.getByText('No teammate near you: stay on your side of the river')).toBeTruthy();
-    expect(screen.getByText('3 deaths outside fights to three or more enemy heroes (3:00, 9:10, 21:05); goal ≤ 2')).toBeTruthy();
-    expect(calls.some((c) => c.url.includes('ref=deaths%3Abeastmaster'))).toBe(true);
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('dota2ai.coach.goalChecks')!)).toEqual([
-      expect.objectContaining({ goalId: 'g', matchId: 9100999998, result: 'met' }),
-      expect.objectContaining({ goalId: 'g#2', matchId: 9100999998, result: 'missed' }),
-      expect.objectContaining({ goalId: 'g#3', matchId: 9100999998, result: 'met', evidence: expect.objectContaining({ en: '1 Primal Roar casts on an enemy hero still alive 12 s later (9:00); goal ≤ 2' }) }),
-    ]));
-    // The games page has only the scoreboard: asked there, the goal answers with what the replay already settled.
-    const store = await import('../coach/goalStore');
-    expect(store.checkGoal(goal as any, later as any, 1)).toMatchObject({ result: 'met' });
-    expect(store.checkRules(goal as any, later as any, 1, null)[0].check).toMatchObject({ result: 'missed' });
-    expect(JSON.parse(window.localStorage.getItem('dota2ai.coach.goalChecks')!).map((c: any) => c.result)).toEqual(['met', 'missed', 'met']);
-  });
-
-  it('a goal that waits on this game\'s replay can be checked alone: the replay is parsed, no review is written, the check reads it', async () => {
-    const check = { kind: 'replay_habit', habit: 'outnumbered_outside_fights', max: 2, baseline: 4, baseline_exact: true, label: { en: 'At most 2 alone', zh: 'x' } };
-    // Its own game id: the evidence client keeps a record for the session, and another test reads 9100999998's.
-    const goal = { id: 'g', goal: check, action: check.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal));
-    const later = { match: { id: 9100999997, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    let prepared = 0; let polls = 0;
-    const calls = mockFetch({
-      '/api/coach/9100999997': later,
-      '/prepare': () => { prepared += 1; return { status: 'running', stage: 'locating' }; },
-      'ref=deaths': { status: 'ok', ref: 'deaths:beastmaster', kind: 'deaths', names: {}, record: { deaths_total: 5, deaths_where: { three_or_more_enemy_heroes_dealing_damage_outside_fights: ['3:00'] }, deaths_not_known: { three_or_more_enemy_heroes_dealing_damage_outside_fights: 0 } } },
-      '/review?': { status: 'none' },
-      // Not parsed; once asked, parsing for two polls; then the trace is there.
-      '/api/agent/9100999997': () => { if (prepared) polls += 1; return !prepared ? { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } : polls < 2 ? { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'running', stage: 'extracting' } } : { trace: true, model_configured: true, can_parse: true, heroes }; },
-    });
-    page('/r/9100999997?hero=beastmaster&lang=en');
-    expect(await screen.findByText('Can’t tell yet')).toBeTruthy();
-    // Offered beside the review, and said what it costs and what it does not do.
-    fireEvent.click(screen.getByRole('button', { name: 'Only check my goal' }));
-    expect(await screen.findByRole('heading', { name: 'Reading the replay to check your goal…' })).toBeTruthy();
-    // The trace arrives: the goal is counted on it; nothing was asked of the model.
-    await waitFor(() => expect(screen.getByText('Met')).toBeTruthy(), { timeout: 12000 });
-    expect(prepared).toBe(1);
-    expect(calls.some((c) => c.url.endsWith('/review') && c.init?.method === 'POST')).toBe(false);
-    // The start screen is back, with the review still on offer; the goal button is gone (nothing left to check).
-    expect(await screen.findByRole('button', { name: 'Review my game' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Only check my goal' })).toBeNull();
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('dota2ai.coach.goalChecks')!)).toEqual([expect.objectContaining({ goalId: 'g', matchId: 9100999997, result: 'met', count: 1 })]));
-    // The habit game by game: 4 in the game the goal came from, 1 in this one (marked).
-    const curve = await screen.findByLabelText('Game by game: 4 → 1');
-    expect(Array.from(curve.querySelectorAll('b')).map((b) => [b.textContent, b.className])).toEqual([['4', ''], ['1', 'is-here']]);
-  }, 15000);
-
-  it('a goal-only check is its own event, and trying it again after a failed parse stays goal-only — never a review', async () => {
-    const check = { kind: 'replay_habit', habit: 'outnumbered_outside_fights', max: 2, baseline: 4, label: { en: 'At most 2 alone', zh: 'x' } };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: 'g', goal: check, action: check.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 }));
-    const later = { match: { id: 9100999996, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    let prepared = 0;
-    const failed = { status: 'failed', reason: 'download_failed', final: false };
-    const calls = mockFetch({
-      '/api/coach/9100999996': later,
-      '/prepare': () => { prepared += 1; return prepared === 1 ? failed : { status: 'running', stage: 'locating' }; },
-      '/review?': { status: 'none' },
-      '/api/agent/9100999996': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: prepared === 1 ? failed : prepared ? { status: 'running', stage: 'locating' } : { status: 'none' } }),
-    });
-    page('/r/9100999996?hero=beastmaster&lang=en');
-    fireEvent.click(await screen.findByRole('button', { name: 'Only check my goal' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(prepared).toBe(2));
-    expect(await screen.findByRole('heading', { name: 'Reading the replay to check your goal…' })).toBeTruthy();
-    expect(calls.some((c) => c.url.endsWith('/review') && c.init?.method === 'POST')).toBe(false);
-    // Counted as a goal check, twice; never as a request for a review.
-    const events = (await Promise.all(beacons)).map((e: any) => e.event);
-    expect(events.filter((e) => e === 'goal_check_requested')).toHaveLength(2);
-    expect(events).not.toContain('review_requested');
-  });
-
-  it('a goal-only check refused with a short wait goes again by itself when the wait ends — as a goal check', async () => {
-    const check = { kind: 'replay_habit', habit: 'outnumbered_outside_fights', max: 2, baseline: 4, label: { en: 'At most 2 alone', zh: 'x' } };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: 'g', goal: check, action: check.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 }));
-    const later = { match: { id: 9100999995, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    let prepared = 0;
-    const calls = mockFetch({
-      '/api/coach/9100999995': later,
-      // The first ask is refused for one second; the second runs.
-      '/prepare': () => { prepared += 1; return prepared === 1 ? new Response(JSON.stringify({ code: 'rate_limited', retryAfterSec: 1 }), { status: 429, headers: { 'Retry-After': '1' } }) : { status: 'running', stage: 'locating' }; },
-      '/review?': { status: 'none' },
-      '/api/agent/9100999995': () => ({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: prepared >= 2 ? { status: 'running', stage: 'locating' } : { status: 'none' } }),
-    });
-    page('/r/9100999995?hero=beastmaster&lang=en');
-    fireEvent.click(await screen.findByRole('button', { name: 'Only check my goal' }));
-    await waitFor(() => expect(prepared).toBe(2), { timeout: 5000 });
-    expect(await screen.findByRole('heading', { name: 'Reading the replay to check your goal…' })).toBeTruthy();
-    expect(calls.some((c) => c.url.endsWith('/review') && c.init?.method === 'POST')).toBe(false);
-  });
-
-  it('after a goal-only parse, a review status that could not be read is read again on "Try again" — it does not ask for a review', async () => {
-    const check = { kind: 'replay_habit', habit: 'outnumbered_outside_fights', max: 2, baseline: 4, label: { en: 'At most 2 alone', zh: 'x' } };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: 'g', goal: check, action: check.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 }));
-    const later = { match: { id: 9100999994, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [{ role: { kind: 'core' } }, { role: { kind: 'core' } }] };
-    let prepared = 0; let statusReads = 0;
-    const calls = mockFetch({
-      '/api/coach/9100999994': later,
-      '/prepare': () => { prepared += 1; return { status: 'ready' }; },
-      'ref=deaths': { status: 'ok', ref: 'deaths:beastmaster', kind: 'deaths', names: {}, record: { deaths_total: 5, deaths_where: { three_or_more_enemy_heroes_dealing_damage_outside_fights: ['3:00'] }, deaths_not_known: { three_or_more_enemy_heroes_dealing_damage_outside_fights: 0 } } },
-      // The first read of the review status fails; the next answers "none".
-      '/review?': () => { statusReads += 1; return statusReads === 1 ? new Response('bad gateway', { status: 502 }) : { status: 'none' }; },
-      '/api/agent/9100999994': () => (prepared ? { trace: true, model_configured: true, can_parse: true, heroes } : { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } }),
-    });
-    page('/r/9100999994?hero=beastmaster&lang=en');
-    fireEvent.click(await screen.findByRole('button', { name: 'Only check my goal' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 8000 }));
-    // The status is read again, and the start screen comes back with the review on offer — none was requested.
-    expect(await screen.findByRole('button', { name: 'Review my game' }, { timeout: 8000 })).toBeTruthy();
-    expect(statusReads).toBeGreaterThanOrEqual(2);
-    expect(prepared).toBe(1);
-    expect(calls.some((c) => c.url.endsWith('/review') && c.init?.method === 'POST')).toBe(false);
-  }, 20000);
-
-  it('no goal, a goal this game does not count for, or a game already parsed: no goal-only button', async () => {
-    mockFetch({ '/api/coach/9100999998': { match: { id: 9100999998, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [] }, '/api/agent/9100999998': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } });
-    page('/r/9100999998?hero=beastmaster&lang=en');
-    expect(await screen.findByRole('button', { name: 'Review my game' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Only check my goal' })).toBeNull();
-    cleanup();
-    // A scoreboard goal is settled without the replay: nothing to parse for.
-    const items = { kind: 'deaths_per10_max', max: 2, baseline: 3, label: { en: 'At most 2 deaths per 10', zh: 'x' } };
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: 'g2', goal: items, action: items.label, findingId: 'agent:1', fromMatch: 9100904020, fromStart: 1795344198, accountId: 77, heroId: 38, setAt: 1 }));
-    mockFetch({ '/api/coach/9100999998': { match: { id: 9100999998, patch: '7.42', start_time: 1795400000, duration: 2400 }, players: board.players, reviews: [] }, '/api/agent/9100999998': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } } });
-    page('/r/9100999998?hero=beastmaster&lang=en');
-    expect(await screen.findByRole('button', { name: 'Review my game' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Only check my goal' })).toBeNull();
   });
 
   it('an invalid match id never calls the server', async () => {
@@ -2095,7 +1917,7 @@ describe('AgentMatchPage', () => {
     const ruReview = { ...review, lang: 'ru', verdict: 'Primal Roar не приберегли для Phantom Assassin.' };
     const calls = mockFetch({
       'ref=overview': overview,
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/review?': { status: 'ready', review, reviews: { en: review, zh: zhReview, ru: ruReview }, verification: { repaired: false, dropped: 0 }, model: 'test-model', tool_calls: 2 },
       '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
     });
@@ -2134,7 +1956,7 @@ describe('AgentMatchPage', () => {
     let refuseOnce = true;
     const calls = mockFetch({
       'ref=overview': overview,
-      '/api/coach/9100904020': board,
+      '/api/agent/9100904020/scoreboard': board,
       '/review?': () => (refreshed
         ? { status: 'ready', review: { ...review, verdict: 'Fresh v77 verdict.' }, verification: { repaired: false, dropped: 0 }, model: 'deepseek-flash', tool_calls: 2, prompt_version: 77 }
         : { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'deepseek-flash', tool_calls: 2, prompt_version: 75, latest_prompt_version: 77, stale_version: true, cached: true }),
@@ -2178,7 +2000,7 @@ describe('AgentMatchPage', () => {
     let posts = 0;
     mockFetch({
       'ref=overview': overview,
-      '/api/coach/8000000486': board,
+      '/api/agent/8000000486/scoreboard': board,
       '/review?': { status: 'ready', review: { ...review, match_id: 8000000486 }, verification: { repaired: false, dropped: 0 }, model: 'deepseek-flash', tool_calls: 2, prompt_version: 75, latest_prompt_version: 78, stale_version: true, cached: true },
       '/review': (_u: string, init?: RequestInit) => {
         if (init?.method !== 'POST') return null;
@@ -2223,7 +2045,7 @@ describe('AgentMatchPage', () => {
       ui.lang = 'zh';
       mockFetch({
         'ref=overview': overview,
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/review?': { status: 'none' },
         '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
       });
@@ -2235,7 +2057,7 @@ describe('AgentMatchPage', () => {
 
       mockFetch({
         'ref=overview': overview,
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/review?': { status: 'ready', review: { ...review, lang: 'zh' }, verification: { repaired: false, dropped: 0 }, model: 'dsh', tool_calls: 2, prompt_version: 75, latest_prompt_version: 78, stale_version: true, cached: true, refresh_failed: { reason: 'timeout' } },
         '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
       });
@@ -2257,7 +2079,7 @@ describe('AgentMatchPage', () => {
     try {
       // Case 1: POST /prepare returns 503 { status: 'unavailable' } — leaves the wait screen cleanly.
       mockFetch({
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/prepare': { __status: 503, status: 'unavailable' },
         '/api/agent/9100904020': { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } },
       });
@@ -2271,7 +2093,7 @@ describe('AgentMatchPage', () => {
       // after bounded recovery polls, hands control back to the reader with a clear message and button.
       let availCalls = 0;
       mockFetch({
-        '/api/coach/9100904020': board,
+        '/api/agent/9100904020/scoreboard': board,
         '/prepare': { status: 'running', stage: 'locating' },
         '/api/agent/9100904020': () => { availCalls += 1; return { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } }; },
       });
@@ -2291,7 +2113,7 @@ describe('AgentMatchPage', () => {
         let releaseStale!: () => void;
         let getCount = 0;
         mockFetch({
-          '/api/coach/9100904020': board,
+          '/api/agent/9100904020/scoreboard': board,
           '/prepare': { status: 'running', stage: 'downloading' },
           '/api/agent/9100904020': () => {
             getCount += 1;

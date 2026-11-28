@@ -9,7 +9,7 @@ import { parseChatBody } from '../../lib/agent/chat.js';
 import { AGENT_MODELS, AGENT_MODEL_IDS, DEFAULT_AGENT_MODEL, modelId, modelLabel, modelMinutes, modelWait, writesSlowly } from '../../lib/agent/models.js';
 import { agentModel, agentModels, deepReviewProvider } from '../../lib/agent/providers.js';
 import { redactCredentials, redactSecrets, redactUnmistakableSecrets, registerSecretValues, secretValuesFromEnv } from '../../lib/llmErrors.js';
-import { shareUrl } from '../../lib/coach/sharePreview.js';
+import { shareUrl } from '../../lib/agent/sharePreview.js';
 import { sanitizeAnalyticsProps } from '../../lib/analyticsEvents.js';
 import { shareLinks } from '../agent/ShareBar';
 

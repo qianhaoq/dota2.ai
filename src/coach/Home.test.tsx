@@ -5,21 +5,17 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
-import { buildSurface } from '../../lib/coach/cards.js';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import dshPackage from '../../packages/dsh/package.json';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'en', setLang: () => {} }) }));
-const report = buildCoachReport(JSON.parse(readFileSync(path.join(process.cwd(), 'src/fixtures/coach/match9091400302.parsed.json'), 'utf8'))) as any;
-const cards = vi.fn();
-const coachReport = vi.fn();
+const scoreboard = vi.fn();
 const recent = vi.fn(async (_id: string) => ({ account_id: 0, empty_hint: null, matches: [] as unknown[] }));
-vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchCoachCards: (...a: unknown[]) => cards(...a), fetchCoachReport: (...a: unknown[]) => coachReport(...a), fetchRecentMatches: (id: string) => recent(id) }));
+vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchScoreboard: (...a: unknown[]) => scoreboard(...a), fetchRecentMatches: (id: string) => recent(id) }));
 const { CoachHome } = await import('./CoachApp');
 
-afterEach(() => { cleanup(); cards.mockReset(); coachReport.mockReset(); recent.mockClear(); window.localStorage.clear(); });
+afterEach(() => { cleanup(); scoreboard.mockReset(); recent.mockClear(); window.localStorage.clear(); });
 const home = () => render(<MemoryRouter><CoachHome /></MemoryRouter>);
 
 describe('home: coming back after the next game', () => {
@@ -76,9 +72,9 @@ describe('home: coming back after the next game', () => {
     });
     const { container } = home();
     await waitFor(() => expect(screen.getByText('Beastmaster')).toBeTruthy());
-    // Home latest-game card no longer renders a mechanical goal check card or fetches coach report.
+    // Home latest-game card no longer renders a mechanical goal check card or fetches scoreboard.
     expect(container.querySelector('.cx-latest-goal-card')).toBeNull();
-    expect(coachReport).not.toHaveBeenCalled();
+    expect(scoreboard).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Make this my next-game goal|设为下局目标/ })).toBeNull();
 
     // Clear-only legacy top-bar badge lets returning users inspect and dismiss their saved goal cleanly.
@@ -100,15 +96,13 @@ describe('home: what happens next', () => {
     expect(within(how).getByRole('heading', { name: 'What happens next' })).toBeTruthy();
     expect([...how.querySelectorAll('.hm-how-steps strong')].map((x) => x.textContent)).toEqual(['Pick your hero', 'The coach reads the replay', 'You get the review', 'Ask about any moment']);
     expect(how.textContent).toContain('the coach says it cannot see');
-    // The old sample fetched the rule engine's cards; the home page no longer calls it.
-    expect(cards).not.toHaveBeenCalled();
+    expect(scoreboard).not.toHaveBeenCalled();
     expect(container.querySelector('.hm-live')).toBeNull();
   });
 });
 
 describe('home: where to use it', () => {
   it('DeepSeek Harness / Web / Agent (MCP) / CLI / HTTP, with idiot-proof 3-step desktop guide and working commands', async () => {
-    cards.mockImplementation(async (_id: string, seat: number) => buildSurface(report, seat));
     const { container } = home();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     expect(within(ways).getAllByRole('tab').map((t) => t.textContent)).toEqual(['DeepSeek Harness', 'Web', 'Agent (MCP)', 'CLI', 'HTTP']);
@@ -140,21 +134,20 @@ describe('home: where to use it', () => {
     // MCP: the hosted endpoint, which tool is the full review, and that it is written within this site's daily limit.
     fireEvent.click(within(ways).getByRole('tab', { name: 'Agent (MCP)' }));
     expect(ways.querySelector('pre')?.textContent).toBe(`claude mcp add --transport http dota2ai ${MCP_URL}`);
-    expect(ways.textContent).toContain('replay_review is the full review');
+    expect(ways.textContent).toContain('replay_review and replay_ask');
     expect(ways.textContent).toContain('daily limit');
-    expect(MCP_TOOLS).toHaveLength(7);
+    expect(MCP_TOOLS).toHaveLength(5);
     expect(ways.id).toBe('ways');
     expect(ways.querySelector('#ways-dsh')).not.toBeNull();
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
-    expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js coach 9091400302 --hero tidehunter --section why');
+    expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter');
     expect(ways.textContent).toContain('Not published on npm yet');
     fireEvent.click(within(ways).getByRole('tab', { name: 'HTTP' }));
-    expect(ways.querySelector('pre')?.textContent).toContain('curl https://dota2.ai/api/coach/9091400302');
+    expect(ways.querySelector('pre')?.textContent).toContain('curl https://dota2.ai/api/agent/9091400302/scoreboard');
     expect(within(ways).getByRole('link', { name: 'llms.txt' }).getAttribute('href')).toBe('/llms.txt');
   });
 
   it('one line per agent tool: picking one swaps the line, and Copy takes the line shown', async () => {
-    cards.mockImplementation(async (_id: string, seat: number) => buildSurface(report, seat));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const { container } = home();
@@ -194,7 +187,6 @@ describe('home: where to use it', () => {
   });
 
   it('Copy puts the desktop install message, CLI commands, and generic agent prompt on the clipboard', async () => {
-    cards.mockImplementation(async (_id: string, seat: number) => buildSurface(report, seat));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const { container } = home();

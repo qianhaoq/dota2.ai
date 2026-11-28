@@ -11,7 +11,6 @@ import { createSlidingWindowLimiter } from '../../lib/rateLimiter.js';
 import {
   validateReviewFollowUp,
 } from '../../lib/matchReview/reviewRequestGuard.js';
-import { reviewFollowUpFallbackNotice } from '../../lib/matchReview/followUpFallback.js';
 
 // The repo has no @types/express; type just the surface the harness touches.
 type ExpressApp = {
@@ -370,7 +369,7 @@ function createReviewHarness(options: { perIp?: number; global?: number } = {}) 
     const gate = reviewLimit.acquire(req);
     if (!gate.ok) {
       if (gate.reason === 'cost_guard') {
-        return res.status(200).json({ text: 'template fallback', fallback: true, reviewNotice: reviewFollowUpFallbackNotice(lang) });
+        return res.status(200).json({ text: 'template fallback', fallback: true, reviewNotice: 'cost_guard_fallback' });
       }
       return reviewLimit.respondRateLimited(req, res as never, gate.retryAfterSec);
     }
