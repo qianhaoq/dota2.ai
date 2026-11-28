@@ -57,6 +57,10 @@ const T = {
   unsampled: { en: 'No position in the replay at this second: {n}', zh: '这一秒录像里没有位置：{n}', ru: 'Нет данных о позиции в эту секунду: {n}' },
   river: { en: 'river', zh: '河道', ru: 'река' },
   wardNote: { en: 'A ward is drawn where it stood. What it let anyone see is not in the replay data.', zh: '眼画在它插的位置。它让谁看到了什么，录像数据里没有。', ru: 'Показана точка установки варда. Что именно он подсвечивал, в реплее нет.' },
+  stateGapNote: { en: 'Status not recorded for every hero/second in this replay: {g}.', zh: '这份录像未完整记录部分状态：{g}（未标出不代表未触发）。', ru: 'В этом реплее записаны не все статусы: {g}.' },
+  gapImmunity: { en: 'spell immunity', zh: '技能免疫', ru: 'невосприимчивость к магии' },
+  gapControls: { en: 'disables', zh: '受控状态', ru: 'эффекты контроля' },
+  gapSmokes: { en: 'smokes', zh: '开雾状态', ru: 'смоки' },
   note: { en: 'One position a second, from the replay. A mark is where a hero stood, not what anyone could see.', zh: '每秒一个位置，来自录像。标记是英雄站的地方，不代表谁能看到谁。', ru: 'Одна позиция в секунду из реплея. Метка показывает положение героя, а не обзор.' },
 } as const;
 
@@ -180,16 +184,35 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   let anyBkb = false;
   let anyDisabled = false;
   let anySmoked = false;
+  let missingImm = false;
+  let missingCtrl = false;
+  let missingSmoke = false;
   for (const fr of data.frames) {
     if (!Array.isArray(fr.states)) continue;
     for (const st of fr.states) {
       if (!st) continue;
       const fl = st[2] ?? 0;
+      const km = typeof st[3] === 'number' ? st[3] : null;
       if (fl & FLAG_BKB) anyBkb = true;
       if (fl & (FLAG_STUNNED | FLAG_SILENCED | FLAG_ROOTED)) anyDisabled = true;
       if (fl & FLAG_SMOKED) anySmoked = true;
+      if (km != null) {
+        if ((km & FLAG_BKB) === 0) missingImm = true;
+        if ((km & (FLAG_STUNNED | FLAG_SILENCED | FLAG_ROOTED)) !== (FLAG_STUNNED | FLAG_SILENCED | FLAG_ROOTED)) missingCtrl = true;
+        if ((km & FLAG_SMOKED) === 0) missingSmoke = true;
+      }
     }
   }
+  if (data.state_sources) {
+    if (data.state_sources.immunity === false) missingImm = true;
+    if (data.state_sources.controls === false) missingCtrl = true;
+    if (data.state_sources.smokes === false) missingSmoke = true;
+  }
+  const stateGaps = [
+    missingImm ? say(T.gapImmunity) : null,
+    missingCtrl ? say(T.gapControls) : null,
+    missingSmoke ? say(T.gapSmokes) : null,
+  ].filter((x): x is string => x !== null);
 
   const last = data.frames.length - 1;
   const toggle = () => { if (!playing && i >= last) setI(0); setPlaying((v) => !v); };
@@ -324,7 +347,11 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
       )}
       {outside.length > 0 && <p className="ag-replay-outside">{say(T.outside).replace('{n}', outside.join(lang === 'zh' ? '、' : ', '))}</p>}
       {unsampled.length > 0 && <p className="ag-replay-outside">{say(T.unsampled).replace('{n}', unsampled.join(lang === 'zh' ? '、' : ', '))}</p>}
-      <figcaption>{say(T.note)}{(data.wards ?? []).length > 0 ? ` ${say(T.wardNote)}` : ''}</figcaption>
+      <figcaption>
+        {say(T.note)}
+        {(data.wards ?? []).length > 0 ? ` ${say(T.wardNote)}` : ''}
+        {stateGaps.length > 0 ? ` ${say(T.stateGapNote).replace('{g}', stateGaps.join(lang === 'zh' ? '、' : ', '))}` : ''}
+      </figcaption>
     </figure>
   );
 };

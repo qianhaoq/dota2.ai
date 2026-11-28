@@ -167,8 +167,8 @@ export const startReview = (matchId: string, hero: string, lang: string, plan?: 
 export interface Moment {
   status: 'ok'; t: number; clock: string; from: number; to: number; me: string;
   heroes: { hero: string; side: 'me' | 'ally' | 'enemy' }[];
-  /** One per second; `at[i]` is hero i's [x, y, alive], or null for a second the replay has no sample of them. `states[i]` is [hp_pct, mana, flags_bitmask] | null. */
-  frames: { t: number; at: ([number, number, 0 | 1] | null)[]; states?: ([number | null, number | null, number] | null)[] }[];
+  /** One per second; `at[i]` is hero i's [x, y, alive], or null for a second the replay has no sample of them. `states[i]` is [hp_pct, mana, flags_bitmask, known_mask?] | null. */
+  frames: { t: number; at: ([number, number, 0 | 1] | null)[]; states?: ([number | null, number | null, number, number?] | null)[] }[];
   state_sources?: { immunity: boolean; controls: boolean; smokes: boolean };
   deaths: { t: number; hero: string; killer: string | null; resurrected_by?: 'reincarnation' | 'aegis' }[];
   /** The square of the map to show, in world units from its lower-left corner. */

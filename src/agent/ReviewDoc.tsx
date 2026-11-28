@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
@@ -249,26 +249,25 @@ export const ReviewDoc: React.FC<{
   const [asked, setAsked] = useState<string | null>(null);
   const [overview, setOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
   const [moments, setMoments] = useState<{ read?: boolean; falls_by_my_part?: FallsByMyPart | null; fights_read?: number; fights_not_read?: number } | null>(null);
+  const [proRefOpen, setProRefOpen] = useState(false);
   const [proRef, setProRef] = useState<EvidenceRecord | 'loading' | 'none' | null>(null);
-  const proRefSeq = useRef(0);
   useEffect(() => {
     let alive = true;
-    proRefSeq.current += 1;
     setOverview(null);
     setMoments(null);
-    setProRef(null);
     fetchEvidence(matchId, review.hero, lang, 'overview').then((r) => { if (alive) setOverview(r.record); }).catch(() => {});
     fetchEvidence(matchId, review.hero, lang, `moments:${review.hero}`).then((r) => { if (alive) setMoments(r.record); }).catch(() => {});
-    return () => { alive = false; proRefSeq.current += 1; };
+    return () => { alive = false; };
   }, [matchId, review.hero, lang]);
-  const loadProRef = () => {
-    if (proRef !== null) return;
-    const seq = ++proRefSeq.current;
+  useEffect(() => {
+    if (!proRefOpen) { setProRef(null); return undefined; }
+    let alive = true;
     setProRef('loading');
     fetchEvidence(matchId, review.hero, lang, `pro_items:${review.hero}`)
-      .then((rec) => { if (proRefSeq.current === seq) setProRef(rec); })
-      .catch(() => { if (proRefSeq.current === seq) setProRef('none'); });
-  };
+      .then((rec) => { if (alive) setProRef(rec); })
+      .catch(() => { if (alive) setProRef('none'); });
+    return () => { alive = false; };
+  }, [proRefOpen, matchId, review.hero, lang]);
 
   const findings = Array.isArray(review.findings) ? review.findings.filter((f) => f && typeof f === 'object') : [];
   const [first, ...rest] = findings;
@@ -478,7 +477,8 @@ export const ReviewDoc: React.FC<{
                     {c.topic === 'skills_and_items' && (
                       <details
                         className="ag-chapter-records ag-chapter-proref"
-                        onToggle={(e) => { if (e.currentTarget.open) loadProRef(); }}
+                        open={proRefOpen}
+                        onToggle={(e) => setProRefOpen(e.currentTarget.open)}
                       >
                         <summary>{t(T.proRefSummary)}</summary>
                         <div className="ag-ev-records">
