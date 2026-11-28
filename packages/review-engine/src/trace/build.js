@@ -159,7 +159,7 @@ export function createTraceBuilder() {
   function hero(key, row) {
     let h = heroes.get(key);
     if (!h) {
-      h = { key, team: row.team, player_index: row.player_index ?? null, samples: new Map(), peaks: new Map(), abilities: new Map(), items: new Map(), controls: new Map() };
+      h = { key, team: row.team, player_index: row.player_index ?? null, samples: new Map(), peaks: new Map(), abilities: new Map(), talents: new Map(), items: new Map(), controls: new Map() };
       heroes.set(key, h);
     }
     return h;
@@ -196,7 +196,15 @@ export function createTraceBuilder() {
         h.samples.set(sec, { off, x: Math.round(row.x), y: Math.round(row.y), hp: row.hp, max_hp: row.max_hp, mana: Math.round(row.mana), level: row.level, alive: row.life_state === 0 ? 1 : 0 });
       }
       for (const a of row.abilities ?? []) {
-        if (typeof a?.name !== 'string' || a.name.startsWith('special_bonus')) continue;
+        if (typeof a?.name !== 'string') continue;
+        if (a.name.startsWith('special_bonus')) {
+          if (a.level > 0) {
+            const rt = r1(t);
+            const prevT = h.talents.get(a.name);
+            if (prevT == null || rt < prevT) h.talents.set(a.name, rt);
+          }
+          continue;
+        }
         let e = h.abilities.get(a.name);
         if (!e) { e = { levels: [], cd: [], cdState: { from: null }, lastCd: 0, level: 0, mana: 0, cost: null, costs: [] }; h.abilities.set(a.name, e); }
         if (a.mana_cost > e.mana) e.mana = a.mana_cost;
@@ -385,6 +393,9 @@ export function createTraceBuilder() {
           return s;
         }),
         abilities: list.map((h) => { closeAll(h.abilities.values(), lastT); return Object.fromEntries([...h.abilities].filter(([, e]) => e.levels.some(([, lv]) => lv > 0)).map(([k, e]) => [k, { levels: e.levels, cd: e.cd, ...(e.mana > 0 ? { mana: Math.round(e.mana) } : {}), ...(e.mana > 0 && e.costs.length ? { costs: e.costs } : {}) }])); }),
+        // First-learned time for each learned talent per hero: [[t, abilityName], ...], sorted chronologically.
+        // Absent on traces built before v4 (unknown, never "none").
+        talents: list.map((h) => [...h.talents.entries()].map(([name, at]) => [at, name]).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))),
         items: list.map((h) => { closeAll(h.items.values(), lastT); return Object.fromEntries([...h.items].map(([k, e]) => [k, { held: e.held, cd: e.cd }])); }),
         controls: list.map((h) => { closeAll(h.controls.values(), lastT); return Object.fromEntries([...h.controls].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }),
         names,

@@ -247,7 +247,10 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
               <p className="ag-rec-line">
                 <span>{t(T.sbTalents)}</span>
                 {r.talents.map((tl: any, i: number) => (
-                  <span key={i} className="ag-chip">{tl.name ?? N(tl.ability)}</span>
+                  <span key={i} className="ag-chip">
+                    {tl.name ?? N(tl.ability)}
+                    {(tl.clock || tl.hero_level != null) && <em>{[tl.clock, tl.hero_level != null ? `Lv${tl.hero_level}` : null].filter(Boolean).join(' · ')}</em>}
+                  </span>
                 ))}
               </p>
             )}
