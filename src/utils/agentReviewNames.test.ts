@@ -8,7 +8,7 @@ import { withHeroNames } from '../../lib/agent/review/toolkit.js';
 import { unnamedHeroes } from '../../lib/agent/review/verify.js';
 import { ANSWERS } from '../../lib/coach/knowledge.js';
 import { patchForGame } from '../../lib/agent/patchData.js';
-const all = (k: any) => [...k.items_acting_on_their_damage.stop_it, ...k.items_acting_on_their_damage.reduce_it];
+const all = (k: any) => [...k.items_acting_on_their_damage.stop_it, ...k.items_acting_on_their_damage.other_answers];
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -86,16 +86,21 @@ describe('build_check: the shop\'s items that act on the damage that killed the 
     expect(by.force_staff.how).toContain('moves_a_unit');
     expect(by.ghost.how).toContain('physical_immunity');
     expect(by.blade_mail.how).toContain('returns_attack_damage');
-    // Two groups, each cheapest first: what takes her damage away for a time, then what only makes each hit smaller.
+    // Two groups, each cheapest first: what keeps her damage off for a time, then every other answer.
     const g = pa.items_acting_on_their_damage;
-    for (const list of [g.stop_it, g.reduce_it]) { const c = list.map((i: any) => i.cost); expect(c).toEqual([...c].sort((a: number, b: number) => a - b)); }
-    const STOP = ['target_cannot_act', 'disarms_target', 'physical_immunity', 'makes_a_unit_invulnerable', 'removes_their_buffs', 'moves_a_unit', 'spell_immunity', 'reflects_or_blocks_targeted_spells'];
+    for (const list of [g.stop_it, g.other_answers]) { const c = list.map((i: any) => i.cost); expect(c).toEqual([...c].sort((a: number, b: number) => a - b)); }
+    const STOP = ['target_cannot_act', 'disarms_target', 'physical_immunity', 'makes_a_unit_invulnerable', 'removes_their_buffs', 'spell_immunity'];
     for (const i of g.stop_it) expect(i.how.some((w: string) => STOP.includes(w))).toBe(true);
-    for (const i of g.reduce_it) expect(i.how.some((w: string) => STOP.includes(w))).toBe(false);
-    expect(g.stop_it.map((i: any) => i.item)).toEqual(expect.arrayContaining(['ghost', 'force_staff', 'heavens_halberd', 'cyclone']));
-    expect(g.reduce_it.map((i: any) => i.item)).toEqual(expect.arrayContaining(['blade_mail', 'crimson_guard']));
-    // reduce_it is brief: no Valve text, no observations, only what tells the items apart (and a dispel's fields).
-    for (const i of g.reduce_it) expect(Object.keys(i).every((k) => ['item', 'name', 'cost', 'how', 'player_first_held', 'applies_dispel', 'dispel_lands_on', 'their_effects_it_removes'].includes(k))).toBe(true);
+    for (const i of g.other_answers) expect(i.how.some((w: string) => STOP.includes(w))).toBe(false);
+    expect(g.stop_it.map((i: any) => i.item)).toEqual(expect.arrayContaining(['ghost', 'heavens_halberd', 'cyclone']));
+    // A pull (Harpoon), a push (Force Staff) or a spell reflect (Lotus Orb) keeps no damage off (#515 review).
+    expect(g.stop_it.map((i: any) => i.item)).not.toEqual(expect.arrayContaining(['harpoon']));
+    expect(g.stop_it.map((i: any) => i.item)).not.toContain('force_staff');
+    expect(g.other_answers.map((i: any) => i.item)).toEqual(expect.arrayContaining(['blade_mail', 'crimson_guard', 'force_staff']));
+    const n = necro.items_acting_on_their_damage;
+    expect(n.stop_it.map((i: any) => i.item)).not.toContain('lotus_orb');
+    // other_answers is brief: no Valve text, no observations, only what tells the items apart (and a dispel's fields).
+    for (const i of g.other_answers) expect(Object.keys(i).every((k) => ['item', 'name', 'cost', 'how', 'player_first_held', 'applies_dispel', 'dispel_lands_on', 'their_effects_it_removes'].includes(k))).toBe(true);
     // Each with this patch's price and Valve's text, as every other item build_check lists.
     expect(by.heavens_halberd.cost).toBe(pd.items.heavens_halberd.cost);
     expect(by.heavens_halberd.does[0].valve_text).toContain('Prevents a target from attacking');
