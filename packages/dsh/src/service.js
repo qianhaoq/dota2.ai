@@ -405,6 +405,17 @@ export function createDshService({
         const b = await res.json().catch(() => ({}));
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/trends$/))) {
+        const accountId = decodeURIComponent(match[1]);
+        if (!/^[1-9]\d{0,9}$/.test(accountId) || Number(accountId) > 2 ** 32 - 1) {
+          return { status: 400, body: { code: 'invalid_account', error: 'Not a Steam friend code' } };
+        }
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const b = await res.json().catch(() => ({}));
+        if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
+        const trends = await agent.playerTrends(Array.isArray(b?.matches) ? b.matches : []);
+        return { status: 200, body: { account_id: Number(accountId), ...trends } };
+      }
       if ((match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();

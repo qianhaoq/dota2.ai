@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CoachApiError, fetchPatchNews, fetchRecentMatches } from './api';
+import { CoachApiError, fetchPatchNews, fetchPlayerTrends, fetchRecentMatches, type PlayerTrends } from './api';
 import { PROFILE_CHANGED_EVENT, markSeen, parseAccountInput, rememberAccount, rememberedAccount, reviewedMatches, seenUntil } from './accountInput';
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
@@ -46,6 +46,18 @@ const UI = {
   statGames: { en: 'Matches', zh: '最近场次', ru: 'Матчи' },
   statRecord: { en: 'Win rate', zh: '近期胜率', ru: 'Винрейт' },
   statKda: { en: 'Avg KDA', zh: '场均 KDA', ru: 'Средний KDA' },
+  trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек' },
+  trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} разобранных реплеев' },
+  trendsSmallSample: { en: 'Parse 3+ recent matches for stable multi-game patterns.', zh: '再复盘至 3 场以上，跨场趋势会更稳定。', ru: 'Разберите 3+ недавних матча для стабильных трендов.' },
+  trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы к 10:00' },
+  trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
+  trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均逛街', ru: 'Простой 10–20 м' },
+  trendsLaneShare: { en: 'Post-10m lane gold', zh: '10 分后线兵收入占比', ru: 'Золото с линий (10+)' },
+  trendsFightPart: { en: 'Fight participation', zh: '团战参战率', ru: 'Участие в драках' },
+  trendsPostFightObj: { en: 'Won fight → objective', zh: '赢团 120s 转目标率', ru: 'Драка → объект (120с)' },
+  trendsObsMed: { en: 'Obs median lifespan', zh: '假眼中位存活', ru: 'Медиана обсов' },
+  trendsBkb: { en: 'BKB hold & median', zh: 'BKB 出装率与中位时间', ru: 'БКБ: частота и тайминг' },
+  trendsLateNoBb: { en: '30m+ deaths w/o BB', zh: '30 分后无买活阵亡', ru: 'Смерти 30+ без байбэка' },
   recentEmpty: {
     en: 'No public games for this account. If it is yours, turn on “Expose Public Match Data” in Dota 2’s settings, play a game, then come back.',
     zh: '这个账号没有公开的比赛。如果是你的账号，请在 Dota 2 设置里打开「公开比赛数据」（Expose Public Match Data），打完一局再回来。',
@@ -337,6 +349,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
   const [data, setData] = useState<RecentMatches | null>(null);
+  const [trends, setTrends] = useState<PlayerTrends | null>(null);
   const [error, setError] = useState<CoachApiError | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
@@ -347,7 +360,8 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const valid = /^[1-9]\d{0,9}$/.test(accountId) && Number(accountId) <= 2 ** 32 - 1;
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!valid) return;
-    setError(null); setData(null);
+    setError(null); setData(null); setTrends(null);
+    void fetchPlayerTrends(accountId, signal).then((tr) => { if (!signal?.aborted) setTrends(tr); });
     try {
       const r = await fetchRecentMatches(accountId, signal);
       setData(r);
@@ -459,6 +473,66 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             )}
           </div>
         )}
+
+        {trends && trends.games_parsed > 0 && (() => {
+          const cards: { k: string; v: string; sub: string }[] = [];
+          const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
+          const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
+          if (trends.laning.avg_last_hits_at_10) {
+            cards.push({ k: L(UI.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}` });
+          }
+          if (trends.laning.avg_deaths_before_10) {
+            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}` });
+          }
+          if (trends.farm_tempo.avg_idle_10_to_20_s) {
+            cards.push({ k: L(UI.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}` });
+          }
+          if (trends.farm_tempo.avg_lane_gold_share_after_10) {
+            cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(trends.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${trends.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
+          }
+          if (trends.fights_and_objectives.fight_participation_rate) {
+            const fp = trends.fights_and_objectives.fight_participation_rate;
+            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}` });
+          }
+          if (trends.fights_and_objectives.post_won_fight_objective_rate) {
+            const pf = trends.fights_and_objectives.post_won_fight_objective_rate;
+            cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}` });
+          }
+          if (trends.wards) {
+            cards.push({ k: L(UI.trendsObsMed), v: `${trends.wards.median_observer_lifespan_s}${secU}`, sub: `${trends.wards.sample_observers} obs · n=${trends.wards.sample_games}` });
+          }
+          const bkb = trends.key_items?.black_king_bar;
+          if (bkb && bkb.sample_games > 0) {
+            cards.push({
+              k: L(UI.trendsBkb),
+              v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
+              sub: `${bkb.held_games}/${bkb.sample_games}`,
+            });
+          }
+          if (trends.buyback_discipline.late_deaths_without_buyback_per_late_game) {
+            const lb = trends.buyback_discipline.late_deaths_without_buyback_per_late_game;
+            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}` });
+          }
+          if (cards.length === 0) return null;
+          return (
+            <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
+              <div className="pl-trends-head">
+                <h2 className="cx-eyebrow">{L(UI.trendsTitle)}</h2>
+                <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(trends.games_parsed))}</span>
+              </div>
+              <div className="pl-trends-grid">
+                {cards.map((c) => (
+                  <div key={c.k} className="pl-trend-item">
+                    <span className="pl-stat-k">{c.k}</span>
+                    <b className="pl-trend-v">{c.v}</b>
+                    <small className="pl-stat-sub">{c.sub}</small>
+                  </div>
+                ))}
+              </div>
+              {!trends.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
+            </section>
+          );
+        })()}
 
         {goal && isGoalOwner && (
           <div className="cx-goal cx-recent-goal">

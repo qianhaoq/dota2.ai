@@ -20,12 +20,62 @@ export async function fetchScoreboard(
   return body as CoachReport;
 }
 
+export interface TrendMetric { value: number; sample_games: number; sample_fights?: number; total?: number }
+export interface KeyItemTrend { held_games: number; sample_games: number; hold_rate: number; median_first_held_min: number | null }
+export interface PlayerTrends {
+  schema: string;
+  account_id?: number;
+  games_parsed: number;
+  games_considered: number;
+  enough_sample: boolean;
+  match_ids: number[];
+  heroes_played: { hero: string; games: number }[];
+  laning: {
+    avg_last_hits_at_10: TrendMetric | null;
+    avg_deaths_before_10: TrendMetric | null;
+  };
+  farm_tempo: {
+    avg_idle_10_to_20_s: TrendMetric | null;
+    avg_idle_after_10_s: TrendMetric | null;
+    avg_lane_gold_share_after_10: TrendMetric | null;
+  };
+  fights_and_objectives: {
+    fight_participation_rate: TrendMetric | null;
+    post_won_fight_objective_rate: TrendMetric | null;
+  };
+  wards: {
+    median_observer_lifespan_s: number;
+    short_lived_under_90s_share: number;
+    sample_observers: number;
+    sample_games: number;
+  } | null;
+  key_items: Record<string, KeyItemTrend | null>;
+  buyback_discipline: {
+    late_deaths_without_buyback_per_late_game: TrendMetric | null;
+    diebacks_within_60s_total: TrendMetric | null;
+  };
+  note?: string;
+  gaps?: { topic: string; reason: string }[];
+}
+
 /** A player's recent games (Steam friend code -> match picker). */
 export async function fetchRecentMatches(accountId: string, signal?: AbortSignal): Promise<RecentMatches> {
   const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new CoachApiError(body.code ?? 'upstream', body.error ?? `HTTP ${res.status}`, res.status, body.retryAfterSec);
   return body as RecentMatches;
+}
+
+/** Deterministic cross-match habits snapshot from already-cached replays (zero new downloads). Null when unavailable. */
+export async function fetchPlayerTrends(accountId: string, signal?: AbortSignal): Promise<PlayerTrends | null> {
+  try {
+    const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/trends`, { signal });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && typeof body.games_parsed === 'number' ? (body as PlayerTrends) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
