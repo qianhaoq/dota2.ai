@@ -121,6 +121,47 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
     const rClip: any = fightReport(b.finish({ match_id: 999009 }), { hero: 'axe' });
     expect(rClip.fights[0].my_team.stun_overlap_seconds).toBe(0);
+
+    // Enemy buys back and rejoins the same fight (Lina dies at 905, buys back, dies again at 912):
+    // two 2s stuns at 908 and 909 must cap at her next death (912), yielding 1.0s overlap rather than 0.
+    const bBb = createTraceBuilder();
+    for (let t = 890; t <= 930; t += 1) {
+      bBb.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bBb.addState(heroState(t, 'lion', 2, 1, { x: 200, y: 0 }));
+      bBb.addState(heroState(t, 'lina', 3, 5, { x: 100, y: 0, life_state: t === 905 || t >= 912 ? 2 : 0 }));
+      bBb.addState(heroState(t, 'zuus', 3, 6, { x: 120, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bBb.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 140, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 200 }, 1);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 2);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_BUYBACK', t: 905.5, player_index: 5 }, 3);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 4);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 908, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_axe_berserkers_call', stun_duration: 2.0 }, 5);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 909, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_lion_impale', stun_duration: 2.0 }, 6);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 7);
+    bBb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 912, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 8);
+    const rBb: any = fightReport(bBb.finish({ match_id: 999011 }), { hero: 'axe' });
+    expect(rBb.fights[0].my_team.stun_overlap_seconds).toBe(1);
+  });
+
+  it('keeps initiation_gap null when two allies could have initiated first in the same damage bucket', () => {
+    // Axe applies control at 900.1 while Lion deals damage at 900.9 (floored to bucket 900 in trace.damage):
+    // ordering between them is ambiguous, so initiation_gap stays null rather than misattributing Lion.
+    const bAmb = createTraceBuilder();
+    for (let t = 890; t <= 930; t += 1) {
+      bAmb.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bAmb.addState(heroState(t, 'lion', 2, 1, { x: 1500, y: 0 }));
+      bAmb.addState(heroState(t, 'lina', 3, 5, { x: 100, y: 0, life_state: t >= 905 ? 2 : 0 }));
+      bAmb.addState(heroState(t, 'zuus', 3, 6, { x: 120, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bAmb.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 140, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bAmb.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 900.1, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_axe_berserkers_call', stun_duration: 2.5 }, 1);
+    bAmb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.9, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 250 }, 2);
+    bAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 3);
+    bAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 4);
+    bAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 5);
+    const rAmb: any = fightReport(bAmb.finish({ match_id: 999012 }), { hero: 'axe' });
+    expect(rAmb.fights[0].my_team.initiation_gap).toBeNull();
   });
 
   it('preserves 1-second damage-bucket uncertainty in bkb_timing delay and ordering', () => {
