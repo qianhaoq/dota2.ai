@@ -18,10 +18,13 @@ describe('PR-03: pre-injected match_brief', () => {
       match_id: 9100904020,
       player_hero: 'beastmaster',
       result: 'my_team_lost',
-      data_patch: '7.42',
+      data_patch: { name: '7.42', exact: true },
     });
+    expect(brief.gaps.some((g: any) => g.topic === 'data_patch')).toBe(false);
     expect(brief.lineups.my_team).toHaveLength(5);
     expect(brief.lineups.enemy).toHaveLength(5);
+    expect(brief.lineups.my_team.find((h: any) => h.hero === 'beastmaster')?.pos).toBe(3);
+    expect(brief.lineups.my_team.find((h: any) => h.hero === 'sven')?.pos).toBe(1);
     expect(brief.my_deaths_total).toBe(11);
     expect(brief.killed_by.phantom_assassin).toBe(7);
     expect(brief.first_big_items.length).toBeGreaterThan(0);
@@ -49,7 +52,7 @@ describe('PR-03: pre-injected match_brief', () => {
   it('respects unknown-is-not-false when trace arrays and match metadata are blanked', () => {
     const bare = {
       schema: 'dota2.ai/match-trace@1',
-      match_id: 9100904020,
+      match_id: 123456,
       heroes: trace.heroes,
       names: trace.names,
     };
@@ -57,11 +60,13 @@ describe('PR-03: pre-injected match_brief', () => {
     expect(brief.result).toBeNull();
     expect(brief.duration).toBeNull();
     expect(brief.bracket).toBeNull();
+    expect(brief.data_patch).toMatchObject({ exact: false, reason: expect.any(String) });
+    expect(brief.lineups.my_team.every((h: any) => h.pos === null)).toBe(true);
     expect(brief.fights_total).toBeNull();
     expect(brief.my_deaths_total).toBeNull();
     expect(brief.killed_by).toBeNull();
     expect(brief.first_big_items).toBeNull();
-    expect(brief.gaps.map((g: any) => g.topic)).toEqual(expect.arrayContaining(['match_overview', 'rank_bracket', 'player_items']));
+    expect(brief.gaps.map((g: any) => g.topic)).toEqual(expect.arrayContaining(['data_patch', 'match_overview', 'rank_bracket', 'player_items']));
   });
 
   it('injects match_brief into runDeepReview opening message and includes it as a verified source', async () => {
