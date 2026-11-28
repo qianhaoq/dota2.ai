@@ -236,6 +236,36 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
         </div>
       );
     }
+    // Individual power-rune activation (`macro:<hero>:rune:<n>`).
+    if (typeof r.hero === 'string' && typeof r.kind === 'string' && r.side) {
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroRune)} · {pretty(r.kind)}</p>
+          <p className="ag-rec-line">
+            <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.hero)}</span>
+            {r.duration_s != null && <span className="ag-chip">{r.duration_s}{t(T.sec)}</span>}
+          </p>
+        </div>
+      );
+    }
+    // Individual late-game death (`macro:<hero>:ld:<n>`).
+    if ('on_buyback_cooldown' in r && typeof r.clock === 'string') {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroLateDeath)}</p>
+          <p className="ag-rec-line">
+            {typeof r.bought_back === 'string'
+              ? <span className="ag-chip">{t(T.boughtBack)} <em>{r.bought_back}</em></span>
+              : r.bought_back === false
+                ? <span className="ag-chip">{t(T.macroNoBb)}</span>
+                : null}
+            {r.on_buyback_cooldown === true && <span className="ag-chip is-warn">{t(T.macroOnBbCd)}</span>}
+            {r.estimated_buyback_cost != null && <span className="ag-chip">{t(T.macroBbCost)} <em>{r.estimated_buyback_cost}</em></span>}
+          </p>
+        </div>
+      );
+    }
     // Summary (`macro:<hero>`).
     return (
       <div className="ag-rec">
@@ -277,6 +307,8 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
           <p className="ag-rec-line">
             <span className="ag-chip">{t(T.wardObs)} <em>{r.observers_placed}</em></span>
             <span className="ag-chip">{t(T.wardSen)} <em>{r.sentries_placed}</em></span>
+            {r.observers_killed != null && <span className="ag-chip">{t(T.wardObsKilled)} <em>{r.observers_killed}</em></span>}
+            {r.sentries_killed != null && <span className="ag-chip">{t(T.wardSenKilled)} <em>{r.sentries_killed}</em></span>}
             {r.my_observers_short_lived_under_90s != null && <span className="ag-chip">{t(T.wardShortLived)} <em>{r.my_observers_short_lived_under_90s}</em></span>}
             {r.my_observer_median_lifespan_s != null && <span className="ag-chip">{t(T.wardMedianLife)} <em>{r.my_observer_median_lifespan_s}{t(T.sec)}</em></span>}
           </p>

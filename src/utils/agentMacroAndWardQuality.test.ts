@@ -139,13 +139,16 @@ describe('PR-05: macro_report', () => {
     expect(r.buybacks[0].net_worth_at_minute).toBe(14100);
     expect(r.buybacks[0].estimated_buyback_cost).toBe(estimatedBuybackCost(14100));
     expect(r.my_late_deaths_after_30_00).toHaveLength(2);
-    expect(r.my_late_deaths_after_30_00[0]).toMatchObject({ clock: '30:40', bought_back: '30:50', on_buyback_cooldown: false });
-    expect(r.my_late_deaths_after_30_00[1]).toMatchObject({ clock: '31:35', bought_back: false, on_buyback_cooldown: true });
+    expect(r.my_late_deaths_after_30_00[0]).toMatchObject({ ref: 'macro:axe:ld:1', clock: '30:40', bought_back: '30:50', on_buyback_cooldown: false });
+    expect(r.my_late_deaths_after_30_00[1]).toMatchObject({ ref: 'macro:axe:ld:2', clock: '31:35', bought_back: false, on_buyback_cooldown: true });
+    expect(r.runes[0]).toMatchObject({ ref: 'macro:axe:rune:1', clock: '10:10', kind: 'doubledamage' });
 
-    // Resolves via evidence.js and passes verifyReview cleanly.
+    // Resolves via evidence.js (summary + all 4 child ref types) and passes verifyReview cleanly.
     expect(resolveRef(tr, 'macro:axe', { hero: 'axe', lang: 'zh' })?.record).toMatchObject({ my_team_smokes_total: 1, my_team_buybacks_total: 1 });
     expect(resolveRef(tr, 'macro:axe:smoke:1', { hero: 'axe', lang: 'zh' })?.record).toMatchObject({ clock: '10:00', heroes_count: 2 });
     expect(resolveRef(tr, 'macro:axe:bb:1', { hero: 'axe', lang: 'zh' })?.record).toMatchObject({ clock: '30:50', died_within_60s_after_buyback: true });
+    expect(resolveRef(tr, 'macro:axe:rune:1', { hero: 'axe', lang: 'zh' })?.record).toMatchObject({ clock: '10:10', kind: 'doubledamage' });
+    expect(resolveRef(tr, 'macro:axe:ld:1', { hero: 'axe', lang: 'zh' })?.record).toMatchObject({ clock: '30:40', bought_back: '30:50' });
     const kit = reviewToolkit({ trace: tr, hero: 'axe', lang: 'zh' })!;
     const toolRes = kit.runTool('macro_report', { hero: 'axe' });
     const check = verifyReview({
@@ -154,10 +157,30 @@ describe('PR-05: macro_report', () => {
         title: '买活阵亡',
         claim: '30:50 买活后 60 秒内再次阵亡。',
         fix: '注意买活后站位。',
-        evidence: [{ refs: ['macro:axe:bb:1'], fact: '30:50 买活，买活后 60 秒内阵亡。' }],
+        evidence: [
+          { refs: ['macro:axe:bb:1'], fact: '30:50 买活，买活后 60 秒内阵亡。' },
+          { refs: ['macro:axe:rune:1'], fact: '10:10 激活双倍伤害神符。' },
+          { refs: ['macro:axe:ld:1'], fact: '30:40 阵亡后于 30:50 买活。' },
+        ],
       }],
     }, [toolRes]);
     expect(check.problems.filter((p: any) => !p.soft)).toEqual([]);
+  });
+
+  it('keeps aggregate outcome totals null when any smoke or buyback outcome window is incomplete/unknown', () => {
+    const tr: any = buildSyntheticTrace();
+    const end = tr.t0 + tr.n - 1;
+    // Add an open-ended smoke (to = null) and a buyback 5 s before trace end.
+    const axeNpc = tr.names.indexOf('npc_dota_hero_axe');
+    tr.smokes = [...tr.smokes, [end - 10, axeNpc, axeNpc, null]];
+    tr.buybacks = [...tr.buybacks, [end - 5, 0]];
+    const r: any = macroReport(tr, { hero: 'axe' });
+    expect(r.my_team_smokes_total).toBe(2);
+    expect(r.my_team_smokes_outcome_unknown).toBe(1);
+    expect(r.my_team_smokes_with_enemy_death_within_20s).toBeNull();
+    expect(r.my_team_buybacks_total).toBe(2);
+    expect(r.buybacks_60s_outcome_unknown).toBe(1);
+    expect(r.diebacks_within_60s_total).toBeNull();
   });
 
   it('keeps unknown fields null with explicit gaps on older traces without smokes/runes/buybacks/net_worth', () => {
