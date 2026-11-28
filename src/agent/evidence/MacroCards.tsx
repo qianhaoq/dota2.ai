@@ -201,5 +201,88 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
       </div>
     );
   }
+  if (data.kind === 'macro') {
+    // Individual team smoke (`macro:<hero>:smoke:<n>`).
+    if (Array.isArray(r.heroes) && r.side && T.macroSmokeBy[r.side]) {
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroSmokeBy[r.side])}{r.duration_s != null && <> · {r.duration_s}{t(T.sec)}</>}</p>
+          {r.used_by && <p className="ag-rec-line"><span>{t(T.macroUsedBy)}</span><span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.used_by)}</span></p>}
+          <p className="ag-rec-line"><span>{t(T.macroSmokedHeroes)} {r.heroes.length}</span>{r.heroes.map((h: string) => <span key={h} className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(h)}</span>)}</p>
+          {r.ended_at && <p className="ag-rec-line"><span>{t(T.macroSmokeEnded)}</span><span className="ag-chip">{r.ended_at}</span></p>}
+          {r.outcome_within_20s_of_break && (
+            <p className="ag-rec-line">
+              <span>{t(T.macroSmoke20s)}</span>
+              <span className="ag-chip">{t(T.mine)} <em>{r.outcome_within_20s_of_break.my_team_deaths}</em></span>
+              <span className="ag-chip">{t(T.theirs)} <em>{r.outcome_within_20s_of_break.enemy_deaths}</em></span>
+            </p>
+          )}
+        </div>
+      );
+    }
+    // Individual buyback (`macro:<hero>:bb:<n>`).
+    if (typeof r.hero === 'string' && r.side && 'died_within_60s_after_buyback' in r) {
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroBuyback)} · {N(r.hero)}</p>
+          <p className="ag-rec-line">
+            <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.hero)}</span>
+            {r.died_within_60s_after_buyback === true && <span className="ag-chip is-warn">{t(T.macroDieback60s)}</span>}
+            {r.died_within_60s_after_buyback !== true && r.died_during_480s_cooldown === true && <span className="ag-chip">{t(T.macroDiedDuringCd)}</span>}
+            {r.estimated_buyback_cost != null && <span className="ag-chip">{t(T.macroBbCost)} <em>{r.estimated_buyback_cost}</em></span>}
+          </p>
+        </div>
+      );
+    }
+    // Summary (`macro:<hero>`).
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">{N(r.hero)}</p>
+        <p className="ag-rec-line">
+          {r.my_team_smokes_total != null && <span className="ag-chip">{t(T.macroSummarySmokes)} <em>{r.my_team_smokes_total} : {r.enemy_smokes_total}</em></span>}
+          {r.my_team_power_runes_total != null && <span className="ag-chip">{t(T.macroSummaryRunes)} <em>{r.my_team_power_runes_total} : {r.enemy_power_runes_total}</em></span>}
+          {r.my_team_buybacks_total != null && <span className="ag-chip">{t(T.macroSummaryBuybacks)} <em>{r.my_team_buybacks_total} : {r.enemy_buybacks_total}</em></span>}
+        </p>
+      </div>
+    );
+  }
+  if (data.kind === 'wards') {
+    // Individual placement (`wards:<hero>:<n>`).
+    if (r.kind === 'observer' || r.kind === 'sentry') {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(r.kind === 'observer' ? T.wardObs : T.wardSen)}{r.place && <> · {N(r.place)}</>}</p>
+          <p className="ag-rec-line">
+            <span>{t(T.wardLifespan)}</span>
+            {r.lifespan_s != null
+              ? <span className={`ag-chip ${r.kind === 'observer' && r.lifespan_s < 90 ? 'is-warn' : ''}`}>{r.lifespan_s}{t(T.sec)}</span>
+              : <span className="ag-chip">{t(T.wardStillUp)}</span>}
+          </p>
+          {r.near_objective && (
+            <p className="ag-rec-line">
+              <span>{t(T.wardNearObj)}</span>
+              <span className="ag-chip">{r.near_objective.clock} · {r.near_objective.building ? buildingLabel(r.near_objective.building, lang) : 'Roshan'}</span>
+            </p>
+          )}
+        </div>
+      );
+    }
+    // Summary (`wards:<hero>`).
+    if (r.read === true) {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head">{N(r.hero)}</p>
+          <p className="ag-rec-line">
+            <span className="ag-chip">{t(T.wardObs)} <em>{r.observers_placed}</em></span>
+            <span className="ag-chip">{t(T.wardSen)} <em>{r.sentries_placed}</em></span>
+            {r.my_observers_short_lived_under_90s != null && <span className="ag-chip">{t(T.wardShortLived)} <em>{r.my_observers_short_lived_under_90s}</em></span>}
+            {r.my_observer_median_lifespan_s != null && <span className="ag-chip">{t(T.wardMedianLife)} <em>{r.my_observer_median_lifespan_s}{t(T.sec)}</em></span>}
+          </p>
+        </div>
+      );
+    }
+  }
   return null;
 }

@@ -217,7 +217,7 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
   it('keeps total per-step prompt + tool schemas + submit_review strictly under 20,000 chars', () => {
     const toolsJson = JSON.stringify(AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema })));
     const submitJson = JSON.stringify(SUBMIT_REVIEW);
-    expect(AGENT_TOOLS.length).toBeLessThanOrEqual(22);
+    expect(AGENT_TOOLS.length).toBeLessThanOrEqual(23);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
     expect(toolsJson.length + deepReviewSystem('zh').length + submitJson.length).toBeLessThan(20_000);
     expect(toolsJson.length + deepReviewSystem('en').length + submitJson.length).toBeLessThan(20_000);

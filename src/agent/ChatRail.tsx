@@ -58,6 +58,7 @@ export const TOOLS: Record<string, Record<Lang, string>> = {
   siege_report: { en: 'Checking tower & highground pushes', zh: '查推塔与高地攻防', ru: 'Анализирую осады вышек и хайграунда' },
   decision_points: { en: 'Checking post-fight & tower decisions', zh: '看赢团与拔塔后的决策转化', ru: 'Проверяю решения после драк и сноса вышек' },
   ward_report: { en: 'Checking ward placements & dewards', zh: '查插眼与反眼记录', ru: 'Проверяю установку и снятие вардов' },
+  macro_report: { en: 'Checking smokes, runes & buybacks', zh: '查开雾、神符与买活记录', ru: 'Проверяю смоки, руны и байбэки' },
   save_report: { en: 'Checking ally saves & defensive casts', zh: '查救人技能与防御道具使用', ru: 'Проверяю спасения союзников' },
   draft_and_timing: { en: 'Reading draft, lanes & scaling', zh: '看阵容分路与时长曲线', ru: 'Анализирую драфт и пики силы' },
   economy_and_tempo: { en: 'Reading economy, windows & map tempo', zh: '看经济窗口与全场节奏', ru: 'Изучаю экономику, окна и темп карты' },

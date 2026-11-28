@@ -151,22 +151,22 @@ Around the findings, every review includes the 10-player scoreboard and gold lea
 flowchart LR
     R["Valve Replay"] --> T["Compact Trace<br/>~250 KB"]
     T --> A["AI Coach Agent"]
-    A <--> L["22 lookup tools"]
+    A <--> L["23 lookup tools"]
     A --> V{"Code Verifier"}
     V -- "unsupported: 1 repair round" --> A
     V -- "verified" --> D["Review"]
 ```
 
 1. **Replay → Trace.** A replay worker downloads the match replay and distills positions, casts, damage, deaths, items, wards, buildings, and gold into a ~250 KB trace queried in milliseconds.
-2. **Agent Investigates.** The coach starts with a pre-injected factual `match_brief` and reads the game strictly through 22 consolidated lookup tools (parallel batches, up to 28 steps / 60 tool calls) before exercising judgment on what mattered most.
+2. **Agent Investigates.** The coach starts with a pre-injected factual `match_brief` and reads the game strictly through 23 consolidated lookup tools (parallel batches, up to 28 steps / 60 tool calls) before exercising judgment on what mattered most.
 3. **Code Verifies Every Claim.** Every timestamp, number, and cited record must match a tool output from that run. Unsupported claims get one repair round and are dropped if still unbacked. Vision claims ("they had no vision" / "didn't see") are rejected automatically — replays contain no fog of war.
 
 <details>
-<summary><b>Browse all 22 lookup tools</b></summary>
+<summary><b>Browse all 23 lookup tools</b></summary>
 
 | Group | Tools |
 |---|---|
-| Whole game & macro | `match_overview`, `key_moments`, `decision_points`, `economy_and_tempo`, `siege_report`, `roshan_report` |
+| Whole game & macro | `match_overview`, `key_moments`, `decision_points`, `economy_and_tempo`, `siege_report`, `roshan_report`, `macro_report` |
 | Fights & moments | `fight_report`, `fight_timeline`, `game_state`, `death_context`, `save_report`, `ward_report` |
 | Abilities & items | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
 | Draft & laning | `draft_and_timing`, `lane_report` |

@@ -40,7 +40,8 @@ import { fightReport, ultimateEdges } from '../lib/agent/fightReport.js';
 import { siegeReport } from '../lib/agent/siegeReport.js';
 import { roshanReport } from '../lib/agent/roshanReport.js';
 import { keyMoments } from '../lib/agent/keyMoments.js';
-import { wardPlacers } from '../lib/agent/wardReport.js';
+import { wardPlacers, SHORT_LIVED_OBSERVER_SEC } from '../lib/agent/wardReport.js';
+import { macroReport } from '../lib/agent/macroReport.js';
 import { afterWonFights, afterTowersFell, fightsAfterBigItems, richestOf, LONG_RESPAWN, STILL_DEAD_AFTER } from '../lib/agent/decisionPoints.js';
 import { moneyOf } from '../lib/agent/farmReport.js';
 import { ultimateOf, ultimatesOf } from '../lib/agent/ultimates.js';
@@ -67,6 +68,8 @@ const plainFights = [];
 const notInFight = []; let gamesWithCreepKills = 0;
 const momentSides = []; const momentHeroes = [];
 const wardTeams = []; let wardsPlaced = 0; let wardsPlacerUnknown = 0;
+const obsLifespans = []; let gamesWithSmokes = 0; let smokesTotal = 0; let smokesGotKill = 0;
+let gamesWithBuybacks = 0; let buybacksTotal = 0; let diebacks60s = 0;
 const saves = { ability: { n: 0, died: 0 }, item: { n: 0, died: 0 }, nothing: { n: 0, died: 0 }, heavy_given: { n: 0, died: 0 }, heavy_nothing: { n: 0, died: 0 } }; let saveGames = 0;
 for (const f of files) {
   // As the site reads a stored trace: hero names linked to the combat log's.
@@ -89,7 +92,29 @@ for (const f of files) {
       }
     }
   }
-  if (Array.isArray(trace.wards)) wardGames += 1;
+  if (Array.isArray(trace.wards)) {
+    wardGames += 1;
+    for (const w of trace.wards) if (w[3] === 'o' && w[0] != null && w[1] != null) obsLifespans.push(Math.max(0, Math.round(w[1] - w[0])));
+  }
+  if (first && (Array.isArray(trace.smokes) || Array.isArray(trace.buybacks))) {
+    const mr = macroReport(trace, { hero: first.key });
+    if (Array.isArray(mr.smokes)) {
+      gamesWithSmokes += 1;
+      for (const s of mr.smokes) {
+        if (s.outcome_within_20s_of_break == null) continue;
+        smokesTotal += 1;
+        if (s.outcome_within_20s_of_break.smoke_side_got_kill) smokesGotKill += 1;
+      }
+    }
+    if (Array.isArray(mr.buybacks)) {
+      gamesWithBuybacks += 1;
+      for (const bb of mr.buybacks) {
+        if (bb.died_within_60s_after_buyback == null) continue;
+        buybacksTotal += 1;
+        if (bb.died_within_60s_after_buyback) diebacks60s += 1;
+      }
+    }
+  }
   // Alive heroes not in a fight (fightParticipation): what the state says they were doing as it began — farming
   // only on traces that keep creep kills.
   if (Array.isArray(trace.creep_kills)) {
@@ -307,6 +332,29 @@ if (saveGames) out.saves = { games: saveGames, ...saves };
 if (wardsPlaced) {
   const s = wardTeams.slice().sort((a, b) => a - b); const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
   out.wards_placed = { wards: wardsPlaced, placer_not_known: wardsPlacerUnknown, two_most_warding_heroes_of_a_team_observers: [q(0.25), q(0.5), q(0.75)] };
+}
+if (obsLifespans.length) {
+  const s = obsLifespans.slice().sort((a, b) => a - b);
+  const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+  const shortLived = s.filter((x) => x < SHORT_LIVED_OBSERVER_SEC).length;
+  out.observer_lifespans = {
+    observers_with_end: s.length,
+    short_lived_under_90s: shortLived,
+    short_lived_rate: Math.round((shortLived / s.length) * 100),
+    seconds_quartiles: [q(0.25), q(0.5), q(0.75)],
+  };
+}
+if (gamesWithSmokes || gamesWithBuybacks) {
+  out.macro = {
+    games_with_smokes: gamesWithSmokes,
+    smokes_with_20s_window: smokesTotal,
+    smokes_with_kill_within_20s: smokesGotKill,
+    smoke_kill_rate: smokesTotal ? Math.round((smokesGotKill / smokesTotal) * 100) : null,
+    games_with_buybacks: gamesWithBuybacks,
+    buybacks_with_60s_window: buybacksTotal,
+    diebacks_within_60s: diebacks60s,
+    dieback_rate: buybacksTotal ? Math.round((diebacks60s / buybacksTotal) * 100) : null,
+  };
 }
 if (momentSides.length) {
   const q = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s.length ? [0.25, 0.5, 0.75].map((p) => s[Math.min(s.length - 1, Math.floor(p * s.length))]) : null; };
