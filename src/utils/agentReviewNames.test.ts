@@ -6,13 +6,13 @@ import { deathContext } from '../../packages/review-engine/src/trace/index.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { withHeroNames } from '../../lib/agent/review/toolkit.js';
 import { unnamedHeroes } from '../../lib/agent/review/verify.js';
-import { ANSWERS } from '../../lib/coach/knowledge.js';
+import { ANSWERS } from '../../lib/data/reference/knowledge.js';
 import { patchForGame } from '../../lib/agent/patchData.js';
 const all = (k: any) => [...k.items_acting_on_their_damage.stop_it, ...k.items_acting_on_their_damage.other_answers];
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
-const ABILITIES = JSON.parse(readFileSync(new URL('../../lib/coach/data/abilities.json', import.meta.url), 'utf8'));
+const ABILITIES = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/abilities.json', import.meta.url), 'utf8'));
 
 // #495: 9091400302's Tidehunter review called Ursa "厄萨" twenty times and never "熊战士", counted Ghost Scepter as
 // gold against spells, offered nothing but Eul's Scepter against Ursa's attacks, and named Dead in the Water "that

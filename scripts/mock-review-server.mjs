@@ -3,15 +3,8 @@
  *
  *   npm run build && npm run preview:mock        # http://localhost:4180
  *
- * Serves ./dist and the real /api/v1 router using raw OpenDota fixtures for
- * 9035042364 and 8985182860. No outbound fetches or LLM completion.
- * Event acknowledgements
- * remain available. Other match IDs return MATCH_NOT_FOUND.
- *
- * The coach (/r/9091400302, /api/coach/*) runs the real router and engine on
- * the parsed 9091400302 fixture; pro cases come from the recorded
- * Tidehunter-vs-Ursa profiles, and "ask" answers with the deterministic
- * fallback (no LLM).
+ * Serves ./dist and the real /api/agent/* and /api/patch/* routers over local fixtures.
+ * No outbound fetches or real LLM calls.
  *
  * The review agent (/r/9100904020, /api/agent/*) runs the real router,
  * service, tools and verifier with a scripted model and a fake replay
@@ -21,9 +14,7 @@
 import express from 'express';
 import { attachMcp } from '@dota2ai/mcp';
 import { LLMS_TXT } from '../lib/llmsTxt.js';
-import { createCoachRouter } from '../lib/coach/router.js';
-import { createCoachService } from '../lib/coach/service.js';
-import { buildCaseStudies } from '../lib/coach/cases.js';
+import { replayReview } from '../lib/agent/replayTool.js';
 import { mapOpenDotaFetchError } from '../lib/matchReview/openDotaErrors.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -38,49 +29,27 @@ const DIST = path.join(ROOT, 'dist');
 
 const PORT = Number(process.env.PORT || 4180);
 const HOST = process.env.HOST || '0.0.0.0';
-const MATCH_ID = '9035042364';
- 
 
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '64kb' }));
 
-const coachMatches = new Map([
+const extraMatches = new Map([
   [9091400302, JSON.parse(readFileSync(path.join(ROOT, 'src/fixtures/coach/match9091400302.parsed.json'), 'utf8'))],
 ]);
-const caseProfiles = JSON.parse(readFileSync(path.join(ROOT, 'src/fixtures/coach/cases.tidehunter-vs-ursa.profiles.json'), 'utf8')).profiles;
-const mockAgent = createMockAgent({ root: ROOT, resolveClientIp: (req) => req.ip || 'local' });
-const coachGetMatch = async (id) => {
-  if (mockAgent.knows(id)) return mockAgent.getMatchDetail(id);
-  const match = coachMatches.get(Number(id));
-  if (!match) throw Object.assign(new Error('HTTP 404'), { status: 404, upstream: 'opendota' });
-  return structuredClone(match);
-};
-const coachCaseService = {
-  get: async ({ report, slot, match }) => buildCaseStudies({ report, slot, match, candidates: caseProfiles }),
-  peek: () => null,
-};
-// Local fixture server: no per-IP limit (e2e runs many page loads a minute).
-const noLimit = { tryConsume: () => ({ ok: true, retryAfterSec: 0 }) };
-const coachService = createCoachService({
-  getMatchDetail: coachGetMatch,
+const mockAgent = createMockAgent({
+  root: ROOT,
   resolveClientIp: (req) => req.ip || 'local',
+  extraMatches,
   mapError: mapOpenDotaFetchError,
-  cases: coachCaseService,
-  limiter: noLimit,
 });
+
 app.use(mockAgent.router);
 app.use(createMockPatch({ resolveClientIp: (req) => req.ip || 'local' }).router);
-app.use(createCoachRouter({
-  getMatchDetail: coachGetMatch,
-  resolveClientIp: (req) => req.ip || 'local',
-  mapError: mapOpenDotaFetchError,
-  limiter: noLimit,
-  cases: coachCaseService,
-}));
 
 attachMcp(app, {
-  coachForRequest: coachService.forRequest,
+  coachForRequest: (req, res) => mockAgent.router.forRequest(req, res),
+  replayForRequest: (req, res) => { const api = mockAgent.router.forRequest(req, res); return { review: (args) => replayReview(api, args) }; },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 
@@ -101,5 +70,5 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`mock review server: http://localhost:${PORT} (fixtures for match ${MATCH_ID}, no outbound requests)`);
+  console.log(`mock review server: http://localhost:${PORT} (local fixtures, no outbound requests)`);
 });

@@ -7,8 +7,7 @@ import { buildValveReplayUrl, mapGcMatch } from '../../lib/upstream/steamGc.js';
 import { chooseParseSubmitter, createSelfHostedParseSubmitter } from '../../lib/matchReview/selfHostedParse.js';
 import { createMatchDetailCache } from '../../lib/matchReview/matchDetailCache.js';
 import { createParseRequestBudget, createParseRequestTracker, isMatchParsed } from '../../lib/matchReview/matchParse.js';
-import { buildCoachReport, dataGaps, heroInfo } from '../../lib/coach/analyze.js';
-import { buildSurface, validateSurface } from '../../lib/coach/cards.js';
+import { buildScoreboard, dataGaps, heroInfo } from '../../lib/agent/scoreboard.js';
 
 /**
  * A real game: `blob` is what odota/parser returned for the Valve replay,
@@ -173,31 +172,21 @@ describe('mergeGcAndParsed: a real replay parse, checked against OpenDota\'s own
   });
 });
 
-describe('the coach engine on a self-parsed match', () => {
+describe('scoreboard builder on a self-parsed match', () => {
   const m = merge();
-  const report = buildCoachReport(m) as any;
+  const board = buildScoreboard(m) as any;
 
-  it('builds every chapter for all ten seats, with no NaN and nothing dropped by the card validator', () => {
-    expect(report.match).toMatchObject({ id: ID, parsed: true, source: 'steam_gc' });
-    expect(report.reviews).toHaveLength(10);
-    for (let s = 0; s < 10; s += 1) {
-      const r = report.reviews[s];
-      expect(r.headline.en).toBeTruthy();
-      for (const ch of ['story', 'laning', 'deaths', 'items', 'fights']) expect(r.chapters[ch], `seat ${s} ${ch}`).toBeTruthy();
-      expect(r.chapters.story.why.length, `seat ${s} why`).toBeGreaterThan(0);
-      expect(Array.isArray(r.chapters.plan)).toBe(true);
-      const surface = buildSurface(report, s);
-      expect(validateSurface(surface)).toEqual(surface);
-      expect(surface!.cards.some((c: any) => c.component === 'GoldGraph')).toBe(true);
-    }
-    expect(JSON.stringify(report)).not.toMatch(/NaN|undefined/);
-    expect(report.data_gaps.map((g: any) => g.en)).toEqual(['How your numbers rank against other players of the same hero (percentiles)']);
+  it('builds a clean parsed scoreboard for all ten seats, with no NaN and timeline/spikes populated', () => {
+    expect(board.match).toMatchObject({ id: ID, parsed: true, source: 'steam_gc' });
+    expect(board.players).toHaveLength(10);
+    expect(Array.isArray(board.timeline?.radiant_gold_adv)).toBe(true);
+    expect(board.spikes).toHaveLength(10);
+    expect(JSON.stringify(board)).not.toMatch(/NaN|undefined/);
+    expect(board.data_gaps.map((g: any) => g.en)).toEqual(['How your numbers rank against other players of the same hero (percentiles)']);
   });
 
   it('makes no percentile or rank-bracket claim', () => {
-    for (const p of report.players) { expect(p.benchmarks).toBeNull(); expect(p.rank_tier).toBeNull(); }
-    for (const r of report.reviews) expect(r.bracket).toBeNull();
-    expect(JSON.stringify(report.reviews)).not.toMatch(/more than \d+% of|多于 \d+% 的/);
+    for (const p of board.players) { expect(p.benchmarks).toBeNull(); expect(p.rank_tier).toBeNull(); }
   });
 });
 

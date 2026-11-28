@@ -6,7 +6,7 @@ import { buildCheck, goldOnTop, powerSpikes } from '../../lib/agent/situationToo
 import { heroAbilities, proItemChoices } from '../../lib/agent/knowledgeTools.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { deepReviewSystem, reviewToolkit, runDeepReview } from '../../lib/agent/deepReview.js';
-import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../../lib/coach/knowledge.js';
+import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../../lib/data/reference/knowledge.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const scoreboard = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -73,7 +73,7 @@ describe('the data of the patch a game was played on', () => {
   });
 
   it('the newest release\'s snapshot shows each hero\'s abilities as the live table does: the same abilities, ultimates and flags', () => {
-    const live = JSON.parse(readFileSync(new URL('../../lib/coach/data/abilities.json', import.meta.url), 'utf8'));
+    const live = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/abilities.json', import.meta.url), 'utf8'));
     const snap = newest();
     for (const [id, list] of Object.entries(live.heroes) as [string, any[]][]) {
       const got = snap.heroAbilities(Number(id)) ?? [];

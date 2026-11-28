@@ -10,7 +10,7 @@ import * as codec from '../../services/steam-retriever/src/codec.mjs';
 import { createPool } from '../../services/steam-retriever/src/pool.mjs';
 import { EventEmitter } from 'node:events';
 import { createSteamGcClient, mapGcHistory, mapGcMatch } from '../../lib/upstream/steamGc.js';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
+import { buildScoreboard } from '../../lib/agent/scoreboard.js';
 
 // Built at run time: a literal here reads as a leaked key to the secret scanner.
 const SECRET = `retriever-test-${'k'.repeat(24)}`;
@@ -402,12 +402,12 @@ describe('retriever: wire format, end to end with the site adapter', () => {
       const q = m.players.find((x: any) => x.player_slot === p.player_slot);
       for (const k of ['hero_id', 'kills', 'deaths', 'assists', 'last_hits', 'gold_per_min', 'xp_per_min', 'net_worth', 'item_0', 'item_5']) expect(q[k], `${p.player_slot}.${k}`).toBe(p[k]);
     }
-    const mine = buildCoachReport(m) as any;
-    const ref = buildCoachReport(od) as any;
+    const mine = buildScoreboard(m) as any;
+    const ref = buildScoreboard(od) as any;
     expect(mine.match.parsed).toBe(false);
     expect(mine.match.source).toBe('steam_gc');
     expect(mine.players.map((p: any) => p.kda)).toEqual(ref.players.map((p: any) => p.kda));
-    expect(mine.reviews).toHaveLength(10);
+    expect(mine.players).toHaveLength(10);
     expect(gc.calls).toEqual([]);
   });
 

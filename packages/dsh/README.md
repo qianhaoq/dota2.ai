@@ -7,7 +7,7 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 
 - **Standalone `dota2.ai` page in the DSH sidebar**: home, recent games, patch advisor, and the full replay review page (10-player scoreboard, clickable replay evidence cards, 10-hero minimap moment replay, coach chat rail, and next-game habit tracking).
 - **Powered by your DSH host models (`ctx.llm`)**: deep replay investigations (`runDeepReview` + `verifyReview`), follow-up chat (`runChat` + `verifyText`) and the patch advisor all run locally using the models you configured in DSH — defaulting to your selected DSH model, with an in-page switcher to compare any model in your DSH profile on the same match.
-- **Session tools, skill & clickable chat cards**: seven `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match page in one click.
+- **Session tools, skill & clickable chat cards**: five `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match page in one click.
 
 ## Install
 
@@ -79,12 +79,10 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 
 | Tool | What it does |
 |---|---|
-| `dota2ai_replay_review` | Deep replay review investigated locally by your DSH model and checked against the replay (`verifyReview`). Never blocks: `parsing` / `reviewing` mean call again after `poll_after_sec`; `pick_hero` means ask the user; `ready` has the verdict, checked findings, rules for next game, and blind spots |
+| `dota2ai_replay_review` | Deep replay review investigated locally by your DSH model and checked against the replay (`verifyReview`). Never blocks: `parsing` / `reviewing` mean call again after `poll_after_sec`; `pick_hero` means ask the user; `ready` has the verdict, highlights, checked findings, chapters, and blind spots |
 | `dota2ai_recent_matches` | A player's recent public games (`account`: Steam friend code or profile link) |
-| `dota2ai_coach_report` | Without `hero`: the roster. With it: `section` `summary` · `why` · `lane` · `deaths` · `items` · `fights` · `plan` · `all` |
-| `dota2ai_coach_cases` | Pro games on the same problem: one that avoided it, one that repeated it |
-| `dota2ai_coach_ask` | A follow-up question, answered locally by your DSH model (with replay lookup tools when a trace is cached, else from the report) |
-| `dota2ai_goal_check` | Judge a later game against a finding's `goal` (or the active goal saved in `$DSH_HOME/dota2ai/profile.json`) |
+| `dota2ai_match_scoreboard` | Factual 10-player scoreboard, roles, final items, key item timings, and data gaps (`hero` optional) |
+| `dota2ai_replay_ask` | A follow-up question answered locally by your DSH model using replay lookup tools |
 | `dota2ai_hero_matchup` | Hero vs hero from pro games; `by_rank` from STRATZ (credit STRATZ when quoting it) |
 
 ## Settings
@@ -120,7 +118,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 - **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家近期比赛、版本顾问与完整复盘页（10 人记分板、可展开录像原始证据卡、10 英雄逐秒走位与眼位小地图回放、右侧流式追问栏、下局训练目标追踪）。
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
-- **会话工具与卡片联动**：7 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存，聊天内的工具卡片可一键跳转到对应复盘页。
+- **会话工具与卡片联动**：5 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存，聊天内的工具卡片可一键跳转到对应复盘页。
 
 **桌面客户端傻瓜式安装（推荐，免命令行）**：
 

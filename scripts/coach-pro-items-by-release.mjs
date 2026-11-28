@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/pro-items-by-release.json: for each letter
+ * Regenerates lib/data/reference/data/pro-items-by-release.json: for each letter
  * release the site has data for (lib/data/constants/patches/index.json) and
  * each hero, the professional games played on that release and how many of
  * them bought each finished item in the mid game (10:00–24:59).
@@ -23,8 +23,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const PATCHES = new URL('../lib/data/constants/patches/', import.meta.url);
 const INDEX = JSON.parse(readFileSync(new URL('index.json', PATCHES)));
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/pro-items-by-release.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/pro-items-by-release.json', import.meta.url);
 const MID_GAME = [600, 1499];
 const HEROES_PER_QUERY = 4;
 

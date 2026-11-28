@@ -7,8 +7,7 @@ import { patchData } from '../../lib/agent/patchData.js';
 import { goalFromReview } from '../../lib/agent/goal.js';
 import { KNOWN_ZH_NAMES, abilityName, namesIn, resolveRef } from '../../lib/agent/evidence.js';
 import { verifyReview } from '../../lib/agent/deepReview.js';
-import { evaluateGoal } from '../../lib/coach/goals.js';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
+import { openDotaLaneFor } from '../../lib/agent/scoreboard.js';
 import { STATIC_HEROES } from '../../packages/review-engine/src/staticHeroes.js';
 import { deepReviewProvider } from '../../lib/agent/providers.js';
 
@@ -172,14 +171,14 @@ describe('lane_report', () => {
       gold_at_10_00: { tidehunter: 2986, shadow_shaman: 1729, ursa: 3663, hoodwink: 1776 },
       xp_at_10_00: { tidehunter: 2850, shadow_shaman: 2274, ursa: 3279, hoodwink: 2343 },
     });
-    // The same numbers the coach report's laning chapter holds: one source, not a second computation.
-    const chapter = buildCoachReport(match).reviews[0].chapters.laning;
+    // The same numbers openDotaLaneFor holds: one factual source, not a second computation.
+    const chapter = openDotaLaneFor(match, 29)!;
     expect(r.same_cores_in_pro_games).toEqual({
-      my_side_core: 'tidehunter', enemy_core: 'ursa', pro_games: chapter.baseline.n,
-      core_gold_difference_at_10_00: { mean: chapter.baseline.mean, quarter_of_games_below: chapter.baseline.p25, quarter_of_games_above: chapter.baseline.p75, this_game: -677 },
-      share_of_pro_games_my_side_core_was_ahead: Math.round(chapter.baseline.ahead * 100) / 100, matchup: 'unfavoured', this_game_against_that_range: 'typical',
+      my_side_core: 'tidehunter', enemy_core: 'ursa', pro_games: chapter.baseline!.n,
+      core_gold_difference_at_10_00: { mean: chapter.baseline!.mean, quarter_of_games_below: chapter.baseline!.p25, quarter_of_games_above: chapter.baseline!.p75, this_game: -677 },
+      share_of_pro_games_my_side_core_was_ahead: Math.round(chapter.baseline!.ahead * 100) / 100, matchup: 'unfavoured', this_game_against_that_range: 'typical',
     });
-    expect(r.same_lane_in_public_games_of_this_bracket).toMatchObject({ hero: 'tidehunter', against: 'ursa', lanes: chapter.rank_lane.n, share_lost: Math.round(chapter.rank_lane.lost * 100) / 100, source: 'STRATZ' });
+    expect(r.same_lane_in_public_games_of_this_bracket).toMatchObject({ hero: 'tidehunter', against: 'ursa', lanes: chapter.rank_lane!.n, share_lost: Math.round(chapter.rank_lane!.lost * 100) / 100, source: 'STRATZ' });
     // Nothing that identifies a person: no names, no account ids.
     const text = JSON.stringify(r);
     for (const p of match.players) { if (p.personaname) expect(text).not.toContain(p.personaname); if (p.account_id) expect(text).not.toContain(String(p.account_id)); }
@@ -226,12 +225,10 @@ describe('lane_report', () => {
     expect(problems('At 7:30 you had 15 last hits.')).not.toEqual([]);
   });
 
-  it('win_lane is a goal only for a lane the report calls lost, and is the engine\'s own lane check', () => {
+  it('win_lane is a goal only for a lane the report calls lost', () => {
     const pick = { kind: 'win_lane', finding: 1 };
     const g = goalFromReview(pick, { trace: lane9091, hero: 'tidehunter', findings: 1, match });
     expect(g).toEqual({ finding: 1, spec: { kind: 'lane_not_lost', role_kind: 'core', label: { en: 'Your lane is not behind at 10:00', zh: '10 分钟时你这条线不落后', ru: 'Не отставать на линии к 10:00' } } });
-    // Judged by the same code as every laning goal: this very game misses it.
-    expect(evaluateGoal(g!.spec, buildCoachReport(match), 0)).toMatchObject({ result: 'missed' });
     // No match data, or the enemy core (whose lane was won): no goal.
     expect(goalFromReview(pick, { trace: lane9091, hero: 'tidehunter', findings: 1 })).toBeNull();
     expect(goalFromReview(pick, { trace: lane9091, hero: 'ursa', findings: 1, match })).toBeNull();

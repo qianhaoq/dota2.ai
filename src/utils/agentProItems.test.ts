@@ -9,7 +9,7 @@ import { goalFromReview } from '../../lib/agent/goal.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 
-const DATA = JSON.parse(readFileSync(new URL('../../lib/coach/data/pro-items-by-release.json', import.meta.url), 'utf8'));
+const DATA = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/pro-items-by-release.json', import.meta.url), 'utf8'));
 const order = DATA.releases.map((r: any) => r.name);
 const row = (release: string, hero: number) => DATA.releases.find((r: any) => r.name === release).heroes[String(hero)];
 const BEASTMASTER = 38; const TIDEHUNTER = 29; const PHANTOM_ASSASSIN = 44;

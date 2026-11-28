@@ -20,7 +20,6 @@ on:
       - 'packages/review-engine/data/**'
       - 'packages/cli/src/**'
       - 'lib/agent/**'
-      - 'lib/coach/**'
       - 'lib/patch/**'
       - 'lib/data/**'
       - 'lib/matchReview/**'

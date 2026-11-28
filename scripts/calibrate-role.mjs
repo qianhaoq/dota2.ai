@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../packages/review-engine/src/trace/index.js';
 import { heroByKey } from '../packages/review-engine/src/staticHeroes.js';
-import { buildCoachReport } from '../lib/coach/analyze.js';
+import { buildScoreboard } from '../lib/agent/scoreboard.js';
 import { inferTeamRolesFromReplay } from '../lib/agent/roleFromReplay.js';
 
 const [dir, od] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -29,7 +29,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.trace.json.gz')).sor
   const mp = join(od, `${id}.json`);
   if (!existsSync(mp)) continue;
   const match = JSON.parse(readFileSync(mp, 'utf8'));
-  const report = buildCoachReport(match);
+  const report = buildScoreboard(match);
   // Only compare against teams where OpenDota parsed lanes cleanly produced a 1–5 assignment (`source === 'lanes'`).
   const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(join(dir, f)))));
   // Also build an unparsed version of the same scoreboard (strip lane_role/gold_t) to measure how often
@@ -38,16 +38,16 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.trace.json.gz')).sor
     ...match,
     players: (match.players ?? []).map(({ lane_role, lane, is_roaming, gold_t, lh_t, dn_t, purchase_log, kills_log, ...rest }) => rest),
   };
-  const fallbackReport = buildCoachReport(unparsed);
+  const fallbackReport = buildScoreboard(unparsed);
   let gameCounted = false;
   for (const team of [2, 3]) {
     const teamHeroes = trace.heroes.map((h, i) => ({ h, i })).filter(({ h }) => h.team === team);
     const ground = teamHeroes.map(({ h, i }) => {
       const hid = heroByKey(h.key)?.id;
       const p = report.players.find((x) => x.hero?.id === hid);
-      const role = p ? report.reviews?.[p.slot]?.role : null;
+      const role = p?.role ?? null;
       const fp = fallbackReport.players.find((x) => x.hero?.id === hid);
-      const frole = fp ? fallbackReport.reviews?.[fp.slot]?.role : null;
+      const frole = fp?.role ?? null;
       return { h, i, role, frole };
     });
     if (ground.some((g) => g.role?.source !== 'lanes')) continue;

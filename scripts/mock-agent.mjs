@@ -419,7 +419,7 @@ async function complete({ system, messages, tools }) {
   return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'q')] };
 }
 
-export function createMockAgent({ root, resolveClientIp }) {
+export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null }) {
   const fixture = gunzipSync(readFileSync(path.join(root, 'packages/review-engine/test/fixtures/trace-9100904020.json.gz')));
   const scoreboard = JSON.parse(readFileSync(path.join(root, 'src/fixtures/agent/match9100904020.scoreboard.json'), 'utf8'));
   const traceFor = (id) => gzipSync(JSON.stringify({ ...JSON.parse(fixture.toString()), match_id: id }));
@@ -429,8 +429,10 @@ export function createMockAgent({ root, resolveClientIp }) {
   const knows = (id) => Number(id) === AGENT_MATCH || Number(id) === AGENT_GONE || isFreshId(id);
   /** The scoreboard of the fixture game, under whichever of the mock ids was asked for. */
   const getMatchDetail = async (id) => {
-    if (!knows(id)) throw Object.assign(new Error('HTTP 404'), { status: 404, upstream: 'opendota' });
-    return { ...structuredClone(scoreboard), match_id: Number(id) };
+    if (knows(id)) return { ...structuredClone(scoreboard), match_id: Number(id) };
+    const extra = extraMatches?.get(Number(id));
+    if (extra) return structuredClone(extra);
+    throw Object.assign(new Error('HTTP 404'), { status: 404, upstream: 'opendota' });
   };
   const pipeline = {
     async run(id, { onStage = () => {} } = {}) {
@@ -447,6 +449,8 @@ export function createMockAgent({ root, resolveClientIp }) {
   const feedback = createJsonStore({ get: async (key) => said.get(key) ?? null, put: async (key, body) => { said.set(key, body); } });
   const router = createAgentRouter({
     service: createAgentService({ traces, pipeline, complete, model: 'mock', docs: createJsonStore(blobs), feedback, getMatchDetail }),
+    getMatchDetail,
+    ...(mapError ? { mapError } : {}),
     resolveClientIp, readLimiter: noLimit, reviewLimiter: noLimit, chatLimiter: noLimit, parseLimiter: noLimit, parseDailyMax: 1e9,
   });
   return { router, getMatchDetail, knows };

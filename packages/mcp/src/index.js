@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { SECTIONS } from 'dota2ai/render';
 import { createCoachHandlers, coachErrorText } from 'dota2ai/handlers';
 import { TOOL_DOCS } from 'dota2ai/tools';
 
@@ -61,22 +60,14 @@ export function createMcpServer(options = {}) {
       description: TOOL_DOCS.recent_matches.description,
       inputSchema: { account: z.string().min(1) },
     }, call('recent_matches'));
-    server.registerTool('coach_report', {
-      description: TOOL_DOCS.coach_report.description,
-      inputSchema: { ...base, hero: hero.optional(), section: z.enum(SECTIONS).optional() },
-    }, call('coach_report'));
-    server.registerTool('coach_cases', {
-      description: TOOL_DOCS.coach_cases.description,
-      inputSchema: { ...base, hero },
-    }, call('coach_cases'));
-    server.registerTool('coach_ask', {
-      description: TOOL_DOCS.coach_ask.description,
+    server.registerTool('match_scoreboard', {
+      description: TOOL_DOCS.match_scoreboard.description,
+      inputSchema: { match_id: z.union([z.string(), z.number()]), hero: hero.optional().describe(TOOL_DOCS.match_scoreboard.params.hero) },
+    }, call('match_scoreboard'));
+    server.registerTool('replay_ask', {
+      description: TOOL_DOCS.replay_ask.description,
       inputSchema: { ...base, hero, question: z.string().min(1).max(500) },
-    }, call('coach_ask'));
-    server.registerTool('goal_check', {
-      description: TOOL_DOCS.goal_check.description,
-      inputSchema: { ...base, hero, goal: z.record(z.string(), z.unknown()) },
-    }, call('goal_check'));
+    }, call('replay_ask'));
     server.registerTool('hero_matchup', {
       description: TOOL_DOCS.hero_matchup.description,
       inputSchema: { hero, vs: hero, rank: z.string().max(20).optional().describe(TOOL_DOCS.hero_matchup.params.rank) },

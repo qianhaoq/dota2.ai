@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildValveReplayUrl, createSteamGcClient as create, mapGcHistory, mapGcMatch } from '../../lib/upstream/steamGc.js';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
-import { buildSurface, validateSurface } from '../../lib/coach/cards.js';
-import { shapeRecent } from '../../lib/coach/recent.js';
+import { buildScoreboard } from '../../lib/agent/scoreboard.js';
+import { shapeRecent } from '../../lib/agent/recent.js';
 
 const createSteamGcClient = (o: any): any => create(o);
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../fixtures/coach/${f}`, import.meta.url), 'utf8'));
@@ -102,29 +101,24 @@ describe('mapGcMatch: Valve GC scoreboard → OpenDota shape', () => {
     expect(at(3)).toMatchObject({ aghanims_shard: 0, aghanims_scepter: 1, moonshard: 1, permanent_buffs: [{ permanent_buff: 2, stack_count: 0, grant_time: 900 }, { permanent_buff: 1, stack_count: 0, grant_time: 0 }] });
     // The GC sent no list for this player: unknown, not "has none".
     for (const k of ['aghanims_shard', 'aghanims_scepter', 'moonshard', 'permanent_buffs']) expect(at(4)).not.toHaveProperty(k);
-    // The Shard shows among the player's items in the report.
-    const report = buildCoachReport(out) as any;
-    const keysOf = (i: number) => report.players[out.players.indexOf(at(i))].items.map((x: any) => x.key);
-    const before = (buildCoachReport(mapGcMatch(toGc(od))) as any).players;
+    // The Shard shows among the player's items in the scoreboard.
+    const board = buildScoreboard(out) as any;
+    const keysOf = (i: number) => board.players[out.players.indexOf(at(i))].items.map((x: any) => x.key);
+    const before = (buildScoreboard(mapGcMatch(toGc(od))) as any).players;
     expect(keysOf(0)).toContain('aghanims_shard');
     expect(keysOf(3)).toContain('ultimate_scepter');
     expect(keysOf(1)).not.toContain('aghanims_shard');
-    expect(report.players.filter((p: any) => p.items.some((x: any) => x.key === 'aghanims_shard')).length)
+    expect(board.players.filter((p: any) => p.items.some((x: any) => x.key === 'aghanims_shard')).length)
       .toBe(before.filter((p: any) => p.items.some((x: any) => x.key === 'aghanims_shard')).length + 1);
   });
 
-  it('the coach engine builds a full unparsed report and card surface from it, with no NaN', () => {
-    const r = buildCoachReport(m) as any;
-    const ref = buildCoachReport(od) as any;
+  it('builds a clean unparsed scoreboard from it, with no NaN', () => {
+    const r = buildScoreboard(m) as any;
+    const ref = buildScoreboard(od) as any;
     expect(r.match.parsed).toBe(false);
     expect(r.match.source).toBe('steam_gc');
     expect(r.players.map((p: any) => p.kda)).toEqual(ref.players.map((p: any) => p.kda));
-    expect(r.reviews).toHaveLength(10);
-    for (let s = 0; s < 10; s++) {
-      expect(r.reviews[s].headline.en).toBeTruthy();
-      const surface = buildSurface(r, s);
-      expect(validateSurface(surface)).toEqual(surface); // nothing dropped by the card validator
-    }
+    expect(r.players).toHaveLength(10);
     expect(JSON.stringify(r)).not.toMatch(/NaN|undefined/);
     // No benchmark percentiles were invented: GC has none.
     for (const p of m.players) expect(p.benchmarks).toBeUndefined();

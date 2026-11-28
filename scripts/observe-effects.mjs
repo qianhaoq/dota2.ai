@@ -13,7 +13,7 @@
  *   moment can still be an expiry or another effect's doing: a reader takes it as a dispel only together with Valve's
  *   own word that the ability can be dispelled that way (lib/agent/situationTools.js removedBy).
  *
- *   node scripts/observe-effects.mjs <extract dir> [<extract dir>…] --out lib/coach/data/observed-effects.json [--add]
+ *   node scripts/observe-effects.mjs <extract dir> [<extract dir>…] --out lib/data/reference/data/observed-effects.json [--add]
  *
  * An extract dir holds events.jsonl and states.jsonl (dota-extract <replay> <out> writes them under <out>/trace).
  * --add merges into an existing --out (a game already in it is skipped), so a corpus can be done one replay at a

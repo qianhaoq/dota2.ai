@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
-import { objectiveTeam, objectivesKnown, REPLAY_BUILDING_KILL } from '../../lib/coach/objectives.js';
+import { openDotaLaneFor } from '../../lib/agent/scoreboard.js';
+import { objectiveTeam, objectivesKnown, REPLAY_BUILDING_KILL } from '../../lib/data/reference/objectives.js';
 
 const parsedReal = () => JSON.parse(readFileSync(new URL('../fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
-// The shape first-party replay overlays emit (packages/review-engine/src/replay.js).
-const artifact = JSON.parse(readFileSync(new URL('../../data/replay-facts/9080127650.json', import.meta.url), 'utf8'));
 
 /** Same match, buildings only — once as OpenDota events, once as replay events. */
 function pair() {
@@ -19,31 +17,25 @@ function pair() {
   return { od, replay };
 }
 
-describe('objectives from first-party replay overlays (#140)', () => {
-  it('reads the baked 9080127650 artifact: Radiant took Dire buildings; its own tier-1 was a deny', () => {
-    const sides = artifact.objectives.map((o: any) => objectiveTeam(o));
-    const radiantTook = artifact.objectives.filter((o: any, i: number) => sides[i] === 'radiant' && /badguys/.test(o.key));
-    expect(radiantTook.length).toBe(25);
-    const own = artifact.objectives.find((o: any) => o.key === 'npc_dota_goodguys_tower1_top');
-    expect(own.team).toBe(2);
-    expect(objectiveTeam(own)).toBeNull();
-    expect(objectivesKnown({ objectives: artifact.objectives })).toBe(true);
+describe('objectives from OpenDota & replay overlays (#140)', () => {
+  it('reads building owner, Roshan team and Aegis slot', () => {
+    expect(objectiveTeam({ type: 'building_kill', key: 'npc_dota_goodguys_tower1_bot' })).toBe('dire');
+    expect(objectiveTeam({ type: 'building_kill', key: 'npc_dota_badguys_tower2_mid' })).toBe('radiant');
+    expect(objectiveTeam({ type: 'CHAT_MESSAGE_ROSHAN_KILL', team: 3 })).toBe('dire');
+    expect(objectiveTeam({ type: 'CHAT_MESSAGE_AEGIS', player_slot: 2 })).toBe('radiant');
+    expect(objectiveTeam({ type: 'CHAT_MESSAGE_FIRSTBLOOD' })).toBeNull();
   });
 
-  it('replay events give the same death conversions, phase building counts and lane towers as OpenDota', () => {
+  it('replay events give the same lane tower timings as OpenDota in openDotaLaneFor', () => {
     const { od, replay } = pair();
-    const a: any = buildCoachReport(od); const b: any = buildCoachReport(replay);
-    for (let s = 0; s < 10; s++) {
-      const ca = a.reviews[s].chapters; const cb = b.reviews[s].chapters;
-      expect(cb.deaths?.rows.map((d: any) => d.converted)).toEqual(ca.deaths?.rows.map((d: any) => d.converted));
-      expect(cb.story?.phases.map((p: any) => p.buildings)).toEqual(ca.story?.phases.map((p: any) => p.buildings));
-      expect(cb.laning?.towers).toEqual(ca.laning?.towers);
-      expect(b.reviews[s].findings.map((f: any) => f.body.en)).toEqual(a.reviews[s].findings.map((f: any) => f.body.en));
+    expect(objectivesKnown(od)).toBe(true);
+    expect(objectivesKnown(replay)).toBe(true);
+    for (const p of od.players) {
+      const a = openDotaLaneFor(od, p.hero_id);
+      const b = openDotaLaneFor(replay, p.hero_id);
+      expect(b?.towers ?? null).toEqual(a?.towers ?? null);
     }
-    // And they are not trivially zero: the losing side gave up buildings.
-    const tide: any = a.reviews[0].chapters;
-    expect(tide.story.phases.reduce((n: number, p: any) => n + p.buildings[1], 0)).toBeGreaterThan(0);
-    expect(tide.deaths.rows.some((d: any) => d.converted)).toBe(true);
+    expect(openDotaLaneFor(od, 29)?.towers).toEqual({ ours: 974, theirs: 1208 });
   });
 
   it('a same-side demolition (deny) is nobody\'s objective', () => {
@@ -56,8 +48,5 @@ describe('objectives from first-party replay overlays (#140)', () => {
     const m = parsedReal();
     m.objectives = m.objectives.map((o: any) => ({ ...o, type: 'SOMETHING_NEW' }));
     expect(objectivesKnown(m)).toBe(false);
-    const r: any = buildCoachReport(m);
-    expect(r.reviews[0].chapters.deaths.rows.every((d: any) => d.converted === null)).toBe(true);
-    expect(r.reviews[0].findings.find((f: any) => f.id === 'deaths.high').body.en).not.toMatch(/followed by the enemy taking/);
   });
 });

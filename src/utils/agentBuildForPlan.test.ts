@@ -8,7 +8,7 @@ import { resolveRef } from '../../lib/agent/evidence.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 
 const ITEMS = JSON.parse(readFileSync(new URL('../../lib/data/constants/items.json', import.meta.url), 'utf8'));
-const NAMES = JSON.parse(readFileSync(new URL('../../lib/coach/data/names.json', import.meta.url), 'utf8')).items;
+const NAMES = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/names.json', import.meta.url), 'utf8')).items;
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
 const valveText = (key: string) => { const x = ITEMS[key]; return [...(x?.abilities ?? []).map((a: any) => `${a.title}: ${a.description}`), ...(x?.hint ?? []), x?.notes ?? ''].join(' | ').replace(/\s+/g, ' '); };

@@ -10,15 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(root, '../..');
-const goals = join(repoRoot, 'lib/coach/goals.js');
-
-/** dota2ai/agent loads the goal judge from a vendored copy when packed, else from the checkout. */
-const vendoredGoals = {
-  name: 'vendored-goals',
-  setup(b) {
-    b.onResolve({ filter: /^\.\/vendor\/goals\.js$/ }, () => ({ path: goals }));
-  },
-};
 
 /**
  * Rewrite `createRequire(import.meta.url)('...json')` and `const require = createRequire(import.meta.url); require('...json')`
@@ -81,7 +72,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     target: 'node24',
     external: ['@deepseek-ai/*'],
     alias: workspaceAliases,
-    plugins: [vendoredGoals, inlineLibJsonRequires],
+    plugins: [inlineLibJsonRequires],
     legalComments: 'linked',
     logLevel: 'warning',
   });

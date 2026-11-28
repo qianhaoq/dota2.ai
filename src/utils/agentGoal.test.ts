@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { goalFromReview } from '../../lib/agent/goal.js';
-import { evaluateGoal } from '../../lib/coach/goals.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
@@ -25,19 +24,6 @@ describe('goalFromReview', () => {
   it('refuses a goal without a real finding, an unknown kind, or an unknown hero', () => {
     for (const bad of [null, 'x', { kind: 'hold_item', items: ['blink'] }, { kind: 'hold_item', items: ['blink'], finding: 4 }, { kind: 'hold_item', items: ['blink'], finding: 0 }, { kind: 'win_more', finding: 1 }]) expect(from(bad)).toBeNull();
     expect(goalFromReview({ kind: 'fewer_deaths', finding: 1 }, { trace, hero: 'pudge', findings: 1 })).toBeNull();
-  });
-});
-
-describe('evaluateGoal: hold_item', () => {
-  const goal = from({ kind: 'hold_item', items: ['blink', 'black_king_bar'], finding: 1 })!.spec;
-  const game = (heroId: number, items: any) => ({ match: { duration: 2400 }, players: [{ hero: { id: heroId }, items }], reviews: [{ role: { kind: 'core' } }] });
-  it('met with one of the items, missed without, and never on a guess', () => {
-    expect(evaluateGoal(goal, game(38, [{ key: 'arcane_boots', en: 'Arcane Boots', zh: '奥术鞋' }, { key: 'blink', en: 'Blink Dagger', zh: '闪烁匕首' }]), 0)).toEqual({ result: 'met', evidence: { en: 'Finished with Blink Dagger', zh: '终局装备里有闪烁匕首', ru: 'Завершили с Blink Dagger' } });
-    expect(evaluateGoal(goal, game(38, [{ key: 'pipe', en: 'Pipe', zh: '烟斗' }]), 0)).toMatchObject({ result: 'missed' });
-    // The item upgraded before the end still meets the goal.
-    expect(evaluateGoal(goal, game(38, [{ key: 'overwhelming_blink', en: 'Overwhelming Blink', zh: '盛势闪光' }]), 0)).toEqual({ result: 'met', evidence: { en: 'Finished with Overwhelming Blink', zh: '终局装备里有盛势闪光', ru: 'Завершили с Overwhelming Blink' } });
-    expect(evaluateGoal(goal, game(2, [{ key: 'blink', en: 'Blink Dagger', zh: '闪烁匕首' }]), 0)).toMatchObject({ result: 'no_opportunity', evidence: { zh: '这局你玩的是别的英雄。' } });
-    expect(evaluateGoal(goal, game(38, undefined), 0)).toMatchObject({ result: 'unknown' });
   });
 });
 

@@ -75,16 +75,14 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或直接运行 dsh web，在弹窗里填
 
 - **左侧栏独立 `dota2.ai` 页面**：选局首页、最近比赛、版本顾问、10 英雄小地图回放、录像证据卡、流式追问栏、同局多模型对比切换。
 - **内置 `dota2ai` skill 与会话跳转卡片**：聊到任何比赛都能一键点进完整复盘页。
-- **7 个会话工具**，与复盘页共享本地 `$DSH_HOME/dota2ai` 缓存（完整配置见 [`packages/dsh`](packages/dsh/README.md)）：
+- **5 个会话工具**，与复盘页共享本地 `$DSH_HOME/dota2ai` 缓存（完整配置见 [`packages/dsh`](packages/dsh/README.md)）：
 
 | 工具 | 做什么 |
 |---|---|
 | `dota2ai_replay_review` | 用你自己的 DSH 模型深度看录像写复盘，并经代码事实核查（返回 `parsing` / `reviewing` 时自动轮询） |
 | `dota2ai_recent_matches` | 通过 Steam 好友代码或主页链接查询玩家最近公开比赛 |
-| `dota2ai_coach_report` | 即时战报 —— 不带 `hero` 返回双方阵容，带上返回指定章节（`summary`、`why`、`lane`、`deaths`、`items`、`fights`、`plan`、`all`） |
-| `dota2ai_coach_cases` | 查看同一问题上的职业比赛案例 |
-| `dota2ai_coach_ask` | 结合已解析录像回答你的追问 |
-| `dota2ai_goal_check` | 检验下一局比赛是否达成你设定的训练目标 |
+| `dota2ai_match_scoreboard` | 10 人事实型记分板（双方阵容、KDA、净资产、GPM、终局装备、经济曲线与数据缺口） |
+| `dota2ai_replay_ask` | 结合已解析录像回答你的追问并核对数字 |
 | `dota2ai_hero_matchup` | 查询英雄对位的职业比赛与各分段数据 |
 
 ---
@@ -111,18 +109,18 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或直接运行 dsh web，在弹窗里填
 | **Cursor** | [一键添加到 Cursor](https://cursor.com/en/install-mcp?name=dota2ai&config=eyJ1cmwiOiJodHRwczovL2RvdGEyLmFpL21jcCJ9) |
 | **其他客户端** | `https://dota2.ai/mcp`（Streamable HTTP） |
 
-`replay_review` 输出完整录像复盘；`coach_report`、`recent_matches`、`hero_matchup` 等工具基于比赛数据即时返回。详见 [`packages/mcp`](packages/mcp/README.md)。不支持 MCP？只要你的 Agent 能访问网页，直接发给它：*「帮我复盘 Dota 2 比赛 9100904020，我玩的是兽王，用 https://dota2.ai/llms.txt 里的接口。」*
+`replay_review` 输出完整录像复盘，`replay_ask` 基于录像回答追问；`match_scoreboard`、`recent_matches`、`hero_matchup` 即时返回。详见 [`packages/mcp`](packages/mcp/README.md)。不支持 MCP？只要你的 Agent 能访问网页，直接发给它：*「帮我复盘 Dota 2 比赛 9100904020，我玩的是兽王，用 https://dota2.ai/llms.txt 里的接口。」*
 
 ### 命令行与 HTTP 接口
 
 ```bash
 git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
 node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
-node packages/cli/bin/dota2ai.js coach 9091400302 --hero 潮汐猎人 --section why --lang zh
+node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero 潮汐猎人 --lang zh
 node packages/cli/bin/dota2ai.js matchup 潮汐猎人 熊战士 --rank legend --lang zh
 ```
 
-所有 CLI 命令均支持 `--lang en|zh` 和 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口：`GET /api/agent/<比赛编号>`，文档见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh` 和 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口：`GET /api/agent/<比赛编号>`、`GET /api/agent/<比赛编号>/scoreboard`，文档见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 
@@ -211,9 +209,9 @@ npm run start:dev        # Vite 在 :5173，Express 在 :8080
 | `OPENDOTA_API_KEY`、`STRATZ_API_TOKEN` | 更高接口额度与备用对局/分段数据源 |
 
 ```text
-lib/agent/                        复盘 Agent：循环、工具、校验器、任务队列、追问
+lib/agent/                        复盘 Agent：循环、工具、校验器、记分板、任务队列、追问
 packages/review-engine/src/trace  纯函数录像轨迹构建与查询工具
-lib/coach/                        CLI 与 MCP 背后的规则分析引擎
+lib/data/reference/               静态 Dota 2 对位、时长胜率、分段出装与版本快照数据
 src/agent/、src/coach/            复盘页；首页与玩家近期对局页
 packages/cli/、packages/mcp/      命令行工具与 MCP 服务
 packages/dsh/                     DeepSeek Harness（DSH）原生插件

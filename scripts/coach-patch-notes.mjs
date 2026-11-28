@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/patch-notes.json: Valve's own notes for one
+ * Regenerates lib/data/reference/data/patch-notes.json: Valve's own notes for one
  * patch, in English and Simplified Chinese, line for line.
  *
  *   node scripts/coach-patch-notes.mjs 7.42
@@ -28,7 +28,7 @@ import { buildReleaseNotes } from '../lib/patch/valveNotes.js';
 
 const version = process.argv[2];
 if (!/^\d+\.\d+[a-z]?$/.test(version ?? '')) { console.error('usage: node scripts/coach-patch-notes.mjs <version, e.g. 7.42>'); process.exit(2); }
-const OUT = new URL('../lib/coach/data/patch-notes.json', import.meta.url);
+const OUT = new URL('../lib/data/reference/data/patch-notes.json', import.meta.url);
 const LANGS = { en: 'english', zh: 'schinese' };
 
 async function get(path) {

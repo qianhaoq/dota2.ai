@@ -2,8 +2,8 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCoachRouter } from '../../lib/coach/router.js';
-import { createRecentService, parseAccountId, seatOf, shapeRecent } from '../../lib/coach/recent.js';
+import { createAgentRouter } from '../../lib/agent/router.js';
+import { createRecentService, parseAccountId, seatOf, shapeRecent } from '../../lib/agent/recent.js';
 
 const express = createRequire(import.meta.url)('express');
 const row = (o: Record<string, unknown> = {}) => ({
@@ -45,16 +45,17 @@ describe('recent games', () => {
   });
 });
 
-describe('GET /api/coach/players/:accountId/recent', () => {
+describe('GET /api/agent/players/:accountId/recent', () => {
   let server: Server | null = null;
   afterEach(() => { server?.close(); server = null; });
   async function start(recent: object, limited = false) {
     const app = express();
-    app.use(createCoachRouter({
+    app.use(createAgentRouter({
+      service: {} as never,
       getMatchDetail: async () => ({}),
       resolveClientIp: () => '1.2.3.4',
       mapError: (e: unknown) => ({ status: (e as { status?: number })?.status === 404 ? 404 : 502, body: { error: 'x' } }),
-      limiter: { tryConsume: () => ({ ok: !limited, retryAfterSec: 3 }) },
+      readLimiter: { tryConsume: () => ({ ok: !limited, retryAfterSec: 3 }) },
       recent: recent as never,
     }));
     server = app.listen(0, '127.0.0.1');
@@ -65,16 +66,16 @@ describe('GET /api/coach/players/:accountId/recent', () => {
   it('returns the shaped list, rejects bad ids, rate-limits and maps upstream errors', async () => {
     const svc = createRecentService({ fetchRecent: async () => [row()] });
     let base = await start(svc);
-    const res = await fetch(`${base}/api/coach/players/86745912/recent`);
+    const res = await fetch(`${base}/api/agent/players/86745912/recent`);
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, max-age=60');
     expect((await res.json()).matches[0].slot).toBe(7);
-    expect((await fetch(`${base}/api/coach/players/76561198047011640/recent`)).status).toBe(400);
+    expect((await fetch(`${base}/api/agent/players/76561198047011640/recent`)).status).toBe(400);
     server?.close();
     base = await start(svc, true);
-    expect((await fetch(`${base}/api/coach/players/86745912/recent`)).status).toBe(429);
+    expect((await fetch(`${base}/api/agent/players/86745912/recent`)).status).toBe(429);
     server?.close();
     base = await start({ get: async () => { throw new Error('down'); } });
-    expect((await fetch(`${base}/api/coach/players/86745912/recent`)).status).toBe(502);
+    expect((await fetch(`${base}/api/agent/players/86745912/recent`)).status).toBe(502);
   });
 });

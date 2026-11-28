@@ -55,7 +55,7 @@ describe('a hero is found by the key a replay uses for it', () => {
         expect(heroByInput(alias)?.id, alias).toBe(id);
       }
     }
-    // Divergent static-heroes.json vs lib/coach/data/names.json official names all map to the right hero.
+    // Divergent static-heroes.json vs lib/data/reference/data/names.json official names all map to the right hero.
     for (const [input, expectedId] of [
       ['剃刀', 15], ['雷泽', 15],
       ['先知', 53], ['自然先知', 53], ['natures_prophet', 53], ["Nature's Prophet", 53],

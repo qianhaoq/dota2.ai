@@ -10,9 +10,9 @@ import { mockPatchAnswer } from '../../scripts/mock-patch.mjs';
 import { CURRENT_PATCH } from '../coach/patch';
 
 const express = createRequire(import.meta.url)('express');
-const NOTES = JSON.parse(readFileSync(new URL('../../lib/coach/data/patch-notes.json', import.meta.url), 'utf8'));
-const META = JSON.parse(readFileSync(new URL('../../lib/coach/data/patch-meta.json', import.meta.url), 'utf8'));
-const NAMES = JSON.parse(readFileSync(new URL('../../lib/coach/data/names.json', import.meta.url), 'utf8'));
+const NOTES = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/patch-notes.json', import.meta.url), 'utf8'));
+const META = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/patch-meta.json', import.meta.url), 'utf8'));
+const NAMES = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/names.json', import.meta.url), 'utf8'));
 const DAY = 86400000;
 const tool = (name: string, args: any = {}, lang = 'en'): any => runPatchTool(name, args, { lang });
 const call = (name: string, args: any, id: string) => ({ id, name, args });

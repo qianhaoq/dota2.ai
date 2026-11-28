@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/matchups-rank.json: hero-vs-hero win rates and
+ * Regenerates lib/data/reference/data/matchups-rank.json: hero-vs-hero win rates and
  * same-lane outcomes in public matches, per rank bracket, from STRATZ
  * (https://stratz.com — data credit required on every surface that shows it).
  *
@@ -39,11 +39,11 @@ if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const WEEKS = Number(arg('weeks', 4));
 const CACHE = arg('cache', join(tmpdir(), 'dota2ai-stratz-cache-v2'));
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/matchups-rank.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/matchups-rank.json', import.meta.url);
 
 const BRACKETS = { hg: 'HERALD_GUARDIAN', ca: 'CRUSADER_ARCHON', la: 'LEGEND_ANCIENT', di: 'DIVINE_IMMORTAL' };
-// The engine's own floors (lib/coach/matchupsRank.js): smaller pairs could never carry a claim.
+// The engine's own floors (lib/data/reference/matchupsRank.js): smaller pairs could never carry a claim.
 const VS_KEEP = 100;
 const LANE_KEEP = 50;
 const DAY = 86400;

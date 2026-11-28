@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemInfo } from '../../lib/coach/analyze.js';
+import { itemInfo } from '../../lib/agent/scoreboard.js';
 
 describe('7.42 items in the coach names table', () => {
   it('names new items and keeps removed ones for older matches', () => {

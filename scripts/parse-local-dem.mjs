@@ -29,7 +29,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { heroInfo } from '../lib/coach/analyze.js';
+import { heroInfo } from '../lib/agent/scoreboard.js';
 import { isMatchParsed } from '../lib/matchReview/matchParse.js';
 import { createGcsBucket } from '../lib/matchReview/replayIngest/gcs.js';
 import { createMatchStore } from '../lib/matchStore.js';

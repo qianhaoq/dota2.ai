@@ -29,9 +29,6 @@ import { isRetryableHttpStatus, mapOpenDotaFetchError } from './lib/matchReview/
 import { computeApiHealth } from './lib/serverHealth.js';
 import { combineAbortSignals } from './lib/abortSignals.js';
 
-import { streamFollowUpCompletion } from './lib/matchReview/followUpCompletion.js';
-import { clampFollowUpAttemptMs } from './lib/matchReview/followUpTimeout.js';
-
 import { redactSecrets } from './lib/llmErrors.js';
 import { publicModelName, resolveDeepSeekConfig, loggableModelName } from './lib/llmConfig.js';
 import { jsonBodyErrorHandler } from './lib/jsonBodyErrors.js';
@@ -39,29 +36,6 @@ import { matchPathRedirect, retiredPathRedirect } from './lib/matchPathRedirect.
 import { staticNotFound } from './lib/staticNotFound.js';
 import { parsePositiveInt } from './lib/positiveInt.js';
 
-// Request-wide budget for the whole card review (OpenDota fetch + all
-// completion attempts). Must stay below the browser's review timeout
-// (REVIEW_CLIENT_TIMEOUT_MS = 180s in src/services/geminiService.ts) and
-// Cloud Run's 300s limit, with headroom to send the fallback response.
-const REVIEW_REQUEST_BUDGET_MS = 170000;
-const REVIEW_MIN_ATTEMPT_MS = 5000;
-// Fetch-phase cap (OpenDota match + hero stats + constants). Leaves 80s of
-// the request budget for DeepSeek 40s + Gemini 40s.
-const REVIEW_FETCH_BUDGET_MS = 90000;
-// Per-attempt deadline for the review follow-up stream (DeepSeek first, then
-// the Gemini fallback with its own deadline). Env-tunable, but clamped so
-// fetch budget + two follow-up attempts always fit REVIEW_REQUEST_BUDGET_MS
-// (and stay below the client's fixed 180s review timeout); each attempt is
-// capped again by the request's remaining budget at call time.
-const REVIEW_FOLLOW_UP_ATTEMPT_TIMEOUT_MS = clampFollowUpAttemptMs(
-  process.env.REVIEW_FOLLOW_UP_ATTEMPT_TIMEOUT_MS,
-  {
-    fetchBudgetMs: REVIEW_FETCH_BUDGET_MS,
-    requestBudgetMs: REVIEW_REQUEST_BUDGET_MS,
-    maxAttempts: 2,
-    minAttemptMs: REVIEW_MIN_ATTEMPT_MS,
-  },
-);
 import {
   createParseRequestSubmitter,
   PARSE_REQUEST_TIMEOUT_MS,
@@ -70,8 +44,7 @@ import { parseTrustedProxyHops, resolveClientIp as resolveClientIpFromParts } fr
 
 import { validateAnalyticsEvent, createAnalyticsRateLimiter } from './lib/analyticsEvents.js';
 import { createSlidingWindowLimiter } from './lib/rateLimiter.js';
-import { heroInfo } from './lib/coach/analyze.js';
-import { createCoachRouter } from './lib/coach/router.js';
+import { heroInfo } from './lib/agent/scoreboard.js';
 import { replayReview } from './lib/agent/replayTool.js';
 import { createAgentRouter } from './lib/agent/router.js';
 import { createSharedDailyCap } from './lib/agent/sharedDailyCap.js';
@@ -91,9 +64,7 @@ import { createReplaySource } from './lib/agent/replaySource.js';
 import { agentModels } from './lib/agent/providers.js';
 import { writesSlowly } from './lib/agent/models.js';
 import { openAiCompatible } from './lib/agent/loop.js';
-import { createCoachService } from './lib/coach/service.js';
-import { createCaseService } from './lib/coach/caseSource.js';
-import { createRecentService } from './lib/coach/recent.js';
+import { createRecentService } from './lib/agent/recent.js';
 import { createLlmRateLimit, withDailyCap } from './lib/llmRateLimit.js';
 import { rateLimitKey } from './lib/rateLimitKey.js';
 import { createOpenDotaClient, OPENDOTA_BASE } from './lib/upstream/opendota.js';
@@ -796,9 +767,7 @@ const handleMatchReviewParseRequest = createReviewParseRequestHandler({
 });
 
 
-// Coach report (deterministic, no LLM): GET /api/coach/:matchId
-// Case studies: pro games via OpenDota Explorer, profiled once and cached.
-// Raw pro matches bypass matchDetailCache so they never evict viewers' games.
+// Link preview shell (built app only; dev serves via Vite).
 let builtIndexHtml;
 function readBuiltIndexHtml() {
   if (builtIndexHtml === undefined) {
@@ -806,30 +775,9 @@ function readBuiltIndexHtml() {
   }
   return builtIndexHtml;
 }
-// Pro cases are background work: they queue behind pages a user is waiting on.
-// Pro games and their candidate lists are shared through the match store too:
-// a cold instance does not re-run the explorer query or re-fetch every case game.
-const CASE_POOL_STORE_MS = 12 * 60 * 60 * 1000;
-const coachCases = createCaseService({
-  explorer: async (sql) => {
-    const stored = matchStore ? await matchStore.getResult(`explorer:${sql}`, CASE_POOL_STORE_MS) : null;
-    if (stored) return stored;
-    const out = await fetchWithRetry(`${OPENDOTA_API}/explorer?sql=${encodeURIComponent(sql)}`, 1, 1000, { timeoutMs: 20000, priority: 'low' });
-    if (Array.isArray(out?.rows)) matchStore?.putResult(`explorer:${sql}`, { rows: out.rows });
-    return out;
-  },
-  fetchMatch: async (id) => {
-    const stored = matchStore ? await matchStore.getMatch(id) : null;
-    if (stored) return stored;
-    const raw = await fetchWithRetry(`${OPENDOTA_API}/matches/${id}`, 1, 1000, { timeoutMs: 20000, priority: 'low' });
-    matchStore?.putMatch(id, raw);
-    return raw;
-  },
-  log: (msg) => console.warn(`[coach-cases] ${msg}`),
-});
 
-// "Your recent games" from a Steam friend code (OpenDota recentMatches).
-const coachRecent = createRecentService({
+// "Your recent games" from a Steam friend code (OpenDota recentMatches, fallback Steam Web API).
+const recentService = createRecentService({
   fetchRecent: async (id) => {
     const { source, value } = await fetchFromSources(recentSources(), {
       opendota: () => fetchWithRetry(`${OPENDOTA_API}/players/${id}/recentMatches`, 1, 1000, { timeoutMs: 10000 }),
@@ -847,53 +795,10 @@ const agentBlobs = (() => {
 const agentDailyCap = (name, limit) => (agentBlobs
   ? createSharedDailyCap({ blobs: agentBlobs, name, limit, log: (msg) => console.warn(`[agent] ${msg}`) })
   : createSlots({ limit, windowMs: 86_400_000 }));
-// A day's short answers on this site's model (the coach's follow-ups, the review chat, the patch advisor), one
+// A day's short answers on this site's model (the review chat and the patch advisor), one
 // count shared across instances via GCS when AGENT_BUCKET is set (fail-closed on store errors; #453).
 const answersDaily = agentDailyCap('chat', envPositiveInt('AGENT_CHAT_DAILY_MAX', 2000, 100000));
 const answersLlmLimit = withDailyCap(reviewLlmLimit, answersDaily);
-// Follow-ups share the review LLM budget and use DeepSeek.
-const coachAskDeps = {
-  llm: answersLlmLimit,
-  providers: (messages) => [
-    ...(openai ? [{ name: 'deepseek', create: (signal) => openai.chat.completions.create({ model: DEEPSEEK_MODEL, messages, stream: true, ...deepseekExtraBody }, { signal }) }] : []),
-  ],
-  stream: streamFollowUpCompletion,
-  attemptMs: REVIEW_FOLLOW_UP_ATTEMPT_TIMEOUT_MS,
-};
-// One coach service for the web routes and the remote MCP coach tools: one
-// budget per caller (IPv6 /64), whichever surface they use (lib/coach/service.js).
-const coachService = createCoachService({
-  getMatchDetail,
-  resolveClientIp,
-  mapError: mapOpenDotaFetchError,
-  cases: coachCases,
-  recent: coachRecent,
-  ask: coachAskDeps,
-  replayAvailability: (matchId) => agentService.availability(matchId),
-  log: (msg) => console.warn(`[coach] ${msg}`),
-});
-
-app.use(createCoachRouter({
-  getMatchDetail,
-  resolveClientIp,
-  mapError: mapOpenDotaFetchError,
-  log: (msg) => console.warn(`[coach] ${msg}`),
-  limiter: coachService.limiter,
-  cases: coachCases,
-  // Link previews for /r/:matchId (built app only; dev serves via Vite).
-  // `review`: a shared review link's preview leads with that review's verdict, when it is stored.
-  // agentService is created below; it is only called per request, after startup.
-  page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, plan, model) => agentService.peek(matchId, hero, lang, plan, model) },
-  recent: coachRecent,
-  ask: {
-    // Same-origin guard for the browser route only; MCP callers are agents.
-    guard: (req) => {
-      const g = validateReviewPostRequest(req);
-      return g.ok ? g : { ok: false, status: g.status, error: g.errorEn };
-    },
-    ...coachAskDeps,
-  },
-}));
 
 // The review agent: replay → trace → deep review → chat (lib/agent).
 // Storage: AGENT_BUCKET (GCS, objects under agent/) or AGENT_TRACE_DIR /
@@ -990,6 +895,10 @@ const parseDailyMax = Number(process.env.AGENT_PARSE_DAILY_MAX) > 0 ? Number(pro
 const reviewDailyMax = envPositiveInt('AGENT_REVIEW_DAILY_MAX', 0, 100000);
 const agentRouter = createAgentRouter({
   service: agentService,
+  getMatchDetail,
+  mapError: mapOpenDotaFetchError,
+  recent: recentService,
+  page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, plan, model) => agentService.peek(matchId, hero, lang, plan, model) },
   runAuth: agentTasks?.auth ?? null,
   resolveClientIp,
   llm: reviewLlmLimit,
@@ -1045,9 +954,9 @@ app.use(createSiteFeedbackRouter({
 
 // Remote MCP endpoint (/mcp) and agent discovery doc (/llms.txt).
 attachMcp(app, {
-  coachForRequest: coachService.forRequest,
+  coachForRequest: (req, res) => agentRouter.forRequest(req, res),
   // MCP replay_review: the agent's deep review, under the same per-caller limits as the page (lib/agent/replayTool.js).
-  replayForRequest: (req) => { const api = agentRouter.forRequest(req); return { review: (args) => replayReview(api, args) }; },
+  replayForRequest: (req, res) => { const api = agentRouter.forRequest(req, res); return { review: (args) => replayReview(api, args) }; },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 

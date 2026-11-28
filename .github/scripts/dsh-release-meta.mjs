@@ -25,7 +25,6 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'packages/review-engine/data/**',
   'packages/cli/src/**',
   'lib/agent/**',
-  'lib/coach/**',
   'lib/patch/**',
   'lib/data/**',
   'lib/matchReview/**',

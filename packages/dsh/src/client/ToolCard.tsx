@@ -57,10 +57,8 @@ const TOPIC_KEYS: Record<ChapterTopic, LocaleKey> = {
 const TOOL_TITLES: Record<string, { en: string; zh: string }> = {
   dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘' },
   dota2ai_recent_matches: { en: 'dota2.ai · Recent Games', zh: 'dota2.ai · 最近比赛' },
-  dota2ai_coach_report: { en: 'dota2.ai · Match Report', zh: 'dota2.ai · 对局报告' },
-  dota2ai_coach_cases: { en: 'dota2.ai · Pro Cases', zh: 'dota2.ai · 职业正反例' },
-  dota2ai_coach_ask: { en: 'dota2.ai · Coach Q&A', zh: 'dota2.ai · 追问教练' },
-  dota2ai_goal_check: { en: 'dota2.ai · Goal Check', zh: 'dota2.ai · 目标核验' },
+  dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板' },
+  dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练' },
   dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位' },
 };
 

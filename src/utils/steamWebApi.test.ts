@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createSteamWebApiClient as create, mapWebApiHistory } from '../../lib/upstream/steamWebApi.js';
-import { createRecentService, shapeRecent } from '../../lib/coach/recent.js';
+import { createRecentService, shapeRecent } from '../../lib/agent/recent.js';
 import { fetchFromSources, sourceOrder } from '../../lib/upstream/sourceOrder.js';
 
 const createSteamWebApiClient = (o: any): any => create(o);

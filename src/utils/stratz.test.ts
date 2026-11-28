@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createStratzClient as createClient, mapStratzMatch, MATCH_QUERY } from '../../lib/upstream/stratz.js';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
+import { buildScoreboard } from '../../lib/agent/scoreboard.js';
 import { isMatchParsed } from '../../lib/matchReview/matchParse.js';
 
 const createStratzClient = (o: any): any => createClient(o);
@@ -67,12 +67,12 @@ describe('STRATZ fallback mapping', () => {
     expect(m.od_data).toEqual({ has_parsed: false });
     expect(m.data_source).toBe('stratz');
     expect(isMatchParsed(m)).toBe(false);
-    // The engine builds a basic report from it, without parsed-only chapters.
-    const r: any = buildCoachReport(m);
+    // Builds a basic unparsed scoreboard from it.
+    const r: any = buildScoreboard(m);
     expect(r.match.parsed).toBe(false);
     expect(r.match.source).toBe('stratz');
     expect(r.match.score).toEqual([od.radiant_score, od.dire_score]);
-    expect(r.reviews).toHaveLength(10);
+    expect(r.players).toHaveLength(10);
   });
 
   it('rejects an incomplete match', () => {

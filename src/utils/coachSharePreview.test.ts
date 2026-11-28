@@ -4,9 +4,9 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
-import { createCoachRouter } from '../../lib/coach/router.js';
-import { GENERIC, injectMeta, previewMeta, shareUrl } from '../../lib/coach/sharePreview.js';
+import { buildScoreboard } from '../../lib/agent/scoreboard.js';
+import { createAgentRouter } from '../../lib/agent/router.js';
+import { GENERIC, injectMeta, previewMeta, shareUrl } from '../../lib/agent/sharePreview.js';
 import { validateAnalyticsEvent } from '../../lib/analyticsEvents.js';
 import { shareLinks } from '../coach/CoachApp';
 
@@ -23,14 +23,14 @@ const INDEX = `<!DOCTYPE html><html><head><meta charset="UTF-8" /><title>old</ti
 const tag = (html: string, attr: string) => html.match(new RegExp(`<meta (?:name|property)="${attr}" content="([^"]*)"`))?.[1];
 
 describe('share preview meta', () => {
-  const report = buildCoachReport(withNames());
+  const report = buildScoreboard(withNames());
 
-  it('previews one seat: hero, KDA, result and the biggest lever', () => {
+  it('previews one seat: hero, KDA, result and match line (with fallback when no review verdict exists)', () => {
     const p = report.players[4];
     const meta = previewMeta(report, { slot: 4, lang: 'zh', url: shareUrl(report.match.id, { slot: 4, lang: 'zh' }) });
     expect(meta.title).toContain(p.hero.zh);
     expect(meta.title).toContain(p.kda.join('/'));
-    expect(meta.description.startsWith(report.reviews[4].headline.zh)).toBe(true);
+    expect(meta.description).toContain('录像');
     expect(meta.description).toContain('34–75');
     expect(meta.image).toBe(p.hero.img);
     expect(meta.url).toBe('https://dota2.ai/r/9091400302?p=4&lang=zh');
@@ -101,7 +101,8 @@ describe('GET /r/:matchId', () => {
   afterEach(() => { server?.close(); server = null; logs.length = 0; });
   async function start(opts: { match?: () => Promise<object>; html?: string | null; limited?: boolean; timeoutMs?: number; review?: (...a: any[]) => Promise<any> } = {}) {
     const app = express();
-    app.use(createCoachRouter({
+    app.use(createAgentRouter({
+      service: {} as never,
       getMatchDetail: opts.match ?? (async () => withNames()),
       resolveClientIp: () => '1.2.3.4',
       mapError: () => ({ status: 502, body: { error: 'x' } }),
@@ -132,18 +133,17 @@ describe('GET /r/:matchId', () => {
     expect(logs).toContain('share-visit ref=team match=9091400302');
   });
 
-  it('applies the shared role override to the preview, like the page does', async () => {
+  it('preserves canonical ?p=&pos= share url', async () => {
     const base = await start();
     const html = await (await fetch(`${base}/r/9091400302?p=4&pos=1`)).text();
-    const forced = buildCoachReport(withNames(), { overrides: { 4: 1 } });
     expect(tag(html, 'og:url')).toBe('https://dota2.ai/r/9091400302?p=4&amp;pos=1');
-    expect(tag(html, 'og:description')?.startsWith(forced.reviews[4].headline.en.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))).toBe(true);
+    expect(tag(html, 'og:description')).toContain('Dire victory 34–75');
   });
 
   it('a review page link (?hero=) previews that player, led by the verdict of their stored review', async () => {
     const asked: unknown[][] = [];
     const base = await start({ review: async (...a: unknown[]) => { asked.push(a); return { verdict: 'Ravage <late> & "alone" — every fight started a step behind.' }; } });
-    const p = buildCoachReport(withNames()).players[4];
+    const p = buildScoreboard(withNames()).players[4];
     const html = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&plan=push&lang=zh&ref=share`)).text();
     expect(asked).toEqual([[9091400302, p.hero.slug, 'zh', 'push', null]]);
     expect(tag(html, 'og:title')).toContain(p.hero.zh);
@@ -157,7 +157,7 @@ describe('GET /r/:matchId', () => {
   it('a link with ?model= accepts deepseek-flash and drops removed or unknown models', async () => {
     const asked: unknown[][] = [];
     const base = await start({ review: async (...a: unknown[]) => { asked.push(a); return { verdict: 'Written by DeepSeek.' }; } });
-    const p = buildCoachReport(withNames()).players[4];
+    const p = buildScoreboard(withNames()).players[4];
     const html = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&model=deepseek-flash&ref=share`)).text();
     expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null, 'deepseek-flash']]);
     expect(tag(html, 'og:description')?.startsWith('Written by DeepSeek.')).toBe(true);
@@ -184,13 +184,12 @@ describe('GET /r/:matchId', () => {
   });
 
   it('without a stored review (or with one that fails or is slow) the hero link still previews the player', async () => {
-    const p = buildCoachReport(withNames()).players[4];
-    const headline = buildCoachReport(withNames()).reviews.find((r: any) => r.slot === p.slot).headline.en;
+    const p = buildScoreboard(withNames()).players[4];
     for (const review of [async () => null, async () => { throw new Error('gcs'); }, () => new Promise(() => {})]) {
       const base = await start({ review, timeoutMs: 300 });
       const html = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}`)).text();
       expect(tag(html, 'og:title')).toContain(p.hero.en);
-      expect(tag(html, 'og:description')?.startsWith(headline.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))).toBe(true);
+      expect(tag(html, 'og:description')).toContain('Dire victory 34–75');
       server?.close(); server = null;
     }
   });
@@ -215,7 +214,7 @@ describe('GET /r/:matchId', () => {
     expect(item('image')).toBe('https://dota2.ai/og-card.png');
     expect(tag(html, 'twitter:card')).toBe('summary_large_image');
     // A player's link keeps the hero's own art.
-    const p = buildCoachReport(withNames()).players[4];
+    const p = buildScoreboard(withNames()).players[4];
     const own = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}`)).text();
     expect(own.match(/<meta itemprop="image" content="([^"]*)"/)?.[1]).toBe(p.hero.img);
     // The page's own static tags are replaced, never doubled.

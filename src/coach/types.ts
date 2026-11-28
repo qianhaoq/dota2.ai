@@ -151,7 +151,7 @@ export interface Player {
 
 export interface CoachReport {
   schema: string;
-  engine: string;
+  engine?: string;
   match: {
     id: number; duration: number; radiant_win: boolean; score: [number, number]; patch: string | null;
     /** replay_available: a parse can be requested (false only when the GC says the match has no replay). */
@@ -160,7 +160,7 @@ export interface CoachReport {
     source?: 'opendota' | 'stratz' | 'steam_gc';
   };
   players: Player[];
-  reviews: Review[];
+  reviews?: Review[];
   timeline: { radiant_gold_adv: number[] } | null;
   /** Per slot: finished key items and Aegis pickups from the replay; null when not parsed. */
   spikes?: (PowerSpikes | null)[] | null;

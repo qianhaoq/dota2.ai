@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { TIMING_GROUPS, TIMING_SOURCE, heroTiming, timingFromRows, timingGroupOf } from '../../lib/coach/heroTiming.js';
+import { TIMING_GROUPS, TIMING_SOURCE, heroTiming, timingFromRows, timingGroupOf } from '../../lib/data/reference/heroTiming.js';
 import { lineupTiming } from '../../lib/agent/knowledgeTools.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { STATIC_HEROES } from '../../packages/review-engine/src/staticHeroes.js';
 
-const DATA = JSON.parse(readFileSync(new URL('../../lib/coach/data/hero-timing.json', import.meta.url), 'utf8'));
+const DATA = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/hero-timing.json', import.meta.url), 'utf8'));
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const idOf = (slug: string) => Object.values(STATIC_HEROES as Record<string, any>).find((h) => h.internalSlug === slug).id;
 /** A match record that only says who played what, at which medal. */

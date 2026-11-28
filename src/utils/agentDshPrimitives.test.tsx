@@ -676,7 +676,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       surface: 'dsh',
       apiFetch: async (url) => {
         requestedUrls.push(url);
-        if (url.includes('/api/coach/players/86745912/recent')) {
+        if (url.includes('/api/agent/players/86745912/recent')) {
           return new Response(JSON.stringify({ account_id: 86745912, empty_hint: null, matches: [] }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
@@ -734,7 +734,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       disposeSync = await syncPromise;
 
       await waitFor(() => {
-        expect(requestedUrls.some((u) => u.includes('/api/coach/players/86745912/recent'))).toBe(true);
+        expect(requestedUrls.some((u) => u.includes('/api/agent/players/86745912/recent'))).toBe(true);
         expect(container.querySelector('a[href^="/p/86745912"]')).not.toBeNull();
         expect(container.textContent).toContain('My games');
         expect(container.textContent).toContain('Goal');

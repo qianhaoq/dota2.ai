@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Refresh lib/coach/data/names.json after a Dota 2 patch.
+ * Refresh lib/data/reference/data/names.json after a Dota 2 patch.
  *
  *   node scripts/coach-names.mjs 7.42
  *
@@ -10,7 +10,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const FILE = new URL('../lib/coach/data/names.json', import.meta.url);
+const FILE = new URL('../lib/data/reference/data/names.json', import.meta.url);
 const patch = process.argv[2];
 if (!/^\d+\.\d+[a-z]?$/.test(patch ?? '')) {
   console.error('usage: node scripts/coach-names.mjs <patch, e.g. 7.42>');

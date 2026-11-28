@@ -10,11 +10,11 @@ describe('build-time OpenDota constants', () => {
     expect(Object.keys(snap.heroes!).length).toBeGreaterThanOrEqual(127);
     expect(Object.keys(snap.items!).length).toBeGreaterThan(400);
     expect(Object.keys(snap.abilities!).length).toBeGreaterThan(1000);
-    const names = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/coach/data/names.json'), 'utf8'));
+    const names = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/data/reference/data/names.json'), 'utf8'));
     expect(snap.meta!.patch).toBe(names.patch); // refreshed together
     // Every item seen in current-patch pro games (hero-items.json) exists in the
     // shipped constants. (names.json also keeps retired items, on purpose.)
-    const pro = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/coach/data/hero-items.json'), 'utf8'));
+    const pro = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/data/reference/data/hero-items.json'), 'utf8'));
     const current = new Set(Object.values(pro.heroes).flatMap((h: any) => h.items.map((x: any) => x.key)));
     expect([...current].filter((k) => !snap.items![k])).toEqual([]);
   });

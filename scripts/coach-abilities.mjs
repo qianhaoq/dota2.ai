@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Regenerates lib/coach/data/abilities.json: each hero's ultimate (key,
+ * Regenerates lib/data/reference/data/abilities.json: each hero's ultimate (key,
  * English + Chinese name, cooldown per level) from Valve's public datafeed,
  * each hero's castable abilities — including Aghanim's Scepter and Aghanim's
  * Shard granted abilities (`granted_by: 'scepter' | 'shard'`, official EN/ZH
@@ -19,8 +19,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { STATIC_HEROES } from '../packages/review-engine/src/staticHeroes.js';
 
-const NAMES = JSON.parse(readFileSync(new URL('../lib/coach/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/coach/data/abilities.json', import.meta.url);
+const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+const OUT = new URL('../lib/data/reference/data/abilities.json', import.meta.url);
 const feed = async (id, language) => {
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(`https://www.dota2.com/datafeed/herodata?language=${language}&hero_id=${id}`);

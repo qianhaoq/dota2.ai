@@ -60,7 +60,7 @@ describe('data refresh: the steps', () => {
 
 describe('data refresh: the pull request body', () => {
   const report = (extra: any = {}) => ({
-    version: '7.42', game_patch: '7.42', changed: ['lib/coach/data/patch-meta.json'], date_only: ['lib/coach/data/names.json'],
+    version: '7.42', game_patch: '7.42', changed: ['lib/data/reference/data/patch-meta.json'], date_only: ['lib/data/reference/data/names.json'],
     steps: [
       { name: 'Pro matchups and lanes', source: 'OpenDota explorer', outcome: 'ok', seconds: 41 },
       { name: 'Win rate by game length', source: 'STRATZ', outcome: 'failed', seconds: 3, detail: 'Error: STRATZ rejected the token (401)' },
@@ -74,7 +74,7 @@ describe('data refresh: the pull request body', () => {
     expect(b).toContain('| ✓ ok | OpenDota explorer | Pro matchups and lanes | 41s |');
     expect(b).toContain('| ✗ failed | STRATZ | Win rate by game length — Error: STRATZ rejected the token (401) | 3s |');
     expect(b).toContain('| – skipped | STRATZ | Win and pick rates — no STRATZ_API_TOKEN secret |  |');
-    expect(b).toContain('Changed: `lib/coach/data/patch-meta.json`.');
+    expect(b).toContain('Changed: `lib/data/reference/data/patch-meta.json`.');
     expect(b).toContain('add the `STRATZ_API_TOKEN` repository secret');
     expect(b).toContain('→  passed');
     expect(b).not.toContain('A new game patch');
@@ -130,7 +130,7 @@ describe('data refresh: new data raises the review version', () => {
   });
 
   it('the pull request says so', () => {
-    const text = body({ version: '7.42', steps: [], changed: ['lib/coach/data/item-vs.json'], review_version: { from: 35, to: 36 } }, 'ok');
+    const text = body({ version: '7.42', steps: [], changed: ['lib/data/reference/data/item-vs.json'], review_version: { from: 35, to: 36 } }, 'ok');
     expect(text).toContain('Review version raised from 35 to 36');
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
   });

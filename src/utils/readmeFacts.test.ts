@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { reviewToolkit } from '../../lib/agent/review/toolkit.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
-import { parseCoachArgs } from '../../packages/cli/src/coach.js';
+import { parseScoreboardArgs } from '../../packages/cli/src/coach.js';
 
 /**
  * The READMEs state facts about the code that went stale twice (#418: 28 tools when there were 30, a CLI
@@ -27,7 +27,7 @@ describe.each(['README.md', 'README.zh-CN.md'])('%s says what the code does', (f
     // Every list of languages it states for --lang ("--lang en|zh"), not one example of a single language.
     const claimed = [...new Set([...text.matchAll(/--lang ([a-z]+(?:\|[a-z]+)+)/g)].flatMap((m) => m[1].split('|')))];
     expect(claimed.length).toBeGreaterThan(0);
-    // The CLI's own parser, as `dota2ai coach <match> --lang <lang>` runs it (no network).
-    for (const lang of claimed) expect(() => parseCoachArgs(['coach', '9091400302', '--lang', lang]), `--lang ${lang}`).not.toThrow();
+    // The CLI's own parser, as `dota2ai scoreboard <match> --lang <lang>` runs it (no network).
+    for (const lang of claimed) expect(() => parseScoreboardArgs(['scoreboard', '9091400302', '--lang', lang]), `--lang ${lang}`).not.toThrow();
   });
 });

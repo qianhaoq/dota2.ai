@@ -9,7 +9,7 @@ import { CURRENT_PATCH, readPatchNews } from './patch';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
 const { CoachHome, PATCH_NEWS_RETRIES } = await import('./CoachApp');
-const NAMES = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/coach/data/names.json'), 'utf8'));
+const NAMES = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/data/reference/data/names.json'), 'utf8'));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 

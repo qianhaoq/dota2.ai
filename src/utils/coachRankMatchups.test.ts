@@ -1,13 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildCoachReport } from '../../lib/coach/analyze.js';
+import { openDotaLaneFor } from '../../lib/agent/scoreboard.js';
 import {
   BRACKETS, RANK_SOURCE, bracketOfTier, heroVsRank, laneVsRank, parseBracket, rankLaneLine, reviewBracket,
-} from '../../lib/coach/matchupsRank.js';
-import { matchupBrief, matchupLines } from '../../lib/coach/matchupBrief.js';
-import { reportContext } from '../../lib/coach/ask.js';
+} from '../../lib/data/reference/matchupsRank.js';
+import { matchupBrief, matchupLines } from '../../lib/data/reference/matchupBrief.js';
 
-const DATA = JSON.parse(readFileSync(new URL('../../lib/coach/data/matchups-rank.json', import.meta.url), 'utf8'));
+const DATA = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/matchups-rank.json', import.meta.url), 'utf8'));
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../fixtures/coach/${f}`, import.meta.url), 'utf8'));
 const TIDE = 29; const URSA = 70;
 
@@ -33,20 +32,15 @@ describe('snapshot and verdict rules', () => {
     expect(RANK_SOURCE.attribution).toEqual({ en: 'Data: STRATZ', url: 'https://stratz.com' });
     expect(RANK_SOURCE.source).toMatch(/STRATZ/);
     expect(RANK_SOURCE.weeks.count).toBeGreaterThanOrEqual(1);
-    // STRATZ weeks run Thursday to Wednesday (week = floor(unix seconds / 604800)), count weeks apart.
     const from = Date.parse(RANK_SOURCE.weeks.from); const to = Date.parse(RANK_SOURCE.weeks.to);
     expect(new Date(from).getUTCDay()).toBe(4);
-    // The same STRATZ weeks as the hero-timing snapshot when both were made in the same window: the same games.
-    const timing = JSON.parse(readFileSync(new URL('../../lib/coach/data/hero-timing.json', import.meta.url), 'utf8'));
-    // The two snapshots are separate STRATZ requests minutes apart, and STRATZ goes on adding games of the window it
-    // had not processed: on 2026-11-27 la was 870094 against 870091 and di 275976 against 275974 (#438). The same
-    // games means the same counts to within 1 in 10,000, not to the game.
+    const timing = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/hero-timing.json', import.meta.url), 'utf8'));
     if (timing.weeks.from === RANK_SOURCE.weeks.from && timing.weeks.to === RANK_SOURCE.weeks.to) for (const b of BRACKETS) expect(Math.abs(timing.games[b] - RANK_SOURCE.games[b])).toBeLessThanOrEqual(Math.max(1, Math.round(RANK_SOURCE.games[b] / 10_000)));
     expect((to - from) / 86400000 + 1).toBe(7 * RANK_SOURCE.weeks.count);
     for (const b of BRACKETS) {
       expect(RANK_SOURCE.games[b]).toBeGreaterThan(1000);
       for (const row of Object.values(DATA.lane[b] as Record<string, Record<string, number[]>>)) {
-        for (const cells of Object.values(row)) expect(cells).toHaveLength(5); // won, even, lost, stomp won, stomp lost
+        for (const cells of Object.values(row)) expect(cells).toHaveLength(5);
       }
     }
   });
@@ -75,11 +69,9 @@ describe('snapshot and verdict rules', () => {
         for (const [v, cells] of Object.entries(row)) {
           const lr = laneVsRank(Number(h), Number(v), b);
           if (cells.reduce((x, y) => x + y, 0) < 50) { expect(lr).toBeNull(); continue; }
-          // Five disjoint outcomes: stomps sit inside won / lost, never on top of them.
           expect(lr!.won + lr!.even + lr!.lost).toBeCloseTo(1, 9);
           expect(lr!.stomped).toBeLessThanOrEqual(lr!.lost + 1e-9);
           expect(lr!.n).toBe((DATA.lane[b][h][v] as number[]).reduce((x, y) => x + y, 0));
-          // Judged against the hero's own lanes at that bracket, not against 50/50 (an offlaner loses most lanes).
           const gap = lr!.edge - lr!.base.edge;
           const se = Math.sqrt(Math.max(0, lr!.won + lr!.lost - lr!.edge ** 2) / lr!.n);
           if (lr!.verdict === 'even') expect(Math.abs(gap) < 0.05 || Math.abs(gap) < 2 * se).toBe(true);
@@ -98,9 +90,9 @@ describe('snapshot and verdict rules', () => {
   it('an offlaner is not "unfavoured" in every lane: verdicts are relative to its own lanes', () => {
     const rows = Object.keys(DATA.lane.la[String(TIDE)]).map((v) => laneVsRank(TIDE, Number(v), 'la')).filter(Boolean) as any[];
     expect(rows.length).toBeGreaterThan(20);
-    expect(rows[0].base.lost).toBeGreaterThan(rows[0].base.won); // Tidehunter loses most lanes overall…
+    expect(rows[0].base.lost).toBeGreaterThan(rows[0].base.won);
     const verdicts = new Set(rows.map((r) => r.verdict));
-    expect(verdicts.has('even') || verdicts.has('favoured')).toBe(true); // …yet not every lane is called hard
+    expect(verdicts.has('even') || verdicts.has('favoured')).toBe(true);
   });
 
   it('an unknown pair or bracket is null, never "even"', () => {
@@ -117,34 +109,10 @@ describe('snapshot and verdict rules', () => {
   });
 });
 
-describe('in the report', () => {
-  it('unparsed match: each review carries its bracket, rank matchups and the STRATZ credit', () => {
-    const r = buildCoachReport(load('match9091400302.unparsed.json')) as any;
-    expect(r.baselines.rank.attribution.url).toBe('https://stratz.com');
-    const tide = r.reviews.find((v: any) => r.players[v.slot].hero.id === TIDE);
-    expect(tide.bracket).toMatchObject({ key: 'ca', basis: 'player' }); // rank_tier 42
-    const vsUrsa = tide.matchups.find((m: any) => m.hero === URSA);
-    const expected = heroVsRank(TIDE, URSA, 'ca');
-    expect(vsUrsa.rank).toMatchObject({ bracket: 'ca', n: expected?.n ?? null, wr: expected?.wr ?? null });
-    const lane = laneVsRank(TIDE, URSA, 'ca');
-    expect(vsUrsa.rank.lane?.n ?? null).toBe(lane?.n ?? null);
-  });
-
-  it('no medal anywhere: no bracket and no rank numbers (never a guessed bracket)', () => {
-    const m = load('match9091400302.unparsed.json');
-    for (const p of m.players) p.rank_tier = null;
-    const r = buildCoachReport(m) as any;
-    for (const v of r.reviews) {
-      expect(v.bracket).toBeNull();
-      for (const x of v.matchups) expect(x.rank).toBeNull();
-    }
-  });
-
-  it('parsed match: the laning chapter quotes your lane against their core at your bracket', () => {
-    const r = buildCoachReport(load('match9091400302.parsed.json')) as any;
-    const tide = r.reviews.find((v: any) => r.players[v.slot].hero.id === TIDE);
-    const l = tide.chapters?.laning;
-    if (!l) throw new Error('fixture lost its laning chapter');
+describe('openDotaLaneFor: rank_lane at the player\'s bracket', () => {
+  it('parsed match: quotes your lane against their core at your bracket, and stays null with no medals', () => {
+    const m = load('match9091400302.parsed.json');
+    const l = openDotaLaneFor(m, TIDE)!;
     const rival = l.rows.filter((x: any) => !x.ally).sort((a: any, b: any) => (b.lh10 ?? 0) - (a.lh10 ?? 0))[0].hero;
     const lr = laneVsRank(TIDE, rival, 'ca')!;
     expect(lr).not.toBeNull();
@@ -152,18 +120,9 @@ describe('in the report', () => {
       bracket: 'ca', hero: TIDE, vs: rival, n: lr.n, won: lr.won, even: lr.even, lost: lr.lost, stomped: lr.stomped,
       usual_won: lr.base.won, usual_lost: lr.base.lost, verdict: lr.verdict,
     });
-    expect(l.read.en).toContain('Crusader–Archon public games');
-    expect(l.read.en).toContain('data: STRATZ');
-    expect(l.read.zh).toContain('数据来自 STRATZ');
-  });
-
-  it('the follow-up chat gets the rank lines with bracket and source', () => {
-    const r = buildCoachReport(load('match9091400302.unparsed.json')) as any;
-    const slot = r.players.findIndex((p: any) => p.hero.id === TIDE);
-    const en = reportContext(r, slot, 'en');
-    expect(en).toContain('Crusader–Archon public games');
-    expect(en).toContain('data: STRATZ');
-    expect(reportContext(r, slot, 'zh')).toContain('中军–统帅路人局');
+    const noMedals = structuredClone(m);
+    for (const p of noMedals.players) p.rank_tier = null;
+    expect(openDotaLaneFor(noMedals, TIDE)!.rank_lane).toBeNull();
   });
 });
 
