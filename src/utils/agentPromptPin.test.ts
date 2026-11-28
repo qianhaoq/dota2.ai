@@ -15,7 +15,7 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
  * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
  * that both do so meet on this one line when they merge, instead of both shipping as the same version.
  */
-const PIN = { version: 90, hash: 'caea2a895c1544b2167f47903f78ab3cbed3618f7690a146ad182b44071bbe69' };
+const PIN = { version: 91, hash: '68bf1d493f920c7cad754e8267ca9d8a3c742dd565b3a31345414246855d96de' };
 
 function promptHash() {
   const tools = [...TRACE_TOOLS, ...KNOWLEDGE_TOOLS, WEB_SEARCH_TOOL].map(({ name, description, input_schema }) => ({ name, description, input_schema }));
