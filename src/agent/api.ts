@@ -326,14 +326,22 @@ export function fetchEvidence(matchId: string, hero: string, lang: string, ref: 
 
 /** `clean`: the answer came back with nothing unsupported; only such answers back a later one (lib/agent/chat.js). */
 export interface ChatTurn { q: string; a: string; clean: boolean }
-export interface ChatEvents { onStep: (step: ToolStep) => void; onText: (text: string, unverified: { kind: string; text: string }[]) => void; onError: (code: string) => void }
+export interface ChatEvents {
+  onStep: (step: ToolStep) => void;
+  onText: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onDelta?: (delta: string) => void;
+  onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onError: (code: string) => void;
+}
 
-/** Read a chat answer sent as SSE: `{step}` frames while the agent looks things up, then `{text}` (or `{error}`), then `{done}`. */
+/** Read a chat answer sent as SSE: `{step}` frames while looking up, `{delta}` while streaming, `{text}` or `{replace_text}` (or `{error}`), then `{done}`. */
 export async function readChatStream(res: Response, ev: ChatEvents): Promise<void> {
   if (!res.ok || !res.body) { const b = await res.json().catch(() => ({})); throw new AgentApiError(b.code ?? 'failed', res.status, b.retryAfterSec); }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let streamed = '';
+  let deliveredFinal = false;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -345,8 +353,22 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       let msg: any;
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
       if (msg.step) ev.onStep(msg.step);
-      else if (typeof msg.text === 'string') ev.onText(msg.text, msg.unverified ?? []);
-      else if (msg.error) ev.onError(String(msg.error));
+      else if (typeof msg.delta === 'string') {
+        streamed += msg.delta;
+        ev.onDelta?.(msg.delta);
+      } else if (typeof msg.replace_text === 'string') {
+        streamed = msg.replace_text;
+        deliveredFinal = msg.replace_text.length > 0;
+        if (ev.onReplace) ev.onReplace(msg.replace_text, msg.unverified ?? []);
+        else if (msg.replace_text.length > 0) ev.onText(msg.replace_text, msg.unverified ?? []);
+      } else if (typeof msg.text === 'string') {
+        deliveredFinal = true;
+        ev.onText(msg.text, msg.unverified ?? []);
+      } else if (msg.error) ev.onError(String(msg.error));
+      else if (msg.done && !ev.onDelta && !deliveredFinal && streamed) {
+        deliveredFinal = true;
+        ev.onText(streamed, []);
+      }
     }
   }
 }

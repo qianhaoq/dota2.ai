@@ -523,6 +523,7 @@ export function createDshService({
         yield { done: true };
         return;
       }
+      let sentDelta = false;
       try {
         let out;
         for await (const frame of runWithSteps(async (push) => {
@@ -535,15 +536,30 @@ export function createDshService({
             question: body.question,
             history: body.history,
             signal,
-            onEvent: (e) => { if (e.type === 'tool_start') push({ step: { tool: e.name, args: e.args } }); },
+            onEvent: (e) => {
+              if (e.type === 'tool_start') push({ step: { tool: e.name, args: e.args } });
+              else if (e.type === 'text_delta' && typeof e.delta === 'string' && e.delta) { sentDelta = true; push({ delta: e.delta }); }
+              else if (e.type === 'text_reset' && sentDelta) { sentDelta = false; push({ replace_text: '' }); }
+            },
           });
         })) {
           yield frame;
         }
-        if (out?.status === 'ok') yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
-        else yield { error: out?.status ?? 'failed' };
+        if (out?.status === 'ok') {
+          if (sentDelta) {
+            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
+          } else {
+            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
+          }
+        } else {
+          if (sentDelta) yield { replace_text: '' };
+          yield { error: out?.status ?? 'failed' };
+        }
       } catch {
-        if (!signal?.aborted) yield { error: 'failed' };
+        if (!signal?.aborted) {
+          if (sentDelta) yield { replace_text: '' };
+          yield { error: 'failed' };
+        }
       }
       yield { done: true };
       return;

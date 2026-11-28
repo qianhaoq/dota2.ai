@@ -33,12 +33,16 @@ const T = {
   collapse: { en: 'Collapse coach panel', zh: '收起教练栏', ru: 'Свернуть панель тренера' },
 } as const;
 
-const TOOLS: Record<string, Record<Lang, string>> = {
+export const TOOLS: Record<string, Record<Lang, string>> = {
   match_overview: { en: 'Reading the whole game', zh: '看整局概况', ru: 'Изучаю общую картину матча' },
+  key_moments: { en: 'Finding key turning moments', zh: '找关键转折团战', ru: 'Ищу ключевые переломные моменты' },
   death_context: { en: 'Looking at a death', zh: '查阵亡前的情况', ru: 'Разбираю обстоятельства смерти' },
   ability_audit: { en: 'Checking every cast', zh: '查技能释放记录', ru: 'Проверяю применения способностей' },
+  skill_build: { en: 'Checking skill build and timings', zh: '查加点顺序与关键级数', ru: 'Проверяю порядок прокачки умений' },
   immunity_windows: { en: 'Checking spell-immunity windows', zh: '查技能免疫窗口', ru: 'Проверяю окна невосприимчивости к магии' },
+  fight_report: { en: 'Checking teamfight setup & presence', zh: '看每波团战人数与状态', ru: 'Анализирую подготовку и участие в драках' },
   fight_timeline: { en: 'Replaying a fight', zh: '回放团战', ru: 'Восстанавливаю ход драки' },
+  game_state: { en: 'Checking 10-hero map state', zh: '查该秒全场十人状态', ru: 'Проверяю состояние всех героев на карте' },
   item_timeline: { en: 'Checking item timings', zh: '查出装时间', ru: 'Проверяю тайминги предметов' },
   hero_abilities: { en: 'Looking up ability data', zh: '查技能数据', ru: 'Проверяю параметры способностей' },
   pro_item_choices: { en: 'Comparing with pro builds', zh: '对照职业出装', ru: 'Сравниваю со сборками про-игроков' },
@@ -50,6 +54,11 @@ const TOOLS: Record<string, Record<Lang, string>> = {
   window_report: { en: 'Reading when each side was ahead, and what it took', zh: '看双方的窗口期', ru: 'Смотрю окна преимущества команд' },
   build_for_plan: { en: 'Checking what your items served', zh: '看出装是否服务于思路', ru: 'Проверяю соответствие предметов плану' },
   farm_report: { en: 'Checking what the other side was doing', zh: '看对面同期在做什么', ru: 'Проверяю фарм и действия соперников' },
+  roshan_report: { en: 'Checking Roshan & Tormentor timings', zh: '查肉山与痛苦魔方记录', ru: 'Проверяю Рошана и Терзателей' },
+  siege_report: { en: 'Checking tower & highground pushes', zh: '查推塔与高地攻防', ru: 'Анализирую осады вышек и хайграунда' },
+  decision_points: { en: 'Checking post-fight & tower decisions', zh: '看赢团与拔塔后的决策转化', ru: 'Проверяю решения после драк и сноса вышек' },
+  ward_report: { en: 'Checking ward placements & dewards', zh: '查插眼与反眼记录', ru: 'Проверяю установку и снятие вардов' },
+  save_report: { en: 'Checking ally saves & defensive casts', zh: '查救人技能与防御道具使用', ru: 'Проверяю спасения союзников' },
   draft_and_timing: { en: 'Reading draft, lanes & scaling', zh: '看阵容分路与时长曲线', ru: 'Анализирую драфт и пики силы' },
   economy_and_tempo: { en: 'Reading economy, windows & map tempo', zh: '看经济窗口与全场节奏', ru: 'Изучаю экономику, окна и темп карты' },
   item_analysis: { en: 'Checking build, timings & item benchmarks', zh: '核对出装时机与分段参照', ru: 'Сверяю сборку, тайминги и ориентиры' },
@@ -132,6 +141,8 @@ export const ChatRail = forwardRef<ChatHandle, {
     try {
       await askAgent(matchId, { hero, lang, question: sent.slice(0, 500), history, ...(plan ? { plan } : {}), ...(model ? { model } : {}) }, {
         onStep: (step) => patch((x) => ({ ...x, steps: [...x.steps, step] })),
+        onDelta: (delta) => patch((x) => ({ ...x, a: x.a + delta })),
+        onReplace: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
         onText: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
         onError: () => patch((x) => ({ ...x, error: t(T.failed) })),
       }, ac.signal);

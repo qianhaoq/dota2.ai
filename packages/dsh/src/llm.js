@@ -92,7 +92,7 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
     ...fallbackPrimitives,
     ...primitives,
   };
-  return async ({ system, messages = [], tools = [], signal }) => {
+  return async ({ system, messages = [], tools = [], signal, onDelta }) => {
     const llm = ctx.get?.('llm') ?? ctx.llm;
     if (!llm) {
       const err = new Error('DSH model service is unavailable');
@@ -175,6 +175,7 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
       ? await llm.prepareCall(callConfig, signal)
       : { config: callConfig, stream: (opts) => llm.stream(opts) };
 
+    let sawToolCall = false;
     for await (const chunk of streamSource.stream({
       ...streamSource.config,
       ...(system ? { system } : {}),
@@ -183,6 +184,11 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
       ...(signal ? { signal } : {}),
     })) {
       assembler.push(chunk);
+      if (chunk?.type === 'tool-call-delta' || (chunk?.type === 'block-start' && chunk?.blockType === 'tool-call')) {
+        sawToolCall = true;
+      } else if (typeof onDelta === 'function' && !sawToolCall && chunk?.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text) {
+        onDelta(chunk.text);
+      }
     }
 
     const finish = assembler.finish;

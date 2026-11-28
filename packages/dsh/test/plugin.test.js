@@ -799,7 +799,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect((await svc.handleRequest({ method: 'GET', url: '/api/agent/9100904020/track?hero=beastmaster&from=600&to=100' })).status).toBe(400);
       expect((await svc.handleRequest({ method: 'GET', url: '/api/agent/9100904020/track?hero=pudge' })).status).toBe(404);
 
-      // 4. Streaming replay chat (`/api/agent/9100904020/chat`) yields live tool step + verified answer
+      // 4. Streaming replay chat (`/api/agent/9100904020/chat`) yields live tool step + live streamed delta + done
       const chatFrames = [];
       for await (const f of svc.handleStream({
         url: '/api/agent/9100904020/chat',
@@ -809,7 +809,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       }
       expect(chatFrames).toEqual([
         { step: { tool: 'death_context', args: { hero: 'beastmaster', index: 9 } } },
-        { text: '36:05 你满血 2915，被 斧王 先手。' },
+        { delta: '36:05 你满血 2915，被 斧王 先手。' },
         { done: true },
       ]);
 
