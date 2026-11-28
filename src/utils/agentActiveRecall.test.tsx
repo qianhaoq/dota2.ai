@@ -9,6 +9,7 @@ import { createAgentService } from '../../lib/agent/service.js';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { AgentMatchPage } from '../agent/AgentMatchPage';
+import { ShareBar, shareLinks } from '../agent/ShareBar';
 import { WaitFacts } from '../agent/WaitFacts';
 import { clearAgentCaches } from '../agent/api';
 
@@ -75,6 +76,10 @@ describe('PR-10: Active Recall contract, validation, and runDeepReview injection
     const badB = parseReviewPostBody(null, { hero: 'axe', focus_fight: 'not_a_fight' });
     expect(badB.error?.status).toBe(400);
     expect(badB.error?.body.code).toBe('invalid_focus_fight');
+
+    expect(shareLinks('https://dota2.ai', '999010', 'axe', 'zh', 'push', null, 'fight:1').self).toContain('focus_fight=fight%3A1');
+    expect(shareLinks('https://dota2.ai', '999010', 'axe', 'zh', 'push', null, null).self).not.toContain('focus_fight');
+    expect(ShareBar).toBeTypeOf('function');
   });
 
   it('rejects out-of-range focus_fight in AgentService and isolates cache keys by focus_fight', async () => {
@@ -194,7 +199,7 @@ describe('PR-10: Pre-review Active Recall UI and enriched WaitFacts dashboard', 
       if (url.includes('ref=lane%3Aaxe')) {
         return new Response(JSON.stringify({
           status: 'ok', ref: 'lane:axe', kind: 'lane', names: {},
-          record: { lane: 'off', last_hits_at_10_00: { axe: 52 }, denies_at_10_00: { axe: 7 }, gold_at_10_00: { axe: 3950 }, lane_result: 'won' },
+          record: { lane: 'top', last_hits_at_10_00: { axe: 52 }, denies_at_10_00: { axe: 7 }, gold_at_10_00: { axe: 3950 }, lane_result: 'won big' },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       if (url.includes('ref=farm%3Aaxe')) {
@@ -213,7 +218,7 @@ describe('PR-10: Pre-review Active Recall UI and enriched WaitFacts dashboard', 
     }));
 
     render(<WaitFacts matchId="999010" hero="axe" lang="en" />);
-    expect(await screen.findByText(/Offlane · CS 52\/7 · 3,950g · won/)).toBeTruthy();
+    expect(await screen.findByText(/Top lane · CS 52\/7 · 3,950g · won big/)).toBeTruthy();
     expect(await screen.findByText(/95s · 2 stretches/)).toBeTruthy();
     expect(await screen.findByText('Team obs median')).toBeTruthy();
     expect(screen.getByText('210s')).toBeTruthy();

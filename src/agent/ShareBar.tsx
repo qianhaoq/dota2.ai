@@ -39,10 +39,11 @@ const T = {
  * and which model is the default can change after the link is sent. The team link leaves the language to each teammate,
  * except Chinese, which the sender's team chat is in.
  */
-export function shareLinks(origin: string, matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null) {
+export function shareLinks(origin: string, matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) {
   const team = new URLSearchParams({ ref: 'team' });
   const self = new URLSearchParams({ hero });
   if (plan) self.set('plan', plan);
+  if (focusFight) self.set('focus_fight', focusFight);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   if (model && !model.startsWith('dsh.')) self.set('model', model);
   self.set('ref', 'share');
@@ -57,14 +58,14 @@ async function copyText(text: string): Promise<boolean> {
 
 const touch = () => typeof navigator.share === 'function' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
-export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; plan?: string | null; model?: string | null }> = ({ matchId, hero, lang, plan = null, model = null }) => {
+export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; plan?: string | null; focusFight?: string | null; model?: string | null }> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null }) => {
   const runtime = useDota2AiRuntime();
   const [copied, setCopied] = useState<Target | null>(null);
   const [manual, setManual] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   const externalModel = model && model.startsWith('dsh.') ? null : model;
-  const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel);
+  const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel, focusFight);
   const text = (target: Target) => (target === 'team' ? T.teamText : T.selfText)[lang].replace('{id}', matchId);
 
   const share = async (target: Target) => {

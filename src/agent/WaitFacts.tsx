@@ -48,22 +48,24 @@ interface WardSnapshot {
 }
 
 const LANE_LABEL: Record<string, Record<Lang, string>> = {
-  safe: { en: 'Safe lane', zh: '优势路', ru: 'Лёгкая линия' },
+  top: { en: 'Top lane', zh: '上路', ru: 'Топ' },
   mid: { en: 'Mid lane', zh: '中路', ru: 'Мид' },
-  off: { en: 'Offlane', zh: '劣势路', ru: 'Сложная линия' },
+  bot: { en: 'Bot lane', zh: '下路', ru: 'Бот' },
 };
 
 const OUTCOME_LABEL: Record<string, Record<Lang, string>> = {
+  'won big': { en: 'won big', zh: '大优', ru: 'уверенно выиграна' },
   won: { en: 'won', zh: '优势', ru: 'выиграна' },
   even: { en: 'even', zh: '均势', ru: 'ровно' },
   lost: { en: 'lost', zh: '劣势', ru: 'проиграна' },
+  'lost badly': { en: 'lost badly', zh: '大劣', ru: 'сильно проиграна' },
 };
 
 const T: Record<string, Record<Lang, string>> = {
   title: {
-    en: 'Match snapshot while the coach writes',
-    zh: '复盘撰写中：对局态势速览',
-    ru: 'Сводка матча пока тренер пишет разбор',
+    en: 'Fights and your key items',
+    zh: '团战走势与你的关键成装',
+    ru: 'Драки матча и ваши ключевые предметы',
   },
   laneAt10: {
     en: '10:00 lane',
