@@ -1,9 +1,11 @@
 /**
- * Additional deterministic replay facts shown while the review is being written (#363):
+ * Additional deterministic replay facts shown while the review is being written (#363, PR-10):
+ * - zero-LLM quick snapshot: 10:00 lane CS/gold/outcome (`lane:<hero>`), post-10:00 idle time (`farm:<hero>`),
+ *   and observer median lifespan (`wards:<hero>`) — unknown fields stay hidden, never guessed;
  * - the whole game's fight strip (`overview`), with any fight bar clickable to replay on the map;
  * - the player's own key items in the order they were first held (`build:<hero>`).
  *
- * Purely from the parsed replay's `/evidence` endpoint — zero model calls. If neither record can be read,
+ * Purely from the parsed replay's `/evidence` endpoint — zero model calls. If no record can be read,
  * nothing is rendered so the wait screen degrades cleanly.
  */
 import React, { useEffect, useState } from 'react';
@@ -26,11 +28,87 @@ interface OverviewRecord {
   turning_fight?: { ref: string } | { none: true } | null;
 }
 
+interface LaneSnapshot {
+  lane: string | null;
+  lh10: number | null;
+  dn10: number | null;
+  gold10: number | null;
+  outcome: string | null;
+}
+
+interface FarmSnapshot {
+  idleSec: number | null;
+  idleStretches: number | null;
+}
+
+interface WardSnapshot {
+  medianSec: number | null;
+  isTeam: boolean;
+  shortLived: number | null;
+}
+
+const LANE_LABEL: Record<string, Record<Lang, string>> = {
+  safe: { en: 'Safe lane', zh: '优势路', ru: 'Лёгкая линия' },
+  mid: { en: 'Mid lane', zh: '中路', ru: 'Мид' },
+  off: { en: 'Offlane', zh: '劣势路', ru: 'Сложная линия' },
+};
+
+const OUTCOME_LABEL: Record<string, Record<Lang, string>> = {
+  won: { en: 'won', zh: '优势', ru: 'выиграна' },
+  even: { en: 'even', zh: '均势', ru: 'ровно' },
+  lost: { en: 'lost', zh: '劣势', ru: 'проиграна' },
+};
+
 const T: Record<string, Record<Lang, string>> = {
   title: {
-    en: 'Fights and your key items',
-    zh: '团战走势与你的关键成装',
-    ru: 'Драки матча и ваши ключевые предметы',
+    en: 'Match snapshot while the coach writes',
+    zh: '复盘撰写中：对局态势速览',
+    ru: 'Сводка матча пока тренер пишет разбор',
+  },
+  laneAt10: {
+    en: '10:00 lane',
+    zh: '10:00 对线',
+    ru: 'Линия к 10:00',
+  },
+  csLabel: {
+    en: 'CS',
+    zh: '补刀',
+    ru: 'Крипы',
+  },
+  goldLabel: {
+    en: 'g',
+    zh: '金',
+    ru: 'з.',
+  },
+  idleLabel: {
+    en: 'Post-10m idle',
+    zh: '10:00 后逛街',
+    ru: 'Простой после 10:00',
+  },
+  idleStretches: {
+    en: '{n} stretches',
+    zh: '{n} 段',
+    ru: 'эпизодов: {n}',
+  },
+  wardMine: {
+    en: 'Your obs median',
+    zh: '你的假眼中位存活',
+    ru: 'Медиана ваших обсов',
+  },
+  wardTeam: {
+    en: 'Team obs median',
+    zh: '全队假眼中位存活',
+    ru: 'Медиана обсов команды',
+  },
+  shortLived: {
+    en: '{n} <90s',
+    zh: '{n} 颗 <90秒',
+    ru: '{n} <90с',
+  },
+  secUnit: {
+    en: 's',
+    zh: '秒',
+    ru: 'с',
   },
   playFight: {
     en: 'Replay the fight at',
@@ -54,16 +132,24 @@ const T: Record<string, Record<Lang, string>> = {
   },
 };
 
+const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
 export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> = ({ matchId, hero, lang }) => {
   const t = (k: string) => T[k][lang];
   const [overview, setOverview] = useState<OverviewRecord | null>(null);
   const [items, setItems] = useState<{ list: BigItem[]; names: Record<string, string> } | null>(null);
+  const [laneSnap, setLaneSnap] = useState<LaneSnapshot | null>(null);
+  const [farmSnap, setFarmSnap] = useState<FarmSnapshot | null>(null);
+  const [wardSnap, setWardSnap] = useState<WardSnapshot | null>(null);
   const [selectedFight, setSelectedFight] = useState<Fight | null>(null);
 
   useEffect(() => {
     let alive = true;
     setOverview(null);
     setItems(null);
+    setLaneSnap(null);
+    setFarmSnap(null);
+    setWardSnap(null);
     setSelectedFight(null);
     fetchEvidence(matchId, hero, lang, 'overview')
       .then((r) => {
@@ -79,14 +165,49 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
         }
       })
       .catch(() => {});
+    fetchEvidence(matchId, hero, lang, `lane:${hero}`)
+      .then((r) => {
+        if (!alive || !r.record || typeof r.record !== 'object') return;
+        const rec = r.record;
+        const lh10 = numOrNull(rec.last_hits_at_10_00?.[hero]);
+        const dn10 = numOrNull(rec.denies_at_10_00?.[hero]);
+        const gold10 = numOrNull(rec.gold_at_10_00?.[hero]);
+        const lane = typeof rec.lane === 'string' && LANE_LABEL[rec.lane] ? rec.lane : null;
+        const outcome = typeof rec.lane_result === 'string' && OUTCOME_LABEL[rec.lane_result] ? rec.lane_result : null;
+        if (lane || lh10 != null || gold10 != null || outcome) {
+          setLaneSnap({ lane, lh10, dn10, gold10, outcome });
+        }
+      })
+      .catch(() => {});
+    fetchEvidence(matchId, hero, lang, `farm:${hero}`)
+      .then((r) => {
+        if (!alive || !r.record || typeof r.record !== 'object') return;
+        const idle = r.record.my_idle_stretches_after_10_00;
+        const idleSec = numOrNull(idle?.total_seconds);
+        const idleStretches = numOrNull(idle?.stretches_count);
+        if (idleSec != null) setFarmSnap({ idleSec, idleStretches });
+      })
+      .catch(() => {});
+    fetchEvidence(matchId, hero, lang, `wards:${hero}`)
+      .then((r) => {
+        if (!alive || !r.record || r.record.read !== true) return;
+        const rec = r.record;
+        const myMed = numOrNull(rec.my_observer_median_lifespan_s);
+        const teamMed = numOrNull(rec.my_team_observer_median_lifespan_s);
+        const shortLived = numOrNull(rec.my_observers_short_lived_under_90s);
+        if (myMed != null) setWardSnap({ medianSec: myMed, isTeam: false, shortLived });
+        else if (teamMed != null) setWardSnap({ medianSec: teamMed, isTeam: true, shortLived: null });
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, [matchId, hero, lang]);
 
+  const hasSnapshot = Boolean(laneSnap || farmSnap || wardSnap);
   const hasFights = Boolean(overview && overview.fights.length > 0 && overview.duration);
   const hasItems = Boolean(items && items.list.length > 0);
-  if (!hasFights && !hasItems) return null;
+  if (!hasSnapshot && !hasFights && !hasItems) return null;
 
   const toggleFight = (fight: Fight) => {
     if (selectedFight?.ref === fight.ref) {
@@ -102,6 +223,41 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
   return (
     <section className="ag-wait-facts" aria-labelledby="ag-wait-facts-title">
       <h2 id="ag-wait-facts-title">{t('title')}</h2>
+      {hasSnapshot && (
+        <ul className="ag-wait-snapshot" aria-label={t('title')}>
+          {laneSnap && (
+            <li className="ag-wait-pill">
+              <span className="ag-wait-pill-label">{t('laneAt10')}</span>
+              <b>
+                {[
+                  laneSnap.lane ? LANE_LABEL[laneSnap.lane][lang] : null,
+                  laneSnap.lh10 != null ? `${t('csLabel')} ${laneSnap.lh10}${laneSnap.dn10 != null ? `/${laneSnap.dn10}` : ''}` : null,
+                  laneSnap.gold10 != null ? `${laneSnap.gold10.toLocaleString()}${t('goldLabel')}` : null,
+                  laneSnap.outcome ? OUTCOME_LABEL[laneSnap.outcome][lang] : null,
+                ].filter(Boolean).join(' · ')}
+              </b>
+            </li>
+          )}
+          {farmSnap && farmSnap.idleSec != null && (
+            <li className="ag-wait-pill">
+              <span className="ag-wait-pill-label">{t('idleLabel')}</span>
+              <b>
+                {`${Math.round(farmSnap.idleSec)}${t('secUnit')}`}
+                {farmSnap.idleStretches != null && farmSnap.idleStretches > 0 ? ` · ${t('idleStretches').replace('{n}', String(farmSnap.idleStretches))}` : ''}
+              </b>
+            </li>
+          )}
+          {wardSnap && wardSnap.medianSec != null && (
+            <li className="ag-wait-pill">
+              <span className="ag-wait-pill-label">{wardSnap.isTeam ? t('wardTeam') : t('wardMine')}</span>
+              <b>
+                {`${Math.round(wardSnap.medianSec)}${t('secUnit')}`}
+                {wardSnap.shortLived != null && wardSnap.shortLived > 0 ? ` · ${t('shortLived').replace('{n}', String(wardSnap.shortLived))}` : ''}
+              </b>
+            </li>
+          )}
+        </ul>
+      )}
       {hasFights && overview?.duration && (
         <div className="ag-wait-fights">
           <FightStrip

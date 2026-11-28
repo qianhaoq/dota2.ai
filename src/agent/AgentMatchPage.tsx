@@ -6,7 +6,8 @@ import { OwnModelCallout } from '../coach/OwnModel';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
 import { MatchBoard } from './MatchBoard';
-import { ReviewDoc } from './ReviewDoc';
+import { FightStrip, PLAN_INTENTS, ReviewDoc, type Fight } from './ReviewDoc';
+import { fetchEvidence } from './api';
 import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import { MatchHeroBanner } from './MatchHeroBanner';
 import { CoachChatIcon, PanelToggleIcon } from './DotaIcons';
@@ -49,12 +50,27 @@ export const AgentMatchPage: React.FC = () => {
   const machine = useMatchReviewMachine(matchId, lang);
   const {
     valid, search, arrivedBy, avail, report, board, roster, hero, heroKey,
-    plan, pickPlan, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
+    plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again,
   } = machine;
+
+  const [startOverview, setStartOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
+  const onStartScreen = Boolean(hasTrace && heroKey && !working && state?.status === 'none');
+  useEffect(() => {
+    if (!onStartScreen || !heroKey) { setStartOverview(null); return undefined; }
+    let alive = true;
+    fetchEvidence(matchId, heroKey, lang, 'overview')
+      .then((r) => {
+        if (alive && Array.isArray(r.record?.fights) && r.record?.duration?.t) {
+          setStartOverview(r.record);
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [onStartScreen, matchId, heroKey, lang]);
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
@@ -261,7 +277,7 @@ export const AgentMatchPage: React.FC = () => {
                 usage: state.usage ?? null,
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, model: writtenBy, version: state.prompt_version as number } : null}
+              feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, model: writtenBy, version: state.prompt_version as number } : null}
             />
             <p className="ag-checked">{t(T.checked)}{state.verification.dropped > 0 ? ` ${state.verification.dropped} ${t(T.dropped)}.` : ''}</p>
             {/* Which model wrote it, and the choice of another: after the review, not between the reader and its first line. */}
@@ -280,6 +296,7 @@ export const AgentMatchPage: React.FC = () => {
             lang={lang}
             suggestions={suggestions}
             plan={plan}
+            focusFight={focusFight}
             model={model}
             heroName={heroLabel(hero, lang)}
             heroImg={heroPortraitUrl}
@@ -329,6 +346,45 @@ export const AgentMatchPage: React.FC = () => {
           <>
             <h1>{t(T.goTitle)}</h1>
             <p>{t(T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
+            <fieldset className="ag-planpick ag-recall">
+              <legend>{t(T.recallPlanTitle)}</legend>
+              <p>{t(T.recallPlanWhy)}</p>
+              <div className="ag-planpick-row" role="group" aria-label={t(T.recallPlanTitle)}>
+                {PLAN_INTENTS.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    aria-pressed={plan === p.key}
+                    className={`ag-chip-btn ${plan === p.key ? 'is-on' : ''}`}
+                    onClick={() => pickPlan(plan === p.key ? null : p.key)}
+                  >
+                    {p.label[lang]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {hasTrace && startOverview && startOverview.fights.length > 0 && startOverview.duration && (
+              <fieldset className="ag-planpick ag-recall ag-recall-fight">
+                <legend>{t(T.recallFightTitle)}</legend>
+                <p>{t(T.recallFightWhy)}</p>
+                <FightStrip
+                  fights={startOverview.fights}
+                  duration={startOverview.duration.t}
+                  turn={focusFight ?? (startOverview.turning_fight && 'ref' in startOverview.turning_fight ? startOverview.turning_fight.ref : null)}
+                  lang={lang}
+                  onAsk={() => {}}
+                  onSelectFight={(fight) => pickFocusFight(focusFight === fight.ref ? null : fight.ref)}
+                  fightActionLabel={t(T.recallFightAction)}
+                />
+                {focusFight && (
+                  <p className="ag-recall-fight-picked">
+                    <span>{t(T.recallFightSelected)}</span>{' '}
+                    <b>{startOverview.fights.find((f) => f.ref === focusFight)?.clock ?? focusFight}</b>{' '}
+                    <button type="button" className="ag-link" onClick={() => pickFocusFight(null)}>{t(T.recallFightClear)}</button>
+                  </p>
+                )}
+              </fieldset>
+            )}
             {offered.length > 1 && (
               <fieldset className="ag-planpick">
                 <legend>{t(T.modelAsk)}</legend>

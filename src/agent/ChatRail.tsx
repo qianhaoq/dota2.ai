@@ -85,12 +85,13 @@ export const ChatRail = forwardRef<ChatHandle, {
   lang: Lang;
   suggestions: string[];
   plan?: string | null;
+  focusFight?: string | null;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   heroName?: string | null;
   heroImg?: string | null;
   onCollapse?: () => void;
-}>(({ matchId, hero, lang, suggestions, plan = null, model = null, heroName = null, heroImg = null, onCollapse }, ref) => {
+}>(({ matchId, hero, lang, suggestions, plan = null, focusFight = null, model = null, heroName = null, heroImg = null, onCollapse }, ref) => {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [context, setContext] = useState<{ label: string; refs: string[] } | null>(null);
@@ -142,7 +143,7 @@ export const ChatRail = forwardRef<ChatHandle, {
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent.slice(0, 500), history, ...(plan ? { plan } : {}), ...(model ? { model } : {}) }, {
+      await askAgent(matchId, { hero, lang, question: sent.slice(0, 500), history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
         onStep: (step) => patch((x) => ({ ...x, steps: [...x.steps, step] })),
         onDelta: (delta) => patch((x) => ({ ...x, a: x.a + delta })),
         onReplace: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),

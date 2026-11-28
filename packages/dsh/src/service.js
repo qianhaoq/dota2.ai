@@ -533,6 +533,7 @@ export function createDshService({
             lang: body.lang,
             plan: body.plan,
             model,
+            focusFight: body.focusFight ?? null,
             question: body.question,
             history: body.history,
             signal,

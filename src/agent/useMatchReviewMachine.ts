@@ -16,7 +16,7 @@ import {
   type ParseState,
   type ReviewState,
 } from './api';
-import { planKey } from '../../lib/agent/plans.js';
+import { focusFightKey, planKey } from '../../lib/agent/plans.js';
 import { DEFAULT_AGENT_MODEL, modelId, modelLabel, modelWait, writesSlowly } from '../../lib/agent/models.js';
 
 export type Lang = 'en' | 'zh' | 'ru';
@@ -42,6 +42,13 @@ export const MATCH_PAGE_COPY = {
   goTimeQuick: { en: '; {d} takes {t}.', zh: '；{d} {t}。', ru: '; {d} занимает {t}.' },
   workTime: { en: '{m} is writing it: expect {t}.', zh: '由 {m} 撰写，预计{t}。', ru: 'Пишет {m}: ожидайте {t}.' },
   go: { en: 'Review my game', zh: '开始复盘', ru: 'Разобрать игру' },
+  recallPlanTitle: { en: 'What were you going for this game? (optional)', zh: '这局你原本想怎么打？（可选）', ru: 'Какой план был на эту игру? (необязательно)' },
+  recallPlanWhy: { en: 'Tell the coach upfront so it grades this game against your intent right away — or skip and start.', zh: '提前告诉教练，复盘会直接对照你的思路拆解；也可以不选直接开始。', ru: 'Укажите план заранее, чтобы тренер сразу сверил игру с вашей идеей — или пропустите.' },
+  recallFightTitle: { en: 'Which fight felt like the turning point? (optional)', zh: '你感觉哪波团最关键？（可选）', ru: 'Какая драка показалась переломной? (необязательно)' },
+  recallFightWhy: { en: 'Click any fight bar below to tag your hunch — the coach will verify whether that fight turned the game or what set it up.', zh: '点下方任意一波团战柱标记你的直觉，教练会正面验证这波是不是转折点。', ru: 'Нажмите на столбец драки ниже — тренер проверит, стала ли она переломной.' },
+  recallFightSelected: { en: 'Tagged turning point:', zh: '已标记转折团：', ru: 'Отмечена драка:' },
+  recallFightClear: { en: 'Clear', zh: '清除', ru: 'Сбросить' },
+  recallFightAction: { en: 'Tag as turning point', zh: '标记为转折团', ru: 'Отметить переломной' },
   modelAsk: { en: 'Which model writes it?', zh: '由哪个模型来写？', ru: 'Какая модель пишет разбор?' },
   modelWhy: { en: 'Each model reads the same replay with the same tools, and its review is checked against the replay the same way. A review by another model is kept beside the first, so you can compare them.', zh: '每个模型读的是同一份录像、用同一套工具，写出的复盘也按同样的方式和录像核对。换一个模型写的复盘会另存一份，可以对比着看。', ru: 'Каждая модель читает один и тот же реплей теми же инструментами и проходит ту же проверку фактов. Разборы разных моделей сохраняются рядом для сравнения.' },
   modelBy: { en: 'Written by', zh: '撰写模型', ru: 'Автор разбора' },
@@ -173,8 +180,8 @@ export function journeyStep(avail: Availability | null, state: ReviewState | nul
 
 export const heroLabel = (hero: AgentHero, lang: Lang) => hero[lang] ?? hero.en;
 
-const intentKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${plan ? `.${plan}` : ''}${model ? `.m-${model}` : ''}`;
-const legacyIntentKey = (matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${plan ? `.${plan}` : ''}${model ? `.m-${model}` : ''}`;
+const intentKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
+const legacyIntentKey = (matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
@@ -270,6 +277,14 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (key) next.set('plan', key); else next.delete('plan');
     setSearch(next, { replace: true });
   };
+  // Optional turning-point fight tagged by the player before starting (?focus_fight=fight:<n>).
+  const focusFight = focusFightKey(search.get('focus_fight'));
+  const pickFocusFight = (ref: string | null) => {
+    const validRef = focusFightKey(ref);
+    const next = new URLSearchParams(search);
+    if (validRef) next.set('focus_fight', validRef); else next.delete('focus_fight');
+    setSearch(next, { replace: true });
+  };
 
   // The model the reader chose (?model=), when this server offers it and it is not the default: a review written
   // by it is its own review. Anything else (none named, the default by name, one not offered here) is the default.
@@ -322,52 +337,57 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   };
 
   // The reader's "go" survives a reload of this tab and language toggles, because one review job generates all 3 languages.
-  const baseSelection = `${matchId}|${heroKey}|${plan ?? ''}|${model ?? ''}`;
+  const baseSelection = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
   useEffect(() => {
     const s = session();
-    const has = Boolean(heroKey && (s?.getItem(intentKey(matchId, heroKey, plan, model)) === '1' || s?.getItem(legacyIntentKey(matchId, heroKey, lang, plan, model)) === '1'));
+    const has = Boolean(heroKey && (s?.getItem(intentKey(matchId, heroKey, plan, model, focusFight)) === '1' || s?.getItem(legacyIntentKey(matchId, heroKey, lang, plan, model, focusFight)) === '1'));
     setIntentOf(has ? baseSelection : null);
     setNotice(null);
-  }, [matchId, heroKey, lang, plan, model, baseSelection]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection]);
   const want = (on: boolean) => {
     if (!heroKey) return;
     setIntentOf(on ? baseSelection : null);
     try {
-      if (on) session()?.setItem(intentKey(matchId, heroKey, plan, model), '1');
+      if (on) session()?.setItem(intentKey(matchId, heroKey, plan, model, focusFight), '1');
       else {
-        session()?.removeItem(intentKey(matchId, heroKey, plan, model));
-        for (const l of ['en', 'zh', 'ru'] as const) session()?.removeItem(legacyIntentKey(matchId, heroKey, l, plan, model));
+        session()?.removeItem(intentKey(matchId, heroKey, plan, model, focusFight));
+        for (const l of ['en', 'zh', 'ru'] as const) session()?.removeItem(legacyIntentKey(matchId, heroKey, l, plan, model, focusFight));
       }
     } catch { /* storage blocked */ }
   };
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
-  const selection = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${model ?? ''}`;
+  const selection = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
   const selected = useRef(selection);
   selected.current = selection;
   const intent = intentOf === baseSelection;
   /** The refusal's wait, when it was for what is on screen now. */
   const wait = waits[selection] ?? null;
   const [reviewTick, setReviewTick] = useState(0);
-  // Keep track of which (match|hero|plan|model) the current state belongs to, so toggling language switches
+  // Keep track of which (match|hero|plan|focusFight|model) the current state belongs to, so toggling language switches
   // instantaneously from the pre-generated trilingual bundle when available.
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
   stateRef.current = state;
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${model ?? ''}`;
+    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model);
-      if (selected.current === asked) { stateBaseRef.current = `${matchId}|${heroKey}|${plan ?? ''}|${model ?? ''}`; setState(next); }
+      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight);
+      if (selected.current === asked) { stateBaseRef.current = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`; setState(next); }
     } catch (e) {
       if ((e as Error).name === 'AbortError' || selected.current !== asked) return;
+      if (e instanceof AgentApiError && e.code === 'invalid_focus_fight' && focusFight) {
+        pickFocusFight(null);
+        return;
+      }
       // A request that failed is not a review that failed: while one is running, keep waiting and ask again.
       setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed' }));
     }
     if (selected.current === asked) setReviewTick((n) => n + 1);
-  }, [matchId, heroKey, lang, plan, model]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId, heroKey, lang, plan, focusFight, model]);
 
   useEffect(() => {
     if (!heroKey || !hasTrace) { setState(null); stateBaseRef.current = null; return undefined; }
@@ -438,12 +458,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [refreshingFor, setRefreshingFor] = useState<string | null>(null);
   const refreshing = refreshingFor === selection;
   const begin = useCallback(async (refresh = false) => {
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${model ?? ''}`;
+    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
     if (!heroKey || beginning.current === asked) return;
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh);
+      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight);
       if (selected.current === asked) {
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
@@ -463,7 +483,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, model]);
+  }, [matchId, heroKey, lang, plan, focusFight, model]);
 
   /** The one click: fetch and parse the replay if needed, then the review follows on its own. */
   const preparing = useRef<string | null>(null);
@@ -598,7 +618,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   return {
     valid, search, arrivedBy, avail, report, board, roster, hero, heroKey,
-    plan, pickPlan, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
+    plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,

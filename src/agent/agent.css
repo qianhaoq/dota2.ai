@@ -1124,6 +1124,45 @@
   margin-top: -14px;
 }
 
+.ag-wait-snapshot {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.ag-wait-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(7, 10, 16, 0.56);
+  border: 1px solid var(--line);
+  font-size: var(--fs-meta);
+}
+
+.ag-wait-pill-label {
+  color: var(--war-muted);
+}
+
+.ag-wait-pill b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ag-recall-fight-picked {
+  margin: 10px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.ag-recall-fight-picked b {
+  color: var(--war-gold-bright);
+}
+
 .ag-wait h2,
 .ag-wait-facts h2 {
   font-family: var(--serif);

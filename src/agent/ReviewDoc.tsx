@@ -238,7 +238,7 @@ export const ReviewDoc: React.FC<{
   share?: React.ReactNode;
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
-  feedback?: { plan?: string | null; model?: string | null; version: number } | null;
+  feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
 }> = ({ matchId, review, lang, onAsk, onPlan, onReplan, onJumpMap, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const t = (b: Record<Lang, string>) => b[lang];
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
@@ -258,7 +258,7 @@ export const ReviewDoc: React.FC<{
   const findings = Array.isArray(review.findings) ? review.findings.filter((f) => f && typeof f === 'object') : [];
   const [first, ...rest] = findings;
   type Finding = DeepReview['findings'][number];
-  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
+  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
     return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} />)}</ul> : null;
