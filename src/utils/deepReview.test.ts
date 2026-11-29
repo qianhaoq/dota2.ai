@@ -979,3 +979,11 @@ describe('runDeepReview', () => {
     ]));
   });
 });
+
+// A line measured to bring Eul's Scepter into 9091400302's review (#515) and lost in a later slimming (#520): without it,
+// main's reviews of that game left Eul's out three of three times. Kept here so a slimming does not drop it again.
+describe('the review prompt keeps the line the item reasoning depends on', () => {
+  it('weigh items against how the top killers\' kills went: stopping damage beats reducing it', () => {
+    expect(deepReviewSystem('zh')).toContain('Vs `answers_to_top_killers`: stopping damage beats reducing it.');
+  });
+});
