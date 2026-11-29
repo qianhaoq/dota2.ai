@@ -18,7 +18,7 @@
  * approved ones are reported apart.
  *
  * --baseline compares the summary with a kept one and exits 1 when a judged number got worse.
- * Exit status: 0 scored · 1 worse than the baseline · 2 usage · 3 nothing readable.
+ * Exit status: 0 scored · 1 worse than the baseline · 2 usage · 3 nothing readable or incomplete --judge run.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -128,7 +128,25 @@ export function evaluate(entries, rubrics, { allVersions = false } = {}) {
 
 const fmt = (v) => (v == null ? '–' : typeof v === 'number' ? String(v) : JSON.stringify(v));
 
-async function main(argv) {
+/**
+ * CLI exit status for a `--judge` batch result.
+ * Returns 0 only for no judge run, `--dry-run`, or a complete `done` batch with zero failures and empty `not_run`.
+ */
+export function judgeExitCode(judgeOut) {
+  if (!judgeOut || judgeOut.reason === 'dry_run') return 0;
+  if (!judgeOut.started) return 3;
+  const failed = judgeOut.summary?.failed ?? 0;
+  const notRunCount = Array.isArray(judgeOut.not_run) ? judgeOut.not_run.length : 0;
+  if (failed > 0 || notRunCount > 0 || judgeOut.reason !== 'done') return 3;
+  return 0;
+}
+
+/**
+ * CLI entry point. Optional `deps` lets offline tests inject `{ complete, balance, env }`.
+ * @param {string[]} argv
+ * @param {{ complete?: Function, balance?: Function, env?: Record<string, string | undefined> }} [deps]
+ */
+export async function main(argv, deps = {}) {
   const o = parseArgs(argv);
   if (!o) { console.error(USAGE); return 2; }
   let names;
@@ -162,9 +180,10 @@ async function main(argv) {
 
   let judgeOut = null;
   if (o.judge) {
-    const env = { ...process.env, ...(process.env.EVAL_DEEPSEEK_API_KEY ? { DEEPSEEK_API_KEY: process.env.EVAL_DEEPSEEK_API_KEY } : {}) };
-    const cfg = deepReviewProvider('deepseek', env);
-    if (!cfg.ok) {
+    const rawEnv = deps.env ?? process.env;
+    const env = { ...rawEnv, ...(rawEnv.EVAL_DEEPSEEK_API_KEY ? { DEEPSEEK_API_KEY: rawEnv.EVAL_DEEPSEEK_API_KEY } : {}) };
+    const cfg = (!deps.complete || !deps.balance) ? deepReviewProvider('deepseek', env) : null;
+    if (cfg && !cfg.ok) {
       console.error('Cannot run --judge: set EVAL_DEEPSEEK_API_KEY or DEEPSEEK_API_KEY.');
       return 3;
     }
@@ -173,10 +192,13 @@ async function main(argv) {
       .filter((e) => latestKeys.has(`${e.file}:${e.lang}`))
       .map((e) => ({ ...e, rubric: rubrics.get(`${e.match_id}.${e.hero}`) ?? null }))
       .filter((e) => e.rubric && (o.judgeAll || e.rubric.status === 'approved'));
-    const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
-    const complete = openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody });
-    const balance = () => readBalance({ provider: 'deepseek', apiKey: cfg.apiKey });
-    console.log(`\nSemantic --judge (${process.env.EVAL_DEEPSEEK_API_KEY ? 'EVAL_DEEPSEEK_API_KEY' : 'DEEPSEEK_API_KEY — production account'}):`);
+    const complete = deps.complete ?? openAiCompatible({
+      client: new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey }),
+      model: cfg.model,
+      extraBody: cfg.extraBody,
+    });
+    const balance = deps.balance ?? (() => readBalance({ provider: 'deepseek', apiKey: cfg.apiKey }));
+    console.log(`\nSemantic --judge (${rawEnv.EVAL_DEEPSEEK_API_KEY ? 'EVAL_DEEPSEEK_API_KEY' : 'DEEPSEEK_API_KEY — production account'}):`);
     judgeOut = await runJudgeBatch({
       items: judgeItems,
       complete,
@@ -186,16 +208,18 @@ async function main(argv) {
       dryRun: o.dryRun,
       log: (line) => console.log(`  ${line}`),
     });
-    if (!judgeOut.started && judgeOut.reason !== 'dry_run') {
-      console.error(`Judge not started: ${judgeOut.reason}`);
-      return 3;
-    }
     if (judgeOut.summary) {
       console.log(`  Judged ${judgeOut.summary.judged} (failed ${judgeOut.summary.failed}): semantic_hit_rate=${fmt(judgeOut.summary.semantic_hit_rate_mean)} clarity=${fmt(judgeOut.summary.coaching_clarity_mean)}/5 insight=${fmt(judgeOut.summary.coaching_insight_mean)}/5 must_not=${judgeOut.summary.must_not_violations_total}`);
     }
   }
 
   if (o.json) await writeFile(o.json, `${JSON.stringify({ schema: 'dota2.ai/review-eval@1', reviews: entries.length, ...out, ...(judgeOut ? { judge: judgeOut } : {}) }, null, 1)}\n`);
+  const judgeCode = judgeExitCode(judgeOut);
+  if (judgeCode !== 0) {
+    if (!judgeOut.started) console.error(`Judge not started: ${judgeOut.reason}`);
+    else console.error(`Judge incomplete: reason=${judgeOut.reason}, failed=${judgeOut.summary?.failed ?? 0}, not_run=${judgeOut.not_run?.length ?? 0}`);
+    return judgeCode;
+  }
   if (o.baseline) {
     const base = await readJson(o.baseline);
     if (!base?.latest) { console.error(`Cannot read the baseline ${o.baseline}`); return 3; }

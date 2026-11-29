@@ -21,7 +21,7 @@ import {
 import { buildDraftRubricsFromFeedback } from '../../lib/agent/feedbackRubric.js';
 import { FEEDBACK_SCHEMA, feedbackKey } from '../../lib/agent/feedback.js';
 import { emptyUsage } from '../../lib/agent/usage.js';
-import { parseArgs as parseEvalReviewArgs } from '../../scripts/eval-review.mjs';
+import { judgeExitCode, main as runEvalReviewCli, parseArgs as parseEvalReviewArgs } from '../../scripts/eval-review.mjs';
 import { parseFeedbackRubricArgs, runFeedbackToRubric } from '../../scripts/feedback-to-rubric.mjs';
 import { createAgentService } from '../../lib/agent/service.js';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
@@ -391,6 +391,76 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     expect(midCalls).toBe(2);
     expect(midStop.reason).toBe('below_floor');
     expect(midStop.not_run).toEqual(['3.review.json']);
+  });
+
+  it('returns nonzero CLI exit status for failed or incomplete --judge runs while preserving --json output', async () => {
+    expect(judgeExitCode(null)).toBe(0);
+    expect(judgeExitCode({ started: false, reason: 'dry_run' })).toBe(0);
+    expect(judgeExitCode({ started: false, reason: 'below_floor' })).toBe(3);
+    expect(judgeExitCode({ started: true, reason: 'done', not_run: [], summary: { judged: 1, failed: 0 } })).toBe(0);
+    expect(judgeExitCode({ started: true, reason: 'done', not_run: [], summary: { judged: 0, failed: 1 } })).toBe(3);
+    expect(judgeExitCode({ started: true, reason: 'below_floor', not_run: ['b.review.json'], summary: { judged: 1, failed: 0 } })).toBe(3);
+
+    const dir = mkdtempSync(join(tmpdir(), 'eval-judge-cli-'));
+    const revDir = join(dir, 'reviews');
+    const rubDir = join(dir, 'rubrics');
+    const outFailJson = join(dir, 'fail.json');
+    const outStopJson = join(dir, 'stop.json');
+    const outOkJson = join(dir, 'ok.json');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(revDir, { recursive: true });
+      mkdirSync(rubDir, { recursive: true });
+      writeFileSync(join(revDir, '9301.axe.en.p97.review.json'), JSON.stringify(stored));
+      writeFileSync(join(revDir, '9302.axe.en.p97.review.json'), JSON.stringify({ ...stored, review: { ...stored.review, match_id: 9302 } }));
+      writeFileSync(join(rubDir, '9301.axe.json'), JSON.stringify(rubric));
+      writeFileSync(join(rubDir, '9302.axe.json'), JSON.stringify({ ...rubric, match_id: 9302 }));
+
+      // 1) Invalid judge response -> preserves JSON output AND returns nonzero (3)
+      const failCode = await runEvalReviewCli([revDir, '--rubrics', rubDir, '--judge', '--json', outFailJson], {
+        complete: async () => ({ text: '{"bad":"json"}' }),
+        balance: async () => ({ known: true, available: true, total: 120, currency: 'USD' }),
+      });
+      expect(failCode).toBe(3);
+      const failDoc = JSON.parse(readFileSync(outFailJson, 'utf8'));
+      expect(failDoc.judge.summary.failed).toBe(2);
+
+      // 2) Mid-batch floor stop -> preserves partial JSON output AND returns nonzero (3)
+      let bal = 50.06;
+      const validReply = JSON.stringify({
+        must_hit_results: [
+          { id: 'p_roshan', hit: true, reason: 'Hit' },
+          { id: 'p_bkb', hit: true, reason: 'Hit' },
+        ],
+        must_not_violations: [],
+        coaching_clarity: 5,
+        coaching_insight: 5,
+        summary: 'Complete.',
+      });
+      const stopCode = await runEvalReviewCli([revDir, '--rubrics', rubDir, '--judge', '--floor', '50', '--json', outStopJson], {
+        complete: async () => {
+          bal = Math.round((bal - 0.05) * 100) / 100;
+          return { text: validReply };
+        },
+        balance: async () => ({ known: true, available: true, total: bal, currency: 'USD' }),
+      });
+      expect(stopCode).toBe(3);
+      const stopDoc = JSON.parse(readFileSync(outStopJson, 'utf8'));
+      expect(stopDoc.judge.reason).toBe('below_floor');
+      expect(stopDoc.judge.not_run).toHaveLength(1);
+
+      // 3) Complete successful batch -> writes JSON AND returns 0
+      const okCode = await runEvalReviewCli([revDir, '--rubrics', rubDir, '--judge', '--json', outOkJson], {
+        complete: async () => ({ text: validReply }),
+        balance: async () => ({ known: true, available: true, total: 120, currency: 'USD' }),
+      });
+      expect(okCode).toBe(0);
+      const okDoc = JSON.parse(readFileSync(outOkJson, 'utf8'));
+      expect(okDoc.judge.summary.judged).toBe(2);
+      expect(okDoc.judge.summary.failed).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
