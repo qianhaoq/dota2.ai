@@ -231,3 +231,16 @@ describe('runAll in parallel: a finished review stays reserved until a balance r
   });
 });
 
+describe('runAll in parallel: pending reads do not end a run that fits (#556 review)', () => {
+  it('eight reviews at exactly the estimate, four at once, budget 2: all eight are written', async () => {
+    const jobs = Array.from({ length: 8 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+    let total = 100; let reads = 0; let done = 0; let release: () => void = () => {};
+    const four = new Promise<void>((r) => { release = r; });
+    const balance = async () => { reads += 1; if (reads > 1 && reads <= 5) await four; return { known: true as const, available: true, total, currency: 'CNY' }; };
+    const generate = async () => { await new Promise((r) => setTimeout(r, 2)); total -= 0.25; done += 1; if (done === 4) release(); return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance, generate, write: async () => {}, concurrency: 4 });
+    expect(out.written.length).toBe(8);
+    expect(out.reason).toBe('done');
+  });
+});
+
