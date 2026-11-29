@@ -15,8 +15,11 @@ every point with numbers from that replay. Inside DSH:
   `dota2.ai` (or parsed offline when `extractorBin` is configured).
 - Users can also open the **dota2.ai** panel in DSH's left sidebar (or click
   **Open in dota2.ai panel** on any tool card in chat) for the full interactive
-  page: minimap moment replay, checked evidence drawers, model switcher, and
-  follow-up coach Q&A.
+  page: minimap moment replay with clickable timestamps in the review,
+  percentile checkup benchmarks, checked evidence drawers, copyable battle
+  summary (without public links), model switcher, follow-up coach Q&A, pinned
+  practice focus check-ins, and the player page's cross-match habits snapshot
+  and local practice log.
 
 You relay and organise what the tools return; you do not add Dota knowledge of
 your own. Answer in the user's language and pass it as `lang` (`en` or `zh`).
