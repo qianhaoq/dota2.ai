@@ -122,7 +122,14 @@ export function evaluate(entries, rubrics, { allVersions = false } = {}) {
   const meanOf = (k) => { const v = stable.map((s) => s[k]).filter((x) => x != null); return v.length ? Math.round((v.reduce((a, n) => a + n, 0) / v.length) * 100) / 100 : null; };
   const stability = { games: stable.length, main_reason_agreement: meanOf('main_reason_agreement'), first_finding_overlap: meanOf('first_finding_overlap'), by_game: stable };
   return {
-    latest: { ...summarize(latest.map((x) => x.score)), main_reason_agreement: stability.main_reason_agreement, first_finding_overlap: stability.first_finding_overlap },
+    latest: (() => {
+      const sum = summarize(latest.map((x) => x.score));
+      // Agreement is per game (three reviews or more of it): its spread is over the games.
+      const per = (k) => stable.map((g) => g[k]).filter((x) => Number.isFinite(x));
+      const sp = (xs) => { if (xs.length < 2) return null; const m = xs.reduce((a, n) => a + n, 0) / xs.length; return { n: xs.length, mean: m, sd: Math.sqrt(xs.reduce((a, n) => a + (n - m) ** 2, 0) / (xs.length - 1)) }; };
+      const extra = Object.fromEntries(['main_reason_agreement', 'first_finding_overlap'].map((k) => [k, sp(per(k))]).filter(([, v]) => v));
+      return { ...sum, noise: { ...sum.noise, ...extra }, main_reason_agreement: stability.main_reason_agreement, first_finding_overlap: stability.first_finding_overlap };
+    })(),
     by_version: byVersion,
     stability,
     games: latest.map(({ file, match_id, hero, lang, version, plan, score: s }) => ({ file, match_id, hero, lang, version, plan, verdict_chars: s.style.verdict_chars, top_dense: `${s.style.top.dense}/${s.style.top.sentences}`, english_words: s.style.english?.words ?? null, thin_rules: s.logic.thin_rules, matchup_both_ways: Boolean(s.logic.matchup_both_ways), rubric: s.rubric })),
