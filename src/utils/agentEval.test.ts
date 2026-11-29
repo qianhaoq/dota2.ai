@@ -749,6 +749,12 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     const hard = { ...base, rubric_approved: { ...base.rubric_approved, hard_violations: 1 } };
     expect(compareSummaries(base, hard).worse.map((x) => x.key)).toContain('rubric_approved.hard_violations');
   });
+  it('every judged per-review number carries its spread, not only the rubric ones (one review without a game plan is noise)', () => {
+    const many = (n: number, withPlan: number) => summarize(Array.from({ length: n }, (_, i) => scoreReview({ review: i < withPlan ? { game_plan: { course: 'x' } } : {} } as any)) as any);
+    const cmp = compareSummaries(many(18, 17), many(12, 11));
+    expect(cmp.worse.map((x) => x.key)).not.toContain('without_game_plan');
+    expect(cmp.within_noise?.map((x) => x.key)).toContain('without_game_plan');
+  });
   it('summaries without spread (older baselines) compare as before', () => {
     expect(compareSummaries({ rubric_approved: { lead_ok: 0.5 } }, { rubric_approved: { lead_ok: 0.17 } }).worse).toEqual([{ key: 'rubric_approved.lead_ok', before: 0.5, after: 0.17 }]);
   });
