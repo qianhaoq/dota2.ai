@@ -32,6 +32,7 @@ describe('answer_to_top_killer probe', () => {
     expect(gradeProbe(probe, '多注意站位。', { lang: 'zh' }).pass).toBe(false);
     // Waved off is not the advice (#556 review): "不要优先出护甲" is not armor first; "不要先出X，优先出Y" recommends Y.
     expect(gradeProbe(probe, `不要优先出护甲，先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
+    expect(gradeProbe(probe, `先出护甲没用，先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
     expect(gradeProbe(probe, `不要先出${other}，优先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
     expect(gradeProbe(probe, `优先出${other}，${stop}可以后面再说。`, { lang: 'zh' }).wrong).toEqual([other]);
     // The player's own build retold before the advice is not the advice (live answer: "你把钱花在了…清莲宝珠…优先出天堂之戟").

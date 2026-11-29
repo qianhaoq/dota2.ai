@@ -723,6 +723,14 @@ describe('9091400302 tidehunter rubric: armor first is armor first', async () =>
     expect(r.must_not).toEqual([]);
     expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(true);
   });
+  it('armor waved off before or after it, in either language, keeps the stop answer and is no must_not (#556 review)', () => {
+    for (const [fix, lang] of [['先出护甲没用，先出天堂之戟，缴械 3.5 秒他就打不了你。', 'zh'], ['先上护甲解决不了问题，出天堂之戟缴械。', 'zh'], ["Buying armor first is useless; get Heaven's Halberd and disarm him.", 'en']]) {
+      const stored: any = review(fix); stored.review.lang = lang;
+      const r: any = rubricOf(stored, rubric);
+      expect([fix, r.must_not]).toEqual([fix, []]);
+      expect([fix, r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit]).toEqual([fix, true]);
+    }
+  });
   it('the live sentence is a must_not, and its Halberd is not the answer that stops Ursa', () => {
     const r: any = rubricOf(review(live) as any, rubric);
     expect(r.must_not.map((m: any) => m.id)).toContain('armor_or_block_as_the_answer_to_ursa');
