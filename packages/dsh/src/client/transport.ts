@@ -1,5 +1,7 @@
 import { ACCOUNT_STORAGE_KEY, PROFILE_CHANGED_EVENT, REVIEWED_STORAGE_KEY, SEEN_STORAGE_KEY } from '../../../../src/coach/accountInput';
 import {
+  FOCUS_ARCHIVE_CHANGED_EVENT,
+  FOCUS_ARCHIVE_STORAGE_KEY,
   FOCUS_CHANGED_EVENT,
   FOCUS_CHECKS_CHANGED_EVENT,
   FOCUS_CHECKS_STORAGE_KEY,
@@ -27,6 +29,7 @@ export interface DshUserProfile {
   goal: Record<string, unknown> | null;
   goalChecks: Record<string, unknown>[];
   focusCard?: Record<string, unknown> | null;
+  focusArchive?: Record<string, unknown>[];
   focusChecks?: Record<string, unknown>[];
 }
 
@@ -123,6 +126,7 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
   let hydratedGoal = false;
   let hydratedChecks = false;
   let hydratedFocus = false;
+  let hydratedFocusArchive = false;
   let hydratedFocusChecks = false;
   let trackFocus = false;
   try {
@@ -154,6 +158,11 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         const nextFocus = p.focusCard ? JSON.stringify(p.focusCard) : null;
         if (syncKey(FOCUS_STORAGE_KEY, nextFocus)) hydratedFocus = true;
       }
+      if (p.focusArchive !== undefined) {
+        trackFocus = true;
+        const nextFocusArchive = Array.isArray(p.focusArchive) && p.focusArchive.length > 0 ? JSON.stringify(p.focusArchive) : null;
+        if (syncKey(FOCUS_ARCHIVE_STORAGE_KEY, nextFocusArchive)) hydratedFocusArchive = true;
+      }
       if (p.focusChecks !== undefined) {
         trackFocus = true;
         const nextFocusChecks = Array.isArray(p.focusChecks) && p.focusChecks.length > 0 ? JSON.stringify(p.focusChecks) : null;
@@ -166,19 +175,20 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
 
   if (typeof window === 'undefined') return () => {};
 
-  // Notify any already-mounted UI components (`CoachHome`, `Shell`, `useActiveGoal`, `useActiveFocus`) BEFORE
+  // Notify any already-mounted UI components (`CoachHome`, `Shell`, `useActiveGoal`, `useActiveFocus`, `useFocusArchive`) BEFORE
   // attaching outbound listeners so hydration updates live state without echoing `saveProfile`.
   if (typeof window.dispatchEvent === 'function') {
     if (hydratedProfile) window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
     if (hydratedGoal) window.dispatchEvent(new Event('dota2ai:goal'));
     if (hydratedChecks) window.dispatchEvent(new Event('dota2ai:goal-checks'));
     if (hydratedFocus) window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+    if (hydratedFocusArchive) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
     if (hydratedFocusChecks) window.dispatchEvent(new Event(FOCUS_CHECKS_CHANGED_EVENT));
   }
 
   const pushSnapshot = (ev?: Event) => {
     try {
-      if (ev && (ev.type === FOCUS_CHANGED_EVENT || ev.type === FOCUS_CHECKS_CHANGED_EVENT)) {
+      if (ev && (ev.type === FOCUS_CHANGED_EVENT || ev.type === FOCUS_ARCHIVE_CHANGED_EVENT || ev.type === FOCUS_CHECKS_CHANGED_EVENT)) {
         trackFocus = true;
       }
       const s = window.localStorage;
@@ -192,23 +202,41 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       const goalChecks = checksRaw ? JSON.parse(checksRaw) : [];
       const focusRaw = s.getItem(FOCUS_STORAGE_KEY);
       const focusCard = focusRaw ? JSON.parse(focusRaw) : null;
+      const focusArchiveRaw = s.getItem(FOCUS_ARCHIVE_STORAGE_KEY);
+      const focusArchive = focusArchiveRaw ? JSON.parse(focusArchiveRaw) : [];
       const focusChecksRaw = s.getItem(FOCUS_CHECKS_STORAGE_KEY);
       const focusChecks = focusChecksRaw ? JSON.parse(focusChecksRaw) : [];
-      const includeFocus = trackFocus || focusCard != null || (Array.isArray(focusChecks) && focusChecks.length > 0);
+      const includeFocus = trackFocus
+        || focusCard != null
+        || (Array.isArray(focusArchive) && focusArchive.length > 0)
+        || (Array.isArray(focusChecks) && focusChecks.length > 0);
       void remote.saveProfile({
         accountId,
         reviewed: Array.isArray(reviewed) ? reviewed : [],
         seenUntil,
         goal,
         goalChecks: Array.isArray(goalChecks) ? goalChecks : [],
-        ...(includeFocus ? { focusCard, focusChecks: Array.isArray(focusChecks) ? focusChecks : [] } : {}),
+        ...(includeFocus
+          ? {
+            focusCard,
+            focusArchive: Array.isArray(focusArchive) ? focusArchive : [],
+            focusChecks: Array.isArray(focusChecks) ? focusChecks : [],
+          }
+          : {}),
       });
     } catch {
       // Ignore storage serialization errors.
     }
   };
 
-  const events = [PROFILE_CHANGED_EVENT, 'dota2ai:goal', 'dota2ai:goal-checks', FOCUS_CHANGED_EVENT, FOCUS_CHECKS_CHANGED_EVENT];
+  const events = [
+    PROFILE_CHANGED_EVENT,
+    'dota2ai:goal',
+    'dota2ai:goal-checks',
+    FOCUS_CHANGED_EVENT,
+    FOCUS_ARCHIVE_CHANGED_EVENT,
+    FOCUS_CHECKS_CHANGED_EVENT,
+  ];
   for (const ev of events) window.addEventListener(ev, pushSnapshot);
   return () => {
     for (const ev of events) window.removeEventListener(ev, pushSnapshot);

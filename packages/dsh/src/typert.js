@@ -129,6 +129,7 @@ const profileSchema = () => (profileSchemaVal ??= z.object({
   goal: z.union([z.record(z.string(), z.unknown()), z.null()]),
   goalChecks: z.array(z.record(z.string(), z.unknown())),
   focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
   focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
 }));
 
@@ -140,6 +141,7 @@ const profilePatchSchema = () => (profilePatchSchemaVal ??= z.object({
   goal: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
   goalChecks: z.array(z.record(z.string(), z.unknown())).optional(),
   focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
   focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
 }));
 
@@ -151,6 +153,7 @@ const profilePatchStrictSchema = () => (profilePatchStrictSchemaVal ??= z.strict
   goal: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
   goalChecks: z.array(z.record(z.string(), z.unknown())).optional(),
   focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
   focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
 }));
 
@@ -163,6 +166,7 @@ const profileJsonSchema = {
     goal: { oneOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
     goalChecks: { type: 'array', items: { type: 'object', additionalProperties: true } },
     focusCard: { oneOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
+    focusArchive: { type: 'array', items: { type: 'object', additionalProperties: true } },
     focusChecks: { type: 'array', items: { type: 'object', additionalProperties: true } },
   },
   required: [],

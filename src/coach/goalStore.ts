@@ -183,9 +183,8 @@ export function focusArchive(): FocusCard[] {
 
 export function setFocus(f: FocusCard | null): void {
   const prev = activeFocus();
-  write(FOCUS_STORAGE_KEY, f, FOCUS_CHANGED_EVENT);
   // Preserve any pre-existing active card (e.g. pinned before the archive existed) before
-  // clearing or replacing it, then upsert the incoming card.
+  // clearing or replacing it, then upsert the incoming card and update the active slot.
   let existing = focusArchive();
   let changed = false;
   if (prev && isFocusCard(prev) && !existing.some((item) => item.id === prev.id)) {
@@ -199,6 +198,7 @@ export function setFocus(f: FocusCard | null): void {
   if (changed) {
     write(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS), FOCUS_ARCHIVE_CHANGED_EVENT);
   }
+  write(FOCUS_STORAGE_KEY, f, FOCUS_CHANGED_EVENT);
 }
 
 export function focusChecks(focusId: string): FocusCheckEntry[] {
@@ -344,17 +344,24 @@ export function summarizePracticeLog(
   const targetLang = opts.lang;
   const uniqueChecks: { entry: FocusCheckEntry; commentary: string }[] = [];
   for (const list of grouped.values()) {
-    const matching = targetLang ? list.filter((c) => c.lang === targetLang) : list;
-    if (matching.length > 0) {
-      const chosen = pickNewest(matching);
-      uniqueChecks.push({
-        entry: chosen,
-        commentary: typeof chosen.commentary === 'string' ? chosen.commentary.trim() : '',
-      });
+    // Always pick the newest check across languages for verdict & timestamp so totals never flip
+    // when switching UI language and always agree with PlayerPage's active-card tally.
+    const latest = pickNewest(list);
+    let commentary = '';
+    if (!targetLang) {
+      commentary = typeof latest.commentary === 'string' ? latest.commentary.trim() : '';
+    } else if (latest.lang === targetLang) {
+      commentary = typeof latest.commentary === 'string' ? latest.commentary.trim() : '';
     } else {
-      // No check in the current UI language: keep the deduplicated verdict tally, omit foreign-language prose.
-      uniqueChecks.push({ entry: pickNewest(list), commentary: '' });
+      // Only attach localized commentary from another check in `targetLang` when it agrees with
+      // the latest verdict (never render foreign-language prose or contradictory commentary).
+      const localized = list.filter((c) => c.lang === targetLang && c.verdict === latest.verdict);
+      if (localized.length > 0) {
+        const bestLocalized = pickNewest(localized);
+        commentary = typeof bestLocalized.commentary === 'string' ? bestLocalized.commentary.trim() : '';
+      }
     }
+    uniqueChecks.push({ entry: latest, commentary });
   }
 
   const verdicts = { practiced: 0, needs_work: 0, not_triggered: 0 };

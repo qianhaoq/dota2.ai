@@ -15,6 +15,8 @@ import {
   type FocusCard,
 } from '../coach/goalStore';
 import { CoachPlayerPage } from '../coach/CoachApp';
+import { mountProfileSync, type DshUserProfile } from '../../packages/dsh/src/client/transport';
+import { TYPERT_REMOTE } from '../../packages/dsh/src/typert.js';
 
 const card = (over: Partial<FocusCard> = {}): FocusCard => ({
   id: '9101:axe:post_fight_objectives',
@@ -127,6 +129,19 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(en222.totalChecks).toBe(1);
     expect(en222.recentChecks.map((c) => c.focusId)).toEqual(['other:1']);
 
+    // Older en `practiced` followed by newer zh `needs_work`: BOTH en and zh MUST agree on verdict (`needs_work`),
+    // while zh shows zh commentary and en omits stale contradictory en commentary!
+    const conflictingChecks = [
+      { focusId: 'own:1', matchId: 9501, hero: 'axe', lang: 'en' as const, verdict: 'practiced' as const, commentary: 'Old English practiced note', refs: [], checkedAt: 100 },
+      { focusId: 'own:1', matchId: 9501, hero: 'axe', lang: 'zh' as const, verdict: 'needs_work' as const, commentary: '最新中文仍需强化点评', refs: [], checkedAt: 300 },
+    ];
+    const enConflict = summarizePracticeLog([ownCard], conflictingChecks, { accountId: '111', lang: 'en' });
+    const zhConflict = summarizePracticeLog([ownCard], conflictingChecks, { accountId: '111', lang: 'zh' });
+    expect(enConflict.verdicts).toEqual({ practiced: 0, needs_work: 1, not_triggered: 0 });
+    expect(zhConflict.verdicts).toEqual({ practiced: 0, needs_work: 1, not_triggered: 0 });
+    expect(zhConflict.recentChecks[0].commentary).toBe('最新中文仍需强化点评');
+    expect(enConflict.recentChecks[0].commentary).toBe('');
+
     // Corrupt localStorage JSON & bogus domain do not throw
     window.localStorage.setItem(FOCUS_ARCHIVE_STORAGE_KEY, '{not valid json');
     window.localStorage.setItem(FOCUS_CHECKS_STORAGE_KEY, 'not-an-array');
@@ -229,5 +244,54 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(screen.queryByText('Practice log')).toBeNull();
     expect(screen.queryByText(/Direct match visit card/)).toBeNull();
     expect(screen.queryByText(/Push tower after won fights/)).toBeNull();
+  });
+
+  it('persists and hydrates focusArchive through the DSH profile bridge and Typert schema even after clearing active focusCard', async () => {
+    let persisted: DshUserProfile = {
+      accountId: null,
+      reviewed: [],
+      seenUntil: null,
+      goal: null,
+      goalChecks: [],
+      focusCard: null,
+      focusArchive: [],
+      focusChecks: [],
+    };
+    const saveStrictSchema = TYPERT_REMOTE.methods['dota2ai/saveProfile'].parameters[0].strictCodec.create();
+    const getResultSchema = TYPERT_REMOTE.methods['dota2ai/getProfile'].result.create();
+
+    const remote = {
+      request: async () => ({ ok: true as const, value: { status: 404, body: {} } }),
+      stream: async function* () {},
+      getProfile: async () => ({ ok: true as const, value: getResultSchema.parse(persisted) as DshUserProfile }),
+      saveProfile: async (patch: Partial<DshUserProfile>) => {
+        saveStrictSchema.parse(patch);
+        persisted = { ...persisted, ...patch };
+        return { ok: true as const, value: persisted };
+      },
+    };
+
+    const dispose1 = await mountProfileSync(remote);
+    try {
+      const c1 = card({ id: 'dsh:1', accountId: '123456', title: 'DSH archived focus' });
+      setFocus(c1);
+      setFocus(null);
+      await Promise.resolve();
+      expect(persisted.focusCard).toBeNull();
+      expect((persisted.focusArchive ?? []).map((x) => x.id)).toEqual(['dsh:1']);
+    } finally {
+      dispose1();
+    }
+
+    // Simulate a `dsh web` port change / clean browser localStorage, then remount sync
+    window.localStorage.clear();
+    expect(focusArchive()).toEqual([]);
+    const dispose2 = await mountProfileSync(remote);
+    try {
+      expect(activeFocus()).toBeNull();
+      expect(focusArchive().map((x) => x.id)).toEqual(['dsh:1']);
+    } finally {
+      dispose2();
+    }
   });
 });

@@ -231,7 +231,7 @@ export function createDshService({
   const agentHandlers = createAgentHandlers({ service: agent });
 
   // Profile persistence across random `dsh web` ports and DSH chat tools.
-  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusChecks: [] };
+  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusArchive: [], focusChecks: [] };
   async function getProfile() {
     const stored = await rootDocs.get('profile.json');
     return stored && typeof stored === 'object' ? { ...EMPTY_PROFILE, ...stored } : { ...EMPTY_PROFILE };
@@ -245,6 +245,7 @@ export function createDshService({
       goal: patch.goal !== undefined ? patch.goal : cur.goal,
       goalChecks: Array.isArray(patch.goalChecks) ? patch.goalChecks.slice(-60) : cur.goalChecks,
       focusCard: patch.focusCard !== undefined ? patch.focusCard : cur.focusCard,
+      focusArchive: Array.isArray(patch.focusArchive) ? patch.focusArchive.slice(-20) : cur.focusArchive,
       focusChecks: Array.isArray(patch.focusChecks) ? patch.focusChecks.slice(-60) : cur.focusChecks,
     };
     await rootDocs.put('profile.json', next);
