@@ -20,6 +20,7 @@ import { MatchHeroBanner } from './MatchHeroBanner';
 import { CoachChatIcon, PanelToggleIcon } from './DotaIcons';
 import { ShareBar } from './ShareBar';
 import { useReadyCallback } from './readyCallback';
+import { trackEvent } from '../services/analytics';
 import {
   DOWNLOAD_RETRY,
   heroLabel,
@@ -116,6 +117,7 @@ export const AgentMatchPage: React.FC = () => {
           refs: Array.isArray(res.refs) ? res.refs : [],
           checkedAt: Date.now(),
         });
+        trackEvent('focus_checked', { matchId, lang, hero: heroKey, domain: pinnedFocus.check_domain, verdict: res.verdict });
       } else {
         setFocusErr(t(FOCUS_CHECK_COPY.error));
       }
@@ -462,7 +464,11 @@ export const AgentMatchPage: React.FC = () => {
                     type="button"
                     aria-pressed={plan === p.key}
                     className={`ag-chip-btn ${plan === p.key ? 'is-on' : ''}`}
-                    onClick={() => pickPlan(plan === p.key ? null : p.key)}
+                    onClick={() => {
+                      const next = plan === p.key ? null : p.key;
+                      if (next) trackEvent('active_recall_picked', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), kind: 'plan', plan: next });
+                      pickPlan(next);
+                    }}
                   >
                     {p.label[lang]}
                   </button>
@@ -479,7 +485,11 @@ export const AgentMatchPage: React.FC = () => {
                   turn={focusFight ?? (startOverview.turning_fight && 'ref' in startOverview.turning_fight ? startOverview.turning_fight.ref : null)}
                   lang={lang}
                   onAsk={() => {}}
-                  onSelectFight={(fight) => pickFocusFight(focusFight === fight.ref ? null : fight.ref)}
+                  onSelectFight={(fight) => {
+                    const next = focusFight === fight.ref ? null : fight.ref;
+                    if (next) trackEvent('active_recall_picked', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), kind: 'fight' });
+                    pickFocusFight(next);
+                  }}
                   fightActionLabel={t(T.recallFightAction)}
                 />
                 {focusFight && (

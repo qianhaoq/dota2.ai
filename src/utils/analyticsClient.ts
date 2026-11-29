@@ -27,7 +27,11 @@ export type AnalyticsEventName =
   | 'goal_check_requested'
   | 'goal_offered'
   | 'goal_seen'
-  | 'review_failed';
+  | 'review_failed'
+  | 'focus_pinned'
+  | 'focus_checked'
+  | 'active_recall_picked'
+  | 'pro_items_opened';
 
 export type AnalyticsProps = Record<string, string | number | boolean>;
 
