@@ -1,0 +1,112 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
+import { buildCheck } from '../../lib/agent/situationTools.js';
+import { runAgentLookup } from '../../lib/agent/consolidatedTools.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { verifyReview } from '../../lib/agent/deepReview.js';
+
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+
+describe('PR-15 (#512): item_analysis progressive disclosure without losing observed item mechanics', () => {
+  it('shrinks default item_analysis build payload dramatically while preserving core facts and stop_it summaries', () => {
+    const briefWrapped: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'zh', match });
+    const fullDetail: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster', mode: 'killer_detail' }, { lang: 'zh', match });
+    const directBuild: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'zh', match });
+
+    expect(briefWrapped.build.ref).toBe('build:beastmaster');
+    expect(briefWrapped.build.detail).toBe('brief');
+    expect(fullDetail.ref).toBe('build:beastmaster');
+    expect(fullDetail.detail).toBeUndefined();
+
+    // Default build_check payload in item_analysis must be dramatically smaller than full detail (>50% reduction)
+    const briefBytes = JSON.stringify(briefWrapped.build).length;
+    const fullBytes = JSON.stringify(fullDetail).length;
+    expect(briefBytes).toBeLessThan(fullBytes * 0.5);
+
+    // Brief mode keeps core build facts, economy, timings, and compact stop_it counter summaries
+    expect(briefWrapped.build.my_big_items_in_order.length).toBe(directBuild.my_big_items_in_order.length);
+    expect(briefWrapped.build.my_big_items_in_order[0].gives).toBeUndefined();
+    expect(briefWrapped.build.my_big_items_in_order[0].does).toBeUndefined();
+    expect(briefWrapped.build.my_big_items_in_order[0].cost).toBe(directBuild.my_big_items_in_order[0].cost);
+    expect(briefWrapped.build.my_big_items_in_order[0].first_held).toBe(directBuild.my_big_items_in_order[0].first_held);
+
+    expect(Array.isArray(briefWrapped.build.answers_to_top_killers)).toBe(true);
+    const briefKiller = briefWrapped.build.answers_to_top_killers[0];
+    expect(briefKiller.detail_available).toBe(true);
+    expect(briefKiller.their_abilities).toBeUndefined();
+    expect(briefKiller.how_they_killed_me).toBeUndefined();
+    expect(briefKiller.items_acting_on_their_damage).toBeUndefined();
+    expect(briefKiller.stop_it_items).toBeTruthy();
+    expect(briefKiller.stop_it_items.items.length).toBeGreaterThan(0);
+
+    // mode:"killer_detail" returns 100% of full Valve ability texts, contact runs, and observed item mechanics
+    expect(fullDetail.answers_to_top_killers).toEqual(directBuild.answers_to_top_killers);
+    expect(Array.isArray(fullDetail.answers_to_top_killers[0].their_abilities)).toBe(true);
+    expect(Array.isArray(fullDetail.answers_to_top_killers[0].how_they_killed_me)).toBe(true);
+    expect(fullDetail.answers_to_top_killers[0].items_acting_on_their_damage.stop_it.length).toBeGreaterThan(0);
+    expect(fullDetail.answers_to_top_killers[0].items_acting_on_their_damage.other_answers.length).toBeGreaterThan(0);
+
+    // evidence.js still resolves build:<hero> to full buildCheck without regression
+    const ev: any = resolveRef(trace, 'build:beastmaster', { hero: 'beastmaster', lang: 'zh', match });
+    expect(ev.record.answers_to_top_killers).toEqual(directBuild.answers_to_top_killers);
+  });
+
+  it('supports single-enemy killer drilldown in mode:"killer_detail" and rejects allies/unknown killers', () => {
+    const oneKiller: any = runAgentLookup(
+      trace,
+      'item_analysis',
+      { hero: 'beastmaster', mode: 'killer_detail', killer: 'phantom_assassin' },
+      { lang: 'en', match },
+    );
+    expect(oneKiller.ref).toBe('build:beastmaster');
+    expect(oneKiller.killer_filter).toBe('phantom_assassin');
+    expect(oneKiller.answers_to_top_killers).toHaveLength(1);
+    expect(oneKiller.answers_to_top_killers[0].killer).toBe('phantom_assassin');
+    expect(Array.isArray(oneKiller.answers_to_top_killers[0].their_abilities)).toBe(true);
+
+    // Citations against killer_detail pass verifyReview cleanly
+    const check = verifyReview({
+      verdict: 'Phantom Assassin killed you repeatedly.',
+      findings: [{
+        title: 'Countering PA',
+        claim: 'Finished Pipe of Insight at 29:08.',
+        fix: 'Consider an item that stops attacks.',
+        evidence: [{ refs: ['build:beastmaster'], fact: 'Pipe of Insight was first held at 29:08.' }],
+      }],
+    }, [oneKiller]);
+    expect(check.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    // Rejects ally hero or nonexistent enemy hero
+    const badAlly: any = runAgentLookup(
+      trace,
+      'item_analysis',
+      { hero: 'beastmaster', mode: 'killer_detail', killer: 'sven' },
+      { lang: 'en', match },
+    );
+    expect(badAlly.error).toBe('unknown_enemy_hero');
+    expect(Array.isArray(badAlly.enemies)).toBe(true);
+  });
+
+  it('keeps answers_to_top_killers strictly null when trace lacks deaths (Unknown is not false)', () => {
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 120; t += 1) {
+      b.addState({ entity_kind: 'real_hero', t, hero: 'axe', team: 2, player_index: 0, x: 0, y: 0, hp: 1000, max_hp: 1000, mana: 400, level: 4, life_state: 0, abilities: [], items: [], controls: {} });
+      b.addState({ entity_kind: 'real_hero', t, hero: 'ursa', team: 3, player_index: 5, x: 500, y: 500, hp: 1000, max_hp: 1000, mana: 400, level: 4, life_state: 0, abilities: [], items: [], controls: {} });
+    }
+    const bare = b.finish({ match_id: 9501 });
+    delete bare.deaths;
+
+    const briefRes: any = buildCheck(bare, { hero: 'axe', detail: 'brief' }, { lang: 'en' });
+    const fullRes: any = buildCheck(bare, { hero: 'axe', detail: 'full', killer: 'ursa' }, { lang: 'en' });
+    expect(briefRes.deaths_total).toBeNull();
+    expect(briefRes.killed_by).toBeNull();
+    expect(briefRes.damage_in_my_deaths).toBeNull();
+    expect(briefRes.answers_to_top_killers).toBeNull();
+    expect(briefRes.gaps).toContainEqual({ topic: 'deaths', reason: 'no_deaths_in_trace' });
+    expect(fullRes.answers_to_top_killers).toBeNull();
+  });
+});
