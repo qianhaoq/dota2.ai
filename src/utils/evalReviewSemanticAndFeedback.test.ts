@@ -221,24 +221,52 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     },
   };
 
-  it('builds compact judge payload, computes weighted semantic_hit_rate, and validates CLI flags', async () => {
+  it('builds compact judge payload (preserving legacy mainline/story/did_well/blind_spots), computes weighted semantic_hit_rate, and validates CLI flags', async () => {
     const payload = buildJudgePayload(stored, rubric);
     expect(payload.rubric.must_hit).toHaveLength(2);
     expect(payload.review.verdict).toBe('Delayed BKB and skipped Roshan.');
+    expect('mainline' in payload.review).toBe(false);
+    expect('story' in payload.review).toBe(false);
+    expect('did_well' in payload.review).toBe(false);
+    expect('blind_spots' in payload.review).toBe(false);
+
+    // Pre-chapter/highlight stored reviews preserve mainline, story, did_well, and blind_spots for semantic & must_not judging
+    const legacyStored = {
+      review: {
+        match_id: 8801,
+        hero: 'spirit_breaker',
+        lang: 'en',
+        verdict: 'Strong tempo game.',
+        findings: [],
+        mainline: ['Your team lost the game.'],
+        story: [{ phase: 'midgame', what_changed: 'Won fights', because: 'Charges connected', whose: 'me', evidence: [] }],
+        did_well: ['Active map rotations at 12:00.'],
+        blind_spots: ['Fog of war'],
+      },
+    };
+    const legacyPayload = buildJudgePayload(legacyStored, rubric);
+    expect(legacyPayload.review.mainline).toEqual(['Your team lost the game.']);
+    expect(legacyPayload.review.story).toEqual(legacyStored.review.story);
+    expect(legacyPayload.review.did_well).toEqual(['Active map rotations at 12:00.']);
+    expect(legacyPayload.review.blind_spots).toEqual(['Fog of war']);
 
     const parsed = parseJudgeResponse(JSON.stringify({
       must_hit_results: [
         { id: 'p_roshan', hit: true, reason: 'Explicitly noted skipping Roshan after 25:00.' },
         { id: 'p_bkb', hit: false, reason: 'Only mentioned in verdict without detail.' },
       ],
-      must_not_violations: [{ id: 'unknown_id', reason: 'ignored' }],
+      must_not_violations: [
+        { id: 'unknown_id', reason: 'ignored' },
+        { id: 'mn_vision', reason: 'Claimed enemy had no vision.' },
+        { id: 'mn_vision', reason: 'Duplicate entry should deduplicate.' },
+      ],
       coaching_clarity: 4,
       coaching_insight: 5,
       summary: 'Strong Roshan diagnosis.',
     }), rubric);
     expect(parsed).not.toBeNull();
     expect(parsed?.semantic_hit_rate).toBe(0.67);
-    expect(parsed?.must_not_violations).toEqual([]);
+    expect(parsed?.must_not_violations).toEqual([{ id: 'mn_vision', reason: 'Claimed enemy had no vision.' }]);
 
     // Reject missing must_hit IDs, omitted must_not_violations array, or out-of-range scores
     expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], must_not_violations: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
