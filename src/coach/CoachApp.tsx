@@ -435,11 +435,10 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const practiceLog = useMemo(
     () => summarizePracticeLog(focusArchiveList, allFocusChecks, {
       accountId,
-      rememberedAccountId: rememberedAccount(),
+      lang,
       activeCard: focusCard,
     }),
-    // `data` triggers a re-check once load() remembers this account after its games arrive.
-    [focusArchiveList, allFocusChecks, accountId, focusCard, data],
+    [focusArchiveList, allFocusChecks, accountId, lang, focusCard],
   );
 
   const checkByMatch = useMemo(() => {

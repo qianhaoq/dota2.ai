@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   FOCUS_ARCHIVE_STORAGE_KEY,
   FOCUS_CHECKS_STORAGE_KEY,
+  FOCUS_STORAGE_KEY,
   activeFocus,
   focusArchive,
   saveFocusCheck,
@@ -40,24 +41,33 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     vi.unstubAllGlobals();
   });
 
-  it('preserves historical focus cards across card switches and active clears, and caps archive at 20', () => {
-    const c1 = card({ id: '1:axe:laning_trading', title: 'Trade with creep aggro', check_domain: 'laning_trading', setAt: 100 });
-    const c2 = card({ id: '2:axe:post_fight_objectives', title: 'Push after fights', check_domain: 'post_fight_objectives', setAt: 200 });
+  it('archives pre-existing active cards before clearing or replacing, preserves history across switches, and caps at 20', () => {
+    // Returning browser with an active card saved BEFORE FOCUS_ARCHIVE_STORAGE_KEY existed
+    const legacyActive = card({ id: 'pre-archive:1', title: 'Legacy pre-archive focus', setAt: 50 });
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(legacyActive));
+    expect(focusArchive()).toEqual([]);
 
-    setFocus(c1);
-    setFocus(c2);
-    expect(activeFocus()?.id).toBe(c2.id);
-    expect(focusArchive().map((x) => x.id)).toEqual([c1.id, c2.id]);
-
-    // Clearing active focus preserves the archive!
+    // Clearing active focus MUST archive the pre-existing active card first!
     setFocus(null);
     expect(activeFocus()).toBeNull();
-    expect(focusArchive().map((x) => x.id)).toEqual([c1.id, c2.id]);
+    expect(focusArchive().map((x) => x.id)).toEqual(['pre-archive:1']);
+
+    // Same when replacing a pre-existing active card directly with a new card
+    window.localStorage.clear();
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(legacyActive));
+    const c1 = card({ id: '1:axe:laning_trading', title: 'Trade with creep aggro', check_domain: 'laning_trading', setAt: 100 });
+    setFocus(c1);
+    expect(focusArchive().map((x) => x.id)).toEqual(['pre-archive:1', c1.id]);
+
+    const c2 = card({ id: '2:axe:post_fight_objectives', title: 'Push after fights', check_domain: 'post_fight_objectives', setAt: 200 });
+    setFocus(c2);
+    expect(activeFocus()?.id).toBe(c2.id);
+    expect(focusArchive().map((x) => x.id)).toEqual(['pre-archive:1', c1.id, c2.id]);
 
     // Updating an existing card moves it to the end without duplicating
     setFocus({ ...c1, title: 'Updated trade cue' });
-    expect(focusArchive().map((x) => x.id)).toEqual([c2.id, c1.id]);
-    expect(focusArchive()[1].title).toBe('Updated trade cue');
+    expect(focusArchive().map((x) => x.id)).toEqual(['pre-archive:1', c2.id, c1.id]);
+    expect(focusArchive()[2].title).toBe('Updated trade cue');
 
     // Archive cap at 20 distinct cards
     for (let i = 0; i < 25; i += 1) {
@@ -68,47 +78,54 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(focusArchive()[19].id).toBe('cap:24');
   });
 
-  it('enforces strict cross-account isolation, backfills pre-archive active cards, deduplicates multi-lang checks, and tolerates corrupt storage', () => {
+  it('requires persisted accountId (leaving accountless cards unassigned), selects UI-lang commentary cleanly, and tolerates corrupt storage', () => {
     const ownCard = card({ id: 'own:1', accountId: '111', check_domain: 'post_fight_objectives' });
     const otherCard = card({ id: 'other:1', accountId: '222', title: 'Secret other card', check_domain: 'buyback_discipline' });
-    const legacyCard = card({ id: 'legacy:1', accountId: null, title: 'Legacy no-account card', check_domain: 'warding_and_smokes' });
+    const accountlessCard = card({ id: 'anon:1', accountId: null, title: 'Accountless card', check_domain: 'warding_and_smokes' });
 
     const checks = [
-      // Same (focusId, matchId, hero) checked in both en and zh -> deduped by newest checkedAt (zh wins: practiced)
-      { focusId: 'own:1', matchId: 9201, hero: 'axe', lang: 'en' as const, verdict: 'needs_work' as const, commentary: 'Old check', refs: [], checkedAt: 100 },
-      { focusId: 'own:1', matchId: 9201, hero: 'axe', lang: 'zh' as const, verdict: 'practiced' as const, commentary: 'Latest check', refs: [], checkedAt: 200 },
-      // Second follow-up match on ownCard
-      { focusId: 'own:1', matchId: 9202, hero: 'sven', lang: 'en' as const, verdict: 'not_triggered' as const, commentary: 'Short stomp', refs: [], checkedAt: 300 },
+      // Same (focusId, matchId, hero) checked in both en (older) and zh (newer)
+      { focusId: 'own:1', matchId: 9201, hero: 'axe', lang: 'en' as const, verdict: 'practiced' as const, commentary: 'English commentary', refs: [], checkedAt: 100 },
+      { focusId: 'own:1', matchId: 9201, hero: 'axe', lang: 'zh' as const, verdict: 'practiced' as const, commentary: '中文点评内容', refs: [], checkedAt: 200 },
+      // Second follow-up match checked ONLY in zh
+      { focusId: 'own:1', matchId: 9202, hero: 'sven', lang: 'zh' as const, verdict: 'not_triggered' as const, commentary: '仅中文评价', refs: [], checkedAt: 300 },
       // Check belonging to account 222's card -> MUST NEVER leak into account 111
       { focusId: 'other:1', matchId: 9203, hero: 'lion', lang: 'en' as const, verdict: 'practiced' as const, commentary: 'Other account', refs: [], checkedAt: 400 },
-      // Check belonging to legacy card (no accountId) -> included ONLY when rememberedAccountId === accountId
-      { focusId: 'legacy:1', matchId: 9204, hero: 'cm', lang: 'en' as const, verdict: 'needs_work' as const, commentary: 'Ward timing', refs: [], checkedAt: 500 },
+      // Check belonging to accountless card -> stays unassigned on every player account!
+      { focusId: 'anon:1', matchId: 9204, hero: 'cm', lang: 'en' as const, verdict: 'needs_work' as const, commentary: 'Unassigned', refs: [], checkedAt: 500 },
       // Corrupted check entry -> ignored safely
       { focusId: 'own:1', matchId: -1, hero: 'axe', lang: 'en' as const, verdict: 'practiced' as const, commentary: 'Bad match', refs: [], checkedAt: 600 },
     ];
 
-    // Viewing account 111 when browser remembers 111: sees ownCard + legacyCard (backfilled via activeCard), NEVER otherCard
-    const for111 = summarizePracticeLog([ownCard, otherCard], checks, {
+    // English view for account 111: deduplicated to 2 checks, picks English commentary for 9201, omits Chinese-only commentary for 9202, excludes accountless & other account!
+    const en111 = summarizePracticeLog([ownCard, otherCard, accountlessCard], checks, {
       accountId: '111',
-      rememberedAccountId: '111',
-      activeCard: legacyCard,
+      lang: 'en',
+      activeCard: accountlessCard,
     });
-    expect(for111.totalCards).toBe(2);
-    expect(for111.totalChecks).toBe(3);
-    expect(for111.verdicts).toEqual({ practiced: 1, needs_work: 1, not_triggered: 1 });
-    expect(for111.recentChecks.map((c) => c.matchId)).toEqual([9204, 9202, 9201]);
-    expect(for111.recentChecks[2].commentary).toBe('Latest check');
-    expect(for111.byDomain.map((d) => d.domain)).toEqual(['post_fight_objectives', 'warding_and_smokes']);
+    expect(en111.totalCards).toBe(1);
+    expect(en111.totalChecks).toBe(2);
+    expect(en111.verdicts).toEqual({ practiced: 1, needs_work: 0, not_triggered: 1 });
+    expect(en111.recentChecks.find((c) => c.matchId === 9201)?.commentary).toBe('English commentary');
+    expect(en111.recentChecks.find((c) => c.matchId === 9202)?.commentary).toBe('');
 
-    // Viewing account 222 when browser remembers 111: sees ONLY otherCard, NEVER ownCard or legacyCard!
-    const for222 = summarizePracticeLog([ownCard, otherCard, legacyCard], checks, {
-      accountId: '222',
-      rememberedAccountId: '111',
-      activeCard: legacyCard,
+    // Chinese view for account 111: deduplicated to 2 checks, shows Chinese commentary for both 9201 & 9202
+    const zh111 = summarizePracticeLog([ownCard, otherCard, accountlessCard], checks, {
+      accountId: '111',
+      lang: 'zh',
     });
-    expect(for222.totalCards).toBe(1);
-    expect(for222.totalChecks).toBe(1);
-    expect(for222.recentChecks.map((c) => c.focusId)).toEqual(['other:1']);
+    expect(zh111.totalChecks).toBe(2);
+    expect(zh111.recentChecks.find((c) => c.matchId === 9201)?.commentary).toBe('中文点评内容');
+    expect(zh111.recentChecks.find((c) => c.matchId === 9202)?.commentary).toBe('仅中文评价');
+
+    // Account 222 sees ONLY otherCard, NEVER ownCard or accountlessCard
+    const en222 = summarizePracticeLog([ownCard, otherCard, accountlessCard], checks, {
+      accountId: '222',
+      lang: 'en',
+    });
+    expect(en222.totalCards).toBe(1);
+    expect(en222.totalChecks).toBe(1);
+    expect(en222.recentChecks.map((c) => c.focusId)).toEqual(['other:1']);
 
     // Corrupt localStorage JSON & bogus domain do not throw
     window.localStorage.setItem(FOCUS_ARCHIVE_STORAGE_KEY, '{not valid json');
@@ -122,14 +139,26 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(focusArchive().map((x) => x.id)).toEqual(['own:1']);
   });
 
-  it('renders Practice Log on CoachPlayerPage even after clearing active focus, and hides for empty or unrelated accounts', async () => {
+  it('renders Practice Log on CoachPlayerPage in UI lang, preserves history after clear, and never transfers accountless cards onto another player page', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes('/recent')) {
+      const url = String(input);
+      if (url.includes('/recent')) {
+        // Return a match for /p/999999 so PlayerPage.load() calls rememberAccount('999999')!
+        const isOther = url.includes('999999');
         return new Response(JSON.stringify({
-          account_id: 123456,
+          account_id: isOther ? 999999 : 123456,
           source: 'opendota',
           empty_hint: null,
-          matches: [],
+          matches: isOther ? [{
+            match_id: 9401,
+            hero: { id: 2, key: 'axe', en: 'Axe', zh: '斧王', icon: '' },
+            won: true,
+            kda: [5, 2, 10],
+            duration: 2100,
+            start_time: 1700000000,
+            ranked: true,
+            slot: 0,
+          }] : [],
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
@@ -146,7 +175,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(screen.queryByText('Practice log')).toBeNull();
     rEmpty.unmount();
 
-    // 2. Archive with 2 cards + check, then clear active focus -> Practice log STILL renders with domain badges & match link
+    // 2. Account 123456 with bilingual checks + cleared active focus + an accountless archived card
     setFocus(card({ id: 'c1', accountId: '123456', title: 'Push tower after won fights', check_domain: 'post_fight_objectives' }));
     saveFocusCheck({
       focusId: 'c1',
@@ -156,9 +185,20 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
       verdict: 'practiced',
       commentary: 'Took mid T1 immediately after 24:10 fight.',
       refs: [],
+      checkedAt: 1000,
+    });
+    saveFocusCheck({
+      focusId: 'c1',
+      matchId: 9305,
+      hero: 'beastmaster',
+      lang: 'zh',
+      verdict: 'practiced',
+      commentary: '24:10 赢团后第一时间推掉中一塔。',
+      refs: [],
       checkedAt: 2000,
     });
     setFocus(card({ id: 'c2', accountId: '123456', title: 'Hold buyback past 30m', check_domain: 'buyback_discipline' }));
+    setFocus(card({ id: 'anon', accountId: null, title: 'Direct match visit card', check_domain: 'warding_and_smokes' }));
     setFocus(null);
 
     const rOwn = render(
@@ -170,18 +210,24 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(screen.getByText('2 focus card(s) · 1 check(s) · 1 practiced')).toBeTruthy();
     expect(screen.getByText('Post-fight objectives')).toBeTruthy();
     expect(screen.getByText('Buyback discipline')).toBeTruthy();
+    // English page MUST show English commentary, NEVER newer Chinese commentary!
+    expect(screen.getByText('Took mid T1 immediately after 24:10 fight.')).toBeTruthy();
+    expect(screen.queryByText(/24:10 赢团后/)).toBeNull();
+    // Accountless card stays unassigned
+    expect(screen.queryByText(/Direct match visit card/)).toBeNull();
     const link = screen.getByRole('link', { name: '#9305 · Push tower after won fights' });
     expect(link.getAttribute('href')).toBe('/r/9305?hero=beastmaster&lang=en');
     rOwn.unmount();
 
-    // 3. Another account (/p/999999) MUST NOT see 123456's Practice log
+    // 3. Another account (/p/999999) WITH public matches (triggering rememberAccount('999999')) MUST NOT inherit 123456's OR accountless cards!
     render(
       <MemoryRouter initialEntries={['/p/999999?lang=en']}>
         <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
       </MemoryRouter>,
     );
-    await screen.findByText(/No public games/);
+    await screen.findByText('Axe');
     expect(screen.queryByText('Practice log')).toBeNull();
+    expect(screen.queryByText(/Direct match visit card/)).toBeNull();
     expect(screen.queryByText(/Push tower after won fights/)).toBeNull();
   });
 });

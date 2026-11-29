@@ -182,11 +182,21 @@ export function focusArchive(): FocusCard[] {
 }
 
 export function setFocus(f: FocusCard | null): void {
+  const prev = activeFocus();
   write(FOCUS_STORAGE_KEY, f, FOCUS_CHANGED_EVENT);
-  // Upsert non-null focus cards into the cross-match archive; clearing (`null`) preserves past history.
+  // Preserve any pre-existing active card (e.g. pinned before the archive existed) before
+  // clearing or replacing it, then upsert the incoming card.
+  let existing = focusArchive();
+  let changed = false;
+  if (prev && isFocusCard(prev) && !existing.some((item) => item.id === prev.id)) {
+    existing = [...existing, prev];
+    changed = true;
+  }
   if (f && isFocusCard(f)) {
-    const existing = focusArchive().filter((item) => item.id !== f.id);
-    existing.push(f);
+    existing = [...existing.filter((item) => item.id !== f.id), f];
+    changed = true;
+  }
+  if (changed) {
     write(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS), FOCUS_ARCHIVE_CHANGED_EVENT);
   }
 }
@@ -276,59 +286,77 @@ export function useFocusChecks(focusId: string | null): FocusCheckEntry[] {
 
 /**
  * Ownership boundary for cross-match Practice Log cards:
- * - A card stamped with `accountId` belongs strictly to that account.
- * - Legacy cards without `accountId` belong only to the browser's remembered account (Unknown is not "yours").
+ * - Requires a persisted `accountId` matching `accountId`.
+ * - Accountless cards (genuinely unknown ownership, e.g. pinned from a direct match visit before
+ *   any account was known) stay unassigned rather than drifting with the mutable last-viewed account.
  */
 export function focusCardBelongsToAccount(
   card: FocusCard,
   accountId: string,
-  rememberedAccountId: string | null,
 ): boolean {
   if (!accountId) return false;
-  if (card.accountId != null && String(card.accountId).trim() !== '') {
-    return String(card.accountId) === accountId;
-  }
-  return Boolean(rememberedAccountId && rememberedAccountId === accountId);
+  return card.accountId != null && String(card.accountId).trim() !== '' && String(card.accountId) === accountId;
 }
 
 /**
  * Pure cross-match Practice Log aggregator scoped strictly to one player account.
- * Merges `activeCard` (if pre-archive) with `archive`, filters strictly by account ownership,
- * joins only checks belonging to owned cards, and deduplicates multiple language checks on the
- * same `(focusId, matchId, hero)` by newest `checkedAt`.
+ * Merges `activeCard` (if pre-archive) with `archive`, filters strictly by persisted `accountId`,
+ * joins only checks belonging to owned cards, deduplicates multiple language checks on the
+ * same `(focusId, matchId, hero)`, and selects commentary strictly in `opts.lang` (omitting
+ * unmatched-language commentary so UI language invariants hold).
  */
 export function summarizePracticeLog(
   archive: readonly FocusCard[],
   checks: readonly FocusCheckEntry[],
-  opts: { accountId: string; rememberedAccountId: string | null; activeCard?: FocusCard | null },
+  opts: { accountId: string; lang?: 'en' | 'zh' | 'ru'; activeCard?: FocusCard | null },
 ): PracticeLogSummary {
   const cardsById = new Map<string, FocusCard>();
   for (const item of Array.isArray(archive) ? archive : []) {
-    if (isFocusCard(item) && focusCardBelongsToAccount(item, opts.accountId, opts.rememberedAccountId)) {
+    if (isFocusCard(item) && focusCardBelongsToAccount(item, opts.accountId)) {
       cardsById.set(item.id, item);
     }
   }
   if (opts.activeCard && isFocusCard(opts.activeCard) && !cardsById.has(opts.activeCard.id)) {
-    if (focusCardBelongsToAccount(opts.activeCard, opts.accountId, opts.rememberedAccountId)) {
+    if (focusCardBelongsToAccount(opts.activeCard, opts.accountId)) {
       cardsById.set(opts.activeCard.id, opts.activeCard);
     }
   }
 
   const ownedCards = [...cardsById.values()];
-  const latestByKey = new Map<string, FocusCheckEntry>();
+  const grouped = new Map<string, FocusCheckEntry[]>();
   for (const raw of Array.isArray(checks) ? checks : []) {
     if (!raw || typeof raw !== 'object') continue;
     if (typeof raw.focusId !== 'string' || !cardsById.has(raw.focusId)) continue;
     if (!FOCUS_VERDICTS.has(raw.verdict)) continue;
     if (!Number.isFinite(raw.matchId) || raw.matchId <= 0 || typeof raw.hero !== 'string' || !raw.hero) continue;
     const key = `${raw.focusId}:${raw.matchId}:${raw.hero}`;
-    const prev = latestByKey.get(key);
-    const ts = Number.isFinite(raw.checkedAt) ? raw.checkedAt : 0;
-    const prevTs = prev && Number.isFinite(prev.checkedAt) ? prev.checkedAt : 0;
-    if (!prev || ts >= prevTs) latestByKey.set(key, raw);
+    const list = grouped.get(key);
+    if (list) list.push(raw);
+    else grouped.set(key, [raw]);
   }
 
-  const uniqueChecks = [...latestByKey.values()];
+  const pickNewest = (list: FocusCheckEntry[]): FocusCheckEntry => list.reduce((best, cur) => {
+    const curTs = Number.isFinite(cur.checkedAt) ? cur.checkedAt : 0;
+    const bestTs = Number.isFinite(best.checkedAt) ? best.checkedAt : 0;
+    return curTs >= bestTs ? cur : best;
+  });
+
+  const targetLang = opts.lang;
+  const uniqueChecks: { entry: FocusCheckEntry; commentary: string }[] = [];
+  for (const list of grouped.values()) {
+    const matching = targetLang ? list.filter((c) => c.lang === targetLang) : list;
+    if (matching.length > 0) {
+      const chosen = pickNewest(matching);
+      uniqueChecks.push({
+        entry: chosen,
+        commentary: typeof chosen.commentary === 'string' ? chosen.commentary.trim() : '',
+      });
+    } else {
+      // No check in the current UI language: keep the deduplicated verdict tally, omit foreign-language prose.
+      uniqueChecks.push({ entry: pickNewest(list), commentary: '' });
+    }
+  }
+
   const verdicts = { practiced: 0, needs_work: 0, not_triggered: 0 };
   const domainMap = new Map<FocusDomain, PracticeDomainSummary>();
 
@@ -346,7 +374,7 @@ export function summarizePracticeLog(
   }
 
   const recentChecks: PracticeLogCheckItem[] = [];
-  for (const entry of uniqueChecks) {
+  for (const { entry, commentary } of uniqueChecks) {
     const card = cardsById.get(entry.focusId);
     if (!card) continue;
     verdicts[entry.verdict] += 1;
@@ -361,7 +389,7 @@ export function summarizePracticeLog(
       hero: entry.hero,
       lang: entry.lang === 'zh' || entry.lang === 'ru' ? entry.lang : 'en',
       verdict: entry.verdict,
-      commentary: typeof entry.commentary === 'string' ? entry.commentary.trim() : '',
+      commentary,
       checkedAt: Number.isFinite(entry.checkedAt) ? entry.checkedAt : 0,
     });
   }
