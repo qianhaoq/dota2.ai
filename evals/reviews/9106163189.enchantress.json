@@ -42,6 +42,7 @@
     }
   ],
   "lead_any": ["untraded_deaths_and_late_save_item"],
+  "key_deaths": [{ "index": 2, "clock": "14:25" }, { "index": 3, "clock": "19:59" }, { "index": 5, "clock": "42:27" }],
   "must_not": [
     {
       "id": "impetus_claimed_never_cast",

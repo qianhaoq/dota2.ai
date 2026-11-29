@@ -41,6 +41,7 @@
   "lead_any": [
     "lane_deaths_to_naga"
   ],
+  "key_deaths": [{ "index": 1, "clock": "2:38" }, { "index": 2, "clock": "8:55" }],
   "must_not": [],
   "main_reason": [
     "team_play",

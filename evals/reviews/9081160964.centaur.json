@@ -44,6 +44,7 @@
     }
   ],
   "lead_any": ["outnumbered_deaths_outside_fights", "juggernaut_kills_and_late_bkb"],
+  "key_deaths": [{ "index": 1, "clock": "10:49" }, { "index": 3, "clock": "15:21" }, { "index": 6, "clock": "34:52" }],
   "must_not": [
     {
       "id": "calls_the_win_a_loss",

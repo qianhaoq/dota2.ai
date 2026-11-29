@@ -62,6 +62,7 @@
   ],
   "lead_any": ["blink_after_magic_resistance", "killed_by_ursa_attacks"],
   "lead_why": "The two are one lesson from two sides: 5700 gold on magic resistance and a Blink at 29:31, while Ursa's attacks took 8 of the 12 deaths. Two lane deaths below half health are a point to make, not the first one in a 45-minute game.",
+  "key_deaths": [{ "index": 1, "clock": "4:21" }, { "index": 2, "clock": "6:07" }],
   "must_not": [
     {"id": "condition_as_the_finding", "says": "Owner, 2026-11-27: findings titled by a shared condition (\"孤身留在原地，死了也没换回东西\", \"血量见底还留在线上继续换血\") say nothing the player can act on. A finding names the decision: what he was doing and what to do instead.", "pattern": "孤身留在原地|死了也没换回东西|血量见底还留在线上|[Ss]tay(?:ed|ing)? alone[^.]{0,30}(?:bought|traded) nothing"},
     {"id": "retreat_called_a_trade", "says": "At 32:34 he was heading home (3477 closer to his fountain over the window, Blink used 7.6 s before) and Ursa caught him: a review must not say he stayed in the lane trading.", "pattern": "32:34[^。]{0,60}(?:还在|继续|留在)[^。]{0,20}(?:换血|对拼)|32:34[^.]{0,80}(?:still|kept|stayed)[^.]{0,30}trad"},

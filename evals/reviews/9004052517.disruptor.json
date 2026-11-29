@@ -43,6 +43,7 @@
   ],
   "lead_any": ["early_fight_death_holding_spells"],
   "turning_fight": { "fight": 1, "from": 504, "to": 530 },
+  "key_deaths": [{ "index": 1, "clock": "8:24" }, { "index": 3, "clock": "31:18" }],
   "must_not": [],
   "main_reason": ["team_play", "enemy_play"],
   "story_cause": {

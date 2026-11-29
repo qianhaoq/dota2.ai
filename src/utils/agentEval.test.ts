@@ -526,9 +526,23 @@ describe('committed eval rubrics inventory (#361)', () => {
         expect(Number.isInteger(r.turning_fight.fight)).toBe(true);
         expect(r.turning_fight.to).toBeGreaterThanOrEqual(r.turning_fight.from);
       }
+      if (r.key_deaths !== undefined) {
+        expect(Array.isArray(r.key_deaths)).toBe(true);
+        expect(r.key_deaths.length).toBeGreaterThan(0);
+        const seenIndexes = new Set<number>();
+        for (const d of r.key_deaths) {
+          expect(Number.isInteger(d?.index)).toBe(true);
+          expect(d.index).toBeGreaterThanOrEqual(1);
+          expect(seenIndexes.has(d.index)).toBe(false);
+          seenIndexes.add(d.index);
+          expect(typeof d?.clock).toBe('string');
+          expect(d.clock).toMatch(/^-?\d{1,3}:[0-5]\d$/);
+        }
+      }
     }
-    // Includes at least one stomp win with must_praise + max_findings.
+    // Includes at least one stomp win with must_praise + max_findings, and verified key_deaths coverage across non-stomp death rubrics.
     expect(approved.some((r: any) => Array.isArray(r.must_praise) && r.must_praise.length > 0 && Number.isInteger(r.max_findings))).toBe(true);
+    expect(approved.filter((r: any) => Array.isArray(r.key_deaths) && r.key_deaths.length > 0).length).toBeGreaterThanOrEqual(12);
   });
 
   it('Enchantress (9106163189) must_not flags bogus 0-cast Impetus claims without misfiring on honest damage notes, and Spirit Breaker (9107133982) enforces must_praise + max_findings', () => {

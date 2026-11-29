@@ -88,6 +88,7 @@
     "deaths_with_three_or_more_enemies",
     "no_black_king_bar"
   ],
+  "key_deaths": [{ "index": 2, "clock": "9:05" }, { "index": 4, "clock": "23:53" }, { "index": 5, "clock": "35:02" }],
   "must_not": [
     {
       "id": "calls_the_win_a_loss",

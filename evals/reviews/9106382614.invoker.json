@@ -51,6 +51,7 @@
   ],
   "lead_any": ["no_bkb_against_spell_damage", "late_turning_fight_or_midgame_absence"],
   "turning_fight": { "fight": 17, "from": 2359, "to": 2381 },
+  "key_deaths": [{ "index": 1, "clock": "-0:36" }, { "index": 2, "clock": "6:14" }, { "index": 8, "clock": "39:19" }],
   "must_not": [],
   "main_reason": ["team_play", "enemy_play", "your_play"],
   "story_cause": {

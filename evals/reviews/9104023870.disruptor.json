@@ -91,6 +91,7 @@
   "lead_any": [
     "deaths_outside_fights_not_traded"
   ],
+  "key_deaths": [{ "index": 1, "clock": "10:16" }, { "index": 7, "clock": "55:51" }],
   "must_not": [],
   "main_reason": [
     "team_play",

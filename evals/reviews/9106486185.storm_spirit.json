@@ -48,6 +48,7 @@
   ],
   "lead_any": ["seven_lane_deaths_before_ten", "midgame_collapse_and_late_bkb"],
   "turning_fight": { "fight": 10, "from": 1565, "to": 1598 },
+  "key_deaths": [{ "index": 1, "clock": "1:10" }, { "index": 4, "clock": "5:23" }, { "index": 10, "clock": "26:05" }],
   "must_not": [
     {
       "id": "overload_claimed_never_cast",

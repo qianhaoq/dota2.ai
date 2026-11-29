@@ -57,6 +57,7 @@
     }
   ],
   "lead_any": ["lost_lane_and_early_deaths", "repeated_untraded_deaths_farming_outside_fights"],
+  "key_deaths": [{ "index": 1, "clock": "5:04" }, { "index": 4, "clock": "11:29" }, { "index": 8, "clock": "21:25" }],
   "must_not": [
     {
       "id": "coup_de_grace_claimed_never_cast",

@@ -56,6 +56,7 @@
     }
   ],
   "lead_any": ["five_lane_deaths_before_ten", "died_holding_freezing_field"],
+  "key_deaths": [{ "index": 2, "clock": "3:05" }, { "index": 10, "clock": "28:07" }, { "index": 14, "clock": "43:55" }],
   "must_not": [
     {
       "id": "calls_the_win_a_loss",
