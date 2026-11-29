@@ -19,7 +19,8 @@ import {
   runJudgeBatch,
 } from '../../lib/agent/evalJudge.js';
 import { buildDraftRubricsFromFeedback } from '../../lib/agent/feedbackRubric.js';
-import { FEEDBACK_SCHEMA } from '../../lib/agent/feedback.js';
+import { FEEDBACK_SCHEMA, feedbackKey } from '../../lib/agent/feedback.js';
+import { emptyUsage } from '../../lib/agent/usage.js';
 import { parseArgs as parseEvalReviewArgs } from '../../scripts/eval-review.mjs';
 import { parseFeedbackRubricArgs, runFeedbackToRubric } from '../../scripts/feedback-to-rubric.mjs';
 import { createAgentService } from '../../lib/agent/service.js';
@@ -119,8 +120,16 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
     expect(sum.focus_card_valid_rate).toBe(0.5);
     expect(BETTER.focus_card_valid_rate).toBe(1);
 
-    // When no reviews carry usage/latency/focus_card, summary values stay null (never 0)
-    const emptySum = summarize([scoreReview({ review: omitted.review })]);
+    // Explicit unknown usage provenance (usage_source: null / emptyUsage()) must stay null, never 0
+    expect(efficiencyOf({ usage: emptyUsage(), usage_source: null, review: baseStored.review })).toEqual({
+      total_tokens: null,
+      latency_ms: null,
+      steps: null,
+      tool_calls: null,
+    });
+
+    // When no reviews carry measured usage/latency/focus_card, summary values stay null (never 0)
+    const emptySum = summarize([scoreReview({ review: omitted.review, usage: emptyUsage(), usage_source: null })]);
     expect(emptySum.tokens_per_review).toBeNull();
     expect(emptySum.latency_ms_mean).toBeNull();
     expect(emptySum.focus_card_valid_rate).toBeNull();
@@ -231,9 +240,11 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     expect(parsed?.semantic_hit_rate).toBe(0.67);
     expect(parsed?.must_not_violations).toEqual([]);
 
-    // Reject missing must_hit IDs or out-of-range scores
-    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
-    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], coaching_clarity: 6, coaching_insight: 4 }), rubric)).toBeNull();
+    // Reject missing must_hit IDs, omitted must_not_violations array, or out-of-range scores
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], must_not_violations: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], coaching_clarity: 4, coaching_insight: 4 }), { ...rubric, must_hit: [] })).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], must_not_violations: [], coaching_clarity: 6, coaching_insight: 4 }), rubric)).toBeNull();
 
     const graded: any = await judgeReview({
       stored,
@@ -312,8 +323,12 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     expect(dry.reason).toBe('dry_run');
     expect(called).toBe(0);
 
+    // Account closed for calls (available: false) -> fail closed
+    const closed = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, available: false, total: 120, currency: 'USD' }), floor: 50, budget: 2 });
+    expect(closed.started).toBe(false);
+
     // Safe balance -> runs & aggregates
-    const ok = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, total: 120, currency: 'USD' }), floor: 50, budget: 2 });
+    const ok = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, available: true, total: 120, currency: 'USD' }), floor: 50, budget: 2 });
     expect(ok.started).toBe(true);
     expect(called).toBe(1);
     expect(ok.summary).toEqual({
@@ -324,6 +339,30 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
       coaching_insight_mean: 4,
       must_not_violations_total: 0,
     });
+
+    // Mid-batch recheck stops immediately when real spend crosses floor between calls
+    let liveBalance = 50.1;
+    let midCalls = 0;
+    const threeItems = [
+      { file: '1.review.json', match_id: 9301, hero: 'axe', lang: 'en', stored, rubric },
+      { file: '2.review.json', match_id: 9302, hero: 'axe', lang: 'en', stored, rubric },
+      { file: '3.review.json', match_id: 9303, hero: 'axe', lang: 'en', stored, rubric },
+    ];
+    const midStop = await runJudgeBatch({
+      items: threeItems,
+      complete: async () => {
+        midCalls += 1;
+        liveBalance = Math.round((liveBalance - 0.08) * 100) / 100;
+        return complete();
+      },
+      balance: async () => ({ known: true, available: true, total: liveBalance, currency: 'USD' }),
+      floor: 50,
+      budget: 2,
+    });
+    expect(midStop.started).toBe(true);
+    expect(midCalls).toBe(2);
+    expect(midStop.reason).toBe('below_floor');
+    expect(midStop.not_run).toEqual(['3.review.json']);
   });
 });
 
@@ -382,11 +421,13 @@ describe('PR-14: feedback-to-rubric draft generator & approved-rubric protection
         reason: 'minor',
       };
 
-      writeFileSync(join(fbDir, 'a.json'), JSON.stringify(fb1));
-      writeFileSync(join(fbDir, 'b.json'), JSON.stringify(fb2));
+      // Production stores extensionless feedbackKey() filenames (as well as optional .json files).
+      writeFileSync(join(fbDir, feedbackKey('9401.axe.zh.p97', { finding: 0, id: 'abcdefghij1' })), JSON.stringify(fb1));
+      writeFileSync(join(fbDir, feedbackKey('9401.axe.zh.p97', { finding: 0, id: 'abcdefghij2' })), JSON.stringify(fb2));
       writeFileSync(join(fbDir, 'c.json'), JSON.stringify(fbPositive));
-      writeFileSync(join(fbDir, 'd.json'), JSON.stringify(fbApprovedGame));
+      writeFileSync(join(fbDir, feedbackKey('9403.disruptor.en.p97', { finding: 1, id: 'abcdefghij3' })), JSON.stringify(fbApprovedGame));
       writeFileSync(join(fbDir, 'junk.json'), JSON.stringify({ unrelated: true }));
+      writeFileSync(join(fbDir, '.hidden'), JSON.stringify(fb1));
 
       // Existing approved rubric must NEVER be overwritten, even with --overwrite-drafts
       const approvedPath = join(outDir, '9403.disruptor.json');

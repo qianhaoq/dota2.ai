@@ -72,10 +72,11 @@ export async function runFeedbackToRubric({
   dryRun = false,
   today = undefined,
 }) {
-  const entries = await readdir(dir);
+  const entries = await readdir(dir, { withFileTypes: true });
   const records = [];
-  for (const name of entries.filter((f) => f.endsWith('.json')).sort()) {
-    const parsed = await readJsonSafe(join(dir, name));
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isFile() || entry.name.startsWith('.')) continue;
+    const parsed = await readJsonSafe(join(dir, entry.name));
     if (parsed) records.push(parsed);
   }
   const built = buildDraftRubricsFromFeedback(records, { minCount, includeReasons: reasons, today });
