@@ -231,7 +231,7 @@ export function createDshService({
   const agentHandlers = createAgentHandlers({ service: agent });
 
   // Profile persistence across random `dsh web` ports and DSH chat tools.
-  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] };
+  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusChecks: [] };
   async function getProfile() {
     const stored = await rootDocs.get('profile.json');
     return stored && typeof stored === 'object' ? { ...EMPTY_PROFILE, ...stored } : { ...EMPTY_PROFILE };
@@ -244,6 +244,8 @@ export function createDshService({
       seenUntil: patch.seenUntil !== undefined ? patch.seenUntil : cur.seenUntil,
       goal: patch.goal !== undefined ? patch.goal : cur.goal,
       goalChecks: Array.isArray(patch.goalChecks) ? patch.goalChecks.slice(-60) : cur.goalChecks,
+      focusCard: patch.focusCard !== undefined ? patch.focusCard : cur.focusCard,
+      focusChecks: Array.isArray(patch.focusChecks) ? patch.focusChecks.slice(-60) : cur.focusChecks,
     };
     await rootDocs.put('profile.json', next);
     return next;
@@ -446,6 +448,11 @@ export function createDshService({
       }
       if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/feedback$/))) {
         return reply(await agentHandlers.feedback(decodeURIComponent(match[1]), parseBody()));
+      }
+      if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/focus-check$/))) {
+        const id = decodeURIComponent(match[1]);
+        if (MATCH_ID.test(id)) await models.refresh();
+        return reply(await agentHandlers.focusCheck(id, parseBody(), { signal }));
       }
 
       // --- /api/patch/* ---

@@ -50,6 +50,30 @@ export interface GamePlan {
   why?: string;
   evidence: EvidenceItem[];
 }
+import type { FocusDomain, FocusVerdict } from '../coach/goalStore';
+
+export interface NextGameFocus {
+  title: string;
+  cue: string;
+  action: string;
+  why: string;
+  check_domain: FocusDomain;
+}
+
+export interface FocusCheckResponse {
+  status: 'ok';
+  schema: string;
+  match_id: number | null;
+  hero: string;
+  lang: 'en' | 'zh' | 'ru';
+  check_domain: FocusDomain;
+  verdict: FocusVerdict;
+  commentary: string;
+  refs: string[];
+  repaired?: boolean;
+  unverified?: { kind: string; text: string }[];
+}
+
 export interface DeepReview {
   /** The plan the player named before the review, if they did (lib/agent/plans.js). */
   plan?: string;
@@ -61,6 +85,8 @@ export interface DeepReview {
   highlights: ReviewHighlight[];
   /** Up front — highest-leverage, player-controlled improvements. */
   findings: ReviewFinding[];
+  /** Optional non-mechanical Focus Card for the next game (PR-13). */
+  next_game_focus?: NextGameFocus;
   /** Chronological Dota 2 coaching walkthrough chapters. */
   chapters: ReviewChapter[];
   blind_spots: string[];
@@ -162,6 +188,23 @@ export const fetchReview = (matchId: string, hero: string, lang: string, signal?
 
 export const startReview = (matchId: string, hero: string, lang: string, plan?: string | null, model?: string | null, refresh = false, focusFight?: string | null) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify({ hero, lang, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}), ...(refresh ? { refresh: true } : {}) }) }).then((r) => json<ReviewState>(r));
+
+export const runFocusCheckApi = (
+  matchId: string,
+  payload: { hero: string; lang: string; model?: string | null; focus: NextGameFocus },
+  signal?: AbortSignal,
+) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/focus-check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({
+      hero: payload.hero,
+      lang: payload.lang,
+      ...(payload.model ? { model: payload.model } : {}),
+      focus: payload.focus,
+    }),
+    signal,
+  }).then((r) => json<FocusCheckResponse>(r));
 
 /** Where the ten heroes were around a game time (lib/agent/moment.js): what the page replays. */
 export interface Moment {

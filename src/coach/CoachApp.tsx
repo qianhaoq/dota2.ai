@@ -10,7 +10,7 @@ import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
 import { PatchAdvisor } from '../patch/PatchAdvisor';
-import { goalChecks, setGoal, useActiveGoal, type GoalCheck } from './goalStore';
+import { goalChecks, setFocus, setGoal, useActiveFocus, useActiveGoal, useFocusChecks, type GoalCheck } from './goalStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
 import './coach.css';
@@ -78,6 +78,10 @@ const UI = {
   goalCheckTitle: { en: 'Your goal', zh: '你的目标', ru: 'Ваша цель' },
   goalPill: { en: 'Goal', zh: '目标', ru: 'Цель' },
   goalFrom: { en: 'set after game #{id}', zh: '来自 #{id} 那局的复盘', ru: 'после матча #{id}' },
+  focusCardTitle: { en: 'Next-game focus card', zh: '当前下局练习课题', ru: 'Фокус на следующую игру' },
+  focusCardFrom: { en: 'pinned from match #{id}', zh: '来自 #{id} 复盘', ru: 'из разбора #{id}' },
+  focusCardTally: { en: 'Checked {n} follow-up match(es): {ok} practiced', zh: '已检验 {n} 场后续对局：到位 {ok} 场', ru: 'Проверено матчей: {n} (выполнено: {ok})' },
+  focusCardPending: { en: 'Open any newer parsed match to run a quick scenario check.', zh: '打开任意新对局的复盘页，即可一键检验本局是否执行到位。', ru: 'Откройте новый разобранный матч, чтобы проверить фокус.' },
   goalPending: { en: 'No game checked against it yet — play your next one, then open it here.', zh: '还没有对局核验过这个目标——打完下一局，再在这里打开它。', ru: 'Цель ещё не проверялась — сыграйте следующий матч и откройте его здесь.' },
   goalTally: { en: '{met} of {n} games met', zh: '{n} 局里达成 {met} 局', ru: 'Выполнено в {met} из {n} игр' },
   goalResult: {
@@ -354,6 +358,8 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
   const goal = useActiveGoal();
+  const focusCard = useActiveFocus();
+  const focusHistory = useFocusChecks(focusCard?.id ?? null);
   // Read once per visit, before this visit marks the list as seen.
   const [seen] = useState(() => (rememberedAccount() === accountId ? seenUntil() : null));
   const [reviewed] = useState(() => reviewedMatches());
@@ -385,6 +391,10 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const isGoalOwner = Boolean(goal) && (goal!.accountId != null
     ? String(goal!.accountId) === accountId
     : rememberedAccount() === accountId);
+  const isFocusOwner = Boolean(focusCard) && (focusCard!.accountId != null
+    ? String(focusCard!.accountId) === accountId
+    : rememberedAccount() === accountId);
+
   const checkByMatch = useMemo(() => {
     // Goal results belong to the goal's player: never show them on another account's games.
     if (!goal || !isGoalOwner) return new Map<number, GoalCheck>();
@@ -533,6 +543,33 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             </section>
           );
         })()}
+
+        {focusCard && isFocusOwner && (
+          <section className="cx-goal pl-focus" aria-label={L(UI.focusCardTitle)}>
+            <div className="cx-recent-goal-top">
+              <div>
+                <p className="cx-eyebrow">
+                  {L(UI.focusCardTitle)} ·{' '}
+                  <Link to={`/r/${focusCard.fromMatch}?lang=${lang}`}>
+                    {L(UI.focusCardFrom).replace('{id}', String(focusCard.fromMatch))}
+                  </Link>
+                </p>
+                <p className="cx-goal-label"><b>{focusCard.title}</b></p>
+                <p className="pl-focus-line">{focusCard.cue} → {focusCard.action}</p>
+                {focusHistory.length > 0 ? (
+                  <p className="cx-goal-tally">
+                    {L(UI.focusCardTally)
+                      .replace('{n}', String(focusHistory.length))
+                      .replace('{ok}', String(focusHistory.filter((c) => c.verdict === 'practiced').length))}
+                  </p>
+                ) : (
+                  <p className="cx-goal-tally">{L(UI.focusCardPending)}</p>
+                )}
+              </div>
+              <button type="button" className="cx-linkbtn" onClick={() => setFocus(null)}>{L(UI.goalClear)}</button>
+            </div>
+          </section>
+        )}
 
         {goal && isGoalOwner && (
           <div className="cx-goal cx-recent-goal">

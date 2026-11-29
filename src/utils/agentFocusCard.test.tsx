@@ -1,0 +1,503 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
+import {
+  FOCUS_DOMAINS,
+  applyTranslation,
+  extractTranslatable,
+  focusOf,
+  isMechanicalQuota,
+  runDeepReview,
+  verifyReview,
+} from '../../lib/agent/deepReview.js';
+import {
+  FOCUS_CHECK_SCHEMA,
+  extractFocusContext,
+  parseFocusCheckBody,
+  runFocusCheck,
+} from '../../lib/agent/focusCheck.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { ReviewDoc } from '../agent/ReviewDoc';
+import { AgentMatchPage } from '../agent/AgentMatchPage';
+import { CoachPlayerPage } from '../coach/CoachApp';
+import { activeFocus, setFocus, saveFocusCheck } from '../coach/goalStore';
+import { rememberAccount } from '../coach/accountInput';
+
+const ui = vi.hoisted(() => ({ lang: 'en' }));
+vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: ui.lang, setLang: () => {} }) }));
+
+const heroState = (t: number, hero: string, team: number, slot: number, extra: any = {}) => ({
+  entity_kind: 'real_hero',
+  t,
+  hero,
+  team,
+  player_index: slot,
+  x: 0,
+  y: 0,
+  hp: 800,
+  max_hp: 1000,
+  mana: 400,
+  level: 14,
+  life_state: 0,
+  abilities: [],
+  items: [],
+  controls: {},
+  ...extra,
+});
+
+function buildSampleTrace(matchId = 9201) {
+  const b = createTraceBuilder();
+  for (let t = 0; t <= 1260; t += 1) {
+    b.addState(heroState(t, 'axe', 2, 0, {
+      x: t < 600 ? -5000 : 100,
+      y: t < 600 ? 4000 : 100,
+      items: t >= 720 ? [{ name: 'item_blink', slot: 0, cooldown: 0 }] : [],
+    }));
+    b.addState(heroState(t, 'lion', 2, 1, { x: t < 600 ? -4800 : 200, y: t < 600 ? 3800 : 100 }));
+    b.addState(heroState(t, 'lina', 3, 5, { x: t < 600 ? -4600 : 150, y: t < 600 ? 4100 : 100, life_state: t >= 905 && t <= 935 ? 2 : 0 }));
+    b.addState(heroState(t, 'zuus', 3, 6, { x: 160, y: 120, life_state: t >= 907 && t <= 937 ? 2 : 0 }));
+    b.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 170, y: 130, life_state: t >= 909 && t <= 939 ? 2 : 0 }));
+  }
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 590, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_team: 3, last_hits: 52 }, 1);
+  b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 700, target: 'npc_dota_hero_axe', target_hero: true, gold_reason: 13, value: 600 }, 2);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 450 }, 3);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 5);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
+  b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 945, attacker_team: 2, target: 'npc_dota_badguys_tower1_mid' }, 7);
+  return b.finish({ match_id: matchId });
+}
+
+afterEach(() => {
+  ui.lang = 'en';
+  cleanup();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+describe('PR-13: next_game_focus verification, quota rejection, and translation parity', () => {
+  const sampleSources = [
+    {
+      player_hero: 'axe',
+      hero_names: { axe: 'Axe', lina: 'Lina' },
+      place_names: {},
+      ref: 'overview',
+      fights: [{ ref: 'fight:1', clock: '15:05–15:07' }],
+    },
+  ];
+  const baseReview = {
+    verdict: 'Won the 15:05 fight and took the mid tower.',
+    highlights: [],
+    findings: [],
+    chapters: [
+      { topic: 'draft', title: 'Draft', analysis: 'Axe played frontline.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
+      { topic: 'midgame', title: 'Midgame', analysis: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
+    ],
+    blind_spots: ['Fog of war'],
+  };
+
+  it('detects mechanical numeric quotas in English and Chinese', () => {
+    expect(isMechanicalQuota('Die at most 3 deaths next game')).toBe(true);
+    expect(isMechanicalQuota('Hit 60+ CS by 10:00')).toBe(true);
+    expect(isMechanicalQuota('下局阵亡不超过 3 次')).toBe(true);
+    expect(isMechanicalQuota('Convert won midgame fights into tower pressure')).toBe(false);
+  });
+
+  it('keeps valid non-mechanical next_game_focus and drops quota/vision/invalid-domain cards cleanly', () => {
+    const good = {
+      ...baseReview,
+      next_game_focus: {
+        title: 'Convert won fights into objectives',
+        cue: 'Right after your team wins a midgame fight with two enemies dead',
+        action: 'Push the nearest lane wave into a tower before resetting to jungle',
+        why: 'After the 15:05 fight, pushing immediately took mid tier 1.',
+        check_domain: 'post_fight_objectives',
+      },
+    };
+    const okCheck = verifyReview(good, sampleSources, [], { requireStructure: true });
+    expect(okCheck.ok).toBe(true);
+    expect(focusOf(good.next_game_focus, okCheck.problems)).toEqual(good.next_game_focus);
+
+    // Mechanical quota is rejected and dropped without breaking the review
+    const quotaReview = {
+      ...baseReview,
+      next_game_focus: {
+        ...good.next_game_focus,
+        action: 'Keep deaths under 3 deaths and hit 60+ CS',
+      },
+    };
+    const qCheck = verifyReview(quotaReview, sampleSources, [], { requireStructure: true });
+    expect(qCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'quota')).toBe(true);
+    expect(focusOf(quotaReview.next_game_focus, qCheck.problems)).toBeNull();
+
+    // Vision claim is rejected
+    const sightReview = {
+      ...baseReview,
+      next_game_focus: {
+        ...good.next_game_focus,
+        cue: 'When enemies have no vision of your team in the river',
+      },
+    };
+    const sCheck = verifyReview(sightReview, sampleSources, [], { requireStructure: true });
+    expect(sCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'sight')).toBe(true);
+    expect(focusOf(sightReview.next_game_focus, sCheck.problems)).toBeNull();
+
+    // Unbacked clock in why is rejected
+    const badClock = {
+      ...baseReview,
+      next_game_focus: {
+        ...good.next_game_focus,
+        why: 'You backed off after the 27:40 fight instead of pushing.',
+      },
+    };
+    const cCheck = verifyReview(badClock, sampleSources, [], { requireStructure: true });
+    expect(cCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'time')).toBe(true);
+    expect(focusOf(badClock.next_game_focus, cCheck.problems)).toBeNull();
+  });
+
+  it('extracts and translates next_game_focus while preserving check_domain and facts', () => {
+    const verified = {
+      ...baseReview,
+      lang: 'en',
+      next_game_focus: {
+        title: 'Convert won fights',
+        cue: 'When two enemies fall in a midgame fight',
+        action: 'Hit the closest tower with your team',
+        why: 'At 15:05 your team took mid tower right after winning.',
+        check_domain: 'post_fight_objectives',
+      },
+    };
+    const extracted: any = extractTranslatable(verified);
+    expect(extracted.next_game_focus).toEqual({
+      title: 'Convert won fights',
+      cue: 'When two enemies fall in a midgame fight',
+      action: 'Hit the closest tower with your team',
+      why: 'At 15:05 your team took mid tower right after winning.',
+    });
+
+    const translated: any = applyTranslation(verified, {
+      verdict: '赢得 15:05 团战并拿下中路一塔。',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { title: '阵容', analysis: '斧王负责前排。', evidence: ['15:05 团战。'] },
+        { title: '中期', analysis: '15:05 赢下团战。', evidence: ['15:05 团战。'] },
+      ],
+      blind_spots: ['战争迷雾'],
+      next_game_focus: {
+        title: '赢团转推塔',
+        cue: '中期团战击杀两名敌方英雄后',
+        action: '立即和队友推进最近兵线拿塔',
+        why: '15:05 赢团后第一时间推掉了中路一塔。',
+      },
+    }, 'zh', { heroes: { axe: '斧王', lina: '莉娜' }, places: {} });
+    expect(translated).not.toBeNull();
+    expect(translated.next_game_focus.check_domain).toBe('post_fight_objectives');
+    expect(translated.next_game_focus.title).toBe('赢团转推塔');
+
+    // Reject translation that introduces an unbacked clock in next_game_focus.why
+    const badTr = applyTranslation(verified, {
+      verdict: '赢得 15:05 团战并拿下中路一塔。',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { title: '阵容', analysis: '斧王负责前排。', evidence: ['15:05 团战。'] },
+        { title: '中期', analysis: '15:05 赢下团战。', evidence: ['15:05 团战。'] },
+      ],
+      blind_spots: ['战争迷雾'],
+      next_game_focus: {
+        title: '赢团转推塔',
+        cue: '中期团战后',
+        action: '推进最近兵线',
+        why: '22:10 错过了推塔。',
+      },
+    }, 'zh', { heroes: { axe: '斧王' }, places: {} });
+    expect(badTr).toBeNull();
+  });
+
+  it('attaches verified next_game_focus inside runDeepReview', async () => {
+    const trace = buildSampleTrace(9201);
+    let step = 0;
+    const complete = async () => {
+      step += 1;
+      if (step === 1) return { text: '', toolCalls: [{ id: 't1', name: 'match_overview', args: {} }], usage: { input: 40, output: 10 } };
+      return {
+        text: '',
+        toolCalls: [{
+          id: 't2',
+          name: 'submit_review',
+          args: {
+            verdict: 'Won the 15:05 fight and took mid tower.',
+            highlights: [],
+            findings: [],
+            chapters: [
+              { topic: 'draft', title: 'Draft', analysis: 'Axe initiated.', evidence: [{ refs: ['fight:1'], fact: 'Fight at 15:05.' }] },
+              { topic: 'midgame', title: 'Midgame', analysis: 'Took tower at 15:45.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
+            ],
+            blind_spots: ['Fog of war'],
+            next_game_focus: {
+              title: 'Convert won fights into towers',
+              cue: 'After winning a midgame fight',
+              action: 'Push the nearest tower before farming jungle',
+              why: 'After the 15:05 fight your team took mid tower at 15:45.',
+              check_domain: 'post_fight_objectives',
+            },
+          },
+        }],
+        usage: { input: 40, output: 30 },
+      };
+    };
+    const res: any = await runDeepReview({ complete, trace, hero: 'axe', lang: 'en' });
+    expect(res.status).toBe('ok');
+    expect(res.review.next_game_focus?.check_domain).toBe('post_fight_objectives');
+    expect(res.review.next_game_focus?.title).toBe('Convert won fights into towers');
+  });
+});
+
+describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () => {
+  it('validates focus-check request body and extracts context safely across all 8 domains including blanked traces', () => {
+    const valid = parseFocusCheckBody({
+      hero: 'axe',
+      lang: 'en',
+      focus: {
+        title: 'Convert won fights',
+        cue: 'After a won fight',
+        action: 'Hit the nearest tower',
+        why: 'Pushing turns kills into map control.',
+        check_domain: 'post_fight_objectives',
+      },
+    });
+    expect(valid.error).toBeUndefined();
+    expect(parseFocusCheckBody({ hero: 'axe', focus: { title: 'x', cue: 'y', action: 'z', check_domain: 'bogus' } }).error).toBe('invalid_focus');
+    expect(parseFocusCheckBody({ hero: 'axe', focus: { title: 'Keep <= 3 deaths', cue: 'y', action: 'z', check_domain: 'laning_trading' } }).error).toBe('invalid_focus');
+
+    const trace = buildSampleTrace(9202);
+    for (const domain of FOCUS_DOMAINS) {
+      const ctx = extractFocusContext(trace, 'axe', domain, { lang: 'en' });
+      expect(ctx).not.toBeNull();
+      expect(ctx?.hero).toBe('axe');
+    }
+
+    // Blanked trace must never crash (Unknown is not false)
+    const blanked = {
+      ...trace,
+      buildings: undefined,
+      deaths: undefined,
+      wards: undefined,
+      smokes: undefined,
+      buybacks: undefined,
+      items: undefined,
+      gold: undefined,
+      creep_kills: undefined,
+    };
+    for (const domain of FOCUS_DOMAINS) {
+      const ctx = extractFocusContext(blanked, 'axe', domain, { lang: 'en' });
+      expect(ctx).not.toBeNull();
+    }
+  });
+
+  it('runs 1 tool-free LLM call, filters invalid refs, strips vision/unbacked sentences, and works through AgentService + httpContract', async () => {
+    const trace = buildSampleTrace(9203);
+    const focus = {
+      title: 'Convert won fights into towers',
+      cue: 'After a won midgame fight',
+      action: 'Push the closest lane tower',
+      why: 'Turn picks into map control.',
+      check_domain: 'post_fight_objectives',
+    };
+
+    // Clean grounded response in 1 call, filtering hallucinated refs
+    const cleanCalls: any[] = [];
+    const cleanComplete = async (arg: any) => {
+      cleanCalls.push(arg);
+      return {
+        text: JSON.stringify({
+          verdict: 'practiced',
+          commentary: 'After winning the 15:09 fight, your team took the mid tower at 15:45.',
+          refs: ['decision:axe:1', 'fake:ref:999'],
+        }),
+        usage: { input: 100, output: 40 },
+      };
+    };
+    const okRes: any = await runFocusCheck({ complete: cleanComplete, trace, hero: 'axe', lang: 'en', focus });
+    expect(cleanCalls).toHaveLength(1);
+    expect(cleanCalls[0].tools).toEqual([]);
+    expect(okRes.status).toBe('ok');
+    expect(okRes.schema).toBe(FOCUS_CHECK_SCHEMA);
+    expect(okRes.verdict).toBe('practiced');
+    expect(okRes.refs).toEqual(['decision:axe:1']);
+    expect(okRes.unverified).toEqual([]);
+
+    // Vision claim + unbacked clock: repaired/stripped and never passes through unchecked
+    const badComplete = async () => ({
+      text: JSON.stringify({
+        verdict: 'needs_work',
+        commentary: 'You had no vision at 29:15 and missed the push.',
+        refs: [],
+      }),
+      usage: { input: 80, output: 20 },
+    });
+    const stripped: any = await runFocusCheck({ complete: badComplete, trace, hero: 'axe', lang: 'en', focus });
+    expect(stripped.status).toBe('ok');
+    expect(stripped.commentary).toBe('');
+    expect(stripped.verdict).toBe('not_triggered');
+    expect(stripped.unverified.length).toBeGreaterThan(0);
+
+    // Service + HTTP contract integration
+    const svc = createAgentService({
+      traces: { get: async (id) => (String(id) === '9203' ? trace : null) },
+      complete: cleanComplete,
+      model: 'deepseek-chat',
+    });
+    const handlers = createAgentHandlers({ service: svc });
+    const miss = await handlers.focusCheck('9999', { hero: 'axe', lang: 'en', focus });
+    expect(miss.status).toBe(404);
+    const bad = await handlers.focusCheck('9203', { hero: 'axe', lang: 'en', focus: { ...focus, check_domain: 'nope' } });
+    expect(bad.status).toBe(400);
+    const hit = await handlers.focusCheck('9203', { hero: 'axe', lang: 'en', focus });
+    expect(hit.status).toBe(200);
+    expect(hit.body.verdict).toBe('practiced');
+  });
+});
+
+describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachPlayerPage', () => {
+  it('pins next_game_focus from ReviewDoc, checks it on a follow-up AgentMatchPage, and shows tally on CoachPlayerPage', async () => {
+    rememberAccount('123456');
+    const review: any = {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: 9201,
+      hero: 'axe',
+      lang: 'en',
+      verdict: 'Won midgame.',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame', analysis: 'Good call.', evidence: [{ refs: ['overview'], fact: 'Won fight.' }] },
+      ],
+      blind_spots: [],
+      next_game_focus: {
+        title: 'Convert won fights into towers',
+        cue: 'After winning a midgame fight',
+        action: 'Push the nearest tower before farming jungle',
+        why: 'Taking mid tower opened the map.',
+        check_domain: 'post_fight_objectives',
+      },
+    };
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } })));
+
+    render(<ReviewDoc matchId="9201" review={review} lang="en" onAsk={() => {}} />);
+    expect(screen.getByText('Next-game focus card')).toBeTruthy();
+    const pinBtn = screen.getByRole('button', { name: 'Pin as next-game focus' });
+    fireEvent.click(pinBtn);
+    expect(screen.getByRole('button', { name: 'Pinned for next game ✓' })).toBeTruthy();
+    expect(activeFocus()?.title).toBe('Convert won fights into towers');
+    expect(activeFocus()?.accountId).toBe('123456');
+    cleanup();
+
+    // Open a follow-up match (/r/9202?hero=axe): zero automatic focus-check call until user clicks!
+    const fetchMock = vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9202')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9202/review')) {
+        return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9202/focus-check') && init?.method === 'POST') {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          schema: FOCUS_CHECK_SCHEMA,
+          match_id: 9202,
+          hero: 'axe',
+          lang: 'en',
+          check_domain: 'post_fight_objectives',
+          verdict: 'practiced',
+          commentary: 'Pushed mid tier 1 immediately after the 15:05 fight.',
+          refs: ['decisions:axe'],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={['/r/9202?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    const checkBtn = await screen.findByRole('button', { name: 'Check against this match' });
+    // Verify no focus-check POST fired automatically on mount
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/focus-check'))).toBe(false);
+    fireEvent.click(checkBtn);
+    expect(await screen.findByText('Practiced')).toBeTruthy();
+    expect(await screen.findByText('Pushed mid tier 1 immediately after the 15:05 fight.')).toBeTruthy();
+    cleanup();
+
+    // PlayerPage shows Focus Card & check tally for owning account, and hides for another account
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.includes('/recent')) {
+        return new Response(JSON.stringify({ account_id: 123456, source: 'opendota', empty_hint: null, matches: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/p/123456?lang=en']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Convert won fights into towers')).toBeTruthy();
+    expect(await screen.findByText('Checked 1 follow-up match(es): 1 practiced')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(activeFocus()).toBeNull();
+  });
+
+  it('does not show another account focus card on /p/:otherAccountId', async () => {
+    setFocus({
+      id: '9201:axe:post_fight_objectives',
+      title: 'Private focus card',
+      cue: 'After a fight',
+      action: 'Hit towers',
+      why: 'Map control.',
+      check_domain: 'post_fight_objectives',
+      fromMatch: 9201,
+      hero: 'axe',
+      accountId: '123456',
+      setAt: Date.now(),
+    });
+    saveFocusCheck({
+      focusId: '9201:axe:post_fight_objectives',
+      matchId: 9202,
+      hero: 'axe',
+      verdict: 'practiced',
+      commentary: 'Done.',
+      refs: [],
+      checkedAt: Date.now(),
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      if (String(input).includes('/recent')) {
+        return new Response(JSON.stringify({ account_id: 999999, source: 'opendota', empty_hint: null, matches: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+    render(
+      <MemoryRouter initialEntries={['/p/999999?lang=en']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText(/No public games/);
+    expect(screen.queryByText('Private focus card')).toBeNull();
+  });
+});

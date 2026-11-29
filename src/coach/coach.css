@@ -1303,3 +1303,14 @@
     flex: 1 1 120px;
   }
 }
+
+.pl-focus {
+  border-color: rgba(229, 174, 78, 0.36);
+}
+
+.pl-focus-line {
+  margin: 4px 0 0;
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+  line-height: 1.45;
+}

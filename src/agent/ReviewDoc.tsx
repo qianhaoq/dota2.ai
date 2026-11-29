@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
+import { rememberedAccount } from '../coach/accountInput';
+import { setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
@@ -117,6 +119,22 @@ const T = {
   proRefSummary: { en: 'Pro & bracket builds on this hero', zh: '看职业与同分段同英雄怎么出装', ru: 'Сборки про-игроков и вашего рейтинга' },
   proRefLoading: { en: 'Loading pro & bracket item builds…', zh: '正在加载职业与分段出装参照…', ru: 'Загрузка ориентиров сборок…' },
   proRefEmpty: { en: 'No pro or bracket item build reference is available for this hero.', zh: '该英雄暂无职业或分段出装参照。', ru: 'Нет данных по сборкам для этого героя.' },
+  focusTitle: { en: 'Next-game focus card', zh: '下局练习课题卡', ru: 'Фокус на следующую игру' },
+  focusCue: { en: 'When you see', zh: '触发信号', ru: 'Сигнал в игре' },
+  focusAction: { en: 'Do this', zh: '执行动作', ru: 'Что делать' },
+  focusWhy: { en: 'Why from this game', zh: '来自本局的原因', ru: 'Почему из этого матча' },
+  focusPin: { en: 'Pin as next-game focus', zh: '设为下局练习课题', ru: 'Закрепить на следующую игру' },
+  focusPinned: { en: 'Pinned for next game ✓', zh: '已设为下局练习课题 ✓', ru: 'Закреплено на след. игру ✓' },
+  focusDomains: {
+    laning_trading: { en: 'Laning & trading', zh: '对线与换血', ru: 'Лайнинг и размен' },
+    early_rotation: { en: 'Early rotation', zh: '前期支援游走', ru: 'Ранние ротации' },
+    midgame_farm_tempo: { en: 'Midgame farm tempo', zh: '中期发育节奏', ru: 'Темп фарма в мидгейме' },
+    fight_positioning_and_spells: { en: 'Fight positioning & spells', zh: '团战站位与技能', ru: 'Позиция и кнопки в драке' },
+    item_timing_and_answer: { en: 'Item timing & answers', zh: '出装节奏与针对', ru: 'Тайминги и контр-предметы' },
+    warding_and_smokes: { en: 'Warding & smokes', zh: '视野与开雾', ru: 'Варды и смоки' },
+    post_fight_objectives: { en: 'Post-fight objectives', zh: '赢团转目标', ru: 'Объекты после драки' },
+    buyback_discipline: { en: 'Buyback discipline', zh: '买活纪律', ru: 'Дисциплина байбэка' },
+  } as Record<FocusDomain, Record<Lang, string>>,
 } as const;
 
 /** What a player may have been going for (lib/agent/plans.js). */
@@ -251,6 +269,29 @@ export const ReviewDoc: React.FC<{
   const [moments, setMoments] = useState<{ read?: boolean; falls_by_my_part?: FallsByMyPart | null; fights_read?: number; fights_not_read?: number } | null>(null);
   const [proRefOpen, setProRefOpen] = useState(false);
   const [proRef, setProRef] = useState<EvidenceRecord | 'loading' | 'none' | null>(null);
+  const pinnedFocus = useActiveFocus();
+  const focus = review.next_game_focus ?? null;
+  const focusId = focus ? `${matchId}:${review.hero}:${focus.check_domain}` : null;
+  const isFocusPinned = Boolean(focusId && pinnedFocus?.id === focusId);
+  const togglePinFocus = () => {
+    if (!focus || !focusId) return;
+    if (isFocusPinned) {
+      setFocus(null);
+    } else {
+      setFocus({
+        id: focusId,
+        title: focus.title,
+        cue: focus.cue,
+        action: focus.action,
+        why: focus.why,
+        check_domain: focus.check_domain,
+        fromMatch: Number(matchId) || review.match_id || 0,
+        hero: review.hero,
+        accountId: rememberedAccount(),
+        setAt: Date.now(),
+      });
+    }
+  };
   useEffect(() => {
     let alive = true;
     setOverview(null);
@@ -394,6 +435,31 @@ export const ReviewDoc: React.FC<{
             </section>
           )}
         </div>
+      )}
+
+      {focus && (
+        <section id="review-focus" className="ag-focus" aria-label={t(T.focusTitle)}>
+          <div className="ag-focus-head">
+            <div className="ag-focus-meta">
+              <span className="ag-focus-eyebrow">{t(T.focusTitle)}</span>
+              <span className="ag-focus-domain">{t(T.focusDomains[focus.check_domain] ?? T.focusDomains.fight_positioning_and_spells)}</span>
+            </div>
+            <button
+              type="button"
+              className={`ag-btn ag-focus-pin ${isFocusPinned ? 'is-pinned' : ''}`}
+              aria-pressed={isFocusPinned}
+              onClick={togglePinFocus}
+            >
+              {t(isFocusPinned ? T.focusPinned : T.focusPin)}
+            </button>
+          </div>
+          <h3>{focus.title}</h3>
+          <dl className="ag-focus-dl">
+            <div><dt>{t(T.focusCue)}</dt><dd>{focus.cue}</dd></div>
+            <div><dt>{t(T.focusAction)}</dt><dd>{focus.action}</dd></div>
+            <div><dt>{t(T.focusWhy)}</dt><dd>{focus.why}</dd></div>
+          </dl>
+        </section>
       )}
 
       {hasChapters && (
