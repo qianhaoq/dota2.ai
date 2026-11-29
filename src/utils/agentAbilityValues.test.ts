@@ -56,4 +56,26 @@ describe('item brief: the killer\'s numbers and their level at each kill', () =>
     }
     expect((k.how_they_killed_me ?? []).some((r: any) => r.their_levels)).toBe(true);
   });
+
+  // Unknown is not false: a trace without ability levels (an older one, or this one blanked) leaves the levels unknown.
+  it('with the replay\'s level steps missing, no level is made up and nothing throws', async () => {
+    // (`abilities` itself is a field of every trace version — the trace tools all read it; what can be missing is a
+    // hero's entries, or an ability's level steps.)
+    const blanks = [
+      (t: any) => { t.abilities = t.abilities.map(() => ({})); },
+      (t: any) => { for (const seat of t.abilities) for (const a of Object.values(seat ?? {}) as any[]) delete a.levels; },
+    ];
+    for (const blank of blanks) {
+      const t: any = structuredClone(trace); blank(t);
+      const kit = reviewToolkit({ trace: t, hero: 'beastmaster', lang: 'zh', match })!;
+      const brief: any = (await kit.runTool('item_analysis', { hero: 'beastmaster' }) as any).build;
+      const detail: any = await kit.runTool('item_analysis', { hero: 'beastmaster', mode: 'killer_detail' });
+      for (const k of [...brief.answers_to_top_killers, ...(detail.build ?? detail).answers_to_top_killers]) {
+        for (const run of k.how_they_killed_me ?? []) expect(run).not.toHaveProperty('their_levels');
+        // The release's numbers do not come from the replay: they stay.
+        expect(k.their_abilities?.some((a: any) => a.values)).toBe(true);
+      }
+    }
+  });
 });
+
