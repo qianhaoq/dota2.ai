@@ -18,7 +18,7 @@
  * near a fight is not thereby in it, and the heroes who died in a fight are
  * by definition near it, which biases any distance rule toward the losers).
  */
-import { abilityLevel, cooldownLeft, dist, heldAt, heroOfName, manaCost, region, stateAt } from './query.js';
+import { abilityLevel, cooldownLeft, dist, heldAt, heroOfName, manaCost, ownerHeroOfName, region, stateAt } from './query.js';
 
 /** Seconds around t in which damage counts as "now" for `doing`. */
 export const STATE_NEAR = 3;
@@ -112,6 +112,11 @@ export function classifyDeath(trace, d) {
   if (reincCd.some(([from, to, init]) => from >= t - 0.5 && from <= t + 1 && (init ?? (to - from)) >= 50)) {
     return { real: false, by: 'reincarnation', revived_at: rev };
   }
+  // Undying's Ceaseless Dirge is a real death on the scoreboard with instant fountain respawn (never an in-place resurrection).
+  const dirgeCd = trace.abilities?.[h]?.undying_ceaseless_dirge?.cd ?? [];
+  if (dirgeCd.some(([from, to, init]) => from >= t - 0.5 && from <= t + 1 && (init ?? (to - from)) >= 300)) {
+    return { real: true };
+  }
   const hasBuybacks = Array.isArray(trace?.buybacks);
   const boughtBack = hasBuybacks && trace.buybacks.some(([bt, i]) => i === h && bt >= t && bt < nextDeathT && bt <= (rev != null ? Math.max(rev + 1, t + 8) : t + 8));
   const diedAgainAfterAegis = hasBuybacks && !boughtBack && nextDeathT >= t + 4 && nextDeathT <= t + 7.5;
@@ -192,17 +197,18 @@ export function reincarnationAtDeath(trace, h, t) {
 }
 
 const cache = new WeakMap();
-/** Per second: the hero pairs that traded damage, and the heroes that hit an enemy building. Built once per trace. */
+/** Per second: the hero pairs that traded damage (including deterministic summons/illusions), and the heroes that hit an enemy building. Built once per trace. */
 function index(trace) {
   let ix = cache.get(trace);
   if (ix) return ix;
   const heroes = new Map(); const buildings = new Map();
   const add = (m, sec, v) => { let l = m.get(sec); if (!l) m.set(sec, (l = [])); l.push(v); };
   for (const [sec, a, target] of trace.damage ?? []) {
-    const ah = heroOfName(trace, a);
-    if (ah < 0) continue;
+    const aOwn = ownerHeroOfName(trace, a);
+    if (!aOwn) continue;
+    const ah = aOwn.hero;
     const th = heroOfName(trace, target);
-    if (th >= 0) { if (trace.heroes[ah].team !== trace.heroes[th].team) add(heroes, sec, [ah, th]); continue; }
+    if (th >= 0) { if (trace.heroes[ah].team !== trace.heroes[th].team) add(heroes, sec, [ah, th, aOwn.kind]); continue; }
     const name = trace.names[target];
     if (name && BUILDING.test(name) && teamOfBuilding(name) && teamOfBuilding(name) !== trace.heroes[ah].team) add(buildings, sec, ah);
   }
@@ -283,13 +289,17 @@ export function heroStateAt(trace, h, t, o = {}) {
   };
 }
 
+/** Consumable/utility item uses on allies that do not by themselves establish fight participation. */
+const NON_COMBAT_ITEM = /^item_(?:tango|clarity|flask|faerie_fire|branches|ward_|enchanted_mango|famango|great_famango|bottle|quelling_blade|madstone|tpscroll$)/;
+
 /**
  * Who took part in a fight (a match_overview fight: { from, to, deaths }). From ENGAGE_LEAD seconds before its
- * first death to its last, the heroes that died in it, and every hero joined to them by damage between enemy
- * heroes — dealt to or taken from one already in it, directly or through others — with both heroes of that
- * exchange within ENGAGE_RADIUS of where one of the fight's heroes died. Damage traded elsewhere on the map at
- * the same time is another encounter, not this fight. `engaged_at` is the second of the first exchange in it;
- * `at` the middle of where the dead were, a second before.
+ * first death to its last, the heroes that died in it, every hero joined to them by enemy hero damage (including
+ * deterministic hero summons/illusions) within ENGAGE_RADIUS of where one of the fight's heroes died, and nearby
+ * heroes who cast abilities/combat items on fight participants or applied control debuffs to enemy participants
+ * inside `[engaged_at - 3, fight.to]`. Damage traded elsewhere on the map at the same time is another encounter,
+ * not this fight. `engaged_at` is the second of the first damage exchange in it; `at` the middle of where the
+ * dead were, a second before.
  */
 export function fightParticipation(trace, fight) {
   const ix = index(trace);
@@ -298,19 +308,92 @@ export function fightParticipation(trace, fight) {
   const near = (h, sec) => { const s = stateAt(trace, h, sec); return !!s && spots.some((p) => dist(s, p) <= ENGAGE_RADIUS); };
   const edges = [];
   for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= Math.ceil(fight.to); sec += 1) {
-    for (const [a, b] of ix.heroes.get(sec) ?? []) if (near(a, sec) && near(b, sec)) edges.push([sec, a, b]);
+    for (const [a, b, aKind] of ix.heroes.get(sec) ?? []) {
+      if (aKind === 'hero') {
+        if (near(a, sec) && near(b, sec)) edges.push([sec, a, b, 'damage']);
+      } else if (near(b, sec) && (near(a, sec) || !stateAt(trace, a, sec))) {
+        // Summons/illusions: target must be at the fight, and owner either within ENGAGE_RADIUS or hidden/unsampled (e.g. Primal Split).
+        edges.push([sec, a, b, 'summon_or_illusion']);
+      }
+    }
   }
-  const took = new Set(victims); let engagedAt = null;
+  const took = new Set(victims);
+  const via = new Map(victims.map((v) => [v, 'victim']));
+  let heroEngagedAt = null;
+  let summonEngagedAt = null;
   for (let grew = true; grew;) {
     grew = false;
-    for (const [sec, a, b] of edges) {
+    for (const [sec, a, b, kind] of edges) {
       if (!took.has(a) && !took.has(b)) continue;
-      if (engagedAt == null || sec < engagedAt) engagedAt = sec;
-      for (const x of [a, b]) if (!took.has(x)) { took.add(x); grew = true; }
+      if (kind === 'damage') {
+        if (heroEngagedAt == null || sec < heroEngagedAt) heroEngagedAt = sec;
+      } else if (summonEngagedAt == null || sec < summonEngagedAt) {
+        summonEngagedAt = sec;
+      }
+      for (const x of [a, b]) {
+        if (!took.has(x)) {
+          took.add(x);
+          via.set(x, x === a ? kind : 'damage');
+          grew = true;
+        }
+      }
+    }
+  }
+  const engagedAt = heroEngagedAt ?? summonEngagedAt;
+  // Backline supports and zero-damage controllers: casts/combat items on fight participants or debuffs on enemy participants.
+  const supportFrom = Math.max(fight.from - ENGAGE_LEAD, (engagedAt ?? Math.floor(fight.from)) - 3);
+  const supportLinks = [];
+  for (const c of trace.casts ?? []) {
+    const ct = c[0];
+    if (ct < supportFrom || ct > fight.to) continue;
+    const ch = heroOfName(trace, c[1]);
+    const th = heroOfName(trace, c[3]);
+    if (ch < 0 || th < 0 || ch === th || !near(ch, ct)) continue;
+    const sameTeam = trace.heroes[ch].team === trace.heroes[th].team;
+    supportLinks.push({ actor: ch, target: th, via: sameTeam ? 'ally_cast_or_item' : 'enemy_control' });
+  }
+  for (const u of trace.item_uses ?? []) {
+    const ut = u[0];
+    if (ut < supportFrom || ut > fight.to || u[4] == null) continue;
+    const itemName = trace.names?.[u[2]];
+    if (typeof itemName === 'string' && NON_COMBAT_ITEM.test(itemName)) continue;
+    const uh = heroOfName(trace, u[1]);
+    const th = heroOfName(trace, u[4]);
+    if (uh < 0 || th < 0 || uh === th || !near(uh, ut)) continue;
+    const sameTeam = trace.heroes[uh].team === trace.heroes[th].team;
+    supportLinks.push({ actor: uh, target: th, via: sameTeam ? 'ally_cast_or_item' : 'enemy_control' });
+  }
+  for (const m of trace.modifiers ?? []) {
+    const mt = m[0];
+    if (m[4] !== 1 || m[6] === 'i' || mt < supportFrom || mt > fight.to) continue;
+    const th = heroOfName(trace, m[1]);
+    const ch = heroOfName(trace, m[3]);
+    if (ch < 0 || th < 0 || ch === th || trace.heroes[ch].team === trace.heroes[th].team || !near(ch, mt)) continue;
+    supportLinks.push({ actor: ch, target: th, via: 'enemy_control' });
+  }
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const link of supportLinks) {
+      if (took.has(link.target) && !took.has(link.actor)) {
+        took.add(link.actor);
+        via.set(link.actor, link.via);
+        grew = true;
+      }
+    }
+    for (const [sec, a, b, kind] of edges) {
+      if (!took.has(a) && !took.has(b)) continue;
+      for (const x of [a, b]) {
+        if (!took.has(x)) {
+          took.add(x);
+          via.set(x, x === a ? kind : 'damage');
+          grew = true;
+        }
+      }
     }
   }
   const at = spots.length ? { x: Math.round(spots.reduce((n, p) => n + p.x, 0) / spots.length), y: Math.round(spots.reduce((n, p) => n + p.y, 0) / spots.length) } : null;
-  return { took_part: took, engaged_at: engagedAt ?? Math.floor(fight.from), at, victims, spots };
+  const participation_via = Object.fromEntries([...via.entries()].map(([hi, v]) => [trace.heroes[hi].key, v]));
+  return { took_part: took, engaged_at: engagedAt ?? Math.floor(fight.from), at, victims, spots, participation_via };
 }
 
 /** Observer wards this close count as "near" a spot (an observer's day vision is 1600: near is a distance, not a claim of sight). */
@@ -366,7 +449,7 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
   for (const [sec, a, target] of trace.damage ?? []) {
     const name = trace.names[target];
     if (!name || !OBJECTIVE.test(name)) continue;
-    const owner = teamOfBuilding(name); const ah = heroOfName(trace, a);
+    const owner = teamOfBuilding(name); const aOwn = ownerHeroOfName(trace, a); const ah = aOwn ? aOwn.hero : -1;
     if (!owner || ah < 0 || trace.heroes[ah].team === owner) continue;
     // Keyed by (second, hero): the damage log has a row per inflictor, and a hero's attack and spell in one second are one hero-second.
     let l = by.get(target); if (!l) by.set(target, (l = new Map())); l.set(`${sec}|${ah}`, [sec, ah]);

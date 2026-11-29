@@ -741,12 +741,14 @@ describe('trace tools on a real game', () => {
       spell_blocked_at_first_damage: null,
     });
 
-    // Sven death #4 (27:48): self-damage (Sabatons) & ally Soul Rip before enemy hero damage do not shift enemy-damage cast window.
+    // Sven death #4 (27:48): self-damage (Sabatons) & ally Soul Rip at 1656–1658 do not shift the enemy-damage window;
+    // Venomancer's Plague Ward first hits Sven at 1659 (while silence [1653.6, 1659.5] overlaps the [1659, 1660] bucket),
+    // so spell_blocked_at_first_damage is honestly null (ambiguous) and unblocked time is [7.5, 8.0] s.
     const sven4 = run('death_context', { hero: 'sven', index: 4 }).deaths[0];
     expect(sven4).toMatchObject({
       continuous_spell_block_to_death_seconds: 0.9,
-      unblocked_seconds_from_first_damage: { min: 6.5, max: 7.5 },
-      spell_blocked_at_first_damage: false,
+      unblocked_seconds_from_first_damage: { min: 7.5, max: 8 },
+      spell_blocked_at_first_damage: null,
     });
 
     // Axe death #9 (30:33): rooted only — never treated as spell-blocked.

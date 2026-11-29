@@ -28,6 +28,34 @@ const STUN_LANDS_WITHIN = 3;
  * The length is the one measured from the state samples around the moment
  * the stun was applied (it can be cut short), else the duration the log gives.
  */
+const MOD_CONTROL_MAP = { t: 'stunned', r: 'rooted', s: 'silenced' };
+const SAMPLED_NON_MOD_CONTROLS = ['taunted', 'feared', 'hexed', 'slept', 'nightmared'];
+
+/**
+ * Control effect applied by THIS cast (stun, root, silence from combat-log modifiers attributed to the
+ * caster, or taunt/fear/hex/sleep/nightmare sampled on the direct target immediately after cast).
+ * Returns `{ kind, seconds }` or null. Prevents BKB-piercing non-stun ultimates (Duel, Call, Overgrowth,
+ * Doom) from being misclassified as ineffective casts into spell immunity.
+ */
+function controlledByCast(trace, h, casterNpc, targetNpc, t, until) {
+  const applied = (trace.modifiers ?? []).find((m) => m[4] === 1 && m[6] !== 'i' && m[1] === targetNpc && m[3] === casterNpc && m[0] >= t - 0.2 && m[0] <= until);
+  if (applied) {
+    const ctrlKey = MOD_CONTROL_MAP[applied[6]] ?? 'stunned';
+    const iv = (trace.controls?.[h]?.[ctrlKey] ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
+    const sec = iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : (applied[5] > 0 ? applied[5] : null);
+    return { kind: ctrlKey, seconds: sec };
+  }
+  const ctrl = trace.controls?.[h];
+  if (ctrl && typeof ctrl === 'object') {
+    const sampleUntil = Math.min(until, t + 0.75);
+    for (const kind of SAMPLED_NON_MOD_CONTROLS) {
+      const iv = (ctrl[kind] ?? []).find(([a]) => a >= t - 0.2 && a <= sampleUntil);
+      if (iv) return { kind, seconds: Math.round((iv[1] - iv[0]) * 10) / 10 };
+    }
+  }
+  return null;
+}
+
 function stunnedByCast(trace, h, casterNpc, targetNpc, t, until) {
   const applied = trace.modifiers.find((m) => m[4] === 1 && m[6] === 't' && m[1] === targetNpc && m[3] === casterNpc && m[0] >= t - 0.2 && m[0] <= until);
   if (!applied) return 0;
@@ -67,8 +95,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     if (targetName) byTarget[targetName] = (byTarget[targetName] ?? 0) + 1;
     const during = target >= 0 ? immune.find((w) => w.hero === target && w.from <= t && (w.to == null || t < w.to)) : null;
     const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
-    const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2)) : null;
-    if (during && !(stunned > 0)) intoImmunity.push(clock(t));
+    const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
+    const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
+    const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
+    if (during && !(stunned > 0) && !controlled) intoImmunity.push(clock(t));
     // Aimed at an enemy hero (the hero itself, not an illusion of it) who did not die in the next 12 seconds.
     if (target >= 0 && trace.heroes[target].team !== trace.heroes[h].team && targetName === trace.heroes[target].key && !real.some((d) => d[1] === c[3] && d[0] >= t && d[0] - t <= 12)) targetLived.push(clock(t));
     // Not aimed at a hero, used where an enemy hero was, and it came to little: its damage reached one enemy hero
@@ -86,8 +116,11 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       ref: `cast:${trace.heroes[h].key}:${short}:${ci + 1}`, t, clock: clock(t), row: c[4], target: targetName,
       target_hp: ts ? { hp: ts.hp, max_hp: ts.max_hp } : null,
       target_spell_immune: target >= 0 ? Boolean(during) : null,
+      ...(during && during.to != null ? { target_immunity_remaining_s: Math.round(Math.max(0, during.to - t) * 10) / 10 } : {}),
       // What the replay shows this cast did (a stun the log attributes to the caster), whatever the ability is supposed to do.
       target_stunned_seconds: stunned,
+      ...(controlled ? { target_controlled: controlled } : {}),
+      ...(damaging && target >= 0 ? { target_damaged_by_cast: hit.has(trace.heroes[target].key) } : {}),
       ...(soonAfter ? { target_became_immune_dt: Math.round((soonAfter.from - t) * 10) / 10 } : {}),
       me: me ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
       allies_within_1300: allies.map((a) => a.hero), enemies_within_1300: enemies.map((e) => e.hero),
@@ -98,7 +131,9 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   let alive = 0; let idle = 0;
   if (learned != null) {
     // Up to the end of the game, not of the samples: post-game seconds are not time the ability sat unused.
+    // Skip seconds where the ability is unlearned/dropped (level <= 0, e.g. Rubick stolen or Morphling morphed spells).
     for (let t = Math.max(0, Math.ceil(learned)); t <= gameEnd(trace); t += 1) {
+      if (abilityLevel(entry, t) <= 0) continue;
       const s = stateAt(trace, h, t);
       if (!s?.alive) continue;
       alive += 1;

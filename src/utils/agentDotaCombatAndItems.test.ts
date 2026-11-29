@@ -1,0 +1,408 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import {
+  classifyDeath,
+  fightParticipation,
+  immunityIntervals,
+  linkHeroNames,
+  ownerHeroOfName,
+  runTraceTool,
+  sieges,
+} from '../../packages/review-engine/src/trace/index.js';
+import { buildCheck, contactBeforeDeaths } from '../../lib/agent/situationTools.js';
+import { laneProcess } from '../../lib/agent/laneProcess.js';
+import { ultimateOf, ultimatesOf } from '../../lib/agent/ultimates.js';
+
+const fixture = linkHeroNames(
+  JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()),
+);
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+
+function makeSynth({
+  n = 300,
+  heroes,
+  extraNames = [],
+  pos = {},
+  dead = {},
+  abilities = [],
+  items = [],
+  controls = [],
+  casts = [],
+  item_uses = [],
+  modifiers = [],
+  damage = [],
+  deaths = [],
+  buybacks = [],
+  buildings = [],
+}: any) {
+  const H = heroes.map(([key, team]: [string, number], i: number) => ({
+    key,
+    npc: `npc_dota_hero_${key}`,
+    team,
+    player_index: team === 2 ? i : 5 + i,
+  }));
+  const names = [...H.map((h: any) => h.npc), ...extraNames];
+  const states = H.map((h: any) => {
+    const p = pos[h.key] ?? (h.team === 2 ? [0, 0] : [200, 0]);
+    const deadRanges: [number, number][] = dead[h.key] ?? [];
+    const alive = Array.from({ length: n }, (_, s) => (deadRanges.some(([a, b]) => s >= a && s < b) ? 0 : 1));
+    const x = p === null ? Array(n).fill(null) : Array(n).fill(p[0]);
+    const y = p === null ? Array(n).fill(null) : Array(n).fill(p[1]);
+    return {
+      x,
+      y,
+      hp: alive.map((a) => (a ? 1000 : 0)),
+      max_hp: Array(n).fill(1000),
+      mana: Array(n).fill(500),
+      mana_peak: Array(n).fill(500),
+      level: Array(n).fill(14),
+      alive,
+    };
+  });
+  return {
+    schema: 'dota2.ai/match-trace@1',
+    match_id: 99001,
+    t0: 0,
+    n,
+    heroes: H,
+    names,
+    states,
+    abilities: H.map((_: any, i: number) => abilities[i] ?? {}),
+    items: H.map((_: any, i: number) => items[i] ?? {}),
+    controls: controls === null ? undefined : H.map((_: any, i: number) => controls[i] ?? {}),
+    casts,
+    item_uses,
+    purchases: [],
+    buildings,
+    modifiers,
+    damage,
+    deaths,
+    buybacks,
+    net_worth: [],
+    gaps: [],
+  };
+}
+
+describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass summon/support attribution', () => {
+  it('deterministically attributes heroes, illusions, and hero-exclusive summons while never guessing dominated creeps', () => {
+    const tr = makeSynth({
+      heroes: [['lone_druid', 2], ['phantom_lancer', 2], ['chen', 3]],
+      extraNames: [
+        'illusion:npc_dota_hero_phantom_lancer',
+        'npc_dota_lone_druid_bear1',
+        'npc_dota_neutral_centaur_khan',
+        'npc_dota_creep_goodguys_melee',
+      ],
+    });
+    expect(ownerHeroOfName(tr, 0)).toEqual({ hero: 0, kind: 'hero' });
+    expect(ownerHeroOfName(tr, 3)).toEqual({ hero: 1, kind: 'illusion' });
+    expect(ownerHeroOfName(tr, 4)).toEqual({ hero: 0, kind: 'summon' });
+    expect(ownerHeroOfName(tr, 5)).toBeNull();
+    expect(ownerHeroOfName(tr, 6)).toBeNull();
+  });
+
+  it('includes backline saving supports, zero-damage controllers, and hidden-hero summon fighters (Brewmaster/LD) in fightParticipation', () => {
+    const tr = makeSynth({
+      heroes: [
+        ['axe', 2],           // 0: frontline victim
+        ['dazzle', 2],        // 1: backline support saving Axe via Shallow Grave / Glimmer (0 dmg)
+        ['brewmaster', 2],    // 2: in Primal Split (hero hidden/unsampled), brewling deals damage
+        ['sven', 2],          // 3: idle bystander (0 dmg, 0 casts, 0 items)
+        ['lina', 3],          // 4: enemy core
+        ['bane', 3],          // 5: enemy zero-damage controller applying Nightmare modifier
+        ['pudge', 3],         // 6: enemy victim
+      ],
+      extraNames: [
+        'dazzle_shallow_grave',    // 7
+        'npc_dota_brewmaster_earth_1', // 8
+        'modifier_bane_nightmare', // 9
+      ],
+      pos: {
+        axe: [0, 0],
+        dazzle: [-700, 0],
+        brewmaster: null, // hidden during Primal Split
+        sven: [300, 0],
+        lina: [200, 0],
+        bane: [500, 0],
+        pudge: [150, 50],
+      },
+      damage: [
+        [95, 0, 4, -1, 300], // axe <-> lina
+        [96, 4, 0, -1, 400],
+        [97, 8, 4, -1, 250], // brewmaster earth brewling hits lina
+        [98, 4, 6, -1, 0],
+      ],
+      casts: [
+        [96.5, 1, 7, 0, 10], // dazzle casts shallow grave on axe
+      ],
+      modifiers: [
+        [97.2, 0, 9, 5, 1, 4.0, 't', 11], // bane applies nightmare to axe (0 dmg)
+      ],
+      deaths: [
+        [100, 0, 4, 20],
+        [102, 6, 0, 21],
+        [104, 4, 8, 22],
+      ],
+      dead: { axe: [[100, 140]], pudge: [[102, 140]], lina: [[104, 140]] },
+    });
+
+    const fight = { from: 100, to: 104, deaths: tr.deaths };
+    const part: any = fightParticipation(tr, fight);
+    const tookKeys = [...part.took_part].map((i: number) => tr.heroes[i].key).sort();
+    expect(tookKeys).toEqual(['axe', 'bane', 'brewmaster', 'dazzle', 'lina', 'pudge']);
+    expect(tookKeys).not.toContain('sven');
+    expect(part.participation_via.dazzle).toBe('ally_cast_or_item');
+    expect(part.participation_via.bane).toBe('enemy_control');
+    expect(part.participation_via.brewmaster).toBe('summon_or_illusion');
+  });
+
+  it('credits Spirit Bear / Serpent Ward building pushes in sieges and Boar harass in laneProcess', () => {
+    const tr = makeSynth({
+      n: 700,
+      heroes: [['lone_druid', 2], ['axe', 3]],
+      extraNames: ['npc_dota_lone_druid_bear1', 'npc_dota_badguys_tower1_bot'],
+      pos: { lone_druid: [5200, -5200], axe: [5400, -5000] },
+      damage: [
+        // 0–6m harass: Spirit Bear hits Axe in bot lane
+        [120, 2, 1, -1, 150],
+        [125, 0, 1, -1, 100],
+        // Tower siege by Spirit Bear (4 seconds >= SIEGE_MIN_HITS)
+        [400, 2, 3, -1, 120],
+        [401, 2, 3, -1, 120],
+        [402, 2, 3, -1, 120],
+        [403, 2, 3, -1, 120],
+      ],
+    });
+    const pushes = sieges(tr);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0].hitters).toEqual([0]);
+
+    const lp: any = laneProcess(tr, 0);
+    expect(lp.early_harass_damage_0_6.dealt_attacks).toBe(250);
+  });
+});
+
+describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and Rubick/Morphling + control metrics', () => {
+  it('merges 4 Hz debuff_immune intervals (Rage, Blade Fury, Minotaur Horn, generic sampled) without duplicating BKB and stays safe on blank controls', () => {
+    const tr = makeSynth({
+      heroes: [['life_stealer', 2], ['juggernaut', 2], ['axe', 3]],
+      extraNames: [
+        'modifier_black_king_bar_immune', // 3
+        'life_stealer_rage',              // 4
+        'juggernaut_blade_fury',          // 5
+        'item_minotaur_horn',             // 6
+      ],
+      modifiers: [
+        [50, 0, 3, 0, 1, 0, 'i', 1],
+        [56, 0, 3, 0, 0, 0, 'i', 2],
+      ],
+      casts: [
+        [100.0, 0, 4, -1, 3], // Lifestealer Rage
+        [120.0, 1, 5, -1, 4], // Juggernaut Blade Fury
+      ],
+      item_uses: [
+        [140.0, 2, 6, 5, null], // Axe Minotaur Horn
+      ],
+      controls: [
+        { debuff_immune: [[50.1, 56.1], [100.1, 106.1], [180.0, 183.0]] }, // BKB overlap skipped; Rage attributed; 180 unattributed
+        { debuff_immune: [[120.2, 125.2]] },
+        { debuff_immune: [[140.1, 142.1]] },
+      ],
+    });
+    const wins = immunityIntervals(tr).map((w: any) => [tr.heroes[w.hero].key, w.modifier, w.from, w.to]);
+    expect(wins).toEqual([
+      ['life_stealer', 'modifier_black_king_bar_immune', 50, 56],
+      ['life_stealer', 'life_stealer_rage', 100.1, 106.1],
+      ['juggernaut', 'juggernaut_blade_fury', 120.2, 125.2],
+      ['axe', 'modifier_minotaur_horn_immune', 140, 142.1],
+      ['life_stealer', 'debuff_immune_sampled', 180, 183],
+    ]);
+
+    // Blank controls (legacy trace): modifier-only windows work identically without crashing.
+    const legacy = { ...tr, controls: undefined };
+    expect(immunityIntervals(legacy)).toHaveLength(1);
+    expect(immunityIntervals(legacy)[0].modifier).toBe('modifier_black_king_bar_immune');
+  });
+
+  it('ability_audit: stops Rubick idle inflation when level drops to 0, records immunity remaining & damage hit, and recognizes BKB-piercing non-stun controls (Duel/Doom)', () => {
+    const tr = makeSynth({
+      n: 600,
+      heroes: [['rubick', 2], ['legion_commander', 2], ['life_stealer', 3]],
+      extraNames: [
+        'tidehunter_ravage',       // 3
+        'legion_commander_duel',   // 4
+        'life_stealer_rage',       // 5
+      ],
+      abilities: [
+        { tidehunter_ravage: { levels: [[100, 1], [130, 0]], cd: [], mana: 150, costs: [[100, 150]] } },
+        { legion_commander_duel: { levels: [[50, 1]], cd: [[202, 252, 50]], mana: 75, costs: [[50, 75]] } },
+        { life_stealer_rage: { levels: [[10, 1]], cd: [], mana: 0, costs: [[10, 0]] } },
+      ],
+      casts: [
+        [200.0, 2, 5, -1, 1], // Lifestealer Rage at 200 -> debuff immune 200..206
+        [202.0, 1, 4, 2, 2],  // Legion Commander Duels Lifestealer during Rage at 202 (4s remaining)
+      ],
+      controls: [
+        {},
+        {},
+        { debuff_immune: [[200.0, 206.0]], taunted: [[202.1, 206.6]] },
+      ],
+      damage: [[203, 1, 2, 4, 150]],
+    });
+
+    // Rubick held Ravage for [100, 130) = 30 s, NOT 500 s!
+    const rubickAudit: any = runTraceTool(tr, 'ability_audit', { hero: 'rubick', ability: 'tidehunter_ravage' });
+    expect(rubickAudit.seconds_alive_since_learned).toBe(30);
+    expect(rubickAudit.seconds_alive_and_ready).toBe(30);
+
+    // Legion Commander Duel into Rage: target_spell_immune=true, remaining=4.0s, target_controlled=taunted, NOT counted in intoImmunity!
+    const lcAudit: any = runTraceTool(tr, 'ability_audit', { hero: 'legion_commander', ability: 'duel' });
+    expect(lcAudit.casts[0]).toMatchObject({
+      target: 'life_stealer',
+      target_spell_immune: true,
+      target_immunity_remaining_s: 4,
+      target_controlled: { kind: 'taunted', seconds: 4.5 },
+      target_damaged_by_cast: true,
+    });
+    expect(lcAudit.casts_where.target_spell_immune_and_not_stunned).toEqual([]);
+  });
+
+  it('deaths.js: counts hex/fear/sleep in disable_seconds, separates spell_blocked vs root seconds, keeps Rubick stolen spells in leftUnused & enemyUltimatesAbsorbed, and keeps Ceaseless Dirge as real death', () => {
+    const tr = makeSynth({
+      n: 300,
+      heroes: [['rubick', 2], ['tidehunter', 2], ['lion', 3], ['undying', 3]],
+      extraNames: ['tidehunter_ravage', 'ability_capture', 'undying_ceaseless_dirge'],
+      abilities: [
+        {
+          tidehunter_ravage: { levels: [[50, 1]], cd: [], mana: 150, costs: [[50, 150]] },
+          ability_capture: { levels: [[0, 1]], cd: [], mana: 0, costs: [[0, 0]] },
+        },
+        { tidehunter_ravage: { levels: [[50, 1]], cd: [], mana: 150, costs: [[50, 150]] } },
+        {},
+        { undying_ceaseless_dirge: { levels: [[0, 1]], cd: [[200.1, 680, 480]] } },
+      ],
+      controls: [
+        { hexed: [[94.0, 96.5]], feared: [[96.5, 98.0]], rooted: [[90.0, 93.0]] },
+        {},
+        {},
+        {},
+      ],
+      damage: [[94, 2, 0, -1, 900]],
+      deaths: [[100, 0, 2, 1], [200, 3, 0, 2]],
+      dead: { undying: [[200, 203]] }, // Instant 3s respawn right next to death spot
+      buybacks: [],
+    });
+
+    const dc: any = runTraceTool(tr, 'death_context', { hero: 'rubick' }, { ultimateOf, ultimatesOf });
+    const d = dc.deaths[0];
+    // Hex (2.5) + Fear (1.5) = 4.0 spell-blocked; Root = 3.0; Total disable = 7.0.
+    expect(d.spell_blocked_seconds_in_window).toBe(4);
+    expect(d.root_seconds_in_window).toBe(3);
+    expect(d.disable_seconds_in_window).toBe(7);
+    expect(d.seconds_before_first_disable).toBe(2); // rooted started at 90 (from=88 -> 2.0s)
+    // Stolen Ravage survives leftUnused, while ability_capture stays excluded.
+    expect(dc.most_left_unused[0].ready_not_cast).toEqual(['tidehunter_ravage']);
+
+    // Undying Ceaseless Dirge stays a real death even if respawn happens within 3s in-place.
+    expect(classifyDeath(tr, tr.deaths[1])).toEqual({ real: true });
+
+    // Enemy Rubick casting stolen ally Ravage is detected in enemy_ultimates_absorbed.
+    const rubickEnemy = makeSynth({
+      n: 200,
+      heroes: [['sven', 2], ['tidehunter', 2], ['rubick', 3]],
+      extraNames: ['tidehunter_ravage'],
+      abilities: [{}, { tidehunter_ravage: { levels: [[50, 1]], cd: [] } }, { tidehunter_ravage: { levels: [[80, 1]], cd: [] } }],
+      casts: [[95, 2, 3, 0, 1]],
+      damage: [[95, 2, 0, 3, 400]],
+      deaths: [[100, 0, 2, 2]],
+    });
+    const svenDc: any = runTraceTool(rubickEnemy, 'death_context', { hero: 'sven' }, { ultimateOf, ultimatesOf });
+    expect(svenDc.deaths[0].enemy_ultimates_absorbed).toEqual([{ hero: 'rubick', ability: 'tidehunter_ravage' }]);
+
+    // Blank controls keeps all three control duration metrics null (unknown is not 0).
+    const noCtrl = { ...tr, controls: undefined };
+    const dNoCtrl: any = runTraceTool(noCtrl, 'death_context', { hero: 'rubick' }).deaths[0];
+    expect(dNoCtrl.disable_seconds_in_window).toBeNull();
+    expect(dNoCtrl.spell_blocked_seconds_in_window).toBeNull();
+    expect(dNoCtrl.root_seconds_in_window).toBeNull();
+  });
+});
+
+describe('PR-C: build_check illusion damage, physical/pure ability routing, >5000g anti-carry items, and ally aura inventory', () => {
+  it('retains >5000g anti-carry answers (Hex, Ethereal Blade, Abyssal, Wind Waker, Aeon Disk, Silver Edge, Skadi) and excludes Harpoon pull from moves_a_unit on 9100904020', () => {
+    const r: any = buildCheck(fixture, { hero: 'beastmaster' }, { lang: 'en', match });
+    const pa = r.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    const stopKeys = pa.items_acting_on_their_damage.stop_it.map((i: any) => i.item);
+    const otherKeys = pa.items_acting_on_their_damage.other_answers.map((i: any) => i.item);
+    expect(stopKeys).toEqual(expect.arrayContaining(['ghost', 'heavens_halberd', 'cyclone', 'ethereal_blade', 'sheepstick', 'abyssal_blade', 'wind_waker']));
+    expect(otherKeys).toEqual(expect.arrayContaining(['aeon_disk', 'silver_edge', 'skadi', 'assault']));
+    // Harpoon pulls enemies closer and must never be labeled moves_a_unit.
+    const allPa = [...pa.items_acting_on_their_damage.stop_it, ...pa.items_acting_on_their_damage.other_answers];
+    const harpoon = allPa.find((i: any) => i.item === 'harpoon');
+    expect(harpoon?.how ?? []).not.toContain('moves_a_unit');
+
+    // Ally aura/utility items surfaced on real fixture; null when trace.items is absent.
+    expect(Array.isArray(r.my_team_aura_and_utility_items)).toBe(true);
+    const noItems: any = buildCheck({ ...fixture, items: undefined }, { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(noItems.my_team_aura_and_utility_items).toBeNull();
+  });
+
+  it('attributes Phantom Lancer illusion damage into attack shares + share_from_their_illusions + contactBeforeDeaths', () => {
+    const tr = makeSynth({
+      n: 200,
+      heroes: [['axe', 2], ['phantom_lancer', 3]],
+      extraNames: ['illusion:npc_dota_hero_phantom_lancer'],
+      damage: [
+        [95, 1, 0, -1, 200], // real PL
+        [96, 2, 0, -1, 800], // PL illusions (80% of total damage!)
+      ],
+      deaths: [[100, 0, 1, 1]],
+    });
+    const r: any = buildCheck(tr, { hero: 'axe' }, { lang: 'en' });
+    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(1);
+    expect(r.damage_in_my_deaths.by_enemy[0]).toMatchObject({
+      enemy: 'phantom_lancer',
+      share_from_their_attacks: 1,
+      share_from_their_illusions: 0.8,
+    });
+    const runs = contactBeforeDeaths(tr, 0, 'phantom_lancer')!;
+    expect(runs[0].their_attack_damage).toBe(1000);
+  });
+
+  it('routes physical abilities (Bristleback Quill Spray) and pure abilities (Timbersaw) away from magic-resistance items', () => {
+    const bbTrace = makeSynth({
+      n: 200,
+      heroes: [['axe', 2], ['bristleback', 3]],
+      extraNames: ['bristleback_quill_spray'],
+      damage: [[95, 1, 0, 2, 900], [96, 1, 0, -1, 100]],
+      deaths: [[100, 0, 1, 1]],
+    });
+    const bb: any = buildCheck(bbTrace, { hero: 'axe' }, { lang: 'en' });
+    const bbAns = bb.answers_to_top_killers[0].items_acting_on_their_damage;
+    expect(bbAns.against_their).toBe('abilities');
+    expect(bbAns.ability_damage_type).toBe('physical');
+    const bbAll = [...bbAns.stop_it, ...bbAns.other_answers].map((x: any) => x.item);
+    expect(bbAll).toContain('ghost');
+    expect(bbAll).toContain('crimson_guard');
+    expect(bbAll).toContain('silver_edge');
+    expect(bbAll).not.toContain('pipe');
+
+    const timberTrace = makeSynth({
+      n: 200,
+      heroes: [['axe', 2], ['shredder', 3]],
+      extraNames: ['shredder_chakram'],
+      damage: [[95, 1, 0, 2, 950], [96, 1, 0, -1, 50]],
+      deaths: [[100, 0, 1, 1]],
+    });
+    const timber: any = buildCheck(timberTrace, { hero: 'axe' }, { lang: 'en' });
+    const timberAns = timber.answers_to_top_killers[0].items_acting_on_their_damage;
+    expect(timberAns.against_their).toBe('abilities');
+    expect(timberAns.ability_damage_type).toBe('pure');
+    const timberAll = [...timberAns.stop_it, ...timberAns.other_answers].map((x: any) => x.item);
+    expect(timberAll).toContain('black_king_bar');
+    expect(timberAll).toContain('aeon_disk');
+    expect(timberAll).not.toContain('pipe');
+    expect(timberAll).not.toContain('glimmer_cape');
+  });
+});
