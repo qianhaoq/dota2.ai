@@ -58,21 +58,24 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
 
       expect(r.my_team.deaths).toBe(f.my_team.deaths);
       expect(r.my_team.took_part_count).toBe(f.my_team.took_part_count);
+      expect(r.my_team.took_part).toEqual(f.my_team.took_part);
       expect(r.my_team.ultimates_ready_count).toBe(f.my_team.ultimates_ready.length);
       expect(r.my_team.black_king_bars_ready).toEqual(f.my_team.black_king_bars_ready);
       expect(r.my_team.initiation_gap).toEqual(f.my_team.initiation_gap);
       expect(r.my_team.stun_overlap_seconds).toBe(f.my_team.stun_overlap_seconds);
       expect(r.my_team.observers_within_1600_of_the_fight).toBe(f.my_team.observers_within_1600_of_the_fight);
       expect(r.my_team.not_in_it.map((x: any) => x.hero)).toEqual(f.my_team.not_in_it.map((x: any) => x.hero));
-      expect(r.my_team).not.toHaveProperty('took_part');
       expect(r.my_team).not.toHaveProperty('ultimates_ready');
       expect(r.my_team).not.toHaveProperty('levels_of_those_in_it');
 
       expect(r.enemy.deaths).toBe(f.enemy.deaths);
       expect(r.enemy.took_part_count).toBe(f.enemy.took_part_count);
+      expect(r.enemy.took_part).toEqual(f.enemy.took_part);
       expect(r.enemy.ultimates_ready_count).toBe(f.enemy.ultimates_ready.length);
       expect(r.enemy.black_king_bars_ready).toEqual(f.enemy.black_king_bars_ready);
+      expect(r.enemy.observers_within_1600_of_the_fight).toBe(f.enemy.observers_within_1600_of_the_fight);
       expect(r.enemy.not_in_it).toEqual(f.enemy.not_in_it.map((x: any) => x.hero));
+      expect(r.enemy).not.toHaveProperty('ultimates_ready');
       expect(r.enemy).not.toHaveProperty('initiation_gap');
       expect(r.enemy).not.toHaveProperty('stun_overlap_seconds');
     }
