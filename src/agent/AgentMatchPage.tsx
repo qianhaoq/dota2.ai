@@ -371,9 +371,10 @@ export const AgentMatchPage: React.FC = () => {
               onPlan={sendPlanQuestion}
               onReplan={(k) => pickPlan(k)}
               onJumpMap={hasTrace ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
+              onJumpTime={hasTrace ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
               trackMap={hasTrace ? <HeroTrackMap ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
               board={scoreboard}
-              share={<ShareBar matchId={matchId} hero={hero.hero} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} />}
+              share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} />}
               quick={!slow}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,

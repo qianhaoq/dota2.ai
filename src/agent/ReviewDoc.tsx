@@ -10,6 +10,7 @@ import { ChapterTopicIcon, CoachChatIcon, MapRouteIcon, VerifiedShieldIcon } fro
 import { CheckupCard } from './CheckupCard';
 import { trackEvent } from '../services/analytics';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
+import { splitClockSegments } from './reviewShareCard';
 
 /**
  * The review as a clear, non-templated coaching document:
@@ -118,6 +119,7 @@ const T = {
   mapLaning: { en: '0–10m map', zh: '看 0–10 分轨迹', ru: 'Карта 0–10 м' },
   mapMidgame: { en: '10–20m map', zh: '看中期轨迹', ru: 'Карта мидгейма' },
   mapMacro: { en: 'Activity heatmap', zh: '看全图热区', ru: 'Тепловая карта' },
+  jumpClockTitle: { en: 'Jump to {clock} on tactical map', zh: '在战术地图上查看 {clock} 附近轨迹', ru: 'Показать {clock} на тактической карте' },
   proRefSummary: { en: 'Pro & bracket builds on this hero', zh: '看职业与同分段同英雄怎么出装', ru: 'Сборки про-игроков и вашего рейтинга' },
   proRefLoading: { en: 'Loading pro & bracket item builds…', zh: '正在加载职业与分段出装参照…', ru: 'Загрузка ориентиров сборок…' },
   proRefEmpty: { en: 'No pro or bracket item build reference is available for this hero.', zh: '该英雄暂无职业或分段出装参照。', ru: 'Нет данных по сборкам для этого героя.' },
@@ -256,13 +258,14 @@ export const ReviewDoc: React.FC<{
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
   onJumpMap?: (preset: TrackPresetId, mode?: TrackMode) => void;
+  onJumpTime?: (sec: number) => void;
   trackMap?: React.ReactNode;
   board?: React.ReactNode;
   share?: React.ReactNode;
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, onAsk, onPlan, onReplan, onJumpMap, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const t = (b: Record<Lang, string>) => b[lang];
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
   const [planHeld, setPlanHeld] = useState(false);
@@ -376,6 +379,28 @@ export const ReviewDoc: React.FC<{
     return null;
   };
 
+  const renderText = (text: string): React.ReactNode => {
+    if (!onJumpTime || !text) return text;
+    const parts = splitClockSegments(text);
+    if (parts.length <= 1 && parts[0]?.kind !== 'clock') return text;
+    return parts.map((seg, idx) => (
+      seg.kind === 'clock' ? (
+        <button
+          key={idx}
+          type="button"
+          className="ag-clock-jump"
+          title={t(T.jumpClockTitle).replace('{clock}', seg.text)}
+          aria-label={t(T.jumpClockTitle).replace('{clock}', seg.text)}
+          onClick={() => onJumpTime(seg.sec)}
+        >
+          {seg.text}
+        </button>
+      ) : (
+        <React.Fragment key={idx}>{seg.text}</React.Fragment>
+      )
+    ));
+  };
+
   return (
     <article className="ag-doc">
       <section id="review-lead" className="ag-lead">
@@ -393,7 +418,7 @@ export const ReviewDoc: React.FC<{
             </span>
           )}
         </div>
-        <h1>{review.verdict}</h1>
+        <h1>{renderText(review.verdict)}</h1>
         {patch}
       </section>
 
@@ -406,7 +431,7 @@ export const ReviewDoc: React.FC<{
                 {highlights.map((h, i) => (
                   <article key={i} className="ag-highlight">
                     <h3>{h.title}</h3>
-                    <p className="ag-highlight-detail">{h.detail}</p>
+                    <p className="ag-highlight-detail">{renderText(h.detail)}</p>
                     {Array.isArray(h.evidence) && h.evidence.length > 0 && evidenceList(h.evidence)}
                   </article>
                 ))}
@@ -420,7 +445,7 @@ export const ReviewDoc: React.FC<{
               {first && (
                 <article className="ag-finding is-lead">
                   <h3><span className="ag-num" aria-hidden="true">1</span>{first.title}</h3>
-                  <p className="ag-claim">{first.claim}</p>
+                  <p className="ag-claim">{renderText(first.claim)}</p>
                   {Array.isArray(first.evidence) && first.evidence.length > 0 && evidenceList(first.evidence)}
                   {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{first.fix}</p>}
                   {feedbackOf(first, 0)}
@@ -429,7 +454,7 @@ export const ReviewDoc: React.FC<{
               {rest.map((f, i) => (
                 <details key={i} className="ag-finding">
                   <summary><h3><span className="ag-num" aria-hidden="true">{i + 2}</span>{f.title}</h3></summary>
-                  <p className="ag-claim">{f.claim}</p>
+                  <p className="ag-claim">{renderText(f.claim)}</p>
                   {Array.isArray(f.evidence) && f.evidence.length > 0 && evidenceList(f.evidence)}
                   {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{f.fix}</p>}
                   {feedbackOf(f, i + 1)}
@@ -536,7 +561,7 @@ export const ReviewDoc: React.FC<{
                       </div>
                     </div>
                     <h3>{c.title}</h3>
-                    <p className="ag-chapter-analysis">{c.analysis}</p>
+                    <p className="ag-chapter-analysis">{renderText(c.analysis)}</p>
                     {Array.isArray(c.evidence) && c.evidence.length > 0 && (
                       <details className="ag-chapter-records">
                         <summary>{t(T.records)} · {c.evidence.length}</summary>
