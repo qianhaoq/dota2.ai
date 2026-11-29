@@ -83,8 +83,8 @@ export const AgentMatchPage: React.FC = () => {
   const pinnedFocus = useActiveFocus();
   const focusHistory = useFocusChecks(pinnedFocus?.id ?? null);
   const savedFocusCheck = useMemo(
-    () => focusHistory.find((c) => String(c.matchId) === matchId && c.hero === heroKey) ?? null,
-    [focusHistory, matchId, heroKey],
+    () => focusHistory.find((c) => String(c.matchId) === matchId && c.hero === heroKey && c.lang === lang) ?? null,
+    [focusHistory, matchId, heroKey, lang],
   );
   const [focusBusy, setFocusBusy] = useState(false);
   const [focusErr, setFocusErr] = useState<string | null>(null);
@@ -110,6 +110,7 @@ export const AgentMatchPage: React.FC = () => {
           focusId: pinnedFocus.id,
           matchId: Number(matchId) || res.match_id || 0,
           hero: res.hero,
+          lang: res.lang ?? lang,
           verdict: res.verdict,
           commentary: res.commentary,
           refs: Array.isArray(res.refs) ? res.refs : [],

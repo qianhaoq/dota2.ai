@@ -282,7 +282,7 @@ describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () =>
       expect(ctx?.hero).toBe('axe');
     }
 
-    // Blanked trace must never crash (Unknown is not false)
+    // Blanked trace must never crash and must keep unknown fields null with explicit gaps (Unknown is not false)
     const blanked = {
       ...trace,
       buildings: undefined,
@@ -293,10 +293,28 @@ describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () =>
       items: undefined,
       gold: undefined,
       creep_kills: undefined,
+      roshan_kills: undefined,
     };
     for (const domain of FOCUS_DOMAINS) {
-      const ctx = extractFocusContext(blanked, 'axe', domain, { lang: 'en' });
+      const ctx: any = extractFocusContext(blanked, 'axe', domain, { lang: 'en' });
       expect(ctx).not.toBeNull();
+      if (domain === 'laning_trading' || domain === 'early_rotation') {
+        expect(ctx.tools.lane_report.my_deaths_before_10_00_total).toBeNull();
+        expect(ctx.tools.lane_report.my_deaths_before_10_00).toBeNull();
+        expect(ctx.tools.lane_report.gaps.some((g: any) => g.topic === 'deaths')).toBe(true);
+      }
+      if (domain === 'item_timing_and_answer') {
+        expect(ctx.tools.build_check).toBeNull();
+        expect(ctx.tools.item_timeline).toBeNull();
+      }
+      if (domain === 'warding_and_smokes') {
+        expect(ctx.tools.ward_report.read).toBe(false);
+        expect(ctx.tools.macro_report.smokes).toBeNull();
+      }
+      if (domain === 'post_fight_objectives') {
+        expect(ctx.tools.decision_points).toBeNull();
+        expect(ctx.tools.roshan_report).toBeNull();
+      }
     }
   });
 
@@ -444,6 +462,18 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     expect(await screen.findByText('Pushed mid tier 1 immediately after the 15:05 fight.')).toBeTruthy();
     cleanup();
 
+    // Switching UI to Chinese must NOT display English commentary; offers an explicit Chinese check instead.
+    ui.lang = 'zh';
+    render(
+      <MemoryRouter initialEntries={['/r/9202?hero=axe&lang=zh']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('button', { name: '用本局检验练习课题' })).toBeTruthy();
+    expect(screen.queryByText('Pushed mid tier 1 immediately after the 15:05 fight.')).toBeNull();
+    ui.lang = 'en';
+    cleanup();
+
     // PlayerPage shows Focus Card & check tally for owning account, and hides for another account
     vi.stubGlobal('fetch', vi.fn(async (input: any) => {
       const url = String(input);
@@ -481,6 +511,7 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
       focusId: '9201:axe:post_fight_objectives',
       matchId: 9202,
       hero: 'axe',
+      lang: 'en',
       verdict: 'practiced',
       commentary: 'Done.',
       refs: [],

@@ -43,6 +43,7 @@ export interface FocusCheckEntry {
   focusId: string;
   matchId: number;
   hero: string;
+  lang: 'en' | 'zh' | 'ru';
   verdict: FocusVerdict;
   commentary: string;
   refs: string[];
@@ -134,7 +135,7 @@ export function focusChecks(focusId: string): FocusCheckEntry[] {
 export function saveFocusCheck(entry: FocusCheckEntry): void {
   const all = read<FocusCheckEntry[]>(FOCUS_CHECKS_STORAGE_KEY, []);
   const kept = (Array.isArray(all) ? all : []).filter(
-    (c) => !(c?.focusId === entry.focusId && c?.matchId === entry.matchId && c?.hero === entry.hero),
+    (c) => !(c?.focusId === entry.focusId && c?.matchId === entry.matchId && c?.hero === entry.hero && c?.lang === entry.lang),
   );
   kept.push(entry);
   write(FOCUS_CHECKS_STORAGE_KEY, kept.slice(-60), FOCUS_CHECKS_CHANGED_EVENT);

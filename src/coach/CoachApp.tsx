@@ -556,13 +556,22 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                 </p>
                 <p className="cx-goal-label"><b>{focusCard.title}</b></p>
                 <p className="pl-focus-line">{focusCard.cue} → {focusCard.action}</p>
-                {focusHistory.length > 0 ? (
-                  <p className="cx-goal-tally">
-                    {L(UI.focusCardTally)
-                      .replace('{n}', String(focusHistory.length))
-                      .replace('{ok}', String(focusHistory.filter((c) => c.verdict === 'practiced').length))}
-                  </p>
-                ) : (
+                {focusHistory.length > 0 ? (() => {
+                  const latestPerMatch = new Map<string, typeof focusHistory[number]>();
+                  for (const entry of focusHistory) {
+                    const k = `${entry.matchId}:${entry.hero}`;
+                    const prev = latestPerMatch.get(k);
+                    if (!prev || entry.checkedAt >= prev.checkedAt) latestPerMatch.set(k, entry);
+                  }
+                  const unique = [...latestPerMatch.values()];
+                  return (
+                    <p className="cx-goal-tally">
+                      {L(UI.focusCardTally)
+                        .replace('{n}', String(unique.length))
+                        .replace('{ok}', String(unique.filter((c) => c.verdict === 'practiced').length))}
+                    </p>
+                  );
+                })() : (
                   <p className="cx-goal-tally">{L(UI.focusCardPending)}</p>
                 )}
               </div>
