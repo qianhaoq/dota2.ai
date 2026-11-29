@@ -5,7 +5,7 @@
 A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness) plugin that brings the full
 [dota2.ai](https://dota2.ai) experience into DSH:
 
-- **Standalone `dota2.ai` page in the DSH sidebar**: home, recent games, patch advisor, and the full replay review page (10-player scoreboard, clickable replay evidence cards, 10-hero minimap moment replay, coach chat rail, and next-game habit tracking).
+- **Standalone `dota2.ai` page in the DSH sidebar**: home, recent games (with a cross-match habits snapshot and local Practice Log on your player page), patch advisor, and the full replay review page (10-player scoreboard, percentile checkup benchmarks, clickable replay evidence cards, inline timestamp jump to the 10-hero minimap replay, copyable battle summary, coach chat rail, and pinned practice focus check-ins).
 - **Powered by your DSH host models (`ctx.llm`)**: deep replay investigations (`runDeepReview` + `verifyReview`), follow-up chat (`runChat` + `verifyText`) and the patch advisor all run locally using the models you configured in DSH — defaulting to your selected DSH model, with an in-page switcher to compare any model in your DSH profile on the same match.
 - **Session tools, skill & clickable chat cards**: five `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match page in one click.
 
@@ -52,7 +52,7 @@ DeepSeek key, so it has no queue and no daily limit. A deep review is a few hund
 To check the download, fetch `SHA256SUMS` from the same
 [release](https://github.com/qianhaoq/dota2.ai/releases) and run `sha256sum -c SHA256SUMS`.
 
-One archive serves Linux, macOS and Windows: there is no native code. Parsed replay traces (~250 KB gzipped) are fetched from `dota2.ai` (or built locally when `extractorBin` is set) and cached under `$DSH_HOME/dota2ai/traces/`. Reviews, chats and your goal stay on your machine under `$DSH_HOME/dota2ai`. The public `dota2.ai/r/<match>` page does not show them.
+One archive serves Linux, macOS and Windows: there is no native code. Parsed replay traces (~250 KB gzipped) are fetched from `dota2.ai` (or built locally when `extractorBin` is set) and cached under `$DSH_HOME/dota2ai/traces/`. Reviews, chats, pinned practice focus cards and your practice log stay on your machine under `$DSH_HOME/dota2ai`. The public `dota2.ai/r/<match>` page does not show them.
 
 ### Web site, DSH or an agent?
 
@@ -72,7 +72,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 - **No dota2.ai entry in the sidebar, or no tools**: the profile's `package.json` must list the package in
   `dependencies` *and* in `dsh.profile.bundles`, and `dsh --profile web --dump-config` should list a `dota2ai`
   entry. In GUI profiles (`dsh web` and Desktop), DSH's `typert-loader` loads `./typert` and `Dota2AiRemote`
-  attaches to `ctx.typert`. In headless CLI profiles without `typert`, the seven `dota2ai_*` tools and the `dota2ai`
+  attaches to `ctx.typert`. In headless CLI profiles without `typert`, the five `dota2ai_*` tools and the `dota2ai`
   skill still activate.
 
 ## Tools
@@ -116,7 +116,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 原生 [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh)（DeepSeek Harness）插件，在 DSH 内完整复刻 [dota2.ai](https://dota2.ai) 页面并直接使用 DSH 宿主模型：
 
-- **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家近期比赛、版本顾问与完整复盘页（10 人记分板、可展开录像原始证据卡、10 英雄逐秒走位与眼位小地图回放、右侧流式追问栏、下局训练目标追踪）。
+- **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家页（近期比赛、跨场习惯快照与本地练习成长日志）、版本顾问与完整复盘页（10 人记分板、分段分位体检、可展开录像原始证据卡、正文时间点一键跳转 10 英雄小地图回放、一键复制复盘战报、右侧流式追问栏、置顶练习课题跨场检验）。
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
 - **会话工具与卡片联动**：5 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存，聊天内的工具卡片可一键跳转到对应复盘页。
 
@@ -153,7 +153,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 API Key 窗口里填
 ```
 
-然后在 DSH 左侧栏打开 **dota2.ai**，贴比赛 ID、选英雄即可。复盘用的是你自己的 DeepSeek Key：不排队、不限次（一次深度复盘大约几十万输入 token）。复盘、追问和训练目标都保存在你自己电脑的 `$DSH_HOME/dota2ai` 下，公开的 `dota2.ai/r/<比赛>` 页面看不到它们。
+然后在 DSH 左侧栏打开 **dota2.ai**，贴比赛 ID、选英雄即可。复盘用的是你自己的 DeepSeek Key：不排队、不限次（一次深度复盘大约几十万输入 token）。复盘、追问、置顶练习课题和练习日志都保存在你自己电脑的 `$DSH_HOME/dota2ai` 下，公开的 `dota2.ai/r/<比赛>` 页面看不到它们。
 
 **常见问题**
 

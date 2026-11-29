@@ -68,4 +68,13 @@ describe('App routes', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Paste a match.');
     expect(screen.queryByTestId('legacy-shell')).toBeNull();
   });
+
+  it('/r/:matchId resolves the lazy match review page route', async () => {
+    renderRoute('/r/9100904020?lang=en');
+    await waitFor(() => {
+      expect(screen.getByTestId('where').textContent).toBe('/r/9100904020?lang=en');
+      expect(screen.queryByText('Loading review…')).toBeNull();
+      expect(document.querySelector('main')).not.toBeNull();
+    });
+  });
 });
