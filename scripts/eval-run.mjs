@@ -33,7 +33,7 @@ import OpenAI from 'openai';
 import { deepReviewProvider } from '../lib/agent/providers.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
-import { REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewsAlreadyIn, runAll } from '../lib/agent/evalRun.js';
+import { REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, serializeEvalReview } from '../lib/agent/evalRun.js';
 import { readBalance } from '../lib/agent/modelBalance.js';
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
@@ -80,7 +80,7 @@ async function main(argv) {
   };
   // The shape the site stores (review, verification, model, tool_calls), with what the run cost beside it.
   // The directory is made with the first review written: a run that does not start leaves nothing behind.
-  const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify({ review: r.review, verification: r.verification, model: cfg.model, tool_calls: Array.isArray(r.tool_calls) ? r.tool_calls.length : r.tool_calls ?? null, tools: Array.isArray(r.tool_calls) ? r.tool_calls.map((t) => t.name) : null, usage: r.usage ?? null, steps: r.steps ?? null, seconds: r.seconds, match_record: job.match_record }, null, 1)}\n`); };
+  const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify(serializeEvalReview({ job, result: r, model: cfg.model }), null, 1)}\n`); };
   const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, log: (line) => console.log(line) });
 
   if (!out.started) { console.error(`Not started: ${out.reason}.`); return 3; }

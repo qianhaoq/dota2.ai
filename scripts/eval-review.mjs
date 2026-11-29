@@ -166,6 +166,9 @@ export async function main(argv, deps = {}) {
   console.log('| number | value |\n|---|---|');
   for (const [k, v] of Object.entries(out.latest)) if (v == null || typeof v !== 'object') console.log(`| ${k} | ${fmt(v)} |`);
   for (const k of ['rubric_approved', 'rubric_draft']) if (out.latest[k]) for (const [kk, v] of Object.entries(out.latest[k])) console.log(`| ${k}.${kk} | ${fmt(v)} |`);
+  if (out.latest.cut_by_tool && Object.keys(out.latest.cut_by_tool).length) {
+    console.log(`\nCut tool answers (> maxToolChars): ${Object.entries(out.latest.cut_by_tool).map(([t, n]) => `${t} ${n}`).join(', ')}`);
+  }
   console.log(`\nStability over ${out.stability.games} game(s) reviewed three times or more:`);
   for (const s of out.stability.by_game) console.log(`  ${s.game}  reviews=${s.reviews}  main_reason=${JSON.stringify(s.main_reason)} agreement=${fmt(s.main_reason_agreement)}  first_finding_overlap=${fmt(s.first_finding_overlap)}`);
   const scored = out.games.filter((g) => g.rubric);
