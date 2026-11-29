@@ -21,6 +21,7 @@ import {
   bracketGroupOf,
   extractHeroBenchmarkSample,
 } from '../lib/agent/benchmarks.js';
+import { patchForGame } from '../lib/agent/patchData.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/index.js';
 
 const USAGE = 'Usage: node scripts/corpus-benchmarks.mjs <traces-dir> [--matches <dir>] [--out <file>] [--min-sample 30] [--bracket all|under_40|from_40_to_59|from_60] [--patch <name>] [--json]';
@@ -88,8 +89,11 @@ export async function runCorpusBenchmarks({
     .sort();
 
   const samples = [];
+  const seenMatchIds = new Set();
   let readableTraces = 0;
+  let skippedDuplicate = 0;
   let skippedBracket = 0;
+  let skippedPatch = 0;
 
   for (const name of names) {
     const rawTrace = await readMaybeGzJson(join(dir, name));
@@ -97,11 +101,25 @@ export async function runCorpusBenchmarks({
     readableTraces += 1;
     const trace = linkHeroNames(rawTrace);
     const matchId = trace.match_id ?? name.replace(/\.trace\.json(?:\.gz)?$/, '');
+    const matchKey = String(matchId);
+    if (seenMatchIds.has(matchKey)) {
+      skippedDuplicate += 1;
+      continue;
+    }
+    seenMatchIds.add(matchKey);
+
     const match = matches ? await readMaybeGzJson(join(matches, `${matchId}.json`)) : null;
     const gameBracket = bracketGroupOf(match, trace);
     if (bracket !== 'all' && gameBracket !== bracket) {
       skippedBracket += 1;
       continue;
+    }
+    if (patch) {
+      const pd = patchForGame(trace.match_id, match);
+      if (!pd?.exact || pd.name !== patch) {
+        skippedPatch += 1;
+        continue;
+      }
     }
     for (const hero of trace.heroes) {
       if (typeof hero?.key !== 'string') continue;
@@ -115,7 +133,13 @@ export async function runCorpusBenchmarks({
     await mkdir(dirname(out), { recursive: true });
     await writeFile(out, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
   }
-  return { readable_traces: readableTraces, skipped_bracket: skippedBracket, snapshot };
+  return {
+    readable_traces: readableTraces,
+    skipped_duplicate: skippedDuplicate,
+    skipped_bracket: skippedBracket,
+    skipped_patch: skippedPatch,
+    snapshot,
+  };
 }
 
 async function main(argv) {
@@ -140,7 +164,7 @@ async function main(argv) {
   } else {
     const s = res.snapshot;
     console.log(
-      `Scanned ${res.readable_traces} trace(s) (skipped_bracket=${res.skipped_bracket}), `
+      `Scanned ${res.readable_traces} trace(s) (skipped_duplicate=${res.skipped_duplicate}, skipped_bracket=${res.skipped_bracket}, skipped_patch=${res.skipped_patch}), `
       + `${s.samples_with_position}/${s.samples_scanned} hero-games with known position -> `
       + `${s.cohorts_emitted} cohort(s) emitted (min_sample=${s.min_sample}, omitted=${s.omitted_below_min_sample}).`,
     );

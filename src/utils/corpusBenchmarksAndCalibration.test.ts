@@ -78,6 +78,22 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
     expect(typeof enrichedSample.metrics.post_10m_idle_sec).toBe('number');
     expect(enrichedSample.metrics.obs_median_lifespan_s).toBe(300);
 
+    // Completed observer present but item_uses missing -> wardPlacers returns undefined; must NOT throw and keeps obs_median_lifespan_s null
+    const noItemUsesTrace: any = { ...enrichedTrace };
+    delete noItemUsesTrace.item_uses;
+    const noAttrSample: any = extractHeroBenchmarkSample(noItemUsesTrace, 'beastmaster', { match: parsedMatch });
+    expect(noAttrSample.metrics.obs_median_lifespan_s).toBeNull();
+    expect(noAttrSample.gaps).toContainEqual({ topic: 'obs_median_lifespan_s', reason: 'ward_placer_attribution_unavailable' });
+
+    // Blanked position samples -> fight_participation_rate must stay strictly null (never victim-only 0.63)
+    const blankPosTrace: any = {
+      ...trace,
+      states: trace.states.map((s: any) => ({ ...s, x: s.x.map(() => null), y: s.y.map(() => null) })),
+    };
+    const blankPosSample: any = extractHeroBenchmarkSample(blankPosTrace, 'beastmaster', { match: parsedMatch });
+    expect(blankPosSample.metrics.fight_participation_rate).toBeNull();
+    expect(blankPosSample.gaps).toContainEqual({ topic: 'fight_participation_rate', reason: 'missing_position_samples_for_fights' });
+
     // Blank / short trace: every derived metric without source data stays strictly null, never 0
     const b = createTraceBuilder();
     for (let t = 0; t <= 120; t += 1) {
@@ -206,6 +222,8 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
       mkdirSync(matchesDir, { recursive: true });
 
       copyFileSync(fixtureTracePath, join(tracesDir, '9100904020.trace.json.gz'));
+      // Duplicate uncompressed copy of the exact same match -> must be deduplicated, never double-counted
+      writeFileSync(join(tracesDir, '9100904020.trace.json'), JSON.stringify(trace));
       writeFileSync(join(matchesDir, '9100904020.json'), JSON.stringify({ ...match, avg_rank_tier: 74 }));
 
       // Second copy with different match_id and NO match metadata -> stays in 'unknown' bracket
@@ -215,9 +233,18 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
       const parsedArgs = parseBenchmarkArgs([tracesDir, '--matches', matchesDir, '--out', outFile, '--min-sample', '1', '--bracket', 'from_60', '--patch', '7.42']);
       expect(parsedArgs).not.toBeNull();
       const res = await runCorpusBenchmarks({ ...parsedArgs!, generated: '2026-11-29' });
-      expect(res.readable_traces).toBe(2);
+      expect(res.readable_traces).toBe(3);
+      expect(res.skipped_duplicate).toBe(1);
       expect(res.skipped_bracket).toBe(1); // unknown-rank trace excluded from from_60!
+      expect(res.skipped_patch).toBe(0);
+      expect(res.snapshot.games_scanned).toBe(1);
       expect(res.snapshot.cohorts_emitted).toBeGreaterThan(0);
+      expect(res.snapshot.cohorts['beastmaster:pos3'].games).toBe(1);
+
+      // Requesting a mismatched patch (--patch 7.41) filters out 7.42 games rather than mislabeling them
+      const wrongPatch = await runCorpusBenchmarks({ dir: tracesDir, matches: matchesDir, minSample: 1, bracket: 'from_60', patch: '7.41', generated: '2026-11-29' });
+      expect(wrongPatch.skipped_patch).toBe(1);
+      expect(wrongPatch.snapshot.cohorts_emitted).toBe(0);
 
       const saved = JSON.parse(readFileSync(outFile, 'utf8'));
       expect(saved.schema).toBe(BENCHMARKS_SCHEMA);
