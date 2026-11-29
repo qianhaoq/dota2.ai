@@ -154,6 +154,19 @@ describe('PR-20 (#360): Trace v5 forward-compatible ingestion and downstream too
     // Legacy trace without waves or lane_kills stays null (zero regression)
     expect(waveFrontSourceOf(legacyTrace)).toBeNull();
     expect(observedWaveFrontsAt(legacyTrace, 900, { team: 2 })).toBeNull();
+
+    // Missing wave side stays null (Unknown is not 0), whereas an explicit count: 0 stays 0!
+    const bPartial = createTraceBuilder();
+    bPartial.addState(heroState(0, 'axe', 2, 0));
+    bPartial.addState(heroState(100, 'axe', 2, 0));
+    // Top: only Radiant provided, Dire omitted -> enemy_creeps MUST be null
+    bPartial.addWave({ t: 60, lane: 'top', radiant: { x: -2000, y: 6000, count: 4 } });
+    // Bot: Radiant provided, Dire explicitly established as 0 -> enemy_creeps MUST be 0
+    bPartial.addWave({ t: 60, lane: 'bot', radiant: { x: 2000, y: -6000, count: 3 }, dire: { count: 0 } });
+    const partialTrace: any = bPartial.finish({ match_id: 999021 });
+    const partialFronts: any = observedWaveFrontsAt(partialTrace, 60, { team: 2 });
+    expect(partialFronts.top).toMatchObject({ source: 'creep_waves', my_creeps: 4, enemy_creeps: null });
+    expect(partialFronts.bot).toMatchObject({ source: 'creep_waves', my_creeps: 3, enemy_creeps: 0 });
   });
 
   it('computes real per-phase XP diffs in goldSources/farmReport and feeds winProb xpLeadOf, staying null on old traces', () => {
@@ -225,6 +238,21 @@ describe('PR-20 (#360): Trace v5 forward-compatible ingestion and downstream too
 
     // Same-second instant buyback avoids reading post-buyback balance -> returns null
     expect(liquidGoldAfterDeath(v5, 0, 1840, 1840.5)).toBeNull();
+
+    // Rounded-bucket safety (Codex P1): death at 1840.9 -> bucket 1841 covers [1840.5, 1841.5) and can be pre-death,
+    // so sampling MUST skip 1841 and pick >= 1842 (which covers [1841.5, 1842.5), strictly after 1840.9).
+    const shifted: any = structuredClone(v5);
+    shifted.states[0].reliable_gold[1841 - shifted.t0] = 9999; // pre-death decoy in bucket 1841
+    shifted.states[0].reliable_gold[1842 - shifted.t0] = 800;
+    shifted.states[0].unreliable_gold[1842 - shifted.t0] = 200;
+    expect(liquidGoldAfterDeath(shifted, 0, 1840.9, 1850)).toMatchObject({
+      reliable_gold: 800,
+      unreliable_gold: 200,
+      liquid_gold: 1000,
+      sampled_at: '30:42',
+    });
+    // When buyback happens at 1842.2, bucket 1842 covers [1841.5, 1842.5) and could be post-buyback -> returns null!
+    expect(liquidGoldAfterDeath(shifted, 0, 1840.9, 1842.2)).toBeNull();
 
     // Legacy trace has no reliable/unreliable gold -> liquid_gold stays null with explicit gap
     const oldM: any = macroReport(legacyTrace, { hero: 'beastmaster' });

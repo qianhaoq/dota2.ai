@@ -67,9 +67,9 @@ function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, t
       if (idx < 0 || idx >= arr.length) continue;
       const entry = arr[idx];
       if (!Array.isArray(entry) || entry.length < 2) continue;
-      const rad = isValidCreepTuple(entry[0]) ? entry[0] : null;
-      const dire = isValidCreepTuple(entry[1]) ? entry[1] : null;
-      if (!rad && !dire) continue;
+      const rad = isValidCreepTuple(entry[0]) ? entry[0] : (entry[0] === 0 ? 0 : null);
+      const dire = isValidCreepTuple(entry[1]) ? entry[1] : (entry[1] === 0 ? 0 : null);
+      if (!Array.isArray(rad) && !Array.isArray(dire)) continue;
       found = [rad, dire];
       foundSec = sec;
       break;
@@ -78,8 +78,10 @@ function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, t
       out[lane] = null;
       continue;
     }
-    const myTuple = team === 2 ? found[0] : found[1];
-    const enTuple = team === 2 ? found[1] : found[0];
+    const myRaw = team === 2 ? found[0] : found[1];
+    const enRaw = team === 2 ? found[1] : found[0];
+    const myTuple = Array.isArray(myRaw) ? myRaw : null;
+    const enTuple = Array.isArray(enRaw) ? enRaw : null;
     const myProgress = myTuple ? laneProgressForTeam(myTuple[0], myTuple[1], team) : null;
     const enProgress = enTuple ? laneProgressForTeam(enTuple[0], enTuple[1], team) : null;
     const progress = myProgress != null && enProgress != null
@@ -92,8 +94,9 @@ function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, t
       half: progress < 40 ? 'my_team_half' : progress > 60 ? 'enemy_half' : 'river',
       clock: traceClock(foundSec),
       seconds_ago: Math.max(0, Math.round(t - foundSec)),
-      my_creeps: myTuple ? myTuple[2] : 0,
-      enemy_creeps: enTuple ? enTuple[2] : 0,
+      // Missing/unreported sides stay null (unknown); only an explicit 0 from the extractor yields 0.
+      my_creeps: myTuple ? myTuple[2] : (myRaw === 0 ? 0 : null),
+      enemy_creeps: enTuple ? enTuple[2] : (enRaw === 0 ? 0 : null),
       ...(myProgress != null ? { my_front_progress: myProgress } : {}),
       ...(enProgress != null ? { enemy_front_progress: enProgress } : {}),
     };

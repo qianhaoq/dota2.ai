@@ -412,9 +412,9 @@ export function createTraceBuilder() {
 
     /**
      * One row of the optional Trace v5 `waves.jsonl`:
-     * `{ t, lane: 'top'|'mid'|'bot', radiant?: { x, y, count }|null, dire?: { x, y, count }|null }`
+     * `{ t, lane: 'top'|'mid'|'bot', radiant?: { x, y, count }|{ count: 0 }|null, dire?: { x, y, count }|{ count: 0 }|null }`
      * (also accepts flat `radiant_x`, `radiant_y`, `radiant_count`, `dire_x`, `dire_y`, `dire_count`).
-     * Unknown / empty sides stay null (never zero-filled).
+     * Explicitly empty sides (`count === 0`) are preserved as `0`; missing/invalid sides stay `null` (unknown, never `0`).
      */
     addWave(row) {
       waveRows += 1;
@@ -425,12 +425,13 @@ export function createTraceBuilder() {
         const sx = nested ? nested.x : x;
         const sy = nested ? nested.y : y;
         const sc = nested ? nested.count : count;
+        if (sc === 0) return 0;
         if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isInteger(sc) || sc <= 0) return null;
         return [Math.round(sx), Math.round(sy), sc];
       };
       const rad = parseSide(row.radiant, row.radiant_x, row.radiant_y, row.radiant_count);
       const dire = parseSide(row.dire, row.dire_x, row.dire_y, row.dire_count);
-      if (!rad && !dire) return;
+      if (!Array.isArray(rad) && !Array.isArray(dire)) return;
       const laneMap = waveSamples[row.lane];
       const prev = laneMap.get(sec);
       const off = Math.abs(t - sec);
