@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { reviewToolkit } from '../../lib/agent/deepReview.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { deathOverview, deathRow } from '../../lib/agent/deathOverview.js';
+import { AGENT_DEFAULTS } from '../../lib/agent/loop.js';
+import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
+
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+
+// #537: death_context with every death ran to 85 000–127 000 characters and the model reads 40 000, so the later
+// deaths were never seen. Progressive, not cut: the summary whole, each death as a decision row, one in full by index.
+describe('death_context for the review model: progressive', () => {
+  const kit = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh', match })!;
+  const ctx = { match, perspective: 'beastmaster', lang: 'zh' };
+
+  it('without index: the summary whole and every death as a row, under what the model reads', async () => {
+    // The summary the waiting screen and goals read (`deaths:<hero>`), with the review's own context.
+    const summary: any = resolveRef(trace, 'deaths:beastmaster', { hero: 'beastmaster', lang: 'zh', match })!.record;
+    const got: any = await kit.runTool('death_context', { hero: 'beastmaster' });
+    expect(JSON.stringify(got).length).toBeLessThan(AGENT_DEFAULTS.maxToolChars);
+    expect(got.deaths.map((d: any) => d.ref)).toEqual(Array.from({ length: summary.deaths_total }, (_, i) => `death:beastmaster:${i + 1}`));
+    for (const k of ['deaths_total', 'killed_by', 'damage_share_in_death_windows']) expect(got[k]).toEqual(summary[k]);
+    for (const [k, v] of Object.entries(got.deaths_where)) expect(v).toEqual(summary.deaths_where[k]);
+    expect(got.open_one_in_full).toMatch(/index/);
+    // A row is no full record: no snapshots, no per-enemy context, no cast lists.
+    for (const d of got.deaths) for (const k of ['snapshots', 'enemy_context_at_window_start', 'attackers_casts_not_on_me', 'other_deaths']) expect(d).not.toHaveProperty(k);
+  });
+
+  it('with index: that death in full, as before', async () => {
+    // The record the `death:<hero>:<n>` evidence card opens, with the review's own context.
+    const card: any = resolveRef(trace, 'death:beastmaster:3', { hero: 'beastmaster', lang: 'zh', match })!.record;
+    const got: any = await kit.runTool('death_context', { hero: 'beastmaster', index: 3 });
+    const d = got.deaths[0];
+    expect(d.ref).toBe('death:beastmaster:3');
+    for (const k of ['clock', 'killer', 'snapshots', 'enemy_context_at_window_start', 'damage_taken', 'ready_not_cast']) expect(d[k]).toEqual(card[k]);
+    expect(got).not.toHaveProperty('open_one_in_full');
+  });
+
+  it('every value in a row is the full record\'s own', () => {
+    const full: any = runTraceTool(trace, 'death_context', { hero: 'beastmaster' }, ctx);
+    for (const d of full.deaths) {
+      const r: any = deathRow(d);
+      expect(r.ref).toBe(d.ref);
+      expect(r.clock).toBe(d.clock);
+      expect(r.t).toBe(d.t); // the evidence clock comes from the numeric time
+      if (r.me) for (const [k, v] of Object.entries(r.me)) expect(v).toEqual(d[k]);
+      if (r.controls) for (const [k, v] of Object.entries(r.controls)) expect(v).toEqual(d[k]);
+      if (r.damage_top) expect(r.damage_top).toEqual(d.damage_taken.slice(0, 3));
+      if (r.enemies?.near_at_window_start) expect(r.enemies.near_at_window_start).toEqual(d.enemy_context_at_window_start.map((e: any) => e.hero));
+      if (r.around?.nearby_fight?.ref) expect(r.around.nearby_fight.ref).toBe(d.nearby_fight.ref);
+    }
+  });
+
+  it('a field the record lacks stays absent, never 0 or []; unknown casts stay null', () => {
+    const r: any = deathRow({ ref: 'death:a:1', n: 1, t: 60, clock: '1:00', killer: 'b' });
+    expect(r).toEqual({ ref: 'death:a:1', n: 1, t: 60, clock: '1:00', killer: 'b' });
+    expect(deathRow({ ref: 'death:a:1', killer: 'b', attackers_casts_not_on_me: null } as any).enemies).toEqual({ killer_casts_not_on_me: null });
+    expect(deathOverview({ error: 'unknown_hero' })).toEqual({ error: 'unknown_hero' });
+    expect(deathOverview(null as any)).toBeNull();
+  });
+
+  it('a death cited from the overview keeps its evidence clock (verify reads a ref\'s numeric time)', async () => {
+    const { collectFacts } = await import('../../lib/agent/review/verify.js');
+    const got: any = await kit.runTool('death_context', { hero: 'beastmaster' });
+    const refs = (collectFacts([got]) as any).refs;
+    for (const d of got.deaths) expect(refs.get(d.ref)?.at).toBe(d.t);
+  });
+});
