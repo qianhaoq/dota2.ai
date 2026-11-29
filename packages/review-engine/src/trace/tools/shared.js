@@ -83,7 +83,7 @@ export const GENERIC_MAP_ABILITIES = new Set([
 export const KEY_COMBAT_ITEMS = new Set([
   'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink',
   'orchid', 'bloodthorn', 'rod_of_atos', 'gungir', 'gungnir', 'sheepstick',
-  'cyclone', 'wind_waker', 'black_king_bar', 'blade_mail',
+  'cyclone', 'wind_waker', 'black_king_bar', 'minotaur_horn', 'blade_mail',
   'dagon', 'dagon_2', 'dagon_3', 'dagon_4', 'dagon_5',
   'ethereal_blade', 'nullifier', 'abyssal_blade', 'diffusal_blade', 'disperser',
   'silver_edge', 'invis_sword', 'force_staff', 'hurricane_pike',

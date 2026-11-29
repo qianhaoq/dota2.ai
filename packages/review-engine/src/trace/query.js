@@ -157,13 +157,35 @@ export function nearby(trace, h, t, radius) {
 /** Spell-immunity windows per hero from the modifier log: [{ hero, modifier, from, to }]. `to` is null when no removal was logged. */
 export function immunityIntervals(trace) {
   const open = new Map(); const out = [];
-  for (const [t, target, mod, , add, , kind] of trace.modifiers) {
+  for (const [t, target, mod, , add, , kind] of trace.modifiers ?? []) {
     if (kind !== 'i') continue;
     const h = heroOfName(trace, target);
     if (h < 0) continue;
     const key = `${h}|${mod}`;
     if (add) { if (!open.has(key)) { const w = { hero: h, modifier: trace.names[mod], from: t, to: null }; open.set(key, w); out.push(w); } }
     else { const w = open.get(key); if (w) { w.to = t; open.delete(key); } }
+  }
+  // Legacy traces built before `minotaur_horn_immune` was tracked in `IMMUNITY` still record `item_minotaur_horn`
+  // uses in `trace.item_uses` and the sampled `debuff_immune` span in `trace.controls[h].debuff_immune`.
+  // Recover only standalone windows backed by both sources; never fabricate a duration when controls are missing
+  // or when another logged immunity window overlaps the same sampled debuff_immune span.
+  const logged = out.slice();
+  const usedSpans = new Set();
+  for (const u of trace.item_uses ?? []) {
+    const [t, caster, itemIdx] = u;
+    if (!Number.isFinite(t) || trace.names?.[itemIdx] !== 'item_minotaur_horn') continue;
+    const h = heroOfName(trace, caster);
+    if (h < 0) continue;
+    const ctrlImm = trace.controls?.[h]?.debuff_immune;
+    if (!Array.isArray(ctrlImm)) continue;
+    const iv = ctrlImm.find(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && a >= t - 0.5 && a <= t + 0.5 && b > t);
+    if (!iv) continue;
+    const [a, b] = iv;
+    const spanKey = `${h}|${a}|${b}`;
+    if (usedSpans.has(spanKey)) continue;
+    if (logged.some((w) => w.hero === h && w.from <= b + 0.5 && (w.to == null || w.to >= a - 0.5))) continue;
+    usedSpans.add(spanKey);
+    out.push({ hero: h, modifier: 'modifier_minotaur_horn_immune', from: t, to: b });
   }
   return out.sort((a, b) => a.from - b.from);
 }

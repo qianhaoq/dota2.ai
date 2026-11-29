@@ -4,7 +4,7 @@
  */
 import { classifyDeath, realDeaths } from '../state.js';
 import {
-  abilityLevel, clock, dist, heroOfName, nameId, nameOf, region, seconds, stateAt, unit,
+  abilityLevel, clock, dist, heroOfName, immunityIntervals, nameId, nameOf, region, seconds, stateAt, unit,
 } from '../query.js';
 import {
   TEAM, OBJECTIVE, NOISE_ITEMS, MAX_TIMELINE_ROWS, MAX_FIGHT_WINDOW, AUTO_TRIGGERED_ACTIVE_ABILITIES,
@@ -29,7 +29,19 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     rows.push({ p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: nameOf(trace, d[1]), ...sideOf(view, trace, heroOfName(trace, d[1])), killer: nameOf(trace, d[2]), row: d[3] });
   }
   for (const b of trace.buildings) if (inWindow(b[0])) rows.push({ p: 0, t: b[0], kind: 'building', building: unit(trace.names[b[1]]), ...(view ? { lost_by: buildingTeam(trace.names[b[1]]) === view.team ? 'my_team' : 'enemy' } : { taken_by: TEAM[b[2]] ?? null }), row: b[3] });
-  for (const m of trace.modifiers) if (m[6] === 'i' && m[4] === 1 && inWindow(m[0])) rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: nameOf(trace, m[1]), ...sideOf(view, trace, heroOfName(trace, m[1])), modifier: trace.names[m[2]].replace(/^modifier_/, ''), ...(m[7] == null ? {} : { row: m[7] }) });
+  const loggedImm = [];
+  for (const m of trace.modifiers ?? []) if (m[6] === 'i' && m[4] === 1 && inWindow(m[0])) {
+    const h = heroOfName(trace, m[1]);
+    const modifier = trace.names[m[2]].replace(/^modifier_/, '');
+    loggedImm.push([h, m[0], modifier]);
+    rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: nameOf(trace, m[1]), ...sideOf(view, trace, h), modifier, ...(m[7] == null ? {} : { row: m[7] }) });
+  }
+  for (const w of immunityIntervals(trace)) {
+    if (!inWindow(w.from)) continue;
+    const modifier = w.modifier.replace(/^modifier_/, '');
+    if (loggedImm.some(([h, t, mod]) => h === w.hero && mod === modifier && Math.abs(t - w.from) <= 0.05)) continue;
+    rows.push({ p: 0, t: w.from, kind: 'spell_immune', hero: trace.heroes[w.hero].key, ...sideOf(view, trace, w.hero), modifier });
+  }
   for (const u of trace.item_uses) if (inWindow(u[0]) && !NOISE_ITEMS.test(trace.names[u[2]])) rows.push({ p: 1, t: u[0], kind: 'item', hero: nameOf(trace, u[1]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] });
   for (const c of trace.casts) if (inWindow(c[0])) rows.push({ p: heroOfName(trace, c[3]) >= 0 ? 1 : 2, t: c[0], kind: 'cast', hero: nameOf(trace, c[1]), ability: trace.names[c[2]], ...(c[3] >= 0 ? { target: nameOf(trace, c[3]) } : {}), row: c[4] });
   let timelineAutoCooldownMissing = false;
