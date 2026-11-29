@@ -397,6 +397,8 @@ async function complete({ system, messages, tools }) {
         call('skill_build', { hero: 'beastmaster' }, 'l'),
         call('fight_report', { hero: 'beastmaster' }, 'm'),
         call('death_context', { hero: 'beastmaster' }, 'b'),
+        // death_context is progressive (#537): the deaths as rows, and the one the review cites opened in full.
+        call('death_context', { hero: 'beastmaster', index: 9 }, 'b9'),
         call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'c'),
         call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'd'),
         call('fight_timeline', { from: 1805, to: 1860 }, 'e'),
