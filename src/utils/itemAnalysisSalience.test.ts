@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
@@ -7,6 +9,7 @@ import { buildCheck } from '../../lib/agent/situationTools.js';
 import { runAgentLookup } from '../../lib/agent/consolidatedTools.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { verifyReview } from '../../lib/agent/deepReview.js';
+import { EvidenceRecordView } from '../agent/EvidenceCard';
 
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -55,29 +58,48 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     expect(ev.record.answers_to_top_killers).toEqual(directBuild.answers_to_top_killers);
   });
 
-  it('supports single-enemy killer drilldown in mode:"killer_detail" and rejects allies/unknown killers', () => {
+  it('supports single-enemy killer drilldown (including non-top killers) with resolvable build:<hero>:<killer> refs and rejects allies/unknown killers', () => {
     const oneKiller: any = runAgentLookup(
       trace,
       'item_analysis',
       { hero: 'beastmaster', mode: 'killer_detail', killer: 'phantom_assassin' },
       { lang: 'en', match },
     );
-    expect(oneKiller.ref).toBe('build:beastmaster');
+    expect(oneKiller.ref).toBe('build:beastmaster:phantom_assassin');
     expect(oneKiller.killer_filter).toBe('phantom_assassin');
     expect(oneKiller.answers_to_top_killers).toHaveLength(1);
     expect(oneKiller.answers_to_top_killers[0].killer).toBe('phantom_assassin');
     expect(Array.isArray(oneKiller.answers_to_top_killers[0].their_abilities)).toBe(true);
 
-    // Citations against killer_detail pass verifyReview cleanly
+    // Non-top killer (venomancer is not in default top 2 killers on 9100904020): ref encodes killer and resolveRef recomputes Venomancer's record
+    const defaultEv: any = resolveRef(trace, 'build:beastmaster', { hero: 'beastmaster', lang: 'en', match });
+    expect(defaultEv.record.answers_to_top_killers.map((k: any) => k.killer)).not.toContain('venomancer');
+
+    const venoDetail: any = runAgentLookup(
+      trace,
+      'item_analysis',
+      { hero: 'beastmaster', mode: 'killer_detail', killer: 'venomancer' },
+      { lang: 'en', match },
+    );
+    expect(venoDetail.ref).toBe('build:beastmaster:venomancer');
+    expect(venoDetail.answers_to_top_killers).toHaveLength(1);
+    expect(venoDetail.answers_to_top_killers[0].killer).toBe('venomancer');
+
+    const venoEv: any = resolveRef(trace, 'build:beastmaster:venomancer', { hero: 'beastmaster', lang: 'en', match });
+    expect(venoEv).not.toBeNull();
+    expect(venoEv.kind).toBe('build');
+    expect(venoEv.record.answers_to_top_killers).toEqual(venoDetail.answers_to_top_killers);
+
+    // Citations against build:<hero>:<killer> pass verifyReview cleanly
     const check = verifyReview({
-      verdict: 'Phantom Assassin killed you repeatedly.',
+      verdict: 'Finished Pipe of Insight at 29:08.',
       findings: [{
-        title: 'Countering PA',
+        title: 'Countering Venomancer',
         claim: 'Finished Pipe of Insight at 29:08.',
-        fix: 'Consider an item that stops attacks.',
-        evidence: [{ refs: ['build:beastmaster'], fact: 'Pipe of Insight was first held at 29:08.' }],
+        fix: 'Consider an item that answers magic damage.',
+        evidence: [{ refs: ['build:beastmaster:venomancer'], fact: 'Pipe of Insight was first held at 29:08.' }],
       }],
-    }, [oneKiller]);
+    }, [venoDetail]);
     expect(check.problems.filter((p: any) => !p.soft)).toEqual([]);
 
     // Rejects ally hero or nonexistent enemy hero
@@ -89,9 +111,10 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     );
     expect(badAlly.error).toBe('unknown_enemy_hero');
     expect(Array.isArray(badAlly.enemies)).toBe(true);
+    expect(resolveRef(trace, 'build:beastmaster:sven', { hero: 'beastmaster', lang: 'en', match })).toBeNull();
   });
 
-  it('keeps answers_to_top_killers strictly null when trace lacks deaths (Unknown is not false)', () => {
+  it('keeps death fields strictly null when trace lacks deaths and renders build evidence card safely', () => {
     const b = createTraceBuilder();
     for (let t = 0; t <= 120; t += 1) {
       b.addState({ entity_kind: 'real_hero', t, hero: 'axe', team: 2, player_index: 0, x: 0, y: 0, hp: 1000, max_hp: 1000, mana: 400, level: 4, life_state: 0, abilities: [], items: [], controls: {} });
@@ -108,5 +131,15 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     expect(briefRes.answers_to_top_killers).toBeNull();
     expect(briefRes.gaps).toContainEqual({ topic: 'deaths', reason: 'no_deaths_in_trace' });
     expect(fullRes.answers_to_top_killers).toBeNull();
+
+    // Real fixture with trace.deaths stripped: resolveRef returns build card with damage_in_my_deaths: null and renderer must not throw
+    const noDeathsFixture: any = { ...trace };
+    delete noDeathsFixture.deaths;
+    const ev: any = resolveRef(noDeathsFixture, 'build:beastmaster', { hero: 'beastmaster', lang: 'en', match });
+    expect(ev).not.toBeNull();
+    expect(ev.record.damage_in_my_deaths).toBeNull();
+    const html = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: ev, lang: 'en' }));
+    expect(html).toContain('unknown');
+    expect(html).toContain('Pipe of Insight');
   });
 });
