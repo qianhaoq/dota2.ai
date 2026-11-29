@@ -167,6 +167,17 @@ describe('PR-20 (#360): Trace v5 forward-compatible ingestion and downstream too
     const partialFronts: any = observedWaveFrontsAt(partialTrace, 60, { team: 2 });
     expect(partialFronts.top).toMatchObject({ source: 'creep_waves', my_creeps: 4, enemy_creeps: null });
     expect(partialFronts.bot).toMatchObject({ source: 'creep_waves', my_creeps: 3, enemy_creeps: 0 });
+
+    // Explicit empty-lane observation ([0, 0]) is preserved and invalidates older wave fronts (no stale resurrection!)
+    const bCleared = createTraceBuilder();
+    bCleared.addState(heroState(0, 'axe', 2, 0));
+    bCleared.addState(heroState(20, 'axe', 2, 0));
+    bCleared.addWave({ t: 10, lane: 'top', radiant: { x: -2000, y: 6000, count: 4 }, dire: { x: -1800, y: 6100, count: 4 } });
+    bCleared.addWave({ t: 11, lane: 'top', radiant: { count: 0 }, dire: { count: 0 } });
+    const clearedTrace: any = bCleared.finish({ match_id: 999022 });
+    expect(clearedTrace.waves.top[11]).toEqual([0, 0]);
+    expect((observedWaveFrontsAt(clearedTrace, 10, { team: 2 }) as any)?.top).toMatchObject({ my_creeps: 4, enemy_creeps: 4 });
+    expect((observedWaveFrontsAt(clearedTrace, 11, { team: 2 }) as any)?.top).toBeNull();
   });
 
   it('computes real per-phase XP diffs in goldSources/farmReport and feeds winProb xpLeadOf, staying null on old traces', () => {

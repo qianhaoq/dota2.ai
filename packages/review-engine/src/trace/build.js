@@ -431,7 +431,8 @@ export function createTraceBuilder() {
       };
       const rad = parseSide(row.radiant, row.radiant_x, row.radiant_y, row.radiant_count);
       const dire = parseSide(row.dire, row.dire_x, row.dire_y, row.dire_count);
-      if (!Array.isArray(rad) && !Array.isArray(dire)) return;
+      // Keep any observation with at least one established side (including explicit count: 0, e.g. [0, 0] empty lane).
+      if (rad === null && dire === null) return;
       const laneMap = waveSamples[row.lane];
       const prev = laneMap.get(sec);
       const off = Math.abs(t - sec);

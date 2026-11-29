@@ -69,9 +69,13 @@ function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, t
       if (!Array.isArray(entry) || entry.length < 2) continue;
       const rad = isValidCreepTuple(entry[0]) ? entry[0] : (entry[0] === 0 ? 0 : null);
       const dire = isValidCreepTuple(entry[1]) ? entry[1] : (entry[1] === 0 ? 0 : null);
-      if (!Array.isArray(rad) && !Array.isArray(dire)) continue;
-      found = [rad, dire];
-      foundSec = sec;
+      if (rad === null && dire === null) continue;
+      // Stop lookback on the most recent established observation (even when both sides are explicitly 0 / empty,
+      // so cleared waves invalidate older fronts instead of letting lookback resurrect stale creeps).
+      if (Array.isArray(rad) || Array.isArray(dire)) {
+        found = [rad, dire];
+        foundSec = sec;
+      }
       break;
     }
     if (!found || foundSec == null) {
