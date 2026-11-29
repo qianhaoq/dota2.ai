@@ -79,8 +79,13 @@ async function main(argv) {
     const hero = chosen ?? trace.heroes[Number(String(trace.match_id).slice(-1))]?.key ?? trace.heroes[0].key;
     const kit = reviewToolkit({ trace, hero, lang: o.lang });
     for (const probe of buildProbes(trace, hero, { lang: o.lang }) ?? []) {
-      if (!o.kinds.includes(probe.kind) || (o.only && !o.only.has(probe.id))) continue;
-      for (let k = 1; k <= o.repeat; k += 1) jobs.push({ trace, hero, probe: o.repeat > 1 ? { ...probe, id: `${probe.id}#${k}` } : probe, names: { heroNames: kit.context.hero_names, placeNames: kit.context.place_names, lang: kit.language } });
+      if (!o.kinds.includes(probe.kind)) continue;
+      for (let k = 1; k <= o.repeat; k += 1) {
+        const p = o.repeat > 1 ? { ...probe, id: `${probe.id}#${k}` } : probe;
+        // --only names the ids as --dry and the results print them (…#2), or a base id for all its repetitions.
+        if (o.only && !o.only.has(p.id) && !o.only.has(probe.id)) continue;
+        jobs.push({ trace, hero, probe: p, names: { heroNames: kit.context.hero_names, placeNames: kit.context.place_names, lang: kit.language } });
+      }
     }
   }
   if (o.dry) { console.log(JSON.stringify(jobs.map((j) => j.probe), null, 2)); return 0; }

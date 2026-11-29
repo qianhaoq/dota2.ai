@@ -789,6 +789,12 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     expect(before.noise.thin_rules.mean).toBeCloseTo(before.thin_rules ?? NaN, 2);
     expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('thin_rules');
   });
+  it('a total compares as its per-review rate when the runs differ in size (#556 review)', () => {
+    const runOf = (n: number) => summarize(Array.from({ length: n }, () => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, must_not: [{ id: 'x', text: 't' }], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
+    const cmp = compareSummaries(runOf(3), runOf(6));
+    // 3 → 6 violations, one a review on both sides: no change.
+    expect([...cmp.worse, ...cmp.better, ...(cmp.within_noise ?? [])].map((x) => x.key)).not.toContain('rubric_approved.must_not_violations');
+  });
   it('praise_rate is compared against its spread too (#556 review)', () => {
     const praise = (xs: number[]) => summarize(xs.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, praise_rate: x, must_not: [], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
     const cmp = compareSummaries(praise([1, 1, 1]), praise([1, 1, 0]));
