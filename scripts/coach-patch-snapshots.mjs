@@ -35,7 +35,8 @@
  *
  * Kept per item: name, cost, recipe, numeric stats, active/passive text, hints and notes. Per
  * hero: the ability list (including Aghanim's Scepter and Shard granted abilities) and, per ability,
- * its name, damage type, whether it goes through spell immunity, how it is dispelled and its cooldowns.
+ * its name, damage type, whether it goes through spell immunity, how it is dispelled, its cooldowns and its numbers
+ * (`vals`: Valve's key, the builder's label, one value per level or one for all).
  * The newest release is written too, from the latest game update: no release's
  * data is the site's live tables, which a refresh may not have brought to it.
  * Match ids on either side of each rollout are added by scripts/patch-match-ids.mjs.
@@ -160,14 +161,26 @@ const SITE_BY_NPC = Object.fromEntries(Object.values(STATIC_HEROES).map((h) => [
 const DMG = { Physical: 'P', Magical: 'M', Pure: 'U' };
 const PIERCE = { Yes: true, No: false };
 const DISPEL = { 'Strong Dispels Only': 'strong', Yes: 'basic', No: 'no' };
+/**
+ * An ability's numbers as the release's game files give them (Fury Swipes: damage_per_stack 12/20/28/36 by level,
+ * bonus_reset_time 8/12/16/20): Valve's key, the builder's label and the value — one per level, or one for all.
+ * Values the builder made up for display (`generated`) and zero or empty ones are left out.
+ */
+function abilityValues(a) {
+  const isNum = (v) => typeof v === 'string' && /^-?\d+(\.\d+)?%?$/.test(v.trim());
+  return (Array.isArray(a?.attrib) ? a.attrib : [])
+    .filter((x) => x && typeof x.key === 'string' && x.generated !== true)
+    .map((x) => ({ key: x.key, ...(typeof x.header === 'string' && x.header.trim() ? { label: x.header.trim().replace(/:$/, '') } : {}), value: Array.isArray(x.value) ? x.value.map(String) : String(x.value ?? '') }))
+    .filter((x) => (Array.isArray(x.value) ? x.value.length && x.value.every(isNum) && x.value.some((v) => parseFloat(v) !== 0) : isNum(x.value) && parseFloat(x.value) !== 0));
+}
 function pruneHeroes(heroAbilities, abilities) {
   const heroes = {};
   for (const [npc, h] of Object.entries(heroAbilities)) {
     const slots = (h?.abilities ?? []).filter((k) => typeof k === 'string' && k !== 'generic_hidden' && !k.includes('_empty') && abilities[k]?.dname);
     const list = [...slots, ...(SITE_BY_NPC[npc] ?? []).filter((k) => !slots.includes(k) && abilities[k]?.dname)];
     heroes[npc] = list.map((k) => {
-      const a = abilities[k]; const cd = nums(a.cd);
-      return { id: k, en: a.dname, ...(DMG[a.dmg_type] ? { dmg: DMG[a.dmg_type] } : {}), ...(a.bkbpierce in PIERCE ? { pierces: PIERCE[a.bkbpierce] } : {}), ...(DISPEL[a.dispellable] ? { dispel: DISPEL[a.dispellable] } : {}), ...(cd.length ? { cd } : {}) };
+      const a = abilities[k]; const cd = nums(a.cd); const vals = abilityValues(a);
+      return { id: k, en: a.dname, ...(DMG[a.dmg_type] ? { dmg: DMG[a.dmg_type] } : {}), ...(a.bkbpierce in PIERCE ? { pierces: PIERCE[a.bkbpierce] } : {}), ...(DISPEL[a.dispellable] ? { dispel: DISPEL[a.dispellable] } : {}), ...(cd.length ? { cd } : {}), ...(vals.length ? { vals } : {}) };
     });
   }
   return heroes;

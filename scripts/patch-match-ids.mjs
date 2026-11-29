@@ -87,9 +87,16 @@ const newest = from;
 const labels = new Map();
 const rollouts = [...index.releases];
 for (const r of index.releases) for (const h of r.hotfixes ?? []) { labels.set(h, `${r.name} hotfix ${h.rollout_by.slice(0, 16)}`); rollouts.push(h); }
+let later = null;
 for (const r of rollouts.sort((a, b) => Date.parse(b.rollout_by) - Date.parse(a.rollout_by))) {
   // Already found: the next search starts from this release's last match before its rollout.
-  if (r.first_match_id_after) { from = await near(r.last_match_id_before); continue; }
+  if (r.first_match_id_after) { later = r.first_match_id_after; from = await near(r.last_match_id_before); continue; }
+  // Two rollouts minutes apart (7.41's hotfixes of 05:00 and 05:20 on 25 March): the last match before the newer one
+  // can have started before this one too. The newer one's first match after it then started after both.
+  if (Date.parse(r.rollout_by) / 1000 > from.start && later) {
+    const after = await near(later);
+    if (after.start >= Date.parse(r.rollout_by) / 1000) from = after;
+  }
   // Rolled out after the newest match STRATZ has: left for the next run (its games are told they may be in it).
   if (Date.parse(r.rollout_by) / 1000 > from.start) { console.log(`${labels.get(r) ?? r.name}: rolled out after match ${from.id}, the newest searched from; left for a later run`); continue; }
   const by = await around(Math.floor(Date.parse(r.rollout_by) / 1000), from);
@@ -97,7 +104,7 @@ for (const r of rollouts.sort((a, b) => Date.parse(b.rollout_by) - Date.parse(a.
   r.last_match_id_before = before.before.id;
   r.first_match_id_after = by.after.id;
   // It started before this rollout and after every older one: where the next, older search starts.
-  from = before.before;
+  from = before.before; later = r.first_match_id_after;
   console.log(`${labels.get(r) ?? r.name}: last match before ${r.rollout_from} ${r.last_match_id_before}, first at or after ${r.rollout_by} ${r.first_match_id_after}`);
 }
 // Kept only when it moves forward: a run from an older match does not undo what a newer one established.

@@ -1,9 +1,9 @@
 {
   "source": "Releases: Valve patch notes. Rollout: the first game update at or after the release date in dotabuff/d2vpkr, which is polled every 20 minutes, so the rollout lies between rollout_from and rollout_by. Match ids on either side (scripts/patch-match-ids.mjs): from STRATZ start times. A game started before rollout_from is in the earlier release, one started at or after rollout_by in this one; in between is not told. hotfixes: the game updates within a release that changed item or ability data, each with its own data and rollout window, read the same way.",
-  "releases_checked_at": "2026-11-27T08:06:46.839Z",
+  "releases_checked_at": "2026-11-29T12:22:49.144Z",
   "ids_checked_to": {
-    "match_id": 9106823652,
-    "started": "2026-11-26T20:42:17.000Z"
+    "match_id": 9110172811,
+    "started": "2026-11-29T07:58:28.000Z"
   },
   "releases": [
     {
@@ -14,6 +14,32 @@
       "rollout_from": "2025-12-16T00:00:28.000Z",
       "rollout_update": "Client 6644 (907930f707a8)",
       "data": "7.40.json",
+      "hotfixes": [
+        {
+          "update": "Client 6650 (ee5f3a8f9b67)",
+          "rollout_by": "2025-12-17T00:00:19.000Z",
+          "rollout_from": "2025-12-16T23:40:19.000Z",
+          "data": "7.40.2025-12-17T0000.json",
+          "last_match_id_before": 8608560088,
+          "first_match_id_after": 8608569120
+        },
+        {
+          "update": "Client 6651 (72f498fb4a5c)",
+          "rollout_by": "2025-12-17T21:00:16.000Z",
+          "rollout_from": "2025-12-17T20:40:16.000Z",
+          "data": "7.40.2025-12-17T2100.json",
+          "last_match_id_before": 8609780043,
+          "first_match_id_after": 8609798793
+        },
+        {
+          "update": "Client 6655 (52816aad93eb)",
+          "rollout_by": "2025-12-19T00:00:21.000Z",
+          "rollout_from": "2025-12-18T23:40:21.000Z",
+          "data": "7.40.2025-12-19T0000.json",
+          "last_match_id_before": 8611265345,
+          "first_match_id_after": 8611277844
+        }
+      ],
       "last_match_id_before": 8607137317,
       "first_match_id_after": 8607141284
     },
@@ -49,12 +75,44 @@
       "data": "7.41.json",
       "hotfixes": [
         {
+          "update": "Client 6731 (3fe817edfff4)",
+          "rollout_by": "2026-03-25T04:00:17.000Z",
+          "rollout_from": "2026-03-25T03:40:17.000Z",
+          "data": "7.41.2026-03-25T0400.json",
+          "last_match_id_before": 8742740916,
+          "first_match_id_after": 8742753997
+        },
+        {
+          "update": "Client 6732 (eefb71c21a16)",
+          "rollout_by": "2026-03-25T05:00:16.000Z",
+          "rollout_from": "2026-03-25T04:40:16.000Z",
+          "data": "7.41.2026-03-25T0500.json",
+          "last_match_id_before": 8742787337,
+          "first_match_id_after": 8742794649
+        },
+        {
+          "update": "Client 6733 (723045e20d45)",
+          "rollout_by": "2026-03-25T05:20:18.000Z",
+          "rollout_from": "2026-03-25T05:00:18.000Z",
+          "data": "7.41.2026-03-25T0520.json",
+          "last_match_id_before": 8742794671,
+          "first_match_id_after": 8742807556
+        },
+        {
           "update": "Client 6735 (60b59d74172b)",
           "rollout_by": "2026-03-25T21:20:27.000Z",
           "rollout_from": "2026-03-25T21:00:27.000Z",
           "data": "7.41.2026-03-25T2120.json",
           "last_match_id_before": 8743888018,
           "first_match_id_after": 8743906733
+        },
+        {
+          "update": "Client 6736 (7da60d536b26)",
+          "rollout_by": "2026-03-26T00:40:22.000Z",
+          "rollout_from": "2026-03-26T00:20:22.000Z",
+          "data": "7.41.2026-03-26T0040.json",
+          "last_match_id_before": 8744018435,
+          "first_match_id_after": 8744028210
         },
         {
           "update": "Client 6737 (8e8622eabd6d)",
@@ -153,6 +211,16 @@
       "rollout_from": "2026-06-05T00:40:31.000Z",
       "rollout_update": "Client 6799 (5fe586b96f6b)",
       "data": "7.41d.json",
+      "hotfixes": [
+        {
+          "update": "Client 6843 (23a5a11c4f5b)",
+          "rollout_by": "2026-06-30T22:00:17.000Z",
+          "rollout_from": "2026-06-30T21:40:17.000Z",
+          "data": "7.41d.2026-06-30T2200.json",
+          "last_match_id_before": 8875230437,
+          "first_match_id_after": 8875245340
+        }
+      ],
       "last_match_id_before": 8838836193,
       "first_match_id_after": 8838845797
     },
@@ -214,6 +282,16 @@
       "rollout_from": "2026-11-18T19:40:48.000Z",
       "rollout_update": "Client 6978 (5efc826e3060)",
       "data": "7.42.json",
+      "hotfixes": [
+        {
+          "update": "Client 6979 (8ea098ff9378)",
+          "rollout_by": "2026-11-18T22:00:23.000Z",
+          "rollout_from": "2026-11-18T21:40:23.000Z",
+          "data": "7.42.2026-11-18T2200.json",
+          "last_match_id_before": 9095975741,
+          "first_match_id_after": 9095989751
+        }
+      ],
       "last_match_id_before": 9095855376,
       "first_match_id_after": 9095870072
     },

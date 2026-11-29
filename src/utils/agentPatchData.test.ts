@@ -271,7 +271,8 @@ describe('which patch a game was played on, when the match data is not at hand',
   });
 
   it('the review says which patch its numbers are from, and how that is known', async () => {
-    expect(reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' })!.patch).toEqual({ name: '7.42', exact: true, known_from: 'match_id' });
+    // 9100904020 was played after 7.42's hotfix of 18 November 22:00 (an ability-number change, kept since the snapshots hold numbers).
+    expect(reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' })!.patch).toEqual({ name: '7.42', hotfix: release('7.42').hotfixes[0].rollout_by, exact: true, known_from: 'match_id' });
     // The 7.41f game was played after 7.41f's hotfix of 7 October: the record says so.
     expect(reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh', match: as741 })!.patch).toEqual({ name: '7.41f', hotfix: release('7.41f').hotfixes[0].rollout_by, exact: true, known_from: 'start_time' });
     expect(reviewToolkit({ trace: unplaced, hero: 'beastmaster', lang: 'zh' })!.patch).toEqual({ name: '7.42a', exact: false, reason: 'patch_of_this_game_unknown' });

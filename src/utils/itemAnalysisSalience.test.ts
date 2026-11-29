@@ -44,7 +44,7 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     // Ursa's Fury Swipes and the 1–3 s kills, "physical attacks" read as "buy armor"): the kit in Valve's words only,
     // the kills without their per-death cast lists (counted in their_casts_in_their_kills); the rest stays in the detail.
     const detailKiller = fullDetail.answers_to_top_killers.find((k: any) => k.killer === briefKiller.killer);
-    expect(briefKiller.their_abilities.map((a: any) => Object.keys(a).sort())).toEqual(detailKiller.their_abilities.map(() => ['ability', 'cast', 'dispelled_by', 'name', 'valve_text']));
+    expect(briefKiller.their_abilities.map((a: any) => Object.keys(a).sort())).toEqual(detailKiller.their_abilities.map((a: any) => ['ability', 'cast', 'dispelled_by', 'name', 'valve_text', ...(a.values ? ['values'] : [])].sort()));
     for (const run of briefKiller.how_they_killed_me ?? []) expect(run).not.toHaveProperty('their_casts_in_the_15s_before');
     expect(briefKiller.items_acting_on_their_damage).toBeUndefined();
     expect(briefKiller.stop_it_items).toBeTruthy();

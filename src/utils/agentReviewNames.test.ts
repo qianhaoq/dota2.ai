@@ -203,7 +203,8 @@ describe('build_check: how the killer killed the player, death by death', () => 
     }
     // build_check carries it for the top killer.
     const b: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
-    expect(b.answers_to_top_killers[0].how_they_killed_me).toEqual(runs);
+    // (with each kill's ability levels too, checked in agentAbilityValues.test.ts)
+    expect(b.answers_to_top_killers[0].how_they_killed_me.map(({ their_levels: _l, ...r }: any) => r)).toEqual(runs);
   });
 
   it('a run is summed from the log: attacks (no inflictor) apart from abilities, and it stops at a gap over 2 s', () => {

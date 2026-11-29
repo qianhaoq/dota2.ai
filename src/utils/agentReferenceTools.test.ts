@@ -81,7 +81,9 @@ describe('reference tools: knowledge to look up instead of recall (#405)', () =>
 
   it('patch_changes: a hero\'s lines with the ability named; an item\'s; a hero with none is an empty list from the notes, not unknown', () => {
     const r: any = patchChanges(trace, { hero: 'beastmaster' }, zh);
-    expect(r).toMatchObject({ ref: 'patch_notes:beastmaster', notes_of: '7.42', game_patch: '7.42', gaps: [] });
+    // 9100904020 was played after 7.42's hotfix of 18 November: the notes are 7.42's, and say they do not list it.
+    expect(r).toMatchObject({ ref: 'patch_notes:beastmaster', notes_of: '7.42', game_patch: '7.42' });
+    expect(r.gaps).toEqual([{ topic: 'patch', reason: expect.stringMatching(/^these are the notes of 7\.42; the game was on 7\.42 after the hotfix of 2026-11-18T22:00/) }]);
     expect(r.changes.some((c: any) => c.ability === '召唤远古雷肤兽')).toBe(true);
     expect(patchChanges(trace, { item: 'Greater Horn of Battle' }, zh)).toMatchObject({ ref: 'patch_notes:horn_of_battle_greater' });
     expect(patchChanges(trace, {}, zh)).toMatchObject({ error: 'give_hero_or_item' });
@@ -126,7 +128,7 @@ describe('reference tools: knowledge to look up instead of recall (#405)', () =>
 
   it('patch_changes: a name nobody knows is an error, never "no changes"; a known item with none is an empty list (Codex on #409)', () => {
     expect(patchChanges(trace, { item: 'Blink Dager' }, zh)).toMatchObject({ error: 'unknown_item' });
-    expect(patchChanges(trace, { item: 'blink' }, zh)).toMatchObject({ ref: 'patch_notes:blink', changes: expect.any(Array), gaps: [] });
+    expect(patchChanges(trace, { item: 'blink' }, zh)).toMatchObject({ ref: 'patch_notes:blink', changes: expect.any(Array), gaps: [{ topic: 'patch' }] });
   });
 
   it('patch_changes: a game on a later letter release than the notes is told the notes may miss its changes (Codex on #409)', () => {
