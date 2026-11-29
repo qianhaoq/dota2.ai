@@ -1,0 +1,269 @@
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import {
+  BENCHMARKS_SCHEMA,
+  MIN_BENCHMARK_SAMPLE,
+  aggregateBenchmarks,
+  bracketGroupOf,
+  checkupForHero,
+  extractHeroBenchmarkSample,
+  rankTierOfMatch,
+} from '../../lib/agent/benchmarks.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { parseBenchmarkArgs, runCorpusBenchmarks } from '../../scripts/corpus-benchmarks.mjs';
+
+const fixtureTracePath = new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(fixtureTracePath)).toString()));
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+
+describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', () => {
+  it('extracts objective hero metrics on real fixture 9100904020 (parsed & legacy) and keeps missing trace sources strictly null', () => {
+    // Legacy fixture without creep_kills and unparsed scoreboard: 10m LH/gold/idle/wards are honestly unknown (null), while big-item/fights are known
+    const sample: any = extractHeroBenchmarkSample(trace, 'beastmaster', { match });
+    expect(sample.error).toBeUndefined();
+    expect(sample.hero).toBe('beastmaster');
+    expect(sample.position).toBe(3);
+    expect(sample.metrics.lh_10m).toBeNull();
+    expect(sample.metrics.post_10m_idle_sec).toBeNull();
+    expect(sample.metrics.obs_median_lifespan_s).toBeNull();
+    expect(typeof sample.metrics.first_big_item_min).toBe('number');
+    expect(typeof sample.metrics.fight_participation_rate).toBe('number');
+    expect(sample.metrics.fight_participation_rate).toBeGreaterThanOrEqual(0);
+    expect(sample.metrics.fight_participation_rate).toBeLessThanOrEqual(1);
+
+    // With parsed match lh_t / gold_t per-minute arrays, 10:00 LH & gold are extracted accurately (even when hero roamed or trace lacks creep_kills)
+    const parsedMatch = {
+      ...match,
+      players: match.players.map((p: any) => ({
+        ...p,
+        lane: p.hero_id === 38 ? 1 : 2,
+        lane_role: p.hero_id === 38 ? 3 : 1,
+        lh_t: Array.from({ length: 12 }, (_, m) => m * 5),
+        gold_t: Array.from({ length: 12 }, (_, m) => m * 350),
+        xp_t: Array.from({ length: 12 }, (_, m) => m * 400),
+      })),
+    };
+    const parsedSample: any = extractHeroBenchmarkSample(trace, 'beastmaster', { match: parsedMatch });
+    expect(parsedSample.metrics.lh_10m).toBe(50);
+    expect(parsedSample.metrics.gold_10m).toBe(3500);
+
+    // Trace with creep_kills + wards (+ matching item_ward_observer item_uses) extracts post_10m_idle_sec and obs_median_lifespan_s too
+    const bmIdx = trace.heroes.findIndex((h: any) => h.key === 'beastmaster');
+    const bmTeam = trace.heroes[bmIdx].team;
+    const bmNpc = trace.names.indexOf(trace.heroes[bmIdx].npc);
+    const names = [...trace.names];
+    let obsItemIdx = names.indexOf('item_ward_observer');
+    if (obsItemIdx < 0) { obsItemIdx = names.length; names.push('item_ward_observer'); }
+    const tW1 = 200 + trace.t0;
+    const tW2 = 500 + trace.t0;
+    const enrichedTrace: any = {
+      ...trace,
+      names,
+      creep_kills: [[100, bmNpc, 'l', 10, 500]],
+      roshan_damage: [],
+      smokes: [],
+      item_uses: [...(trace.item_uses ?? []), [tW1, bmNpc, obsItemIdx], [tW2, bmNpc, obsItemIdx]],
+      wards: [
+        [tW1, tW1 + 240, bmTeam, 'o', 0, 0],
+        [tW2, tW2 + 360, bmTeam, 'o', 100, 100],
+      ],
+    };
+    const enrichedSample: any = extractHeroBenchmarkSample(enrichedTrace, 'beastmaster', { match: parsedMatch });
+    expect(typeof enrichedSample.metrics.post_10m_idle_sec).toBe('number');
+    expect(enrichedSample.metrics.obs_median_lifespan_s).toBe(300);
+
+    // Completed observer present but item_uses missing -> wardPlacers returns undefined; must NOT throw and keeps obs_median_lifespan_s null
+    const noItemUsesTrace: any = { ...enrichedTrace };
+    delete noItemUsesTrace.item_uses;
+    const noAttrSample: any = extractHeroBenchmarkSample(noItemUsesTrace, 'beastmaster', { match: parsedMatch });
+    expect(noAttrSample.metrics.obs_median_lifespan_s).toBeNull();
+    expect(noAttrSample.gaps).toContainEqual({ topic: 'obs_median_lifespan_s', reason: 'ward_placer_attribution_unavailable' });
+
+    // Blanked position samples -> fight_participation_rate must stay strictly null (never victim-only 0.63)
+    const blankPosTrace: any = {
+      ...trace,
+      states: trace.states.map((s: any) => ({ ...s, x: s.x.map(() => null), y: s.y.map(() => null) })),
+    };
+    const blankPosSample: any = extractHeroBenchmarkSample(blankPosTrace, 'beastmaster', { match: parsedMatch });
+    expect(blankPosSample.metrics.fight_participation_rate).toBeNull();
+    expect(blankPosSample.gaps).toContainEqual({ topic: 'fight_participation_rate', reason: 'missing_position_samples_for_fights' });
+
+    // Blank / short trace: every derived metric without source data stays strictly null, never 0
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 120; t += 1) {
+      b.addState({ entity_kind: 'real_hero', t, hero: 'axe', team: 2, player_index: 0, x: 0, y: 0, hp: 1000, max_hp: 1000, mana: 400, level: 3, life_state: 0, abilities: [], items: [], controls: {} });
+      b.addState({ entity_kind: 'real_hero', t, hero: 'lina', team: 3, player_index: 5, x: 500, y: 500, hp: 1000, max_hp: 1000, mana: 400, level: 3, life_state: 0, abilities: [], items: [], controls: {} });
+    }
+    const bare: any = b.finish({ match_id: 9601 });
+    delete bare.deaths;
+    delete bare.buildings;
+    delete bare.wards;
+
+    const bareSample: any = extractHeroBenchmarkSample(bare, 'axe', {});
+    expect(bareSample.position).toBeNull();
+    expect(bareSample.bracket).toBe('unknown');
+    expect(bareSample.metrics).toEqual({
+      lh_10m: null,
+      gold_10m: null,
+      first_big_item_min: null,
+      post_10m_idle_sec: null,
+      fight_participation_rate: null,
+      obs_median_lifespan_s: null,
+    });
+    expect(bareSample.gaps.length).toBeGreaterThan(0);
+
+    // Bracket classifier keeps unknown separate
+    expect(rankTierOfMatch({ avg_rank_tier: 72 })).toBe(72);
+    expect(bracketGroupOf({ avg_rank_tier: 32 })).toBe('under_40');
+    expect(bracketGroupOf({ avg_rank_tier: 51 })).toBe('from_40_to_59');
+    expect(bracketGroupOf({ avg_rank_tier: 72 })).toBe('from_60');
+    expect(bracketGroupOf({})).toBe('unknown');
+  });
+
+  it('enforces MIN_BENCHMARK_SAMPLE (30) strictly in aggregateBenchmarks and checkupForHero / resolveRef', () => {
+    const makeSample = (id: number, lh: number, idle: number, obs: number | null) => ({
+      match_id: id,
+      hero: 'beastmaster',
+      position: 3,
+      metrics: {
+        lh_10m: lh,
+        gold_10m: lh * 60,
+        first_big_item_min: 14.5,
+        post_10m_idle_sec: idle,
+        fight_participation_rate: 0.72,
+        obs_median_lifespan_s: obs,
+      },
+    });
+
+    // 29 samples -> below MIN_BENCHMARK_SAMPLE (30) -> cohort omitted
+    const below = aggregateBenchmarks(
+      Array.from({ length: MIN_BENCHMARK_SAMPLE - 1 }, (_, i) => makeSample(1000 + i, 40 + i, 60 + i * 2, null)),
+      { patch: '7.42', bracket: 'from_60', generated: '2026-11-29' },
+    );
+    expect(below.schema).toBe(BENCHMARKS_SCHEMA);
+    expect(below.cohorts_emitted).toBe(0);
+    expect(below.omitted_below_min_sample).toBe(1);
+
+    // 30 samples -> emitted for metrics with >=30 values, while sparse obs_median_lifespan_s (n=5) stays omitted
+    const atMin = aggregateBenchmarks(
+      Array.from({ length: MIN_BENCHMARK_SAMPLE }, (_, i) => makeSample(2000 + i, 40 + i, 50 + i * 2, i < 5 ? 210 : null)),
+      { patch: '7.42', bracket: 'from_60', generated: '2026-11-29' },
+    );
+    expect(atMin.cohorts_emitted).toBe(1);
+    const cohort = atMin.cohorts['beastmaster:pos3'];
+    expect(cohort.metrics.lh_10m.n).toBe(30);
+    expect(cohort.metrics.lh_10m.p50).toBe(55);
+    expect(cohort.metrics.obs_median_lifespan_s).toBeUndefined();
+
+    // checkupForHero & resolveRef with null table -> graceful benchmark: null
+    const noTable: any = resolveRef(trace, 'benchmark:beastmaster', { hero: 'beastmaster', lang: 'en', match, benchmarkTable: null });
+    expect(noTable).not.toBeNull();
+    expect(noTable.kind).toBe('benchmark');
+    expect(noTable.record.cohort_found).toBe(false);
+    expect(noTable.record.compared_metrics).toBe(0);
+    expect(noTable.record.metrics.every((m: any) => m.benchmark === null && m.band === null)).toBe(true);
+
+    // With valid >=30 cohort table matching beastmaster's inferred position (and parsed lh_t/gold_t)
+    const parsedMatch = {
+      ...match,
+      players: match.players.map((p: any) => ({
+        ...p,
+        lane_role: p.hero_id === 38 ? 3 : 1,
+        lh_t: Array.from({ length: 12 }, (_, m) => m * 5),
+        gold_t: Array.from({ length: 12 }, (_, m) => m * 350),
+        xp_t: Array.from({ length: 12 }, (_, m) => m * 400),
+      })),
+    };
+    const inferredPos = noTable.record.position;
+    const validTable = {
+      ...atMin,
+      cohorts: { [`beastmaster:pos${inferredPos}`]: { ...cohort, position: inferredPos } },
+    };
+    const withTable: any = resolveRef(trace, 'benchmark:beastmaster', { hero: 'beastmaster', lang: 'zh', match: parsedMatch, benchmarkTable: validTable });
+    expect(withTable.record.cohort_found).toBe(true);
+    expect(withTable.record.compared_metrics).toBeGreaterThanOrEqual(4);
+    const lhRow = withTable.record.metrics.find((m: any) => m.key === 'lh_10m');
+    expect(lhRow.value).toBe(50);
+    expect(lhRow.benchmark.n).toBe(30);
+    expect(['below_p25', 'p25_to_p50', 'p50_to_p75', 'above_p75']).toContain(lhRow.band);
+    // Metric missing in cohort stays null
+    expect(withTable.record.metrics.find((m: any) => m.key === 'obs_median_lifespan_s').benchmark).toBeNull();
+
+    // Malformed table carrying n=12 below min_sample is still rejected
+    const badTable = {
+      ...validTable,
+      cohorts: {
+        [`beastmaster:pos${inferredPos}`]: {
+          hero: 'beastmaster',
+          position: inferredPos,
+          games: 12,
+          metrics: { lh_10m: { n: 12, p25: 40, p50: 50, p75: 60 } },
+        },
+      },
+    };
+    const rejected: any = checkupForHero(trace, { hero: 'beastmaster' }, { match, benchmarkTable: badTable });
+    expect(rejected.metrics.find((m: any) => m.key === 'lh_10m').benchmark).toBeNull();
+  });
+
+  it('runs scripts/corpus-benchmarks.mjs and scripts/calibrate.mjs --by-bracket cleanly offline', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'corpus-bench-'));
+    const tracesDir = join(dir, 'traces');
+    const matchesDir = join(dir, 'matches');
+    const outFile = join(dir, 'out', 'benchmarks.json');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(tracesDir, { recursive: true });
+      mkdirSync(matchesDir, { recursive: true });
+
+      copyFileSync(fixtureTracePath, join(tracesDir, '9100904020.trace.json.gz'));
+      // Duplicate uncompressed copy of the exact same match -> must be deduplicated, never double-counted
+      writeFileSync(join(tracesDir, '9100904020.trace.json'), JSON.stringify(trace));
+      writeFileSync(join(matchesDir, '9100904020.json'), JSON.stringify({ ...match, avg_rank_tier: 74 }));
+
+      // Second copy with different match_id and NO match metadata -> stays in 'unknown' bracket
+      const cloneTrace = { ...trace, match_id: 9100904021 };
+      writeFileSync(join(tracesDir, '9100904021.trace.json.gz'), gzipSync(Buffer.from(JSON.stringify(cloneTrace))));
+
+      const parsedArgs = parseBenchmarkArgs([tracesDir, '--matches', matchesDir, '--out', outFile, '--min-sample', '1', '--bracket', 'from_60', '--patch', '7.42']);
+      expect(parsedArgs).not.toBeNull();
+      const res = await runCorpusBenchmarks({ ...parsedArgs!, generated: '2026-11-29' });
+      expect(res.readable_traces).toBe(3);
+      expect(res.skipped_duplicate).toBe(1);
+      expect(res.skipped_bracket).toBe(1); // unknown-rank trace excluded from from_60!
+      expect(res.skipped_patch).toBe(0);
+      expect(res.snapshot.games_scanned).toBe(1);
+      expect(res.snapshot.cohorts_emitted).toBeGreaterThan(0);
+      expect(res.snapshot.cohorts['beastmaster:pos3'].games).toBe(1);
+
+      // Requesting a mismatched patch (--patch 7.41) filters out 7.42 games rather than mislabeling them
+      const wrongPatch = await runCorpusBenchmarks({ dir: tracesDir, matches: matchesDir, minSample: 1, bracket: 'from_60', patch: '7.41', generated: '2026-11-29' });
+      expect(wrongPatch.skipped_patch).toBe(1);
+      expect(wrongPatch.snapshot.cohorts_emitted).toBe(0);
+
+      const saved = JSON.parse(readFileSync(outFile, 'utf8'));
+      expect(saved.schema).toBe(BENCHMARKS_SCHEMA);
+      expect(saved.bracket).toBe('from_60');
+      expect(saved.patch).toBe('7.42');
+
+      // calibrate.mjs --by-bracket separates from_60 and unknown cleanly
+      const rawCal = execFileSync(
+        process.execPath,
+        ['scripts/calibrate.mjs', tracesDir, '--by-bracket', '--matches', matchesDir, '--json'],
+        { encoding: 'utf8' },
+      );
+      const cal = JSON.parse(rawCal);
+      expect(cal.games).toBe(2);
+      expect(cal.by_bracket.from_60.games).toBe(1);
+      expect(cal.by_bracket.unknown.games).toBe(1);
+      expect(cal.by_bracket.from_60.fights_with_a_winner).toBeGreaterThan(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
