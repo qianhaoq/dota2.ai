@@ -186,7 +186,9 @@ describe('pro_item_choices, build_check, goalFromReview & prompt de-rigidificati
   it('removes the rigid "Never advise another item ahead of it" ban and checks purpose-equivalent held items', () => {
     const system = deepReviewSystem('en');
     expect(system).not.toContain('Never advise another item ahead of it');
-    expect(system).toContain('player_already_held_for_this_purpose');
+    // The prompt no longer has the model weigh items by the site's purpose labels (9091400302: "attacks → armor");
+    // the field stays in build_check's full mode.
+    expect(system).not.toContain('player_already_held_for_this_purpose');
     expect(system).toContain('public_items_in_this_bracket');
     expect(system).toContain('most_built_in_this_bracket');
     expect(system).toContain('most_built_by_pros_on_this_hero');

@@ -38,4 +38,19 @@ describe('item_analysis brief: each top killer\'s kit and how long each stop_it 
     }
     expect(killers.some((k: any) => k.their_abilities?.some((a: any) => a.cast === 'Passive' || (Array.isArray(a.cast) && a.cast.includes('Passive'))))).toBe(true);
   });
+
+  // The brief is the replay's and Valve's facts, not the site's purpose labels (which sorted "attack damage" with
+  // "armor" and were repeated as "attacks → buy armor" against Ursa); mode "killer_detail" keeps them.
+  it('carries no purpose labels; killer_detail does', async () => {
+    const brief: any = (await kit.runTool('item_analysis', { hero: 'beastmaster' }) as any).build;
+    for (const k of ['gold_in_big_items_by_purpose', 'player_already_held_for_this_purpose']) expect(brief).not.toHaveProperty(k);
+    for (const i of brief.my_big_items_in_order) expect(i).not.toHaveProperty('built_for');
+    for (const k of brief.answers_to_top_killers) expect(k).not.toHaveProperty('known_for');
+    for (const e of brief.damage_in_my_deaths.by_enemy) expect(e).not.toHaveProperty('known_for');
+    const full: any = await kit.runTool('item_analysis', { hero: 'beastmaster', mode: 'killer_detail' });
+    const f = full.build ?? full;
+    expect(f).toHaveProperty('player_already_held_for_this_purpose');
+    expect(f.my_big_items_in_order[0]).toHaveProperty('built_for');
+  });
 });
+
