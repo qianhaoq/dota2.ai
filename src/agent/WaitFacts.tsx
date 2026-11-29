@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { fetchEvidence } from './api';
-import { FightStrip, type Fight } from './ReviewDoc';
+import { FightPresenceStrip, FightStrip, type FallsByMyPart, type Fight } from './ReviewDoc';
 import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 
@@ -45,6 +45,14 @@ interface WardSnapshot {
   medianSec: number | null;
   isTeam: boolean;
   shortLived: number | null;
+}
+
+interface MomentsSnapshot {
+  stretchFrom: string | null;
+  stretchTo: string | null;
+  falls: FallsByMyPart | null;
+  fightsRead: number;
+  fightsNotRead: number;
 }
 
 const LANE_LABEL: Record<string, Record<Lang, string>> = {
@@ -132,6 +140,11 @@ const T: Record<string, Record<Lang, string>> = {
     zh: '你的关键装备到手时间',
     ru: 'Ваши ключевые предметы по времени покупки',
   },
+  stretchLabel: {
+    en: 'Largest losing stretch',
+    zh: '最大掉势时间段',
+    ru: 'Крупнейший отрезок спада',
+  },
 };
 
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -143,6 +156,7 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
   const [laneSnap, setLaneSnap] = useState<LaneSnapshot | null>(null);
   const [farmSnap, setFarmSnap] = useState<FarmSnapshot | null>(null);
   const [wardSnap, setWardSnap] = useState<WardSnapshot | null>(null);
+  const [momentsSnap, setMomentsSnap] = useState<MomentsSnapshot | null>(null);
   const [selectedFight, setSelectedFight] = useState<Fight | null>(null);
 
   useEffect(() => {
@@ -152,6 +166,7 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
     setLaneSnap(null);
     setFarmSnap(null);
     setWardSnap(null);
+    setMomentsSnap(null);
     setSelectedFight(null);
     fetchEvidence(matchId, hero, lang, 'overview')
       .then((r) => {
@@ -201,15 +216,36 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
         else if (teamMed != null) setWardSnap({ medianSec: teamMed, isTeam: true, shortLived: null });
       })
       .catch(() => {});
+    fetchEvidence(matchId, hero, lang, `moments:${hero}`)
+      .then((r) => {
+        if (!alive || !r.record || r.record.read !== true) return;
+        const rec = r.record;
+        const stretchFrom = typeof rec.stretch?.from === 'string' ? rec.stretch.from : null;
+        const stretchTo = typeof rec.stretch?.to === 'string' ? rec.stretch.to : null;
+        const falls = rec.falls_by_my_part && typeof rec.falls_by_my_part === 'object' ? (rec.falls_by_my_part as FallsByMyPart) : null;
+        const fightsRead = typeof rec.fights_read === 'number' ? rec.fights_read : 0;
+        const fightsNotRead = typeof rec.fights_not_read === 'number' ? rec.fights_not_read : 0;
+        if (stretchFrom && stretchTo || falls) {
+          setMomentsSnap({ stretchFrom, stretchTo, falls, fightsRead, fightsNotRead });
+        }
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, [matchId, hero, lang]);
 
-  const hasSnapshot = Boolean(laneSnap || farmSnap || wardSnap);
+  const hasSnapshot = Boolean(laneSnap || farmSnap || wardSnap || (momentsSnap?.stretchFrom && momentsSnap?.stretchTo));
   const hasFights = Boolean(overview && overview.fights.length > 0 && overview.duration);
   const hasItems = Boolean(items && items.list.length > 0);
-  if (!hasSnapshot && !hasFights && !hasItems) return null;
+  const hasPresence = Boolean(
+    momentsSnap?.falls
+    && (
+      (['in_it', 'elsewhere', 'dead', 'not_known'] as const).some((k) => typeof momentsSnap.falls?.[k] === 'number' && (momentsSnap.falls[k] as number) > 0)
+      || momentsSnap.fightsNotRead > 0
+    ),
+  );
+  if (!hasSnapshot && !hasFights && !hasItems && !hasPresence) return null;
 
   const toggleFight = (fight: Fight) => {
     if (selectedFight?.ref === fight.ref) {
@@ -258,6 +294,12 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
               </b>
             </li>
           )}
+          {momentsSnap?.stretchFrom && momentsSnap?.stretchTo && (
+            <li className="ag-wait-pill ag-wait-stretch">
+              <span className="ag-wait-pill-label">{t('stretchLabel')}</span>
+              <b>{momentsSnap.stretchFrom}–{momentsSnap.stretchTo}</b>
+            </li>
+          )}
         </ul>
       )}
       {hasFights && overview?.duration && (
@@ -283,6 +325,16 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
               <MomentReplay matchId={matchId} hero={hero} lang={lang} t={selectedFight.from} to={selectedFight.to} />
             </div>
           )}
+        </div>
+      )}
+      {hasPresence && momentsSnap?.falls && (
+        <div className="ag-wait-presence">
+          <FightPresenceStrip
+            falls={momentsSnap.falls}
+            fightsRead={momentsSnap.fightsRead}
+            fightsNotRead={momentsSnap.fightsNotRead}
+            lang={lang}
+          />
         </div>
       )}
       {hasItems && items && (

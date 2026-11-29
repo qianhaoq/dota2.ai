@@ -7,6 +7,7 @@ import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
 import { formatUsageSummary } from './usageFormat';
 import { ChapterTopicIcon, CoachChatIcon, MapRouteIcon, VerifiedShieldIcon } from './DotaIcons';
+import { CheckupCard } from './CheckupCard';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
 
 /**
@@ -198,7 +199,7 @@ export const FightStrip: React.FC<{ fights: Fight[]; duration: number; turn: str
   );
 };
 
-interface FallsByMyPart {
+export interface FallsByMyPart {
   in_it: number | null;
   elsewhere: number | null;
   dead: number | null;
@@ -207,7 +208,7 @@ interface FallsByMyPart {
 
 const PRESENCE_KEYS = ['in_it', 'elsewhere', 'dead', 'not_known'] as const;
 
-const FightPresenceStrip: React.FC<{ falls: FallsByMyPart; fightsRead: number; fightsNotRead: number; lang: Lang }> = ({ falls, fightsRead, fightsNotRead, lang }) => {
+export const FightPresenceStrip: React.FC<{ falls: FallsByMyPart; fightsRead: number; fightsNotRead: number; lang: Lang }> = ({ falls, fightsRead, fightsNotRead, lang }) => {
   const parts = PRESENCE_KEYS
     .map((key) => ({ key, share: falls[key] }))
     .filter((p): p is { key: typeof PRESENCE_KEYS[number]; share: number } => typeof p.share === 'number' && p.share > 0);
@@ -570,6 +571,7 @@ export const ReviewDoc: React.FC<{
           {overview && Array.isArray(overview.fights) && overview.fights.length > 0 && overview.duration && <FightStrip fights={overview.fights} duration={overview.duration.t} turn={overview.turning_fight && 'ref' in overview.turning_fight ? overview.turning_fight.ref : null} lang={lang} onAsk={onAsk} />}
           {moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />}
         </div>
+        <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />
         {trackMap}
         {(review.game_plan || onPlan) && (
           <details className="ag-fold ag-plan" open={Boolean(review.game_plan?.against_your_plan)}>

@@ -450,3 +450,84 @@ test('war-room layout: hero telemetry banner, sticky sub-nav, desktop wide mode,
   const axe = await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
+
+test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile 390px and desktop 1280px layout + axe', async ({ page }) => {
+  await page.route(`**/api/agent/${MATCH}/evidence*`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('ref') === 'benchmark:beastmaster') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ref: 'benchmark:beastmaster',
+          kind: 'benchmark',
+          record: {
+            ref: 'benchmark:beastmaster',
+            hero: 'beastmaster',
+            position: 3,
+            role_kind: 'core',
+            cohort_found: true,
+            compared_metrics: 2,
+            benchmark_source: { patch: '7.42', bracket: 'from_60', min_sample: 30, games_scanned: 310, generated: '2026-11-29' },
+            metrics: [
+              { key: 'lh_10m', value: 52, direction: 'higher', benchmark: { n: 40, p25: 44, p50: 50, p75: 57 }, band: 'p50_to_p75' },
+              { key: 'first_big_item_min', value: 16.8, direction: 'lower', benchmark: { n: 38, p25: 14.0, p50: 15.6, p75: 17.5 }, band: 'p50_to_p75' },
+              { key: 'post_10m_idle_sec', value: 90, direction: 'lower', benchmark: { n: 12, p25: 40, p50: 60, p75: 90 }, band: 'p50_to_p75' },
+            ],
+          },
+          names: {},
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await review(page, 'zh');
+  const checkup = page.locator('.ag-checkup');
+  await expect(checkup).toBeVisible();
+  await expect(checkup.locator('h3')).toHaveText('同英雄同位置体检');
+  // Strict n>=30 gate: 2 valid metrics shown, 1 below-30 metric hidden
+  await expect(checkup.locator('.ag-checkup-row')).toHaveCount(2);
+  await expect(checkup).toContainText('样本 40 局');
+  await expect(checkup).not.toContainText('10:00 后空转');
+  await noSideScroll(page);
+
+  const axe = await new AxeBuilder({ page }).include('.ag-checkup').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+
+  // Wait screen zero-LLM losing stretch + fight presence strip on mobile 390px and desktop 1280px
+  await page.route(`**/api/agent/${MATCH}/review*`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'running', steps: [{ tool: 'match_overview', args: {} }] }) }),
+  );
+  await page.route(`**/api/agent/${MATCH}/evidence*`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('ref') === 'moments:beastmaster') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ref: 'moments:beastmaster',
+          kind: 'moments',
+          record: {
+            ref: 'moments:beastmaster',
+            read: true,
+            stretch: { from: '24:00', to: '31:00', fights: [] },
+            falls_by_my_part: { in_it: 0.7, elsewhere: 0.2, dead: 0.1, not_known: null },
+            fights_read: 10,
+            fights_not_read: 0,
+          },
+          names: {},
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh`);
+  await expect(page.locator('.ag-wait-stretch')).toContainText('24:00–31:00');
+  await expect(page.locator('.ag-wait-presence .ag-presence')).toBeVisible();
+  await noSideScroll(page);
+  const waitAxe = await new AxeBuilder({ page }).include('.ag-wait-facts').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  expect(waitAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+});

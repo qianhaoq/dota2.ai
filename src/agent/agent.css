@@ -4372,3 +4372,118 @@ details.ag-finding[open] {
     gap: 2px;
   }
 }
+
+/* PR-17: Hero & role checkup card + WaitFacts presence spacing */
+.ag-checkup {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.ag-checkup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+
+.ag-checkup-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ag-checkup-meta {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.ag-checkup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.ag-checkup-row {
+  display: grid;
+  gap: 5px;
+}
+
+.ag-checkup-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ag-checkup-label b {
+  font-size: 13.5px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-checkup-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: visible;
+}
+
+.ag-checkup-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(215, 168, 92, 0.28);
+  border: 1px solid rgba(215, 168, 92, 0.45);
+}
+
+.ag-checkup-median {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  transform: translateX(-50%);
+}
+
+.ag-checkup-marker {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold, #e5b769);
+  border: 2px solid var(--bg, #0e1116);
+  transform: translate(-50%, -50%);
+}
+
+.ag-checkup-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-checkup-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.ag-wait-presence {
+  margin-top: 14px;
+}
