@@ -19,9 +19,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FEATURES, WIN_PROB_SCHEMA, buildingsAt, featuresOf } from '../packages/review-engine/src/value/winProb.js';
+import {
+  FEATURES,
+  FEATURES_V2,
+  WIN_PROB_SCHEMA,
+  WIN_PROB_SCHEMA_V2,
+  buildingsAt,
+  featuresOf,
+  featuresOfV2,
+  maxDecileCalibrationError,
+} from '../packages/review-engine/src/value/winProb.js';
 
 const sigmoid = (z) => 1 / (1 + Math.exp(-z));
+export const DEFAULT_V2_MAX_DECILE_ERROR = 0.03;
 
 /** The rows of one collected game: [features, radiant won (1/0), minute]. */
 export function rowsOf(game) {
@@ -32,6 +42,48 @@ export function rowsOf(game) {
     if (x) out.push([x, game.win ? 1 : 0, m]);
   }
   return out;
+}
+
+/**
+ * V2 rows of one collected game (#357): requires `game.xp` and `game.alive_diff` arrays;
+ * skips any minute where either is missing (never zero-filled).
+ */
+export function rowsOfV2(game) {
+  if (!Array.isArray(game?.gold) || !Array.isArray(game?.xp) || !Array.isArray(game?.alive_diff)) return [];
+  const out = [];
+  const last = Math.min(game.gold.length - 1, game.xp.length - 1, game.alive_diff.length - 1, Math.floor(game.dur / 60));
+  for (let m = 1; m <= last; m += 1) {
+    const x = featuresOfV2({
+      minute: m,
+      gold: game.gold[m],
+      xp: game.xp[m],
+      alive_diff: game.alive_diff[m],
+      ...buildingsAt(game.b, m * 60),
+    });
+    if (x) out.push([x, game.win ? 1 : 0, m]);
+  }
+  return out;
+}
+
+/**
+ * Enforce #357 acceptance gate for v2 models:
+ * out-of-fold Brier must strictly beat `baselineBrier` AND every populated decile must stay within `maxDecileErrorLimit` (default 3pp).
+ * @param {{ candidate: { brier: number | null, calibration: any[] }, baselineBrier: number, maxDecileErrorLimit?: number }} o
+ */
+export function evaluateV2Gate({ candidate, baselineBrier, maxDecileErrorLimit = DEFAULT_V2_MAX_DECILE_ERROR }) {
+  const maxErr = maxDecileCalibrationError(candidate?.calibration);
+  const brierImproved = Number.isFinite(candidate?.brier) && Number.isFinite(baselineBrier) && candidate.brier < baselineBrier;
+  const calibrationOk = maxErr != null && maxErr <= maxDecileErrorLimit;
+  const reasons = [];
+  if (!brierImproved) reasons.push(`brier_${candidate?.brier}_not_below_${baselineBrier}`);
+  if (!calibrationOk) reasons.push(`max_decile_error_${maxErr ?? 'unknown'}_exceeds_${maxDecileErrorLimit}`);
+  return {
+    pass: brierImproved && calibrationOk,
+    brier_improved: brierImproved,
+    calibration_ok: calibrationOk,
+    max_decile_error: maxErr,
+    reasons,
+  };
 }
 
 /**
@@ -92,7 +144,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const args = process.argv.slice(2);
   const flag = (name, d = null) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] != null ? args[i + 1] : d; };
   const data = flag('--data'); const out = flag('--out'); const folds = Number(flag('--folds', '5'));
-  if (!data || !Number.isInteger(folds) || folds < 2 || folds > 20) { console.error('usage: node scripts/wp-train.mjs --data <dir> [--out <model.json>] [--folds 5]'); process.exit(2); }
+  const schemaFlag = flag('--schema', 'v1');
+  const baselineBrierArg = flag('--baseline-brier');
+  const baselineBrier = baselineBrierArg != null ? Number(baselineBrierArg) : null;
+  if (
+    !data || !Number.isInteger(folds) || folds < 2 || folds > 20
+    || (schemaFlag !== 'v1' && schemaFlag !== 'v2')
+    || (baselineBrierArg != null && !Number.isFinite(baselineBrier))
+  ) {
+    console.error('usage: node scripts/wp-train.mjs --data <dir> [--out <model.json>] [--folds 5] [--schema v1|v2] [--baseline-brier <n>]');
+    process.exit(2);
+  }
+  const isV2 = schemaFlag === 'v2';
+  const activeSchema = isV2 ? WIN_PROB_SCHEMA_V2 : WIN_PROB_SCHEMA;
+  const activeFeatures = isV2 ? FEATURES_V2 : FEATURES;
   const all = readFileSync(join(data, 'games.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const games = [...new Map(all.map((g) => [g.id, g])).values()];
   // The cohort the model file names, whatever the data file holds: ranked lobby, Ranked All Pick.
@@ -102,13 +167,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const clean = whole.filter((g) => !g.leaver);
   if (clean.length < 200) { console.error(`too few games: ${clean.length}`); process.exit(3); }
   // Every row with its game and the part its game is in: [features, won, minute, game, fold].
-  const rows = clean.flatMap((g) => rowsOf(g).map((r) => [...r, g, foldOf(g.id, folds)]));
-  const GOLD = [0, 1]; const TIMED = [0, 1, 2];
+  const rows = clean.flatMap((g) => (isV2 ? rowsOfV2(g) : rowsOf(g)).map((r) => [...r, g, foldOf(g.id, folds)]));
+  if (!rows.length) { console.error(`no usable ${schemaFlag} rows in ${data}`); process.exit(3); }
+  const GOLD = [0, 1]; const TIMED = [0, 1, 2]; const V1_IDX = [0, 1, 2, 3, 4];
+  const V1_XP = [0, 1, 2, 3, 4, 5, 6]; const V1_ALIVE = [0, 1, 2, 3, 4, 7];
   // Each game is scored by a model fitted without it (and without the rest of its part).
-  const scored = { model: [], gold: [], timed: [] };
+  const scored = isV2
+    ? { model: [], gold: [], timed: [], v1_base: [], v1_plus_xp: [], v1_plus_alive: [] }
+    : { model: [], gold: [], timed: [] };
   for (let k = 0; k < folds; k += 1) {
     const train = rows.filter((r) => r[4] !== k); const test = rows.filter((r) => r[4] === k);
-    const w = { model: fit(train), gold: fit(train, GOLD), timed: fit(train, TIMED) };
+    const w = isV2
+      ? { model: fit(train), gold: fit(train, GOLD), timed: fit(train, TIMED), v1_base: fit(train, V1_IDX), v1_plus_xp: fit(train, V1_XP), v1_plus_alive: fit(train, V1_ALIVE) }
+      : { model: fit(train), gold: fit(train, GOLD), timed: fit(train, TIMED) };
     for (const name of Object.keys(scored)) for (const r of test) scored[name].push([r[0], r[1], r[2], r[3], w[name]]);
   }
   /** Brier, log loss and calibration of out-of-fold predictions (each row carries the weights that never saw its game). */
@@ -118,6 +189,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return { rows: list.length, brier: list.length ? round(brier / list.length) : null, log_loss: list.length ? round(ll / list.length) : null, calibration: bins.map((b, i) => ({ said: `${i * 10}–${i * 10 + 10}%`, rows: b.n, mean_said: b.n ? round(b.p / b.n, 3) : null, radiant_won: b.n ? round(b.y / b.n, 3) : null })) };
   };
   const m = outOfFold(scored.model); const g = outOfFold(scored.gold); const gt = outOfFold(scored.timed);
+  const v1Base = isV2 ? outOfFold(scored.v1_base) : null;
+  const v1Xp = isV2 ? outOfFold(scored.v1_plus_xp) : null;
+  const v1Alive = isV2 ? outOfFold(scored.v1_plus_alive) : null;
+  const v2Gate = isV2
+    ? evaluateV2Gate({
+      candidate: m,
+      baselineBrier: baselineBrier != null ? Math.min(baselineBrier, v1Base.brier) : v1Base.brier,
+    })
+    : null;
   /**
    * Calibration in each stretch of the game, folded onto the favoured side: of the rows where the model gave one
    * side between 60% and 70% (and so on), how often that side won. A model can be right overall and wrong early.
@@ -136,7 +216,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const ids = clean.map((x) => x.id).sort((a, b) => a - b);
   const ranked = clean.filter((x) => x.rank != null);
   const model = {
-    schema: WIN_PROB_SCHEMA, features: FEATURES, weights: w.map((v) => round(v, 6)),
+    schema: activeSchema, features: activeFeatures, weights: w.map((v) => round(v, 6)),
     trained: new Date().toISOString().slice(0, 10),
     data: {
       source: 'OpenDota: public ranked All Pick matches it has parsed (scripts/wp-collect.mjs)',
@@ -153,20 +233,35 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       model: { brier: m.brier, log_loss: m.log_loss },
       gold_lead_alone: { brier: g.brier, log_loss: g.log_loss },
       gold_lead_with_the_minute: { brier: gt.brier, log_loss: gt.log_loss },
+      ...(isV2 ? {
+        ablation: {
+          v1_base: { brier: v1Base.brier, log_loss: v1Base.log_loss },
+          v1_plus_xp: { brier: v1Xp.brier, log_loss: v1Xp.log_loss },
+          v1_plus_alive: { brier: v1Alive.brier, log_loss: v1Alive.log_loss },
+          v2_full: { brier: m.brier, log_loss: m.log_loss },
+        },
+        v2_gate: v2Gate,
+      } : {}),
       always_half: { brier: 0.25, log_loss: round(Math.log(2)) },
       calibration: m.calibration,
       calibration_by_stretch: [[1, 1], [2, 3], [4, 5], [6, 10], [11, 20], [21, 999]].map(([a, b]) => favoured(a, b)),
       by_stretch: [[1, 10], [10, 20], [20, 30], [30, 40], [40, 200]].map(([a, b]) => stretch(a, b)).filter(Boolean),
       by_rank: [group('Herald–Crusader (rank_tier under 40)', 0, 40), group('Archon–Legend (40–59)', 40, 60), group('Ancient and above (60+)', 60, 100)].filter(Boolean),
     },
-    not_in_it: ['heroes and items', 'who is dead at the moment', 'buybacks', 'Aegis', 'experience', 'towers (measured: nothing once the gold lead is in)'],
+    not_in_it: isV2
+      ? ['heroes and items', 'buybacks', 'Aegis', 'towers (measured: nothing once the gold lead is in)']
+      : ['heroes and items', 'who is dead at the moment', 'buybacks', 'Aegis', 'experience', 'towers (measured: nothing once the gold lead is in)'],
   };
   console.log(`games ${games.length} (${games.length - cohort.length} not ranked All Pick, ${cohort.length - whole.length} without their buildings and ${whole.length - clean.length} with a leaver left out); ${clean.length} games / ${rows.length} rows, ${folds} parts`);
-  console.log(`weights: ${FEATURES.map((f, i) => `${f} ${model.weights[i]}`).join(', ')}`);
+  console.log(`weights: ${activeFeatures.map((f, i) => `${f} ${model.weights[i]}`).join(', ')}`);
   console.log(`out of fold — Brier: model ${m.brier}, gold lead with the minute ${gt.brier}, gold lead alone ${g.brier}, always 50% 0.25; log loss: ${m.log_loss} / ${gt.log_loss} / ${g.log_loss} / ${round(Math.log(2))}`);
+  if (isV2) {
+    console.log(`v2 ablation — v1_base ${v1Base.brier}, +xp ${v1Xp.brier}, +alive ${v1Alive.brier}, v2_full ${m.brier}; max decile error ${v2Gate.max_decile_error}`);
+  }
   console.log('said → Radiant won (rows):  ' + m.calibration.filter((c) => c.rows).map((c) => `${c.mean_said}→${c.radiant_won} (${c.rows})`).join('  '));
   console.log('by stretch: ' + model.cross_validated.by_stretch.map((s) => `${s.minutes} min: ${s.brier} (gold alone ${s.gold_lead_alone}, ${s.rows} rows)`).join(' | '));
   console.log('by rank: ' + model.cross_validated.by_rank.map((s) => `${s.rank}: ${s.brier} (${s.games} games)`).join(' | '));
   if (!(m.brier < g.brier)) { console.error('the model does not beat the gold lead alone: nothing written'); process.exit(1); }
+  if (isV2 && !v2Gate.pass) { console.error(`v2 gate failed (${v2Gate.reasons.join(', ')}): nothing written`); process.exit(1); }
   if (out) { writeFileSync(out, `${JSON.stringify(model, null, 2)}\n`); console.log(`written ${out}`); }
 }

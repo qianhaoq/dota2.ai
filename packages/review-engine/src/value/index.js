@@ -12,5 +12,16 @@ import { winProbabilityAt, winProbabilitySwing } from './fromTrace.js';
 export const WIN_PROB_MODEL = model;
 export const radiantWinProbabilityAt = (trace, t, ctx = {}) => winProbabilityAt(model, trace, t, ctx);
 export const radiantWinProbabilitySwing = (trace, from, to, ctx = {}) => winProbabilitySwing(model, trace, from, to, ctx);
-export { FEATURES, WIN_PROB_SCHEMA, buildingsAt, featuresOf, stateAt, winProbability } from './winProb.js';
-export { modelInputs, winProbabilityAt, winProbabilitySwing } from './fromTrace.js';
+export {
+  FEATURES,
+  FEATURES_V2,
+  WIN_PROB_SCHEMA,
+  WIN_PROB_SCHEMA_V2,
+  buildingsAt,
+  featuresOf,
+  featuresOfV2,
+  maxDecileCalibrationError,
+  stateAt,
+  winProbability,
+} from './winProb.js';
+export { aliveDiffAt, modelInputs, winProbabilityAt, winProbabilitySwing, xpLeadOf } from './fromTrace.js';
