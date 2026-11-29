@@ -18,7 +18,10 @@
  * approved ones are reported apart.
  *
  * --baseline compares the summary with a kept one and exits 1 when a judged number got worse.
- * Exit status: 0 scored · 1 worse than the baseline · 2 usage · 3 nothing readable or incomplete --judge run.
+ * With both summaries carrying their per-review spread, a change inside it is "can't tell" (not "no change"), and a
+ * rubric's `hard` must_not broken once is worse whatever the sample.
+ * Exit status: 0 scored (nothing worse, no drop left untold) · 1 worse than the baseline · 2 usage · 3 nothing
+ * readable or incomplete --judge run · 4 a drop the sample cannot tell from noise: judge it or run more.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -226,11 +229,17 @@ export async function main(argv, deps = {}) {
   if (o.baseline) {
     const base = await readJson(o.baseline);
     if (!base?.latest) { console.error(`Cannot read the baseline ${o.baseline}`); return 3; }
-    const { worse, better } = compareSummaries(base.latest, out.latest);
-    console.log(`\nAgainst ${o.baseline}: ${worse.length} worse, ${better.length} better`);
+    const { worse, better, within_noise: noise = [] } = compareSummaries(base.latest, out.latest);
+    console.log(`\nAgainst ${o.baseline}: ${worse.length} worse, ${better.length} better${noise.length ? `, ${noise.length} within noise` : ''}`);
     for (const w of worse) console.log(`  WORSE  ${w.key}: ${w.before} → ${w.after}`);
     for (const b of better) console.log(`  better ${b.key}: ${b.before} → ${b.after}`);
+    // Moved, but within the per-review spread of both runs: the sample cannot tell — not "no change".
+    for (const n of noise) console.log(`  can't tell (${n.direction}, sample too small)  ${n.key}: ${n.before} → ${n.after}`);
+    const tracked = out.latest?.rubric_approved?.tracked;
+    if (tracked) console.log(`  tracked (not judged): ${Object.entries(tracked).map(([k, v]) => `${k} ${v} (was ${base.latest?.rubric_approved?.tracked?.[k] ?? '–'})`).join(', ')}`);
     if (worse.length) return 1;
+    // A drop the sample cannot tell from noise is not a pass: it needs a judgment, or more runs of the games it is in.
+    if (noise.some((n) => n.direction === 'down')) { console.log('  → drops the sample cannot tell: judge them (read the reviews) or run those games again.'); return 4; }
   }
   return 0;
 }
