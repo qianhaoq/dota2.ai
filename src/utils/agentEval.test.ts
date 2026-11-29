@@ -760,6 +760,13 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     expect(cmp.worse.map((x) => x.key)).not.toContain('without_game_plan');
     expect(cmp.within_noise?.map((x) => x.key)).toContain('without_game_plan');
   });
+  it('a rule share\'s spread is over reviews, not rules (#556 review)', () => {
+    const rules = (thinPerReview: number[]) => summarize(thinPerReview.map((k) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [0, 1, 2].map((i) => ({ has_rule: true, thin: i < k, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+    const before = rules([0, 0, 0]); const after = rules([3, 0, 0]);
+    expect(after.noise.thin_rules.n).toBe(3);
+    const cmp = compareSummaries(before, after);
+    expect(cmp.worse.map((x) => x.key)).not.toContain('thin_rules');
+  });
   it('praise_rate is compared against its spread too (#556 review)', () => {
     const praise = (xs: number[]) => summarize(xs.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, praise_rate: x, must_not: [], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
     const cmp = compareSummaries(praise([1, 1, 1]), praise([1, 1, 0]));
