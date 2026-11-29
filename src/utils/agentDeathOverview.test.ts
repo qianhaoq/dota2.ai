@@ -68,4 +68,28 @@ describe('death_context for the review model: progressive', () => {
     const refs = (collectFacts([got]) as any).refs;
     for (const d of got.deaths) expect(refs.get(d.ref)?.at).toBe(d.t);
   });
+
+  it('PR-B: surfaces doing_at_window_start & unblocked_seconds_from_first_damage, and preserves parent gaps on replay_query ref without changing UI resolveRef.record', async () => {
+    const withExtra: any = deathRow({
+      ref: 'death:a:1',
+      n: 1,
+      t: 300,
+      clock: '5:00',
+      killer: 'b',
+      snapshots: [{ me: { doing: 'hitting_creeps' } }],
+      unblocked_seconds_from_first_damage: { min: 1.2, max: 2.2 },
+    });
+    expect(withExtra.doing_at_window_start).toBe('hitting_creeps');
+    expect(withExtra.controls.unblocked_seconds_from_first_damage).toEqual({ min: 1.2, max: 2.2 });
+
+    // Blanked controls on trace: replay_query { mode: 'ref' } carries parent gaps, while UI resolveRef.record stays clean.
+    const noControlsTrace = { ...trace, controls: undefined };
+    const noCtrlKit = reviewToolkit({ trace: noControlsTrace, hero: 'beastmaster', lang: 'en', match })!;
+    const byRef: any = await noCtrlKit.runTool('replay_query', { mode: 'ref', ref: 'death:beastmaster:1' });
+    expect(byRef.ref).toBe('death:beastmaster:1');
+    expect(Array.isArray(byRef.gaps) && byRef.gaps.some((g: any) => g.topic === 'control_intervals')).toBe(true);
+    const uiCard = resolveRef(noControlsTrace, 'death:beastmaster:1', { hero: 'beastmaster', lang: 'en', match })!;
+    expect(uiCard.record).not.toHaveProperty('gaps');
+    expect(uiCard).not.toHaveProperty('gaps');
+  });
 });
