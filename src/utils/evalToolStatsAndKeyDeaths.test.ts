@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   BETTER,
@@ -11,6 +12,10 @@ import {
   summarize,
   toolStatsOf,
 } from '../../lib/agent/evalReview.js';
+import { serializeEvalReview } from '../../lib/agent/evalRun.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { main as evalMain } from '../../scripts/eval-review.mjs';
 
 const mkStored = (over: Record<string, unknown> = {}) => ({
@@ -32,6 +37,8 @@ const mkStored = (over: Record<string, unknown> = {}) => ({
   },
   verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
   steps: 10,
+  tool_calls: 1,
+  tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
   usage_source: 'provider',
   usage: { input: 40000, output: 2000, source: 'provider' },
   tool_stats: {
@@ -96,7 +103,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     expect(cmp.worse).toEqual([]);
   });
 
-  it('scores optional rubric key_deaths via review timestamps, death refs, or explicit death_context/replay_query drill-down calls', () => {
+  it('scores optional rubric key_deaths via review timestamps (including chapter & game_plan evidence clocks), death refs, and tool_call_log drill-downs', () => {
     const rubric = {
       schema: RUBRIC_SCHEMA,
       match_id: 9100904020,
@@ -106,7 +113,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       key_deaths: ['30:40', { index: 7, clock: '38:15' }],
     };
 
-    // Review covers 30:40 only -> missing death #7 (38:15) -> key_deaths_examined: false
+    // Review covers 30:40 only and tool_call_log does NOT open death #7 -> confirmed false
     const partial = rubricOf(mkStored(), rubric);
     expect(partial.key_deaths_examined).toBe(false);
     expect(partial.key_deaths).toEqual([
@@ -114,30 +121,124 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       { target: '38:15', examined: false },
     ]);
 
-    // Explicitly opening death #7 via death_context { index: 7 } OR replay_query { mode: 'ref', ref: 'death:beastmaster:7' } passes!
-    const viaIndex = rubricOf(mkStored({
-      tool_calls: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }],
+    // Explicitly opening death #7 via tool_call_log (numeric tool_calls, real storage format) passes!
+    const viaLogIndex = rubricOf(mkStored({
+      tool_calls: 2,
+      tool_call_log: [
+        { name: 'death_context', args: { hero: 'beastmaster' } },
+        { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+      ],
     }), rubric);
-    expect(viaIndex.key_deaths_examined).toBe(true);
+    expect(viaLogIndex.key_deaths_examined).toBe(true);
 
-    const viaRef = rubricOf(mkStored({
-      tool_calls: [{ name: 'replay_query', args: { mode: 'ref', ref: 'death:beastmaster:7' } }],
+    const viaLogRef = rubricOf(mkStored({
+      tool_calls: 1,
+      tool_call_log: [{ name: 'replay_query', args: { mode: 'ref', ref: 'death:beastmaster:7' } }],
     }), rubric);
-    expect(viaRef.key_deaths_examined).toBe(true);
+    expect(viaLogRef.key_deaths_examined).toBe(true);
+
+    const viaMoment = rubricOf(mkStored({
+      tool_calls: 1,
+      tool_call_log: [{ name: 'replay_query', args: { mode: 'moment', t: 2295 } }], // 38:15
+    }), rubric);
+    expect(viaMoment.key_deaths_examined).toBe(true);
+
+    // Chapter and game_plan evidence clocks match timestamp-only key_deaths even when prose omits the timestamp!
+    const chapterOnly = mkStored({
+      review: {
+        schema: 'dota2.ai/deep-review@1',
+        match_id: 9100904020,
+        hero: 'beastmaster',
+        lang: 'en',
+        verdict: 'Late-game positioning cost the decisive fight.',
+        findings: [],
+        chapters: [
+          {
+            topic: 'midgame',
+            title: 'Key pickoff before Roshan',
+            analysis: 'You stepped onto enemy high ground without vision.',
+            evidence: [{ refs: ['death:beastmaster:5:w12'], clock: '30:40', fact: 'Picked off without BKB.' }],
+          },
+        ],
+        game_plan: {
+          main_reason: 'your_play',
+          why: 'Core died first.',
+          evidence: [{ refs: ['death:beastmaster:7:w12'], clock: '38:15', fact: 'Second core pickoff.' }],
+        },
+      },
+      tool_calls: 1,
+      tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
+    });
+    const chapterScore = rubricOf(chapterOnly, { ...rubric, key_deaths: ['30:40', '38:15'] });
+    expect(chapterScore.key_deaths_examined).toBe(true);
+    expect(chapterScore.key_deaths).toEqual([
+      { target: '30:40', examined: true },
+      { target: '38:15', examined: true },
+    ]);
 
     // Unrelated hero's death #7 does NOT satisfy beastmaster's key death #7
     const wrongHero = rubricOf(mkStored({
-      tool_calls: [{ name: 'death_context', args: { hero: 'phantom_assassin', index: 7 } }],
+      tool_calls: 1,
+      tool_call_log: [{ name: 'death_context', args: { hero: 'phantom_assassin', index: 7 } }],
     }), rubric);
     expect(wrongHero.key_deaths_examined).toBe(false);
 
-    // Aggregated into rubric_approved.key_deaths_examined and judged in BETTER
-    const s = summarize([scoreReview(mkStored(), rubric), scoreReview(mkStored({ tool_calls: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }] }), rubric)]);
+    // Unknown is not false: historical stored file with numeric tool_calls and NO tool_call_log
+    // marks prose-absent key deaths as null (unknown), not false, and excludes them from summarize() denominator!
+    const historical = mkStored({ tool_calls: 8, tool_call_log: undefined });
+    const histRubric = rubricOf(historical, rubric);
+    expect(histRubric.key_deaths).toEqual([
+      { target: '30:40', examined: true },
+      { target: '38:15', examined: null },
+    ]);
+    expect(histRubric.key_deaths_examined).toBeNull();
+    // Historical file that DOES cover all key deaths in prose still passes as true!
+    expect(rubricOf(historical, { ...rubric, key_deaths: ['30:40'] }).key_deaths_examined).toBe(true);
+
+    // Aggregated into rubric_approved.key_deaths_examined (historical null excluded from denominator!) and judged in BETTER
+    const s = summarize([
+      scoreReview(mkStored(), rubric),
+      scoreReview(mkStored({ tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }] }), rubric),
+      scoreReview(historical, rubric),
+    ]);
     expect(s.rubric_approved?.key_deaths_examined).toBe(0.5);
     expect(BETTER['rubric_approved.key_deaths_examined']).toBe(1);
   });
 
-  it('writes tool_stats summary and key_deaths_examined cleanly via scripts/eval-review.mjs CLI', async () => {
+  it('persists tool_stats and tool_call_log in scripts/eval-run.mjs serializer and scores them end-to-end via eval-review.mjs', async () => {
+    const evalRunSrc = readFileSync(new URL('../../scripts/eval-run.mjs', import.meta.url), 'utf8');
+    expect(evalRunSrc).toContain('serializeEvalReview');
+
+    const serialized = serializeEvalReview({
+      job: { match_record: true },
+      model: 'deepseek-chat',
+      result: {
+        review: mkStored().review,
+        verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
+        tool_calls: [
+          { name: 'death_context', args: { hero: 'beastmaster' } },
+          { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+        ],
+        tool_stats: {
+          answers: 2,
+          largest: 42100,
+          chars_total: 51000,
+          cut: [{ tool: 'death_context', hero: 'beastmaster', chars: 42100 }],
+          ref_opens: 1,
+        },
+        usage: { input: 40000, output: 2000, source: 'provider' },
+        steps: 10,
+        seconds: 42,
+      },
+    });
+    expect(serialized.tool_calls).toBe(2);
+    expect(serialized.tools).toEqual(['death_context', 'death_context']);
+    expect(serialized.tool_call_log).toEqual([
+      { name: 'death_context', args: { hero: 'beastmaster' } },
+      { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+    ]);
+    expect(serialized.tool_stats?.largest).toBe(42100);
+
     const dir = mkdtempSync(join(tmpdir(), 'eval-tool-stats-'));
     try {
       const reviewsDir = join(dir, 'reviews');
@@ -146,8 +247,8 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       mkdirSync(reviewsDir, { recursive: true });
       mkdirSync(rubricsDir, { recursive: true });
       writeFileSync(
-        join(reviewsDir, '9100904020.beastmaster.en.p101.review.json'),
-        JSON.stringify(mkStored({ tool_calls: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }] })),
+        join(reviewsDir, '9100904020.beastmaster.en.p101.r1.review.json'),
+        JSON.stringify(serialized),
       );
       writeFileSync(
         join(rubricsDir, '9100904020.beastmaster.json'),
@@ -166,6 +267,110 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       expect(report.latest.tool_cut_rate).toBe(1);
       expect(report.latest.cut_by_tool).toEqual({ death_context: 1 });
       expect(report.latest.tokens_per_step_mean).toBe(4200);
+      expect(report.latest.rubric_approved.key_deaths_examined).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('persists tool_call_log and tool_stats in reviewRunner.js stored bundle and scores off-prose death drill-down', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-runner-bundle-'));
+    try {
+      const traceBuf = readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url));
+      const trace = linkHeroNames(JSON.parse(gunzipSync(traceBuf).toString('utf8')));
+      const storeDir = join(dir, 'store');
+      const rubricsDir = join(dir, 'rubrics');
+      const jsonOut = join(dir, 'out.json');
+      mkdirSync(storeDir, { recursive: true });
+      mkdirSync(rubricsDir, { recursive: true });
+      writeFileSync(join(storeDir, '9100904020.trace.json.gz'), traceBuf);
+
+      const replies = [
+        {
+          toolCalls: [
+            { id: 'c1', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
+            { id: 'c2', name: 'death_context', args: { hero: 'beastmaster', index: 5 } },
+          ],
+        },
+        {
+          toolCalls: [{
+            id: 's1',
+            name: 'submit_review',
+            args: {
+              verdict: 'Primal Roar timing mattered.',
+              findings: [
+                {
+                  title: 'Roar timing',
+                  claim: 'At 27:27 Primal Roar was used early.',
+                  fix: 'Hold Roar for the jump.',
+                  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+                },
+              ],
+              highlights: [],
+              chapters: [
+                {
+                  topic: 'midgame',
+                  title: 'Midgame fights',
+                  analysis: 'At 27:27 Primal Roar was committed early.',
+                  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+                },
+                {
+                  topic: 'skills_and_items',
+                  title: 'Ultimate discipline',
+                  analysis: 'Hold Primal Roar for the key target.',
+                  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+                },
+              ],
+              blind_spots: ['Vision'],
+              game_plan: { main_reason: 'your_play', why: 'Key ultimate timing.' },
+            },
+          }],
+        },
+      ];
+      let idx = 0;
+      const svc = createAgentService({
+        reviewDir: storeDir,
+        traces: { get: async () => trace },
+        model: 'mock-model',
+        complete: async () => replies[Math.min(idx++, replies.length - 1)],
+        log: () => {},
+      });
+
+      await svc.start(9100904020, 'beastmaster', 'en');
+      // Wait for the background review job to write the bundle
+      let state: any = { status: 'running' };
+      for (let i = 0; i < 60 && state.status === 'running'; i += 1) {
+        await new Promise((r) => setTimeout(r, 25));
+        state = await svc.status(9100904020, 'beastmaster', 'en');
+      }
+      expect(state).toMatchObject({ status: 'ready' });
+
+      const bundlePath = join(storeDir, `9100904020.beastmaster.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`);
+      const written = JSON.parse(readFileSync(bundlePath, 'utf8'));
+      expect(written.tool_calls).toBe(2);
+      expect(written.tool_call_log).toEqual([
+        { name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
+        { name: 'death_context', args: { hero: 'beastmaster', index: 5 } },
+      ]);
+      expect(written.tool_stats?.answers).toBe(2);
+
+      // Score the exact bundle written by reviewRunner.js via eval-review.mjs CLI:
+      // death #5 was NOT mentioned in prose, but WAS explicitly opened in tool_call_log -> examined: true!
+      writeFileSync(
+        join(rubricsDir, '9100904020.beastmaster.json'),
+        JSON.stringify({
+          schema: RUBRIC_SCHEMA,
+          match_id: 9100904020,
+          hero: 'beastmaster',
+          status: 'approved',
+          must_hit: [],
+          key_deaths: [{ index: 5, clock: '30:40' }],
+        }),
+      );
+      const code = await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut]);
+      expect(code).toBe(0);
+      const report = JSON.parse(readFileSync(jsonOut, 'utf8'));
+      expect(report.latest.tool_cut_rate).toBe(0);
       expect(report.latest.rubric_approved.key_deaths_examined).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
