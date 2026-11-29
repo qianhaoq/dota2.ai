@@ -42,6 +42,9 @@ describe('validateAnalyticsEvent', () => {
     expect((validateAnalyticsEvent({ event: 'review_failed', props: { stage: 'chat', reason: 'x' } }) as any).props).toEqual({ reason: 'x' });
     // A rating is one of the three; anything else is dropped, not counted.
     expect(validateAnalyticsEvent({ event: 'finding_rated', props: { matchId: '9100904020', rating: 'excellent' } })).toMatchObject({ ok: true, props: { matchId: '9100904020' } });
+    // Share target accepts team / self / summary only; arbitrary text is dropped.
+    expect(validateAnalyticsEvent({ event: 'report_shared', props: { target: 'summary', method: 'copy', matchId: '9100904020' } })).toMatchObject({ ok: true, props: { target: 'summary', method: 'copy', matchId: '9100904020' } });
+    expect(validateAnalyticsEvent({ event: 'report_shared', props: { target: 'custom text', method: 'copy', matchId: '9100904020' } })).toMatchObject({ ok: true, props: { method: 'copy', matchId: '9100904020' } });
     // How a match page was arrived at: a shared link's ref, and no other value.
     expect(validateAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020', lang: 'en', ref: 'team' } })).toMatchObject({ ok: true, props: { matchId: '9100904020', lang: 'en', ref: 'team' } });
     expect(validateAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020', lang: 'en', ref: 'newsletter' } })).toMatchObject({ ok: true, props: { matchId: '9100904020', lang: 'en' } });

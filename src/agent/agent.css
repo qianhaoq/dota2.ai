@@ -3423,7 +3423,8 @@ details.ag-finding[open] {
   max-width: 560px;
 }
 
-.ag-share-manual input {
+.ag-share-manual input,
+.ag-share-manual textarea {
   width: 100%;
   min-width: 0;
   background: var(--war-inset);
@@ -3433,6 +3434,34 @@ details.ag-finding[open] {
   padding: 8px 10px;
   font-family: var(--mono);
   font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.ag-clock-jump {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 5px;
+  border: 1px solid rgba(223, 174, 86, 0.34);
+  border-radius: 5px;
+  background: rgba(223, 174, 86, 0.11);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ag-clock-jump:hover {
+  background: rgba(223, 174, 86, 0.24);
+  border-color: rgba(223, 174, 86, 0.65);
+}
+
+.ag-clock-jump:focus-visible {
+  outline: 2px solid var(--gold, #dfae56);
+  outline-offset: 2px;
 }
 
 /* --------------------------------------------------------------------------
