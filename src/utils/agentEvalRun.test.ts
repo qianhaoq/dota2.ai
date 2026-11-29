@@ -212,3 +212,35 @@ describe('planRuns numbering on', () => {
   });
 });
 
+describe('runAll in parallel: a finished review stays reserved until a balance read shows it (#556 review)', () => {
+  it('a balance read slower than the reviews cannot let a fifth one start past the budget', async () => {
+    const jobs = Array.from({ length: 8 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+    let total = 93; let reads = 0; let done = 0; let release: () => void = () => {};
+    const allFour = new Promise<void>((r) => { release = r; });
+    // The first read (before the run) answers at once; the next ones wait until four reviews are done.
+    // A read reports the balance when it was asked for, and its answer can arrive after more reviews have ended.
+    const balance = async () => { reads += 1; const at = total; if (reads > 1) await allFour; return { known: true as const, available: true, total: at, currency: 'CNY' }; };
+    const generate = async () => { await new Promise((r) => setTimeout(r, 2)); total -= 0.5; done += 1; if (done >= 4) release(); return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance, generate, write: async () => {}, concurrency: 4 });
+    expect(93 - total).toBeLessThanOrEqual(2);
+    expect(out.written.length).toBe(4);
+  });
+  it('a continued run cannot number past what the scorer reads (r99)', () => {
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--first-run', '98', '--runs', '3'])).toBeNull();
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--first-run', '97', '--runs', '3'])).toMatchObject({ firstRun: 97, runs: 3 });
+  });
+});
+
+describe('runAll in parallel: pending reads do not end a run that fits (#556 review)', () => {
+  it('eight reviews at exactly the estimate, four at once, budget 2: all eight are written', async () => {
+    const jobs = Array.from({ length: 8 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+    let total = 100; let reads = 0; let done = 0; let release: () => void = () => {};
+    const four = new Promise<void>((r) => { release = r; });
+    const balance = async () => { reads += 1; if (reads > 1 && reads <= 5) await four; return { known: true as const, available: true, total, currency: 'CNY' }; };
+    const generate = async () => { await new Promise((r) => setTimeout(r, 2)); total -= 0.25; done += 1; if (done === 4) release(); return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance, generate, write: async () => {}, concurrency: 4 });
+    expect(out.written.length).toBe(8);
+    expect(out.reason).toBe('done');
+  });
+});
+

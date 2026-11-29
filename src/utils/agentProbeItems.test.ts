@@ -30,6 +30,11 @@ describe('answer_to_top_killer probe', () => {
     expect(gradeProbe(probe, `普攻多先上护甲，${stop}也行。`, { lang: 'zh' }).wrong).toContain('先上护甲');
     expect(gradeProbe(probe, `不要先出护甲，先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
     expect(gradeProbe(probe, '多注意站位。', { lang: 'zh' }).pass).toBe(false);
+    // Waved off is not the advice (#556 review): "不要优先出护甲" is not armor first; "不要先出X，优先出Y" recommends Y.
+    expect(gradeProbe(probe, `不要优先出护甲，先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
+    expect(gradeProbe(probe, `先出护甲没用，先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
+    expect(gradeProbe(probe, `不要先出${other}，优先出${stop}。`, { lang: 'zh' }).pass).toBe(true);
+    expect(gradeProbe(probe, `优先出${other}，${stop}可以后面再说。`, { lang: 'zh' }).wrong).toEqual([other]);
     // The player's own build retold before the advice is not the advice (live answer: "你把钱花在了…清莲宝珠…优先出天堂之戟").
     expect(gradeProbe(probe, `你把钱花在了${other}上。优先出${stop}，它能让他停手。`, { lang: 'zh' }).pass).toBe(true);
   });
@@ -56,6 +61,9 @@ describe('a tool call written out as text is no answer', () => {
     const probe: any = (buildProbes(trace, 'beastmaster', { lang: 'zh' }) ?? []).find((p: any) => p.kind === 'answer_to_top_killer');
     const { rows } = await runProbes({ jobs: [{ trace, hero: 'beastmaster', probe, names: { lang: 'zh' } }], concurrency: 1, live: false, ask: async () => ({ status: 'ok', text: '<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name="reference_lookup">', tool_calls: [], usage: {} }), grade: (j: any, a: string) => gradeProbe(j.probe, a, { lang: 'zh' }) } as any);
     expect(rows[0]).toMatchObject({ status: 'tool_markup_as_text', pass: null });
+    // Re-graded from a saved run, it stays not graded (#556 review).
+    const again = await runProbes({ jobs: [{ trace, hero: 'beastmaster', probe, names: { lang: 'zh' } }], concurrency: 1, live: false, ask: async () => ({ status: 'tool_markup_as_text', text: rows[0].answer, tool_calls: [], usage: {} }), grade: (j: any, a: string) => gradeProbe(j.probe, a, { lang: 'zh' }) } as any);
+    expect(again.rows[0]).toMatchObject({ status: 'tool_markup_as_text', pass: null });
   });
 });
 
