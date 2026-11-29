@@ -666,7 +666,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                         <span className={`pl-practice-verdict is-${c.verdict}`}>{L(UI.focusVerdict[c.verdict])}</span>
                         <div className="pl-practice-check-copy">
                           <Link to={`/r/${c.matchId}?hero=${encodeURIComponent(c.hero)}&lang=${lang}`} className="pl-practice-link">
-                            #{c.matchId} · {c.focusTitle}
+                            #{c.matchId} · {c.focusTitle || L(UI.focusDomains[c.domain] ?? UI.focusDomains.fight_positioning_and_spells)}
                           </Link>
                           {c.commentary && <p className="pl-practice-note">{c.commentary}</p>}
                         </div>

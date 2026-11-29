@@ -49,6 +49,7 @@ export interface FocusCard {
   check_domain: FocusDomain;
   fromMatch: number;
   hero: string;
+  lang?: 'en' | 'zh' | 'ru';
   accountId?: string | null;
   setAt: number;
 }
@@ -75,7 +76,8 @@ export interface PracticeDomainSummary {
 
 export interface PracticeLogCheckItem {
   focusId: string;
-  focusTitle: string;
+  /** Localized card title when matching the requested UI language; null when no matching-lang title exists. */
+  focusTitle: string | null;
   domain: FocusDomain;
   matchId: number;
   hero: string;
@@ -117,13 +119,17 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown, event: string): void {
+function writeRaw(key: string, value: unknown): void {
   try {
     if (value == null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Storage blocked: the change lasts for this page only.
   }
+}
+
+function write(key: string, value: unknown, event: string): void {
+  writeRaw(key, value);
   window.dispatchEvent(new Event(event));
 }
 
@@ -184,21 +190,24 @@ export function focusArchive(): FocusCard[] {
 export function setFocus(f: FocusCard | null): void {
   const prev = activeFocus();
   // Preserve any pre-existing active card (e.g. pinned before the archive existed) before
-  // clearing or replacing it, then upsert the incoming card and update the active slot.
+  // clearing or replacing it, then write BOTH storage keys BEFORE dispatching events so every
+  // listener (including DSH profile sync) reads one consistent snapshot.
   let existing = focusArchive();
-  let changed = false;
+  let archiveChanged = false;
   if (prev && isFocusCard(prev) && !existing.some((item) => item.id === prev.id)) {
     existing = [...existing, prev];
-    changed = true;
+    archiveChanged = true;
   }
   if (f && isFocusCard(f)) {
     existing = [...existing.filter((item) => item.id !== f.id), f];
-    changed = true;
+    archiveChanged = true;
   }
-  if (changed) {
-    write(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS), FOCUS_ARCHIVE_CHANGED_EVENT);
+  if (archiveChanged) {
+    writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS));
   }
-  write(FOCUS_STORAGE_KEY, f, FOCUS_CHANGED_EVENT);
+  writeRaw(FOCUS_STORAGE_KEY, f);
+  if (archiveChanged) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
+  window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
 }
 
 export function focusChecks(focusId: string): FocusCheckEntry[] {
@@ -390,7 +399,7 @@ export function summarizePracticeLog(
     dRow[entry.verdict] += 1;
     recentChecks.push({
       focusId: entry.focusId,
-      focusTitle: card.title,
+      focusTitle: !targetLang || card.lang === targetLang ? card.title : null,
       domain: card.check_domain,
       matchId: entry.matchId,
       hero: entry.hero,

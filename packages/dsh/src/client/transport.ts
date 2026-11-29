@@ -186,11 +186,8 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
     if (hydratedFocusChecks) window.dispatchEvent(new Event(FOCUS_CHECKS_CHANGED_EVENT));
   }
 
-  const pushSnapshot = (ev?: Event) => {
+  const buildSnapshot = (): Partial<DshUserProfile> | null => {
     try {
-      if (ev && (ev.type === FOCUS_CHANGED_EVENT || ev.type === FOCUS_ARCHIVE_CHANGED_EVENT || ev.type === FOCUS_CHECKS_CHANGED_EVENT)) {
-        trackFocus = true;
-      }
       const s = window.localStorage;
       const accountId = s.getItem(ACCOUNT_STORAGE_KEY) || null;
       const reviewed = JSON.parse(s.getItem(REVIEWED_STORAGE_KEY) || '[]');
@@ -210,7 +207,7 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         || focusCard != null
         || (Array.isArray(focusArchive) && focusArchive.length > 0)
         || (Array.isArray(focusChecks) && focusChecks.length > 0);
-      void remote.saveProfile({
+      return {
         accountId,
         reviewed: Array.isArray(reviewed) ? reviewed : [],
         seenUntil,
@@ -223,10 +220,53 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
             focusChecks: Array.isArray(focusChecks) ? focusChecks : [],
           }
           : {}),
-      });
+      };
     } catch {
       // Ignore storage serialization errors.
+      return null;
     }
+  };
+
+  // Serialize outbound `saveProfile()` calls and deduplicate identical consecutive snapshots so
+  // multi-event mutations (e.g. `setFocus` updating both archive & active slot) send one ordered
+  // RPC and an older in-flight snapshot can never overwrite a newer one.
+  let saving: Promise<void> | null = null;
+  let pendingSave = false;
+  let lastSentJson: string | null = null;
+
+  const flushSnapshot = () => {
+    if (saving) {
+      pendingSave = true;
+      return;
+    }
+    const snapshot = buildSnapshot();
+    if (!snapshot) return;
+    const json = JSON.stringify(snapshot);
+    if (json === lastSentJson) return;
+    lastSentJson = json;
+    saving = Promise.resolve(remote.saveProfile(snapshot))
+      .then((res) => {
+        if (res && typeof res === 'object' && 'ok' in res && !res.ok && lastSentJson === json) {
+          lastSentJson = null;
+        }
+      })
+      .catch(() => {
+        if (lastSentJson === json) lastSentJson = null;
+      })
+      .finally(() => {
+        saving = null;
+        if (pendingSave) {
+          pendingSave = false;
+          flushSnapshot();
+        }
+      });
+  };
+
+  const pushSnapshot = (ev?: Event) => {
+    if (ev && (ev.type === FOCUS_CHANGED_EVENT || ev.type === FOCUS_ARCHIVE_CHANGED_EVENT || ev.type === FOCUS_CHECKS_CHANGED_EVENT)) {
+      trackFocus = true;
+    }
+    flushSnapshot();
   };
 
   const events = [

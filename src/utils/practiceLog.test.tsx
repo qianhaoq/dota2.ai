@@ -27,6 +27,7 @@ const card = (over: Partial<FocusCard> = {}): FocusCard => ({
   check_domain: 'post_fight_objectives',
   fromMatch: 9101,
   hero: 'axe',
+  lang: 'en',
   accountId: '123456',
   setAt: 1000,
   ...over,
@@ -141,6 +142,13 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(zhConflict.verdicts).toEqual({ practiced: 0, needs_work: 1, not_triggered: 0 });
     expect(zhConflict.recentChecks[0].commentary).toBe('最新中文仍需强化点评');
     expect(enConflict.recentChecks[0].commentary).toBe('');
+    // Card title matches UI lang (`en` -> title, `zh` -> null so UI falls back to localized domain label)
+    expect(enConflict.recentChecks[0].focusTitle).toBe('Push tower after won fights');
+    expect(zhConflict.recentChecks[0].focusTitle).toBeNull();
+    // Legacy card without `lang` metadata also falls back to null when UI lang is requested
+    const noLangCard = card({ id: 'nolang:1', accountId: '111', lang: undefined, title: '旧版无语言标题' });
+    const noLangRes = summarizePracticeLog([noLangCard], [{ focusId: 'nolang:1', matchId: 9502, hero: 'axe', lang: 'en', verdict: 'practiced', commentary: 'Good', refs: [], checkedAt: 400 }], { accountId: '111', lang: 'en' });
+    expect(noLangRes.recentChecks[0].focusTitle).toBeNull();
 
     // Corrupt localStorage JSON & bogus domain do not throw
     window.localStorage.setItem(FOCUS_ARCHIVE_STORAGE_KEY, '{not valid json');
@@ -190,8 +198,8 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(screen.queryByText('Practice log')).toBeNull();
     rEmpty.unmount();
 
-    // 2. Account 123456 with bilingual checks + cleared active focus + an accountless archived card
-    setFocus(card({ id: 'c1', accountId: '123456', title: 'Push tower after won fights', check_domain: 'post_fight_objectives' }));
+    // 2. Account 123456 with bilingual checks + cleared active focus + Chinese-pinned card + accountless archived card
+    setFocus(card({ id: 'c1', accountId: '123456', lang: 'en', title: 'Push tower after won fights', check_domain: 'post_fight_objectives' }));
     saveFocusCheck({
       focusId: 'c1',
       matchId: 9305,
@@ -212,7 +220,17 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
       refs: [],
       checkedAt: 2000,
     });
-    setFocus(card({ id: 'c2', accountId: '123456', title: 'Hold buyback past 30m', check_domain: 'buyback_discipline' }));
+    setFocus(card({ id: 'c2', accountId: '123456', lang: 'zh', title: '三十分钟后留买活', check_domain: 'buyback_discipline' }));
+    saveFocusCheck({
+      focusId: 'c2',
+      matchId: 9306,
+      hero: 'axe',
+      lang: 'zh',
+      verdict: 'practiced',
+      commentary: '留好买活反打。',
+      refs: [],
+      checkedAt: 2500,
+    });
     setFocus(card({ id: 'anon', accountId: null, title: 'Direct match visit card', check_domain: 'warding_and_smokes' }));
     setFocus(null);
 
@@ -222,12 +240,16 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
       </MemoryRouter>,
     );
     await screen.findByText('Practice log');
-    expect(screen.getByText('2 focus card(s) · 1 check(s) · 1 practiced')).toBeTruthy();
+    expect(screen.getByText('2 focus card(s) · 2 check(s) · 2 practiced')).toBeTruthy();
     expect(screen.getByText('Post-fight objectives')).toBeTruthy();
     expect(screen.getByText('Buyback discipline')).toBeTruthy();
-    // English page MUST show English commentary, NEVER newer Chinese commentary!
+    // English page MUST show English commentary & English title, NEVER Chinese title or commentary!
     expect(screen.getByText('Took mid T1 immediately after 24:10 fight.')).toBeTruthy();
     expect(screen.queryByText(/24:10 赢团后/)).toBeNull();
+    expect(screen.queryByText(/三十分钟后留买活/)).toBeNull();
+    expect(screen.queryByText(/留好买活反打/)).toBeNull();
+    // Chinese-pinned card falls back to localized English domain label on English UI
+    expect(screen.getByRole('link', { name: '#9306 · Buyback discipline' })).toBeTruthy();
     // Accountless card stays unassigned
     expect(screen.queryByText(/Direct match visit card/)).toBeNull();
     const link = screen.getByRole('link', { name: '#9305 · Push tower after won fights' });
@@ -246,7 +268,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(screen.queryByText(/Push tower after won fights/)).toBeNull();
   });
 
-  it('persists and hydrates focusArchive through the DSH profile bridge and Typert schema even after clearing active focusCard', async () => {
+  it('persists and hydrates focusArchive as one serialized ordered profile update through DSH bridge', async () => {
     let persisted: DshUserProfile = {
       accountId: null,
       reviewed: [],
@@ -259,14 +281,25 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     };
     const saveStrictSchema = TYPERT_REMOTE.methods['dota2ai/saveProfile'].parameters[0].strictCodec.create();
     const getResultSchema = TYPERT_REMOTE.methods['dota2ai/getProfile'].result.create();
+    const savePayloads: Partial<DshUserProfile>[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const gate = { release: () => {} };
 
     const remote = {
       request: async () => ({ ok: true as const, value: { status: 404, body: {} } }),
       stream: async function* () {},
       getProfile: async () => ({ ok: true as const, value: getResultSchema.parse(persisted) as DshUserProfile }),
       saveProfile: async (patch: Partial<DshUserProfile>) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
         saveStrictSchema.parse(patch);
+        savePayloads.push(patch);
+        if (savePayloads.length === 1) {
+          await new Promise<void>((resolve) => { gate.release = resolve; });
+        }
         persisted = { ...persisted, ...patch };
+        inFlight -= 1;
         return { ok: true as const, value: persisted };
       },
     };
@@ -274,11 +307,24 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     const dispose1 = await mountProfileSync(remote);
     try {
       const c1 = card({ id: 'dsh:1', accountId: '123456', title: 'DSH archived focus' });
+      const c2 = card({ id: 'dsh:2', accountId: '123456', title: 'DSH second focus' });
+      // Single pin sends ONE snapshot with BOTH focusCard=c1 and focusArchive=[c1]
       setFocus(c1);
+      expect(savePayloads).toHaveLength(1);
+      expect((savePayloads[0].focusCard as any)?.id).toBe('dsh:1');
+      expect((savePayloads[0].focusArchive ?? []).map((x) => x.id)).toEqual(['dsh:1']);
+
+      // While first RPC is still in flight, switch to c2 and then clear -> MUST NOT overlap; final state flushes after first completes!
+      setFocus(c2);
       setFocus(null);
-      await Promise.resolve();
+      expect(savePayloads).toHaveLength(1);
+      gate.release();
+      await new Promise((r) => setTimeout(r, 15));
+
+      expect(maxInFlight).toBe(1);
+      expect(savePayloads).toHaveLength(2);
       expect(persisted.focusCard).toBeNull();
-      expect((persisted.focusArchive ?? []).map((x) => x.id)).toEqual(['dsh:1']);
+      expect((persisted.focusArchive ?? []).map((x) => x.id)).toEqual(['dsh:1', 'dsh:2']);
     } finally {
       dispose1();
     }
@@ -289,7 +335,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     const dispose2 = await mountProfileSync(remote);
     try {
       expect(activeFocus()).toBeNull();
-      expect(focusArchive().map((x) => x.id)).toEqual(['dsh:1']);
+      expect(focusArchive().map((x) => x.id)).toEqual(['dsh:1', 'dsh:2']);
     } finally {
       dispose2();
     }

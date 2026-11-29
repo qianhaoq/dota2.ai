@@ -292,6 +292,7 @@ export const ReviewDoc: React.FC<{
         check_domain: focus.check_domain,
         fromMatch: Number(matchId) || review.match_id || 0,
         hero: review.hero,
+        lang: review.lang ?? lang,
         accountId: rememberedAccount(),
         setAt: Date.now(),
       });
