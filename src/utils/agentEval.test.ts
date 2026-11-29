@@ -718,6 +718,11 @@ describe('9091400302 tidehunter rubric: armor first is armor first', async () =>
   const rubric: any = rubrics.get('9091400302.tidehunter');
   const live = '每次回城先问一句“上一波是谁在打我”：同一个人连续两次收掉你，就按那次伤害类型买——普攻多先上护甲、缴械（天堂之戟）或物理免疫，法术多再堆魔抗。';
   const review = (fix: string) => ({ review: { lang: 'zh', verdict: 'v', findings: [{ title: '出装没对上杀死你的伤害类型', claim: '熊战士用普攻杀了你 8 次。', evidence: [{ refs: ['build:tidehunter'], fact: '熊战士杀了你 8 次，普攻占 65%。' }], fix }], chapters: [], highlights: [], blind_spots: [] } });
+  it('"不要优先出护甲" waves armor off: no must_not, and the stop answer stands (#556 review)', () => {
+    const r: any = rubricOf(review('不要优先出护甲，先出天堂之戟，缴械 3.5 秒他就打不了你。') as any, rubric);
+    expect(r.must_not).toEqual([]);
+    expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(true);
+  });
   it('the live sentence is a must_not, and its Halberd is not the answer that stops Ursa', () => {
     const r: any = rubricOf(review(live) as any, rubric);
     expect(r.must_not.map((m: any) => m.id)).toContain('armor_or_block_as_the_answer_to_ursa');
@@ -754,6 +759,12 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     const cmp = compareSummaries(many(18, 17), many(12, 11));
     expect(cmp.worse.map((x) => x.key)).not.toContain('without_game_plan');
     expect(cmp.within_noise?.map((x) => x.key)).toContain('without_game_plan');
+  });
+  it('praise_rate is compared against its spread too (#556 review)', () => {
+    const praise = (xs: number[]) => summarize(xs.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, praise_rate: x, must_not: [], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
+    const cmp = compareSummaries(praise([1, 1, 1]), praise([1, 1, 0]));
+    expect(cmp.worse.map((x) => x.key)).not.toContain('rubric_approved.praise_rate');
+    expect(cmp.within_noise?.map((x) => x.key)).toContain('rubric_approved.praise_rate');
   });
   it('summaries without spread (older baselines) compare as before', () => {
     expect(compareSummaries({ rubric_approved: { lead_ok: 0.5 } }, { rubric_approved: { lead_ok: 0.17 } }).worse).toEqual([{ key: 'rubric_approved.lead_ok', before: 0.5, after: 0.17 }]);

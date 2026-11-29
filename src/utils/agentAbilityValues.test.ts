@@ -24,7 +24,8 @@ describe('ability numbers per release', () => {
     }
     const swipes = (f: string) => snap(f).heroes.npc_dota_hero_ursa.find((a: any) => a.id === 'ursa_fury_swipes').vals.find((v: any) => v.key === 'damage_per_stack').value;
     expect(swipes('7.40.json')).toEqual(['13', '21', '29', '37']);
-  });
+    // Every snapshot (14 MB) is parsed: over 5 s on CI's runners.
+  }, 30_000);
 
   it('patchData hands an ability the numbers of the game\'s own release', () => {
     const pd = patchForGame(9091400302, null);
