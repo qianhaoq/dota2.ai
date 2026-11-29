@@ -136,6 +136,8 @@ export type TrackPresetId = PresetId;
 export interface HeroTrackMapHandle {
   /** Open the tactical map, switch to a time preset (and optional path/heat mode), and scroll into view. */
   focusWindow: (preset: PresetId, nextMode?: Mode) => void;
+  /** Open the tactical map focused on a ±60s window around a match second and scroll into view. */
+  focusSecond: (sec: number, nextMode?: Mode) => void;
 }
 
 export interface HeroTrackMapProps {
@@ -378,6 +380,8 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
     setWin({ preset: p.id, from: p.from, to: p.to });
   };
 
+  const knownMatchDuration = data?.duration ?? knownDuration;
+
   useImperativeHandle(ref, () => ({
     focusWindow: (preset, nextMode) => {
       setOpen(true);
@@ -398,7 +402,23 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
         rootRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
       });
     },
-  }), [duration]);
+    focusSecond: (sec, nextMode = 'path') => {
+      if (!Number.isFinite(sec)) return;
+      const center = Math.floor(sec);
+      setOpen(true);
+      setRangeError(false);
+      setSelectedMoment(null);
+      if (nextMode) setMode(nextMode);
+      const rawFrom = center < 0 ? Math.max(-90, center - 30) : Math.max(0, center - 60);
+      const rawTo = center + 60;
+      const from = knownMatchDuration != null ? Math.min(knownMatchDuration, rawFrom) : rawFrom;
+      const to = knownMatchDuration != null ? Math.min(knownMatchDuration, Math.max(from, rawTo)) : Math.max(from, rawTo);
+      setWin({ preset: 'custom', from, to });
+      requestAnimationFrame(() => {
+        rootRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      });
+    },
+  }), [duration, knownMatchDuration]);
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();

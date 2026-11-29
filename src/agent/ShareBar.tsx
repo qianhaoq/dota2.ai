@@ -1,18 +1,21 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { trackEvent } from '../services/analytics';
+import type { DeepReview } from './api';
+import { formatReviewShareCard } from './reviewShareCard';
 
 /**
- * The finished review's two ways out: send the game to the team (each teammate picks their own hero, so the
- * link names no one), or share this review itself. `ref` tells the next visit how it arrived.
+ * The finished review's ways out: send the game to the team (each teammate picks their own hero, so the
+ * link names no one), share this review's link, or copy a paste-ready Markdown battle summary card.
+ * `ref` tells the next visit how it arrived.
  *
- * A phone gets the system share sheet; elsewhere the link is copied. When the browser refuses the clipboard
- * (WeChat's and other in-app browsers often do), the link is shown selected, to copy by hand: a share never
- * fails silently.
+ * A phone gets the system share sheet for links; elsewhere the link or summary is copied. When the browser
+ * refuses the clipboard (WeChat's and other in-app browsers often do), the text is shown selected to copy by
+ * hand: a share never fails silently.
  */
 
 type Lang = 'en' | 'zh' | 'ru';
-type Target = 'team' | 'self';
+type Target = 'team' | 'self' | 'summary';
 
 const T = {
   team: { en: 'Send to my team', zh: '发给队友', ru: 'Отправить команде' },
@@ -20,9 +23,12 @@ const T = {
   teamText: { en: 'I had our game #{id} reviewed — pick the hero you played and see what you could change:', zh: '我把咱们这局 #{id} 复盘了，选你玩的英雄，看看你这局能改什么：', ru: 'Я разобрал наш матч #{id} — выбери своего героя и посмотри, что можно улучшить:' },
   self: { en: 'Copy my link', zh: '复制我的链接', ru: 'Копировать ссылку' },
   selfText: { en: 'My review of game #{id}:', zh: '我这局 #{id} 的复盘：', ru: 'Мой разбор матча #{id}:' },
+  summary: { en: 'Copy summary', zh: '复制复盘战报', ru: 'Копировать сводку' },
+  summaryCopied: { en: 'Summary copied', zh: '战报已复制', ru: 'Сводка скопирована' },
   teamCopied: { en: 'Link copied — paste it to your team', zh: '链接已复制，发到队伍群里吧', ru: 'Ссылка скопирована — отправьте её команде' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
   manual: { en: 'Copy this link:', zh: '复制这个链接：', ru: 'Скопируйте эту ссылку:' },
+  manualSummary: { en: 'Copy this summary:', zh: '复制这份复盘战报：', ru: 'Скопируйте эту сводку:' },
   discuss: { en: 'Discuss in DSH chat', zh: '发送到 DSH 会话', ru: 'Обсудить в чате DSH' },
   discussPrompt: {
     en: 'Let us discuss my Dota 2 match #{id} ({hero}) review.',
@@ -58,17 +64,51 @@ async function copyText(text: string): Promise<boolean> {
 
 const touch = () => typeof navigator.share === 'function' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
-export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; plan?: string | null; focusFight?: string | null; model?: string | null }> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null }) => {
+export const ShareBar: React.FC<{
+  matchId: string;
+  hero: string;
+  lang: Lang;
+  plan?: string | null;
+  focusFight?: string | null;
+  model?: string | null;
+  review?: DeepReview | null;
+  heroName?: string | null;
+}> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null, review = null, heroName = null }) => {
   const runtime = useDota2AiRuntime();
   const [copied, setCopied] = useState<Target | null>(null);
-  const [manual, setManual] = useState<string | null>(null);
+  const [manual, setManual] = useState<{ text: string; multiline: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   const externalModel = model && model.startsWith('dsh.') ? null : model;
   const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel, focusFight);
-  const text = (target: Target) => (target === 'team' ? T.teamText : T.selfText)[lang].replace('{id}', matchId);
+  const text = (target: 'team' | 'self') => (target === 'team' ? T.teamText : T.selfText)[lang].replace('{id}', matchId);
+
+  const markCopied = (target: Target) => {
+    setManual(null);
+    setCopied(target);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(null), 1800);
+    trackEvent('report_shared', { target, method: 'copy', matchId });
+  };
 
   const share = async (target: Target) => {
+    if (target === 'summary') {
+      if (!review) return;
+      // Local DSH reviews stay on the user's machine; never attach the public site's review URL as this review.
+      const card = formatReviewShareCard(review, {
+        matchId,
+        lang,
+        heroName,
+        url: runtime.surface === 'dsh' ? null : links.self,
+      });
+      if (await copyText(card)) {
+        markCopied('summary');
+        return;
+      }
+      setManual({ text: card, multiline: true });
+      return;
+    }
     const url = links[target];
     if (touch()) {
       try {
@@ -82,14 +122,10 @@ export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; pla
     }
     const body = target === 'team' ? `${text(target)} ${url}` : url;
     if (await copyText(body)) {
-      setManual(null);
-      setCopied(target);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(null), 1800);
-      trackEvent('report_shared', { target, method: 'copy', matchId });
+      markCopied(target);
       return;
     }
-    setManual(body);
+    setManual({ text: body, multiline: false });
   };
 
   return (
@@ -97,6 +133,11 @@ export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; pla
       <div className="ag-share-row">
         <button type="button" className="ag-btn is-primary" onClick={() => { void share('team'); }}>{copied === 'team' ? T.teamCopied[lang] : T.team[lang]}</button>
         <button type="button" className="ag-btn" onClick={() => { void share('self'); }}>{copied === 'self' ? T.copied[lang] : T.self[lang]}</button>
+        {review && (
+          <button type="button" className="ag-btn" onClick={() => { void share('summary'); }}>
+            {copied === 'summary' ? T.summaryCopied[lang] : T.summary[lang]}
+          </button>
+        )}
         {runtime.onDiscussInHost && (
           <button
             type="button"
@@ -117,8 +158,12 @@ export const ShareBar: React.FC<{ matchId: string; hero: string; lang: Lang; pla
       <p className="ag-share-hint">{T.teamHint[lang]}</p>
       {manual && (
         <label className="ag-share-manual">
-          <span>{T.manual[lang]}</span>
-          <input readOnly value={manual} onFocus={(e) => e.currentTarget.select()} autoFocus />
+          <span>{manual.multiline ? T.manualSummary[lang] : T.manual[lang]}</span>
+          {manual.multiline ? (
+            <textarea readOnly rows={6} value={manual.text} onFocus={(e) => e.currentTarget.select()} autoFocus />
+          ) : (
+            <input readOnly value={manual.text} onFocus={(e) => e.currentTarget.select()} autoFocus />
+          )}
         </label>
       )}
     </div>
