@@ -37,6 +37,26 @@ export function aliveDiffAt(trace, t) {
 }
 
 /**
+ * Per-minute `alive_diff` array `[aliveDiffAt(trace, 0), aliveDiffAt(trace, 60), ...]` from a parsed trace.
+ * Unsampled minutes stay `null` (never zero-filled). Returns null when trace lacks 10-hero state samples.
+ */
+export function aliveDiffSeriesFromTrace(trace) {
+  if (!Array.isArray(trace?.heroes) || trace.heroes.length !== 10 || !Array.isArray(trace.states) || !Number.isFinite(trace.t0) || !Number.isFinite(trace.n)) {
+    return null;
+  }
+  const endMin = Math.floor((trace.t0 + trace.n - 1) / 60);
+  if (endMin < 1) return null;
+  const series = [];
+  let finiteCount = 0;
+  for (let m = 0; m <= endMin; m += 1) {
+    const v = aliveDiffAt(trace, m * 60);
+    if (v != null) finiteCount += 1;
+    series.push(v);
+  }
+  return finiteCount > 0 ? series : null;
+}
+
+/**
  * Radiant XP advantage per minute (`radiant_xp_adv`), from parsed match record or Trace v5 hero `xp` arrays.
  * Returns `{ lead: number[], source: 'match_record' | 'replay_xp' } | null` (never inferred from level).
  */

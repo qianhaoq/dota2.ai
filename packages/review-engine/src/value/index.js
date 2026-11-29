@@ -24,4 +24,4 @@ export {
   stateAt,
   winProbability,
 } from './winProb.js';
-export { aliveDiffAt, modelInputs, winProbabilityAt, winProbabilitySwing, xpLeadOf } from './fromTrace.js';
+export { aliveDiffAt, aliveDiffSeriesFromTrace, modelInputs, winProbabilityAt, winProbabilitySwing, xpLeadOf } from './fromTrace.js';

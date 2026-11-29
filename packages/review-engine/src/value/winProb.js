@@ -95,18 +95,22 @@ export function winProbability(model, state) {
 
 /**
  * Maximum absolute decile calibration error `|mean_said - radiant_won|` across populated bins.
+ * Prefers unrounded `mean_said_raw`/`radiant_won_raw` when present so threshold checks never pass by rounding.
  * Returns null if no populated decile bins exist.
- * @param {{ rows?: number, mean_said?: number | null, radiant_won?: number | null }[]} calibration
+ * @param {{ rows?: number, mean_said?: number | null, radiant_won?: number | null, mean_said_raw?: number | null, radiant_won_raw?: number | null }[]} calibration
  */
 export function maxDecileCalibrationError(calibration) {
   if (!Array.isArray(calibration)) return null;
   let worst = null;
   for (const bin of calibration) {
-    if (!bin || !(bin.rows > 0) || !Number.isFinite(bin.mean_said) || !Number.isFinite(bin.radiant_won)) continue;
-    const err = Math.abs(bin.mean_said - bin.radiant_won);
+    if (!bin || !(bin.rows > 0)) continue;
+    const said = Number.isFinite(bin.mean_said_raw) ? bin.mean_said_raw : bin.mean_said;
+    const won = Number.isFinite(bin.radiant_won_raw) ? bin.radiant_won_raw : bin.radiant_won;
+    if (!Number.isFinite(said) || !Number.isFinite(won)) continue;
+    const err = Math.abs(said - won);
     if (worst == null || err > worst) worst = err;
   }
-  return worst == null ? null : Math.round(worst * 10000) / 10000;
+  return worst;
 }
 
 const TOWER = /_tower[1-4]/; const RAX = /_rax_/;
