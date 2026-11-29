@@ -45,6 +45,7 @@ describe('death_context for the review model: progressive', () => {
       const r: any = deathRow(d);
       expect(r.ref).toBe(d.ref);
       expect(r.clock).toBe(d.clock);
+      expect(r.t).toBe(d.t); // the evidence clock comes from the numeric time
       if (r.me) for (const [k, v] of Object.entries(r.me)) expect(v).toEqual(d[k]);
       if (r.controls) for (const [k, v] of Object.entries(r.controls)) expect(v).toEqual(d[k]);
       if (r.damage_top) expect(r.damage_top).toEqual(d.damage_taken.slice(0, 3));
@@ -54,10 +55,17 @@ describe('death_context for the review model: progressive', () => {
   });
 
   it('a field the record lacks stays absent, never 0 or []; unknown casts stay null', () => {
-    const r: any = deathRow({ ref: 'death:a:1', n: 1, clock: '1:00', killer: 'b' });
-    expect(r).toEqual({ ref: 'death:a:1', n: 1, clock: '1:00', killer: 'b' });
+    const r: any = deathRow({ ref: 'death:a:1', n: 1, t: 60, clock: '1:00', killer: 'b' });
+    expect(r).toEqual({ ref: 'death:a:1', n: 1, t: 60, clock: '1:00', killer: 'b' });
     expect(deathRow({ ref: 'death:a:1', killer: 'b', attackers_casts_not_on_me: null } as any).enemies).toEqual({ killer_casts_not_on_me: null });
     expect(deathOverview({ error: 'unknown_hero' })).toEqual({ error: 'unknown_hero' });
     expect(deathOverview(null as any)).toBeNull();
+  });
+
+  it('a death cited from the overview keeps its evidence clock (verify reads a ref\'s numeric time)', async () => {
+    const { collectFacts } = await import('../../lib/agent/review/verify.js');
+    const got: any = await kit.runTool('death_context', { hero: 'beastmaster' });
+    const refs = (collectFacts([got]) as any).refs;
+    for (const d of got.deaths) expect(refs.get(d.ref)?.at).toBe(d.t);
   });
 });

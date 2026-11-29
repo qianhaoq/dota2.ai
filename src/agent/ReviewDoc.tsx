@@ -8,6 +8,7 @@ import { FindingFeedback } from './FindingFeedback';
 import { formatUsageSummary } from './usageFormat';
 import { ChapterTopicIcon, CoachChatIcon, MapRouteIcon, VerifiedShieldIcon } from './DotaIcons';
 import { CheckupCard } from './CheckupCard';
+import { trackEvent } from '../services/analytics';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
 
 /**
@@ -291,6 +292,7 @@ export const ReviewDoc: React.FC<{
         accountId: rememberedAccount(),
         setAt: Date.now(),
       });
+      trackEvent('focus_pinned', { matchId, lang, hero: review.hero, domain: focus.check_domain });
     }
   };
   useEffect(() => {
@@ -545,7 +547,11 @@ export const ReviewDoc: React.FC<{
                       <details
                         className="ag-chapter-records ag-chapter-proref"
                         open={proRefOpen}
-                        onToggle={(e) => setProRefOpen(e.currentTarget.open)}
+                        onToggle={(e) => {
+                          const next = e.currentTarget.open;
+                          if (next && !proRefOpen) trackEvent('pro_items_opened', { matchId, lang, hero: review.hero });
+                          setProRefOpen(next);
+                        }}
                       >
                         <summary>{t(T.proRefSummary)}</summary>
                         <div className="ag-ev-records">

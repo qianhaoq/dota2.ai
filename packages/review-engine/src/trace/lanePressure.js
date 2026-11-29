@@ -21,9 +21,92 @@
 import { clock as traceClock, heroOfName, stateAt } from './query.js';
 
 export const WAVE_LOOKBACK_SEC = 45;
+export const WAVE_ENTITY_MAX_GAP_SEC = 5;
 export const WAVE_LANES = /** @type {const} */ (['top', 'mid', 'bot']);
 /** Half-span of `x + y` from Radiant highground (-11000) to Dire highground (+11000). */
 const DIAG_HALF = 11000;
+
+/**
+ * Which lane-wave source a trace carries:
+ * - `'creep_waves'` for Trace v5 with real `trace.waves` (`{ top, mid, bot }` arrays);
+ * - `'observed_creep_kills_proxy'` for Trace v4 with verified-local `trace.lane_kills`;
+ * - `null` for older traces without either.
+ */
+export function waveFrontSourceOf(trace) {
+  if (trace?.waves && typeof trace.waves === 'object' && WAVE_LANES.some((l) => Array.isArray(trace.waves[l]) && trace.waves[l].some(Boolean))) {
+    return 'creep_waves';
+  }
+  if (Array.isArray(trace?.lane_kills)) return 'observed_creep_kills_proxy';
+  return null;
+}
+
+const isValidCreepTuple = (tuple) => (
+  Array.isArray(tuple)
+  && Number.isFinite(tuple[0])
+  && Number.isFinite(tuple[1])
+  && Number.isInteger(tuple[2])
+  && tuple[2] > 0
+);
+
+function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, team = 2 } = {}) {
+  if (!Number.isFinite(trace?.t0) || !Number.isFinite(t)) return null;
+  const maxGap = Math.min(WAVE_ENTITY_MAX_GAP_SEC, Math.max(0, Math.floor(lookbackSec)));
+  const targetSec = Math.round(t);
+  const out = {};
+  for (const lane of WAVE_LANES) {
+    const arr = trace.waves?.[lane];
+    if (!Array.isArray(arr) || !arr.length) {
+      out[lane] = null;
+      continue;
+    }
+    let found = null;
+    let foundSec = null;
+    for (let dt = 0; dt <= maxGap; dt += 1) {
+      const sec = targetSec - dt;
+      const idx = sec - trace.t0;
+      if (idx < 0 || idx >= arr.length) continue;
+      const entry = arr[idx];
+      if (!Array.isArray(entry) || entry.length < 2) continue;
+      const rad = isValidCreepTuple(entry[0]) ? entry[0] : (entry[0] === 0 ? 0 : null);
+      const dire = isValidCreepTuple(entry[1]) ? entry[1] : (entry[1] === 0 ? 0 : null);
+      if (rad === null && dire === null) continue;
+      // Stop lookback on the most recent established observation (even when both sides are explicitly 0 / empty,
+      // so cleared waves invalidate older fronts instead of letting lookback resurrect stale creeps).
+      if (Array.isArray(rad) || Array.isArray(dire)) {
+        found = [rad, dire];
+        foundSec = sec;
+      }
+      break;
+    }
+    if (!found || foundSec == null) {
+      out[lane] = null;
+      continue;
+    }
+    const myRaw = team === 2 ? found[0] : found[1];
+    const enRaw = team === 2 ? found[1] : found[0];
+    const myTuple = Array.isArray(myRaw) ? myRaw : null;
+    const enTuple = Array.isArray(enRaw) ? enRaw : null;
+    const myProgress = myTuple ? laneProgressForTeam(myTuple[0], myTuple[1], team) : null;
+    const enProgress = enTuple ? laneProgressForTeam(enTuple[0], enTuple[1], team) : null;
+    const progress = myProgress != null && enProgress != null
+      ? Math.round((myProgress + enProgress) / 2)
+      : (myProgress ?? enProgress);
+    out[lane] = {
+      source: 'creep_waves',
+      observed: true,
+      progress_toward_enemy_base: progress,
+      half: progress < 40 ? 'my_team_half' : progress > 60 ? 'enemy_half' : 'river',
+      clock: traceClock(foundSec),
+      seconds_ago: Math.max(0, Math.round(t - foundSec)),
+      // Missing/unreported sides stay null (unknown); only an explicit 0 from the extractor yields 0.
+      my_creeps: myTuple ? myTuple[2] : (myRaw === 0 ? 0 : null),
+      enemy_creeps: enTuple ? enTuple[2] : (enRaw === 0 ? 0 : null),
+      ...(myProgress != null ? { my_front_progress: myProgress } : {}),
+      ...(enProgress != null ? { enemy_front_progress: enProgress } : {}),
+    };
+  }
+  return out;
+}
 
 /**
  * Which lane corridor `(x, y)` lies in: `'top' | 'mid' | 'bot'`, or `null` when inside a jungle.
@@ -59,8 +142,12 @@ export function laneProgressForTeam(x, y, team) {
  * Otherwise returns `{ top, mid, bot }` where each lane is either an observation object or `null`.
  */
 export function observedWaveFrontsAt(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, team = 2 } = {}) {
-  if (!Array.isArray(trace?.lane_kills) || !Number.isFinite(t)) return null;
+  if (!Number.isFinite(t)) return null;
   if (!(team === 2 || team === 3)) return null;
+  if (waveFrontSourceOf(trace) === 'creep_waves') {
+    return waveFrontsFromTraceWaves(trace, t, { lookbackSec, team });
+  }
+  if (!Array.isArray(trace?.lane_kills)) return null;
   const hasStates = Array.isArray(trace.states);
   const hasAnyExplicitLoc = trace.lane_kills.some((r) => Array.isArray(r) && Number.isFinite(r[2]) && Number.isFinite(r[3]));
   if (!hasStates && !hasAnyExplicitLoc) return null;
@@ -100,6 +187,7 @@ export function observedWaveFrontsAt(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC
       const progress = laneProgressForTeam(x, y, team);
       latest[lane] = {
         rowT,
+        source: 'observed_creep_kills_proxy',
         observed: true,
         progress_toward_enemy_base: progress,
         half: progress < 40 ? 'my_team_half' : progress > 60 ? 'enemy_half' : 'river',

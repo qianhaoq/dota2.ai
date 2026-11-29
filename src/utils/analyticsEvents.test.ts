@@ -31,6 +31,10 @@ describe('validateAnalyticsEvent', () => {
       ['chat_asked', { matchId: '9100904020', lang: 'zh', hero: 'queen_of_pain', question: 'why did I die' }, { matchId: '9100904020', lang: 'zh', hero: 'queen_of_pain' }],
       ['moment_played', { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', t: 1825, fact: 'free text' }, { matchId: '9100904020', lang: 'zh', hero: 'beastmaster' }],
       ['finding_rated', { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', rating: 'wrong', first: true, title: 'free text', reason: 'fact' }, { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', rating: 'wrong', first: true }],
+      ['focus_pinned', { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', domain: 'fight_positioning_and_spells', title: 'free text' }, { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', domain: 'fight_positioning_and_spells' }],
+      ['focus_checked', { matchId: '9100904021', lang: 'en', hero: 'axe', domain: 'item_timing_and_answer', verdict: 'practiced', commentary: 'free text' }, { matchId: '9100904021', lang: 'en', hero: 'axe', domain: 'item_timing_and_answer', verdict: 'practiced' }],
+      ['active_recall_picked', { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', kind: 'plan', plan: 'push', note: 'free text' }, { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', kind: 'plan', plan: 'push' }],
+      ['pro_items_opened', { matchId: '9100904020', lang: 'en', hero: 'beastmaster', extra: 'nope' }, { matchId: '9100904020', lang: 'en', hero: 'beastmaster' }],
     ];
     expect(cases.map((c) => c[0]).sort()).toEqual([...ANALYTICS_EVENTS].sort());
     // review_failed's reason is a word the server made, never text: anything else is dropped.

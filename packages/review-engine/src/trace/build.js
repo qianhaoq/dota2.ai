@@ -138,6 +138,14 @@ export function createTraceBuilder() {
   /** @type {Map<string, { from: number | null, to: number | null, team: number, kind: string, x: number, y: number }>} by entity id */
   const wards = new Map();
   let wardRows = 0;
+  /** Trace v5 optional creep-wave fronts per lane: lane -> Map<sec, { off, rad: [x,y,c]|null, dire: [x,y,c]|null }>. */
+  const waveSamples = { top: new Map(), mid: new Map(), bot: new Map() };
+  let waveRows = 0;
+  let validWaveSamples = 0;
+  let hasXp = false;
+  let hasReliableGold = false;
+  let hasUnreliableGold = false;
+  let hasVisibleEnemy = false;
   /** @type {Map<string, number>} */
   const damage = new Map();
   const creepKills = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
@@ -192,8 +200,29 @@ export function createTraceBuilder() {
       if (Number.isFinite(row.mana) && !(h.peaks.get(sec) >= row.mana)) h.peaks.set(sec, row.mana);
       const prev = h.samples.get(sec);
       const off = Math.abs(t - sec);
+      const xp = Number.isFinite(row.xp) && row.xp >= 0 ? Math.round(row.xp) : null;
+      const reliableGold = Number.isFinite(row.reliable_gold) && row.reliable_gold >= 0 ? Math.round(row.reliable_gold) : null;
+      const unreliableGold = Number.isFinite(row.unreliable_gold) && row.unreliable_gold >= 0 ? Math.round(row.unreliable_gold) : null;
+      const visibleEnemy = row.visible_enemy === true ? 1 : row.visible_enemy === false ? 0 : null;
+      if (xp != null) hasXp = true;
+      if (reliableGold != null) hasReliableGold = true;
+      if (unreliableGold != null) hasUnreliableGold = true;
+      if (visibleEnemy != null) hasVisibleEnemy = true;
       if (!prev || off < prev.off) {
-        h.samples.set(sec, { off, x: Math.round(row.x), y: Math.round(row.y), hp: row.hp, max_hp: row.max_hp, mana: Math.round(row.mana), level: row.level, alive: row.life_state === 0 ? 1 : 0 });
+        h.samples.set(sec, {
+          off,
+          x: Math.round(row.x),
+          y: Math.round(row.y),
+          hp: row.hp,
+          max_hp: row.max_hp,
+          mana: Math.round(row.mana),
+          level: row.level,
+          alive: row.life_state === 0 ? 1 : 0,
+          xp,
+          reliable_gold: reliableGold,
+          unreliable_gold: unreliableGold,
+          visible_enemy: visibleEnemy,
+        });
       }
       for (const a of row.abilities ?? []) {
         if (typeof a?.name !== 'string') continue;
@@ -381,13 +410,75 @@ export function createTraceBuilder() {
       }
     },
 
+    /**
+     * One row of the optional Trace v5 `waves.jsonl`:
+     * `{ t, lane: 'top'|'mid'|'bot', radiant?: { x, y, count }|{ count: 0 }|null, dire?: { x, y, count }|{ count: 0 }|null }`
+     * (also accepts flat `radiant_x`, `radiant_y`, `radiant_count`, `dire_x`, `dire_y`, `dire_count`).
+     * Explicitly empty sides (`count === 0`) are preserved as `0`; missing/invalid sides stay `null` (unknown, never `0`).
+     */
+    addWave(row) {
+      waveRows += 1;
+      if (!row || !Number.isFinite(row.t) || !(row.lane === 'top' || row.lane === 'mid' || row.lane === 'bot')) return;
+      const t = row.t;
+      const sec = Math.round(t);
+      const parseSide = (nested, x, y, count) => {
+        const sx = nested ? nested.x : x;
+        const sy = nested ? nested.y : y;
+        const sc = nested ? nested.count : count;
+        if (sc === 0) return 0;
+        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isInteger(sc) || sc <= 0) return null;
+        return [Math.round(sx), Math.round(sy), sc];
+      };
+      const rad = parseSide(row.radiant, row.radiant_x, row.radiant_y, row.radiant_count);
+      const dire = parseSide(row.dire, row.dire_x, row.dire_y, row.dire_count);
+      // Keep any observation with at least one established side (including explicit count: 0, e.g. [0, 0] empty lane).
+      if (rad === null && dire === null) return;
+      const laneMap = waveSamples[row.lane];
+      const prev = laneMap.get(sec);
+      const off = Math.abs(t - sec);
+      if (!prev || off < prev.off) {
+        if (!prev) validWaveSamples += 1;
+        laneMap.set(sec, { off, rad, dire });
+      }
+    },
+
     /** @param {{ match_id?: number | null, extractor?: object | null }} [meta] */
     finish(meta = {}) {
       const list = [...heroes.values()].sort((a, b) => a.team - b.team || (a.player_index ?? 0) - (b.player_index ?? 0));
       const t0 = Number.isFinite(firstT) ? Math.round(firstT) : 0;
       const n = Number.isFinite(lastT) ? Math.round(lastT) - t0 + 1 : 0;
       const closeAll = (entries, t) => { for (const e of entries) { if (e.cdState) track(e.cd, e.cdState, false, t); if (e.heldState) track(e.held, e.heldState, false, t); if (e.state) track(e.list, e.state, false, t); } };
-      const cols = ['x', 'y', 'hp', 'max_hp', 'mana', 'level', 'alive'];
+      const sampleHas = (field) => list.some((h) => {
+        for (const v of h.samples.values()) if (v[field] != null) return true;
+        return false;
+      });
+      const keptXp = hasXp && sampleHas('xp');
+      const keptReliableGold = hasReliableGold && sampleHas('reliable_gold');
+      const keptUnreliableGold = hasUnreliableGold && sampleHas('unreliable_gold');
+      const visibilityVerified = meta?.extractor?.visibility_verified === true && hasVisibleEnemy && sampleHas('visible_enemy');
+      const cols = [
+        'x', 'y', 'hp', 'max_hp', 'mana', 'level', 'alive',
+        ...(keptXp ? ['xp'] : []),
+        ...(keptReliableGold ? ['reliable_gold'] : []),
+        ...(keptUnreliableGold ? ['unreliable_gold'] : []),
+        ...(visibilityVerified ? ['visible_enemy'] : []),
+      ];
+      let placedWaveSamples = 0;
+      const rawWaves = validWaveSamples > 0 && n > 0
+        ? Object.fromEntries(['top', 'mid', 'bot'].map((lane) => {
+          const arr = new Array(n).fill(null);
+          for (const [sec, sample] of waveSamples[lane]) {
+            const idx = sec - t0;
+            if (idx >= 0 && idx < n) {
+              arr[idx] = [sample.rad, sample.dire];
+              placedWaveSamples += 1;
+            }
+          }
+          return [lane, arr];
+        }))
+        : null;
+      const hasWaves = placedWaveSamples > 0;
+      const waves = hasWaves ? rawWaves : null;
       // One point a game minute at most (0:00 … the last full minute): a denser graph's points are not minutes.
       const minutes = Number.isFinite(lastT) && lastT > 0 ? Math.floor(lastT / 60) + 1 : 0;
       const graphs = [...netWorth.values(), ...netWorthBySlot.values()];
@@ -448,11 +539,25 @@ export function createTraceBuilder() {
         // Every ward seen: [placed (null: standing when the replay began), ended (null: still up at the end), team,
         // 'o' observer / 's' sentry, x, y]. Only when the extract had a ward file.
         ...(wardRows ? { wards: [...wards.values()].map((w) => [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y]).sort((a, b) => (a[0] ?? -1e9) - (b[0] ?? -1e9)) } : {}),
-        source: { state_rows: stateRows, event_rows: eventRows, sample_hz: 1, extractor: meta.extractor ?? null },
+        // Optional Trace v5 live creep-wave fronts per lane: { top, mid, bot }, each index = sec - t0, entry = [[rx,ry,rc]|null, [dx,dy,dc]|null] | null.
+        ...(waves ? { waves } : {}),
+        source: {
+          state_rows: stateRows,
+          event_rows: eventRows,
+          ...(waveRows ? { wave_rows: waveRows } : {}),
+          sample_hz: 1,
+          extractor: meta.extractor ?? null,
+          ...(visibilityVerified ? { visibility_verified: true } : {}),
+        },
         gaps: [
-          { topic: 'vision', reason: wardRows ? 'ward_placements_only_not_what_each_side_saw' : 'no_fog_of_war_in_trace' },
-          // Creep kills are kept (creep_kills); the creeps themselves — where the waves stood — are not.
-          { topic: 'creeps', reason: 'creep_kills_only_not_where_the_waves_stood' },
+          {
+            topic: 'vision',
+            reason: visibilityVerified
+              ? 'verified_enemy_visibility_sampled_not_full_fog_map'
+              : wardRows ? 'ward_placements_only_not_what_each_side_saw' : 'no_fog_of_war_in_trace',
+          },
+          // Creep kills are kept (creep_kills); real wave positions are known only when trace.waves is populated.
+          ...(!hasWaves ? [{ topic: 'creeps', reason: 'creep_kills_only_not_where_the_waves_stood' }] : []),
           { topic: 'roshan', reason: 'no_reliable_roshan_event' },
           { topic: 'ability_immunity', reason: 'only_item_spell_immunity_modifiers_tracked' },
           { topic: 'unused_free_abilities', reason: 'an_ability_never_cast_with_no_mana_cost_cannot_be_told_from_a_passive' },
