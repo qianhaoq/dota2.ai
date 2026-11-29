@@ -57,7 +57,7 @@ describe('a review read against the plan the player named', () => {
     const r: any = await runDeepReview({ complete: m.complete, trace: trace(), hero: 'beastmaster', lang: 'zh', plan: 'push', match: SCOREBOARD });
     expect(r.status).toBe('ok');
     expect(m.openings[0]).toContain('The player says their plan this game was to win the lanes, then turn the lead into towers early');
-    expect(m.openings[0]).toContain('(in their words: "win the lanes and take towers early")');
+    expect(m.openings[0]).toContain('(in their words: "线优转推进")');
     expect(r.review.plan).toBe('push');
     expect(r.review.game_plan.against_your_plan).toBe(against);
     // Its numbers were checked like every other plan sentence.

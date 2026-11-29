@@ -44,7 +44,7 @@ describe('the review does not emit mechanical next-game goals', () => {
     const r: any = await runDeepReview({ complete: model({ ...base, findings: [finding('a'), finding('build')], goal: { kind: 'hold_item', items: ['blink', 'black_king_bar'], finding: 2 } }), trace, hero: 'beastmaster', lang: 'zh' });
     expect(r.status).toBe('ok');
     expect(r.review).not.toHaveProperty('goal');
-    const r2: any = await runDeepReview({ complete: model({ ...base, findings: [finding('a'), finding('build')], goal: { kind: 'fewer_deaths', finding: 2 } }), trace, hero: 'beastmaster' });
+    const r2: any = await runDeepReview({ complete: model({ ...base, findings: [finding('a'), finding('build')], goal: { kind: 'fewer_deaths', finding: 2 } }), trace, hero: 'beastmaster', lang: 'zh' });
     expect(r2.status).toBe('ok');
     expect(r2.review).not.toHaveProperty('goal');
   });

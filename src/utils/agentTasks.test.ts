@@ -17,6 +17,12 @@ const chapters = [
   { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
 ];
 const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
+const findingEn = { title: 'Primal Roar', claim: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }], fix: 'Hold Primal Roar for her.' };
+const chaptersEn = [
+  { topic: 'midgame', title: 'Midgame fights and ultimate timing', analysis: 'At 27:27 Primal Roar stunned through BKB for 3.4s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
+  { topic: 'skills_and_items', title: 'Holding Primal Roar', analysis: 'Phantom Assassin used Black King Bar 7 times, so Primal Roar must be held for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
+];
+const submitEn = { verdict: 'Primal Roar was not held for Phantom Assassin.', highlights: [], findings: [findingEn], chapters: chaptersEn, blind_spots: ['Fog of war'] };
 /** A model that looks two things up (one turn) and submits a review (second); it would also translate, but a review is written in one language and asks for none. `calls` counts its turns. */
 function model() {
   const m = { calls: 0, complete: async (o: any) => {
@@ -24,7 +30,8 @@ function model() {
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
       return { text: JSON.stringify({ en: { verdict: 'Primal Roar was not held.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], fix: 'Hold it.' }], blind_spots: ['Vision'] }, ru: { verdict: 'Primal Roar не был сохранён.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], fix: 'Берегите.' }], blind_spots: ['Обзор'] }, zh: { verdict: submit.verdict, mainline: [], findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], fix: finding.fix }], blind_spots: submit.blind_spots } }) };
     }
-    return o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] } : { toolCalls: [call('submit_review', submit, 's')] };
+    const isZh = String(o.system ?? '').includes('简体中文');
+    return o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] } : { toolCalls: [call('submit_review', isZh ? submit : submitEn, 's')] };
   } };
   return m;
 }
