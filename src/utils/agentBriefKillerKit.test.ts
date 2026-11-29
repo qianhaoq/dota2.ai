@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { reviewToolkit } from '../../lib/agent/deepReview.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+
+// On 9091400302 the brief said Ursa's kills were "physical attacks" and listed items that stop them, without Ursa's
+// kit or how long each item stops them: reviews read it as "buy armor". The brief now carries both, as the detail has them.
+describe('item_analysis brief: each top killer\'s kit and how long each stop_it item lasts', () => {
+  const kit = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh', match })!;
+  it('matches what killer_detail holds', async () => {
+    const brief: any = (await kit.runTool('item_analysis', { hero: 'beastmaster' }) as any).build;
+    const killers = brief.answers_to_top_killers;
+    expect(killers.length).toBeGreaterThan(0);
+    for (const k of killers) {
+      const detail: any = (await kit.runTool('item_analysis', { hero: 'beastmaster', mode: 'killer_detail', killer: k.killer }) as any);
+      const d = (detail.build ?? detail).answers_to_top_killers.find((x: any) => x.killer === k.killer);
+      expect(k.their_abilities).toEqual(d.their_abilities == null ? null : d.their_abilities.map(({ ability, name, cast, dispelled_by, valve_text }: any) => ({ ability, name, cast, dispelled_by, valve_text })));
+      // How their kills went, as the detail has it; each second of the run has their attack damage, summing to the run's.
+      expect(k.how_they_killed_me).toEqual(d.how_they_killed_me == null ? null : d.how_they_killed_me.map(({ their_casts_in_the_15s_before: _c, ...run }: any) => run));
+      for (const run of k.how_they_killed_me ?? []) {
+        if (run.contact_seconds == null) { expect(run).not.toHaveProperty('their_attack_damage_by_second'); continue; }
+        const sum = run.their_attack_damage_by_second.reduce((a: number, b: number) => a + b, 0);
+        expect(Math.abs(sum - run.their_attack_damage)).toBeLessThanOrEqual(run.their_attack_damage_by_second.length);
+      }
+      for (const i of k.stop_it_items?.items ?? []) {
+        const full = d.items_acting_on_their_damage.stop_it.find((x: any) => x.item === i.item);
+        expect(i.lasts_seconds ?? null).toBe(full.lasts_seconds ?? null);
+        if (full.lasts_seconds != null) {
+          expect(i.their_kills_that_took_no_longer).toBe(full.their_kills_that_took_no_longer);
+          expect(i.of_their_kills_timed).toBe(full.of_their_kills_timed);
+        }
+      }
+    }
+    expect(killers.some((k: any) => k.their_abilities?.some((a: any) => a.cast === 'Passive' || (Array.isArray(a.cast) && a.cast.includes('Passive'))))).toBe(true);
+  });
+});
