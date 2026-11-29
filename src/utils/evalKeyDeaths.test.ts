@@ -130,6 +130,55 @@ describe('PR-21b: key_deaths_examined via review prose, evidence clocks, and dea
     expect(byRef.key_deaths).toEqual([{ label: '#3', examined: true, by: 'review' }]);
     expect(byRef.key_deaths_examined).toBe(true);
   });
+
+  it('preserves explicit death-index disambiguation in review matching when a conflicting death ref is within CLOCK_SLACK', () => {
+    // Review mentions 10:50 (13s from 11:03, inside CLOCK_SLACK) and cites only death:beastmaster:4.
+    // With rubric { index: 5, clock: '11:03' } and empty tool_call_log, death #4 must NOT satisfy death #5.
+    const conflicting = rubricOf(
+      makeStored({ tool_call_log: [] }, {
+        verdict: '10:50 在边路被抓导致崩盘。',
+        findings: [{
+          title: '10:50 走位过深',
+          claim: '10:50 被先手击杀。',
+          fix: '注意撤退。',
+          evidence: [{ refs: ['death:beastmaster:4'], clock: '10:50', fact: '10:50 阵亡' }],
+        }],
+        chapters: [{
+          topic: 'midgame',
+          title: '中期掉点',
+          analysis: '10:50 出现一次掉点。',
+          evidence: [{ refs: ['death:beastmaster:4'], clock: '10:50', fact: '10:50 阵亡' }],
+        }],
+      }),
+      makeRubric({ key_deaths: [{ index: 5, clock: '11:03' }] }),
+    );
+    expect(conflicting.key_deaths).toEqual([{ label: '11:03 (#5)', examined: false, by: null }]);
+    expect(conflicting.key_deaths_examined).toBe(false);
+
+    // An unrelated earlier death ref (death:beastmaster:1 at 02:00) does NOT block matching a non-conflicting
+    // fight ref at 11:03 against { index: 5, clock: '11:03' }.
+    const nonConflictingFight = rubricOf(
+      makeStored({ tool_call_log: [] }, {
+        findings: [
+          {
+            title: '前期阵亡',
+            claim: '02:00 阵亡一次。',
+            fix: '稳健对线。',
+            evidence: [{ refs: ['death:beastmaster:1'], clock: '02:00', fact: '02:00 阵亡' }],
+          },
+          {
+            title: '11:03 团战掉点',
+            claim: '11:03 团战先手被秒。',
+            fix: '等队友就位。',
+            evidence: [{ refs: ['fights:beastmaster:4'], clock: '11:03', fact: '11:03 团战' }],
+          },
+        ],
+      }),
+      makeRubric({ key_deaths: [{ index: 5, clock: '11:03' }] }),
+    );
+    expect(nonConflictingFight.key_deaths).toEqual([{ label: '11:03 (#5)', examined: true, by: 'review' }]);
+    expect(nonConflictingFight.key_deaths_examined).toBe(true);
+  });
 });
 
 describe('PR-21b: real-trace tool coverage facts (all 4 #542 Codex findings)', () => {
