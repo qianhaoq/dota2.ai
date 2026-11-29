@@ -13,7 +13,7 @@ import {
   toolStatsOf,
 } from '../../lib/agent/evalReview.js';
 import { serializeEvalReview } from '../../lib/agent/evalRun.js';
-import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
+import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../../lib/agent/deepReview.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { main as evalMain } from '../../scripts/eval-review.mjs';
@@ -145,7 +145,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       tool_call_log: [{ name: 'game_state', args: { hero: 'beastmaster', at: '38:12' }, ok: true }],
     }), rubric).key_deaths_examined).toBe(true);
 
-    // Failed calls (ok: false) and unsupported replay_query modes ('ref', 'moment') MUST NOT be credited!
+    // Failed calls (ok: false), unsupported replay_query modes ('ref', 'moment'), and filtered/empty log calls MUST NOT be credited!
     expect(rubricOf(mkStored({
       tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: false }],
     }), rubric).key_deaths_examined).toBe(false);
@@ -153,6 +153,9 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       tool_call_log: [
         { name: 'replay_query', args: { mode: 'moment', t: 2295 }, ok: true },
         { name: 'replay_query', args: { mode: 'ref', ref: 'death:beastmaster:7' }, ok: true },
+        { name: 'replay_query', args: { mode: 'log', hero: 'phantom_assassin', kinds: ['purchase'], from: '38:00', to: '38:30' }, ok: true, rows: 0, death_rows: [] },
+        { name: 'replay_query', args: { mode: 'log', hero: 'beastmaster', kinds: ['purchase'], from: '38:00', to: '38:30' }, ok: true, rows: 2, death_rows: [] },
+        { name: 'replay_query', args: { mode: 'log', from: '38:00', to: '38:30' }, ok: true, rows: 5, death_rows: [{ hero: 'phantom_assassin', t: 2295 }] },
       ],
     }), rubric).key_deaths_examined).toBe(false);
 
@@ -291,7 +294,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     }
   });
 
-  it('executes real tools through reviewRunner.js: credits successful death_context/replay_query log, rejects failed invalid_mode calls', async () => {
+  it('executes real tools through reviewRunner.js: enforces log filters/returned coverage, rejects failed invalid_mode calls, and credits valid lookups', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'eval-runner-bundle-'));
     try {
       const traceBuf = readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url));
@@ -307,12 +310,14 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
         {
           toolCalls: [
             { id: 'c1', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
-            // Succeeding death #5 lookup (off-prose)
+            // Succeeding death #5 lookup (11:03, off-prose)
             { id: 'c2', name: 'death_context', args: { hero: 'beastmaster', index: 5 } },
             // Failing unsupported mode (`replay_query` only supports `log` / `track`, returns `{ error: 'invalid_mode' }`)
-            { id: 'c3', name: 'replay_query', args: { mode: 'moment', t: 2295 } },
-            // Succeeding supported `replay_query { mode: 'log' }` around 35:00
-            { id: 'c4', name: 'replay_query', args: { mode: 'log', from: 2090, to: 2110 } },
+            { id: 'c3', name: 'replay_query', args: { mode: 'moment', t: 2165 } },
+            // Filtered log query covering death #9 (36:05) with wrong hero & non-death kind -> returns 0 rows, MUST NOT credit 36:05!
+            { id: 'c4', name: 'replay_query', args: { mode: 'log', hero: 'phantom_assassin', kinds: ['purchase'], from: '35:55', to: '36:15' } },
+            // Unfiltered/death log query covering real Beastmaster death #8 (30:42 / 1842.3s) -> returns death row, DOES credit 30:42!
+            { id: 'c5', name: 'replay_query', args: { mode: 'log', from: '30:35', to: '30:50', kinds: ['death'] } },
           ],
         },
         {
@@ -369,16 +374,22 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
 
       const bundlePath = join(storeDir, `9100904020.beastmaster.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`);
       const written = JSON.parse(readFileSync(bundlePath, 'utf8'));
-      expect(written.tool_calls).toBe(4);
+      expect(written.tool_calls).toBe(5);
       expect(written.tool_call_log).toEqual([
         { name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' }, ok: true },
         { name: 'death_context', args: { hero: 'beastmaster', index: 5 }, ok: true },
-        { name: 'replay_query', args: { mode: 'moment', t: 2295 }, ok: false },
-        { name: 'replay_query', args: { mode: 'log', from: 2090, to: 2110 }, ok: true },
+        { name: 'replay_query', args: { mode: 'moment', t: 2165 }, ok: false },
+        { name: 'replay_query', args: { mode: 'log', hero: 'phantom_assassin', kinds: ['purchase'], from: '35:55', to: '36:15' }, ok: true, rows: 0, death_rows: [] },
+        expect.objectContaining({
+          name: 'replay_query',
+          args: { mode: 'log', from: '30:35', to: '30:50', kinds: ['death'] },
+          ok: true,
+          death_rows: expect.arrayContaining([{ hero: 'beastmaster', t: 1842 }]),
+        }),
       ]);
-      expect(written.tool_stats?.answers).toBe(4);
+      expect(written.tool_stats?.answers).toBe(5);
 
-      // 1) Rubric asking for death #5 (succeeded) and 35:00 (succeeded via replay_query log) -> passes!
+      // 1) Rubric asking for death #5 (11:03, succeeded) and death #8 (30:42, returned in replay_query log) -> passes!
       writeFileSync(
         join(rubricsDir, '9100904020.beastmaster.json'),
         JSON.stringify({
@@ -387,7 +398,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
           hero: 'beastmaster',
           status: 'approved',
           must_hit: [],
-          key_deaths: [{ index: 5, clock: '30:40' }, '35:00'],
+          key_deaths: [{ index: 5, clock: '11:03' }, '30:42'],
         }),
       );
       expect(await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut])).toBe(0);
@@ -395,7 +406,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       expect(passReport.latest.tool_cut_rate).toBe(0);
       expect(passReport.latest.rubric_approved.key_deaths_examined).toBe(1);
 
-      // 2) Rubric asking for 38:15 (2295s) where ONLY the failed `replay_query { mode: 'moment' }` was attempted -> MUST NOT be credited!
+      // 2) Rubric asking for death #9 (36:05) where ONLY failed `mode:'moment'` and filtered `phantom_assassin`/`purchase` log ran -> MUST NOT be credited!
       writeFileSync(
         join(rubricsDir, '9100904020.beastmaster.json'),
         JSON.stringify({
@@ -404,7 +415,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
           hero: 'beastmaster',
           status: 'approved',
           must_hit: [],
-          key_deaths: ['38:15'],
+          key_deaths: ['36:05'],
         }),
       );
       expect(await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut])).toBe(0);
@@ -413,5 +424,81 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('retains key-death examination calls from incomplete repair rounds in tool_call_log for both writers', async () => {
+    const traceBuf = readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url));
+    const trace = linkHeroNames(JSON.parse(gunzipSync(traceBuf).toString('utf8')));
+    // First pass: ability_audit + review with one valid finding AND one unbacked finding (triggers repair; if repair does not submit, first review is accepted with unbacked finding dropped).
+    const firstSubmit = {
+      verdict: 'Primal Roar timing mattered.',
+      findings: [
+        {
+          title: 'Roar timing',
+          claim: 'At 27:27 Primal Roar was used early.',
+          fix: 'Hold Roar for the jump.',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+        },
+        {
+          title: 'Unbacked count',
+          claim: 'You died 99999 times before 10:00.',
+          fix: 'Play safer.',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+        },
+      ],
+      highlights: [],
+      chapters: [
+        {
+          topic: 'midgame',
+          title: 'Midgame fights',
+          analysis: 'At 27:27 Primal Roar was committed early.',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+        },
+        {
+          topic: 'skills_and_items',
+          title: 'Ultimate discipline',
+          analysis: 'Hold Primal Roar for the key target.',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 Primal Roar cast.' }],
+        },
+      ],
+      blind_spots: ['Vision'],
+      game_plan: { main_reason: 'your_play', why: 'Key ultimate timing.' },
+    };
+    const replies = [
+      { toolCalls: [{ id: 'c1', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } }] },
+      { toolCalls: [{ id: 's1', name: 'submit_review', args: firstSubmit }] },
+      // Repair round opens death #5 and then ends in text without submit_review
+      { toolCalls: [{ id: 'r1', name: 'death_context', args: { hero: 'beastmaster', index: 5 } }] },
+      { text: 'done without resubmitting' },
+    ];
+    let idx = 0;
+    const out: any = await runDeepReview({
+      complete: async () => replies[Math.min(idx++, replies.length - 1)],
+      trace,
+      hero: 'beastmaster',
+      lang: 'en',
+      translate: false,
+    });
+    expect(out.status).toBe('ok');
+    expect(out.verification.repaired).toBe(true);
+    expect(out.verification.dropped).toBe(1);
+    // Verification sources stay first-round only, while tool_stats & tool_call_log cover both rounds!
+    expect(out.tool_calls.map((c: any) => c.name)).toEqual(['ability_audit']);
+    expect(out.tool_stats.answers).toBe(2);
+    expect(out.tool_call_log).toEqual([
+      { name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' }, ok: true },
+      { name: 'death_context', args: { hero: 'beastmaster', index: 5 }, ok: true },
+    ]);
+
+    const serialized = serializeEvalReview({ job: { match_record: false }, model: 'mock', result: out });
+    const rubric = {
+      schema: RUBRIC_SCHEMA,
+      match_id: 9100904020,
+      hero: 'beastmaster',
+      status: 'approved',
+      must_hit: [],
+      key_deaths: [{ index: 5, clock: '11:03' }],
+    };
+    expect(rubricOf(serialized, rubric).key_deaths_examined).toBe(true);
   });
 });
