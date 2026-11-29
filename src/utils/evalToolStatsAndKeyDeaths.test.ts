@@ -38,7 +38,7 @@ const mkStored = (over: Record<string, unknown> = {}) => ({
   verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
   steps: 10,
   tool_calls: 1,
-  tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
+  tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' }, ok: true }],
   usage_source: 'provider',
   usage: { input: 40000, output: 2000, source: 'provider' },
   tool_stats: {
@@ -103,7 +103,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     expect(cmp.worse).toEqual([]);
   });
 
-  it('scores optional rubric key_deaths via review timestamps (including chapter & game_plan evidence clocks), death refs, and tool_call_log drill-downs', () => {
+  it('scores optional rubric key_deaths via review timestamps (incl. chapter & game_plan evidence clocks), death refs, and successful supported tool calls only', () => {
     const rubric = {
       schema: RUBRIC_SCHEMA,
       match_id: 9100904020,
@@ -121,27 +121,45 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       { target: '38:15', examined: false },
     ]);
 
-    // Explicitly opening death #7 via tool_call_log (numeric tool_calls, real storage format) passes!
+    // Explicitly opening death #7 via successful death_context { index: 7 } passes!
     const viaLogIndex = rubricOf(mkStored({
       tool_calls: 2,
       tool_call_log: [
-        { name: 'death_context', args: { hero: 'beastmaster' } },
-        { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+        { name: 'death_context', args: { hero: 'beastmaster' }, ok: true },
+        { name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: true },
       ],
     }), rubric);
     expect(viaLogIndex.key_deaths_examined).toBe(true);
 
-    const viaLogRef = rubricOf(mkStored({
-      tool_calls: 1,
-      tool_call_log: [{ name: 'replay_query', args: { mode: 'ref', ref: 'death:beastmaster:7' } }],
-    }), rubric);
-    expect(viaLogRef.key_deaths_examined).toBe(true);
+    // Supported replay lookups (`replay_query { mode: 'log' | 'track' }`, `fight_timeline`, `game_state`) with ok: true pass!
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'replay_query', args: { mode: 'log', from: '38:00', to: '38:30' }, ok: true }],
+    }), rubric).key_deaths_examined).toBe(true);
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'replay_query', args: { mode: 'track', hero: 'beastmaster', from: 2280, to: 2310 }, ok: true }],
+    }), rubric).key_deaths_examined).toBe(true);
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'fight_timeline', args: { from: '37:50', to: '38:40' }, ok: true }],
+    }), rubric).key_deaths_examined).toBe(true);
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'game_state', args: { hero: 'beastmaster', at: '38:12' }, ok: true }],
+    }), rubric).key_deaths_examined).toBe(true);
 
-    const viaMoment = rubricOf(mkStored({
-      tool_calls: 1,
-      tool_call_log: [{ name: 'replay_query', args: { mode: 'moment', t: 2295 } }], // 38:15
-    }), rubric);
-    expect(viaMoment.key_deaths_examined).toBe(true);
+    // Failed calls (ok: false) and unsupported replay_query modes ('ref', 'moment') MUST NOT be credited!
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: false }],
+    }), rubric).key_deaths_examined).toBe(false);
+    expect(rubricOf(mkStored({
+      tool_call_log: [
+        { name: 'replay_query', args: { mode: 'moment', t: 2295 }, ok: true },
+        { name: 'replay_query', args: { mode: 'ref', ref: 'death:beastmaster:7' }, ok: true },
+      ],
+    }), rubric).key_deaths_examined).toBe(false);
+
+    // Matching call without boolean `ok` status is unknown (null), never confirmed true or false!
+    expect(rubricOf(mkStored({
+      tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }],
+    }), rubric).key_deaths_examined).toBeNull();
 
     // Chapter and game_plan evidence clocks match timestamp-only key_deaths even when prose omits the timestamp!
     const chapterOnly = mkStored({
@@ -167,7 +185,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
         },
       },
       tool_calls: 1,
-      tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
+      tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster' }, ok: true }],
     });
     const chapterScore = rubricOf(chapterOnly, { ...rubric, key_deaths: ['30:40', '38:15'] });
     expect(chapterScore.key_deaths_examined).toBe(true);
@@ -179,7 +197,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     // Unrelated hero's death #7 does NOT satisfy beastmaster's key death #7
     const wrongHero = rubricOf(mkStored({
       tool_calls: 1,
-      tool_call_log: [{ name: 'death_context', args: { hero: 'phantom_assassin', index: 7 } }],
+      tool_call_log: [{ name: 'death_context', args: { hero: 'phantom_assassin', index: 7 }, ok: true }],
     }), rubric);
     expect(wrongHero.key_deaths_examined).toBe(false);
 
@@ -198,14 +216,14 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     // Aggregated into rubric_approved.key_deaths_examined (historical null excluded from denominator!) and judged in BETTER
     const s = summarize([
       scoreReview(mkStored(), rubric),
-      scoreReview(mkStored({ tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 } }] }), rubric),
+      scoreReview(mkStored({ tool_call_log: [{ name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: true }] }), rubric),
       scoreReview(historical, rubric),
     ]);
     expect(s.rubric_approved?.key_deaths_examined).toBe(0.5);
     expect(BETTER['rubric_approved.key_deaths_examined']).toBe(1);
   });
 
-  it('persists tool_stats and tool_call_log in scripts/eval-run.mjs serializer and scores them end-to-end via eval-review.mjs', async () => {
+  it('persists tool_stats and tool_call_log (with ok status) in scripts/eval-run.mjs serializer and scores them end-to-end via eval-review.mjs', async () => {
     const evalRunSrc = readFileSync(new URL('../../scripts/eval-run.mjs', import.meta.url), 'utf8');
     expect(evalRunSrc).toContain('serializeEvalReview');
 
@@ -216,8 +234,8 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
         review: mkStored().review,
         verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
         tool_calls: [
-          { name: 'death_context', args: { hero: 'beastmaster' } },
-          { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+          { name: 'death_context', args: { hero: 'beastmaster' }, ok: true },
+          { name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: true },
         ],
         tool_stats: {
           answers: 2,
@@ -234,8 +252,8 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     expect(serialized.tool_calls).toBe(2);
     expect(serialized.tools).toEqual(['death_context', 'death_context']);
     expect(serialized.tool_call_log).toEqual([
-      { name: 'death_context', args: { hero: 'beastmaster' } },
-      { name: 'death_context', args: { hero: 'beastmaster', index: 7 } },
+      { name: 'death_context', args: { hero: 'beastmaster' }, ok: true },
+      { name: 'death_context', args: { hero: 'beastmaster', index: 7 }, ok: true },
     ]);
     expect(serialized.tool_stats?.largest).toBe(42100);
 
@@ -273,7 +291,7 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
     }
   });
 
-  it('persists tool_call_log and tool_stats in reviewRunner.js stored bundle and scores off-prose death drill-down', async () => {
+  it('executes real tools through reviewRunner.js: credits successful death_context/replay_query log, rejects failed invalid_mode calls', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'eval-runner-bundle-'));
     try {
       const traceBuf = readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url));
@@ -289,7 +307,12 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
         {
           toolCalls: [
             { id: 'c1', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
+            // Succeeding death #5 lookup (off-prose)
             { id: 'c2', name: 'death_context', args: { hero: 'beastmaster', index: 5 } },
+            // Failing unsupported mode (`replay_query` only supports `log` / `track`, returns `{ error: 'invalid_mode' }`)
+            { id: 'c3', name: 'replay_query', args: { mode: 'moment', t: 2295 } },
+            // Succeeding supported `replay_query { mode: 'log' }` around 35:00
+            { id: 'c4', name: 'replay_query', args: { mode: 'log', from: 2090, to: 2110 } },
           ],
         },
         {
@@ -337,7 +360,6 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
       });
 
       await svc.start(9100904020, 'beastmaster', 'en');
-      // Wait for the background review job to write the bundle
       let state: any = { status: 'running' };
       for (let i = 0; i < 60 && state.status === 'running'; i += 1) {
         await new Promise((r) => setTimeout(r, 25));
@@ -347,15 +369,16 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
 
       const bundlePath = join(storeDir, `9100904020.beastmaster.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`);
       const written = JSON.parse(readFileSync(bundlePath, 'utf8'));
-      expect(written.tool_calls).toBe(2);
+      expect(written.tool_calls).toBe(4);
       expect(written.tool_call_log).toEqual([
-        { name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
-        { name: 'death_context', args: { hero: 'beastmaster', index: 5 } },
+        { name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' }, ok: true },
+        { name: 'death_context', args: { hero: 'beastmaster', index: 5 }, ok: true },
+        { name: 'replay_query', args: { mode: 'moment', t: 2295 }, ok: false },
+        { name: 'replay_query', args: { mode: 'log', from: 2090, to: 2110 }, ok: true },
       ]);
-      expect(written.tool_stats?.answers).toBe(2);
+      expect(written.tool_stats?.answers).toBe(4);
 
-      // Score the exact bundle written by reviewRunner.js via eval-review.mjs CLI:
-      // death #5 was NOT mentioned in prose, but WAS explicitly opened in tool_call_log -> examined: true!
+      // 1) Rubric asking for death #5 (succeeded) and 35:00 (succeeded via replay_query log) -> passes!
       writeFileSync(
         join(rubricsDir, '9100904020.beastmaster.json'),
         JSON.stringify({
@@ -364,14 +387,29 @@ describe('PR-21 (#537): evalReview tool_stats aggregation and key_deaths_examine
           hero: 'beastmaster',
           status: 'approved',
           must_hit: [],
-          key_deaths: [{ index: 5, clock: '30:40' }],
+          key_deaths: [{ index: 5, clock: '30:40' }, '35:00'],
         }),
       );
-      const code = await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut]);
-      expect(code).toBe(0);
-      const report = JSON.parse(readFileSync(jsonOut, 'utf8'));
-      expect(report.latest.tool_cut_rate).toBe(0);
-      expect(report.latest.rubric_approved.key_deaths_examined).toBe(1);
+      expect(await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut])).toBe(0);
+      const passReport = JSON.parse(readFileSync(jsonOut, 'utf8'));
+      expect(passReport.latest.tool_cut_rate).toBe(0);
+      expect(passReport.latest.rubric_approved.key_deaths_examined).toBe(1);
+
+      // 2) Rubric asking for 38:15 (2295s) where ONLY the failed `replay_query { mode: 'moment' }` was attempted -> MUST NOT be credited!
+      writeFileSync(
+        join(rubricsDir, '9100904020.beastmaster.json'),
+        JSON.stringify({
+          schema: RUBRIC_SCHEMA,
+          match_id: 9100904020,
+          hero: 'beastmaster',
+          status: 'approved',
+          must_hit: [],
+          key_deaths: ['38:15'],
+        }),
+      );
+      expect(await evalMain([storeDir, '--rubrics', rubricsDir, '--json', jsonOut])).toBe(0);
+      const failReport = JSON.parse(readFileSync(jsonOut, 'utf8'));
+      expect(failReport.latest.rubric_approved.key_deaths_examined).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
