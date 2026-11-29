@@ -1314,3 +1314,154 @@
   color: var(--text-2);
   line-height: 1.45;
 }
+
+.pl-practice-log {
+  margin: 14px 0 20px;
+  padding: 14px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.pl-practice-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pl-practice-head::-webkit-details-marker {
+  display: none;
+}
+
+.pl-practice-head::after {
+  content: '▾';
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-3);
+  transition: transform 140ms ease;
+}
+
+.pl-practice-log[open] .pl-practice-head::after {
+  transform: rotate(180deg);
+}
+
+.pl-practice-meta {
+  font-size: var(--fs-meta);
+  color: var(--text-2);
+}
+
+.pl-practice-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pl-practice-block {
+  display: grid;
+  gap: 8px;
+}
+
+.pl-practice-label {
+  margin: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+.pl-practice-domains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pl-practice-domain {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pl-practice-domain-name {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pl-practice-checks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pl-practice-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pl-practice-verdict {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pl-practice-verdict.is-practiced {
+  background: rgba(94, 196, 134, 0.16);
+  color: #7ee2a8;
+}
+
+.pl-practice-verdict.is-needs_work {
+  background: rgba(232, 90, 79, 0.16);
+  color: #ff9c94;
+}
+
+.pl-practice-verdict.is-not_triggered {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-2);
+}
+
+.pl-practice-check-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pl-practice-link {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pl-practice-link:hover {
+  text-decoration: underline;
+}
+
+.pl-practice-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
