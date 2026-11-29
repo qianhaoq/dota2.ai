@@ -1,0 +1,421 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  BETTER,
+  RUBRIC_SCHEMA,
+  efficiencyOf,
+  focusCardOf,
+  scoreReview,
+  summarize,
+} from '../../lib/agent/evalReview.js';
+import {
+  JUDGE_COST_ESTIMATE,
+  JUDGE_SCHEMA,
+  buildJudgePayload,
+  judgeReview,
+  parseJudgeResponse,
+  runJudgeBatch,
+} from '../../lib/agent/evalJudge.js';
+import { buildDraftRubricsFromFeedback } from '../../lib/agent/feedbackRubric.js';
+import { FEEDBACK_SCHEMA } from '../../lib/agent/feedback.js';
+import { parseArgs as parseEvalReviewArgs } from '../../scripts/eval-review.mjs';
+import { parseFeedbackRubricArgs, runFeedbackToRubric } from '../../scripts/feedback-to-rubric.mjs';
+import { createAgentService } from '../../lib/agent/service.js';
+import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
+
+describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is not false)', () => {
+  const baseStored = {
+    review: {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: 9301,
+      hero: 'axe',
+      lang: 'en',
+      verdict: 'Won midgame.',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame', analysis: 'Good pressure.', evidence: [{ refs: ['overview'], fact: 'Took tower.' }] },
+      ],
+      blind_spots: [],
+      game_plan: { main_reason: 'your_play', why: 'Strong initiations.', evidence: [] },
+      next_game_focus: {
+        title: 'Convert won fights into towers',
+        cue: 'Right after winning a midgame fight',
+        action: 'Push the closest lane wave into a tower before resetting',
+        why: 'Taking mid tower opened map control.',
+        check_domain: 'post_fight_objectives',
+      },
+    },
+    verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
+    usage: { input: 12000, output: 1500 },
+    latency_ms: 42350,
+    steps: 6,
+    tool_calls: 9,
+  };
+
+  it('reads exact efficiency & valid focus_card metrics and keeps absent telemetry strictly null', () => {
+    expect(efficiencyOf(baseStored)).toEqual({
+      total_tokens: 13500,
+      latency_ms: 42350,
+      steps: 6,
+      tool_calls: 9,
+    });
+    expect(efficiencyOf({ seconds: 18.4, review: baseStored.review })).toEqual({
+      total_tokens: null,
+      latency_ms: 18400,
+      steps: null,
+      tool_calls: null,
+    });
+    expect(efficiencyOf({ review: baseStored.review })).toEqual({
+      total_tokens: null,
+      latency_ms: null,
+      steps: null,
+      tool_calls: null,
+    });
+
+    expect(focusCardOf(baseStored)).toEqual({
+      valid: true,
+      valid_domain: true,
+      complete: true,
+      no_quota: true,
+      no_sight: true,
+      check_domain: 'post_fight_objectives',
+    });
+
+    // Omitted focus card stays null (not invalid)
+    const omitted = { ...baseStored, review: { ...baseStored.review, next_game_focus: undefined } };
+    expect(focusCardOf(omitted)).toBeNull();
+
+    // Mechanical quota & vision leaks mark focus_card invalid
+    const badQuota = {
+      ...baseStored,
+      review: {
+        ...baseStored.review,
+        next_game_focus: { ...baseStored.review.next_game_focus, action: 'Keep <= 3 deaths next game' },
+      },
+    };
+    expect(focusCardOf(badQuota)?.valid).toBe(false);
+    expect(focusCardOf(badQuota)?.no_quota).toBe(false);
+
+    const badSight = {
+      ...baseStored,
+      review: {
+        ...baseStored.review,
+        next_game_focus: { ...baseStored.review.next_game_focus, cue: 'When enemies have no vision of you' },
+      },
+    };
+    expect(focusCardOf(badSight)?.valid).toBe(false);
+    expect(focusCardOf(badSight)?.no_sight).toBe(false);
+
+    const s1 = scoreReview(baseStored);
+    const s2 = scoreReview(badQuota);
+    const s3 = scoreReview(omitted);
+    const sum = summarize([s1, s2, s3]);
+    expect(sum.tokens_per_review).toBe(13500);
+    expect(sum.latency_ms_mean).toBe(42350);
+    expect(sum.focus_card_rate).toBe(0.67);
+    expect(sum.focus_card_valid_rate).toBe(0.5);
+    expect(BETTER.focus_card_valid_rate).toBe(1);
+
+    // When no reviews carry usage/latency/focus_card, summary values stay null (never 0)
+    const emptySum = summarize([scoreReview({ review: omitted.review })]);
+    expect(emptySum.tokens_per_review).toBeNull();
+    expect(emptySum.latency_ms_mean).toBeNull();
+    expect(emptySum.focus_card_valid_rate).toBeNull();
+  });
+
+  it('persists latency_ms on stored review bundles produced by reviewRunner', async () => {
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 1260; t += 1) {
+      b.addState({ entity_kind: 'real_hero', t, hero: 'axe', team: 2, player_index: 0, x: 100, y: 100, hp: 800, max_hp: 1000, mana: 400, level: 14, life_state: 0, abilities: [], items: [], controls: {} });
+      b.addState({ entity_kind: 'real_hero', t, hero: 'lina', team: 3, player_index: 5, x: 150, y: 120, hp: 800, max_hp: 1000, mana: 400, level: 14, life_state: 0, abilities: [], items: [], controls: {} });
+    }
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 945, attacker_team: 2, target: 'npc_dota_badguys_tower1_mid' }, 1);
+    const trace = b.finish({ match_id: 9302 });
+
+    let clockMs = 1_000_000;
+    const savedDocs = new Map<string, any>();
+    let step = 0;
+    const svc = createAgentService({
+      traces: { get: async () => trace },
+      docs: {
+        get: async (k) => savedDocs.get(k) ?? null,
+        put: async (k, v) => { savedDocs.set(k, v); },
+        delete: async (k) => { savedDocs.delete(k); },
+      },
+      now: () => { clockMs += 250; return clockMs; },
+      complete: async () => {
+        step += 1;
+        if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'match_overview', args: {} }], usage: { input: 50, output: 10 } };
+        return {
+          text: '',
+          toolCalls: [{
+            id: 'c2',
+            name: 'submit_review',
+            args: {
+              verdict: 'Took mid tower at 15:45.',
+              highlights: [],
+              findings: [],
+              chapters: [
+                { topic: 'draft', title: 'Draft', analysis: 'Axe played frontline.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
+                { topic: 'midgame', title: 'Midgame', analysis: 'Took tower at 15:45.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
+              ],
+              blind_spots: ['Fog of war'],
+            },
+          }],
+          usage: { input: 50, output: 30 },
+        };
+      },
+      model: 'deepseek-chat',
+    });
+
+    await svc.start('9302', 'axe', 'en');
+    // Wait briefly for in-process job completion
+    for (let i = 0; i < 40; i += 1) {
+      const st = await svc.status('9302', 'axe', 'en');
+      if (st.status === 'ready') break;
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    const bundleKey = [...savedDocs.keys()].find((k) => k.endsWith('.review.json'));
+    expect(bundleKey).toBeTruthy();
+    const bundle = savedDocs.get(bundleKey!);
+    expect(typeof bundle.latency_ms).toBe('number');
+    expect(bundle.latency_ms).toBeGreaterThan(0);
+  });
+});
+
+describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budget guards', () => {
+  const rubric = {
+    schema: RUBRIC_SCHEMA,
+    match_id: 9301,
+    hero: 'axe',
+    status: 'approved',
+    must_hit: [
+      { id: 'p_roshan', says: 'Missed Roshan window after 25:00 fight', weight: 2 },
+      { id: 'p_bkb', says: 'Delayed BKB against heavy magic burst', weight: 1 },
+    ],
+    must_not: [
+      { id: 'mn_vision', says: 'Never claim enemy had no vision' },
+    ],
+  };
+  const stored = {
+    review: {
+      match_id: 9301,
+      hero: 'axe',
+      lang: 'en',
+      verdict: 'Delayed BKB and skipped Roshan.',
+      highlights: [],
+      findings: [{ title: 'Skipped Roshan', claim: 'Team reset to jungle after 25:00.', evidence: [], fix: 'Go pit.' }],
+      chapters: [],
+    },
+  };
+
+  it('builds compact judge payload, computes weighted semantic_hit_rate, and validates CLI flags', async () => {
+    const payload = buildJudgePayload(stored, rubric);
+    expect(payload.rubric.must_hit).toHaveLength(2);
+    expect(payload.review.verdict).toBe('Delayed BKB and skipped Roshan.');
+
+    const parsed = parseJudgeResponse(JSON.stringify({
+      must_hit_results: [
+        { id: 'p_roshan', hit: true, reason: 'Explicitly noted skipping Roshan after 25:00.' },
+        { id: 'p_bkb', hit: false, reason: 'Only mentioned in verdict without detail.' },
+      ],
+      must_not_violations: [{ id: 'unknown_id', reason: 'ignored' }],
+      coaching_clarity: 4,
+      coaching_insight: 5,
+      summary: 'Strong Roshan diagnosis.',
+    }), rubric);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.semantic_hit_rate).toBe(0.67);
+    expect(parsed?.must_not_violations).toEqual([]);
+
+    // Reject missing must_hit IDs or out-of-range scores
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], coaching_clarity: 6, coaching_insight: 4 }), rubric)).toBeNull();
+
+    const graded: any = await judgeReview({
+      stored,
+      rubric,
+      complete: async () => ({
+        text: JSON.stringify({
+          must_hit_results: [
+            { id: 'p_roshan', hit: true, reason: 'Covered.' },
+            { id: 'p_bkb', hit: true, reason: 'Covered.' },
+          ],
+          must_not_violations: [],
+          coaching_clarity: 5,
+          coaching_insight: 4,
+          summary: 'Clear and actionable.',
+        }),
+        usage: { input: 200, output: 80 },
+      }),
+    });
+    expect(graded.status).toBe('ok');
+    expect(graded.schema).toBe(JUDGE_SCHEMA);
+    expect(graded.semantic_hit_rate).toBe(1);
+
+    expect(parseEvalReviewArgs(['reviews-dir'])).toEqual({
+      dir: 'reviews-dir',
+      rubrics: 'evals/reviews',
+      allVersions: false,
+      json: null,
+      baseline: null,
+    });
+    expect(parseEvalReviewArgs(['reviews-dir', '--judge', '--floor', '60', '--budget', '1.5', '--dry-run'])).toMatchObject({
+      dir: 'reviews-dir',
+      judge: true,
+      floor: 60,
+      budget: 1.5,
+      dryRun: true,
+    });
+  });
+
+  it('aborts cleanly on unknown balance, below floor, over budget, or dry-run without calling complete', async () => {
+    let called = 0;
+    const complete = async () => {
+      called += 1;
+      return {
+        text: JSON.stringify({
+          must_hit_results: [
+            { id: 'p_roshan', hit: true, reason: 'Yes' },
+            { id: 'p_bkb', hit: false, reason: 'No' },
+          ],
+          must_not_violations: [],
+          coaching_clarity: 4,
+          coaching_insight: 4,
+          summary: 'Good.',
+        }),
+      };
+    };
+    const items = [{ file: '9301.axe.en.p97.review.json', match_id: 9301, hero: 'axe', lang: 'en', stored, rubric }];
+
+    // Unknown balance -> fail closed
+    const unknownBal = await runJudgeBatch({ items, complete, balance: async () => ({ known: false, reason: 'http_500' }), floor: 50, budget: 2 });
+    expect(unknownBal.started).toBe(false);
+    expect(unknownBal.reason).toBe('balance_unknown');
+
+    // Below floor -> fail closed
+    const lowBal = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, total: 49.5, currency: 'USD' }), floor: 50, budget: 2 });
+    expect(lowBal.started).toBe(false);
+    expect(lowBal.reason).toBe('below_floor');
+
+    // Over budget -> fail closed
+    const overBudget = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, total: 100, currency: 'USD' }), floor: 50, budget: JUDGE_COST_ESTIMATE / 2 });
+    expect(overBudget.started).toBe(false);
+    expect(overBudget.reason).toBe('over_budget');
+
+    // Dry run -> zero LLM calls
+    const dry = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, total: 100, currency: 'USD' }), floor: 50, budget: 2, dryRun: true });
+    expect(dry.started).toBe(false);
+    expect(dry.reason).toBe('dry_run');
+    expect(called).toBe(0);
+
+    // Safe balance -> runs & aggregates
+    const ok = await runJudgeBatch({ items, complete, balance: async () => ({ known: true, total: 120, currency: 'USD' }), floor: 50, budget: 2 });
+    expect(ok.started).toBe(true);
+    expect(called).toBe(1);
+    expect(ok.summary).toEqual({
+      judged: 1,
+      failed: 0,
+      semantic_hit_rate_mean: 0.67,
+      coaching_clarity_mean: 4,
+      coaching_insight_mean: 4,
+      must_not_violations_total: 0,
+    });
+  });
+});
+
+describe('PR-14: feedback-to-rubric draft generator & approved-rubric protection', () => {
+  it('groups high-signal negative feedback into status:draft rubrics and never overwrites approved rubrics', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fb-to-rubric-'));
+    const fbDir = join(dir, 'feedback');
+    const outDir = join(dir, 'rubrics');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(fbDir, { recursive: true });
+      mkdirSync(outDir, { recursive: true });
+
+      const fb1 = {
+        schema: FEEDBACK_SCHEMA,
+        at: '2026-11-28T10:00:00Z',
+        match_id: 9401,
+        hero: 'axe',
+        lang: 'zh',
+        prompt_version: 97,
+        finding: { index: 0, of: 2, title: '15:05 没开刃甲', refs: ['fight:1', 'death:axe:2'] },
+        rating: 'wrong',
+        reason: 'fact',
+      };
+      const fb2 = {
+        schema: FEEDBACK_SCHEMA,
+        at: '2026-11-28T11:00:00Z',
+        match_id: 9401,
+        hero: 'axe',
+        lang: 'zh',
+        prompt_version: 97,
+        finding: { index: 0, of: 2, title: '15:05 没开刃甲', refs: ['fight:1'] },
+        rating: 'wrong',
+        reason: 'judgment',
+      };
+      const fbPositive = {
+        schema: FEEDBACK_SCHEMA,
+        at: '2026-11-28T11:05:00Z',
+        match_id: 9402,
+        hero: 'lina',
+        lang: 'en',
+        prompt_version: 97,
+        finding: { index: 0, of: 1, title: 'Good rotation', refs: ['overview'] },
+        rating: 'right',
+        reason: null,
+      };
+      const fbApprovedGame = {
+        schema: FEEDBACK_SCHEMA,
+        at: '2026-11-28T12:00:00Z',
+        match_id: 9403,
+        hero: 'disruptor',
+        lang: 'en',
+        prompt_version: 97,
+        finding: { index: 1, of: 2, title: 'Minor ward note', refs: ['wards:disruptor'] },
+        rating: 'useless',
+        reason: 'minor',
+      };
+
+      writeFileSync(join(fbDir, 'a.json'), JSON.stringify(fb1));
+      writeFileSync(join(fbDir, 'b.json'), JSON.stringify(fb2));
+      writeFileSync(join(fbDir, 'c.json'), JSON.stringify(fbPositive));
+      writeFileSync(join(fbDir, 'd.json'), JSON.stringify(fbApprovedGame));
+      writeFileSync(join(fbDir, 'junk.json'), JSON.stringify({ unrelated: true }));
+
+      // Existing approved rubric must NEVER be overwritten, even with --overwrite-drafts
+      const approvedPath = join(outDir, '9403.disruptor.json');
+      const approvedOrig = { schema: RUBRIC_SCHEMA, match_id: 9403, hero: 'disruptor', status: 'approved', must_hit: [{ id: 'keep_me', says: 'Verified by human' }] };
+      writeFileSync(approvedPath, JSON.stringify(approvedOrig, null, 2));
+
+      const pure = buildDraftRubricsFromFeedback([fb1, fb2, fbPositive, fbApprovedGame], { today: '2026-11-29' });
+      expect(pure.matched).toBe(3);
+      expect(pure.drafts).toHaveLength(2);
+      expect(pure.drafts[0].rubric.status).toBe('draft');
+      expect(pure.drafts[0].rubric.must_not[0].feedback_count).toBe(2);
+
+      const parsedArgs = parseFeedbackRubricArgs([fbDir, '--out', outDir, '--overwrite-drafts']);
+      expect(parsedArgs).not.toBeNull();
+      const run = await runFeedbackToRubric({ ...parsedArgs!, today: '2026-11-29' });
+      expect(run.written).toEqual(['9401.axe.json']);
+      expect(run.skipped_approved).toEqual(['9403.disruptor.json']);
+
+      const writtenRubric = JSON.parse(readFileSync(join(outDir, '9401.axe.json'), 'utf8'));
+      expect(writtenRubric.schema).toBe(RUBRIC_SCHEMA);
+      expect(writtenRubric.status).toBe('draft');
+      expect(writtenRubric.match_id).toBe(9401);
+      expect(writtenRubric.hero).toBe('axe');
+      expect(writtenRubric.must_not[0].evidence_refs).toEqual(['fight:1', 'death:axe:2']);
+
+      // Approved rubric untouched byte-for-byte
+      expect(JSON.parse(readFileSync(approvedPath, 'utf8'))).toEqual(approvedOrig);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

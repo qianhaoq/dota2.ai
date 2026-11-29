@@ -22,22 +22,41 @@
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import OpenAI from 'openai';
 import { RUBRIC_SCHEMA, compareSummaries, scoreReview, stabilityOf, summarize } from '../lib/agent/evalReview.js';
+import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, runJudgeBatch } from '../lib/agent/evalJudge.js';
+import { deepReviewProvider } from '../lib/agent/providers.js';
+import { openAiCompatible } from '../lib/agent/loop.js';
+import { readBalance } from '../lib/agent/modelBalance.js';
 
-const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>]';
+const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--budget <n>] [--floor <n>] [--dry-run]';
 const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+)?(?:\.r([1-9]\d?))?\.review\.json$/;
 
 export function parseArgs(argv) {
   const o = { dir: null, rubrics: 'evals/reviews', allVersions: false, json: null, baseline: null };
+  let hasJudgeOpts = false;
+  const j = { judge: false, judgeAll: false, budget: DEFAULT_JUDGE_BUDGET, floor: DEFAULT_JUDGE_FLOOR, dryRun: false };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--all-versions') o.allVersions = true;
-    else if (['--rubrics', '--json', '--baseline'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
+    else if (a === '--judge') { hasJudgeOpts = true; j.judge = true; }
+    else if (a === '--judge-all') { hasJudgeOpts = true; j.judge = true; j.judgeAll = true; }
+    else if (a === '--dry-run') { hasJudgeOpts = true; j.dryRun = true; }
+    else if (['--rubrics', '--json', '--baseline'].includes(a)) {
+      const v = argv[i += 1];
+      if (!v || v.startsWith('--')) return null;
+      o[a.slice(2)] = v;
+    } else if (a === '--budget' || a === '--floor') {
+      const v = Number(argv[i += 1]);
+      if (!Number.isFinite(v) || v < 0) return null;
+      hasJudgeOpts = true;
+      j[a.slice(2)] = v;
+    } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
   if (rest.length !== 1) return null;
-  return { ...o, dir: rest[0] };
+  return { ...o, dir: rest[0], ...(hasJudgeOpts ? j : {}) };
 }
 
 /** Which game, hero, language, prompt version and plan a stored review's file name says it is; null for another file. */
@@ -140,7 +159,43 @@ async function main(argv) {
     console.log('\nBy prompt version (reviews, dense top sentences, English words per Chinese review, thin rules):');
     for (const [v, s] of Object.entries(out.by_version)) console.log(`  ${v.padEnd(4)} n=${String(s.reviews).padEnd(3)} dense=${fmt(s.top_dense_sentences)}  english=${fmt(s.english_words_per_chinese_review)}  thin_rules=${fmt(s.thin_rules)}`);
   }
-  if (o.json) await writeFile(o.json, `${JSON.stringify({ schema: 'dota2.ai/review-eval@1', reviews: entries.length, ...out }, null, 1)}\n`);
+
+  let judgeOut = null;
+  if (o.judge) {
+    const env = { ...process.env, ...(process.env.EVAL_DEEPSEEK_API_KEY ? { DEEPSEEK_API_KEY: process.env.EVAL_DEEPSEEK_API_KEY } : {}) };
+    const cfg = deepReviewProvider('deepseek', env);
+    if (!cfg.ok) {
+      console.error('Cannot run --judge: set EVAL_DEEPSEEK_API_KEY or DEEPSEEK_API_KEY.');
+      return 3;
+    }
+    const latestKeys = new Set(out.games.map((g) => `${g.file}:${g.lang}`));
+    const judgeItems = entries
+      .filter((e) => latestKeys.has(`${e.file}:${e.lang}`))
+      .map((e) => ({ ...e, rubric: rubrics.get(`${e.match_id}.${e.hero}`) ?? null }))
+      .filter((e) => e.rubric && (o.judgeAll || e.rubric.status === 'approved'));
+    const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
+    const complete = openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody });
+    const balance = () => readBalance({ provider: 'deepseek', apiKey: cfg.apiKey });
+    console.log(`\nSemantic --judge (${process.env.EVAL_DEEPSEEK_API_KEY ? 'EVAL_DEEPSEEK_API_KEY' : 'DEEPSEEK_API_KEY — production account'}):`);
+    judgeOut = await runJudgeBatch({
+      items: judgeItems,
+      complete,
+      balance,
+      budget: o.budget,
+      floor: o.floor,
+      dryRun: o.dryRun,
+      log: (line) => console.log(`  ${line}`),
+    });
+    if (!judgeOut.started && judgeOut.reason !== 'dry_run') {
+      console.error(`Judge not started: ${judgeOut.reason}`);
+      return 3;
+    }
+    if (judgeOut.summary) {
+      console.log(`  Judged ${judgeOut.summary.judged} (failed ${judgeOut.summary.failed}): semantic_hit_rate=${fmt(judgeOut.summary.semantic_hit_rate_mean)} clarity=${fmt(judgeOut.summary.coaching_clarity_mean)}/5 insight=${fmt(judgeOut.summary.coaching_insight_mean)}/5 must_not=${judgeOut.summary.must_not_violations_total}`);
+    }
+  }
+
+  if (o.json) await writeFile(o.json, `${JSON.stringify({ schema: 'dota2.ai/review-eval@1', reviews: entries.length, ...out, ...(judgeOut ? { judge: judgeOut } : {}) }, null, 1)}\n`);
   if (o.baseline) {
     const base = await readJson(o.baseline);
     if (!base?.latest) { console.error(`Cannot read the baseline ${o.baseline}`); return 3; }
