@@ -27,13 +27,13 @@
  * - Roshans (roshan_report): each Aegis pickup, whether it was used or expired, and the buildings each side took
  *   in the 300 s after.
  *
- *   node scripts/calibrate.mjs <dir with *.trace.json.gz> [--json]
+ *   node scripts/calibrate.mjs <dir with *.trace.json.gz> [--json] [--by-bracket] [--matches <dir of <matchId>.json>]
  *
  * Production traces: gs://<bucket>/agent/*.trace.json.gz. The numbers quoted in
  * docs/GAME_UNDERSTANDING.md and lib/agent/fightReport.js come from this script; re-run it
  * when the corpus grows and update both.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fightReport, ultimateEdges } from '../lib/agent/fightReport.js';
@@ -45,13 +45,23 @@ import { macroReport } from '../lib/agent/macroReport.js';
 import { afterWonFights, afterTowersFell, fightsAfterBigItems, richestOf, LONG_RESPAWN, STILL_DEAD_AFTER } from '../lib/agent/decisionPoints.js';
 import { moneyOf } from '../lib/agent/farmReport.js';
 import { ultimateOf, ultimatesOf } from '../lib/agent/ultimates.js';
+import { BRACKET_GROUPS, bracketGroupOf } from '../lib/agent/benchmarks.js';
 import { fightParticipation, goldAdvantage, linkHeroNames, matchFights, runTraceTool } from '../packages/review-engine/src/trace/index.js';
 import { dist, heroOfName, region, stateAt } from '../packages/review-engine/src/trace/query.js';
 import { heroStateAt, observersNear } from '../packages/review-engine/src/trace/state.js';
 
-const dir = process.argv[2];
-if (!dir) { console.error('usage: calibrate.mjs <dir> [--json]'); process.exit(2); }
+const cliArgs = process.argv.slice(2);
+const wantJson = cliArgs.includes('--json');
+const byBracket = cliArgs.includes('--by-bracket');
+const matchesIdx = cliArgs.indexOf('--matches');
+const matchesDir = matchesIdx >= 0 ? cliArgs[matchesIdx + 1] ?? null : null;
+const dir = cliArgs.find((a, i) => !a.startsWith('--') && !(i > 0 && cliArgs[i - 1] === '--matches'));
+if (!dir || (matchesIdx >= 0 && (!matchesDir || matchesDir.startsWith('--')))) {
+  console.error('usage: calibrate.mjs <dir> [--json] [--by-bracket] [--matches <dir>]');
+  process.exit(2);
+}
 const files = readdirSync(dir).filter((f) => f.endsWith('.trace.json.gz'));
+const bracketGames = Object.fromEntries(BRACKET_GROUPS.map((b) => [b, 0]));
 const rows = [];
 const pushes = [];
 const deaths = [];
@@ -74,12 +84,25 @@ const saves = { ability: { n: 0, died: 0 }, item: { n: 0, died: 0 }, nothing: { 
 for (const f of files) {
   // As the site reads a stored trace: hero names linked to the combat log's.
   const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(join(dir, f)))));
+  let gameBracket = 'unknown';
+  if (byBracket) {
+    let match = null;
+    if (matchesDir) {
+      const matchFile = join(matchesDir, `${trace.match_id ?? f.replace(/\.trace\.json\.gz$/, '')}.json`);
+      if (existsSync(matchFile)) {
+        try { match = JSON.parse(readFileSync(matchFile, 'utf8')); } catch { match = null; }
+      }
+    }
+    gameBracket = bracketGroupOf(match, trace);
+    bracketGames[gameBracket] = (bracketGames[gameBracket] ?? 0) + 1;
+  }
   // From Radiant's first hero: my_team = Radiant. Every fight is read once.
   const first = trace.heroes.find((h) => h.team === 2);
   for (const hero of trace.heroes) {
     for (const d of runTraceTool(trace, 'death_context', { hero: hero.key }, { ultimateOf, ultimatesOf }).deaths ?? []) {
       {
         deaths.push({
+          bracket: gameBracket,
           traded: d.traded_within_15s,
           obs: d.observers_within_1600 ?? null,
           fight: d.in_a_fight,
@@ -211,7 +234,7 @@ for (const f of files) {
     roshans.push({ aegis: x.aegis, took: x.aegis_stolen ? theirs : ours, lost: x.aegis_stolen ? ours : theirs, fights: x.fights_in_the_next_300s });
   }
   for (const p of siegeReport(trace, { hero: first.key }).pushes ?? []) {
-    pushes.push({ took: p.took_it, margin: p.hitting_minus_owners_near, deadOwners: p.owners_dead_when_it_began });
+    pushes.push({ bracket: gameBracket, took: p.took_it, margin: p.hitting_minus_owners_near, deadOwners: p.owners_dead_when_it_began });
   }
   const r = fightReport(trace, { hero: first.key });
   if (r.error) continue;
@@ -219,6 +242,7 @@ for (const f of files) {
     if (x.lost_fewer_heroes === 'even') continue;
     const m = x.my_team; const e = x.enemy;
     rows.push({
+      bracket: gameBracket,
       match: trace.match_id, fight: x.fight, won: x.lost_fewer_heroes === 'my_team' ? 1 : -1,
       heroes: m.took_part_count - e.took_part_count,
       ultimates: m.ultimates_ready.length - e.ultimates_ready.length,
@@ -404,7 +428,29 @@ out.roshans = {
   takes_with_no_building_after: roshans.filter((x) => x.took === 0).length,
   fights_in_the_next_300s: { fights: fightsAfter.length, taking_side_lost_fewer: fightsAfter.filter((f) => f.aegis_side_deaths < f.other_side_deaths).length, other_side_lost_fewer: fightsAfter.filter((f) => f.aegis_side_deaths > f.other_side_deaths).length },
 };
-if (process.argv.includes('--json')) console.log(JSON.stringify(out, null, 2));
+if (byBracket) {
+  const measureRows = (subset, pick) => {
+    let n = 0; let ok = 0;
+    for (const r of subset) { const p = sgn(pick(r)); if (!p) continue; n += 1; if (p === r.won) ok += 1; }
+    return { fights: n, side_ahead_won: ok, rate: n ? Math.round((ok / n) * 100) : null };
+  };
+  out.by_bracket = Object.fromEntries(
+    BRACKET_GROUPS.filter((b) => bracketGames[b] > 0).map((b) => {
+      const brRows = rows.filter((r) => r.bracket === b);
+      const brPushes = pushes.filter((p) => p.bracket === b);
+      const brDeaths = deaths.filter((d) => d.bracket === b);
+      return [b, {
+        games: bracketGames[b],
+        fights_with_a_winner: brRows.length,
+        more_heroes_took_part: measureRows(brRows, (r) => r.heroes),
+        gold_behind_more_heroes: measureRows(brRows, (r) => (sgn(r.gold) && sgn(r.heroes) && sgn(r.gold) !== sgn(r.heroes) ? r.heroes : 0)),
+        pushes_total: share(brPushes),
+        deaths_traded: traded(brDeaths),
+      }];
+    }),
+  );
+}
+if (wantJson) console.log(JSON.stringify(out, null, 2));
 else {
   console.log(`${out.games} games, ${out.fights_with_a_winner} fights where one side lost fewer heroes\n`);
   for (const m of out.measures) console.log(`${m.measure.padEnd(46)} ${String(m.side_ahead_won).padStart(4)}/${String(m.fights).padEnd(4)} ${m.rate}%`);
@@ -447,4 +493,10 @@ else {
   for (const x of w.died_within_20s) console.log(`${`  ${x.side}, ${x.case}`.padEnd(56)} ${String(x.died_within_20s).padStart(5)}/${String(x.moments).padEnd(6)} ${x.rate}%`);
   console.log(`\nliving heroes every 5 s from 10:00; share dead within 20 s\n`);
   for (const x of out.deaths.died_within_20s_by_side) console.log(`${`  ${x.side}`.padEnd(46)} ${String(x.died_within_20s).padStart(5)}/${String(x.moments).padEnd(6)} ${x.rate}%`);
+  if (out.by_bracket) {
+    console.log('\nby rank bracket (games, fights, more-heroes win rate, push take rate, deaths traded)\n');
+    for (const [b, s] of Object.entries(out.by_bracket)) {
+      console.log(`  ${b.padEnd(14)} games=${String(s.games).padEnd(4)} fights=${String(s.fights_with_a_winner).padEnd(4)} more_heroes=${s.more_heroes_took_part.rate ?? '-'}%  pushes=${s.pushes_total.rate ?? '-'}%  traded=${s.deaths_traded.rate ?? '-'}%`);
+    }
+  }
 }
