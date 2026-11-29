@@ -36,6 +36,10 @@ const label = {
   notifyOn: 'allowed a notification for when their review is ready',
   calledBack: 'left the tab during the wait and came back when it was ready',
   rated: 'said whether a finding was right',
+  activeRecall: 'used Active Recall (game plan or turning-point fight) before starting',
+  proItems: 'opened the pro items reference drawer',
+  focusPinned: 'pinned a next-game Focus Card',
+  focusChecked: 'ran a Focus Check on a later match',
 };
 console.log(`days: ${out.days[0] ?? '-'} … ${out.days.at(-1) ?? '-'}   events: ${Object.entries(out.events).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 if (out.internal.events) console.log(`left out as ours (a browser opened once with ?internal=1): ${out.internal.events} events from ${out.internal.browsers} browser(s)`);
@@ -47,6 +51,10 @@ for (const [step, text] of Object.entries(label)) {
   console.log(`  ${String(out.browsers[step]).padStart(5)}  ${text}${step === 'opened' ? '' : `   — of those who opened: ${out.ofOpened[step]}${pct(out.ofOpened[step])}`}`);
 }
 if (out.loop.set) console.log(`the loop (north star): ${out.loop.set} browser(s) set a next-game goal — checked on a later game within 7 days: ${out.loop.checked_within_7_days}; not yet, still inside the 7 days: ${out.loop.pending}; not within 7 days: ${out.loop.not_checked}`);
+if (out.focusLoop.pinned) console.log(`focus card loop (Phase 2): ${out.focusLoop.pinned} browser(s) pinned a Focus Card — checked within 7 days: ${out.focusLoop.checked_within_7_days}; pending (<7d): ${out.focusLoop.pending}; not checked: ${out.focusLoop.not_checked}`);
+const focusVerdictTotal = out.focusVerdicts.practiced + out.focusVerdicts.needs_work + out.focusVerdicts.not_triggered;
+if (focusVerdictTotal) console.log(`focus check verdicts (events): practiced ${out.focusVerdicts.practiced}, needs_work ${out.focusVerdicts.needs_work}, not_triggered ${out.focusVerdicts.not_triggered}`);
+if (out.browsers.activeRecall) console.log(`active recall breakdown (browsers): plan ${out.activeRecallByKind.plan}, fight ${out.activeRecallByKind.fight}`);
 const said = out.ratings.right + out.ratings.wrong + out.ratings.useless;
 if (said) console.log(`findings rated (events; a change of mind counts again): right ${out.ratings.right}, wrong ${out.ratings.wrong}, not useful ${out.ratings.useless} — ${out.ratings.on_the_first_finding} of ${said} about the first finding. The words themselves: scripts/feedback-report.mjs`);
 const sources = Object.entries(out.bySource).sort((a, b) => b[1].came - a[1].came);
