@@ -774,6 +774,13 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     expect(before.noise.top_dense_sentences.mean).toBeCloseTo(before.top_dense_sentences ?? NaN, 2);
     expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('top_dense_sentences');
   });
+  it('rule rates are tested as pooled over reviews (#556 review)', () => {
+    const rules = (groups: [number, number][]) => summarize(groups.map(([t, n]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: Array.from({ length: n }, (_, i) => ({ has_rule: true, thin: i < t, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+    const rep = (p: [number, number][], k: number) => Array.from({ length: k }, () => p).flat() as [number, number][];
+    const before = rules(rep([[1, 1], [0, 3], [0, 3]], 30)); const after = rules(rep([[3, 3], [0, 1], [0, 1]], 30));
+    expect(before.noise.thin_rules.mean).toBeCloseTo(before.thin_rules ?? NaN, 2);
+    expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('thin_rules');
+  });
   it('praise_rate is compared against its spread too (#556 review)', () => {
     const praise = (xs: number[]) => summarize(xs.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, praise_rate: x, must_not: [], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
     const cmp = compareSummaries(praise([1, 1, 1]), praise([1, 1, 0]));
