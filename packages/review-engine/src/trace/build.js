@@ -264,10 +264,20 @@ export function createTraceBuilder() {
         track(e.held, e.heldState, false, t);
         track(e.cd, e.cdState, false, t);
       }
-      for (const [flag, on] of Object.entries(row.controls ?? {})) {
+      const ctrls = row.controls && typeof row.controls === 'object' ? row.controls : null;
+      for (const [flag, e] of h.controls) {
+        if (e.state.from != null && (!ctrls || typeof ctrls[flag] !== 'boolean')) e.state.unobserved = true;
+      }
+      for (const [flag, on] of Object.entries(ctrls ?? {})) {
+        if (typeof on !== 'boolean') continue;
         let e = h.controls.get(flag);
-        if (!e) { if (!on) continue; e = { list: [], state: { from: null } }; h.controls.set(flag, e); }
-        track(e.list, e.state, on === true, t);
+        if (!e) { if (!on) continue; e = { list: [], state: { from: null, unobserved: false } }; h.controls.set(flag, e); }
+        if (on) {
+          if (e.state.from == null) { e.state.from = t; e.state.unobserved = false; }
+        } else if (e.state.from != null) {
+          e.list.push(e.state.unobserved ? [r1(e.state.from), r1(t), 'unobserved_end'] : [r1(e.state.from), r1(t)]);
+          e.state.from = null; e.state.unobserved = false;
+        }
       }
     },
 
@@ -447,7 +457,16 @@ export function createTraceBuilder() {
       const list = [...heroes.values()].sort((a, b) => a.team - b.team || (a.player_index ?? 0) - (b.player_index ?? 0));
       const t0 = Number.isFinite(firstT) ? Math.round(firstT) : 0;
       const n = Number.isFinite(lastT) ? Math.round(lastT) - t0 + 1 : 0;
-      const closeAll = (entries, t) => { for (const e of entries) { if (e.cdState) track(e.cd, e.cdState, false, t); if (e.heldState) track(e.held, e.heldState, false, t); if (e.state) track(e.list, e.state, false, t); } };
+      const closeAll = (entries, t) => {
+        for (const e of entries) {
+          if (e.cdState) track(e.cd, e.cdState, false, t);
+          if (e.heldState) track(e.held, e.heldState, false, t);
+          if (e.state && e.state.from != null) {
+            e.list.push([r1(e.state.from), r1(t), 'unobserved_end']);
+            e.state.from = null; e.state.unobserved = false;
+          }
+        }
+      };
       const sampleHas = (field) => list.some((h) => {
         for (const v of h.samples.values()) if (v[field] != null) return true;
         return false;

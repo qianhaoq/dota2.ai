@@ -150,6 +150,60 @@ describe('Minotaur Horn debuff immunity tracking and legacy trace recovery', () 
     expect(immunityIntervals(blankedCtrl)).toEqual([]);
   });
 
+  it('rejects recovery spans closed without an observed immunity end (controls blanked after activation, mid-trace gap, legacy auto-close at traceEnd, or state dropout)', () => {
+    // 1. Controls blanked after activation to trace end (finish() auto-closes at lastT=20).
+    const b1 = createTraceBuilder();
+    for (let t = 0; t <= 20; t += 0.25) {
+      b1.addState(heroState('axe', 2, 0, t, {
+        abilities: [{ name: 'axe_culling_blade', level: 1, cooldown: 0, mana_cost: 60 }],
+      }));
+      b1.addState(heroState('lina', 3, 5, t, {
+        controls: t === 5 ? { debuff_immune: true } : {},
+      }));
+    }
+    b1.addEvent(ev('DOTA_COMBATLOG_ITEM', 5, { attacker: 'npc_dota_hero_lina', target: 'npc_dota_hero_lina', inflictor: 'item_minotaur_horn' }), 1);
+    b1.addEvent(ev('DOTA_COMBATLOG_ABILITY', 12, { inflictor: 'axe_culling_blade' }), 2);
+    const autoClosed = b1.finish();
+    expect(autoClosed.controls[1].debuff_immune).toEqual([[5, 20, 'unobserved_end']]);
+    expect(immunityIntervals(autoClosed)).toEqual([]);
+    const auditAuto: any = runTraceTool(autoClosed, 'ability_audit', { hero: 'axe', ability: 'culling_blade' });
+    expect(auditAuto.casts_on_spell_immune_target).toBe(0);
+    expect(auditAuto.casts[0].target_spell_immune).toBe(false);
+
+    // 2. Serialized legacy 2-tuple auto-closed at traceEnd (built before unobserved_end tag existed).
+    const legacyAutoClosed = {
+      ...autoClosed,
+      controls: [autoClosed.controls[0], { debuff_immune: [[5, 20]] }],
+    };
+    expect(immunityIntervals(legacyAutoClosed)).toEqual([]);
+
+    // 3. Controls blanked mid-trace after activation, then debuff_immune:false reappears at t=15.
+    const b2 = createTraceBuilder();
+    for (let t = 0; t <= 20; t += 0.25) {
+      b2.addState(heroState('axe', 2, 0, t));
+      b2.addState(heroState('lina', 3, 5, t, {
+        controls: t === 5 ? { debuff_immune: true } : t >= 15 ? { debuff_immune: false } : {},
+      }));
+    }
+    b2.addEvent(ev('DOTA_COMBATLOG_ITEM', 5, { attacker: 'npc_dota_hero_lina', target: 'npc_dota_hero_lina', inflictor: 'item_minotaur_horn' }), 1);
+    const midGap = b2.finish();
+    expect(midGap.controls[1].debuff_immune).toEqual([[5, 15, 'unobserved_end']]);
+    expect(immunityIntervals(midGap)).toEqual([]);
+
+    // 4. Legacy 2-tuple span with state-sample dropout inside [a, b].
+    const b3 = createTraceBuilder();
+    for (let t = 0; t <= 20; t += 0.25) {
+      b3.addState(heroState('axe', 2, 0, t));
+      b3.addState(heroState('lina', 3, 5, t, {
+        controls: { debuff_immune: t >= 5 && t < 8 },
+      }));
+    }
+    b3.addEvent(ev('DOTA_COMBATLOG_ITEM', 5, { attacker: 'npc_dota_hero_lina', target: 'npc_dota_hero_lina', inflictor: 'item_minotaur_horn' }), 1);
+    const withDropout = b3.finish();
+    withDropout.states[1].alive[7] = null;
+    expect(immunityIntervals(withDropout)).toEqual([]);
+  });
+
   it('does not stretch or duplicate immunity on legacy traces when Minotaur Horn overlaps a logged BKB window', () => {
     const b = createTraceBuilder();
     for (let t = 0; t <= 25; t += 0.25) {

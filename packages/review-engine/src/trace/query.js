@@ -167,20 +167,46 @@ export function immunityIntervals(trace) {
   }
   // Legacy traces built before `minotaur_horn_immune` was tracked in `IMMUNITY` still record `item_minotaur_horn`
   // uses in `trace.item_uses` and the sampled `debuff_immune` span in `trace.controls[h].debuff_immune`.
-  // Recover only standalone windows backed by both sources; never fabricate a duration when controls are missing
-  // or when another logged immunity window overlaps the same sampled debuff_immune span.
+  // Recover only standalone windows backed by both sources with an observed immunity end: reject spans marked
+  // `unobserved_end` (auto-closed at trace end or after missing control samples), legacy 2-tuple spans reaching
+  // the end of sampled states (which `finish()` may have closed without observing `debuff_immune: false`), spans
+  // with missing state samples across `[a, b]`, and spans overlapping any logged `kind === 'i'` window.
   const logged = out.slice();
   const usedSpans = new Set();
+  const traceEnd = Number.isFinite(trace.t0) && Number.isFinite(trace.n) && trace.n > 0 ? trace.t0 + trace.n - 1 : null;
+  const lastHeroSampleSec = (h) => {
+    const alive = trace.states?.[h]?.alive;
+    if (!Array.isArray(alive) || traceEnd == null) return null;
+    for (let k = Math.min(trace.n, alive.length) - 1; k >= 0; k -= 1) {
+      if (alive[k] != null) return trace.t0 + k;
+    }
+    return null;
+  };
+  const continuouslySampled = (h, a, b) => {
+    const alive = trace.states?.[h]?.alive;
+    if (!Array.isArray(alive) || traceEnd == null) return false;
+    const fromSec = Math.ceil(a);
+    const toSec = Math.ceil(b);
+    for (let sec = fromSec; sec <= toSec; sec += 1) {
+      const k = sec - trace.t0;
+      if (k < 0 || k >= trace.n || alive[k] == null) return false;
+    }
+    return true;
+  };
   for (const u of trace.item_uses ?? []) {
     const [t, caster, itemIdx] = u;
     if (!Number.isFinite(t) || trace.names?.[itemIdx] !== 'item_minotaur_horn') continue;
     const h = heroOfName(trace, caster);
     if (h < 0) continue;
     const ctrlImm = trace.controls?.[h]?.debuff_immune;
-    if (!Array.isArray(ctrlImm)) continue;
-    const iv = ctrlImm.find(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && a >= t - 0.5 && a <= t + 0.5 && b > t);
+    if (!Array.isArray(ctrlImm) || traceEnd == null) continue;
+    const iv = ctrlImm.find((row) => Array.isArray(row) && Number.isFinite(row[0]) && Number.isFinite(row[1]) && row[0] >= t - 0.5 && row[0] <= t + 0.5 && row[1] > t);
     if (!iv) continue;
-    const [a, b] = iv;
+    const [a, b, tag] = iv;
+    if (tag === 'unobserved_end') continue;
+    const heroEnd = lastHeroSampleSec(h);
+    if (b >= traceEnd - 0.6 || heroEnd == null || b >= heroEnd - 0.6) continue;
+    if (!continuouslySampled(h, a, b)) continue;
     const spanKey = `${h}|${a}|${b}`;
     if (usedSpans.has(spanKey)) continue;
     if (logged.some((w) => w.hero === h && w.from <= b + 0.5 && (w.to == null || w.to >= a - 0.5))) continue;
