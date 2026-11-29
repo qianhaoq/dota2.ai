@@ -122,7 +122,7 @@ export function evaluate(entries, rubrics, { allVersions = false } = {}) {
     latest: { ...summarize(latest.map((x) => x.score)), main_reason_agreement: stability.main_reason_agreement, first_finding_overlap: stability.first_finding_overlap },
     by_version: byVersion,
     stability,
-    games: latest.map(({ file, match_id, hero, lang, version, plan, score: s }) => ({ file, match_id, hero, lang, version, plan, verdict_chars: s.style.verdict_chars, top_dense: `${s.style.top.dense}/${s.style.top.sentences}`, english_words: s.style.english?.words ?? null, thin_rules: s.logic.thin_rules, matchup_both_ways: Boolean(s.logic.matchup_both_ways), rubric: s.rubric })),
+    games: latest.map(({ file, match_id, hero, lang, version, plan, score: s }) => ({ file, match_id, hero, lang, version, plan, verdict_chars: s.style.verdict_chars, top_dense: `${s.style.top.dense}/${s.style.top.sentences}`, english_words: s.style.english?.words ?? null, thin_rules: s.logic.thin_rules, matchup_both_ways: Boolean(s.logic.matchup_both_ways), tool_stats: s.tool_stats, rubric: s.rubric })),
   };
 }
 
@@ -166,12 +166,15 @@ export async function main(argv, deps = {}) {
   console.log('| number | value |\n|---|---|');
   for (const [k, v] of Object.entries(out.latest)) if (v == null || typeof v !== 'object') console.log(`| ${k} | ${fmt(v)} |`);
   for (const k of ['rubric_approved', 'rubric_draft']) if (out.latest[k]) for (const [kk, v] of Object.entries(out.latest[k])) console.log(`| ${k}.${kk} | ${fmt(v)} |`);
+  if (out.latest.cut_by_tool && Object.keys(out.latest.cut_by_tool).length) {
+    console.log(`\nCut tool answers (> maxToolChars): ${Object.entries(out.latest.cut_by_tool).map(([t, n]) => `${t} ${n}`).join(', ')}`);
+  }
   console.log(`\nStability over ${out.stability.games} game(s) reviewed three times or more:`);
   for (const s of out.stability.by_game) console.log(`  ${s.game}  reviews=${s.reviews}  main_reason=${JSON.stringify(s.main_reason)} agreement=${fmt(s.main_reason_agreement)}  first_finding_overlap=${fmt(s.first_finding_overlap)}`);
   const scored = out.games.filter((g) => g.rubric);
   if (scored.length) {
     console.log('\nAgainst rubrics:');
-    for (const g of scored) console.log(`  ${g.file}  [${g.rubric.status}]  hit ${g.rubric.hit_weight}/${g.rubric.weight}  ${g.rubric.must_hit.map((p) => `${p.hit ? '✓' : '✗'} ${p.id}${p.finding ? `(#${p.finding})` : ''}`).join('  ')}${g.rubric.must_praise ? `  praise ${g.rubric.praise_hit_weight}/${g.rubric.praise_weight}  ${g.rubric.must_praise.map((p) => `${p.hit ? '✓' : '✗'} ${p.id}${p.item ? `(#${p.item})` : ''}`).join('  ')}` : ''}${g.rubric.findings_within_max != null ? `  max_findings≤${g.rubric.max_findings}:${g.rubric.findings_within_max ? '✓' : '✗'}` : ''}  lead ${g.rubric.lead_ok == null ? '–' : g.rubric.lead_ok ? `✓ ${g.rubric.lead}` : '✗'}  turning fight ${fmt(g.rubric.turning_fight_covered)}  main reason ${fmt(g.rubric.main_reason_ok)}${g.rubric.must_not.length ? `  MUST-NOT: ${g.rubric.must_not.map((x) => x.id).join(', ')}` : ''}`);
+    for (const g of scored) console.log(`  ${g.file}  [${g.rubric.status}]  hit ${g.rubric.hit_weight}/${g.rubric.weight}  ${g.rubric.must_hit.map((p) => `${p.hit ? '✓' : '✗'} ${p.id}${p.finding ? `(#${p.finding})` : ''}`).join('  ')}${g.rubric.must_praise ? `  praise ${g.rubric.praise_hit_weight}/${g.rubric.praise_weight}  ${g.rubric.must_praise.map((p) => `${p.hit ? '✓' : '✗'} ${p.id}${p.item ? `(#${p.item})` : ''}`).join('  ')}` : ''}${g.rubric.findings_within_max != null ? `  max_findings≤${g.rubric.max_findings}:${g.rubric.findings_within_max ? '✓' : '✗'}` : ''}${g.rubric.key_deaths_examined != null ? `  key_deaths:${g.rubric.key_deaths_examined ? '✓' : '✗'}` : ''}  lead ${g.rubric.lead_ok == null ? '–' : g.rubric.lead_ok ? `✓ ${g.rubric.lead}` : '✗'}  turning fight ${fmt(g.rubric.turning_fight_covered)}  main reason ${fmt(g.rubric.main_reason_ok)}${g.rubric.must_not.length ? `  MUST-NOT: ${g.rubric.must_not.map((x) => x.id).join(', ')}` : ''}`);
   }
   if (out.by_version) {
     console.log('\nBy prompt version (reviews, dense top sentences, English words per Chinese review, thin rules):');
