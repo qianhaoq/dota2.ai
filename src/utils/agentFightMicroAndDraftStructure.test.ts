@@ -521,6 +521,47 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       at: '15:01',
       initiator_controlled_before: null,
     });
+
+    // 11. Opposing team's earliest event has ambiguousTaunt (Razor attacking at 900.8 with taunt [900.5, 904])
+    //     while Pudge's side (Radiant) acts confirmed at 902: Pudge's opened_fight must stay null (not false),
+    //     whereas adding a confirmed enemy Sniper hit at 901 establishes opened_fight: false.
+    const bOppAmb = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bOppAmb.addState(heroState(t, 'pudge', 2, 0, { x: 0, y: 0 }));
+      bOppAmb.addState(heroState(t, 'rubick', 2, 1, { x: 800, y: 0 }));
+      bOppAmb.addState(heroState(t, 'razor', 3, 5, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bOppAmb.addState(heroState(t, 'sniper', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bOppAmb.addState(heroState(t, 'undying', 3, 7, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.8, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_pudge', target_hero: true, value: 90 }, 1);
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_razor', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 2);
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_rubick', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'rubick_fade_bolt', value: 180 }, 3);
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_razor', target_hero: true }, 4);
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_rubick', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true }, 5);
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 6);
+    const trOppAmb: any = bOppAmb.finish({ match_id: 999031 });
+    const rIdxOppAmb = trOppAmb.heroes.findIndex((h: any) => h.key === 'razor');
+    trOppAmb.controls[rIdxOppAmb] = { taunted: [[900.5, 904]], silenced: [[900.5, 904]] };
+    const rOppAmb: any = fightReport(trOppAmb, { hero: 'pudge' });
+    expect(rOppAmb.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+    expect(rOppAmb.fights[0].enemy.initiation_gap).toBeNull();
+    expect(rOppAmb.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'pudge',
+      at: '15:02',
+      opened_fight: null,
+    });
+
+    // Adding a confirmed enemy Sniper hit at 901 (before Pudge's 902) establishes opened_fight: false for Pudge.
+    bOppAmb.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_sniper', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'sniper_shrapnel', value: 100 }, 7);
+    const trOppAmbConfirmed: any = bOppAmb.finish({ match_id: 999032 });
+    const rIdxOppAmb2 = trOppAmbConfirmed.heroes.findIndex((h: any) => h.key === 'razor');
+    trOppAmbConfirmed.controls[rIdxOppAmb2] = { taunted: [[900.5, 904]], silenced: [[900.5, 904]] };
+    const rOppAmbConfirmed: any = fightReport(trOppAmbConfirmed, { hero: 'pudge' });
+    expect(rOppAmbConfirmed.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'pudge',
+      at: '15:02',
+      opened_fight: false,
+    });
   });
 });
 
