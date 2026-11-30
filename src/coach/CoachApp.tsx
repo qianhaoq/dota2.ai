@@ -33,6 +33,9 @@ import {
 import { useCanGoBack } from './panelHistory';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
+import { MyCockpit } from './MyCockpit';
+import { AccountMenu } from '../user/AccountMenu';
+import { formatRankTier } from '../user/rankTier';
 import {
   bindAccount,
   getUserState,
@@ -246,26 +249,6 @@ export const AREA: Record<Finding['area'], Bi> = {
 
 /* ---------------------------------------------------------------- shell */
 
-const RANK_MEDALS: Record<number, Bi> = {
-  1: { en: 'Herald', zh: '先锋', ru: 'Рекрут' },
-  2: { en: 'Guardian', zh: '卫士', ru: 'Страж' },
-  3: { en: 'Crusader', zh: '中军', ru: 'Рыцарь' },
-  4: { en: 'Archon', zh: '统帅', ru: 'Герой' },
-  5: { en: 'Legend', zh: '传奇', ru: 'Легенда' },
-  6: { en: 'Ancient', zh: '万古流芳', ru: 'Властелин' },
-  7: { en: 'Divine', zh: '超凡入圣', ru: 'Божество' },
-  8: { en: 'Immortal', zh: '冠绝一世', ru: 'Титан' },
-};
-
-function formatRankTier(rankTier: number | null | undefined, lang: Lang): string | null {
-  if (typeof rankTier !== 'number' || !Number.isInteger(rankTier) || rankTier < 11 || rankTier > 80) return null;
-  const medal = Math.floor(rankTier / 10);
-  const star = rankTier % 10;
-  const label = RANK_MEDALS[medal]?.[lang] ?? RANK_MEDALS[medal]?.en;
-  if (!label) return null;
-  if (medal === 8 || star < 1 || star > 5) return label;
-  return `${label} ${star}`;
-}
 function useRememberedAccount(): string | null {
   return useUserState().primaryAccountId;
 }
@@ -313,6 +296,7 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           {known && !hideMyGames && (
             <Link to={`/p/${known}?lang=${lang}`} className="cx-top-link">{L(UI.myGamesShort)}</Link>
           )}
+          <AccountMenu />
           <div className="cx-lang" role="group" aria-label="Language">
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
             <button type="button" aria-pressed={lang === 'zh'} onClick={() => setLang('zh')}>中文</button>
@@ -969,102 +953,110 @@ export const CoachHome: React.FC = () => {
     setError('invalid');
   };
 
-  const focusInput = () => { inputRef.current?.focus(); inputRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); };
+  const focusInput = () => {
+    const target = inputRef.current ?? (document.querySelector('.ck-search input') as HTMLInputElement | null);
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  };
   // The river lights up once the box holds something we can open (the page's one memorable moment).
   const state = detected.kind === 'match' || detected.kind === 'account' ? detected.kind : 'idle';
 
   return (
     <Shell isHome wide>
-      <div className="hm-first">
-        <div className="hm-left">
-          <section className="cx-hero hm-map" data-state={state}>
-            <svg className="hm-minimap" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <polygon className="hm-radiant" points="0,100 0,46 54,100" />
-              <polygon className="hm-dire" points="100,0 46,0 100,54" />
-              <path className="hm-grid" d="M25,0 V100 M50,0 V100 M75,0 V100 M0,25 H100 M0,50 H100 M0,75 H100" />
-              <path className="hm-lane" d="M7,93 L7,9 L91,9" />
-              <path className="hm-lane" d="M9,93 L93,93 L93,9" />
-              <path className="hm-lane" d="M10,90 L90,10" />
-              <path className="hm-river" d="M0,26 C 28,38 44,60 76,100" />
-              <circle className="hm-node is-radiant" cx="13" cy="87" r="1.4" />
-              <circle className="hm-node is-dire" cx="87" cy="13" r="1.4" />
-              <circle className="hm-pit" cx="38" cy="44" r="2.2" />
-            </svg>
-            <div className="hm-core">
-              <p className="cx-eyebrow hm-badge"><span className="hm-badge-dot" aria-hidden="true" />{L(UI.tagline)}</p>
-              <h1 className="cx-h1 hm-title">{L(HOME.title)}</h1>
-              <p className="hm-sub">{L(HOME.sub)}</p>
-              <div className="hm-mode" role="radiogroup" aria-label={L(HOME.modeLabel)}>
-                {(['match', 'account'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === m}
-                    className={mode === m ? 'is-on' : ''}
-                    onClick={() => { setMode(m); setError(null); inputRef.current?.focus(); }}
-                  >
-                    {L(m === 'match' ? HOME.modeMatch : HOME.modeAccount)}
+      {known ? (
+        <MyCockpit key={known} accountId={known} />
+      ) : (
+        <div className="hm-first">
+          <div className="hm-left">
+            <section className="cx-hero hm-map" data-state={state}>
+              <svg className="hm-minimap" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <polygon className="hm-radiant" points="0,100 0,46 54,100" />
+                <polygon className="hm-dire" points="100,0 46,0 100,54" />
+                <path className="hm-grid" d="M25,0 V100 M50,0 V100 M75,0 V100 M0,25 H100 M0,50 H100 M0,75 H100" />
+                <path className="hm-lane" d="M7,93 L7,9 L91,9" />
+                <path className="hm-lane" d="M9,93 L93,93 L93,9" />
+                <path className="hm-lane" d="M10,90 L90,10" />
+                <path className="hm-river" d="M0,26 C 28,38 44,60 76,100" />
+                <circle className="hm-node is-radiant" cx="13" cy="87" r="1.4" />
+                <circle className="hm-node is-dire" cx="87" cy="13" r="1.4" />
+                <circle className="hm-pit" cx="38" cy="44" r="2.2" />
+              </svg>
+              <div className="hm-core">
+                <p className="cx-eyebrow hm-badge"><span className="hm-badge-dot" aria-hidden="true" />{L(UI.tagline)}</p>
+                <h1 className="cx-h1 hm-title">{L(HOME.title)}</h1>
+                <p className="hm-sub">{L(HOME.sub)}</p>
+                <div className="hm-mode" role="radiogroup" aria-label={L(HOME.modeLabel)}>
+                  {(['match', 'account'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      className={mode === m ? 'is-on' : ''}
+                      onClick={() => { setMode(m); setError(null); inputRef.current?.focus(); }}
+                    >
+                      {L(m === 'match' ? HOME.modeMatch : HOME.modeAccount)}
+                    </button>
+                  ))}
+                </div>
+                <form className="cx-search hm-ford" onSubmit={(e) => { e.preventDefault(); go(value); }}>
+                  <span className="hm-ford-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                  </span>
+                  <input
+                    ref={inputRef}
+                    aria-label={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
+                    placeholder={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
+                    value={value}
+                    inputMode="text"
+                    autoFocus
+                    onChange={(e) => { setValue(e.target.value); setError(null); }}
+                  />
+                  {value.length > 0 && (
+                    <button
+                      type="button"
+                      className="cx-input-clear"
+                      aria-label={L(UI.clearInput)}
+                      onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                  <button type="submit" className="hm-submit" disabled={resolvingVanity}>
+                    {resolvingVanity ? L(UI.resolvingVanity) : detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}
                   </button>
-                ))}
+                </form>
+                <div className="hm-status-row">
+                  <p className="hm-status" aria-live="polite">
+                    {mode === 'match' && detected.kind === 'match' && value.trim() !== detected.id
+                      ? <span className="cx-detect-pill is-match">{L(UI.detectedMatch).replace('{id}', detected.id)}</span>
+                      : detected.kind === 'account'
+                        ? <span className="cx-detect-pill is-account">{L(UI.detectedAccount).replace('{id}', detected.id)}</span>
+                        : mode === 'account' ? <span className="hm-hint">{L(UI.accountPlaceholder)}</span>
+                        : (
+                          <span className="hm-hint">
+                            {L(HOME.hint)} · {L(UI.tryExample)}:{' '}
+                            <button type="button" className="hm-example" onClick={() => go(EXAMPLE_MATCH)}>{EXAMPLE_MATCH}</button>
+                          </span>
+                        )}
+                  </p>
+                  <Link to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&lang=${lang}`} className="hm-sample-link">
+                    {L(UI.liveSample)} →
+                  </Link>
+                </div>
+                {error && <p className="cx-err" role="alert">{L(error === 'vanity' ? UI.accountVanity : error === 'account' ? UI.accountInvalid : UI.invalid)}</p>}
+                <OwnModelCallout where="home" />
               </div>
-              <form className="cx-search hm-ford" onSubmit={(e) => { e.preventDefault(); go(value); }}>
-                <span className="hm-ford-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-3.5-3.5" />
-                  </svg>
-                </span>
-                <input
-                  ref={inputRef}
-                  aria-label={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
-                  placeholder={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
-                  value={value}
-                  inputMode="text"
-                  autoFocus
-                  onChange={(e) => { setValue(e.target.value); setError(null); }}
-                />
-                {value.length > 0 && (
-                  <button
-                    type="button"
-                    className="cx-input-clear"
-                    aria-label={L(UI.clearInput)}
-                    onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
-                  >
-                    ✕
-                  </button>
-                )}
-                <button type="submit" className="hm-submit" disabled={resolvingVanity}>
-                  {resolvingVanity ? L(UI.resolvingVanity) : detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}
-                </button>
-              </form>
-              <div className="hm-status-row">
-                <p className="hm-status" aria-live="polite">
-                  {mode === 'match' && detected.kind === 'match' && value.trim() !== detected.id
-                    ? <span className="cx-detect-pill is-match">{L(UI.detectedMatch).replace('{id}', detected.id)}</span>
-                    : detected.kind === 'account'
-                      ? <span className="cx-detect-pill is-account">{L(UI.detectedAccount).replace('{id}', detected.id)}</span>
-                      : mode === 'account' ? <span className="hm-hint">{L(UI.accountPlaceholder)}</span>
-                      : (
-                        <span className="hm-hint">
-                          {L(HOME.hint)} · {L(UI.tryExample)}:{' '}
-                          <button type="button" className="hm-example" onClick={() => go(EXAMPLE_MATCH)}>{EXAMPLE_MATCH}</button>
-                        </span>
-                      )}
-                </p>
-                <Link to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&lang=${lang}`} className="hm-sample-link">
-                  {L(UI.liveSample)} →
-                </Link>
-              </div>
-              {error && <p className="cx-err" role="alert">{L(error === 'vanity' ? UI.accountVanity : error === 'account' ? UI.accountInvalid : UI.invalid)}</p>}
-              <OwnModelCallout where="home" />
-            </div>
-          </section>
+            </section>
 
-          {latestFor && <div className="hm-latest"><LatestGame accountId={latestFor} /></div>}
+            {latestFor && <div className="hm-latest"><LatestGame accountId={latestFor} /></div>}
+          </div>
+          <HowItWorks />
         </div>
-        <HowItWorks />
-      </div>
+      )}
 
       {!inDsh && <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />}
 
