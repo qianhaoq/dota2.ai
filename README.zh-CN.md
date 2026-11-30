@@ -250,7 +250,8 @@ server.js                         Express 主服务
 | **整局复盘评测与共享基线** | `node scripts/eval-run.mjs --traces <目录> --out <目录> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
 | **离线 Rubric 评分与可选语义裁判** | `node scripts/eval-review.mjs <reviews 目录> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 50]` |
 | **读者反馈审计与 Rubric 飞轮** | `node scripts/feedback-report.mjs <feedback 目录> [--markdown]` · `node scripts/feedback-to-rubric.mjs <feedback 目录> [--out evals/reviews]` |
-| **同英雄位置基准与 1–5 号位校准** | `node scripts/corpus-benchmarks.mjs <traces 目录> [--min-sample 30]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
+| **高分段/职业参照语料采集**（零模型调用） | `node scripts/corpus-collect.mjs --out <目录> [--source mixed\|pro\|public] [--max 30] [--days 14] [--min-rank 60] [--patch <版本>] [--reserve 400] [--extract <路径>] [--gcs gs://...] [--dry-run] [--json]` |
+| **同英雄位置基准与 1–5 号位校准** | `node scripts/corpus-benchmarks.mjs <traces 目录> [--matches <目录>] [--out <文件>] [--out-dir <目录>] [--manifest <文件>] [--min-sample 30] [--bracket all\|under_40\|from_40_to_59\|from_60] [--patch <版本>] [--coverage] [--json]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
 | **胜率模型训练与经验等级审计** | `node scripts/wp-train.mjs --data <目录> [--schema v1\|v2 --baseline-brier <n>]` · `node scripts/wp-audit-levels.mjs <traces> <matches>` |
 
 </details>

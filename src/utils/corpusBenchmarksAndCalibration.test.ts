@@ -1,3 +1,5 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,13 +12,16 @@ import {
   aggregateBenchmarks,
   bracketGroupOf,
   checkupForHero,
+  collectCohortSampleCounts,
   extractHeroBenchmarkSample,
   rankTierOfMatch,
+  summarizeBenchmarkCoverage,
 } from '../../lib/agent/benchmarks.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
-import { parseBenchmarkArgs, runCorpusBenchmarks } from '../../scripts/corpus-benchmarks.mjs';
+import { COVERAGE_SCHEMA, parseBenchmarkArgs, runCorpusBenchmarks } from '../../scripts/corpus-benchmarks.mjs';
+import { CheckupCardView } from '../agent/CheckupCard';
 
 const fixtureTracePath = new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(fixtureTracePath)).toString()));
@@ -266,4 +271,215 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('summarizeBenchmarkCoverage tracks top-hero readiness accurately and preserves nulls when data is missing', () => {
+    // Unknown is not false: missing / null benchmark table must never fabricate 0s
+    const unknownCov = summarizeBenchmarkCoverage(null);
+    expect(unknownCov).toEqual({
+      games_scanned: null,
+      min_sample: MIN_BENCHMARK_SAMPLE,
+      cohorts_ready: null,
+      top_heroes_target: 40,
+      top_heroes_ready: null,
+      top_heroes_progress: null,
+      source_breakdown: null,
+    });
+
+    const mk = (id: number, hero: string, position: number, lh: number | null = 50) => ({
+      match_id: id,
+      hero,
+      position,
+      metrics: {
+        lh_10m: lh,
+        gold_10m: lh == null ? null : lh * 65,
+        first_big_item_min: lh == null ? null : 15.0,
+        post_10m_idle_sec: null,
+        fight_participation_rate: null,
+        obs_median_lifespan_s: null,
+      },
+    });
+
+    const samples = [
+      // axe: 32 games at pos3 (ready) + 30 games at pos4 (also ready) -> 2 cohorts_ready, 1 hero ready (primary pos3)
+      ...Array.from({ length: 32 }, (_, i) => mk(1000 + i, 'axe', 3, 45 + (i % 10))),
+      ...Array.from({ length: 30 }, (_, i) => mk(2000 + i, 'axe', 4, 20 + (i % 5))),
+      // pudge: 18 games at pos4 + 6 games at pos3 -> total 24, primary pos4, needs 12 more
+      ...Array.from({ length: 18 }, (_, i) => mk(3000 + i, 'pudge', 4, 22 + (i % 5))),
+      ...Array.from({ length: 6 }, (_, i) => mk(4000 + i, 'pudge', 3, 40 + i)),
+      // lina: 35 games at pos2 but ALL metrics null -> NOT ready in table, samples=0, needed=30
+      ...Array.from({ length: 35 }, (_, i) => mk(5000 + i, 'lina', 2, null)),
+    ];
+
+    const table = aggregateBenchmarks(samples, {
+      minSample: MIN_BENCHMARK_SAMPLE,
+      patch: '7.42',
+      bracket: 'all',
+      generated: '2026-11-30',
+      sourceBreakdown: { pro: 40, public: 75, unknown: 6 },
+    });
+    const counts = collectCohortSampleCounts(samples);
+    const cov = summarizeBenchmarkCoverage(table, {
+      topHeroes: 2,
+      minSample: MIN_BENCHMARK_SAMPLE,
+      sampleCountsByCohort: counts,
+    });
+
+    expect(cov.games_scanned).toBe(121);
+    expect(cov.cohorts_ready).toBe(2); // axe:pos3 + axe:pos4
+    expect(cov.top_heroes_target).toBe(2);
+    expect(cov.top_heroes_ready).toBe(1); // axe is ready; lina (35 games, 0 measurable) is NOT ready
+    expect(cov.source_breakdown).toEqual({ pro: 40, public: 75, unknown: 6 });
+    expect(cov.top_heroes_progress).toEqual([
+      { hero: 'axe', primary_position: 3, samples: 32, needed: 0, ready: true },
+      { hero: 'lina', primary_position: 2, samples: 0, needed: 30, ready: false },
+    ]);
+
+    // With topHeroes=40, pudge also appears in order of total observed appearances (62, 35, 24)
+    const covAll = summarizeBenchmarkCoverage(table, {
+      topHeroes: 40,
+      minSample: MIN_BENCHMARK_SAMPLE,
+      sampleCountsByCohort: counts,
+    });
+    expect(covAll.top_heroes_progress).toEqual([
+      { hero: 'axe', primary_position: 3, samples: 32, needed: 0, ready: true },
+      { hero: 'lina', primary_position: 2, samples: 0, needed: 30, ready: false },
+      { hero: 'pudge', primary_position: 4, samples: 18, needed: 12, ready: false },
+    ]);
+  });
+
+  it('supports --coverage, --manifest source breakdown, and --out-dir multi-snapshot generation compatible with checkupForHero & CheckupCardView', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'corpus-bench-cov-'));
+    const tracesDir = join(dir, 'traces');
+    const matchesDir = join(dir, 'matches');
+    const outDir = join(dir, 'snapshots');
+    const manifestPath = join(dir, 'manifest.json');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(tracesDir, { recursive: true });
+      mkdirSync(matchesDir, { recursive: true });
+
+      const parsedMatchBase = {
+        ...match,
+        players: match.players.map((p: any) => ({
+          ...p,
+          lane_role: p.hero_id === 38 ? 3 : 1,
+          lh_t: Array.from({ length: 12 }, (_, m) => m * 5),
+          gold_t: Array.from({ length: 12 }, (_, m) => m * 350),
+          xp_t: Array.from({ length: 12 }, (_, m) => m * 400),
+        })),
+      };
+
+      // 3 distinct real traces: 1 pro (from_60), 1 public (from_60), 1 unknown-source (under_40)
+      const proId = 9100905001;
+      const pubId = 9100905002;
+      const lowRankId = 9100905003;
+      const fixtureGz = gzipSync(Buffer.from(JSON.stringify({ ...trace, match_id: proId })));
+      writeFileSync(join(tracesDir, `${proId}.trace.json.gz`), fixtureGz);
+      writeFileSync(join(matchesDir, `${proId}.json`), JSON.stringify({ ...parsedMatchBase, match_id: proId, avg_rank_tier: 78 }));
+
+      writeFileSync(join(tracesDir, `${pubId}.trace.json.gz`), gzipSync(Buffer.from(JSON.stringify({ ...trace, match_id: pubId }))));
+      writeFileSync(join(matchesDir, `${pubId}.json`), JSON.stringify({ ...parsedMatchBase, match_id: pubId, avg_rank_tier: 65 }));
+
+      writeFileSync(join(tracesDir, `${lowRankId}.trace.json.gz`), gzipSync(Buffer.from(JSON.stringify({ ...trace, match_id: lowRankId }))));
+      writeFileSync(join(matchesDir, `${lowRankId}.json`), JSON.stringify({ ...parsedMatchBase, match_id: lowRankId, avg_rank_tier: 35 }));
+
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          schema: 'dota2.ai/corpus-manifest@1',
+          collected: {
+            [String(proId)]: { match_id: proId, source: 'pro' },
+            [String(pubId)]: { match_id: pubId, source: 'public' },
+          },
+        }, null, 2),
+      );
+
+      const parsed = parseBenchmarkArgs([
+        tracesDir,
+        '--matches', matchesDir,
+        '--manifest', manifestPath,
+        '--out-dir', outDir,
+        '--min-sample', '2',
+        '--coverage',
+        '--json',
+      ]);
+      expect(parsed).not.toBeNull();
+      expect(parsed!.coverage).toBe(true);
+      expect(parsed!.manifest).toBe(manifestPath);
+      expect(parsed!.outDir).toBe(outDir);
+
+      const res: any = await runCorpusBenchmarks({ ...parsed!, generated: '2026-11-30' });
+      expect(res.snapshot.schema).toBe(BENCHMARKS_SCHEMA);
+      expect(res.snapshot.games_scanned).toBe(3);
+      expect(res.snapshot.source_breakdown).toEqual({ pro: 1, public: 1, unknown: 1 });
+      expect(res.coverage.games_scanned).toBe(3);
+      expect(res.coverage.cohorts_ready).toBeGreaterThanOrEqual(1);
+      expect(res.coverage.source_breakdown).toEqual({ pro: 1, public: 1, unknown: 1 });
+
+      // Multi-snapshot --out-dir wrote benchmarks.json, benchmarks.from_60.json, and coverage.json in one pass
+      const allSnap = JSON.parse(readFileSync(join(outDir, 'benchmarks.json'), 'utf8'));
+      const from60Snap = JSON.parse(readFileSync(join(outDir, 'benchmarks.from_60.json'), 'utf8'));
+      const covDoc = JSON.parse(readFileSync(join(outDir, 'coverage.json'), 'utf8'));
+
+      expect(allSnap.schema).toBe(BENCHMARKS_SCHEMA);
+      expect(allSnap.bracket).toBe('all');
+      expect(allSnap.games_scanned).toBe(3);
+
+      expect(from60Snap.schema).toBe(BENCHMARKS_SCHEMA);
+      expect(from60Snap.bracket).toBe('from_60');
+      expect(from60Snap.games_scanned).toBe(2);
+      expect(from60Snap.source_breakdown).toEqual({ pro: 1, public: 1, unknown: 0 });
+      expect(from60Snap.cohorts['beastmaster:pos3'].metrics.lh_10m.n).toBe(2);
+
+      expect(covDoc.schema).toBe(COVERAGE_SCHEMA);
+      expect(covDoc.top_heroes_ready).toBeGreaterThanOrEqual(1);
+      expect(covDoc.from_60.games_scanned).toBe(2);
+      expect(covDoc.from_60.source_breakdown).toEqual({ pro: 1, public: 1, unknown: 0 });
+
+      // CLI --coverage --json emits valid dota2.ai/hero-role-benchmarks@1 snapshot with coverage progress
+      const cliOut = execFileSync(
+        process.execPath,
+        ['scripts/corpus-benchmarks.mjs', tracesDir, '--matches', matchesDir, '--manifest', manifestPath, '--bracket', 'from_60', '--coverage', '--json'],
+        { encoding: 'utf8' },
+      );
+      const cliJson = JSON.parse(cliOut);
+      expect(cliJson.schema).toBe(BENCHMARKS_SCHEMA);
+      expect(cliJson.cohorts_emitted).toBe(0); // Default min_sample=30 hides 2-game cohorts!
+      expect(cliJson.coverage.games_scanned).toBe(2);
+      expect(cliJson.coverage.top_heroes_ready).toBe(0);
+      const bmProgress = cliJson.coverage.top_heroes_progress.find((h: any) => h.hero === 'beastmaster');
+      expect(bmProgress).toEqual({ hero: 'beastmaster', primary_position: 3, samples: 2, needed: 28, ready: false });
+
+      // Full >=30 sample snapshot from real extracted sample integrates seamlessly with checkupForHero & CheckupCardView
+      const baseSample: any = extractHeroBenchmarkSample(trace, 'beastmaster', { match: parsedMatchBase });
+      const thirtySamples = Array.from({ length: MIN_BENCHMARK_SAMPLE }, (_, i) => ({
+        ...baseSample,
+        match_id: 9100910000 + i,
+      }));
+      const fullSnap = aggregateBenchmarks(thirtySamples, {
+        minSample: MIN_BENCHMARK_SAMPLE,
+        patch: '7.42',
+        bracket: 'from_60',
+        generated: '2026-11-30',
+        sourceBreakdown: { pro: 15, public: 15, unknown: 0 },
+      });
+      const fullCov = summarizeBenchmarkCoverage(fullSnap, {
+        minSample: MIN_BENCHMARK_SAMPLE,
+        sampleCountsByCohort: collectCohortSampleCounts(thirtySamples),
+      });
+      expect(fullCov.cohorts_ready).toBe(1);
+      expect(fullCov.top_heroes_ready).toBe(1);
+      expect(fullCov.source_breakdown).toEqual({ pro: 15, public: 15, unknown: 0 });
+
+      const checkup: any = checkupForHero(trace, { hero: 'beastmaster' }, { match: parsedMatchBase, benchmarkTable: fullSnap });
+      expect(checkup.cohort_found).toBe(true);
+      expect(checkup.compared_metrics).toBeGreaterThanOrEqual(4);
+      const cardHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record: checkup, lang: 'en' }));
+      expect(cardHtml).toContain('Hero &amp; role checkup');
+      expect(cardHtml).toContain('Ancient+');
+      expect(cardHtml).toContain('n=30');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
 });

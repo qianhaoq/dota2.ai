@@ -250,7 +250,8 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 | **Full review eval &amp; shared baseline** | `node scripts/eval-run.mjs --traces <dir> --out <dir> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
 | **Offline rubric scoring &amp; optional judge** | `node scripts/eval-review.mjs <reviews dir> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 50]` |
 | **Feedback audit &amp; rubric flywheel** | `node scripts/feedback-report.mjs <feedback dir> [--markdown]` · `node scripts/feedback-to-rubric.mjs <feedback dir> [--out evals/reviews]` |
-| **Corpus benchmarks &amp; role calibration** | `node scripts/corpus-benchmarks.mjs <traces dir> [--min-sample 30]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
+| **Corpus replay collection** (zero LLM) | `node scripts/corpus-collect.mjs --out <dir> [--source mixed\|pro\|public] [--max 30] [--days 14] [--min-rank 60] [--patch <name>] [--reserve 400] [--extract <bin>] [--gcs gs://...] [--dry-run] [--json]` |
+| **Corpus benchmarks &amp; role calibration** | `node scripts/corpus-benchmarks.mjs <traces dir> [--matches <dir>] [--out <file>] [--out-dir <dir>] [--manifest <file>] [--min-sample 30] [--bracket all\|under_40\|from_40_to_59\|from_60] [--patch <name>] [--coverage] [--json]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
 | **Win-probability model &amp; XP audit** | `node scripts/wp-train.mjs --data <dir> [--schema v1\|v2 --baseline-brier <n>]` · `node scripts/wp-audit-levels.mjs <traces> <matches>` |
 
 </details>
