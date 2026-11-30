@@ -5,7 +5,7 @@ import { PREFIX, TOOL_NAMES } from './toolNames.js';
 export { PREFIX, TOOL_NAMES };
 
 const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'integer' }], ...(description ? { description } : {}) });
-const LANG = { type: 'string', enum: ['en', 'zh'], description: 'Answer language; follow the user (en | zh)' };
+const LANG = { type: 'string', enum: ['en', 'zh', 'ru'], description: 'Answer language; follow the user (en | zh | ru)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 
 /** dsh-tools parameter DSL per tool (`required: true` marks a required argument). */
@@ -46,7 +46,7 @@ const OUTPUT = {
 export class ToolFailure extends Error {}
 
 /**
- * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' }} deps
+ * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' | 'ru' }} deps
  * @returns {Array<object>} options for dsh-tools `defineTool`
  */
 export function toolOptions({ coach, replay, lang = 'en' }) {

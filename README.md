@@ -7,17 +7,17 @@
 <br>
 
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
-[![Dota 2 Patch 7.42](https://img.shields.io/badge/Dota%202-7.42-c23c2a.svg)](https://www.dota2.com/patches/7.42)
+[![Dota 2 Patch 7.42 / 7.42a](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness Plugin](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
 
-[**Live Demo (`#9100904020`)**](#one-real-match-end-to-end) · [**How It Works**](#how-it-works) · [**DeepSeek Harness (Recommended)**](#recommended-deepseek-harness-desktop) · [**MCP & CLI**](#use-dota2ai-everywhere) · [**Run Locally**](#run-locally--contribute) · [**简体中文**](README.zh-CN.md)
+[**Live Demo (`#9100904020`)**](#one-real-match-end-to-end) · [**Coaching Suite**](#full-coaching-suite) · [**How It Works**](#how-it-works) · [**Use Everywhere**](#use-dota2ai-everywhere) · [**Run Locally**](#run-locally--contribute) · [**Acknowledgements**](#acknowledgements--data-apis--dependencies) · [**简体中文**](README.zh-CN.md) · [**Русский**](README.ru.md)
 
 </div>
 
 ---
 
-Most Dota 2 tools stop at end-of-game KDA. **dota2.ai downloads and parses your actual `.dem` replay**, investigates your deaths, fights, spell casts, item timings, and objectives through **23 progressive lookup tools**, and **fact-checks every single clock time, number, and reference in code** before showing a word to you.
+Most Dota 2 tools stop at end-of-game KDA. **dota2.ai downloads and parses your actual `.dem` replay**, investigates your deaths, fights, spell casts, item timings, and objectives through **23 lookup tools**, and **fact-checks every single clock time, number, and reference in code** before showing a word to you — across **English, 简体中文, and Русский** on Web, DeepSeek Harness Desktop, MCP, and CLI.
 
 ---
 
@@ -72,16 +72,10 @@ One record explains the swing:
       <a href="https://dota2.ai/r/9100904020?hero=beastmaster">
         <img src="docs/assets/review-finding.png" alt="Trace-recomputed replay evidence card comparing Beastmaster items against patch 7.42 pro builds with next-game action rule" width="100%">
       </a>
-      <p align="center"><sub><b>Trace-Recomputed Evidence Cards</b> — every card is rebuilt directly from the trace (never trusted from LLM prose), with patch-matched 7.42 pro item context and a concrete next-game rule.</sub></p>
+      <p align="center"><sub><b>Trace-Recomputed Evidence Cards</b> — every card is rebuilt directly from the trace (never trusted from LLM prose), with patch-matched pro item context and a concrete next-game rule.</sub></p>
     </td>
   </tr>
 </table>
-
-### 4. Close the loop across matches — My Dota Cockpit
-
-Pin the lesson as your **Next-Game Focus Card** (*"When PA shows or opens BKB → Hold Primal Roar for her BKB window"*). Bind up to **5 Steam accounts** (main + party alts) to turn `/` into your personal coaching cockpit: latest unreviewed game, one-click **Focus Check** on your next replay, cross-match habits snapshot, and Practice Log.
-
-<img src="docs/assets/cockpit.png" alt="My Dota Cockpit: multi-account switcher, latest game review CTA, pinned Focus Card with next-game check, recent habits snapshot, Practice Log, and filterable recent matches" width="100%">
 
 > [!TIP]
 > **Try this exact Demo locally in 10 seconds — zero API keys, zero network:**
@@ -91,6 +85,19 @@ Pin the lesson as your **Next-Game Focus Card** (*"When PA shows or opens BKB �
 > # Open http://localhost:4180/r/9100904020?hero=beastmaster
 > ```
 > Or inspect it live right now at **[dota2.ai/r/9100904020?hero=beastmaster](https://dota2.ai/r/9100904020?hero=beastmaster)**.
+
+---
+
+## Full Coaching Suite
+
+Beyond single-match mistakes, `dota2.ai` connects draft strategy, party play, cross-match habits, and live patch shifts in one workflow:
+
+- **Draft Matchup & 5v5 Win Blueprint** — Opens every deep review with a post-draft tactical overview: your draft's strengths and weaknesses, win condition, all 5 allied hero jobs, all 5 enemy threats and counter-play, and 5v5 teamfight execution order — every sentence checked by the same `verifyReview` gate.
+- **3-Phase Party Match Recap** — Whole-team 5-hero recap for Radiant, Dire, or the losing side split across **laning (`0:00–10:00`)**, **midgame (`10:00–25:00`)**, and **late fights (`25:00+`)**. Switch between **lighthearted banter** and **objective analysis** with built-in tone guardrails, zero hardcoded blame formulas, and one-click shareable battle recaps.
+- **My Dota Cockpit & Cross-Match Player Trends** — Bind up to **5 Steam accounts** (main + party alts) to turn `/` into your personal coaching cockpit: latest unreviewed game, pinned **Next-Game Focus Card** with one-click **Focus Check** on your next replay, cross-match **Recent Habits Snapshot**, Practice Log, and automatic **cross-match `playerTrends` context** wired into future deep reviews.
+- **Live Patch Advisor** — Automatically merges Valve's official multilingual patch notes across major and letter releases (`7.42` + `7.42a` + …) alongside STRATZ rank-bracket pre-/post-patch hero win-rate deltas for patch-grounded Q&A.
+
+<img src="docs/assets/cockpit.png" alt="My Dota Cockpit: multi-account switcher, latest game review CTA, pinned Focus Card with next-game check, recent habits snapshot, Practice Log, and filterable recent matches" width="100%">
 
 ---
 
@@ -104,7 +111,7 @@ Pin the lesson as your **Next-Game Focus Card** (*"When PA shows or opens BKB �
 | --- | --- |
 | **Tools give facts; the model judges** | No hard-coded rule picks "the main reason" or "whose fault". The agent receives a factual `match_brief` and calls **23 lookup tools** (parallel batches, up to 28 steps / 60 calls) with compact decision briefs (`<= 24 KB` per tool, CI-gated in `agentToolBudget.test.ts`) and full record drill-down via `replay_query`. |
 | **Zero unverified claims** | `verifyReview` (`lib/agent/review/verify.js`) checks every timestamp, number, item share, and `ref` against tool outputs from *that exact run*. Unsupported claims get **1 in-place repair round**, then get **dropped**. DeepSeek DSML tool-call markup is intercepted and never leaks into prose. |
-| **Unknown is never `false`** | Missing fields stay `null` with an explicit `gaps` entry — never coerced to `0`, `false`, or `"none"`. Every spell effect, item cost, and cooldown matches the exact patch the game was played on. |
+| **Unknown is never `false`** | Missing fields stay `null` with an explicit `gaps` entry — never coerced to `0`, `false`, or `"none"`. Every spell effect, item cost, and cooldown matches the **exact letter release & mid-release hotfix** the game was played on (`7.40` through `7.42a`). |
 | **Evidence is recomputed from the trace** | Expandable evidence cards and 2D minimap replays are computed directly from the trace (`lib/agent/evidence.js`), never copied from model output. Vision/fog-of-war claims (`sightClaims`) are rejected automatically. |
 
 <details>
@@ -133,7 +140,7 @@ Pin the lesson as your **Next-Game Focus Card** (*"When PA shows or opens BKB �
 
 ## Use dota2.ai Everywhere
 
-One pure review engine powers four surfaces — with **English, Chinese, and Russian** UI support:
+One pure review engine powers four surfaces — with full **English (`en`), Chinese (`zh`), and Russian (`ru`)** support across the Web UI, DSH plugin, MCP server, and CLI:
 
 | Surface | Best for | Setup | API Key | Limits |
 | --- | --- | --- | --- | --- |
@@ -142,7 +149,7 @@ One pure review engine powers four surfaces — with **English, Chinese, and Rus
 | **[MCP Server](#mcp-claude-code-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants | 1 command or 1-click link | None | Same hosted daily cap |
 | **[CLI & HTTP API](#cli--http-api)** | Scripts, pipelines & custom agents | Local checkout / `curl` | None | Per-caller rate limit |
 
-> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). Slow replay mirrors (primary region capped at 7 minutes with automatic regional fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer.
+> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). Slow replay mirrors (primary region capped at 7 minutes with automatic regional/CN Perfect World fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer.
 
 ### Recommended: DeepSeek Harness Desktop
 
@@ -170,10 +177,10 @@ Shared local `$DSH_HOME/dota2ai` cache with 5 session tools ([`packages/dsh`](pa
 
 | Tool | What it does |
 | --- | --- |
-| `dota2ai_replay_review` | Full fact-checked replay review on your DSH model (auto-polls `parsing` / `reviewing`) |
+| `dota2ai_replay_review` | Full fact-checked replay review on your DSH model (`en \| zh \| ru`; auto-polls `parsing` / `reviewing`) |
 | `dota2ai_recent_matches` | Recent public matches by Steam friend code, SteamID64, or profile link |
 | `dota2ai_match_scoreboard` | Factual 10-player scoreboard, items, gold curve, and `data_gaps` |
-| `dota2ai_replay_ask` | Follow-up Q&A backed by the parsed replay trace |
+| `dota2ai_replay_ask` | Follow-up Q&A backed by the parsed replay trace (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Hero-vs-hero matchup stats from pro games and rank brackets |
 
 </details>
@@ -199,7 +206,7 @@ node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 ```
 
-Every CLI command supports `--lang en|zh` and `--json` ([`packages/cli`](packages/cli/README.md)). Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)). Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 
@@ -216,12 +223,14 @@ npm run start:dev                        # Vite on :5173 + Express on :8080
 ```
 
 ```text
-lib/agent/                        Review agent: loop, 23 tools, verifyReview, evidence, scoreboard, chat
+lib/agent/                        Review agent: loop, 23 tools, verifyReview, evidence, Party Recap, chat
+lib/upstream/                     Multi-source upstream clients (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
+lib/data/                         Patch-matched 7.40–7.42a constants, hotfix snapshots, pro & rank-bracket references
 packages/review-engine/src/trace  Pure columnar replay trace builder & query primitives
-lib/data/reference/               Patch-matched 7.42 spells, items, matchups & pro snapshots
-src/agent/, src/coach/, src/user/ Match review page, My Dota Cockpit, multi-account local store
+src/agent/, src/coach/, src/user/ Match review page, 5v5 Blueprint, Party Recap, My Dota Cockpit, multi-account store
 packages/dsh/, packages/mcp/      DeepSeek Harness native plugin & Streamable HTTP MCP server
 packages/cli/                     Offline/online CLI & trace query tool
+services/steam-retriever/         Optional self-hosted Steam Game Coordinator fallback retriever
 server.js                         Express host
 ```
 
@@ -232,11 +241,11 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 
 | Variable | Enables |
 | --- | --- |
-| `DEEPSEEK_API_KEY` | Review agent and follow-up coach chat |
-| `STEAM_WEB_API_KEY` | Steam profile fallback (`GetPlayerSummaries`) and Vanity URL resolution |
+| `DEEPSEEK_API_KEY` | Review agent, Party Match Recap, follow-up coach chat, and Patch Advisor |
+| `STEAM_WEB_API_KEY` | Steam profile fallback (`GetPlayerSummaries`), Vanity URL resolution, and match history fallback |
 | `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR` | Local `.dem` replay parsing and disk cache |
-| `AGENT_BUCKET`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Remote parse worker with regional/CN fallback and GCS storage |
-| `OPENDOTA_API_KEY`, `STRATZ_API_TOKEN` | Higher API rate limits and secondary match/bracket source |
+| `AGENT_BUCKET`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Remote parse worker with regional/CN Perfect World fallback and GCS storage |
+| `OPENDOTA_API_KEY`, `STRATZ_API_TOKEN` | Higher API rate limits and secondary match / rank-bracket data source |
 
 </details>
 
@@ -249,12 +258,35 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 | **Cheap targeted item probe** | `node scripts/probe-chat.mjs <traces dir> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
 | **Full review eval &amp; shared baseline** | `node scripts/eval-run.mjs --traces <dir> --out <dir> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
 | **Offline rubric scoring &amp; optional judge** | `node scripts/eval-review.mjs <reviews dir> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 50]` |
-| **Feedback audit &amp; rubric flywheel** | `node scripts/feedback-report.mjs <feedback dir> [--markdown]` · `node scripts/feedback-to-rubric.mjs <feedback dir> [--out evals/reviews]` |
+| **Feedback audit &amp; rubric flywheel** | `node scripts/feedback-report.mjs <feedback dir> [--markdown]` · `scripts/feedback-to-rubric.mjs <feedback dir> [--out evals/reviews]` |
 | **Corpus replay collection** (zero LLM) | `node scripts/corpus-collect.mjs --out <dir> [--source mixed\|pro\|public] [--max 30] [--days 14] [--min-rank 60] [--patch <name>] [--reserve 400] [--extract <bin>] [--gcs gs://...] [--dry-run] [--json]` |
 | **Corpus benchmarks &amp; role calibration** | `node scripts/corpus-benchmarks.mjs <traces dir> [--matches <dir>] [--out <file>] [--out-dir <dir>] [--manifest <file>] [--min-sample 30] [--bracket all\|under_40\|from_40_to_59\|from_60] [--patch <name>] [--coverage] [--json]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
-| **Win-probability model &amp; XP audit** | `node scripts/wp-train.mjs --data <dir> [--schema v1\|v2 --baseline-brier <n>]` · `node scripts/wp-audit-levels.mjs <traces> <matches>` |
+| **Win-probability model &amp; XP audit** | `node scripts/wp-train.mjs --data <dir> [--schema v1\|v2 --baseline-brier <n>]` · `scripts/wp-audit-levels.mjs <traces> <matches>` |
 
 </details>
+
+---
+
+## Acknowledgements — Data, APIs & Dependencies
+
+**dota2.ai** stands on the shoulders of the Dota 2 open-data community, official Valve & Perfect World datafeeds and replay servers, community encyclopedia maintainers, and the open-source ecosystem. Sincere thanks to every data provider, API host, and dependency that makes this project possible:
+
+### Dota 2 Data, APIs & Knowledge Partners
+
+| Partner / Project | Data, APIs & Tooling Provided |
+| --- | --- |
+| **[OpenDota](https://www.opendota.com/)** ([API Docs](https://docs.opendota.com/) · [`odota/dotaconstants`](https://github.com/odota/dotaconstants) · [`odota/parser`](https://github.com/odota/parser)) | Primary public match metadata, player recent matches, replay address discovery (`cluster` & `replay_salt`), `/constants/*` snapshots (heroes, items, abilities, patches), SQL Explorer pro-match datasets (pro item builds, counter items, pro matchups, corpus discovery), historical release/hotfix snapshot builder via `dotaconstants`, and optional self-hosted fallback parser via `odota/parser`. |
+| **[STRATZ](https://stratz.com/)** ([GraphQL API](https://stratz.com/api)) | Rank-bracket public match statistics across Herald–Immortal (`heroStats`: hero matchups & lane outcomes, position-by-rank item builds & median completion timings, hero win-rate-by-duration curves, and pre-/post-patch hero meta deltas), secondary match fallback when OpenDota is unavailable or rate-limited, match start-time boundary lookups for exact letter-patch & hotfix rollout detection, and optional corpus prefiltering. *All surfaces displaying rank-bracket statistics credit STRATZ.* |
+| **[DOTA2 刀塔百科 (`wiki.dota2.com.cn`)](https://wiki.dota2.com.cn/)** | Authoritative Chinese Dota 2 community encyclopedia hosted under `dota2.com.cn`, providing comprehensive Chinese documentation on heroes, abilities, items, game mechanics, patch breakdowns, and terminology that support our Chinese coaching knowledge and lookup verification. |
+| **[Valve Corporation](https://www.dota2.com/) & [Perfect World (完美世界)](https://www.dota2.com.cn/)** | Official `www.dota2.com/datafeed` multilingual (`english`, `schinese`, `russian`) patch notes, localized hero/item/ability names, and Aghanim's Scepter/Shard upgrades; official Valve (`replay*.valve.net`) and Perfect World CN (`replay*.dota2.com.cn`) `.dem` replay servers; Steam Web API (`GetPlayerSummaries`, `ResolveVanityURL`, `GetMatchHistory`) & Steam CDN assets; and Dota 2 Game Coordinator protocol (via optional self-hosted `services/steam-retriever`). |
+| **[Dotabuff](https://www.dotabuff.com/) Open Source** ([`manta`](https://github.com/dotabuff/manta) · [`d2vpkr`](https://github.com/dotabuff/d2vpkr)) | `dotabuff/manta` (Go Source 2 `.dem` replay parser powering our `dota-extract` extractor) and `dotabuff/d2vpkr` (commit-by-commit unpacked Valve NPC/script files enabling exact per-release & per-hotfix item/ability snapshots from `7.40` through `7.42a` and Scepter/Shard tooltip operator extraction). |
+| **[SteamDatabase](https://steamdb.info/)** ([`GameTracking-Dota2`](https://github.com/SteamDatabase/GameTracking-Dota2) · [`Protobufs`](https://github.com/SteamDatabase/Protobufs)) | Historical English ability localization fallback and Dota 2 Game Coordinator Protobuf definitions (`services/steam-retriever`). |
+
+### AI, Agent Ecosystem & Core Open-Source Dependencies
+
+- **AI Models & Agent Protocols**: [DeepSeek](https://www.deepseek.com/) ([DeepSeek API](https://api-docs.deepseek.com/), DeepSeek Search API, and [DeepSeek Harness `@deepseek-ai/dsh`](https://www.deepseek.com/harness/)), [Model Context Protocol (`@modelcontextprotocol/sdk`)](https://modelcontextprotocol.io/), [`openai`](https://github.com/openai/openai-node).
+- **Web, Engine & Runtime**: [React](https://react.dev/), [React Router](https://reactrouter.com/), [Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/), [Express](https://expressjs.com/), [Node.js](https://nodejs.org/), [`ws`](https://github.com/websockets/ws), [`lucide-react`](https://lucide.dev/), [`ajv`](https://ajv.js.org/), [`zod`](https://zod.dev/), [`jsonrepair`](https://github.com/josdejong/jsonrepair), [`esbuild`](https://esbuild.github.io/).
+- **Steam GC Retriever & QA**: [`steam-user`](https://github.com/DoctorMcKay/node-steam-user), [`protobufjs`](https://github.com/protobufjs/protobuf.js), [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/), [Testing Library](https://testing-library.com/), [`@axe-core/playwright`](https://github.com/dequelabs/axe-core-npm).
 
 ---
 
@@ -262,4 +294,4 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 
 [PolyForm Noncommercial 1.0.0](LICENSE) — free for personal review, study, research, and your own non-commercial tools and agents (preserve the license and its `Required Notice` line with any copy). Commercial hosting, subscriptions, ads, API resale, or use in paid coaching, boosting, betting, or analytics products requires a commercial license — please contact the owner via GitHub.
 
-<sub>A fan project, not affiliated with or endorsed by Valve Corporation. Dota, Dota 2, and Steam are trademarks of Valve Corporation. Match data from public OpenDota and STRATZ endpoints and Valve replays; rank-bracket statistics from [STRATZ](https://stratz.com).</sub>
+<sub>A fan project, not affiliated with or endorsed by Valve Corporation or Perfect World. Dota, Dota 2, and Steam are trademarks of Valve Corporation. Match data from public [OpenDota](https://www.opendota.com/) and [STRATZ](https://stratz.com/) endpoints and official Valve / Perfect World replays; rank-bracket statistics from [STRATZ](https://stratz.com/); Chinese Dota 2 wiki reference courtesy of [DOTA2 刀塔百科](https://wiki.dota2.com.cn/).</sub>

@@ -60,12 +60,16 @@ describe('matchupBrief', () => {
     expect(matchupBrief(70, 'ursa')).toEqual({ error: 'Pick two different heroes' });
   });
 
-  it('writes the brief in both languages', () => {
+  it('writes the brief in en, zh, and ru', () => {
     expect(matchupLines(b, 'zh').slice(0, 3)).toEqual([
       '潮汐猎人 对 熊战士（职业比赛，7.41 以来）',
       `胜率：潮汐猎人 ${Math.round(b.win_rate.wr * 100)}%（${b.win_rate.n} 场，平时 ${Math.round(b.win_rate.base * 100)}%）——没有明显优劣`,
       `对线（双方核心同路）：10 分钟平均落后 304，中间一半在 ${b.lane.gold10_p25} 到 ${b.lane.gold10_p75}，潮汐猎人领先 ${Math.round(b.lane.ahead * 100)}%（${b.lane.n} 场）——熊战士占优`,
     ]);
     expect(matchupLines(b, 'en')[0]).toBe('Tidehunter vs Ursa (pro games since 7.41)');
+    const ruLines = matchupLines(b, 'ru');
+    expect(ruLines[0]).toBe('Tidehunter против Ursa (про-матчи с 7.41)');
+    expect(ruLines.join('\n')).toContain('Винрейт: Tidehunter');
+    expect(ruLines.join('\n')).toContain('физический урон, пробивает невосприимчивость к магии');
   });
 });

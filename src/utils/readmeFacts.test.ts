@@ -13,20 +13,27 @@ const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../pa
 const tools: string[] = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' })!.tools.map((t: any) => t.name ?? t.function?.name).sort();
 const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
-describe.each(['README.md', 'README.zh-CN.md'])('%s says what the code does', (file) => {
+const EXPECTED_COUNT_TEXT: Record<string, string> = {
+  'README.md': `${tools.length} lookup tools`,
+  'README.zh-CN.md': `${tools.length} 个查询工具`,
+  'README.ru.md': `${tools.length} инструмента поиска`,
+};
+
+describe.each(['README.md', 'README.zh-CN.md', 'README.ru.md'])('%s says what the code does', (file) => {
   const text = read(file);
 
   it('lists exactly the review agent\'s tools, and counts them right', () => {
     const table = text.slice(text.indexOf('<details>'), text.indexOf('</details>'));
     const listed = [...table.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).sort();
     expect(listed).toEqual(tools);
-    expect(text).toContain(file === 'README.md' ? `${tools.length} lookup tools` : `${tools.length} 个查询工具`);
+    expect(text).toContain(EXPECTED_COUNT_TEXT[file]);
   });
 
   it('gives the CLI only the languages it takes', () => {
-    // Every list of languages it states for --lang ("--lang en|zh"), not one example of a single language.
+    // Every list of languages it states for --lang ("--lang en|zh|ru"), not one example of a single language.
     const claimed = [...new Set([...text.matchAll(/--lang ([a-z]+(?:\|[a-z]+)+)/g)].flatMap((m) => m[1].split('|')))];
     expect(claimed.length).toBeGreaterThan(0);
+    expect(claimed.sort()).toEqual(['en', 'ru', 'zh']);
     // The CLI's own parser, as `dota2ai scoreboard <match> --lang <lang>` runs it (no network).
     for (const lang of claimed) expect(() => parseScoreboardArgs(['scoreboard', '9091400302', '--lang', lang]), `--lang ${lang}`).not.toThrow();
   });

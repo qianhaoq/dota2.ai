@@ -196,12 +196,17 @@ describe('validateChatRequest — history caps', () => {
 });
 
 describe('chatRequestErrorMessage', () => {
-  it('localizes every error code and includes the limit for message_too_long', () => {
+  it('localizes every error code in en, zh, and ru and includes the limit for message_too_long', () => {
     expect(chatRequestErrorMessage('invalid_body', 'zh')).toBe('请求体格式错误');
     expect(chatRequestErrorMessage('invalid_body', 'en')).toBe('Invalid request body');
+    expect(chatRequestErrorMessage('invalid_body', 'ru')).toBe('Некорректное тело запроса');
     expect(chatRequestErrorMessage('invalid_message', 'zh')).toBe('消息不能为空');
+    expect(chatRequestErrorMessage('invalid_message', 'ru')).toBe('Сообщение не может быть пустым');
     expect(chatRequestErrorMessage('invalid_history', 'en')).toBe('Invalid chat history');
+    expect(chatRequestErrorMessage('invalid_history', 'ru')).toBe('Некорректная история чата');
     expect(chatRequestErrorMessage('message_too_long', 'zh')).toContain('2000');
     expect(chatRequestErrorMessage('message_too_long', 'en', 500)).toContain('500');
+    expect(chatRequestErrorMessage('message_too_long', 'ru', 500)).toContain('500');
+    expect(chatRequestErrorMessage('message_too_long', 'ru', 500)).toMatch(/[А-Яа-яЁё]/);
   });
 });

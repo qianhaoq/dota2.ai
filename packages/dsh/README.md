@@ -1,6 +1,6 @@
 # dota2.ai for DSH
 
-[简体中文](#简体中文)
+[简体中文](#简体中文) · [Русский](#русский)
 
 A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness) plugin that brings the full
 [dota2.ai](https://dota2.ai) experience into DSH:
@@ -92,7 +92,7 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 | Field | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Enable the UI panel and register the tools |
-| `lang` | `en` | Default answer language when a tool call names none (`en` or `zh`) |
+| `lang` | `en` | Default answer language when a tool call names none (`en`, `zh`, or `ru`) |
 | `apiBase` | `https://dota2.ai` | dota2.ai origin for match data and parsed replay traces |
 | `skillEnabled` | `true` | Register the `dota2ai` skill |
 | `homeDir` | `""` | Custom local storage directory (defaults to `$DSH_HOME/dota2ai` or `~/.dsh/dota2ai`) |
@@ -162,4 +162,25 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 - **页面提示没有模型 / 工具返回 `model_not_configured`**：DSH 里还没有可用的模型。启动 `dsh web` 时带上 `DEEPSEEK_API_KEY`，或者在 DSH 的 API Key 窗口里填写，然后选一个模型。
 - **左侧栏没有 dota2.ai、会话里没有工具**：profile 的 `package.json` 需要同时在 `dependencies` 和 `dsh.profile.bundles` 里列出本插件，`dsh --profile web --dump-config` 里应能看到 `dota2ai`。
 
-同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`、`apiBase`、`skillEnabled`、`homeDir`、`extractorBin`。
+同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`（`en`/`zh`/`ru`）、`apiBase`、`skillEnabled`、`homeDir`、`extractorBin`。
+
+---
+
+## Русский
+
+Нативный плагин [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness), который переносит полноценный интерфейс [dota2.ai](https://dota2.ai) прямо в DSH и работает на ваших собственных моделях:
+
+- **Отдельная страница `dota2.ai` в боковой панели DSH**: главная страница, профиль игрока (недавние матчи, сводка привычек и локальный журнал тренировок), советник по патчу, командный разбор пати по 3 этапам и полная страница разбора реплея (таблица 10 игроков, раскрываемые карточки доказательств, 2D-повтор 10 героев на миникарте, потоковый чат с тренером и закреплённые карточки фокуса).
+- **Работает на ваших моделях DSH (`ctx.llm`)**: глубокий разбор реплея (`runDeepReview` + `verifyReview`), вопросы по реплею (`runChat` + `verifyText`) и советник по патчу выполняются локально через ваши ключи API — без очередей и суточных лимитов.
+- **5 сессионных инструментов `dota2ai_*` и навык `dota2ai`**: используют общий локальный кэш `$DSH_HOME/dota2ai` (языки ответов: `en`, `zh`, `ru`), а карточки в чате открывают нужный матч в один клик.
+
+**Установка в десктопном приложении (рекомендуется, без терминала)**:
+
+1. Установите десктопное приложение **[DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) и добавьте свой DeepSeek API Key.
+2. Отправьте в чат одно сообщение:
+
+```text
+Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
+```
+
+3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`), `apiBase`, `skillEnabled`, `homeDir`, `extractorBin`.

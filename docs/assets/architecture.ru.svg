@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0a0f18" />
+      <stop offset="50%" stop-color="#070a0f" />
+      <stop offset="100%" stop-color="#0d1320" />
+    </linearGradient>
+    <linearGradient id="stageCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111827" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#0a0e17" stop-opacity="0.98" />
+    </linearGradient>
+    <linearGradient id="gateCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17161e" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#0c0e16" stop-opacity="0.98" />
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#ffffff" fill-opacity="0.045" />
+    </pattern>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e5b55c" />
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e0584c" />
+    </marker>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="1" y="1" width="1198" height="418" rx="20" fill="url(#bg)" />
+  <rect x="1" y="1" width="1198" height="418" rx="20" fill="url(#dots)" />
+  <rect x="1" y="1" width="1198" height="418" rx="20" stroke="#e5b55c" stroke-opacity="0.24" stroke-width="1.4" />
+
+  <!-- Top Header Band -->
+  <text x="34" y="38" fill="#f2c46d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700" letter-spacing="0.08em">
+    КАК РАБОТАЕТ DOTA2.AI · АРХИТЕКТУРА С ПРОВЕРКОЙ ПО РЕПЛЕЮ
+  </text>
+  <text x="1166" y="38" text-anchor="end" fill="#64748b" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" letter-spacing="0.05em">
+    ФАКТЫ ОТ ИНСТРУМЕНТОВ · СУДИТ МОДЕЛЬ · ПРОВЕРЯЕТ КОД
+  </text>
+  <line x1="34" y1="52" x2="1166" y2="52" stroke="#1e293b" stroke-width="1" />
+
+  <!-- Stage 01: Replay -> Trace -->
+  <g transform="translate(34, 72)">
+    <rect x="0" y="0" width="256" height="232" rx="14" fill="url(#stageCard)" stroke="#243147" stroke-width="1.2" />
+    <rect x="0" y="0" width="256" height="3" rx="1.5" fill="#3fb97a" fill-opacity="0.75" />
+    <text x="18" y="28" fill="#4fd18d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700" letter-spacing="0.07em">01 · СБОР И СЖАТИЕ</text>
+    <text x="18" y="52" fill="#f8fafc" font-family="Georgia, 'Times New Roman', serif" font-size="18.5" font-weight="400">Реплей → Трасса</text>
+    <text x="18" y="72" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5">40–80 МБ .dem → ~250 КБ JSON</text>
+
+    <g transform="translate(16, 88)">
+      <rect x="0" y="0" width="224" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Valve / PW белый список</text>
+
+      <rect x="0" y="34" width="224" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="52" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Go dota-extract (0 редиректов)</text>
+
+      <rect x="0" y="68" width="224" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="86" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">1 Гц поз. · HP · мана · жизнь</text>
+
+      <rect x="0" y="102" width="224" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="120" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Касты · урон · вещи · варды</text>
+    </g>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="294" y1="188" x2="322" y2="188" stroke="#e5b55c" stroke-width="1.8" marker-end="url(#arrowGold)" />
+
+  <!-- Stage 02: Agent Loop -->
+  <g transform="translate(328, 72)">
+    <rect x="0" y="0" width="260" height="232" rx="14" fill="url(#stageCard)" stroke="#2a354b" stroke-width="1.2" />
+    <rect x="0" y="0" width="260" height="3" rx="1.5" fill="#e5b55c" fill-opacity="0.85" />
+    <text x="18" y="28" fill="#f2c46d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700" letter-spacing="0.07em">02 · РАССЛЕДОВАНИЕ</text>
+    <text x="18" y="52" fill="#f8fafc" font-family="Georgia, 'Times New Roman', serif" font-size="18.5" font-weight="400">23 инструмента</text>
+    <text x="18" y="72" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5">ИИ-выводы, поэтапная глубина</text>
+
+    <g transform="translate(16, 88)">
+      <rect x="0" y="0" width="228" height="28" rx="7" fill="#101827" stroke="#263147" />
+      <text x="10" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Стартовый match_brief</text>
+
+      <rect x="0" y="34" width="228" height="28" rx="7" fill="#101827" stroke="#263147" />
+      <text x="10" y="52" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Сводки ≤ 24 КБ / вызов</text>
+
+      <rect x="0" y="68" width="228" height="28" rx="7" fill="#101827" stroke="#263147" />
+      <text x="10" y="86" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">replay_query mode:ref детали</text>
+
+      <rect x="0" y="102" width="228" height="28" rx="7" fill="#101827" stroke="#263147" />
+      <text x="10" y="120" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Патч 7.42a: скиллы и про-данные</text>
+    </g>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="592" y1="188" x2="620" y2="188" stroke="#e5b55c" stroke-width="1.8" marker-end="url(#arrowGold)" />
+
+  <!-- Stage 03: Code Verifier -->
+  <g transform="translate(626, 72)">
+    <rect x="0" y="0" width="260" height="232" rx="14" fill="url(#gateCard)" stroke="#e5b55c" stroke-opacity="0.42" stroke-width="1.4" />
+    <rect x="0" y="0" width="260" height="3" rx="1.5" fill="#e0584c" fill-opacity="0.85" />
+    <text x="18" y="28" fill="#f27a70" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700" letter-spacing="0.07em">03 · ПРОВЕРКА КОДОМ</text>
+    <text x="18" y="52" fill="#f8fafc" font-family="Georgia, 'Times New Roman', serif" font-size="18.5" font-weight="400">Шлюз verifyReview</text>
+    <text x="18" y="72" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5">Детерминированный аудит</text>
+
+    <g transform="translate(16, 88)">
+      <rect x="0" y="0" width="228" height="28" rx="7" fill="#111a1b" stroke="#204032" />
+      <text x="10" y="18" fill="#6ee7b7" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">✓ Время, числа и ref совпали</text>
+
+      <rect x="0" y="34" width="228" height="28" rx="7" fill="#1c1218" stroke="#47232c" />
+      <text x="10" y="52" fill="#fca5a5" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">✕ Догадки о вижне удалены</text>
+
+      <rect x="0" y="68" width="228" height="28" rx="7" fill="#1a1714" stroke="#473a21" />
+      <text x="10" y="86" fill="#fcd34d" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">↺ Без пруфа → 1 правка → сброс</text>
+
+      <rect x="0" y="102" width="228" height="28" rx="7" fill="#121826" stroke="#243147" />
+      <text x="10" y="120" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">⊘ Защита от DSML-разметки</text>
+    </g>
+  </g>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="890" y1="188" x2="918" y2="188" stroke="#e5b55c" stroke-width="1.8" marker-end="url(#arrowGold)" />
+
+  <!-- Stage 04: Output & Loop -->
+  <g transform="translate(924, 72)">
+    <rect x="0" y="0" width="242" height="232" rx="14" fill="url(#stageCard)" stroke="#243147" stroke-width="1.2" />
+    <rect x="0" y="0" width="242" height="3" rx="1.5" fill="#68b5e8" fill-opacity="0.85" />
+    <text x="18" y="28" fill="#7dd3fc" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700" letter-spacing="0.07em">04 · ПРУФЫ И ЦИКЛ</text>
+    <text x="18" y="52" fill="#f8fafc" font-family="Georgia, 'Times New Roman', serif" font-size="18.5" font-weight="400">Разбор и Кабинет</text>
+    <text x="18" y="72" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5">Пересчёт из трассы, не текст ИИ</text>
+
+    <g transform="translate(16, 88)">
+      <rect x="0" y="0" width="210" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">План 5v5, история и пруфы</text>
+
+      <rect x="0" y="34" width="210" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="52" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">2D-карта + прыжок в клиент</text>
+
+      <rect x="0" y="68" width="210" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="86" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">SSE-чат по данным реплея</text>
+
+      <rect x="0" y="102" width="210" height="28" rx="7" fill="#0d1522" stroke="#1e2d45" />
+      <text x="10" y="120" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">Фокус-карта → проверка</text>
+    </g>
+  </g>
+
+  <!-- Repair Return Loop (Stage 3 -> Stage 2) -->
+  <path d="M 756 306 L 756 330 L 458 330 L 458 309" stroke="#e0584c" stroke-opacity="0.72" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrowRed)" />
+  <rect x="506" y="319" width="202" height="22" rx="11" fill="#171117" stroke="#e0584c" stroke-opacity="0.45" />
+  <text x="607" y="333.5" text-anchor="middle" fill="#fca5a5" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10">1 правка при слабых пруфах</text>
+
+  <!-- Bottom Surfaces Strip -->
+  <g transform="translate(34, 356)">
+    <rect x="0" y="0" width="1132" height="44" rx="12" fill="#0c121d" stroke="#1f2c40" />
+    <text x="18" y="26" fill="#64748b" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" letter-spacing="0.06em">ПЛАТФОРМЫ</text>
+
+    <rect x="112" y="9" width="132" height="26" rx="7" fill="#131d2e" stroke="#24344d" />
+    <text x="178" y="26" text-anchor="middle" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">Web · dota2.ai</text>
+
+    <rect x="254" y="9" width="204" height="26" rx="7" fill="#1b1a14" stroke="#e5b55c" stroke-opacity="0.42" />
+    <text x="356" y="26" text-anchor="middle" fill="#f2c46d" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">DeepSeek Harness Плагин</text>
+
+    <rect x="468" y="9" width="146" height="26" rx="7" fill="#131d2e" stroke="#24344d" />
+    <text x="541" y="26" text-anchor="middle" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">MCP · /mcp HTTP</text>
+
+    <rect x="624" y="9" width="166" height="26" rx="7" fill="#131d2e" stroke="#24344d" />
+    <text x="707" y="26" text-anchor="middle" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11.5" font-weight="500">CLI и API · /llms.txt</text>
+
+    <text x="1114" y="26" text-anchor="end" fill="#94a3b8" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5">
+      1 чистое ядро · EN / 中文 / RU
+    </text>
+  </g>
+</svg>

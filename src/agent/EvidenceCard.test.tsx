@@ -766,4 +766,22 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     expect(screen.getByText('中路 1 塔')).toBeTruthy();
     expect(screen.queryByText(/badguys tower1 mid/)).toBeNull();
   });
+
+  it('provides Russian translations for every evidence label in T and TOTALS', async () => {
+    const { T, TOTALS } = await import('./evidence/shared');
+    const missing: string[] = [];
+    const walk = (obj: Record<string, any>, prefix: string) => {
+      for (const [k, v] of Object.entries(obj)) {
+        if (!v || typeof v !== 'object') continue;
+        if ('en' in v && 'zh' in v) {
+          if (v.ru === undefined) missing.push(`${prefix}.${k}`);
+        } else {
+          walk(v, `${prefix}.${k}`);
+        }
+      }
+    };
+    walk(T as unknown as Record<string, any>, 'T');
+    walk(TOTALS as unknown as Record<string, any>, 'TOTALS');
+    expect(missing).toEqual([]);
+  });
 });

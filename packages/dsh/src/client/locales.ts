@@ -58,4 +58,34 @@ export const en = {
   restore: 'Reload view',
 } as const;
 
+export const ru = {
+  title: 'dota2.ai',
+  open: 'Открыть в dota2.ai',
+  openHome: 'Открыть кабинет dota2.ai',
+  details: 'Исходный вывод инструмента',
+  statusReady: 'Разбор готов',
+  statusWorking: 'Готовим разбор…',
+  statusPick: 'Выберите героя',
+  statusFailed: 'Требуется действие',
+  statusUnavailable: 'Реплей недоступен',
+  statusNoParsed: 'Только базовые данные',
+  statusCachedVersion: 'Кэш v{v}',
+  statusCachedTitle: 'Загружено из локального кэша (тренер v{v}, актуальная v{latest})',
+  localCacheNote: 'Сохранено локально в приватном кэше DSH ($DSH_HOME/dota2ai) — отдельно от веб-кэша dota2.ai (разобранные трассы реплеев можно переиспользовать).',
+  highlightCountOne: '1 сильный момент',
+  highlightCountMany: '{n} сильных моментов',
+  chaptersLabel: 'Разбор по этапам',
+  topicDraft: 'Драфт и матчапы',
+  topicGamePlan: 'Рекомендуемый план игры',
+  topicLaning: 'Линии и лайнинг',
+  topicMidgame: 'Мидгейм: драки и фарм',
+  topicVisionAndMacro: 'Варды и макро',
+  topicSkillsAndItems: 'Способности и предметы',
+  topicOther: 'Ключевые детали',
+  usageLabel: 'Расход токенов разбора',
+  renderErrorTitle: 'Не удалось отобразить страницу',
+  renderErrorBody: 'Ваши локальные реплеи, разборы и карточки фокуса в сохранности.',
+  restore: 'Перезагрузить вид',
+} as const;
+
 export type LocaleKey = keyof typeof en;

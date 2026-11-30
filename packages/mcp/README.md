@@ -22,12 +22,12 @@ Stdout is reserved for MCP protocol messages.
 
 ### Tools (5 on hosted `/mcp`, 4 on local stdio)
 
-- `replay_review({match_id, hero?, lang?, retry?, refresh?})` *(hosted `/mcp` only)*:
+- `replay_review({match_id, hero?, lang?, retry?, refresh?})` *(hosted `/mcp` only; `lang`: `en` | `zh` | `ru`)*:
   Full Valve replay review verified against the parsed trace. Never blocks:
   `parsing` / `reviewing` (call again after `poll_after_sec`), `pick_hero`, `ready`, `failed`, or `replay_unavailable`.
 - `recent_matches({account})`: a player's recent public games (`account`: Steam friend code or profile link).
 - `match_scoreboard({match_id, hero?})`: factual 10-player scoreboard, roles, items, key item timings, and data gaps.
-- `replay_ask({match_id, hero, question, lang?})`: replay-backed follow-up Q&A for a match with a parsed trace.
+- `replay_ask({match_id, hero, question, lang?})`: replay-backed follow-up Q&A for a match with a parsed trace (`lang`: `en` | `zh` | `ru`).
 - `hero_matchup({hero, vs, rank?})`: hero vs hero from pro games + STRATZ public ranked games (`hg`, `ca`, `la`, `di`) + Valve ability facts. Credit STRATZ (`rank_source.attribution`) when quoting rank stats.
 
 `createMcpServer(options)` creates the SDK server. `attachMcp(expressApp, options)`

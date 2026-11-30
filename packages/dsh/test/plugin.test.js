@@ -129,7 +129,16 @@ describe('DSH tool definitions', () => {
     const tools = byName(toolOptions({ coach, replay: unusedReplay, lang: 'zh' }));
     await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?' });
     await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?', lang: 'en' });
-    expect(seen).toEqual(['zh', 'en']);
+    await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'почему?', lang: 'ru' });
+    expect(seen).toEqual(['zh', 'en', 'ru']);
+  });
+
+  it('ships complete en, zh, and ru client locales with identical keys', async () => {
+    const { en, zh, ru } = await import('../src/client/locales.ts');
+    const keys = Object.keys(en).sort();
+    expect(Object.keys(zh).sort()).toEqual(keys);
+    expect(Object.keys(ru).sort()).toEqual(keys);
+    for (const k of keys) expect(ru[k].trim(), `ru.${k}`).not.toBe('');
   });
 
   it('returns what the shared handlers return (the MCP shapes)', async () => {

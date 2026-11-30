@@ -289,7 +289,7 @@ export function createDshService({
     hero_matchup: async (args) => {
       const brief = matchupBrief(String(args?.hero ?? ''), String(args?.vs ?? ''), { rank: args?.rank ? String(args.rank) : null });
       if (brief.error) throw Object.assign(new Error(brief.error), { code: 'INVALID_INPUT' });
-      return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh') } };
+      return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh'), ru: matchupLines(brief, 'ru') } };
     },
     replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);

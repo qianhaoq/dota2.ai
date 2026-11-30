@@ -1,9 +1,9 @@
 /**
  * Agent/terminal commands:
  *
- *   dota2ai recent  <friend code | profile link> [--lang en|zh] [--json]
- *   dota2ai ask     <matchId> --hero h "question" [--lang en|zh] [--json]
- *   dota2ai matchup <hero> <vs> [--rank hg|ca|la|di|<medal>] [--lang en|zh] [--json]
+ *   dota2ai recent  <friend code | profile link> [--lang en|zh|ru] [--json]
+ *   dota2ai ask     <matchId> --hero h "question" [--lang en|zh|ru] [--json]
+ *   dota2ai matchup <hero> <vs> [--rank hg|ca|la|di|<medal>] [--lang en|zh|ru] [--json]
  *
  * Exit codes: 0 ok, 2 invalid input, 3 not found / nothing to check, 4 upstream.
  */
@@ -26,22 +26,35 @@ export function parseFlags(args, { values = [], booleans = ['--json'] } = {}) {
     } else if (a.startsWith('--')) throw apiError('INVALID_INPUT', `Unknown option: ${a}`);
     else pos.push(a);
   }
-  if (flags.lang != null && !['en', 'zh'].includes(flags.lang)) throw apiError('INVALID_INPUT', 'Language must be en or zh');
+  if (flags.lang != null && !['en', 'zh', 'ru'].includes(flags.lang)) throw apiError('INVALID_INPUT', 'Language must be en, zh or ru');
   return { pos, flags };
 }
 
 async function runRecent(args, io) {
   const { pos, flags } = parseFlags(args.slice(1), { values: ['--lang'] });
-  if (!pos[0]) throw apiError('INVALID_INPUT', 'Usage: dota2ai recent <friend code | profile link> [--json]');
+  if (!pos[0]) throw apiError('INVALID_INPUT', 'Usage: dota2ai recent <friend code | profile link> [--lang en|zh|ru] [--json]');
   const body = await io.api.recent(pos[0]);
   if (flags.json) return io.out(body);
   const L = tr(flags.lang ?? 'en');
   const zh = flags.lang === 'zh';
-  if (!body.matches.length) return io.say(zh ? '没有公开比赛：资料可能未公开（Dota 2 设置 → 公开比赛数据）。' : 'No public games: the profile may hide match data (Dota 2 settings → Expose Public Match Data).');
-  for (const m of body.matches) {
-    io.say(`${m.match_id}  ${date(m.start_time)}  ${L(m.hero).padEnd(12)} ${(m.kda ? m.kda.join('/') : '—').padEnd(9)} ${m.won == null ? '?' : m.won ? (zh ? '胜' : 'W') : (zh ? '负' : 'L')}  ${m.duration ? clock(m.duration) : ''}`);
+  const ru = flags.lang === 'ru';
+  if (!body.matches.length) {
+    return io.say(
+      zh ? '没有公开比赛：资料可能未公开（Dota 2 设置 → 公开比赛数据）。'
+        : ru ? 'Нет публичных матчей: возможно, профиль скрыт (Настройки Dota 2 → Общедоступная история матчей).'
+          : 'No public games: the profile may hide match data (Dota 2 settings → Expose Public Match Data).',
+    );
   }
-  io.say('', zh ? '查看某场计分板：dota2ai scoreboard <比赛ID> --hero <英雄>' : 'View a scoreboard: dota2ai scoreboard <matchId> --hero <hero>');
+  for (const m of body.matches) {
+    const resMark = m.won == null ? '?' : m.won ? (zh ? '胜' : ru ? 'П' : 'W') : (zh ? '负' : ru ? 'Пр' : 'L');
+    io.say(`${m.match_id}  ${date(m.start_time)}  ${L(m.hero).padEnd(12)} ${(m.kda ? m.kda.join('/') : '—').padEnd(9)} ${resMark}  ${m.duration ? clock(m.duration) : ''}`);
+  }
+  io.say(
+    '',
+    zh ? '查看某场计分板：dota2ai scoreboard <比赛ID> --hero <英雄>'
+      : ru ? 'Открыть таблицу матча: dota2ai scoreboard <matchId> --hero <hero> --lang ru'
+        : 'View a scoreboard: dota2ai scoreboard <matchId> --hero <hero>',
+  );
 }
 
 async function runAsk(args, io) {
@@ -49,7 +62,7 @@ async function runAsk(args, io) {
   const [matchId, ...words] = pos;
   const question = words.join(' ').trim();
   if (!matchId || !flags.hero || !question) {
-    throw apiError('INVALID_INPUT', 'Usage: dota2ai ask <matchId> --hero h "question" [--lang en|zh] [--json]');
+    throw apiError('INVALID_INPUT', 'Usage: dota2ai ask <matchId> --hero h "question" [--lang en|zh|ru] [--json]');
   }
   const out = await io.api.ask(matchId, flags.hero, question, { lang: flags.lang, onText: flags.json ? () => {} : (t) => io.write(t) });
   if (flags.json) return io.out({ question, ...out });
@@ -60,10 +73,10 @@ async function runAsk(args, io) {
 async function runMatchup(args, io) {
   const { pos, flags } = parseFlags(args.slice(1), { values: ['--lang', '--rank'] });
   const [hero, vs] = pos;
-  if (!hero || !vs) throw apiError('INVALID_INPUT', 'Usage: dota2ai matchup <hero> <vs> [--rank hg|ca|la|di|<medal>] [--lang en|zh] [--json]');
+  if (!hero || !vs) throw apiError('INVALID_INPUT', 'Usage: dota2ai matchup <hero> <vs> [--rank hg|ca|la|di|<medal>] [--lang en|zh|ru] [--json]');
   const brief = await io.api.matchup(hero, vs, flags.rank);
   if (flags.json) return io.out(brief);
-  return io.say(...(brief.lines?.[flags.lang ?? 'en'] ?? []));
+  return io.say(...(brief.lines?.[flags.lang ?? 'en'] ?? brief.lines?.en ?? []));
 }
 
 const COMMANDS = { recent: runRecent, ask: runAsk, matchup: runMatchup };

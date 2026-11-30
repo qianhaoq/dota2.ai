@@ -146,6 +146,15 @@ describe('dota2ai matchup', () => {
     expect(out.text).toContain('怒意狂击: 物理伤害，无视技能免疫');
   });
 
+  it('prints the pro matchup brief in Russian when --lang ru is passed', async () => {
+    const out = sink(); const err = sink();
+    const code = await run(['matchup', 'tidehunter', 'ursa', '--rank', 'di', '--lang', 'ru'], { stdout: out, stderr: err, env });
+    expect(code).toBe(0);
+    expect(out.text).toContain('Tidehunter против Ursa (про-матчи с 7.41)');
+    expect(out.text).toMatch(/Паблики Божество–Титан \(патч 7\.\d+, \d+ нед\. до \d{4}-\d\d-\d\d, данные: STRATZ\)/);
+    expect(out.text).toContain('физический урон, пробивает невосприимчивость к магии');
+  });
+
   it('--json returns the structured brief', async () => {
     const out = sink();
     expect(await run(['matchup', '29', 'ursa', '--json'], { stdout: out, stderr: sink(), env })).toBe(0);

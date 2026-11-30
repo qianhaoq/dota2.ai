@@ -5,7 +5,7 @@ export const invalid = (message = 'Invalid input') => Object.assign(new Error(me
 export function normalizeInput({ match_id, hero, lang = 'en' } = {}) {
   const idStr = normalizeMatchId(match_id);
   if (!idStr) throw invalid('Invalid match ID');
-  if (!['en', 'zh'].includes(lang)) throw invalid('Language must be en or zh');
+  if (!['en', 'zh', 'ru'].includes(lang)) throw invalid('Language must be en, zh or ru');
   let heroId;
   if (hero != null && hero !== '') {
     if (!['string', 'number'].includes(typeof hero)) throw invalid('Invalid hero');

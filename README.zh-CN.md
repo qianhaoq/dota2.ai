@@ -7,17 +7,17 @@
 <br>
 
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
-[![Dota 2 7.42 版本](https://img.shields.io/badge/Dota%202-7.42-c23c2a.svg)](https://www.dota2.com/patches/7.42)
+[![Dota 2 7.42 / 7.42a 版本](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
 [![许可: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
 
-[**真实对局 Demo（`#9100904020`）**](#一场真实对局-demo看清-dota2ai-能做什么) · [**工作原理**](#工作原理) · [**DeepSeek Harness（推荐）**](#推荐deepseek-harness-桌面端) · [**MCP 与 CLI**](#全端接入同一套引擎) · [**本地运行**](#本地运行与贡献) · [**English**](README.md)
+[**真实对局 Demo（`#9100904020`）**](#一场真实对局-demo看清-dota2ai-能做什么) · [**完整复盘能力**](#完整复盘能力不止单局排错) · [**工作原理**](#工作原理) · [**全端接入**](#全端接入同一套引擎) · [**本地运行**](#本地运行与贡献) · [**致谢与数据源**](#致谢数据接口与依赖支持) · [**English**](README.md) · [**Русский**](README.ru.md)
 
 </div>
 
 ---
 
-大多数 Dota 2 工具只停留在终局 KDA。**dota2.ai 会真正下载并解析你的 `.dem` 对局录像**，通过 **23 个渐进式查询工具** 逐一排查你的阵亡、团战、技能释放、出装时机与地图目标，并在**展示给玩家前用纯代码核对每一个时间点、数字与记录引用**。
+大多数 Dota 2 工具只停留在终局 KDA。**dota2.ai 会真正下载并解析你的 `.dem` 对局录像**，通过 **23 个查询工具** 逐一排查你的阵亡、团战、技能释放、出装时机与地图目标，并在**展示给玩家前用纯代码核对每一个时间点、数字与记录引用**——支持 **简体中文、English、Русский** 三语全链路覆盖网页版、DeepSeek Harness 桌面端、MCP 与 CLI。
 
 ---
 
@@ -72,16 +72,10 @@
       <a href="https://dota2.ai/r/9100904020?lang=zh&hero=beastmaster">
         <img src="docs/assets/review-finding.zh.png" alt="由录像轨迹直接重算的证据卡：7.42 职业兽王出装对比与下局改法" width="100%">
       </a>
-      <p align="center"><sub><b>代码直算的录像证据卡</b> —— 每张证据卡直接从轨迹重算（永不轻信模型口述），附严格对齐 7.42 版本的职业参照与具体改法。</sub></p>
+      <p align="center"><sub><b>代码直算的录像证据卡</b> —— 每张证据卡直接从轨迹重算（永不轻信模型口述），附严格对齐版本的职业参照与具体改法。</sub></p>
     </td>
   </tr>
 </table>
-
-### 4. 把单局复盘变成跨场进步闭环 —— 我的复盘工作台
-
-把结论一键置顶为 **下局练习课题（Focus Card）**（*「对方核心带黑皇杖且露头 → 原始咆哮只留给她」*）。绑定最多 **5 个 Steam 账号**（单排大号 + 开黑小号）后，首页 `/` 直接切换为你的个人工作台：最新未复盘对局、一键 **「用最新一局检验课题」**、近期习惯快照与跨场练习成长日志。
-
-<img src="docs/assets/cockpit.zh.png" alt="我的复盘工作台：多账号快速切换、最新对局复盘入口、置顶练习课题与下局检验联动、近期习惯快照、跨场练习成长日志与最近对局筛选" width="100%">
 
 > [!TIP]
 > **10 秒在本地跑起同一份 Demo —— 零 API Key、零外网请求：**
@@ -91,6 +85,19 @@
 > # 浏览器打开 http://localhost:4180/r/9100904020?lang=zh&hero=beastmaster
 > ```
 > 也可直接访问线上真实样本：**[dota2.ai/r/9100904020?lang=zh&hero=beastmaster](https://dota2.ai/r/9100904020?lang=zh&hero=beastmaster)**。
+
+---
+
+## 完整复盘能力：不止单局排错
+
+除了个人单局复盘，`dota2.ai` 把阵容总纲、开黑整队复盘、跨场习惯追踪与实时版本变化打通成完整训练闭环：
+
+- **选人博弈与 5v5 赢法分工（全篇战术总纲）**：复盘开篇即从 BP 结束视角拆解我方优劣势、本局赢法、我方 5 人职责、敌方 5 人威胁与针对方案以及 5v5 团战顺序，每一句同样过 `verifyReview` 事实门禁。
+- **开黑复盘局（三阶段整队复盘）**：针对天辉、夜魇或败方整队 5 人，按 **对线（`0:00–10:00`）**、**中期（`10:00–25:00`）**、**后期团战（`25:00+`）** 三阶段生成录像实证的整队复盘；支持 **轻松调侃 / 客观复盘** 双语气与内置零人身攻击护栏，不靠写死分锅公式，一键复制战报发群。
+- **我的复盘工作台与跨场习惯趋势**：绑定最多 **5 个 Steam 账号**（单排大号 + 开黑小号），首页 `/` 即切换为个人工作台——最新未复盘对局、置顶 **下局练习课题（Focus Card）** 并一键用新录像检验、近期习惯快照与练习成长日志，并自动将 **跨场趋势（`playerTrends`）** 注入新一局深度复盘。
+- **实时版本顾问**：直连 Valve 官方多语更新日志，自动叠加主版本与字母小版本（`7.42` + `7.42a` + …），结合 STRATZ 分段位版本前后胜率变化，支持带数据出处的版本追问。
+
+<img src="docs/assets/cockpit.zh.png" alt="我的复盘工作台：多账号快速切换、最新对局复盘入口、置顶练习课题与下局检验联动、近期习惯快照、跨场练习成长日志与最近对局筛选" width="100%">
 
 ---
 
@@ -104,7 +111,7 @@
 | --- | --- |
 | **工具给事实，模型做判断** | 不靠写死规则裁定「谁的锅」或「主因」。Agent 开局预注入事实简报 `match_brief`，通过 **23 个查询工具** 自主排查（并行批次，最多 28 步 / 60 次调用），每个工具默认返回紧凑决策简表（`<= 24 KB`，由 `agentToolBudget.test.ts` 在 CI 门禁），需要时再通过 `replay_query` 展开明细。 |
 | **无依据的结论绝不放行** | `verifyReview`（`lib/agent/review/verify.js`）逐条校验每个时间点、数字、出装占比与 `ref` 是否出自当次工具返回。未通过校验的结论最多获得 **1 轮原位修复**，仍无依据直接 **剔除**；同时拦截 DeepSeek DSML 原始工具标记，杜绝泄露给读者。 |
-| **未知绝不等于 `false`** | 缺失或无法确定的字段保持 `null` 并写入 `gaps`，绝不伪装成 `0`、`false` 或「没有」。所有技能数值、物品价格与冷却严格匹配该局实际游玩版本。 |
+| **未知绝不等于 `false`** | 缺失或无法确定的字段保持 `null` 并写入 `gaps`，绝不伪装成 `0`、`false` 或「没有」。所有技能数值、物品价格与冷却严格匹配该局实际游玩的**精确字母小版本与热修快照**（`7.40` 至 `7.42a`）。 |
 | **证据卡由代码从录像重算** | 页面中点开的每一张证据卡与 2D 小地图回放均由 `lib/agent/evidence.js` 直接从轨迹重建，不信任模型转述；涉及战争迷雾/视野的臆测句（`sightClaims`）一律自动驳回。 |
 
 <details>
@@ -133,7 +140,7 @@
 
 ## 全端接入（同一套引擎）
 
-同一套纯函数复盘引擎覆盖 4 种使用方式，界面原生支持 **中文、English、Русский** 三语：
+同一套纯函数复盘引擎覆盖 4 种使用方式，网页端、DSH 插件、MCP 服务与 CLI 全链路支持 **中文（`zh`）、English（`en`）、Русский（`ru`）** 三语：
 
 | 使用方式 | 适用场景 | 准备步骤 | API Key | 额度限制 |
 | --- | --- | --- | --- | --- |
@@ -170,10 +177,10 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 | 工具 | 做什么 |
 | --- | --- |
-| `dota2ai_replay_review` | 用你的 DSH 模型深度看录像写复盘并经代码核验（`parsing` / `reviewing` 时自动轮询） |
+| `dota2ai_replay_review` | 用你的 DSH 模型深度看录像写复盘并经代码核验（支持 `en \| zh \| ru`，`parsing` / `reviewing` 时自动轮询） |
 | `dota2ai_recent_matches` | 通过 Steam 好友代码、SteamID64 或主页链接查最近公开比赛 |
 | `dota2ai_match_scoreboard` | 10 人客观记分板、出装、经济曲线与 `data_gaps` |
-| `dota2ai_replay_ask` | 基于已解析录像轨迹回答赛后追问 |
+| `dota2ai_replay_ask` | 基于已解析录像轨迹回答赛后追问（支持 `en \| zh \| ru`） |
 | `dota2ai_hero_matchup` | 职业局与分段位英雄克制与出装参考 |
 
 </details>
@@ -199,7 +206,7 @@ node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 ```
 
-所有 CLI 命令均支持 `--lang en|zh` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 
@@ -216,12 +223,14 @@ npm run start:dev                        # Vite (:5173) + Express (:8080)
 ```
 
 ```text
-lib/agent/                        复盘 Agent：循环、23 个工具、verifyReview、证据卡、记分板、追问
+lib/agent/                        复盘 Agent：循环、23 个工具、verifyReview、证据卡、开黑复盘局、追问
+lib/upstream/                     多上游客户端（OpenDota、STRATZ、Steam Web API、Steam GC、odota/parser）
+lib/data/                         按版本对齐的 7.40–7.42a 常量、热修快照、职业与分段位参照表
 packages/review-engine/src/trace  纯函数列式录像轨迹构建与查询原语
-lib/data/reference/               按版本对齐的 7.42 技能、物品、对位与职业出装快照
-src/agent/、src/coach/、src/user/ 复盘页、我的复盘工作台、多账号本地存储
+src/agent/、src/coach/、src/user/ 复盘页、5v5 赢法蓝图、开黑复盘局、我的复盘工作台、多账号本地存储
 packages/dsh/、packages/mcp/      DeepSeek Harness 原生插件与 Streamable HTTP MCP 服务
 packages/cli/                     在线/离线 CLI 与轨迹查询工具
+services/steam-retriever/         可选自建 Steam Game Coordinator 备用检索服务
 server.js                         Express 主服务
 ```
 
@@ -232,8 +241,8 @@ server.js                         Express 主服务
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `DEEPSEEK_API_KEY` | 复盘 Agent 与赛后教练追问 |
-| `STEAM_WEB_API_KEY` | Steam 玩家档案兜底（`GetPlayerSummaries`）与自定义 Vanity URL 解析 |
+| `DEEPSEEK_API_KEY` | 复盘 Agent、开黑复盘局、赛后教练追问与版本顾问 |
+| `STEAM_WEB_API_KEY` | Steam 玩家档案兜底（`GetPlayerSummaries`）、自定义 Vanity URL 解析与战绩列表回退 |
 | `DOTA_EXTRACT_BIN`、`AGENT_TRACE_DIR`、`AGENT_REVIEW_DIR` | 本机 `.dem` 录像解析与磁盘缓存 |
 | `AGENT_BUCKET`、`TRACE_WORKER_URL`、`TRACE_WORKER_FALLBACK_URL`、`TRACE_WORKER_PREFER_FALLBACK_CN` | 独立解析服务、跨区/国服完美源回退与 GCS 存储 |
 | `OPENDOTA_API_KEY`、`STRATZ_API_TOKEN` | 更高接口额度与备用对局/分段数据源 |
@@ -249,12 +258,35 @@ server.js                         Express 主服务
 | **低成本出装定向探测** | `node scripts/probe-chat.mjs <traces 目录> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
 | **整局复盘评测与共享基线** | `node scripts/eval-run.mjs --traces <目录> --out <目录> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
 | **离线 Rubric 评分与可选语义裁判** | `node scripts/eval-review.mjs <reviews 目录> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 50]` |
-| **读者反馈审计与 Rubric 飞轮** | `node scripts/feedback-report.mjs <feedback 目录> [--markdown]` · `node scripts/feedback-to-rubric.mjs <feedback 目录> [--out evals/reviews]` |
+| **读者反馈审计与 Rubric 飞轮** | `node scripts/feedback-report.mjs <feedback 目录> [--markdown]` · `scripts/feedback-to-rubric.mjs <feedback 目录> [--out evals/reviews]` |
 | **高分段/职业参照语料采集**（零模型调用） | `node scripts/corpus-collect.mjs --out <目录> [--source mixed\|pro\|public] [--max 30] [--days 14] [--min-rank 60] [--patch <版本>] [--reserve 400] [--extract <路径>] [--gcs gs://...] [--dry-run] [--json]` |
 | **同英雄位置基准与 1–5 号位校准** | `node scripts/corpus-benchmarks.mjs <traces 目录> [--matches <目录>] [--out <文件>] [--out-dir <目录>] [--manifest <文件>] [--min-sample 30] [--bracket all\|under_40\|from_40_to_59\|from_60] [--patch <版本>] [--coverage] [--json]` · `node scripts/calibrate.mjs --by-bracket` · `node scripts/calibrate-role.mjs <traces> <matches>` |
-| **胜率模型训练与经验等级审计** | `node scripts/wp-train.mjs --data <目录> [--schema v1\|v2 --baseline-brier <n>]` · `node scripts/wp-audit-levels.mjs <traces> <matches>` |
+| **胜率模型训练与经验等级审计** | `node scripts/wp-train.mjs --data <目录> [--schema v1\|v2 --baseline-brier <n>]` · `scripts/wp-audit-levels.mjs <traces> <matches>` |
 
 </details>
+
+---
+
+## 致谢：数据、接口与依赖支持
+
+**dota2.ai** 的实现离不开 Dota 2 开放数据社区、中文刀塔百科维护者、Valve 与完美世界官方数据/录像服务，以及众多优秀开源项目的长期支持。谨向以下每一家数据、接口与技术依赖方致以诚挚感谢：
+
+### Dota 2 核心数据、接口与百科支持
+
+| 提供方 / 项目 | 提供的核心数据、接口与工具支持 |
+| --- | --- |
+| **[OpenDota](https://www.opendota.com/)**（[API 文档](https://docs.opendota.com/) · [`odota/dotaconstants`](https://github.com/odota/dotaconstants) · [`odota/parser`](https://github.com/odota/parser)） | 主对局元数据、玩家近期公开战绩、录像下载地址发现（`cluster` 与 `replay_salt`）、英雄/物品/技能 `/constants/*` 常量快照、SQL Explorer 职业比赛统计（职业出装、针对装备、职业对位与高分段语料采集）、`dotaconstants` 历史字母版本与热修快照构建器，以及可选自建回退解析器 `odota/parser`。 |
+| **[STRATZ](https://stratz.com/)**（[GraphQL API](https://stratz.com/api)） | 全分段位公开局统计（`heroStats`：分段对位与对线结果、分位置中后期出装与中位成型时间、英雄时长胜率曲线、版本前后英雄胜率变动）、OpenDota 限流或异常时的备用对局数据源、逐字母版本与热修上线边界对局 ID 校准，以及可选语料预筛。*所有展示分段位统计的页面与接口均按规范署名 STRATZ。* |
+| **[DOTA2 刀塔百科（`wiki.dota2.com.cn`）](https://wiki.dota2.com.cn/)** | 面向中文玩家的权威 Dota 2 社区百科与资料站，提供详尽的中文英雄、技能、物品、游戏机制解析与版本改动文档，持续为本项目的中文复盘知识、术语规范与机制查证提供重要支持。 |
+| **[Valve Corporation](https://www.dota2.com/) & [完美世界（Perfect World）](https://www.dota2.com.cn/)** | 官方 `www.dota2.com/datafeed` 实时多语（英文 / 简体中文 / 俄语）更新日志、本地化英雄/技能/物品名称及阿哈利姆神杖/魔晶说明；国际服（`replay*.valve.net`）与国服完美（`replay*.dota2.com.cn`）官方 `.dem` 录像服务器；Steam Web API（`GetPlayerSummaries`、`ResolveVanityURL`、`GetMatchHistory`）与 Steam CDN 图标/头像资源；以及 Dota 2 Game Coordinator 协议（配合可选自建 `services/steam-retriever`）。 |
+| **[Dotabuff](https://www.dotabuff.com/) 开源项目**（[`manta`](https://github.com/dotabuff/manta) · [`d2vpkr`](https://github.com/dotabuff/d2vpkr)） | `dotabuff/manta`（Go Source 2 `.dem` 录像解析库，驱动 `dota-extract` 轨迹提取器）与 `dotabuff/d2vpkr`（按游戏更新逐次提交解包的官方 NPC/技能脚本，支撑 `7.40`→`7.42a` 每个字母版本与热修的精确数值快照及神杖/魔晶算子提取）。 |
+| **[SteamDatabase](https://steamdb.info/)**（[`GameTracking-Dota2`](https://github.com/SteamDatabase/GameTracking-Dota2) · [`Protobufs`](https://github.com/SteamDatabase/Protobufs)） | 历史技能官方英文名称兜底映射，以及 Dota 2 Game Coordinator Protobuf 协议定义校验（`services/steam-retriever`）。 |
+
+### AI 模型、Agent 协议与核心开源依赖
+
+- **大模型与插件生态**：[DeepSeek](https://www.deepseek.com/)（[DeepSeek API](https://api-docs.deepseek.com/)、DeepSeek Search API 及 [DeepSeek Harness `@deepseek-ai/dsh`](https://www.deepseek.com/harness/)）、[Model Context Protocol（`@modelcontextprotocol/sdk`）](https://modelcontextprotocol.io/)、[`openai`](https://github.com/openai/openai-node)。
+- **前后端、引擎与运行时**：[React](https://react.dev/)、[React Router](https://reactrouter.com/)、[Vite](https://vite.dev/)、[TypeScript](https://www.typescriptlang.org/)、[Express](https://expressjs.com/)、[Node.js](https://nodejs.org/)、[`ws`](https://github.com/websockets/ws)、[`lucide-react`](https://lucide.dev/)、[`ajv`](https://ajv.js.org/)、[`zod`](https://zod.dev/)、[`jsonrepair`](https://github.com/josdejong/jsonrepair)、[`esbuild`](https://esbuild.github.io/)。
+- **Steam GC 与质量保障工具**：[`steam-user`](https://github.com/DoctorMcKay/node-steam-user)、[`protobufjs`](https://github.com/protobufjs/protobuf.js)、[Vitest](https://vitest.dev/)、[Playwright](https://playwright.dev/)、[Testing Library](https://testing-library.com/)、[`@axe-core/playwright`](https://github.com/dequelabs/axe-core-npm)。
 
 ---
 
@@ -262,4 +294,4 @@ server.js                         Express 主服务
 
 [PolyForm Noncommercial 1.0.0](LICENSE) —— 个人复盘、学习、研究及你自己的非商业工具与 Agent 均可免费使用（转发副本时请保留许可证及其中 `Required Notice` 一行）。付费托管、订阅、广告、API 转售，或用于付费陪练、代练、博彩、商业数据分析产品，需另行取得商业授权——请通过 GitHub 联系作者。
 
-<sub>粉丝项目，与 Valve Corporation 无关，也未获其认可。Dota、Dota 2 和 Steam 是 Valve Corporation 的商标。比赛数据来自 OpenDota、STRATZ 的公开接口和 Valve 录像；分段位统计来自 [STRATZ](https://stratz.com)。</sub>
+<sub>粉丝项目，与 Valve Corporation 及完美世界无关，也未获其认可。Dota、Dota 2 和 Steam 是 Valve Corporation 的商标。比赛数据来自 [OpenDota](https://www.opendota.com/)、[STRATZ](https://stratz.com/) 公开接口及 Valve / 完美世界官方录像；分段位统计来自 [STRATZ](https://stratz.com/)；中文 Dota 2 资料参考感谢 [DOTA2 刀塔百科](https://wiki.dota2.com.cn/)。</sub>

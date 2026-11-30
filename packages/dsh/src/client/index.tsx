@@ -12,7 +12,7 @@ import remoteInfo from '../typert.js';
 import { TOOL_NAMES } from '../toolNames.js';
 import { Dota2AiPanel, type PanelNavigationState } from './Dota2AiPanel';
 import { NavIcon, ToolCard } from './ToolCard';
-import { en, zh, type LocaleKey } from './locales';
+import { en, ru, zh, type LocaleKey } from './locales';
 import { createDshApiFetch, mountProfileSync, type Dota2AiClientRemote } from './transport';
 
 export const inject = [
@@ -32,7 +32,7 @@ export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);
   ctx.effect(() => unmountRemote);
 
-  ctx.effect(() => ctx.locale.register('dota2ai', { zh, en }));
+  ctx.effect(() => ctx.locale.register('dota2ai', { zh, en, ru }));
 
   ctx.effect(() => {
     const tag = document.createElement('style');

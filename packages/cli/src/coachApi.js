@@ -131,10 +131,11 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     async ask(matchId, hero, question, { lang = 'en', onText = () => {} } = {}) {
       const id = parseMatchId(matchId);
       const heroKey = normalizeHeroKey(hero);
+      const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : 'en';
       const res = await request(`/api/agent/${id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: lang === 'zh' ? 'zh' : 'en', history: [] }),
+        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: reqLang, history: [] }),
       }, askTimeoutMs);
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -170,7 +171,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       }
       if (buf.trim()) take(buf);
       if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: answer });
-      return { match_id: Number(id), hero: heroKey, lang: lang === 'zh' ? 'zh' : 'en', answer, source: 'replay', unverified };
+      return { match_id: Number(id), hero: heroKey, lang: reqLang, answer, source: 'replay', unverified };
     },
   };
 }

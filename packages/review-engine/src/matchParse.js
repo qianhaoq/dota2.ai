@@ -207,42 +207,65 @@ export function createParseRequestBudget(options = {}) {
  * @param {number | null} retryAfterSec
  */
 function parseStatusMessage(status, lang, retryAfterSec) {
-  const isZh = lang === 'zh';
+  const L = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : 'en';
+  const pick = (en, zh, ru) => (L === 'zh' ? zh : L === 'ru' ? ru : en);
   const retry = retryAfterSec != null && retryAfterSec > 0;
   if (status === 'parsed') {
-    return isZh ? '比赛录像数据已完成解析' : 'Match replay data is fully parsed';
+    return pick('Match replay data is fully parsed', '比赛录像数据已完成解析', 'Данные реплея матча полностью разобраны');
   }
   if (status === 'unparsed') {
     // 只读状态：解析提交已改为显式端点（自动提交会在多实例下放大配额
     // 消耗），提示用户可以主动请求解析。
-    return isZh
-      ? '该比赛暂无录像解析数据（分路与时间线缺失），可手动请求解析'
-      : 'Replay data is not parsed yet (no lanes/timeline) — you can request a parse';
+    return pick(
+      'Replay data is not parsed yet (no lanes/timeline) — you can request a parse',
+      '该比赛暂无录像解析数据（分路与时间线缺失），可手动请求解析',
+      'Реплей ещё не разобран (нет линий и таймлайнов) — можно запросить разбор вручную',
+    );
   }
   if (status === 'requested') {
     return retry
-      ? (isZh
-        ? `已向 OpenDota 提交解析请求，约 ${retryAfterSec} 秒后重试即可获得分路与时间线数据`
-        : `Parse requested from OpenDota — retry in ~${retryAfterSec}s to get lanes and timeline`)
-      : (isZh ? '已向 OpenDota 提交解析请求，请稍后重试' : 'Parse requested from OpenDota — retry shortly');
+      ? pick(
+        `Parse requested from OpenDota — retry in ~${retryAfterSec}s to get lanes and timeline`,
+        `已向 OpenDota 提交解析请求，约 ${retryAfterSec} 秒后重试即可获得分路与时间线数据`,
+        `Запрос разбора отправлен в OpenDota — повторите примерно через ${retryAfterSec} с, чтобы получить линии и таймлайны`,
+      )
+      : pick(
+        'Parse requested from OpenDota — retry shortly',
+        '已向 OpenDota 提交解析请求，请稍后重试',
+        'Запрос разбора отправлен в OpenDota — повторите чуть позже',
+      );
   }
   if (status === 'pending') {
     return retry
-      ? (isZh
-        ? `OpenDota 正在解析本场比赛，约 ${retryAfterSec} 秒后重试即可`
-        : `OpenDota is still parsing this match — retry in ~${retryAfterSec}s`)
-      : (isZh ? 'OpenDota 正在解析本场比赛，请稍后重试' : 'OpenDota is still parsing this match — retry shortly');
+      ? pick(
+        `OpenDota is still parsing this match — retry in ~${retryAfterSec}s`,
+        `OpenDota 正在解析本场比赛，约 ${retryAfterSec} 秒后重试即可`,
+        `OpenDota всё ещё разбирает этот матч — повторите примерно через ${retryAfterSec} с`,
+      )
+      : pick(
+        'OpenDota is still parsing this match — retry shortly',
+        'OpenDota 正在解析本场比赛，请稍后重试',
+        'OpenDota всё ещё разбирает этот матч — повторите чуть позже',
+      );
   }
   if (status === 'throttled') {
     return retry
-      ? (isZh
-        ? `解析请求已达频率上限，约 ${retryAfterSec} 秒后可再次提交`
-        : `Parse request limit reached — try again in ~${retryAfterSec}s`)
-      : (isZh ? '解析请求已达频率上限，请稍后再试' : 'Parse request limit reached — try again later');
+      ? pick(
+        `Parse request limit reached — try again in ~${retryAfterSec}s`,
+        `解析请求已达频率上限，约 ${retryAfterSec} 秒后可再次提交`,
+        `Достигнут лимит запросов на разбор — повторите примерно через ${retryAfterSec} с`,
+      )
+      : pick(
+        'Parse request limit reached — try again later',
+        '解析请求已达频率上限，请稍后再试',
+        'Достигнут лимит запросов на разбор — попробуйте позже',
+      );
   }
-  return isZh
-    ? '解析请求提交失败（基础数据仍可查看），请稍后重试'
-    : 'Parse request failed (basic data is still shown) — retry later';
+  return pick(
+    'Parse request failed (basic data is still shown) — retry later',
+    '解析请求提交失败（基础数据仍可查看），请稍后重试',
+    'Не удалось отправить запрос разбора (базовые данные доступны) — попробуйте позже',
+  );
 }
 
 /**
@@ -250,7 +273,7 @@ function parseStatusMessage(status, lang, retryAfterSec) {
  * @param {{ jobId?: number | null, retryAfterSec?: number | null, lang?: string }} [options]
  */
 export function parseStatusPayload(status, options = {}) {
-  const lang = options.lang === 'zh' ? 'zh' : 'en';
+  const lang = options.lang === 'zh' ? 'zh' : options.lang === 'ru' ? 'ru' : 'en';
   // unparsed 与 parsed/failed 一样没有「等待后自动重试」的语义：
   // 下一步是用户显式请求解析，而不是稍后轮询。
   const retryAfterSec = status === 'parsed' || status === 'unparsed' || status === 'failed'

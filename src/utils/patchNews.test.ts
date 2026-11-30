@@ -81,6 +81,30 @@ describe('patch news candidates', () => {
     expect(newItems(notes742(false), names.items)).toEqual([{ key: 'caduceus', en: 'Caduceus', zh: '双蛇杖' }]);
   });
 
+  it('includes Russian Valve patch lines when a translated Russian feed is supplied', () => {
+    const ruDoc = {
+      patch_name: '7.42',
+      general_notes: [{
+        title: 'Общие изменения',
+        generic: [
+          { indent_level: 1, hide_dot: true, note: '<span class="Subtitle">Золото и опыт</span>' },
+          { indent_level: 1, note: 'Пассивное золото в минуту больше не растёт со временем игры' },
+          { indent_level: 2, note: 'Деталь' },
+          { indent_level: 1, hide_dot: true, note: '<br>' },
+          { indent_level: 1, note: 'Smoke now makes neutrals flee' },
+        ],
+      }],
+      items: [{ ability_id: 1, ability_notes: [{ indent_level: 1, note: 'Перезарядка уменьшена с 15 до 14 сек.' }] }],
+      neutral_items: [],
+      heroes: [{ hero_id: 2, hero_notes: [{ indent_level: 1, note: 'Базовая броня увеличена на 1' }] }],
+    };
+    const ruCands = candidates(notes742(false), notes742(true), names, ruDoc);
+    expect(ruCands.find((x: any) => x.id === 'g0.1')?.ru).toBe('Золото и опыт: Пассивное золото в минуту больше не растёт со временем игры');
+    expect(ruCands.find((x: any) => x.id === 'g0.4')?.ru).toBeNull();
+    expect(ruCands.find((x: any) => x.id === 'i0.0')?.ru).toBe('Blink Dagger: Перезарядка уменьшена с 15 до 14 сек.');
+    expect(ruCands.find((x: any) => x.id === 'h0.0')?.ru).toBe('Axe: Базовая броня увеличена на 1');
+  });
+
   it('the model\'s ids are kept only when they are candidates, once, at most five', () => {
     expect(validPicks(['h0.0', 'made.up', 'h0.0', 'g0.1', 7], c)).toEqual(['h0.0', 'g0.1']);
     expect(parsePicks('Sure! {"ids": ["g0.1"]}')).toEqual(['g0.1']);

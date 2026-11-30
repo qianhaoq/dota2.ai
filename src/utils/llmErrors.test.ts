@@ -85,11 +85,14 @@ describe('sanitizeLlmErrorForClient', () => {
     });
   });
 
-  it('localizes the message for zh', () => {
+  it('localizes the message for zh and ru', () => {
     const zh = sanitizeLlmErrorForClient('zh');
     expect(zh.error).toBe('ai_unavailable');
     expect(zh.message).toContain('AI');
     expect(zh.message).toMatch(/[一-鿿]/);
+    const ru = sanitizeLlmErrorForClient('ru');
+    expect(ru.error).toBe('ai_unavailable');
+    expect(ru.message).toMatch(/[А-Яа-яЁё]/);
   });
 
   it('never carries provider text, regardless of the triggering error', () => {
@@ -97,7 +100,7 @@ describe('sanitizeLlmErrorForClient', () => {
     // has nowhere to put it, but pin the invariant for future field additions.
     const err = new AuthenticationError(`401 Incorrect API key provided: ${MOCK_SK_KEY}.`);
     (err as unknown as { status: number }).status = 401;
-    for (const lang of ['en', 'zh']) {
+    for (const lang of ['en', 'zh', 'ru']) {
       const payload = JSON.stringify(sanitizeLlmErrorForClient(lang));
       expect(payload).not.toContain('sk-');
       expect(payload).not.toContain('Incorrect');

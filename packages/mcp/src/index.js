@@ -18,7 +18,7 @@ export function createMcpServer(options = {}) {
       inputSchema: {
         match_id: z.union([z.string(), z.number()]),
         hero: z.union([z.string(), z.number()]).optional().describe(TOOL_DOCS.replay_review.params.hero),
-        lang: z.enum(['en', 'zh']).optional(),
+        lang: z.enum(['en', 'zh', 'ru']).optional(),
         retry: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.retry),
         refresh: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.refresh),
       },
@@ -55,7 +55,7 @@ export function createMcpServer(options = {}) {
       }
     };
     const hero = z.union([z.string(), z.number()]);
-    const base = { match_id: z.union([z.string(), z.number()]), lang: z.enum(['en', 'zh']).optional() };
+    const base = { match_id: z.union([z.string(), z.number()]), lang: z.enum(['en', 'zh', 'ru']).optional() };
     server.registerTool('recent_matches', {
       description: TOOL_DOCS.recent_matches.description,
       inputSchema: { account: z.string().min(1) },

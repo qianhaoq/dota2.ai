@@ -2,7 +2,7 @@ import React from 'react';
 import { normalizeMatchId } from '../../../../packages/review-engine/src/parseMatchId.js';
 import { formatUsageSummary, parseReviewRunMeta } from '../../../../src/agent/usageFormat';
 import type { ChapterTopic, ReviewRunMeta } from '../../../../src/agent/api';
-import { en, zh, type LocaleKey } from './locales';
+import { en, ru, zh, type LocaleKey } from './locales';
 
 export function NavIcon({ size = 18 }: { size?: number }) {
   return (
@@ -54,28 +54,33 @@ const TOPIC_KEYS: Record<ChapterTopic, LocaleKey> = {
   other: 'topicOther',
 };
 
-const TOOL_TITLES: Record<string, { en: string; zh: string }> = {
-  dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘' },
-  dota2ai_recent_matches: { en: 'dota2.ai · Recent Games', zh: 'dota2.ai · 最近比赛' },
-  dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板' },
-  dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练' },
-  dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位' },
+const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string }> = {
+  dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘', ru: 'dota2.ai · Разбор реплея' },
+  dota2ai_recent_matches: { en: 'dota2.ai · Recent Games', zh: 'dota2.ai · 最近比赛', ru: 'dota2.ai · Недавние матчи' },
+  dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板', ru: 'dota2.ai · Таблица матча' },
+  dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру' },
+  dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев' },
 };
 
 const normHero = (raw: string) => raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
 
 export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath }) => {
   const openLabel = typeof t === 'function' ? t('open') : '';
-  const isZh = typeof openLabel === 'string' && openLabel.includes('打开');
+  const uiLang: 'en' | 'zh' | 'ru' = typeof openLabel === 'string' && openLabel.includes('打开')
+    ? 'zh'
+    : typeof openLabel === 'string' && openLabel.includes('Открыть')
+      ? 'ru'
+      : 'en';
+  const fallbackDict = uiLang === 'zh' ? zh : uiLang === 'ru' ? ru : en;
   const tr = (key: LocaleKey): string => {
     const value = typeof t === 'function' ? t(key) : '';
-    return typeof value === 'string' && value ? value : (isZh ? zh[key] : en[key]);
+    return typeof value === 'string' && value ? value : fallbackDict[key];
   };
   const head = block?.call ?? block;
   let matchId: string | null = null;
   let hero: string | null = null;
   let account: string | null = null;
-  let lang: string = isZh ? 'zh' : 'en';
+  let lang: string = uiLang;
 
   try {
     const rawArgs = typeof head?.argsRaw === 'string'
@@ -92,7 +97,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       if (typeof rawArgs.account === 'string' && /^\d{1,10}$/.test(rawArgs.account.trim())) {
         account = rawArgs.account.trim();
       }
-      if (rawArgs.lang === 'zh' || rawArgs.lang === 'en') {
+      if (rawArgs.lang === 'zh' || rawArgs.lang === 'en' || rawArgs.lang === 'ru') {
         lang = rawArgs.lang;
       }
     }
@@ -126,7 +131,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
         if (typeof parsed.hero === 'string' && parsed.hero.trim()) {
           hero = normHero(parsed.hero);
         }
-        if (parsed.lang === 'zh' || parsed.lang === 'en') {
+        if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru') {
           lang = parsed.lang;
         }
         if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
@@ -200,13 +205,13 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       : `/?lang=${lang}`;
 
   const titlePair = TOOL_TITLES[toolName];
-  const title = titlePair ? (isZh ? titlePair.zh : titlePair.en) : toolName;
+  const title = titlePair ? titlePair[uiLang] : toolName;
   const topHighlight = highlights.find((h) => h.title)?.title ?? highlights[0]?.detail ?? '';
   const highlightsBadge = highlights.length === 1
     ? tr('highlightCountOne')
     : tr('highlightCountMany').replace('{n}', String(highlights.length));
   const hasCoachPreview = highlights.length > 0 || chapters.length > 0;
-  const formattedUsage = formatUsageSummary(runMeta, isZh ? 'zh' : 'en');
+  const formattedUsage = formatUsageSummary(runMeta, uiLang);
 
   return (
     <div className="dota2ai-tool-card">

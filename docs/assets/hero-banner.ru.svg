@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" fill="none">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1019" />
+      <stop offset="52%" stop-color="#070a0f" />
+      <stop offset="100%" stop-color="#0e1420" />
+    </linearGradient>
+    <radialGradient id="glowGold" cx="0.20" cy="0.16" r="0.62">
+      <stop offset="0%" stop-color="#e5b55c" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#e5b55c" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowRadiant" cx="0.06" cy="0.92" r="0.44">
+      <stop offset="0%" stop-color="#3fb97a" stop-opacity="0.13" />
+      <stop offset="100%" stop-color="#3fb97a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowDire" cx="0.94" cy="0.14" r="0.48">
+      <stop offset="0%" stop-color="#e0584c" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#e0584c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="aegis" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f7cf7f" />
+      <stop offset="100%" stop-color="#c98b2b" />
+    </linearGradient>
+    <linearGradient id="cardBg" x1="690" y1="30" x2="1150" y2="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121826" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#090d15" stop-opacity="0.98" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.028" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Frame & Ambient Field -->
+  <rect x="1" y="1" width="1198" height="338" rx="22" fill="url(#canvas)" />
+  <rect x="1" y="1" width="1198" height="338" rx="22" fill="url(#grid)" />
+  <rect x="1" y="1" width="1198" height="338" rx="22" fill="url(#glowGold)" />
+  <rect x="1" y="1" width="1198" height="338" rx="22" fill="url(#glowRadiant)" />
+  <rect x="1" y="1" width="1198" height="338" rx="22" fill="url(#glowDire)" />
+
+  <!-- Subtle Tactical Minimap Geometry -->
+  <g opacity="0.30">
+    <path d="M 632 338 C 750 232, 910 144, 1086 2" stroke="#68b5e8" stroke-opacity="0.22" stroke-width="26" stroke-linecap="round" />
+    <path d="M 664 338 L 1054 2" stroke="#e5b55c" stroke-opacity="0.20" stroke-width="1" stroke-dasharray="4 6" />
+    <circle cx="844" cy="182" r="24" stroke="#e5b55c" stroke-opacity="0.28" stroke-width="1.2" />
+  </g>
+
+  <!-- Outer Hairline Border -->
+  <rect x="1" y="1" width="1198" height="338" rx="22" stroke="#e5b55c" stroke-opacity="0.28" stroke-width="1.5" />
+
+  <!-- Left Editorial Column -->
+  <g transform="translate(52, 46)">
+    <!-- Faceted Emblem + Brand -->
+    <g>
+      <rect x="0" y="0" width="42" height="42" rx="11" fill="#101622" stroke="#e5b55c" stroke-opacity="0.48" stroke-width="1.4" />
+      <path d="M9 32L9 17L24 32Z" fill="#3fb97a" fill-opacity="0.26" />
+      <path d="M33 10L33 25L18 10Z" fill="#e0584c" fill-opacity="0.26" />
+      <path d="M21 8L33 21L21 34L9 21Z" stroke="url(#aegis)" stroke-width="1.8" fill="#e5b55c" fill-opacity="0.12" />
+      <path d="M21 14L27 21L21 28L15 21Z" fill="url(#aegis)" />
+
+      <text x="56" y="28" fill="#f3f6fb" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="22" font-weight="700" letter-spacing="-0.02em">
+        dota2<tspan fill="#e5b55c">.ai</tspan>
+      </text>
+
+      <!-- Eyebrow Pill -->
+      <rect x="170" y="8" width="278" height="26" rx="13" fill="#e5b55c" fill-opacity="0.10" stroke="#e5b55c" stroke-opacity="0.34" />
+      <circle cx="186" cy="21" r="3.5" fill="#e5b55c" />
+      <text x="198" y="25" fill="#f2c46d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="600" letter-spacing="0.06em">
+        ТРЕНЕР ПО РЕПЛЕЯМ · 7.42a
+      </text>
+    </g>
+
+    <!-- Display Serif Headline -->
+    <text x="0" y="108" fill="#f5f8fc" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="400" letter-spacing="-0.015em">
+      Смотрит ваш <tspan fill="#e5b55c" font-style="italic">.dem</tspan>-реплей.
+    </text>
+    <text x="0" y="156" fill="#f5f8fc" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="400" letter-spacing="-0.015em">
+      Доказывает каждое слово.
+    </text>
+
+    <!-- Crisp Subtitle -->
+    <text x="0" y="198" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="400">
+      23 инструмента реплея · Проверка кодом · Web, DSH, MCP и CLI
+    </text>
+
+    <!-- Bottom Proof Pills -->
+    <g transform="translate(0, 224)">
+      <rect x="0" y="0" width="142" height="28" rx="8" fill="#101725" stroke="#222f46" />
+      <circle cx="15" cy="14" r="3" fill="#3fb97a" />
+      <text x="25" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5">~250 КБ трасса</text>
+
+      <rect x="152" y="0" width="174" height="28" rx="8" fill="#101725" stroke="#222f46" />
+      <circle cx="167" cy="14" r="3" fill="#e5b55c" />
+      <text x="177" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5">0 чисел без пруфа</text>
+
+      <rect x="336" y="0" width="184" height="28" rx="8" fill="#101725" stroke="#222f46" />
+      <circle cx="351" cy="14" r="3" fill="#68b5e8" />
+      <text x="361" y="18" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5">2D-повтор 10 героев</text>
+    </g>
+  </g>
+
+  <!-- Right Tactical Proof Card -->
+  <g transform="translate(686, 32)">
+    <rect x="0" y="0" width="464" height="276" rx="16" fill="url(#cardBg)" stroke="#253147" stroke-width="1.2" />
+    <line x1="0" y1="42" x2="464" y2="42" stroke="#1c2536" stroke-width="1" />
+
+    <!-- Card Header -->
+    <circle cx="20" cy="21" r="4" fill="#3fb97a" />
+    <text x="32" y="25" fill="#cbd5e1" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="600" letter-spacing="0.04em">
+      МАТЧ #9100904020 · BEASTMASTER
+    </text>
+    <rect x="362" y="10" width="84" height="22" rx="6" fill="#3fb97a" fill-opacity="0.14" stroke="#3fb97a" stroke-opacity="0.4" />
+    <text x="404" y="24.5" text-anchor="middle" fill="#4fd18d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="9.5" font-weight="700">ПРОВЕРЕНО</text>
+
+    <!-- Row 1: What Worked (27:27) -->
+    <g transform="translate(18, 56)">
+      <rect x="0" y="0" width="52" height="22" rx="6" fill="#3fb97a" fill-opacity="0.14" stroke="#3fb97a" stroke-opacity="0.42" />
+      <text x="26" y="14.5" text-anchor="middle" fill="#4fd18d" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="600">27:27</text>
+      <text x="62" y="15" fill="#eef2f8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="500">
+        Roar сквозь BKB · стан PA 3.4 с → фраг 27:38
+      </text>
+      <text x="62" y="32" fill="#64748b" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5">
+        cast:beastmaster:primal_roar:6
+      </text>
+    </g>
+
+    <!-- Row 2: Turning Point (30:34) -->
+    <g transform="translate(18, 106)">
+      <rect x="0" y="0" width="52" height="22" rx="6" fill="#e0584c" fill-opacity="0.16" stroke="#e0584c" stroke-opacity="0.45" />
+      <text x="26" y="14.5" text-anchor="middle" fill="#f27a70" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="600">30:34</text>
+      <text x="62" y="15" fill="#eef2f8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="500">
+        PA нажала BKB 7 с (914) · Roar на КД 66 с
+      </text>
+      <text x="62" y="32" fill="#94a3b8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10.5">
+        ушёл в Necrophos 9.1 с ранее (30:25) → 8 524 урона
+      </text>
+    </g>
+
+    <!-- Row 3: Focus Rule -->
+    <g transform="translate(18, 158)">
+      <rect x="0" y="0" width="428" height="58" rx="10" fill="#e5b55c" fill-opacity="0.07" stroke="#e5b55c" stroke-opacity="0.32" />
+      <rect x="0" y="0" width="3.5" height="58" rx="1.75" fill="#e5b55c" />
+      <text x="14" y="22" fill="#e5b55c" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10" font-weight="700" letter-spacing="0.06em">ФОКУС НА МАТЧ</text>
+      <text x="132" y="22" fill="#e2e8f0" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">Когда PA выходит с BKB</text>
+      <text x="14" y="43" fill="#cbd5e1" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Держите Primal Roar строго под её окно BKB.</text>
+    </g>
+
+    <!-- Row 4: Verifier Footer -->
+    <g transform="translate(18, 232)">
+      <rect x="0" y="0" width="204" height="26" rx="7" fill="#131b2b" stroke="#222f46" />
+      <text x="12" y="16.5" fill="#94a3b8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10">
+        verifyReview: <tspan fill="#4fd18d" font-weight="600">0 удалено</tspan>
+      </text>
+      <rect x="214" y="0" width="214" height="26" rx="7" fill="#131b2b" stroke="#222f46" />
+      <text x="226" y="16.5" fill="#94a3b8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, monospace" font-size="10">
+        туман войны: <tspan fill="#f2c46d" font-weight="600">без догадок</tspan>
+      </text>
+    </g>
+  </g>
+</svg>

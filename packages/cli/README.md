@@ -102,13 +102,13 @@ input, 3 trace file missing or not a trace.
 ## Inputs and network access
 
 ```text
-dota2ai review <matchId> [--hero slug|id] [--lang en|zh] [--json] [--offline]
+dota2ai review <matchId> [--hero slug|id] [--lang en|zh|ru] [--json] [--offline]
 ```
 
 - `matchId`: positive integer, at most 2^40; public matches only.
 - `--hero`: known hero slug (e.g. `pudge`) or numeric ID (`14`). Omit it to
   receive the roster with no selected player; do not guess the user's hero.
-- `--lang`: `en` (default) or `zh`.
+- `--lang`: `en` (default), `zh`, or `ru`.
 - `--json`: emit the full API Review JSON to stdout; errors go to stderr.
 - Default remote mode requests `https://dota2.ai/api/v1/review/:id` and needs
   network access. `DOTA2AI_API_BASE` overrides the origin, e.g.
