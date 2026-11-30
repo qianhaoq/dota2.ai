@@ -198,10 +198,9 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
     [latestReviewed, matches, reviewed],
   );
 
-  const isFocusOwned = Boolean(focusCard) && (
-    focusCardBelongsToAccount(focusCard!, accountId)
-    || (focusCard!.accountId == null && user.primaryAccountId === accountId)
-  );
+  // Accountless cards (genuinely unknown ownership, e.g. pinned on another player's match)
+  // stay unassigned and never drift across linked accounts when switching primary.
+  const isFocusOwned = Boolean(focusCard && focusCardBelongsToAccount(focusCard, accountId));
   const ownedFocus = isFocusOwned ? focusCard : null;
 
   const focusTally = useMemo(() => {
@@ -223,7 +222,9 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
   const canCheckLatestAgainstFocus = Boolean(
     ownedFocus
     && latest
-    && latest.match_id !== ownedFocus.fromMatch
+    && Number.isFinite(ownedFocus.fromMatch)
+    && ownedFocus.fromMatch > 0
+    && latest.match_id > ownedFocus.fromMatch
     && !(focusTally?.checkedMatchIds.has(latest.match_id)),
   );
 
@@ -428,7 +429,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
           <div className="ck-card-head">
             <p className="cx-eyebrow">
               {L(T.focusEyebrow)}
-              {ownedFocus && (
+              {ownedFocus && ownedFocus.fromMatch > 0 && (
                 <>
                   {' · '}
                   <Link to={`/r/${ownedFocus.fromMatch}?lang=${lang}`}>

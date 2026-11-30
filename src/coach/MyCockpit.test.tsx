@@ -173,6 +173,63 @@ describe('MyCockpit (bound-user home)', () => {
     expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
   });
 
+  it('keeps accountless Focus Cards unassigned even when switching primary accounts', async () => {
+    bindAccount('11111111', { label: '大号' });
+    bindAccount('22222222', { setPrimary: false, label: '小号' });
+    setFocus({
+      id: '9100900000:axe:buyback_discipline',
+      title: '他人对局的未归属课题',
+      cue: '高地前',
+      action: '留买活',
+      why: '掉高地',
+      check_domain: 'buyback_discipline',
+      fromMatch: 9100900000,
+      hero: 'axe',
+      lang: 'zh',
+      accountId: null,
+      setAt: 1795000500,
+    });
+    recent.mockImplementation(async (id: string) => ({
+      account_id: Number(id),
+      empty_hint: null,
+      matches: id === '11111111' ? [MATCH_A] : [MATCH_B],
+    }));
+
+    renderHome();
+    await waitFor(() => expect(screen.getByText('幻影刺客')).toBeTruthy());
+    expect(screen.queryByText('他人对局的未归属课题')).toBeNull();
+    expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '小号' }));
+    await waitFor(() => expect(screen.getByText('斧王')).toBeTruthy());
+    expect(screen.queryByText('他人对局的未归属课题')).toBeNull();
+    expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
+  });
+
+  it('does not offer the focus-check CTA when the latest recent match is older than or equal to fromMatch', async () => {
+    bindAccount('86745912', { label: '大号' });
+    setFocus({
+      id: '9101000001:phantom_assassin:buyback_discipline',
+      title: '新对局置顶课题',
+      cue: '二代盾前',
+      action: '保留买活钱',
+      why: '避免无买活掉高地',
+      check_domain: 'buyback_discipline',
+      fromMatch: MATCH_A.match_id, // 9101000001 — newer than MATCH_B (9100900000)
+      hero: 'phantom_assassin',
+      lang: 'zh',
+      accountId: '86745912',
+      setAt: 1796000500,
+    });
+    // Recent match feed is behind fromMatch (only has older MATCH_B).
+    recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [MATCH_B] });
+
+    renderHome();
+    await waitFor(() => expect(screen.getByText('斧王')).toBeTruthy());
+    expect(screen.getByText('新对局置顶课题')).toBeTruthy();
+    expect(screen.queryByText(/用最新一局检验课题/)).toBeNull();
+  });
+
   it('keeps zero-friction guest landing when no account is bound and offers top-bar Bind account entry', () => {
     const { container } = renderHome();
     expect(container.querySelector('.ck')).toBeNull();
