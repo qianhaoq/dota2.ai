@@ -162,6 +162,7 @@ export const T = {
   tempoCols: { en: ['Stretch', 'Buildings taken', 'Buildings lost', 'Team deaths', 'Enemy deaths'], zh: ['阶段', '拆掉建筑', '丢掉建筑', '己方阵亡', '对方阵亡'], ru: ['Отрезок', 'Снесено построек', 'Потеряно построек', 'Смерти команды', 'Смерти врага'] },
   tempoWon: { en: 'Fights with fewer heroes lost', zh: '少死人的团战', ru: 'Драки с меньшими потерями' },
   engaged: { en: 'first damage', zh: '开打', ru: 'первый урон' },
+  fightOpener: { en: 'First strike', zh: '先手接触', ru: 'Первый контакт' },
   tookPart: { en: 'In the fight', zh: '参战', ru: 'В драке' },
   notInIt: { en: 'Not in it', zh: '没参战', ru: 'Вне драки' },
   ultsReady: { en: 'Ultimates ready', zh: '大招就绪', ru: 'Ульты готовы' },

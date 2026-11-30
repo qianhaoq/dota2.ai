@@ -73,6 +73,10 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     expect(f.my_team.initiation_gap).toEqual({
       initiator: 'axe',
       at: '15:00',
+      opened_fight: null,
+      initiator_hit_by_enemy_before: null,
+      initiator_controlled_before: false,
+      first_action_by: 'modifier_axe_berserkers_call',
       initiator_hp_pct: 100,
       nearest_ally_dist: 1500,
       furthest_ally_dist: 1500,
@@ -230,6 +234,98 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     const noItemUses = { ...tr, item_uses: undefined };
     const rNoUses: any = fightReport(noItemUses, { hero: 'axe' });
     expect(rNoUses.fights[0].me_in_fight.bkb_timing).toBeNull();
+  });
+
+  it('distinguishes fight opener from passive/taunted retaliation and preserves unknown on overlapping buckets or blank sources', () => {
+    // 1. Enemy Sniper opens on Razor at 900s (Shrapnel), Razor passive Storm Surge hits at 902s (excluded),
+    //    ally Weaver actively hits at 903s -> opener is enemy Sniper, Razor is NOT named initiator, Weaver is initiator with opened_fight: false.
+    const b1 = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      b1.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0 }));
+      b1.addState(heroState(t, 'weaver', 3, 6, { x: 1400, y: 0 }));
+      b1.addState(heroState(t, 'sniper', 2, 0, { x: 500, y: 0, life_state: t >= 906 ? 2 : 0 }));
+      b1.addState(heroState(t, 'rubick', 2, 1, { x: 600, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      b1.addState(heroState(t, 'undying', 2, 2, { x: 650, y: 0, life_state: t >= 910 ? 2 : 0 }));
+    }
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_hero_sniper', attacker_hero: true, target: 'npc_dota_hero_razor', target_hero: true, inflictor: 'sniper_shrapnel', value: 120 }, 1);
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'razor_storm_surge', value: 150 }, 2);
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_weaver', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'weaver_shukuchi', value: 180 }, 3);
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 906, attacker: 'npc_dota_hero_weaver', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true }, 4);
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_weaver', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 5);
+    b1.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 910, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 6);
+    const tr1: any = b1.finish({ match_id: 999021 });
+    const r1: any = fightReport(tr1, { hero: 'razor' });
+    expect(r1.fights[0].opener).toEqual({
+      side: 'enemy',
+      hero: 'sniper',
+      target: 'razor',
+      at: '15:00',
+      kind: 'damage',
+      by: 'sniper_shrapnel',
+    });
+    expect(r1.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'weaver',
+      at: '15:03',
+      opened_fight: false,
+      initiator_hit_by_enemy_before: false,
+      initiator_controlled_before: false,
+      first_action_by: 'weaver_shukuchi',
+      nearest_ally_dist: 1400,
+    });
+
+    // 2. Enemy Legion Commander Duels Razor at 900.0s (taunted 900–904s); Razor's forced basic attack at 901s is excluded,
+    //    and Razor only actively casts Plasma Field at 905s -> opener is enemy LC, Razor's initiation_gap has opened_fight: false and initiator_controlled_before: true.
+    const b2 = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      b2.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0, controls: t >= 900 && t <= 903 ? { taunted: true, silenced: true } : {} }));
+      b2.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
+      b2.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      b2.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      b2.addState(heroState(t, 'undying', 2, 2, { x: 250, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    b2.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 900.0, attacker: 'npc_dota_hero_legion_commander', target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false, inflictor: 'modifier_legion_commander_duel', stun_duration: 4.0 }, 1);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, value: 90 }, 2);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 905, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, inflictor: 'razor_plasma_field', value: 220 }, 3);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 906, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 4);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true }, 5);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 6);
+    b2.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 7);
+    const tr2: any = b2.finish({ match_id: 999022 });
+    const r2: any = fightReport(tr2, { hero: 'razor' });
+    expect(r2.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'legion_commander', target: 'razor', at: '15:00' });
+    expect(r2.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'razor',
+      at: '15:05',
+      opened_fight: false,
+      initiator_controlled_before: true,
+      first_action_by: 'razor_plasma_field',
+    });
+
+    // 3. Same 1s damage bucket between teams -> opener.side is null and opened_fight is null (unknown is not false).
+    const b3 = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      b3.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0 }));
+      b3.addState(heroState(t, 'pudge', 3, 6, { x: 600, y: 0 }));
+      b3.addState(heroState(t, 'sniper', 2, 0, { x: 300, y: 0, life_state: t >= 905 ? 2 : 0 }));
+      b3.addState(heroState(t, 'rubick', 2, 1, { x: 350, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      b3.addState(heroState(t, 'undying', 2, 2, { x: 400, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.2, attacker: 'npc_dota_hero_sniper', attacker_hero: true, target: 'npc_dota_hero_razor', target_hero: true, value: 120 }, 1);
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.8, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'razor_plasma_field', value: 180 }, 2);
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, value: 200 }, 3);
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true }, 4);
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 5);
+    b3.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 6);
+    const r3: any = fightReport(b3.finish({ match_id: 999023 }), { hero: 'razor' });
+    expect(r3.fights[0].opener).toEqual({ side: null, hero: null, target: null, at: '15:00', kind: 'damage', by: null });
+    expect(r3.fights[0].my_team.initiation_gap.opened_fight).toBeNull();
+    expect(r3.fights[0].my_team.initiation_gap.initiator_hit_by_enemy_before).toBeNull();
+
+    // 4. Blanked damage or modifiers keeps opener null; blanked controls keeps initiator_controlled_before null (never false).
+    expect((fightReport({ ...tr1, damage: undefined }, { hero: 'razor' }) as any).fights[0].opener).toBeNull();
+    expect((fightReport({ ...tr1, modifiers: undefined }, { hero: 'razor' }) as any).fights[0].opener).toBeNull();
+    const noCtrl: any = fightReport({ ...tr1, controls: undefined }, { hero: 'razor' });
+    expect(noCtrl.fights[0].my_team.initiation_gap.initiator_controlled_before).toBeNull();
   });
 });
 

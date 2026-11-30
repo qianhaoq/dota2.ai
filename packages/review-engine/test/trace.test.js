@@ -859,6 +859,7 @@ describe('trace tools on a real game', () => {
       ready_not_cast: ['beastmaster_wild_axes', 'beastmaster_summon_thunderhide', 'beastmaster_primal_roar'],
       health_share_at_window_start: 1, seconds_before_first_disable: 8.4,
       unblocked_seconds_from_first_damage: { min: 8.1, max: 8.6 },
+      spell_blocked_seconds_in_window: 3.4,
       enemy_heroes_dealing_damage: 4,
     });
     expect(all.most_left_unused_rule).toMatch(/^most own abilities ready/);
@@ -1212,5 +1213,113 @@ describe('a hero the states name differently from the combat log', () => {
     expect(runTraceTool(linked, 'match_overview', { hero: 'queen_of_pain' }).heroes.find((h) => h.hero === 'queen_of_pain').deaths).toBe(1);
     const quiet = { names: ['npc_dota_hero_queenofpain'], heroes: [{ key: 'void_spirit', npc: 'npc_dota_hero_void_spirit' }] };
     expect(linkHeroNames(quiet).heroes[0].npc).toBe('npc_dota_hero_void_spirit');
+  });
+});
+
+describe('death_context & ability_audit: non-combat map abilities and control-chain lockouts', () => {
+  const mkDuelTrace = (opts = {}) => {
+    const n = 120;
+    const arr = (v) => Array.from({ length: n }, () => v);
+    return {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 999201,
+      t0: 0,
+      n,
+      names: [
+        'npc_dota_hero_pudge',
+        'npc_dota_hero_legion_commander',
+        'pudge_flesh_heap',
+        'legion_commander_duel',
+        'ability_lamp_use',
+        'ability_pluck_lotus',
+        'ability_xp_fountain',
+      ],
+      heroes: [
+        { key: 'pudge', npc: 'npc_dota_hero_pudge', team: 3, player_index: 5 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, player_index: 0 },
+      ],
+      states: [
+        { x: arr(2000), y: arr(2000), hp: arr(1500), max_hp: arr(1500), mana: arr(400), mana_peak: arr(400), level: arr(12), alive: arr(1).map((v, i) => (i >= 100 ? 0 : v)) },
+        { x: arr(2100), y: arr(2000), hp: arr(1600), max_hp: arr(1600), mana: arr(400), mana_peak: arr(400), level: arr(12), alive: arr(1) },
+      ],
+      abilities: [
+        {
+          pudge_flesh_heap: { levels: [[1, 4]], cd: [], mana: 45 },
+          ability_lamp_use: { levels: [[0, 1]], cd: [], mana: 0 },
+          ability_pluck_lotus: { levels: [[0, 1]], cd: [], mana: 0 },
+          ability_xp_fountain: { levels: [[0, 1]], cd: [], mana: 0 },
+        },
+        { legion_commander_duel: { levels: [[60, 1]], cd: [], mana: 75 } },
+      ],
+      items: [{}, {}],
+      casts: [[96.0, 1, 3, 0, 20]],
+      item_uses: [],
+      purchases: [],
+      buildings: [],
+      modifiers: [[96.0, 0, 3, 1, 1, 4, 's']],
+      damage: [[96, 1, 0, -1, 1500]],
+      deaths: [[100, 0, 1, 35]],
+      buybacks: [],
+      gaps: [],
+      ...(opts.controls !== undefined ? { controls: opts.controls } : {}),
+    };
+  };
+
+  it('filters map interaction abilities (lamp/lotus/xp fountain) out of ready_not_cast and surfaces control-chain lockouts in both death_context and ability_audit', () => {
+    const tr = mkDuelTrace({
+      controls: [{ silenced: [[96.0, 100.0]], taunted: [[96.0, 100.0]] }, {}],
+    });
+    const ctx = { ultimateOf: (hero) => (hero === 'legion_commander' ? 'legion_commander_duel' : null) };
+    const dc = runTraceTool(tr, 'death_context', { hero: 'pudge' }, ctx);
+    expect(dc.deaths[0].ready_not_cast).toEqual(['pudge_flesh_heap']);
+    expect(dc.deaths[0].at_window_start.abilities.map((a) => a.ability)).toEqual(['pudge_flesh_heap']);
+    expect(dc.most_left_unused[0]).toMatchObject({
+      death: 1,
+      ready_not_cast: ['pudge_flesh_heap'],
+      spell_blocked_seconds_in_window: 4,
+      unblocked_seconds_from_first_damage: { min: 0, max: 0 },
+    });
+    expect(dc.deaths[0].continuous_spell_block_to_death_seconds).toBe(4);
+    expect(dc.deaths[0].enemy_ultimates_absorbed).toEqual([
+      expect.objectContaining({ hero: 'legion_commander', ability: 'legion_commander_duel' }),
+    ]);
+
+    const aa = runTraceTool(tr, 'ability_audit', { hero: 'pudge', ability: 'pudge_flesh_heap' }, ctx);
+    expect(aa.deaths_with_it_ready_and_not_cast).toEqual([
+      {
+        ref: 'death:pudge:1',
+        t: 100,
+        clock: '1:40',
+        killer: 'legion_commander',
+        row: 35,
+        spell_blocked_seconds_in_window: 4,
+        continuous_spell_block_to_death_seconds: 4,
+        unblocked_seconds_from_first_damage: { min: 0, max: 0 },
+      },
+    ]);
+    expect(aa.note).toMatch(/spell_blocked_seconds_in_window/);
+
+    // Blanked controls and missing ultimateOf keep derived fields null (unknown is not false).
+    const trNoCtrl = mkDuelTrace();
+    const dcNoCtrl = runTraceTool(trNoCtrl, 'death_context', { hero: 'pudge' });
+    expect(dcNoCtrl.most_left_unused[0]).toMatchObject({
+      spell_blocked_seconds_in_window: null,
+      unblocked_seconds_from_first_damage: null,
+    });
+    expect(dcNoCtrl.deaths[0].continuous_spell_block_to_death_seconds).toBeNull();
+    expect(dcNoCtrl.deaths[0].enemy_ultimates_absorbed).toBeNull();
+    const aaNoCtrl = runTraceTool(trNoCtrl, 'ability_audit', { hero: 'pudge', ability: 'pudge_flesh_heap' });
+    expect(aaNoCtrl.deaths_with_it_ready_and_not_cast).toEqual([
+      {
+        ref: 'death:pudge:1',
+        t: 100,
+        clock: '1:40',
+        killer: 'legion_commander',
+        row: 35,
+        spell_blocked_seconds_in_window: null,
+        continuous_spell_block_to_death_seconds: null,
+        unblocked_seconds_from_first_damage: null,
+      },
+    ]);
   });
 });

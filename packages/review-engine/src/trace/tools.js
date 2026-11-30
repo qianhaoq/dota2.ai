@@ -24,6 +24,7 @@ export {
   DEATH_TRIGGERED_ABILITIES,
   AUTO_TRIGGERED_ACTIVE_ABILITIES,
   GENERIC_MAP_ABILITIES,
+  isNonCombatAbility,
   KEY_COMBAT_ITEMS,
   refresherTimes,
   cooldownActivations,

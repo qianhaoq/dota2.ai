@@ -284,6 +284,18 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)} · {t(T.engaged)} {r.engaged_at}</p>
+        {r.opener && (
+          <p className="ag-rec-line">
+            <span>{t(T.fightOpener)}</span>
+            <span className={`ag-chip ${r.opener.side === 'my_team' ? 'is-ally' : r.opener.side === 'enemy' ? 'is-enemy' : ''}`}>
+              {r.opener.side === 'my_team' ? t(T.mine) : r.opener.side === 'enemy' ? t(T.theirs) : t(T.states.unknown)}
+              {r.opener.hero && ` · ${N(r.opener.hero)}`}
+              {r.opener.target && ` → ${N(r.opener.target)}`}
+              {r.opener.by && ` (${r.opener.by === 'attack' ? t(T.attack) : N(r.opener.by)})`}
+              {r.opener.at && <em>{r.opener.at}</em>}
+            </span>
+          </p>
+        )}
         {r.my_team_gold_lead != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></p>}
         {r.me_in_fight && (
           <p className="ag-rec-line">

@@ -166,7 +166,7 @@ function createMemoryDocs() {
 describe('lib/agent/teamAudit — parsing & side resolution', () => {
   it('validates query and body parameters with safe defaults', () => {
     expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
-    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(2);
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(3);
     expect([...TEAM_AUDIT_PHASES]).toEqual(['laning', 'midgame', 'late_fights']);
     expect([...TEAM_AUDIT_TONES]).toEqual(['spicy', 'objective']);
 
@@ -296,11 +296,130 @@ describe('lib/agent/teamAudit — buildTeamPhaseDossier', () => {
     expect(builtShort.dossier.phases.late_fights.status).toBe('not_reached');
     expect(builtShort.dossier.phases.late_fights.fights).toBeNull();
   });
+
+  it('exposes official localized ability_names, fight opener/initiation_gap, and death control-chain lockouts (with blanked-controls safety)', async () => {
+    const built = buildTeamPhaseDossier(fixtureTrace, { side: 'loser', lang: 'zh' });
+    expect('error' in built).toBe(false);
+    if ('error' in built) return;
+
+    // 1. Official localized ability names present in built.abilityNames.
+    expect(built.abilityNames.beastmaster_primal_roar).toBe('原始咆哮');
+
+    // 2. Late-game fights include opener and initiation_gap context when available.
+    const lateFights = built.dossier.phases.late_fights.fights ?? [];
+    expect(lateFights.some((f: any) => f.opener && typeof f.opener.at === 'string')).toBe(true);
+    expect(lateFights.some((f: any) => f.initiation_gap && typeof f.initiation_gap.initiator === 'string' && 'opened_fight' in f.initiation_gap)).toBe(true);
+
+    // 3. Deaths with ready_not_cast carry control-chain lockout fields; blanking trace.controls drops/nulls them (unknown is not false).
+    const bm5 = built.dossier.phases.midgame.by_hero?.beastmaster.deaths?.find((d: any) => d.ref === 'death:beastmaster:5');
+    expect(bm5).toMatchObject({
+      ready_not_cast: ['beastmaster_primal_roar'],
+      spell_blocked_to_death_s: 1.6,
+      unblocked_s: { min: 5.4, max: 6.4 },
+      ults_absorbed: ['necrolyte_reapers_scythe'],
+    });
+    expect(built.abilityNames.necrolyte_reapers_scythe).toBe('死神镰刀');
+
+    const noCtrlBuilt = buildTeamPhaseDossier({ ...fixtureTrace, controls: undefined }, { side: 'loser', lang: 'zh' });
+    expect('error' in noCtrlBuilt).toBe(false);
+    if ('error' in noCtrlBuilt) return;
+    const bm5NoCtrl = noCtrlBuilt.dossier.phases.midgame.by_hero?.beastmaster.deaths?.find((d: any) => d.ref === 'death:beastmaster:5');
+    expect(bm5NoCtrl).toBeTruthy();
+    expect(bm5NoCtrl.spell_blocked_to_death_s).toBeUndefined();
+    expect(bm5NoCtrl.unblocked_s).toBeNull();
+
+    // 4. Synthetic check: sandking_scorpion_strike (尾螫) & pudge_flesh_heap (肉盾) localize cleanly in dossier + runTeamAudit prose.
+    const n = 900;
+    const arr = (v: any) => Array.from({ length: n }, () => v);
+    const skTrace: any = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 999301,
+      t0: 0,
+      n,
+      names: ['npc_dota_hero_sand_king', 'npc_dota_hero_pudge', 'npc_dota_hero_legion_commander', 'sandking_scorpion_strike', 'pudge_flesh_heap', 'legion_commander_duel'],
+      heroes: [
+        { key: 'sand_king', npc: 'npc_dota_hero_sand_king', team: 3, player_index: 5 },
+        { key: 'pudge', npc: 'npc_dota_hero_pudge', team: 3, player_index: 6 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, player_index: 0 },
+      ],
+      states: [
+        { x: arr(2000), y: arr(2000), hp: arr(1400), max_hp: arr(1400), mana: arr(400), mana_peak: arr(400), level: arr(10), alive: arr(1).map((v, i) => (i === 700 ? 0 : v)) },
+        { x: arr(2050), y: arr(2000), hp: arr(1600), max_hp: arr(1600), mana: arr(400), mana_peak: arr(400), level: arr(10), alive: arr(1).map((v, i) => (i === 760 ? 0 : v)) },
+        { x: arr(2100), y: arr(2000), hp: arr(1500), max_hp: arr(1500), mana: arr(400), mana_peak: arr(400), level: arr(11), alive: arr(1) },
+      ],
+      abilities: [
+        { sandking_scorpion_strike: { levels: [[1, 3]], cd: [], mana: 50 } },
+        { pudge_flesh_heap: { levels: [[1, 3]], cd: [], mana: 45 } },
+        { legion_commander_duel: { levels: [[60, 1]], cd: [], mana: 75 } },
+      ],
+      items: [{}, {}, {}],
+      casts: [[696.0, 2, 5, 0, 20], [756.0, 2, 5, 1, 20]],
+      item_uses: [],
+      purchases: [],
+      buildings: [[890, 0, 2, 'npc_dota_badguys_fort']],
+      modifiers: [[696.0, 0, 5, 2, 1, 4, 's'], [756.0, 1, 5, 2, 1, 4, 's']],
+      damage: [[696, 2, 0, -1, 1400], [756, 2, 1, -1, 1600]],
+      deaths: [[700, 0, 2, 35], [760, 1, 2, 35]],
+      buybacks: [],
+      controls: [{ silenced: [[696.0, 700.0]], taunted: [[696.0, 700.0]] }, { silenced: [[756.0, 760.0]], taunted: [[756.0, 760.0]] }, {}],
+      gaps: [],
+    };
+    const skBuilt = buildTeamPhaseDossier(skTrace, { side: 'dire', lang: 'zh' });
+    expect('error' in skBuilt).toBe(false);
+    if ('error' in skBuilt) return;
+    expect(skBuilt.abilityNames.sandking_scorpion_strike).toBe('尾螫');
+    expect(skBuilt.abilityNames.pudge_flesh_heap).toBe('肉盾');
+    expect(skBuilt.dossier.phases.midgame.by_hero?.pudge.deaths?.[0]).toMatchObject({
+      ready_not_cast: ['pudge_flesh_heap'],
+      spell_blocked_to_death_s: 4,
+      unblocked_s: { min: 0, max: 0 },
+      ults_absorbed: ['legion_commander_duel'],
+    });
+
+    const complete = vi.fn(async (_req?: any) => ({
+      text: JSON.stringify({
+        headline: '夜魇在中期被 legion_commander 决斗单抓。',
+        phase_verdicts: [
+          { phase: 'laning', phase_summary: '对线平稳。', team_shared: true, culprits: [], redeemed: [] },
+          {
+            phase: 'midgame',
+            phase_summary: 'sand_king 没放出 sandking_scorpion_strike，pudge 没开出 pudge_flesh_heap。',
+            team_shared: false,
+            culprits: [{
+              hero: 'pudge',
+              tag: '被决斗秒杀',
+              roast: '12:40 pudge 被决斗 4 秒致死，没来得及开 pudge_flesh_heap；sand_king 在 11:40 也没放 sandking_scorpion_strike。',
+              evidence: [{ refs: ['death:pudge:1'], fact: '12:40 被决斗 4 秒致死。' }],
+            }],
+            redeemed: [],
+          },
+          { phase: 'late_fights', phase_summary: '后期未能翻盘。', team_shared: true, culprits: [], redeemed: [] },
+        ],
+        reversal_arcs: [],
+        blind_spots: ['录像不含视野信息。'],
+      }),
+      usage: { input: 500, output: 200, source: 'provider_usage' },
+    }));
+    const audited = await runTeamAudit({ complete, trace: skTrace, side: 'dire', lang: 'zh', tone: 'spicy' });
+    expect(audited.status).toBe('ok');
+    if (audited.status !== 'ok') return;
+    const sentUser = JSON.stringify(complete.mock.calls[0]?.[0] ?? {});
+    expect(sentUser).toContain('sandking_scorpion_strike');
+    expect(sentUser).toContain('尾螫');
+    expect(sentUser).toContain('肉盾');
+    const mid = audited.audit.phases.find((p: any) => p.phase === 'midgame');
+    expect(mid.phase_summary).toContain('尾螫');
+    expect(mid.phase_summary).toContain('肉盾');
+    expect(mid.phase_summary).not.toContain('sandking_scorpion_strike');
+    expect(mid.phase_summary).not.toContain('pudge_flesh_heap');
+    expect(mid.culprits[0].roast).toContain('肉盾');
+    expect(mid.culprits[0].roast).toContain('尾螫');
+  }, 20_000);
 });
 
 describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
   it('succeeds on valid structured output, formats hero display names, and attaches ref_heroes & clocks', async () => {
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn(async (_req?: any) => ({
       text: JSON.stringify(validMockVerdictEn()),
       usage: { input: 2400, output: 520, source: 'provider_usage' },
     }));
@@ -389,7 +508,7 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
       reversal_arcs: [],
       blind_spots: [],
     };
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn(async (_req?: any) => ({
       text: JSON.stringify(persistentBad),
       usage: { input: 1500, output: 300, source: 'provider_usage' },
     }));
@@ -448,7 +567,7 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
       reversal_arcs: [],
       blind_spots: [],
     };
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn(async (_req?: any) => ({
       text: JSON.stringify(noEvidenceBad),
       usage: { input: 1000, output: 200, source: 'provider_usage' },
     }));
@@ -604,7 +723,7 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
         evidence: [{ refs: ['farm:sven:2'], fact: 'Sven earned 5100 gold from 10:00 to 20:00.' }],
       },
     ];
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn(async (_req?: any) => ({
       text: JSON.stringify(farmVerdict),
       usage: { input: 1500, output: 300, source: 'provider_usage' },
     }));
@@ -886,7 +1005,7 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
   });
 
   it('serves GET/POST /api/agent/:matchId/team-audit via Express router with guard and cache-skips-rate-limit', async () => {
-    const complete = vi.fn(async () => ({
+    const complete = vi.fn(async (_req?: any) => ({
       text: JSON.stringify(validMockVerdictEn()),
       usage: { input: 2000, output: 400, source: 'provider_usage' },
     }));

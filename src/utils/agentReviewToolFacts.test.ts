@@ -78,25 +78,35 @@ describe('PR-1: review tool facts layer (ward distance, smoke overview, initiati
     });
     expect(res.note).toMatch(/NOT reaction time/);
 
-    // deathRow surfaces smoke gank and observer context verbatim.
+    // deathRow surfaces smoke gank, spell-block intervals, cast abilities, and observer context verbatim.
     const row: any = deathRow(d);
     expect(row.enemies.smoked_in_window).toEqual([
       { hero: 'legion_commander', from: '1:24', until: '1:32' },
     ]);
+    expect(row.controls.spell_blocked_seconds_in_window).toBe(d.spell_blocked_seconds_in_window);
+    expect(row.controls.continuous_spell_block_to_death_seconds).toBe(d.continuous_spell_block_to_death_seconds);
+    expect(row.controls).not.toHaveProperty('spell_blocked_intervals');
     expect(row.around.nearest_own_observer).toEqual(d.nearest_own_observer);
     expect(row.around.observers_within_1600).toEqual({ my_team: 0, enemy: 1 });
     expect(row.around).not.toHaveProperty('own_observers_standing_on_map');
+    expect(row).not.toHaveProperty('my_cast_abilities');
+    const rowWithCast: any = deathRow({ ...d, my_casts: [{ ability: 'razor_plasma_field', at: '1:34' }, { ability: 'razor_plasma_field', at: '1:39' }] });
+    expect(rowWithCast.my_cast_abilities).toEqual(['razor_plasma_field']);
 
     // 0 standing friendly observers -> count 0, nearest null.
     const zeroWards: any = runTraceTool(synthDeathTrace({ wards: [[40, 200, 2, 'o', 5020, -1500]] }), 'death_context', { hero: 'razor' });
     expect(zeroWards.deaths[0].own_observers_standing_on_map).toBe(0);
     expect(zeroWards.deaths[0].nearest_own_observer).toBeNull();
 
-    // Missing trace.wards -> both null (unknown is not false); missing controls -> unblocked_seconds_from_first_damage null.
+    // Missing trace.wards -> both null (unknown is not false); missing controls -> unblocked & spell_blocked fields null.
     const noWardsNoCtrl: any = runTraceTool(synthDeathTrace(), 'death_context', { hero: 'razor' });
     expect(noWardsNoCtrl.deaths[0].own_observers_standing_on_map).toBeNull();
     expect(noWardsNoCtrl.deaths[0].nearest_own_observer).toBeNull();
     expect(noWardsNoCtrl.most_left_unused[0].unblocked_seconds_from_first_damage).toBeNull();
+    expect(noWardsNoCtrl.most_left_unused[0].spell_blocked_seconds_in_window).toBeNull();
+    const noCtrlRow: any = deathRow(noWardsNoCtrl.deaths[0]);
+    expect(noCtrlRow.controls.spell_blocked_seconds_in_window).toBeNull();
+    expect(noCtrlRow.controls.continuous_spell_block_to_death_seconds).toBeNull();
 
     // Standing friendly observer with null coordinates -> count stays 1, nearest stays null.
     const badCoordWard: any = runTraceTool(synthDeathTrace({ wards: [[20, 200, 3, 'o', null, null]] }), 'death_context', { hero: 'razor' });
@@ -128,6 +138,10 @@ describe('PR-1: review tool facts layer (ward distance, smoke overview, initiati
     expect(r.fights[0].my_team.initiation_gap).toEqual({
       initiator: 'razor',
       at: '15:00',
+      opened_fight: true,
+      initiator_hit_by_enemy_before: false,
+      initiator_controlled_before: false,
+      first_action_by: 'attack',
       initiator_hp_pct: 65,
       nearest_ally_dist: 900,
       furthest_ally_dist: 1800,

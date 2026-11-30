@@ -23,6 +23,40 @@ describe('knowledge tools', () => {
     expect(heroAbilities(trace, { hero: 'nobody' })).toEqual({ error: 'unknown_hero' });
   });
 
+  it('hero_abilities: exposes Valve behavior, description, cooldown, and release values so Burrowstrike (stun) and Epicenter (slow/damage) are unmistakable, without back-porting 7.42 prose onto 7.41', () => {
+    const trace742 = { ...trace, match_id: 9110803465 };
+    const sk: any = heroAbilities(trace742, { hero: 'sand_king' }, { lang: 'zh' });
+    const burrow = sk.abilities.find((a: any) => a.ability === 'sandking_burrowstrike');
+    const epi = sk.abilities.find((a: any) => a.ability === 'sandking_epicenter');
+    expect(burrow).toMatchObject({
+      ability: 'sandking_burrowstrike',
+      name: '掘地穿刺',
+      behavior: expect.arrayContaining(['Point Target']),
+      cooldown: expect.any(Array),
+      values: expect.arrayContaining([expect.objectContaining({ label: 'STUN DURATION' })]),
+    });
+    expect(burrow.description).toMatch(/stunning/i);
+    expect(epi).toMatchObject({
+      ability: 'sandking_epicenter',
+      name: '地震',
+      ultimate: true,
+      behavior: expect.arrayContaining(['No Target']),
+      cooldown_by_level: expect.any(Array),
+      values: expect.arrayContaining([expect.objectContaining({ label: 'MOVEMENT SLOW' })]),
+    });
+    expect(epi.description).toMatch(/cast point of 2 seconds/i);
+    expect(epi.description).not.toMatch(/stun/i);
+    expect(epi.values.some((v: any) => v.label === 'STUN DURATION')).toBe(false);
+
+    // Historical major patch (7.41f): keeps release-exact values, never back-ports 7.42 behavior or description.
+    const sk741: any = heroAbilities({ ...trace, match_id: 9091400302 }, { hero: 'sand_king' }, { lang: 'zh' });
+    expect(sk741.patch).toBe('7.41f');
+    const epi741 = sk741.abilities.find((a: any) => a.ability === 'sandking_epicenter');
+    expect(epi741).not.toHaveProperty('description');
+    expect(epi741).not.toHaveProperty('behavior');
+    expect(epi741.values).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'MOVEMENT SLOW' })]));
+  });
+
   it('hero_abilities: includes Aghanim\'s Scepter/Shard granted abilities and upgrades (Enchantress Little Friends / Sproink, Sven upgrades, Kez innate Scepter)', () => {
     // Match 9106070129 (7.42a): Enchantress Scepter grants Little Friends (密友) and upgrades Enchant; Shard grants Sproink (跃动).
     const trace742a = { ...trace, match_id: 9106070129 };

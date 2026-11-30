@@ -317,4 +317,38 @@ describe('draft_report', () => {
     expect(ndRes.lanes[0].at_10_00.enemy_deaths_before_10_00).toBeNull();
     expect(ndRes.gaps).toContainEqual({ topic: 'lane_deaths_before_10_00', reason: 'no_deaths_in_trace' });
   });
+
+  it('signature_abilities carries concise Valve summary, behavior, and release control_values (without back-porting 7.42 prose onto 7.41)', () => {
+    const skTrace: any = {
+      ...trace,
+      match_id: 9110803465,
+      heroes: trace.heroes.map((h: any, i: number) => (i === 5 ? { ...h, key: 'sand_king', npc: 'npc_dota_hero_sand_king' } : h)),
+    };
+    const d742: any = draftReport(skTrace, { hero: 'sand_king' }, { lang: 'zh' });
+    const sk = d742.lineups.my_team.find((x: any) => x.hero === 'sand_king');
+    const burrow = sk.signature_abilities.find((a: any) => a.ability === 'sandking_burrowstrike');
+    const epi = sk.signature_abilities.find((a: any) => a.ability === 'sandking_epicenter');
+    expect(burrow).toMatchObject({
+      ability: 'sandking_burrowstrike',
+      behavior: expect.arrayContaining(['Point Target']),
+      control_values: expect.arrayContaining([expect.stringMatching(/^STUN DURATION:/)]),
+    });
+    expect(burrow.summary).toMatch(/stunning/i);
+    expect(epi).toMatchObject({
+      ability: 'sandking_epicenter',
+      ultimate: true,
+      behavior: expect.arrayContaining(['No Target']),
+      control_values: expect.arrayContaining([expect.stringMatching(/^MOVEMENT SLOW:/)]),
+    });
+    expect(epi.summary).toMatch(/cast point of 2 seconds/i);
+    expect(epi.summary).not.toMatch(/stun/i);
+    expect(epi.control_values.some((s: string) => /STUN/i.test(s))).toBe(false);
+
+    // Historical major patch (7.41f): omits 7.42 behavior/summary while retaining release-exact control_values.
+    const d741: any = draftReport({ ...skTrace, match_id: 9091400302 }, { hero: 'sand_king' }, { lang: 'zh' });
+    const epi741 = d741.lineups.my_team.find((x: any) => x.hero === 'sand_king').signature_abilities.find((a: any) => a.ability === 'sandking_epicenter');
+    expect(epi741).not.toHaveProperty('summary');
+    expect(epi741).not.toHaveProperty('behavior');
+    expect(epi741.control_values).toEqual(expect.arrayContaining([expect.stringMatching(/^MOVEMENT SLOW:/)]));
+  });
 });

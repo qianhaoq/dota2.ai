@@ -784,4 +784,81 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     walk(TOTALS as unknown as Record<string, any>, 'TOTALS');
     expect(missing).toEqual([]);
   });
+
+  it('renders fight opener chip on fights:<hero>:<n> cards in en and zh (including unknown side fallback)', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    const mkFight = (ref: string, opener: any) => ({
+      status: 'ok' as const,
+      ref,
+      kind: 'fights',
+      names: {
+        razor: '剃刀',
+        faceless_void: '虚空假面',
+        faceless_void_time_dilation: '时间膨胀',
+        sand_king: '沙王',
+      },
+      record: {
+        ref,
+        clock: '34:55',
+        engaged_at: '34:38',
+        me: 'took_part',
+        opener,
+        my_team: { deaths: 4, took_part_count: 5, took_part: ['razor', 'sand_king'], ultimates_ready: [], ultimates_not_ready: [], black_king_bars_ready: [], not_in_it: [] },
+        enemy: { deaths: 0, took_part_count: 5, took_part: ['faceless_void'], ultimates_ready: [], ultimates_not_ready: [], black_king_bars_ready: [], not_in_it: [] },
+      },
+    });
+    spy.mockResolvedValueOnce(mkFight('fights:razor:13', {
+      side: 'enemy',
+      hero: 'faceless_void',
+      target: 'razor',
+      at: '34:38',
+      kind: 'damage',
+      by: 'faceless_void_time_dilation',
+    }));
+    spy.mockResolvedValueOnce(mkFight('fights:razor:14', { side: null, at: '38:00' }));
+
+    render(
+      <ul>
+        <EvidenceCard
+          matchId="9110803465"
+          hero="razor"
+          lang="zh"
+          item={{ clock: '34:55', fact: '敌方先手开团', refs: ['fights:razor:13', 'fights:razor:14'] }}
+          onAsk={() => {}}
+        />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    await waitFor(() => expect(screen.getAllByText('先手接触').length).toBe(2));
+    expect(screen.getByText(/敌方 · 虚空假面 → 剃刀 \(时间膨胀\)/)).toBeTruthy();
+    expect(screen.getByText('未知')).toBeTruthy();
+    expect(screen.getByText('38:00')).toBeTruthy();
+
+    cleanup();
+    spy.mockResolvedValueOnce({
+      ...mkFight('fights:razor:13', {
+        side: 'my_team',
+        hero: 'sand_king',
+        target: 'faceless_void',
+        at: '34:38',
+        kind: 'control',
+        by: 'sandking_burrowstrike',
+      }),
+      names: { sand_king: 'Sand King', faceless_void: 'Faceless Void', sandking_burrowstrike: 'Burrowstrike' },
+    });
+    render(
+      <ul>
+        <EvidenceCard
+          matchId="9110803465"
+          hero="razor"
+          lang="en"
+          item={{ clock: '34:55', fact: 'Team opened first', refs: ['fights:razor:13'] }}
+          onAsk={() => {}}
+        />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    await waitFor(() => expect(screen.getByText('First strike')).toBeTruthy());
+    expect(screen.getByText(/Your team · Sand King → Faceless Void \(Burrowstrike\)/)).toBeTruthy();
+  });
 });

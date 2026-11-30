@@ -10,6 +10,7 @@ import {
   fail, gapsFor, heroKeys, where, viewer, gameEnd, needHero, isNonCastLogged, castable,
   refresherTimes, cooldownActivations, deathRow, heroNearKnown, resolveAbility,
 } from './shared.js';
+import { deathControlSummary } from './deaths.js';
 
 /**
  * Damage by an ability in this long after a cast (or until the second of its next cast) is counted to that cast: a wave
@@ -228,6 +229,20 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     }
   }
   const myDeaths = real.filter((d) => d[1] === npc).sort((a, b) => a[0] - b[0]);
+  const myRawDeaths = (trace.deaths ?? []).filter((d) => d[1] === npc);
+  const unusedDeathRow = (d) => {
+    const ctrl = deathControlSummary(trace, h, npc, d, myRawDeaths, null, 12);
+    return {
+      ref: `death:${trace.heroes[h].key}:${myDeaths.indexOf(d) + 1}`,
+      t: d[0],
+      clock: clock(d[0]),
+      killer: nameOf(trace, d[2]),
+      row: d[3],
+      spell_blocked_seconds_in_window: ctrl.spellBlockedSec,
+      continuous_spell_block_to_death_seconds: ctrl.controlChain.continuous_spell_block_to_death_seconds,
+      unblocked_seconds_from_first_damage: ctrl.controlChain.unblocked_seconds_from_first_damage,
+    };
+  };
   // Off cooldown with less mana in those 12 seconds than it costs is not "ready and not cast".
   const afford = (d) => { const cost = manaCost(entry, d[0] - 12, d[0]); const mana = mostMana(trace, h, d[0] - 12, d[0]); return cost == null || mana == null || mana >= cost; };
   const passiveOnDeath = DEATH_TRIGGERED_ABILITIES.has(key);
@@ -335,10 +350,9 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
       seconds_alive_since_learned: alive, seconds_alive_and_ready: idle,
       deaths_with_it_ready_and_not_cast_total: unusedAuto.length,
-      deaths_with_it_ready_and_not_cast: unusedAuto
-        .map((d) => ({ ref: `death:${trace.heroes[h].key}:${myDeaths.indexOf(d) + 1}`, t: d[0], clock: clock(d[0]), killer: nameOf(trace, d[2]), row: d[3] })),
+      deaths_with_it_ready_and_not_cast: unusedAuto.map(unusedDeathRow),
       casts: combined,
-      note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event).',
+      note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage.',
       gaps: [
         ...gapsFor(trace, ['ability_immunity', 'vision']),
         ...(autoProximityMissing ? [{ topic: 'hero_positions', reason: 'position_samples_missing_around_auto_trigger' }] : []),
@@ -365,10 +379,9 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
     seconds_alive_since_learned: alive, seconds_alive_and_ready: idle,
     deaths_with_it_ready_and_not_cast_total: unused.length,
-    deaths_with_it_ready_and_not_cast: unused
-      .map((d) => ({ ref: `death:${trace.heroes[h].key}:${myDeaths.indexOf(d) + 1}`, t: d[0], clock: clock(d[0]), killer: nameOf(trace, d[2]), row: d[3] })),
+    deaths_with_it_ready_and_not_cast: unused.map(unusedDeathRow),
     casts,
-    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s.',
+    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s. deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
     gaps: gapsFor(trace, ['ability_immunity', 'vision']),
   };
 }

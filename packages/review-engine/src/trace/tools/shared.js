@@ -77,8 +77,14 @@ export const GENERIC_MAP_ABILITIES = new Set([
   'ability_lamp_use',
   'twin_gate_portal_warp',
   'ability_pluck_famango',
+  'ability_pluck_lotus',
   'ability_lotus_pool',
+  'ability_xp_fountain',
+  'ability_launchpad',
+  'ability_stone_of_recall',
+  'stone_of_recall_teleport',
 ]);
+export const isNonCombatAbility = (a) => typeof a === 'string' && (GENERIC_MAP_ABILITIES.has(a) || a.startsWith('plus_') || a.startsWith('seasonal_') || a.startsWith('special_bonus_'));
 /** Key combat, initiation, control, save, and burst items tracked in bilateral death & fight context. */
 export const KEY_COMBAT_ITEMS = new Set([
   'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink',

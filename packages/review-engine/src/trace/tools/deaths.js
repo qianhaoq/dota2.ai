@@ -10,7 +10,7 @@ import {
   abilityLevel, clock, cooldownLeft, dist, heldAt, heroIndex, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, region, stateAt, unit,
 } from '../query.js';
 import {
-  TEAM, OBJECTIVE, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, KEY_COMBAT_ITEMS,
+  TEAM, OBJECTIVE, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS,
   fail, gapsFor, where, viewer, buildingTeam, needHero, castable, refresherTimes, cooldownActivations,
   fights, deathRow, heroNearKnown,
 } from './shared.js';
@@ -235,6 +235,91 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     continuous_spell_block_to_death_seconds,
     unblocked_seconds_from_first_damage,
     spell_blocked_at_first_damage,
+  };
+}
+
+/**
+ * Pure control-chain summary for one death `d` of hero `h` over `[t - window, t]`.
+ * Shared between `death_context` and `ability_audit` so both report identical spell-block and
+ * post-contact unblocked-window facts (always `null` when controls or state samples are missing).
+ */
+export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs = null, window = 12) {
+  const t = d[0];
+  const from = t - window;
+  const hasDamageLog = Array.isArray(trace.damage);
+  const stH = trace.states?.[h];
+  const heroControls = Array.isArray(trace.controls) && trace.controls[h] && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h])
+    ? trace.controls[h]
+    : null;
+  let windowSampled = Boolean(heroControls && stH?.alive);
+  let lastDeadSec = null;
+  for (let sec = Math.floor(from); windowSampled && sec <= Math.floor(t); sec += 1) {
+    const k = sec - trace.t0;
+    if (k < 0 || k >= trace.n || stH.alive[k] == null || (stH.alive[k] === 1 && (stH.x?.[k] == null || stH.y?.[k] == null || stH.hp?.[k] == null))) {
+      windowSampled = false;
+    } else if (sec < Math.floor(t) && stH.alive[k] === 0) {
+      lastDeadSec = sec;
+    }
+  }
+  const disableSec = windowSampled ? mergedDisableSeconds(heroControls, from, t) : null;
+  const spellBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, SPELL_BLOCKING_CONTROLS, from, t) : null;
+  const rootSec = windowSampled ? mergedKindsSeconds(heroControls, ['rooted'], from, t) : null;
+  let dmgSecs = enemyDamageSecs;
+  if (dmgSecs == null) {
+    dmgSecs = [];
+    if (hasDamageLog && npc >= 0) {
+      for (const [sec, a, target] of trace.damage) {
+        if (target !== npc || sec < Math.floor(from) || sec > t) continue;
+        const aOwn = ownerHeroOfName(trace, a);
+        const ah = aOwn ? aOwn.hero : -1;
+        if (ah >= 0 && trace.heroes[ah].team !== trace.heroes[h].team) dmgSecs.push(sec);
+      }
+    }
+  }
+  let lifeStart = from;
+  let lastPriorDeathT = null;
+  if (windowSampled) {
+    if (lastDeadSec != null) lifeStart = Math.max(from, lastDeadSec + 1);
+    for (const o of myRawDeaths ?? []) {
+      if (o === d || o[0] >= t) continue;
+      const rev = classifyDeath(trace, o).revived_at;
+      if (rev != null && rev >= from && rev <= t) {
+        if (lastPriorDeathT == null || o[0] > lastPriorDeathT) lastPriorDeathT = o[0];
+        if (lifeStart != null && rev > lifeStart) lifeStart = rev;
+      } else if (o[0] >= from) {
+        if (lastPriorDeathT == null || o[0] > lastPriorDeathT) lastPriorDeathT = o[0];
+        if (lastDeadSec == null || lastDeadSec < Math.floor(o[0])) lifeStart = null;
+      }
+    }
+    if (lifeStart != null && lastPriorDeathT != null && lifeStart <= lastPriorDeathT) lifeStart = null;
+  }
+  const respawnDamageAmbiguous = windowSampled && hasDamageLog && dmgSecs.length > 0 && (
+    lifeStart == null
+    || (lastDeadSec != null && dmgSecs.some((sec) => sec === lastDeadSec || sec === lastDeadSec - 1))
+  );
+  let firstEnemyHero = null;
+  if (hasDamageLog && lifeStart != null && !respawnDamageAmbiguous) {
+    const minSec = Math.floor(lifeStart);
+    for (const sec of dmgSecs) {
+      if (sec >= minSec && (firstEnemyHero == null || sec < firstEnemyHero)) firstEnemyHero = sec;
+    }
+  }
+  const controlChain = windowSampled
+    ? controlChainInWindow(heroControls, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec)
+    : {
+        control_intervals: null,
+        spell_blocked_intervals: null,
+        continuous_spell_block_to_death_seconds: null,
+        unblocked_seconds_from_first_damage: null,
+        spell_blocked_at_first_damage: null,
+      };
+  return {
+    windowSampled,
+    disableSec,
+    spellBlockedSec,
+    rootSec,
+    controlChain,
+    respawnDamageAmbiguous,
   };
 }
 
@@ -851,7 +936,6 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
  * the hero had (not the state of the game, not what could be seen).
  */
 const LEFT_UNUSED_RULE = 'most own abilities ready at the start of the window and never cast in it; then highest share of health at the start; then longest time before the first disable landed; then the earlier death';
-const isNonCombatAbility = (a) => GENERIC_MAP_ABILITIES.has(a) || a.startsWith('plus_') || a.startsWith('seasonal_') || a.startsWith('special_bonus_');
 
 function leftUnused(deaths) {
   const rows = deaths.map((d) => {
@@ -862,7 +946,10 @@ function leftUnused(deaths) {
       ready_not_cast: unused,
       health_share_at_window_start: d.health_share_at_window_start,
       seconds_before_first_disable: d.seconds_before_first_disable,
-      ...(unused.length ? { unblocked_seconds_from_first_damage: d.unblocked_seconds_from_first_damage ?? null } : {}),
+      ...(unused.length ? {
+        spell_blocked_seconds_in_window: d.spell_blocked_seconds_in_window ?? null,
+        unblocked_seconds_from_first_damage: d.unblocked_seconds_from_first_damage ?? null,
+      } : {}),
       enemy_heroes_dealing_damage: d.enemy_heroes_dealing_damage,
     };
   });
@@ -929,7 +1016,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     // Every second of the window and the death itself, not only the snapshots: an ally who came and went between two of them was there.
     let mostAllies = atDeath.me && snaps.every((x) => x.me) ? Math.max(atDeath.allies.length, ...snaps.map((x) => x.allies.length)) : null;
     for (let sec = Math.floor(from); mostAllies != null && sec < t; sec += 1) { const at = nearby(trace, h, sec, 2200); mostAllies = at.me ? Math.max(mostAllies, at.allies.length) : null; }
-    const abilities = Object.entries(trace.abilities[h]).filter(([k, e]) => can.has(k) && abilityLevel(e, from) > 0)
+    const abilities = Object.entries(trace.abilities[h]).filter(([k, e]) => can.has(k) && !isNonCombatAbility(k) && abilityLevel(e, from) > 0)
       .map(([k, e]) => ({
         ability: k,
         level: abilityLevel(e, from),
@@ -1005,66 +1092,13 @@ export function deathContext(trace, args = {}, ctx = {}) {
       : (!NON_HERO_SUICIDE_KINDS.has(kKind) || attackers.size > 0 || otherUnitDamage) ? false
       : (unknownDamageSource || possiblePlayerControlledCreep) ? null : true;
     const traceEnd = typeof trace.t0 === 'number' && typeof trace.n === 'number' ? trace.t0 + trace.n - 1 : null;
-    const stH = trace.states?.[h];
-    // Controls intervals are derived from sampled state rows; blank/missing samples in the death window leave
-    // total disable duration and control-chain windows unknown (null) rather than 0 (Codex P1 on #464).
-    const heroControls = Array.isArray(trace.controls) && trace.controls[h] && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h])
-      ? trace.controls[h]
-      : null;
-    let windowSampled = Boolean(heroControls && stH?.alive);
-    let lastDeadSec = null;
-    for (let sec = Math.floor(from); windowSampled && sec <= Math.floor(t); sec += 1) {
-      const k = sec - trace.t0;
-      if (k < 0 || k >= trace.n || stH.alive[k] == null || (stH.alive[k] === 1 && (stH.x?.[k] == null || stH.y?.[k] == null || stH.hp?.[k] == null))) {
-        windowSampled = false;
-      } else if (sec < Math.floor(t) && stH.alive[k] === 0) {
-        lastDeadSec = sec;
-      }
-    }
-    const disableSec = windowSampled ? mergedDisableSeconds(heroControls, from, t) : null;
-    const spellBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, SPELL_BLOCKING_CONTROLS, from, t) : null;
-    const rootSec = windowSampled ? mergedKindsSeconds(heroControls, ['rooted'], from, t) : null;
-    let lifeStart = from;
-    let lastPriorDeathT = null;
-    if (windowSampled) {
-      if (lastDeadSec != null) lifeStart = Math.max(from, lastDeadSec + 1);
-      for (const o of myRawDeaths) {
-        if (o === d || o[0] >= t) continue;
-        const rev = classifyDeath(trace, o).revived_at;
-        if (rev != null && rev >= from && rev <= t) {
-          if (lastPriorDeathT == null || o[0] > lastPriorDeathT) lastPriorDeathT = o[0];
-          if (lifeStart != null && rev > lifeStart) lifeStart = rev;
-        } else if (o[0] >= from) {
-          if (lastPriorDeathT == null || o[0] > lastPriorDeathT) lastPriorDeathT = o[0];
-          if (lastDeadSec == null || lastDeadSec < Math.floor(o[0])) lifeStart = null;
-        }
-      }
-      if (lifeStart != null && lastPriorDeathT != null && lifeStart <= lastPriorDeathT) lifeStart = null;
-    }
-    // When the hero was dead during the window (`lastDeadSec != null`), 1 Hz `alive` samples only bound revival
-    // to `(lastDeadSec - 0.125, lastDeadSec + 1.125)`. Any enemy hero damage in bucket `lastDeadSec` or
-    // `lastDeadSec - 1` could be post-revival current-life damage (or pre-death damage), making the first
-    // current-life damage bucket ambiguous -> keep first-damage metrics null (Codex P1 on #502).
-    const respawnDamageAmbiguous = windowSampled && hasDamageLog && enemyDamageSecs.length > 0 && (
-      lifeStart == null
-      || (lastDeadSec != null && enemyDamageSecs.some((sec) => sec === lastDeadSec || sec === lastDeadSec - 1))
-    );
-    let firstEnemyHero = null;
-    if (hasDamageLog && lifeStart != null && !respawnDamageAmbiguous) {
-      const minSec = Math.floor(lifeStart);
-      for (const sec of enemyDamageSecs) {
-        if (sec >= minSec && (firstEnemyHero == null || sec < firstEnemyHero)) firstEnemyHero = sec;
-      }
-    }
-    const controlChain = windowSampled
-      ? controlChainInWindow(heroControls, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec)
-      : {
-          control_intervals: null,
-          spell_blocked_intervals: null,
-          continuous_spell_block_to_death_seconds: null,
-          unblocked_seconds_from_first_damage: null,
-          spell_blocked_at_first_damage: null,
-        };
+    const {
+      disableSec,
+      spellBlockedSec,
+      rootSec,
+      controlChain,
+      respawnDamageAmbiguous,
+    } = deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs, window);
     const enemyUlts = enemyUltimatesAbsorbed(trace, h, npc, from, t, ctx?.ultimatesOf, ctx?.ultimateOf);
     const inAFight = !fought.has(d) ? false : mostAllies == null ? null : mostAllies >= 1;
     const nearFight = nearbyFightFor(trace, h, d, t, atPos, fightInfos, inAFight, traceEnd);
