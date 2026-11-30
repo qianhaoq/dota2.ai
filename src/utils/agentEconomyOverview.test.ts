@@ -41,18 +41,42 @@ describe('economy_and_tempo for the review model: progressive', () => {
       const full = card(r.ref);
       for (const [k, v] of Object.entries(r)) {
         if (k === 'me') { for (const [kk, vv] of Object.entries(v as any)) expect(vv).toEqual(full[kk][H]); continue; }
-        if (['fights', 'big_items_finished', 'my_team_big_items_in_the_last_180s', 'buildings_your_team_took', 'hero_most_time_in'].includes(k)) continue;
+        if (k === 'buildings_your_team_took_count') { expect(v).toEqual(Array.isArray(full.buildings_your_team_took) ? full.buildings_your_team_took.length : full.buildings_your_team_took); continue; }
+        if (k === 'enemy_big_items_in_the_last_180s' || k === 'my_team_big_items_in_the_last_180s') {
+          expect(v).toEqual(Array.isArray(full[k]) ? full[k].map((x: any) => x.name ?? x.item ?? x.ref) : full[k]);
+          continue;
+        }
+        if (['fights', 'big_items_finished', 'hero_most_time_in'].includes(k)) continue;
         expect(v).toEqual(full[k]);
       }
       expect(r).not.toHaveProperty('gained');
       expect(r).not.toHaveProperty('last_hits');
     }
+    // PR-B: enemy_big_items_in_the_last_180s must survive windowRow when my_team's lead window closed.
+    const enemyEnded = got.windows.windows.find((w: any) => Array.isArray(w.enemy_big_items_in_the_last_180s) && w.enemy_big_items_in_the_last_180s.length > 0);
+    expect(enemyEnded).toBeTruthy();
   });
 
-  it('with ref: that record in full, as its evidence card opens it; other refs are refused', async () => {
+  it('with ref: that record in full (including farm:b/i refs and parent gaps), as its evidence card opens it; other refs are refused', async () => {
     const ref = `phase:${H}:2`;
     const got: any = await kit.runTool('economy_and_tempo', { hero: H, ref });
     for (const [k, v] of Object.entries(card(ref))) expect(got[k]).toEqual(v);
+    // PR-B: farm:<hero>:b<n> (buildings) and farm:<hero>:i<n> (idle stretches) open in full via ECONOMY_REF.
+    const fullFarm = await kit.runTool('economy_and_tempo', { hero: H }) as any;
+    const bRef = fullFarm.farm.buildings_your_team_took?.[0]?.ref;
+    if (bRef) {
+      const bGot: any = await kit.runTool('economy_and_tempo', { hero: H, ref: bRef });
+      expect(bGot.ref).toBe(bRef);
+      expect(bGot.error).toBeUndefined();
+    }
+    const iRef = fullFarm.farm.my_idle_stretches_after_10_00?.longest_stretches?.[0]?.ref;
+    if (iRef) {
+      const iGot: any = await kit.runTool('economy_and_tempo', { hero: H, ref: iRef });
+      expect(iGot.ref).toBe(iRef);
+      expect(iGot.error).toBeUndefined();
+      // Parent farm gaps (no gold log in fixture 9100904020) are preserved for the LLM when opening a child ref.
+      expect(Array.isArray(iGot.gaps) && iGot.gaps.length > 0).toBe(true);
+    }
     expect((await kit.runTool('economy_and_tempo', { hero: H, ref: `death:${H}:1` }) as any).error).toBe('unknown_ref');
   });
 

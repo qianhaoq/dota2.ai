@@ -92,8 +92,10 @@ describe('PR-26 (#537): siege_report progressive overview', () => {
     expect(got.open_one_in_full).not.toMatch(/\d/);
 
     expect(got.pushes).toHaveLength(full.pushes.length);
-    for (const r of got.pushes) {
+    for (let i = 0; i < got.pushes.length; i += 1) {
+      const r = got.pushes[i];
       const f = card(r.ref);
+      expect(r.push).toBe(i + 1);
       expect(r.building).toBe(f.building);
       expect(r.clock).toBe(f.clock);
       expect(r.until).toBe(f.until);
@@ -186,8 +188,10 @@ describe('PR-26 (#537): decision_points progressive overview', () => {
     expect(got.open_one_in_full).not.toMatch(/\d/);
 
     expect(got.points).toHaveLength(full.points.length);
-    for (const r of got.points) {
+    for (let i = 0; i < got.points.length; i += 1) {
+      const r = got.points[i];
       const f = card(r.ref);
+      expect(r.index).toBe(i + 1);
       expect(r.kind).toBe(f.kind);
       expect(r.clock).toBe(f.clock);
       if (r.kind === 'after_a_won_fight') {

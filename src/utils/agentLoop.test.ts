@@ -64,10 +64,50 @@ describe('runAgent', () => {
     await expect(runAgent({ complete: m.complete, system: 's', messages: [], tools, runTool: async () => ({}), signal: ac.signal })).rejects.toThrow();
   });
 
-  it('cuts long tool results with a visible marker', () => {
+  it('cuts long tool results with a visible marker and preserves metadata/gaps on oversized plain objects', () => {
     expect(toolContent({ a: 1 }, 100)).toBe('{"a":1}');
     const cut = toolContent('x'.repeat(50), 10);
     expect(cut.startsWith('xxxxxxxxxx…[truncated: 40 more characters')).toBe(true);
+
+    // PR-B: oversized plain object preserves priority metadata (`ref`, `gaps`, `hero_names`, `zh_terms`)
+    // and trims the largest array cleanly as valid JSON <= max.
+    const bigObj = {
+      ref: 'wards:axe',
+      ref_scope: 'summary',
+      hero: 'axe',
+      placements: Array.from({ length: 40 }, (_, i) => ({ ref: `wards:axe:${i + 1}`, note: 'w'.repeat(80) })),
+      gaps: [{ topic: 'vision', reason: 'no_fog_of_war_in_replay' }],
+      hero_names: { axe: '斧王' },
+      zh_terms: { smoke: '诡计之雾' },
+    };
+    const trimmedStr = toolContent(bigObj, 1200);
+    expect(trimmedStr.length).toBeLessThanOrEqual(1200);
+    const parsed = JSON.parse(trimmedStr);
+    expect(parsed.ref).toBe('wards:axe');
+    expect(parsed.gaps).toEqual(bigObj.gaps);
+    expect(parsed.hero_names).toEqual(bigObj.hero_names);
+    expect(parsed.zh_terms).toEqual(bigObj.zh_terms);
+    expect(parsed.placements.length).toBeGreaterThan(0);
+    expect(parsed.placements.length).toBeLessThan(40);
+    expect(parsed.truncated_list).toEqual({ field: 'placements', kept: parsed.placements.length, total: 40 });
+
+    // Nested consolidated list trimming also keeps top-level metadata and stays valid JSON <= max.
+    const nested = {
+      hero: 'axe',
+      farm: { stretches: Array.from({ length: 30 }, (_, i) => ({ ref: `farm:axe:${i + 1}`, data: 'z'.repeat(80) })) },
+      gaps: [{ topic: 'gold', reason: 'no_gold_log' }],
+    };
+    const nestedStr = toolContent(nested, 900);
+    expect(nestedStr.length).toBeLessThanOrEqual(900);
+    const parsedNested = JSON.parse(nestedStr);
+    expect(parsedNested.gaps).toEqual(nested.gaps);
+    expect(parsedNested.truncated_list.field).toBe('farm.stretches');
+    expect(parsedNested.farm.stretches.length).toBe(parsedNested.truncated_list.kept);
+
+    // If metadata alone exceeds max, falls back to raw character slicing.
+    const hugeMeta = { ref: 'x'.repeat(200), gaps: [{ topic: 'a', reason: 'b'.repeat(200) }] };
+    const fallback = toolContent(hugeMeta, 50);
+    expect(fallback).toContain('…[truncated:');
   });
 
   it('defaults allow deeper multi-tool investigations (28 steps / 60 tool calls)', () => {

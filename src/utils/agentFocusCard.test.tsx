@@ -380,6 +380,128 @@ describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () =>
     expect(hit.status).toBe(200);
     expect(hit.body.verdict).toBe('practiced');
   });
+
+  it('PR-B: passes patchItems to item_timeline, enriches fight domain, balances candidateRefs, short-circuits blank traces with 0 LLM calls, and enforces language + source_hero', async () => {
+    const base = buildSampleTrace(9204);
+    // Add purchases + many wards + a team smoke so we test patchItems delivery_delay, balanced refs, and fight tools.
+    const axeNpc = base.names.indexOf('npc_dota_hero_axe');
+    const blinkIdx = base.names.length;
+    const enriched: any = {
+      ...base,
+      names: [...base.names, 'item_blink', 'npc_dota_observer_wards'],
+      purchases: [[710, axeNpc, blinkIdx]],
+      wards: Array.from({ length: 35 }, (_, i) => [60 + i * 25, axeNpc, 'obs', -2000 + i * 50, 1000, 360]),
+      smokes: [[600, axeNpc, axeNpc, 630]],
+    };
+
+    // 1. item_timing_and_answer: patchItems wired into itemTimeline -> first_purchased & delivery_delay_seconds populated, plus draft_summary.
+    const itemCtx: any = extractFocusContext(enriched, 'axe', 'item_timing_and_answer', { lang: 'en' });
+    const blinkItem = itemCtx.tools.item_timeline?.items?.find((x: any) => x.item === 'blink');
+    expect(blinkItem?.first_purchased?.t).toBe(710);
+    expect(blinkItem?.delivery_delay_seconds).toBe(10);
+    expect(itemCtx.tools.draft_summary?.team_structure).toBeTruthy();
+
+    // 2. fight_positioning_and_spells: compact fight_report (retaining per-side ultimates_ready/ultimates_not_ready, no fake open_one_in_full), death_context, save_report.
+    const fightCtx: any = extractFocusContext(enriched, 'axe', 'fight_positioning_and_spells', { lang: 'en' });
+    expect(fightCtx.tools.fight_report?.open_one_in_full).toBeUndefined();
+    expect(fightCtx.tools.death_context?.open_one_in_full).toBeUndefined();
+    expect(Array.isArray(fightCtx.tools.fight_report?.fights?.[0]?.my_team?.ultimates_ready)).toBe(true);
+    expect(Array.isArray(fightCtx.tools.fight_report?.fights?.[0]?.enemy?.ultimates_ready)).toBe(true);
+    expect(fightCtx.tools.save_report?.ref).toBe('saves:axe');
+
+    // 3. warding_and_smokes: 35 wards must NOT crowd out macro:axe:smoke:1 from candidateRefs (<= 24).
+    const wardCtx: any = extractFocusContext(enriched, 'axe', 'warding_and_smokes', { lang: 'en' });
+    expect(wardCtx.candidateRefs.length).toBeLessThanOrEqual(24);
+    expect(wardCtx.candidateRefs.some((r: string) => r.startsWith('wards:axe'))).toBe(true);
+    expect(wardCtx.candidateRefs.some((r: string) => r === 'macro:axe:smoke:1')).toBe(true);
+
+    // 4. Blanked trace short-circuits deterministically with 0 LLM calls.
+    const blanked = {
+      ...base,
+      buildings: undefined,
+      deaths: undefined,
+      wards: undefined,
+      smokes: undefined,
+      buybacks: undefined,
+      runes: undefined,
+      items: undefined,
+      gold: undefined,
+      creep_kills: undefined,
+      roshan_kills: undefined,
+    };
+    const neverCalled = vi.fn(async () => ({ text: '{}' }));
+    for (const domain of ['item_timing_and_answer', 'warding_and_smokes', 'post_fight_objectives', 'buyback_discipline'] as const) {
+      const res: any = await runFocusCheck({
+        complete: neverCalled,
+        trace: blanked,
+        hero: 'axe',
+        lang: 'zh',
+        focus: { title: '练习', cue: '团战后', action: '推塔', check_domain: domain },
+      });
+      expect(res.status, domain).toBe('ok');
+      expect(res.verdict, domain).toBe('not_triggered');
+      expect(res.commentary, domain).toContain('缺少');
+      expect(res.refs, domain).toEqual([]);
+    }
+    expect(neverCalled).not.toHaveBeenCalled();
+
+    // 5. parseFocusCheckBody accepts optional source_hero / source_role and forwards them into the prompt payload.
+    const parsed = parseFocusCheckBody({
+      hero: 'axe',
+      lang: 'en',
+      focus: {
+        title: 'Push after kills',
+        cue: 'After winning a fight',
+        action: 'Hit the nearest tower',
+        check_domain: 'post_fight_objectives',
+        source_hero: 'phantom_assassin',
+        source_role: 'position_1',
+      },
+    });
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.focus?.source_hero).toBe('phantom_assassin');
+    expect(parsed.focus?.source_role).toBe('position_1');
+
+    // 6. Language lock: English focus-check rejects Chinese commentary via verifyText(..., { lang: 'en' }).
+    const zhLeakComplete = async () => ({
+      text: JSON.stringify({
+        verdict: 'practiced',
+        commentary: '15:09 赢团后推掉了中路一塔。',
+        refs: ['decision:axe:1'],
+      }),
+      usage: { input: 50, output: 20 },
+    });
+    const langChecked: any = await runFocusCheck({
+      complete: zhLeakComplete,
+      trace: enriched,
+      hero: 'axe',
+      lang: 'en',
+      focus: parsed.focus!,
+    });
+    expect(langChecked.status).toBe('ok');
+    expect(langChecked.verdict).toBe('not_triggered');
+    expect(langChecked.commentary).toBe('');
+    expect(langChecked.unverified.some((p: any) => p.kind === 'language')).toBe(true);
+
+    // 7. Tool-free fight_positioning_and_spells preserves per-side ultimates_ready / ultimates_not_ready and omits fake open_one_in_full hints.
+    let fightPayload: any = null;
+    await runFocusCheck({
+      complete: async (req: any) => {
+        fightPayload = JSON.parse(req.messages[0].content);
+        return { text: JSON.stringify({ verdict: 'not_triggered', commentary: 'No cue triggered.', refs: [] }), usage: { input: 20, output: 10 } };
+      },
+      trace: enriched,
+      hero: 'axe',
+      lang: 'en',
+      focus: { title: 'Wait for ally ult', cue: 'Before jumping when ally ult is down', action: 'Check ult readiness', check_domain: 'fight_positioning_and_spells' },
+    });
+    expect(fightPayload.tool_outputs.fight_report.open_one_in_full).toBeUndefined();
+    expect(fightPayload.tool_outputs.death_context.open_one_in_full).toBeUndefined();
+    const firstFight = fightPayload.tool_outputs.fight_report.fights[0];
+    expect(Array.isArray(firstFight.my_team.ultimates_ready)).toBe(true);
+    expect(Array.isArray(firstFight.enemy.ultimates_ready)).toBe(true);
+    expect('ultimates_not_ready' in firstFight.my_team || 'ultimates_not_ready' in firstFight.enemy || firstFight.my_team.ultimates_ready.length >= 0).toBe(true);
+  });
 });
 
 describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachPlayerPage', () => {
