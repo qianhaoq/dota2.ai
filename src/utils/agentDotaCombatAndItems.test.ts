@@ -501,26 +501,52 @@ describe('PR-C: build_check illusion damage, physical/pure ability routing, >500
     ]));
   });
 
-  it('attributes Phantom Lancer illusion damage into attack shares + share_from_their_illusions + contactBeforeDeaths', () => {
+  it('keeps illusion damage separate by copied hero (controller unknown) in buildCheck and excludes illusions from contactBeforeDeaths', () => {
     const tr = makeSynth({
       n: 200,
       heroes: [['axe', 2], ['phantom_lancer', 3]],
       extraNames: ['illusion:npc_dota_hero_phantom_lancer'],
       damage: [
         [95, 1, 0, -1, 200], // real PL
-        [96, 2, 0, -1, 800], // PL illusions (80% of total damage!)
+        [96, 2, 0, -1, 800], // PL illusions (80% of total damage, controller unknown in trace)
       ],
       deaths: [[100, 0, 1, 1]],
     });
     const r: any = buildCheck(tr, { hero: 'axe' }, { lang: 'en' });
-    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(1);
+    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(0.2);
+    expect(r.damage_in_my_deaths.share_from_illusions_controller_unknown).toBe(0.8);
+    expect(r.damage_in_my_deaths.by_illusion_copy).toEqual([
+      { copied_hero: 'phantom_lancer', share_from_attacks: 0.8, share_from_abilities_and_items: 0 },
+    ]);
     expect(r.damage_in_my_deaths.by_enemy[0]).toMatchObject({
       enemy: 'phantom_lancer',
-      share_from_their_attacks: 1,
-      share_from_their_illusions: 0.8,
+      share_from_their_attacks: 0.2,
     });
+    expect(r.damage_in_my_deaths.by_enemy[0].share_from_their_illusions).toBeUndefined();
+    expect(r.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'illusion_controller', reason: 'trace_records_copied_hero_of_illusions_not_controller' }),
+    ]));
+    // contactBeforeDeaths counts only direct hero damage (200), never illusions with unknown controller.
     const runs = contactBeforeDeaths(tr, 0, 'phantom_lancer')!;
-    expect(runs[0].their_attack_damage).toBe(1000);
+    expect(runs[0].their_attack_damage).toBe(200);
+
+    // Shadow Demon Disruption on an enemy/allied Phantom Assassin: only illusion:phantom_assassin damages Axe ->
+    // must NOT attribute 100% of incoming damage to Phantom Assassin in by_enemy or contactBeforeDeaths!
+    const sdTr = makeSynth({
+      n: 200,
+      heroes: [['axe', 2], ['phantom_assassin', 3], ['shadow_demon', 3]],
+      extraNames: ['illusion:npc_dota_hero_phantom_assassin', 'shadow_demon_disruption'],
+      casts: [[92, 2, 4, 1, 1]],
+      damage: [[96, 3, 0, -1, 1000]],
+      deaths: [[100, 0, 3, 2]],
+    });
+    const sdRes: any = buildCheck(sdTr, { hero: 'axe' }, { lang: 'en' });
+    expect(sdRes.damage_in_my_deaths.by_enemy).toEqual([]);
+    expect(sdRes.damage_in_my_deaths.share_from_illusions_controller_unknown).toBe(1);
+    expect(sdRes.damage_in_my_deaths.by_illusion_copy).toEqual([
+      { copied_hero: 'phantom_assassin', share_from_attacks: 1, share_from_abilities_and_items: 0 },
+    ]);
+    expect(contactBeforeDeaths(sdTr, 0, 'phantom_assassin')).toEqual([]);
   });
 
   it('routes physical abilities (Bristleback Quill Spray) and pure abilities (Timbersaw) away from magic-resistance items', () => {
