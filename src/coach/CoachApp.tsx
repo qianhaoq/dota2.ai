@@ -48,9 +48,9 @@ import {
   useUserState,
 } from '../user/userStore';
 import { MAX_LINKED_ACCOUNTS, type PlayerProfile } from '../user/types';
+import '../styles/tokens.css';
 import './coach.css';
 import './cards.css';
-import './review.css';
 
 const EXAMPLE_MATCH = '9091400302';
 const SAMPLE_REPLAY_MATCH = '9100904020';

@@ -2,34 +2,14 @@
    dota2.ai — "Ancient War-Room" Match Analysis Page (/r/:matchId)
    Tactical Broadcast Banner, Sticky Command Bar, Pros/Cons, Timeline Chapters,
    Dota 2 Vector Minimap, Evidence Inspector, Scoreboard & Coach Studio.
-   Tokens (--ink, --panel, --text, --accent, …) inherit from .cx (coach.css).
+   All design tokens inherit from src/styles/tokens.css (.cx).
    ========================================================================== */
 
-/* Scoped War-Room canvas expansion & palette refinement */
+/* Scoped War-Room canvas expansion */
 .cx-main--wide:has(.ag-layout),
 .cx-main--wide:has(.ag-banner) {
   max-width: 1360px;
   padding: 0 clamp(14px, 3vw, 40px) 64px;
-}
-
-.ag-head,
-.ag-layout,
-.ag-pick,
-.ag-state,
-.ag-wait,
-.ag-wait-facts,
-.ag-board {
-  --war-basalt: #0b0e15;
-  --war-surface: #111622;
-  --war-surface-2: #171d2c;
-  --war-inset: #080b11;
-  --war-gold: #dfae56;
-  --war-gold-bright: #f5cf7d;
-  --war-gold-edge: rgba(223, 174, 86, 0.36);
-  --war-radiant: #56d680;
-  --war-dire: #ef6c60;
-  --war-river: #64bce9;
-  --war-muted: #98a4b8;
 }
 
 /* --------------------------------------------------------------------------
@@ -70,7 +50,7 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--war-radiant) 0%, var(--war-gold) 50%, var(--war-dire) 100%);
+  background: linear-gradient(90deg, var(--radiant) 0%, var(--accent) 50%, var(--dire) 100%);
   opacity: 0.85;
 }
 
@@ -88,12 +68,12 @@
   gap: 7px;
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   letter-spacing: 0.07em;
 }
 
 .ag-banner-aegis {
-  color: var(--war-gold);
+  color: var(--accent);
   flex: none;
 }
 
@@ -150,7 +130,7 @@
 }
 
 .ag-banner-vs-icon {
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-banner-meta-pill {
@@ -235,8 +215,8 @@
   padding: 0 4px;
   border-radius: 999px;
   background: linear-gradient(180deg, #252b3b, #111520);
-  border: 1.5px solid var(--war-gold);
-  color: var(--war-gold-bright);
+  border: 1.5px solid var(--accent);
+  color: var(--accent-bright);
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
@@ -306,7 +286,7 @@
 }
 
 .ag-result-pill.is-win {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.16);
   border: 1px solid rgba(223, 174, 86, 0.45);
 }
@@ -368,7 +348,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--war-muted);
+  color: var(--text-2);
   white-space: nowrap;
 }
 
@@ -383,12 +363,12 @@
 }
 
 .ag-hud-stat.is-gold dd {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-hud-kda i {
   font-style: normal;
-  color: var(--war-muted);
+  color: var(--text-2);
   margin: 0 2px;
   font-weight: 400;
 }
@@ -455,7 +435,7 @@
   padding: 0 3px;
   border-radius: 3px;
   background: rgba(5, 7, 11, 0.88);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 700;
@@ -522,12 +502,12 @@
 .ag-roster-chip:focus-visible {
   opacity: 1;
   transform: translateY(-1px);
-  border-color: var(--war-gold);
+  border-color: var(--accent);
 }
 
 .ag-roster-chip.is-active {
   opacity: 1;
-  border-color: var(--war-gold-bright);
+  border-color: var(--accent-bright);
   box-shadow: 0 0 0 2px rgba(223, 174, 86, 0.34), 0 4px 12px rgba(0, 0, 0, 0.45);
   transform: translateY(-1px);
 }
@@ -554,7 +534,7 @@
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 /* Shared inline links & buttons */
@@ -572,8 +552,8 @@
 }
 
 .ag-link:hover {
-  color: var(--war-gold-bright);
-  text-decoration-color: var(--war-gold);
+  color: var(--accent-bright);
+  text-decoration-color: var(--accent);
 }
 
 .ag-change-btn {
@@ -587,9 +567,9 @@
 }
 
 .ag-change-btn:hover {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: rgba(223, 174, 86, 0.14);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-btn {
@@ -597,7 +577,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: var(--war-surface-2);
+  background: var(--panel-2);
   border: 1px solid var(--line-2);
   color: var(--text);
   border-radius: 10px;
@@ -610,12 +590,12 @@
 }
 
 .ag-btn:hover:not(:disabled) {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: var(--panel-3);
 }
 
 .ag-btn.is-primary {
-  background: linear-gradient(180deg, var(--war-gold-bright), var(--war-gold));
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
   border-color: transparent;
   color: var(--accent-ink);
   font-weight: 600;
@@ -635,13 +615,13 @@
 }
 
 .ag-warn {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-size: var(--fs-meta);
   margin: 10px 0 0;
 }
 
 .ag-none {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
 }
 
@@ -677,7 +657,7 @@
   border-radius: 999px;
   background: var(--accent-soft);
   border: 1px solid rgba(223, 174, 86, 0.38);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-size: var(--fs-meta);
   font-weight: 500;
   margin: -4px 0 12px;
@@ -693,7 +673,7 @@
   margin-bottom: 20px;
   padding: 16px 18px 18px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.1);
   box-shadow: var(--shadow-card);
 }
@@ -701,14 +681,14 @@
 .ag-pick-team.is-radiant {
   background:
     radial-gradient(480px 180px at 0% 0%, rgba(86, 214, 128, 0.08), transparent 65%),
-    linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+    linear-gradient(180deg, var(--panel-2), var(--panel));
   border-top: 2px solid rgba(86, 214, 128, 0.52);
 }
 
 .ag-pick-team.is-dire {
   background:
     radial-gradient(480px 180px at 0% 0%, rgba(239, 108, 96, 0.08), transparent 65%),
-    linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+    linear-gradient(180deg, var(--panel-2), var(--panel));
   border-top: 2px solid rgba(239, 108, 96, 0.52);
 }
 
@@ -717,7 +697,7 @@
 }
 
 .ag-pick-win {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-size: 11px;
 }
 
@@ -745,7 +725,7 @@
 
 .ag-pick-row button:hover,
 .ag-pick-row button:focus-visible {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: rgba(223, 174, 86, 0.09);
   transform: translateY(-2px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
@@ -781,13 +761,13 @@
   gap: 6px;
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .ag-pick-nw {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-weight: 600;
 }
 
@@ -821,9 +801,9 @@
   margin: 22px 0 30px;
   padding: clamp(22px, 3.5vw, 32px);
   max-width: 720px;
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.12);
-  border-top: 2px solid var(--war-gold-edge);
+  border-top: 2px solid var(--edge);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
@@ -864,7 +844,7 @@
 }
 
 .ag-worktime {
-  color: var(--war-gold-bright) !important;
+  color: var(--accent-bright) !important;
   font-size: var(--fs-meta);
   font-weight: 500;
   margin: 0 !important;
@@ -918,7 +898,7 @@
 .ag-planpick p {
   clear: both;
   margin: 0 0 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   line-height: 1.6;
   max-width: 62ch;
@@ -944,14 +924,14 @@
 
 .ag-chip-btn:hover,
 .ag-chip-btn:focus-visible {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   color: var(--text);
   background: var(--panel-3);
 }
 
 .ag-chip-btn.is-on {
-  background: linear-gradient(180deg, var(--war-gold-bright), var(--war-gold));
-  border-color: var(--war-gold);
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  border-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
   box-shadow: 0 2px 10px rgba(223, 174, 86, 0.28);
@@ -970,7 +950,7 @@
 }
 
 .ag-notify {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   margin: 6px 0;
 }
@@ -996,7 +976,7 @@
   gap: 14px;
   padding-bottom: 22px;
   position: relative;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-journey > li:last-child {
@@ -1014,7 +994,7 @@
 }
 
 .ag-journey > li.is-done:not(:last-child)::before {
-  background: var(--war-radiant);
+  background: var(--radiant);
 }
 
 .ag-journey-dot {
@@ -1033,8 +1013,8 @@
 }
 
 .ag-journey > li.is-done .ag-journey-dot {
-  background: var(--war-radiant);
-  border-color: var(--war-radiant);
+  background: var(--radiant);
+  border-color: var(--radiant);
 }
 
 .ag-journey > li.is-live {
@@ -1042,8 +1022,8 @@
 }
 
 .ag-journey > li.is-live .ag-journey-dot {
-  background: var(--war-gold);
-  border-color: var(--war-gold);
+  background: var(--accent);
+  border-color: var(--accent);
   box-shadow: 0 0 0 5px rgba(223, 174, 86, 0.2);
   animation: ag-pulse 1.4s ease-in-out infinite;
 }
@@ -1055,7 +1035,7 @@
 
 .ag-journey-sub {
   margin: 4px 0 0;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   line-height: 1.5;
 }
@@ -1067,20 +1047,20 @@
   display: grid;
   gap: 5px;
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-journey .ag-steps {
   margin: 8px 0 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line);
 }
 
 .ag-steps li::before {
   content: '✓ ';
-  color: var(--war-radiant);
+  color: var(--radiant);
   font-weight: 600;
 }
 
@@ -1091,7 +1071,7 @@
 
 .ag-steps li.is-live::before {
   content: '› ';
-  color: var(--war-gold);
+  color: var(--accent);
 }
 
 /* WaitDeaths & WaitFacts during Wait */
@@ -1100,7 +1080,7 @@
   max-width: 720px;
   margin: 0 0 32px;
   padding: 22px 24px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -1131,7 +1111,7 @@
 }
 
 .ag-wait-pill-label {
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-wait-pill b {
@@ -1146,7 +1126,7 @@
 }
 
 .ag-recall-fight-picked b {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-wait h2,
@@ -1174,7 +1154,7 @@
 }
 
 .ag-wait-by > span:first-child {
-  color: var(--war-muted);
+  color: var(--text-2);
   margin-right: 2px;
 }
 
@@ -1196,7 +1176,7 @@
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 600;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-variant-numeric: tabular-nums;
   padding-top: 2px;
 }
@@ -1218,7 +1198,7 @@
 }
 
 .ag-wait-note {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   margin-top: 10px;
 }
@@ -1229,7 +1209,7 @@
 
 .ag-wait-fights .ag-strip {
   margin-bottom: 8px;
-  background: var(--war-inset);
+  background: var(--inset);
 }
 
 .ag-wait-fight-replay {
@@ -1247,7 +1227,7 @@
 
 .ag-wait-sub {
   margin: 0 0 10px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1363,7 +1343,7 @@
 }
 
 .ag-subnav-link.is-active {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.14);
   border-color: rgba(223, 174, 86, 0.34);
   font-weight: 600;
@@ -1393,14 +1373,14 @@
 
 .ag-subnav-coach:hover,
 .ag-subnav-coach:focus-visible {
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
 }
 
 .ag-layout[data-chat-open='false'] .ag-subnav-coach {
   color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--war-gold-bright), var(--war-gold));
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
   border-color: transparent;
 }
 
@@ -1413,7 +1393,7 @@
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 700;
   margin: 0 0 14px;
 }
@@ -1464,7 +1444,7 @@
 }
 
 .ag-lead-reason:focus-visible {
-  outline: 2px solid var(--war-gold-bright);
+  outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
 }
 
@@ -1477,7 +1457,7 @@
 }
 
 .ag-lead-reason.is-your_play {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-color: rgba(223, 174, 86, 0.45);
   background: rgba(223, 174, 86, 0.14);
 }
@@ -1525,7 +1505,7 @@
 }
 
 .ag-lead-count.is-phase {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.1);
   border: 1px solid rgba(223, 174, 86, 0.28);
 }
@@ -1551,11 +1531,11 @@
   background: rgba(6, 9, 14, 0.52);
   border: 1px solid var(--line);
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-patch.is-unknown {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-color: rgba(223, 174, 86, 0.36);
   background: rgba(223, 174, 86, 0.08);
 }
@@ -1623,12 +1603,12 @@
 }
 
 .ag-sec-dot.is-good {
-  background: var(--war-radiant);
+  background: var(--radiant);
   box-shadow: 0 0 0 3px rgba(86, 214, 128, 0.18);
 }
 
 .ag-sec-dot.is-warn {
-  background: var(--war-dire);
+  background: var(--dire);
   box-shadow: 0 0 0 3px rgba(239, 108, 96, 0.18);
 }
 
@@ -1643,9 +1623,9 @@
   border-radius: var(--radius-lg);
   background:
     radial-gradient(460px 180px at 0% 0%, rgba(86, 214, 128, 0.11), transparent 72%),
-    linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+    linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(86, 214, 128, 0.28);
-  border-left: 3px solid var(--war-radiant);
+  border-left: 3px solid var(--radiant);
   box-shadow: var(--shadow-card);
 }
 
@@ -1677,7 +1657,7 @@
 
 /* Improvements: Dire crimson lead finding + folded secondary findings */
 .ag-finding {
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.11);
   border-radius: var(--radius-lg);
   padding: 18px 20px;
@@ -1688,9 +1668,9 @@
 .ag-finding.is-lead {
   background:
     radial-gradient(460px 180px at 0% 0%, rgba(239, 108, 96, 0.11), transparent 72%),
-    linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+    linear-gradient(180deg, var(--panel-2), var(--panel));
   border-color: rgba(239, 108, 96, 0.34);
-  border-left: 3px solid var(--war-dire);
+  border-left: 3px solid var(--dire);
 }
 
 details.ag-finding {
@@ -1733,7 +1713,7 @@ details.ag-finding[open] {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--war-gold-bright), var(--war-gold));
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
   border-radius: 999px;
   width: 24px;
   height: 24px;
@@ -1758,7 +1738,7 @@ details.ag-finding[open] {
   padding: 13px 16px;
   background: rgba(223, 174, 86, 0.09);
   border: 1px solid rgba(223, 174, 86, 0.3);
-  border-left: 3px solid var(--war-gold);
+  border-left: 3px solid var(--accent);
   border-radius: 11px;
   line-height: 1.65;
 }
@@ -1769,7 +1749,7 @@ details.ag-finding[open] {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   margin-bottom: 4px;
 }
 
@@ -1796,7 +1776,7 @@ details.ag-finding[open] {
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(226, 234, 245, 0.13);
   color: var(--text-2);
   font-size: 12px;
@@ -1809,13 +1789,13 @@ details.ag-finding[open] {
 .ag-chapter-nav-link:hover,
 .ag-chapter-nav-link:focus-visible {
   color: var(--text);
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: rgba(223, 174, 86, 0.11);
   transform: translateY(-1px);
 }
 
 .ag-chapter-nav-icon {
-  color: var(--war-gold);
+  color: var(--accent);
   flex: none;
   opacity: 0.9;
 }
@@ -1824,7 +1804,7 @@ details.ag-finding[open] {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1871,7 +1851,7 @@ details.ag-finding[open] {
   font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: linear-gradient(180deg, #1d2334, #111623);
   border: 1.5px solid rgba(223, 174, 86, 0.52);
   box-shadow: 0 0 0 4px rgba(11, 14, 21, 0.95), 0 4px 12px rgba(0, 0, 0, 0.45);
@@ -1883,7 +1863,7 @@ details.ag-finding[open] {
   min-width: 0;
   padding: 18px 22px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.11);
   border-left: 3px solid rgba(223, 174, 86, 0.55);
   box-shadow: var(--shadow-card);
@@ -1897,13 +1877,13 @@ details.ag-finding[open] {
 /* Topic-specific tactical color accents */
 .ag-chapter.is-topic-draft .ag-chapter-body { border-left-color: #9b8cf5; }
 .ag-chapter.is-topic-draft .ag-chapter-topic-icon { color: #b7acff; background: rgba(155, 140, 245, 0.14); border-color: rgba(155, 140, 245, 0.34); }
-.ag-chapter.is-topic-game_plan .ag-chapter-body { border-left-color: var(--war-gold); }
-.ag-chapter.is-topic-game_plan .ag-chapter-topic-icon { color: var(--war-gold-bright); background: rgba(223, 174, 86, 0.14); border-color: rgba(223, 174, 86, 0.36); }
-.ag-chapter.is-topic-laning .ag-chapter-body { border-left-color: var(--war-radiant); }
+.ag-chapter.is-topic-game_plan .ag-chapter-body { border-left-color: var(--accent); }
+.ag-chapter.is-topic-game_plan .ag-chapter-topic-icon { color: var(--accent-bright); background: rgba(223, 174, 86, 0.14); border-color: rgba(223, 174, 86, 0.36); }
+.ag-chapter.is-topic-laning .ag-chapter-body { border-left-color: var(--radiant); }
 .ag-chapter.is-topic-laning .ag-chapter-topic-icon { color: #6ce393; background: rgba(86, 214, 128, 0.13); border-color: rgba(86, 214, 128, 0.34); }
-.ag-chapter.is-topic-midgame .ag-chapter-body { border-left-color: var(--war-dire); }
+.ag-chapter.is-topic-midgame .ag-chapter-body { border-left-color: var(--dire); }
 .ag-chapter.is-topic-midgame .ag-chapter-topic-icon { color: #f6867b; background: rgba(239, 108, 96, 0.14); border-color: rgba(239, 108, 96, 0.35); }
-.ag-chapter.is-topic-vision_and_macro .ag-chapter-body { border-left-color: var(--war-river); }
+.ag-chapter.is-topic-vision_and_macro .ag-chapter-body { border-left-color: var(--ally); }
 .ag-chapter.is-topic-vision_and_macro .ag-chapter-topic-icon { color: #88d0f5; background: rgba(100, 188, 233, 0.13); border-color: rgba(100, 188, 233, 0.34); }
 .ag-chapter.is-topic-skills_and_items .ag-chapter-body { border-left-color: #d78bf2; }
 .ag-chapter.is-topic-skills_and_items .ag-chapter-topic-icon { color: #e2a8f7; background: rgba(215, 139, 242, 0.13); border-color: rgba(215, 139, 242, 0.34); }
@@ -1923,7 +1903,7 @@ details.ag-finding[open] {
   display: inline-grid;
   place-items: center;
   flex: none;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
   border: 1px solid rgba(223, 174, 86, 0.3);
 }
@@ -1952,7 +1932,7 @@ details.ag-finding[open] {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 600;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.1);
   border: 1px solid rgba(223, 174, 86, 0.24);
   border-radius: 5px;
@@ -1985,8 +1965,8 @@ details.ag-finding[open] {
 
 .ag-chapter-act:hover,
 .ag-chapter-act:focus-visible {
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
 }
 
@@ -2054,7 +2034,7 @@ details.ag-finding[open] {
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 600;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
   border: 1px solid rgba(223, 174, 86, 0.34);
   border-radius: 6px;
@@ -2071,7 +2051,7 @@ button.ag-ev-clock.ag-clock-jump {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-radius: 6px;
 }
 
@@ -2105,12 +2085,12 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-ev-actions .ag-link:hover,
 .ag-ev-actions .ag-link:focus-visible {
   color: var(--text);
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: rgba(223, 174, 86, 0.11);
 }
 
 .ag-ev-actions .ag-link[aria-expanded='true'] {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-color: rgba(223, 174, 86, 0.55);
   background: rgba(223, 174, 86, 0.14);
 }
@@ -2122,7 +2102,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-rec {
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   border-radius: 12px;
   padding: 14px 16px;
@@ -2145,20 +2125,20 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-rec-head b {
   font-family: var(--mono);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-variant-numeric: tabular-nums;
 }
 
 .ag-rec-head em,
 .ag-chip em {
   font-style: normal;
-  color: var(--war-muted);
+  color: var(--text-2);
   margin-left: 4px;
 }
 
 .ag-rec-sub {
   margin: 12px 0 6px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -2167,7 +2147,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-rec-note {
   margin: 8px 0 0;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-rec-line {
@@ -2179,13 +2159,13 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-rec-line > span:first-child:not(.ag-chip) {
-  color: var(--war-muted);
+  color: var(--text-2);
   margin-right: 4px;
 }
 
 .ag-chip {
   display: inline-block;
-  background: var(--war-surface-2);
+  background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 2px 8px;
@@ -2197,7 +2177,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-chip.is-warn {
   border-color: rgba(223, 174, 86, 0.5);
   background: rgba(223, 174, 86, 0.09);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-chip.is-good {
@@ -2231,7 +2211,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-snap thead th {
   border-top: 0;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2240,7 +2220,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-snap tbody th {
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   white-space: nowrap;
 }
 
@@ -2271,7 +2251,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-bar-track {
   height: 6px;
-  background: var(--war-surface-2);
+  background: var(--panel-2);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -2279,7 +2259,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-bar-track span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--war-dire), #f39579);
+  background: linear-gradient(90deg, var(--dire), #f39579);
   border-radius: 999px;
 }
 
@@ -2309,7 +2289,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-events time {
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
   min-width: 42px;
 }
@@ -2328,7 +2308,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-events li.is-spell_immune {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-x {
@@ -2356,7 +2336,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-lane thead th {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 500;
   font-size: 11px;
   text-transform: uppercase;
@@ -2375,23 +2355,18 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-lane-sum th,
 .ag-lane-sum td {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 400;
 }
 
 .ag-lane td.is-now {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-weight: 600;
 }
 
 /* --------------------------------------------------------------------------
    9. Tactical Minimap, MomentReplay & HeroTrackMap (.ag-map, .ag-replay, .ag-track)
    -------------------------------------------------------------------------- */
-
-.ag-map,
-.ag-replay {
-  --ally: #64bce9;
-}
 
 .ag-map {
   margin: 0;
@@ -2405,7 +2380,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-map figcaption {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 12px;
   margin-top: 6px;
 }
@@ -2433,21 +2408,21 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-map-dot circle {
-  fill: var(--war-muted);
+  fill: var(--text-2);
   stroke: var(--ink);
   stroke-width: 1.5;
 }
 
 .ag-map-dot.is-ally circle { fill: var(--ally); }
-.ag-map-dot.is-enemy circle { fill: var(--war-dire); }
-.ag-map-dot.is-me circle { fill: var(--war-gold); }
+.ag-map-dot.is-enemy circle { fill: var(--dire); }
+.ag-map-dot.is-me circle { fill: var(--accent); }
 .ag-map-dot.is-dead circle { fill-opacity: 0.15; stroke: currentColor; }
 
 .ag-replay {
   margin: 0;
   max-width: 440px;
   padding: 14px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid rgba(223, 174, 86, 0.24);
   border-radius: 14px;
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
@@ -2520,18 +2495,18 @@ button.ag-ev-clock.ag-clock-jump {
   opacity: 0.58;
 }
 
-.ag-replay-trail.is-me { stroke: var(--war-gold); }
+.ag-replay-trail.is-me { stroke: var(--accent); }
 .ag-replay-trail.is-ally { stroke: var(--ally); }
-.ag-replay-trail.is-enemy { stroke: var(--war-dire); }
+.ag-replay-trail.is-enemy { stroke: var(--dire); }
 
 .ag-replay-ring {
-  fill: var(--war-surface-2);
+  fill: var(--panel-2);
   stroke-width: 2;
 }
 
-.ag-replay-hero.is-me .ag-replay-ring { stroke: var(--war-gold); stroke-width: 2.6; }
+.ag-replay-hero.is-me .ag-replay-ring { stroke: var(--accent); stroke-width: 2.6; }
 .ag-replay-hero.is-ally .ag-replay-ring { stroke: var(--ally); }
-.ag-replay-hero.is-enemy .ag-replay-ring { stroke: var(--war-dire); }
+.ag-replay-hero.is-enemy .ag-replay-ring { stroke: var(--dire); }
 .ag-replay-hero.is-dead { opacity: 0.35; }
 .ag-replay-hero.is-dead .ag-replay-ring { stroke-dasharray: 3 3; }
 .ag-replay-hero.is-casting .ag-replay-ring { stroke-width: 4.5; }
@@ -2549,9 +2524,9 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-replay-hp-fill.is-low { fill: #ee5a52; }
 
 .ag-replay-cast-line { stroke-width: 1.4; stroke-dasharray: 4 3; opacity: 0.65; }
-.ag-replay-cast-line.is-me { stroke: var(--war-gold); }
+.ag-replay-cast-line.is-me { stroke: var(--accent); }
 .ag-replay-cast-line.is-ally { stroke: var(--ally); }
-.ag-replay-cast-line.is-enemy { stroke: var(--war-dire); }
+.ag-replay-cast-line.is-enemy { stroke: var(--dire); }
 .ag-replay-cast-line.is-ultimate { stroke-width: 2.2; opacity: 0.9; }
 
 .ag-replay-speed {
@@ -2572,7 +2547,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-replay-speed-btn.is-on {
-  background: var(--war-gold);
+  background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -2591,7 +2566,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-replay-jump:hover,
 .ag-replay-jump:focus-visible {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   color: var(--text);
 }
 
@@ -2614,7 +2589,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-replay-ward.is-mine path,
 .ag-replay-ward.is-mine rect { fill: var(--ally); }
 .ag-replay-ward.is-enemy path,
-.ag-replay-ward.is-enemy rect { fill: var(--war-dire); }
+.ag-replay-ward.is-enemy rect { fill: var(--dire); }
 
 .ag-replay-controls {
   display: flex;
@@ -2630,7 +2605,7 @@ button.ag-ev-clock.ag-clock-jump {
   height: 44px;
   border-radius: 50%;
   border: 1px solid var(--line-2);
-  background: var(--war-surface-2);
+  background: var(--panel-2);
   color: var(--text);
   display: grid;
   place-items: center;
@@ -2638,8 +2613,8 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-replay-play:hover {
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: var(--panel-3);
 }
 
@@ -2647,7 +2622,7 @@ button.ag-ev-clock.ag-clock-jump {
   flex: 1;
   min-width: 0;
   height: 44px;
-  accent-color: var(--war-gold);
+  accent-color: var(--accent);
 }
 
 .ag-replay-controls output {
@@ -2658,14 +2633,14 @@ button.ag-ev-clock.ag-clock-jump {
   font-size: 12px;
   padding: 3px 8px;
   border-radius: 6px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
 
 .ag-replay-controls output.is-moment {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-color: rgba(223, 174, 86, 0.5);
   background: rgba(223, 174, 86, 0.14);
   font-weight: 600;
@@ -2697,12 +2672,12 @@ button.ag-ev-clock.ag-clock-jump {
   height: 8px;
   border-radius: 50%;
   margin-right: 6px;
-  border: 2px solid var(--war-muted);
+  border: 2px solid var(--text-2);
 }
 
-.ag-replay-legend li.is-me::before { border-color: var(--war-gold); }
+.ag-replay-legend li.is-me::before { border-color: var(--accent); }
 .ag-replay-legend li.is-ally::before { border-color: var(--ally); }
-.ag-replay-legend li.is-enemy::before { border-color: var(--war-dire); }
+.ag-replay-legend li.is-enemy::before { border-color: var(--dire); }
 .ag-replay-legend li.is-ward::before { display: none; }
 
 .ag-replay-deaths {
@@ -2713,7 +2688,7 @@ button.ag-ev-clock.ag-clock-jump {
   overflow-y: auto;
   margin: 10px 0 0;
   padding: 6px 10px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 12px;
@@ -2722,7 +2697,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-replay-deaths li {
   padding: 0;
   border-radius: 4px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-replay-event-btn {
@@ -2743,7 +2718,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-replay-event-btn:focus-visible {
-  outline: 2px solid var(--war-gold-bright);
+  outline: 2px solid var(--accent-bright);
   outline-offset: -1px;
 }
 
@@ -2756,12 +2731,12 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-replay-deaths time {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  color: var(--war-muted);
+  color: var(--text-2);
   margin-right: 6px;
 }
 
 .ag-replay-ult {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-weight: 500;
 }
 
@@ -2769,7 +2744,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-replay figcaption {
   margin: 8px 0 0;
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   line-height: 1.55;
 }
 
@@ -2780,12 +2755,11 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track,
 .ag-track-fold {
-  --ally: #64bce9;
   margin: 18px 0 22px;
   padding: 16px 20px;
   background:
     radial-gradient(500px 180px at 0% 0%, rgba(100, 188, 233, 0.08), transparent 68%),
-    linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+    linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.13);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -2821,8 +2795,8 @@ button.ag-ev-clock.ag-clock-jump {
   width: 8px;
   height: 8px;
   margin: 0 4px 4px 0;
-  border-right: 1.5px solid var(--war-muted);
-  border-bottom: 1.5px solid var(--war-muted);
+  border-right: 1.5px solid var(--text-2);
+  border-bottom: 1.5px solid var(--text-2);
   transform: rotate(45deg);
   transition: transform 160ms ease, border-color 160ms ease;
 }
@@ -2830,7 +2804,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-fold[open] > .ag-track-summary::after {
   transform: rotate(-135deg);
   margin-bottom: -4px;
-  border-color: var(--war-gold);
+  border-color: var(--accent);
 }
 
 .ag-track-summary-copy,
@@ -2851,7 +2825,7 @@ button.ag-ev-clock.ag-clock-jump {
   border-radius: 9px;
   display: inline-grid;
   place-items: center;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.13);
   border: 1px solid rgba(223, 174, 86, 0.34);
   flex: none;
@@ -2866,7 +2840,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track-summary-sub {
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-track-body {
@@ -2899,13 +2873,13 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track-hero-pick label {
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .ag-track-hero-pick select {
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   color: var(--text);
   border-radius: 8px;
@@ -2949,14 +2923,14 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-av:hover,
 .ag-track-av:focus-visible {
   color: var(--text);
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   background: rgba(223, 174, 86, 0.1);
 }
 
 .ag-track-av.is-on {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.16);
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   font-weight: 600;
 }
 
@@ -2973,12 +2947,12 @@ button.ag-ev-clock.ag-clock-jump {
   height: 8px;
   border-radius: 50%;
   margin-left: 3px;
-  background: var(--war-muted);
+  background: var(--text-2);
 }
 
-.ag-track-av.is-me .ag-track-av-dot { background: var(--war-gold); }
+.ag-track-av.is-me .ag-track-av-dot { background: var(--accent); }
 .ag-track-av.is-ally .ag-track-av-dot { background: var(--ally); }
-.ag-track-av.is-enemy .ag-track-av-dot { background: var(--war-dire); }
+.ag-track-av.is-enemy .ag-track-av-dot { background: var(--dire); }
 
 .ag-track-modes,
 .ag-track-presets {
@@ -3005,12 +2979,12 @@ button.ag-ev-clock.ag-clock-jump {
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-track-range input[type='number'] {
   width: 58px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   color: var(--text);
   border-radius: 7px;
@@ -3036,7 +3010,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-map {
   margin: 0;
   padding: 12px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid rgba(223, 174, 86, 0.24);
   border-radius: 14px;
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
@@ -3155,7 +3129,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track-gap-mark circle {
   fill: #080c12;
-  stroke: var(--war-gold);
+  stroke: var(--accent);
   stroke-width: 1.5;
   stroke-dasharray: 2 2;
 }
@@ -3167,13 +3141,13 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-track-end-ring {
-  fill: var(--war-surface-2);
-  stroke: var(--war-gold);
+  fill: var(--panel-2);
+  stroke: var(--accent);
   stroke-width: 2.4;
 }
 
 .ag-track-end.is-ally .ag-track-end-ring { stroke: var(--ally); }
-.ag-track-end.is-enemy .ag-track-end-ring { stroke: var(--war-dire); }
+.ag-track-end.is-enemy .ag-track-end-ring { stroke: var(--dire); }
 
 .ag-track-death { cursor: pointer; }
 .ag-track-death-bg { fill: #c9372c; stroke: #080c12; stroke-width: 2; }
@@ -3183,7 +3157,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-death:focus-visible .ag-track-death-bg,
 .ag-track-death.is-active .ag-track-death-bg {
   fill: #ef5347;
-  stroke: var(--war-gold-bright);
+  stroke: var(--accent-bright);
   stroke-width: 2.6;
 }
 
@@ -3234,13 +3208,13 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track-leg-item i { display: inline-block; }
 .ag-track-leg-item i.is-jump { width: 14px; border-top: 1.5px dashed rgba(226, 234, 245, 0.55); }
-.ag-track-leg-item i.is-gap { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--war-gold); }
+.ag-track-leg-item i.is-gap { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--accent); }
 .ag-track-leg-item i.is-death { width: 8px; height: 8px; border-radius: 50%; background: #c9372c; }
 
 .ag-track-map figcaption {
   margin: 8px 0 0;
   font-size: 11.5px;
-  color: var(--war-muted);
+  color: var(--text-2);
   line-height: 1.55;
 }
 
@@ -3260,14 +3234,14 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-stats > div {
   padding: 9px 11px;
   border-radius: 9px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line);
 }
 
 .ag-track-stats > div.is-missing { border-color: rgba(240, 155, 72, 0.45); }
-.ag-track-stats dt { font-size: 11px; color: var(--war-muted); margin-bottom: 2px; }
+.ag-track-stats dt { font-size: 11px; color: var(--text-2); margin-bottom: 2px; }
 .ag-track-stats dd { margin: 0; font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.ag-track-stats > div.is-missing dd { color: var(--war-gold-bright); }
+.ag-track-stats > div.is-missing dd { color: var(--accent-bright); }
 
 .ag-track-gap-note {
   margin: 0;
@@ -3275,7 +3249,7 @@ button.ag-ev-clock.ag-clock-jump {
   border-radius: 9px;
   background: rgba(240, 155, 72, 0.09);
   border: 1px solid rgba(240, 155, 72, 0.34);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -3303,7 +3277,7 @@ button.ag-ev-clock.ag-clock-jump {
   gap: 6px;
   padding: 5px 10px;
   border-radius: 8px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   color: var(--text-2);
   font-size: 12px;
@@ -3320,14 +3294,14 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-track-death-btn:hover,
 .ag-track-death-btn:focus-visible,
 .ag-track-death-btn.is-on {
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   color: var(--text);
   background: rgba(223, 174, 86, 0.14);
 }
 
 .ag-track-death-killer,
 .ag-track-death-nopos {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 11px;
 }
 
@@ -3348,7 +3322,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-track-replay-head strong {
   font-family: var(--mono);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3387,7 +3361,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-fb-ask {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   margin-right: 4px;
 }
@@ -3399,8 +3373,8 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-fb .ag-chip-btn.is-on {
   background: rgba(223, 174, 86, 0.14);
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   font-weight: 600;
   box-shadow: none;
 }
@@ -3412,12 +3386,12 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-fb-note {
   margin: 0;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
 }
 
 .ag-fb-note:not(:empty) { margin-top: 8px; }
-.ag-fb-note.is-failed { color: var(--war-gold-bright); }
+.ag-fb-note.is-failed { color: var(--accent-bright); }
 
 .ag-doc details > summary {
   cursor: pointer;
@@ -3439,17 +3413,17 @@ button.ag-ev-clock.ag-clock-jump {
   width: 8px;
   height: 8px;
   margin: 0 4px 4px 0;
-  border-right: 1.5px solid var(--war-muted);
-  border-bottom: 1.5px solid var(--war-muted);
+  border-right: 1.5px solid var(--text-2);
+  border-bottom: 1.5px solid var(--text-2);
   transform: rotate(45deg);
   transition: transform 160ms ease, border-color 160ms ease;
 }
 
-.ag-doc details > summary:hover::after { border-color: var(--war-gold); }
-.ag-doc details[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; border-color: var(--war-gold); }
+.ag-doc details > summary:hover::after { border-color: var(--accent); }
+.ag-doc details[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; border-color: var(--accent); }
 
 .ag-doc details > summary:focus-visible {
-  outline: 2px solid var(--war-gold);
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 6px;
 }
@@ -3463,14 +3437,14 @@ button.ag-ev-clock.ag-clock-jump {
   gap: 8px;
 }
 
-.ag-plain li::marker { color: var(--war-radiant); }
-.ag-blind .ag-plain { color: var(--war-muted); font-size: var(--fs-meta); }
-.ag-blind .ag-plain li::marker { color: var(--war-muted); }
+.ag-plain li::marker { color: var(--radiant); }
+.ag-blind .ag-plain { color: var(--text-2); font-size: var(--fs-meta); }
+.ag-blind .ag-plain li::marker { color: var(--text-2); }
 
 .ag-share {
   margin: 6px 0 32px;
   padding: 18px 20px;
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.11);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
@@ -3483,7 +3457,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-share-row .ag-btn { padding: 8px 18px; }
-.ag-share-hint { color: var(--war-muted); font-size: var(--fs-meta); margin: 8px 0 0; }
+.ag-share-hint { color: var(--text-2); font-size: var(--fs-meta); margin: 8px 0 0; }
 
 .ag-share-manual {
   display: grid;
@@ -3498,7 +3472,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-share-manual textarea {
   width: 100%;
   min-width: 0;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   color: var(--text);
   border-radius: 8px;
@@ -3531,7 +3505,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-clock-jump:focus-visible {
-  outline: 2px solid var(--gold, #dfae56);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -3548,7 +3522,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-strip {
   margin: 0;
   padding: 14px 16px 12px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(226, 234, 245, 0.11);
   border-radius: 14px;
   box-shadow: var(--shadow-card);
@@ -3561,7 +3535,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-strip figcaption {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -3576,19 +3550,19 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-strip-fight { cursor: pointer; }
 .ag-strip-fight .ag-strip-hit { fill: transparent; stroke: none; pointer-events: all; }
-.ag-strip-fight .ag-strip-bar { fill: var(--war-muted); transition: fill 140ms ease, filter 140ms ease; }
-.ag-strip-fight.is-won .ag-strip-bar { fill: var(--war-radiant); }
-.ag-strip-fight.is-lost .ag-strip-bar { fill: var(--war-dire); }
+.ag-strip-fight .ag-strip-bar { fill: var(--text-2); transition: fill 140ms ease, filter 140ms ease; }
+.ag-strip-fight.is-won .ag-strip-bar { fill: var(--radiant); }
+.ag-strip-fight.is-lost .ag-strip-bar { fill: var(--dire); }
 
 .ag-strip-fight:hover .ag-strip-bar,
 .ag-strip-fight:focus-visible .ag-strip-bar,
 .ag-strip-fight.is-selected .ag-strip-bar {
-  fill: var(--war-gold-bright);
+  fill: var(--accent-bright);
   filter: drop-shadow(0 0 6px rgba(223, 174, 86, 0.55));
 }
 
 .ag-strip-fight.is-turn .ag-strip-bar {
-  stroke: var(--war-gold-bright);
+  stroke: var(--accent-bright);
   stroke-width: 2;
 }
 
@@ -3600,7 +3574,7 @@ button.ag-ev-clock.ag-clock-jump {
   gap: 8px 12px;
   padding: 9px 12px;
   border-radius: 10px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(226, 234, 245, 0.12);
 }
 
@@ -3623,7 +3597,7 @@ button.ag-ev-clock.ag-clock-jump {
   font-family: var(--sans);
   font-size: 11px;
   font-weight: 700;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.14);
   border: 1px solid rgba(223, 174, 86, 0.36);
   border-radius: 999px;
@@ -3650,14 +3624,14 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-strip-act:hover,
 .ag-strip-act:focus-visible {
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
 }
 
 .ag-strip-act.is-ask {
   border-color: rgba(223, 174, 86, 0.42);
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-strip-replay {
@@ -3670,7 +3644,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-strip-fight text {
-  fill: var(--war-gold-bright);
+  fill: var(--accent-bright);
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 600;
@@ -3683,7 +3657,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-presence {
   margin: 0;
   padding: 14px 16px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(226, 234, 245, 0.11);
   border-radius: 14px;
   box-shadow: var(--shadow-card);
@@ -3701,15 +3675,15 @@ button.ag-ev-clock.ag-clock-jump {
   height: 10px;
   border-radius: 999px;
   overflow: hidden;
-  background: var(--war-surface-2);
+  background: var(--panel-2);
   gap: 2px;
 }
 
 .ag-presence-seg { display: block; min-width: 4px; height: 100%; }
-.ag-presence-seg.is-in_it, .ag-presence-legend li.is-in_it i { background: var(--war-gold); }
-.ag-presence-seg.is-elsewhere, .ag-presence-legend li.is-elsewhere i { background: var(--war-river); }
-.ag-presence-seg.is-dead, .ag-presence-legend li.is-dead i { background: var(--war-dire); }
-.ag-presence-seg.is-not_known, .ag-presence-legend li.is-not_known i { background: var(--war-muted); }
+.ag-presence-seg.is-in_it, .ag-presence-legend li.is-in_it i { background: var(--accent); }
+.ag-presence-seg.is-elsewhere, .ag-presence-legend li.is-elsewhere i { background: var(--ally); }
+.ag-presence-seg.is-dead, .ag-presence-legend li.is-dead i { background: var(--dire); }
+.ag-presence-seg.is-not_known, .ag-presence-legend li.is-not_known i { background: var(--text-2); }
 
 .ag-presence-legend {
   list-style: none;
@@ -3726,15 +3700,15 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-presence-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .ag-presence-legend li i { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
 .ag-presence-legend li b { color: var(--text); font-weight: 600; }
-.ag-presence-unread { margin: 8px 0 0; color: var(--war-gold-bright); font-size: var(--fs-meta); line-height: 1.5; }
-.ag-presence figcaption { margin-top: 8px; color: var(--war-muted); font-size: var(--fs-meta); line-height: 1.5; }
+.ag-presence-unread { margin: 8px 0 0; color: var(--accent-bright); font-size: var(--fs-meta); line-height: 1.5; }
+.ag-presence figcaption { margin-top: 8px; color: var(--text-2); font-size: var(--fs-meta); line-height: 1.5; }
 
 /* Forged Dossier Accordions (.ag-fold) */
 .ag-fold {
   margin-bottom: 12px;
   padding: 6px 18px;
   border-radius: 14px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(226, 234, 245, 0.11);
   box-shadow: var(--shadow-card);
 }
@@ -3748,7 +3722,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-fold > summary span {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
 }
 
@@ -3789,24 +3763,24 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-plan-summary-reason.is-your_play {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
   border-color: rgba(223, 174, 86, 0.45);
   background: rgba(223, 174, 86, 0.14);
 }
 
-.ag-plan-sub { margin: -4px 0 14px; color: var(--war-muted); font-size: var(--fs-meta); }
+.ag-plan-sub { margin: -4px 0 14px; color: var(--text-2); font-size: var(--fs-meta); }
 .ag-plan-parts { margin: 0 0 14px; display: grid; gap: 12px; }
 .ag-plan-parts > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 14px; align-items: baseline; }
-.ag-plan-parts dt { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--war-muted); }
+.ag-plan-parts dt { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); }
 .ag-plan-parts dd { margin: 0; line-height: 1.7; color: var(--text); }
-.ag-plan-yours dt span { display: block; margin-top: 2px; color: var(--war-gold-bright); letter-spacing: 0; text-transform: none; }
+.ag-plan-yours dt span { display: block; margin-top: 2px; color: var(--accent-bright); letter-spacing: 0; text-transform: none; }
 .ag-plan-parts > .ag-plan-yours { padding: 12px 14px; margin: 0; background: rgba(223, 174, 86, 0.11); border: 1px solid rgba(223, 174, 86, 0.32); border-radius: 10px; }
 .ag-plan-yours dd { font-weight: 500; }
 
 .ag-plan-why {
   margin: 0 0 16px;
   padding: 12px 14px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line);
   border-left: 3px solid var(--line-strong);
   border-radius: 10px;
@@ -3814,14 +3788,14 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-plan-tag { display: block; font-size: 12px; letter-spacing: 0.06em; color: var(--text-2); margin-bottom: 4px; font-weight: 600; }
-.ag-plan-tag.is-your_play { color: var(--war-gold-bright); }
+.ag-plan-tag.is-your_play { color: var(--accent-bright); }
 .ag-plan-tag.is-team_play, .ag-plan-tag.is-enemy_play, .ag-plan-tag.is-line_ups { color: #6ce393; }
 
 .ag-intent { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .ag-intent p { margin: 0 0 10px; color: var(--text-2); line-height: 1.6; }
 .ag-intent-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ag-intent-row .ag-btn { padding: 7px 15px; font-size: var(--fs-meta); }
-.ag-intent p.ag-intent-note { margin: 10px 0 0; color: var(--war-muted); font-size: var(--fs-meta); }
+.ag-intent p.ag-intent-note { margin: 10px 0 0; color: var(--text-2); font-size: var(--fs-meta); }
 
 @media (max-width: 520px) {
   .ag-plan-parts > div { grid-template-columns: 1fr; gap: 3px; }
@@ -3834,7 +3808,7 @@ button.ag-ev-clock.ag-clock-jump {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--line);
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -3842,16 +3816,16 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-usage-line { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
 .ag-usage-label { font-weight: 600; color: var(--text-2); }
 .ag-usage-stats { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); word-break: break-word; }
-.ag-usage-source { margin: 4px 0 0; font-size: 11.5px; color: var(--war-muted); }
+.ag-usage-source { margin: 4px 0 0; font-size: 11.5px; color: var(--text-2); }
 .ag-usage-stages { margin-top: 6px; }
-.ag-usage-stages summary { cursor: pointer; color: var(--war-muted); font-size: 11.5px; }
+.ag-usage-stages summary { cursor: pointer; color: var(--text-2); font-size: 11.5px; }
 .ag-usage-stages ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .ag-usage-stages li { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; }
 .ag-usage-stages li b { font-weight: 600; color: var(--text-2); }
-.ag-usage-stages li span { font-family: var(--mono); color: var(--war-muted); }
+.ag-usage-stages li span { font-family: var(--mono); color: var(--text-2); }
 
 .ag-checked {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
   border-top: 1px solid var(--line);
   padding-top: 16px;
@@ -3864,7 +3838,7 @@ button.ag-ev-clock.ag-clock-jump {
   align-items: center;
   gap: 8px 12px;
   margin: 0 0 18px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: var(--fs-meta);
 }
 
@@ -3874,17 +3848,17 @@ button.ag-ev-clock.ag-clock-jump {
   margin: 0 0 18px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--war-surface);
+  background: var(--panel);
   border: 1px solid rgba(223, 174, 86, 0.34);
   box-shadow: var(--shadow-card);
 }
 
 .ag-cache-banner-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .ag-cache-banner-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; flex: 1 1 280px; }
-.ag-cache-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--war-gold-bright); background: rgba(223, 174, 86, 0.14); border: 1px solid rgba(223, 174, 86, 0.36); white-space: nowrap; }
+.ag-cache-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--accent-bright); background: rgba(223, 174, 86, 0.14); border: 1px solid rgba(223, 174, 86, 0.36); white-space: nowrap; }
 .ag-cache-text { margin: 0; color: var(--text-2); font-size: var(--fs-meta); line-height: 1.5; }
 .ag-cache-regen { flex: 0 0 auto; padding: 6px 13px; font-size: var(--fs-meta); }
-.ag-cache-boundary { margin: 12px 0 0; color: var(--war-muted); font-size: 12px; line-height: 1.55; }
+.ag-cache-boundary { margin: 12px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.55; }
 .ag-cache-boundary.is-start { margin: 16px auto 0; max-width: 560px; }
 
 /* --------------------------------------------------------------------------
@@ -3901,7 +3875,7 @@ button.ag-ev-clock.ag-clock-jump {
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 700;
   margin: 0 0 10px;
 }
@@ -3940,7 +3914,7 @@ button.ag-ev-clock.ag-clock-jump {
   gap: 6px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   font-family: var(--mono);
   font-size: 13px;
@@ -3959,7 +3933,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-gold {
   margin: 0 0 20px;
   padding: 12px 14px 10px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -3977,11 +3951,11 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-gold-end b { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ag-gold-wrap { position: relative; }
 .ag-gold svg { display: block; width: 100%; height: 120px; cursor: crosshair; touch-action: pan-y; }
-.ag-gold svg:focus-visible { outline: 2px solid var(--war-gold-bright); outline-offset: 2px; border-radius: 6px; }
+.ag-gold svg:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; border-radius: 6px; }
 .ag-gold-line { fill: none; stroke: var(--text); stroke-opacity: 0.9; stroke-width: 1.7; vector-effect: non-scaling-stroke; }
 .ag-gold-zero { stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ag-gold-tick { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
-.ag-gold-cursor { stroke: var(--war-gold-bright); stroke-opacity: 0.72; stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.ag-gold-cursor { stroke: var(--accent-bright); stroke-opacity: 0.72; stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 .ag-gold-dot { stroke: #07090d; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
 .ag-gold-dot.is-radiant { fill: #6ce393; }
 .ag-gold-dot.is-dire { fill: #f6867b; }
@@ -4004,7 +3978,7 @@ button.ag-ev-clock.ag-clock-jump {
   color: var(--text);
   z-index: 2;
 }
-.ag-gold-tip-min { color: var(--war-gold-bright); font-weight: 600; }
+.ag-gold-tip-min { color: var(--accent-bright); font-weight: 600; }
 .ag-gold-tip .is-radiant { color: #6ce393; }
 .ag-gold-tip .is-dire { color: #f6867b; }
 
@@ -4017,14 +3991,14 @@ button.ag-ev-clock.ag-clock-jump {
   margin-top: 6px;
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-gold-axis > span:nth-child(2) { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; }
 .ag-gold-axis i { position: absolute; transform: translateX(-50%); font-style: normal; }
 .ag-gold-axis > span:first-child,
-.ag-gold-axis > span:last-child { font-family: var(--sans); font-weight: 500; background: var(--war-inset); position: relative; z-index: 1; padding: 0 3px; }
-.ag-gold-none { margin: 0 0 16px; font-size: var(--fs-meta); color: var(--war-muted); }
+.ag-gold-axis > span:last-child { font-family: var(--sans); font-weight: 500; background: var(--inset); position: relative; z-index: 1; padding: 0 3px; }
+.ag-gold-none { margin: 0 0 16px; font-size: var(--fs-meta); color: var(--text-2); }
 
 .ag-side { margin-top: 16px; }
 .ag-side h3 {
@@ -4065,12 +4039,12 @@ button.ag-ev-clock.ag-clock-jump {
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-side li {
   padding: 7px 12px;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line);
   border-left: 3px solid var(--line-2);
   border-radius: 10px;
@@ -4080,22 +4054,22 @@ button.ag-ev-clock.ag-clock-jump {
   font-variant-numeric: tabular-nums;
 }
 
-.ag-side li.is-radiant { border-left-color: var(--war-radiant); }
-.ag-side li.is-dire { border-left-color: var(--war-dire); }
+.ag-side li.is-radiant { border-left-color: var(--radiant); }
+.ag-side li.is-dire { border-left-color: var(--dire); }
 .ag-side li.is-me {
-  background: linear-gradient(90deg, rgba(223, 174, 86, 0.12), transparent 60%), var(--war-surface-2);
+  background: linear-gradient(90deg, rgba(223, 174, 86, 0.12), transparent 60%), var(--panel-2);
   border-color: rgba(223, 174, 86, 0.52);
-  border-left-color: var(--war-gold);
+  border-left-color: var(--accent);
 }
 
 .ag-row-hero { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--sans); color: var(--text); font-size: 14px; font-weight: 500; }
 .ag-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ag-row-hero em { flex: none; margin-left: 4px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--war-gold); border-radius: 4px; padding: 0 5px; }
-.ag-row-lvl { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--war-muted); border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px; }
-.ag-row-nw { color: var(--war-gold-bright); font-weight: 600; }
+.ag-row-hero em { flex: none; margin-left: 4px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 4px; padding: 0 5px; }
+.ag-row-lvl { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-2); border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px; }
+.ag-row-nw { color: var(--accent-bright); font-weight: 600; }
 .ag-kda { color: var(--text); font-variant-numeric: tabular-nums; }
 .ag-items { display: flex; flex-wrap: wrap; gap: 4px; }
-.ag-items.is-empty { color: var(--war-muted); }
+.ag-items.is-empty { color: var(--text-2); }
 .ag-item { width: 29px; height: 21px; border-radius: 4px; object-fit: cover; background: var(--panel-2); border: 1px solid var(--line); }
 .ag-item.is-text { width: auto; height: auto; padding: 1px 6px; font-family: var(--sans); font-size: 11px; }
 
@@ -4118,7 +4092,7 @@ button.ag-ev-clock.ag-clock-jump {
   }
   .ag-row-substats b {
     font-weight: 600;
-    color: var(--war-muted);
+    color: var(--text-2);
     margin-right: 3px;
   }
   .ag-side li .ag-items { grid-column: 1 / -1; margin-top: 2px; }
@@ -4136,7 +4110,7 @@ button.ag-ev-clock.ag-clock-jump {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--app-height, 100dvh) - var(--ag-subnav-top, 57px) - 77px);
-  background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid rgba(226, 234, 245, 0.14);
   border-top: 2px solid rgba(223, 174, 86, 0.58);
   border-radius: var(--radius-lg);
@@ -4172,8 +4146,8 @@ button.ag-ev-clock.ag-clock-jump {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--war-radiant);
-  box-shadow: 0 0 8px var(--war-radiant);
+  background: var(--radiant);
+  box-shadow: 0 0 8px var(--radiant);
   flex: none;
 }
 
@@ -4226,14 +4200,14 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-chat-collapse:hover,
 .ag-chat-collapse:focus-visible {
-  border-color: var(--war-gold);
-  color: var(--war-gold-bright);
+  border-color: var(--accent);
+  color: var(--accent-bright);
   background: rgba(223, 174, 86, 0.12);
 }
 
 .ag-chat header p {
   margin: 6px 0 0;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 1.55;
 }
@@ -4250,7 +4224,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-suggest p {
   margin: 0 0 8px;
-  color: var(--war-muted);
+  color: var(--text-2);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -4295,13 +4269,13 @@ button.ag-ev-clock.ag-clock-jump {
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: var(--war-muted);
+  color: var(--text-2);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   margin-bottom: 3px;
 }
 
-.ag-q > span { color: var(--war-gold-bright); }
+.ag-q > span { color: var(--accent-bright); }
 
 .ag-a {
   margin: 0;
@@ -4338,13 +4312,13 @@ button.ag-ev-clock.ag-clock-jump {
   align-items: center;
 }
 
-.ag-context b { font-family: var(--mono); color: var(--war-gold-bright); font-weight: 600; }
+.ag-context b { font-family: var(--mono); color: var(--accent-bright); font-weight: 600; }
 
 .ag-chat-form textarea {
   width: 100%;
   box-sizing: border-box;
   resize: none;
-  background: var(--war-inset);
+  background: var(--inset);
   border: 1px solid var(--line-2);
   border-radius: 10px;
   padding: 10px 12px;
@@ -4356,7 +4330,7 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-chat-form textarea:focus {
   outline: none;
-  border-color: var(--war-gold);
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(223, 174, 86, 0.16);
 }
 
@@ -4376,15 +4350,15 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-chat-count {
   font-family: var(--mono);
   font-size: 11.5px;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-chat-count.is-low {
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-chat-count.is-over {
-  color: var(--war-dire);
+  color: var(--dire);
   font-weight: 600;
 }
 
@@ -4525,7 +4499,7 @@ button.ag-ev-clock.ag-clock-jump {
   .ag-subnav-coach {
     padding: 5px 10px;
     font-size: 12px;
-    color: var(--war-gold-bright);
+    color: var(--accent-bright);
     border-color: rgba(223, 174, 86, 0.36);
     background: rgba(223, 174, 86, 0.1);
   }
@@ -4588,7 +4562,7 @@ button.ag-ev-clock.ag-clock-jump {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--war-gold-bright);
+  color: var(--accent-bright);
 }
 
 .ag-focus-domain {
@@ -4624,7 +4598,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-focus-dl dt {
-  color: var(--war-muted);
+  color: var(--text-2);
   font-weight: 600;
 }
 
@@ -4769,7 +4743,7 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-checkup-dir {
   font-size: 11px;
   font-weight: 600;
-  color: var(--war-muted);
+  color: var(--text-2);
 }
 
 .ag-checkup-dir.is-higher {
@@ -4818,8 +4792,8 @@ button.ag-ev-clock.ag-clock-jump {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--gold, #e5b769);
-  border: 2px solid var(--bg, #0e1116);
+  background: var(--accent);
+  border: 2px solid var(--panel);
   transform: translate(-50%, -50%);
 }
 

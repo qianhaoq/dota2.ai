@@ -7,8 +7,8 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: #07090d;
-  color: #f1f4f9;
+  background: var(--ink, #07090d);
+  color: var(--text, #f1f4f9);
 }
 
 .dota2ai-dsh-host > .cx {

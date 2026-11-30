@@ -1,56 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import './styles/tokens.css';
+
+/* ==========================================================================
+   dota2.ai — Standalone Web Base Reset & Page Shell (not loaded in DSH)
+   ========================================================================== */
 
 :root {
   color-scheme: dark;
-  /* Obsidian Aegis — Core Design System Tokens */
-  --bg-canvas: #07090d;
-  --bg-surface: #0e1219;
-  --bg-elevated: #141a24;
-  --bg-hover: #1b2330;
-  --bg-inset: #05070a;
+}
 
-  --border-subtle: rgba(226, 234, 245, 0.08);
-  --border-default: rgba(226, 234, 245, 0.14);
-  --border-strong: rgba(226, 234, 245, 0.24);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-  --text-primary: #f1f4f9;
-  --text-secondary: #a9b4c4;
-  --text-tertiary: #8794a7;
-
-  --accent-gold: #e5ae4e;
-  --accent-gold-bright: #f2c068;
-  --accent-gold-soft: rgba(229, 174, 78, 0.12);
-  --accent-gold-border: rgba(229, 174, 78, 0.4);
-  --accent-ink: #171003;
-
-  --team-radiant: #52c972;
-  --team-radiant-soft: rgba(82, 201, 114, 0.12);
-  --team-dire: #e86452;
-  --team-dire-soft: rgba(232, 100, 82, 0.12);
-  --team-ally: #68b5e8;
-
-  --font-serif: 'Newsreader', 'Iowan Old Style', Georgia, 'Noto Serif SC', 'Songti SC', serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* Legacy compatibility aliases */
-  --k3-base: var(--bg-canvas);
-  --k3-surface: var(--bg-surface);
-  --k3-elevated: var(--bg-elevated);
-  --k3-input: var(--bg-inset);
-  --k3-border-subtle: var(--border-subtle);
-  --k3-text-primary: var(--text-primary);
-  --k3-text-secondary: var(--text-secondary);
-  --k3-text-tertiary: var(--text-tertiary);
-  --k3-primary-bg: #f1f4f9;
-  --k3-primary-text: #07090d;
-  --k3-radiant: var(--team-radiant);
-  --k3-dire: var(--team-dire);
+:where(html) {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  tab-size: 4;
 }
 
 html,
@@ -58,18 +25,77 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
-  background-color: var(--bg-canvas);
+  background-color: #07090d;
 }
 
 body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
+  background-color: #07090d;
+  color: #f1f4f9;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-size: 15px;
   line-height: 1.6;
+}
+
+/* Minimal zero-specificity element reset (replaces unused Tailwind Preflight) */
+:where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre, hr) {
+  margin: 0;
+}
+
+:where(ol, ul, menu) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:where(fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(button, input, optgroup, select, textarea) {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+:where(button) {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+
+:where(button, [role='button']) {
+  cursor: pointer;
+}
+
+:where(:disabled) {
+  cursor: default;
+}
+
+:where(a) {
+  color: inherit;
+}
+
+:where(img, svg, video, canvas) {
+  display: block;
+  max-width: 100%;
+}
+
+:where(table) {
+  border-collapse: collapse;
+  border-color: inherit;
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+[hidden]:where(:not([hidden='until-found'])) {
+  display: none;
 }
 
 ::selection {
@@ -103,42 +129,22 @@ input,
 textarea,
 summary {
   transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
-  transition-timing-function: var(--ease-standard);
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 160ms;
 }
 
-button,
-.no-select {
+button {
   user-select: none;
 }
 
 *:focus-visible {
-  outline: 2px solid var(--accent-gold);
+  outline: 2px solid #e5ae4e;
   outline-offset: 2px;
-}
-
-/* Safe area utilities */
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-.px-safe {
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-}
-
-.touch-manipulation {
-  touch-action: manipulation;
 }
 
 @media (hover: none) {
   button,
-  a,
-  .touch-manipulation {
+  a {
     -webkit-tap-highlight-color: transparent;
   }
   button:active {

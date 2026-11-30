@@ -2,9 +2,9 @@ import React from 'react';
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store';
 import { configureDota2AiRuntime } from '../../../../src/runtime/dota2aiRuntime';
 import { clearAgentCaches } from '../../../../src/agent/api';
+import tokensCss from '../../../../src/styles/tokens.css';
 import coachCss from '../../../../src/coach/coach.css';
 import cardsCss from '../../../../src/coach/cards.css';
-import reviewCss from '../../../../src/coach/review.css';
 import agentCss from '../../../../src/agent/agent.css';
 import patchCss from '../../../../src/patch/patch.css';
 import dshOverridesCss from './dsh-overrides.css';
@@ -26,7 +26,7 @@ export const inject = [
 ];
 
 const PANEL_ID = 'dota2ai';
-const COMBINED_CSS = [coachCss, cardsCss, reviewCss, agentCss, patchCss, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, patchCss, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);
