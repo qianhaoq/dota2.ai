@@ -201,6 +201,29 @@ describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
     const mkSummary: any = wikiHero({ hero: 'monkey_king' });
     const boundless = mkSummary.abilities.find((a: any) => a.key === 'monkey_king_boundless_strike');
     expect(boundless?.key_tags ?? []).not.toContain('无视减益免疫');
+
+    // Upgrade-gated enemy-hero BKB piercers (Scepter/Shard/Talent) must preserve their upgrade qualifier
+    const upBkb: any = wikiInteract({
+      heroes: ['faceless_void', 'naga_siren', 'jakiro', 'skeleton_king', 'troll_warlord', 'kunkka'],
+      topics: ['pierces_bkb'],
+    });
+    const upList: any[] = upBkb.interactions.pierces_bkb ?? [];
+    expect(upList.find((e) => e.ability === 'faceless_void_time_walk')?.note).toBe('with_scepter');
+    expect(upList.find((e) => e.ability === 'naga_siren_ensnare')?.note).toBe('with_scepter');
+    expect(upList.find((e) => e.ability === 'jakiro_macropyre')?.note).toBe('with_scepter');
+    expect(upList.find((e) => e.ability === 'skeleton_king_mortal_strike')?.note).toBe('with_shard');
+    expect(upList.find((e) => e.ability === 'troll_warlord_whirling_axes_ranged')?.note).toBe('with_talent');
+    expect(upList.find((e) => e.ability === 'kunkka_tidebringer')?.note).toBe('with_talent');
+
+    expect(wikiHeroAbilityMechanics('faceless_void')?.abilities?.faceless_void_time_walk?.pierces_bkb).toBe('with_scepter');
+    expect(wikiHeroAbilityMechanics('naga_siren')?.abilities?.naga_siren_ensnare?.pierces_bkb).toBe('with_scepter');
+    expect(wikiHeroAbilityMechanics('jakiro')?.abilities?.jakiro_macropyre?.pierces_bkb).toBe('with_scepter');
+    expect(wikiHeroAbilityMechanics('troll_warlord')?.abilities?.troll_warlord_whirling_axes_ranged?.pierces_bkb).toBe('with_talent');
+
+    // Conditional Linken's/Illusion upgrades must not override base mechanics
+    expect(wikiHeroAbilityMechanics('centaur')?.abilities?.centaur_return?.illusion).toBe('no_inherit');
+    expect(wikiHeroAbilityMechanics('ogre_magi')?.abilities?.ogre_magi_fireblast?.linkens).not.toBe('not_blocked');
+    expect(wikiHeroAbilityMechanics('lion')?.abilities?.lion_finger_of_death?.linkens).toBe('blocked');
   });
 
   it('preserves upgrade/state requirements on castable_while_stunned and castable_on_bkb across wikiInteract, mechanics, and deathRow', () => {
