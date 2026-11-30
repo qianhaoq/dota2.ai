@@ -452,4 +452,39 @@ describe('Review agent integration & verifyReview isolation', () => {
       rmSync(cacheDir, { recursive: true, force: true });
     }
   });
+
+  it('preserves mechanic --offset on both live success and live fallback', async () => {
+    // 1. Live fallback (upstream error) must preserve offset=22000 instead of resetting to page 1
+    const fb: any = await fetchLiveWikiEntry({
+      mode: 'mechanic',
+      name: '常用测试指令',
+      offset: 22_000,
+      fetchJsonImpl: async () => { throw new Error('offline'); },
+    });
+    expect(fb.live_fallback).toBe(true);
+    expect(fb.offset).toBe(22_000);
+    expect(fb.truncated).toBeUndefined();
+    expect(fb.body.length).toBeGreaterThan(100);
+
+    // 2. Live success slices long body using offset + maxChars
+    const liveOk: any = await fetchLiveWikiEntry({
+      mode: 'mechanic',
+      name: '驱散',
+      offset: 10,
+      maxChars: 15,
+      fetchJsonImpl: async (url: string) => {
+        if (url.includes('/apg/mechanism/list')) return { data: { total: 0, list: [] } };
+        if (url.includes('/apg/config/list')) return { data: [{ key: 'DOTA2最新版本', val: '7.42a' }] };
+        if (url.includes('/apg/real/mechanism/list')) {
+          return { data: { list: [{ id: 1, name: '驱散', content: '<p>0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>', update_time: 1000 }] } };
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    });
+    expect(liveOk.source_origin).toBe('live');
+    expect(liveOk.offset).toBe(10);
+    expect(liveOk.truncated).toBe(true);
+    expect(liveOk.next_offset).toBe(25);
+    expect(liveOk.body.startsWith('ABCDEFGHIJKLMNO')).toBe(true);
+  });
 });

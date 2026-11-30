@@ -205,10 +205,10 @@ No MCP client? Point any web-capable agent at [`https://dota2.ai/llms.txt`](http
 node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
-node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity"
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
 ```
 
-Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)). Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)); for truncated >22,000-character wiki mechanic articles, pass `--offset <next_offset>` (character offset) to continue reading. Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 

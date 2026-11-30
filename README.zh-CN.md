@@ -205,10 +205,10 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
-node packages/cli/bin/dota2ai.js wiki mechanic 驱散
+node packages/cli/bin/dota2ai.js wiki mechanic 驱散 [--offset N]
 ```
 
-所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）；超过 22,000 字符被截断的百科机制长文可通过 `--offset <next_offset>`（字符偏移量）续读后续内容。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 

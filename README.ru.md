@@ -205,10 +205,10 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <код-друга-или-ссылка-профиля> --lang ru
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang ru
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang ru
-node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity"
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
 ```
 
-Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md)). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
+Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md)); для продолжения обрезанных статей вики длиннее 22 000 символов передайте `--offset <next_offset>` (смещение в символах). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 

@@ -33,6 +33,7 @@ Or via tool: `wiki_lookup({ mode: "search", query: "break" })` / `reference_look
 ### Layer 2 — Read Focused Entry + Formulas + Jump Links (2–12 KB)
 ```sh
 dota2ai wiki mechanic "伤害结算流程" --json          # includes transcribed formulas + related_links + tables index
+dota2ai wiki mechanic "常用测试指令" --offset 22000  # continue reading truncated >22k-char articles by character offset
 dota2ai wiki mechanic "strong dispel" --links       # auto-follows redirect stub -> 驱散
 dota2ai wiki hero antimage --json                   # hero overview + ability mechanism summary
 dota2ai wiki hero antimage --ability 闪烁 --json     # full skill_notes & effect tags for one ability
