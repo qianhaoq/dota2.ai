@@ -7,6 +7,7 @@ import {
   nameHeroes,
   verifyReview,
 } from '../../lib/agent/deepReview.js';
+import { reviewTexts, styleOf } from '../../lib/agent/evalReview.js';
 
 const HERO_NAMES_ZH = {
   razor: '剃刀',
@@ -245,8 +246,29 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(sys).toContain('Ordered build path');
     expect(sys).toContain('unblocked_seconds_from_first_damage');
     expect(sys).toContain('frontline_core');
-    expect(sys).toContain('draft_blueprint');
+    expect(sys).toContain('optional `draft_blueprint`');
     expect(sys).toContain('damage_profile_abilities');
+  });
+
+  it('includes draft_blueprint prose and role jobs in evalReview reviewTexts() and styleOf() English-leak scoring', () => {
+    const zhWithEnglishInBlueprint = {
+      ...BASE_REVIEW_ZH,
+      verdict: '这局关键在于中期团战站位。',
+      highlights: [],
+      findings: [],
+      chapters: [],
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        teamfight_plan: '剃刀负责 frontline 吸收伤害并等 initiation 落地。',
+      },
+    };
+    const texts = reviewTexts(zhWithEnglishInBlueprint);
+    expect(texts.some((t) => t.where === 'blueprint_teamfight_plan')).toBe(true);
+    expect(texts.filter((t) => t.where === 'blueprint_my_role')).toHaveLength(5);
+    expect(texts.filter((t) => t.where === 'blueprint_enemy_role')).toHaveLength(5);
+    const style = styleOf(zhWithEnglishInBlueprint);
+    expect(style.english?.words).toBeGreaterThanOrEqual(2);
+    expect(style.english?.examples).toEqual(expect.arrayContaining(['frontline', 'initiation']));
   });
 
   it('flags empty finding.fix as missing when requireStructure is enabled', () => {
