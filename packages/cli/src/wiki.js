@@ -623,8 +623,13 @@ function renderInteract(res, lang = 'en') {
   for (const [bucket, entries] of entriesByBucket) {
     lines.push('', `[${bucket}] (${entries.length}):`);
     for (const e of entries) {
-      const partialDetail = e.note === 'partial' && Array.isArray(e.piercing_effects) && e.piercing_effects.length
-        ? ` [partial: ${e.piercing_effects.join(', ')}]`
+      const partialEffects = Array.isArray(e.piercing_effects) && e.piercing_effects.length
+        ? e.piercing_effects
+        : Array.isArray(e.effects) && e.effects.length
+          ? e.effects
+          : null;
+      const partialDetail = e.note === 'partial' && partialEffects
+        ? ` [partial: ${partialEffects.join(', ')}]`
         : e.note
           ? ` [${e.note}]`
           : '';

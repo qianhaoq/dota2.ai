@@ -249,6 +249,59 @@ describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
     const abaddonDeath: any = deathRow({ ref: 'death:abaddon:1', n: 1, t: 900, clock: '15:00', ready_not_cast: ['abaddon_borrowed_time'] });
     expect(abaddonDeath.wiki_cast_constraints?.abaddon_borrowed_time?.castable_while_stunned).toBe(true);
   });
+
+  it('preserves mixed dispel tiers, upgrade-gated applied dispels/break, and base-vs-talent break polarity', () => {
+    // Mixed-dispel abilities must NOT collapse to `basic` when a stun or buff requires strong/death dispel
+    const mkMech = wikiHeroAbilityMechanics('monkey_king')?.abilities?.monkey_king_boundless_strike;
+    expect(mkMech?.dispelled_by).toBe('mixed(basic,strong,death_only)');
+    expect(mkMech?.dispelled_by).not.toBe('basic');
+
+    const bmRoarMech = wikiHeroAbilityMechanics('beastmaster')?.abilities?.beastmaster_primal_roar;
+    expect(bmRoarMech?.dispelled_by).toBe('mixed(basic,strong)');
+
+    const undyingUltMech = wikiHeroAbilityMechanics('undying')?.abilities?.undying_flesh_golem;
+    expect(undyingUltMech?.dispelled_by).toBe('mixed(basic,death_only)');
+
+    // wikiInteract qualifies mixed dispel entries with `note: 'partial'` and per-bucket `effects`
+    const mkDispel: any = wikiInteract({ heroes: ['monkey_king'], topics: ['dispel'] });
+    const mkBasic = (mkDispel.interactions.dispelled_by_basic ?? []).find((e: any) => e.ability === 'monkey_king_boundless_strike');
+    const mkStrong = (mkDispel.interactions.dispelled_by_strong ?? []).find((e: any) => e.ability === 'monkey_king_boundless_strike');
+    expect(mkBasic?.note).toBe('partial');
+    expect(mkBasic?.effects).toContain('乾坤之跃');
+    expect(mkStrong?.note).toBe('partial');
+    expect(mkStrong?.effects).toContain('擎天一击');
+
+    // Summary key_tags omits bare 弱驱散 on mixed-dispel abilities
+    const mkSummary: any = wikiHero({ hero: 'monkey_king' });
+    const boundless = mkSummary.abilities.find((a: any) => a.key === 'monkey_king_boundless_strike');
+    expect(boundless?.key_tags ?? []).not.toContain('弱驱散');
+
+    // Upgrade-gated dispel_applied & applies_break preserve upgrade qualifiers
+    expect(wikiHeroAbilityMechanics('troll_warlord')?.abilities?.troll_warlord_battle_trance?.dispel_applied).toBe('basic');
+    expect(wikiHeroAbilityMechanics('grimstroke')?.abilities?.grimstroke_spirit_walk?.dispel_applied).toBe('strong:with_shard');
+    expect(wikiHeroAbilityMechanics('obsidian_destroyer')?.abilities?.obsidian_destroyer_objurgation?.dispel_applied).toBe('strong:with_scepter');
+    expect(wikiHeroAbilityMechanics('elder_titan')?.abilities?.elder_titan_ancestral_spirit?.dispel_applied).toBe('bkb:with_scepter');
+    expect(wikiHeroAbilityMechanics('phoenix')?.abilities?.phoenix_supernova?.dispel_applied).toBe('strong');
+    expect(wikiHeroAbilityMechanics('abaddon')?.abilities?.abaddon_aphotic_shield?.dispel_applied).toBe('strong');
+
+    const dispelQual: any = wikiInteract({ heroes: ['troll_warlord', 'grimstroke', 'shadow_demon'], topics: ['dispel', 'break'] });
+    expect((dispelQual.interactions.applies_strong_dispel ?? []).find((e: any) => e.ability === 'troll_warlord_battle_trance')?.note).toBe('with_talent');
+    expect((dispelQual.interactions.applies_strong_dispel ?? []).find((e: any) => e.ability === 'grimstroke_spirit_walk')?.note).toBe('with_shard');
+    expect((dispelQual.interactions.applies_break ?? []).find((e: any) => e.ability === 'shadow_demon_demonic_purge')?.note).toBe('with_scepter');
+
+    // Base-vs-talent Break polarity: Beastmaster Inner Beast base aura is disabled by Break (only lvl-20 talent damage is immune)
+    expect(wikiHeroAbilityMechanics('beastmaster')?.abilities?.beastmaster_inner_beast?.break).toBe('disabled');
+    expect(wikiHeroAbilityMechanics('elder_titan')?.abilities?.elder_titan_momentum?.break).toBe('immune');
+    expect(wikiHeroAbilityMechanics('bristleback')?.abilities?.bristleback_prickly?.break).toBe('immune');
+    expect(wikiHeroAbilityMechanics('troll_warlord')?.abilities?.troll_warlord_fervor?.break).toBe('partial');
+
+    // Ensure every normalized heroAbilityMechanics value across all 127 heroes remains strictly digit-free
+    const allHeroes = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/hero-notes.json', import.meta.url), 'utf8'));
+    for (const slug of Object.keys(allHeroes)) {
+      const m = wikiHeroAbilityMechanics(slug);
+      expect(JSON.stringify(Object.values(m?.abilities ?? {})), `digits leaked in ${slug}`).not.toMatch(/\d/);
+    }
+  });
 });
 
 describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
