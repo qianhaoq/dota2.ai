@@ -15,6 +15,7 @@ import {
   saveFocusCheck,
   setFocus,
   summarizePracticeLog,
+  verifiedMatchHeroes,
   type FocusCard,
 } from '../coach/goalStore';
 import { CoachPlayerPage } from '../coach/CoachApp';
@@ -345,14 +346,16 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     }
   });
 
-  it('backfillFocusAccount upgrades only accountless cards verified by matchIds, fires both events, and ignores other accounts/anonymous sentinel', async () => {
-    const owned = card({ id: 'owned:1', accountId: '111111', fromMatch: 9101 });
-    const anonMatch = card({ id: 'anon:match', accountId: null, fromMatch: 9501, title: 'Verified match focus' });
-    const anonOther = card({ id: 'anon:other', accountId: null, fromMatch: 9502, title: 'Unverified match focus' });
+  it('backfillFocusAccount upgrades only accountless cards verified by (fromMatch, hero), preserves teammate cards from the same match, fires both events, and ignores other accounts/anonymous sentinel', async () => {
+    const owned = card({ id: 'owned:1', accountId: '111111', fromMatch: 9101, hero: 'axe' });
+    const anonTeammate = card({ id: 'anon:teammate', accountId: null, fromMatch: 9501, hero: 'dazzle', title: 'Teammate focus from same match' });
+    const anonMatch = card({ id: 'anon:match', accountId: null, fromMatch: 9501, hero: 'axe', title: 'Verified match+hero focus' });
+    const anonOther = card({ id: 'anon:other', accountId: null, fromMatch: 9502, hero: 'axe', title: 'Unverified match focus' });
 
     setFocus(owned);
     setFocus(anonOther);
-    setFocus(anonMatch); // active = anonMatch; archive = [owned, anonOther, anonMatch]
+    setFocus(anonTeammate);
+    setFocus(anonMatch); // active = anonMatch; archive = [owned, anonOther, anonTeammate, anonMatch]
 
     const events: string[] = [];
     const onFocus = () => events.push(FOCUS_CHANGED_EVENT);
@@ -361,30 +364,45 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     window.addEventListener(FOCUS_ARCHIVE_CHANGED_EVENT, onArchive);
     try {
       // Anonymous Steam sentinel (4294967295) is always rejected.
-      expect(backfillFocusAccount('4294967295', new Set([9501]))).toBe(0);
+      expect(backfillFocusAccount('4294967295', new Map([[9501, 'axe']]))).toBe(0);
       expect(events).toEqual([]);
 
       // Unrelated match set changes nothing and fires no events.
-      expect(backfillFocusAccount('777777', new Set([9999]))).toBe(0);
+      expect(backfillFocusAccount('777777', new Map([[9999, 'axe']]))).toBe(0);
       expect(events).toEqual([]);
 
-      // Verified match set upgrades ONLY anon:match (never owned:1 or anon:other) and fires both events.
-      expect(backfillFocusAccount('777777', new Set([9101, 9501]))).toBe(1);
+      // Unknown / empty hero slug never assigns ownership.
+      expect(backfillFocusAccount('777777', new Map([[9501, '']]))).toBe(0);
+      expect(events).toEqual([]);
+
+      // Verified (match, hero) upgrades ONLY anon:match — never owned:1, anon:other, or teammate's dazzle card from match 9501!
+      expect(backfillFocusAccount('777777', new Map([[9101, 'axe'], [9501, 'axe']]))).toBe(1);
       expect(events).toEqual([FOCUS_ARCHIVE_CHANGED_EVENT, FOCUS_CHANGED_EVENT]);
       expect(activeFocus()?.accountId).toBe('777777');
       const arc = focusArchive();
       expect(arc.find((c) => c.id === 'anon:match')?.accountId).toBe('777777');
+      expect(arc.find((c) => c.id === 'anon:teammate')?.accountId).toBeNull();
       expect(arc.find((c) => c.id === 'owned:1')?.accountId).toBe('111111');
       expect(arc.find((c) => c.id === 'anon:other')?.accountId).toBeNull();
+
+      // verifiedMatchHeroes prefers hero.slug, falls back only to exact CDN icon URL, and omits unknown heroes.
+      const extracted = verifiedMatchHeroes([
+        { match_id: 1, hero: { slug: 'phantom_assassin', icon: null } },
+        { match_id: 2, hero: { icon: 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/beastmaster.png' } },
+        { match_id: 3, hero: { slug: '', icon: '' } },
+      ]);
+      expect([...extracted.entries()]).toEqual([[1, 'phantom_assassin'], [2, 'beastmaster']]);
     } finally {
       window.removeEventListener(FOCUS_CHANGED_EVENT, onFocus);
       window.removeEventListener(FOCUS_ARCHIVE_CHANGED_EVENT, onArchive);
     }
 
-    // PlayerPage automatically backfills verified accountless cards after fetchRecentMatches succeeds.
+    // PlayerPage automatically backfills verified (match, hero) cards after fetchRecentMatches succeeds,
+    // while leaving a teammate's/opponent's card from the SAME match unassigned (accountId: null).
     window.localStorage.clear();
-    setFocus(card({ id: 'direct:verified', accountId: null, fromMatch: 9601, title: 'Verified direct card' }));
-    setFocus(card({ id: 'direct:stranger', accountId: null, fromMatch: 9602, title: 'Unrelated direct card' }));
+    setFocus(card({ id: 'direct:verified', accountId: null, fromMatch: 9601, hero: 'axe', title: 'Verified direct card' }));
+    setFocus(card({ id: 'direct:teammate', accountId: null, fromMatch: 9601, hero: 'dazzle', title: 'Teammate card from same match' }));
+    setFocus(card({ id: 'direct:stranger', accountId: null, fromMatch: 9602, hero: 'axe', title: 'Unrelated direct card' }));
     setFocus(null);
 
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -395,7 +413,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
           empty_hint: null,
           matches: [{
             match_id: 9601,
-            hero: { id: 2, key: 'axe', en: 'Axe', zh: '斧王', icon: '' },
+            hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王', icon: '' },
             won: true,
             kda: [6, 2, 11],
             duration: 2100,
@@ -416,6 +434,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     await screen.findByText('Practice log');
     expect(screen.getByText(/1 focus card\(s\) saved/)).toBeTruthy();
     expect(focusArchive().find((c) => c.id === 'direct:verified')?.accountId).toBe('555555');
+    expect(focusArchive().find((c) => c.id === 'direct:teammate')?.accountId).toBeNull();
     expect(focusArchive().find((c) => c.id === 'direct:stranger')?.accountId).toBeNull();
   });
 

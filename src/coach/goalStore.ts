@@ -172,20 +172,49 @@ export function normalizePublicAccountId(raw: string | number | null | undefined
   return null;
 }
 
+const HERO_ICON_SLUG_RE = /\/heroes\/icons\/([a-z0-9_]+)\.png(?:$|\?)/i;
+
+function normalizeHeroSlug(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '');
+  return /^[a-z0-9_]+$/.test(normalized) ? normalized : null;
+}
+
+/**
+ * Extract a verified `match_id -> canonical hero slug` map from a player's public recent matches.
+ * Entries whose hero slug cannot be established stay omitted (unknown is never guessed).
+ */
+export function verifiedMatchHeroes(
+  matches: ReadonlyArray<{ match_id: number; hero?: { slug?: string | null; icon?: string | null } | null }>,
+): Map<number, string> {
+  const map = new Map<number, string>();
+  for (const m of matches) {
+    if (!Number.isFinite(m?.match_id)) continue;
+    const fromSlug = normalizeHeroSlug(m.hero?.slug);
+    const iconMatch = typeof m.hero?.icon === 'string' ? m.hero.icon.match(HERO_ICON_SLUG_RE) : null;
+    const slug = fromSlug ?? normalizeHeroSlug(iconMatch?.[1]);
+    if (slug) map.set(m.match_id, slug);
+  }
+  return map;
+}
+
 /**
  * Safely backfill `accountId` on previously accountless Focus Cards (`accountId == null`) whose
- * `fromMatch` is verified in `matchIds` (from that account's public match history).
- * Never overwrites an already-assigned card and never touches cards outside `matchIds`.
+ * `(fromMatch, hero)` pair matches the hero this account actually played in `verifiedMatches`.
+ * Never overwrites an already-assigned card and never assigns a teammate's or opponent's card
+ * from the same match (or a match with unknown hero).
  */
-export function backfillFocusAccount(accountId: string, matchIds: ReadonlySet<number>): number {
+export function backfillFocusAccount(accountId: string, verifiedMatches: ReadonlyMap<number, string>): number {
   const normalized = normalizePublicAccountId(accountId);
-  if (!normalized || !matchIds || matchIds.size === 0) return 0;
+  if (!normalized || !verifiedMatches || verifiedMatches.size === 0) return 0;
 
-  const shouldBackfill = (card: FocusCard): boolean => (
-    (card.accountId == null || String(card.accountId).trim() === '')
-    && Number.isFinite(card.fromMatch)
-    && matchIds.has(card.fromMatch)
-  );
+  const shouldBackfill = (card: FocusCard): boolean => {
+    if (!(card.accountId == null || String(card.accountId).trim() === '')) return false;
+    if (!Number.isFinite(card.fromMatch)) return false;
+    const playedHero = normalizeHeroSlug(verifiedMatches.get(card.fromMatch));
+    const cardHero = normalizeHeroSlug(card.hero);
+    return Boolean(playedHero && cardHero && playedHero === cardHero);
+  };
 
   const curActive = activeFocus();
   const curArchive = focusArchive();

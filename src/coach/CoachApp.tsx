@@ -26,6 +26,7 @@ import {
   useAllFocusChecks,
   useFocusArchive,
   useFocusChecks,
+  verifiedMatchHeroes,
   type FocusDomain,
   type FocusVerdict,
 } from './goalStore';
@@ -421,7 +422,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
         }
         if (mine || curUser.accounts.length === 0) {
-          backfillFocusAccount(accountId, new Set(r.matches.map((x) => x.match_id)));
+          backfillFocusAccount(accountId, verifiedMatchHeroes(r.matches));
         }
       }
     } catch (e) {
@@ -511,7 +512,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     }
     if (data.matches.length) {
       markAccountSeen(accountId, Math.max(...data.matches.map((x) => x.start_time ?? 0)));
-      backfillFocusAccount(accountId, new Set(data.matches.map((x) => x.match_id)));
+      backfillFocusAccount(accountId, verifiedMatchHeroes(data.matches));
     }
   };
 
