@@ -242,8 +242,8 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
 
   it('teaches root-cause depth, ordered build paths, smoke/ward/reaction separation, frontline role respect, and draft_blueprint in deepReviewSystem', () => {
     const sys = deepReviewSystem('zh');
-    expect(sys).toContain('Root cause, not platitudes');
-    expect(sys).toContain('Ordered build path');
+    expect(sys).toContain('Root cause over symptoms');
+    expect(sys).toContain('Concrete item advice');
     expect(sys).toContain('unblocked_seconds_from_first_damage');
     expect(sys).toContain('frontline_core');
     expect(sys).toContain('optional `draft_blueprint`');
