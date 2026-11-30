@@ -384,6 +384,53 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     const rNyxAfter: any = fightReport(bNyxAfter.finish({ match_id: 999025 }), { hero: 'nyx_assassin' });
     expect(rNyxAfter.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'zuus', target: 'nyx_assassin', at: '14:58' });
     expect(rNyxAfter.fights[0].enemy.initiation_gap).toMatchObject({ initiator: 'zuus', opened_fight: true });
+
+    // 6. Partially taunted basic-attack bucket: Duel starts mid-bucket at 900.5 ([900.5, 904]), Razor's forced
+    //    attack hits at 900.8 (floored to [900, 901)), and Pudge actively hits at 902 -> Razor must NOT be named
+    //    active initiator at 15:00; initiation_gap stays null and opener.side stays null.
+    const bPartTaunt = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bPartTaunt.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0 }));
+      bPartTaunt.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
+      bPartTaunt.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bPartTaunt.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bPartTaunt.addState(heroState(t, 'undying', 2, 2, { x: 250, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 900.5, attacker: 'npc_dota_hero_legion_commander', target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false, inflictor: 'modifier_legion_commander_duel', stun_duration: 3.5 }, 1);
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.8, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, value: 90 }, 2);
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 3);
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true }, 4);
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 5);
+    bPartTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 6);
+    const trPartTaunt: any = bPartTaunt.finish({ match_id: 999026 });
+    const rIdxPart = trPartTaunt.heroes.findIndex((h: any) => h.key === 'razor');
+    trPartTaunt.controls[rIdxPart] = { taunted: [[900.5, 904]], silenced: [[900.5, 904]] };
+    const rPartTaunt: any = fightReport(trPartTaunt, { hero: 'razor' });
+    expect(rPartTaunt.fights[0].my_team.initiation_gap).toBeNull();
+    expect(rPartTaunt.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+
+    // Taunt ending mid-bucket ([897.4, 900.4]): LC clearly opened at 14:57, while Razor's [900, 901) basic attack
+    // remains ambiguous vs Pudge's 902 hook -> my_team.initiation_gap stays null.
+    const bEndTaunt = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bEndTaunt.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0 }));
+      bEndTaunt.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
+      bEndTaunt.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bEndTaunt.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bEndTaunt.addState(heroState(t, 'undying', 2, 2, { x: 250, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 897.4, attacker: 'npc_dota_hero_legion_commander', target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false, inflictor: 'modifier_legion_commander_duel', stun_duration: 3.0 }, 1);
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.8, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, value: 90 }, 2);
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 3);
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true }, 4);
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 5);
+    bEndTaunt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 6);
+    const trEndTaunt: any = bEndTaunt.finish({ match_id: 999027 });
+    const rIdxEnd = trEndTaunt.heroes.findIndex((h: any) => h.key === 'razor');
+    trEndTaunt.controls[rIdxEnd] = { taunted: [[897.4, 900.4]], silenced: [[897.4, 900.4]] };
+    const rEndTaunt: any = fightReport(trEndTaunt, { hero: 'razor' });
+    expect(rEndTaunt.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'legion_commander', at: '14:57' });
+    expect(rEndTaunt.fights[0].my_team.initiation_gap).toBeNull();
   });
 });
 
