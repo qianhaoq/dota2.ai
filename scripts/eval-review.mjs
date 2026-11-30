@@ -222,7 +222,8 @@ export async function main(argv, deps = {}) {
       log: (line) => console.log(`  ${line}`),
     });
     if (judgeOut.summary) {
-      console.log(`  Judged ${judgeOut.summary.judged} (failed ${judgeOut.summary.failed}): semantic_hit_rate=${fmt(judgeOut.summary.semantic_hit_rate_mean)} clarity=${fmt(judgeOut.summary.coaching_clarity_mean)}/5 insight=${fmt(judgeOut.summary.coaching_insight_mean)}/5 must_not=${judgeOut.summary.must_not_violations_total}`);
+      const depthPart = judgeOut.summary.coaching_depth_mean != null ? ` depth=${fmt(judgeOut.summary.coaching_depth_mean)}/5` : '';
+      console.log(`  Judged ${judgeOut.summary.judged} (failed ${judgeOut.summary.failed}): semantic_hit_rate=${fmt(judgeOut.summary.semantic_hit_rate_mean)} clarity=${fmt(judgeOut.summary.coaching_clarity_mean)}/5 insight=${fmt(judgeOut.summary.coaching_insight_mean)}/5${depthPart} must_not=${judgeOut.summary.must_not_violations_total}`);
     }
   }
 
