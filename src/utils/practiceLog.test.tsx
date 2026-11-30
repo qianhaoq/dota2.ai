@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
+  FOCUS_ARCHIVE_CHANGED_EVENT,
   FOCUS_ARCHIVE_STORAGE_KEY,
+  FOCUS_CHANGED_EVENT,
   FOCUS_CHECKS_STORAGE_KEY,
   FOCUS_STORAGE_KEY,
   activeFocus,
+  backfillFocusAccount,
   focusArchive,
   saveFocusCheck,
   setFocus,
@@ -15,6 +18,7 @@ import {
   type FocusCard,
 } from '../coach/goalStore';
 import { CoachPlayerPage } from '../coach/CoachApp';
+import { ReviewDoc } from '../agent/ReviewDoc';
 import { mountProfileSync, type DshUserProfile } from '../../packages/dsh/src/client/transport';
 import { TYPERT_REMOTE } from '../../packages/dsh/src/typert.js';
 
@@ -339,5 +343,114 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     } finally {
       dispose2();
     }
+  });
+
+  it('backfillFocusAccount upgrades only accountless cards verified by matchIds, fires both events, and ignores other accounts/anonymous sentinel', async () => {
+    const owned = card({ id: 'owned:1', accountId: '111111', fromMatch: 9101 });
+    const anonMatch = card({ id: 'anon:match', accountId: null, fromMatch: 9501, title: 'Verified match focus' });
+    const anonOther = card({ id: 'anon:other', accountId: null, fromMatch: 9502, title: 'Unverified match focus' });
+
+    setFocus(owned);
+    setFocus(anonOther);
+    setFocus(anonMatch); // active = anonMatch; archive = [owned, anonOther, anonMatch]
+
+    const events: string[] = [];
+    const onFocus = () => events.push(FOCUS_CHANGED_EVENT);
+    const onArchive = () => events.push(FOCUS_ARCHIVE_CHANGED_EVENT);
+    window.addEventListener(FOCUS_CHANGED_EVENT, onFocus);
+    window.addEventListener(FOCUS_ARCHIVE_CHANGED_EVENT, onArchive);
+    try {
+      // Anonymous Steam sentinel (4294967295) is always rejected.
+      expect(backfillFocusAccount('4294967295', new Set([9501]))).toBe(0);
+      expect(events).toEqual([]);
+
+      // Unrelated match set changes nothing and fires no events.
+      expect(backfillFocusAccount('777777', new Set([9999]))).toBe(0);
+      expect(events).toEqual([]);
+
+      // Verified match set upgrades ONLY anon:match (never owned:1 or anon:other) and fires both events.
+      expect(backfillFocusAccount('777777', new Set([9101, 9501]))).toBe(1);
+      expect(events).toEqual([FOCUS_ARCHIVE_CHANGED_EVENT, FOCUS_CHANGED_EVENT]);
+      expect(activeFocus()?.accountId).toBe('777777');
+      const arc = focusArchive();
+      expect(arc.find((c) => c.id === 'anon:match')?.accountId).toBe('777777');
+      expect(arc.find((c) => c.id === 'owned:1')?.accountId).toBe('111111');
+      expect(arc.find((c) => c.id === 'anon:other')?.accountId).toBeNull();
+    } finally {
+      window.removeEventListener(FOCUS_CHANGED_EVENT, onFocus);
+      window.removeEventListener(FOCUS_ARCHIVE_CHANGED_EVENT, onArchive);
+    }
+
+    // PlayerPage automatically backfills verified accountless cards after fetchRecentMatches succeeds.
+    window.localStorage.clear();
+    setFocus(card({ id: 'direct:verified', accountId: null, fromMatch: 9601, title: 'Verified direct card' }));
+    setFocus(card({ id: 'direct:stranger', accountId: null, fromMatch: 9602, title: 'Unrelated direct card' }));
+    setFocus(null);
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/recent')) {
+        return new Response(JSON.stringify({
+          account_id: 555555,
+          source: 'opendota',
+          empty_hint: null,
+          matches: [{
+            match_id: 9601,
+            hero: { id: 2, key: 'axe', en: 'Axe', zh: '斧王', icon: '' },
+            won: true,
+            kda: [6, 2, 11],
+            duration: 2100,
+            start_time: 1700000000,
+            ranked: true,
+            slot: 0,
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/p/555555?lang=en']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Practice log');
+    expect(screen.getByText(/1 focus card\(s\) saved/)).toBeTruthy();
+    expect(focusArchive().find((c) => c.id === 'direct:verified')?.accountId).toBe('555555');
+    expect(focusArchive().find((c) => c.id === 'direct:stranger')?.accountId).toBeNull();
+  });
+
+  it('ReviewDoc pins with verified seat playerAccountId when rememberedAccount is null, excluding anonymous sentinel', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } })));
+    const review: any = {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: 9701,
+      hero: 'axe',
+      lang: 'en',
+      verdict: 'Won midgame.',
+      highlights: [],
+      findings: [],
+      chapters: [],
+      blind_spots: [],
+      next_game_focus: {
+        title: 'Push after fights',
+        cue: 'After a won fight',
+        action: 'Hit the tower',
+        why: 'Map control.',
+        check_domain: 'post_fight_objectives',
+      },
+    };
+
+    // Public seat account ID is stored when browser has no rememberedAccount yet.
+    const r1 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="86745912" onAsk={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    expect(activeFocus()?.accountId).toBe('86745912');
+    r1.unmount();
+
+    // Anonymous sentinel 4294967295 is excluded and stored as null.
+    window.localStorage.clear();
+    const r2 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="4294967295" onAsk={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    expect(activeFocus()?.accountId).toBeNull();
+    r2.unmount();
   });
 });

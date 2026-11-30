@@ -19,41 +19,31 @@ afterEach(() => { cleanup(); scoreboard.mockReset(); recent.mockClear(); window.
 const home = () => render(<MemoryRouter><CoachHome /></MemoryRouter>);
 
 describe('home: coming back after the next game', () => {
-  const goal = (accountId: number | null) => ({
+  const legacyGoal = (accountId: number | null) => ({
     id: 'g1', goal: { kind: 'deaths_per10_max', max: 2, label: { en: 'At most 2 deaths per 10 minutes', zh: 'x' } },
     action: { en: 'a', zh: 'a' }, findingId: 'agent:1', fromMatch: 9091400302, fromStart: 1, accountId, heroId: 29, setAt: 1,
   });
 
-  it('a goal set from a review brings that player\'s latest game to the home page, with no friend code saved', async () => {
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal(86745912)));
+  it('a saved friend code fetches that player\'s latest game, while stale legacy goal storage is ignored', async () => {
+    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(legacyGoal(86745912)));
     home();
-    await waitFor(() => expect(recent).toHaveBeenCalledWith('86745912'));
-  });
-
-  it('a saved friend code wins; a goal without an account (or an anonymous one) shows nothing', async () => {
-    window.localStorage.setItem('dota2ai.coach.account', '12345678');
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal(86745912)));
-    home();
-    await waitFor(() => expect(recent).toHaveBeenCalled());
-    expect(recent.mock.calls.map((c) => c[0])).toEqual(['12345678']);
-    cleanup(); recent.mockClear(); window.localStorage.clear();
-    for (const id of [null, 4294967295]) {
-      window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal(id)));
-      home();
-      await new Promise((r) => setTimeout(r, 20));
-      cleanup();
-    }
+    await new Promise((r) => setTimeout(r, 20));
     expect(recent).not.toHaveBeenCalled();
+    cleanup(); recent.mockClear();
+
+    window.localStorage.setItem('dota2ai.coach.account', '12345678');
+    home();
+    await waitFor(() => expect(recent).toHaveBeenCalledWith('12345678'));
   });
 
-  it('zero mechanical KPIs on home: no LatestGoal prompt or creation UI, while GoalNavBadge stays clear-only for legacy saved goals', async () => {
+  it('zero mechanical KPIs on home: no LatestGoal prompt, creation UI, or GoalNavBadge even with stale goal storage', async () => {
     const noGoal = home();
     expect(noGoal.container.querySelector('.cx-goal-nav')).toBeNull();
     expect(screen.queryByRole('button', { name: /Make this my next-game goal|设为下局目标/ })).toBeNull();
     noGoal.unmount();
 
     window.localStorage.setItem('dota2ai.coach.account', '86745912');
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(goal(86745912)));
+    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(legacyGoal(86745912)));
     recent.mockResolvedValueOnce({
       account_id: 86745912,
       empty_hint: null,
@@ -72,20 +62,12 @@ describe('home: coming back after the next game', () => {
     });
     const { container } = home();
     await waitFor(() => expect(screen.getByText('Beastmaster')).toBeTruthy());
-    // Home latest-game card no longer renders a mechanical goal check card or fetches scoreboard.
+    // Home latest-game card no longer renders a mechanical goal check card, fetches scoreboard, or shows GoalNavBadge.
     expect(container.querySelector('.cx-latest-goal-card')).toBeNull();
+    expect(container.querySelector('.cx-goal-nav')).toBeNull();
+    expect(container.querySelector('.cx-goal-pill')).toBeNull();
     expect(scoreboard).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Make this my next-game goal|设为下局目标/ })).toBeNull();
-
-    // Clear-only legacy top-bar badge lets returning users inspect and dismiss their saved goal cleanly.
-    const pill = container.querySelector('.cx-goal-pill') as HTMLButtonElement;
-    expect(pill).not.toBeNull();
-    fireEvent.click(pill);
-    const dialog = screen.getByRole('dialog', { name: 'Your goal' });
-    expect(dialog.textContent).toContain('At most 2 deaths per 10 minutes');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
-    expect(window.localStorage.getItem('dota2ai.coach.goal')).toBeNull();
-    expect(container.querySelector('.cx-goal-nav')).toBeNull();
   });
 });
 

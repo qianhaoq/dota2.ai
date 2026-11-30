@@ -1,31 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { goalFromReview } from '../../lib/agent/goal.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
-const from = (pick: any, findings = 3) => goalFromReview(pick, { trace, hero: 'beastmaster', findings });
-
-describe('goalFromReview', () => {
-  it('hold_item: only items pros build on this hero that the player never held; code writes the label', () => {
-    expect(from({ kind: 'hold_item', items: ['blink', 'item_black_king_bar', 'ultimate_scepter', 'divine_rapier', 'blink'], finding: 2 })).toEqual({
-      finding: 2,
-      spec: { kind: 'hold_item', items: ['blink', 'black_king_bar'], accept: ['blink', 'black_king_bar', 'overwhelming_blink', 'swift_blink', 'arcane_blink'], hero_id: 38, label: { en: 'On Beastmaster: finish with Blink Dagger or Black King Bar', zh: '用兽王时：出一件闪烁匕首或黑皇杖', ru: 'На Beastmaster: собрать Blink Dagger или Black King Bar' } },
-    });
-    // Held this game (Aghanim's at 16:48), or not something pros build here: no goal rather than a made-up one.
-    expect(from({ kind: 'hold_item', items: ['ultimate_scepter', 'divine_rapier'], finding: 1 })).toBeNull();
-    expect(from({ kind: 'hold_item', finding: 1 })).toBeNull();
-  });
-  it('fewer_deaths: a third fewer per ten minutes than this game, from the replay', () => {
-    // 11 deaths in 42:31 = 2.59 per 10 min → 1.7
-    expect(from({ kind: 'fewer_deaths', finding: 3 })).toEqual({ finding: 3, spec: { kind: 'deaths_per10_max', max: 1.7, label: { en: 'At most 1.7 deaths per 10 minutes', zh: '每 10 分钟死亡不超过 1.7 次', ru: 'Не более 1.7 смертей за 10 минут' } } });
-  });
-  it('refuses a goal without a real finding, an unknown kind, or an unknown hero', () => {
-    for (const bad of [null, 'x', { kind: 'hold_item', items: ['blink'] }, { kind: 'hold_item', items: ['blink'], finding: 4 }, { kind: 'hold_item', items: ['blink'], finding: 0 }, { kind: 'win_more', finding: 1 }]) expect(from(bad)).toBeNull();
-    expect(goalFromReview({ kind: 'fewer_deaths', finding: 1 }, { trace, hero: 'pudge', findings: 1 })).toBeNull();
-  });
-});
 
 describe('the review does not emit mechanical next-game goals', () => {
   const call = (name: string, args: any, id: string) => ({ id, name, args });

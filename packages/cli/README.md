@@ -31,8 +31,6 @@ node packages/cli/bin/dota2ai.js coach 9091400302 --hero tidehunter --lang zh
 node packages/cli/bin/dota2ai.js coach 9091400302 --hero tidehunter --section why --json
 node packages/cli/bin/dota2ai.js cases 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "Which death was the most avoidable?"
-node packages/cli/bin/dota2ai.js goal set 9091400302 --hero tidehunter
-node packages/cli/bin/dota2ai.js goal check            # your next public game
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --lang zh   # pro games, no match needed
 ```
 
@@ -45,8 +43,6 @@ node packages/cli/bin/dota2ai.js matchup tidehunter ursa --lang zh   # pro games
   number of games), the items pros on each side build clearly more often
   against the other, and Valve's damage-type / spell-immunity facts for the
   other hero's abilities. `--json` prints the structured brief plus `lines`.
-- `goal` keeps the goal in `$DOTA2AI_HOME/goal.json` (default `~/.dota2ai`) and
-  judges later games with the same function as the web page.
 - Same exit codes as below; same origin override (`DOTA2AI_API_BASE`).
 
 ### Use it from your agent

@@ -6,8 +6,6 @@ import {
   FOCUS_CHECKS_CHANGED_EVENT,
   FOCUS_CHECKS_STORAGE_KEY,
   FOCUS_STORAGE_KEY,
-  GOAL_CHECKS_STORAGE_KEY,
-  GOAL_STORAGE_KEY,
 } from '../../../../src/coach/goalStore';
 
 export interface DshRemoteRequest {
@@ -118,13 +116,11 @@ export function createDshApiFetch(remote: Dota2AiClientRemote): (input: string, 
 
 /**
  * Hydrate browser `localStorage` from `$DSH_HOME/dota2ai/profile.json` and mirror
- * subsequent changes back so Steam account, reviewed matches, and training goals
- * survive `dsh web` random port changes and sync with `dota2ai_goal_check`.
+ * subsequent changes back so Steam account, reviewed matches, and focus cards
+ * survive `dsh web` random port changes.
  */
 export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() => void> {
   let hydratedProfile = false;
-  let hydratedGoal = false;
-  let hydratedChecks = false;
   let hydratedFocus = false;
   let hydratedFocusArchive = false;
   let hydratedFocusChecks = false;
@@ -145,14 +141,10 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       const nextAccount = p.accountId && String(p.accountId).trim() ? String(p.accountId).trim() : null;
       const nextReviewed = Array.isArray(p.reviewed) && p.reviewed.length > 0 ? JSON.stringify(p.reviewed) : null;
       const nextSeen = typeof p.seenUntil === 'number' && p.seenUntil > 0 ? String(p.seenUntil) : null;
-      const nextGoal = p.goal ? JSON.stringify(p.goal) : null;
-      const nextChecks = Array.isArray(p.goalChecks) && p.goalChecks.length > 0 ? JSON.stringify(p.goalChecks) : null;
 
       if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
       if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
       if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
-      if (syncKey(GOAL_STORAGE_KEY, nextGoal)) hydratedGoal = true;
-      if (syncKey(GOAL_CHECKS_STORAGE_KEY, nextChecks)) hydratedChecks = true;
       if (p.focusCard !== undefined) {
         trackFocus = true;
         const nextFocus = p.focusCard ? JSON.stringify(p.focusCard) : null;
@@ -175,12 +167,10 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
 
   if (typeof window === 'undefined') return () => {};
 
-  // Notify any already-mounted UI components (`CoachHome`, `Shell`, `useActiveGoal`, `useActiveFocus`, `useFocusArchive`) BEFORE
+  // Notify any already-mounted UI components (`CoachHome`, `Shell`, `useActiveFocus`, `useFocusArchive`) BEFORE
   // attaching outbound listeners so hydration updates live state without echoing `saveProfile`.
   if (typeof window.dispatchEvent === 'function') {
     if (hydratedProfile) window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
-    if (hydratedGoal) window.dispatchEvent(new Event('dota2ai:goal'));
-    if (hydratedChecks) window.dispatchEvent(new Event('dota2ai:goal-checks'));
     if (hydratedFocus) window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
     if (hydratedFocusArchive) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
     if (hydratedFocusChecks) window.dispatchEvent(new Event(FOCUS_CHECKS_CHANGED_EVENT));
@@ -193,10 +183,6 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       const reviewed = JSON.parse(s.getItem(REVIEWED_STORAGE_KEY) || '[]');
       const seenRaw = Number(s.getItem(SEEN_STORAGE_KEY));
       const seenUntil = Number.isFinite(seenRaw) && seenRaw > 0 ? seenRaw : null;
-      const goalRaw = s.getItem(GOAL_STORAGE_KEY);
-      const goal = goalRaw ? JSON.parse(goalRaw) : null;
-      const checksRaw = s.getItem(GOAL_CHECKS_STORAGE_KEY);
-      const goalChecks = checksRaw ? JSON.parse(checksRaw) : [];
       const focusRaw = s.getItem(FOCUS_STORAGE_KEY);
       const focusCard = focusRaw ? JSON.parse(focusRaw) : null;
       const focusArchiveRaw = s.getItem(FOCUS_ARCHIVE_STORAGE_KEY);
@@ -211,8 +197,6 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         accountId,
         reviewed: Array.isArray(reviewed) ? reviewed : [],
         seenUntil,
-        goal,
-        goalChecks: Array.isArray(goalChecks) ? goalChecks : [],
         ...(includeFocus
           ? {
             focusCard,
@@ -271,8 +255,6 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
 
   const events = [
     PROFILE_CHANGED_EVENT,
-    'dota2ai:goal',
-    'dota2ai:goal-checks',
     FOCUS_CHANGED_EVENT,
     FOCUS_ARCHIVE_CHANGED_EVENT,
     FOCUS_CHECKS_CHANGED_EVENT,

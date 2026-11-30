@@ -30,7 +30,6 @@
   --war-dire: #ef6c60;
   --war-river: #64bce9;
   --war-muted: #98a4b8;
-  --ag-subnav-top: 57px;
 }
 
 /* --------------------------------------------------------------------------
@@ -655,74 +654,6 @@
   50% { opacity: 0.45; }
 }
 
-/* Goal & Rule Verification Banners in Header */
-.ag-goalcheck {
-  margin: 12px 0 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(6, 9, 14, 0.65);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: center;
-  font-size: var(--fs-meta);
-  color: var(--war-muted);
-}
-
-.ag-goalcheck b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.ag-goalcheck em {
-  font-style: normal;
-  color: var(--text-2);
-}
-
-.ag-rulechecks {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.ag-rulechecks .ag-goalcheck {
-  margin: 0;
-}
-
-.ag-curve {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--line);
-  color: var(--war-muted);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ag-curve > span:first-child {
-  font-family: var(--sans);
-  margin-right: 6px;
-}
-
-.ag-curve b {
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.ag-curve b.is-here {
-  color: var(--war-gold-bright);
-  font-weight: 700;
-}
-
 /* --------------------------------------------------------------------------
    2. 10-Player Hero Picker Showcase (.ag-pick)
    -------------------------------------------------------------------------- */
@@ -912,11 +843,60 @@
   margin: 0 0 20px;
 }
 
+.ag-start-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.ag-start-cta .ag-cache-boundary.is-start {
+  margin: 2px 0 0;
+}
+
+.ag-wait-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: -10px 0 14px;
+}
+
 .ag-worktime {
   color: var(--war-gold-bright) !important;
   font-size: var(--fs-meta);
   font-weight: 500;
-  margin-top: -10px !important;
+  margin: 0 !important;
+}
+
+.ag-wait-elapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 !important;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.ag-wait-elapsed time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ag-wait-slow {
+  margin: 0 0 14px !important;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(223, 174, 86, 0.08);
+  border: 1px solid rgba(223, 174, 86, 0.28);
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  line-height: 1.55;
 }
 
 .ag-planpick {
@@ -981,19 +961,6 @@
   font-weight: 400;
   opacity: 0.85;
   white-space: nowrap;
-}
-
-.ag-checkonly {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 14px 0 0;
-}
-
-.ag-checkonly span {
-  color: var(--war-muted);
-  font-size: var(--fs-meta);
 }
 
 .ag-notify-btn {
@@ -1084,6 +1051,13 @@
 .ag-journey strong {
   font-weight: 600;
   font-size: 16px;
+}
+
+.ag-journey-sub {
+  margin: 4px 0 0;
+  color: var(--war-muted);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
 }
 
 .ag-steps {
@@ -2696,7 +2670,7 @@ details.ag-finding[open] {
 .ag-replay-deaths li.is-now { color: var(--text); background: rgba(223, 174, 86, 0.13); }
 .ag-replay-deaths li.is-ultimate { font-weight: 600; }
 .ag-replay-deaths li.is-death { color: #f6867b; }
-.ag-replay-deaths li.is-death:not(.is-past) { opacity: 0.65; }
+.ag-replay-deaths li.is-death:not(.is-past) { color: #c8736a; }
 
 .ag-replay-deaths time {
   font-family: var(--mono);
@@ -3913,10 +3887,10 @@ details.ag-finding[open] {
 
 .ag-chat {
   position: sticky;
-  top: 116px;
+  top: calc(var(--ag-subnav-top, 57px) + 59px);
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--app-height, 100dvh) - 134px);
+  max-height: calc(var(--app-height, 100dvh) - var(--ag-subnav-top, 57px) - 77px);
   background: linear-gradient(180deg, var(--war-surface-2), var(--war-surface));
   border: 1px solid rgba(226, 234, 245, 0.14);
   border-top: 2px solid rgba(223, 174, 86, 0.58);

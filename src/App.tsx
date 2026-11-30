@@ -1,9 +1,10 @@
-import React, { Component, Suspense, lazy, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import React, { Component, Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { useVisualViewportHeight } from './app/useVisualViewportHeight';
 import { I18nProvider } from './v2/i18n/I18nProvider';
 import { FlagsProvider } from './v2/FlagsProvider';
 import { CoachHome, CoachPlayerPage } from './coach/CoachApp';
+import { PanelHistoryProvider } from './coach/panelHistory';
 import { useLang } from './coach/ui';
 import { useDota2AiRuntime } from './runtime/dota2aiRuntime';
 
@@ -107,6 +108,33 @@ const ToHome: React.FC = () => {
 };
 
 /**
+ * Reset scroll position to the top on forward pathname navigation while preserving
+ * browser back/forward restoration (`POP`), hash anchor jumps, and search-only updates
+ * (such as `?lang=`, `?plan=`, `?model=`).
+ */
+const ScrollManager: React.FC = () => {
+  const location = useLocation();
+  const navType = useNavigationType();
+  const inDsh = useDota2AiRuntime().surface === 'dsh';
+  const prevPathRef = useRef(location.pathname);
+
+  useEffect(() => {
+    const prevPath = prevPathRef.current;
+    prevPathRef.current = location.pathname;
+    if (prevPath === location.pathname) return;
+    if (navType === 'POP' || location.hash) return;
+    if (inDsh) {
+      const scroller = document.querySelector<HTMLElement>('.dota2ai-dsh-host > .cx');
+      if (scroller) scroller.scrollTop = 0;
+    } else {
+      window.scrollTo?.(0, 0);
+    }
+  }, [location.pathname, location.hash, navType, inDsh]);
+
+  return null;
+};
+
+/**
  * Route table, exported separately from BrowserRouter so tests can render it
  * under a MemoryRouter. The coach is the only UI: home `/`, review `/r/:id`,
  * player `/p/:id`. Any other path goes to the home page. The visualViewport
@@ -115,12 +143,15 @@ const ToHome: React.FC = () => {
 export const AppRoutes: React.FC = () => {
   useVisualViewportHeight();
   return (
-    <Routes>
-      <Route path="/r/:matchId" element={<LazyMatchRoute />} />
-      <Route path="/p/:accountId" element={<CoachPlayerPage />} />
-      <Route path="/" element={<CoachHome />} />
-      <Route path="*" element={<ToHome />} />
-    </Routes>
+    <PanelHistoryProvider>
+      <ScrollManager />
+      <Routes>
+        <Route path="/r/:matchId" element={<LazyMatchRoute />} />
+        <Route path="/p/:accountId" element={<CoachPlayerPage />} />
+        <Route path="/" element={<CoachHome />} />
+        <Route path="*" element={<ToHome />} />
+      </Routes>
+    </PanelHistoryProvider>
   );
 };
 

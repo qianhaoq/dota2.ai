@@ -6,7 +6,6 @@ import type { Server } from 'node:http';
 import { buildScoreboard, dataGaps, isParsed, openDotaLaneFor, SCOREBOARD_SCHEMA } from '../../lib/agent/scoreboard.js';
 import { objectiveTeam } from '../../lib/data/reference/objectives.js';
 import { THREAT_TAGS, ANSWERS, ANSWER_UNTIL, ANSWER_SINCE, GAP_CLOSERS, BUILT_IN_IMMUNITY, ALWAYS_KEY_ITEMS, answersFor, heroTags } from '../../lib/data/reference/knowledge.js';
-import { withUpgrades } from '../../lib/agent/goal.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 
 const express = createRequire(import.meta.url)('express');
@@ -56,9 +55,6 @@ describe('reference knowledge curation', () => {
       expect(answersFor(tag, 'support', 60), tag).not.toContain('caduceus');
     }
     expect(GAP_CLOSERS).toContain('caduceus');
-    expect(withUpgrades(['force_staff'])).toContain('caduceus');
-    expect(withUpgrades(['heavens_halberd'])).toContain('skypiercer');
-    expect(withUpgrades(['blink'])).not.toContain('caduceus');
   });
 
   it('OpenDota roles only fill in for heroes curation does not know', () => {
