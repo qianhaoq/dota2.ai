@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
 import { trackEvent } from '../services/analytics';
@@ -45,6 +45,11 @@ const COPY = {
   soloSwitch: { en: 'Solo Hero Review', zh: '切回单人复盘', ru: 'Личный разбор' },
   copyCard: { en: 'Copy Roast Card', zh: '复制群聊战报', ru: 'Копировать отчёт' },
   copiedCard: { en: 'Copied for chat!', zh: '已复制，快发群里', ru: 'Скопировано!' },
+  manualShare: {
+    en: 'Clipboard unavailable — copy this roast card:',
+    zh: '剪贴板不可用，请手动复制这份战报：',
+    ru: 'Буфер обмена недоступен — скопируйте этот отчёт:',
+  },
   generateCta: { en: 'Run 3-Phase Party Audit', zh: '开始三阶段抓战犯', ru: 'Запустить разбор команды' },
   retryCta: { en: 'Try Again', zh: '重试审案', ru: 'Повторить' },
   generating: {
@@ -158,6 +163,18 @@ function refBadgeLabel(ref: string, lang: Lang): string {
   return ref;
 }
 
+async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') {
+    return false;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface TeamAuditViewProps {
   matchId: string;
   lang: Lang;
@@ -241,13 +258,24 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   // Active 2D MomentReplay panel state
   const [activeMoment, setActiveMoment] = useState<{ sec: number; hero: string; clock: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [manualShareText, setManualShareText] = useState<string | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset transient drawers when match / side / tone changes
+  useEffect(() => () => {
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+  }, []);
+
+  // Reset transient drawers when match / side / tone / lang changes
   useEffect(() => {
     setOpenEvidenceKey(null);
     setActiveMoment(null);
     setCopied(false);
-  }, [matchId, resolvedSide, tone]);
+    setManualShareText(null);
+    if (copyTimer.current) {
+      clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+  }, [matchId, resolvedSide, tone, lang]);
 
   const toggleEvidence = (key: string, ref: string, culpritHero: string) => {
     if (openEvidenceKey === key) {
@@ -281,18 +309,16 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
     const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://dota2.ai';
     const url = teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, model, origin });
     const text = formatTeamAuditShareCard(audit, { matchId, lang, url, model });
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
+    if (await copyText(text)) {
+      setManualShareText(null);
       setCopied(true);
       trackEvent('team_audit_shared', { matchId, lang, side: audit.side, tone: audit.tone, method: 'copy' });
-      setTimeout(() => setCopied(false), 2400);
-    } catch {
-      // Clipboard blocked in restricted context; still count intent cleanly without throwing.
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2400);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2400);
+      return;
     }
+    setCopied(false);
+    setManualShareText(text);
   };
 
   const renderProseWithClocks = (text: string, heroKey: string): React.ReactNode => {
@@ -462,6 +488,25 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
           </div>
         </div>
       </header>
+
+      {manualShareText && (
+        <div className="ag-share-manual ag-ta-share-manual">
+          <div className="ag-ta-share-manual-head">
+            <label htmlFor={`ag-ta-manual-${matchId}`}>{t(COPY.manualShare)}</label>
+            <button type="button" className="ag-link" onClick={() => setManualShareText(null)}>
+              {t(COPY.close)}
+            </button>
+          </div>
+          <textarea
+            id={`ag-ta-manual-${matchId}`}
+            readOnly
+            rows={6}
+            value={manualShareText}
+            onFocus={(e) => e.currentTarget.select()}
+            autoFocus
+          />
+        </div>
+      )}
 
       {error && <p className="ag-warn ag-ta-alert" role="alert">{error}</p>}
 

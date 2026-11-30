@@ -4932,6 +4932,22 @@ button.ag-ev-clock.ag-clock-jump {
   box-shadow: var(--shadow-card);
 }
 
+.ag-ta-share-manual {
+  margin-top: 0;
+  max-width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+}
+
+.ag-ta-share-manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .ag-ta-bar-title {
   min-width: 0;
 }

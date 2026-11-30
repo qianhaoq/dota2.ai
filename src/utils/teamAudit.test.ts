@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
+import { HEROES_BY_KEY } from '../../packages/review-engine/src/staticHeroes.js';
 import { createTraceBuilder, linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import {
   TEAM_AUDIT_PHASES,
@@ -508,6 +509,153 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
     if ('error' in posBuilt) return;
     expect(posBuilt.dossier.phases.midgame.by_hero?.sven.midgame_outside_fight_deaths).toBeNull();
     expect(posBuilt.dossier.phases.midgame.gaps.some((g: any) => g.topic === 'midgame_death_classification' && g.hero === 'sven')).toBe(true);
+  }, 20_000);
+
+  it('verifies model-written blind_spots during inspection and finalization, falling back when hallucinated', async () => {
+    const badBlindSpots = validMockVerdictEn();
+    badBlindSpots.blind_spots = ['Sven died 999 times at 99:59.'];
+    const complete = vi.fn(async (_opts?: any) => ({
+      text: JSON.stringify(badBlindSpots),
+      usage: { input: 1200, output: 250, source: 'provider_usage' },
+    }));
+
+    const out = await runTeamAudit({ complete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'objective' });
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+
+    // Hallucinated blind_spots MUST trigger repair and be dropped on finalization
+    expect(complete).toHaveBeenCalledTimes(2);
+    const repairPrompt = String(complete.mock.calls[1]?.[0]?.messages?.at(-1)?.content ?? '');
+    expect(repairPrompt).toContain('blind_spots[0]');
+    expect(out.verification.repaired).toBe(true);
+    expect(out.verification.dropped).toBeGreaterThanOrEqual(1);
+    expect(out.verification.remaining_problems).toBeGreaterThan(0);
+    expect(out.audit.blind_spots.join(' ')).not.toContain('999');
+    expect(out.audit.blind_spots.join(' ')).not.toContain('99:59');
+    // Falls back to honest static blind spots
+    expect(out.audit.blind_spots.length).toBeGreaterThanOrEqual(2);
+  }, 20_000);
+
+  it('preserves replay_net_worth source without mislabeling gold earned, and exposes farm:<hero>:2 stretch refs for verification', async () => {
+    const mins = Math.floor(2551 / 60) + 1;
+
+    // 1. Trace with minute-cadence replay_net_worth only (NOT gold earned)
+    const nwTrace = structuredClone(fixtureTrace);
+    nwTrace.net_worth = nwTrace.heroes.map((h: any) =>
+      Array.from({ length: mins }, (_, m) => (h.key === 'sven' ? m * 510 : m * 300)),
+    );
+    const builtNw = buildTeamPhaseDossier(nwTrace, { side: 'loser', lang: 'en' });
+    expect('error' in builtNw).toBe(false);
+    if ('error' in builtNw) return;
+
+    expect(Buffer.byteLength(JSON.stringify(builtNw.dossier), 'utf8')).toBeLessThanOrEqual(14_500);
+    const nwMid = builtNw.dossier.phases.midgame as any;
+    expect(nwMid.economy_source).toBe('replay_net_worth');
+    expect(nwMid.economy_note).toMatch(/net worth/i);
+    expect(nwMid.economy_note).toMatch(/not gold earned/i);
+    const nwStretch = nwMid.by_hero?.sven.stretch_10_20;
+    expect(nwStretch).toEqual({
+      ref: 'farm:sven:2',
+      clock: '10:00–20:00',
+      measure: 'replay_net_worth',
+      net_worth_gained: 5100,
+    });
+    expect(builtNw.dossier.phases.midgame.by_hero?.sven).not.toHaveProperty('gold_gained_10_20');
+    expect(nwStretch).not.toHaveProperty('gold_earned');
+    expect(builtNw.dossier.phases.midgame.gaps).toContainEqual({
+      topic: 'gold_earned_10_20',
+      reason: 'replay_net_worth_only_not_gold_earned',
+    });
+    expect(builtNw.candidateRefSet.has('farm:sven:2')).toBe(true);
+    expect(resolveRef(linkHeroNames(nwTrace), 'farm:sven:2', { hero: 'sven', lang: 'en' })).not.toBeNull();
+
+    // 2. Match with per-minute gold_t (gold earned) -> farm:sven:2 enters candidateRefs and passes evidence verification!
+    const matchGold = {
+      radiant_win: true,
+      players: fixtureTrace.heroes.map((h: any) => ({
+        hero_id: HEROES_BY_KEY.get(h.key)?.id,
+        gold_t: Array.from({ length: mins }, (_, m) => (h.key === 'sven' ? m * 510 : m * 300)),
+      })),
+    };
+    const builtGold = buildTeamPhaseDossier(fixtureTrace, { side: 'loser', lang: 'en', match: matchGold });
+    expect('error' in builtGold).toBe(false);
+    if ('error' in builtGold) return;
+
+    expect(Buffer.byteLength(JSON.stringify(builtGold.dossier), 'utf8')).toBeLessThanOrEqual(14_500);
+    const goldMid = builtGold.dossier.phases.midgame as any;
+    expect(goldMid.economy_source).toBe('match_data_gold_earned');
+    expect(goldMid.by_hero?.sven.stretch_10_20).toEqual({
+      ref: 'farm:sven:2',
+      clock: '10:00–20:00',
+      measure: 'match_data_gold_earned',
+      gold_earned: 5100,
+    });
+    expect(builtGold.candidateRefSet.has('farm:sven:2')).toBe(true);
+    expect(resolveRef(linkHeroNames(fixtureTrace), 'farm:sven:2', { hero: 'sven', lang: 'en', match: matchGold })).not.toBeNull();
+
+    const farmVerdict = validMockVerdictEn();
+    farmVerdict.phase_verdicts[1].phase_summary = 'Sven earned 5100 gold from 10:00 to 20:00.';
+    farmVerdict.phase_verdicts[1].culprits = [
+      {
+        hero: 'sven',
+        tag: 'Midgame Farm Pace',
+        roast: 'Sven earned 5100 gold from 10:00 to 20:00.',
+        evidence: [{ refs: ['farm:sven:2'], fact: 'Sven earned 5100 gold from 10:00 to 20:00.' }],
+      },
+    ];
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(farmVerdict),
+      usage: { input: 1500, output: 300, source: 'provider_usage' },
+    }));
+    const audited = await runTeamAudit({
+      complete,
+      trace: fixtureTrace,
+      match: matchGold,
+      side: 'loser',
+      lang: 'en',
+      tone: 'objective',
+    });
+    expect(audited.status).toBe('ok');
+    if (audited.status !== 'ok') return;
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(audited.verification).toEqual({ repaired: false, dropped: 0, remaining_problems: 0 });
+    expect(audited.audit.phases[1].culprits[0].evidence[0].refs).toEqual(['farm:sven:2']);
+    expect(audited.audit.ref_heroes['farm:sven:2']).toBe('sven');
+  }, 20_000);
+
+  it('gates late_deaths_with_unused_spells_count on ability source completeness and emits a gap when blanked', () => {
+    const baseline = buildTeamPhaseDossier(fixtureTrace, { side: 'loser', lang: 'en' });
+    expect('error' in baseline).toBe(false);
+    if ('error' in baseline) return;
+    expect(baseline.dossier.phases.late_fights.by_hero?.sven.late_deaths_with_unused_spells_count).toBe(3);
+
+    // 1. Blanking only Sven's ability map -> Sven becomes null + hero gap while other heroes keep real counts
+    const blankSvenAb = structuredClone(fixtureTrace);
+    const svenIdx = blankSvenAb.heroes.findIndex((h: any) => h.key === 'sven');
+    expect(svenIdx).toBeGreaterThanOrEqual(0);
+    blankSvenAb.abilities[svenIdx] = {};
+    const builtBlankSven = buildTeamPhaseDossier(blankSvenAb, { side: 'loser', lang: 'en' });
+    expect('error' in builtBlankSven).toBe(false);
+    if ('error' in builtBlankSven) return;
+    expect(builtBlankSven.dossier.phases.late_fights.by_hero?.sven.late_deaths_with_unused_spells_count).toBeNull();
+    expect(builtBlankSven.dossier.phases.late_fights.by_hero?.beastmaster.late_deaths_with_unused_spells_count).toBeGreaterThan(0);
+    expect(builtBlankSven.dossier.phases.late_fights.gaps).toContainEqual({
+      topic: 'ability_readiness',
+      hero: 'sven',
+      reason: 'missing_or_incomplete_ability_samples_for_hero',
+    });
+
+    // 2. Removing trace.abilities altogether -> null for all heroes + single team-level gap
+    const noAbilities = structuredClone(fixtureTrace);
+    delete noAbilities.abilities;
+    const builtNoAb = buildTeamPhaseDossier(noAbilities, { side: 'loser', lang: 'en' });
+    expect('error' in builtNoAb).toBe(false);
+    if ('error' in builtNoAb) return;
+    expect(builtNoAb.dossier.phases.late_fights.by_hero?.sven.late_deaths_with_unused_spells_count).toBeNull();
+    expect(builtNoAb.dossier.phases.late_fights.gaps).toContainEqual({
+      topic: 'ability_readiness',
+      reason: 'abilities_missing_in_trace',
+    });
   }, 20_000);
 });
 

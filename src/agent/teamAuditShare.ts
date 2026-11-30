@@ -42,7 +42,8 @@ export function teamAuditShareUrl(
     lang: opts.lang,
   });
   if (opts.tone && opts.tone !== 'spicy') qs.set('tone', opts.tone);
-  if (opts.model) qs.set('model', opts.model);
+  // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
+  if (opts.model && !opts.model.startsWith('dsh.')) qs.set('model', opts.model);
   qs.set('ref', 'share');
   return `${base}/r/${encodeURIComponent(matchId)}?${qs.toString()}`;
 }

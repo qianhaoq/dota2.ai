@@ -172,6 +172,10 @@ describe('src/agent/teamAuditShare.ts', () => {
     expect(teamAuditShareUrl('9100904020', { side: 'dire', lang: 'zh', tone: 'spicy', model: 'deepseek-reasoner' })).toBe(
       'https://dota2.ai/r/9100904020?mode=team&side=dire&lang=zh&model=deepseek-reasoner&ref=share',
     );
+    // Host-local dsh.* model IDs are stripped from external share URLs
+    expect(teamAuditShareUrl('9100904020', { side: 'dire', lang: 'zh', tone: 'spicy', model: 'dsh.host-local' })).toBe(
+      'https://dota2.ai/r/9100904020?mode=team&side=dire&lang=zh&ref=share',
+    );
   });
 });
 
@@ -294,5 +298,71 @@ describe('src/agent/TeamAuditView.tsx', () => {
 
     expect(screen.getByRole('heading', { name: 'Разбор команды по этапам' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Запустить разбор команды' })).toBeTruthy();
+  });
+
+  it('shows a selectable manual copy fallback without false success when clipboard access fails or is absent', async () => {
+    // 1. Clipboard writeText rejects
+    const writeText = vi.fn(async () => { throw new Error('NotAllowedError'); });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    const { unmount } = render(
+      <TeamAuditView
+        matchId="9100904020"
+        lang="zh"
+        roster={SAMPLE_ROSTER}
+        board={null}
+        side="loser"
+        tone="spicy"
+        model="deepseek-reasoner"
+        modelConfigured={true}
+        state={readyState}
+        busy={false}
+        error={null}
+        onChangeSide={vi.fn()}
+        onChangeTone={vi.fn()}
+        onRun={vi.fn()}
+        onSwitchSolo={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '复制群聊战报' }));
+    const box = await screen.findByLabelText('剪贴板不可用，请手动复制这份战报：') as HTMLTextAreaElement;
+    expect(box.readOnly).toBe(true);
+    expect(box.value).toContain('【开黑抓战犯】比赛 #9100904020');
+    expect(box.value).toContain('model=deepseek-reasoner');
+    // Must NOT falsely show "Copied" label
+    expect(screen.queryByRole('button', { name: '已复制，快发群里' })).toBeNull();
+    expect(screen.getByRole('button', { name: '复制群聊战报' })).toBeTruthy();
+
+    // Closing the manual box hides it cleanly
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+    expect(screen.queryByLabelText('剪贴板不可用，请手动复制这份战报：')).toBeNull();
+    unmount();
+
+    // 2. navigator.clipboard is undefined (restricted browser / HTTP context)
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    render(
+      <TeamAuditView
+        matchId="9100904020"
+        lang="en"
+        roster={SAMPLE_ROSTER}
+        board={null}
+        side="loser"
+        tone="spicy"
+        modelConfigured={true}
+        state={readyState}
+        busy={false}
+        error={null}
+        onChangeSide={vi.fn()}
+        onChangeTone={vi.fn()}
+        onRun={vi.fn()}
+        onSwitchSolo={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Roast Card' }));
+    const enBox = await screen.findByLabelText('Clipboard unavailable — copy this roast card:') as HTMLTextAreaElement;
+    expect(enBox.value).toContain('[Party Blame Audit] Match #9100904020');
+    expect(screen.queryByRole('button', { name: 'Copied for chat!' })).toBeNull();
   });
 });
