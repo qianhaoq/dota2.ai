@@ -262,6 +262,19 @@ describe('MomentReplay', () => {
     expect(allyTransform).not.toBe(meTransform);
     expect(document.querySelector('.ag-replay-ward')!.getAttribute('transform')).toBe('translate(160.0 160.0)');
 
+    // A chain of 10 heroes spaced 17 px apart preserves its spatial span (~153+ px) instead of collapsing into a circle.
+    const chain = Array.from({ length: 10 }, (_, k) => ({ key: `h${k}`, x: 40 + k * 17, y: 160 }));
+    const chainOffsets = clusterHeroOffsets(chain, 320);
+    const chainPos = chain.map((p) => {
+      const off = chainOffsets.get(p.key)!;
+      return { x: p.x + off.dx, y: p.y + off.dy };
+    });
+    const span = Math.max(...chainPos.map((p) => p.x)) - Math.min(...chainPos.map((p) => p.x));
+    expect(span).toBeGreaterThan(140);
+    for (let k = 0; k < chainPos.length - 1; k += 1) {
+      expect(Math.hypot(chainPos[k + 1].x - chainPos[k].x, chainPos[k + 1].y - chainPos[k].y)).toBeGreaterThanOrEqual(17.5);
+    }
+
     // Clicking an event row pauses playback and seeks to Math.floor(e.t).
     const deathBtn = document.querySelector('.ag-replay-deaths li button') as HTMLButtonElement;
     expect(deathBtn).toBeTruthy();

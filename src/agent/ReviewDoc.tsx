@@ -190,20 +190,35 @@ export const FightStrip: React.FC<{ fights: Fight[]; duration: number; turn: str
         <line x1={pad} y1={mid} x2={W - pad} y2={mid} className="ag-strip-axis" />
         {goldArea && <polygon points={goldArea} fill={`url(#${uid}-gline)`} />}
         {gold.length > 1 && <polyline className="ag-strip-gold" points={goldPoints} />}
-        {fights.map((f) => {
-          const diff = f.enemy_deaths - f.my_team_deaths;
-          const h = Math.max(6, Math.min(mid - 14, Math.abs(diff) * 9.5));
-          const cx = x(f.from);
-          return (
-            <g key={f.ref} className={`ag-strip-fight ${diff > 0 ? 'is-won' : diff < 0 ? 'is-lost' : 'is-even'} ${turn === f.ref ? 'is-turn' : ''}${selectedRef === f.ref ? ' is-selected' : ''}`}
-              role="button" tabIndex={0} aria-label={`${labelPrefix} ${f.clock}, ${f.my_team_deaths}:${f.enemy_deaths}`} onClick={() => activate(f)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(f); } }}>
-              <rect className="ag-strip-hit" x={cx - 16} y={0} width="32" height={H} />
-              <rect className="ag-strip-bar" x={cx - 6} y={diff >= 0 ? mid - h : mid} width="12" height={h} rx="2.5"><title>{`${f.clock} · ${f.my_team_deaths}:${f.enemy_deaths}`}</title></rect>
-              {turn === f.ref && <text x={cx} y={H - 4} textAnchor="middle">▲ {f.clock.split('–')[0]} {T.turn[lang]}</text>}
-            </g>
-          );
-        })}
+        {(() => {
+          const xs = fights.map((f) => x(f.from));
+          const sortedXs = [...xs].sort((a, b) => a - b);
+          return fights.map((f, idx) => {
+            const diff = f.enemy_deaths - f.my_team_deaths;
+            const h = Math.max(6, Math.min(mid - 14, Math.abs(diff) * 9.5));
+            const cx = xs[idx];
+            // Bound enlarged hit targets by neighboring midpoints so a later fight's hit rect
+            // never covers an earlier fight's visible bar when fights are closely spaced.
+            let prevX = -Infinity;
+            let nextX = Infinity;
+            for (const ox of sortedXs) {
+              if (ox < cx - 0.01) prevX = ox;
+              else if (ox > cx + 0.01) { nextX = ox; break; }
+            }
+            const hitLeft = Math.max(0, Math.max(cx - 16, Number.isFinite(prevX) ? (prevX + cx) / 2 : cx - 16));
+            const hitRight = Math.min(W, Math.min(cx + 16, Number.isFinite(nextX) ? (cx + nextX) / 2 : cx + 16));
+            const hitW = Math.max(1, hitRight - hitLeft);
+            return (
+              <g key={f.ref} className={`ag-strip-fight ${diff > 0 ? 'is-won' : diff < 0 ? 'is-lost' : 'is-even'} ${turn === f.ref ? 'is-turn' : ''}${selectedRef === f.ref ? ' is-selected' : ''}`}
+                role="button" tabIndex={0} aria-label={`${labelPrefix} ${f.clock}, ${f.my_team_deaths}:${f.enemy_deaths}`} onClick={() => activate(f)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(f); } }}>
+                <rect className="ag-strip-hit" x={hitLeft} y={0} width={hitW} height={H} />
+                <rect className="ag-strip-bar" x={cx - 6} y={diff >= 0 ? mid - h : mid} width="12" height={h} rx="2.5"><title>{`${f.clock} · ${f.my_team_deaths}:${f.enemy_deaths}`}</title></rect>
+                {turn === f.ref && <text x={cx} y={H - 4} textAnchor="middle">▲ {f.clock.split('–')[0]} {T.turn[lang]}</text>}
+              </g>
+            );
+          });
+        })()}
       </svg>
       <figcaption>{T.fights[lang]}</figcaption>
     </figure>

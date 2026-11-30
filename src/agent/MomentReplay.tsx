@@ -82,8 +82,9 @@ const LANDMARK_TOWERS: readonly { x: number; y: number; side: 'radiant' | 'dire'
 ];
 
 /**
- * Deterministic radial offsets in SVG pixels when >= 2 visible heroes stand within
- * `CLUSTER_RADIUS_PX` of each other. Separated markers keep exact (0, 0) offset.
+ * Deterministic pairwise collision-repulsion offsets in SVG pixels when >= 2 visible heroes
+ * stand within `CLUSTER_RADIUS_PX` of each other. Preserves spatial layout of chains/lines
+ * rather than collapsing connected components onto a fixed-size circle; separated markers keep (0, 0).
  */
 export function clusterHeroOffsets(
   points: readonly { key: string; x: number; y: number }[],
@@ -91,38 +92,61 @@ export function clusterHeroOffsets(
 ): Map<string, { dx: number; dy: number }> {
   const out = new Map<string, { dx: number; dy: number }>();
   const n = points.length;
-  const visited = new Array<boolean>(n).fill(false);
-  for (let i = 0; i < n; i += 1) {
-    if (visited[i]) continue;
-    const comp: number[] = [i];
-    visited[i] = true;
-    for (let q = 0; q < comp.length; q += 1) {
-      const a = points[comp[q]];
-      for (let j = 0; j < n; j += 1) {
-        if (visited[j]) continue;
-        const b = points[j];
-        if (Math.hypot(a.x - b.x, a.y - b.y) < CLUSTER_RADIUS_PX) {
-          visited[j] = true;
-          comp.push(j);
+  if (n === 0) return out;
+  const order = points.map((p) => ({ ...p })).sort((a, b) => a.key.localeCompare(b.key));
+  const cur = order.map((p) => ({ x: p.x, y: p.y }));
+  const pad = 14;
+  const maxDrift = 22;
+  const clampPos = (k: number) => {
+    const ox = order[k].x;
+    const oy = order[k].y;
+    let dx = cur[k].x - ox;
+    let dy = cur[k].y - oy;
+    const drift = Math.hypot(dx, dy);
+    if (drift > maxDrift) {
+      dx = (dx / drift) * maxDrift;
+      dy = (dy / drift) * maxDrift;
+    }
+    cur[k].x = Math.max(pad, Math.min(size - pad, ox + dx));
+    cur[k].y = Math.max(pad, Math.min(size - pad, oy + dy));
+  };
+
+  for (let iter = 0; iter < 12; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < n; i += 1) {
+      for (let j = i + 1; j < n; j += 1) {
+        const dx = cur[j].x - cur[i].x;
+        const dy = cur[j].y - cur[i].y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= CLUSTER_RADIUS_PX) continue;
+        moved = true;
+        const push = (CLUSTER_RADIUS_PX - dist) / 2 + 0.05;
+        let ux: number;
+        let uy: number;
+        if (dist > 1e-4) {
+          ux = dx / dist;
+          uy = dy / dist;
+        } else {
+          // Deterministic golden-angle separation for exact coincident markers.
+          const angle = ((i + j) * 2.399963229728653) - Math.PI / 2;
+          ux = Math.cos(angle);
+          uy = Math.sin(angle);
         }
+        cur[i].x -= ux * push;
+        cur[i].y -= uy * push;
+        cur[j].x += ux * push;
+        cur[j].y += uy * push;
+        clampPos(i);
+        clampPos(j);
       }
     }
-    if (comp.length < 2) {
-      out.set(points[i].key, { dx: 0, dy: 0 });
-      continue;
-    }
-    comp.sort((a, b) => points[a].key.localeCompare(points[b].key));
-    const cx = comp.reduce((s, idx) => s + points[idx].x, 0) / comp.length;
-    const cy = comp.reduce((s, idx) => s + points[idx].y, 0) / comp.length;
-    const spread = Math.min(14, 9 + comp.length * 1.4);
-    comp.forEach((idx, rank) => {
-      const angle = (2 * Math.PI * rank) / comp.length - Math.PI / 2;
-      const targetX = Math.max(14, Math.min(size - 14, cx + Math.cos(angle) * spread));
-      const targetY = Math.max(14, Math.min(size - 14, cy + Math.sin(angle) * spread));
-      out.set(points[idx].key, {
-        dx: targetX - points[idx].x,
-        dy: targetY - points[idx].y,
-      });
+    if (!moved) break;
+  }
+
+  for (let k = 0; k < n; k += 1) {
+    out.set(order[k].key, {
+      dx: cur[k].x - order[k].x,
+      dy: cur[k].y - order[k].y,
     });
   }
   return out;

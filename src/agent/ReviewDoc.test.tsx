@@ -583,20 +583,29 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replay fight' }));
     expect(await screen.findByRole('img', { name: 'The map from 30:26 to 30:28' })).toBeTruthy();
 
-    // Standalone FightStrip still calls onSelectFight when provided.
+    // Standalone FightStrip bounds hit rects by neighboring midpoints so close fights never cover each other's bars.
     const onSelect = vi.fn();
     cleanup();
     render(
       <FightStrip
-        fights={[{ ref: 'fight:1', from: 600, to: 620, clock: '10:00', my_team_deaths: 1, enemy_deaths: 2 }]}
-        duration={1800}
+        fights={[
+          { ref: 'fight:1', from: 600, to: 620, clock: '10:00', my_team_deaths: 1, enemy_deaths: 2 },
+          { ref: 'fight:2', from: 660, to: 680, clock: '11:00', my_team_deaths: 2, enemy_deaths: 1 },
+        ]}
+        duration={3000}
         turn="fight:1"
         lang="en"
         onAsk={() => {}}
         onSelectFight={onSelect}
       />,
     );
-    fireEvent.click(document.querySelector('.ag-strip-fight')!);
+    const closeHits = document.querySelectorAll('.ag-strip-fight .ag-strip-hit');
+    const hit1Right = Number(closeHits[0].getAttribute('x')) + Number(closeHits[0].getAttribute('width'));
+    const hit2Left = Number(closeHits[1].getAttribute('x'));
+    expect(hit1Right).toBeLessThanOrEqual(hit2Left + 0.01);
+    const bar1Center = Number(document.querySelectorAll('.ag-strip-fight .ag-strip-bar')[0].getAttribute('x')) + 6;
+    expect(hit2Left).toBeGreaterThan(bar1Center);
+    fireEvent.click(document.querySelectorAll('.ag-strip-fight')[0]);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });
