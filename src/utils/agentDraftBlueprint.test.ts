@@ -1,0 +1,291 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyTranslation,
+  blueprintOf,
+  deepReviewSystem,
+  extractTranslatable,
+  nameHeroes,
+  verifyReview,
+} from '../../lib/agent/deepReview.js';
+import { reviewTexts, styleOf } from '../../lib/agent/evalReview.js';
+
+const HERO_NAMES_ZH = {
+  razor: '剃刀',
+  weaver: '编织者',
+  sand_king: '沙王',
+  pudge: '帕吉',
+  jakiro: '杰奇洛',
+  sniper: '狙击手',
+  faceless_void: '虚空假面',
+  legion_commander: '军团指挥官',
+  rubick: '拉比克',
+  undying: '不朽尸王',
+};
+
+const HERO_NAMES_EN = {
+  razor: 'Razor',
+  weaver: 'Weaver',
+  sand_king: 'Sand King',
+  pudge: 'Pudge',
+  jakiro: 'Jakiro',
+  sniper: 'Sniper',
+  faceless_void: 'Faceless Void',
+  legion_commander: 'Legion Commander',
+  rubick: 'Rubick',
+  undying: 'Undying',
+};
+
+const DRAFT_SOURCE = {
+  tool: 'draft_and_timing',
+  hero: 'razor',
+  hero_names: HERO_NAMES_ZH,
+  draft: {
+    ref: 'draft:razor',
+    lineups: {
+      my_team: [
+        { hero: 'razor' }, { hero: 'weaver' }, { hero: 'sand_king' }, { hero: 'pudge' }, { hero: 'jakiro' },
+      ],
+      enemy: [
+        { hero: 'sniper' }, { hero: 'faceless_void' }, { hero: 'legion_commander' }, { hero: 'rubick' }, { hero: 'undying' },
+      ],
+    },
+  },
+};
+
+const VALID_BLUEPRINT_ZH = {
+  our_strengths: '沙王和杰奇洛提供强阵地团控，剃刀静电连接克制敌方物理核，帕吉穿魔免肢解能破先手。',
+  our_weaknesses: '敌方虚空假面和军团指挥官拥有双穿魔免硬控，且狙击手射程极长，拖进大后期正面拉扯吃亏。',
+  win_condition: '前中期靠剃刀前排顶线逼团推塔压节奏，用沙王与编织者双切入瓦解狙击手阵地。',
+  my_team_roles: [
+    { hero: 'razor', job: '前排撑肉吸收第一波伤害，用静电连接废掉军团指挥官或虚空假面的输出。' },
+    { hero: 'weaver', job: '侧翼隐身绕后，等决斗和时间结界交出后直切后排狙击手。' },
+    { hero: 'sand_king', job: '藏侧翼反手跳地震打断敌方阵型并覆盖狙击手站位。' },
+    { hero: 'pudge', job: '出钩破坏狙击手阵地，或留肢解打断决斗与虚空假面大招救队友。' },
+    { hero: 'jakiro', job: '后手冰火封路限制敌方跟进并第一时间处理不朽尸王墓碑。' },
+  ],
+  enemy_roles: [
+    { hero: 'sniper', job: '靠远距离阵地持续输出，我方必须靠沙王跳刀和编织者侧翼贴脸处理。' },
+    { hero: 'faceless_void', job: '靠时间结界罩核心打爆发，我方阵型要分散并留帕吉大招打断。' },
+    { hero: 'legion_commander', job: '靠跳刀决斗抓单滚雪球，我方核心吃线需警惕失踪并抱团反打。' },
+    { hero: 'rubick', job: '靠偷大招打反手，沙王和杰奇洛交大后要立刻衔接小技能防被偷。' },
+    { hero: 'undying', job: '靠墓碑打阵地消耗，团战优先点掉墓碑再拉扯反打。' },
+  ],
+  teamfight_plan: '剃刀在队友跟进范围内顶前排吸引火力，帕吉与杰奇洛后手保阵型，沙王与编织者侧翼切入狙击手，绝不在减员或脱节时强接。',
+};
+
+const BASE_REVIEW_ZH = {
+  verdict: '这是一场中期节奏失控的对局。',
+  highlights: [],
+  findings: [],
+  chapters: [
+    {
+      topic: 'draft',
+      title: '阵容博弈与节奏窗口',
+      analysis: '本局需要在中期建立节奏优势。',
+      evidence: [{ refs: ['draft:razor'], fact: '剃刀对位狙击手与虚空假面阵容。' }],
+    },
+    {
+      topic: 'midgame',
+      title: '中期团战衔接',
+      analysis: '团队需要保持接团阵型。',
+      evidence: [{ refs: ['draft:razor'], fact: '己方具备沙王与帕吉控制。' }],
+    },
+  ],
+  draft_blueprint: VALID_BLUEPRINT_ZH,
+  game_plan: { main_reason: 'your_play', why: '中期关键节奏点决策失误。', evidence: [] },
+  blind_spots: [],
+};
+
+describe('PR-2: draft_blueprint strict verification, normalization, translation, and prompt depth', () => {
+  it('verifies a complete 5v5 symmetric blueprint cleanly and normalizes localized hero names to canonical keys', () => {
+    const localized = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        my_team_roles: [
+          { hero: '剃刀', job: VALID_BLUEPRINT_ZH.my_team_roles[0].job },
+          ...VALID_BLUEPRINT_ZH.my_team_roles.slice(1),
+        ],
+      },
+    };
+    const res = verifyReview(localized, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(res.problems.filter((p) => !p.soft)).toEqual([]);
+
+    const teams = {
+      myTeam: new Set(['razor', 'weaver', 'sand_king', 'pudge', 'jakiro']),
+      enemy: new Set(['sniper', 'faceless_void', 'legion_commander', 'rubick', 'undying']),
+    };
+    const out = blueprintOf(localized.draft_blueprint, res.problems, { heroNames: HERO_NAMES_ZH, teams });
+    expect(out).not.toBeNull();
+    expect(out!.my_team_roles[0].hero).toBe('razor');
+    expect(out!.my_team_roles).toHaveLength(5);
+    expect(out!.enemy_roles).toHaveLength(5);
+  });
+
+  it('rejects vision claims, fabricated clocks/numbers, mechanical quotas, and wrong-team or duplicate heroes inside draft_blueprint', () => {
+    // 1. Vision claim in teamfight_plan -> hard sight problem, blueprintOf drops whole blueprint.
+    const visionBad = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        teamfight_plan: '不要在没有视野的河道强行开团。',
+      },
+    };
+    const vRes = verifyReview(visionBad, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(vRes.problems.some((p) => p.where === 'blueprint' && p.kind === 'sight')).toBe(true);
+    expect(blueprintOf(visionBad.draft_blueprint, vRes.problems, { heroNames: HERO_NAMES_ZH })).toBeNull();
+
+    // 2. Fabricated clock + big number + quota in individual role row -> drops only that bad row while keeping valid rows.
+    const rowBad = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        my_team_roles: [
+          { hero: 'razor', job: '在 12:34 前拿到 5500 经济，死亡不超过 3 次。' },
+          ...VALID_BLUEPRINT_ZH.my_team_roles.slice(1),
+        ],
+        enemy_roles: [
+          { hero: 'razor', job: '错误放进了己方英雄。' }, // wrong side!
+          { hero: 'sniper', job: VALID_BLUEPRINT_ZH.enemy_roles[0].job },
+          { hero: 'sniper', job: '重复的敌方英雄。' }, // duplicate!
+          ...VALID_BLUEPRINT_ZH.enemy_roles.slice(1),
+        ],
+      },
+    };
+    const rRes = verifyReview(rowBad, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(rRes.problems.some((p) => p.where === 'blueprint_my_role' && p.kind === 'time')).toBe(true);
+    expect(rRes.problems.some((p) => p.where === 'blueprint_my_role' && p.kind === 'number')).toBe(true);
+    expect(rRes.problems.some((p) => p.where === 'blueprint_my_role' && p.kind === 'quota')).toBe(true);
+    expect(rRes.problems.some((p) => p.where === 'blueprint_enemy_role' && p.kind === 'structure')).toBe(true);
+
+    const teams = {
+      myTeam: new Set(['razor', 'weaver', 'sand_king', 'pudge', 'jakiro']),
+      enemy: new Set(['sniper', 'faceless_void', 'legion_commander', 'rubick', 'undying']),
+    };
+    const kept = blueprintOf(rowBad.draft_blueprint, rRes.problems, { heroNames: HERO_NAMES_ZH, teams });
+    expect(kept).not.toBeNull();
+    expect(kept!.my_team_roles.map((r) => r.hero)).toEqual(['weaver', 'sand_king', 'pudge', 'jakiro']);
+    expect(kept!.enemy_roles.map((r) => r.hero)).toEqual(['sniper', 'faceless_void', 'legion_commander']);
+  });
+
+  it('localizes raw hero keys inside blueprint prose via nameHeroes without mutating canonical role hero keys', () => {
+    const withRawKey = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        win_condition: '靠 razor 与 sand_king 联动打前中期节奏。',
+        my_team_roles: [
+          { hero: 'razor', job: '盯紧 sniper 与 legion_commander。' },
+          ...VALID_BLUEPRINT_ZH.my_team_roles.slice(1),
+        ],
+      },
+    };
+    const named = nameHeroes(withRawKey, HERO_NAMES_ZH, {});
+    expect(named.draft_blueprint.win_condition).toBe('靠 剃刀 与 沙王 联动打前中期节奏。');
+    expect(named.draft_blueprint.my_team_roles[0].hero).toBe('razor');
+    expect(named.draft_blueprint.my_team_roles[0].job).toBe('盯紧 狙击手 与 军团指挥官。');
+  });
+
+  it('round-trips draft_blueprint through extractTranslatable and applyTranslation while rejecting hallucinated clocks or vision claims', () => {
+    const ext = extractTranslatable(BASE_REVIEW_ZH) as any;
+    expect(ext.draft_blueprint.my_team_roles).toHaveLength(5);
+    expect(ext.draft_blueprint.enemy_roles).toHaveLength(5);
+
+    const trGood = {
+      verdict: 'Midgame tempo slipped away in this match.',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { title: 'Draft & timing', analysis: 'Need midgame tempo.', evidence: ['Razor into Sniper and Faceless Void.'] },
+        { title: 'Midgame fights', analysis: 'Keep tight fight spacing.', evidence: ['Sand King and Pudge control.'] },
+      ],
+      draft_blueprint: {
+        our_strengths: 'Sand King and Jakiro bring area control while Razor drains physical cores and Pudge pierces BKB.',
+        our_weaknesses: 'Faceless Void and Legion Commander have dual BKB-piercing lockdown with Sniper behind them.',
+        win_condition: 'Force midgame tower fights behind frontline Razor while Sand King and Weaver flank Sniper.',
+        my_team_roles: [
+          'Frontline and absorb the opening wave while draining Legion Commander or Faceless Void.',
+          'Flank backline Sniper after Duel and Chronosphere are committed.',
+          'Blink Epicenter from side angles to break Sniper positioning.',
+          'Hook to break enemy setup or hold Dismember to interrupt Duel and Chronosphere.',
+          'Layer Ice Path and Macropyre on chokes and clear Undying Tombstone first.',
+        ],
+        enemy_roles: [
+          'Long-range siege turret; answer with Sand King Blink and Weaver flank.',
+          'Chronosphere burst setup; spread formation and hold Pudge Dismember.',
+          'Blink Duel snowball; track map disappearance and group to counter-initiate.',
+          'Spell Steal counterplay; follow ultimates with basic spells immediately.',
+          'Tombstone attrition; focus Tombstone before extending the fight.',
+        ],
+        teamfight_plan: 'Razor anchors the front only with teammates in follow-up range, Pudge and Jakiro protect formation, while Sand King and Weaver dive Sniper.',
+      },
+      game_plan: { why: 'Key midgame tempo decisions cost control.', evidence: [] },
+      blind_spots: [],
+    };
+    const merged = applyTranslation(BASE_REVIEW_ZH, trGood, 'en', {
+      heroes: HERO_NAMES_EN,
+      sources: [{ ...DRAFT_SOURCE, hero_names: HERO_NAMES_EN }],
+    }) as any;
+    expect(merged).not.toBeNull();
+    expect(merged.draft_blueprint.my_team_roles.map((r: any) => r.hero)).toEqual(['razor', 'weaver', 'sand_king', 'pudge', 'jakiro']);
+    expect(merged.draft_blueprint.enemy_roles.map((r: any) => r.hero)).toEqual(['sniper', 'faceless_void', 'legion_commander', 'rubick', 'undying']);
+
+    // Translation introducing a vision claim or fabricated clock in draft_blueprint is rejected cleanly.
+    const trSight = structuredClone(trGood);
+    trSight.draft_blueprint.teamfight_plan = 'Never walk into the enemy fog of war without vision.';
+    expect(applyTranslation(BASE_REVIEW_ZH, trSight, 'en', { heroes: HERO_NAMES_EN })).toBeNull();
+
+    const trClock = structuredClone(trGood);
+    trClock.draft_blueprint.win_condition = 'Push high ground by 22:15.';
+    expect(applyTranslation(BASE_REVIEW_ZH, trClock, 'en', { heroes: HERO_NAMES_EN })).toBeNull();
+  });
+
+  it('teaches root-cause depth, ordered build paths, smoke/ward/reaction separation, frontline role respect, and draft_blueprint in deepReviewSystem', () => {
+    const sys = deepReviewSystem('zh');
+    expect(sys).toContain('Root cause over symptoms');
+    expect(sys).toContain('Concrete item advice');
+    expect(sys).toContain('unblocked_seconds_from_first_damage');
+    expect(sys).toContain('frontline_core');
+    expect(sys).toContain('optional `draft_blueprint`');
+    expect(sys).toContain('damage_profile_abilities');
+  });
+
+  it('includes draft_blueprint prose and role jobs in evalReview reviewTexts() and styleOf() English-leak scoring', () => {
+    const zhWithEnglishInBlueprint = {
+      ...BASE_REVIEW_ZH,
+      verdict: '这局关键在于中期团战站位。',
+      highlights: [],
+      findings: [],
+      chapters: [],
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        teamfight_plan: '剃刀负责 frontline 吸收伤害并等 initiation 落地。',
+      },
+    };
+    const texts = reviewTexts(zhWithEnglishInBlueprint);
+    expect(texts.some((t) => t.where === 'blueprint_teamfight_plan')).toBe(true);
+    expect(texts.filter((t) => t.where === 'blueprint_my_role')).toHaveLength(5);
+    expect(texts.filter((t) => t.where === 'blueprint_enemy_role')).toHaveLength(5);
+    const style = styleOf(zhWithEnglishInBlueprint);
+    expect(style.english?.words).toBeGreaterThanOrEqual(2);
+    expect(style.english?.examples).toEqual(expect.arrayContaining(['frontline', 'initiation']));
+  });
+
+  it('flags empty finding.fix as missing when requireStructure is enabled', () => {
+    const withEmptyFix = {
+      ...BASE_REVIEW_ZH,
+      findings: [
+        {
+          title: '中期出装顺序缺少针对狙击手普攻的答案',
+          claim: '本局在 10:00 后没有针对狙击手普攻的装备顺序。',
+          evidence: [{ refs: ['draft:razor'], fact: '敌方阵容有狙击手。' }],
+          fix: '   ',
+        },
+      ],
+    };
+    const strict = verifyReview(withEmptyFix, [DRAFT_SOURCE], [], { requireStructure: true, lang: 'zh' });
+    expect(strict.problems.some((p) => p.where === 'fix' && p.index === 0 && p.kind === 'missing_fix')).toBe(true);
+    const loose = verifyReview(withEmptyFix, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(loose.problems.some((p) => p.where === 'fix' && p.kind === 'missing_fix')).toBe(false);
+  });
+});

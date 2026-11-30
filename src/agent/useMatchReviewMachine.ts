@@ -149,6 +149,7 @@ export const MATCH_PAGE_COPY = {
   navLabel: { en: 'Analysis sections', zh: '复盘分区导航', ru: 'Разделы разбора' },
   navVerdict: { en: 'Verdict', zh: '核心结论', ru: 'Итог' },
   navSummary: { en: 'Pros & Cons', zh: '优缺点', ru: 'Плюсы и минусы' },
+  navBlueprint: { en: '5v5 Blueprint', zh: '阵容赢法', ru: 'План 5v5' },
   navChapters: { en: 'Walkthrough', zh: '逐层复盘', ru: 'По этапам' },
   navMap: { en: 'Tactical Map', zh: '战术地图', ru: 'Карта' },
   navWhole: { en: 'Whole Game', zh: '整局数据', ru: 'Весь матч' },
