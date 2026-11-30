@@ -536,10 +536,36 @@ export function pickNextCandidates(candidates, opts = {}) {
   return selected;
 }
 
+const posInt = (v) => (Number.isInteger(v) && v > 0 ? v : null);
+const nonNegInt = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+const intOrNull = (v) => (Number.isInteger(v) ? v : null);
+const nonNegNum = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? (Object.is(v, -0) ? 0 : v) : null);
+const numSeries = (v) => (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) ? v : null);
+const posIntSeries = (v) => (Array.isArray(v) && v.length > 0 && v.every((x) => Number.isInteger(x) && x > 0) ? v : null);
+const bitFlag = (v) => (v === 1 || v === true ? 1 : v === 0 || v === false ? 0 : null);
+
+function sanitizePicksBans(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const cleaned = [];
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    if (typeof row.is_pick !== 'boolean') continue;
+    const heroId = posInt(row.hero_id);
+    const team = nonNegInt(row.team);
+    const order = nonNegInt(row.order);
+    if (heroId == null || team == null || order == null) continue;
+    cleaned.push({ is_pick: row.is_pick, hero_id: heroId, team, order });
+  }
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 /**
  * Strip raw OpenDota match JSON down to compact factual metadata with ZERO PII.
- * Keeps only `match_id`, `patch`, `start_time`, `duration`, `radiant_win`, `avg_rank_tier`,
- * `lobby_type`, `game_mode`, `source`, and per-player `hero_id`, `player_slot`, `rank_tier`, `lh_t`, `gold_t`.
+ * Keeps match-level game/draft/advantage fields (`match_id`, `patch`, `start_time`, `duration`,
+ * `radiant_win`, `avg_rank_tier`, `lobby_type`, `game_mode`, `source`, `radiant_gold_adv`,
+ * `radiant_xp_adv`, `picks_bans`) and per-player objective hero/facet/laning/build/skill/macro
+ * fields. Missing or unparsed fields always remain `null` (Unknown is not false), and all player
+ * identity/chat fields (`account_id`, `personaname`, `name`, `chat`, etc.) are strictly omitted.
  *
  * @param {any} rawMatch
  * @param {'pro' | 'public' | null} [source]
@@ -552,24 +578,73 @@ export function extractMatchMetadata(rawMatch, source = null) {
   const matchId = Number.isSafeInteger(Number(m.match_id)) && Number(m.match_id) > 0 ? Number(m.match_id) : null;
   const players = Array.isArray(m.players)
     ? m.players.map((p) => ({
-      hero_id: Number.isInteger(p?.hero_id) && p.hero_id > 0 ? p.hero_id : null,
-      player_slot: Number.isInteger(p?.player_slot) && p.player_slot >= 0 ? p.player_slot : null,
+      hero_id: posInt(p?.hero_id),
+      player_slot: nonNegInt(p?.player_slot),
+      hero_variant: posInt(p?.hero_variant),
       rank_tier: Number.isFinite(p?.rank_tier) && p.rank_tier > 0 ? p.rank_tier : null,
-      lh_t: Array.isArray(p?.lh_t) && p.lh_t.every(Number.isFinite) ? p.lh_t : null,
-      gold_t: Array.isArray(p?.gold_t) && p.gold_t.every(Number.isFinite) ? p.gold_t : null,
+      lane: posInt(p?.lane),
+      lane_role: posInt(p?.lane_role),
+      is_roaming: typeof p?.is_roaming === 'boolean' ? p.is_roaming : null,
+      lane_efficiency_pct: nonNegNum(p?.lane_efficiency_pct),
+      lh_t: numSeries(p?.lh_t),
+      dn_t: numSeries(p?.dn_t),
+      gold_t: numSeries(p?.gold_t),
+      xp_t: numSeries(p?.xp_t),
+      ability_upgrades_arr: posIntSeries(p?.ability_upgrades_arr),
+      item_0: nonNegInt(p?.item_0),
+      item_1: nonNegInt(p?.item_1),
+      item_2: nonNegInt(p?.item_2),
+      item_3: nonNegInt(p?.item_3),
+      item_4: nonNegInt(p?.item_4),
+      item_5: nonNegInt(p?.item_5),
+      backpack_0: nonNegInt(p?.backpack_0),
+      backpack_1: nonNegInt(p?.backpack_1),
+      backpack_2: nonNegInt(p?.backpack_2),
+      item_neutral: nonNegInt(p?.item_neutral),
+      item_neutral2: nonNegInt(p?.item_neutral2),
+      aghanims_scepter: bitFlag(p?.aghanims_scepter),
+      aghanims_shard: bitFlag(p?.aghanims_shard),
+      moonshard: bitFlag(p?.moonshard),
+      kills: nonNegInt(p?.kills),
+      deaths: nonNegInt(p?.deaths),
+      assists: nonNegInt(p?.assists),
+      last_hits: nonNegInt(p?.last_hits),
+      denies: nonNegInt(p?.denies),
+      level: posInt(p?.level),
+      net_worth: nonNegNum(p?.net_worth),
+      gold_per_min: nonNegNum(p?.gold_per_min),
+      xp_per_min: nonNegNum(p?.xp_per_min),
+      hero_damage: nonNegNum(p?.hero_damage),
+      tower_damage: nonNegNum(p?.tower_damage),
+      hero_healing: nonNegNum(p?.hero_healing),
+      stuns: nonNegNum(p?.stuns),
+      camps_stacked: nonNegInt(p?.camps_stacked),
+      obs_placed: nonNegInt(p?.obs_placed),
+      sen_placed: nonNegInt(p?.sen_placed),
+      observer_kills: nonNegInt(p?.observer_kills),
+      sentry_kills: nonNegInt(p?.sentry_kills),
+      rune_pickups: nonNegInt(p?.rune_pickups),
+      courier_kills: nonNegInt(p?.courier_kills),
+      neutral_kills: nonNegInt(p?.neutral_kills),
+      ancient_kills: nonNegInt(p?.ancient_kills),
+      teamfight_participation: nonNegNum(p?.teamfight_participation),
+      purchase_tpscroll: nonNegInt(p?.purchase_tpscroll) ?? nonNegInt(p?.purchase?.tpscroll),
     }))
     : [];
 
   return {
     match_id: matchId,
-    patch: Number.isInteger(m.patch) ? m.patch : null,
+    patch: intOrNull(m.patch),
     start_time: Number.isFinite(m.start_time) && m.start_time > 0 ? m.start_time : null,
     duration: Number.isFinite(m.duration) && m.duration >= 0 ? m.duration : null,
     radiant_win: typeof m.radiant_win === 'boolean' ? m.radiant_win : null,
     avg_rank_tier: rankTierOfMatch(m),
-    lobby_type: Number.isInteger(m.lobby_type) ? m.lobby_type : null,
-    game_mode: Number.isInteger(m.game_mode) ? m.game_mode : null,
+    lobby_type: intOrNull(m.lobby_type),
+    game_mode: intOrNull(m.game_mode),
     source: src,
+    radiant_gold_adv: numSeries(m.radiant_gold_adv),
+    radiant_xp_adv: numSeries(m.radiant_xp_adv),
+    picks_bans: sanitizePicksBans(m.picks_bans),
     players,
   };
 }

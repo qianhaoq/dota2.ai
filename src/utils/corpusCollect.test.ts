@@ -242,8 +242,67 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
     expect(picked.map((c: any) => c.source)).toEqual(['pro', 'public', 'pro']);
   });
 
-  it('extractMatchMetadata keeps only factual game/hero fields and strips all PII', () => {
-    const raw = makeFullMatch(9110000200);
+  it('extractMatchMetadata keeps allowlisted factual game/hero fields, preserves nulls on missing data, and strips all PII', () => {
+    const enrichedPlayers = makeRawPlayers({
+      hero_variant: 2,
+      lane: 1,
+      lane_role: 1,
+      is_roaming: false,
+      lane_efficiency_pct: 78,
+      dn_t: [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12],
+      xp_t: [0, 350, 720, 1150, 1600, 2100, 2650, 3200, 3800, 4400, 5050],
+      ability_upgrades_arr: [5003, 5004, 5003, 5005, 5003, 5006],
+      item_0: 63,
+      item_1: 147,
+      item_2: 116,
+      item_3: 1,
+      item_4: 0,
+      item_5: 0,
+      backpack_0: 36,
+      backpack_1: 0,
+      backpack_2: 0,
+      item_neutral: 1122,
+      item_neutral2: 1605,
+      aghanims_scepter: 1,
+      aghanims_shard: 1,
+      moonshard: 0,
+      kills: 9,
+      deaths: 2,
+      assists: 11,
+      last_hits: 312,
+      denies: 18,
+      level: 25,
+      net_worth: 24500,
+      gold_per_min: 710,
+      xp_per_min: 820,
+      hero_damage: 34200,
+      tower_damage: 9800,
+      hero_healing: 0,
+      stuns: 24.5,
+      camps_stacked: 3,
+      obs_placed: 2,
+      sen_placed: 4,
+      observer_kills: 1,
+      sentry_kills: 2,
+      rune_pickups: 5,
+      courier_kills: 1,
+      neutral_kills: 110,
+      ancient_kills: 14,
+      teamfight_participation: 0.72,
+      purchase: { tpscroll: 6, secret_note: 'drop_me' },
+      profileurl: 'https://steamcommunity.com/id/secret_profile',
+      avatar: 'https://avatars.steamstatic.com/secret.jpg',
+      steam_id: '76561198000000000',
+    });
+    const raw = makeFullMatch(9110000200, {
+      radiant_gold_adv: [0, 100, -200, 500],
+      radiant_xp_adv: [0, 50, -120, 420],
+      picks_bans: [
+        { is_pick: false, hero_id: 44, team: 0, order: 0, extra_pii: 'SecretPick' },
+        { is_pick: true, hero_id: 1, team: 0, order: 1 },
+      ],
+      players: enrichedPlayers,
+    });
     const compact = extractMatchMetadata(raw, 'public');
 
     expect(compact).toEqual({
@@ -256,16 +315,107 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
       lobby_type: RANKED_LOBBY,
       game_mode: RANKED_ALL_PICK,
       source: 'public',
+      radiant_gold_adv: [0, 100, -200, 500],
+      radiant_xp_adv: [0, 50, -120, 420],
+      picks_bans: [
+        { is_pick: false, hero_id: 44, team: 0, order: 0 },
+        { is_pick: true, hero_id: 1, team: 0, order: 1 },
+      ],
       players: expect.any(Array),
     });
     expect(compact.players).toHaveLength(10);
-    expect(Object.keys(compact.players[0]).sort()).toEqual(['gold_t', 'hero_id', 'lh_t', 'player_slot', 'rank_tier']);
+
+    // Player 0 has all enriched factual fields preserved accurately
+    expect(compact.players[0]).toMatchObject({
+      hero_id: 1,
+      player_slot: 0,
+      hero_variant: 2,
+      rank_tier: 72,
+      lane: 1,
+      lane_role: 1,
+      is_roaming: false,
+      lane_efficiency_pct: 78,
+      dn_t: [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12],
+      xp_t: [0, 350, 720, 1150, 1600, 2100, 2650, 3200, 3800, 4400, 5050],
+      ability_upgrades_arr: [5003, 5004, 5003, 5005, 5003, 5006],
+      item_0: 63,
+      item_4: 0,
+      backpack_0: 36,
+      item_neutral: 1122,
+      item_neutral2: 1605,
+      aghanims_scepter: 1,
+      aghanims_shard: 1,
+      moonshard: 0,
+      kills: 9,
+      deaths: 2,
+      assists: 11,
+      last_hits: 312,
+      denies: 18,
+      level: 25,
+      net_worth: 24500,
+      gold_per_min: 710,
+      xp_per_min: 820,
+      hero_damage: 34200,
+      tower_damage: 9800,
+      hero_healing: 0,
+      stuns: 24.5,
+      camps_stacked: 3,
+      obs_placed: 2,
+      sen_placed: 4,
+      observer_kills: 1,
+      sentry_kills: 2,
+      rune_pickups: 5,
+      courier_kills: 1,
+      neutral_kills: 110,
+      ancient_kills: 14,
+      teamfight_participation: 0.72,
+      purchase_tpscroll: 6,
+    });
+
+    // Unknown is not false: player 1 lacks optional parsed fields -> strictly null, NEVER 0 / false / []
+    expect(compact.players[1].hero_variant).toBeNull();
+    expect(compact.players[1].lane_role).toBeNull();
+    expect(compact.players[1].is_roaming).toBeNull();
+    expect(compact.players[1].dn_t).toBeNull();
+    expect(compact.players[1].xp_t).toBeNull();
+    expect(compact.players[1].ability_upgrades_arr).toBeNull();
+    expect(compact.players[1].item_neutral).toBeNull();
+    expect(compact.players[1].item_neutral2).toBeNull();
+    expect(compact.players[1].aghanims_scepter).toBeNull();
+    expect(compact.players[1].aghanims_shard).toBeNull();
+    expect(compact.players[1].camps_stacked).toBeNull();
+    expect(compact.players[1].stuns).toBeNull();
+    expect(compact.players[1].purchase_tpscroll).toBeNull();
+
+    // Sentinel / empty values (stuns: -1, hero_variant: 0, lane_role: 0, lh_t: [], picks_bans: []) stay null
+    const sentinel = extractMatchMetadata(
+      makeFullMatch(9110000201, {
+        picks_bans: [],
+        radiant_gold_adv: [],
+        players: makeRawPlayers({ hero_variant: 0, lane: 0, lane_role: 0, stuns: -1, lh_t: [], ability_upgrades_arr: [] }),
+      }),
+      'pro',
+    );
+    expect(sentinel.picks_bans).toBeNull();
+    expect(sentinel.radiant_gold_adv).toBeNull();
+    expect(sentinel.players[0].hero_variant).toBeNull();
+    expect(sentinel.players[0].lane).toBeNull();
+    expect(sentinel.players[0].lane_role).toBeNull();
+    expect(sentinel.players[0].stuns).toBeNull();
+    expect(sentinel.players[0].lh_t).toBeNull();
+    expect(sentinel.players[0].ability_upgrades_arr).toBeNull();
+
+    // Strict PII & extra-field stripping
     const serialized = JSON.stringify(compact);
     expect(serialized).not.toContain('SecretPlayer');
+    expect(serialized).not.toContain('SecretPick');
     expect(serialized).not.toContain('personaname');
     expect(serialized).not.toContain('account_id');
     expect(serialized).not.toContain('ProAlias');
     expect(serialized).not.toContain('gl hf');
+    expect(serialized).not.toContain('secret_profile');
+    expect(serialized).not.toContain('76561198000000000');
+    expect(serialized).not.toContain('drop_me');
   });
 
   it('enforces replay security: rejects non-Valve/PW hosts, wrong match_id URLs, and HTTP 3xx redirects without following', async () => {
