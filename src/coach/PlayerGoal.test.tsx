@@ -4,11 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ACCOUNT_STORAGE_KEY } from './accountInput';
-import { GOAL_CHECKS_STORAGE_KEY, setGoal, type ActiveGoal } from './goalStore';
+import { GOAL_CHECKS_STORAGE_KEY, setFocus, setGoal, type ActiveGoal } from './goalStore';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'en', setLang: () => {} }) }));
 const recent = vi.fn();
-vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchRecentMatches: (...a: unknown[]) => recent(...a) }));
+vi.mock('./api', async (orig) => ({
+  ...(await orig<typeof import('./api')>()),
+  fetchRecentMatches: (...a: unknown[]) => recent(...a),
+  fetchPlayerProfile: vi.fn(async () => null),
+}));
 const { CoachPlayerPage } = await import('./CoachApp');
 
 afterEach(() => { cleanup(); window.localStorage.clear(); recent.mockReset(); });
@@ -27,10 +31,27 @@ const at = async (id: number) => {
 };
 
 describe('player page: the training goal belongs to its owner (review v2.1 item 5.1)', () => {
-  it('another player’s page never shows your goal', async () => {
+  it('another player’s page never shows your goal, focus card, or practice log when you have a bound account', async () => {
+    window.localStorage.setItem(ACCOUNT_STORAGE_KEY, String(OWNER));
     setGoal(goal(OWNER));
+    setFocus({
+      id: '9091400302:tidehunter:fight_positioning_and_spells',
+      title: 'Hold Ravage for BKB timings',
+      cue: 'When enemy carry shows',
+      action: 'Wait out first BKB',
+      why: 'Wasted Ravage twice',
+      check_domain: 'fight_positioning_and_spells',
+      fromMatch: 9091400302,
+      hero: 'tidehunter',
+      lang: 'en',
+      accountId: String(OWNER),
+      setAt: 100,
+    });
     const c = await at(OTHER);
     expect(c.querySelector('.cx-recent-goal')).toBeNull();
+    expect(c.querySelector('.pl-focus')).toBeNull();
+    expect(c.querySelector('.pl-practice-log')).toBeNull();
+    expect(window.localStorage.getItem(ACCOUNT_STORAGE_KEY)).toBe(String(OWNER));
   });
 
   it('the owner’s page shows it, with a progress bar from the checked games', async () => {

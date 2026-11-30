@@ -1,4 +1,5 @@
 import type { CoachReport, RecentMatches } from './types';
+import type { PlayerProfile } from '../user/types';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 
 export class CoachApiError extends Error {
@@ -64,6 +65,31 @@ export async function fetchRecentMatches(accountId: string, signal?: AbortSignal
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new CoachApiError(body.code ?? 'upstream', body.error ?? `HTTP ${res.status}`, res.status, body.retryAfterSec);
   return body as RecentMatches;
+}
+
+/** Public player identity card (Steam persona name, avatar, rank tier). Null when unavailable. */
+export async function fetchPlayerProfile(accountId: string, signal?: AbortSignal): Promise<PlayerProfile | null> {
+  try {
+    const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && typeof body.account_id === 'number' ? (body as PlayerProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve a Steam custom URL name (/id/<vanity>) to a 32-bit account ID, or null if unavailable/unmatched. */
+export async function resolveVanityAccount(vanity: string, signal?: AbortSignal): Promise<string | null> {
+  try {
+    const res = await runtimeFetch(`/api/agent/players/resolve?vanity=${encodeURIComponent(vanity)}`, { signal });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    const id = body?.account_id;
+    return Number.isInteger(id) && id > 0 ? String(id) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Deterministic cross-match habits snapshot from already-cached replays (zero new downloads). Null when unavailable. */

@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { parseMatchInput } from '../v2/parseMatchInput';
-import { parseAccountInput, rememberedAccount } from './accountInput';
+import { extractVanityName, parseAccountInput } from './accountInput';
+import { resolveVanityAccount } from './api';
+import { useUserState } from '../user/userStore';
 import type { Bi } from './types';
 import { useLang } from './ui';
 
@@ -61,9 +63,10 @@ export const QuickJump: React.FC = () => {
   const [mode, setMode] = useState<'match' | 'account'>('match');
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [resolvingVanity, setResolvingVanity] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const known = rememberedAccount();
+  const known = useUserState().primaryAccountId;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -87,11 +90,34 @@ export const QuickJump: React.FC = () => {
 
   const detected = mode === 'match' ? detectSmartInput(value) : null;
 
+  const tryVanity = async (raw: string) => {
+    const vanity = extractVanityName(raw);
+    if (!vanity) { setError(L(T.vanity)); return; }
+    setResolvingVanity(true);
+    try {
+      const id = await resolveVanityAccount(vanity);
+      if (id) {
+        setOpen(false);
+        setValue('');
+        navigate(`/p/${id}?lang=${lang}`);
+        return;
+      }
+      setError(L(T.vanity));
+    } finally {
+      setResolvingVanity(false);
+    }
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (resolvingVanity) return;
     if (mode === 'account') {
       const r = parseAccountInput(value);
-      if (!r.ok) { setError(L(r.reason === 'vanity' ? T.vanity : T.invalidAccount)); return; }
+      if (!r.ok) {
+        if (r.reason === 'vanity') { void tryVanity(value); return; }
+        setError(L(T.invalidAccount));
+        return;
+      }
       setOpen(false);
       setValue('');
       navigate(`/p/${r.accountId}?lang=${lang}`);
@@ -107,7 +133,7 @@ export const QuickJump: React.FC = () => {
       setValue('');
       navigate(`/p/${r.id}?lang=${lang}`);
     } else if (r.kind === 'vanity') {
-      setError(L(T.vanity));
+      void tryVanity(value);
     } else {
       setError(L(T.invalidMatch));
     }

@@ -828,6 +828,99 @@
   margin: 6px 0 0;
 }
 
+.pl-ident {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pl-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--panel-2);
+}
+
+.pl-eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-owner-pill,
+.pl-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+}
+
+.pl-owner-pill.is-mine {
+  color: var(--radiant);
+  background: rgba(82, 201, 114, 0.12);
+  border-color: rgba(82, 201, 114, 0.35);
+}
+
+.pl-owner-pill.is-public {
+  color: var(--text-2);
+  background: var(--panel-2);
+}
+
+.pl-rank-pill {
+  color: var(--accent-2);
+  background: rgba(214, 180, 106, 0.1);
+  border-color: rgba(214, 180, 106, 0.32);
+}
+
+.pl-sub-note {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.pl-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-bind-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(214, 180, 106, 0.45);
+  background: linear-gradient(180deg, rgba(214, 180, 106, 0.2), rgba(214, 180, 106, 0.1));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pl-bind-btn:hover {
+  border-color: var(--accent-2);
+  background: rgba(214, 180, 106, 0.26);
+}
+
+.pl-limit-note {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
 /* Player Performance Summary Strip */
 .pl-stats {
   display: grid;

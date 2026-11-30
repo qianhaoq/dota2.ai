@@ -318,6 +318,18 @@
   border: 1px solid rgba(239, 108, 96, 0.32);
 }
 
+.ag-mine-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--radiant);
+  background: rgba(82, 201, 114, 0.12);
+  border: 1px solid rgba(82, 201, 114, 0.36);
+}
+
 /* Personal HUD Telemetry Strip + 6-Slot Inventory */
 .ag-hud-strip {
   display: flex;

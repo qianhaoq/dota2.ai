@@ -402,6 +402,17 @@ export function createDshService({
       if (m === 'GET' && path === '/api/agent/matchup') {
         return reply(agentHandlers.matchup(queryObj()));
       }
+      if (m === 'GET' && path === '/api/agent/players/resolve') {
+        const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal });
+        const b = await res.json().catch(() => ({}));
+        return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/profile$/))) {
+        const accountId = decodeURIComponent(match[1]);
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal });
+        const b = await res.json().catch(() => ({}));
+        return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
+      }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
         const accountId = decodeURIComponent(match[1]);
         const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });

@@ -7,11 +7,26 @@ import { ACCOUNT_STORAGE_KEY, SEEN_STORAGE_KEY, markReviewed } from './accountIn
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
 const recent = vi.fn();
-vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchRecentMatches: (...a: unknown[]) => recent(...a) }));
+const profile = vi.fn().mockResolvedValue(null);
+const resolveVanity = vi.fn().mockResolvedValue(null);
+vi.mock('./api', async (orig) => ({
+  ...(await orig<typeof import('./api')>()),
+  fetchRecentMatches: (...a: unknown[]) => recent(...a),
+  fetchPlayerProfile: (...a: unknown[]) => profile(...a),
+  resolveVanityAccount: (...a: unknown[]) => resolveVanity(...a),
+}));
 const { CoachPlayerPage, CoachHome } = await import('./CoachApp');
 const GAME = { match_id: 9096792210, start_time: 1795000000, duration: 2549, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', icon: null }, slot: 7, radiant: false, won: false, kda: [7, 5, 23], mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true };
 
-afterEach(() => { cleanup(); window.localStorage.clear(); recent.mockReset(); });
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  recent.mockReset();
+  profile.mockReset();
+  profile.mockResolvedValue(null);
+  resolveVanity.mockReset();
+  resolveVanity.mockResolvedValue(null);
+});
 const at = (url: string) => render(
   <MemoryRouter initialEntries={[url]}>
     <Routes>
@@ -23,16 +38,41 @@ const at = (url: string) => render(
 );
 
 describe('recent games page', () => {
-  it('lists games that open the review on the player\'s seat, and remembers the account', async () => {
+  it('lists games in public read-only view without silently overwriting account, and binds only on explicit click', async () => {
     recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [
       { match_id: 9096792210, start_time: 1795000000, duration: 2549, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', icon: null }, slot: 7, radiant: false, won: false, kda: [7, 5, 23], mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true },
     ] });
+    profile.mockResolvedValue({ account_id: 86745912, name: 'Ame', avatar: 'https://avatars.steamstatic.com/ame.jpg', rank_tier: 80, source: 'opendota' });
     const { container } = at('/p/86745912');
     await waitFor(() => expect(screen.getByText('幻影刺客')).toBeTruthy());
     expect(recent.mock.calls[0][0]).toBe('86745912');
     expect(container.querySelector('a.cx-recent-row')?.getAttribute('href')).toBe('/r/9096792210?p=7&lang=zh');
     expect(screen.getByText('负')).toBeTruthy();
+    // Viewing a player page does NOT silently claim ownership.
+    expect(window.localStorage.getItem(ACCOUNT_STORAGE_KEY)).toBeNull();
+    expect(screen.getByText('公开查看')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Ame')).toBeTruthy());
+    expect(screen.getByText('冠绝一世')).toBeTruthy();
+
+    // Explicit click binds the account and marks seen.
+    fireEvent.click(screen.getByRole('button', { name: '这是我，设为我的账号' }));
     expect(window.localStorage.getItem(ACCOUNT_STORAGE_KEY)).toBe('86745912');
+    expect(window.localStorage.getItem(SEEN_STORAGE_KEY)).toBe(String(GAME.start_time));
+    expect(screen.getByText('我的主账号')).toBeTruthy();
+  });
+
+  it('visiting another player never overwrites an already-bound primary account or seenUntil', async () => {
+    window.localStorage.setItem(ACCOUNT_STORAGE_KEY, '86745912');
+    window.localStorage.setItem(SEEN_STORAGE_KEY, '1794500000');
+    recent.mockResolvedValue({ account_id: 99999999, empty_hint: null, matches: [GAME] });
+    profile.mockResolvedValue(null);
+
+    at('/p/99999999');
+    await waitFor(() => expect(screen.getByText('幻影刺客')).toBeTruthy());
+    expect(window.localStorage.getItem(ACCOUNT_STORAGE_KEY)).toBe('86745912');
+    expect(window.localStorage.getItem(SEEN_STORAGE_KEY)).toBe('1794500000');
+    expect(screen.getByText('公开查看')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '添加为我的账号' })).toBeTruthy();
   });
 
   it('the Steam fallback list: says what is missing, shows no made-up result or K/D/A, and still opens the review on the seat', async () => {
@@ -68,15 +108,30 @@ describe('recent games page', () => {
 });
 
 describe('home: start from a friend code', () => {
-  it('the one input turns a Steam profile link into the recent-games page, and explains vanity URLs', async () => {
+  it('the one input turns a Steam profile link into the recent-games page, resolves vanity URLs when available, and explains fallback otherwise', async () => {
     recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [] });
+    profile.mockResolvedValue(null);
+    resolveVanity.mockResolvedValueOnce(null).mockResolvedValueOnce('86745912');
     at('/');
     // One box takes a match ID or a friend code: no second form.
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     const input = screen.getByPlaceholderText('比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接');
     fireEvent.change(input, { target: { value: 'https://steamcommunity.com/id/someone' } });
     fireEvent.submit(input.closest('form')!);
-    expect(screen.getByRole('alert').textContent).toMatch(/自定义的 Steam 链接/);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/自定义的 Steam 链接/));
+
+    // When server vanity lookup resolves, it opens the player page directly.
+    fireEvent.change(input, { target: { value: 'https://steamcommunity.com/id/knownvanity' } });
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(resolveVanity).toHaveBeenCalledWith('knownvanity'));
+    await waitFor(() => expect(recent).toHaveBeenCalledWith('86745912', expect.anything()));
+  });
+
+  it('the one input turns a SteamID64 profile link directly into the recent-games page', async () => {
+    recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [] });
+    profile.mockResolvedValue(null);
+    at('/');
+    const input = screen.getByPlaceholderText('比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接');
     fireEvent.change(input, { target: { value: 'https://steamcommunity.com/profiles/76561198047011640' } });
     expect(screen.getByRole('button', { name: '列出我的比赛' })).toBeTruthy(); // the button follows what was recognised
     fireEvent.click(screen.getByRole('button', { name: '列出我的比赛' }));

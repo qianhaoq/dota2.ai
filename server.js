@@ -65,6 +65,7 @@ import { agentModels } from './lib/agent/providers.js';
 import { writesSlowly } from './lib/agent/models.js';
 import { openAiCompatible } from './lib/agent/loop.js';
 import { createRecentService } from './lib/agent/recent.js';
+import { createPlayerProfileService } from './lib/agent/playerProfile.js';
 import { createLlmRateLimit, withDailyCap } from './lib/llmRateLimit.js';
 import { rateLimitKey } from './lib/rateLimitKey.js';
 import { createOpenDotaClient, OPENDOTA_BASE } from './lib/upstream/opendota.js';
@@ -786,6 +787,12 @@ const recentService = createRecentService({
     return { rows: value, source };
   },
 });
+// Public player identity card (persona name, Steam avatar, rank tier) + Steam vanity URL resolution.
+const playerProfileService = createPlayerProfileService({
+  fetchOpenDotaPlayer: (id) => fetchWithRetry(`${OPENDOTA_API}/players/${id}`, 1, 500, { timeoutMs: 6000 }),
+  fetchSteamSummary: steamWebApi ? (id) => steamWebApi.fetchPlayerSummary(id) : null,
+  resolveVanity: steamWebApi ? (vanity) => steamWebApi.resolveVanityUrl(vanity) : null,
+});
 // Shared agent bucket (GCS, objects under agent/): used for traces, reviews, parse claims, and shared UTC-daily caps.
 const agentBlobs = (() => {
   const name = (process.env.AGENT_BUCKET || '').trim();
@@ -898,6 +905,7 @@ const agentRouter = createAgentRouter({
   getMatchDetail,
   mapError: mapOpenDotaFetchError,
   recent: recentService,
+  playerProfile: playerProfileService,
   page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, plan, model) => agentService.peek(matchId, hero, lang, plan, model) },
   runAuth: agentTasks?.auth ?? null,
   resolveClientIp,

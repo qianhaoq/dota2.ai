@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
-import { rememberedAccount } from '../coach/accountInput';
+import { isMyAccount, useUserState } from '../user/userStore';
 import { setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
@@ -254,6 +254,7 @@ export const ReviewDoc: React.FC<{
   matchId: string;
   review: DeepReview;
   lang: Lang;
+  playerAccountId?: string | null;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
@@ -265,8 +266,9 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, playerAccountId = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const t = (b: Record<Lang, string>) => b[lang];
+  const user = useUserState();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
   const [planHeld, setPlanHeld] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -283,6 +285,13 @@ export const ReviewDoc: React.FC<{
     if (isFocusPinned) {
       setFocus(null);
     } else {
+      // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
+      // bound accounts; avoid mis-attributing another player's match to the user's primary account.
+      const resolvedAccountId = playerAccountId && isMyAccount(playerAccountId, user)
+        ? playerAccountId
+        : playerAccountId && user.accounts.length > 0 && !isMyAccount(playerAccountId, user)
+          ? null
+          : user.primaryAccountId;
       setFocus({
         id: focusId,
         title: focus.title,
@@ -293,7 +302,7 @@ export const ReviewDoc: React.FC<{
         fromMatch: Number(matchId) || review.match_id || 0,
         hero: review.hero,
         lang: review.lang ?? lang,
-        accountId: rememberedAccount(),
+        accountId: resolvedAccountId,
         setAt: Date.now(),
       });
       trackEvent('focus_pinned', { matchId, lang, hero: review.hero, domain: focus.check_domain });
