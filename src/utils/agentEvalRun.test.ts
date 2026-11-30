@@ -12,7 +12,7 @@ const unknown = (reason: string) => ({ known: false as const, reason });
 
 describe('parseRunArgs', () => {
   it('needs where the traces are and where to write; the rest has defaults that spend little', () => {
-    expect(parseRunArgs(['--traces', 't', '--out', 'o'])).toEqual({ traces: 't', out: 'o', matches: null, rubrics: 'evals/reviews', games: null, runs: 1, lang: 'zh', budget: DEFAULT_BUDGET, floor: DEFAULT_FLOOR, dryRun: false });
+    expect(parseRunArgs(['--traces', 't', '--out', 'o'])).toEqual({ traces: 't', out: 'o', matches: null, rubrics: 'evals/reviews', games: null, runs: 1, firstRun: 1, concurrency: 4, lang: 'zh', budget: DEFAULT_BUDGET, floor: DEFAULT_FLOOR, dryRun: false });
     expect(parseRunArgs(['--traces', 't', '--out', 'o', '--matches', 'm', '--games', '9100904020.beastmaster, 9091400302.tidehunter', '--runs', '3', '--lang', 'en', '--budget', '2.5', '--floor', '60', '--dry-run']))
       .toMatchObject({ matches: 'm', games: [{ match_id: 9100904020, hero: 'beastmaster' }, { match_id: 9091400302, hero: 'tidehunter' }], runs: 3, lang: 'en', budget: 2.5, floor: 60, dryRun: true });
   });
@@ -189,3 +189,58 @@ describe('a paid eval run writes the review in one language', () => {
     expect(call).toContain('translate: false');
   });
 });
+
+describe('runAll in parallel', () => {
+  const known = (total: number) => ({ known: true as const, available: true, total, currency: 'CNY' });
+  const jobs = Array.from({ length: 6 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+  it('runs several at once, and the reviews still running count against the budget', async () => {
+    let running = 0; let most = 0; let total = 93;
+    // Each review costs 0.5 here, twice the estimate: the plan (1.5) fits a budget of 2, the spend does not.
+    const generate = async () => { running += 1; most = Math.max(most, running); await new Promise((r) => setTimeout(r, 5)); running -= 1; total -= 0.5; return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance: async () => known(total), generate, write: async () => {}, concurrency: 4 });
+    expect(most).toBeGreaterThan(1);
+    // Four at once spend 2: none starts after, however many workers are free.
+    expect(out.written.length).toBe(4);
+    expect(out.not_run.length).toBe(2);
+  });
+});
+
+describe('planRuns numbering on', () => {
+  it('a second run of three numbers from r4, so both are scored as one sample', () => {
+    const p = planRuns({ games: [{ match_id: 1, hero: 'axe' }], runs: 3, firstRun: 4, lang: 'zh', version: 9, hasTrace: () => true });
+    expect(p.jobs.map((j: any) => j.run)).toEqual([4, 5, 6]);
+  });
+});
+
+describe('runAll in parallel: a finished review stays reserved until a balance read shows it (#556 review)', () => {
+  it('a balance read slower than the reviews cannot let a fifth one start past the budget', async () => {
+    const jobs = Array.from({ length: 8 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+    let total = 93; let reads = 0; let done = 0; let release: () => void = () => {};
+    const allFour = new Promise<void>((r) => { release = r; });
+    // The first read (before the run) answers at once; the next ones wait until four reviews are done.
+    // A read reports the balance when it was asked for, and its answer can arrive after more reviews have ended.
+    const balance = async () => { reads += 1; const at = total; if (reads > 1) await allFour; return { known: true as const, available: true, total: at, currency: 'CNY' }; };
+    const generate = async () => { await new Promise((r) => setTimeout(r, 2)); total -= 0.5; done += 1; if (done >= 4) release(); return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance, generate, write: async () => {}, concurrency: 4 });
+    expect(93 - total).toBeLessThanOrEqual(2);
+    expect(out.written.length).toBe(4);
+  });
+  it('a continued run cannot number past what the scorer reads (r99)', () => {
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--first-run', '98', '--runs', '3'])).toBeNull();
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--first-run', '97', '--runs', '3'])).toMatchObject({ firstRun: 97, runs: 3 });
+  });
+});
+
+describe('runAll in parallel: pending reads do not end a run that fits (#556 review)', () => {
+  it('eight reviews at exactly the estimate, four at once, budget 2: all eight are written', async () => {
+    const jobs = Array.from({ length: 8 }, (_, i) => ({ match_id: 1, hero: 'axe', lang: 'zh', run: i + 1, file: `1.axe.zh.p1.r${i + 1}.review.json`, match_record: false }));
+    let total = 100; let reads = 0; let done = 0; let release: () => void = () => {};
+    const four = new Promise<void>((r) => { release = r; });
+    const balance = async () => { reads += 1; if (reads > 1 && reads <= 5) await four; return { known: true as const, available: true, total, currency: 'CNY' }; };
+    const generate = async () => { await new Promise((r) => setTimeout(r, 2)); total -= 0.25; done += 1; if (done === 4) release(); return { status: 'ok' }; };
+    const out = await runAll({ jobs, floor: 50, budget: 2, balance, generate, write: async () => {}, concurrency: 4 });
+    expect(out.written.length).toBe(8);
+    expect(out.reason).toBe('done');
+  });
+});
+

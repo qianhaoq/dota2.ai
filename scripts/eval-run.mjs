@@ -39,7 +39,7 @@ import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 import { loadRubrics } from './eval-review.mjs';
 
-const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--lang en|zh] [--budget N] [--floor N] [--dry-run]';
+const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--budget N] [--floor N] [--dry-run]';
 const readJson = async (file) => { const b = await readFile(file); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')); };
 const said = (b) => (b.known ? `${b.currency} ${b.total.toFixed(2)}` : `not known (${b.reason})`);
 
@@ -55,7 +55,7 @@ async function main(argv) {
   const games = o.games ?? [...(await loadRubrics(o.rubrics)).values()].map((r) => ({ match_id: r.match_id, hero: r.hero }));
   const traceOf = (id) => join(o.traces, `${id}.trace.json.gz`);
   const matchOf = (id) => (o.matches ? join(o.matches, `${id}.json`) : null);
-  const plan = planRuns({ games, runs: o.runs, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
+  const plan = planRuns({ games, runs: o.runs, firstRun: o.firstRun, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
 
   const balance = () => readBalance({ provider: 'deepseek', apiKey: cfg.apiKey });
   const before = await balance();
@@ -81,7 +81,7 @@ async function main(argv) {
   // The shape the site stores (review, verification, model, tool_calls), with what the run cost beside it.
   // The directory is made with the first review written: a run that does not start leaves nothing behind.
   const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify(serializeEvalReview({ job, result: r, model: cfg.model }), null, 1)}\n`); };
-  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, log: (line) => console.log(line) });
+  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, log: (line) => console.log(line), concurrency: o.concurrency });
 
   if (!out.started) { console.error(`Not started: ${out.reason}.`); return 3; }
   console.log(`\nWritten ${out.written.length}, no verifiable review ${out.failed.length}, not run ${out.not_run.length}${out.reason === 'done' ? '' : ` (stopped: ${out.reason})`}.`);

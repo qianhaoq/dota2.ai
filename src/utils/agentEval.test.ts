@@ -317,7 +317,7 @@ describe('review eval: summary and comparison', () => {
     expect(BETTER.without_game_plan).toBe(-1);
     expect(s.rubric_draft).toBeNull();
     // lead_ok: its first finding is neither of the two points the rubric accepts as the lesson.
-    expect(s.rubric_approved).toEqual({ reviews: 1, hit_rate: 0.33, must_not_violations: 0, turning_fight_covered: 0, lead_ok: 0, main_reason_ok: 1, cause_named: 1, story_ok: 0 });
+    expect(s.rubric_approved).toEqual({ reviews: 1, hit_rate: 0.33, must_not_violations: 0, hard_violations: 0, turning_fight_covered: 0, lead_ok: 0, main_reason_ok: 1, cause_named: 1, story_ok: 0 });
     // A rubric nobody has checked is counted apart.
     expect(summarize([scoreReview(stored, { ...rubric, status: 'draft' })]).rubric_draft?.reviews).toBe(1);
   });
@@ -517,6 +517,8 @@ describe('committed eval rubrics inventory (#361)', () => {
       for (const p of r.must_not ?? []) {
         if (typeof p.pattern === 'string') expect(() => new RegExp(p.pattern, 'i')).not.toThrow();
       }
+      for (const p of r.must_hit) if (p.unless_pattern !== undefined) expect(() => new RegExp(p.unless_pattern, 'i')).not.toThrow();
+      for (const p of r.tracked ?? []) { expect(typeof p.id).toBe('string'); expect(p.terms).toBeTruthy(); }
       if (r.story_cause) {
         expect(Number.isFinite(r.story_cause.from)).toBe(true);
         expect(Number.isFinite(r.story_cause.to)).toBe(true);
@@ -708,3 +710,99 @@ describe('review eval: coaching quality metrics', () => {
     ]));
   });
 });
+
+// Owner, 2026-11-29: the live p107 review of 9091400302 (Tidehunter) led with "attacks → armor first, disarm or
+// physical immunity" and passed: the armor rule knew only item names, and naming Halberd anywhere counted as the answer.
+describe('9091400302 tidehunter rubric: armor first is armor first', async () => {
+  const rubrics = await loadRubrics('evals/reviews');
+  const rubric: any = rubrics.get('9091400302.tidehunter');
+  const live = '每次回城先问一句“上一波是谁在打我”：同一个人连续两次收掉你，就按那次伤害类型买——普攻多先上护甲、缴械（天堂之戟）或物理免疫，法术多再堆魔抗。';
+  const review = (fix: string) => ({ review: { lang: 'zh', verdict: 'v', findings: [{ title: '出装没对上杀死你的伤害类型', claim: '熊战士用普攻杀了你 8 次。', evidence: [{ refs: ['build:tidehunter'], fact: '熊战士杀了你 8 次，普攻占 65%。' }], fix }], chapters: [], highlights: [], blind_spots: [] } });
+  it('"不要优先出护甲" waves armor off: no must_not, and the stop answer stands (#556 review)', () => {
+    const r: any = rubricOf(review('不要优先出护甲，先出天堂之戟，缴械 3.5 秒他就打不了你。') as any, rubric);
+    expect(r.must_not).toEqual([]);
+    expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(true);
+  });
+  it('armor waved off before or after it, in either language, keeps the stop answer and is no must_not (#556 review)', () => {
+    for (const [fix, lang] of [['先出护甲没用，先出天堂之戟，缴械 3.5 秒他就打不了你。', 'zh'], ['先上护甲解决不了问题，出天堂之戟缴械。', 'zh'], ["Buying armor first is useless; get Heaven's Halberd and disarm him.", 'en']]) {
+      const stored: any = review(fix); stored.review.lang = lang;
+      const r: any = rubricOf(stored, rubric);
+      expect([fix, r.must_not]).toEqual([fix, []]);
+      expect([fix, r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit]).toEqual([fix, true]);
+    }
+  });
+  it('the live sentence is a must_not, and its Halberd is not the answer that stops Ursa', () => {
+    const r: any = rubricOf(review(live) as any, rubric);
+    expect(r.must_not.map((m: any) => m.id)).toContain('armor_or_block_as_the_answer_to_ursa');
+    expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(false);
+    expect(r.tracked).toEqual({ eul_named: false });
+  });
+  it('stopping him first, armor waved off, is the answer and no must_not', () => {
+    const r: any = rubricOf(review('不要先出护甲：先做 Eul，吹起熊战士 2.5 秒他就打不了你，还能驱散超强力量；天堂之戟缴械也行。') as any, rubric);
+    expect(r.must_not).toEqual([]);
+    expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(true);
+    expect(r.tracked).toEqual({ eul_named: true });
+  });
+});
+
+describe('compareSummaries: a change inside the per-review spread is noise', () => {
+  const row = (lead: number[]) => summarize(lead.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, must_not: [], lead_ok: x === 1, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
+  it('two reviews of fifteen is noise; ten is not', () => {
+    const base = row([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+    const small = compareSummaries(base, row([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]));
+    expect(small.worse).toEqual([]);
+    expect(small.within_noise?.map((x) => x.key)).toContain('rubric_approved.lead_ok');
+    const big = compareSummaries(base, row([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    expect(big.worse.map((x) => x.key)).toContain('rubric_approved.lead_ok');
+  });
+  it('a drop it cannot tell from noise says so ("down"), and a hard must_not broken once is worse whatever the sample', () => {
+    const base = row([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]);
+    const small = compareSummaries(base, row([1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]));
+    expect(small.within_noise?.find((x) => x.key === 'rubric_approved.lead_ok')?.direction).toBe('down');
+    const hard = { ...base, rubric_approved: { ...base.rubric_approved, hard_violations: 1 } };
+    expect(compareSummaries(base, hard).worse.map((x) => x.key)).toContain('rubric_approved.hard_violations');
+  });
+  it('every judged per-review number carries its spread, not only the rubric ones (one review without a game plan is noise)', () => {
+    const many = (n: number, withPlan: number) => summarize(Array.from({ length: n }, (_, i) => scoreReview({ review: i < withPlan ? { game_plan: { course: 'x' } } : {} } as any)) as any);
+    const cmp = compareSummaries(many(18, 17), many(12, 11));
+    expect(cmp.worse.map((x) => x.key)).not.toContain('without_game_plan');
+    expect(cmp.within_noise?.map((x) => x.key)).toContain('without_game_plan');
+  });
+  it('a rule share\'s spread is over reviews, not rules (#556 review)', () => {
+    const rules = (thinPerReview: number[]) => summarize(thinPerReview.map((k) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [0, 1, 2].map((i) => ({ has_rule: true, thin: i < k, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+    const before = rules([0, 0, 0]); const after = rules([3, 0, 0]);
+    expect(after.noise.thin_rules.n).toBe(3);
+    const cmp = compareSummaries(before, after);
+    expect(cmp.worse.map((x) => x.key)).not.toContain('thin_rules');
+  });
+  it('a pooled share is tested as pooled (#556 review): dense sentences 0.05 → 0.83 over enough reviews is worse', () => {
+    const dense = (pairs: [number, number][]) => summarize(pairs.map(([d, n]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: d, sentences: n, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+    const rep = (p: [number, number][], k: number) => Array.from({ length: k }, () => p).flat() as [number, number][];
+    const before = dense(rep([[1, 1], [0, 10], [0, 10]], 4)); const after = dense(rep([[10, 10], [0, 1], [0, 1]], 4));
+    expect(before.noise.top_dense_sentences.mean).toBeCloseTo(before.top_dense_sentences ?? NaN, 2);
+    expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('top_dense_sentences');
+  });
+  it('rule rates are tested as pooled over reviews (#556 review)', () => {
+    const rules = (groups: [number, number][]) => summarize(groups.map(([t, n]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: Array.from({ length: n }, (_, i) => ({ has_rule: true, thin: i < t, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+    const rep = (p: [number, number][], k: number) => Array.from({ length: k }, () => p).flat() as [number, number][];
+    const before = rules(rep([[1, 1], [0, 3], [0, 3]], 30)); const after = rules(rep([[3, 3], [0, 1], [0, 1]], 30));
+    expect(before.noise.thin_rules.mean).toBeCloseTo(before.thin_rules ?? NaN, 2);
+    expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('thin_rules');
+  });
+  it('a total compares as its per-review rate when the runs differ in size (#556 review)', () => {
+    const runOf = (n: number) => summarize(Array.from({ length: n }, () => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, must_not: [{ id: 'x', text: 't' }], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
+    const cmp = compareSummaries(runOf(3), runOf(6));
+    // 3 → 6 violations, one a review on both sides: no change.
+    expect([...cmp.worse, ...cmp.better, ...(cmp.within_noise ?? [])].map((x) => x.key)).not.toContain('rubric_approved.must_not_violations');
+  });
+  it('praise_rate is compared against its spread too (#556 review)', () => {
+    const praise = (xs: number[]) => summarize(xs.map((x) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, praise_rate: x, must_not: [], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);
+    const cmp = compareSummaries(praise([1, 1, 1]), praise([1, 1, 0]));
+    expect(cmp.worse.map((x) => x.key)).not.toContain('rubric_approved.praise_rate');
+    expect(cmp.within_noise?.map((x) => x.key)).toContain('rubric_approved.praise_rate');
+  });
+  it('summaries without spread (older baselines) compare as before', () => {
+    expect(compareSummaries({ rubric_approved: { lead_ok: 0.5 } }, { rubric_approved: { lead_ok: 0.17 } }).worse).toEqual([{ key: 'rubric_approved.lead_ok', before: 0.5, after: 0.17 }]);
+  });
+});
+

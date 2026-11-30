@@ -70,10 +70,19 @@ describe('PR-21b: key_deaths_examined via review prose, evidence clocks, and dea
     expect(rubricOf(makeStored(), makeRubric({ key_deaths: [] }))).not.toHaveProperty('key_deaths');
   });
 
+  // Without a tool log only "examined" can be told, never "not examined": the review's verdict is unknown, so a run
+  // without logs is not scored 1 against a logged run's real rate (v105 vs v106 read 1 → 0.65 for that alone).
+  it('a review without a tool log is left out of the rate, though it names the death', () => {
+    const named = makeStored({}, { chapters: [{ topic: 'laning', title: 't', analysis: 'a', evidence: [{ refs: ['death:beastmaster:5'], clock: '11:03', fact: 'f' }] }] });
+    const r: any = rubricOf(named, makeRubric({ key_deaths: ['11:03'] }));
+    expect(r.key_deaths).toEqual([{ label: '11:03', examined: true, by: 'review' }]);
+    expect(r.key_deaths_examined).toBeNull();
+  });
+
   it('matches review evidence clocks across chapters, story, game_plan, and death refs', () => {
     // Chapter evidence clock (without mentioning the time in prose) matches via whole.times fix.
     const byChapterClock = rubricOf(
-      makeStored({}, {
+      makeStored({ tool_call_log: [] }, {
         chapters: [{
           topic: 'laning',
           title: '对线期阵亡',
@@ -88,7 +97,7 @@ describe('PR-21b: key_deaths_examined via review prose, evidence clocks, and dea
 
     // game_plan.evidence clock matches numeric second key_death.
     const byPlanClock = rubricOf(
-      makeStored({}, {
+      makeStored({ tool_call_log: [] }, {
         game_plan: {
           main_reason: 'enemy_play',
           why: '关键阵亡丢掉节奏。',
@@ -101,7 +110,7 @@ describe('PR-21b: key_deaths_examined via review prose, evidence clocks, and dea
 
     // story[].evidence[].clock matches pre-horn negative clock too.
     const byStoryPreHorn = rubricOf(
-      makeStored({}, {
+      makeStored({ tool_call_log: [] }, {
         story: [{
           phase: '开局',
           what_changed: '抢符阵亡',
@@ -116,7 +125,7 @@ describe('PR-21b: key_deaths_examined via review prose, evidence clocks, and dea
 
     // Index-only key_death matches non-default-window death ref and reconciles hero slug variants (queen_of_pain vs queenofpain).
     const byRef = rubricOf(
-      makeStored({}, {
+      makeStored({ tool_call_log: [] }, {
         hero: 'queen_of_pain',
         findings: [{
           title: '中路阵亡',

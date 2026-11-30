@@ -18,7 +18,10 @@
  * approved ones are reported apart.
  *
  * --baseline compares the summary with a kept one and exits 1 when a judged number got worse.
- * Exit status: 0 scored · 1 worse than the baseline · 2 usage · 3 nothing readable or incomplete --judge run.
+ * With both summaries carrying their per-review spread, a change inside it is "can't tell" (not "no change"), and a
+ * rubric's `hard` must_not broken once is worse whatever the sample.
+ * Exit status: 0 scored (nothing worse, no drop left untold) · 1 worse than the baseline · 2 usage · 3 nothing
+ * readable or incomplete --judge run · 4 a drop the sample cannot tell from noise: judge it or run more.
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -119,7 +122,14 @@ export function evaluate(entries, rubrics, { allVersions = false } = {}) {
   const meanOf = (k) => { const v = stable.map((s) => s[k]).filter((x) => x != null); return v.length ? Math.round((v.reduce((a, n) => a + n, 0) / v.length) * 100) / 100 : null; };
   const stability = { games: stable.length, main_reason_agreement: meanOf('main_reason_agreement'), first_finding_overlap: meanOf('first_finding_overlap'), by_game: stable };
   return {
-    latest: { ...summarize(latest.map((x) => x.score)), main_reason_agreement: stability.main_reason_agreement, first_finding_overlap: stability.first_finding_overlap },
+    latest: (() => {
+      const sum = summarize(latest.map((x) => x.score));
+      // Agreement is per game (three reviews or more of it): its spread is over the games.
+      const per = (k) => stable.map((g) => g[k]).filter((x) => Number.isFinite(x));
+      const sp = (xs) => { if (xs.length < 2) return null; const m = xs.reduce((a, n) => a + n, 0) / xs.length; return { n: xs.length, mean: m, sd: Math.sqrt(xs.reduce((a, n) => a + (n - m) ** 2, 0) / (xs.length - 1)) }; };
+      const extra = Object.fromEntries(['main_reason_agreement', 'first_finding_overlap'].map((k) => [k, sp(per(k))]).filter(([, v]) => v));
+      return { ...sum, noise: { ...sum.noise, ...extra }, main_reason_agreement: stability.main_reason_agreement, first_finding_overlap: stability.first_finding_overlap };
+    })(),
     by_version: byVersion,
     stability,
     games: latest.map(({ file, match_id, hero, lang, version, plan, score: s }) => ({ file, match_id, hero, lang, version, plan, verdict_chars: s.style.verdict_chars, top_dense: `${s.style.top.dense}/${s.style.top.sentences}`, english_words: s.style.english?.words ?? null, thin_rules: s.logic.thin_rules, matchup_both_ways: Boolean(s.logic.matchup_both_ways), rubric: s.rubric })),
@@ -226,11 +236,17 @@ export async function main(argv, deps = {}) {
   if (o.baseline) {
     const base = await readJson(o.baseline);
     if (!base?.latest) { console.error(`Cannot read the baseline ${o.baseline}`); return 3; }
-    const { worse, better } = compareSummaries(base.latest, out.latest);
-    console.log(`\nAgainst ${o.baseline}: ${worse.length} worse, ${better.length} better`);
+    const { worse, better, within_noise: noise = [] } = compareSummaries(base.latest, out.latest);
+    console.log(`\nAgainst ${o.baseline}: ${worse.length} worse, ${better.length} better${noise.length ? `, ${noise.length} within noise` : ''}`);
     for (const w of worse) console.log(`  WORSE  ${w.key}: ${w.before} → ${w.after}`);
     for (const b of better) console.log(`  better ${b.key}: ${b.before} → ${b.after}`);
+    // Moved, but within the per-review spread of both runs: the sample cannot tell — not "no change".
+    for (const n of noise) console.log(`  can't tell (${n.direction}, sample too small)  ${n.key}: ${n.before} → ${n.after}`);
+    const tracked = out.latest?.rubric_approved?.tracked;
+    if (tracked) console.log(`  tracked (not judged): ${Object.entries(tracked).map(([k, v]) => `${k} ${v} (was ${base.latest?.rubric_approved?.tracked?.[k] ?? '–'})`).join(', ')}`);
     if (worse.length) return 1;
+    // A drop the sample cannot tell from noise is not a pass: it needs a judgment, or more runs of the games it is in.
+    if (noise.some((n) => n.direction === 'down')) { console.log('  → drops the sample cannot tell: judge them (read the reviews) or run those games again.'); return 4; }
   }
   return 0;
 }

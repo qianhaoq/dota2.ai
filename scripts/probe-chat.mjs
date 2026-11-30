@@ -33,21 +33,25 @@ import { runProbes } from '../lib/agent/probeRun.js';
 import { readBalance, balanceVerdict, DEFAULT_BALANCE_FLOOR } from '../lib/agent/modelBalance.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--no-balance-check]';
+const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--players <match>.<hero>,…] [--repeat N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--no-balance-check]';
 
 function parseArgs(argv) {
-  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, 'min-balance': DEFAULT_BALANCE_FLOOR, balanceCheck: true }; const rest = [];
+  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, players: null, repeat: 1, 'min-balance': DEFAULT_BALANCE_FLOOR, balanceCheck: true }; const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry') o.dry = true;
     else if (a === '--no-balance-check') o.balanceCheck = false;
-    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
+    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance', '--players', '--repeat'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
   o.games = Number(o.games); o.concurrency = Number(o.concurrency); o.minBalance = Number(o['min-balance']);
   if (typeof o.kinds === 'string') o.kinds = o.kinds.split(',');
+  // --players 9091400302.tidehunter,…: the player of those games (others keep the seat of the id's last digit).
+  if (typeof o.players === 'string') o.players = new Map(o.players.split(',').map((x) => x.split('.')).filter((x) => x.length === 2).map(([m, h]) => [m, h]));
+  // --repeat N: each probe asked N times (a cheap sample: one question, not a whole review).
+  o.repeat = Number(o.repeat);
   if (typeof o.only === 'string') o.only = new Set(o.only.split(','));
-  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || o.kinds.some((k) => !PROBE_KINDS.includes(k))) return null;
+  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || o.kinds.some((k) => !PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
   return { ...o, dir: rest[0] };
 }
 
@@ -58,6 +62,8 @@ async function main(argv) {
   if (!files.length) { console.error('No traces in that directory.'); return 3; }
   let complete = null; let cfg = null;
   const earlier = o.regrade ? new Map(JSON.parse(readFileSync(o.regrade, 'utf8')).results.map((r) => [r.id, r])) : null;
+  // A run made with --repeat N saved ids ending in #1…#N: a re-grade asks for as many, without --repeat given again.
+  if (earlier) o.repeat = Math.max(o.repeat, ...[...earlier.keys()].map((id) => Number(/#(\d+)$/.exec(id)?.[1] ?? 1)));
   if (earlier) cfg = { provider: 'regrade', model: null, thinking: null };
   if (!o.dry && !earlier) {
     cfg = deepReviewProvider(o.provider, process.env);
@@ -68,9 +74,19 @@ async function main(argv) {
   for (const f of files) {
     // As the site reads a stored trace: hero names linked to the combat log's.
     const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(join(o.dir, f))).toString('utf8')));
-    const hero = trace.heroes[Number(String(trace.match_id).slice(-1))]?.key ?? trace.heroes[0].key;
+    const chosen = o.players?.get(String(trace.match_id));
+    if (o.players && !chosen) continue;
+    const hero = chosen ?? trace.heroes[Number(String(trace.match_id).slice(-1))]?.key ?? trace.heroes[0].key;
     const kit = reviewToolkit({ trace, hero, lang: o.lang });
-    for (const probe of buildProbes(trace, hero, { lang: o.lang }) ?? []) if (o.kinds.includes(probe.kind) && (!o.only || o.only.has(probe.id))) jobs.push({ trace, hero, probe, names: { heroNames: kit.context.hero_names, placeNames: kit.context.place_names, lang: kit.language } });
+    for (const probe of buildProbes(trace, hero, { lang: o.lang }) ?? []) {
+      if (!o.kinds.includes(probe.kind)) continue;
+      for (let k = 1; k <= o.repeat; k += 1) {
+        const p = o.repeat > 1 ? { ...probe, id: `${probe.id}#${k}` } : probe;
+        // --only names the ids as --dry and the results print them (…#2), or a base id for all its repetitions.
+        if (o.only && !o.only.has(p.id) && !o.only.has(probe.id)) continue;
+        jobs.push({ trace, hero, probe: p, names: { heroNames: kit.context.hero_names, placeNames: kit.context.place_names, lang: kit.language } });
+      }
+    }
   }
   if (o.dry) { console.log(JSON.stringify(jobs.map((j) => j.probe), null, 2)); return 0; }
   // The balance of the account this run spends from: read before the first question and as the run goes.
@@ -105,6 +121,8 @@ async function main(argv) {
   const summary = {
     ...scoreProbes(results), errors: count('error'), not_asked: count('not_asked'), stopped,
     asked_source_tool: results.filter((r) => r.asked_source_tool).length, with_unverified: results.filter((r) => r.unverified > 0).length,
+    // Reported, not graded: how often each tracked point was said (e.g. Eul's named against the top killer).
+    ...(results.some((r) => r.tracked) ? { tracked: Object.fromEntries([...new Set(results.flatMap((r) => Object.keys(r.tracked ?? {})))].map((k) => [k, `${results.filter((r) => r.tracked?.[k] === true).length}/${results.filter((r) => r.tracked && k in r.tracked).length}`])) } : {}),
     games: files.length, lang: o.lang, provider: cfg.provider, model: cfg.model, thinking: cfg.thinking, usage,
     ...(live ? { balance: { before: before?.known ? before.total : null, after: after?.known ? after.total : null, currency: (after?.known ? after : before)?.currency ?? null, spent, floor: o.balanceCheck ? o.minBalance : null } } : {}),
     seconds: Math.round((Date.now() - started) / 1000),
