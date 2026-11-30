@@ -140,6 +140,23 @@ export function ownerHeroOfName(trace, i) {
   }
   return null;
 }
+
+/**
+ * Whether a combat-log unit name string identifies a player-controlled illusion or known hero summon.
+ * Used alongside `ownerHeroOfName` when ownership cannot be established (illusions, or summons in
+ * Rubick/Morphling/domination matches) so tools preserve uncertainty instead of ignoring the contact.
+ */
+export function isPlayerControlledUnitName(s) {
+  if (typeof s !== 'string' || !s) return false;
+  if (s.startsWith('illusion:')) return true;
+  for (const [prefix] of NON_DOMINATABLE_SUMMON_PREFIXES) {
+    if (s.startsWith(prefix)) return true;
+  }
+  for (const [prefix] of DOMINATABLE_SUMMON_PREFIXES) {
+    if (s.startsWith(prefix)) return true;
+  }
+  return false;
+}
 /** Index of `name` in the string table, or -1. */
 export const nameId = (trace, name) => trace.names.indexOf(name);
 

@@ -676,6 +676,63 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       at: '15:01',
       opened_fight: false,
     });
+
+    // 15. Unresolved player-controlled unit (Sniper illusion, or summon in a Rubick match) hits Axe at 15:00
+    //     before Axe responds with Battle Hunger at 15:02: preserve uncertainty (opener.side/hero null,
+    //     opened_fight null, initiator_hit_by_enemy_before null) rather than naming Axe as confirmed opener.
+    const bIllu = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bIllu.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bIllu.addState(heroState(t, 'lion', 2, 1, { x: 850, y: 0 }));
+      bIllu.addState(heroState(t, 'sniper', 3, 5, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bIllu.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bIllu.addState(heroState(t, 'zuus', 3, 7, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: true, target: 'npc_dota_hero_axe', target_hero: true, value: 65 }, 1);
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 2);
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'lion_impale', value: 240 }, 3);
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true }, 4);
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 5);
+    bIllu.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 6);
+    const rIllu: any = fightReport(bIllu.finish({ match_id: 999036 }), { hero: 'axe' });
+    expect(rIllu.fights[0].opener).toEqual({
+      side: null,
+      hero: null,
+      target: null,
+      at: '15:00',
+      kind: 'damage',
+      by: null,
+    });
+    expect(rIllu.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: null,
+      initiator_hit_by_enemy_before: null,
+    });
+
+    // Same uncertainty preservation for an ownership-ambiguous summon in a Rubick match (Beastmaster Boar at 15:00).
+    const bRubickBoar = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bRubickBoar.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bRubickBoar.addState(heroState(t, 'rubick', 2, 1, { x: 850, y: 0 }));
+      bRubickBoar.addState(heroState(t, 'beastmaster', 3, 5, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bRubickBoar.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bRubickBoar.addState(heroState(t, 'zuus', 3, 7, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_beastmaster_boar_4', attacker_hero: false, target: 'npc_dota_hero_axe', target_hero: true, value: 80 }, 1);
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_beastmaster', target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 2);
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_rubick', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'rubick_fade_bolt', value: 240 }, 3);
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_beastmaster', target_hero: true }, 4);
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_rubick', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 5);
+    bRubickBoar.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 6);
+    const rRubickBoar: any = fightReport(bRubickBoar.finish({ match_id: 999037 }), { hero: 'axe' });
+    expect(rRubickBoar.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+    expect(rRubickBoar.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: null,
+      initiator_hit_by_enemy_before: null,
+    });
   });
 });
 
