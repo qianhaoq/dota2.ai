@@ -277,7 +277,7 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     //    and Razor only actively casts Plasma Field at 905s -> opener is enemy LC, Razor's initiation_gap has opened_fight: false and initiator_controlled_before: true.
     const b2 = createTraceBuilder();
     for (let t = 890; t <= 920; t += 1) {
-      b2.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0, controls: t >= 900 && t <= 903 ? { taunted: true, silenced: true } : {} }));
+      b2.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0, controls: { taunted: t >= 900 && t <= 903, silenced: t >= 900 && t <= 903 } }));
       b2.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
       b2.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
       b2.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
@@ -443,7 +443,7 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     //    opened_fight: false and initiator_hit_by_enemy_before: true (no contradiction).
     const bNightmare = createTraceBuilder();
     for (let t = 890; t <= 920; t += 1) {
-      bNightmare.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0, controls: t >= 896 && t <= 900 ? { nightmared: true } : {} }));
+      bNightmare.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0, controls: { nightmared: t >= 896 && t <= 900 } }));
       bNightmare.addState(heroState(t, 'lion', 2, 1, { x: 1000, y: 0 }));
       bNightmare.addState(heroState(t, 'bane', 3, 5, { x: 200, y: 0 }));
       bNightmare.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 906 ? 2 : 0 }));
@@ -471,6 +471,55 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       opened_fight: false,
       initiator_hit_by_enemy_before: true,
       initiator_controlled_before: true,
+    });
+
+    // 9. Taunt span with 'unobserved_end' (builder emits [897, 904, 'unobserved_end'] when controls vanish mid-taunt):
+    //    must NOT classify Razor's 900.8 attack as definitely forced or attribute opener/initiation to Pudge at 15:02.
+    const bUnobs = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      const razorControls = t === 897 ? { taunted: true } : t >= 904 ? { taunted: false } : {};
+      bUnobs.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0, controls: razorControls }));
+      bUnobs.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
+      bUnobs.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bUnobs.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bUnobs.addState(heroState(t, 'undying', 2, 2, { x: 250, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bUnobs.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900.8, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, value: 90 }, 1);
+    bUnobs.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 2);
+    bUnobs.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true }, 3);
+    bUnobs.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 4);
+    bUnobs.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 5);
+    const trUnobs: any = bUnobs.finish({ match_id: 999029 });
+    const rIdxUnobs = trUnobs.heroes.findIndex((h: any) => h.key === 'razor');
+    expect(trUnobs.controls[rIdxUnobs].taunted).toEqual([[897, 904, 'unobserved_end']]);
+    const rUnobs: any = fightReport(trUnobs, { hero: 'razor' });
+    expect(rUnobs.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+    expect(rUnobs.fights[0].my_team.initiation_gap).toBeNull();
+
+    // 10. Control span with 'unobserved_end' starting >3 s before a confirmed voluntary spell cast (895 -> 902):
+    //     cannot establish whether the disable lasted into [898, 901], so initiator_controlled_before stays null.
+    const bUnobsCtrl = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      const razorControls = t === 895 ? { stunned: true } : t >= 902 ? { stunned: false } : {};
+      bUnobsCtrl.addState(heroState(t, 'razor', 3, 5, { x: 0, y: 0, controls: razorControls }));
+      bUnobsCtrl.addState(heroState(t, 'pudge', 3, 6, { x: 1100, y: 0 }));
+      bUnobsCtrl.addState(heroState(t, 'legion_commander', 2, 0, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bUnobsCtrl.addState(heroState(t, 'rubick', 2, 1, { x: 200, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bUnobsCtrl.addState(heroState(t, 'undying', 2, 2, { x: 250, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bUnobsCtrl.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true, inflictor: 'razor_plasma_field', value: 180 }, 1);
+    bUnobsCtrl.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true, inflictor: 'pudge_meat_hook', value: 260 }, 2);
+    bUnobsCtrl.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_razor', attacker_hero: true, target: 'npc_dota_hero_legion_commander', target_hero: true }, 3);
+    bUnobsCtrl.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_rubick', target_hero: true }, 4);
+    bUnobsCtrl.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_pudge', attacker_hero: true, target: 'npc_dota_hero_undying', target_hero: true }, 5);
+    const trUnobsCtrl: any = bUnobsCtrl.finish({ match_id: 999030 });
+    const rIdxUnobsCtrl = trUnobsCtrl.heroes.findIndex((h: any) => h.key === 'razor');
+    expect(trUnobsCtrl.controls[rIdxUnobsCtrl].stunned).toEqual([[895, 902, 'unobserved_end']]);
+    const rUnobsCtrl: any = fightReport(trUnobsCtrl, { hero: 'razor' });
+    expect(rUnobsCtrl.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'razor',
+      at: '15:01',
+      initiator_controlled_before: null,
     });
   });
 });
