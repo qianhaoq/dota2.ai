@@ -635,6 +635,47 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       opened_fight: false,
       initiator_hit_by_enemy_before: true,
     });
+
+    // 14. Opening disable on a nearby zero-damage target who retreats without joining took_part
+    //     (Lion Hexes Sniper at 14:59, Sniper retreats without exchanging damage, Lina hits Lion at 15:01,
+    //     Lion responds at 15:02): opener is my_team Lion at 14:59, Lion opened_fight: true, Lina opened_fight: false.
+    const bHexTarget = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bHexTarget.addState(heroState(t, 'lion', 2, 0, { x: 0, y: 0 }));
+      bHexTarget.addState(heroState(t, 'axe', 2, 1, { x: 800, y: 0 }));
+      bHexTarget.addState(heroState(t, 'sniper', 3, 5, { x: 150, y: 0 }));
+      bHexTarget.addState(heroState(t, 'lina', 3, 6, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bHexTarget.addState(heroState(t, 'zuus', 3, 7, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bHexTarget.addState(heroState(t, 'crystal_maiden', 3, 8, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 899, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_sniper', target_hero: true, target_illusion: false, inflictor: 'modifier_lion_voodoo', stun_duration: 2.5 }, 1);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_lina', attacker_hero: true, target: 'npc_dota_hero_lion', target_hero: true, inflictor: 'lina_dragon_slave', value: 210 }, 2);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'lion_impale', value: 240 }, 3);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 4);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_zuus', attacker_hero: true, target: 'npc_dota_hero_axe', target_hero: true, inflictor: 'zuus_arc_lightning', value: 160 }, 5);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 6);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 7);
+    bHexTarget.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 8);
+    const rHexTarget: any = fightReport(bHexTarget.finish({ match_id: 999035 }), { hero: 'lion' });
+    expect(rHexTarget.fights[0].enemy.took_part).not.toContain('sniper');
+    expect(rHexTarget.fights[0].opener).toEqual({
+      side: 'my_team',
+      hero: 'lion',
+      target: 'sniper',
+      at: '14:59',
+      kind: 'control',
+      by: 'modifier_lion_voodoo',
+    });
+    expect(rHexTarget.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'lion',
+      at: '15:02',
+      opened_fight: true,
+    });
+    expect(rHexTarget.fights[0].enemy.initiation_gap).toMatchObject({
+      initiator: 'lina',
+      at: '15:01',
+      opened_fight: false,
+    });
   });
 });
 
