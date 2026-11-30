@@ -1447,12 +1447,25 @@
   align-items: center;
   padding: 3px 11px;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   border: 1px solid var(--line-2);
   background: rgba(6, 9, 14, 0.6);
   color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.ag-lead-reason:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.ag-lead-reason:focus-visible {
+  outline: 2px solid var(--war-gold-bright);
+  outline-offset: 2px;
 }
 
 .ag-lead-reason.is-team_play,
@@ -1560,7 +1573,7 @@
   scroll-margin-top: 126px;
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 1440px) {
   .ag-summary.has-both {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 18px;
@@ -2049,6 +2062,17 @@ details.ag-finding[open] {
   font-variant-numeric: tabular-nums;
   min-width: 52px;
   text-align: center;
+}
+
+button.ag-ev-clock.ag-clock-jump {
+  margin: 0;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--war-gold-bright);
+  border-radius: 6px;
 }
 
 .ag-ev-fact {
@@ -2693,6 +2717,10 @@ details.ag-finding[open] {
 }
 
 /* 9b. Hero Movement Path & Activity Heatmap (.ag-track, .ag-track-fold) */
+#tactical-map {
+  scroll-margin-top: 126px;
+}
+
 .ag-track,
 .ag-track-fold {
   --ally: #64bce9;
@@ -3595,6 +3623,36 @@ details.ag-finding[open] {
 }
 
 /* Game Plan inside Whole Game */
+.ag-plan {
+  scroll-margin-top: 126px;
+}
+
+.ag-plan-summary-reason {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--line-2);
+  background: rgba(6, 9, 14, 0.6);
+  color: var(--text-2);
+}
+
+.ag-plan-summary-reason.is-team_play,
+.ag-plan-summary-reason.is-enemy_play,
+.ag-plan-summary-reason.is-line_ups {
+  color: #6ce393;
+  border-color: rgba(86, 214, 128, 0.4);
+  background: rgba(86, 214, 128, 0.1);
+}
+
+.ag-plan-summary-reason.is-your_play {
+  color: var(--war-gold-bright);
+  border-color: rgba(223, 174, 86, 0.45);
+  background: rgba(223, 174, 86, 0.14);
+}
+
 .ag-plan-sub { margin: -4px 0 14px; color: var(--war-muted); font-size: var(--fs-meta); }
 .ag-plan-parts { margin: 0 0 14px; display: grid; gap: 12px; }
 .ag-plan-parts > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 14px; align-items: baseline; }
@@ -4512,6 +4570,27 @@ details.ag-finding[open] {
   gap: 8px;
   font-size: 13px;
   color: var(--text-2);
+}
+
+.ag-checkup-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ag-checkup-dir {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--war-muted);
+}
+
+.ag-checkup-dir.is-higher {
+  color: #6ce393;
+}
+
+.ag-checkup-dir.is-lower {
+  color: #79c9f2;
 }
 
 .ag-checkup-label b {

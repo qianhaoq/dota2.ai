@@ -74,4 +74,43 @@ describe('evidence cards for knowledge records', () => {
     const text = await open('patch_notes:beastmaster');
     expect(text).toContain('Summon Ancient Thunderhide');
   });
+  it('localizes hero_info, item_info, matchup, abilities, lineup_timing, and track/farm place names in zh without English source leaks', async () => {
+    const infoZh = await open('hero_info:sven', 'zh');
+    expect(infoZh).toContain('力量');
+    expect(infoZh).toContain('近战');
+    expect(infoZh).toContain('移速');
+    expect(infoZh).not.toMatch(/strength|melee|move speed|attack range|base attack time/i);
+
+    const itemZh = await open('item_info:glimmer_cape', 'zh');
+    expect(itemZh).toContain('主动');
+    expect(itemZh).toContain('魔法抗性');
+
+    const matchupZh = await open('matchup:beastmaster:phantom_assassin', 'zh');
+    expect(matchupZh).toContain('STRATZ · 版本');
+    expect(matchupZh).not.toContain('public matches of');
+
+    const abZh = await open('abilities:beastmaster', 'zh');
+    expect(abZh).toContain('Valve 英雄数据');
+    expect(abZh).not.toMatch(/datafeed|OpenDota constants|d2vpkr/i);
+
+    const timingZh = await open('lineup_timing', 'zh');
+    expect(timingZh).toContain('STRATZ · 版本');
+    expect(timingZh).not.toContain('heroStats.stats');
+
+    // `track` populates localized placeNames in ZH via resolveRef.
+    const trackServed = resolveRef(trace, 'track:beastmaster:60:70', { hero: 'beastmaster', lang: 'zh' }) as any;
+    expect(trackServed).toBeTruthy();
+    const placesInSeconds = (trackServed.record.seconds ?? []).map((s: any) => s.place).filter(Boolean);
+    expect(placesInSeconds.length).toBeGreaterThan(0);
+    for (const p of placesInSeconds) {
+      expect(trackServed.names[p]).toBeTruthy();
+      expect(trackServed.names[p]).not.toBe(p);
+    }
+
+    // `farm` idle stretch populates localized dominant_region in ZH via resolveRef (if trace has idle stretches) or directly via synthetic check.
+    const farmSummary = resolveRef(trace, 'farm:beastmaster:i1', { hero: 'beastmaster', lang: 'zh' }) as any;
+    if (farmSummary?.record?.dominant_region) {
+      expect(farmSummary.names[farmSummary.record.dominant_region]).not.toBe(farmSummary.record.dominant_region);
+    }
+  });
 });

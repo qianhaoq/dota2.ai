@@ -1,17 +1,37 @@
 import React from 'react';
-import { pretty, T, TOTALS, type EvidenceRenderCtx, type Tri } from './shared';
+import { buildingLabel, pretty, runeLabel, sourceLabel, T, TOTALS, type EvidenceRenderCtx, type Tri } from './shared';
 
-export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
   // Knowledge records (referenceTools.js): what an item is, a hero's base numbers, a matchup, patch notes.
   // One row of the replay's log, and one hero over a window (replayQuery.js).
   if (data.kind === 'log') {
     // `from`/`to` name heroes on a damage row; on a gold row they are the minute's seconds, and the hero is `hero`.
     const s = (x: any) => (typeof x === 'string' ? x : null);
-    const who = [r.by ?? s(r.from) ?? r.hero ?? r.on ?? r.last_hit, r.ability ?? r.item ?? r.source ?? r.effect ?? r.what ?? r.reason ?? r.rune ?? r.building, r.target ?? r.to_hero ?? s(r.to) ?? r.killer ?? r.used_by ?? (r.by ? r.on : null)];
+    const actor = r.by ?? s(r.from) ?? r.hero ?? r.on ?? r.last_hit;
+    const mid = r.building
+      ? buildingLabel(r.building, lang)
+      : r.rune
+        ? runeLabel(r.rune, lang)
+        : r.source === 'attack'
+          ? t(T.attack)
+          : r.what && T.logWhat[r.what]
+            ? t(T.logWhat[r.what])
+            : r.reason && T.logWhat[r.reason]
+              ? t(T.logWhat[r.reason])
+              : (() => {
+                const raw = r.ability ?? r.item ?? r.source ?? r.effect ?? r.what ?? r.reason;
+                return typeof raw === 'string' && raw !== '' ? N(raw) : null;
+              })();
+    const tgt = r.target ?? r.to_hero ?? s(r.to) ?? r.killer ?? r.used_by ?? (r.by ? r.on : null);
+    const chips = [
+      typeof actor === 'string' && actor !== '' ? N(actor) : null,
+      mid,
+      typeof tgt === 'string' && tgt !== '' ? N(tgt) : null,
+    ].filter((x): x is string => Boolean(x));
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">{r.clock && <b>{r.clock}</b>}{r.minute != null && <b>{r.minute}:00</b>} · {T.logKind[r.kind] ? t(T.logKind[r.kind]) : r.kind}</p>
-        <p className="ag-rec-line">{who.filter((x): x is string => typeof x === 'string' && x !== '').map((x: string, i: number) => <span key={i} className="ag-chip">{N(x)}</span>)}{r.resurrected_by && T.resurrectionBy[r.resurrected_by] && <span className="ag-chip is-good">{t(T.resurrectionBy[r.resurrected_by])}</span>}{r.amount != null && <span className="ag-chip"><em>{r.amount}</em></span>}{r.gold != null && <span className="ag-chip"><em>{r.gold}</em></span>}{r.until && <span className="ag-chip">→ {r.until}</span>}</p>
+        <p className="ag-rec-line">{chips.map((x: string, i: number) => <span key={i} className="ag-chip">{x}</span>)}{r.resurrected_by && T.resurrectionBy[r.resurrected_by] && <span className="ag-chip is-good">{t(T.resurrectionBy[r.resurrected_by])}</span>}{r.amount != null && <span className="ag-chip"><em>{r.amount}</em></span>}{r.gold != null && <span className="ag-chip"><em>{r.gold}</em></span>}{r.until && <span className="ag-chip">→ {r.until}</span>}</p>
       </div>
     );
   }
@@ -35,19 +55,27 @@ export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React
     );
   }
   if (data.kind === 'item_info') {
+    const typeLabel = (kind: string) => {
+      const k = String(kind ?? '').toLowerCase();
+      return T.itemAbilityType[k] ? t(T.itemAbilityType[k]) : kind;
+    };
+    const bonusLabel = (key: string) => (T.itemBonusKey[key] ? t(T.itemBonusKey[key]) : pretty(key));
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.name ?? N(r.item)}</b>{r.cost != null && <> · {r.cost} {t(T.refGold)}</>}{r.patch && <> · {r.patch}</>}</p>
         {Array.isArray(r.components) && r.components.length > 0 && <p className="ag-rec-line">{t(T.refRecipe)} {r.components.join(' + ')}</p>}
-        {(r.abilities ?? []).map((a: any, i: number) => <p key={i} className="ag-rec-line"><span className="ag-chip">{a.type}</span> <b>{a.title}</b> {a.text}</p>)}
+        {(r.abilities ?? []).map((a: any, i: number) => <p key={i} className="ag-rec-line"><span className="ag-chip">{typeLabel(a.type)}</span> <b>{a.title}</b> {a.text}</p>)}
         {(r.hint ?? []).map((h: string, i: number) => <p key={`h${i}`} className="ag-rec-line">{h}</p>)}
-        {Array.isArray(r.bonuses) && r.bonuses.length > 0 && <p className="ag-rec-line">{r.bonuses.slice(0, 12).map((b: any) => <span key={b.key} className="ag-chip">{pretty(b.key)} <em>{b.value}</em></span>)}</p>}
+        {Array.isArray(r.bonuses) && r.bonuses.length > 0 && <p className="ag-rec-line">{r.bonuses.slice(0, 12).map((b: any) => <span key={b.key} className="ag-chip">{bonusLabel(b.key)} <em>{b.value}</em></span>)}</p>}
       </div>
     );
   }
   if (data.kind === 'hero_info') {
     const b = r.base ?? {};
     const shown: [string, any][] = [['health', b.health], ['mana', b.mana], ['armor', b.armor], ['magic_resistance', b.magic_resistance], ['attack_range', b.attack_range], ['base_attack_time', b.base_attack_time], ['move_speed', b.move_speed]];
+    const attrLabel = (k: string) => (T.heroAttr[k] ? t(T.heroAttr[k]) : k);
+    const atkLabel = (k: string) => (T.heroAttackType[k] ? t(T.heroAttackType[k]) : k);
+    const statLabel = (k: string) => (T.heroBaseStat[k] ? t(T.heroBaseStat[k]) : pretty(k));
     const aghsLines = (list: any[] | null | undefined, label: Tri, prefix: string) => (Array.isArray(list) ? list : []).map((u: any, i: number) => (
       <p key={`${prefix}-${u.ability}-${i}`} className="ag-rec-line">
         <span className="ag-chip">{t(label)}{u.kind === 'granted_ability' ? ` · ${t(T.grantedAbility)}` : ''}</span>
@@ -56,14 +84,15 @@ export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React
     ));
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.name ?? N(r.hero)}</b>{r.primary_attribute && <> · {r.primary_attribute}</>}{r.attack_type && <> · {r.attack_type}</>}{r.data_patch && <> · {r.data_patch}</>}</p>
-        <p className="ag-rec-line">{shown.filter(([, v]) => v != null).map(([k, v]) => <span key={k} className="ag-chip">{pretty(k)} <em>{String(v)}</em></span>)}</p>
+        <p className="ag-rec-head"><b>{r.name ?? N(r.hero)}</b>{r.primary_attribute && <> · {attrLabel(r.primary_attribute)}</>}{r.attack_type && <> · {atkLabel(r.attack_type)}</>}{r.data_patch && <> · {r.data_patch}</>}</p>
+        <p className="ag-rec-line">{shown.filter(([, v]) => v != null).map(([k, v]) => <span key={k} className="ag-chip">{statLabel(k)} <em>{String(v)}</em></span>)}</p>
         {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
         {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}
       </div>
     );
   }
   if (data.kind === 'matchup') {
+    const srcText = sourceLabel(r.source, lang, 'matchup');
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.refVs)} <b>{N(r.against)}</b></p>
@@ -73,7 +102,7 @@ export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React
             {row.lane_when_they_met && <span className="ag-chip">{t(T.refLane)} <em>{row.lane_when_they_met.won}% / {row.lane_when_they_met.lost}%</em> ({row.lane_when_they_met.lanes})</span>}
           </p>
         ))}
-        {r.source && <p className="ag-rec-note">{r.source}</p>}
+        {srcText && <p className="ag-rec-note">{srcText}</p>}
       </div>
     );
   }
@@ -94,7 +123,7 @@ export function renderReferenceCard({ data, r, t, N }: EvidenceRenderCtx): React
     ));
     return (
       <div className="ag-rec">
-        <p className="ag-rec-sub">{r.source} · {r.patch}</p>
+        <p className="ag-rec-sub">{[sourceLabel(r.source, lang, 'abilities'), r.patch ? t(T.patchTag).replace('{p}', r.patch) : null].filter(Boolean).join(' · ')}</p>
         <p className="ag-rec-line">{r.abilities.map((a: any) => <span key={a.ability} className="ag-chip">{a.name}{a.ultimate ? ` · ${t(T.ultimate)}` : ''}{a.granted_by === 'scepter' ? ` · ${t(T.scepterGranted)}` : a.granted_by === 'shard' ? ` · ${t(T.shardGranted)}` : ''}{typeof a.goes_through_spell_immunity === 'boolean' ? ` · ${t(a.goes_through_spell_immunity ? T.pierces : T.noPierce)}` : ''}</span>)}</p>
         {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
         {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}

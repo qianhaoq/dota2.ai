@@ -93,7 +93,7 @@ export const T = {
   draftWon: { en: 'won', zh: '赢', ru: 'побед' }, draftLost: { en: 'lost', zh: '输', ru: 'поражений' },
   draftWin: { en: 'win rate', zh: '胜率', ru: 'винрейт' }, draftOwn: { en: 'own', zh: '自身', ru: 'свой' },
   draftPublic: { en: 'Public games', zh: '路人局', ru: 'Публичные игры' },
-  laneEarned: { en: 'gold earned before 10:00, from the replay', zh: '10 分钟前挣到的金钱（录像读出）', ru: 'золото до 10:00 (из реплея)' },
+  laneEarned: { en: 'gold earned before 10:00, from the replay', zh: '10 分钟前挣到的经济（录像读出）', ru: 'золото до 10:00 (из реплея)' },
   laneFromReplay: { en: 'Read from the replay: this game has no per-minute numbers in its match record. Last hits are at least these.', zh: '从录像读出：这局的比赛记录没有逐分钟数据。补刀数是"至少"。', ru: 'Прочитано из реплея: в записи матча нет поминутных данных. Добивания указаны как минимум.' },
   laneResult: {
     'won big': { en: 'won big', zh: '大优', ru: 'разгром' },
@@ -102,7 +102,7 @@ export const T = {
     lost: { en: 'lost', zh: '劣势', ru: 'проиграна' },
     'lost badly': { en: 'lost badly', zh: '大劣', ru: 'сильно проиграна' },
   } as Record<string, Tri>,
-  laneCols: { en: ['Hero', 'LH 5:00', 'LH 10:00', 'Denies', 'Gold', 'XP'], zh: ['英雄', '5 分补刀', '10 分补刀', '反补', '金钱', '经验'], ru: ['Герой', 'LH 5:00', 'LH 10:00', 'Денаи', 'Золото', 'Опыт'] },
+  laneCols: { en: ['Hero', 'LH 5:00', 'LH 10:00', 'Denies', 'Gold', 'XP'], zh: ['英雄', '5 分补刀', '10 分补刀', '反补', '经济', '经验'], ru: ['Герой', 'LH 5:00', 'LH 10:00', 'Денаи', 'Золото', 'Опыт'] },
   laneDeaths: { en: 'Deaths before 10:00', zh: '10 分钟前阵亡', ru: 'Смерти до 10:00' },
   // how_the_lane_went (laneProcess.js): where the lane's gold gap came from, and who came into the lane.
   laneGap: { en: 'Gap before 10:00 (your side − enemy)', zh: '10 分钟前差距（我方 − 对方）', ru: 'Разница до 10:00 (ваши − враг)' },
@@ -125,7 +125,7 @@ export const T = {
   lanePartTime: { en: 'Shared the lane part-time', zh: '兼顾本路', ru: 'Делили линию частично' },
   laneRoster: { en: 'Read over', zh: '统计范围', ru: 'По героям' },
   laneUneven: { en: 'Heroes in the lane, your side : enemy (part-time sharers not counted in the gap)', zh: '本路固定人数，我方 : 对方（兼顾的人不在差距里）', ru: 'Героев на линии, ваши : враг (частично делившие не в разнице)' },
-  laneNoEconomy: { en: 'No per-minute gold or last hits for this game.', zh: '这局没有逐分钟的金钱和补刀数据。', ru: 'Нет поминутных данных по золоту и добиваниям.' },
+  laneNoEconomy: { en: 'No per-minute gold or last hits for this game.', zh: '这局没有逐分钟的经济和补刀数据。', ru: 'Нет поминутных данных по золоту и добиваниям.' },
   lanePro: { en: 'pro games, core vs core at 10:00', zh: '场职业局，双方核心 10 分钟经济差', ru: 'про-игр, кор против кора на 10:00' },
   laneProMean: { en: 'usually', zh: '通常', ru: 'обычно' }, laneThis: { en: 'this game', zh: '这局', ru: 'в этой игре' }, laneAhead: { en: 'ahead in', zh: '领先的比例', ru: 'впереди в' },
   lanePub: { en: 'lanes in public games of this bracket (STRATZ)', zh: '条同分段路人局对线（STRATZ）', ru: 'линий в пабликах этого ранга (STRATZ)' },
@@ -134,7 +134,7 @@ export const T = {
   buildAttacks: { en: 'attacks', zh: '普攻', ru: 'атаки' }, buildSpells: { en: 'abilities and items', zh: '技能与物品', ru: 'способности и предметы' },
   buildKills: { en: 'kills', zh: '次击杀', ru: 'убийств' },
   buildItems: { en: 'Your big items, in order', zh: '你的大件，按时间', ru: 'Ваши крупные предметы по порядку' },
-  buildCols: { en: ['Time', 'Item', 'Gold', 'What it is for'], zh: ['时间', '物品', '金币', '用途'], ru: ['Время', 'Предмет', 'Золото', 'Назначение'] },
+  buildCols: { en: ['Time', 'Item', 'Gold', 'What it is for'], zh: ['时间', '物品', '经济', '用途'], ru: ['Время', 'Предмет', 'Золото', 'Назначение'] },
   buildVsKiller: { en: 'Pros on this hero build more against', zh: '职业选手用这个英雄对上时多出', ru: 'Профи на этом герое чаще собирают против' },
   buildUsually: { en: 'usually', zh: '平时', ru: 'обычно' },
   buildPros: { en: 'Most built by pros on this hero (by 24:59)', zh: '职业选手这个英雄最常出（24:59 前）', ru: 'Самые частые предметы про-игроков (до 24:59)' },
@@ -173,7 +173,7 @@ export const T = {
   logKind: {
     cast: { en: 'cast', zh: '施法', ru: 'применение' }, item_use: { en: 'item used', zh: '使用物品', ru: 'предмет' }, death: { en: 'death', zh: '阵亡', ru: 'смерть' },
     purchase: { en: 'purchase', zh: '购买', ru: 'покупка' }, damage: { en: 'damage', zh: '伤害', ru: 'урон' }, effect: { en: 'effect', zh: '状态', ru: 'эффект' },
-    building: { en: 'building destroyed', zh: '建筑被摧毁', ru: 'постройка' }, creep_kill: { en: 'creep kill', zh: '击杀小兵', ru: 'добивание' }, gold: { en: 'gold', zh: '金钱', ru: 'золото' },
+    building: { en: 'building destroyed', zh: '建筑被摧毁', ru: 'постройка' }, creep_kill: { en: 'creep kill', zh: '击杀小兵', ru: 'добивание' }, gold: { en: 'gold', zh: '经济', ru: 'золото' },
     smoke: { en: 'Smoke of Deceit', zh: '诡计之雾', ru: 'Smoke of Deceit' }, rune: { en: 'rune', zh: '神符', ru: 'руна' }, roshan_kill: { en: 'Roshan', zh: '肉山', ru: 'Рошан' }, tormentor_kill: { en: 'Tormentor', zh: '痛苦魔方', ru: 'Терзатель' },
   } as Record<string, Tri>,
   doing: {
@@ -342,7 +342,7 @@ export const T = {
   timingAlone: { en: 'Each hero on its own: not a line-up\'s win rate.', zh: '每个英雄单独统计，不代表整套阵容的胜率。', ru: 'Показатели каждого героя отдельно, не винрейт драфта целиком.' },
   fmGained: { en: 'Gained', zh: '增长', ru: 'Прирост' }, fmLh: { en: 'Last hits', zh: '补刀', ru: 'Добивания' },
   fmMost: { en: 'Gained most', zh: '涨得最多', ru: 'Наибольший прирост' },
-  fmGold: { en: 'gold earned', zh: '赚到的金钱', ru: 'заработанное золото' }, fmNw: { en: 'net worth', zh: '身价', ru: 'нетворс' },
+  fmGold: { en: 'gold earned', zh: '赚到的经济', ru: 'заработанное золото' }, fmNw: { en: 'net worth', zh: '总经济', ru: 'нетворс' },
   fmAlive: { en: 'Enemy heroes alive', zh: '对方存活', ru: 'Живые враги' },
   fmNear: { en: 'Near your team as it fell', zh: '倒下时在我方附近', ru: 'Рядом с вашей командой при падении' },
   fmNobody: { en: 'nobody', zh: '没有人', ru: 'никого' },
@@ -409,10 +409,153 @@ export const T = {
     fort: { en: 'Ancient', zh: '遗迹', ru: 'Трон' },
     top: { en: 'top', zh: '上路', ru: 'топ' }, mid: { en: 'mid', zh: '中路', ru: 'мид' }, bot: { en: 'bottom', zh: '下路', ru: 'бот' },
   } as Record<string, Tri>,
+  buildingLostBy: {
+    my_team: { en: 'Your team lost', zh: '我方失守', ru: 'Ваша команда потеряла' },
+    enemy: { en: 'Your team took', zh: '我方拆掉', ru: 'Ваша команда снесла' },
+  } as Record<string, Tri>,
+  roshan: { en: 'Roshan', zh: '肉山', ru: 'Рошан' },
+  jumpClockTitle: { en: 'Jump to {clock} on tactical map', zh: '在战术地图上查看 {clock} 附近轨迹', ru: 'Показать {clock} на тактической карте' },
+  runeKind: {
+    doubledamage: { en: 'Double Damage', zh: '双倍伤害', ru: 'Двойной урон' },
+    amplify_damage: { en: 'Amplify Damage', zh: '伤害加深', ru: 'Усиление урона' },
+    extra_damage: { en: 'Amplify Damage', zh: '伤害加深', ru: 'Усиление урона' },
+    haste: { en: 'Haste', zh: '极速', ru: 'Ускорение' },
+    invis: { en: 'Invisibility', zh: '隐身', ru: 'Невидимость' },
+    invisibility: { en: 'Invisibility', zh: '隐身', ru: 'Невидимость' },
+    regen: { en: 'Regeneration', zh: '恢复', ru: 'Регенерация' },
+    regeneration: { en: 'Regeneration', zh: '恢复', ru: 'Регенерация' },
+    arcane: { en: 'Arcane', zh: '奥术', ru: 'Волшебство' },
+    shield: { en: 'Shield', zh: '护盾', ru: 'Щит' },
+    illusion: { en: 'Illusion', zh: '幻象', ru: 'Иллюзии' },
+    water: { en: 'Water', zh: '圣水', ru: 'Вода' },
+    bounty: { en: 'Bounty', zh: '赏金', ru: 'Богатство' },
+    wisdom: { en: 'Wisdom', zh: '智慧', ru: 'Мудрость' },
+  } as Record<string, Tri>,
+  savesTitle: { en: 'Saves & ally help', zh: '救人与队友协助', ru: 'Помощь и спасения союзников' },
+  saveKindAbility: { en: 'ability', zh: '技能', ru: 'способность' },
+  saveKindItem: { en: 'item', zh: '物品', ru: 'предмет' },
+  saveInDanger: { en: 'in danger', zh: '处于危险中', ru: 'в опасности' },
+  saveNotInDanger: { en: 'not taking hero damage', zh: '未受敌方英雄伤害', ru: 'без урона от врагов' },
+  saveDmgBefore: { en: 'Enemy damage in prior 3 s', zh: '施救前 3 秒敌方伤害', ru: 'Урон от врагов за 3 с до' },
+  saveDied5s: { en: 'died within 5 s', zh: '5 秒内阵亡', ru: 'погиб за 5 с' },
+  saveSurvived5s: { en: 'survived 5 s', zh: '5 秒内存活', ru: 'выжил 5 с' },
+  savesToAllies: { en: 'Used on allies', zh: '对队友施放', ru: 'На союзников' },
+  savesInDanger: { en: 'On allies in danger', zh: '队友危险中施救', ru: 'В опасности' },
+  savesDied5s: { en: 'Of those, died within 5 s', zh: '其中 5 秒内阵亡', ru: 'Погибли за 5 с' },
+  savesOnSelf: { en: 'Used on self', zh: '对自己使用', ru: 'На себя' },
+  savesByAlly: { en: 'By ally', zh: '按受助队友', ru: 'По союзникам' },
+  patchTag: { en: 'Patch {p}', zh: '版本 {p}', ru: 'Патч {p}' },
+  srcValveHero: { en: 'Valve hero data', zh: 'Valve 英雄数据', ru: 'Данные героев Valve' },
+  srcStratzPub: { en: 'STRATZ · public matches', zh: 'STRATZ · 路人局数据', ru: 'STRATZ · публичные матчи' },
+  srcStratzMatchupWeeks: { en: 'STRATZ · Patch {p} ({w}w to {to})', zh: 'STRATZ · 版本 {p}（截至 {to} 近 {w} 周路人局）', ru: 'STRATZ · патч {p} ({w} нед. до {to})' },
+  windowBetween: { en: 'finished {a}–{b}', zh: '{a}–{b} 成型', ru: 'собрано {a}–{b}' },
+  heroAttr: {
+    strength: { en: 'strength', zh: '力量', ru: 'сила' },
+    agility: { en: 'agility', zh: '敏捷', ru: 'ловкость' },
+    intelligence: { en: 'intelligence', zh: '智力', ru: 'интеллект' },
+    universal: { en: 'universal', zh: '全才', ru: 'универсал' },
+  } as Record<string, Tri>,
+  heroAttackType: {
+    melee: { en: 'melee', zh: '近战', ru: 'ближний бой' },
+    ranged: { en: 'ranged', zh: '远程', ru: 'дальний бой' },
+  } as Record<string, Tri>,
+  heroBaseStat: {
+    health: { en: 'health', zh: '生命', ru: 'здоровье' },
+    mana: { en: 'mana', zh: '魔法', ru: 'мана' },
+    armor: { en: 'armor', zh: '护甲', ru: 'броня' },
+    magic_resistance: { en: 'magic resistance', zh: '魔抗', ru: 'сопр. магии' },
+    attack_range: { en: 'attack range', zh: '攻击距离', ru: 'дальность атаки' },
+    base_attack_time: { en: 'base attack time', zh: '基础攻击间隔', ru: 'баз. интервал атаки' },
+    move_speed: { en: 'move speed', zh: '移速', ru: 'скорость' },
+  } as Record<string, Tri>,
+  itemAbilityType: {
+    active: { en: 'active', zh: '主动', ru: 'активная' },
+    passive: { en: 'passive', zh: '被动', ru: 'пассивная' },
+    toggle: { en: 'toggle', zh: '切换', ru: 'переключаемая' },
+    use: { en: 'use', zh: '使用', ru: 'применение' },
+  } as Record<string, Tri>,
+  itemBonusKey: {
+    bonus_strength: { en: 'bonus strength', zh: '力量' },
+    bonus_agility: { en: 'bonus agility', zh: '敏捷' },
+    bonus_intellect: { en: 'bonus intellect', zh: '智力' },
+    bonus_intelligence: { en: 'bonus intelligence', zh: '智力' },
+    bonus_all_stats: { en: 'bonus all stats', zh: '全属性' },
+    bonus_damage: { en: 'bonus damage', zh: '攻击力' },
+    bonus_armor: { en: 'bonus armor', zh: '护甲' },
+    bonus_attack_speed: { en: 'bonus attack speed', zh: '攻击速度' },
+    bonus_health: { en: 'bonus health', zh: '生命值' },
+    bonus_mana: { en: 'bonus mana', zh: '魔法值' },
+    bonus_health_regen: { en: 'bonus health regen', zh: '生命恢复' },
+    bonus_mana_regen: { en: 'bonus mana regen', zh: '魔法恢复' },
+    bonus_movement_speed: { en: 'bonus movement speed', zh: '移速' },
+    movement_speed_percent_bonus: { en: 'movement speed %', zh: '移速百分比' },
+    bonus_magical_armor: { en: 'bonus magical armor', zh: '魔法抗性' },
+    magic_resistance: { en: 'magic resistance', zh: '魔法抗性' },
+    bonus_evasion: { en: 'bonus evasion', zh: '闪避' },
+    bonus_cast_range: { en: 'bonus cast range', zh: '施法距离' },
+    bonus_attack_range: { en: 'bonus attack range', zh: '攻击距离' },
+    spell_amp: { en: 'spell amp', zh: '技能增强' },
+    status_resistance: { en: 'status resistance', zh: '状态抗性' },
+    cooldown_reduction: { en: 'cooldown reduction', zh: '冷却减少' },
+    lifesteal_percent: { en: 'lifesteal', zh: '吸血' },
+    spell_lifesteal: { en: 'spell lifesteal', zh: '技能吸血' },
+    bonus_aoe: { en: 'bonus aoe', zh: '作用范围' },
+    mana_regen_multiplier: { en: 'mana regen amp', zh: '魔法恢复增强' },
+    hp_regen_amp: { en: 'hp regen amp', zh: '生命恢复增强' },
+  } as Record<string, Tri>,
+  logWhat: {
+    lane_creep: { en: 'lane creep', zh: '线上小兵' },
+    lane_creep_side_not_known: { en: 'lane creep', zh: '线上小兵' },
+    deny: { en: 'deny', zh: '反补' },
+    neutral: { en: 'neutral', zh: '野怪' },
+    enemy_observer_ward: { en: 'enemy observer ward', zh: '敌方假眼' },
+    enemy_sentry_ward: { en: 'enemy sentry ward', zh: '敌方真眼' },
+    enemy_courier: { en: 'enemy courier', zh: '敌方信使' },
+    hero_kill_or_assist: { en: 'hero kill / assist', zh: '击杀 / 助攻' },
+    building: { en: 'building', zh: '建筑' },
+    roshan_or_tormentor: { en: 'Roshan / Tormentor', zh: '肉山 / 痛苦魔方' },
+    bounty_rune: { en: 'bounty rune', zh: '赏金神符' },
+    ward: { en: 'ward', zh: '守卫' },
+    courier: { en: 'courier', zh: '信使' },
+    death: { en: 'death', zh: '阵亡' },
+    selling: { en: 'selling', zh: '出售' },
+    other: { en: 'other', zh: '其他' },
+  } as Record<string, Tri>,
 } as const;
 
 export const pretty = (key: string) => key.replace(/^modifier_/, '').replace(/^item_/, '').replace(/_/g, ' ');
 export const SIDE_CLASS: Record<string, string> = { me: 'is-me', ally: 'is-ally', enemy: 'is-enemy' };
+
+export function runeLabel(key: string | null | undefined, lang: Lang): string {
+  if (!key) return '—';
+  const k = key.replace(/^modifier_rune_/, '').toLowerCase();
+  return T.runeKind[k] ? pickLang(T.runeKind[k], lang) : pretty(key);
+}
+
+export function windowLabel(raw: string | null | undefined, lang: Lang): string {
+  if (!raw) return '';
+  const m = raw.match(/^finished between (\d{1,3}:\d{2}) and (\d{1,3}:\d{2})$/i);
+  if (m) return pickLang(T.windowBetween, lang).replace('{a}', m[1]).replace('{b}', m[2]);
+  return raw;
+}
+
+export function sourceLabel(raw: string | null | undefined, lang: Lang, kind: 'timing' | 'matchup' | 'abilities'): string {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (kind === 'abilities') return pickLang(T.srcValveHero, lang);
+  if (kind === 'timing') return /stratz/i.test(s) ? 'STRATZ' : s;
+  if (kind === 'matchup') {
+    const m = s.match(/public matches of ([^,;]+)(?:,\s*(\d+)\s*weeks?\s*to\s*([^\s,;]+))?/i);
+    if (m && m[1] && m[2] && m[3]) {
+      return pickLang(T.srcStratzMatchupWeeks, lang)
+        .replace('{p}', m[1].trim())
+        .replace('{w}', m[2])
+        .replace('{to}', m[3]);
+    }
+    if (m && m[1]) return `STRATZ · ${pickLang(T.patchTag, lang).replace('{p}', m[1].trim())}`;
+    if (/stratz/i.test(s)) return pickLang(T.srcStratzPub, lang);
+  }
+  return s;
+}
 
 /** A building's engine key ("badguys_tower1_mid") in words: which kind, which lane. The side is told by the column it stands in. */
 export function buildingLabel(key: string, lang: Lang): string {
@@ -453,7 +596,7 @@ export const TOTALS: Record<string, Tri> = {
   in_a_fight: { en: 'Deaths in a fight', zh: '团战中的阵亡' },
   outside_fights: { en: 'Deaths outside fights', zh: '团战之外的阵亡' },
   three_or_more_enemy_heroes_dealing_damage_outside_fights: { en: 'Outside fights, to three or more enemy heroes', zh: '团战之外、被三个以上敌方英雄打死' },
-  target_spell_immune_and_not_stunned: { en: 'Casts on a spell-immune target, no stun', zh: '放给魔免目标且没晕住' },
+  target_spell_immune_and_not_stunned: { en: 'Casts on a spell-immune target, no stun', zh: '施放在技能免疫目标上且未眩晕' },
   enemy_hero_target_alive_12s_later: { en: 'Casts whose target was alive 12 s later', zh: '放出 12 秒后目标仍存活' },
   no_hero_target_near_enemies_at_most_one_damaged_and_none_died: { en: 'Casts near enemy heroes that damaged at most one and killed none', zh: '在敌方英雄附近放出、至多伤到一人且没有击杀' },
   nothing_cast_and_no_item_used: { en: 'Deaths with nothing cast or used', zh: '什么都没按就阵亡' },
@@ -556,11 +699,11 @@ export const MiniMap: React.FC<{ heroes: { hero: string; side?: string; alive?: 
   );
 };
 
-export const Bar: React.FC<{ label: string; value: number; max: number }> = ({ label, value, max }) => (
+export const Bar: React.FC<{ label: string; value: number; max: number; suffix?: string }> = ({ label, value, max, suffix = '' }) => (
   <li className="ag-bar">
     <span className="ag-bar-label">{label}</span>
     <span className="ag-bar-track"><span style={{ width: `${Math.max(3, Math.round((value / Math.max(1, max)) * 100))}%` }} /></span>
-    <span className="ag-bar-value">{value}</span>
+    <span className="ag-bar-value">{value}{suffix}</span>
   </li>
 );
 

@@ -69,15 +69,19 @@ const T = {
     fight_participation_rate: { en: 'Fight participation', zh: '参团率', ru: 'Участие в драках' },
     obs_median_lifespan_s: { en: 'Obs median lifespan', zh: '假眼中位存活', ru: 'Медиана жизни обсов' },
   } as Record<CheckupMetricRow['key'], Record<Lang, string>>,
+  direction: {
+    higher: { en: '↑ Higher is better', zh: '↑ 越高越好', ru: '↑ Выше — лучше' },
+    lower: { en: '↓ Lower is better', zh: '↓ 越低越好', ru: '↓ Ниже — лучше' },
+  } as Record<'higher' | 'lower', Record<Lang, string>>,
   note: {
     en: 'Shaded band shows the middle 50% (P25–P75) and median (P50) of parsed corpus games on the same hero and position; metrics with fewer than {m} games are hidden.',
     zh: '阴影区间表示同英雄同位置语料的中间 50%（P25–P75）与中位数（P50）；样本不足 {m} 局的指标不展示。',
     ru: 'Выделенная зона — средние 50% (P25–P75) и медиана (P50) по матчам корпуса на том же герое и позиции; метрики с выборкой меньше {m} скрыты.',
   },
   ariaRow: {
-    en: '{label}: you {val}, cohort P25 {p25}, median {p50}, P75 {p75} across {n} games',
-    zh: '{label}：本局 {val}，同位置语料 P25 {p25}、中位 {p50}、P75 {p75}（{n} 局）',
-    ru: '{label}: у вас {val}, корпус P25 {p25}, медиана {p50}, P75 {p75} ({n} матчей)',
+    en: '{label} ({dir}): you {val}, cohort P25 {p25}, median {p50}, P75 {p75} across {n} games',
+    zh: '{label}（{dir}）：本局 {val}，同位置语料 P25 {p25}、中位 {p50}、P75 {p75}（{n} 局）',
+    ru: '{label} ({dir}): у вас {val}, корпус P25 {p25}, медиана {p50}, P75 {p75} ({n} матчей)',
   },
 };
 
@@ -138,12 +142,14 @@ export const CheckupCardView: React.FC<{ record: BenchmarkRecord | null; lang: L
           const medPct = positionPct(p50, scaleMin, scaleMax);
           const valPct = positionPct(m.value, scaleMin, scaleMax);
           const label = T.metrics[m.key][lang];
+          const dirText = T.direction[m.direction]?.[lang] ?? '';
           const valStr = formatMetricValue(m.key, m.value, lang);
           const p25Str = formatMetricValue(m.key, p25, lang);
           const p50Str = formatMetricValue(m.key, p50, lang);
           const p75Str = formatMetricValue(m.key, p75, lang);
           const aria = T.ariaRow[lang]
             .replace('{label}', label)
+            .replace('{dir}', dirText)
             .replace('{val}', valStr)
             .replace('{p25}', p25Str)
             .replace('{p50}', p50Str)
@@ -152,7 +158,10 @@ export const CheckupCardView: React.FC<{ record: BenchmarkRecord | null; lang: L
           return (
             <li key={m.key} className="ag-checkup-row">
               <div className="ag-checkup-label">
-                <span>{label}</span>
+                <span className="ag-checkup-name">
+                  <span>{label}</span>
+                  {dirText && <span className={`ag-checkup-dir is-${m.direction}`}>{dirText}</span>}
+                </span>
                 <b>{valStr}</b>
               </div>
               <div className="ag-checkup-track" role="img" aria-label={aria}>

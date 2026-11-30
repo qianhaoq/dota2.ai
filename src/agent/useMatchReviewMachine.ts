@@ -25,11 +25,11 @@ export type Bi = { en: string; zh: string; ru?: string };
 
 export const MATCH_PAGE_COPY = {
   loading: { en: 'Opening the match…', zh: '正在打开对局…', ru: 'Открываем матч…' },
-  invalid: { en: 'That is not a match ID.', zh: '这不是一个比赛编号。', ru: 'Это не ID матча.' },
+  invalid: { en: 'That is not a match ID.', zh: '这不是一个比赛 ID。', ru: 'Это не ID матча.' },
   home: { en: 'Back to the start', zh: '回到首页', ru: 'На главную' },
   match: { en: 'Match', zh: '比赛', ru: 'Матч' },
   notFound: { en: 'This match could not be opened', zh: '这场比赛打不开', ru: 'Не удалось открыть этот матч' },
-  notFoundBody: { en: 'Neither the match record nor a parsed replay could be found. Check the ID, or try again in a minute.', zh: '既没有找到比赛记录，也没有解析过的录像。请检查编号，或一分钟后再试。', ru: 'Не найдена ни запись матча, ни разобранный реплей. Проверьте ID или попробуйте через минуту.' },
+  notFoundBody: { en: 'Neither the match record nor a parsed replay could be found. Check the ID, or try again in a minute.', zh: '既没有找到比赛记录，也没有解析过的录像。请检查比赛 ID，或一分钟后再试。', ru: 'Не найдена ни запись матча, ни разобранный реплей. Проверьте ID или попробуйте через минуту.' },
   pick: { en: 'Which hero did you play?', zh: '你玩的是哪个英雄？', ru: 'На каком герое вы играли?' },
   pickSub: { en: 'The review is written for one player: what you could have done differently.', zh: '复盘是写给一个人的：你本可以怎么打。', ru: 'Разбор пишется для одного игрока: что именно вы могли сделать иначе.' },
   fromTeam: { en: 'A teammate sent you this game.', zh: '队友把这局发给了你。', ru: 'Тиммейт поделился с вами этим матчем.' },

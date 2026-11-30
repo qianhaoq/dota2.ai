@@ -32,7 +32,7 @@ export function detectSmartInput(raw: string): SmartInput {
 }
 
 const T = {
-  trigger: { en: 'Jump to match or player', zh: '查比赛 / 好友码', ru: 'Матч / ID игрока' },
+  trigger: { en: 'Jump to match or player', zh: '查比赛 / 好友代码', ru: 'Матч / ID игрока' },
   title: { en: 'Open another match or player', zh: '打开另一场比赛或玩家', ru: 'Открыть другой матч или игрока' },
   close: { en: 'Close', zh: '关闭', ru: 'Закрыть' },
   clear: { en: 'Clear input', zh: '清空输入', ru: 'Очистить поле' },

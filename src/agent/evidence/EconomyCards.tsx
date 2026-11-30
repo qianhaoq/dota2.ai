@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bar, buildingLabel, pretty, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
+import { Bar, buildingLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx } from './shared';
 
 export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
   if (data.kind === 'item') {
@@ -185,10 +185,10 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
         {r.most_built_in_this_bracket && (
           <>
             <p className="ag-rec-sub">{r.most_built_in_this_bracket.bracket_name} · {r.most_built_in_this_bracket.role_name} · {r.most_built_in_this_bracket.public_games} {t(T.pubItemGames)} (STRATZ)</p>
-            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} />)}</ul>
+            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul>
           </>
         )}
-        {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} />)}</ul></>}
+        {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul></>}
         {(r.gap_closers.mine || r.gap_closers.enemies.length > 0) && <p className="ag-rec-line"><span>{t(T.buildGaps)}</span>{r.gap_closers.mine && <span className="ag-chip is-me">{t(T.buildYou)} · {r.gap_closers.mine.name} <em>{r.gap_closers.mine.first_held}</em></span>}{r.gap_closers.enemies.map((g: any) => <span key={g.enemy} className="ag-chip is-enemy">{N(g.enemy)} · {g.name} <em>{g.first_held}</em></span>)}</p>}
       </div>
     );
@@ -218,18 +218,19 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     );
   }
   if (data.kind === 'pro_items') {
+    const pubWin = windowLabel(r.public_items_in_this_bracket?.window, lang);
+    const proWin = windowLabel(r.mid_game_items?.window, lang);
     return (
       <div className="ag-rec">
         {r.public_items_in_this_bracket && (
           <>
-            <p className="ag-rec-sub">{r.public_items_in_this_bracket.bracket_name} · {r.public_items_in_this_bracket.role_name} · {r.public_items_in_this_bracket.public_games} {t(T.pubItemGames)} · {r.public_items_in_this_bracket.window} (STRATZ)</p>
-            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games * 100)} max={100} />)}</ul>
+            <p className="ag-rec-sub">{r.public_items_in_this_bracket.bracket_name} · {r.public_items_in_this_bracket.role_name} · {r.public_items_in_this_bracket.public_games} {t(T.pubItemGames)}{pubWin ? ` · ${pubWin}` : ''} (STRATZ)</p>
+            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games * 100)} max={100} suffix="%" />)}</ul>
           </>
         )}
-        {r.mid_game_items && <p className="ag-rec-sub">{r.mid_game_items.pro_games} {t(T.proShare)} · {r.mid_game_items.window}</p>}
-        {r.mid_game_items && <ul className="ag-bars">{(r.mid_game_items.items ?? []).map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games * 100)} max={100} />)}</ul>}
+        {r.mid_game_items && <p className="ag-rec-sub">{r.mid_game_items.pro_games} {t(T.proShare)}{proWin ? ` · ${proWin}` : ''}</p>}
+        {r.mid_game_items && <ul className="ag-bars">{(r.mid_game_items.items ?? []).map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games * 100)} max={100} suffix="%" />)}</ul>}
         {r.built_more_against_these_enemies.length > 0 && <p className="ag-rec-line">{r.built_more_against_these_enemies.map((x: any, i: number) => <span key={i} className="ag-chip">{N(x.enemy)}: {x.name} {Math.round(x.share_of_pro_games_against_this_enemy * 100)}% <em>({Math.round(x.share_usually * 100)}%)</em> · {x.player_first_held ?? t(T.never)}</span>)}</p>}
-        <p className="ag-rec-note">{r.note}</p>
       </div>
     );
   }

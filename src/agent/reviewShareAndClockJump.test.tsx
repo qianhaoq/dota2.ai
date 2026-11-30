@@ -113,10 +113,24 @@ describe('PR-22: formatReviewShareCard & ShareBar summary copy', () => {
       matchId: '9100904020',
       lang: 'en',
       heroName: 'Beastmaster',
+      won: false,
+      kda: [3, 11, 14],
+      durationSec: 2551,
       url: null,
     });
-    expect(dshCard).toContain('Dota 2 Review · Beastmaster (#9100904020)');
+    expect(dshCard).toContain('Dota 2 Review · Beastmaster (#9100904020) · Loss · 3/11/14 · 42:31');
     expect(dshCard).not.toContain('http');
+
+    const zhMetaCard = formatReviewShareCard(sampleReview('zh'), {
+      matchId: '9100904020',
+      lang: 'zh',
+      heroName: '兽王',
+      won: true,
+      kda: [9, 2, 18],
+      durationSec: 2105,
+      url: null,
+    });
+    expect(zhMetaCard).toContain('Dota 2 复盘战报 · 兽王（#9100904020） · 胜利 · 9/2/18 · 35:05');
   });
 
   it('copies battle summary card on web and tracks report_shared target=summary, and uses textarea fallback when clipboard refuses', async () => {
@@ -152,25 +166,36 @@ describe('PR-22: formatReviewShareCard & ShareBar summary copy', () => {
     expect((textarea as HTMLTextAreaElement).value).toContain('Dota 2 复盘战报 · 兽王');
   });
 
-  it('omits public dota2.ai URL when copying summary inside DSH host runtime', async () => {
+  it('omits public dota2.ai URL when copying summary inside DSH host runtime and uses localized heroName for DSH discuss prompt', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
+    const discussed: Array<{ text: string }> = [];
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const resetRuntime = configureDota2AiRuntime({ surface: 'dsh' });
+    const resetRuntime = configureDota2AiRuntime({
+      surface: 'dsh',
+      onDiscussInHost: (p) => { discussed.push(p); },
+    });
     try {
       render(
         <ShareBar
           matchId="9100904020"
           hero="beastmaster"
-          heroName="Beastmaster"
-          lang="en"
-          review={sampleReview('en')}
+          heroName="兽王"
+          lang="zh"
+          review={sampleReview('zh')}
+          won={false}
+          kda={[3, 11, 14]}
+          durationSec={2551}
         />,
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Copy summary' }));
+      fireEvent.click(screen.getByRole('button', { name: '复制复盘战报' }));
       await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-      expect(writeText.mock.calls[0][0]).toContain('Dota 2 Review · Beastmaster (#9100904020)');
+      expect(writeText.mock.calls[0][0]).toContain('Dota 2 复盘战报 · 兽王（#9100904020） · 失利 · 3/11/14 · 42:31');
       expect(writeText.mock.calls[0][0]).not.toContain('dota2.ai/r/');
+
+      fireEvent.click(screen.getByRole('button', { name: '发送到 DSH 会话' }));
+      expect(discussed[0]?.text).toContain('（兽王）');
+      expect(discussed[0]?.text).not.toContain('beastmaster');
     } finally {
       resetRuntime();
     }

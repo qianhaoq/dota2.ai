@@ -599,4 +599,171 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     expect(screen.getByText('31:00')).toBeTruthy();
     expect(screen.getAllByText('Цепочка контроля')).toHaveLength(1);
   });
+
+  it('renders dedicated saves (single + summary) and building cards cleanly in en and zh, handling unknown fields honestly', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'saves:dazzle:1',
+      kind: 'saves',
+      names: { dazzle_shallow_grave: '薄葬', sven: '流浪剑客' },
+      record: {
+        ref: 'saves:dazzle:1',
+        clock: '22:10',
+        kind: 'ability',
+        what: 'dazzle_shallow_grave',
+        to: 'sven',
+        in_danger: true,
+        enemy_damage_taken_before: 640,
+        died_within_5s: false,
+      },
+    });
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'saves:dazzle',
+      kind: 'saves',
+      names: { dazzle: '戴泽', sven: '流浪剑客', crystal_maiden: '水晶室女' },
+      record: {
+        ref: 'saves:dazzle',
+        ref_scope: 'summary',
+        hero: 'dazzle',
+        given_to_allies: 5,
+        given_to_allies_in_danger: 3,
+        of_those_the_ally_died_within_5s: 1,
+        used_on_self: 2,
+        by_ally: { sven: 3, crystal_maiden: 2 },
+        rule: 'raw English rule should never appear',
+      },
+    });
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'building:badguys_tower1_mid',
+      kind: 'building',
+      names: {},
+      record: {
+        ref: 'building:badguys_tower1_mid',
+        t: 1087,
+        clock: '18:07',
+        building: 'badguys_tower1_mid',
+        lost_by: 'enemy',
+        row: 4219,
+      },
+    });
+
+    render(
+      <ul>
+        <EvidenceCard
+          matchId="9100904020"
+          hero="dazzle"
+          lang="zh"
+          item={{ clock: '22:10', fact: '薄葬救下流浪剑客，18:07 拆掉中路一塔', refs: ['saves:dazzle:1', 'saves:dazzle', 'building:badguys_tower1_mid'] }}
+          onAsk={() => {}}
+        />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    await waitFor(() => expect(screen.getByText(/薄葬 → 流浪剑客/)).toBeTruthy());
+    expect(screen.getByText('处于危险中')).toBeTruthy();
+    expect(screen.getByText('640')).toBeTruthy();
+    expect(screen.getByText('5 秒内存活')).toBeTruthy();
+    expect(screen.getByText(/救人与队友协助/)).toBeTruthy();
+    expect(screen.getByText(/对队友施放/)).toBeTruthy();
+    expect(screen.getByText(/按受助队友/)).toBeTruthy();
+    expect(screen.getByText(/水晶室女/)).toBeTruthy();
+    expect(screen.queryByText(/raw English rule/)).toBeNull();
+    // Building card renders localized tower name + side and NEVER exposes raw `t` or `row`.
+    expect(screen.getByText(/中路 1 塔/)).toBeTruthy();
+    expect(screen.getByText('我方拆掉')).toBeTruthy();
+    expect(screen.queryByText('4219')).toBeNull();
+    expect(screen.queryByText('1087')).toBeNull();
+  });
+
+  it('localizes pro_items/build % bars, runes, Roshan, and timeline buildings in zh without raw English notes', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'pro_items:beastmaster',
+      kind: 'pro_items',
+      names: { beastmaster: '兽王' },
+      record: {
+        ref: 'pro_items:beastmaster',
+        hero: 'beastmaster',
+        public_items_in_this_bracket: {
+          bracket_name: '万古–超凡',
+          role_name: '劣势路',
+          public_games: 1200,
+          window: 'finished between 10:00 and 24:59',
+          items: [{ item: 'blink', name: '闪烁匕首', share_of_public_games: 0.42, win_rate: 0.54, player_first_held: null }],
+        },
+        mid_game_items: {
+          pro_games: 80,
+          window: 'finished between 10:00 and 24:59',
+          items: [{ item: 'black_king_bar', name: '黑皇杖', share_of_pro_games: 0.35, player_first_held: '21:10' }],
+        },
+        built_more_against_these_enemies: [],
+        note: 'mid_game_items are professional games, not this player rank.',
+      },
+    });
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'macro:beastmaster:rune:1',
+      kind: 'macro',
+      names: { phantom_assassin: '幻影刺客' },
+      record: { ref: 'macro:beastmaster:rune:1', clock: '12:04', hero: 'phantom_assassin', kind: 'haste', side: 'enemy', duration_s: 22 },
+    });
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'wards:beastmaster:1',
+      kind: 'wards',
+      names: { river_top: '上河道' },
+      record: { ref: 'wards:beastmaster:1', clock: '29:50', kind: 'observer', place: 'river_top', lifespan_s: 120, near_objective: { kind: 'roshan', clock: '30:20' } },
+    });
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'timeline:1080-1100',
+      kind: 'timeline',
+      names: { beastmaster: '兽王' },
+      record: {
+        ref: 'timeline:1080-1100',
+        clock: '18:00–18:20',
+        positions_at_start: [],
+        events: [{ clock: '18:07', kind: 'building', building: 'badguys_tower1_mid', side: 'enemy' }],
+        damage_to_heroes_by_unit: [{ unit: 'beastmaster', value: 8524 }],
+      },
+    });
+
+    const onJumpTime = vi.fn();
+    render(
+      <ul>
+        <EvidenceCard
+          matchId="9100904020"
+          hero="beastmaster"
+          lang="zh"
+          item={{ clock: '12:04', fact: '18:07 拆掉中路一塔', refs: ['pro_items:beastmaster', 'macro:beastmaster:rune:1', 'wards:beastmaster:1', 'timeline:1080-1100'] }}
+          onAsk={() => {}}
+          onJumpTime={onJumpTime}
+        />
+      </ul>,
+    );
+
+    // Clickable evidence clock and fact clock jump to tactical map.
+    fireEvent.click(screen.getByRole('button', { name: '在战术地图上查看 12:04 附近轨迹' }));
+    expect(onJumpTime).toHaveBeenCalledWith(724);
+    fireEvent.click(screen.getByRole('button', { name: '在战术地图上查看 18:07 附近轨迹' }));
+    expect(onJumpTime).toHaveBeenCalledWith(1087);
+
+    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    await waitFor(() => expect(screen.getByText('42%')).toBeTruthy());
+    expect(screen.getByText('35%')).toBeTruthy();
+    expect(screen.getByText('8524')).toBeTruthy();
+    expect(screen.queryByText('8524%')).toBeNull();
+    expect(screen.getAllByText(/10:00–24:59 成型/).length).toBe(2);
+    expect(screen.queryByText(/finished between 10:00/)).toBeNull();
+    expect(screen.queryByText(/professional games, not this player/)).toBeNull();
+    expect(screen.getByText(/强化神符 · 极速/)).toBeTruthy();
+    expect(screen.getByText(/30:20 · 肉山/)).toBeTruthy();
+    expect(screen.queryByText(/Roshan/)).toBeNull();
+    expect(screen.getByText('中路 1 塔')).toBeTruthy();
+    expect(screen.queryByText(/badguys tower1 mid/)).toBeNull();
+  });
 });

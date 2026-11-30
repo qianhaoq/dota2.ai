@@ -1,7 +1,24 @@
 import React from 'react';
-import { buildingLabel, pretty, T, type EvidenceRenderCtx } from './shared';
+import { buildingLabel, pretty, runeLabel, T, type EvidenceRenderCtx } from './shared';
 
 export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+  if (data.kind === 'building') {
+    const sideChip = r.lost_by && T.buildingLostBy[r.lost_by]
+      ? (
+        <span className={`ag-chip ${r.lost_by === 'enemy' ? 'is-good' : 'is-warn'}`}>
+          {t(T.buildingLostBy[r.lost_by])}
+        </span>
+      )
+      : r.taken_by && T.timingSides[r.taken_by]
+        ? <span className="ag-chip">{t(T.timingSides[r.taken_by])} · {t(T.tookIt)}</span>
+        : null;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head">{r.clock && <><b>{r.clock}</b> · </>}{r.building ? buildingLabel(r.building, lang) : '—'}</p>
+        {sideChip && <p className="ag-rec-line">{sideChip}</p>}
+      </div>
+    );
+  }
   if (data.kind === 'window') {
     const money = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
     const itemChips = (list: any[]) => list.map((x: any) => <span key={x.ref} className="ag-chip">{x.clock} · {N(x.hero)} {x.name}</span>);
@@ -241,7 +258,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
       const mine = r.side === 'my_team';
       return (
         <div className="ag-rec">
-          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroRune)} · {pretty(r.kind)}</p>
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroRune)} · {runeLabel(r.kind, lang)}</p>
           <p className="ag-rec-line">
             <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.hero)}</span>
             {r.duration_s != null && <span className="ag-chip">{r.duration_s}{t(T.sec)}</span>}
@@ -293,7 +310,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
           {r.near_objective && (
             <p className="ag-rec-line">
               <span>{t(T.wardNearObj)}</span>
-              <span className="ag-chip">{r.near_objective.clock} · {r.near_objective.building ? buildingLabel(r.near_objective.building, lang) : 'Roshan'}</span>
+              <span className="ag-chip">{r.near_objective.clock} · {r.near_objective.building ? buildingLabel(r.near_objective.building, lang) : t(T.roshan)}</span>
             </p>
           )}
         </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
+import { SIDE_CLASS, sourceLabel, T, type EvidenceRenderCtx } from './shared';
 
 export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
   if (data.kind === 'draft') {
@@ -154,7 +154,7 @@ export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): Rea
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">{r.bracket_name} · {t(T.timingPublic)}{r.this_game ? <> · {t(T.timingThis)} <b>{r.this_game.length}</b></> : null}</p>
-        <p className="ag-rec-sub">{r.source} · {r.patch} · {r.weeks.from} – {r.weeks.to}</p>
+        <p className="ag-rec-sub">{[sourceLabel(r.source, lang, 'timing'), r.patch ? t(T.patchTag).replace('{p}', r.patch) : null, r.weeks?.from && r.weeks?.to ? `${r.weeks.from} – ${r.weeks.to}` : null].filter(Boolean).join(' · ')}</p>
         <div className="ag-lane-scroll">
           <table className="ag-lane">
             <thead><tr>{T.timingCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>

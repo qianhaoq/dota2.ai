@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bar, buildingLabel, MiniMap, pretty, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
+import { Bar, buildingLabel, MiniMap, pretty, runeLabel, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
 
 export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
   const chips = (list: { hero: string; dist?: number; hp_pct?: number | null; mana?: number | null; level?: number | null }[]) => (
@@ -91,7 +91,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
               <span key={`sm-${i}`} className="ag-chip is-enemy">{N(s.hero)} · {t(T.smoke)}<em>{s.from}{s.until ? `–${s.until}` : ''}</em></span>
             ))}
             {(r.enemy_active_buffs_in_window.runes ?? []).map((rn: any, i: number) => (
-              <span key={`rn-${i}`} className="ag-chip is-enemy">{N(rn.hero)} · {pretty(rn.rune)}<em>{rn.from}{rn.until ? `–${rn.until}` : ''}</em></span>
+              <span key={`rn-${i}`} className="ag-chip is-enemy">{N(rn.hero)} · {runeLabel(rn.rune, lang)}<em>{rn.from}{rn.until ? `–${rn.until}` : ''}</em></span>
             ))}
           </p>
         )}
@@ -117,7 +117,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         {r.nearby_objective && typeof r.nearby_objective === 'object' && (
           <p className="ag-rec-line">
             <span>{t(T.nearbyObj)}</span>
-            <span className="ag-chip">{r.nearby_objective.kind === 'roshan' ? 'Roshan' : buildingLabel(r.nearby_objective.building, lang)}{r.nearby_objective.fell_at ? ` · ${r.nearby_objective.fell_at}` : r.nearby_objective.killed_at ? ` · ${r.nearby_objective.killed_at}` : ''}</span>
+            <span className="ag-chip">{r.nearby_objective.kind === 'roshan' ? t(T.roshan) : buildingLabel(r.nearby_objective.building, lang)}{r.nearby_objective.fell_at ? ` · ${r.nearby_objective.fell_at}` : r.nearby_objective.killed_at ? ` · ${r.nearby_objective.killed_at}` : ''}</span>
           </p>
         )}
         {Array.isArray(r.enemy_ultimates_absorbed) && r.enemy_ultimates_absorbed.length > 0 && (
@@ -255,7 +255,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
                 {e.kind === 'spell_immune' && <span>{N(e.hero)} · {t(T.window)}</span>}
                 {e.kind === 'item' && <span>{N(e.hero)} · {N(e.item)}</span>}
                 {e.kind === 'cast' && <span>{N(e.hero)} · {N(e.ability)} → {N(e.target)}</span>}
-                {e.kind === 'building' && <span>{pretty(e.building)}</span>}
+                {e.kind === 'building' && <span>{buildingLabel(e.building, lang)}</span>}
               </li>
             ))}
           </ol>
@@ -326,6 +326,71 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             </tbody>
           </table>
         </div>
+      </div>
+    );
+  }
+  if (data.kind === 'saves') {
+    // Individual use (`saves:<hero>:<n>`).
+    if (typeof r.clock === 'string' && typeof r.what === 'string') {
+      const targetLabel = r.to === 'self' ? t(T.me) : N(r.to);
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {N(r.what)} → {targetLabel}</p>
+          <p className="ag-rec-line">
+            {(r.kind === 'ability' || r.kind === 'item') && (
+              <span className="ag-chip">{t(r.kind === 'item' ? T.saveKindItem : T.saveKindAbility)}</span>
+            )}
+            {typeof r.in_danger === 'boolean' && (
+              <span className={`ag-chip ${r.in_danger ? 'is-warn' : ''}`}>
+                {t(r.in_danger ? T.saveInDanger : T.saveNotInDanger)}
+              </span>
+            )}
+            {typeof r.enemy_damage_taken_before === 'number' && (
+              <span className="ag-chip">{t(T.saveDmgBefore)} <em>{r.enemy_damage_taken_before}</em></span>
+            )}
+            {typeof r.died_within_5s === 'boolean' && (
+              <span className={`ag-chip ${r.died_within_5s ? 'is-warn' : r.in_danger ? 'is-good' : ''}`}>
+                {t(r.died_within_5s ? T.saveDied5s : T.saveSurvived5s)}
+              </span>
+            )}
+          </p>
+        </div>
+      );
+    }
+    // Summary (`saves:<hero>`).
+    const byAlly = r.by_ally && typeof r.by_ally === 'object'
+      ? Object.entries(r.by_ally as Record<string, number>)
+        .filter(([, count]) => typeof count === 'number' && count > 0)
+        .sort((a, b) => b[1] - a[1])
+      : [];
+    const hasCounts = r.given_to_allies != null || r.used_on_self != null;
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.savesTitle)}</p>
+        {hasCounts ? (
+          <>
+            <p className="ag-rec-line">
+              {r.given_to_allies != null && <span className="ag-chip">{t(T.savesToAllies)} <em>{r.given_to_allies}</em></span>}
+              {r.given_to_allies_in_danger != null && <span className="ag-chip">{t(T.savesInDanger)} <em>{r.given_to_allies_in_danger}</em></span>}
+              {r.of_those_the_ally_died_within_5s != null && (
+                <span className={`ag-chip ${r.of_those_the_ally_died_within_5s > 0 ? 'is-warn' : ''}`}>
+                  {t(T.savesDied5s)} <em>{r.of_those_the_ally_died_within_5s}</em>
+                </span>
+              )}
+              {r.used_on_self != null && <span className="ag-chip">{t(T.savesOnSelf)} <em>{r.used_on_self}</em></span>}
+            </p>
+            {byAlly.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.savesByAlly)}</span>
+                {byAlly.map(([ally, count]) => (
+                  <span key={ally} className="ag-chip is-ally">{N(ally)} <em>{count}</em></span>
+                ))}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="ag-rec-note">{t(T.states.unknown)}</p>
+        )}
       </div>
     );
   }

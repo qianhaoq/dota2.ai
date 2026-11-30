@@ -50,7 +50,7 @@ export const TOOLS: Record<string, Record<Lang, string>> = {
   match_overview: { en: 'Reading the whole game', zh: '看整局概况', ru: 'Изучаю общую картину матча' },
   key_moments: { en: 'Finding key turning moments', zh: '找关键转折团战', ru: 'Ищу ключевые переломные моменты' },
   death_context: { en: 'Looking at a death', zh: '查阵亡前的情况', ru: 'Разбираю обстоятельства смерти' },
-  ability_audit: { en: 'Checking every cast', zh: '查技能释放记录', ru: 'Проверяю применения способностей' },
+  ability_audit: { en: 'Checking every cast', zh: '查技能施放记录', ru: 'Проверяю применения способностей' },
   skill_build: { en: 'Checking skill build and timings', zh: '查加点顺序与关键级数', ru: 'Проверяю порядок прокачки умений' },
   immunity_windows: { en: 'Checking spell-immunity windows', zh: '查技能免疫窗口', ru: 'Проверяю окна невосприимчивости к магии' },
   fight_report: { en: 'Checking teamfight setup & presence', zh: '看每波团战人数与状态', ru: 'Анализирую подготовку и участие в драках' },
@@ -319,8 +319,8 @@ export const ChatRail = forwardRef<ChatHandle, {
       if (ac.signal.aborted && abortReason.current === 'stop') {
         abortReason.current = null;
         setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
-        setDraft(question);
-        if (usedContext) setContext(usedContext);
+        setDraft((cur) => (cur.trim() ? cur : question));
+        if (usedContext) setContext((cur) => (cur ? cur : usedContext));
         input.current?.focus();
         return;
       }
@@ -340,8 +340,8 @@ export const ChatRail = forwardRef<ChatHandle, {
         // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
         setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
         if (reason === 'stop') {
-          setDraft(question);
-          if (usedContext) setContext(usedContext);
+          setDraft((cur) => (cur.trim() ? cur : question));
+          if (usedContext) setContext((cur) => (cur ? cur : usedContext));
           setNote(null);
           input.current?.focus();
         }

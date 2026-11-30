@@ -86,13 +86,15 @@ const UI = {
   trendsSmallSample: { en: 'Parse 3+ recent matches for stable multi-game patterns.', zh: '再复盘至 3 场以上，跨场趋势会更稳定。', ru: 'Разберите 3+ недавних матча для стабильных трендов.' },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы к 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
-  trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均逛街', ru: 'Простой 10–20 м' },
+  trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
   trendsLaneShare: { en: 'Post-10m lane gold', zh: '10 分后线兵收入占比', ru: 'Золото с линий (10+)' },
   trendsFightPart: { en: 'Fight participation', zh: '团战参战率', ru: 'Участие в драках' },
   trendsPostFightObj: { en: 'Won fight → objective', zh: '赢团 120s 转目标率', ru: 'Драка → объект (120с)' },
   trendsObsMed: { en: 'Obs median lifespan', zh: '假眼中位存活', ru: 'Медиана обсов' },
   trendsBkb: { en: 'BKB hold & median', zh: 'BKB 出装率与中位时间', ru: 'БКБ: частота и тайминг' },
   trendsLateNoBb: { en: '30m+ deaths w/o BB', zh: '30 分后无买活阵亡', ru: 'Смерти 30+ без байбэка' },
+  trendsDirHigher: { en: '↑ Higher is better', zh: '↑ 越高越好', ru: '↑ Выше — лучше' },
+  trendsDirLower: { en: '↓ Lower is better', zh: '↓ 越低越好', ru: '↓ Ниже — лучше' },
   recentEmpty: {
     en: 'No public games for this account. If it is yours, turn on “Expose Public Match Data” in Dota 2’s settings, play a game, then come back.',
     zh: '这个账号没有公开的比赛。如果是你的账号，请在 Dota 2 设置里打开「公开比赛数据」（Expose Public Match Data），打完一局再回来。',
@@ -230,7 +232,7 @@ const UI = {
   ranked: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг' },
   footer: { en: 'Not affiliated with Valve. Reviews are read from the game\'s replay; scoreboards from OpenDota.', zh: '粉丝项目，与 Valve 无关。复盘读的是对局录像；记分板来自 OpenDota。', ru: 'Не связано с Valve. Разборы строятся по реплею матча; таблицы — из OpenDota.' },
   parsed: { en: 'Parsed', zh: '已解析', ru: 'Разобран' },
-  fromSteamGc: { en: 'Scoreboard from Valve’s game coordinator (OpenDota unavailable): no timeline yet', zh: '数据来自 Valve 游戏协调器（OpenDota 暂不可用）：只有终局计分板，暂无时间线', ru: 'Таблица из Valve Game Coordinator (OpenDota недоступна): таймлайна пока нет' },
+  fromSteamGc: { en: 'Scoreboard from Valve’s game coordinator (OpenDota unavailable): no timeline yet', zh: '数据来自 Valve 游戏协调器（OpenDota 暂不可用）：只有终局记分板，暂无时间线', ru: 'Таблица из Valve Game Coordinator (OpenDota недоступна): таймлайна пока нет' },
   fromSteamGcParsed: { en: 'Parsed by dota2.ai from Valve’s replay (OpenDota unavailable): no percentile comparison', zh: '由 dota2.ai 解析 Valve 录像（OpenDota 暂不可用）：暂无百分位对比', ru: 'Разобрано dota2.ai из реплея Valve (OpenDota недоступна): без процентилей' },
   fromStratz: { en: 'Data from STRATZ (OpenDota unavailable)', zh: '数据来自 STRATZ（OpenDota 暂不可用）', ru: 'Данные из STRATZ (OpenDota недоступна)' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
@@ -572,31 +574,31 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         )}
 
         {trends && trends.games_parsed > 0 && (() => {
-          const cards: { k: string; v: string; sub: string }[] = [];
+          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower' }[] = [];
           const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
           const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
           if (trends.laning.avg_last_hits_at_10) {
-            cards.push({ k: L(UI.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}` });
+            cards.push({ k: L(UI.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}`, dir: 'higher' });
           }
           if (trends.laning.avg_deaths_before_10) {
-            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}` });
+            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}`, dir: 'lower' });
           }
           if (trends.farm_tempo.avg_idle_10_to_20_s) {
-            cards.push({ k: L(UI.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}` });
+            cards.push({ k: L(UI.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}`, dir: 'lower' });
           }
           if (trends.farm_tempo.avg_lane_gold_share_after_10) {
             cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(trends.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${trends.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
           }
           if (trends.fights_and_objectives.fight_participation_rate) {
             const fp = trends.fights_and_objectives.fight_participation_rate;
-            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}` });
+            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}`, dir: 'higher' });
           }
           if (trends.fights_and_objectives.post_won_fight_objective_rate) {
             const pf = trends.fights_and_objectives.post_won_fight_objective_rate;
-            cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}` });
+            cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}`, dir: 'higher' });
           }
           if (trends.wards) {
-            cards.push({ k: L(UI.trendsObsMed), v: `${trends.wards.median_observer_lifespan_s}${secU}`, sub: `${trends.wards.sample_observers} obs · n=${trends.wards.sample_games}` });
+            cards.push({ k: L(UI.trendsObsMed), v: `${trends.wards.median_observer_lifespan_s}${secU}`, sub: `${trends.wards.sample_observers} obs · n=${trends.wards.sample_games}`, dir: 'higher' });
           }
           const bkb = trends.key_items?.black_king_bar;
           if (bkb && bkb.sample_games > 0) {
@@ -608,7 +610,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           }
           if (trends.buyback_discipline.late_deaths_without_buyback_per_late_game) {
             const lb = trends.buyback_discipline.late_deaths_without_buyback_per_late_game;
-            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}` });
+            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower' });
           }
           if (cards.length === 0) return null;
           return (
@@ -622,7 +624,14 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                   <div key={c.k} className="pl-trend-item">
                     <span className="pl-stat-k">{c.k}</span>
                     <b className="pl-trend-v">{c.v}</b>
-                    <small className="pl-stat-sub">{c.sub}</small>
+                    <div className="pl-trend-foot">
+                      <small className="pl-stat-sub">{c.sub}</small>
+                      {c.dir && (
+                        <small className={`pl-trend-dir is-${c.dir}`}>
+                          {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
+                        </small>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -899,10 +908,10 @@ const HOME = {
     zh: '一位看你录像的教练：这局输赢的关键，和下一把该改什么。',
     ru: 'Тренер, который смотрит ваш реплей: что решило игру и что изменить в следующий раз.',
   },
-  hint: { en: 'Match ID, link, or friend code', zh: '比赛 ID、链接或好友码', ru: 'ID матча, ссылка или код друга' },
+  hint: { en: 'Match ID, link, or friend code', zh: '比赛 ID、链接或好友代码', ru: 'ID матча, ссылка или код друга' },
   modeLabel: { en: 'What are you pasting?', zh: '你要输入什么？', ru: 'Что вы вставляете?' },
   modeMatch: { en: 'Match', zh: '比赛', ru: 'Матч' },
-  modeAccount: { en: 'Friend code', zh: '好友码', ru: 'Код друга' },
+  modeAccount: { en: 'Friend code', zh: '好友代码', ru: 'Код друга' },
 };
 
 export const CoachHome: React.FC = () => {

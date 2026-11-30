@@ -39,6 +39,8 @@ describe('PR-17 (#362/#363): CheckupCardView honest rendering & sample gating', 
     expect(zhHtml).toContain('10:00 补刀');
     expect(zhHtml).toContain('10:00 经济');
     expect(zhHtml).toContain('首件大件时间');
+    expect(zhHtml).toContain('↑ 越高越好');
+    expect(zhHtml).toContain('↓ 越低越好');
     expect(zhHtml).toContain('样本 45 局');
     // Metrics with n < 30, null value, or null benchmark stay completely hidden
     expect(zhHtml).not.toContain('10:00 后空转');
@@ -49,6 +51,10 @@ describe('PR-17 (#362/#363): CheckupCardView honest rendering & sample gating', 
     expect(enHtml).toContain('Hero &amp; role checkup');
     expect(enHtml).toContain('Pos 3');
     expect(enHtml).toContain('Ancient+');
+    expect(enHtml).toContain('↑ Higher is better');
+    expect(enHtml).toContain('↓ Lower is better');
+    expect(enHtml).toContain('10:00 last hits (↑ Higher is better): you 52');
+    expect(enHtml).toContain('First big item (↓ Lower is better): you 14.2m');
     expect(enHtml).toContain('n=45');
 
     const ruHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record: sampleRecord, lang: 'ru' }));

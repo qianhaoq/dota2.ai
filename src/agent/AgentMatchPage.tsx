@@ -304,6 +304,15 @@ export const AgentMatchPage: React.FC = () => {
     const refreshFailedMsg = state.refresh_failed ? t(T.cacheRegenFailed) : null;
     const heroSeat = board?.players?.find((p) => (hero.hero_id != null ? p.hero.id === hero.hero_id : p.hero.slug === hero.hero));
     const heroPortraitUrl = heroSeat?.hero.img ?? null;
+    const shareWon = typeof board?.match?.radiant_win === 'boolean'
+      ? (hero.team === 'radiant' ? board.match.radiant_win : !board.match.radiant_win)
+      : null;
+    const shareKda = Array.isArray(heroSeat?.kda) && heroSeat.kda.length >= 3 && heroSeat.kda.every((n) => typeof n === 'number' && Number.isFinite(n))
+      ? ([heroSeat.kda[0], heroSeat.kda[1], heroSeat.kda[2]] as const)
+      : null;
+    const shareDurationSec = typeof board?.match?.duration === 'number' && Number.isFinite(board.match.duration)
+      ? board.match.duration
+      : null;
     const hasSummary = (state.review.highlights?.length ?? 0) > 0 || (state.review.findings?.length ?? 0) > 0;
     const hasChapters = (state.review.chapters?.length ?? 0) > 0;
     const navItems = [
@@ -374,7 +383,7 @@ export const AgentMatchPage: React.FC = () => {
               onJumpTime={hasTrace ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
               trackMap={hasTrace ? <HeroTrackMap ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
               board={scoreboard}
-              share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} />}
+              share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               quick={!slow}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,

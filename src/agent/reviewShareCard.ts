@@ -18,6 +18,8 @@ const COPY = {
   fix: { en: 'Do instead', zh: '改法', ru: 'Как исправить' },
   focus: { en: 'Next-game focus', zh: '下局练习课题', ru: 'Фокус на следующую игру' },
   link: { en: 'Full review', zh: '完整复盘', ru: 'Полный разбор' },
+  win: { en: 'Win', zh: '胜利', ru: 'Победа' },
+  loss: { en: 'Loss', zh: '失利', ru: 'Поражение' },
 } as const;
 
 const MIN_PREHORN_SEC = -90;
@@ -131,18 +133,36 @@ export function splitClockSegments(text: string): ClockSegment[] {
  */
 export function formatReviewShareCard(
   review: DeepReview,
-  opts: { matchId: string; lang: Lang; url?: string | null; heroName?: string | null },
+  opts: {
+    matchId: string;
+    lang: Lang;
+    url?: string | null;
+    heroName?: string | null;
+    won?: boolean | null;
+    kda?: readonly [number, number, number] | null;
+    durationSec?: number | null;
+  },
 ): string {
   const lang: Lang = opts.lang === 'zh' || opts.lang === 'ru' ? opts.lang : 'en';
   const hero = (opts.heroName ?? '').trim() || (review.hero ?? '').trim() || 'Hero';
   const sep = lang === 'zh' ? '：' : ': ';
   const lines: string[] = [];
 
-  lines.push(
-    COPY.header[lang]
-      .replace('{hero}', hero)
-      .replace('{id}', String(opts.matchId || review.match_id || '')),
-  );
+  const metaBits: string[] = [];
+  if (typeof opts.won === 'boolean') metaBits.push(COPY[opts.won ? 'win' : 'loss'][lang]);
+  if (Array.isArray(opts.kda) && opts.kda.length >= 3 && opts.kda.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    metaBits.push(`${opts.kda[0]}/${opts.kda[1]}/${opts.kda[2]}`);
+  }
+  if (typeof opts.durationSec === 'number' && Number.isFinite(opts.durationSec) && opts.durationSec >= 0) {
+    const mins = Math.floor(opts.durationSec / 60);
+    const secs = Math.floor(opts.durationSec) % 60;
+    metaBits.push(`${mins}:${String(secs).padStart(2, '0')}`);
+  }
+
+  const baseHeader = COPY.header[lang]
+    .replace('{hero}', hero)
+    .replace('{id}', String(opts.matchId || review.match_id || ''));
+  lines.push(metaBits.length > 0 ? `${baseHeader} · ${metaBits.join(' · ')}` : baseHeader);
 
   const verdict = typeof review.verdict === 'string' ? review.verdict.trim() : '';
   if (verdict) {

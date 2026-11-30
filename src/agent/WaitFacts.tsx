@@ -92,7 +92,7 @@ const T: Record<string, Record<Lang, string>> = {
   },
   idleLabel: {
     en: 'Post-10m idle',
-    zh: '10:00 后逛街',
+    zh: '10:00 后空转',
     ru: 'Простой после 10:00',
   },
   idleStretches: {

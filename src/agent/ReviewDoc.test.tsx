@@ -473,4 +473,54 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     within(macroCard).getByRole('button', { name: 'Activity heatmap' }).click();
     expect(onJumpMap).toHaveBeenLastCalledWith('full', 'heat');
   });
+
+  it('places #tactical-map as a sibling before #review-whole, links reasonBadge to open .ag-plan, and linkifies clocks without nesting buttons inside summary', () => {
+    const onJumpTime = vi.fn();
+    show(review({
+      highlights: [{
+        title: 'Clutch Roar at 27:27',
+        detail: 'Held for PA BKB.',
+        evidence: [{ refs: ['cast:axe:call:1'], clock: '27:27', fact: '27:27 caught PA at 27:28.' }],
+      }],
+      findings: [
+        finding(1, { title: 'Missed window at 19:00', fix: 'Group at 19:30 instead.' }),
+        finding(2, { title: 'Caught at 30:40', fix: 'Back off at 30:10.' }),
+      ],
+      next_game_focus: {
+        title: 'Prepare at 18:00',
+        cue: 'Around 18:30 smoke',
+        action: 'Ward by 18:45',
+        why: 'Avoid 19:00 pickoff',
+        check_domain: 'warding_and_smokes',
+      },
+      chapters: [{ topic: 'midgame', title: 'Midgame 20:00 turn', analysis: 'Lost fight at 25:00.', evidence: [] }],
+      game_plan: { main_reason: 'team_play', why: 'Team stalled after 22:00 win.', evidence: [] },
+      blind_spots: ['Vision at 29:15 was not sampled.'],
+    }), {
+      onJumpTime,
+      trackMap: <details id="tactical-map" className="ag-track-fold"><summary>Map</summary></details>,
+    });
+
+    // #tactical-map must be a sibling BEFORE #review-whole (not nested inside it).
+    const mapEl = document.getElementById('tactical-map')!;
+    const wholeEl = document.getElementById('review-whole')!;
+    expect(wholeEl.contains(mapEl)).toBe(false);
+    expect(mapEl.compareDocumentPosition(wholeEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Clicking .ag-lead-reason opens the initially collapsed .ag-plan and echoes the reason badge in .ag-plan summary.
+    const planEl = document.querySelector('details.ag-plan') as HTMLDetailsElement;
+    expect(planEl.open).toBe(false);
+    expect(planEl.querySelector('.ag-plan-summary-reason')?.textContent).toBe('Mostly the team, not you');
+    (document.querySelector('.ag-lead-reason') as HTMLButtonElement).click();
+    expect(planEl.open).toBe(true);
+
+    // Clocks in h.title, first.title, fix, focus.*, c.title, game_plan.why, blind_spots, and evidence all linkify.
+    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:10', '18:00', '18:30', '18:45', '20:00', '22:00', '29:15']) {
+      expect(screen.getAllByRole('button', { name: `Jump to ${ck} on tactical map` }).length).toBeGreaterThanOrEqual(1);
+    }
+    // Folded finding title inside <summary> MUST NOT contain a nested <button>.
+    const foldedSummary = document.querySelector('details.ag-finding > summary')!;
+    expect(foldedSummary.querySelector('button')).toBeNull();
+    expect(foldedSummary.textContent).toContain('30:40');
+  });
 });

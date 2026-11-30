@@ -172,7 +172,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || !x.pending));
         if (reason === 'stop') {
           setOpen(true);
-          setDraft(question);
+          setDraft((cur) => (cur.trim() ? cur : question));
           setNote(null);
           requestAnimationFrame(() => input.current?.focus());
           input.current?.focus();

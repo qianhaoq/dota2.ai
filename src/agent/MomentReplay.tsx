@@ -31,7 +31,7 @@ const T = {
   jumpCopied: { en: 'Copied time', zh: '已复制时间', ru: 'Скопировано' },
   jumpText: {
     en: 'Match #{id} · {t} (in Dota 2 client: Watch → Replays → search match ID {id}, load replay and scrub to {t})',
-    zh: '比赛 #{id} · {t}（在 Dota 2 客户端：观战 → 录像 → 搜索比赛编号 {id}，载入录像后拖到 {t}）',
+    zh: '比赛 #{id} · {t}（在 Dota 2 客户端：观战 → 录像 → 搜索比赛 ID {id}，载入录像后拖到 {t}）',
     ru: 'Матч #{id} · {t} (в клиенте Dota 2: Просмотр → Записи → найдите ID {id}, загрузите реплей и перейдите на {t})',
   },
   label: { en: 'The map from {a} to {b}', zh: '{a} 到 {b} 的站位', ru: 'Карта с {a} по {b}' },

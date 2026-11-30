@@ -28,7 +28,7 @@ export const zh: Dict = {
   'err.internal': '无法加载复盘，请重试。',
   'err.upstream_timeout': '数据源超时，请重试。',
   'err.rate_limited': '请求过多，请稍后重试。',
-  'err.invalid_input': '请检查比赛编号和英雄。',
+  'err.invalid_input': '请检查比赛 ID 和英雄。',
   'err.match_not_found': '未找到比赛',
   'questionTooLong': '问题请勿超过 300 字。',
 

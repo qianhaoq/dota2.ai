@@ -261,5 +261,7 @@ describe('PR-12: service.playerTrends (zero downloads), runDeepReview trends inj
     expect(screen.getByText('78%')).toBeTruthy();
     expect(screen.getByText('210s')).toBeTruthy();
     expect(screen.getByText('75% · 23.4m')).toBeTruthy();
+    expect(screen.getAllByText('↑ Higher is better').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('↓ Lower is better').length).toBeGreaterThanOrEqual(2);
   });
 });

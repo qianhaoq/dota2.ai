@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { fetchEvidence, type EvidenceItem, type EvidenceRecord } from './api';
 import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
+import { splitClockSegments } from './reviewShareCard';
 import {
   buildingLabel, MiniMap, pickLang, pretty, T,
   type EvidenceRenderCtx, type Lang, type Tri,
@@ -51,7 +52,14 @@ export function momentOf(item: EvidenceItem): number | null {
   return (m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
 }
 
-export const EvidenceCard: React.FC<{ matchId: string; hero: string; lang: Lang; item: EvidenceItem; onAsk: (label: string, refs: string[]) => void }> = ({ matchId, hero, lang, item, onAsk }) => {
+export const EvidenceCard: React.FC<{
+  matchId: string;
+  hero: string;
+  lang: Lang;
+  item: EvidenceItem;
+  onAsk: (label: string, refs: string[]) => void;
+  onJumpTime?: (sec: number) => void;
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
   const moment = momentOf(item);
@@ -63,11 +71,49 @@ export const EvidenceCard: React.FC<{ matchId: string; hero: string; lang: Lang;
     return () => { alive = false; };
   }, [open, records, item.refs, matchId, hero, lang]);
   const t = (b: Record<Lang, string>) => b[lang];
+  const jumpTitle = (ck: string) => t(T.jumpClockTitle).replace('{clock}', ck);
+  const clockSegs = onJumpTime && item.clock ? splitClockSegments(item.clock) : null;
+  const clockSec = clockSegs && clockSegs.length === 1 && clockSegs[0].kind === 'clock' ? clockSegs[0].sec : null;
+  const renderFact = (text: string): React.ReactNode => {
+    if (!onJumpTime || !text) return text;
+    const parts = splitClockSegments(text);
+    if (parts.length <= 1 && parts[0]?.kind !== 'clock') return text;
+    return parts.map((seg, idx) => (
+      seg.kind === 'clock' ? (
+        <button
+          key={idx}
+          type="button"
+          className="ag-clock-jump"
+          title={jumpTitle(seg.text)}
+          aria-label={jumpTitle(seg.text)}
+          onClick={() => onJumpTime(seg.sec)}
+        >
+          {seg.text}
+        </button>
+      ) : (
+        <React.Fragment key={idx}>{seg.text}</React.Fragment>
+      )
+    ));
+  };
   return (
     <li className={`ag-ev ${open ? 'is-open' : ''}`}>
       <div className="ag-ev-row">
-        {item.clock && <time className="ag-ev-clock">{item.clock}</time>}
-        <p className="ag-ev-fact">{item.fact}</p>
+        {item.clock && (
+          onJumpTime && clockSec != null ? (
+            <button
+              type="button"
+              className="ag-ev-clock ag-clock-jump"
+              title={jumpTitle(item.clock)}
+              aria-label={jumpTitle(item.clock)}
+              onClick={() => onJumpTime(clockSec)}
+            >
+              {item.clock}
+            </button>
+          ) : (
+            <time className="ag-ev-clock">{item.clock}</time>
+          )
+        )}
+        <p className="ag-ev-fact">{renderFact(item.fact)}</p>
       </div>
       <div className="ag-ev-actions">
         <button type="button" className="ag-link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t(open ? T.hide : T.show)}</button>

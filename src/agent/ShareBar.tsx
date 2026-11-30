@@ -73,7 +73,10 @@ export const ShareBar: React.FC<{
   model?: string | null;
   review?: DeepReview | null;
   heroName?: string | null;
-}> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null, review = null, heroName = null }) => {
+  won?: boolean | null;
+  kda?: readonly [number, number, number] | null;
+  durationSec?: number | null;
+}> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null, review = null, heroName = null, won = null, kda = null, durationSec = null }) => {
   const runtime = useDota2AiRuntime();
   const [copied, setCopied] = useState<Target | null>(null);
   const [manual, setManual] = useState<{ text: string; multiline: boolean } | null>(null);
@@ -100,6 +103,9 @@ export const ShareBar: React.FC<{
         matchId,
         lang,
         heroName,
+        won,
+        kda,
+        durationSec,
         url: runtime.surface === 'dsh' ? null : links.self,
       });
       if (await copyText(card)) {
@@ -147,7 +153,7 @@ export const ShareBar: React.FC<{
                 matchId,
                 hero,
                 lang,
-                text: T.discussPrompt[lang].replace('{id}', matchId).replace('{hero}', hero),
+                text: T.discussPrompt[lang].replace('{id}', matchId).replace('{hero}', (heroName ?? '').trim() || hero),
               });
             }}
           >

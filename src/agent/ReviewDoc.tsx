@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
 import { normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
@@ -53,7 +53,7 @@ const T = {
   patchFrom: {
     match_data: { en: 'from the match record', zh: '依据比赛记录', ru: 'по данным матча' },
     start_time: { en: 'from when the game was played', zh: '依据比赛开始时间', ru: 'по времени начала матча' },
-    match_id: { en: 'from the match id', zh: '依据比赛编号', ru: 'по ID матча' },
+    match_id: { en: 'from the match id', zh: '依据比赛 ID', ru: 'по ID матча' },
   } as Record<string, Record<Lang, string>>,
   patchPlain: { en: '{p}', zh: '{p} 版本', ru: '{p}' },
   patchHotfix: { en: '{p} after its hotfix of {d}', zh: '{p} 版本 {d} 热修复后的数值', ru: '{p} после хотфикса от {d}' },
@@ -96,6 +96,7 @@ const T = {
   blind: { en: 'What the replay could not show', zh: '录像看不到的', ru: 'Чего нет в реплее' },
   askFight: { en: 'the fight at', zh: '这波团战', ru: 'драка на' },
   plan: { en: 'Whole-game attribution & plan check', zh: '整局归因与思路核对', ru: 'Общая оценка и проверка плана' },
+  reasonJumpTitle: { en: 'Jump to whole-game attribution', zh: '查看整局归因说明', ru: 'Перейти к общей оценке' },
   planYours: { en: 'Against your plan', zh: '对照你的思路', ru: 'По вашему плану' },
   planReason: {
     your_play: { en: 'Mostly your own play', zh: '主要在你自己的打法', ru: 'В основном ваша игра' },
@@ -272,6 +273,18 @@ export const ReviewDoc: React.FC<{
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
   const [planHeld, setPlanHeld] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
+  const planDetailsRef = useRef<HTMLDetailsElement>(null);
+  const [planOpen, setPlanOpen] = useState(() => Boolean(review.game_plan?.against_your_plan));
+  useEffect(() => {
+    setPlanOpen(Boolean(review.game_plan?.against_your_plan));
+  }, [matchId, review.hero, review.plan, review.game_plan?.against_your_plan]);
+  const jumpToPlan = () => {
+    setPlanOpen(true);
+    const el = planDetailsRef.current;
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
   const [overview, setOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
   const [moments, setMoments] = useState<{ read?: boolean; falls_by_my_part?: FallsByMyPart | null; fights_read?: number; fights_not_read?: number } | null>(null);
   const [proRefOpen, setProRefOpen] = useState(false);
@@ -338,7 +351,7 @@ export const ReviewDoc: React.FC<{
   const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
-    return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} />)}</ul> : null;
+    return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} />)}</ul> : null;
   };
   const patch = review.data_patch && (review.data_patch.exact
     ? <p className="ag-patch">{t(T.patchExact).replace('{p}', patchName(review.data_patch))}{review.data_patch.known_from && T.patchFrom[review.data_patch.known_from] ? (lang === 'zh' ? `（${t(T.patchFrom[review.data_patch.known_from])}）` : ` (${t(T.patchFrom[review.data_patch.known_from])})`) : ''}</p>
@@ -384,7 +397,16 @@ export const ReviewDoc: React.FC<{
   );
 
   const reasonBadge = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason]
-    ? <span className={`ag-lead-reason is-${review.game_plan.main_reason}`}>{t(T.planReason[review.game_plan.main_reason])}</span>
+    ? (
+      <button
+        type="button"
+        className={`ag-lead-reason is-${review.game_plan.main_reason}`}
+        title={t(T.reasonJumpTitle)}
+        onClick={jumpToPlan}
+      >
+        {t(T.planReason[review.game_plan.main_reason])}
+      </button>
+    )
     : null;
 
   const chapterMapAction = (topic: ChapterTopic): { preset: TrackPresetId; mode?: TrackMode; label: string } | null => {
@@ -446,7 +468,7 @@ export const ReviewDoc: React.FC<{
               <div className="ag-highlight-list">
                 {highlights.map((h, i) => (
                   <article key={i} className="ag-highlight">
-                    <h3>{h.title}</h3>
+                    <h3>{renderText(h.title)}</h3>
                     <p className="ag-highlight-detail">{renderText(h.detail)}</p>
                     {Array.isArray(h.evidence) && h.evidence.length > 0 && evidenceList(h.evidence)}
                   </article>
@@ -460,10 +482,10 @@ export const ReviewDoc: React.FC<{
               <h2><span className="ag-sec-dot is-warn" aria-hidden="true" />{t(T.improvementsTitle)}</h2>
               {first && (
                 <article className="ag-finding is-lead">
-                  <h3><span className="ag-num" aria-hidden="true">1</span>{first.title}</h3>
+                  <h3><span className="ag-num" aria-hidden="true">1</span>{renderText(first.title)}</h3>
                   <p className="ag-claim">{renderText(first.claim)}</p>
                   {Array.isArray(first.evidence) && first.evidence.length > 0 && evidenceList(first.evidence)}
-                  {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{first.fix}</p>}
+                  {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(first.fix)}</p>}
                   {feedbackOf(first, 0)}
                 </article>
               )}
@@ -472,7 +494,7 @@ export const ReviewDoc: React.FC<{
                   <summary><h3><span className="ag-num" aria-hidden="true">{i + 2}</span>{f.title}</h3></summary>
                   <p className="ag-claim">{renderText(f.claim)}</p>
                   {Array.isArray(f.evidence) && f.evidence.length > 0 && evidenceList(f.evidence)}
-                  {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{f.fix}</p>}
+                  {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(f.fix)}</p>}
                   {feedbackOf(f, i + 1)}
                 </details>
               ))}
@@ -497,11 +519,11 @@ export const ReviewDoc: React.FC<{
               {t(isFocusPinned ? T.focusPinned : T.focusPin)}
             </button>
           </div>
-          <h3>{focus.title}</h3>
+          <h3>{renderText(focus.title)}</h3>
           <dl className="ag-focus-dl">
-            <div><dt>{t(T.focusCue)}</dt><dd>{focus.cue}</dd></div>
-            <div><dt>{t(T.focusAction)}</dt><dd>{focus.action}</dd></div>
-            <div><dt>{t(T.focusWhy)}</dt><dd>{focus.why}</dd></div>
+            <div><dt>{t(T.focusCue)}</dt><dd>{renderText(focus.cue)}</dd></div>
+            <div><dt>{t(T.focusAction)}</dt><dd>{renderText(focus.action)}</dd></div>
+            <div><dt>{t(T.focusWhy)}</dt><dd>{renderText(focus.why)}</dd></div>
           </dl>
         </section>
       )}
@@ -576,7 +598,7 @@ export const ReviewDoc: React.FC<{
                         )}
                       </div>
                     </div>
-                    <h3>{c.title}</h3>
+                    <h3>{renderText(c.title)}</h3>
                     <p className="ag-chapter-analysis">{renderText(c.analysis)}</p>
                     {Array.isArray(c.evidence) && c.evidence.length > 0 && (
                       <details className="ag-chapter-records">
@@ -612,6 +634,8 @@ export const ReviewDoc: React.FC<{
 
       {share}
 
+      {trackMap}
+
       <section id="review-whole" className="ag-whole">
         <h2>{t(T.whole)}</h2>
         <div className="ag-workbench-pulse">
@@ -619,22 +643,33 @@ export const ReviewDoc: React.FC<{
           {moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />}
         </div>
         <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />
-        {trackMap}
         {(review.game_plan || onPlan) && (
-          <details className="ag-fold ag-plan" open={Boolean(review.game_plan?.against_your_plan)}>
-            <summary><h3>{t(T.plan)}</h3>{review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] && <span>{t(T.planReason[review.game_plan.main_reason])}</span>}</summary>
+          <details
+            ref={planDetailsRef}
+            className="ag-fold ag-plan"
+            open={planOpen}
+            onToggle={(e) => setPlanOpen(e.currentTarget.open)}
+          >
+            <summary>
+              <h3>{t(T.plan)}</h3>
+              {review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] && (
+                <span className={`ag-plan-summary-reason is-${review.game_plan.main_reason}`}>
+                  {t(T.planReason[review.game_plan.main_reason])}
+                </span>
+              )}
+            </summary>
             {review.game_plan && (
               <>
                 {review.game_plan.against_your_plan && (
                   <dl className="ag-plan-parts">
                     <div className="ag-plan-yours">
                       <dt>{t(T.planYours)}{planByKey(review.plan ?? '') ? <span>{planByKey(review.plan ?? '')!.label[lang]}</span> : null}</dt>
-                      <dd>{review.game_plan.against_your_plan}</dd>
+                      <dd>{renderText(review.game_plan.against_your_plan)}</dd>
                     </div>
                   </dl>
                 )}
                 {review.game_plan.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] && (
-                  <p className="ag-plan-why"><span className={`ag-plan-tag is-${review.game_plan.main_reason}`}>{t(T.planReason[review.game_plan.main_reason])}</span>{review.game_plan.why}</p>
+                  <p className="ag-plan-why"><span className={`ag-plan-tag is-${review.game_plan.main_reason}`}>{t(T.planReason[review.game_plan.main_reason])}</span>{renderText(review.game_plan.why)}</p>
                 )}
                 {Array.isArray(review.game_plan.evidence) && review.game_plan.evidence.length > 0 && evidenceList(review.game_plan.evidence)}
               </>
@@ -659,7 +694,7 @@ export const ReviewDoc: React.FC<{
         )}
       </section>
 
-      {blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{line}</li>)}</ul></section>}
+      {blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>}
       {usageFooter}
     </article>
   );

@@ -187,6 +187,43 @@ describe('ChatRail PR-E upgrades', () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it('Stop preserves a newly typed draft and newly selected context instead of overwriting them', async () => {
+    stubChatFetch((_u, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    }));
+
+    let handle: ChatHandle | null = null;
+    const Harness: React.FC = () => {
+      const ref = useRef<ChatHandle>(null);
+      handle = {
+        ask: (l, r) => ref.current?.ask(l, r),
+        send: (q) => ref.current?.send(q) ?? false,
+      };
+      return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
+    };
+    render(<Harness />);
+
+    act(() => { handle!.ask('30:26', ['fight:11']); });
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'First question' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    const stopBtn = await screen.findByRole('button', { name: 'Stop' });
+    // User starts drafting a replacement question and attaches a new moment before clicking Stop.
+    act(() => { handle!.ask('27:27', ['cast:beastmaster:primal_roar:6']); });
+    fireEvent.change(box, { target: { value: 'New question in progress' } });
+    fireEvent.click(stopBtn);
+
+    await waitFor(() => expect(document.querySelectorAll('.ag-turn')).toHaveLength(0));
+    expect(box.value).toBe('New question in progress');
+    expect(screen.getByText('27:27')).toBeTruthy();
+    expect(screen.queryByText('30:26')).toBeNull();
+  });
+
   it('renders localized Retry button beside error and replaces failed turn in-place preserving context ref', async () => {
     let attempt = 0;
     const sentBodies: any[] = [];
