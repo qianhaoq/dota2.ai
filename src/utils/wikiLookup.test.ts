@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   clearWikiCache,
@@ -10,6 +12,8 @@ import {
   wikiSearch,
   wikiTable,
 } from '../../lib/data/wiki/query.js';
+import { buildWikiSnapshot } from '../../lib/data/wiki/sync.js';
+import { fetchLiveWikiEntry } from '../../lib/data/wiki/live.js';
 import { dispatchWikiQuery, isWikiReferenceResult, wikiLookup } from '../../lib/agent/wikiLookup.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
@@ -199,5 +203,114 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(ru.background_only).toBe(true);
     expect(ru.en_glossary).toBeTruthy();
     expect(ru.note).toContain('естественный русский язык');
+  });
+
+  it('exposes and forwards table pagination offset in review reference_lookup (e.g. table 86)', () => {
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
+    expect(refTool.input_schema.properties.offset).toEqual({ type: 'integer' });
+
+    const page1: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '86', hero: 'all' });
+    expect(page1.total_rows).toBeGreaterThan(60);
+    expect(page1.next_offset).toBe(60);
+    expect(page1.rows).toHaveLength(60);
+
+    const page2: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '86', hero: 'all', offset: 60 });
+    expect(page2.offset).toBe(60);
+    expect(page2.rows.length).toBeGreaterThan(0);
+    expect(page2.rows[0]).not.toEqual(page1.rows[0]);
+  });
+
+  it('builds a clean live result for brand-new upstream items without retaining local item_not_found error', async () => {
+    const mockFetchJson = async (url: string) => {
+      if (url.includes('/apg/mechanism/list')) return { data: { total: 0, list: [] } };
+      if (url.includes('/apg/config/list')) return { data: [{ key: 'DOTA2最新版本', val: '7.43' }] };
+      if (url.includes('/apg/item/info')) {
+        return {
+          data: {
+            id: 99999,
+            name_en: 'brand_new_patch_item',
+            name_en_full: 'Brand New Patch Item',
+            name_zh: '全新版本道具',
+            item_cost: 1234,
+            cate1: '商店物品',
+            cate2: '升级物品',
+            description: 'Grants +10 All Attributes.',
+            note: JSON.stringify(['Cannot be disassembled.']),
+            ability_map: '',
+          },
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const res: any = await fetchLiveWikiEntry({
+      mode: 'item',
+      item: 'brand_new_patch_item',
+      fetchJsonImpl: mockFetchJson,
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.kind).toBe('item');
+    expect(res.key).toBe('brand_new_patch_item');
+    expect(res.zh).toBe('全新版本道具');
+    expect(res.cost).toBe(1234);
+    expect(res.wiki_patch).toBe('7.43');
+    expect(res.source_origin).toBe('live');
+    expect(res.notes).toEqual(['Cannot be disassembled.']);
+  });
+
+  it('detects hero/item ability-only updates during incremental wiki sync even when mechanism/item list timestamps are unchanged', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wiki-sync-freshness-'));
+    try {
+      // Seed an existing snapshot at max_update_time = 1000
+      writeFileSync(join(dir, 'meta.json'), JSON.stringify({
+        source: 'https://wiki.dota2.com.cn',
+        wiki_patch: '7.42a',
+        fetched: '2026-11-30',
+        max_update_time: 1000,
+      }));
+      writeFileSync(join(dir, 'hero-notes.json'), JSON.stringify({
+        axe: { id: 2, slug: 'axe', zh: '斧王', en: 'Axe', abilities: [{ id: 5007, key: 'axe_berserkers_call' }] },
+      }));
+      writeFileSync(join(dir, 'item-notes.json'), JSON.stringify({
+        blink: { id: 1, key: 'blink', zh: '闪烁匕首', en: 'Blink Dagger', abilities: [{ id: 501, key: 'item_blink' }] },
+      }));
+
+      let heroAbilityUpdateTime = 1000;
+      const mockFetchJson = async (url: string) => {
+        if (url.includes('/apg/config/list')) return { data: [{ key: 'DOTA2最新版本', val: '7.42a' }] };
+        if (url.includes('/apg/real/mechanism/list')) return { data: { list: [{ id: 1, name: '驱散', content: '<p>test</p>', update_time: 900 }] } };
+        if (url.includes('/apg/item/list')) {
+          return { data: { list: [{ id: 1, name_en: 'blink', name_zh: '闪烁匕首', name_en_full: 'Blink Dagger', item_cost: 2250, ability_map: '501', update_time: 900 }] } };
+        }
+        if (url.includes('/apg/hero/abilities')) {
+          return { data: [{ id: 5007, name_en: 'axe_berserkers_call', name_zh: '狂战士之吼', skill_notes: `<ul><li>updated@${heroAbilityUpdateTime}</li></ul>`, update_time: heroAbilityUpdateTime }] };
+        }
+        if (url.includes('/apg/item/abilities')) {
+          return { data: [{ id: 501, name_en: 'item_blink', name_zh: '闪烁', skill_notes: '<ul><li>note</li></ul>', update_time: 900 }] };
+        }
+        if (url.includes('/apg/mechanism/list')) return { data: { total: 0, list: [] } };
+        if (url.includes('/apg/index-config/list')) return { data: { list: [] } };
+        if (url.includes('/datafeed/heroList')) return { result: { heroes: [{ id: 2, name: 'npc_dota_hero_axe', name_loc: '斧王', name_english_loc: 'Axe', primary_attr: 0 }] } };
+        if (url.includes('/datafeed/hero?hero_id=2')) {
+          return { result: { heroes: { id: 2, name: 'npc_dota_hero_axe', abilities: [{ id: 5007, name: 'axe_berserkers_call', name_loc: '狂战士之吼' }] } } };
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      };
+
+      // 1. All timestamps <= 1000 -> fast skip
+      const unchanged: any = await buildWikiSnapshot({ outDir: dir, log: () => {}, fetchJsonImpl: mockFetchJson });
+      expect(unchanged.changed).toBe(false);
+
+      // 2. Only hero ability update_time advances to 2000 (patch, mechanisms, items stay at 900/7.42a) -> must rebuild!
+      heroAbilityUpdateTime = 2000;
+      const updated: any = await buildWikiSnapshot({ outDir: dir, log: () => {}, fetchJsonImpl: mockFetchJson });
+      expect(updated.changed).toBe(true);
+      expect(updated.meta.max_update_time).toBe(2000);
+      const writtenHeroes = JSON.parse(readFileSync(join(dir, 'hero-notes.json'), 'utf8'));
+      expect(writtenHeroes.axe.abilities[0].notes).toEqual(['updated@2000']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

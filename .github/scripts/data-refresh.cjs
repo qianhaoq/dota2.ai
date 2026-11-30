@@ -185,13 +185,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer
  */
 const TOOL_DATA = /^lib\//;
 const NON_REVIEW_TOOL_DATA = new Set(['lib/data/reference/data/patch-meta.json']);
-// Wiki snapshots are background_only references (never cited in replay evidence), so routine editor tweaks
-// do not invalidate cached match reviews.
-const NON_REVIEW_TOOL_PREFIXES = ['lib/data/wiki/data/'];
-const isReviewToolData = (filePath) =>
-  TOOL_DATA.test(filePath)
-  && !NON_REVIEW_TOOL_DATA.has(filePath)
-  && !NON_REVIEW_TOOL_PREFIXES.some((prefix) => filePath.startsWith(prefix));
+const isReviewToolData = (filePath) => TOOL_DATA.test(filePath) && !NON_REVIEW_TOOL_DATA.has(filePath);
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
 

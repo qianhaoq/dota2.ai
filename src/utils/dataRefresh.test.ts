@@ -158,10 +158,10 @@ describe('data refresh: new data raises the review version', () => {
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
   });
 
-  it('excludes PatchAdvisor-only patch-meta.json and background-only wiki snapshots from review-version bumps while keeping review-tool data included', () => {
+  it('excludes PatchAdvisor-only patch-meta.json from review-version bumps while keeping review-tool data (including wiki snapshots) included', () => {
     expect(isReviewToolData('lib/data/reference/data/patch-meta.json')).toBe(false);
-    expect(isReviewToolData('lib/data/wiki/data/mechanisms.json')).toBe(false);
-    expect(isReviewToolData('lib/data/wiki/data/meta.json')).toBe(false);
+    expect(isReviewToolData('lib/data/wiki/data/mechanisms.json')).toBe(true);
+    expect(isReviewToolData('lib/data/wiki/data/meta.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/patch-notes.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/matchups-rank.json')).toBe(true);
     expect(isReviewToolData('lib/data/constants/items.json')).toBe(true);
