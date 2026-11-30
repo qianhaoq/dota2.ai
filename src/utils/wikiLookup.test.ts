@@ -12,7 +12,7 @@ import {
   wikiSearch,
   wikiTable,
 } from '../../lib/data/wiki/query.js';
-import { buildWikiSnapshot } from '../../lib/data/wiki/sync.js';
+import { buildWikiSnapshot, htmlToLosslessMarkdown, loadEnglishAbilityNames } from '../../lib/data/wiki/sync.js';
 import { fetchLiveWikiEntry } from '../../lib/data/wiki/live.js';
 import { dispatchWikiQuery, isWikiReferenceResult, wikiLookup } from '../../lib/agent/wikiLookup.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
@@ -311,6 +311,145 @@ describe('Review agent integration & verifyReview isolation', () => {
       expect(writtenHeroes.axe.abilities[0].notes).toEqual(['updated@2000']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('invalidates cached wiki files automatically after an external sync without calling clearWikiCache', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wiki-external-sync-'));
+    try {
+      const writeSnap = (patch: string, updateTime: number, body: string) => {
+        writeFileSync(join(dir, 'meta.json'), JSON.stringify({ wiki_patch: patch, max_update_time: updateTime }));
+        writeFileSync(join(dir, 'index.json'), JSON.stringify({
+          wiki_patch: patch,
+          categories: [],
+          en_aliases: {},
+          en_glossary: {},
+          mechanisms: [{ id: 1, name: '驱散', section: '状态效果', links: [], tables: 0 }],
+          heroes: [],
+          items: [],
+        }));
+        writeFileSync(join(dir, 'mechanisms.json'), JSON.stringify({
+          驱散: { id: 1, name: '驱散', section: '状态效果', url: 'https://wiki.dota2.com.cn', body, links: [], tables: [] },
+        }));
+      };
+
+      writeSnap('7.42a', 1000, 'Old dispel text v1');
+      const first: any = wikiMechanic({ name: '驱散' }, { cacheDir: dir, bundledDir: dir });
+      expect(first.wiki_patch).toBe('7.42a');
+      expect(first.body).toBe('Old dispel text v1');
+
+      // Simulate another process running `dota2ai wiki sync` (NO clearWikiCache call!)
+      writeSnap('7.43', 2000, 'Updated dispel text v2 with fresh rules');
+      const second: any = wikiMechanic({ name: '驱散' }, { cacheDir: dir, bundledDir: dir });
+      expect(second.wiki_patch).toBe('7.43');
+      expect(second.body).toBe('Updated dispel text v2 with fresh rules');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns complete damage order without truncation and supports offset continuation for >22k-char articles', () => {
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const dmgOrder: any = kit.runTool('reference_lookup', { kind: 'wiki', query: 'damage order' });
+    expect(dmgOrder.name).toBe('伤害结算流程');
+    expect(dmgOrder.truncated).toBeUndefined();
+    expect(dmgOrder.body.length).toBeGreaterThan(16_000);
+    // Tail execution-damage section must be present in full
+    expect(dmgOrder.body).toContain('斩杀');
+
+    // Very long article (>22,000 chars) exposes next_offset and continues cleanly via offset
+    const page1: any = kit.runTool('reference_lookup', { kind: 'wiki', query: '常用测试指令' });
+    expect(page1.truncated).toBe(true);
+    expect(page1.next_offset).toBe(22_000);
+    expect(page1.total_chars).toBeGreaterThan(22_000);
+
+    const page2: any = kit.runTool('reference_lookup', { kind: 'wiki', query: '常用测试指令', offset: page1.next_offset });
+    expect(page2.offset).toBe(22_000);
+    expect(page2.truncated).toBeUndefined();
+    expect(page2.body.length).toBeGreaterThan(100);
+    expect(page2.body).not.toBe(page1.body.slice(0, page2.body.length));
+  });
+
+  it('preserves literal angle brackets in transcribed formulas across HTML cleanup and in bundled 攻击速度 snapshot', () => {
+    const { body } = htmlToLosslessMarkdown('<p><img src="https://example.test/as.png"></p>', {
+      formulasOverlay: {
+        'https://example.test/as.png': {
+          title: '攻速流程',
+          text: '3. 定值额外攻速\n   <- 左侧输入：百分比减攻速调整\n4. 标准攻速下限\n分支三（基础攻击间隔）',
+        },
+      },
+    });
+    expect(body).toContain('<- 左侧输入：百分比减攻速调整');
+    expect(body).toContain('4. 标准攻速下限');
+    expect(body).toContain('分支三（基础攻击间隔）');
+
+    const asMech: any = wikiMechanic({ name: '攻击速度' });
+    expect(asMech.body).toContain('<- 左侧输入');
+    expect(asMech.body).toContain('分支三（基础攻击间隔结算流程）');
+  });
+
+  it('preserves English ability names (e.g. Morphling Morph) when syncing from a packaged layout without repo constants', async () => {
+    const bundledDir = mkdtempSync(join(tmpdir(), 'wiki-packaged-bundled-'));
+    const cacheDir = mkdtempSync(join(tmpdir(), 'wiki-packaged-cache-'));
+    try {
+      // Simulate packaged CLI `data/wiki/en-abilities.json` (no repo constants accessible)
+      writeFileSync(join(bundledDir, 'en-abilities.json'), JSON.stringify({
+        morphling_morph_agi: 'Attribute Shift (Agility Gain)',
+        morphling_replicate: 'Morph',
+      }));
+      const enMap = loadEnglishAbilityNames({ extraDirs: [bundledDir], includeRepoSources: false });
+      expect(enMap.get('morphling_replicate')).toBe('Morph');
+
+      const mockFetchJson = async (url: string) => {
+        if (url.includes('/apg/config/list')) return { data: [{ key: 'DOTA2最新版本', val: '7.42a' }] };
+        if (url.includes('/apg/real/mechanism/list')) return { data: { list: [] } };
+        if (url.includes('/apg/item/list')) return { data: { list: [] } };
+        if (url.includes('/apg/mechanism/list')) return { data: { total: 0, list: [] } };
+        if (url.includes('/apg/index-config/list')) return { data: { list: [] } };
+        if (url.includes('/datafeed/heroList')) {
+          return { result: { heroes: [{ id: 10, name: 'npc_dota_hero_morphling', name_loc: '变体精灵', name_english_loc: 'Morphling', primary_attr: 1 }] } };
+        }
+        if (url.includes('/datafeed/hero?hero_id=10')) {
+          return {
+            result: {
+              heroes: {
+                id: 10,
+                name: 'npc_dota_hero_morphling',
+                abilities: [
+                  { id: 5055, name: 'morphling_morph_agi', name_loc: '属性变换（敏捷获取）' },
+                  { id: 5057, name: 'morphling_replicate', name_loc: '变形' },
+                ],
+              },
+            },
+          };
+        }
+        if (url.includes('/apg/hero/abilities')) {
+          return {
+            data: [
+              { id: 5055, name_en: 'morphling_morph_agi', name_zh: '属性变换（敏捷获取）', update_time: 1000 },
+              { id: 5057, name_en: 'morphling_replicate', name_zh: '变形', update_time: 1000 },
+            ],
+          };
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      };
+
+      await buildWikiSnapshot({
+        outDir: cacheDir,
+        force: true,
+        log: () => {},
+        fetchJsonImpl: mockFetchJson,
+        extraAbilityDirs: [bundledDir],
+        includeRepoAbilitySources: false,
+      });
+
+      const resolved: any = wikiHero({ hero: 'morphling', ability: 'Morph' }, { cacheDir, bundledDir: cacheDir });
+      expect(resolved.error).toBeUndefined();
+      expect(resolved.ability.key).toBe('morphling_replicate');
+      expect(resolved.ability.en).toBe('Morph');
+    } finally {
+      rmSync(bundledDir, { recursive: true, force: true });
+      rmSync(cacheDir, { recursive: true, force: true });
     }
   });
 });
