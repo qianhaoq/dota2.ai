@@ -223,48 +223,58 @@ describe('patch tools', () => {
     expect(runPatchTool('nope')).toMatchObject({ error: 'unknown_tool' });
   });
 
-  it('wiki_lookup: serves current-patch mechanics/items/interactions without raw ids, and marks stale snapshots background_only', () => {
-    const wrapsEn = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
-    expect(wrapsEn).toMatchObject({ tool: 'wiki_lookup', key: 'consecrated_wraps', en: 'Consecrated Wraps', cost: 2600, recipe_cost: 700, patch: PATCH.version });
-    expect(wrapsEn).not.toHaveProperty('id');
-    expect(wrapsEn).not.toHaveProperty('background_only');
-    if (Array.isArray(wrapsEn.abilities)) {
-      for (const ab of wrapsEn.abilities) expect(ab).not.toHaveProperty('id');
-    }
-    expect(wrapsEn.en_glossary).toBeTruthy();
-    expect(wrapsEn.note).toContain('Valve patch notes');
-    expect(wrapsEn.note).toContain('STRATZ');
-    expect(wrapsEn.note).toContain('NEVER leave Chinese characters');
-
-    const potencyEn = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'en');
-    expect(potencyEn).not.toHaveProperty('id');
-    expect(potencyEn).not.toHaveProperty('background_only');
-    expect(typeof potencyEn.body).toBe('string');
-    expect(potencyEn.body).not.toMatch(/\]\(wiki:[a-z]+:/);
-    expect(potencyEn.en_glossary).toBeTruthy();
-
-    const potencyRu = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'ru');
-    expect(potencyRu.ru_glossary).toBeTruthy();
-    expect(potencyRu.en_glossary).toBeTruthy();
-    expect(potencyRu.note).toContain('STRATZ');
-
-    const potencyZh = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'zh');
-    expect(potencyZh).not.toHaveProperty('id');
-    expect(potencyZh.body).not.toMatch(/\]\(wiki:[a-z]+:/);
-    expect(potencyZh.note).toContain('Valve');
-
-    const interact = tool('wiki_lookup', { mode: 'interact', heroes: ['lion', 'juggernaut'] }, 'en');
-    expect(interact).toMatchObject({ tool: 'wiki_lookup', kind: 'interact' });
-    expect(interact).not.toHaveProperty('background_only');
-    expect(interact.interactions).toBeTruthy();
-
-    const heroAbility = tool('wiki_lookup', { mode: 'hero', hero: 'lion', ability: 'finger_of_death' }, 'en');
-    expect(heroAbility).not.toHaveProperty('id');
-    expect(heroAbility.ability).not.toHaveProperty('id');
-
-    // When active patch moves beyond the wiki snapshot's patch line, emit wiki_patch gap and background_only: true.
+  it('wiki_lookup: requires exact release match to omit background_only, strips raw ids, and flags letter/major mismatches', () => {
+    // Exact release match (active 7.42a == bundled wiki_patch 7.42a): verified without background_only or wiki_patch gap.
     try {
-      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43' });
+      useLiveNotes({ ...NOTES, version: '7.42a', major: '7.42', releases: [] });
+      const wrapsEn = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+      expect(wrapsEn).toMatchObject({ tool: 'wiki_lookup', key: 'consecrated_wraps', en: 'Consecrated Wraps', cost: 2600, recipe_cost: 700, patch: '7.42a' });
+      expect(wrapsEn).not.toHaveProperty('id');
+      expect(wrapsEn).not.toHaveProperty('background_only');
+      if (Array.isArray(wrapsEn.abilities)) {
+        for (const ab of wrapsEn.abilities) expect(ab).not.toHaveProperty('id');
+      }
+      expect(wrapsEn.en_glossary).toBeTruthy();
+      expect(wrapsEn.note).toContain('Valve patch notes');
+      expect(wrapsEn.note).toContain('STRATZ');
+      expect(wrapsEn.note).toContain('NEVER leave Chinese characters');
+
+      const potencyEn = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'en');
+      expect(potencyEn).not.toHaveProperty('id');
+      expect(potencyEn).not.toHaveProperty('background_only');
+      expect(typeof potencyEn.body).toBe('string');
+      expect(potencyEn.body).not.toMatch(/\]\(wiki:[a-z]+:/);
+      expect(potencyEn.en_glossary).toBeTruthy();
+
+      const potencyRu = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'ru');
+      expect(potencyRu.ru_glossary).toBeTruthy();
+      expect(potencyRu.en_glossary).toBeTruthy();
+      expect(potencyRu.note).toContain('STRATZ');
+
+      const potencyZh = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'zh');
+      expect(potencyZh).not.toHaveProperty('id');
+      expect(potencyZh.body).not.toMatch(/\]\(wiki:[a-z]+:/);
+      expect(potencyZh.note).toContain('Valve');
+
+      const interact = tool('wiki_lookup', { mode: 'interact', heroes: ['lion', 'juggernaut'] }, 'en');
+      expect(interact).toMatchObject({ tool: 'wiki_lookup', kind: 'interact' });
+      expect(interact).not.toHaveProperty('background_only');
+      expect(interact.interactions).toBeTruthy();
+
+      const heroAbility = tool('wiki_lookup', { mode: 'hero', hero: 'lion', ability: 'finger_of_death' }, 'en');
+      expect(heroAbility).not.toHaveProperty('id');
+      expect(heroAbility.ability).not.toHaveProperty('id');
+
+      // Same major line but newer letter release (7.42b vs 7.42a wiki) MUST stay background_only with a wiki_patch gap.
+      useLiveNotes({ ...NOTES, version: '7.42b', major: '7.42', releases: [] });
+      const letterDrift = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+      expect(letterDrift.background_only).toBe(true);
+      expect(letterDrift.gaps).toEqual(expect.arrayContaining([
+        expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining('7.42b') }),
+      ]));
+
+      // Different major patch (7.43 vs 7.42a wiki) also emits wiki_patch gap and background_only: true.
+      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43', releases: [] });
       const stale = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
       expect(stale.background_only).toBe(true);
       expect(stale.gaps).toEqual(expect.arrayContaining([
@@ -273,6 +283,13 @@ describe('patch tools', () => {
     } finally {
       useLiveNotes(NOTES);
     }
+
+    // Committed 7.42 notes vs 7.42a wiki snapshot also differ in exact release -> background_only + wiki_patch gap.
+    const baseMismatch = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+    expect(baseMismatch.background_only).toBe(true);
+    expect(baseMismatch.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining(PATCH.version) }),
+    ]));
   });
 });
 
@@ -353,23 +370,35 @@ describe('the advisor', () => {
     expect(advisorContext('zh').language).toBe('zh');
   });
 
-  it('wiki_lookup verifies current-patch item/mechanic facts in runAdvisor and excludes stale background_only snapshots', async () => {
-    const m = scripted([
-      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w1')] },
-      { text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.' },
-    ]);
-    const ok: any = await runAdvisor({ complete: m.complete, lang: 'en', question: 'How much does Consecrated Wraps cost?' });
-    expect(ok).toMatchObject({
-      status: 'ok',
-      text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.',
-      unverified: [],
-      tool_calls: [{ name: 'wiki_lookup', args: { mode: 'item', item: 'consecrated_wraps' } }],
-    });
-
-    // When active patch moves ahead of the wiki snapshot, wiki_lookup sets background_only: true
-    // and advisor.sources() excludes it so stale numbers cannot verify current-patch numerical claims.
+  it('wiki_lookup verifies exact-release item/mechanic facts in runAdvisor and excludes stale letter/major snapshots', async () => {
     try {
-      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43' });
+      useLiveNotes({ ...NOTES, version: '7.42a', major: '7.42', releases: [] });
+      const m = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w1')] },
+        { text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.' },
+      ]);
+      const ok: any = await runAdvisor({ complete: m.complete, lang: 'en', question: 'How much does Consecrated Wraps cost?' });
+      expect(ok).toMatchObject({
+        status: 'ok',
+        text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.',
+        unverified: [],
+        tool_calls: [{ name: 'wiki_lookup', args: { mode: 'item', item: 'consecrated_wraps' } }],
+      });
+
+      // Same major line but newer letter release (7.42b vs 7.42a wiki) sets background_only: true
+      // so advisor.sources() excludes older 7.42a wiki numbers.
+      useLiveNotes({ ...NOTES, version: '7.42b', major: '7.42', releases: [] });
+      const letterRun = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2b')] },
+        { text: 'Consecrated Wraps costs 2600 gold.' },
+        { text: 'Consecrated Wraps costs 2600 gold.' },
+      ]);
+      const letterOut: any = await runAdvisor({ complete: letterRun.complete, lang: 'en', question: 'Cost?' });
+      expect(letterOut.status).toBe('ok');
+      expect(letterOut.unverified).toEqual([{ kind: 'number', text: '2600' }]);
+
+      // Next major patch (7.43 vs 7.42a wiki) also excludes stale wiki numbers.
+      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43', releases: [] });
       const staleRun = scripted([
         { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2')] },
         { text: 'Consecrated Wraps costs 2600 gold.' },
@@ -384,46 +413,51 @@ describe('the advisor', () => {
   });
 
   it('rejects leaked Chinese characters or Chinese punctuation in EN/RU Patch Advisor replies and repairs them', async () => {
-    // EN reply leaking Chinese characters triggers a language repair round.
-    const enLeak = scripted([
-      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e1')] },
-      { text: 'Consecrated Wraps costs 2600 gold and interacts with 物品威力.' },
-      { text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.' },
-    ]);
-    const enFixed: any = await runAdvisor({ complete: enLeak.complete, lang: 'en', question: 'Explain Consecrated Wraps' });
-    expect(enFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.', unverified: [] });
-    expect(enLeak.seen[2].messages.at(-1).content).toContain('Chinese characters or Chinese punctuation');
-    expect(enLeak.seen[2].messages.at(-1).content).toContain('English');
+    try {
+      useLiveNotes({ ...NOTES, version: '7.42a', major: '7.42', releases: [] });
+      // EN reply leaking Chinese characters triggers a language repair round.
+      const enLeak = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e1')] },
+        { text: 'Consecrated Wraps costs 2600 gold and interacts with 物品威力.' },
+        { text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.' },
+      ]);
+      const enFixed: any = await runAdvisor({ complete: enLeak.complete, lang: 'en', question: 'Explain Consecrated Wraps' });
+      expect(enFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.', unverified: [] });
+      expect(enLeak.seen[2].messages.at(-1).content).toContain('Chinese characters or Chinese punctuation');
+      expect(enLeak.seen[2].messages.at(-1).content).toContain('English');
 
-    // EN reply leaking ONLY Chinese punctuation (no Han characters) is also rejected and repaired.
-    const enPunctLeak = scripted([
-      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e2')] },
-      { text: 'Consecrated Wraps costs 2600 gold，recipe 700。' },
-      { text: 'Consecrated Wraps costs 2600 gold, recipe 700.' },
-    ]);
-    const enPunctFixed: any = await runAdvisor({ complete: enPunctLeak.complete, lang: 'en', question: 'Cost?' });
-    expect(enPunctFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold, recipe 700.', unverified: [] });
-    expect(enPunctLeak.seen).toHaveLength(3);
+      // EN reply leaking ONLY Chinese punctuation (no Han characters) is also rejected and repaired.
+      const enPunctLeak = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e2')] },
+        { text: 'Consecrated Wraps costs 2600 gold，recipe 700。' },
+        { text: 'Consecrated Wraps costs 2600 gold, recipe 700.' },
+      ]);
+      const enPunctFixed: any = await runAdvisor({ complete: enPunctLeak.complete, lang: 'en', question: 'Cost?' });
+      expect(enPunctFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold, recipe 700.', unverified: [] });
+      expect(enPunctLeak.seen).toHaveLength(3);
 
-    // RU reply leaking Chinese characters triggers a Russian language repair round.
-    const ruLeak = scripted([
-      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'r1')] },
-      { text: 'Consecrated Wraps стоит 2600 золота и использует 物品威力。' },
-      { text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.' },
-    ]);
-    const ruFixed: any = await runAdvisor({ complete: ruLeak.complete, lang: 'ru', question: 'Как работает Consecrated Wraps?' });
-    expect(ruFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.', unverified: [] });
-    expect(ruLeak.seen[2].messages.at(-1).content).toContain('Russian');
+      // RU reply leaking Chinese characters triggers a Russian language repair round.
+      const ruLeak = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'r1')] },
+        { text: 'Consecrated Wraps стоит 2600 золота и использует 物品威力。' },
+        { text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.' },
+      ]);
+      const ruFixed: any = await runAdvisor({ complete: ruLeak.complete, lang: 'ru', question: 'Как работает Consecrated Wraps?' });
+      expect(ruFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.', unverified: [] });
+      expect(ruLeak.seen[2].messages.at(-1).content).toContain('Russian');
 
-    // A stubborn CJK leak that survives repair is returned marked with kind: 'language'.
-    const stubbornLeak = scripted([
-      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e3')] },
-      { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
-      { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
-    ]);
-    const marked: any = await runAdvisor({ complete: stubbornLeak.complete, lang: 'en', question: 'Cost?' });
-    expect(marked.status).toBe('ok');
-    expect(marked.unverified).toEqual([expect.objectContaining({ kind: 'language' })]);
+      // A stubborn CJK leak that survives repair is returned marked with kind: 'language'.
+      const stubbornLeak = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e3')] },
+        { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
+        { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
+      ]);
+      const marked: any = await runAdvisor({ complete: stubbornLeak.complete, lang: 'en', question: 'Cost?' });
+      expect(marked.status).toBe('ok');
+      expect(marked.unverified).toEqual([expect.objectContaining({ kind: 'language' })]);
+    } finally {
+      useLiveNotes(NOTES);
+    }
   });
 
   it('accepts a question and history, forcing clean: false on untrusted client input, and rejects oversized or empty bodies', () => {
