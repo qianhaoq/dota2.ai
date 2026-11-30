@@ -882,6 +882,7 @@ const agentService = createAgentService({
   docs: agentBlobs ? createJsonStore(agentBlobs) : (process.env.AGENT_REVIEW_DIR ? createJsonStore(createFileStore(process.env.AGENT_REVIEW_DIR)) : null),
   feedback: agentFeedbackBlobs ? createJsonStore(agentFeedbackBlobs) : null,
   getMatchDetail,
+  recent: recentService,
   log: (msg) => console.warn(`[agent] ${msg}`),
 });
 // A deploy or scale-down stops the instance with SIGTERM and ten seconds of grace. A review running here

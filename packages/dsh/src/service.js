@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createAgentService } from '../../../lib/agent/service.js';
+import { PLAYER_TRENDS_TIMEOUT_MS, createAgentService } from '../../../lib/agent/service.js';
 import { createFileStore, createJsonStore, createTraceStore } from '../../../lib/agent/stores.js';
 import {
   MATCH_ID,
@@ -217,6 +217,22 @@ export function createDshService({
     },
   };
 
+  const recent = {
+    async get(accountId) {
+      try {
+        const res = await fetchImpl(
+          `${apiBase}/api/agent/players/${encodeURIComponent(String(accountId))}/recent`,
+          { signal: AbortSignal.timeout(PLAYER_TRENDS_TIMEOUT_MS) },
+        );
+        if (!res.ok) return { matches: [] };
+        const body = await res.json().catch(() => ({}));
+        return { matches: Array.isArray(body?.matches) ? body.matches : [] };
+      } catch {
+        return { matches: [] };
+      }
+    },
+  };
+
   const agent = createAgentService({
     traces,
     docs: reviewDocs,
@@ -224,6 +240,7 @@ export function createDshService({
     pipeline,
     reparseOldTraces: true,
     getMatchDetail,
+    recent,
     resolveModels: () => models.catalog(),
     now,
     log,
