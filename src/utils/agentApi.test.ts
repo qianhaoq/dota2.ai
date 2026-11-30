@@ -129,11 +129,21 @@ describe('runChat', () => {
     expect(r.unverified).toEqual([]);
     expect(seen[0].messages[0].content).toContain('fight:11');
 
-    // If every sentence is a vision claim, returns the honest no-vision fallback instead of leaking it.
-    const allSight = await runChat({ complete: async () => ({ text: '你在没有视野的野区被抓，无法逃生。' }), trace, hero: 'beastmaster', lang: 'zh', question: '怎么死的' });
-    expect(allSight.status).toBe('ok');
-    expect(allSight.text).toContain('录像数据不包含战争迷雾与视野信息');
-    expect(allSight.unverified).toEqual([]);
+    // If every sentence is a vision claim, returns the honest no-vision fallback with empty `unverified` in zh, en, and ru.
+    const allSightZh = await runChat({ complete: async () => ({ text: '你在没有视野的野区被抓，无法逃生。' }), trace, hero: 'beastmaster', lang: 'zh', question: '怎么死的' });
+    expect(allSightZh.status).toBe('ok');
+    expect(allSightZh.text).toContain('录像数据不包含战争迷雾与视野信息');
+    expect(allSightZh.unverified).toEqual([]);
+
+    const allSightEn = await runChat({ complete: async () => ({ text: 'You walked in without vision.' }), trace, hero: 'beastmaster', lang: 'en', question: 'Why did I die?' });
+    expect(allSightEn.status).toBe('ok');
+    expect(allSightEn.text).toContain('Replay data does not record fog of war or vision');
+    expect(allSightEn.unverified).toEqual([]);
+
+    const allSightRu = await runChat({ complete: async () => ({ text: 'Ты зашел в туман войны без вижна.' }), trace, hero: 'beastmaster', lang: 'ru', question: 'Почему я умер?' });
+    expect(allSightRu.status).toBe('ok');
+    expect(allSightRu.text).toContain('Данные реплея не содержат туман войны');
+    expect(allSightRu.unverified).toEqual([]);
   });
 
   it('a review\'s advice is not evidence: only its checked part backs a later answer', async () => {

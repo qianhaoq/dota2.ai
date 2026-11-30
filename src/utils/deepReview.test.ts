@@ -1072,13 +1072,40 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       { kind: 'number', text: '4210' },
       { kind: 'number', text: '67%' },
     ]);
-    // Directional sign inversion: -4500 behind stated as +4500 / 领先 4500 / ahead by 4.5k, or -1800 moved away stated as 往家走了 1800.
-    expect(verifyText('此时领先 4500 金。', sources).ok).toBe(false);
+    // Directional sign inversion: -4500 behind stated as 我方领先 4500 / +4500 / You were ahead by 4.5k, or enemy behind by 4500, or -1800 moved away stated as 往家走了 1800.
+    expect(verifyText('我方此时领先 4500 金。', sources).ok).toBe(false);
+    expect(verifyText('此时经济差 +4500。', sources).ok).toBe(false);
     expect(verifyText('You were ahead by 4.5k gold.', sources).ok).toBe(false);
+    expect(verifyText('The enemy was behind by 4500 gold.', sources).ok).toBe(false);
     expect(verifyText('死前往家走了 1800 码。', sources).ok).toBe(false);
-    // Matching negative direction passes cleanly.
-    expect(verifyText('此时落后 4500 金。', sources).ok).toBe(true);
+    // Matching negative direction — including enemy-subject framing ("对面领先 4500" / "The enemy was ahead by 4500") and unknown-subject sentences — passes cleanly.
+    expect(verifyText('我方此时落后 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('对面领先 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('The enemy was ahead by 4500 gold.', sources).ok).toBe(true);
+    expect(verifyText('敌方比我方领先 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('我方比敌方落后 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('Axe was ahead by 4500 gold.', sources).ok).toBe(true);
     expect(verifyText('Down 4.5k gold at 12:58.', sources).ok).toBe(true);
+    // Explicitly returned progressive detail child record (`push.hitting_count: 4`) backs prose counts while keeping summary-ref isolation.
+    const siegeDetail = [{
+      ref: 'sieges:beastmaster',
+      ref_scope: 'summary',
+      pushes_total: 12,
+      push: { ref: 'sieges:beastmaster:12', clock: '25:10', hitting_count: 4 },
+    }];
+    const siegeRev = review(
+      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster:12'], fact: '25:10 有 4 人打塔。' }], fix: '看清人数再守塔。' }],
+      { verdict: '25:10 这次有 4 人打塔。' },
+    );
+    expect(verifyReview(siegeRev, siegeDetail, [], { lang: 'zh' }).ok).toBe(true);
+    // Summary ref itself still does NOT inherit child-only counts (must cite the child ref).
+    const siegeSummaryBadCite = review(
+      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster'], fact: '25:10 有 4 人打塔。' }], fix: '看清人数再守塔。' }],
+      { verdict: '25:10 这次有 4 人打塔。' },
+    );
+    expect(verifyReview(siegeSummaryBadCite, siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
+      expect.objectContaining({ where: 'finding', kind: 'moment', text: '4 (not in sieges:beastmaster)' }),
+    );
     // Expanded COUNT_UNIT (补刀 / 假眼 / CS) and Chinese 万.
     expect(verifyText('10 分钟只有 25 补刀、插了 8 假眼，打了 2.1万 伤害。', sources).problems).toEqual([
       { kind: 'count', text: '25' },
