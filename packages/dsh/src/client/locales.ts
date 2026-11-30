@@ -24,7 +24,7 @@ export const zh = {
   topicOther: '其他细节',
   usageLabel: '本次复盘用量',
   renderErrorTitle: '页面视图暂时无法显示',
-  renderErrorBody: '本地已保存的录像缓存、复盘与训练目标均完好保留。',
+  renderErrorBody: '本地已保存的录像缓存、复盘与练习课题均完好保留。',
   restore: '重新加载视图',
 } as const;
 
@@ -54,7 +54,7 @@ export const en = {
   topicOther: 'Key details',
   usageLabel: 'Review token usage',
   renderErrorTitle: 'This view could not be displayed',
-  renderErrorBody: 'Your cached replays, reviews and training goals are safe.',
+  renderErrorBody: 'Your cached replays, reviews and practice focus cards are safe.',
   restore: 'Reload view',
 } as const;
 

@@ -4,7 +4,6 @@ import { gunzipSync } from 'node:zlib';
 import { heroAbilities, KNOWLEDGE_TOOLS, laneReport, proItemChoices } from '../../lib/agent/knowledgeTools.js';
 import { proItemsFor } from '../../lib/agent/proItems.js';
 import { patchData } from '../../lib/agent/patchData.js';
-import { goalFromReview } from '../../lib/agent/goal.js';
 import { KNOWN_ZH_NAMES, abilityName, namesIn, resolveRef } from '../../lib/agent/evidence.js';
 import { verifyReview } from '../../lib/agent/deepReview.js';
 import { openDotaLaneFor } from '../../lib/agent/scoreboard.js';
@@ -223,14 +222,5 @@ describe('lane_report', () => {
     expect(claimedAtCheckpoints.filter((p: any) => !p.soft)).toEqual([]);
     expect(claimedAtCheckpoints).toEqual([]);
     expect(problems('At 7:30 you had 15 last hits.')).not.toEqual([]);
-  });
-
-  it('win_lane is a goal only for a lane the report calls lost', () => {
-    const pick = { kind: 'win_lane', finding: 1 };
-    const g = goalFromReview(pick, { trace: lane9091, hero: 'tidehunter', findings: 1, match });
-    expect(g).toEqual({ finding: 1, spec: { kind: 'lane_not_lost', role_kind: 'core', label: { en: 'Your lane is not behind at 10:00', zh: '10 分钟时你这条线不落后', ru: 'Не отставать на линии к 10:00' } } });
-    // No match data, or the enemy core (whose lane was won): no goal.
-    expect(goalFromReview(pick, { trace: lane9091, hero: 'tidehunter', findings: 1 })).toBeNull();
-    expect(goalFromReview(pick, { trace: lane9091, hero: 'ursa', findings: 1, match })).toBeNull();
   });
 });

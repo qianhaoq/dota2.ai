@@ -5,7 +5,6 @@ import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES, bracketItemsFor } from
 import { patchData, patchForGame } from '../../lib/agent/patchData.js';
 import { proItemChoices } from '../../lib/agent/knowledgeTools.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
-import { goalFromReview } from '../../lib/agent/goal.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { deepReviewSystem, verifyReview } from '../../lib/agent/deepReview.js';
 import {
@@ -176,7 +175,7 @@ describe('bracketItemsFor: public mid-game items by bracket and role (Unknown is
   });
 });
 
-describe('pro_item_choices, build_check, goalFromReview & prompt de-rigidification (#423)', () => {
+describe('pro_item_choices, build_check & prompt de-rigidification (#423)', () => {
   const snap = makeSnapshot();
   const rankedMatch = {
     ...match,
@@ -256,10 +255,6 @@ describe('pro_item_choices, build_check, goalFromReview & prompt de-rigidificati
       }],
     };
     expect(verifyReview(review, [pro, build]).problems).toEqual([]);
-
-    // goalFromReview allows an unheld bracket item (caduceus) even when pro core builds omit it.
-    const g = goalFromReview({ kind: 'hold_item', items: ['caduceus'], finding: 1 }, { trace, hero: 'beastmaster', findings: 1, match: rankedMatch, bracketData: snap });
-    expect(g).toMatchObject({ finding: 1, spec: { kind: 'hold_item', items: ['caduceus'] } });
 
     // When replay positions are blanked, both tools fall back to scoreboard GPM rank -> pooled support (200 games).
     const noPosTrace = { ...trace, states: trace.states.map((s: any) => ({ ...s, x: s.x.map(() => null), y: s.y.map(() => null), alive: s.alive.map(() => null) })) };

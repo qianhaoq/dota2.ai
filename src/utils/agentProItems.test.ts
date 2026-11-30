@@ -5,7 +5,6 @@ import { patchData, patchForGame } from '../../lib/agent/patchData.js';
 import { gunzipSync } from 'node:zlib';
 import { proItemChoices } from '../../lib/agent/knowledgeTools.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
-import { goalFromReview } from '../../lib/agent/goal.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 
@@ -85,14 +84,12 @@ describe('pro items by the release a game was played on', () => {
     expect(proItemsFor(BEASTMASTER, rolling)).not.toBeNull();
   });
 
-  it('a next-game goal may name an item offered from the patch before, as both build tools offer it', () => {
+  it('separates prior-patch pro items when the current patch sample is small', () => {
     // Skywrath Mage has almost no 7.42 pro games: its items come from the patch before, told apart.
     const pro: any = proItemChoices(trace, { hero: 'skywrath_mage' }, { lang: 'en' });
     expect(pro.mid_game_items_in_the_patch_before).toBeTruthy();
     const item = pro.mid_game_items_in_the_patch_before.items.find((i: any) => i.player_first_held == null && !(pro.mid_game_items?.items ?? []).some((x: any) => x.item === i.item) && !pro.built_more_against_these_enemies.some((x: any) => x.item === i.item));
     expect(item).toBeTruthy();
-    const goal: any = goalFromReview({ finding: 1, kind: 'hold_item', items: [item.item] }, { trace, hero: 'skywrath_mage', findings: 1 });
-    expect(goal?.spec).toMatchObject({ kind: 'hold_item', items: [item.item] });
   });
 });
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Shell } from '../coach/CoachApp';
 import { OwnModelCallout } from '../coach/OwnModel';
 import type { AgentHero, Availability, ReviewState } from './api';
@@ -7,6 +7,10 @@ import { HeroTrackMap } from './HeroTrackMap';
 import { WaitDeaths } from './WaitDeaths';
 import { WaitFacts } from './WaitFacts';
 import { journeyStep, MATCH_PAGE_COPY as T, type Bi, type Lang } from './useMatchReviewMachine';
+
+const SLOW_WAIT_THRESHOLD_SEC = 180;
+
+const formatElapsed = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 interface ReviewWaitingViewProps {
   header: React.ReactNode;
@@ -30,24 +34,67 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
   const t = (b: Bi) => b[lang] ?? b.en;
   const live = journeyStep(avail, state);
   const steps = [T.s1, T.s2, T.s3, T.s4];
+
+  // Keyed by match|hero so switching match or hero resets the visible stopwatch cleanly.
+  const waitKey = `${matchId}|${heroKey ?? ''}`;
+  const [elapsedSec, setElapsedSec] = useState(0);
+  useEffect(() => {
+    setElapsedSec(0);
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [waitKey]);
+
+  const parseStage = avail && !avail.trace && avail.parse?.status === 'running' ? avail.parse.stage ?? null : null;
+  const stepSubcopy = (index: number): string | null => {
+    if (index !== live) return null;
+    if (index === 0) {
+      const stageCopy = parseStage ? T.parseStage[parseStage] : undefined;
+      return t(stageCopy ?? T.s1Fallback);
+    }
+    if (index === 1) {
+      const stageCopy = parseStage ? T.parseStage[parseStage] : undefined;
+      return stageCopy ? t(stageCopy) : null;
+    }
+    if (index === 2) {
+      if (state?.status === 'running' && state.steps.length > 0) return null;
+      return t(T.s3Sub);
+    }
+    if (index === 3) return t(T.s4Sub);
+    return null;
+  };
+
   return (
     <Shell>
       {header}
       <div className="ag-state" role="status">
         <h1>{t(T.working)}</h1>
         <p>{t(T.leave)}</p>
-        {workTime && <p className="ag-worktime">{workTime}</p>}
+        <div className="ag-wait-meta">
+          {workTime && <p className="ag-worktime">{workTime}</p>}
+          <p className="ag-wait-elapsed" aria-live="off">
+            <span>{t(T.waitElapsed)}</span>{' '}
+            <time className="cx-mono">{formatElapsed(elapsedSec)}</time>
+          </p>
+        </div>
+        {elapsedSec >= SLOW_WAIT_THRESHOLD_SEC && <p className="ag-wait-slow">{t(T.waitSlow)}</p>}
         {callbackButton}
         <ol className="ag-journey">
-          {steps.map((s, i) => (
-            <li key={i} className={i < live ? 'is-done' : i === live ? 'is-live' : ''}>
-              <span className="ag-journey-dot" aria-hidden="true" />
-              <div>
-                <strong>{t(s)}</strong>
-                {i === 2 && state?.status === 'running' && state.steps.length > 0 && <ol className="ag-steps">{state.steps.map((x, j) => <li key={j}>{stepLabel(x, lang)}</li>)}</ol>}
-              </div>
-            </li>
-          ))}
+          {steps.map((s, i) => {
+            const sub = stepSubcopy(i);
+            return (
+              <li key={i} className={i < live ? 'is-done' : i === live ? 'is-live' : ''}>
+                <span className="ag-journey-dot" aria-hidden="true" />
+                <div>
+                  <strong>{t(s)}</strong>
+                  {sub && <p className="ag-journey-sub">{sub}</p>}
+                  {i === 2 && state?.status === 'running' && state.steps.length > 0 && <ol className="ag-steps">{state.steps.map((x, j) => <li key={j}>{stepLabel(x, lang)}</li>)}</ol>}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       </div>
       {/* The replay is parsed and the review is being written: the reader's own deaths, fights and key items, to watch meanwhile. Outside the status region, so a screen reader is not read the whole list as progress. */}

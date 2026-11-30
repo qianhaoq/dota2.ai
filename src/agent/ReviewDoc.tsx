@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
-import { setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
+import { normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
@@ -287,11 +287,13 @@ export const ReviewDoc: React.FC<{
     } else {
       // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
       // bound accounts; avoid mis-attributing another player's match to the user's primary account.
-      const resolvedAccountId = playerAccountId && isMyAccount(playerAccountId, user)
-        ? playerAccountId
-        : playerAccountId && user.accounts.length > 0 && !isMyAccount(playerAccountId, user)
+      // When no account is bound yet, fall back to a valid public seat account ID (never anonymous sentinel).
+      const seatAccountId = normalizePublicAccountId(playerAccountId);
+      const resolvedAccountId = seatAccountId && isMyAccount(seatAccountId, user)
+        ? seatAccountId
+        : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
           ? null
-          : user.primaryAccountId;
+          : user.primaryAccountId ?? seatAccountId;
       setFocus({
         id: focusId,
         title: focus.title,
