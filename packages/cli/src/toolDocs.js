@@ -35,7 +35,18 @@ export const TOOL_DOCS = {
       rank: 'Rank bracket: hg | ca | la | di, a medal name (e.g. legend) or an OpenDota rank_tier (e.g. 54)',
     },
   },
+  wiki_lookup: {
+    description: 'Progressive Dota 2 Wiki lookup (wiki.dota2.com.cn, offline snapshot): mechanics, transcribed formulas, dispel/BKB/Break/illusion/damage-order rules, 127 heroes\' ability edge cases, active shop/neutral items, and embedded interaction tables. Start with mode="search" or mode="mechanic"/"hero"/"item", then drill into embedded tables via mode="table". Reference only — verify match-specific patch stats via replay tools.',
+    params: {
+      mode: 'Lookup mode: search | mechanic | hero | item | table | list (default: auto)',
+      query: 'Mechanic name (CN/EN, e.g. "驱散", "damage order", "debuff immunity") or search keywords',
+      hero: 'Hero key, English or Chinese name, or hero id (also filters table rows)',
+      ability: 'Optional ability key, English or Chinese name to drill down into one hero ability',
+      item: 'Item key, English or Chinese name, or nickname (e.g. "black_king_bar", "bkb", "破天之矛")',
+      table: 'Embedded interaction table ID (e.g. "12") from a mechanic page\'s tables list',
+    },
+  },
 };
 
 /** The non-review tools in the order they are offered alongside replay_review. */
-export const COACH_TOOLS = ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup'];
+export const COACH_TOOLS = ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup'];

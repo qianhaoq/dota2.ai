@@ -6,4 +6,5 @@ export const TOOL_NAMES = [
   'dota2ai_match_scoreboard',
   'dota2ai_replay_ask',
   'dota2ai_hero_matchup',
+  'dota2ai_wiki_lookup',
 ];

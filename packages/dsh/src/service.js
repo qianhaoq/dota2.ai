@@ -12,6 +12,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
+import { dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
 import { runPatchTool } from '../../../lib/patch/tools.js';
 import { createCoachHandlers } from 'dota2ai/handlers';
@@ -291,6 +292,13 @@ export function createDshService({
       if (brief.error) throw Object.assign(new Error(brief.error), { code: 'INVALID_INPUT' });
       return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh'), ru: matchupLines(brief, 'ru') } };
     },
+    wiki_lookup: async (args) => {
+      const out = dispatchWikiQuery(args ?? {});
+      if (out?.error) {
+        throw Object.assign(new Error(out.error), { code: /not_found/.test(out.error) ? 'NOT_FOUND' : 'INVALID_INPUT' });
+      }
+      return out;
+    },
     replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);
       const question = String(args?.question ?? '').trim();
@@ -418,6 +426,9 @@ export function createDshService({
       let match;
       if (m === 'GET' && path === '/api/agent/matchup') {
         return reply(agentHandlers.matchup(queryObj()));
+      }
+      if (m === 'GET' && path === '/api/agent/wiki') {
+        return reply(agentHandlers.wiki(queryObj()));
       }
       if (m === 'GET' && path === '/api/agent/players/resolve') {
         const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal });

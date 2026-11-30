@@ -30,6 +30,7 @@ function steps(version) {
     { name: 'Win rate by game length', cmd: ['scripts/coach-hero-timing.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/hero-timing.json' },
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
     { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
+    { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn' },
   ];
 }
 
@@ -184,7 +185,13 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer
  */
 const TOOL_DATA = /^lib\//;
 const NON_REVIEW_TOOL_DATA = new Set(['lib/data/reference/data/patch-meta.json']);
-const isReviewToolData = (filePath) => TOOL_DATA.test(filePath) && !NON_REVIEW_TOOL_DATA.has(filePath);
+// Wiki snapshots are background_only references (never cited in replay evidence), so routine editor tweaks
+// do not invalidate cached match reviews.
+const NON_REVIEW_TOOL_PREFIXES = ['lib/data/wiki/data/'];
+const isReviewToolData = (filePath) =>
+  TOOL_DATA.test(filePath)
+  && !NON_REVIEW_TOOL_DATA.has(filePath)
+  && !NON_REVIEW_TOOL_PREFIXES.some((prefix) => filePath.startsWith(prefix));
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
 

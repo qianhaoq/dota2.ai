@@ -35,6 +35,16 @@ export const PARAMETERS = {
     vs: { ...idOrName(), required: true },
     rank: { type: 'string', description: TOOL_DOCS.hero_matchup.params.rank },
   },
+  wiki_lookup: {
+    mode: { type: 'string', enum: ['search', 'mechanic', 'hero', 'item', 'table', 'list'], description: TOOL_DOCS.wiki_lookup.params.mode },
+    query: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.query },
+    hero: idOrName(TOOL_DOCS.wiki_lookup.params.hero),
+    ability: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.ability },
+    item: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.item },
+    table: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.table },
+    limit: { type: 'integer', description: 'Optional max rows/results to return' },
+    offset: { type: 'integer', description: 'Optional offset for table pagination' },
+  },
 };
 
 const OUTPUT = {

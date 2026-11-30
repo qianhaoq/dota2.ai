@@ -125,6 +125,14 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     recent: (account) => getJson(`/api/agent/players/${parseAccount(account)}/recent`),
     /** Hero vs hero from pro games and public ranked games by bracket. */
     matchup: (hero, vs, rank) => getJson(`/api/agent/matchup?hero=${encodeURIComponent(String(hero ?? ''))}&vs=${encodeURIComponent(String(vs ?? ''))}${rank ? `&rank=${encodeURIComponent(String(rank))}` : ''}`),
+    /** Progressive Dota 2 Wiki lookup (mechanics, hero/item edge cases, embedded interaction tables). */
+    wiki: (params = {}) => {
+      const sp = new URLSearchParams();
+      for (const [k, v] of Object.entries(params ?? {})) {
+        if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+      }
+      return getJson(`/api/agent/wiki${sp.size ? `?${sp.toString()}` : ''}`);
+    },
     /**
      * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */

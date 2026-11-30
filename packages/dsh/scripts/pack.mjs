@@ -77,6 +77,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     await buildPlugin({ outdir: join(stage, 'lib') });
     // Per-release & hotfix Valve snapshots read lazily by `patchData.js` via `new URL('../data/constants/patches/…', import.meta.url)`.
     cpSync(join(repo, 'lib/data/constants/patches'), join(stage, 'data/constants/patches'), { recursive: true });
+    // Lossless Dota 2 Wiki snapshots read lazily by `lib/data/wiki/query.js` via `new URL('../data/wiki/…', import.meta.url)`.
+    cpSync(join(repo, 'lib/data/wiki/data'), join(stage, 'data/wiki'), { recursive: true });
     for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }

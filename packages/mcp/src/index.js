@@ -72,6 +72,19 @@ export function createMcpServer(options = {}) {
       description: TOOL_DOCS.hero_matchup.description,
       inputSchema: { hero, vs: hero, rank: z.string().max(20).optional().describe(TOOL_DOCS.hero_matchup.params.rank) },
     }, call('hero_matchup'));
+    server.registerTool('wiki_lookup', {
+      description: TOOL_DOCS.wiki_lookup.description,
+      inputSchema: {
+        mode: z.enum(['search', 'mechanic', 'hero', 'item', 'table', 'list']).optional().describe(TOOL_DOCS.wiki_lookup.params.mode),
+        query: z.string().max(120).optional().describe(TOOL_DOCS.wiki_lookup.params.query),
+        hero: hero.optional().describe(TOOL_DOCS.wiki_lookup.params.hero),
+        ability: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.ability),
+        item: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.item),
+        table: z.string().max(20).optional().describe(TOOL_DOCS.wiki_lookup.params.table),
+        limit: z.number().int().min(1).max(200).optional(),
+        offset: z.number().int().min(0).optional(),
+      },
+    }, call('wiki_lookup'));
   }
   return server;
 }

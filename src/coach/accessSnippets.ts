@@ -13,7 +13,7 @@ export const MCP_URL = 'https://dota2.ai/mcp';
 /** The tools `tools/list` returns on the hosted /mcp, in that order. */
 export const MCP_TOOLS = [
   'replay_review', 'recent_matches', 'match_scoreboard',
-  'replay_ask', 'hero_matchup',
+  'replay_ask', 'hero_matchup', 'wiki_lookup',
 ] as const;
 
 export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';

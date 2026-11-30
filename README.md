@@ -124,7 +124,7 @@ Beyond single-match mistakes, `dota2.ai` connects draft strategy, party play, cr
 | Abilities & items | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
 | Draft & laning | `draft_and_timing`, `lane_report` |
 | Full record drill-down | `replay_query` |
-| Patch & reference data | `reference_lookup` |
+| Patch, reference & wiki data | `reference_lookup` |
 | Web (reading only, never cited) | `web_search` |
 
 </details>
@@ -163,7 +163,7 @@ Run the complete `dota2.ai` review workspace natively inside the **[DeepSeek Har
 3. **Click `dota2.ai` in the left sidebar** to open the full match review & cockpit page — or ask directly in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."*
 
 <details>
-<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 5 local DSH session tools</b></summary>
+<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 6 local DSH session tools</b></summary>
 
 Requires Node 24.9+ and DSH `0.2.x` (`>= 0.2.1-rc.3`):
 
@@ -173,7 +173,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Shared local `$DSH_HOME/dota2ai` cache with 5 session tools ([`packages/dsh`](packages/dsh/README.md)):
+Shared local `$DSH_HOME/dota2ai` cache with 6 session tools ([`packages/dsh`](packages/dsh/README.md)):
 
 | Tool | What it does |
 | --- | --- |
@@ -182,6 +182,7 @@ Shared local `$DSH_HOME/dota2ai` cache with 5 session tools ([`packages/dsh`](pa
 | `dota2ai_match_scoreboard` | Factual 10-player scoreboard, items, gold curve, and `data_gaps` |
 | `dota2ai_replay_ask` | Follow-up Q&A backed by the parsed replay trace (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Hero-vs-hero matchup stats from pro games and rank brackets |
+| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, formulas, hero/item edge cases & interaction tables |
 
 </details>
 
@@ -204,9 +205,10 @@ No MCP client? Point any web-capable agent at [`https://dota2.ai/llms.txt`](http
 node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity"
 ```
 
-Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)). Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)). Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 

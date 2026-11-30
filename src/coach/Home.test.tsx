@@ -118,7 +118,7 @@ describe('home: where to use it', () => {
     expect(ways.querySelector('pre')?.textContent).toBe(`claude mcp add --transport http dota2ai ${MCP_URL}`);
     expect(ways.textContent).toContain('replay_review and replay_ask');
     expect(ways.textContent).toContain('daily limit');
-    expect(MCP_TOOLS).toHaveLength(5);
+    expect(MCP_TOOLS).toHaveLength(6);
     expect(ways.id).toBe('ways');
     expect(ways.querySelector('#ways-dsh')).not.toBeNull();
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));

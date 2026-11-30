@@ -33,6 +33,7 @@ your own. Answer in the user's language and pass it as `lang` (`en` or `zh`).
 | Factual 10-player scoreboard / roster | `dota2ai_match_scoreboard({match_id, hero?})` |
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
+| Dota 2 Wiki mechanics, formulas & hero/item edge cases | `dota2ai_wiki_lookup({mode?, query?, hero?, ability?, item?, table?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:
 a Steam friend code (the number in Dota 2's friends tab) or a
