@@ -26,11 +26,40 @@ function steps(version) {
     { name: 'Pro matchups and lanes', cmd: ['scripts/coach-matchups.mjs'], source: 'OpenDota explorer' },
     { name: 'Pro counter items', cmd: ['scripts/coach-item-vs.mjs'], source: 'OpenDota explorer' },
     { name: `Valve's ${version} patch notes`, cmd: ['scripts/coach-patch-notes.mjs', version], source: 'Valve' },
-    { name: 'Public matchups and lanes by bracket', cmd: ['scripts/coach-matchups-rank.mjs'], source: 'STRATZ', stratz: true },
-    { name: 'Win rate by game length', cmd: ['scripts/coach-hero-timing.mjs'], source: 'STRATZ', stratz: true },
+    { name: 'Public matchups and lanes by bracket', cmd: ['scripts/coach-matchups-rank.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/matchups-rank.json' },
+    { name: 'Win rate by game length', cmd: ['scripts/coach-hero-timing.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/hero-timing.json' },
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
-    { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true },
+    { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
   ];
+}
+
+const DAY_SEC = 86400;
+const WEEK_SEC = 7 * DAY_SEC;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * End date (Wednesday, YYYY-MM-DD UTC) of the most recent completed STRATZ week
+ * (STRATZ weeks start Thursday 00:00 UTC since the Unix epoch 1970-01-01 was a Thursday).
+ */
+function latestCompletedStratzWeekEnd(nowMs = Date.now()) {
+  const currentWeekStartSec = Math.floor(Math.floor(nowMs / 1000) / WEEK_SEC) * WEEK_SEC;
+  return new Date((currentWeekStartSec - DAY_SEC) * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * True when a STRATZ weekly snapshot already covers the latest completed Thursday–Wednesday week.
+ * Missing, unreadable, or malformed snapshots always return `{ fresh: false }` so they are refreshed.
+ */
+function weeklySnapshotFresh(filePath, nowMs = Date.now(), readFile = (f) => readFileSync(f, 'utf8')) {
+  const targetEnd = latestCompletedStratzWeekEnd(nowMs);
+  try {
+    const parsed = JSON.parse(readFile(filePath));
+    const through = typeof parsed?.weeks?.to === 'string' ? parsed.weeks.to.trim() : '';
+    if (!ISO_DAY.test(through)) return { fresh: false, through: null, targetEnd };
+    return { fresh: through >= targetEnd, through, targetEnd };
+  } catch {
+    return { fresh: false, through: null, targetEnd };
+  }
 }
 
 /** The patch the site presents (src/coach/patch.ts), which the patch notes and their numbers are made for. */
@@ -97,12 +126,28 @@ function spawnStep(s, env, seconds = STEP_SECONDS) {
 function refresh(reportPath, env = process.env, deps = {}) {
   const version = deps.version ?? sitePatch();
   const filter = env.DATA_REFRESH_ONLY ? String(env.DATA_REFRESH_ONLY).trim() : '';
-  const { list = steps(version), run = spawnStep, sleep = sleepSync, waits = filter ? [15] : RETRY_WAITS, dirty = dirtyFiles, restore = undo } = deps;
+  const {
+    list = steps(version),
+    run = spawnStep,
+    sleep = sleepSync,
+    waits = filter ? [15] : RETRY_WAITS,
+    dirty = dirtyFiles,
+    restore = undo,
+    now = Date.now,
+    readFile = (f) => readFileSync(f, 'utf8'),
+  } = deps;
   const active = filter ? list.filter((s) => s.cmd.join(' ').includes(filter)) : list;
   if (filter && !active.length) throw new Error(`no refresh step matches DATA_REFRESH_ONLY=${filter}`);
   const out = { version, steps: [] };
   for (const s of active) {
     if (s.stratz && !env.STRATZ_API_TOKEN) { out.steps.push({ name: s.name, source: s.source, outcome: 'skipped', detail: 'no STRATZ_API_TOKEN secret' }); continue; }
+    if (!filter && s.weeklyOutput) {
+      const check = weeklySnapshotFresh(s.weeklyOutput, now(), readFile);
+      if (check.fresh) {
+        out.steps.push({ name: s.name, source: s.source, outcome: 'skipped', detail: `weekly snapshot up to date through ${check.through}` });
+        continue;
+      }
+    }
     const began = Date.now();
     let r; let tries = 0;
     for (;;) {
@@ -131,12 +176,15 @@ function refresh(reportPath, env = process.env, deps = {}) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
 
 /**
- * Every data file under lib/ is read by a review tool, so a refresh that changes one changes what the tools answer.
+ * Data files under lib/ read by review tools: a refresh that changes one changes what the tools answer.
  * Stored reviews are kept per review version (AGENTS.md, "What the model is told is pinned"): the version goes up
  * with the data, or reviews written against the old numbers would stay current while their evidence is recomputed
- * from the new ones.
+ * from the new ones. Files read only by PatchAdvisor (not any review tool) are excluded so daily patch-meta updates
+ * do not invalidate cached match reviews unnecessarily.
  */
 const TOOL_DATA = /^lib\//;
+const NON_REVIEW_TOOL_DATA = new Set(['lib/data/reference/data/patch-meta.json']);
+const isReviewToolData = (filePath) => TOOL_DATA.test(filePath) && !NON_REVIEW_TOOL_DATA.has(filePath);
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
 
@@ -174,7 +222,7 @@ function settle(reportPath) {
   }
   report.changed = [...kept, ...added];
   report.date_only = undone;
-  if (report.changed.some((f) => TOOL_DATA.test(f))) report.review_version = bumpReviewVersion();
+  if (report.changed.some((f) => isReviewToolData(f))) report.review_version = bumpReviewVersion();
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
   return report;
 }
@@ -201,7 +249,7 @@ function body(report, tests) {
   if (failed.length) lines.push(`> ${failed.length} step(s) still failed after ${Math.max(...failed.map((s) => s.tries ?? 1))} tries (${failed.map((s) => s.source).join(', ')}): their files were put back as they were, so those numbers stay at their last good refresh and the next run tries again. The rest is new.`, '');
   const retried = report.steps.filter((s) => s.outcome === 'ok' && (s.tries ?? 1) > 1);
   if (retried.length) lines.push(`> Succeeded on a later try: ${retried.map((s) => `${s.name} (${s.tries})`).join(', ')}.`, '');
-  if (report.steps.some((s) => s.outcome === 'skipped')) lines.push('> Some steps were skipped: add the `STRATZ_API_TOKEN` repository secret to run them.', '');
+  if (report.steps.some((s) => s.outcome === 'skipped' && /STRATZ_API_TOKEN/.test(s.detail ?? ''))) lines.push('> Some steps were skipped: add the `STRATZ_API_TOKEN` repository secret to run them.', '');
   lines.push(
     '## 风险评估 | Risk Assessment',
     '',
@@ -226,7 +274,20 @@ function body(report, tests) {
   return lines.join('\n');
 }
 
-module.exports = { steps, sitePatch, onlyDateChanged, refresh, settle, body, bumpReviewVersion, RETRY_WAITS, spawnStep };
+module.exports = {
+  steps,
+  sitePatch,
+  onlyDateChanged,
+  latestCompletedStratzWeekEnd,
+  weeklySnapshotFresh,
+  isReviewToolData,
+  refresh,
+  settle,
+  body,
+  bumpReviewVersion,
+  RETRY_WAITS,
+  spawnStep,
+};
 
 if (require.main === module) {
   const [cmd, report, tests] = process.argv.slice(2);

@@ -1,22 +1,27 @@
-# Refreshes the data snapshots the coach reads, once a week, and opens (or
+# Refreshes the data snapshots the coach reads, once a day, and opens (or
 # updates) one pull request with what changed: OpenDota constants and names,
 # Valve's ability data and patch notes, professional matchups and items, the
-# release and hotfix snapshots, and — with STRATZ_API_TOKEN — public matchups by
-# bracket, win rate by game length, and win and pick rates since the patch.
+# release and hotfix snapshots, and — with STRATZ_API_TOKEN — daily patch win/
+# pick rates, release/hotfix match-id boundaries, plus weekly bracket matchups,
+# win rate by game length, and bracket mid-game items.
 # Logic and tests: .github/scripts/data-refresh.cjs, src/utils/dataRefresh.test.ts.
 #
-# Thursday 06:00 UTC: STRATZ counts its weeks Thursday to Wednesday, so the
-# week just ended is complete, and the patch numbers' last day has settled.
+# Daily at 06:00 UTC: aligns with STRATZ winDay's 6-hour settlement window for
+# yesterday's games; the three STRATZ weekly-bucket scripts (Thursday–Wednesday
+# weeks) automatically skip when their snapshot already covers the latest
+# completed week, and auto-run on Thursday (or retry the next day if Thursday
+# failed).
 #
 # Secrets:
 # - PIPELINE_TOKEN (the owner's fine-grained PAT, see pipeline-watchdog.yml):
 #   a pull request opened with GITHUB_TOKEN starts no checks, so it could never
 #   merge. Without it the run still refreshes and reports, and opens nothing.
-# - STRATZ_API_TOKEN: the three STRATZ steps are skipped, and said so, without it.
+# - STRATZ_API_TOKEN: the five STRATZ steps are skipped, and said so, without it.
 # - OPENDOTA_API_KEY (optional): higher OpenDota limits.
 #
-# New data under lib/ changes what the review tools answer: the refresh raises the
-# review version (and its pin) with it, so stored reviews are written again.
+# New review-tool data under lib/ changes what the review tools answer: the
+# refresh raises the review version (and its pin) with it, so stored reviews
+# are written again. PatchAdvisor-only patch-meta.json does not bump it.
 #
 # The pull request is the usual way in: CI, Codex review and auto-merge. When
 # the tests fail here it is opened as a draft with no-auto-merge. A new game
@@ -26,7 +31,7 @@ name: Data Refresh
 
 on:
   schedule:
-    - cron: '0 6 * * 4'
+    - cron: '0 6 * * *'
   workflow_dispatch:
     inputs:
       only:
