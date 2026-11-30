@@ -615,6 +615,7 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
 
       const keptId = 9110000601;
       const leaverId = 9110000602;
+      const unindexedId = 9110000603;
       const logs: string[] = [];
 
       const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
@@ -623,6 +624,7 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
           return jsonResponse([
             { match_id: keptId, start_time: RECENT_START, duration: 2200, lobby_type: RANKED_LOBBY, game_mode: RANKED_ALL_PICK, avg_rank_tier: 72, radiant_team: [1, 2, 3, 4, 5], dire_team: [6, 7, 8, 9, 10] },
             { match_id: leaverId, start_time: RECENT_START - 10, duration: 2200, lobby_type: RANKED_LOBBY, game_mode: RANKED_ALL_PICK, avg_rank_tier: 72, radiant_team: [1, 2, 3, 4, 5], dire_team: [6, 7, 8, 9, 10] },
+            { match_id: unindexedId, start_time: RECENT_START - 20, duration: 2200, lobby_type: RANKED_LOBBY, game_mode: RANKED_ALL_PICK, avg_rank_tier: 72, radiant_team: [1, 2, 3, 4, 5], dire_team: [6, 7, 8, 9, 10] },
           ], { headers: rl });
         }
         if (url === 'https://api.stratz.com/graphql') {
@@ -631,13 +633,18 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
             data: {
               m0: { id: keptId, lobbyType: 'RANKED', gameMode: 'ALL_PICK_RANKED', durationSeconds: 2200, players: [{ leaverStatus: 'NONE' }] },
               m1: { id: leaverId, lobbyType: 'RANKED', gameMode: 'ALL_PICK_RANKED', durationSeconds: 2200, players: [{ leaverStatus: 'ABANDONED' }] },
+              // Indexing lag / partial GraphQL response -> null alias MUST be preserved for OpenDota validation!
+              m2: null,
             },
           });
         }
         if (url.includes(`/matches/${keptId}`)) {
           return jsonResponse(makeFullMatch(keptId), { headers: rl });
         }
-        if (url.includes(`${keptId}_123456789.dem.bz2`)) {
+        if (url.includes(`/matches/${unindexedId}`)) {
+          return jsonResponse(makeFullMatch(unindexedId), { headers: rl });
+        }
+        if (url.includes(`${keptId}_123456789.dem.bz2`) || url.includes(`${unindexedId}_123456789.dem.bz2`)) {
           return binaryResponse(Buffer.from('BZh91AY&SYmock-demo'));
         }
         throw new Error(`Unexpected URL: ${url}`);
@@ -661,7 +668,7 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
 
       expect(res.dry_run).toBe(false);
       if (res.dry_run) throw new Error('expected non-dry-run');
-      expect(res.collected_ids).toEqual([keptId]);
+      expect(res.collected_ids).toEqual([keptId, unindexedId]);
       expect(res.discovery_filtered.stratz_prefilter_rejected).toBe(1);
       // leaverId was filtered out BEFORE consuming an OpenDota /matches/{id} call
       expect(fetchImpl.mock.calls.some(([u]) => String(u).includes(`/matches/${leaverId}`))).toBe(false);
@@ -839,6 +846,61 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
       ]);
       const m2 = await readManifest(join(out, 'manifest.json'));
       expect(m2.collected[String(id)].gcs_synced).toBe(true);
+      expect(m2.gcs_manifest_synced).toBe(true);
+
+      // Run 3: when files already succeeded on Run 1 but ONLY manifest.json upload failed, a resumed run with 0 new matches retries manifest.json!
+      const out2 = join(root, 'out-manifest-retry');
+      let failManifestOnce = true;
+      const copiesA: string[] = [];
+      const runA = await runCorpusCollect(
+        { out: out2, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400, gcs: gcsPrefix },
+        {
+          fetchImpl: makeFetch() as any,
+          extractImpl: async ({ matchId }) => ({ ok: true, match_id: matchId, trace_version: 4 }),
+          buildTraceImpl: (async (_d: string, meta: any) => ({ ...fixtureTrace, match_id: meta.match_id })) as any,
+          gcsCopyImpl: async (_local, remote) => {
+            copiesA.push(remote);
+            if (failManifestOnce && remote.endsWith('/manifest.json')) {
+              failManifestOnce = false;
+              throw new Error('manifest_upload_transient_err');
+            }
+          },
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(runA.dry_run).toBe(false);
+      if (runA.dry_run) throw new Error('expected non-dry-run');
+      expect(runA.gcs_errors).toEqual([{ match_id: null, error: 'manifest_upload_transient_err' }]);
+      const mA = await readManifest(join(out2, 'manifest.json'));
+      expect(mA.collected[String(id)].gcs_synced).toBe(true);
+      expect(mA.gcs_manifest_synced).toBe(false);
+
+      const copiesB: string[] = [];
+      const runB = await runCorpusCollect(
+        { out: out2, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400, gcs: gcsPrefix },
+        {
+          fetchImpl: makeFetch() as any,
+          extractImpl: vi.fn(),
+          buildTraceImpl: vi.fn() as any,
+          gcsCopyImpl: async (_local, remote) => { copiesB.push(remote); },
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(runB.dry_run).toBe(false);
+      if (runB.dry_run) throw new Error('expected non-dry-run');
+      expect(runB.collected_count).toBe(0);
+      expect(runB.gcs_errors).toEqual([]);
+      expect(copiesB).toEqual([`${gcsPrefix}/manifest.json`]);
+      const mB = await readManifest(join(out2, 'manifest.json'));
+      expect(mB.gcs_manifest_synced).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

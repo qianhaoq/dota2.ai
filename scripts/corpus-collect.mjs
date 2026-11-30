@@ -197,6 +197,7 @@ function recomputeHeroCounts(collected) {
 /**
  * Read `<out>/manifest.json` if it exists; returns an empty manifest on ENOENT.
  * @param {string} filePath
+ * @returns {Promise<{ schema: string, updated_at: string | null, collected: Record<string, any>, skipped: Record<string, any>, hero_counts: Record<string, number>, gcs_manifest_synced?: boolean }>}
  */
 export async function readManifest(filePath) {
   let raw;
@@ -225,6 +226,7 @@ export async function readManifest(filePath) {
     collected,
     skipped,
     hero_counts: heroCounts,
+    ...(typeof parsed.gcs_manifest_synced === 'boolean' ? { gcs_manifest_synced: parsed.gcs_manifest_synced } : {}),
   };
 }
 
@@ -252,6 +254,7 @@ export async function writeManifest(filePath, manifest) {
     collected: manifest?.collected ?? {},
     skipped: manifest?.skipped ?? {},
     hero_counts: manifest?.hero_counts ?? recomputeHeroCounts(manifest?.collected),
+    ...(typeof manifest?.gcs_manifest_synced === 'boolean' ? { gcs_manifest_synced: manifest.gcs_manifest_synced } : {}),
   };
   await writeFileAtomic(filePath, `${JSON.stringify(normalized, null, 2)}\n`);
   return normalized;
@@ -600,11 +603,21 @@ async function prefilterPublicIdsWithStratz(ids, token, { fetchImpl, sleepImpl, 
       }
     }
     if (!body?.data) return null;
-    for (const m of Object.values(body.data)) {
-      if (!m || m.lobbyType !== 'RANKED' || m.gameMode !== 'ALL_PICK_RANKED' || !(m.durationSeconds >= MIN_DURATION_SEC)) continue;
+    for (let k = 0; k < part.length; k += 1) {
+      const id = Number(part[k]);
+      const m = body.data[`m${k}`];
+      // Unknown is not false: STRATZ indexing lag or partial GraphQL failure returns null aliases;
+      // preserve candidates whose STRATZ metadata is unavailable so OpenDota can still validate them.
+      if (!m) {
+        keep.push(id);
+        continue;
+      }
+      if (m.lobbyType != null && m.lobbyType !== 'RANKED') continue;
+      if (m.gameMode != null && m.gameMode !== 'ALL_PICK_RANKED') continue;
+      if (m.durationSeconds != null && !(m.durationSeconds >= MIN_DURATION_SEC)) continue;
       const players = Array.isArray(m.players) ? m.players : [];
       const hasLeaver = players.some((p) => p?.leaverStatus && !SAFE_STRATZ_LEAVER.has(String(p.leaverStatus).toUpperCase()));
-      if (!hasLeaver) keep.push(Number(m.id));
+      if (!hasLeaver) keep.push(Number(m.id ?? id));
     }
     if (i + 50 < ids.length) await sleepImpl(400);
   }
@@ -1151,13 +1164,22 @@ export async function runCorpusCollect(options, deps = {}) {
     }
   }
 
-  if (manifestDirty || Object.keys(manifest.collected).length > 0 || Object.keys(manifest.skipped).length > 0) {
+  const hasAnyRecords = Object.keys(manifest.collected).length > 0 || Object.keys(manifest.skipped).length > 0;
+  if (manifestDirty || hasAnyRecords) {
+    if (gcs && manifestDirty) manifest.gcs_manifest_synced = false;
     await writeManifest(manifestPath, manifest);
     const allCollectedSynced = Object.values(manifest.collected).every((e) => e && e.gcs_synced === true);
-    if (gcs && manifestDirty && allCollectedSynced) {
+    const needsManifestUpload = Boolean(
+      gcs && allCollectedSynced && hasAnyRecords && (manifestDirty || manifest.gcs_manifest_synced !== true),
+    );
+    if (needsManifestUpload) {
       try {
+        manifest.gcs_manifest_synced = true;
+        await writeManifest(manifestPath, manifest);
         await gcsCopyImpl(manifestPath, `${gcs}/manifest.json`);
       } catch (err) {
+        manifest.gcs_manifest_synced = false;
+        await writeManifest(manifestPath, manifest);
         gcsErrors.push({ match_id: null, error: err?.message ?? 'gcs_manifest_copy_failed' });
       }
     }
