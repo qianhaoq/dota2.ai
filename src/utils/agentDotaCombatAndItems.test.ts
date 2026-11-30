@@ -117,6 +117,34 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
       extraNames: ['npc_dota_beastmaster_boar_1'],
     });
     expect(ownerHeroOfName(morphTr, 2)).toBeNull();
+
+    // Dominatable summons (e.g. Beastmaster boar): deterministic ONLY when trace proves no enemy can dominate it.
+    const cleanBoar = makeSynth({
+      heroes: [['beastmaster', 2], ['axe', 3]],
+      extraNames: ['npc_dota_beastmaster_boar_1'],
+    });
+    expect(ownerHeroOfName(cleanBoar, 2)).toEqual({ hero: 0, kind: 'summon' });
+    // Enemy holding Helm of the Dominator or Helm of the Overlord -> ownership unknown (null).
+    const domBoar = makeSynth({
+      heroes: [['beastmaster', 2], ['axe', 3]],
+      extraNames: ['npc_dota_beastmaster_boar_1'],
+      items: [{}, { item_helm_of_the_dominator: { held: [[30, 300]] } }],
+    });
+    expect(ownerHeroOfName(domBoar, 2)).toBeNull();
+    const overlordBoar = makeSynth({
+      heroes: [['beastmaster', 2], ['axe', 3]],
+      extraNames: ['npc_dota_beastmaster_boar_1'],
+      items: [{}, { item_helm_of_the_overlord: { held: [[30, 300]] } }],
+    });
+    expect(ownerHeroOfName(overlordBoar, 2)).toBeNull();
+    // Enemy Enchantress or Chen -> ownership unknown (null) for dominatable summons.
+    const enchBoar = makeSynth({
+      heroes: [['beastmaster', 2], ['enchantress', 3]],
+      extraNames: ['npc_dota_beastmaster_boar_1'],
+    });
+    expect(ownerHeroOfName(enchBoar, 2)).toBeNull();
+    // Missing enemy inventory (`trace.items` absent) -> cannot rule out Helm -> ownership unknown (null).
+    expect(ownerHeroOfName({ ...cleanBoar, items: undefined }, 2)).toBeNull();
   });
 
   it('includes backline saving supports, zero-damage controllers, and hidden-hero summon fighters (Brewmaster/LD) in fightParticipation', () => {
@@ -299,8 +327,9 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
       ],
       item_uses: [[50, 0, 3, -1, -1]],
       casts: [
-        [55, 0, 4, -1, 3], // Blade Fury during BKB
-        [58, 1, 5, 0, 4],  // Lina Dragon Slave during uncovered Blade Fury tail
+        [54, 1, 5, 0, 3],  // Lina cast at 54s during BKB -> contiguous immunity through 60.1s (remaining 6.1s, not 2s!)
+        [55, 0, 4, -1, 4], // Blade Fury during BKB
+        [58, 1, 5, 0, 5],  // Lina Dragon Slave during uncovered Blade Fury tail (remaining 2.1s)
       ],
       controls: [{ debuff_immune: [[50.1, 60.1]] }, {}],
     });
@@ -311,7 +340,9 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
     ]);
     const ovAudit: any = runTraceTool(overlapTr, 'ability_audit', { hero: 'lina', ability: 'dragon_slave' });
     expect(ovAudit.casts[0].target_spell_immune).toBe(true);
-    expect(ovAudit.casts[0].target_immunity_remaining_s).toBe(2.1);
+    expect(ovAudit.casts[0].target_immunity_remaining_s).toBe(6.1);
+    expect(ovAudit.casts[1].target_spell_immune).toBe(true);
+    expect(ovAudit.casts[1].target_immunity_remaining_s).toBe(2.1);
   });
 
   it('ability_audit: stops Rubick idle inflation when level drops to 0, records immunity remaining & damage hit, and recognizes BKB-piercing non-stun controls (Duel/Doom)', () => {
@@ -392,6 +423,23 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
     expect(sealAudit.casts[0].target_controlled).toEqual({ kind: 'silenced', seconds: 4 });
     const boltAudit: any = runTraceTool(sealTr, 'ability_audit', { hero: 'skywrath_mage', ability: 'arcane_bolt' });
     expect(boltAudit.casts[0].target_controlled).toBeUndefined();
+
+    // When a matching silence (Ancient Seal at 60.1s) is extended by another silence (Orchid at 63s) into one
+    // continuous sampled interval [60.1, 68.0], keep cast-attributed `seconds` null and report `combined_control_seconds` separately.
+    const mergedCtrlTr = makeSynth({
+      n: 200,
+      heroes: [['skywrath_mage', 2], ['axe', 3]],
+      extraNames: ['skywrath_mage_ancient_seal', 'modifier_skywrath_mage_ancient_seal', 'modifier_orchid_malevolence_debuff'],
+      abilities: [{ skywrath_mage_ancient_seal: { levels: [[1, 1]], cd: [[60, 70, 10]], mana: 80, costs: [[1, 80]] } }, {}],
+      casts: [[60.0, 0, 2, 1, 1]],
+      modifiers: [
+        [60.1, 1, 3, 0, 1, 4.0, 's', 2],
+        [63.0, 1, 4, 0, 1, 5.0, 's', 3],
+      ],
+      controls: [{}, { silenced: [[60.1, 68.0]] }],
+    });
+    const mergedAudit: any = runTraceTool(mergedCtrlTr, 'ability_audit', { hero: 'skywrath_mage', ability: 'ancient_seal' });
+    expect(mergedAudit.casts[0].target_controlled).toEqual({ kind: 'silenced', seconds: null, combined_control_seconds: 7.9 });
   });
 
   it('deaths.js: counts hex/fear/sleep in disable_seconds, separates spell_blocked vs root seconds, keeps Rubick stolen spells in leftUnused & enemyUltimatesAbsorbed, and keeps Ceaseless Dirge as real death', () => {

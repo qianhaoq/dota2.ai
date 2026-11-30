@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AgentApiError, askAgent, type ChatTurn, type ToolStep } from './api';
 import { trackEvent } from '../services/analytics';
+import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { SafeImg } from '../coach/ui';
 import { PanelToggleIcon } from './DotaIcons';
@@ -11,7 +12,14 @@ import { PanelToggleIcon } from './DotaIcons';
  */
 
 type Lang = 'en' | 'zh' | 'ru';
-export interface ChatHandle { ask: (label: string, refs: string[]) => void; /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */ send: (question: string) => boolean }
+export interface ChatContext { label: string; refs: string[] }
+export interface ChatHandle {
+  ask: (label: string, refs: string[]) => void;
+  /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */
+  send: (question: string) => boolean;
+}
+
+const MAX_WIRE_CHARS = 500;
 
 const T = {
   title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера' },
@@ -19,18 +27,23 @@ const T = {
   placeholder: { en: 'e.g. How should I have played the fight at 30:26?', zh: '例如：30:26 那波团我该怎么打？', ru: 'Напр.: Как мне стоило сыграть драку на 30:26?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить' },
   stop: { en: 'Stop', zh: '停止', ru: 'Стоп' },
+  retry: { en: 'Retry', zh: '重试', ru: 'Повторить' },
   you: { en: 'You', zh: '你', ru: 'Вы' },
   coach: { en: 'Coach', zh: '教练', ru: 'Тренер' },
   thinking: { en: 'Thinking…', zh: '思考中…', ru: 'Думаю…' },
   about: { en: 'About', zh: '围绕', ru: 'О моменте' },
   clear: { en: 'Clear', zh: '清除', ru: 'Очистить' },
   tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.' },
+  tooLongWithRef: { en: 'With this moment attached, keep the question under {n} characters.', zh: '附带该时刻引用时，问题请控制在 {n} 字以内。', ru: 'С прикреплённым моментом сократите вопрос до {n} символов.' },
+  charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}' },
+  charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.' },
   busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.' },
   unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:' },
   suggest: { en: 'Try asking', zh: '可以这样问', ru: 'Попробуйте спросить' },
   collapse: { en: 'Collapse coach panel', zh: '收起教练栏', ru: 'Свернуть панель тренера' },
+  closeDrawer: { en: 'Close coach drawer', zh: '关闭教练抽屉', ru: 'Закрыть панель тренера' },
 } as const;
 
 export const TOOLS: Record<string, Record<Lang, string>> = {
@@ -77,7 +90,23 @@ export function stepLabel(step: ToolStep, lang: Lang): string {
   return base;
 }
 
-interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; verified?: boolean; error?: string; unverified?: string[]; refused?: 'refused' | 'daily' }
+const refSuffix = (ctx: ChatContext | null, about: boolean): string => (
+  about && ctx && ctx.refs.length > 0 ? `\n(about ${ctx.refs.join(', ')})` : ''
+);
+
+interface Turn {
+  id: number;
+  q: string;
+  a: string;
+  steps: ToolStep[];
+  pending: boolean;
+  verified?: boolean;
+  error?: string;
+  unverified?: string[];
+  refused?: 'refused' | 'daily';
+  context?: ChatContext | null;
+  about?: boolean;
+}
 
 export const ChatRail = forwardRef<ChatHandle, {
   matchId: string;
@@ -90,20 +119,80 @@ export const ChatRail = forwardRef<ChatHandle, {
   model?: string | null;
   heroName?: string | null;
   heroImg?: string | null;
+  open?: boolean;
+  drawer?: boolean;
   onCollapse?: () => void;
-}>(({ matchId, hero, lang, suggestions, plan = null, focusFight = null, model = null, heroName = null, heroImg = null, onCollapse }, ref) => {
+  onJumpTime?: (sec: number) => void;
+}>(({
+  matchId,
+  hero,
+  lang,
+  suggestions,
+  plan = null,
+  focusFight = null,
+  model = null,
+  heroName = null,
+  heroImg = null,
+  open = true,
+  drawer = false,
+  onCollapse,
+  onJumpTime,
+}, ref) => {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
-  const [context, setContext] = useState<{ label: string; refs: string[] } | null>(null);
+  const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const abortReason = useRef<'stop' | 'reset' | null>(null);
+  const reqIdRef = useRef(0);
+  const turnIdRef = useRef(0);
+  const pendingFocusRef = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
-  // Leaving the conversation (another page, hero or language) cancels the answer being worked on: the
-  // server stops its lookups and model calls when the connection closes.
-  useEffect(() => () => abort.current?.abort(), []);
+
+  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+  const prevSessionRef = useRef(sessionKey);
+
+  // Isolate chat session across match, hero, language, plan, focusFight, and model changes:
+  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and reset state.
+  useEffect(() => {
+    if (prevSessionRef.current === sessionKey) return;
+    prevSessionRef.current = sessionKey;
+    reqIdRef.current += 1;
+    abortReason.current = 'reset';
+    abort.current?.abort();
+    abort.current = null;
+    setTurns([]);
+    setContext(null);
+    setNote(null);
+  }, [sessionKey]);
+
+  // Leaving the page cancels any answer being worked on so the server stops lookups & model calls.
+  useEffect(() => () => {
+    reqIdRef.current += 1;
+    abortReason.current = 'reset';
+    abort.current?.abort();
+  }, []);
+
+  // Close narrow drawer on Escape.
+  useEffect(() => {
+    if (!drawer || !open || !onCollapse) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCollapse();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer, open, onCollapse]);
+
+  // Focus composer once drawer opens after an external `ask()` call (e.g. clicking "Ask about this" or FightStrip Enter).
+  useEffect(() => {
+    if (open && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      input.current?.focus();
+    }
+  }, [open]);
 
   // Keep the latest message / lookup step in view inside the chat log container without scrolling the page.
   useEffect(() => {
@@ -115,7 +204,13 @@ export const ChatRail = forwardRef<ChatHandle, {
   const sendRef = useRef<(text: string) => void>(() => {});
   const busyRef = useRef(false);
   useImperativeHandle(ref, () => ({
-    ask: (label, refs) => { setContext({ label, refs }); input.current?.focus(); input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); },
+    ask: (label, refs) => {
+      setContext({ label, refs });
+      setNote(null);
+      pendingFocusRef.current = true;
+      input.current?.focus();
+      input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    },
     send: (question) => {
       if (busyRef.current) { input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); return false; }
       sendRef.current(question);
@@ -124,103 +219,265 @@ export const ChatRail = forwardRef<ChatHandle, {
     },
   }), []);
 
-  const patch = (fn: (last: Turn) => Turn) => setTurns((prev) => prev.map((x, i) => (i === prev.length - 1 ? fn(x) : x)));
+  const patchTurn = (turnId: number, fn: (turn: Turn) => Turn) => {
+    setTurns((prev) => prev.map((x) => (x.id === turnId ? fn(x) : x)));
+  };
 
-  /** `about`: false sends the words alone — a question that is not about the moment picked in the document. */
-  async function send(text: string, about = true) {
-    const question = text.trim();
+  /** Execute one chat turn (new or in-place retry of a failed turn). */
+  async function runTurn(opts: {
+    text: string;
+    about: boolean;
+    ctx: ChatContext | null;
+    replaceTurnId?: number;
+  }) {
+    const question = opts.text.trim();
     if (!question || busy) return;
-    if (question.length > 500) { setNote(t(T.tooLong)); return; }
+    const usedContext = opts.about ? opts.ctx : null;
+    const suffix = refSuffix(usedContext, opts.about);
+    const maxChars = Math.max(0, MAX_WIRE_CHARS - suffix.length);
+    if (question.length > maxChars) {
+      setNote(usedContext ? t(T.tooLongWithRef).replace('{n}', String(maxChars)) : t(T.tooLong));
+      return;
+    }
     setNote(null);
     // That a question was asked, never what: no text leaves in the event.
     trackEvent('chat_asked', { matchId, lang, hero });
     // The agent resolves the moment from the ref; the reader sees only their own words.
-    const sent = about && context ? `${question}\n(about ${context.refs.join(', ')})` : question;
-    const history: ChatTurn[] = turns.filter((x) => x.a && !x.error && x.verified === true).slice(-6).map((x) => ({ q: x.q, a: x.a, clean: x.verified === true && (x.unverified ?? []).length === 0 }));
-    setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true, verified: false }]);
-    if (about) { setDraft(''); setContext(null); }
-    const ac = new AbortController(); abort.current = ac;
+    const sent = `${question}${suffix}`;
+
+    const historyPool = opts.replaceTurnId != null
+      ? (() => {
+        const idx = turns.findIndex((x) => x.id === opts.replaceTurnId);
+        return idx >= 0 ? turns.slice(0, idx) : turns;
+      })()
+      : turns;
+    const history: ChatTurn[] = historyPool
+      .filter((x) => x.a && !x.error && x.verified === true)
+      .slice(-6)
+      .map((x) => ({ q: x.q, a: x.a, clean: x.verified === true && (x.unverified ?? []).length === 0 }));
+
+    let turnId: number;
+    if (opts.replaceTurnId != null) {
+      turnId = opts.replaceTurnId;
+      patchTurn(turnId, (x) => ({
+        ...x,
+        q: question,
+        a: '',
+        steps: [],
+        pending: true,
+        verified: false,
+        error: undefined,
+        unverified: undefined,
+        refused: undefined,
+        context: usedContext,
+        about: opts.about,
+      }));
+    } else {
+      turnId = ++turnIdRef.current;
+      setTurns((prev) => [
+        ...prev,
+        { id: turnId, q: question, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
+      ]);
+      if (opts.about) { setDraft(''); setContext(null); }
+    }
+
+    const myReqId = ++reqIdRef.current;
+    abortReason.current = null;
+    const ac = new AbortController();
+    abort.current = ac;
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent.slice(0, 500), history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
-        onStep: (step) => patch((x) => ({ ...x, steps: [...x.steps, step] })),
-        onDelta: (delta) => patch((x) => ({ ...x, a: x.a + delta })),
-        onReplace: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
-        onText: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
-        onDone: () => { sawDone = true; },
-        onError: () => { sawError = true; patch((x) => ({ ...x, error: t(T.failed) })); },
+      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
+        onStep: (step) => {
+          if (reqIdRef.current !== myReqId) return;
+          patchTurn(turnId, (x) => ({ ...x, steps: [...x.steps, step] }));
+        },
+        onDelta: (delta) => {
+          if (reqIdRef.current !== myReqId) return;
+          patchTurn(turnId, (x) => ({ ...x, a: x.a + delta }));
+        },
+        onReplace: (a, unverified) => {
+          if (reqIdRef.current !== myReqId) return;
+          patchTurn(turnId, (x) => ({ ...x, a, unverified: unverified.map((u) => u.text) }));
+        },
+        onText: (a, unverified) => {
+          if (reqIdRef.current !== myReqId) return;
+          patchTurn(turnId, (x) => ({ ...x, a, unverified: unverified.map((u) => u.text) }));
+        },
+        onDone: () => {
+          if (reqIdRef.current !== myReqId) return;
+          sawDone = true;
+        },
+        onError: () => {
+          if (reqIdRef.current !== myReqId) return;
+          sawError = true;
+          patchTurn(turnId, (x) => ({ ...x, error: t(T.failed) }));
+        },
       }, ac.signal);
+      if (reqIdRef.current !== myReqId) return;
+      if (ac.signal.aborted && abortReason.current === 'stop') {
+        abortReason.current = null;
+        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
+        setDraft(question);
+        if (usedContext) setContext(usedContext);
+        input.current?.focus();
+        return;
+      }
       const finalized = sawDone && !sawError;
-      patch((x) => ({ ...x, pending: false, verified: finalized && Boolean(x.a), error: finalized && x.a ? x.error : (x.error ?? t(T.failed)) }));
+      patchTurn(turnId, (x) => ({
+        ...x,
+        pending: false,
+        verified: finalized && Boolean(x.a),
+        error: finalized && x.a ? x.error : (x.error ?? t(T.failed)),
+      }));
     } catch (e) {
-      const aborted = (e as Error).name === 'AbortError';
+      if (reqIdRef.current !== myReqId) return;
+      const aborted = (e as Error).name === 'AbortError' || ac.signal.aborted;
+      if (aborted) {
+        const reason = abortReason.current;
+        abortReason.current = null;
+        // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
+        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
+        if (reason === 'stop') {
+          setDraft(question);
+          if (usedContext) setContext(usedContext);
+          setNote(null);
+          input.current?.focus();
+        }
+        return;
+      }
       const code = e instanceof AgentApiError ? (e.status === 429 ? T.rate : e.status === 503 ? T.busy : T.failed) : T.failed;
       // Refused by this site's limits: the same coach answers on the reader's own model (the DSH plugin).
-      const refused = !aborted && e instanceof AgentApiError && (e.status === 429 || e.status === 503) ? (e.code === 'daily_cap' ? 'daily' as const : 'refused' as const) : undefined;
-      patch((x) => ({ ...x, pending: false, verified: false, error: aborted ? undefined : t(code), refused }));
-      // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
-      if (aborted) setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || x.verified === true));
+      const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503) ? (e.code === 'daily_cap' ? 'daily' as const : 'refused' as const) : undefined;
+      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(code), refused }));
     }
   }
+
+  /** `about`: false sends the words alone — a question that is not about the moment picked in the document. */
+  const send = (text: string, about = true) => runTurn({ text, about, ctx: context });
+
+  const stop = () => {
+    abortReason.current = 'stop';
+    abort.current?.abort();
+  };
 
   // After every render: the handle above always reaches the turns and the pinned moment as they are now.
   useEffect(() => { sendRef.current = (text) => { void send(text, false); }; busyRef.current = busy; });
 
+  const activeSuffix = refSuffix(context, true);
+  const maxUserChars = Math.max(0, MAX_WIRE_CHARS - activeSuffix.length);
+  const remaining = maxUserChars - draft.length;
+
   return (
-    <aside id="coach-rail" className="ag-chat" aria-label={t(T.title)}>
-      <header>
-        <div className="ag-chat-head-row">
-          <h2>{t(T.title)}</h2>
-          <div className="ag-chat-head-tools">
-            {heroName && (
-              <span className="ag-chat-hero-pill">
-                {heroImg && <SafeImg src={heroImg} alt="" className="ag-chat-hero-img" />}
-                <span>{heroName}</span>
-              </span>
-            )}
-            {onCollapse && (
-              <button type="button" className="ag-chat-collapse" aria-label={t(T.collapse)} title={t(T.collapse)} onClick={onCollapse}>
-                <PanelToggleIcon open={true} size={14} />
-              </button>
-            )}
-          </div>
-        </div>
-        <p>{t(T.sub)}</p>
-      </header>
-      <div ref={logRef} className="ag-chat-log" aria-live="polite">
-        {turns.length === 0 && suggestions.length > 0 && (
-          <div className="ag-suggest">
-            <p>{t(T.suggest)}</p>
-            {suggestions.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}
-          </div>
-        )}
-        {turns.map((turn, i) => (
-          <div key={i} className="ag-turn">
-            <p className="ag-q"><span>{t(T.you)}</span>{turn.q}</p>
-            <div className="ag-a">
-              <span>{t(T.coach)}</span>
-              {turn.steps.length > 0 && <ol className="ag-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{stepLabel(s, lang)}</li>)}</ol>}
-              {turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
-              {turn.a && <div className="ag-answer">{turn.a.split(/\n{2,}/).map((para, j) => <p key={j}>{para.replace(/^#+\s*/, '').replace(/\*\*/g, '')}</p>)}</div>}
-              {turn.unverified && turn.unverified.length > 0 && <p className="ag-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
-              {turn.error && <p className="ag-warn" role="alert">{turn.error}</p>}
-              {turn.refused && <OwnModelCallout where="chat" daily={turn.refused === 'daily'} matchId={matchId} />}
+    <>
+      {drawer && open && onCollapse && (
+        <div className="ag-chat-backdrop" aria-hidden="true" onClick={onCollapse} />
+      )}
+      <aside id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
+        <header>
+          <div className="ag-chat-head-row">
+            <h2>{t(T.title)}</h2>
+            <div className="ag-chat-head-tools">
+              {heroName && (
+                <span className="ag-chat-hero-pill">
+                  {heroImg && <SafeImg src={heroImg} alt="" className="ag-chat-hero-img" />}
+                  <span>{heroName}</span>
+                </span>
+              )}
+              {onCollapse && (
+                <button
+                  type="button"
+                  className="ag-chat-collapse"
+                  aria-label={t(drawer ? T.closeDrawer : T.collapse)}
+                  title={t(drawer ? T.closeDrawer : T.collapse)}
+                  onClick={onCollapse}
+                >
+                  {drawer ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  ) : (
+                    <PanelToggleIcon open={true} size={14} />
+                  )}
+                </button>
+              )}
             </div>
           </div>
-        ))}
-      </div>
-      <form className="ag-chat-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
-        {context && <p className="ag-context">{t(T.about)} <b>{context.label}</b><button type="button" className="ag-link" onClick={() => setContext(null)}>{t(T.clear)}</button></p>}
-        <textarea ref={input} value={draft} rows={2} maxLength={600} placeholder={t(T.placeholder)} aria-label={t(T.title)}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} />
-        {note && <p className="ag-warn" role="alert">{note}</p>}
-        {busy
-          ? <button type="button" className="ag-btn" onClick={() => abort.current?.abort()}>{t(T.stop)}</button>
-          : <button type="submit" className="ag-btn is-primary" disabled={!draft.trim()}>{t(T.send)}</button>}
-      </form>
-    </aside>
+          <p>{t(T.sub)}</p>
+        </header>
+        <div ref={logRef} className="ag-chat-log" aria-live="polite">
+          {turns.length === 0 && suggestions.length > 0 && (
+            <div className="ag-suggest">
+              <p>{t(T.suggest)}</p>
+              {suggestions.map((s) => <button key={s} type="button" onClick={() => void send(s)}>{s}</button>)}
+            </div>
+          )}
+          {turns.map((turn) => (
+            <div key={turn.id} className="ag-turn">
+              <p className="ag-q"><span>{t(T.you)}</span>{turn.q}</p>
+              <div className="ag-a">
+                <span>{t(T.coach)}</span>
+                {turn.steps.length > 0 && <ol className="ag-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{stepLabel(s, lang)}</li>)}</ol>}
+                {turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
+                {turn.a && (
+                  <div className="ag-answer">
+                    <CoachProse text={turn.a} onJumpTime={onJumpTime} lang={lang} />
+                  </div>
+                )}
+                {turn.unverified && turn.unverified.length > 0 && <p className="ag-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
+                {turn.error && (
+                  <div className="ag-chat-err-row">
+                    <p className="ag-warn" role="alert">{turn.error}</p>
+                    <button
+                      type="button"
+                      className="ag-link ag-chat-retry"
+                      disabled={busy}
+                      onClick={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
+                    >
+                      {t(T.retry)}
+                    </button>
+                  </div>
+                )}
+                {turn.refused && <OwnModelCallout where="chat" daily={turn.refused === 'daily'} matchId={matchId} />}
+              </div>
+            </div>
+          ))}
+        </div>
+        <form className="ag-chat-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
+          {context && (
+            <p className="ag-context">
+              {t(T.about)} <b>{context.label}</b>
+              <button type="button" className="ag-link" onClick={() => { setContext(null); setNote(null); }}>{t(T.clear)}</button>
+            </p>
+          )}
+          <textarea
+            ref={input}
+            value={draft}
+            rows={2}
+            maxLength={600}
+            placeholder={t(T.placeholder)}
+            aria-label={t(T.title)}
+            onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
+          />
+          {note && <p className="ag-warn" role="alert">{note}</p>}
+          <div className="ag-chat-form-foot">
+            <span
+              className={`ag-chat-count${remaining < 0 ? ' is-over' : remaining <= 60 ? ' is-low' : ''}`}
+              aria-live="off"
+            >
+              {remaining >= 0
+                ? t(T.charsLeft).replace('{n}', String(remaining))
+                : t(T.charsOver).replace('{n}', String(-remaining))}
+            </span>
+            {busy
+              ? <button type="button" className="ag-btn" onClick={stop}>{t(T.stop)}</button>
+              : <button type="submit" className="ag-btn is-primary" disabled={!draft.trim()}>{t(T.send)}</button>}
+          </div>
+        </form>
+      </aside>
+    </>
   );
 });
 ChatRail.displayName = 'ChatRail';

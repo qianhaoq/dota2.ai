@@ -181,12 +181,18 @@ test('the game plan: whole-game attribution, its records, and a plan of the read
 
 test('the reader names a plan before the review, and the review reads the game against it', async ({ page }) => {
   // The two viewports share one server: each names its own plan, so each starts a review of its own.
-  const [key, label] = test.info().project.name.startsWith('mobile') ? ['push', '线优转推进'] : ['split', '带线牵制'];
+  const isMobile = test.info().project.name.startsWith('mobile');
+  const [key, label] = isMobile ? ['push', '线优转推进'] : ['split', '带线牵制'];
   // The game already has a review without a plan (as most games someone opened will): the way in is from it.
   await review(page);
   // The plan question is asked from the game plan, which is folded with the rest of the whole game.
   await page.locator('.ag-plan summary').click();
   await page.locator('.ag-plan').getByRole('button', { name: label }).click();
+  if (isMobile) {
+    // Asking a plan question opens the coach drawer on mobile; close it to click the rewrite link underneath.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('complementary', { name: '问教练' })).toBeHidden();
+  }
   const note = page.locator('.ag-intent-note', { hasText: `也可以按「${label}」重写整份复盘` });
   await note.getByRole('button', { name: '重写' }).click();
   await expect(page).toHaveURL(new RegExp(`plan=${key}`));
@@ -203,10 +209,18 @@ test('the reader names a plan before the review, and the review reads the game a
   await expect(plan.locator('.ag-plan-parts dt').first()).toHaveText(`对照你的思路${label}`);
   // The chat is about this review: its questions carry the plan.
   const sent = page.waitForRequest((r) => r.url().endsWith('/chat') && r.method() === 'POST');
+  if (test.info().project.name.startsWith('mobile')) {
+    await page.locator('.ag-subnav-coach').click();
+  }
   const chat = page.getByRole('complementary', { name: '问教练' });
+  await expect(chat).toBeVisible();
   await chat.getByRole('textbox').fill('那我该怎么推？');
   await chat.getByRole('textbox').press('Enter');
   expect((await sent).postDataJSON()).toMatchObject({ question: '那我该怎么推？', plan: key });
+  if (test.info().project.name.startsWith('mobile')) {
+    await page.keyboard.press('Escape');
+    await expect(chat).toBeHidden();
+  }
   await noSideScroll(page);
 });
 
@@ -302,13 +316,33 @@ test('each finding is asked about: the word is kept, a reason follows, and the p
 
 test('ask the coach: the lookups show, then the answer; "ask about this" carries the moment', async ({ page }) => {
   await review(page);
+  const isMobile = test.info().project.name.startsWith('mobile');
   const chat = page.getByRole('complementary', { name: '问教练' });
+  if (isMobile) {
+    // Narrow viewports default to closed drawer; opening & closing via Esc works cleanly.
+    await expect(page.locator('.ag-layout')).toHaveAttribute('data-chat-open', 'false');
+    await expect(chat).toBeHidden();
+    await page.locator('.ag-subnav-coach').click();
+    await expect(page.locator('.ag-layout')).toHaveAttribute('data-chat-open', 'true');
+    await expect(chat).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ag-layout')).toHaveAttribute('data-chat-open', 'false');
+    await expect(chat).toBeHidden();
+    await page.locator('.ag-subnav-coach').click();
+    await expect(chat).toBeVisible();
+  }
   await chat.locator('.ag-suggest button').last().click();
   await expect(chat.locator('.ag-steps li')).toHaveText(['查阵亡前的情况 #9']);
   await expect(chat.locator('.ag-answer')).toContainText('36:05 那次最不应该');
   await expect(chat.locator('.ag-warn')).toHaveCount(0);
+  if (isMobile) {
+    // Close the slide-over drawer so we can click an evidence line on the review underneath; clicking re-opens the drawer.
+    await chat.getByRole('button', { name: '关闭教练抽屉' }).click();
+    await expect(chat).toBeHidden();
+  }
   // From an evidence line: the chat shows what the question is about, and sends the record's ref.
   await page.locator('.ag-improvements .ag-finding.is-lead .ag-ev').first().getByRole('button', { name: '就这一刻追问' }).click();
+  await expect(chat).toBeVisible();
   await expect(chat.locator('.ag-context')).toContainText('27:27');
   const sent = page.waitForRequest((r) => r.url().endsWith('/chat') && r.method() === 'POST');
   await chat.getByRole('textbox').fill('这一吼对吗？');

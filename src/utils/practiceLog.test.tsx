@@ -20,6 +20,7 @@ import {
 } from '../coach/goalStore';
 import { CoachPlayerPage } from '../coach/CoachApp';
 import { ReviewDoc } from '../agent/ReviewDoc';
+import { bindAccount } from '../user/userStore';
 import { mountProfileSync, type DshUserProfile } from '../../packages/dsh/src/client/transport';
 import { TYPERT_REMOTE } from '../../packages/dsh/src/typert.js';
 
@@ -465,8 +466,9 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(activeFocus()?.accountId).toBe('86745912');
     r1.unmount();
 
-    // Anonymous sentinel 4294967295 is excluded and stored as null.
+    // Anonymous sentinel 4294967295 is excluded and stored as null — even when the user has a bound primary account.
     window.localStorage.clear();
+    bindAccount('86745912', { setPrimary: true });
     const r2 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="4294967295" onAsk={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
     expect(activeFocus()?.accountId).toBeNull();

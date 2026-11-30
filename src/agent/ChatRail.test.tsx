@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+import React, { useRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ChatRail, type ChatHandle } from './ChatRail';
+
+const sse = (frames: object[]) => new Response(
+  frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''),
+  { status: 200, headers: { 'content-type': 'text/event-stream' } },
+);
+
+function stubChatFetch(onChat: (url: string, init?: RequestInit) => Response | Promise<Response>) {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('/chat')) return onChat(url, init);
+    return new Response(null, { status: 204 });
+  }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('ChatRail PR-E upgrades', () => {
+  it('renders Markdown prose with clickable clock jumps calling onJumpTime', async () => {
+    const jumps: number[] = [];
+    stubChatFetch(() => sse([
+      { text: '## Fight note\n\n- Hold **Primal Roar** at 30:26\n- Buy `black_king_bar`', unverified: [] },
+      { done: true },
+    ]));
+
+    render(
+      <ChatRail
+        matchId="9100904020"
+        hero="beastmaster"
+        lang="en"
+        suggestions={['What went wrong?']}
+        onJumpTime={(s) => jumps.push(s)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'What went wrong?' }));
+    const clockBtn = await screen.findByRole('button', { name: /Jump to 30:26/ });
+    expect(document.querySelector('.ag-answer strong')?.textContent).toBe('Primal Roar');
+    expect(document.querySelector('.ag-answer code')?.textContent).toBe('black_king_bar');
+    expect(document.querySelectorAll('.ag-answer ul li')).toHaveLength(2);
+    fireEvent.click(clockBtn);
+    expect(jumps).toEqual([30 * 60 + 26]);
+  });
+
+  it('closes narrow drawer on backdrop click, Escape key, and header close button', () => {
+    const onCollapse = vi.fn();
+    const { container } = render(
+      <ChatRail
+        matchId="9100904020"
+        hero="beastmaster"
+        lang="en"
+        suggestions={[]}
+        open={true}
+        drawer={true}
+        onCollapse={onCollapse}
+      />,
+    );
+
+    const backdrop = container.querySelector('.ag-chat-backdrop') as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop);
+    expect(onCollapse).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCollapse).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close coach drawer' }));
+    expect(onCollapse).toHaveBeenCalledTimes(3);
+  });
+
+  it('isolates sessions on lang/hero/plan/focusFight/model change: aborts in-flight SSE, ignores late frames, and resets turns/context/note', async () => {
+    let signal: AbortSignal | undefined;
+    let rejectLate!: (e: unknown) => void;
+    stubChatFetch((_url, init) => {
+      signal = init?.signal ?? undefined;
+      return new Promise<Response>((_resolve, reject) => { rejectLate = reject; });
+    });
+
+    const { rerender } = render(
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} plan={null} />,
+    );
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' });
+    fireEvent.change(box, { target: { value: 'Old English question' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(signal).toBeTruthy());
+    expect(signal!.aborted).toBe(false);
+    expect(screen.getByText('Old English question')).toBeTruthy();
+
+    // Switch language: aborts old request and resets turns/context/note.
+    rerender(
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="zh" suggestions={[]} plan={null} />,
+    );
+    expect(signal!.aborted).toBe(true);
+    expect(screen.queryByText('Old English question')).toBeNull();
+
+    // Even if old promise rejects late with a non-Abort error, it must be ignored in the new session.
+    rejectLate(new Error('late network error'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('enforces 500-char wire budget including ref suffix without truncating (about ...) and shows remaining char hint', async () => {
+    const sentBodies: any[] = [];
+    stubChatFetch((_u, init) => {
+      sentBodies.push(JSON.parse(String(init?.body)));
+      return sse([{ text: 'Checked.', unverified: [] }, { done: true }]);
+    });
+
+    let handle: ChatHandle | null = null;
+    const Harness: React.FC = () => {
+      const ref = useRef<ChatHandle>(null);
+      handle = {
+        ask: (l, r) => ref.current?.ask(l, r),
+        send: (q) => ref.current?.send(q) ?? false,
+      };
+      return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
+    };
+    render(<Harness />);
+
+    const refStr = 'cast:beastmaster:primal_roar:6';
+    const expectedSuffix = `\n(about ${refStr})`;
+    const maxAllowed = 500 - expectedSuffix.length;
+
+    act(() => { handle!.ask('27:27', [refStr]); });
+    expect(screen.getByText('27:27')).toBeTruthy();
+    expect(screen.getByText(`${maxAllowed} chars left`)).toBeTruthy();
+
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' });
+    // Over budget by 1 char: blocked client-side with clear alert, never slicing off the ref suffix.
+    fireEvent.change(box, { target: { value: 'a'.repeat(maxAllowed + 1) } });
+    expect(screen.getByText('1 chars over limit')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(screen.getByRole('alert').textContent).toContain(`under ${maxAllowed} characters`);
+    expect(sentBodies).toHaveLength(0);
+
+    // Exactly at maxAllowed chars: sent intact with exact `\n(about ...)` suffix totaling 500 chars.
+    const exactQuestion = 'b'.repeat(maxAllowed);
+    fireEvent.change(box, { target: { value: exactQuestion } });
+    expect(screen.getByText('0 chars left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(sentBodies).toHaveLength(1));
+    expect(sentBodies[0].question).toBe(`${exactQuestion}${expectedSuffix}`);
+    expect(sentBodies[0].question.length).toBe(500);
+  });
+
+  it('Stop restores question and context back into draft and focuses the input', async () => {
+    stubChatFetch((_u, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    }));
+
+    let handle: ChatHandle | null = null;
+    const Harness: React.FC = () => {
+      const ref = useRef<ChatHandle>(null);
+      handle = {
+        ask: (l, r) => ref.current?.ask(l, r),
+        send: (q) => ref.current?.send(q) ?? false,
+      };
+      return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
+    };
+    render(<Harness />);
+
+    act(() => { handle!.ask('30:26', ['fight:11']); });
+    expect(screen.getByText('30:26')).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Should I have waited for BKB?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    const stopBtn = await screen.findByRole('button', { name: 'Stop' });
+    expect(box.value).toBe('');
+    fireEvent.click(stopBtn);
+
+    await waitFor(() => expect(box.value).toBe('Should I have waited for BKB?'));
+    expect(screen.getByText('30:26')).toBeTruthy();
+    expect(document.querySelectorAll('.ag-turn')).toHaveLength(0);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('renders localized Retry button beside error and replaces failed turn in-place preserving context ref', async () => {
+    let attempt = 0;
+    const sentBodies: any[] = [];
+    stubChatFetch((_u, init) => {
+      attempt += 1;
+      sentBodies.push(JSON.parse(String(init?.body)));
+      if (attempt === 1) return new Response(JSON.stringify({ code: 'failed' }), { status: 500, headers: { 'content-type': 'application/json' } });
+      return sse([{ text: 'Retry succeeded at 30:26.', unverified: [] }, { done: true }]);
+    });
+
+    let handle: ChatHandle | null = null;
+    const Harness: React.FC = () => {
+      const ref = useRef<ChatHandle>(null);
+      handle = {
+        ask: (l, r) => ref.current?.ask(l, r),
+        send: (q) => ref.current?.send(q) ?? false,
+      };
+      return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
+    };
+    render(<Harness />);
+
+    act(() => { handle!.ask('30:26', ['fight:11']); });
+    expect(screen.getByText('30:26')).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' });
+    fireEvent.change(box, { target: { value: 'Why did we lose this fight?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    const retryBtn = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByRole('alert').textContent).toBe('No answer came back. Try again.');
+    expect(document.querySelectorAll('.ag-turn')).toHaveLength(1);
+
+    fireEvent.click(retryBtn);
+    expect(await screen.findByText('Retry succeeded at 30:26.')).toBeTruthy();
+    expect(document.querySelectorAll('.ag-turn')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sentBodies).toHaveLength(2);
+    expect(sentBodies[1].question).toBe('Why did we lose this fight?\n(about fight:11)');
+  });
+});

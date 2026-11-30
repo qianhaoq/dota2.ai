@@ -35,23 +35,19 @@ export function heroOfName(trace, i) {
   return s ? trace.heroes.findIndex((h) => h.npc === s) : -1;
 }
 
-/** Deterministic hero-exclusive summon unit prefixes -> hero internal slug (never dominated neutral/lane creeps). */
-const DETERMINISTIC_SUMMON_PREFIXES = [
+/**
+ * Creep-heroes and ward-type hero summons that cannot be dominated by Helm of the Dominator,
+ * Helm of the Overlord, Enchantress Enchant, or Chen Holy Persuasion.
+ */
+const NON_DOMINATABLE_SUMMON_PREFIXES = [
   ['npc_dota_lone_druid_bear', 'lone_druid'],
   ['npc_dota_brewmaster_', 'brewmaster'],
   ['npc_dota_warlock_golem', 'warlock'],
+  ['npc_dota_visage_familiar', 'visage'],
   ['npc_dota_shadow_shaman_ward', 'shadow_shaman'],
   ['npc_dota_witch_doctor_death_ward', 'witch_doctor'],
   ['npc_dota_venomancer_plague_ward', 'venomancer'],
-  ['npc_dota_visage_familiar', 'visage'],
   ['npc_dota_techies_', 'techies'],
-  ['npc_dota_furion_treant', 'furion'],
-  ['npc_dota_lycan_wolf', 'lycan'],
-  ['npc_dota_beastmaster_', 'beastmaster'],
-  ['npc_dota_eidolon', 'enigma'],
-  ['npc_dota_broodmother_spider', 'broodmother'],
-  ['npc_dota_invoker_forged_spirit', 'invoker'],
-  ['npc_dota_clinkz_skeleton_archer', 'clinkz'],
   ['npc_dota_undying_zombie', 'undying'],
   ['npc_dota_unit_undying_zombie', 'undying'],
   ['npc_dota_pugna_nether_ward', 'pugna'],
@@ -64,20 +60,61 @@ const DETERMINISTIC_SUMMON_PREFIXES = [
 ];
 
 /**
+ * Regular summoned creeps that can be dominated by enemy Helm of the Dominator / Helm of the Overlord
+ * or by Enchantress / Chen. Ownership is resolved ONLY when the trace proves no enemy could dominate them
+ * (every enemy inventory is present without Helm of the Dominator / Overlord, no enemy used either Helm,
+ * and no enemy hero is Chen or Enchantress).
+ */
+const DOMINATABLE_SUMMON_PREFIXES = [
+  ['npc_dota_furion_treant', 'furion'],
+  ['npc_dota_lycan_wolf', 'lycan'],
+  ['npc_dota_beastmaster_', 'beastmaster'],
+  ['npc_dota_eidolon', 'enigma'],
+  ['npc_dota_broodmother_spider', 'broodmother'],
+  ['npc_dota_invoker_forged_spirit', 'invoker'],
+  ['npc_dota_clinkz_skeleton_archer', 'clinkz'],
+];
+
+/**
  * Heroes that can steal or morph-copy other heroes' summoning spells (Rubick Spell Steal,
  * Morphling Morph). When either hero is in the match, summon unit names identify the original
  * ability's hero rather than the controller, so summon ownership stays unknown (`null`).
  */
 const SPELL_COPIER_HEROES = new Set(['rubick', 'morphling']);
+const DOMINATION_HEROES = new Set(['chen', 'enchantress']);
+const DOMINATION_ITEMS = new Set(['item_helm_of_the_dominator', 'item_helm_of_the_overlord']);
+
+function enemyCouldDominate(trace, ownerIdx) {
+  const ownerTeam = trace.heroes[ownerIdx]?.team;
+  if (!Array.isArray(trace.items)) return true;
+  const enemyNpcs = new Set();
+  for (let j = 0; j < trace.heroes.length; j += 1) {
+    if (j === ownerIdx || trace.heroes[j].team === ownerTeam) continue;
+    if (DOMINATION_HEROES.has(trace.heroes[j].key)) return true;
+    const inv = trace.items[j];
+    if (inv == null || typeof inv !== 'object' || Array.isArray(inv)) return true;
+    for (const itemKey of DOMINATION_ITEMS) {
+      if (inv[itemKey]?.held?.length) return true;
+    }
+    const npcIdx = trace.names.indexOf(trace.heroes[j].npc);
+    if (npcIdx >= 0) enemyNpcs.add(npcIdx);
+  }
+  if (Array.isArray(trace.item_uses)) {
+    for (const u of trace.item_uses) {
+      if (enemyNpcs.has(u[1]) && DOMINATION_ITEMS.has(trace.names[u[2]])) return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Deterministic hero owner of a combat-log unit name index:
  * - direct hero -> `{ hero, kind: 'hero' }`
- * - hero-exclusive summon -> `{ hero, kind: 'summon' }` (only when neither Rubick nor Morphling is in the match)
- * Returns `null` for illusions (`illusion:npc_dota_hero_<x>` — `build.js` does not record the illusion's
- * controller, and Dark Seer Wall of Replica / Shadow Demon Disruption / Grimstroke Dark Portrait create
- * hostile illusions of opposing heroes), for summons when a spell stealer/copier is present, and for
- * neutral/lane/dominated creeps.
+ * - non-dominatable creep-hero / ward summon -> `{ hero, kind: 'summon' }` (when no Rubick/Morphling)
+ * - dominatable summon -> `{ hero, kind: 'summon' }` (only when no Rubick/Morphling and trace proves
+ *   no enemy could dominate it via Chen/Enchantress/Helm of the Dominator/Overlord)
+ * Returns `null` for illusions (`illusion:npc_dota_hero_<x>`), stealable/dominatable summons when
+ * control transfer cannot be ruled out, and neutral/lane/dominated creeps.
  */
 export function ownerHeroOfName(trace, i) {
   if (i == null || i < 0 || !Array.isArray(trace?.names) || !Array.isArray(trace?.heroes)) return null;
@@ -86,11 +123,19 @@ export function ownerHeroOfName(trace, i) {
   const direct = trace.heroes.findIndex((h) => h.npc === s);
   if (direct >= 0) return { hero: direct, kind: 'hero' };
   if (trace.heroes.some((h) => SPELL_COPIER_HEROES.has(h.key))) return null;
-  for (const [prefix, slug] of DETERMINISTIC_SUMMON_PREFIXES) {
+  for (const [prefix, slug] of NON_DOMINATABLE_SUMMON_PREFIXES) {
     if (s.startsWith(prefix)) {
       const npc = `npc_dota_hero_${slug}`;
       const sh = trace.heroes.findIndex((h) => h.npc === npc || h.key === slug);
       return sh >= 0 ? { hero: sh, kind: 'summon' } : null;
+    }
+  }
+  for (const [prefix, slug] of DOMINATABLE_SUMMON_PREFIXES) {
+    if (s.startsWith(prefix)) {
+      const npc = `npc_dota_hero_${slug}`;
+      const sh = trace.heroes.findIndex((h) => h.npc === npc || h.key === slug);
+      if (sh < 0 || enemyCouldDominate(trace, sh)) return null;
+      return { hero: sh, kind: 'summon' };
     }
   }
   return null;

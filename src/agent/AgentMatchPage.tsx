@@ -183,28 +183,29 @@ export const AgentMatchPage: React.FC = () => {
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
-  const [chatOpen, setChatOpen] = useState(true);
   const [isNarrow, setIsNarrow] = useState(() => (
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 1120px)').matches
       : false
   ));
+  const [chatOpen, setChatOpen] = useState(() => !isNarrow);
   const [activeNav, setActiveNav] = useState<string>('review-lead');
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia('(max-width: 1120px)');
-    const sync = () => setIsNarrow(mq.matches);
-    sync();
-    mq.addEventListener?.('change', sync);
-    return () => mq.removeEventListener?.('change', sync);
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsNarrow(e.matches);
+      setChatOpen(!e.matches);
+    };
+    setIsNarrow(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
   const ask = (label: string, refs: string[]) => {
     setChatOpen(true);
-    // Focus immediately if already mounted/visible, or on next frame when expanding from wide mode.
-    if (chatOpen) chat.current?.ask(label, refs);
-    else requestAnimationFrame(() => chat.current?.ask(label, refs));
+    chat.current?.ask(label, refs);
   };
   const sendPlanQuestion = (q: string) => {
     setChatOpen(true);
@@ -333,15 +334,8 @@ export const AgentMatchPage: React.FC = () => {
               <button
                 type="button"
                 className="ag-subnav-coach"
-                aria-expanded={isNarrow ? undefined : chatOpen}
-                onClick={() => {
-                  if (isNarrow) {
-                    setChatOpen(true);
-                    requestAnimationFrame(() => document.getElementById('coach-rail')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
-                  } else {
-                    setChatOpen((v) => !v);
-                  }
-                }}
+                aria-expanded={chatOpen}
+                onClick={() => setChatOpen((v) => !v)}
               >
                 {isNarrow ? <CoachChatIcon size={13} /> : chatOpen ? <PanelToggleIcon open={true} size={13} /> : <CoachChatIcon size={13} />}
                 <span>{t(isNarrow ? T.coachJump : chatOpen ? T.coachHide : T.coachShow)}</span>
@@ -414,7 +408,13 @@ export const AgentMatchPage: React.FC = () => {
             model={model}
             heroName={heroLabel(hero, lang)}
             heroImg={heroPortraitUrl}
+            open={chatOpen}
+            drawer={isNarrow}
             onCollapse={() => setChatOpen(false)}
+            onJumpTime={hasTrace ? (sec) => {
+              if (isNarrow) setChatOpen(false);
+              trackMapRef.current?.focusSecond(sec);
+            } : undefined}
           />
         </div>
       </Shell>

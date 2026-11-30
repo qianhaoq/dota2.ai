@@ -75,7 +75,8 @@
   border-radius: var(--radius-md);
   padding: 12px 14px;
   position: relative;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .pa-movers::before {
@@ -156,6 +157,11 @@
   text-align: left;
   padding-left: 0;
   font-weight: 500;
+}
+
+.pa-movers tbody th:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pa-hero {
@@ -441,7 +447,14 @@
   .pa-head,
   .pa-data,
   .pa-log {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .pa-movers {
+    padding: 10px 10px;
+  }
+  .pa-movers th,
+  .pa-movers td {
+    padding: 6px 0 6px 6px;
   }
 }

@@ -84,8 +84,22 @@ function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) 
   if (applied) {
     const ctrlKey = MOD_CONTROL_MAP[applied[6]] ?? 'stunned';
     const iv = (trace.controls?.[h]?.[ctrlKey] ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
-    const sec = iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : (applied[5] > 0 ? applied[5] : null);
-    return { kind: ctrlKey, seconds: sec };
+    const modDur = applied[5] > 0 ? applied[5] : null;
+    const sampledSec = iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : null;
+    // If another modifier of the same control kind landed during the sampled interval (e.g. Ancient Seal
+    // followed by Orchid extending `silenced`), the sampled interval spans multiple sources: keep cast-attributed
+    // `seconds` unknown (`null`) and report the merged interval separately as `combined_control_seconds`.
+    const overlappingOther = Boolean(iv && (trace.modifiers ?? []).some((m) => m !== applied
+      && m[4] === 1
+      && m[6] === applied[6]
+      && m[1] === targetNpc
+      && m[0] > applied[0] - 0.2
+      && m[0] < iv[1] - 0.1));
+    return {
+      kind: ctrlKey,
+      seconds: overlappingOther ? null : (sampledSec ?? modDur),
+      ...(overlappingOther && sampledSec != null ? { combined_control_seconds: sampledSec } : {}),
+    };
   }
   const expectedKind = ABILITY_SAMPLED_CONTROL_KIND[abilityKey];
   const ctrl = expectedKind ? trace.controls?.[h] : null;
@@ -138,6 +152,24 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   const real = realDeaths(trace);
   // What the casts have in common, by game time (like deaths_where): a habit is a count over the game.
   const intoImmunity = []; const targetLived = []; const cameToLittle = []; let nearNotKnown = 0;
+  const immunityEndAt = (heroIdx, atT) => {
+    const hits = immune.filter((w) => w.hero === heroIdx && w.from <= atT && (w.to == null || atT < w.to));
+    if (!hits.length) return null;
+    let end = -Infinity;
+    for (const w of hits) {
+      if (w.to == null) return { to: null };
+      if (w.to > end) end = w.to;
+    }
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const w of immune) {
+        if (w.hero !== heroIdx || w.from > end + 0.1) continue;
+        if (w.to == null) return { to: null };
+        if (w.to > end) { end = w.to; grew = true; }
+      }
+    }
+    return { to: end };
+  };
   const casts = rows.map((c, ci) => {
     const t = c[0]; const target = heroOfName(trace, c[3]);
     // Damage is kept per whole second: the second a recast falls in is counted to the recast, never to both casts.
@@ -148,7 +180,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     const ts = target >= 0 ? stateAt(trace, target, t) : null;
     const targetName = nameOf(trace, c[3]);
     if (targetName) byTarget[targetName] = (byTarget[targetName] ?? 0) + 1;
-    const during = target >= 0 ? immune.find((w) => w.hero === target && w.from <= t && (w.to == null || t < w.to)) : null;
+    const during = target >= 0 ? immunityEndAt(target, t) : null;
     const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
     const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
     const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
