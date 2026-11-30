@@ -61,7 +61,14 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
       expect(r.my_team.took_part).toEqual(f.my_team.took_part);
       expect(r.my_team.ultimates_ready_count).toBe(f.my_team.ultimates_ready.length);
       expect(r.my_team.black_king_bars_ready).toEqual(f.my_team.black_king_bars_ready);
-      expect(r.my_team.initiation_gap).toEqual(f.my_team.initiation_gap);
+      if (f.my_team.initiation_gap) {
+        const { allies_at_initiation: _allies, ...compactGap } = f.my_team.initiation_gap;
+        expect(r.my_team.initiation_gap).toEqual(compactGap);
+        expect(r.my_team.initiation_gap).not.toHaveProperty('allies_at_initiation');
+        expect(Array.isArray(f.my_team.initiation_gap.allies_at_initiation)).toBe(true);
+      } else {
+        expect(r.my_team.initiation_gap).toBeNull();
+      }
       expect(r.my_team.stun_overlap_seconds).toBe(f.my_team.stun_overlap_seconds);
       expect(r.my_team.observers_within_1600_of_the_fight).toBe(f.my_team.observers_within_1600_of_the_fight);
       expect(r.my_team.not_in_it.map((x: any) => x.hero)).toEqual(f.my_team.not_in_it.map((x: any) => x.hero));

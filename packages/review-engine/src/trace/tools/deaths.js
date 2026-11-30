@@ -724,6 +724,52 @@ function wardsAt(trace, h, atDeath, t) {
   return { my_team: near[team], enemy: near[team === 2 ? 3 : 2] };
 }
 
+/**
+ * Standing friendly observer count on the map at second `t` and nearest standing friendly observer
+ * relative to where the hero died (`atDeath.me`). Location/distance only — never vision.
+ * Returns `null` for any field when `trace.wards` is missing, hero coordinates are missing, or a standing
+ * friendly observer lacks coordinates (`unknown is not false`).
+ */
+function ownObserverContext(trace, h, atDeath, t) {
+  if (!Array.isArray(trace?.wards)) {
+    return { own_observers_standing_on_map: null, nearest_own_observer: null };
+  }
+  const team = trace.heroes[h].team;
+  const standing = [];
+  for (const [from, to, wTeam, kind, x, y] of trace.wards) {
+    if (kind !== 'o' || wTeam !== team) continue;
+    if ((from != null && from > t) || (to != null && to <= t)) continue;
+    standing.push({ from, x, y });
+  }
+  const standingCount = standing.length;
+  if (standingCount === 0) {
+    return { own_observers_standing_on_map: 0, nearest_own_observer: null };
+  }
+  const mePos = atDeath?.me && atDeath.me.x != null && atDeath.me.y != null ? { x: atDeath.me.x, y: atDeath.me.y } : null;
+  if (!mePos || standing.some((w) => w.x == null || w.y == null)) {
+    return { own_observers_standing_on_map: standingCount, nearest_own_observer: null };
+  }
+  let best = null;
+  let bestDist = Infinity;
+  for (const w of standing) {
+    const d = Math.hypot(w.x - mePos.x, w.y - mePos.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = w;
+    }
+  }
+  return {
+    own_observers_standing_on_map: standingCount,
+    nearest_own_observer: best
+      ? {
+          dist: Math.round(bestDist),
+          place: region(best.x, best.y),
+          placed_at: best.from == null ? null : clock(best.from),
+        }
+      : null,
+  };
+}
+
 /** A death is traded when an enemy hero dies this close to it in time. */
 export const TRADE_SECONDS = 15;
 
@@ -808,14 +854,18 @@ const LEFT_UNUSED_RULE = 'most own abilities ready at the start of the window an
 const isNonCombatAbility = (a) => GENERIC_MAP_ABILITIES.has(a) || a.startsWith('plus_') || a.startsWith('seasonal_') || a.startsWith('special_bonus_');
 
 function leftUnused(deaths) {
-  const rows = deaths.map((d) => ({
-    death: d.n, clock: d.clock, killer: d.killer,
-    // Exclude generic map/cosmetic abilities while keeping stolen/morphed combat abilities (Rubick, Morphling).
-    ready_not_cast: d.ready_not_cast.filter((a) => !isNonCombatAbility(a)),
-    health_share_at_window_start: d.health_share_at_window_start,
-    seconds_before_first_disable: d.seconds_before_first_disable,
-    enemy_heroes_dealing_damage: d.enemy_heroes_dealing_damage,
-  }));
+  const rows = deaths.map((d) => {
+    const unused = d.ready_not_cast.filter((a) => !isNonCombatAbility(a));
+    return {
+      death: d.n, clock: d.clock, killer: d.killer,
+      // Exclude generic map/cosmetic abilities while keeping stolen/morphed combat abilities (Rubick, Morphling).
+      ready_not_cast: unused,
+      health_share_at_window_start: d.health_share_at_window_start,
+      seconds_before_first_disable: d.seconds_before_first_disable,
+      ...(unused.length ? { unblocked_seconds_from_first_damage: d.unblocked_seconds_from_first_damage ?? null } : {}),
+      enemy_heroes_dealing_damage: d.enemy_heroes_dealing_damage,
+    };
+  });
   const free = (r) => r.seconds_before_first_disable ?? Infinity;
   rows.sort((a, b) => b.ready_not_cast.length - a.ready_not_cast.length || (b.health_share_at_window_start ?? 0) - (a.health_share_at_window_start ?? 0) || free(b) - free(a) || a.death - b.death);
   return { most_left_unused_rule: LEFT_UNUSED_RULE, most_left_unused: rows };
@@ -1083,8 +1133,9 @@ export function deathContext(trace, args = {}, ctx = {}) {
       other_deaths: real.filter((o) => o !== d && Math.abs(o[0] - t) <= 20).map((o) => deathRow(trace, o, t, view)),
       // Whether the team got a hero back for it: an enemy hero died for real within TRADE_SECONDS of this death, before or after.
       traded_within_15s: real.some((o) => { const v = heroOfName(trace, o[1]); return v >= 0 && trace.heroes[v].team !== trace.heroes[h].team && Math.abs(o[0] - t) <= TRADE_SECONDS; }),
-      // Observer wards standing within 1600 of where the hero died, each side's. Null: the trace has no ward list.
+      // Observer wards standing within 1600 of where the hero died, each side's, plus standing friendly ward count and nearest friendly ward distance/place (location only, never vision). Null: the trace has no ward list.
       observers_within_1600: wardsAt(trace, h, atDeath, t),
+      ...ownObserverContext(trace, h, atDeath, t),
       // The clock of a buyback after this death, false when none, null when the trace does not record buybacks.
       bought_back: (() => { const b = boughtBackAfter(trace, h, t); return b == null || b === false ? b : clock(b); })(),
       ...(hasReincarnation ? { reincarnation_at_death: reincarnationAtDeath(trace, h, t) } : {}),
@@ -1126,7 +1177,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts }), ...leftUnused(out, heroKey),
     deaths: shownDeaths,
     ...(myRes.length ? { resurrections: myRes } : {}),
-    note: 'Control intervals (`control_intervals`, `spell_blocked_intervals`) come from 4 Hz (0.25 s) hero state samples; damage timestamps are bucketed to whole seconds (`Math.floor`). Accordingly, `unblocked_seconds_from_first_damage` gives `{ min, max }` bounds across the 1 s first-damage bucket (`min === max` when exact), and `spell_blocked_at_first_damage` is `null` whenever a control transition falls inside that bucket or sampling tolerance. Spell-blocking metrics count `stunned`, `hexed`, `silenced`, `taunted`, `feared`, `slept`, `nightmared`, and `command_restricted`, and exclude `rooted` (movement/blinks/TP) and `muted` (items only), which remain visible in `control_intervals` with `blocks_spells: false`. Unblocked seconds do not establish that a specific ability was castable or worthwhile: check cast point, channeling, target range, spell immunity, and mana.',
+    note: 'Controls come from 4 Hz (0.25 s) samples; damage is whole-second (`Math.floor`). `unblocked_seconds_from_first_damage` gives `{ min, max }` post-contact cast time (`seconds_before_first_disable` starts at `t - window`, NOT reaction time); `spell_blocked_at_first_damage` is `null` if ambiguous. Spell-blocking excludes `rooted`/`muted`. `enemy_active_buffs_in_window.smokes` tracks Smoke approaches (bypasses observers); ward fields give locations only, never vision. Unblocked time alone does not prove castability.',
     gaps: [
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
       ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),

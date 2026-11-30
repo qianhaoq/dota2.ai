@@ -73,10 +73,14 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     expect(f.my_team.initiation_gap).toEqual({
       initiator: 'axe',
       at: '15:00',
+      initiator_hp_pct: 100,
       nearest_ally_dist: 1500,
       furthest_ally_dist: 1500,
       allies_within_1200: 0,
       other_allies_in_fight: 1,
+      allies_at_initiation: [
+        { hero: 'lion', dist: 1500, hp_pct: 80, ult_ready: null },
+      ],
     });
     // [900, 903] and [901, 903.5] -> applied 5.5s, union 3.5s -> overlap 2.0s.
     expect(f.my_team.stun_overlap_seconds).toBe(2);

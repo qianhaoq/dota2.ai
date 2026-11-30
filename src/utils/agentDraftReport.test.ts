@@ -185,9 +185,17 @@ describe('draft_report', () => {
       inferred_position: 3,
       primary_attribute: 'universal',
       attack_type: 'melee',
+      attack_range: 150,
       roles: expect.arrayContaining(['Initiator', 'Disabler']),
       traits: expect.arrayContaining(['disable', 'piercing']),
+      signature_abilities: expect.arrayContaining([
+        expect.objectContaining({ ability: 'beastmaster_primal_roar', ultimate: true, pierces_bkb: true, dispel: 'strong' }),
+      ]),
     });
+    expect(d.team_structure.my_team.attack_range_profile).toMatchObject({
+      melee: expect.arrayContaining(['beastmaster']),
+    });
+    expect(d.team_structure.note).toMatch(/damage_profile_abilities/);
     const pa = d.lineups.enemy.find((x: any) => x.hero === 'phantom_assassin');
     expect(pa).toMatchObject({
       hero: 'phantom_assassin',

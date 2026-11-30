@@ -857,7 +857,9 @@ describe('trace tools on a real game', () => {
       death: 9, clock: '36:05', killer: 'necrolyte',
       // Capturing an outpost is ready at every death: it is not something left unused.
       ready_not_cast: ['beastmaster_wild_axes', 'beastmaster_summon_thunderhide', 'beastmaster_primal_roar'],
-      health_share_at_window_start: 1, seconds_before_first_disable: 8.4, enemy_heroes_dealing_damage: 4,
+      health_share_at_window_start: 1, seconds_before_first_disable: 8.4,
+      unblocked_seconds_from_first_damage: { min: 8.1, max: 8.6 },
+      enemy_heroes_dealing_damage: 4,
     });
     expect(all.most_left_unused_rule).toMatch(/^most own abilities ready/);
     // Asking for one death does not change the order: it is over all of them.
