@@ -19,7 +19,7 @@
  * - `STRATZ_API_TOKEN` (optional prefilter for public matches) is read from env and never printed or logged.
  */
 import { execFile } from 'node:child_process';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -936,7 +936,34 @@ export async function runCorpusCollect(options, deps = {}) {
   const skippedInRun = {};
   /** @type {Array<{ match_id: number | null, error: string }>} */
   const gcsErrors = [];
+  let gcsResyncedCount = 0;
   let manifestDirty = false;
+
+  // Retry GCS upload for any previously collected local entries whose remote upload had not completed.
+  if (gcs) {
+    for (const [key, entry] of Object.entries(manifest.collected)) {
+      if (!entry || entry.gcs_synced === true) continue;
+      const entryId = Number(entry.match_id ?? key);
+      const traceRel = typeof entry.trace_file === 'string' && entry.trace_file ? entry.trace_file : `traces/${entryId}.trace.json.gz`;
+      const matchRel = typeof entry.match_file === 'string' && entry.match_file ? entry.match_file : `matches/${entryId}.json`;
+      const localTrace = join(out, traceRel);
+      const localMatch = join(out, matchRel);
+      if (!existsSync(localTrace) || !existsSync(localMatch)) {
+        gcsErrors.push({ match_id: Number.isFinite(entryId) ? entryId : null, error: 'local_file_missing_for_resync' });
+        continue;
+      }
+      try {
+        await gcsCopyImpl(localTrace, `${gcs}/${traceRel}`);
+        await gcsCopyImpl(localMatch, `${gcs}/${matchRel}`);
+        entry.gcs_synced = true;
+        gcsResyncedCount += 1;
+        manifestDirty = true;
+        await writeManifest(manifestPath, manifest);
+      } catch (err) {
+        gcsErrors.push({ match_id: Number.isFinite(entryId) ? entryId : null, error: err?.message ?? 'gcs_copy_failed' });
+      }
+    }
+  }
 
   const recordSkip = async (matchId, srcKind, reason, detail = null) => {
     const key = String(matchId);
@@ -1021,7 +1048,12 @@ export async function runCorpusCollect(options, deps = {}) {
 
       const dl = await downloadReplayFile(url, demoPath, { fetchImpl, maxDownloadBytes, signal });
       if (!dl.ok) {
-        await recordSkip(matchId, cand.source, dl.reason, dl.detail);
+        if (dl.reason === 'download_failed') {
+          // Transient timeout / reset / 5xx replay host failure: report for this run without permanently excluding the match.
+          skippedInRun.transient_download_error = (skippedInRun.transient_download_error ?? 0) + 1;
+        } else {
+          await recordSkip(matchId, cand.source, dl.reason, dl.detail);
+        }
         continue;
       }
 
@@ -1121,7 +1153,8 @@ export async function runCorpusCollect(options, deps = {}) {
 
   if (manifestDirty || Object.keys(manifest.collected).length > 0 || Object.keys(manifest.skipped).length > 0) {
     await writeManifest(manifestPath, manifest);
-    if (gcs && manifestDirty) {
+    const allCollectedSynced = Object.values(manifest.collected).every((e) => e && e.gcs_synced === true);
+    if (gcs && manifestDirty && allCollectedSynced) {
       try {
         await gcsCopyImpl(manifestPath, `${gcs}/manifest.json`);
       } catch (err) {
@@ -1147,7 +1180,7 @@ export async function runCorpusCollect(options, deps = {}) {
     skipped_in_run: skippedInRun,
     discovery_filtered: discoveryFilterCounts,
     stopped_reason: stoppedReason ?? (collectedIds.length >= max ? 'reached_max' : 'candidates_exhausted'),
-    ...(gcs ? { gcs, gcs_errors: gcsErrors } : {}),
+    ...(gcs ? { gcs, gcs_resynced_count: gcsResyncedCount, gcs_errors: gcsErrors } : {}),
   };
 }
 

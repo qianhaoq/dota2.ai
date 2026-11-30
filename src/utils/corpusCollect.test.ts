@@ -680,4 +680,167 @@ describe('#362: scripts/corpus-collect.mjs unit & offline pipeline tests', () =>
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('keeps transient replay download failures (5xx / network error) eligible for retry on rerun', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'corpus-dl-retry-'));
+    const out = join(root, 'out');
+    const workRoot = join(root, 'work');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(workRoot, { recursive: true });
+
+      const retryId = 9110000701;
+      const expiredId = 9110000702;
+      let downloadAttempts = 0;
+
+      const makeFetch = () => vi.fn(async (url: string) => {
+        const rl = { 'x-rate-limit-remaining-minute': '50', 'x-rate-limit-remaining-day': '1500' };
+        if (url.includes('/proMatches')) {
+          return jsonResponse([
+            { match_id: retryId, start_time: RECENT_START, duration: 2400 },
+            { match_id: expiredId, start_time: RECENT_START - 10, duration: 2400 },
+          ], { headers: rl });
+        }
+        if (url.includes(`/matches/${retryId}`)) return jsonResponse(makeFullMatch(retryId), { headers: rl });
+        if (url.includes(`/matches/${expiredId}`)) return jsonResponse(makeFullMatch(expiredId), { headers: rl });
+        if (url.includes(`${retryId}_123456789.dem.bz2`)) {
+          downloadAttempts += 1;
+          if (downloadAttempts === 1) return new Response('service unavailable', { status: 503 });
+          return binaryResponse(Buffer.from('BZh91AY&SYrecovered-demo'));
+        }
+        if (url.includes(`${expiredId}_123456789.dem.bz2`)) {
+          return new Response('not found', { status: 404 });
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      const run1 = await runCorpusCollect(
+        { out, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400 },
+        {
+          fetchImpl: makeFetch() as any,
+          extractImpl: async ({ matchId }) => ({ ok: true, match_id: matchId, trace_version: 4 }),
+          buildTraceImpl: (async (_d: string, meta: any) => ({ ...fixtureTrace, match_id: meta.match_id })) as any,
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(run1.dry_run).toBe(false);
+      if (run1.dry_run) throw new Error('expected non-dry-run');
+      expect(run1.collected_count).toBe(0);
+      expect(run1.skipped_in_run).toEqual({ transient_download_error: 1, replay_expired: 1 });
+
+      const m1 = await readManifest(join(out, 'manifest.json'));
+      // Transient 503 must NOT be permanently recorded in manifest.skipped; permanent 404 must be.
+      expect(m1.skipped[String(retryId)]).toBeUndefined();
+      expect(m1.skipped[String(expiredId)]?.reason).toBe('replay_expired');
+
+      // Rerun retries retryId and collects it, while keeping expiredId skipped
+      const run2 = await runCorpusCollect(
+        { out, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400 },
+        {
+          fetchImpl: makeFetch() as any,
+          extractImpl: async ({ matchId }) => ({ ok: true, match_id: matchId, trace_version: 4 }),
+          buildTraceImpl: (async (_d: string, meta: any) => ({ ...fixtureTrace, match_id: meta.match_id })) as any,
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(run2.dry_run).toBe(false);
+      if (run2.dry_run) throw new Error('expected non-dry-run');
+      expect(run2.collected_ids).toEqual([retryId]);
+      expect(run2.total_collected).toBe(1);
+      expect(run2.total_skipped).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('retries unsynced local GCS uploads on rerun before skipping already-collected matches', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'corpus-gcs-resync-'));
+    const out = join(root, 'out');
+    const workRoot = join(root, 'work');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(workRoot, { recursive: true });
+
+      const id = 9110000801;
+      const gcsPrefix = 'gs://test-bucket/agent/corpus/7.42';
+
+      const makeFetch = () => vi.fn(async (url: string) => {
+        const rl = { 'x-rate-limit-remaining-minute': '50', 'x-rate-limit-remaining-day': '1500' };
+        if (url.includes('/proMatches')) {
+          return jsonResponse([{ match_id: id, start_time: RECENT_START, duration: 2400 }], { headers: rl });
+        }
+        if (url.includes(`/matches/${id}`)) return jsonResponse(makeFullMatch(id), { headers: rl });
+        if (url.includes(`${id}_123456789.dem.bz2`)) return binaryResponse(Buffer.from('BZh91AY&SYgcs-demo'));
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      // Run 1: GCS copy fails -> local files kept, gcs_synced=false, remote manifest NOT published
+      const copies1: string[] = [];
+      const run1 = await runCorpusCollect(
+        { out, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400, gcs: gcsPrefix },
+        {
+          fetchImpl: makeFetch() as any,
+          extractImpl: async ({ matchId }) => ({ ok: true, match_id: matchId, trace_version: 4 }),
+          buildTraceImpl: (async (_d: string, meta: any) => ({ ...fixtureTrace, match_id: meta.match_id })) as any,
+          gcsCopyImpl: async (_local, remote) => {
+            copies1.push(remote);
+            throw new Error('gcs_transient_unavailable');
+          },
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(run1.dry_run).toBe(false);
+      if (run1.dry_run) throw new Error('expected non-dry-run');
+      expect(run1.collected_ids).toEqual([id]);
+      expect(run1.gcs_errors?.length).toBe(1);
+      expect(copies1.some((r) => r.endsWith('/manifest.json'))).toBe(false);
+      const m1 = await readManifest(join(out, 'manifest.json'));
+      expect(m1.collected[String(id)].gcs_synced).toBe(false);
+
+      // Run 2: GCS recovers -> retries local files without re-downloading replay, marks gcs_synced=true, publishes manifest
+      const copies2: string[] = [];
+      const fetch2 = makeFetch();
+      const run2 = await runCorpusCollect(
+        { out, source: 'pro', max: 5, days: 14, minRank: 60, reserve: 400, gcs: gcsPrefix },
+        {
+          fetchImpl: fetch2 as any,
+          extractImpl: vi.fn(),
+          buildTraceImpl: vi.fn() as any,
+          gcsCopyImpl: async (_local, remote) => { copies2.push(remote); },
+          sleepImpl: async () => {},
+          now: () => NOW_MS,
+          workRoot,
+          paceMs: 0,
+          maxDiscoveryPages: 1,
+        },
+      );
+      expect(run2.dry_run).toBe(false);
+      if (run2.dry_run) throw new Error('expected non-dry-run');
+      expect(run2.collected_count).toBe(0);
+      expect(run2.gcs_resynced_count).toBe(1);
+      expect(run2.gcs_errors).toEqual([]);
+      expect(fetch2.mock.calls.some(([u]) => String(u).includes('/matches/') || String(u).includes('.dem.bz2'))).toBe(false);
+      expect(copies2).toEqual([
+        `${gcsPrefix}/traces/${id}.trace.json.gz`,
+        `${gcsPrefix}/matches/${id}.json`,
+        `${gcsPrefix}/manifest.json`,
+      ]);
+      const m2 = await readManifest(join(out, 'manifest.json'));
+      expect(m2.collected[String(id)].gcs_synced).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
