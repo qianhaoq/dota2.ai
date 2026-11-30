@@ -1,41 +1,60 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { I18nProvider } from './v2/i18n/I18nProvider';
 import { FlagsProvider } from './v2/FlagsProvider';
+import { configureDota2AiRuntime } from './runtime/dota2aiRuntime';
 
 // Pages fetch on mount; route tests only care where the router lands.
 const fetchMock = vi.fn(() => Promise.reject(new Error('no network in route tests')));
 
 const Where: React.FC = () => {
   const l = useLocation();
-  return <output data-testid="where">{`${l.pathname}${l.search}`}</output>;
+  return <output data-testid="where">{`${l.pathname}${l.search}${l.hash}`}</output>;
 };
 
-function renderRoute(entry: string) {
-  return render(
+const NavControls: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <div>
+      <button type="button" onClick={() => navigate('/p/123456?lang=en')}>go-player</button>
+      <button type="button" onClick={() => navigate('/p/123456?lang=zh', { replace: true })}>replace-lang</button>
+      <button type="button" onClick={() => navigate('/r/9100904020#review-whole')}>go-hash</button>
+      <button type="button" onClick={() => navigate(-1)}>go-back</button>
+    </div>
+  );
+};
+
+function renderRoute(entry: string, opts: { withControls?: boolean; dshHost?: boolean } = {}) {
+  const inner = (
     <MemoryRouter initialEntries={[entry]}>
       <I18nProvider>
         <FlagsProvider>
           <Where />
+          {opts.withControls && <NavControls />}
           <AppRoutes />
         </FlagsProvider>
       </I18nProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  return render(opts.dshHost ? <div className="dota2ai-dsh-host">{inner}</div> : inner);
 }
 
 describe('App routes', () => {
+  let scrollToSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.lang = 'en';
     vi.stubGlobal('fetch', fetchMock);
+    scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
   afterEach(() => {
     cleanup();
+    scrollToSpy.mockRestore();
     vi.unstubAllGlobals();
   });
 
@@ -76,5 +95,49 @@ describe('App routes', () => {
       expect(screen.queryByText('Loading review…')).toBeNull();
       expect(document.querySelector('main')).not.toBeNull();
     });
+  });
+
+  it('ScrollManager resets window scroll on pathname PUSH, skips search-only REPLACE, hash jumps, and POP', async () => {
+    renderRoute('/', { withControls: true });
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    // Forward pathname PUSH scrolls to top.
+    fireEvent.click(screen.getByRole('button', { name: 'go-player' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/p/123456?lang=en'));
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    expect(scrollToSpy).toHaveBeenLastCalledWith(0, 0);
+
+    // Search-only REPLACE (?lang=zh) does NOT reset scroll.
+    scrollToSpy.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'replace-lang' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/p/123456?lang=zh'));
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    // Navigation with #hash does NOT reset scroll.
+    fireEvent.click(screen.getByRole('button', { name: 'go-hash' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/r/9100904020#review-whole'));
+    expect(scrollToSpy).not.toHaveBeenCalled();
+
+    // Back navigation (POP) preserves browser scroll restoration.
+    fireEvent.click(screen.getByRole('button', { name: 'go-back' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/p/123456?lang=zh'));
+    expect(scrollToSpy).not.toHaveBeenCalled();
+  });
+
+  it('ScrollManager resets .dota2ai-dsh-host > .cx scrollTop instead of window in DSH surface', async () => {
+    const restore = configureDota2AiRuntime({ surface: 'dsh' });
+    try {
+      const { container } = renderRoute('/', { withControls: true, dshHost: true });
+      const scroller = container.querySelector<HTMLElement>('.dota2ai-dsh-host > .cx');
+      expect(scroller).not.toBeNull();
+      scroller!.scrollTop = 420;
+
+      fireEvent.click(screen.getByRole('button', { name: 'go-player' }));
+      await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/p/123456?lang=en'));
+      expect(container.querySelector<HTMLElement>('.dota2ai-dsh-host > .cx')?.scrollTop).toBe(0);
+      expect(scrollToSpy).not.toHaveBeenCalled();
+    } finally {
+      restore();
+    }
   });
 });

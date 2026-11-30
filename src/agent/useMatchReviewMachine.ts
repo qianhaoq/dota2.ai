@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchScoreboard } from '../coach/api';
+import { normalizePublicAccountId } from '../coach/goalStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
@@ -58,6 +59,22 @@ export const MATCH_PAGE_COPY = {
   s2: { en: 'Read the replay', zh: '解析录像', ru: 'Разбор реплея' },
   s3: { en: 'The coach goes through it', zh: '教练看录像', ru: 'Тренер изучает игру' },
   s4: { en: 'Write the review', zh: '写复盘', ru: 'Подготовка отчёта' },
+  waitElapsed: { en: 'Elapsed', zh: '已等待', ru: 'Прошло' },
+  waitSlow: {
+    en: 'Taking a bit longer than usual — still working in the background. You can keep this tab open or come back to this link later.',
+    zh: '这次比平时稍慢一点，仍在后台处理中。保持页面打开，或稍后通过同一链接回来即可看到结果。',
+    ru: 'Занимает чуть больше времени, чем обычно — работа всё ещё идёт. Оставьте вкладку открытой или вернитесь по этой ссылке позже.',
+  },
+  parseStage: {
+    locating: { en: 'Locating the Valve replay file…', zh: '正在向 Valve 查找本局录像地址…', ru: 'Ищем файл реплея на серверах Valve…' },
+    downloading: { en: 'Downloading the replay from Valve…', zh: '正在下载本局录像文件…', ru: 'Скачиваем реплей с сервера Valve…' },
+    extracting: { en: 'Extracting hero positions, casts and combat log…', zh: '正在提取英雄站位、技能施放与战斗日志…', ru: 'Извлекаем позиции героев, касты и лог боя…' },
+    building: { en: 'Building the second-by-second match timeline…', zh: '正在构建逐秒对局时间线…', ru: 'Собираем посекундную хронологию матча…' },
+    storing: { en: 'Saving the parsed replay for coaching tools…', zh: '正在保存解析好的录像供教练查询…', ru: 'Сохраняем разобранный реплей для тренера…' },
+  } as Record<string, Bi>,
+  s1Fallback: { en: 'Connecting to the replay server…', zh: '正在连接录像服务器…', ru: 'Подключаемся к серверу реплеев…' },
+  s3Sub: { en: 'Opening the replay and inspecting key moments…', zh: '正在打开录像，检查关键团战与阵亡…', ru: 'Открываем реплей и изучаем ключевые моменты…' },
+  s4Sub: { en: 'Drafting the review and verifying every clock & number against the replay…', zh: '正在撰写复盘，并逐条与录像核对每个时间点和数字…', ru: 'Пишем разбор и сверяем каждый тайминг и число с реплеем…' },
   failedTitle: { en: 'The review did not come out', zh: '这次复盘没有写出来', ru: 'Не удалось составить разбор' },
   failedBody: { en: 'The coach could not finish a review it could back with the replay. Try again.', zh: '教练没能写出一份有录像依据的复盘。可以再试一次。', ru: 'Тренер не смог завершить разбор с полными доказательствами из реплея. Попробуйте снова.' },
   retry: { en: 'Try again', zh: '再试一次', ru: 'Попробовать снова' },
@@ -138,20 +155,6 @@ export const MATCH_PAGE_COPY = {
   coachHide: { en: 'Wide mode', zh: '收起教练栏', ru: 'Свернуть чат' },
   coachShow: { en: 'Ask coach', zh: '展开问教练', ru: 'Спросить тренера' },
   coachJump: { en: 'Ask coach', zh: '问教练', ru: 'Тренер' },
-  goalCheck: { en: 'Your goal, in this game', zh: '你的目标，这一局', ru: 'Ваша цель в этом матче' },
-  checkOnly: { en: 'Only check my goal', zh: '只检查目标', ru: 'Только проверить цель' },
-  curve: { en: 'Game by game', zh: '一局一局', ru: 'От игры к игре' },
-  curveFrom: { en: 'the game the goal came from', zh: '定下目标的那局', ru: 'матч, где была задана цель' },
-  checkOnlyWhy: { en: 'Reads the replay and counts what your goal is about — about a minute, no review written.', zh: '只读录像、数一数目标说的那件事——大约一分钟，不写复盘。', ru: 'Прочитает реплей и проверит цель примерно за минуту, без полного разбора.' },
-  checkingGoal: { en: 'Reading the replay to check your goal…', zh: '正在读录像，检查你的目标…', ru: 'Читаем реплей для проверки вашей цели…' },
-  goalFrom: { en: 'set after game #{id}', zh: '来自 #{id} 那局的复盘', ru: 'после матча #{id}' },
-  ruleChecks: { en: 'Your rule, in this game', zh: '你的规则，这一局', ru: 'Ваше правило в этой игре' },
-  goalResult: {
-    met: { en: 'Met', zh: '达成', ru: 'Выполнено' },
-    missed: { en: 'Missed', zh: '未达成', ru: 'Не выполнено' },
-    no_opportunity: { en: 'Did not come up', zh: '这局没遇到', ru: 'Не было случая' },
-    unknown: { en: 'Can’t tell yet', zh: '暂时判断不了', ru: 'Пока неизвестно' },
-  } as Record<string, Bi>,
 } as const;
 
 const T = MATCH_PAGE_COPY;
@@ -296,7 +299,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const selectedPlayerAccountId = useMemo(() => {
     if (!hero || !board?.players?.length) return null;
     const pl = board.players.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero);
-    return pl?.account_id != null && pl.account_id > 0 ? String(pl.account_id) : null;
+    return normalizePublicAccountId(pl?.account_id);
   }, [hero, board]);
 
   // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.

@@ -271,7 +271,8 @@ export function getUserState(): UserState {
   return cachedState;
 }
 
-function persistUserState(next: UserState): UserState {
+function persistUserState(next: UserState, opts: { notifyLegacy?: boolean } = {}): UserState {
+  const notifyLegacy = opts.notifyLegacy !== false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const s = window.localStorage;
@@ -280,14 +281,16 @@ function persistUserState(next: UserState): UserState {
       else s.setItem(USER_STATE_STORAGE_KEY, JSON.stringify(next));
 
       // Dual-write legacy keys so `rememberedAccount()` and DSH `mountProfileSync` stay in lockstep.
-      if (next.primaryAccountId) {
-        s.setItem(ACCOUNT_STORAGE_KEY, next.primaryAccountId);
-        const seen = next.seenUntilByAccount[next.primaryAccountId];
-        if (seen && seen > 0) s.setItem(SEEN_STORAGE_KEY, String(seen));
-        else s.removeItem(SEEN_STORAGE_KEY);
-      } else {
-        s.removeItem(ACCOUNT_STORAGE_KEY);
-        s.removeItem(SEEN_STORAGE_KEY);
+      if (notifyLegacy) {
+        if (next.primaryAccountId) {
+          s.setItem(ACCOUNT_STORAGE_KEY, next.primaryAccountId);
+          const seen = next.seenUntilByAccount[next.primaryAccountId];
+          if (seen && seen > 0) s.setItem(SEEN_STORAGE_KEY, String(seen));
+          else s.removeItem(SEEN_STORAGE_KEY);
+        } else {
+          s.removeItem(ACCOUNT_STORAGE_KEY);
+          s.removeItem(SEEN_STORAGE_KEY);
+        }
       }
     }
   } catch {
@@ -297,7 +300,7 @@ function persistUserState(next: UserState): UserState {
   const fresh = getUserState();
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new Event(USER_STATE_CHANGED_EVENT));
-    window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
+    if (notifyLegacy) window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
   }
   return fresh;
 }
@@ -415,7 +418,7 @@ export function updateAccountLabel(rawAccountId: string | number, label: string 
   const nextLabel = cleanShortString(label, 32);
   if (cur.accounts[idx].label === nextLabel) return cur;
   const accounts = cur.accounts.map((a, i) => (i === idx ? { ...a, label: nextLabel } : a));
-  return persistUserState({ ...cur, accounts });
+  return persistUserState({ ...cur, accounts }, { notifyLegacy: false });
 }
 
 export function updateAccountProfile(rawAccountId: string | number, profile: Partial<PlayerProfile> | null): UserState {
@@ -434,7 +437,7 @@ export function updateAccountProfile(rawAccountId: string | number, profile: Par
   const accounts = cur.accounts.map((a, i) => (
     i === idx ? { ...a, personaName: nextName, avatarUrl: nextAvatar, rankTier: nextRank } : a
   ));
-  return persistUserState({ ...cur, accounts });
+  return persistUserState({ ...cur, accounts }, { notifyLegacy: false });
 }
 
 export function removeAccount(rawAccountId: string | number): UserState {
