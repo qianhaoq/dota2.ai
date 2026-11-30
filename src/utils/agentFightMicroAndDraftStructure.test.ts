@@ -431,6 +431,47 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     const rEndTaunt: any = fightReport(trEndTaunt, { hero: 'razor' });
     expect(rEndTaunt.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'legion_commander', at: '14:57' });
     expect(rEndTaunt.fights[0].my_team.initiation_gap).toBeNull();
+
+    // 7. Missing controls on the Duel fixture (tr2): deleting trace.controls must NOT declare Razor's 15:01
+    //    basic attack voluntary; initiation_gap stays null while LC's logged 15:00 Duel remains the opener.
+    const rDuelNoCtrl: any = fightReport({ ...tr2, controls: undefined }, { hero: 'razor' });
+    expect(rDuelNoCtrl.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'legion_commander', at: '15:00' });
+    expect(rDuelNoCtrl.fights[0].my_team.initiation_gap).toBeNull();
+
+    // 8. Non-damaging opening disable >3s before first damage: Bane Nightmares Axe at 14:56 (896s, no Bane damage),
+    //    Axe first deals damage at 15:01 (901s) -> Bane is the opener (not Axe!), and Axe's initiation_gap has
+    //    opened_fight: false and initiator_hit_by_enemy_before: true (no contradiction).
+    const bNightmare = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bNightmare.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0, controls: t >= 896 && t <= 900 ? { nightmared: true } : {} }));
+      bNightmare.addState(heroState(t, 'lion', 2, 1, { x: 1000, y: 0 }));
+      bNightmare.addState(heroState(t, 'bane', 3, 5, { x: 200, y: 0 }));
+      bNightmare.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 906 ? 2 : 0 }));
+      bNightmare.addState(heroState(t, 'zuus', 3, 7, { x: 300, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bNightmare.addState(heroState(t, 'crystal_maiden', 3, 8, { x: 350, y: 0, life_state: t >= 910 ? 2 : 0 }));
+    }
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 896.0, attacker: 'npc_dota_hero_bane', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_bane_nightmare', stun_duration: 5.0 }, 1);
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'axe_battle_hunger', value: 200 }, 2);
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'lion_impale', value: 250 }, 3);
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 906, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 5);
+    bNightmare.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 910, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
+    const rNightmare: any = fightReport(bNightmare.finish({ match_id: 999028 }), { hero: 'axe' });
+    expect(rNightmare.fights[0].opener).toEqual({
+      side: 'enemy',
+      hero: 'bane',
+      target: 'axe',
+      at: '14:56',
+      kind: 'control',
+      by: 'modifier_bane_nightmare',
+    });
+    expect(rNightmare.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:01',
+      opened_fight: false,
+      initiator_hit_by_enemy_before: true,
+      initiator_controlled_before: true,
+    });
   });
 });
 
