@@ -156,6 +156,27 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
     expect(part.participation_via.dazzle).toBe('ally_cast_or_item');
     expect(part.participation_via.bane).toBe('enemy_control');
     expect(part.participation_via.brewmaster).toBe('summon_or_illusion');
+
+    // Summon-led engagement: Spirit Bear hits at 90s, Dazzle casts Shallow Grave on Lone Druid at 94s,
+    // Lone Druid joins directly at 100s, death at 101s -> support window opens from earliest exchange (90s) so Dazzle is included.
+    const summonFirst = makeSynth({
+      n: 150,
+      heroes: [['lone_druid', 2], ['dazzle', 2], ['lina', 3]],
+      extraNames: ['npc_dota_lone_druid_bear1', 'dazzle_shallow_grave'],
+      pos: { lone_druid: [0, 0], dazzle: [400, 0], lina: [200, 0] },
+      damage: [
+        [90, 3, 2, -1, 200],  // bear hits lina at 90s
+        [100, 0, 2, -1, 300], // lone_druid hits lina directly at 100s
+      ],
+      casts: [
+        [94, 1, 4, 0, 10], // dazzle casts Shallow Grave on lone_druid at 94s
+      ],
+      deaths: [[101, 2, 0, 20]],
+      dead: { lina: [[101, 140]] },
+    });
+    const sfPart: any = fightParticipation(summonFirst, { from: 101, to: 101, deaths: summonFirst.deaths });
+    expect([...sfPart.took_part].map((i: number) => summonFirst.heroes[i].key).sort()).toEqual(['dazzle', 'lina', 'lone_druid']);
+    expect(sfPart.participation_via.dazzle).toBe('ally_cast_or_item');
   });
 
   it('credits summon building pushes without letting remote hero coordinates corrupt siege spot or defender proximity, and credits Boar harass in laneProcess', () => {
@@ -383,10 +404,32 @@ describe('PR-C: build_check illusion damage, physical/pure ability routing, >500
     const harpoon = allPa.find((i: any) => i.item === 'harpoon');
     expect(harpoon?.how ?? []).not.toContain('moves_a_unit');
 
-    // Ally aura/utility items surfaced on real fixture; null when trace.items is absent.
+    // Ally aura/utility items surfaced on real fixture; null + gap when trace.items or any ally inventory is absent.
     expect(Array.isArray(r.my_team_aura_and_utility_items)).toBe(true);
+    expect(r.my_team_aura_and_utility_items.length).toBeGreaterThan(0);
     const noItems: any = buildCheck({ ...fixture, items: undefined }, { hero: 'beastmaster' }, { lang: 'en', match });
     expect(noItems.my_team_aura_and_utility_items).toBeNull();
+    expect(noItems.gaps).toEqual(expect.arrayContaining([expect.objectContaining({ topic: 'my_team_aura_and_utility_items', reason: 'no_items_in_trace' })]));
+
+    // Deleting allied inventory entries while trace.items remains an array must return null + gap (never []).
+    const bmTeam = fixture.heroes.find((h: any) => h.key === 'beastmaster').team;
+    const partialItems = fixture.items.map((inv: any, idx: number) => (
+      fixture.heroes[idx].team === bmTeam && fixture.heroes[idx].key !== 'beastmaster' ? undefined : inv
+    ));
+    const missingAllies: any = buildCheck({ ...fixture, items: partialItems }, { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(missingAllies.my_team_aura_and_utility_items).toBeNull();
+    expect(missingAllies.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'my_team_aura_and_utility_items', reason: expect.stringContaining('ally_inventories_missing_in_trace') }),
+    ]));
+
+    // Even a single missing ally inventory must mark coverage incomplete (null + gap) rather than returning a partial list.
+    const firstAllyIdx = fixture.heroes.findIndex((h: any) => h.team === bmTeam && h.key !== 'beastmaster');
+    const oneMissingItems = fixture.items.map((inv: any, idx: number) => (idx === firstAllyIdx ? null : inv));
+    const oneMissing: any = buildCheck({ ...fixture, items: oneMissingItems }, { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(oneMissing.my_team_aura_and_utility_items).toBeNull();
+    expect(oneMissing.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'my_team_aura_and_utility_items', reason: expect.stringContaining(fixture.heroes[firstAllyIdx].key) }),
+    ]));
   });
 
   it('attributes Phantom Lancer illusion damage into attack shares + share_from_their_illusions + contactBeforeDeaths', () => {

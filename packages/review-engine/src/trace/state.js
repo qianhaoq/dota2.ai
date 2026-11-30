@@ -340,8 +340,11 @@ export function fightParticipation(trace, fight) {
     }
   }
   const engagedAt = heroEngagedAt ?? summonEngagedAt;
+  const earliestExchange = heroEngagedAt != null && summonEngagedAt != null
+    ? Math.min(heroEngagedAt, summonEngagedAt)
+    : engagedAt;
   // Backline supports and zero-damage controllers: casts/combat items on fight participants or debuffs on enemy participants.
-  const supportFrom = Math.max(fight.from - ENGAGE_LEAD, (engagedAt ?? Math.floor(fight.from)) - 3);
+  const supportFrom = Math.max(fight.from - ENGAGE_LEAD, (earliestExchange ?? Math.floor(fight.from)) - 3);
   const supportLinks = [];
   for (const c of trace.casts ?? []) {
     const ct = c[0];
