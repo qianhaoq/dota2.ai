@@ -321,11 +321,69 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
     expect(r3.fights[0].my_team.initiation_gap.opened_fight).toBeNull();
     expect(r3.fights[0].my_team.initiation_gap.initiator_hit_by_enemy_before).toBeNull();
 
-    // 4. Blanked damage or modifiers keeps opener null; blanked controls keeps initiator_controlled_before null (never false).
+    // 4. Blanked damage or modifiers keeps opener null; blanked controls or missing lookback state samples keep initiator_controlled_before null (never false).
     expect((fightReport({ ...tr1, damage: undefined }, { hero: 'razor' }) as any).fights[0].opener).toBeNull();
     expect((fightReport({ ...tr1, modifiers: undefined }, { hero: 'razor' }) as any).fights[0].opener).toBeNull();
     const noCtrl: any = fightReport({ ...tr1, controls: undefined }, { hero: 'razor' });
     expect(noCtrl.fights[0].my_team.initiation_gap.initiator_controlled_before).toBeNull();
+
+    // Blank initiator (weaver) alive/x sample at 901s (inside the 3s lookback before Weaver's first action at 903s) -> initiator_controlled_before must stay null, never false.
+    const gapLookback: any = structuredClone(tr1);
+    const wIdx = gapLookback.heroes.findIndex((h: any) => h.key === 'weaver');
+    const gapK = 901 - gapLookback.t0;
+    gapLookback.states[wIdx].alive[gapK] = null;
+    gapLookback.states[wIdx].x[gapK] = null;
+    const rGapLookback: any = fightReport(gapLookback, { hero: 'razor' });
+    expect(rGapLookback.fights[0].my_team.initiation_gap.initiator).toBe('weaver');
+    expect(rGapLookback.fights[0].my_team.initiation_gap.initiator_controlled_before).toBeNull();
+
+    // 5. Nyx Assassin Spiked Carapace: above-ground activation negates enemy damage and stuns attacker, while burrowed casts actively stun ->
+    //    when Spiked Carapace stun/reflected damage is earliest at 900s followed by attacks at 902s, preserve opener ambiguity (never blame Nyx as opener with opened_fight: true).
+    const bNyx = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bNyx.addState(heroState(t, 'nyx_assassin', 2, 0, { x: 0, y: 0 }));
+      bNyx.addState(heroState(t, 'lion', 2, 1, { x: 900, y: 0 }));
+      bNyx.addState(heroState(t, 'lina', 3, 5, { x: 200, y: 0, life_state: t >= 906 ? 2 : 0 }));
+      bNyx.addState(heroState(t, 'zuus', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bNyx.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 300, y: 0, life_state: t >= 910 ? 2 : 0 }));
+    }
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 900.0, attacker: 'npc_dota_hero_nyx_assassin', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_nyx_assassin_spiked_carapace_stun', stun_duration: 2.0 }, 1);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_hero_nyx_assassin', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'nyx_assassin_spiked_carapace', value: 240 }, 2);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 300 }, 3);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_zuus', attacker_hero: true, target: 'npc_dota_hero_nyx_assassin', target_hero: true, value: 300 }, 4);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 906, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 5);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_nyx_assassin', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 6);
+    bNyx.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 910, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 7);
+    const rNyx: any = fightReport(bNyx.finish({ match_id: 999024 }), { hero: 'nyx_assassin' });
+    expect(rNyx.fights[0].opener).toEqual({
+      side: null,
+      hero: null,
+      target: null,
+      at: '15:00',
+      kind: 'control',
+      by: null,
+    });
+    expect(rNyx.fights[0].my_team.initiation_gap).toBeNull();
+    expect(rNyx.fights[0].enemy.initiation_gap).toBeNull();
+
+    // When an enemy confirmed hit occurs strictly BEFORE Nyx's Spiked Carapace at 900s (e.g. Zeus at 898s), enemy is cleanly the opener.
+    const bNyxAfter = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bNyxAfter.addState(heroState(t, 'nyx_assassin', 2, 0, { x: 0, y: 0 }));
+      bNyxAfter.addState(heroState(t, 'lion', 2, 1, { x: 900, y: 0 }));
+      bNyxAfter.addState(heroState(t, 'lina', 3, 5, { x: 200, y: 0, life_state: t >= 906 ? 2 : 0 }));
+      bNyxAfter.addState(heroState(t, 'zuus', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bNyxAfter.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 300, y: 0, life_state: t >= 910 ? 2 : 0 }));
+    }
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 898, attacker: 'npc_dota_hero_zuus', attacker_hero: true, target: 'npc_dota_hero_nyx_assassin', target_hero: true, inflictor: 'zuus_arc_lightning', value: 180 }, 1);
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 900.0, attacker: 'npc_dota_hero_nyx_assassin', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_nyx_assassin_spiked_carapace_stun', stun_duration: 2.0 }, 2);
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 300 }, 3);
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 906, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_nyx_assassin', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 5);
+    bNyxAfter.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 910, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
+    const rNyxAfter: any = fightReport(bNyxAfter.finish({ match_id: 999025 }), { hero: 'nyx_assassin' });
+    expect(rNyxAfter.fights[0].opener).toMatchObject({ side: 'enemy', hero: 'zuus', target: 'nyx_assassin', at: '14:58' });
+    expect(rNyxAfter.fights[0].enemy.initiation_gap).toMatchObject({ initiator: 'zuus', opened_fight: true });
   });
 });
 
