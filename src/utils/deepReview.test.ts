@@ -1106,6 +1106,20 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(verifyReview(siegeSummaryBadCite, siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
       expect.objectContaining({ where: 'finding', kind: 'moment', text: '4 (not in sieges:beastmaster)' }),
     );
+    // `draft_report` / `hero_matchup` `lane_when_they_met` 0-100 percentages (won/even/lost/own_lanes_won/own_lanes_lost)
+    // and `hero_info.base.magic_resistance` back `%` claims, while raw `lanes` and `decision_points.even` counts do not.
+    const draftAndDecision = [
+      {
+        ref: 'draft:beastmaster',
+        lane_when_they_met: { lanes: 80, won: 40.8, even: 24.1, lost: 35.1, own_lanes_won: 46.2, own_lanes_lost: 31.0 },
+      },
+      { ref: 'decision:beastmaster', even: 1 },
+    ];
+    expect(verifyText('This pairing won 40.8% of public lanes, drew 24.1%, and lost 35.1% (baseline 46.2% won, 31% lost).', draftAndDecision).ok).toBe(true);
+    expect(verifyText('100% of fights were even and 80% won.', draftAndDecision).problems).toEqual([
+      { kind: 'number', text: '100%' },
+      { kind: 'number', text: '80%' },
+    ]);
     // Expanded COUNT_UNIT (补刀 / 假眼 / CS) and Chinese 万.
     expect(verifyText('10 分钟只有 25 补刀、插了 8 假眼，打了 2.1万 伤害。', sources).problems).toEqual([
       { kind: 'count', text: '25' },
