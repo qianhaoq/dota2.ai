@@ -20,7 +20,7 @@ import {
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
-import { COVERAGE_SCHEMA, parseBenchmarkArgs, runCorpusBenchmarks } from '../../scripts/corpus-benchmarks.mjs';
+import { COVERAGE_SCHEMA, matchesBenchmarkPatch, parseBenchmarkArgs, runCorpusBenchmarks } from '../../scripts/corpus-benchmarks.mjs';
 import { CheckupCardView } from '../agent/CheckupCard';
 
 const fixtureTracePath = new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
@@ -270,7 +270,63 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 20_000);
+
+  it('matchesBenchmarkPatch handles major patches (7.42 -> 7.42 + 7.42a), exact letter releases, and rollout boundaries honestly', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'corpus-bench-patch-'));
+    const tracesDir = join(dir, 'traces');
+    const matchesDir = join(dir, 'matches');
+    try {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(tracesDir, { recursive: true });
+      mkdirSync(matchesDir, { recursive: true });
+
+      const patch742BaseId = 9100904020;
+      const patch742aId = 9111239590;
+      const patch741fId = 9001500000;
+
+      copyFileSync(fixtureTracePath, join(tracesDir, `${patch742BaseId}.trace.json.gz`));
+      writeFileSync(join(matchesDir, `${patch742BaseId}.json`), JSON.stringify({ ...match, match_id: patch742BaseId, avg_rank_tier: 75 }));
+      writeFileSync(
+        join(tracesDir, `${patch742aId}.trace.json.gz`),
+        gzipSync(Buffer.from(JSON.stringify({ ...trace, match_id: patch742aId }))),
+      );
+      writeFileSync(
+        join(matchesDir, `${patch742aId}.json`),
+        JSON.stringify({ ...match, match_id: patch742aId, patch: 61, start_time: Math.floor(Date.parse('2026-11-29T12:00:00Z') / 1000), avg_rank_tier: 75 }),
+      );
+      writeFileSync(
+        join(tracesDir, `${patch741fId}.trace.json.gz`),
+        gzipSync(Buffer.from(JSON.stringify({ ...trace, match_id: patch741fId }))),
+      );
+      writeFileSync(
+        join(matchesDir, `${patch741fId}.json`),
+        JSON.stringify({ ...match, match_id: patch741fId, patch: 60, start_time: Math.floor(Date.parse('2026-10-15T12:00:00Z') / 1000), avg_rank_tier: 75 }),
+      );
+
+      // Major patch (--patch 7.42) matches BOTH 7.42 and 7.42a games and excludes 7.41f
+      const major742 = await runCorpusBenchmarks({ dir: tracesDir, matches: matchesDir, minSample: 1, bracket: 'from_60', patch: '7.42', generated: '2026-11-30' });
+      expect(major742.snapshot.games_scanned).toBe(2);
+      expect(major742.skipped_patch).toBe(1);
+
+      // Exact letter release (--patch 7.42a) matches ONLY 7.42a and excludes 7.42 base & 7.41f
+      const letter742a = await runCorpusBenchmarks({ dir: tracesDir, matches: matchesDir, minSample: 1, bracket: 'from_60', patch: '7.42a', generated: '2026-11-30' });
+      expect(letter742a.snapshot.games_scanned).toBe(1);
+      expect(letter742a.skipped_patch).toBe(2);
+
+      // Rollout ambiguity boundary checks (Unknown is not false)
+      // 7.41f -> 7.42 cross-major rollout window without match.patch stays unknown -> false for 7.42
+      expect(matchesBenchmarkPatch(9095855377, null, '7.42')).toBe(false);
+      // 7.42 -> 7.42a same-major letter rollout window without match.patch matches major 7.42, rejected for exact 7.42a
+      expect(matchesBenchmarkPatch(9104435000, null, '7.42')).toBe(true);
+      expect(matchesBenchmarkPatch(9104435000, null, '7.42a')).toBe(false);
+      // Invalid --patch format rejected by parseBenchmarkArgs; uppercase normalized
+      expect(parseBenchmarkArgs([tracesDir, '--patch', 'not-a-patch'])).toBeNull();
+      expect(parseBenchmarkArgs([tracesDir, '--patch', '7.42A'])?.patch).toBe('7.42a');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 
   it('summarizeBenchmarkCoverage tracks top-hero readiness accurately and preserves nulls when data is missing', () => {
     // Unknown is not false: missing / null benchmark table must never fabricate 0s

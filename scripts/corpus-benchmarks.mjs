@@ -25,13 +25,46 @@ import {
   extractHeroBenchmarkSample,
   summarizeBenchmarkCoverage,
 } from '../lib/agent/benchmarks.js';
-import { patchForGame } from '../lib/agent/patchData.js';
+import { PATCH_NAMES, gamePatch } from '../lib/agent/patchData.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/index.js';
 
 export const COVERAGE_SCHEMA = 'dota2.ai/hero-role-benchmarks-coverage@1';
 
 const USAGE = 'Usage: node scripts/corpus-benchmarks.mjs <traces-dir> [--matches <dir>] [--out <file>] [--out-dir <dir>] [--manifest <file>] [--min-sample 30] [--bracket all|under_40|from_40_to_59|from_60] [--patch <name>] [--coverage] [--json]';
 const ALLOWED_BRACKETS = new Set(['all', ...BRACKET_GROUPS.filter((b) => b !== 'unknown')]);
+const PATCH_RE = /^\d+\.\d+[a-z]?$/i;
+
+/**
+ * Determine whether a game matches `--patch <target>` without guessing across uncertain boundaries:
+ * - Letter release (e.g. `7.42a`): requires that exact letter release (hotfix-only ambiguity within
+ *   the same letter release still qualifies; rollout or unindexed release ambiguity is excluded).
+ * - Major patch (e.g. `7.42`): matches any letter release within that major (`7.42`, `7.42a`, …) or
+ *   authoritative `match.patch` major ID; excludes cross-major rollout ambiguity (`7.41f -> 7.42`)
+ *   and unindexed future releases when `match.patch` is absent.
+ */
+export function matchesBenchmarkPatch(matchId, match, wantedPatch) {
+  if (!wantedPatch) return true;
+  const target = String(wantedPatch).trim().toLowerCase();
+  if (!target) return true;
+  const g = gamePatch(matchId, match);
+  const hotfixOnlyUncertainty = typeof g.reason === 'string' && /_hotfix_/.test(g.reason);
+  const releaseExact = Boolean(g.release) && (Boolean(g.exact) || hotfixOnlyUncertainty);
+  const wantsLetterRelease = /[a-z]$/i.test(target);
+  if (wantsLetterRelease) {
+    return releaseExact && String(g.release).toLowerCase() === target;
+  }
+  if (Number.isInteger(match?.patch)) {
+    const knownMajor = PATCH_NAMES[match.patch];
+    return typeof knownMajor === 'string' && knownMajor.toLowerCase() === target;
+  }
+  if (!g.release) return false;
+  const major = String(g.release).replace(/[a-z]$/i, '').toLowerCase();
+  if (major !== target) return false;
+  if (releaseExact) return true;
+  // A letter-release rollout (e.g. 7.42 -> 7.42a) stays strictly within the same major patch;
+  // a major-patch rollout (e.g. 7.41f -> 7.42) or unindexed future release stays unknown -> false.
+  return typeof g.reason === 'string' && g.reason.startsWith('started_while_') && /[a-z]$/i.test(g.release);
+}
 
 export function parseBenchmarkArgs(argv) {
   const o = {
@@ -51,10 +84,14 @@ export function parseBenchmarkArgs(argv) {
     const a = argv[i];
     if (a === '--json') o.json = true;
     else if (a === '--coverage') o.coverage = true;
-    else if (a === '--matches' || a === '--out' || a === '--patch' || a === '--manifest') {
+    else if (a === '--matches' || a === '--out' || a === '--manifest') {
       const v = argv[i += 1];
       if (!v || v.startsWith('--')) return null;
       o[a.slice(2)] = v;
+    } else if (a === '--patch') {
+      const v = argv[i += 1];
+      if (!v || !PATCH_RE.test(v)) return null;
+      o.patch = v.toLowerCase();
     } else if (a === '--out-dir') {
       const v = argv[i += 1];
       if (!v || v.startsWith('--')) return null;
@@ -199,12 +236,9 @@ export async function runCorpusBenchmarks({
       skippedBracket += 1;
       if (!inFrom60) continue;
     }
-    if (patch) {
-      const pd = patchForGame(trace.match_id, match);
-      if (!pd?.exact || pd.name !== patch) {
-        if (inPrimary) skippedPatch += 1;
-        continue;
-      }
+    if (patch && !matchesBenchmarkPatch(trace.match_id, match, patch)) {
+      if (inPrimary) skippedPatch += 1;
+      continue;
     }
 
     const matchSource = manifestSources?.get(matchKey) ?? normalizeSourceTag(match?.source);
