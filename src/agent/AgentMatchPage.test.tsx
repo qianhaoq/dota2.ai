@@ -2141,7 +2141,7 @@ describe('AgentMatchPage', () => {
     }
   });
 
-  describe('Party Blame Audit (#558) state resilience', () => {
+  describe('Party Match Recap (#558) state resilience', () => {
     it('resets busy state when switching audit side/tone while a POST is in flight', async () => {
       let releaseFirstPost!: (v: any) => void;
       let postCalls = 0;
@@ -2167,7 +2167,7 @@ describe('AgentMatchPage', () => {
               cached: false,
               audit: {
                 schema: 'dota2.ai/team-audit@1',
-                prompt_version: 1,
+                prompt_version: 2,
                 match_id: 9100904020,
                 side: 'radiant',
                 won: true,
@@ -2175,7 +2175,7 @@ describe('AgentMatchPage', () => {
                 duration_clock: '41:40',
                 lang: 'en',
                 tone: 'spicy',
-                headline: 'Radiant audit finished after switch.',
+                headline: 'Radiant recap finished after switch.',
                 phases: [],
                 reversal_arcs: [],
                 blind_spots: [],
@@ -2191,15 +2191,15 @@ describe('AgentMatchPage', () => {
       });
 
       page('/r/9100904020?mode=team&side=dire&lang=en');
-      const runBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Audit' });
+      const runBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Recap' });
       fireEvent.click(runBtn);
-      expect(await screen.findByText(/Auditing all 5 heroes/)).toBeTruthy();
+      expect(await screen.findByText(/Reviewing all 5 heroes/)).toBeTruthy();
 
       // Switch side while first POST is still pending -> busy MUST reset so new selection shows CTA and can run!
       fireEvent.click(screen.getByRole('radio', { name: /Radiant/ }));
-      const secondRunBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Audit' });
+      const secondRunBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Recap' });
       fireEvent.click(secondRunBtn);
-      expect(await screen.findByText('Radiant audit finished after switch.')).toBeTruthy();
+      expect(await screen.findByText('Radiant recap finished after switch.')).toBeTruthy();
       expect(postCalls).toBe(2);
       releaseFirstPost({ status: 'failed' });
     });
@@ -2213,13 +2213,13 @@ describe('AgentMatchPage', () => {
       });
 
       page('/r/9100904020?mode=team&side=dire&lang=en');
-      const parseBtn = await screen.findByRole('button', { name: 'Parse Replay & Start Party Audit' });
+      const parseBtn = await screen.findByRole('button', { name: 'Parse Replay & Start Party Recap' });
       fireEvent.click(parseBtn);
 
       // Must NOT stay trapped on ReviewWaitingView; must show the refusal alert and keep the parse button disabled while waiting.
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.queryByRole('heading', { name: 'Working on your review' })).toBeNull();
-      expect((screen.getByRole('button', { name: 'Parse Replay & Start Party Audit' }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole('button', { name: 'Parse Replay & Start Party Recap' }) as HTMLButtonElement).disabled).toBe(true);
     });
   });
 });

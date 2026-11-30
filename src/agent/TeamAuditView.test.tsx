@@ -111,8 +111,8 @@ const SAMPLE_AUDIT_ZH: TeamAuditReport = {
       hero: 'sven',
       from_phase: 'laning',
       to_phase: 'late_fights',
-      arc_label: '前期稳健 → 后期背大锅',
-      summary: '斯温对线稳住经济，但 39:41 暴毙直接拖垮 41:57 决胜团。',
+      arc_label: '前期稳健 → 后期上头',
+      summary: '斯温对线稳住经济，但 39:41 单独被抓直接影响 41:57 决胜团。',
     },
   ],
   blind_spots: [
@@ -146,24 +146,24 @@ afterEach(() => {
 });
 
 describe('src/agent/teamAuditShare.ts', () => {
-  it('formats crisp trilingual group-chat roast cards with match ID, phase culprits, clocks, and share link', () => {
+  it('formats crisp trilingual group-chat party cards with match ID, phase spotlights, clocks, and share link', () => {
     const zhCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'zh' });
-    expect(zhCard).toContain('【开黑抓战犯】比赛 #9100904020 · 夜魇 (失利 · 42:31)');
+    expect(zhCard).toContain('【开黑复盘局】比赛 #9100904020 · 夜魇 (失利 · 42:31)');
     expect(zhCard).toContain('1. 对线期 (0:00–10:00)：不朽尸王 (下路先送一血) [1:20]');
-    expect(zhCard).toContain('★ 本阶段洗白/大腿：邪影芳灵');
-    expect(zhCard).toContain('2. 中期运营 (10:00–25:00)：全队分锅');
+    expect(zhCard).toContain('★ 本段大腿：邪影芳灵');
+    expect(zhCard).toContain('2. 中期运营 (10:00–25:00)：全队配合节奏');
     expect(zhCard).toContain('3. 后期关键团 (25:00+)：斯温 (后期双连送) [39:41, 41:57]');
     expect(zhCard).toContain('⚡ 反差剧情：斯温 (对线期 → 后期关键团)');
     expect(zhCard).toContain('https://dota2.ai/r/9100904020?mode=team&side=dire&lang=zh&ref=share');
 
     const enCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'en' });
-    expect(enCard).toContain('[Party Blame Audit] Match #9100904020 · Dire (Loss · 42:31)');
+    expect(enCard).toContain('[Party Recap] Match #9100904020 · Dire (Loss · 42:31)');
     expect(enCard).toContain('1. Laning (0:00–10:00): Undying');
-    expect(enCard).toContain('Teamwide / Draft');
+    expect(enCard).toContain('Team Rhythm / Draft');
     expect(enCard).toContain('mode=team&side=dire&lang=en&ref=share');
 
     const ruCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'ru' });
-    expect(ruCard).toContain('[Разбор команды] Матч #9100904020 · Силы Тьмы (Поражение · 42:31)');
+    expect(ruCard).toContain('[Командный разбор] Матч #9100904020 · Силы Тьмы (Поражение · 42:31)');
     expect(ruCard).toContain('mode=team&side=dire&lang=ru&ref=share');
 
     expect(teamAuditShareUrl('9100904020', { side: 'radiant', lang: 'en', tone: 'objective' })).toBe(
@@ -220,12 +220,12 @@ describe('src/agent/TeamAuditView.tsx', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: '开黑抓战犯' })).toBeTruthy();
-    expect(screen.getByText('对线 / 中期 / 关键团三阶段录像审案')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '开黑复盘局' })).toBeTruthy();
+    expect(screen.getByText('对线 / 中期 / 关键团 · 三幕名场面复盘')).toBeTruthy();
     expect(screen.getByText('全队共享缓存')).toBeTruthy();
-    expect(screen.getByText('前期稳健 → 后期背大锅')).toBeTruthy();
-    expect(screen.getByText('全队分锅 / 整体问题')).toBeTruthy();
-    expect(screen.getByText('★ 本阶段洗白 / 大腿')).toBeTruthy();
+    expect(screen.getByText('前期稳健 → 后期上头')).toBeTruthy();
+    expect(screen.getByText('团队配合 / 阵容节奏')).toBeTruthy();
+    expect(screen.getByText('★ 本段稳健大腿')).toBeTruthy();
     expect(screen.getByText('录像不包含战争迷雾与视野信息。')).toBeTruthy();
 
     // Clicking EvidenceChip calls onOpenEvidence + fetches real trace record via ref_heroes!
@@ -239,16 +239,16 @@ describe('src/agent/TeamAuditView.tsx', () => {
     expect(onJumpMoment).toHaveBeenCalledWith(2381, 'sven', '39:41');
     expect(screen.getByTestId('mock-moment-replay').textContent).toBe('replay:9100904020:sven:2381');
 
-    // Copy share card button copies formatted battle roast card including non-default model param
-    fireEvent.click(screen.getByRole('button', { name: '复制群聊战报' }));
+    // Copy share card button copies formatted party card including non-default model param
+    fireEvent.click(screen.getByRole('button', { name: '复制群聊花絮卡' }));
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText.mock.calls[0][0]).toContain('【开黑抓战犯】比赛 #9100904020');
+    expect(writeText.mock.calls[0][0]).toContain('【开黑复盘局】比赛 #9100904020');
     expect(writeText.mock.calls[0][0]).toContain('model=deepseek-reasoner');
 
     // Side & tone switchers fire callbacks
     fireEvent.click(screen.getByRole('radio', { name: /天辉/ }));
     expect(onChangeSide).toHaveBeenCalledWith('radiant');
-    fireEvent.click(screen.getByRole('radio', { name: '客观版' }));
+    fireEvent.click(screen.getByRole('radio', { name: '冷静复盘版' }));
     expect(onChangeTone).toHaveBeenCalledWith('objective');
   });
 
@@ -273,8 +273,8 @@ describe('src/agent/TeamAuditView.tsx', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Party Blame Audit' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Run 3-Phase Party Audit' }));
+    expect(screen.getByRole('heading', { name: 'Party Match Recap' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run 3-Phase Party Recap' }));
     expect(onRun).toHaveBeenCalledWith(false);
 
     rerender(
@@ -296,8 +296,8 @@ describe('src/agent/TeamAuditView.tsx', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Разбор команды по этапам' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Запустить разбор команды' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Командный разбор' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Запустить командный разбор' })).toBeTruthy();
   });
 
   it('shows a selectable manual copy fallback without false success when clipboard access fails or is absent', async () => {
@@ -325,18 +325,18 @@ describe('src/agent/TeamAuditView.tsx', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '复制群聊战报' }));
-    const box = await screen.findByLabelText('剪贴板不可用，请手动复制这份战报：') as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole('button', { name: '复制群聊花絮卡' }));
+    const box = await screen.findByLabelText('剪贴板不可用，请手动复制这份群聊花絮卡：') as HTMLTextAreaElement;
     expect(box.readOnly).toBe(true);
-    expect(box.value).toContain('【开黑抓战犯】比赛 #9100904020');
+    expect(box.value).toContain('【开黑复盘局】比赛 #9100904020');
     expect(box.value).toContain('model=deepseek-reasoner');
     // Must NOT falsely show "Copied" label
     expect(screen.queryByRole('button', { name: '已复制，快发群里' })).toBeNull();
-    expect(screen.getByRole('button', { name: '复制群聊战报' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '复制群聊花絮卡' })).toBeTruthy();
 
     // Closing the manual box hides it cleanly
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
-    expect(screen.queryByLabelText('剪贴板不可用，请手动复制这份战报：')).toBeNull();
+    expect(screen.queryByLabelText('剪贴板不可用，请手动复制这份群聊花絮卡：')).toBeNull();
     unmount();
 
     // 2. navigator.clipboard is undefined (restricted browser / HTTP context)
@@ -360,9 +360,9 @@ describe('src/agent/TeamAuditView.tsx', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Roast Card' }));
-    const enBox = await screen.findByLabelText('Clipboard unavailable — copy this roast card:') as HTMLTextAreaElement;
-    expect(enBox.value).toContain('[Party Blame Audit] Match #9100904020');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Party Card' }));
+    const enBox = await screen.findByLabelText('Clipboard unavailable — copy this party recap card:') as HTMLTextAreaElement;
+    expect(enBox.value).toContain('[Party Recap] Match #9100904020');
     expect(screen.queryByRole('button', { name: 'Copied for chat!' })).toBeNull();
   });
 });

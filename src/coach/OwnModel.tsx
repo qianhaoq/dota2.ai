@@ -18,7 +18,7 @@ const T = {
     zh: '下载 DeepSeek Harness 桌面客户端，发一句话就能自动装好插件——不用敲命令行、不排队、不限次，复盘和追问都保存在你自己电脑上。',
     ru: 'Скачайте десктопное приложение DeepSeek Harness и отправьте одну фразу для установки — без терминала, очереди и дневного лимита, разборы хранятся у вас.',
   },
-  homeCta: { en: 'Set up DSH in 3 steps', zh: '3 步傻瓜安装教程', ru: 'Установка DSH в 3 шага' },
+  homeCta: { en: 'Set up DSH in 3 steps', zh: '3 步极简安装', ru: 'Установка DSH в 3 шага' },
   downloadCta: { en: 'Download DeepSeek Harness', zh: '下载桌面客户端', ru: 'Скачать DeepSeek Harness' },
   agent: { en: 'or connect your own agent (Claude Code, Codex…)', zh: '或接入你自己的 Agent（Claude Code、Codex…）', ru: 'или подключите своего агента (Claude Code, Codex…)' },
   refusedLead: { en: "Don't want to wait?", zh: '不想等？', ru: 'Не хотите ждать?' },

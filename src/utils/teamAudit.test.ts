@@ -10,6 +10,7 @@ import {
   TEAM_AUDIT_PROMPT_VERSION,
   TEAM_AUDIT_SCHEMA,
   TEAM_AUDIT_TONES,
+  blockedToneTerms,
   buildTeamPhaseDossier,
   parseTeamAuditBody,
   parseTeamAuditQuery,
@@ -165,7 +166,7 @@ function createMemoryDocs() {
 describe('lib/agent/teamAudit — parsing & side resolution', () => {
   it('validates query and body parameters with safe defaults', () => {
     expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
-    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(1);
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(2);
     expect([...TEAM_AUDIT_PHASES]).toEqual(['laning', 'midgame', 'late_fights']);
     expect([...TEAM_AUDIT_TONES]).toEqual(['spicy', 'objective']);
 
@@ -656,6 +657,152 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
       topic: 'ability_readiness',
       reason: 'abilities_missing_in_trace',
     });
+  }, 20_000);
+
+  it('blockedToneTerms catches morbid/funeral, courtroom, and insulting terms without false-positiving on Dota 2 names', () => {
+    // Real offending phrases observed in v1 live audits must be caught
+    const offending = [
+      '陪葬式五号位',
+      '10:00到25:00夜魇把野区当成了送葬路线，帕吉7次倒地全部无人陪葬',
+      '游走游成了黄泉路',
+      '斯温带着天神下凡进棺材',
+      '帕格纳后期四次阵亡全带技能进坟',
+      '技能全留着进坟墓',
+      '猴子刷野，队友收尸',
+      '死亡守卫硬是被捂到尸体都凉了',
+      '中路溃堤罪魁',
+      '37:21 的自杀式先手',
+      '核心关键时刻暴毙',
+      '一号位带头猝死送活',
+      '挑不出真正罪人',
+      '开黑抓战犯审案',
+      'Farming through the funeral',
+      'The guilty culprit in this courtroom',
+      'Play like an idiot',
+      'Похороны на миду, главный виновник',
+    ];
+    for (const s of offending) {
+      expect(blockedToneTerms(s).length, `should block: ${s}`).toBeGreaterThan(0);
+    }
+
+    // Official Dota 2 hero/ability/item names and playful banter must NEVER false-positive
+    const safe = [
+      '不朽尸王在 1:20 提前回泉水喝茶，把大招留着过年。',
+      '沉默术士阵亡时最后遗言与奥术诅咒仍处于就绪状态，遗言没交出来。',
+      '维萨吉的黄泉颤抖和冥界亚龙的剧毒攻击压低了血线。',
+      '死亡先知、死亡守卫、死亡一指和死灵法师都在 25:00+ 团战登场。',
+      'Dazzle held Shallow Grave and Visage cast Grave Chill while Silent as the Grave stayed ready.',
+      'Execute the teamfight plan cleanly instead of taking a one-way fountain express.',
+      '野区深度观光之后走位稍微上头，买活按钮也有点烫手。',
+    ];
+    for (const s of safe) {
+      expect(blockedToneTerms(s), `should NOT block: ${s}`).toEqual([]);
+    }
+  });
+
+  it('triggers repair on morbid/funeral phrasing and falls back cleanly if blocked terms persist', async () => {
+    const cleanZh = {
+      headline: '夜魇开局有点上头，41:57 决胜团节奏断档。',
+      phase_verdicts: [
+        {
+          phase: 'laning',
+          phase_summary: '不朽尸王 1:20 下路提前回泉水喝茶。',
+          team_shared: false,
+          culprits: [
+            {
+              hero: 'undying',
+              tag: '单程泉水直通车',
+              roast: '不朽尸王在 1:20 下路先回泉水打卡。',
+              evidence: [{ refs: ['death:undying:1'], fact: '1:20 下路阵亡。' }],
+            },
+          ],
+          redeemed: [{ hero: 'dark_willow', note: '邪影芳灵对线期稳住了节奏。' }],
+        },
+        { phase: 'midgame', phase_summary: '兽王 11:03 中期阵亡。', team_shared: true, culprits: [], redeemed: [] },
+        { phase: 'late_fights', phase_summary: '41:57 决胜团失利。', team_shared: true, culprits: [], redeemed: [] },
+      ],
+      reversal_arcs: [
+        {
+          hero: 'sven',
+          from_phase: 'laning',
+          to_phase: 'late_fights',
+          arc_label: '前期稳健 → 后期上头',
+          summary: '斯温 39:41 单独被抓，影响了 41:57 决胜团。',
+        },
+      ],
+      blind_spots: [],
+    };
+
+    const morbidFirst = structuredClone(cleanZh);
+    morbidFirst.phase_verdicts[0].culprits[0].tag = '陪葬式五号位';
+    morbidFirst.phase_verdicts[0].culprits[0].roast = '不朽尸王在 1:20 走了送葬路线，无人陪葬。';
+
+    // 1. Repair succeeds on turn 2 with explicit tone-rewrite instruction
+    const completeRepaired = vi
+      .fn()
+      .mockResolvedValueOnce({ text: JSON.stringify(morbidFirst), usage: { input: 1500, output: 300, source: 'provider_usage' } })
+      .mockResolvedValueOnce({ text: JSON.stringify(cleanZh), usage: { input: 1800, output: 320, source: 'provider_usage' } });
+
+    const okRes = await runTeamAudit({
+      complete: completeRepaired,
+      trace: fixtureTrace,
+      side: 'loser',
+      lang: 'zh',
+      tone: 'spicy',
+    });
+    expect(okRes.status).toBe('ok');
+    if (okRes.status !== 'ok') return;
+    expect(completeRepaired).toHaveBeenCalledTimes(2);
+    expect(okRes.verification.repaired).toBe(true);
+    expect(okRes.verification.dropped).toBe(0);
+    const repairMsg = String(completeRepaired.mock.calls[1]?.[0]?.messages?.at(-1)?.content ?? '');
+    expect(repairMsg).toContain('tone:');
+    expect(repairMsg).toMatch(/lighthearted, friendly Dota 2 gameplay banter/i);
+    expect(okRes.audit.phases[0].culprits[0].tag).toBe('单程泉水直通车');
+
+    // 2. Persistent morbid terms across headline/tag/roast/evidence/arc_label are deterministically sanitized
+    const persistentMorbid = structuredClone(cleanZh);
+    persistentMorbid.headline = '夜魇把这局跑成了集体送葬。';
+    persistentMorbid.phase_verdicts[0].culprits[0].tag = '陪葬式五号位';
+    persistentMorbid.phase_verdicts[0].culprits[0].roast = '不朽尸王在 1:20 下路阵亡。这一波完全是送葬路线无人陪葬。';
+    persistentMorbid.phase_verdicts[0].culprits[0].evidence = [
+      { refs: ['death:undying:1'], fact: '1:20 带着技能进棺材。' },
+      { refs: ['death:undying:1'], fact: '1:20 下路阵亡。' },
+    ];
+    persistentMorbid.reversal_arcs[0].arc_label = '从线霸到送葬';
+
+    const completePersistent = vi.fn(async () => ({
+      text: JSON.stringify(persistentMorbid),
+      usage: { input: 1400, output: 280, source: 'provider_usage' },
+    }));
+    const safeRes = await runTeamAudit({
+      complete: completePersistent,
+      trace: fixtureTrace,
+      side: 'loser',
+      lang: 'zh',
+      tone: 'spicy',
+    });
+    expect(safeRes.status).toBe('ok');
+    if (safeRes.status !== 'ok') return;
+    expect(completePersistent).toHaveBeenCalledTimes(2);
+    expect(safeRes.verification.repaired).toBe(true);
+    expect(safeRes.verification.dropped).toBeGreaterThanOrEqual(3);
+    expect(safeRes.audit.headline).toBe('夜魇三阶段开黑复盘');
+    expect(safeRes.audit.phases[0].culprits[0].tag).toBe('本段焦点');
+    expect(safeRes.audit.phases[0].culprits[0].roast).toContain('1:20');
+    expect(safeRes.audit.phases[0].culprits[0].evidence).toHaveLength(1);
+    expect(safeRes.audit.reversal_arcs[0].arc_label).toBe('斯温');
+    const allProse = [
+      safeRes.audit.headline,
+      ...safeRes.audit.phases.flatMap((p: any) => [
+        p.phase_summary,
+        ...p.culprits.flatMap((c: any) => [c.tag, c.roast, ...c.evidence.map((e: any) => e.fact)]),
+        ...p.redeemed.map((r: any) => r.note),
+      ]),
+      ...safeRes.audit.reversal_arcs.flatMap((a: any) => [a.arc_label, a.summary]),
+      ...safeRes.audit.blind_spots,
+    ].join('\n');
+    expect(blockedToneTerms(allProse)).toEqual([]);
   }, 20_000);
 });
 

@@ -120,7 +120,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
 - **会话工具与卡片联动**：5 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存，聊天内的工具卡片可一键跳转到对应复盘页。
 
-**桌面客户端傻瓜式安装（推荐，免命令行）**：
+**桌面客户端一键安装（推荐，免命令行）**：
 
 1. 前往 **[https://www.deepseek.com/harness/](https://www.deepseek.com/harness/)** 下载并安装 DeepSeek Harness 桌面客户端（macOS / Windows），打开后填入你的 DeepSeek API Key。
 2. 直接把下面这句话粘贴到桌面客户端的聊天框发送：

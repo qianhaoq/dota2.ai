@@ -79,17 +79,17 @@ const FOCUS_CHECK_COPY = {
 const TEAM_MODE_COPY = {
   modeNav: { en: 'Review mode', zh: '复盘模式', ru: 'Режим разбора' },
   soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор' },
-  teamTab: { en: 'Party Blame Audit', zh: '开黑抓战犯', ru: 'Разбор команды' },
-  parseTitle: { en: 'Parse replay for Party Blame Audit', zh: '先解析录像，再开启开黑抓战犯', ru: 'Разбор реплея для командного отчёта' },
+  teamTab: { en: 'Party Match Recap', zh: '开黑复盘局', ru: 'Командный разбор' },
+  parseTitle: { en: 'Parse replay for Party Match Recap', zh: '先解析录像，再开启开黑复盘局', ru: 'Разбор реплея для командного отчёта' },
   parseBody: {
-    en: 'This match replay has not been parsed yet. Fetching and extracting the Valve replay takes ~1–2 minutes; once ready, the 3-phase team audit runs automatically and is shared across all 5 teammates.',
-    zh: '本局录像尚未解析。向 Valve 拉取并解析录像大约需要 1–2 分钟；解析完成后会自动启动三阶段抓战犯，5 名队友共享 1 份结果。',
+    en: 'This match replay has not been parsed yet. Fetching and extracting the Valve replay takes ~1–2 minutes; once ready, the 3-phase party recap runs automatically and is shared across all 5 teammates.',
+    zh: '本局录像尚未解析。向 Valve 拉取并解析录像大约需要 1–2 分钟；解析完成后会自动开启三阶段开黑复盘，5 名队友共享 1 份结果。',
     ru: 'Реплей этого матча ещё не разобран. Загрузка и разбор займут 1–2 минуты, после чего автоматически запустится командный разбор по трём этапам.',
   },
-  parseBtn: { en: 'Parse Replay & Start Party Audit', zh: '解析录像并开始抓战犯', ru: 'Разобрать реплей и начать' },
+  parseBtn: { en: 'Parse Replay & Start Party Recap', zh: '解析录像并开启开黑复盘', ru: 'Разобрать реплей и начать' },
   rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.' },
-  busyErr: { en: 'The audit service is at capacity. Try again shortly.', zh: '审案服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.' },
-  failErr: { en: 'Could not generate the party audit right now. Please try again.', zh: '暂时无法生成团队审案，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.' },
+  busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.' },
+  failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.' },
 };
 
 export const AgentMatchPage: React.FC = () => {

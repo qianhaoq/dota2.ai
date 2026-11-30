@@ -13,13 +13,13 @@ const Portrait: React.FC<{ hero: AgentHero; report: CoachReport | null }> = ({ h
 
 const PARTY_CTA = {
   eyebrow: { en: 'Party Mode · 5-Player Shared Cache', zh: '开黑模式 · 5 人共享 1 次复盘', ru: 'Режим пати · Общий кэш на команду' },
-  title: { en: 'Played in a party? Settle the blame by phase', zh: '开黑打完来分锅？三阶段录像审案', ru: 'Играли в пати? Разберите матч по этапам' },
+  title: { en: 'Played in a party? Rewatch the match together', zh: '开黑打完聊两句？三阶段录像复盘', ru: 'Играли в пати? Пересмотрите матч вместе' },
   desc: {
-    en: 'Audit all 5 teammates across Laning, Midgame & Late Fights with clickable replay evidence and a chat-ready roast card.',
-    zh: '按对线 / 中期 / 后期关键团逐段调录像取证，自带 2D 沙盘对质与群聊战报卡。',
+    en: 'Recap all 5 teammates across Laning, Midgame & Late Fights with clickable 2D replays and a chat-ready party card.',
+    zh: '按对线 / 中期 / 关键团三幕梳理名场面，自带 2D 沙盘回放与群聊花絮卡。',
     ru: 'Разбор всех 5 героев по лайнингу, мидгейму и поздним дракам с 2D-повторами и карточкой для чата.',
   },
-  btn: { en: 'Party Blame Audit →', zh: '开黑抓战犯 →', ru: 'Разбор команды →' },
+  btn: { en: 'Party Match Recap →', zh: '开黑复盘局 →', ru: 'Командный разбор →' },
 } as const;
 
 interface HeroPickerViewProps {

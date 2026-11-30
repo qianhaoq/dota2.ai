@@ -141,8 +141,8 @@ describe('home: start from a friend code', () => {
   it('a bare friend code needs the friend-code mode: in match mode the same number is a match ID (review #211)', async () => {
     recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [] });
     at('/');
-    fireEvent.click(screen.getByRole('radio', { name: '好友代码' }));
-    const input = screen.getByPlaceholderText('好友代码、SteamID64 或个人资料链接');
+    fireEvent.click(screen.getByRole('radio', { name: '好友码' }));
+    const input = screen.getByPlaceholderText('好友码、SteamID64 或个人资料链接');
     fireEvent.change(input, { target: { value: '86745912' } });
     expect(screen.getByRole('button', { name: '列出我的比赛' })).toBeTruthy();
     fireEvent.submit(input.closest('form')!);
@@ -151,8 +151,8 @@ describe('home: start from a friend code', () => {
 
   it('friend-code mode rejects what is not an account instead of opening a match', () => {
     at('/');
-    fireEvent.click(screen.getByRole('radio', { name: '好友代码' }));
-    const input = screen.getByPlaceholderText('好友代码、SteamID64 或个人资料链接');
+    fireEvent.click(screen.getByRole('radio', { name: '好友码' }));
+    const input = screen.getByPlaceholderText('好友码、SteamID64 或个人资料链接');
     fireEvent.change(input, { target: { value: 'not an id' } });
     fireEvent.submit(input.closest('form')!);
     expect(screen.getByRole('alert')).toBeTruthy();

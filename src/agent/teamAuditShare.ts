@@ -9,9 +9,9 @@ type Lang = 'en' | 'zh' | 'ru';
 
 const COPY = {
   banner: {
-    en: '[Party Blame Audit] Match #{id} · {side}',
-    zh: '【开黑抓战犯】比赛 #{id} · {side}',
-    ru: '[Разбор команды] Матч #{id} · {side}',
+    en: '[Party Recap] Match #{id} · {side}',
+    zh: '【开黑复盘局】比赛 #{id} · {side}',
+    ru: '[Командный разбор] Матч #{id} · {side}',
   },
   side: {
     radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
@@ -24,11 +24,11 @@ const COPY = {
     midgame: { en: 'Midgame', zh: '中期运营', ru: 'Мидгейм' },
     late_fights: { en: 'Late Fights', zh: '后期关键团', ru: 'Поздние драки' },
   } as Record<TeamAuditPhaseId, Record<Lang, string>>,
-  teamShared: { en: 'Teamwide / Draft', zh: '全队分锅', ru: 'Общая вина команды' },
+  teamShared: { en: 'Team Rhythm / Draft', zh: '全队配合节奏', ru: 'Командный ритм' },
   notReached: { en: 'Not reached', zh: '未进入该阶段', ru: 'Этап не достигнут' },
-  redeemed: { en: 'MVP / Redeemed', zh: '本阶段洗白/大腿', ru: 'Лучший на этапе' },
+  redeemed: { en: 'Stage MVP', zh: '本段大腿', ru: 'Лучший на этапе' },
   arc: { en: 'Plot twist', zh: '反差剧情', ru: 'Поворот матча' },
-  link: { en: 'Replay evidence', zh: '录像取证直达', ru: 'Доказательства по реплею' },
+  link: { en: 'Open replay recap', zh: '看录像回放', ru: 'Открыть разбор с повторами' },
 } as const;
 
 export function teamAuditShareUrl(
@@ -55,7 +55,7 @@ function heroNameOf(audit: TeamAuditReport, heroKey: string, lang: Lang): string
 }
 
 /**
- * Format a verified `TeamAuditReport` into a crisp, group-chat-ready 3-phase battle roast card
+ * Format a verified `TeamAuditReport` into a crisp, group-chat-ready 3-phase party recap card
  * (QQ / WeChat / Discord / NGA). Uses ONLY verified fields on `audit`.
  */
 export function formatTeamAuditShareCard(

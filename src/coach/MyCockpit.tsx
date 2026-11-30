@@ -87,7 +87,7 @@ const T = {
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} реплеев' },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
-  trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均逛街', ru: 'Простой 10–20 м' },
+  trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
   trendsFightPart: { en: 'Fight participation', zh: '团战参战率', ru: 'Участие в драках' },
   trendsPostFightObj: { en: 'Won fight → objective', zh: '赢团 120s 转目标', ru: 'Драка → объект' },
   trendsBkb: { en: 'BKB hold & median', zh: 'BKB 出装率与中位', ru: 'БКБ: частота и тайминг' },

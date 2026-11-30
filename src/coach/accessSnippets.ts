@@ -120,7 +120,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       mode: 'web',
       label: { en: 'Web', zh: '网页', ru: 'Веб' },
       lines: [],
-      note: { en: 'Paste a match ID, a match link or your friend code in the box above.', zh: '在上面的输入框里粘贴比赛 ID、对局链接或好友代码。', ru: 'Вставьте ID матча, ссылку на матч или код друга в поле выше.' },
+      note: { en: 'Paste a match ID, a match link or your friend code in the box above.', zh: '在上面的输入框里粘贴比赛 ID、对局链接或好友码。', ru: 'Вставьте ID матча, ссылку на матч или код друга в поле выше.' },
     },
     {
       mode: 'mcp',

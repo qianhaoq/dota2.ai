@@ -5051,7 +5051,7 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 /* ==========================================================================
-   Party Phase Audit (#558 — 开黑抓战犯)
+   Party Match Recap (#558 — 开黑复盘局)
    ========================================================================== */
 
 /* Mode switch tabs inside MatchHeroBanner */
@@ -5582,7 +5582,7 @@ button.ag-ev-clock.ag-clock-jump {
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--panel-2);
-  border: 1px solid rgba(232, 100, 82, 0.24);
+  border: 1px solid rgba(229, 174, 78, 0.26);
 }
 
 .ag-ta-culprit-head {
@@ -5629,9 +5629,9 @@ button.ag-ev-clock.ag-clock-jump {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
-  color: #ff9486;
-  background: var(--dire-soft);
-  border: 1px solid rgba(232, 100, 82, 0.35);
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  border: 1px solid rgba(229, 174, 78, 0.36);
 }
 
 .ag-ta-solo-link {
