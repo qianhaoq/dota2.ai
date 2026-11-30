@@ -733,6 +733,67 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       opened_fight: null,
       initiator_hit_by_enemy_before: null,
     });
+
+    // 16. Missing/unknown damage attacker (`dota_unknown` -> -1) hits Axe at 15:00 before Axe responds at 15:02:
+    //     preserve uncertainty (opener.side/hero null, opened_fight null, initiator_hit_by_enemy_before null).
+    const bUnkAtt = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bUnkAtt.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bUnkAtt.addState(heroState(t, 'lion', 2, 1, { x: 850, y: 0 }));
+      bUnkAtt.addState(heroState(t, 'sniper', 3, 5, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bUnkAtt.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bUnkAtt.addState(heroState(t, 'zuus', 3, 7, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'dota_unknown', attacker_hero: false, target: 'npc_dota_hero_axe', target_hero: true, value: 90 }, 1);
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 2);
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'lion_impale', value: 240 }, 3);
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_sniper', target_hero: true }, 4);
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 5);
+    bUnkAtt.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 6);
+    const rUnkAtt: any = fightReport(bUnkAtt.finish({ match_id: 999038 }), { hero: 'axe' });
+    expect(rUnkAtt.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+    expect(rUnkAtt.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: null,
+      initiator_hit_by_enemy_before: null,
+    });
+
+    // 17. Potentially dominated neutral creep (enemy Chen present, Centaur Khan hits Axe at 15:00 before Axe's 15:02)
+    //     preserves uncertainty; whereas in a match with no enemy creep control, wild Centaur Khan is environmental.
+    const makeNeutralTrace = (enemyHero: string, matchId: number) => {
+      const b = createTraceBuilder();
+      for (let t = 890; t <= 920; t += 1) {
+        b.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+        b.addState(heroState(t, 'lion', 2, 1, { x: 850, y: 0 }));
+        b.addState(heroState(t, enemyHero, 3, 5, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+        b.addState(heroState(t, 'lina', 3, 6, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+        b.addState(heroState(t, 'zuus', 3, 7, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+      }
+      b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_neutral_centaur_khan', attacker_hero: false, target: 'npc_dota_hero_axe', target_hero: true, value: 75 }, 1);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: `npc_dota_hero_${enemyHero}`, target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 2);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'lion_impale', value: 240 }, 3);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: `npc_dota_hero_${enemyHero}`, target_hero: true }, 4);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 5);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 6);
+      return fightReport(b.finish({ match_id: matchId }), { hero: 'axe' });
+    };
+    const rChenNeutral: any = makeNeutralTrace('chen', 999039);
+    expect(rChenNeutral.fights[0].opener).toMatchObject({ side: null, hero: null, target: null, at: '15:00' });
+    expect(rChenNeutral.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: null,
+      initiator_hit_by_enemy_before: null,
+    });
+    const rWildNeutral: any = makeNeutralTrace('sniper', 999040);
+    expect(rWildNeutral.fights[0].opener).toMatchObject({ side: 'my_team', hero: 'axe', target: 'sniper', at: '15:02' });
+    expect(rWildNeutral.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: true,
+      initiator_hit_by_enemy_before: false,
+    });
   });
 });
 
