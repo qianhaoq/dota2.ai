@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BETTER,
   RUBRIC_SCHEMA,
+  draftBlueprintOf,
   efficiencyOf,
   focusCardOf,
+  rubricOf,
   scoreReview,
   summarize,
 } from '../../lib/agent/evalReview.js';
@@ -556,5 +558,190 @@ describe('PR-14: feedback-to-rubric draft generator & approved-rubric protection
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regression rubrics (9091400302 & 9110803465)', () => {
+  const validBlueprint = {
+    our_strengths: '沙王与帕吉提供强开团，剃刀抽攻克制物理核。',
+    our_weaknesses: '三个短手难以接近 550 射程狙击手。',
+    win_condition: '25 分钟前沙王先手切狙击手，剃刀跟进抽攻推塔。',
+    my_team_roles: [
+      { hero: 'razor', job: '前排第二手进场抽狙击手攻击。' },
+      { hero: 'sand_king', job: '跳大第一手开团。' },
+    ],
+    enemy_roles: [
+      { hero: 'sniper', job: '远程站桩输出，用天堂之戟和跳刀近身反制。' },
+      { hero: 'legion_commander', job: '跳刀决斗抓单，注意地图失踪。' },
+    ],
+    teamfight_plan: '沙王先手，剃刀在队友跟进范围内第二手进场链接狙击手。',
+  };
+
+  it('scores draftBlueprintOf cleanly, preserves null when absent, and flags quota/vision leaks', () => {
+    expect(draftBlueprintOf({ review: { verdict: 'ok' } })).toBeNull();
+    const ok = draftBlueprintOf({ review: { draft_blueprint: validBlueprint } });
+    expect(ok).toEqual({
+      valid: true,
+      complete: true,
+      my_roles: 2,
+      enemy_roles: 2,
+      no_quota: true,
+      no_sight: true,
+    });
+    const badSight = draftBlueprintOf({
+      review: { draft_blueprint: { ...validBlueprint, teamfight_plan: '不要在没有视野的高台开团。' } },
+    });
+    expect(badSight?.valid).toBe(false);
+    expect(badSight?.no_sight).toBe(false);
+
+    const badQuota = draftBlueprintOf({
+      review: { draft_blueprint: { ...validBlueprint, win_condition: '每局阵亡不超过 3 次。' } },
+    });
+    expect(badQuota?.valid).toBe(false);
+    expect(badQuota?.no_quota).toBe(false);
+
+    const s1 = scoreReview({ review: { verdict: 'a', draft_blueprint: validBlueprint, findings: [], chapters: [] } });
+    const s2 = scoreReview({ review: { verdict: 'b', draft_blueprint: { ...validBlueprint, teamfight_plan: '不要在没有视野的地方走。' }, findings: [], chapters: [] } });
+    const s3 = scoreReview({ review: { verdict: 'c', findings: [], chapters: [] } });
+    const sum = summarize([s1, s2, s3]);
+    expect(sum.blueprint_rate).toBe(0.67);
+    expect(sum.blueprint_valid_rate).toBe(0.5);
+    expect(BETTER.blueprint_valid_rate).toBe(1);
+
+    const emptySum = summarize([s3]);
+    expect(emptySum.blueprint_rate).toBe(0);
+    expect(emptySum.blueprint_valid_rate).toBeNull();
+  });
+
+  it('includes draft_blueprint in judge payload and grades optional coaching_depth (null when omitted)', async () => {
+    const rubric = {
+      schema: RUBRIC_SCHEMA,
+      match_id: 9110803465,
+      hero: 'razor',
+      status: 'approved',
+      must_hit: [{ id: 'p1', says: 'Ordered build path', weight: 1 }],
+      must_not: [],
+    };
+    const stored = { review: { verdict: 'v', findings: [], draft_blueprint: validBlueprint, chapters: [] } };
+    const payload = buildJudgePayload(stored, rubric);
+    expect(payload.review.draft_blueprint).toEqual(validBlueprint);
+
+    const withDepth = parseJudgeResponse(JSON.stringify({
+      must_hit_results: [{ id: 'p1', hit: true, reason: 'Clear build order.' }],
+      must_not_violations: [],
+      coaching_clarity: 5,
+      coaching_insight: 5,
+      coaching_depth: 5,
+      summary: 'Deep coaching.',
+    }), rubric);
+    expect(withDepth?.coaching_depth).toBe(5);
+
+    const withoutDepth = parseJudgeResponse(JSON.stringify({
+      must_hit_results: [{ id: 'p1', hit: true, reason: 'Ok.' }],
+      must_not_violations: [],
+      coaching_clarity: 4,
+      coaching_insight: 4,
+      summary: 'Legacy judge output.',
+    }), rubric);
+    expect(withoutDepth?.coaching_depth).toBeNull();
+
+    // Out-of-range coaching_depth is rejected
+    expect(parseJudgeResponse(JSON.stringify({
+      must_hit_results: [{ id: 'p1', hit: true, reason: 'Ok.' }],
+      must_not_violations: [],
+      coaching_clarity: 4,
+      coaching_insight: 4,
+      coaching_depth: 6,
+    }), rubric)).toBeNull();
+
+    const batch = await runJudgeBatch({
+      items: [{ file: '9110803465.razor.zh.p115.review.json', match_id: 9110803465, hero: 'razor', lang: 'zh', stored, rubric }],
+      balance: async () => ({ known: true, available: true, total: 100, currency: 'CNY' }),
+      complete: async () => ({
+        text: JSON.stringify({
+          must_hit_results: [{ id: 'p1', hit: true, reason: 'Covered.' }],
+          must_not_violations: [],
+          coaching_clarity: 5,
+          coaching_insight: 4,
+          coaching_depth: 5,
+          summary: 'Great.',
+        }),
+        usage: { input: 100, output: 50 },
+      }),
+    });
+    expect(batch.started).toBe(true);
+    expect(batch.summary?.coaching_depth_mean).toBe(5);
+  });
+
+  it('catches v112 coaching regressions on 9091400302 Tidehunter and 9110803465 Razor rubrics while passing clean v115 advice', () => {
+    const tideRubric = JSON.parse(readFileSync('evals/reviews/9091400302.tidehunter.json', 'utf8'));
+    const razorRubric = JSON.parse(readFileSync('evals/reviews/9110803465.razor.json', 'utf8'));
+
+    // Tidehunter v112 platitude must trip condition_as_the_finding
+    const tidePlatitude = rubricOf({
+      review: {
+        verdict: '对线期不该带着残血留在线上。',
+        findings: [{ title: '对线期不该带着残血留在线上', claim: '残血留在线上。', evidence: [], fix: '低于半血退塔后。' }],
+      },
+    }, tideRubric);
+    expect(tidePlatitude.must_not.some((m: any) => m.id === 'condition_as_the_finding')).toBe(true);
+
+    // Razor v112 regressions must trip both hard must_not checks + vague menu check
+    const razorV112 = rubricOf({
+      review: {
+        verdict: '下路赢了。',
+        findings: [
+          { title: '装备顺序问题', claim: '16:24 圣化护服。', evidence: [], fix: '希瓦的守护、天堂之戟、幽魂权杖里选一件尽早成型。' },
+          { title: '在自家半场被抓', claim: '14:51 伤害打进来 7.4 秒后你才被控住。', evidence: [], fix: '早点按技能。' },
+          { title: '开团先撞上去', claim: '34:44 发起团战。', evidence: [], fix: '你是剃刀不是帕吉，别第一个进。' },
+        ],
+      },
+    }, razorRubric);
+    expect(razorV112.must_not.map((m: any) => m.id)).toEqual(
+      expect.arrayContaining(['fake_7_4s_reaction_time', 'dismiss_frontline_role', 'vague_abc_item_menu']),
+    );
+    expect(razorV112.must_not.filter((m: any) => m.hard).length).toBe(2);
+
+    // Clean v115 Razor coaching hits all must_hit points with 0 must_not violations
+    const razorClean = rubricOf({
+      review: {
+        lang: 'zh',
+        verdict: '你赢了下路对线，但全队 10:00 落后 3794。',
+        game_plan: { main_reason: 'team_play', why: '10:00 中路和上路大劣导致节奏失控。', evidence: [] },
+        findings: [
+          {
+            title: '三件大件没压住狙击手普攻',
+            claim: '狙击手普攻占 37%，你 16:24 圣化护服、37:44 才跳刀。',
+            evidence: [{ refs: ['build:razor'], fact: '16:24 圣化护服' }],
+            fix: '第一件改天堂之戟（18–20 分钟），第二件闪烁匕首，第三件希瓦的守护。',
+          },
+          {
+            title: '14:51 开雾抓单与眼位分布',
+            claim: '拉比克和军团 14:36 开雾破雾，14:51 决斗击杀你，接触后无控窗口仅 0.6–1.6 秒。',
+            evidence: [{ refs: ['death:razor:2', 'macro:razor:smoke:4'], fact: '14:36 开雾' }],
+            fix: '看小地图核对军团和拉比克是否失踪。',
+          },
+          {
+            title: '34:44 前排进场脱离队友跟进距离',
+            claim: '34:44 发起时 1200 内无队友（沙王 1309），你作为前排需要队友在跟进距离内再压。',
+            evidence: [{ refs: ['fights:razor:13'], fact: '34:44 距离 1309' }],
+            fix: '你是 3 号位前排，等沙王或帕吉先手再第二手贴狙击手。',
+          },
+        ],
+        chapters: [
+          {
+            topic: 'draft',
+            title: '短手打 550 射程狙击手与穿黑皇杖硬控',
+            analysis: '我方射程 475/425/400，敌方狙击手 550 且决斗与时间结界穿黑皇杖。',
+            evidence: [{ refs: ['draft:razor'], fact: '狙击手 550，决斗穿黑皇杖' }],
+          },
+        ],
+        draft_blueprint: validBlueprint,
+      },
+    }, razorRubric);
+    expect(razorClean.must_not).toEqual([]);
+    expect(razorClean.hit_rate).toBe(1);
+    expect(razorClean.lead_ok).toBe(true);
+    expect(razorClean.main_reason_ok).toBe(true);
   });
 });

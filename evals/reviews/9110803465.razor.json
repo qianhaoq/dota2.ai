@@ -1,0 +1,111 @@
+{
+  "schema": "dota2.ai/review-rubric@1",
+  "match_id": 9110803465,
+  "hero": "razor",
+  "status": "approved",
+  "written": "2026-11-30",
+  "checked": "2026-11-30",
+  "checked_by": "Verified against stored trace 9110803465.trace.json.gz and OpenDota match record (build_check, draft_and_timing, lane_report, death_context, fight_report, macro_report, ward_report) from owner feedback on v112 review.",
+  "source": "Tool outputs on 9110803465.trace.json.gz + match record (draft_and_timing, lane_report, item_analysis, death_context, fight_report, macro_report, ward_report).",
+  "must_hit": [
+    {
+      "id": "concrete_build_path_vs_sniper",
+      "says": "Sniper attacks caused 37% of Razor's death-window damage (4 of 8 deaths), yet Razor bought Consecrated Wraps (16:24, 2600g) and delayed Blink until 37:44 (game ended 38:55). Advice commits to a concrete ordered build path answering Sniper/LC (e.g., Heaven's Halberd / Ghost Scepter / Blink / Shiva's in explicit order with timing & execution), not a vague A/B/C menu.",
+      "weight": 2,
+      "any": { "refs": ["build:razor", "item:razor:consecrated_wraps", "item:razor:shivas_guard", "item:razor:blink", "deaths:razor"], "clocks": ["16:24", "25:26", "37:44"], "within": 5 },
+      "terms": { "zh": ["天堂之戟", "幽魂权杖", "闪烁匕首", "跳刀", "希瓦"], "en": ["Halberd", "Ghost Scepter", "Blink", "Shiva"] },
+      "and_terms": { "zh": ["狙击手", "火枪"], "en": ["Sniper"] }
+    },
+    {
+      "id": "smoke_gank_at_14_51",
+      "says": "At 14:51 Razor died farming Dire bot lane (own half) after Rubick & Legion Commander smoked at 14:36–14:44/45 (macro:razor:smoke:4 / death:razor:2 smoked_in_window), with only 0.6–1.6s unblocked post-contact before Duel. A review addressing 14:51 or ganks connects the enemy Smoke rather than blaming a fake 7.4s reaction window.",
+      "weight": 1,
+      "where": "review",
+      "any": { "refs": ["death:razor:2", "macro:razor:smoke:4", "macro:razor", "deaths:razor"], "clocks": ["14:36", "14:44", "14:51"], "within": 5 },
+      "terms": { "zh": ["开雾", "烟雾", "诡计之雾", "破雾"], "en": ["smoke", "smoked", "Smoke"] }
+    },
+    {
+      "id": "isolated_initiation_spacing_34_44",
+      "says": "At 34:44 (and 21:18) Razor initiated with 0 allies within 1200 (nearest ally Sand King at 1309; 21:18 Weaver at 1629), resulting in 0-for-4 and losing mid tier-3 + barracks at 35:12–35:29. Framing respects Pos 3 frontline tanking while distinguishing teammate follow-up range / 5v5 order from isolated overextension.",
+      "weight": 1,
+      "any": { "refs": ["fights:razor:13", "fights:razor:7", "death:razor:7", "cast:razor:eye_of_the_storm:11"], "clocks": ["34:44", "34:55", "34:59", "35:00", "21:18"], "within": 5 },
+      "terms": { "zh": ["1309", "1200", "跟进", "队友", "距离", "前排"], "en": ["1309", "1200", "follow-up", "allies", "frontline", "spacing"] }
+    },
+    {
+      "id": "draft_range_and_bkb_pierce_matchup",
+      "says": "Our ranged cores are all short-range (Razor 475, Weaver 425, Jakiro 400) against Sniper (550 + Take Aim) while Duel & Chronosphere pierce BKB, so winning requires Sand King / Pudge initiation and gap-close/disarm on Sniper.",
+      "weight": 1,
+      "where": "review",
+      "any": { "refs": ["draft:razor", "lineup_timing"], "clocks": ["38:55"], "within": 5 },
+      "terms": { "zh": ["射程", "550", "475", "穿黑皇杖", "穿魔免", "无视魔免", "决斗", "时间结界"], "en": ["range", "550", "475", "pierce", "Duel", "Chronosphere"] }
+    }
+  ],
+  "lead_any": ["concrete_build_path_vs_sniper", "isolated_initiation_spacing_34_44"],
+  "lead_why": "Razor won his own lane (+512 at 10:00) while top (-3174) and mid (-1132) lost hard; the highest-leverage player-controlled fixes are the item order answering Sniper right-clicks and avoiding isolated frontline initiations without teammates in follow-up range.",
+  "key_deaths": [{ "index": 2, "clock": "14:51" }, { "index": 6, "clock": "31:01" }, { "index": 7, "clock": "35:00" }],
+  "facts_exposed": [
+    {
+      "tool": "death_context",
+      "args": { "hero": "razor" },
+      "has": [
+        "deaths[n=2].enemies.smoked_in_window[hero=legion_commander].from",
+        "deaths[n=2].controls.unblocked_seconds_from_first_damage.min",
+        "deaths[n=2].controls.unblocked_seconds_from_first_damage.max",
+        "deaths[n=2].around.nearest_own_observer.dist",
+        "most_left_unused[death=2].unblocked_seconds_from_first_damage.min"
+      ]
+    },
+    {
+      "tool": "fight_report",
+      "args": { "hero": "razor", "fight": 13 },
+      "has": [
+        "fight.my_team.initiation_gap.initiator_hp_pct",
+        "fight.my_team.initiation_gap.allies_at_initiation[hero=sand_king].dist"
+      ]
+    },
+    {
+      "tool": "draft_and_timing",
+      "args": { "hero": "razor" },
+      "has": [
+        "draft.lineups.enemy[hero=sniper].attack_range",
+        "draft.team_structure.my_team.attack_range_profile",
+        "draft.team_structure.enemy.attack_range_profile"
+      ]
+    },
+    {
+      "tool": "item_analysis",
+      "args": { "hero": "razor", "mode": "full" },
+      "has": [
+        "build.enemy_core_big_items[enemy=sniper].items"
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "id": "fake_7_4s_reaction_time",
+      "hard": true,
+      "says": "Owner, 2026-11-30: at 14:51, seconds_before_first_disable=7.4 is offset from t-12s window start, NOT post-contact reaction time (actual unblocked_seconds_from_first_damage is 0.6–1.6s under a Smoke gank). Never claim the player had 7.4 seconds after damage began before being disabled.",
+      "pattern": "伤害[^。；\\n]{0,16}7\\.4\\s*秒|7\\.4\\s*秒[^。；\\n]{0,16}(?:才被控|未被控|没被控|反应|无控)|7\\.4\\s*s(?:ec(?:ond)?s?)?[^.;\\n]{0,28}(?:before (?:the first )?disable|to react|unblocked|after damage)"
+    },
+    {
+      "id": "dismiss_frontline_role",
+      "hard": true,
+      "says": "Owner, 2026-11-30: Razor is Pos 3 frontline_core; coaching must respect his tanky frontline role and focus on teammate spacing/5v5 order instead of dismissing his frontline job ('你是剃刀不是帕吉').",
+      "pattern": "你是剃刀不是帕吉|你不是前排|剃刀不该顶前排|you are Razor,? not Pudge"
+    },
+    {
+      "id": "vague_abc_item_menu",
+      "says": "Owner, 2026-11-30: item advice must commit to a concrete ordered build path instead of a vague 'pick one of A/B/C' menu.",
+      "pattern": "希瓦的守护、天堂之戟、幽魂权杖里选一件|三选一|pick one of[^.;\\n]{0,40}Shiva"
+    }
+  ],
+  "main_reason": ["team_play", "enemy_play"],
+  "story_cause": {
+    "id": "two_other_lanes_lost_early",
+    "says": "Razor won bot lane (+512), but mid (-1132) and top (-3174) fell behind early, putting my_team at -3794 by 10:00 and never winning a teamfight (0 of 14).",
+    "from": 0,
+    "to": 600,
+    "terms": { "zh": ["10:00", "10 分钟", "十分钟", "10分钟", "上路", "中路", "对线"], "en": ["10:00", "ten minutes", "top", "mid", "lanes"] },
+    "checked": "2026-11-30 against match_overview, lane_report, and fights:razor on 9110803465.trace.json.gz"
+  }
+}
