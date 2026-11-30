@@ -24,7 +24,7 @@ describe('recent games', () => {
   it('shapes rows for the picker: seat, side, result, hero, mode', () => {
     const r = shapeRecent(1, [row(), row({ match_id: 2, player_slot: 1, radiant_win: true }), { bogus: true }]);
     expect(r.matches).toHaveLength(2);
-    expect(r.matches[0]).toMatchObject({ match_id: 9096792210, slot: 7, radiant: false, won: false, kda: [7, 5, 23], ranked: true, mode: { en: 'All Pick' }, hero: { id: 44, en: 'Phantom Assassin' } });
+    expect(r.matches[0]).toMatchObject({ match_id: 9096792210, slot: 7, radiant: false, won: false, kda: [7, 5, 23], ranked: true, mode: { en: 'All Pick' }, hero: { id: 44, en: 'Phantom Assassin', slug: 'phantom_assassin' } });
     expect(r.matches[1]).toMatchObject({ slot: 1, radiant: true, won: true });
     expect(r.empty_hint).toBeNull();
     expect(shapeRecent(1, []).empty_hint).toBe('private_or_no_matches');

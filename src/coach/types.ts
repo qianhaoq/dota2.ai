@@ -22,24 +22,7 @@ export interface Finding {
   evidence: Evidence[];
   caveat?: Bi | null;
   window?: [number, number];
-  /** Engine >= 1.3.0: a check the next game can pass or fail. */
-  goal?: GoalSpec;
 }
-
-/** lib/coach/goals.js goalFor() output. */
-export type GoalSpec = { label: Bi; role_kind?: 'core' | 'support' } & (
-  | { kind: 'deaths_per10_max'; max: number }
-  | { kind: 'bench_min'; key: string; min: number }
-  | { kind: 'answer_item'; tag: string; items: string[] }
-  | { kind: 'obs_per10_min'; min: number }
-  | { kind: 'lane_not_lost' }
-  /** From a replay review: on `hero_id`, finish the game holding one of `items`. */
-  | { kind: 'hold_item'; items: string[]; accept?: string[]; hero_id: number }
-  /** From a replay review's rule (lib/coach/goals.js habitGoal): at most `max` deaths of one counted kind; judged from the next game's replay. */
-  | { kind: 'replay_habit'; habit: string; max: number; baseline: number; /** The baseline is the exact count (nothing in that game was left undecided), not a lower bound. */ baseline_exact?: boolean; /** A count over one hero's ability: whose, which (as in the `audit:<hero>:<ability>` ref), and its name. */ hero?: string; hero_id?: number; ability?: string; name?: Bi }
-  /** Engine >= 1.9: deaths to enemies who already owned one of `items` (gap closers). */
-  | { kind: 'deaths_to_gap_closer_max'; max: number; items: string[] }
-);
 
 export interface Role { pos: number | null; kind: 'core' | 'support'; confidence: string; source: 'lanes' | 'farm' | 'user'; label: Bi; farm_rank?: number }
 
@@ -227,7 +210,7 @@ export interface RecentMatch {
   match_id: number;
   start_time: number | null;
   duration: number | null;
-  hero: { id: number; en: string; zh: string; icon: string | null };
+  hero: { id: number; en: string; zh: string; slug?: string; icon: string | null };
   /** Seat 0-9; null when the source does not say (Steam GC history). */
   slot: number | null;
   radiant: boolean | null;

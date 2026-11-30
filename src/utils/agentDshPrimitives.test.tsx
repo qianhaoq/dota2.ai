@@ -17,6 +17,7 @@ import { ShareBar, shareLinks } from '../agent/ShareBar';
 import { configureDota2AiRuntime, shareOrigin } from '../runtime/dota2aiRuntime';
 import { initAnalytics, trackEvent } from '../services/analytics';
 import { createDshApiFetch, mountProfileSync, type DshUserProfile } from '../../packages/dsh/src/client/transport';
+import { Dota2AiPanel } from '../../packages/dsh/src/client/Dota2AiPanel';
 import { ToolCard } from '../../packages/dsh/src/client/ToolCard';
 import { en as dshEn, zh as dshZh } from '../../packages/dsh/src/client/locales';
 
@@ -707,7 +708,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         </MemoryRouter>,
       );
 
-      // Mounted before getProfile() resolves: no account or goal rendered yet.
+      // Mounted before getProfile() resolves: no account rendered yet.
       expect(requestedUrls.some((u) => u.includes('86745912'))).toBe(false);
       expect(container.querySelector('.cx-goal-nav')).toBeNull();
 
@@ -717,17 +718,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
           accountId: '86745912',
           reviewed: ['9100904020'],
           seenUntil: 1700000000,
-          goal: {
-            id: 'g1',
-            goal: { kind: 'deaths_per10_max', max: 2, label: { en: 'At most 2 deaths / 10m', zh: '每10分钟不超2死' } },
-            action: { en: 'Play safer', zh: '少死' },
-            findingId: 'agent:0',
-            fromMatch: 9100904020,
-            fromStart: 1700000000,
-            accountId: 86745912,
-            heroId: 38,
-            setAt: 1700000001,
-          },
+          goal: null,
           goalChecks: [],
         },
       });
@@ -737,8 +728,9 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         expect(requestedUrls.some((u) => u.includes('/api/agent/players/86745912/recent'))).toBe(true);
         expect(container.querySelector('a[href^="/p/86745912"]')).not.toBeNull();
         expect(container.textContent).toContain('My games');
-        expect(container.textContent).toContain('Goal');
       });
+      // Legacy GoalNavBadge is retired and never rendered even when a host profile includes goal fields.
+      expect(container.querySelector('.cx-goal-nav')).toBeNull();
       // Hydration itself must not echo a redundant saveProfile write back to the host.
       expect(saveCalls).toEqual([]);
     } finally {
@@ -749,7 +741,6 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
 
     // Conversely, hydrating an empty saved profile clears stale localStorage fields instead of resurrecting them.
     window.localStorage.setItem('dota2ai.coach.account', '99999999');
-    window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify({ id: 'stale', goal: { kind: 'deaths_per10_max', max: 1 } }));
     const clearedSaves: any[] = [];
     const disposeCleared = await mountProfileSync({
       request: async () => ({ ok: true, value: { status: 404, body: {} } }),
@@ -765,12 +756,69 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     });
     try {
       expect(window.localStorage.getItem('dota2ai.coach.account')).toBeNull();
-      expect(window.localStorage.getItem('dota2ai.coach.goal')).toBeNull();
       window.dispatchEvent(new Event('dota2ai:profile'));
-      expect(clearedSaves).toEqual([{ accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] }]);
+      expect(clearedSaves).toEqual([{ accountId: null, reviewed: [], seenUntil: null }]);
     } finally {
       disposeCleared();
       window.localStorage.clear();
+    }
+  });
+
+  it('shows a compact in-panel Back button in DSH Shell once navigation history has depth, and hides it on web', async () => {
+    window.localStorage.clear();
+    const disposeRuntime = configureDota2AiRuntime({
+      surface: 'dsh',
+      apiFetch: async () => new Response('{"code":"not_found"}', { status: 404, headers: { 'Content-Type': 'application/json' } }),
+    });
+    try {
+      const panel = render(
+        <Dota2AiPanel
+          t={(k) => dshEn[k]}
+          useNav={(sel) => sel({ path: '/?lang=en', revision: 0 })}
+        />,
+      );
+      // Initial root entry: cannot go back yet -> no Back button.
+      expect(panel.container.querySelector('.cx-dsh-back')).toBeNull();
+
+      // Navigate into a match page via the hero example button.
+      fireEvent.click(panel.getByRole('button', { name: '9091400302' }));
+      const backBtn = await waitFor(() => {
+        const btn = panel.getByRole('button', { name: 'Back' });
+        expect(btn.classList.contains('cx-dsh-back')).toBe(true);
+        return btn;
+      });
+
+      // Clicking Back returns to home and hides the Back button again.
+      fireEvent.click(backBtn);
+      await waitFor(() => {
+        expect(panel.getByRole('heading', { level: 1 }).textContent).toContain('Paste a match.');
+        expect(panel.container.querySelector('.cx-dsh-back')).toBeNull();
+      });
+      panel.unmount();
+    } finally {
+      disposeRuntime();
+    }
+
+    // On web surface, the DSH Back button is never rendered even with history depth.
+    const { AppRoutes } = await import('../App');
+    const fetchStub = vi.fn(() => Promise.reject(new Error('offline')));
+    vi.stubGlobal('fetch', fetchStub);
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    try {
+      const web = render(
+        <MemoryRouter initialEntries={['/']}>
+          <I18nProvider>
+            <AppRoutes />
+          </I18nProvider>
+        </MemoryRouter>,
+      );
+      fireEvent.click(web.getByRole('button', { name: '9091400302' }));
+      await waitFor(() => expect(web.container.querySelector('main')).not.toBeNull());
+      expect(web.container.querySelector('.cx-dsh-back')).toBeNull();
+      web.unmount();
+    } finally {
+      scrollSpy.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

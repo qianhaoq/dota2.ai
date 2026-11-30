@@ -180,13 +180,24 @@ describe('PR-10: Pre-review Active Recall UI and enriched WaitFacts dashboard', 
     );
 
     const pushBtn = await screen.findByRole('button', { name: 'Lanes into towers' });
+    const startBtn = screen.getByRole('button', { name: 'Review my game' });
+    // Primary CTA sits above optional active-recall fieldsets for above-the-fold one-click start.
+    expect(startBtn.compareDocumentPosition(pushBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
     expect(pushBtn.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(pushBtn);
     await waitFor(() => expect(pushBtn.getAttribute('aria-pressed')).toBe('true'));
 
     const fightBtn = await screen.findByRole('button', { name: /Tag as turning point 15:05–15:09/ });
+    // Anti-spoiler: before the player tags a fight, the engine's turning_fight must NOT be highlighted.
+    expect(document.querySelector('.ag-strip-fight.is-turn')).toBeNull();
+    expect(document.querySelector('.ag-strip-fight text')).toBeNull();
+    expect(screen.queryByText(/▲.*the turn/)).toBeNull();
+
     fireEvent.click(fightBtn);
     expect(await screen.findByText(/Tagged turning point:/)).toBeTruthy();
+    expect(document.querySelector('.ag-strip-fight.is-turn')).toBeTruthy();
+    expect(screen.getByText(/▲ 15:05 the turn/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Review my game' }));
     await waitFor(() => expect(posted).toHaveLength(1));

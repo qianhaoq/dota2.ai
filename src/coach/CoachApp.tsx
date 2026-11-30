@@ -19,23 +19,23 @@ import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
 import { PatchAdvisor } from '../patch/PatchAdvisor';
 import {
-  goalChecks,
+  backfillFocusAccount,
   setFocus,
-  setGoal,
   summarizePracticeLog,
   useActiveFocus,
-  useActiveGoal,
   useAllFocusChecks,
   useFocusArchive,
   useFocusChecks,
+  verifiedMatchHeroes,
   type FocusDomain,
   type FocusVerdict,
-  type GoalCheck,
 } from './goalStore';
+import { useCanGoBack } from './panelHistory';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
 import {
   bindAccount,
+  getUserState,
   isMyAccount,
   markAccountSeen,
   removeAccount,
@@ -115,10 +115,8 @@ const UI = {
   allRecent: { en: 'All recent games', zh: '全部最近比赛', ru: 'Все недавние игры' },
   reviewedTag: { en: 'Reviewed', zh: '已复盘', ru: 'Разобрано' },
   newTag: { en: 'New', zh: '新', ru: 'Новое' },
+  back: { en: 'Back', zh: '返回', ru: 'Назад' },
   goalClear: { en: 'Clear', zh: '取消', ru: 'Сбросить' },
-  goalCheckTitle: { en: 'Your goal', zh: '你的目标', ru: 'Ваша цель' },
-  goalPill: { en: 'Goal', zh: '目标', ru: 'Цель' },
-  goalFrom: { en: 'set after game #{id}', zh: '来自 #{id} 那局的复盘', ru: 'после матча #{id}' },
   focusCardTitle: { en: 'Next-game focus card', zh: '当前下局练习课题', ru: 'Фокус на следующую игру' },
   focusCardFrom: { en: 'pinned from match #{id}', zh: '来自 #{id} 复盘', ru: 'из разбора #{id}' },
   focusCardTally: { en: 'Checked {n} follow-up match(es): {ok} practiced', zh: '已检验 {n} 场后续对局：到位 {ok} 场', ru: 'Проверено матчей: {n} (выполнено: {ok})' },
@@ -145,14 +143,6 @@ const UI = {
     post_fight_objectives: { en: 'Post-fight objectives', zh: '赢团转目标', ru: 'Объекты после драки' },
     buyback_discipline: { en: 'Buyback discipline', zh: '买活纪律', ru: 'Дисциплина байбэка' },
   } as Record<FocusDomain, Bi>,
-  goalPending: { en: 'No game checked against it yet — play your next one, then open it here.', zh: '还没有对局核验过这个目标——打完下一局，再在这里打开它。', ru: 'Цель ещё не проверялась — сыграйте следующий матч и откройте его здесь.' },
-  goalTally: { en: '{met} of {n} games met', zh: '{n} 局里达成 {met} 局', ru: 'Выполнено в {met} из {n} игр' },
-  goalResult: {
-    met: { en: 'Met', zh: '达成', ru: 'Выполнено' },
-    missed: { en: 'Missed', zh: '未达成', ru: 'Не выполнено' },
-    no_opportunity: { en: 'Did not come up', zh: '这局没遇到', ru: 'Не было случая' },
-    unknown: { en: 'Can’t tell yet', zh: '暂时判断不了', ru: 'Пока неизвестно' },
-  } as Record<string, Bi>,
   win: { en: 'Win', zh: '胜', ru: 'Победа' },
   loss: { en: 'Loss', zh: '负', ru: 'Поражение' },
   patchEyebrow: { en: 'New patch', zh: '新版本', ru: 'Новый патч' },
@@ -254,59 +244,7 @@ export const AREA: Record<Finding['area'], Bi> = {
   vision: { en: 'Vision', zh: '视野', ru: 'Вижн' },
 };
 
-const tally = (goalId: string) => {
-  const counted = goalChecks(goalId).filter((c) => c.result === 'met' || c.result === 'missed');
-  return { n: counted.length, met: counted.filter((c) => c.result === 'met').length };
-};
-
 /* ---------------------------------------------------------------- shell */
-
-/** Clear-only legacy indicator in the top bar: only shown if a returning user already has a saved goal in localStorage. */
-const GoalNavBadge: React.FC = () => {
-  const { lang, L } = useLang();
-  const goal = useActiveGoal();
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onPointer = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  if (!goal) return null;
-  const tl = tally(goal.id);
-  const label = goal.goal?.label ? L(goal.goal.label) : '';
-  return (
-    <div ref={wrapRef} className="cx-goal-nav">
-      <button type="button" className="cx-goal-pill" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span className="cx-goal-dot" aria-hidden="true" />
-        <span>{L(UI.goalPill)}{tl.n > 0 ? ` ${tl.met}/${tl.n}` : ''}</span>
-      </button>
-      {open && (
-        <div className="cx-popover cx-goal-pop" role="dialog" aria-label={L(UI.goalCheckTitle)}>
-          <p className="cx-eyebrow">{L(UI.goalCheckTitle)} · {L(UI.goalFrom).replace('{id}', String(goal.fromMatch))}</p>
-          {label && <p className="cx-goal-pop-label"><b>{label}</b></p>}
-          {tl.n > 0 && <p className="cx-muted">{L(UI.goalTally).replace('{n}', String(tl.n)).replace('{met}', String(tl.met))}</p>}
-          <div className="cx-goal-pop-actions">
-            <Link to={`/r/${goal.fromMatch}?lang=${lang}`} onClick={() => setOpen(false)}>#{goal.fromMatch} →</Link>
-            <button type="button" className="cx-linkbtn" onClick={() => { setGoal(null); setOpen(false); }}>{L(UI.goalClear)}</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
 
 const RANK_MEDALS: Record<number, Bi> = {
   1: { en: 'Herald', zh: '先锋', ru: 'Рекрут' },
@@ -328,7 +266,6 @@ function formatRankTier(rankTier: number | null | undefined, lang: Lang): string
   if (medal === 8 || star < 1 || star > 5) return label;
   return `${label} ${star}`;
 }
-
 function useRememberedAccount(): string | null {
   return useUserState().primaryAccountId;
 }
@@ -341,24 +278,41 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
 }) => {
   const { lang, setLang, L } = useLang();
   const known = useRememberedAccount();
+  const inDsh = useDota2AiRuntime().surface === 'dsh';
+  const canGoBack = useCanGoBack();
+  const navigate = useNavigate();
   return (
     <div className="cx">
       <OwnModelBanner isHome={isHome} />
       <header className="cx-top">
-        <Link to={`/?lang=${lang}`} className="cx-brand" aria-label="dota2.ai home">
-          <svg className="cx-mark-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 2.5L21.5 12L12 21.5L2.5 12Z" stroke="currentColor" strokeWidth="1.75" fill="currentColor" fillOpacity="0.14" />
-            <path d="M12 7L17 12L12 17L7 12Z" fill="currentColor" />
-          </svg>
-          <span className="cx-brand-word">dota2<span className="cx-dot">.ai</span></span>
-          <span className="cx-brand-sub">coach</span>
-        </Link>
+        <div className="cx-top-left">
+          {inDsh && canGoBack && (
+            <button
+              type="button"
+              className="cx-dsh-back"
+              aria-label={L(UI.back)}
+              title={L(UI.back)}
+              onClick={() => navigate(-1)}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+          )}
+          <Link to={`/?lang=${lang}`} className="cx-brand" aria-label="dota2.ai home">
+            <svg className="cx-mark-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2.5L21.5 12L12 21.5L2.5 12Z" stroke="currentColor" strokeWidth="1.75" fill="currentColor" fillOpacity="0.14" />
+              <path d="M12 7L17 12L12 17L7 12Z" fill="currentColor" />
+            </svg>
+            <span className="cx-brand-word">dota2<span className="cx-dot">.ai</span></span>
+            <span className="cx-brand-sub">coach</span>
+          </Link>
+        </div>
         <div className="cx-top-right">
           {!isHome && <QuickJump />}
           {known && !hideMyGames && (
             <Link to={`/p/${known}?lang=${lang}`} className="cx-top-link">{L(UI.myGamesShort)}</Link>
           )}
-          <GoalNavBadge />
           <div className="cx-lang" role="group" aria-label="Language">
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
             <button type="button" aria-pressed={lang === 'zh'} onClick={() => setLang('zh')}>中文</button>
@@ -440,7 +394,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
-  const goal = useActiveGoal();
   const focusCard = useActiveFocus();
   const focusHistory = useFocusChecks(focusCard?.id ?? null);
   const focusArchiveList = useFocusArchive();
@@ -460,9 +413,17 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     }).catch(() => {});
     try {
       const r = await fetchRecentMatches(accountId, signal);
+      if (signal?.aborted) return;
       setData(r);
-      if (r.matches.length && isMyAccount(accountId)) {
-        markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
+      if (r.matches.length) {
+        const curUser = getUserState();
+        const mine = isMyAccount(accountId, curUser);
+        if (mine) {
+          markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
+        }
+        if (mine || curUser.accounts.length === 0) {
+          backfillFocusAccount(accountId, verifiedMatchHeroes(r.matches));
+        }
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -475,13 +436,10 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     return () => ac.abort();
   }, [load]);
 
-  // Private coaching state (Goal, Focus Card, Practice Log) never leaks onto another player's profile.
+  // Private coaching state (Focus Card, Practice Log) never leaks onto another player's profile.
   // When the user has bound accounts, ownership is strictly gated by `isOwner`.
   // When no account is bound yet (legacy browser), an explicitly-tagged record still shows only on its exact accountId.
   const canViewPrivate = isOwner || !hasAnyBound;
-  const isGoalOwner = Boolean(goal) && canViewPrivate && (goal!.accountId != null
-    ? String(goal!.accountId) === accountId
-    : isPrimary);
   const isFocusOwner = Boolean(focusCard) && canViewPrivate && (focusCard!.accountId != null
     ? String(focusCard!.accountId) === accountId
     : isPrimary);
@@ -496,13 +454,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
       : { totalCards: 0, totalChecks: 0, verdicts: { practiced: 0, needs_work: 0, not_triggered: 0 }, byDomain: [], recentChecks: [] }),
     [canViewPrivate, focusArchiveList, allFocusChecks, accountId, lang, focusCard],
   );
-
-  const checkByMatch = useMemo(() => {
-    // Goal results belong to the goal's player: never show them on another account's games.
-    if (!goal || !isGoalOwner) return new Map<number, GoalCheck>();
-    return new Map(goalChecks(goal.id).map((c) => [c.matchId, c]));
-    // isGoalOwner can flip once the page remembers this account (after its games load).
-  }, [goal, accountId, isGoalOwner]);
 
   const topHeroes = useMemo(() => {
     if (!data) return [];
@@ -546,7 +497,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     return true;
   });
 
-  const tl = goal ? tally(goal.id) : null;
   const displayName = profile?.name ?? linkedMeta?.personaName ?? null;
   const avatarUrl = profile?.avatar ?? linkedMeta?.avatarUrl ?? null;
   const rankLabel = formatRankTier(profile?.rank_tier ?? linkedMeta?.rankTier, lang);
@@ -562,6 +512,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     }
     if (data.matches.length) {
       markAccountSeen(accountId, Math.max(...data.matches.map((x) => x.start_time ?? 0)));
+      backfillFocusAccount(accountId, verifiedMatchHeroes(data.matches));
     }
   };
 
@@ -570,7 +521,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     const next = removeAccount(accountId);
     if (!next.primaryAccountId) navigate(`/?lang=${lang}`);
   };
-
   return (
     <Shell hideMyGames={isOwner}>
       <section className="cx-recent">
@@ -786,29 +736,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           </details>
         )}
 
-        {goal && isGoalOwner && (
-          <div className="cx-goal cx-recent-goal">
-            <div className="cx-recent-goal-top">
-              <div>
-                <p className="cx-eyebrow">{L(UI.goalCheckTitle)} · {L(UI.goalFrom).replace('{id}', String(goal.fromMatch))}</p>
-                <p className="cx-goal-label"><b>{L(goal.goal.label)}</b></p>
-                {tl && tl.n > 0 ? (
-                  <div className="pl-progress">
-                    <div className="pl-bar" role="progressbar" aria-valuemin={0} aria-valuemax={tl.n} aria-valuenow={tl.met} aria-label={L(UI.goalCheckTitle)}>
-                      <span style={{ width: `${Math.round((tl.met / tl.n) * 100)}%` }} />
-                    </div>
-                    <p className="cx-goal-tally">{L(UI.goalTally).replace('{n}', String(tl.n)).replace('{met}', String(tl.met))}</p>
-                  </div>
-                ) : (
-                  // Nothing checked yet: say so, never a "0/0" bar.
-                  <p className="cx-goal-tally">{L(UI.goalPending)}</p>
-                )}
-              </div>
-              <button type="button" className="cx-linkbtn" onClick={() => setGoal(null)}>{L(UI.goalClear)}</button>
-            </div>
-          </div>
-        )}
-
         {data.matches.length === 0 ? (
           <p className="cx-recent-empty">{L(UI.recentEmpty)}</p>
         ) : (
@@ -855,35 +782,31 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
               <p className="cx-recent-empty">{L(UI.recentFilterEmpty)}</p>
             ) : (
               <ul className="cx-recent-list">
-                {filtered.map((m) => {
-                  const gc = checkByMatch.get(m.match_id);
-                  return (
-                    <li key={m.match_id}>
-                      <Link to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`} className="cx-recent-row">
-                        {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
-                        <span className="cx-recent-hero">
-                          {lang === 'zh' ? m.hero.zh : m.hero.en}
-                          {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
-                          {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
-                          {gc && <ResultPill r={gc.result} />}
-                        </span>
-                        <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
-                          {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
-                        </span>
-                        <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
-                        <span className="cx-recent-meta">
-                          {/* Only what the source gave: no stray separators around a missing part. */}
-                          {[
-                            m.mode ? L(m.mode) : null,
-                            m.ranked ? L(UI.ranked) : null,
-                            m.duration != null ? clock(m.duration) : null,
-                            m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : 'en-US') : null,
-                          ].filter(Boolean).join(' · ')}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
+                {filtered.map((m) => (
+                  <li key={m.match_id}>
+                    <Link to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`} className="cx-recent-row">
+                      {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
+                      <span className="cx-recent-hero">
+                        {lang === 'zh' ? m.hero.zh : m.hero.en}
+                        {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
+                        {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
+                      </span>
+                      <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
+                        {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
+                      </span>
+                      <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
+                      <span className="cx-recent-meta">
+                        {/* Only what the source gave: no stray separators around a missing part. */}
+                        {[
+                          m.mode ? L(m.mode) : null,
+                          m.ranked ? L(UI.ranked) : null,
+                          m.duration != null ? clock(m.duration) : null,
+                          m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : 'en-US') : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             )}
           </>
@@ -1015,10 +938,7 @@ export const CoachHome: React.FC = () => {
     return r.ok ? { kind: 'account' as const, id: r.accountId } : { kind: 'none' as const };
   }, [value, mode]);
   const known = useRememberedAccount();
-  // Whose latest game to show: the remembered friend code, or else the player a next-game goal was set
-  // for (a goal set from a review knows its account even when the games page was never opened).
-  const goalNow = useActiveGoal();
-  const latestFor = known ?? (goalNow?.accountId != null && goalNow.accountId > 0 && goalNow.accountId < 2 ** 32 - 1 ? String(goalNow.accountId) : null);
+  const latestFor = known;
 
   const tryVanity = async (raw: string) => {
     const vanity = extractVanityName(raw);
@@ -1190,8 +1110,3 @@ export function shareLinks(origin: string, matchId: number, slot: number | null,
   if (lang === 'zh' || lang === 'ru') { team.set('lang', lang); self.set('lang', lang); }
   return { team: `${origin}/r/${matchId}?${team}`, self: `${origin}/r/${matchId}?${self}` };
 }
-
-const ResultPill: React.FC<{ r: string }> = ({ r }) => {
-  const { L } = useLang();
-  return <span className={`cx-goal-result is-${r}`}>{L(UI.goalResult[r])}</span>;
-};

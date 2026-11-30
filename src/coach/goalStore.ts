@@ -1,21 +1,17 @@
 /**
- * Clear-only localStorage reader/clearer for legacy saved training goals.
- * Returning browsers that previously saved a goal see the top-bar badge and can dismiss it;
- * mechanical goal evaluation has been retired (replaced by non-mechanical Focus Cards in Phase 2).
+ * Persistence and pure aggregators for non-mechanical Focus Cards and the cross-match Practice Log.
+ * Mechanical training goals have been retired.
  */
 import { useSyncExternalStore } from 'react';
-import type { Bi, GoalSpec } from './types';
 
-export const GOAL_STORAGE_KEY = 'dota2ai.coach.goal'; // gitleaks:allow (storage key name, not a secret)
-export const GOAL_CHECKS_STORAGE_KEY = 'dota2ai.coach.goalChecks'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_STORAGE_KEY = 'dota2ai.coach.focus'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_ARCHIVE_STORAGE_KEY = 'dota2ai.coach.focusArchive'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_CHECKS_STORAGE_KEY = 'dota2ai.coach.focusChecks'; // gitleaks:allow (storage key name, not a secret)
-const CHANGED = 'dota2ai:goal';
 export const FOCUS_CHANGED_EVENT = 'dota2ai:focus';
 export const FOCUS_ARCHIVE_CHANGED_EVENT = 'dota2ai:focus-archive';
 export const FOCUS_CHECKS_CHANGED_EVENT = 'dota2ai:focus-checks';
 const MAX_ARCHIVED_FOCUS_CARDS = 20;
+const STEAM_ANON_ACCOUNT_ID = 4294967295; // 2^32 - 1 (anonymous / private Steam sentinel)
 const FOCUS_VERDICTS = new Set<FocusVerdict>(['practiced', 'needs_work', 'not_triggered']);
 const FOCUS_DOMAIN_SET = new Set<FocusDomain>([
   'laning_trading',
@@ -95,21 +91,6 @@ export interface PracticeLogSummary {
   recentChecks: PracticeLogCheckItem[];
 }
 
-export interface ActiveGoal {
-  id: string;
-  goal: GoalSpec;
-  action: Bi;
-  findingId: string;
-  fromMatch: number;
-  fromStart: number;
-  accountId: number | null;
-  heroId: number;
-  setAt: number;
-}
-
-export type GoalResult = 'met' | 'missed' | 'no_opportunity' | 'unknown';
-export interface GoalCheck { goalId: string; matchId: number; result: GoalResult; evidence: Bi; count?: number }
-
 function read<T>(key: string, fallback: T): T {
   try {
     const raw = window.localStorage.getItem(key);
@@ -131,38 +112,6 @@ function writeRaw(key: string, value: unknown): void {
 function write(key: string, value: unknown, event: string): void {
   writeRaw(key, value);
   window.dispatchEvent(new Event(event));
-}
-
-export function activeGoal(): ActiveGoal | null {
-  const g = read<ActiveGoal | null>(GOAL_STORAGE_KEY, null);
-  return g && typeof g.id === 'string' && g.goal && typeof g.fromStart === 'number' ? g : null;
-}
-
-export function setGoal(g: ActiveGoal | null): void {
-  write(GOAL_STORAGE_KEY, g, CHANGED);
-}
-
-export function goalChecks(goalId: string): GoalCheck[] {
-  const all = read<GoalCheck[]>(GOAL_CHECKS_STORAGE_KEY, []);
-  return Array.isArray(all) ? all.filter((c) => c?.goalId === goalId) : [];
-}
-
-let cachedRaw: string | null | undefined;
-let cachedGoal: ActiveGoal | null = null;
-function goalSnapshot(): ActiveGoal | null {
-  let raw: string | null = null;
-  try { raw = window.localStorage.getItem(GOAL_STORAGE_KEY); } catch { raw = null; }
-  if (raw !== cachedRaw) { cachedRaw = raw; cachedGoal = activeGoal(); }
-  return cachedGoal;
-}
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener(CHANGED, onChange);
-  window.addEventListener('storage', onChange);
-  return () => { window.removeEventListener(CHANGED, onChange); window.removeEventListener('storage', onChange); };
-}
-
-export function useActiveGoal(): ActiveGoal | null {
-  return useSyncExternalStore(subscribe, goalSnapshot, () => null);
 }
 
 function isFocusCard(v: unknown): v is FocusCard {
@@ -208,6 +157,91 @@ export function setFocus(f: FocusCard | null): void {
   writeRaw(FOCUS_STORAGE_KEY, f);
   if (archiveChanged) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
   window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+}
+
+export function normalizePublicAccountId(raw: string | number | null | undefined): string | null {
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && raw > 0 && raw < STEAM_ANON_ACCOUNT_ID ? String(raw) : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^[1-9]\d{0,9}$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n > 0 && n < STEAM_ANON_ACCOUNT_ID ? trimmed : null;
+  }
+  return null;
+}
+
+const HERO_ICON_SLUG_RE = /\/heroes\/icons\/([a-z0-9_]+)\.png(?:$|\?)/i;
+
+function normalizeHeroSlug(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '');
+  return /^[a-z0-9_]+$/.test(normalized) ? normalized : null;
+}
+
+/**
+ * Extract a verified `match_id -> canonical hero slug` map from a player's public recent matches.
+ * Entries whose hero slug cannot be established stay omitted (unknown is never guessed).
+ */
+export function verifiedMatchHeroes(
+  matches: ReadonlyArray<{ match_id: number; hero?: { slug?: string | null; icon?: string | null } | null }>,
+): Map<number, string> {
+  const map = new Map<number, string>();
+  for (const m of matches) {
+    if (!Number.isFinite(m?.match_id)) continue;
+    const fromSlug = normalizeHeroSlug(m.hero?.slug);
+    const iconMatch = typeof m.hero?.icon === 'string' ? m.hero.icon.match(HERO_ICON_SLUG_RE) : null;
+    const slug = fromSlug ?? normalizeHeroSlug(iconMatch?.[1]);
+    if (slug) map.set(m.match_id, slug);
+  }
+  return map;
+}
+
+/**
+ * Safely backfill `accountId` on previously accountless Focus Cards (`accountId == null`) whose
+ * `(fromMatch, hero)` pair matches the hero this account actually played in `verifiedMatches`.
+ * Never overwrites an already-assigned card and never assigns a teammate's or opponent's card
+ * from the same match (or a match with unknown hero).
+ */
+export function backfillFocusAccount(accountId: string, verifiedMatches: ReadonlyMap<number, string>): number {
+  const normalized = normalizePublicAccountId(accountId);
+  if (!normalized || !verifiedMatches || verifiedMatches.size === 0) return 0;
+
+  const shouldBackfill = (card: FocusCard): boolean => {
+    if (!(card.accountId == null || String(card.accountId).trim() === '')) return false;
+    if (!Number.isFinite(card.fromMatch)) return false;
+    const playedHero = normalizeHeroSlug(verifiedMatches.get(card.fromMatch));
+    const cardHero = normalizeHeroSlug(card.hero);
+    return Boolean(playedHero && cardHero && playedHero === cardHero);
+  };
+
+  const curActive = activeFocus();
+  const curArchive = focusArchive();
+  const upgradedIds = new Set<string>();
+
+  let activeChanged = false;
+  let nextActive = curActive;
+  if (curActive && shouldBackfill(curActive)) {
+    nextActive = { ...curActive, accountId: normalized };
+    activeChanged = true;
+    upgradedIds.add(curActive.id);
+  }
+
+  let archiveChanged = false;
+  const nextArchive = curArchive.map((item) => {
+    if (!shouldBackfill(item)) return item;
+    archiveChanged = true;
+    upgradedIds.add(item.id);
+    return { ...item, accountId: normalized };
+  });
+
+  if (!activeChanged && !archiveChanged) return 0;
+  if (archiveChanged) writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, nextArchive);
+  if (activeChanged) writeRaw(FOCUS_STORAGE_KEY, nextActive);
+  window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
+  window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+  return upgradedIds.size;
 }
 
 export function focusChecks(focusId: string): FocusCheckEntry[] {

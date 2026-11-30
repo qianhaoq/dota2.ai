@@ -301,7 +301,8 @@ export const AgentMatchPage: React.FC = () => {
       ? t(T.cacheRegen).replace('{latest}', String(latestVersion))
       : t(T.cacheRegenPlain);
     const refreshFailedMsg = state.refresh_failed ? t(T.cacheRegenFailed) : null;
-    const heroPortraitUrl = board?.players?.find((p) => p.hero.id === hero.hero_id)?.hero.img ?? null;
+    const heroSeat = board?.players?.find((p) => (hero.hero_id != null ? p.hero.id === hero.hero_id : p.hero.slug === hero.hero));
+    const heroPortraitUrl = heroSeat?.hero.img ?? null;
     const hasSummary = (state.review.highlights?.length ?? 0) > 0 || (state.review.findings?.length ?? 0) > 0;
     const hasChapters = (state.review.chapters?.length ?? 0) > 0;
     const navItems = [
@@ -460,6 +461,13 @@ export const AgentMatchPage: React.FC = () => {
           <>
             <h1>{t(T.goTitle)}</h1>
             <p>{t(T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
+            <div className="ag-start-cta">
+              <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(T.go)}</button>
+              {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
+              {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+              {ownModelNote}
+              <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : T.cacheStartWeb)}</p>
+            </div>
             <fieldset className="ag-planpick ag-recall">
               <legend>{t(T.recallPlanTitle)}</legend>
               <p>{t(T.recallPlanWhy)}</p>
@@ -488,7 +496,7 @@ export const AgentMatchPage: React.FC = () => {
                 <FightStrip
                   fights={startOverview.fights}
                   duration={startOverview.duration.t}
-                  turn={focusFight ?? (startOverview.turning_fight && 'ref' in startOverview.turning_fight ? startOverview.turning_fight.ref : null)}
+                  turn={focusFight}
                   lang={lang}
                   onAsk={() => {}}
                   onSelectFight={(fight) => {
@@ -514,11 +522,6 @@ export const AgentMatchPage: React.FC = () => {
                 {modelPick(t(T.modelAsk))}
               </fieldset>
             )}
-            <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(T.go)}</button>
-            {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
-            {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
-            {ownModelNote}
-            <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : T.cacheStartWeb)}</p>
           </>
         )}
       </div>
