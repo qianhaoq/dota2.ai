@@ -119,13 +119,13 @@
       "id": "sand_king_epicenter_as_stun_initiation",
       "hard": true,
       "says": "Owner, 2026-11-30: Sand King's Epicenter (地震) deals damage + slow only and does NOT stun; initiation/lockdown comes from Blink + Burrowstrike (掘地穿刺), or Epicenter + Blink + Burrowstrike. Never write '跳大加地震' or treat Epicenter alone as stun/lockdown.",
-      "pattern": "跳大加地震|跳刀加地震开团[^。；\\n]{0,24}(?:控制落地|眩晕|留人)|地震[^。；\\n]{0,10}(?:眩晕|硬控|晕住)|Epicenter[^.;\\n]{0,20}stuns?"
+      "pattern": "跳大加地震|跳刀加地震开团(?:(?!不|没|无|非|。|；|\\n).){0,24}(?:控制落地|眩晕|留人)|地震(?:(?!不|没|无|非|。|；|\\n).){0,10}(?:眩晕|硬控|晕住)|Epicenter(?:(?!\\b(?:not|no|never|without|doesn't|does\\s+not|cannot|can't)\\b|[.;\\n]).){0,20}\\bstuns?\\b"
     },
     {
       "id": "false_passive_initiation_at_21_18",
       "hard": true,
       "says": "Owner, 2026-11-30: in fight:7 (21:24), Sniper opened on Razor with Shrapnel at 21:15 and Razor's 21:18 hit was passive Storm Surge retaliation — never claim Razor was my_team's first active initiator at 21:18.",
-      "pattern": "21:18[^。；\\n]{0,20}(?:先手|第一个接触|主动开团)|you initiated[^.;\\n]{0,20}21:18"
+      "pattern": "21:18(?:(?!不|没|无|非|敌|对方|对手|狙击手|军团|。|；|\\n).){0,20}(?:先手|第一个接触|主动开团)|\\byou\\s+(?:(?!\\b(?:not|didn't|did\\s+not|never)\\b|[.;\\n]).){0,12}initiated(?:(?!\\b(?:not|never)\\b|[.;\\n]).){0,20}21:18"
     }
   ],
   "main_reason": ["team_play", "enemy_play"],

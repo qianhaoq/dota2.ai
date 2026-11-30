@@ -694,13 +694,31 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
           { title: '装备顺序问题', claim: '16:24 圣化护服。', evidence: [], fix: '希瓦的守护、天堂之戟、幽魂权杖里选一件尽早成型。' },
           { title: '在自家半场被抓', claim: '14:51 伤害打进来 7.4 秒后你才被控住。', evidence: [], fix: '早点按技能。' },
           { title: '开团先撞上去', claim: '34:44 发起团战。', evidence: [], fix: '你是剃刀不是帕吉，别第一个进。' },
+          { title: '21:18 先手问题', claim: '21:18 你第一个接触主动开团，应该等沙王用地震眩晕留人。', evidence: [], fix: '等沙王跳大加地震开团。' },
         ],
       },
     }, razorRubric);
     expect(razorV112.must_not.map((m: any) => m.id)).toEqual(
-      expect.arrayContaining(['fake_7_4s_reaction_time', 'dismiss_frontline_role', 'vague_abc_item_menu']),
+      expect.arrayContaining([
+        'fake_7_4s_reaction_time',
+        'dismiss_frontline_role',
+        'vague_abc_item_menu',
+        'sand_king_epicenter_as_stun_initiation',
+        'false_passive_initiation_at_21_18',
+      ]),
     );
-    expect(razorV112.must_not.filter((m: any) => m.hard).length).toBe(2);
+    expect(razorV112.must_not.filter((m: any) => m.hard).length).toBe(4);
+
+    // Accurate negated explanations must NOT trip sand_king_epicenter_as_stun_initiation or false_passive_initiation_at_21_18
+    const razorNegated = rubricOf({
+      review: {
+        verdict: '地震没有眩晕，控制来自掘地穿刺。Epicenter does not stun; Burrowstrike provides the stun.',
+        findings: [
+          { title: '21:18 被动反击', claim: '21:18不是你主动开团，而是被动反击；21:18 狙击手先手打你。', evidence: [], fix: 'You did not initiate at 21:18; wait for Burrowstrike.' },
+        ],
+      },
+    }, razorRubric);
+    expect(razorNegated.must_not).toEqual([]);
 
     // Clean v115 Razor coaching hits all must_hit points with 0 must_not violations
     const razorClean = rubricOf({

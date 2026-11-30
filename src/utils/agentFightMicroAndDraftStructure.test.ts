@@ -562,6 +562,45 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       at: '15:02',
       opened_fight: false,
     });
+
+    // 12. Initiating side applies a non-damaging disable >3 s before first damage (Axe Call at 14:56,
+    //     Lina hits Axe at 15:01, Axe attacks at 15:02): opener is my_team Axe at 14:56 AND both sides
+    //     compare over the same pre-contact opener window so Axe's side has opened_fight: true and Lina's has false.
+    const bEarlyOpen = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bEarlyOpen.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bEarlyOpen.addState(heroState(t, 'lion', 2, 1, { x: 900, y: 0 }));
+      bEarlyOpen.addState(heroState(t, 'lina', 3, 5, { x: 100, y: 0, life_state: t >= 907 ? 2 : 0, controls: { taunted: t >= 896 && t <= 899 } }));
+      bEarlyOpen.addState(heroState(t, 'zuus', 3, 6, { x: 300, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bEarlyOpen.addState(heroState(t, 'crystal_maiden', 3, 7, { x: 350, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 896, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_axe_berserkers_call', stun_duration: 3.2 }, 1);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_lina', attacker_hero: true, target: 'npc_dota_hero_axe', target_hero: true, inflictor: 'lina_dragon_slave', value: 220 }, 2);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, value: 110 }, 3);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true, inflictor: 'lion_impale', value: 240 }, 4);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_zuus', attacker_hero: true, target: 'npc_dota_hero_lion', target_hero: true, inflictor: 'zuus_arc_lightning', value: 180 }, 5);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 6);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 7);
+    bEarlyOpen.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 8);
+    const rEarlyOpen: any = fightReport(bEarlyOpen.finish({ match_id: 999033 }), { hero: 'axe' });
+    expect(rEarlyOpen.fights[0].opener).toEqual({
+      side: 'my_team',
+      hero: 'axe',
+      target: 'lina',
+      at: '14:56',
+      kind: 'control',
+      by: 'modifier_axe_berserkers_call',
+    });
+    expect(rEarlyOpen.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: true,
+    });
+    expect(rEarlyOpen.fights[0].enemy.initiation_gap).toMatchObject({
+      initiator: 'lina',
+      at: '15:01',
+      opened_fight: false,
+    });
   });
 });
 
