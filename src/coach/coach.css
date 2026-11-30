@@ -2262,3 +2262,63 @@
     width: min(260px, calc(100vw - 24px));
   }
 }
+
+/* Shared pure-React lightweight Markdown prose (.cp-prose) */
+.cp-prose > :first-child {
+  margin-top: 0;
+}
+
+.cp-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.cp-prose p {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+
+.cp-prose .cp-h {
+  margin: 12px 0 6px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.cp-prose .cp-h1 {
+  font-size: 15px;
+}
+
+.cp-prose .cp-h2 {
+  font-size: 14px;
+}
+
+.cp-prose .cp-h3 {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.cp-prose .cp-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+}
+
+.cp-prose .cp-list li {
+  line-height: 1.6;
+}
+
+.cp-prose strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cp-code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--accent-bright);
+}

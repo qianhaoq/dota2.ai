@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AgentApiError, type ChatTurn, type ToolStep } from '../agent/api';
+import { CoachProse } from '../coach/CoachProse';
 import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } from './api';
 import './patch.css';
 
@@ -106,7 +107,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   // conversation is under way.
   const [open, setOpen] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  const abortReason = useRef<'stop' | 'reset' | null>(null);
+  const reqIdRef = useRef(0);
   const input = useRef<HTMLTextAreaElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const busy = turns.some((x) => x.pending);
 
   useEffect(() => {
@@ -116,9 +121,24 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     return () => ac.abort();
   }, [lang]);
   // Leaving the page (or switching language, which starts another conversation) cancels the answer being worked on.
-  useEffect(() => () => abort.current?.abort(), []);
-  useEffect(() => { abort.current?.abort(); setTurns([]); setNote(null); }, [lang]);
+  useEffect(() => () => {
+    reqIdRef.current += 1;
+    abortReason.current = 'reset';
+    abort.current?.abort();
+  }, []);
+  useEffect(() => {
+    reqIdRef.current += 1;
+    abortReason.current = 'reset';
+    abort.current?.abort();
+    abort.current = null;
+    setTurns([]);
+    setNote(null);
+  }, [lang]);
   useEffect(() => { if (open && turns.length === 0) input.current?.focus(); }, [open, turns.length]);
+  useEffect(() => {
+    const el = logRef.current;
+    if (el && turns.length > 0) el.scrollTop = el.scrollHeight;
+  }, [turns]);
 
   const patch = (fn: (last: Turn) => Turn) => setTurns((prev) => prev.map((x, i) => (i === prev.length - 1 ? fn(x) : x)));
 
@@ -130,22 +150,51 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     const history: ChatTurn[] = turns.filter((x) => x.a && !x.error).slice(-6).map((x) => ({ q: x.q, a: x.a, clean: (x.unverified ?? []).length === 0 }));
     setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true }]);
     setDraft('');
+    const myReqId = ++reqIdRef.current;
+    abortReason.current = null;
     const ac = new AbortController(); abort.current = ac;
     try {
       await askAdvisor({ lang, question, history }, {
-        onStep: (step) => patch((x) => ({ ...x, steps: [...x.steps, step] })),
-        onText: (a, unverified) => patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })),
-        onError: () => patch((x) => ({ ...x, error: t(T.failed) })),
+        onStep: (step) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, steps: [...x.steps, step] })); },
+        onDelta: (delta) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a: x.a + delta })); },
+        onReplace: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
+        onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
+        onError: () => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, error: t(T.failed) })); },
       }, ac.signal);
+      if (reqIdRef.current !== myReqId) return;
       patch((x) => ({ ...x, pending: false, error: x.a || x.error ? x.error : t(T.failed) }));
     } catch (e) {
-      const aborted = (e as Error).name === 'AbortError';
+      if (reqIdRef.current !== myReqId) return;
+      const aborted = (e as Error).name === 'AbortError' || ac.signal.aborted;
+      if (aborted) {
+        const reason = abortReason.current;
+        abortReason.current = null;
+        setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || !x.pending));
+        if (reason === 'stop') {
+          setOpen(true);
+          setDraft(question);
+          setNote(null);
+          requestAnimationFrame(() => input.current?.focus());
+          input.current?.focus();
+        }
+        return;
+      }
       const code = e instanceof AgentApiError ? (e.status === 429 ? T.rate : e.code === 'unavailable' ? T.off : e.status === 503 ? T.busy : T.failed) : T.failed;
-      patch((x) => ({ ...x, pending: false, error: aborted ? undefined : t(code) }));
-      if (aborted) setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || x.a));
+      patch((x) => ({ ...x, pending: false, error: t(code) }));
     }
   }
-  const ask = (q: string) => { if (busy) { input.current?.focus(); return; } void send(q); };
+  const stop = () => {
+    abortReason.current = 'stop';
+    abort.current?.abort();
+  };
+  const ask = (q: string, fromMover = false) => {
+    if (fromMover && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 960px)').matches) {
+      chatRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (busy) { input.current?.focus(); return; }
+    void send(q);
+  };
+  const askMover = (q: string) => ask(q, true);
   const showForm = open || turns.length > 0;
 
   const ready = data && data !== 'failed' ? data : null;
@@ -174,10 +223,10 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
           {ready && (
             <>
               <div className="pa-grid">
-                <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={ask} />
-                <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={ask} />
-                <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={ask} />
-                <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={ask} />
+                <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={askMover} />
+                <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={askMover} />
+                <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={askMover} />
+                <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={askMover} />
               </div>
               {w && (
                 <p className="pa-muted">
@@ -191,9 +240,9 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
             </>
           )}
         </div>
-        <div className="pa-chat" role="group" aria-label={t(T.chat)}>
+        <div ref={chatRef} className="pa-chat" role="group" aria-label={t(T.chat)}>
           {/* It scrolls once the conversation is long: reachable by keyboard, and announced as it grows. */}
-          <div className="pa-log" role="log" aria-label={t(T.log)} tabIndex={0}>
+          <div ref={logRef} className="pa-log" role="log" aria-label={t(T.log)} tabIndex={0}>
             {turns.length === 0 && (
               <div className="pa-suggest">
                 <p>{t(T.suggest)}</p>
@@ -208,7 +257,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                   <span>{t(T.advisor)}</span>
                   {turn.steps.length > 0 && <ol className="pa-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{advisorStepLabel(s, lang)}</li>)}</ol>}
                   {turn.pending && !turn.a && turn.steps.length === 0 && <p className="pa-muted">{t(T.thinking)}</p>}
-                  {turn.a && <div className="pa-answer">{turn.a.split(/\n{2,}/).map((para, j) => <p key={j}>{para.replace(/^#+\s*/, '').replace(/\*\*/g, '')}</p>)}</div>}
+                  {turn.a && (
+                    <div className="pa-answer">
+                      <CoachProse text={turn.a} lang={lang} />
+                    </div>
+                  )}
                   {turn.unverified && turn.unverified.length > 0 && <p className="pa-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
                   {turn.error && <p className="pa-warn" role="alert">{turn.error}</p>}
                 </div>
@@ -217,11 +270,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
           </div>
           {showForm && <form className="pa-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
             <textarea ref={input} value={draft} rows={2} maxLength={600} placeholder={t(T.placeholder)} aria-label={t(T.chat)}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} />
             {note && <p className="pa-warn" role="alert">{note}</p>}
             {busy
-              ? <button type="button" className="pa-btn" onClick={() => abort.current?.abort()}>{t(T.stop)}</button>
+              ? <button type="button" className="pa-btn" onClick={stop}>{t(T.stop)}</button>
               : <button type="submit" className="pa-btn is-primary" disabled={!draft.trim()}>{t(T.send)}</button>}
           </form>}
         </div>

@@ -4116,10 +4116,57 @@ details.ag-finding[open] {
 }
 
 .ag-chat-form .ag-btn {
-  justify-self: end;
   border-radius: 999px;
   padding: 7px 18px;
   font-size: var(--fs-meta);
+}
+
+.ag-chat-form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ag-chat-count {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--war-muted);
+}
+
+.ag-chat-count.is-low {
+  color: var(--war-gold-bright);
+}
+
+.ag-chat-count.is-over {
+  color: var(--war-dire);
+  font-weight: 600;
+}
+
+.ag-chat-err-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+
+.ag-chat-err-row .ag-warn {
+  margin: 0;
+}
+
+.ag-chat-retry {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.ag-chat-retry:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ag-chat-backdrop {
+  display: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -4131,12 +4178,31 @@ details.ag-finding[open] {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
-  .ag-chat {
-    position: static;
-    max-height: none;
-  }
-  .ag-chat-collapse {
+  .ag-layout[data-chat-open='false'] .ag-chat {
     display: none;
+  }
+  .ag-chat-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(4, 6, 10, 0.72);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .ag-chat {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    width: min(420px, 100%);
+    max-width: 100%;
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100dvh);
+    border-radius: 16px 0 0 16px;
+    border-right: 0;
+    box-shadow: -16px 0 48px rgba(0, 0, 0, 0.72);
   }
   .ag-rec--split {
     grid-template-columns: minmax(0, 1fr);
@@ -4147,6 +4213,14 @@ details.ag-finding[open] {
   .ag-ev-actions,
   .ag-ev-records {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .ag-chat {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
   }
 }
 

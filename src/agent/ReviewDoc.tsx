@@ -286,14 +286,18 @@ export const ReviewDoc: React.FC<{
       setFocus(null);
     } else {
       // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
-      // bound accounts; avoid mis-attributing another player's match to the user's primary account.
-      // When no account is bound yet, fall back to a valid public seat account ID (never anonymous sentinel).
+      // bound accounts; avoid mis-attributing another player's or an anonymous seat's match to the
+      // user's primary account. When no account is bound yet, fall back to a valid public seat ID.
+      const hasRawSeatAccountId = playerAccountId != null && String(playerAccountId).trim() !== '';
       const seatAccountId = normalizePublicAccountId(playerAccountId);
-      const resolvedAccountId = seatAccountId && isMyAccount(seatAccountId, user)
-        ? seatAccountId
-        : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
-          ? null
-          : user.primaryAccountId ?? seatAccountId;
+      const isAnonymousSeat = hasRawSeatAccountId && seatAccountId == null;
+      const resolvedAccountId = isAnonymousSeat
+        ? null
+        : seatAccountId && isMyAccount(seatAccountId, user)
+          ? seatAccountId
+          : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
+            ? null
+            : user.primaryAccountId ?? seatAccountId;
       setFocus({
         id: focusId,
         title: focus.title,

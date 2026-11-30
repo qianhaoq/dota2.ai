@@ -142,4 +142,54 @@ describe('PatchAdvisor', () => {
     expect(document.querySelector('.pa-old-numbers')).toBeNull();
     expect(document.querySelector('.pa-releases')).toBeNull();
   });
+
+  it('renders Markdown prose via CoachProse without clock jump buttons, scrolls .pa-chat into view on mobile mover click, and restores draft on Stop', async () => {
+    const o = overview('en');
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    vi.stubGlobal('matchMedia', vi.fn((q: string) => ({
+      matches: q.includes('960px'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })));
+
+    let mode: 'md' | 'abortable' = 'md';
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        if (mode === 'md') {
+          return sse([{ text: '## Summary\n\n- **Chen** rose at 15:00 with `holy_locket`.', unverified: [] }, { done: true }]);
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        });
+      },
+    });
+
+    show('en');
+    const firstHero = o.win_rate_rose_most[0].name;
+    fireEvent.click(within(await screen.findByRole('table', { name: 'Win rate up' })).getByRole('button', { name: firstHero }));
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+
+    expect(await screen.findByText('Summary')).toBeTruthy();
+    expect(document.querySelector('.pa-answer strong')?.textContent).toBe('Chen');
+    expect(document.querySelector('.pa-answer code')?.textContent).toBe('holy_locket');
+    expect(document.querySelectorAll('.pa-answer button.ag-clock-jump')).toHaveLength(0);
+
+    // Stop restores draft into textarea and focuses it.
+    mode = 'abortable';
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'What about neutral items?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    const stopBtn = await screen.findByRole('button', { name: 'Stop' });
+    expect(box.value).toBe('');
+    fireEvent.click(stopBtn);
+    await waitFor(() => expect(box.value).toBe('What about neutral items?'));
+    expect(document.activeElement).toBe(box);
+  });
 });
