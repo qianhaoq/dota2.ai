@@ -431,7 +431,7 @@ describe('runDeepReview', () => {
   it('a repair that looks the fact up is accepted', async () => {
     const lane = { title: '一血', claim: '0:47 被击杀时身边没有队友。', evidence: [{ refs: ['death:beastmaster:1'], fact: '0:47 一血' }], fix: '等兵线。' };
     const m = scripted([investigate, { toolCalls: [call('submit_review', fullReview([good, lane]), 's1')] }, { toolCalls: [call('death_context', { hero: 'beastmaster', index: 1 }, 'd')] }, { toolCalls: [call('submit_review', fullReview([good, lane]), 's2')] }]);
-    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster' });
+    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(r.review.findings).toEqual([goodShown, shown(lane, ['0:47'])]);
     expect(r.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
   });
@@ -499,13 +499,13 @@ describe('runDeepReview', () => {
     expect(verifyReview(review([untitled]), []).problems).toContainEqual({ where: 'title', index: 0, kind: 'missing', text: 'title' });
     // Asked once; the repair supplies it.
     const m = scripted([investigate, { toolCalls: [call('submit_review', fullReview([untitled]), 's1')] }, { toolCalls: [call('submit_review', fullReview([good]), 's2')] }]);
-    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster' });
+    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(JSON.parse(m.seen[2].messages.at(-1).content).problems).toEqual([{ in: 'finding 1, title', text: 'title', why: 'this finding has no title: give it a heading of a few words' }]);
     expect(r.review.findings[0].title).toBe(title);
     expect(r.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     // Still none after the repair: the finding stays, headed by the opening sentence of its own claim.
     const m2 = scripted([investigate, { toolCalls: [call('submit_review', fullReview([untitled]), 's1')] }, { toolCalls: [call('submit_review', fullReview([{ ...untitled, title: '  ' }]), 's2')] }]);
-    const r2: any = await runDeepReview({ complete: m2.complete, trace, hero: 'beastmaster' });
+    const r2: any = await runDeepReview({ complete: m2.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(r2.status).toBe('ok');
     expect(r2.verification.dropped).toBe(0);
     expect(r2.review.findings[0].title).toBe(headingOf({ claim: good.claim }));
@@ -977,5 +977,211 @@ describe('runDeepReview', () => {
     expect(JSON.parse(mBadChap.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
       expect.objectContaining({ in: 'chapters', text: 'chapters_dropped_below_min (1 < 2)' }),
     ]));
+  });
+});
+
+describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typed shares, fix checks, and nameHeroes on focus', () => {
+  it('enforces explicit lang: stray CJK in an English review flags only that field without flipping to Chinese; pure English in a Chinese review is rejected', () => {
+    const sources = [{ ref: 'fights:x:1', clock: '12:58', my_team_deaths: 3, enemy_deaths: 1 }];
+    const enWithStrayZh = {
+      verdict: 'Your team lost the 12:58 fight around 肉山.',
+      highlights: [{ title: 'Strong lane', detail: 'Good positioning.' }],
+      findings: [{ title: 'Fight timing', claim: 'Entered late at 12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight ended 3 to 1.' }], fix: 'Wait for your initiator.' }],
+      chapters: [
+        { topic: 'laning', title: 'Laning', analysis: 'Lane went fine.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+        { topic: 'midgame', title: 'Midgame', analysis: '12:58 fight swung momentum.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+      ],
+      blind_spots: ['Fog of war is not recorded.'],
+    };
+    const rEn = verifyReview(enWithStrayZh, sources, [], { lang: 'en', requireStructure: true });
+    expect(rEn.ok).toBe(false);
+    // Only verdict carried CJK; English chapters/highlights/findings are NOT flagged or converted to Chinese.
+    expect(rEn.problems).toEqual([expect.objectContaining({ where: 'verdict', kind: 'language' })]);
+
+    const zhAllEnglish = {
+      verdict: 'Your team lost the 12:58 fight.',
+      highlights: [],
+      findings: [{ title: 'Fight timing', claim: 'Entered late at 12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }], fix: 'Wait for your initiator.' }],
+      chapters: [
+        { topic: 'laning', title: 'Laning', analysis: 'Lane went fine.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+        { topic: 'midgame', title: 'Midgame', analysis: '12:58 fight swung momentum.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+      ],
+      blind_spots: ['Fog of war is not recorded.'],
+    };
+    const rZh = verifyReview(zhAllEnglish, sources, [], { lang: 'zh', requireStructure: true });
+    expect(rZh.ok).toBe(false);
+    expect(rZh.problems.some((p: any) => p.where === 'verdict' && p.kind === 'language')).toBe(true);
+    expect(rZh.problems.some((p: any) => p.where === 'finding' && p.kind === 'language')).toBe(true);
+    expect(rZh.problems.some((p: any) => p.where === 'fix' && p.kind === 'language')).toBe(true);
+  });
+
+  it('closes sightClaims bypasses (无法/replay escape hatch, fog/unseen phrasings) while preserving honest disclaimers and BKB wording', () => {
+    expect(sightClaims('你在没有视野的野区被抓，无法逃生。').length).toBeGreaterThan(0);
+    expect(sightClaims('The replay shows you walked into enemy vision.').length).toBeGreaterThan(0);
+    expect(sightClaims('You did not see them waiting in the fog.').length).toBeGreaterThan(0);
+    expect(sightClaims('你在野区摸黑走位被先手。').length).toBeGreaterThan(0);
+    expect(sightClaims('你没看到对面辅助绕后。').length).toBeGreaterThan(0);
+    // Honest disclaimers, bare blind-spot labels, and BKB (黑皇杖) wording stay clean.
+    expect(sightClaims('录像数据里没有视野，无法判断对方是否看得见你。')).toEqual([]);
+    expect(sightClaims('录像不显示战争迷雾。')).toEqual([]);
+    expect(sightClaims('The replay has no vision data, so we cannot tell whether they could see you.')).toEqual([]);
+    expect(sightClaims('战争迷雾')).toEqual([]);
+    expect(sightClaims('27:27 吼进黑皇杖，定住 3.4 秒。')).toEqual([]);
+  });
+
+  it('rejects vision claims and mechanical quotas inside finding.fix and strips stubborn bad fixes cleanly', async () => {
+    const sources = [{ ref: 'death:x:1', t: 600, clock: '10:00', hp: 900 }];
+    const withVisionFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '等有视野再进野区。' }], { verdict: '10:00 阵亡。' });
+    const withQuotaFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '下局阵亡不超过 3 次。' }], { verdict: '10:00 阵亡。' });
+    expect(verifyReview(withVisionFix, sources, [], { lang: 'zh' }).problems).toContainEqual(expect.objectContaining({ where: 'fix', index: 0, kind: 'sight' }));
+    expect(verifyReview(withQuotaFix, sources, [], { lang: 'zh' }).problems).toContainEqual(expect.objectContaining({ where: 'fix', index: 0, kind: 'quota' }));
+
+    // When a finding's fix stubbornly keeps a vision claim after repair, fix is stripped while the verified claim/evidence survive.
+    const badFixFinding = { ...good, fix: '等拿到视野再进场。' };
+    const m = scripted([
+      investigate,
+      { toolCalls: [call('submit_review', fullReview([badFixFinding]), 's1')] },
+      { toolCalls: [call('submit_review', fullReview([badFixFinding]), 's2')] },
+    ]);
+    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(r.status).toBe('ok');
+    expect(r.review.findings).toHaveLength(1);
+    expect(r.review.findings[0].fix).toBe('');
+  });
+
+  it('isolates share/pct values, rejects sign inversions on directional fields, ignores boilerplate/win-chance fields, checks CS/ward counts and 中文万, and resolves string clock `at`', () => {
+    const sources = [{
+      ref: 'death:luna:1',
+      n: 1,
+      row: 4210,
+      match_id: 9100904020,
+      clock: '12:58',
+      last_hits: 42,
+      my_team_gold_lead: -4500,
+      moved_toward_own_fountain: -1800,
+      my_team_win_chance_before: 67,
+      rule: 'within 1800 units over 30 seconds',
+    }];
+    // `n: 1` and `last_hits: 42` must NOT back "100%" or "42%".
+    expect(verifyText('100% HP and 42% damage share.', sources).problems).toEqual([
+      { kind: 'number', text: '100%' },
+      { kind: 'number', text: '42%' },
+    ]);
+    // Boilerplate `row: 4210`, `match_id`, `rule: 1800`, and forbidden `my_team_win_chance_before: 67%` must NOT back claims.
+    expect(verifyText('Dealt 4210 damage with 67% win chance.', sources).problems).toEqual([
+      { kind: 'number', text: '4210' },
+      { kind: 'number', text: '67%' },
+    ]);
+    // Directional sign inversion: -4500 behind stated as 我方领先 4500 / +4500 / You were ahead by 4.5k, or enemy behind by 4500, or -1800 moved away stated as 往家走了 1800.
+    expect(verifyText('我方此时领先 4500 金。', sources).ok).toBe(false);
+    expect(verifyText('此时经济差 +4500。', sources).ok).toBe(false);
+    expect(verifyText('You were ahead by 4.5k gold.', sources).ok).toBe(false);
+    expect(verifyText('The enemy was behind by 4500 gold.', sources).ok).toBe(false);
+    expect(verifyText('死前往家走了 1800 码。', sources).ok).toBe(false);
+    // Matching negative direction — including enemy-subject framing ("对面领先 4500" / "The enemy was ahead by 4500") and unknown-subject sentences — passes cleanly.
+    expect(verifyText('我方此时落后 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('对面领先 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('The enemy was ahead by 4500 gold.', sources).ok).toBe(true);
+    expect(verifyText('敌方比我方领先 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('我方比敌方落后 4500 金。', sources).ok).toBe(true);
+    expect(verifyText('Axe was ahead by 4500 gold.', sources).ok).toBe(true);
+    expect(verifyText('Down 4.5k gold at 12:58.', sources).ok).toBe(true);
+    // Explicitly returned progressive detail child record (`push.hitting_count: 4`) backs prose counts while keeping summary-ref isolation.
+    const siegeDetail = [{
+      ref: 'sieges:beastmaster',
+      ref_scope: 'summary',
+      pushes_total: 12,
+      push: { ref: 'sieges:beastmaster:12', clock: '25:10', hitting_count: 4 },
+    }];
+    const siegeRev = review(
+      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster:12'], fact: '25:10 有 4 人打塔。' }], fix: '看清人数再守塔。' }],
+      { verdict: '25:10 这次有 4 人打塔。' },
+    );
+    expect(verifyReview(siegeRev, siegeDetail, [], { lang: 'zh' }).ok).toBe(true);
+    // Summary ref itself still does NOT inherit child-only counts (must cite the child ref).
+    const siegeSummaryBadCite = review(
+      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster'], fact: '25:10 有 4 人打塔。' }], fix: '看清人数再守塔。' }],
+      { verdict: '25:10 这次有 4 人打塔。' },
+    );
+    expect(verifyReview(siegeSummaryBadCite, siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
+      expect.objectContaining({ where: 'finding', kind: 'moment', text: '4 (not in sieges:beastmaster)' }),
+    );
+    // `draft_report` / `hero_matchup` `lane_when_they_met` 0-100 percentages (won/even/lost/own_lanes_won/own_lanes_lost)
+    // and `hero_info.base.magic_resistance` back `%` claims, while raw `lanes` and `decision_points.even` counts do not.
+    const draftAndDecision = [
+      {
+        ref: 'draft:beastmaster',
+        lane_when_they_met: { lanes: 80, won: 40.8, even: 24.1, lost: 35.1, own_lanes_won: 46.2, own_lanes_lost: 31.0 },
+      },
+      { ref: 'decision:beastmaster', even: 1 },
+    ];
+    expect(verifyText('This pairing won 40.8% of public lanes, drew 24.1%, and lost 35.1% (baseline 46.2% won, 31% lost).', draftAndDecision).ok).toBe(true);
+    expect(verifyText('100% of fights were even and 80% won.', draftAndDecision).problems).toEqual([
+      { kind: 'number', text: '100%' },
+      { kind: 'number', text: '80%' },
+    ]);
+    // Item reference `{ key, value }` percentage bonuses (Butterfly evasion, Cloak magic_resistance, Kaya spell_amp)
+    // back `%` claims globally and inside cited evidence, while non-percentage bonuses (`bonus_damage: '25'`) do not.
+    const itemRefs = [{
+      ref: 'item_info:butterfly',
+      item: 'butterfly',
+      bonuses: [
+        { key: 'bonus_evasion', value: '30' },
+        { key: 'bonus_damage', value: '25' },
+        { key: 'magic_resistance', value: '20' },
+        { key: 'spell_amp', value: '10' },
+      ],
+    }];
+    expect(verifyText('Butterfly grants 30% evasion, 20% magic resistance, and 10% spell amp.', itemRefs).ok).toBe(true);
+    expect(verifyText('Butterfly grants 25% evasion.', itemRefs).problems).toEqual([{ kind: 'number', text: '25%' }]);
+    const itemEvRev = review(
+      [{ title: 'BKB', claim: '蝴蝶提供 30% 闪避。', evidence: [{ refs: ['item_info:butterfly'], fact: '30% BKB' }], fix: '出金箍棒。' }],
+      { verdict: '蝴蝶有 30% 闪避。' },
+    );
+    // Both percentage bonus in cited evidence AND language-neutral acronym title/evidence (`BKB`) pass `{ lang: 'zh' }` cleanly.
+    expect(verifyReview(itemEvRev, itemRefs, [], { lang: 'zh' }).ok).toBe(true);
+    // Window `peak_lead.value` is an unsigned magnitude (owned by `ahead`), so an enemy window's peak is not misread as `+2585`.
+    const enemyWindow = [{
+      ref: 'window:beastmaster:1',
+      clock: '12:00–20:00',
+      ahead: 'enemy',
+      peak_lead: { clock: '18:00', value: 2585 },
+      lead_at_start: 2100,
+    }];
+    expect(verifyText('The enemy was ahead by 2585 gold at 18:00.', enemyWindow).ok).toBe(true);
+    const enemyWinRev = review(
+      [{ title: '中期经济', claim: '18:00 对面领先 2585 金。', evidence: [{ refs: ['window:beastmaster:1'], fact: '18:00 对面领先 2585 金。' }], fix: '稳住发育。' }],
+      { verdict: '18:00 对面领先 2585 金。' },
+    );
+    expect(verifyReview(enemyWinRev, enemyWindow, [], { lang: 'zh' }).ok).toBe(true);
+    // Expanded COUNT_UNIT (补刀 / 假眼 / CS) and Chinese 万.
+    expect(verifyText('10 分钟只有 25 补刀、插了 8 假眼，打了 2.1万 伤害。', sources).problems).toEqual([
+      { kind: 'count', text: '25' },
+      { kind: 'count', text: '8' },
+      { kind: 'number', text: '2.1万' },
+    ]);
+    // String `clock` populates `at` on collected ref so evidence cards get a clock badge.
+    expect(collectFacts(sources).refs.get('death:luna:1')?.at).toBe(778);
+  });
+
+  it('nameHeroes sanitizes engine hero/place keys and record handles inside next_game_focus', () => {
+    const out: any = nameHeroes({
+      verdict: 'v',
+      findings: [],
+      next_game_focus: {
+        title: '盯紧 phantom_assassin',
+        cue: '在 dire_bot_lane 看到 axe（death:beastmaster:9）',
+        action: '留控制给 phantom_assassin',
+        why: '在 dire_bot_lane 被 phantom_assassin 击杀（cast:beastmaster:primal_roar:6）',
+        check_domain: 'fight_positioning_and_spells',
+      },
+    }, { phantom_assassin: '幻影刺客', axe: '斧王' }, placeNames('zh'));
+    expect(out.next_game_focus).toEqual({
+      title: '盯紧 幻影刺客',
+      cue: '在夜魇下路看到 斧王',
+      action: '留控制给 幻影刺客',
+      why: '在夜魇下路被 幻影刺客 击杀',
+      check_domain: 'fight_positioning_and_spells',
+    });
   });
 });

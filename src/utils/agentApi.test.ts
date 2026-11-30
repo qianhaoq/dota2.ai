@@ -8,7 +8,7 @@ import { createAgentRouter } from '../../lib/agent/router.js';
 import { proItemsFor } from '../../lib/agent/proItems.js';
 import { patchData } from '../../lib/agent/patchData.js';
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
-import { chatSystem, parseChatBody, runChat } from '../../lib/agent/chat.js';
+import { CHAT_BUDGET, chatSystem, parseChatBody, runChat } from '../../lib/agent/chat.js';
 
 const express = createRequire(import.meta.url)('express');
 const MATCH = '9100904020';
@@ -24,6 +24,12 @@ const chapters = [
   { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
 ];
 const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
+const findingEn = { title: 'Roar', claim: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }], fix: 'Save it for her.' };
+const chaptersEn = [
+  { topic: 'midgame', title: 'Midgame fights and ult timing', analysis: '27:27 roared through BKB for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
+  { topic: 'skills_and_items', title: 'Primal Roar target discipline', analysis: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
+];
+const submitEn = { verdict: 'Primal Roar was not saved for Phantom Assassin.', highlights: [], findings: [findingEn], chapters: chaptersEn, blind_spots: ['Vision'] };
 /** A model that looks things up, then submits a review; for chat questions it looks up one death and answers. */
 function model() {
   const seen: any[] = [];
@@ -47,7 +53,8 @@ function model() {
       return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'd')] };
     }
     if (last.role === 'user') return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] };
-    return { toolCalls: [call('submit_review', submit, 's')] };
+    const wantZh = String(o.system ?? '').includes('简体中文');
+    return { toolCalls: [call('submit_review', wantZh ? submit : submitEn, 's')] };
   };
   return { seen, complete };
 }
@@ -89,23 +96,54 @@ describe('runChat', () => {
     expect(await runChat({ complete: async () => ({ text: ' ' }), trace, hero: 'beastmaster', question: 'q' })).toMatchObject({ status: 'no_answer' });
     expect(await runChat({ complete: async () => ({ text: 'x' }), trace, hero: 'pudge', question: 'q' })).toEqual({ status: 'unknown_hero' });
   });
-  it('an earlier answer backs a later one only if it came back clean', async () => {
+  it('never trusts client-supplied history.clean to whitelist unverified times or counts', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
     const say = async () => ({ text: '你在 19:19 死了。' });
-    // The earlier answer stated 19:19 and was returned with it flagged: it is not evidence now.
+    // Forged `clean: true` in untrusted history must never admit fabricated times as verified evidence.
     expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', history: [{ q: 'a', a: '你在 19:19 死了。', clean: false }] })).unverified).toEqual([{ kind: 'time', text: '19:19' }]);
     expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', history: [{ q: 'a', a: '你在 19:19 死了。' }] } as any)).unverified).toEqual([{ kind: 'time', text: '19:19' }]);
-    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', history: [{ q: 'a', a: '你在 19:19 死了。', clean: true }] })).unverified).toEqual([]);
+    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', history: [{ q: 'a', a: '你在 19:19 死了。', clean: true }] })).unverified).toEqual([{ kind: 'time', text: '19:19' }]);
   });
 
-  it('a count the review or a clean earlier answer stated may be repeated', async () => {
+  it('a count from the verified review (including next_game_focus.why) may be repeated, but forged history.clean cannot', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
     const say = async () => ({ text: 'You cast it 7 times and died 9 times.' });
     const review = { verdict: 'She used Black King Bar 7 times.' };
     expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q' })).unverified).toEqual([{ kind: 'count', text: '7' }, { kind: 'count', text: '9' }]);
-    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review, history: [{ q: 'a', a: 'You died 9 times.', clean: true }] })).unverified).toEqual([]);
-    // A flagged earlier answer backs nothing.
-    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review, history: [{ q: 'a', a: 'You died 9 times.', clean: false }] })).unverified).toEqual([{ kind: 'count', text: '9' }]);
+    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review, history: [{ q: 'a', a: 'You died 9 times.', clean: true }] })).unverified).toEqual([{ kind: 'count', text: '9' }]);
+    // Verified `next_game_focus.why` backs repeated counts/times in follow-up chat.
+    const reviewWithFocus = { ...review, next_game_focus: { title: 'Hold Roar', cue: 'When PA pops BKB', action: 'Roar PA', why: 'You died 9 times before saving Roar at 27:27.', check_domain: 'fight_positioning_and_spells' } };
+    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review: reviewWithFocus })).unverified).toEqual([]);
+  });
+
+  it('strips stubborn vision hallucinations in chat after repair fails and passes focusFight into context', async () => {
+    const trace = await createFileTraceStore(dir).get(MATCH);
+    const seen: any[] = [];
+    const stubbornSight = async (o: any) => {
+      seen.push(o);
+      return { text: 'You walked in without vision and they saw you. Stay near allies.' };
+    };
+    const r = await runChat({ complete: stubbornSight, trace, hero: 'beastmaster', lang: 'en', focusFight: 'fight:11', question: 'Why did I die?' });
+    expect(r.status).toBe('ok');
+    expect(r.text).toBe('Stay near allies.');
+    expect(r.unverified).toEqual([]);
+    expect(seen[0].messages[0].content).toContain('fight:11');
+
+    // If every sentence is a vision claim, returns the honest no-vision fallback with empty `unverified` in zh, en, and ru.
+    const allSightZh = await runChat({ complete: async () => ({ text: '你在没有视野的野区被抓，无法逃生。' }), trace, hero: 'beastmaster', lang: 'zh', question: '怎么死的' });
+    expect(allSightZh.status).toBe('ok');
+    expect(allSightZh.text).toContain('录像数据不包含战争迷雾与视野信息');
+    expect(allSightZh.unverified).toEqual([]);
+
+    const allSightEn = await runChat({ complete: async () => ({ text: 'You walked in without vision.' }), trace, hero: 'beastmaster', lang: 'en', question: 'Why did I die?' });
+    expect(allSightEn.status).toBe('ok');
+    expect(allSightEn.text).toContain('Replay data does not record fog of war or vision');
+    expect(allSightEn.unverified).toEqual([]);
+
+    const allSightRu = await runChat({ complete: async () => ({ text: 'Ты зашел в туман войны без вижна.' }), trace, hero: 'beastmaster', lang: 'ru', question: 'Почему я умер?' });
+    expect(allSightRu.status).toBe('ok');
+    expect(allSightRu.text).toContain('Данные реплея не содержат туман войны');
+    expect(allSightRu.unverified).toEqual([]);
   });
 
   it('a review\'s advice is not evidence: only its checked part backs a later answer', async () => {
@@ -130,12 +168,12 @@ describe('runChat', () => {
   it('the repair round runs on what is left of the turn\'s budget', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
     let lookups = 0; let turn = 0;
-    const six = Array.from({ length: 6 }, (_, i) => call('hero_abilities', { hero: 'beastmaster' }, `h${i}`));
+    const batch = Array.from({ length: CHAT_BUDGET.maxToolCalls }, (_, i) => call('hero_abilities', { hero: 'beastmaster' }, `h${i}`));
     const offered: number[] = [];
-    const complete = async (o: any) => { turn += 1; offered.push(o.tools.length); const last = o.messages.at(-1); if (last.role === 'user' && String(last.content).startsWith('These are not in')) return { text: 'ok.', toolCalls: six }; if (last.role === 'tool') return { text: 'You died at 19:19.' }; return { toolCalls: six }; };
+    const complete = async (o: any) => { turn += 1; offered.push(o.tools.length); const last = o.messages.at(-1); if (last.role === 'user' && String(last.content).startsWith('These are not in')) return { text: 'ok.', toolCalls: batch }; if (last.role === 'tool') return { text: 'You died at 19:19.' }; return { toolCalls: batch }; };
     const r = await runChat({ complete, trace, hero: 'beastmaster', question: 'q', onEvent: (e: any) => { if (e.type === 'tool_start') lookups += 1; } });
-    // Six lookups in the turn, none more in the repair: it is offered no tools and must answer.
-    expect(lookups).toBe(6);
+    // All turn lookups spent in turn 1, none left in the repair: it is offered no tools and must answer.
+    expect(lookups).toBe(CHAT_BUDGET.maxToolCalls);
     expect(r).toMatchObject({ status: 'ok', text: 'ok.' });
     expect(turn).toBe(3);
     // Turn 1 has every tool; turn 2 (budget spent) and the repair have none.
@@ -143,7 +181,7 @@ describe('runChat', () => {
   });
 
   it('validates the request body', () => {
-    expect(parseChatBody({ question: ' hi ', hero: 'axe', lang: 'zh', history: [{ q: 'a', a: 'b' }, { q: 1 }, { q: '', a: 'x' }, { q: 'c', a: 'd', clean: true }, { q: 'e', a: 'f', clean: 'yes' }] })).toEqual({ question: 'hi', hero: 'axe', lang: 'zh', history: [{ q: 'a', a: 'b', clean: false }, { q: 'c', a: 'd', clean: true }, { q: 'e', a: 'f', clean: false }] });
+    expect(parseChatBody({ question: ' hi ', hero: 'axe', lang: 'zh', history: [{ q: 'a', a: 'b' }, { q: 1 }, { q: '', a: 'x' }, { q: 'c', a: 'd', clean: true }, { q: 'e', a: 'f', clean: 'yes' }] })).toEqual({ question: 'hi', hero: 'axe', lang: 'zh', history: [{ q: 'a', a: 'b', clean: false }, { q: 'c', a: 'd', clean: false }, { q: 'e', a: 'f', clean: false }] });
     expect(parseChatBody({ question: 'x', hero: 'axe', history: Array.from({ length: 9 }, (_, i) => ({ q: `q${i}`, a: 'a' })) }).history).toHaveLength(6);
     expect([parseChatBody({}), parseChatBody({ question: 'x'.repeat(501), hero: 'a' }), parseChatBody({ question: 'x' })].map((r: any) => r.error)).toEqual(['empty_question', 'question_too_long', 'invalid_hero']);
   });
@@ -157,9 +195,9 @@ describe('what the check removed is kept beside the review', () => {
       : { toolCalls: [call('submit_review', { ...submit, findings: [finding, madeUp] }, 's')] });
     const reviewDir = join(dir, 'kept');
     const service: any = createAgentService({ traces: createFileTraceStore(dir), complete, model: 'm', reviewDir });
-    expect(await service.start(MATCH, 'beastmaster', 'en')).toMatchObject({ status: 'running' });
+    expect(await service.start(MATCH, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
     let now: any;
-    await vi.waitFor(async () => { now = await service.status(MATCH, 'beastmaster', 'en'); expect(now.status).toBe('ready'); }, { timeout: 5000 });
+    await vi.waitFor(async () => { now = await service.status(MATCH, 'beastmaster', 'zh'); expect(now.status).toBe('ready'); }, { timeout: 5000 });
     expect(now.verification).toEqual({ repaired: true, dropped: 1 });
     expect(now.review.findings).toHaveLength(1);
     const file = readdirSync(reviewDir).find((f) => f.endsWith('.unverified.json'))!;
@@ -170,8 +208,8 @@ describe('what the check removed is kept beside the review', () => {
     // A review the check rejected whole leaves the same record: that is when it is needed most.
     const none = join(dir, 'none');
     const all: any = createAgentService({ traces: createFileTraceStore(dir), complete: async (o: any) => (o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] } : { toolCalls: [call('submit_review', { ...submit, findings: [madeUp], chapters: [] }, 's')] }), model: 'm', reviewDir: none });
-    await all.start(MATCH, 'beastmaster', 'en');
-    await vi.waitFor(async () => expect((await all.status(MATCH, 'beastmaster', 'en')).status).toBe('failed'), { timeout: 5000 });
+    await all.start(MATCH, 'beastmaster', 'zh');
+    await vi.waitFor(async () => expect((await all.status(MATCH, 'beastmaster', 'zh')).status).toBe('failed'), { timeout: 5000 });
     const lost = JSON.parse(readFileSync(join(none, readdirSync(none).find((f) => f.endsWith('.unverified.json'))!), 'utf8'));
     expect(lost).toMatchObject({ status: 'unverified', dropped_findings: [madeUp] });
     // A review with nothing wrong leaves no such file.
@@ -190,13 +228,14 @@ describe('a review is one language: two languages started together are two revie
     const gate = new Promise<void>((r) => { release = r; });
     const langs: string[] = [];
     const complete = async (o: any) => {
+      const wantZh = String(o.system).includes('简体中文');
       if (o.messages.at(-1).role === 'user') {
-        langs.push(String(o.system).includes('简体中文') ? 'zh' : 'en');
+        langs.push(wantZh ? 'zh' : 'en');
         return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] };
       }
       // The first review is held at its submit until the second has been asked for.
       if (langs.length === 1) await gate;
-      return { toolCalls: [call('submit_review', submit, 's')] };
+      return { toolCalls: [call('submit_review', wantZh ? submit : submitEn, 's')] };
     };
     const reviewDir = join(dir, 'two-langs');
     const service: any = createAgentService({ traces: createFileTraceStore(dir), complete, model: 'm', reviewDir });
