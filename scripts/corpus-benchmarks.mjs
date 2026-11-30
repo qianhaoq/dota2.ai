@@ -4,8 +4,9 @@
  * from parsed replay traces (`*.trace.json.gz` or `*.trace.json`). Zero LLM calls, zero network.
  *
  *   node scripts/corpus-benchmarks.mjs <traces-dir> [--matches <dir>] [--out <file>]
+ *                                      [--out-dir <dir>] [--manifest <file>]
  *                                      [--min-sample 30] [--bracket all|under_40|from_40_to_59|from_60]
- *                                      [--patch <name>] [--json]
+ *                                      [--patch <name>] [--coverage] [--json]
  *
  * Safety invariant (#362, AGENTS.md): metrics with fewer than `--min-sample` (default 30) samples
  * are omitted rather than guessed. When `--bracket` is not `all`, matches with unknown rank are
@@ -13,18 +14,23 @@
  */
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import {
   BRACKET_GROUPS,
   MIN_BENCHMARK_SAMPLE,
   aggregateBenchmarks,
   bracketGroupOf,
+  collectCohortSampleCounts,
   extractHeroBenchmarkSample,
+  summarizeBenchmarkCoverage,
 } from '../lib/agent/benchmarks.js';
 import { patchForGame } from '../lib/agent/patchData.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/index.js';
 
-const USAGE = 'Usage: node scripts/corpus-benchmarks.mjs <traces-dir> [--matches <dir>] [--out <file>] [--min-sample 30] [--bracket all|under_40|from_40_to_59|from_60] [--patch <name>] [--json]';
+export const COVERAGE_SCHEMA = 'dota2.ai/hero-role-benchmarks-coverage@1';
+
+const USAGE = 'Usage: node scripts/corpus-benchmarks.mjs <traces-dir> [--matches <dir>] [--out <file>] [--out-dir <dir>] [--manifest <file>] [--min-sample 30] [--bracket all|under_40|from_40_to_59|from_60] [--patch <name>] [--coverage] [--json]';
 const ALLOWED_BRACKETS = new Set(['all', ...BRACKET_GROUPS.filter((b) => b !== 'unknown')]);
 
 export function parseBenchmarkArgs(argv) {
@@ -32,19 +38,27 @@ export function parseBenchmarkArgs(argv) {
     dir: null,
     matches: null,
     out: null,
+    outDir: null,
+    manifest: null,
     minSample: MIN_BENCHMARK_SAMPLE,
     bracket: 'all',
     patch: null,
+    coverage: false,
     json: false,
   };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--json') o.json = true;
-    else if (a === '--matches' || a === '--out' || a === '--patch') {
+    else if (a === '--coverage') o.coverage = true;
+    else if (a === '--matches' || a === '--out' || a === '--patch' || a === '--manifest') {
       const v = argv[i += 1];
       if (!v || v.startsWith('--')) return null;
       o[a.slice(2)] = v;
+    } else if (a === '--out-dir') {
+      const v = argv[i += 1];
+      if (!v || v.startsWith('--')) return null;
+      o.outDir = v;
     } else if (a === '--min-sample') {
       const n = Number(argv[i += 1]);
       if (!Number.isInteger(n) || n < 1) return null;
@@ -70,25 +84,94 @@ async function readMaybeGzJson(file) {
   }
 }
 
+function normalizeSourceTag(value) {
+  return value === 'pro' || value === 'public' ? value : null;
+}
+
+async function readManifestSourceMap(manifestFile) {
+  let raw;
+  try {
+    raw = await readFile(manifestFile, 'utf8');
+  } catch (err) {
+    throw Object.assign(new Error(`Cannot read manifest: ${manifestFile}`), { code: 'MANIFEST_READ_FAILED', cause: err });
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw Object.assign(new Error(`Invalid manifest JSON: ${manifestFile}`), { code: 'MANIFEST_READ_FAILED', cause: err });
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw Object.assign(new Error(`Invalid manifest JSON: ${manifestFile}`), { code: 'MANIFEST_READ_FAILED' });
+  }
+  /** @type {Map<string, 'pro' | 'public'>} */
+  const map = new Map();
+  if (parsed.collected && typeof parsed.collected === 'object' && !Array.isArray(parsed.collected)) {
+    for (const [id, entry] of Object.entries(parsed.collected)) {
+      const src = normalizeSourceTag(entry?.source);
+      if (src) map.set(String(entry?.match_id ?? id), src);
+    }
+  }
+  if (Array.isArray(parsed.games)) {
+    for (const entry of parsed.games) {
+      const src = normalizeSourceTag(entry?.source);
+      if (src && entry?.match_id != null) map.set(String(entry.match_id), src);
+    }
+  }
+  return map;
+}
+
+function summarizeSources(sourceList, forceEmit) {
+  const hasKnown = sourceList.some((s) => s === 'pro' || s === 'public');
+  if (!forceEmit && !hasKnown) return null;
+  let pro = 0;
+  let pub = 0;
+  let unknown = 0;
+  for (const s of sourceList) {
+    if (s === 'pro') pro += 1;
+    else if (s === 'public') pub += 1;
+    else unknown += 1;
+  }
+  return { pro, public: pub, unknown };
+}
+
 /**
- * Scan traces in `dir` (+ optional OpenDota match records in `matches`), aggregate hero×position benchmarks,
- * and optionally write the snapshot JSON to `out`.
- * @param {{ dir: string, matches?: string | null, out?: string | null, minSample?: number, bracket?: string, patch?: string | null, generated?: string }} o
+ * Scan traces in `dir` (+ optional OpenDota match records in `matches` and optional collector `manifest`),
+ * aggregate hero×position benchmarks + coverage progress, and optionally write snapshot JSON(s).
+ * @param {{
+ *   dir: string,
+ *   matches?: string | null,
+ *   out?: string | null,
+ *   outDir?: string | null,
+ *   manifest?: string | null,
+ *   minSample?: number,
+ *   bracket?: string,
+ *   patch?: string | null,
+ *   coverage?: boolean,
+ *   generated?: string,
+ * }} o
  */
 export async function runCorpusBenchmarks({
   dir,
   matches = null,
   out = null,
+  outDir = null,
+  manifest = null,
   minSample = MIN_BENCHMARK_SAMPLE,
   bracket = 'all',
   patch = null,
   generated = undefined,
 }) {
+  const manifestSources = manifest ? await readManifestSourceMap(manifest) : null;
+
   const names = (await readdir(dir))
     .filter((f) => f.endsWith('.trace.json.gz') || f.endsWith('.trace.json'))
     .sort();
 
   const samples = [];
+  const matchSources = [];
+  const from60Samples = [];
+  const from60MatchSources = [];
   const seenMatchIds = new Set();
   let readableTraces = 0;
   let skippedDuplicate = 0;
@@ -110,36 +193,122 @@ export async function runCorpusBenchmarks({
 
     const match = matches ? await readMaybeGzJson(join(matches, `${matchId}.json`)) : null;
     const gameBracket = bracketGroupOf(match, trace);
-    if (bracket !== 'all' && gameBracket !== bracket) {
+    const inPrimary = bracket === 'all' || gameBracket === bracket;
+    const inFrom60 = Boolean(outDir) && gameBracket === 'from_60';
+    if (!inPrimary) {
       skippedBracket += 1;
-      continue;
+      if (!inFrom60) continue;
     }
     if (patch) {
       const pd = patchForGame(trace.match_id, match);
       if (!pd?.exact || pd.name !== patch) {
-        skippedPatch += 1;
+        if (inPrimary) skippedPatch += 1;
         continue;
       }
     }
+
+    const matchSource = manifestSources?.get(matchKey) ?? normalizeSourceTag(match?.source);
+    const extracted = [];
     for (const hero of trace.heroes) {
       if (typeof hero?.key !== 'string') continue;
       const sample = extractHeroBenchmarkSample(trace, hero.key, { match });
-      if (!sample.error) samples.push(sample);
+      if (!sample.error) extracted.push(sample);
+    }
+
+    if (inPrimary) {
+      matchSources.push(matchSource);
+      samples.push(...extracted);
+    }
+    if (inFrom60) {
+      from60MatchSources.push(matchSource);
+      from60Samples.push(...extracted);
     }
   }
 
-  const snapshot = aggregateBenchmarks(samples, { minSample, patch, bracket, generated });
+  const sourceBreakdown = summarizeSources(matchSources, Boolean(manifestSources));
+  const snapshot = aggregateBenchmarks(samples, { minSample, patch, bracket, generated, sourceBreakdown });
+  const sampleCounts = collectCohortSampleCounts(samples);
+  const coverage = summarizeBenchmarkCoverage(snapshot, {
+    minSample,
+    sampleCountsByCohort: sampleCounts,
+    sourceBreakdown,
+  });
+
+  const writtenFiles = [];
   if (out) {
     await mkdir(dirname(out), { recursive: true });
     await writeFile(out, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+    writtenFiles.push(out);
   }
+
+  let from60Snapshot = null;
+  let from60Coverage = null;
+  if (outDir) {
+    if (bracket === 'from_60') {
+      from60Snapshot = snapshot;
+      from60Coverage = coverage;
+    } else {
+      const from60SourceBreakdown = summarizeSources(from60MatchSources, Boolean(manifestSources));
+      from60Snapshot = aggregateBenchmarks(from60Samples, {
+        minSample,
+        patch,
+        bracket: 'from_60',
+        generated: snapshot.generated,
+        sourceBreakdown: from60SourceBreakdown,
+      });
+      from60Coverage = summarizeBenchmarkCoverage(from60Snapshot, {
+        minSample,
+        sampleCountsByCohort: collectCohortSampleCounts(from60Samples),
+        sourceBreakdown: from60SourceBreakdown,
+      });
+    }
+
+    await mkdir(outDir, { recursive: true });
+    const mainFile = join(outDir, 'benchmarks.json');
+    const from60File = join(outDir, 'benchmarks.from_60.json');
+    const coverageFile = join(outDir, 'coverage.json');
+    const coverageDoc = {
+      schema: COVERAGE_SCHEMA,
+      patch,
+      bracket,
+      generated: snapshot.generated,
+      ...coverage,
+      from_60: from60Coverage,
+    };
+    await writeFile(mainFile, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+    await writeFile(from60File, `${JSON.stringify(from60Snapshot, null, 2)}\n`, 'utf8');
+    await writeFile(coverageFile, `${JSON.stringify(coverageDoc, null, 2)}\n`, 'utf8');
+    writtenFiles.push(mainFile, from60File, coverageFile);
+  }
+
   return {
     readable_traces: readableTraces,
     skipped_duplicate: skippedDuplicate,
     skipped_bracket: skippedBracket,
     skipped_patch: skippedPatch,
     snapshot,
+    coverage,
+    ...(from60Snapshot ? { from_60_snapshot: from60Snapshot, from_60_coverage: from60Coverage } : {}),
+    ...(writtenFiles.length ? { files_written: writtenFiles } : {}),
   };
+}
+
+function formatCoverageReport(cov) {
+  const lines = [];
+  const src = cov.source_breakdown
+    ? ` | sources: pro=${cov.source_breakdown.pro ?? '?'} public=${cov.source_breakdown.public ?? '?'} unknown=${cov.source_breakdown.unknown ?? '?'}`
+    : '';
+  lines.push(
+    `Coverage: games=${cov.games_scanned ?? '?'}, cohorts_ready=${cov.cohorts_ready ?? '?'}, `
+    + `top_heroes=${cov.top_heroes_ready ?? '?'}/${cov.top_heroes_target} ready (min_sample=${cov.min_sample})${src}`,
+  );
+  const pending = (cov.top_heroes_progress ?? []).filter((h) => !h.ready).slice(0, 10);
+  if (pending.length) {
+    lines.push(
+      `Next hero gaps: ${pending.map((h) => `${h.hero}:pos${h.primary_position}(${h.samples ?? '?'}/${cov.min_sample})`).join(', ')}`,
+    );
+  }
+  return lines.join('\n');
 }
 
 async function main(argv) {
@@ -151,8 +320,10 @@ async function main(argv) {
   let res;
   try {
     res = await runCorpusBenchmarks(o);
-  } catch {
-    console.error(`Cannot read traces directory: ${o.dir}`);
+  } catch (err) {
+    console.error(err?.code === 'MANIFEST_READ_FAILED'
+      ? err.message
+      : `Cannot read traces directory: ${o.dir}`);
     return 3;
   }
   if (res.readable_traces === 0) {
@@ -160,7 +331,8 @@ async function main(argv) {
     return 3;
   }
   if (o.json) {
-    console.log(JSON.stringify(res.snapshot, null, 2));
+    const outPayload = o.coverage ? { ...res.snapshot, coverage: res.coverage } : res.snapshot;
+    console.log(JSON.stringify(outPayload, null, 2));
   } else {
     const s = res.snapshot;
     console.log(
@@ -168,11 +340,12 @@ async function main(argv) {
       + `${s.samples_with_position}/${s.samples_scanned} hero-games with known position -> `
       + `${s.cohorts_emitted} cohort(s) emitted (min_sample=${s.min_sample}, omitted=${s.omitted_below_min_sample}).`,
     );
-    if (o.out) console.log(`Wrote ${o.out}`);
+    for (const file of res.files_written ?? []) console.log(`Wrote ${file}`);
+    if (o.coverage) console.error(formatCoverageReport(res.coverage));
   }
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }
