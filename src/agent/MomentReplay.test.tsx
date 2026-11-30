@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MomentReplay, STEP_MS, heroIcon } from './MomentReplay';
+import { MomentReplay, STEP_MS, clusterHeroOffsets, heroIcon } from './MomentReplay';
 import { EvidenceCard, momentOf } from './EvidenceCard';
 import type { Moment } from './api';
 
@@ -220,6 +220,72 @@ describe('MomentReplay', () => {
     const ally = document.querySelector('.ag-replay-hero.is-ally')!;
     expect(ally.querySelector('image')).toBeNull();
     expect(ally.querySelector('circle')).toBeTruthy();
+  });
+
+  it('draws clipped map landmarks, separates clustered heroes deterministically without moving trails or wards, clicks events to seek, and supports keyboard step shortcuts', async () => {
+    // Cluster math: close markers spread deterministically, separated markers get zero offset.
+    const offsets = clusterHeroOffsets([
+      { key: 'lina', x: 160, y: 160 },
+      { key: 'axe', x: 164, y: 162 },
+      { key: 'zeus', x: 260, y: 80 },
+    ], 320);
+    expect(offsets.get('zeus')).toEqual({ dx: 0, dy: 0 });
+    const axeOff = offsets.get('axe')!;
+    const linaOff = offsets.get('lina')!;
+    expect(Math.hypot(axeOff.dx, axeOff.dy)).toBeGreaterThan(0);
+    expect(Math.hypot(linaOff.dx, linaOff.dy)).toBeGreaterThan(0);
+    expect(Math.hypot((164 + axeOff.dx) - (160 + linaOff.dx), (162 + axeOff.dy) - (160 + linaOff.dy))).toBeGreaterThan(15);
+
+    // Replay with two heroes standing on top of each other at 1:40 and a ward right at (0, 0).
+    serve(moment({
+      frames: [
+        { t: 100, at: [[0, 0, 1], [10, 0, 1], [5000, 0, 1]] },
+        { t: 101, at: [[100, 0, 1], [600, 500, 1], [900, 0, 1]] },
+        { t: 102, at: [[200, 0, 1], [600, 500, 1], [800, 0, 1]] },
+        { t: 103, at: [[300, 0, 1], [700, 500, 1], [800, 0, 0]] },
+      ],
+      wards: [{ x: 0, y: 0, side: 'mine', kind: 'observer', from: 90, to: 200 }],
+    }));
+    render(<MomentReplay matchId="7" hero="axe" lang="en" t={fresh()} />);
+    await flush();
+
+    // Clipped landmarks are rendered inside the viewport clipPath.
+    const landmarks = document.querySelector('.ag-replay-landmarks')!;
+    expect(landmarks.getAttribute('clip-path')).toMatch(/^url\(#.+\)$/);
+    expect(landmarks.querySelectorAll('.ag-replay-base')).toHaveLength(2);
+    expect(landmarks.querySelectorAll('.ag-replay-pit')).toHaveLength(2);
+
+    // Overlapping hero markers are offset apart while the ward stays exact at (160.0, 160.0).
+    const meTransform = document.querySelector('.ag-replay-hero.is-me')!.getAttribute('transform')!;
+    const allyTransform = document.querySelector('.ag-replay-hero.is-ally')!.getAttribute('transform')!;
+    expect(meTransform).not.toBe('translate(160.0 160.0)');
+    expect(allyTransform).not.toBe(meTransform);
+    expect(document.querySelector('.ag-replay-ward')!.getAttribute('transform')).toBe('translate(160.0 160.0)');
+
+    // Clicking an event row pauses playback and seeks to Math.floor(e.t).
+    const deathBtn = document.querySelector('.ag-replay-deaths li button') as HTMLButtonElement;
+    expect(deathBtn).toBeTruthy();
+    fireEvent.click(deathBtn);
+    expect(clock()).toBe('1:42');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+
+    // Keyboard shortcuts on the figure: ArrowLeft, ArrowRight, Home, End, Space.
+    const fig = document.querySelector('.ag-replay') as HTMLElement;
+    fireEvent.keyDown(fig, { key: 'ArrowLeft' });
+    expect(clock()).toBe('1:41');
+    fireEvent.keyDown(fig, { key: 'ArrowRight' });
+    expect(clock()).toBe('1:42');
+    fireEvent.keyDown(fig, { key: 'Home' });
+    expect(clock()).toBe('1:40');
+    fireEvent.keyDown(fig, { key: 'End' });
+    expect(clock()).toBe('1:43');
+    // Space on the figure toggles play/pause, but Space on a button inside does not double-toggle.
+    fireEvent.keyDown(fig, { key: ' ' });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Pause' }), { key: ' ' });
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    fireEvent.keyDown(fig, { key: ' ' });
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
   });
 });
 

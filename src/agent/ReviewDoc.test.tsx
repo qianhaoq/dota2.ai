@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { ReviewDoc } from './ReviewDoc';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { FightStrip, ReviewDoc } from './ReviewDoc';
 import type { DeepReview } from './api';
 
 /**
@@ -522,5 +522,81 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     const foldedSummary = document.querySelector('details.ag-finding > summary')!;
     expect(foldedSummary.querySelector('button')).toBeNull();
     expect(foldedSummary.textContent).toContain('30:40');
+  });
+
+  it('FightStrip renders full-height transparent hit targets alongside bars, and ReviewDoc offers Replay / Map / Ask dual actions', async () => {
+    const onAsk = vi.fn();
+    const onJumpTime = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('ref=overview')) {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'overview',
+          kind: 'overview',
+          names: {},
+          record: {
+            duration: { t: 2400 },
+            turning_fight: { ref: 'fight:2' },
+            fights: [
+              { ref: 'fight:1', from: 900, to: 925, clock: '15:00', my_team_deaths: 1, enemy_deaths: 3, my_team_gold_lead_before: 1200 },
+              { ref: 'fight:2', from: 1826, to: 1850, clock: '30:26', my_team_deaths: 4, enemy_deaths: 1, my_team_gold_lead_before: 2500 },
+            ],
+          },
+        }), { status: 200 });
+      }
+      if (u.includes('/moment?')) {
+        return new Response(JSON.stringify({
+          status: 'ok', t: 1826, clock: '30:26', from: 1826, to: 1828, me: 'axe',
+          heroes: [{ hero: 'axe', side: 'me' }],
+          frames: [{ t: 1826, at: [[0, 0, 1]] }, { t: 1827, at: [[100, 0, 1]] }],
+          deaths: [], box: { x: -1000, y: -1000, size: 2000 }, away: [], not_known: [],
+          place: 'river_mid', place_name: 'river mid', names: { axe: 'Axe' }, icons: { axe: 'axe' },
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+    }));
+
+    show(review(), { onAsk, onJumpTime });
+    const tray = await screen.findByText('Replay fight');
+    expect(tray).toBeTruthy();
+
+    // Every FightStrip group has a full-height transparent hit rect and a visual bar rect.
+    const hitRects = document.querySelectorAll('.ag-strip-fight .ag-strip-hit');
+    const barRects = document.querySelectorAll('.ag-strip-fight .ag-strip-bar');
+    expect(hitRects).toHaveLength(2);
+    expect(barRects).toHaveLength(2);
+    expect(hitRects[0].getAttribute('height')).toBe('132');
+
+    // Turning fight (30:26) is active by default in the action tray.
+    expect(document.querySelector('.ag-strip-tray-meta')!.textContent).toContain('30:26');
+
+    // View on map jumps to the active fight timestamp.
+    fireEvent.click(screen.getByRole('button', { name: 'View on map' }));
+    expect(onJumpTime).toHaveBeenCalledWith(1826);
+
+    // Ask coach sends the fight ref directly.
+    fireEvent.click(document.querySelector('.ag-strip-act.is-ask') as HTMLButtonElement);
+    expect(onAsk).toHaveBeenCalledWith('the fight at 30:26', ['fight:2']);
+
+    // Clicking Replay fight opens inline MomentReplay.
+    fireEvent.click(screen.getByRole('button', { name: 'Replay fight' }));
+    expect(await screen.findByRole('img', { name: 'The map from 30:26 to 30:28' })).toBeTruthy();
+
+    // Standalone FightStrip still calls onSelectFight when provided.
+    const onSelect = vi.fn();
+    cleanup();
+    render(
+      <FightStrip
+        fights={[{ ref: 'fight:1', from: 600, to: 620, clock: '10:00', my_team_deaths: 1, enemy_deaths: 2 }]}
+        duration={1800}
+        turn="fight:1"
+        lang="en"
+        onAsk={() => {}}
+        onSelectFight={onSelect}
+      />,
+    );
+    fireEvent.click(document.querySelector('.ag-strip-fight')!);
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });

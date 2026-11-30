@@ -413,7 +413,7 @@ test('no serious accessibility violations: the review with a record open, and th
   await review(page);
   await page.locator('.ag-improvements .ag-finding.is-lead .ag-ev').first().getByRole('button', { name: '看原始记录' }).click();
   await expect(page.locator('.ag-improvements .ag-finding.is-lead .ag-rec')).toBeVisible();
-  const scan = async () => (await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze())
+  const scan = async () => (await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).analyze())
     .violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.length}`);
   expect(await scan()).toEqual([]);
   await page.goto(`/r/${MATCH}?lang=zh`);
@@ -440,7 +440,7 @@ test('the waiting screen facts: fight strip and key items fit mobile and desktop
   await expect(page.locator('.ag-wait-items li').first()).toBeVisible();
   expect(await page.locator('.ag-wait-items li').count()).toBeGreaterThan(0);
   await noSideScroll(page);
-  const axe = await new AxeBuilder({ page }).include('.ag-wait-facts').disableRules(['color-contrast']).analyze();
+  const axe = await new AxeBuilder({ page }).include('.ag-wait-facts').analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
 
@@ -474,7 +474,7 @@ test('war-room layout: hero telemetry banner, sticky sub-nav, desktop wide mode,
   }
 
   await noSideScroll(page);
-  const axe = await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  const axe = await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
 
@@ -520,7 +520,7 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
   await expect(checkup).not.toContainText('10:00 后空转');
   await noSideScroll(page);
 
-  const axe = await new AxeBuilder({ page }).include('.ag-checkup').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  const axe = await new AxeBuilder({ page }).include('.ag-checkup').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 
   // Wait screen zero-LLM losing stretch + fight presence strip on mobile 390px and desktop 1280px
@@ -555,6 +555,105 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
   await expect(page.locator('.ag-wait-stretch')).toContainText('24:00–31:00');
   await expect(page.locator('.ag-wait-presence .ag-presence')).toBeVisible();
   await noSideScroll(page);
-  const waitAxe = await new AxeBuilder({ page }).include('.ag-wait-facts').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  const waitAxe = await new AxeBuilder({ page }).include('.ag-wait-facts').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(waitAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+});
+
+test('PR-G: MatchBoard scrub & mobile substats, QuickJump focus trap, and FightStrip dual-action replay pass axe with color-contrast', async ({ page }) => {
+  await review(page, 'zh');
+
+  // Open scoreboard fold: interactive gold curve scrub + mobile substat visibility + axe with color-contrast.
+  const boardSummary = page.locator('#review-whole details.ag-fold summary').last();
+  await boardSummary.click();
+  const board = page.locator('.ag-board');
+  await expect(board).toBeVisible();
+  const goldSvg = board.locator('.ag-gold svg');
+  await expect(goldSvg).toBeVisible();
+  await goldSvg.focus();
+  await page.keyboard.press('End');
+  await expect(board.locator('.ag-gold-tip')).toBeVisible();
+  if (test.info().project.name.startsWith('mobile')) {
+    await expect(board.locator('li.is-me .ag-row-substats')).toBeVisible();
+  }
+  await noSideScroll(page);
+  const boardAxe = await new AxeBuilder({ page }).include('.ag-board').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(boardAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+
+  // FightStrip dual-action tray opens inline replay with map landmarks and clickable event seek.
+  const tray = page.locator('.ag-strip-tray');
+  await expect(tray).toBeVisible();
+  await tray.getByRole('button', { name: '重放团战' }).click();
+  const replay = page.locator('.ag-strip-replay .ag-replay');
+  await expect(replay).toBeVisible();
+  await expect(replay.locator('.ag-replay-landmarks .ag-replay-pit')).toHaveCount(2);
+
+  // QuickJump modal: dialog a11y, roving tab ArrowRight, Escape restores trigger focus, and axe passes.
+  const trigger = page.locator('.cx-qj-trigger');
+  await trigger.click();
+  const modal = page.locator('.cx-modal');
+  await expect(modal).toBeVisible();
+  const matchTab = modal.getByRole('tab', { name: '比赛 ID / 链接' });
+  const accountTab = modal.getByRole('tab', { name: 'Steam 好友代码' });
+  await matchTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(accountTab).toHaveAttribute('aria-selected', 'true');
+  await expect(accountTab).toBeFocused();
+  const modalAxe = await new AxeBuilder({ page }).include('.cx-modal').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(modalAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  // PR-E (#565) ChatRail mobile drawer: open and verify axe with color-contrast on 390px.
+  if (test.info().project.name.startsWith('mobile')) {
+    await page.locator('.ag-subnav-coach').click();
+    const drawer = page.locator('.ag-chat.is-drawer');
+    await expect(page.locator('.ag-chat-backdrop')).toBeVisible();
+    await expect(drawer).toBeVisible();
+    const drawerAxe = await new AxeBuilder({ page }).include('.ag-chat').withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(drawerAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.ag-chat-backdrop')).toBeHidden();
+  }
+
+  // #561 MyCockpit bound-user home: verify layout + axe with color-contrast on desktop & mobile.
+  await page.route('**/api/agent/players/86745912/recent*', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      account_id: 86745912,
+      empty_hint: null,
+      matches: [{
+        match_id: 9101000001, start_time: 1796000000, duration: 2400,
+        hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', icon: null },
+        slot: 0, radiant: true, won: true, kda: [14, 2, 10],
+        mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true,
+      }],
+    }),
+  }));
+  await page.route('**/api/agent/players/86745912/profile*', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ account_id: 86745912, name: 'Somnus', avatar: null, rank_tier: 80, source: 'opendota' }),
+  }));
+  await page.route('**/api/agent/players/86745912/trends*', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      schema: 'dota2.ai/player-trends@1', games_parsed: 4, games_considered: 4, enough_sample: true,
+      match_ids: [1, 2, 3, 4], heroes_played: [],
+      laning: { avg_last_hits_at_10: { value: 62.5, sample_games: 4 }, avg_deaths_before_10: { value: 1.2, sample_games: 4 } },
+      farm_tempo: { avg_idle_10_to_20_s: { value: 45, sample_games: 4 }, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+      fights_and_objectives: { fight_participation_rate: { value: 0.72, sample_games: 4 }, post_won_fight_objective_rate: null },
+      wards: null, key_items: {},
+      buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+    }),
+  }));
+  await page.evaluate(() => { window.localStorage.setItem('dota2ai.coach.account', '86745912'); });
+  await page.goto('/?lang=zh');
+  await expect(page.locator('.ck')).toBeVisible();
+  await expect(page.locator('.ck-title')).toContainText('Somnus');
+  await noSideScroll(page);
+  const cockpitAxe = await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(cockpitAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });

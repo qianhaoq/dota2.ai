@@ -69,11 +69,11 @@
   box-sizing: border-box;
 }
 
-.cx a {
+:where(.cx a) {
   color: inherit;
 }
 
-.cx button {
+:where(.cx button) {
   font: inherit;
   color: inherit;
   cursor: pointer;

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { SafeImg } from '../coach/ui';
 import type { CoachReport, Player } from '../coach/types';
 import { CrossedSwordsIcon, FactionCrest } from './DotaIcons';
@@ -20,6 +20,7 @@ const T = {
   goldTheirs: { en: 'Their side ahead', zh: '对方领先', ru: 'Соперники впереди' },
   theirSide: { en: 'their side', zh: '对方', ru: 'соперники' },
   goldDown: { en: 'Dire ahead', zh: '夜魇领先', ru: 'Впереди Силы Тьмы' },
+  goldEven: { en: 'Even', zh: '持平', ru: 'Ровно' },
   goldEnd: { en: 'at the end', zh: '结束时', ru: 'в конце' },
   goldReplay: { en: 'Net worth lead by minute (from the replay)', zh: '每分钟净值差（来自录像）', ru: 'Перевес по нетворсу (из реплея)' },
   goldReplayEarned: { en: 'Gold lead by minute (from the replay)', zh: '每分钟经济差（来自录像）', ru: 'Перевес по золоту (из реплея)' },
@@ -28,9 +29,12 @@ const T = {
   level: { en: 'Lvl', zh: '等级', ru: 'Ур.' },
   kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П' },
   lhdn: { en: 'LH / DN', zh: '正补 / 反补', ru: 'Д / О' },
+  lhdnShort: { en: 'LH/DN', zh: '补刀', ru: 'Д/О' },
   worth: { en: 'Net worth', zh: '经济', ru: 'Нетворс' },
   gpm: { en: 'GPM', zh: 'GPM', ru: 'GPM' },
+  gpmXpm: { en: 'GPM/XPM', zh: 'GPM/XPM', ru: 'GPM/XPM' },
   dmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон' },
+  dmgShort: { en: 'DMG', zh: '伤害', ru: 'Урон' },
   items: { en: 'Items', zh: '出装', ru: 'Предметы' },
   done: { en: 'finished', zh: '成型', ru: 'собран' },
 } satisfies Record<string, Bi>;
@@ -51,6 +55,8 @@ const k = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : St
  */
 const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radiant' | 'dire' | null }> = ({ adv: radiantAdv, lang, title = T.gold, mine = null }) => {
   const uid = useId();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   // The side drawn above the line, and its lead.
   const up: 'radiant' | 'dire' = mine ?? 'radiant';
   const down: 'radiant' | 'dire' = up === 'radiant' ? 'dire' : 'radiant';
@@ -68,32 +74,92 @@ const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radia
   const ticks = adv.map((_, i) => i).filter((i) => i > 0 && i % 10 === 0);
   const upColor = up === 'radiant' ? '#4cd478' : '#e85a4f';
   const downColor = down === 'radiant' ? '#4cd478' : '#e85a4f';
+  const activeIdx = hoverIdx != null && hoverIdx >= 0 && hoverIdx < adv.length ? hoverIdx : null;
+  const activeVal = activeIdx != null ? adv[activeIdx] : null;
+  const activeLeader = activeVal != null ? (activeVal >= 0 ? up : down) : null;
+  const pickFromClientX = (clientX: number) => {
+    if (!Number.isFinite(clientX)) return;
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    setHoverIdx(Math.round(ratio * (adv.length - 1)));
+  };
+  const onCurveKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoverIdx((cur) => (cur == null ? adv.length - 1 : Math.max(0, cur - 1)));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoverIdx((cur) => (cur == null ? 0 : Math.min(adv.length - 1, cur + 1)));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setHoverIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setHoverIdx(adv.length - 1);
+    } else if (e.key === 'Escape') {
+      setHoverIdx(null);
+    }
+  };
   return (
     <figure className="ag-gold">
       <figcaption>
         <span>{title[lang]}</span>
         <span className="ag-gold-end">{T.goldEnd[lang]} <b className={`is-${leader}`}>{who(leader)} +{thousands(Math.abs(Math.round(end)))}</b></span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
-        aria-label={`${title[lang]}: ${T.goldEnd[lang]} ${who(leader)} +${thousands(Math.abs(Math.round(end)))}`}>
-        <defs>
-          <clipPath id="ag-gold-up"><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
-          <clipPath id="ag-gold-down"><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
-          <linearGradient id={`${uid}-grad-up`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={upColor} stopOpacity="0.4" />
-            <stop offset="100%" stopColor={upColor} stopOpacity="0.04" />
-          </linearGradient>
-          <linearGradient id={`${uid}-grad-down`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={downColor} stopOpacity="0.04" />
-            <stop offset="100%" stopColor={downColor} stopOpacity="0.4" />
-          </linearGradient>
-        </defs>
-        {ticks.map((i) => <line key={i} className="ag-gold-tick" x1={x(i)} x2={x(i)} y1={0} y2={H} />)}
-        <polygon className={`ag-gold-area is-${up}`} fill={`url(#${uid}-grad-up)`} points={area} clipPath="url(#ag-gold-up)" />
-        <polygon className={`ag-gold-area is-${down}`} fill={`url(#${uid}-grad-down)`} points={area} clipPath="url(#ag-gold-down)" />
-        <line className="ag-gold-zero" x1={0} x2={W} y1={H / 2} y2={H / 2} />
-        <polyline className="ag-gold-line" points={line} />
-      </svg>
+      <div className="ag-gold-wrap">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          role="img"
+          tabIndex={0}
+          aria-label={`${title[lang]}: ${T.goldEnd[lang]} ${who(leader)} +${thousands(Math.abs(Math.round(end)))}`}
+          onPointerMove={(e) => pickFromClientX(e.clientX)}
+          onPointerDown={(e) => pickFromClientX(e.clientX)}
+          onMouseMove={(e) => pickFromClientX(e.clientX)}
+          onPointerLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => setHoverIdx(null)}
+          onBlur={() => setHoverIdx(null)}
+          onKeyDown={onCurveKeyDown}
+        >
+          <defs>
+            <clipPath id="ag-gold-up"><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
+            <clipPath id="ag-gold-down"><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
+            <linearGradient id={`${uid}-grad-up`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={upColor} stopOpacity="0.4" />
+              <stop offset="100%" stopColor={upColor} stopOpacity="0.04" />
+            </linearGradient>
+            <linearGradient id={`${uid}-grad-down`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={downColor} stopOpacity="0.04" />
+              <stop offset="100%" stopColor={downColor} stopOpacity="0.4" />
+            </linearGradient>
+          </defs>
+          {ticks.map((i) => <line key={i} className="ag-gold-tick" x1={x(i)} x2={x(i)} y1={0} y2={H} />)}
+          <polygon className={`ag-gold-area is-${up}`} fill={`url(#${uid}-grad-up)`} points={area} clipPath="url(#ag-gold-up)" />
+          <polygon className={`ag-gold-area is-${down}`} fill={`url(#${uid}-grad-down)`} points={area} clipPath="url(#ag-gold-down)" />
+          <line className="ag-gold-zero" x1={0} x2={W} y1={H / 2} y2={H / 2} />
+          <polyline className="ag-gold-line" points={line} />
+          {activeIdx != null && activeVal != null && activeLeader && (
+            <>
+              <line className="ag-gold-cursor" x1={x(activeIdx)} x2={x(activeIdx)} y1={0} y2={H} />
+              <circle className={`ag-gold-dot is-${activeLeader}`} cx={x(activeIdx)} cy={y(activeVal)} r="4" />
+            </>
+          )}
+        </svg>
+        {activeIdx != null && activeVal != null && activeLeader && (
+          <div
+            className="ag-gold-tip"
+            role="status"
+            style={{ left: `${Math.min(82, Math.max(18, (x(activeIdx) / W) * 100))}%` }}
+          >
+            <span className="ag-gold-tip-min">{activeIdx}:00</span>
+            <b className={Math.round(activeVal) === 0 ? '' : `is-${activeLeader}`}>
+              {Math.round(activeVal) === 0 ? T.goldEven[lang] : `${who(activeLeader)} +${thousands(Math.abs(Math.round(activeVal)))}`}
+            </b>
+          </div>
+        )}
+      </div>
       <div className="ag-gold-axis" aria-hidden="true">
         <span className={`is-${up}`}>▲ {ahead(up)}</span>
         {/* A minute label under a side label (the first and last eighth of the width) would be cut: only its line is drawn. */}
@@ -123,6 +189,7 @@ const Items: React.FC<{ p: Player; spikes: Map<string, number>; lang: Lang }> = 
 const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang: Lang }> = ({ p, me, spikes, lang }) => {
   const [kk, d, a] = Array.isArray(p.kda) ? p.kda : [null, null, null];
   const heroName = p.hero ? (p.hero[lang] ?? p.hero.en) : '';
+  const hasSubstats = num(p.last_hits) || num(p.gpm) || num(p.hero_damage);
   return (
     <li className={`${p.radiant ? 'is-radiant' : 'is-dire'}${me ? ' is-me' : ''}`}>
       <span className="ag-row-hero">
@@ -135,6 +202,13 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
       <span className="ag-row-nw" title={T.worth[lang]}>{num(p.net_worth) ? k(p.net_worth) : ''}</span>
       <span className="ag-row-gpm" title={num(p.xpm) ? `GPM ${p.gpm} · XPM ${p.xpm}` : T.gpm[lang]}>{num(p.gpm) ? p.gpm : ''}</span>
       <span className="ag-row-dmg" title={T.dmg[lang]}>{num(p.hero_damage) ? k(p.hero_damage) : ''}</span>
+      {hasSubstats && (
+        <span className="ag-row-substats">
+          {num(p.last_hits) && <span><b>{T.lhdnShort[lang]}</b> {p.last_hits}/{num(p.denies) ? p.denies : '–'}</span>}
+          {num(p.gpm) && <span><b>{T.gpmXpm[lang]}</b> {p.gpm}{num(p.xpm) ? `/${p.xpm}` : ''}</span>}
+          {num(p.hero_damage) && <span><b>{T.dmgShort[lang]}</b> {k(p.hero_damage)}</span>}
+        </span>
+      )}
       <Items p={p} spikes={spikes} lang={lang} />
     </li>
   );

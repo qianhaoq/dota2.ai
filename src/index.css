@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
   /* Obsidian Aegis — Core Design System Tokens */
   --bg-canvas: #07090d;
   --bg-surface: #0e1219;

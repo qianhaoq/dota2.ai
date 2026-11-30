@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { MAP_BOUNDS, ROSHAN_PITS } from '../../lib/agent/mapBounds.js';
 import { fetchMoment, type Moment } from './api';
 
 /**
@@ -68,6 +69,64 @@ const S = 320;
 /** How long each second of the game stays on screen at 1x speed. */
 export const STEP_MS = 350;
 const TRAIL = 4;
+const CLUSTER_RADIUS_PX = 18;
+
+/** Reference Dota 2 tower world coordinates for subtle map-landmark bearings. */
+const LANDMARK_TOWERS: readonly { x: number; y: number; side: 'radiant' | 'dire' }[] = [
+  { x: -6200, y: 1800, side: 'radiant' }, { x: -6200, y: -900, side: 'radiant' }, { x: -6500, y: -3400, side: 'radiant' },
+  { x: -1600, y: -1400, side: 'radiant' }, { x: -3500, y: -2800, side: 'radiant' }, { x: -4600, y: -4100, side: 'radiant' },
+  { x: 4900, y: -6100, side: 'radiant' }, { x: -500, y: -6100, side: 'radiant' }, { x: -3900, y: -6100, side: 'radiant' },
+  { x: -4700, y: 6000, side: 'dire' }, { x: 0, y: 6000, side: 'dire' }, { x: 3500, y: 5800, side: 'dire' },
+  { x: 500, y: 650, side: 'dire' }, { x: 2500, y: 2100, side: 'dire' }, { x: 4200, y: 3700, side: 'dire' },
+  { x: 6200, y: -1700, side: 'dire' }, { x: 6200, y: 400, side: 'dire' }, { x: 6200, y: 3100, side: 'dire' },
+];
+
+/**
+ * Deterministic radial offsets in SVG pixels when >= 2 visible heroes stand within
+ * `CLUSTER_RADIUS_PX` of each other. Separated markers keep exact (0, 0) offset.
+ */
+export function clusterHeroOffsets(
+  points: readonly { key: string; x: number; y: number }[],
+  size: number = S,
+): Map<string, { dx: number; dy: number }> {
+  const out = new Map<string, { dx: number; dy: number }>();
+  const n = points.length;
+  const visited = new Array<boolean>(n).fill(false);
+  for (let i = 0; i < n; i += 1) {
+    if (visited[i]) continue;
+    const comp: number[] = [i];
+    visited[i] = true;
+    for (let q = 0; q < comp.length; q += 1) {
+      const a = points[comp[q]];
+      for (let j = 0; j < n; j += 1) {
+        if (visited[j]) continue;
+        const b = points[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) < CLUSTER_RADIUS_PX) {
+          visited[j] = true;
+          comp.push(j);
+        }
+      }
+    }
+    if (comp.length < 2) {
+      out.set(points[i].key, { dx: 0, dy: 0 });
+      continue;
+    }
+    comp.sort((a, b) => points[a].key.localeCompare(points[b].key));
+    const cx = comp.reduce((s, idx) => s + points[idx].x, 0) / comp.length;
+    const cy = comp.reduce((s, idx) => s + points[idx].y, 0) / comp.length;
+    const spread = Math.min(14, 9 + comp.length * 1.4);
+    comp.forEach((idx, rank) => {
+      const angle = (2 * Math.PI * rank) / comp.length - Math.PI / 2;
+      const targetX = Math.max(14, Math.min(size - 14, cx + Math.cos(angle) * spread));
+      const targetY = Math.max(14, Math.min(size - 14, cy + Math.sin(angle) * spread));
+      out.set(points[idx].key, {
+        dx: targetX - points[idx].x,
+        dy: targetY - points[idx].y,
+      });
+    });
+  }
+  return out;
+}
 const clockOf = (t: number) => `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 60)}:${String(Math.abs(t) % 60).padStart(2, '0')}`;
 /** The minimap icon of a hero, by the game's own name for it. */
 export const heroIcon = (slug: string) => `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/${slug}.png`;
@@ -87,6 +146,7 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   const [manualJump, setManualJump] = useState<string | null>(null);
   const jumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clip = useId();
+  const mapClip = useId();
   const say = (b: Record<Lang, string>) => b[lang];
 
   useEffect(() => () => { if (jumpTimer.current) clearTimeout(jumpTimer.current); }, []);
@@ -216,6 +276,48 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
 
   const last = data.frames.length - 1;
   const toggle = () => { if (!playing && i >= last) setI(0); setPlaying((v) => !v); };
+  const onReplayKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === ' ') {
+      if (tag === 'button') return;
+      e.preventDefault();
+      toggle();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setPlaying(false);
+      setI((v) => Math.max(0, v - 1));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setPlaying(false);
+      setI((v) => Math.min(last, v + 1));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setPlaying(false);
+      setI(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setPlaying(false);
+      setI(last);
+    }
+  };
+  const visiblePoints = order
+    .map(({ h, k }) => {
+      const p = frame.at[k];
+      return inside(p) ? { key: h.hero, x: px(p[0]), y: py(p[1]) } : null;
+    })
+    .filter((pt): pt is { key: string; x: number; y: number } => pt !== null);
+  const heroOffsets = clusterHeroOffsets(visiblePoints, S);
+  const pitR = Math.max(8, Math.min(20, (550 / box.size) * S));
+  const lanePoints = (pts: readonly [number, number][]) => pts.map(([wx, wy]) => `${px(wx).toFixed(1)},${py(wy).toFixed(1)}`).join(' ');
+  const radX1 = px(MAP_BOUNDS.min_x);
+  const radX2 = px(-4200);
+  const radY1 = py(-4200);
+  const radY2 = py(MAP_BOUNDS.min_y);
+  const direX1 = px(4200);
+  const direX2 = px(MAP_BOUNDS.max_x);
+  const direY1 = py(MAP_BOUNDS.max_y);
+  const direY2 = py(4200);
   const copyJump = async () => {
     const text = clientJumpText(matchId, frame.t, lang);
     try {
@@ -232,10 +334,28 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   };
 
   return (
-    <figure className="ag-replay">
+    <figure className="ag-replay" tabIndex={0} onKeyDown={onReplayKeyDown}>
       <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={say(T.label).replace('{a}', clockOf(data.from)).replace('{b}', clockOf(data.to))}>
-        <defs><clipPath id={clip}><circle r="8" /></clipPath></defs>
+        <defs>
+          <clipPath id={clip}><circle r="8" /></clipPath>
+          <clipPath id={mapClip}><rect x="0" y="0" width={S} height={S} rx="8" /></clipPath>
+        </defs>
         <rect x="0" y="0" width={S} height={S} rx="8" className="ag-replay-bg" />
+        <g className="ag-replay-landmarks" clipPath={`url(#${mapClip})`} aria-hidden="true">
+          <rect x={radX1} y={radY1} width={Math.max(0, radX2 - radX1)} height={Math.max(0, radY2 - radY1)} rx="4" className="ag-replay-base is-radiant" />
+          <rect x={direX1} y={direY1} width={Math.max(0, direX2 - direX1)} height={Math.max(0, direY2 - direY1)} rx="4" className="ag-replay-base is-dire" />
+          <polyline className="ag-replay-lane" points={lanePoints([[-6600, -6400], [-6600, 6200], [6200, 6200]])} />
+          <polyline className="ag-replay-lane" points={lanePoints([[-6400, -6600], [6400, -6600], [6400, 6200]])} />
+          <polyline className="ag-replay-lane" points={lanePoints([[-6400, -6400], [6400, 6400]])} />
+          {LANDMARK_TOWERS.map((tw, idx) => (
+            <circle key={idx} cx={px(tw.x).toFixed(1)} cy={py(tw.y).toFixed(1)} r="2.2" className={`ag-replay-tower is-${tw.side}`} />
+          ))}
+          {ROSHAN_PITS.map(([rx, ry], idx) => (
+            <g key={idx} className="ag-replay-pit" transform={`translate(${px(rx).toFixed(1)} ${py(ry).toFixed(1)})`}>
+              <circle r={pitR.toFixed(1)} />
+            </g>
+          ))}
+        </g>
         <path className="ag-replay-grid" d={[1, 2, 3].map((n) => `M0 ${(S / 4) * n}H${S}M${(S / 4) * n} 0V${S}`).join('')} />
         {rb > ra && <line className="ag-replay-river" x1={px(ra)} y1={py(-ra)} x2={px(rb)} y2={py(-rb)}><title>{say(T.river)}</title></line>}
         {wards.map((w) => (
@@ -269,11 +389,12 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
           const isCc = isStunned || isSilenced || isRooted;
           const hpTier = hpPct != null ? (hpPct <= 30 ? 'is-low' : hpPct <= 60 ? 'is-mid' : 'is-high') : '';
           const ringR = h.side === 'me' ? 12 : 10;
+          const off = heroOffsets.get(h.hero) ?? { dx: 0, dy: 0 };
           return (
             <g
               key={h.hero}
               className={`ag-replay-hero is-${h.side} ${p[2] === 0 ? 'is-dead' : ''}${casting.has(h.hero) ? ' is-casting' : ''}${isBkb ? ' is-bkb' : ''}${isSmoked ? ' is-smoked' : ''}${isCc ? ' is-cc' : ''}`}
-              transform={`translate(${px(p[0]).toFixed(1)} ${py(p[1]).toFixed(1)})`}
+              transform={`translate(${(px(p[0]) + off.dx).toFixed(1)} ${(py(p[1]) + off.dy).toFixed(1)})`}
             >
               <title>{N(h.hero)}</title>
               {isSmoked && <circle r={ringR + 4.5} className="ag-replay-smoked" />}
@@ -338,11 +459,21 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
       {/* The list scrolls inside its box, so a keyboard has to be able to reach it (tabIndex) and scroll it. */}
       {events.length > 0 && (
         <ol className="ag-replay-deaths" aria-label={say(T.events)} ref={list} tabIndex={0}>
-          {events.map((e, n) => (
-            <li key={`${e.t}${e.hero}${e.kind}${n}`} className={`is-${e.kind}${e.t <= frame.t + 1 ? ' is-past' : ''}${Math.floor(e.t) === frame.t ? ' is-now' : ''}${e.ultimate ? ' is-ultimate' : ''}`}>
-              <time>{clockOf(Math.floor(e.t))}</time> {e.text}{e.ultimate && <span className="ag-replay-ult"> · {say(T.ult)}</span>}
-            </li>
-          ))}
+          {events.map((e, n) => {
+            const targetSec = Math.floor(e.t);
+            const seekToEvent = () => {
+              setPlaying(false);
+              const idx = data.frames.findIndex((f) => f.t >= targetSec);
+              setI(idx >= 0 ? idx : last);
+            };
+            return (
+              <li key={`${e.t}${e.hero}${e.kind}${n}`} className={`is-${e.kind}${e.t <= frame.t + 1 ? ' is-past' : ''}${targetSec === frame.t ? ' is-now' : ''}${e.ultimate ? ' is-ultimate' : ''}`}>
+                <button type="button" className="ag-replay-event-btn" onClick={seekToEvent}>
+                  <time>{clockOf(targetSec)}</time> {e.text}{e.ultimate && <span className="ag-replay-ult"> · {say(T.ult)}</span>}
+                </button>
+              </li>
+            );
+          })}
         </ol>
       )}
       {outside.length > 0 && <p className="ag-replay-outside">{say(T.outside).replace('{n}', outside.join(lang === 'zh' ? '、' : ', '))}</p>}

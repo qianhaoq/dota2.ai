@@ -32,7 +32,7 @@ test('home: who moved since the patch, and a question answered from the notes an
   await expect(pa.locator('.pa-turn')).toHaveCount(2);
   const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(sw).toBeLessThanOrEqual(cw);
-  const axe = await new AxeBuilder({ page }).include('.pa').withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze();
+  const axe = await new AxeBuilder({ page }).include('.pa').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   if (process.env.SHOT_DIR) { await pa.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT_DIR}/advisor-${test.info().project.name}.png`, fullPage: false }); }
 });

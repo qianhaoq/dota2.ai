@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MatchBoard } from './MatchBoard';
 import type { CoachReport } from '../coach/types';
 
@@ -147,7 +147,47 @@ describe('MatchBoard', () => {
     expect(board.textContent).toContain('4 / 12 / 14');
     expect(board.querySelector('.ag-gold')).toBeNull();
     expect(board.querySelector('.ag-board-head')).toBeNull();
+    expect(board.querySelector('.ag-row-substats')).toBeNull();
     expect(board.textContent).not.toContain('NaN');
     expect(board.textContent).not.toContain('undefined');
+  });
+
+  it('scrubbing the gold curve with pointer or keyboard shows minute & exact lead, and mobile substats carry LH/DN, GPM/XPM and DMG', () => {
+    render(<MatchBoard report={report} hero="ursa" lang="en" />);
+    const board = screen.getByRole('region', { name: 'Scoreboard' });
+
+    // Compact mobile stat strip is present with labelled LH/DN, GPM/XPM, DMG.
+    const substats = board.querySelector('li.is-me .ag-row-substats')!;
+    expect(substats.textContent).toContain('LH/DN 105/5');
+    expect(substats.textContent).toContain('GPM/XPM 405/505');
+    expect(substats.textContent).toContain('DMG 20.0k');
+
+    // Interactive gold curve scrub via keyboard & pointer.
+    const svg = board.querySelector('.ag-gold svg') as SVGSVGElement;
+    expect(board.querySelector('.ag-gold-tip')).toBeNull();
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(board.querySelector('.ag-gold-cursor')).toBeTruthy();
+    expect(board.querySelector('.ag-gold-dot')).toBeTruthy();
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('0:00');
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('Even');
+
+    fireEvent.keyDown(svg, { key: 'End' });
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('5:00');
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('your side (Dire) +43,787');
+
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('4:00');
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('+2,000');
+
+    fireEvent.keyDown(svg, { key: 'Escape' });
+    expect(board.querySelector('.ag-gold-tip')).toBeNull();
+
+    // Pointer/mouse hover maps clientX onto the curve minute.
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 136, right: 500, bottom: 136, x: 0, y: 0, toJSON: () => {} });
+    fireEvent.mouseMove(svg, { clientX: 200 });
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('2:00');
+    expect(board.querySelector('.ag-gold-tip')!.textContent).toContain('their side (Radiant) +165');
+    fireEvent.mouseLeave(svg);
+    expect(board.querySelector('.ag-gold-tip')).toBeNull();
   });
 });

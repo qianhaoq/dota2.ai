@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { parseMatchInput } from '../v2/parseMatchInput';
@@ -7,6 +7,20 @@ import { resolveVanityAccount } from './api';
 import { useUserState } from '../user/userStore';
 import type { Bi } from './types';
 import { useLang } from './ui';
+
+const FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  'a[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+export function isApplePlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+}
 
 export type SmartInput =
   | { kind: 'empty' }
@@ -59,6 +73,11 @@ const T = {
 export const QuickJump: React.FC = () => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
+  const uid = useId();
+  const titleId = `${uid}-title`;
+  const matchTabId = `${uid}-tab-match`;
+  const accountTabId = `${uid}-tab-account`;
+  const panelId = `${uid}-panel`;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'match' | 'account'>('match');
   const [value, setValue] = useState('');
@@ -66,7 +85,14 @@ export const QuickJump: React.FC = () => {
   const [resolvingVanity, setResolvingVanity] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const matchTabRef = useRef<HTMLButtonElement>(null);
+  const accountTabRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
   const known = useUserState().primaryAccountId;
+  const shortcutLabel = isApplePlatform() ? '⌘K' : 'Ctrl K';
+
+  const closeModal = () => setOpen(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -74,6 +100,7 @@ export const QuickJump: React.FC = () => {
         e.preventDefault();
         setOpen((v) => !v);
       } else if (e.key === 'Escape' && open) {
+        e.preventDefault();
         setOpen(false);
       }
     };
@@ -83,10 +110,61 @@ export const QuickJump: React.FC = () => {
 
   useEffect(() => {
     if (open) {
+      wasOpenRef.current = true;
       setError(null);
-      window.setTimeout(() => inputRef.current?.focus(), 20);
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
+      return () => window.clearTimeout(timer);
     }
-  }, [open, mode]);
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      triggerRef.current?.focus();
+    }
+    return undefined;
+  }, [open]);
+
+  const onModalKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const box = modalRef.current;
+    if (!box) return;
+    const focusables = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      .filter((el) => el.tabIndex >= 0 && el.getAttribute('aria-hidden') !== 'true');
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (e.shiftKey) {
+      if (!active || active === first || !box.contains(active)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !box.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const switchMode = (next: 'match' | 'account', focusTab = false) => {
+    setMode(next);
+    setError(null);
+    if (focusTab) {
+      (next === 'match' ? matchTabRef : accountTabRef).current?.focus();
+    } else {
+      inputRef.current?.focus();
+    }
+  };
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      switchMode(mode === 'match' ? 'account' : 'match', true);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      switchMode('match', true);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      switchMode('account', true);
+    }
+  };
 
   const detected = mode === 'match' ? detectSmartInput(value) : null;
 
@@ -147,58 +225,82 @@ export const QuickJump: React.FC = () => {
           <path d="m20 20-3.5-3.5" />
         </svg>
         <span className="cx-qj-label">{L(T.trigger)}</span>
-        <kbd className="cx-kbd" aria-hidden="true">⌘K</kbd>
+        <kbd className="cx-kbd" aria-hidden="true">{shortcutLabel}</kbd>
       </button>
       {open && createPortal(
-        <div className="cx-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="cx-modal" role="dialog" aria-modal="true" aria-labelledby="cx-qj-title">
+        <div className="cx-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+          <div ref={modalRef} className="cx-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onModalKeyDown}>
             <div className="cx-modal-head">
-              <h2 id="cx-qj-title">{L(T.title)}</h2>
+              <h2 id={titleId}>{L(T.title)}</h2>
               <div className="cx-modal-head-right">
                 <kbd className="cx-kbd" aria-hidden="true">ESC</kbd>
-                <button type="button" className="cx-modal-close" onClick={() => setOpen(false)} aria-label={L(T.close)}>✕</button>
+                <button type="button" className="cx-modal-close" onClick={closeModal} aria-label={L(T.close)}>✕</button>
               </div>
             </div>
-            <div className="cx-qj-modes" role="tablist">
-              <button type="button" role="tab" aria-selected={mode === 'match'} onClick={() => { setMode('match'); setError(null); }}>{L(T.matchTab)}</button>
-              <button type="button" role="tab" aria-selected={mode === 'account'} onClick={() => { setMode('account'); setError(null); }}>{L(T.accountTab)}</button>
-            </div>
-            <form className="cx-qj-form" onSubmit={submit}>
-              <div className="cx-qj-field">
-                <svg className="cx-qj-field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.5-3.5" />
-                </svg>
-                <input
-                  ref={inputRef}
-                  value={value}
-                  inputMode="text"
-                  placeholder={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
-                  aria-label={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
-                  onChange={(e) => { setValue(e.target.value); setError(null); }}
-                />
-                {value.length > 0 && (
-                  <button
-                    type="button"
-                    className="cx-input-clear"
-                    aria-label={L(T.clear)}
-                    onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-              <button type="submit" className="cx-primary">
-                {mode === 'account' || detected?.kind === 'account' ? L(T.goAccount) : L(T.goMatch)}
+            <div className="cx-qj-modes" role="tablist" aria-label={L(T.title)} onKeyDown={onTabKeyDown}>
+              <button
+                ref={matchTabRef}
+                id={matchTabId}
+                type="button"
+                role="tab"
+                aria-selected={mode === 'match'}
+                aria-controls={panelId}
+                tabIndex={mode === 'match' ? 0 : -1}
+                onClick={() => switchMode('match')}
+              >
+                {L(T.matchTab)}
               </button>
-            </form>
-            {mode === 'match' && detected?.kind === 'match' && (
-              <p className="cx-detect-pill is-match">{L(T.detectedMatch).replace('{id}', detected.id)}</p>
-            )}
-            {mode === 'match' && detected?.kind === 'account' && (
-              <p className="cx-detect-pill is-account">{L(T.detectedAccount).replace('{id}', detected.id)}</p>
-            )}
-            {error && <p className="cx-err" role="alert">{error}</p>}
+              <button
+                ref={accountTabRef}
+                id={accountTabId}
+                type="button"
+                role="tab"
+                aria-selected={mode === 'account'}
+                aria-controls={panelId}
+                tabIndex={mode === 'account' ? 0 : -1}
+                onClick={() => switchMode('account')}
+              >
+                {L(T.accountTab)}
+              </button>
+            </div>
+            <div id={panelId} role="tabpanel" aria-labelledby={mode === 'match' ? matchTabId : accountTabId}>
+              <form className="cx-qj-form" onSubmit={submit}>
+                <div className="cx-qj-field">
+                  <svg className="cx-qj-field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input
+                    ref={inputRef}
+                    value={value}
+                    inputMode="text"
+                    placeholder={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
+                    aria-label={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
+                    onChange={(e) => { setValue(e.target.value); setError(null); }}
+                  />
+                  {value.length > 0 && (
+                    <button
+                      type="button"
+                      className="cx-input-clear"
+                      aria-label={L(T.clear)}
+                      onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <button type="submit" className="cx-primary">
+                  {mode === 'account' || detected?.kind === 'account' ? L(T.goAccount) : L(T.goMatch)}
+                </button>
+              </form>
+              {mode === 'match' && detected?.kind === 'match' && (
+                <p className="cx-detect-pill is-match">{L(T.detectedMatch).replace('{id}', detected.id)}</p>
+              )}
+              {mode === 'match' && detected?.kind === 'account' && (
+                <p className="cx-detect-pill is-account">{L(T.detectedAccount).replace('{id}', detected.id)}</p>
+              )}
+              {error && <p className="cx-err" role="alert">{error}</p>}
+            </div>
             <div className="cx-qj-links">
               {known && (
                 <button type="button" className="cx-linkbtn" onClick={() => { setOpen(false); navigate(`/p/${known}?lang=${lang}`); }}>
