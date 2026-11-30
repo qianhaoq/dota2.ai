@@ -466,6 +466,12 @@ export function createDshService({
         if (MATCH_ID.test(id)) await models.refresh();
         return reply(await agentHandlers.focusCheck(id, parseBody(), { signal }));
       }
+      if ((match = path.match(/^\/api\/agent\/([^/]+)\/team-audit$/))) {
+        const id = decodeURIComponent(match[1]);
+        if (MATCH_ID.test(id)) await models.refresh();
+        if (m === 'GET') return reply(await agentHandlers.teamAuditStatus(id, queryObj()));
+        if (m === 'POST') return reply(await agentHandlers.teamAuditStart(id, parseBody(), { signal }));
+      }
 
       // --- /api/patch/* ---
       if (m === 'GET' && path === '/api/patch') {

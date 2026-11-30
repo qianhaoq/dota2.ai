@@ -1,0 +1,612 @@
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import type { AddressInfo } from 'node:net';
+import { describe, expect, it, vi } from 'vitest';
+import { createTraceBuilder, linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import {
+  TEAM_AUDIT_PHASES,
+  TEAM_AUDIT_PROMPT_VERSION,
+  TEAM_AUDIT_SCHEMA,
+  TEAM_AUDIT_TONES,
+  buildTeamPhaseDossier,
+  parseTeamAuditBody,
+  parseTeamAuditQuery,
+  resolveAuditSide,
+  runTeamAudit,
+} from '../../lib/agent/teamAudit.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { createAgentRouter } from '../../lib/agent/router.js';
+import { createSlots } from '../../lib/agent/slots.js';
+import { createBalanceMonitor } from '../../lib/agent/modelBalance.js';
+import { validateAnalyticsEvent } from '../../lib/analyticsEvents.js';
+
+const express = createRequire(import.meta.url)('express');
+
+const MATCH_ID = '9100904020';
+const fixtureTrace = JSON.parse(
+  gunzipSync(
+    readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url)),
+  ).toString(),
+);
+
+function buildShortTrace(durationSec = 420) {
+  const b = createTraceBuilder();
+  const heroes = [
+    ['axe', 2, 0],
+    ['sven', 2, 1],
+    ['lina', 2, 2],
+    ['lion', 2, 3],
+    ['crystal_maiden', 2, 4],
+    ['zuus', 3, 5],
+    ['drow_ranger', 3, 6],
+    ['pudge', 3, 7],
+    ['dazzle', 3, 8],
+    ['tidehunter', 3, 9],
+  ] as const;
+  for (let t = 0; t <= durationSec; t += 1) {
+    for (const [hero, team, slot] of heroes) {
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero,
+        team,
+        player_index: slot,
+        x: team === 2 ? -4000 : 4000,
+        y: team === 2 ? -4000 : 4000,
+        hp: 600,
+        max_hp: 700,
+        mana: 300,
+        level: 4,
+        life_state: 0,
+        abilities: [],
+        items: [],
+        controls: {},
+      });
+    }
+  }
+  b.addEvent(
+    {
+      type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL',
+      t: durationSec,
+      attacker_team: 2,
+      target: 'npc_dota_badguys_fort',
+    },
+    1,
+  );
+  return b.finish({ match_id: 990011 });
+}
+
+function validMockVerdictEn() {
+  return {
+    headline: 'Dire collapsed from early bot deaths into a 41:57 team wipe.',
+    phase_verdicts: [
+      {
+        phase: 'laning',
+        phase_summary: 'Undying fed an early untraded bot lane death at 1:20.',
+        team_shared: false,
+        culprits: [
+          {
+            hero: 'undying',
+            tag: 'Early Bot Feed',
+            roast: 'undying gave up an untraded death to venomancer at 1:20 in dire_bot_lane.',
+            evidence: [
+              { refs: ['death:undying:1'], fact: '1:20 killed by venomancer with no trade.' },
+            ],
+          },
+        ],
+        redeemed: [
+          { hero: 'dark_willow', note: 'dark_willow avoided feeding in the opening lane.' },
+        ],
+      },
+      {
+        phase: 'midgame',
+        phase_summary: 'Beastmaster held Primal Roar through his 11:03 death.',
+        team_shared: false,
+        culprits: [
+          {
+            hero: 'beastmaster',
+            tag: 'Pocketed Ult',
+            roast: 'At 11:03 beastmaster died to necrolyte without casting Primal Roar.',
+            evidence: [
+              { refs: ['death:beastmaster:5'], fact: '11:03 died to necrolyte with Primal Roar ready.' },
+            ],
+          },
+        ],
+        redeemed: [],
+      },
+      {
+        phase: 'late_fights',
+        phase_summary: 'Dire got wiped 5 for 0 in the 41:57 deciding fight.',
+        team_shared: false,
+        culprits: [
+          {
+            hero: 'sven',
+            tag: 'Late Collapse',
+            roast: 'sven died solo at 39:41 and went down again at 42:08 during the 41:57 wipe.',
+            evidence: [
+              { refs: ['death:sven:9'], fact: '39:41 killed by phantom_assassin outside a fight.' },
+              { refs: ['fight:16'], fact: '41:57 fight ended with 5 deaths on Dire and 0 on Radiant.' },
+            ],
+          },
+        ],
+        redeemed: [],
+      },
+    ],
+    reversal_arcs: [
+      {
+        hero: 'sven',
+        from_phase: 'laning',
+        to_phase: 'late_fights',
+        arc_label: 'Quiet Start to Late Meltdown',
+        summary: 'sven survived early pressure but fell at 39:41 and 42:08 when the game was decided.',
+      },
+    ],
+    blind_spots: [
+      'Replays do not record fog of war or vision.',
+      'Team voice chat is not recorded in replays.',
+    ],
+  };
+}
+
+function createMemoryDocs() {
+  const map = new Map<string, any>();
+  return {
+    map,
+    get: vi.fn(async (k: string) => (map.has(k) ? JSON.parse(JSON.stringify(map.get(k))) : null)),
+    put: vi.fn(async (k: string, v: any) => { map.set(k, JSON.parse(JSON.stringify(v))); }),
+    delete: vi.fn(async (k: string) => { map.delete(k); }),
+  };
+}
+
+describe('lib/agent/teamAudit — parsing & side resolution', () => {
+  it('validates query and body parameters with safe defaults', () => {
+    expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(1);
+    expect([...TEAM_AUDIT_PHASES]).toEqual(['laning', 'midgame', 'late_fights']);
+    expect([...TEAM_AUDIT_TONES]).toEqual(['spicy', 'objective']);
+
+    expect(parseTeamAuditQuery({})).toEqual({ side: 'loser', lang: 'en', tone: 'spicy', model: null });
+    expect(parseTeamAuditQuery({ side: 'RADIANT', lang: 'zh', tone: 'objective', model: 'kimi' })).toEqual({
+      side: 'radiant',
+      lang: 'zh',
+      tone: 'objective',
+      model: 'kimi',
+    });
+    expect(parseTeamAuditQuery({ side: 'middle' })).toEqual({ error: 'invalid_side' });
+    expect(parseTeamAuditQuery({ tone: 'toxic' })).toEqual({ error: 'invalid_tone' });
+
+    expect(parseTeamAuditBody(null)).toEqual({ error: 'invalid_input' });
+    expect(parseTeamAuditBody([])).toEqual({ error: 'invalid_input' });
+    expect(parseTeamAuditBody({ side: 'dire', lang: 'ru', refresh: true })).toEqual({
+      side: 'dire',
+      lang: 'ru',
+      tone: 'spicy',
+      model: null,
+      refresh: true,
+    });
+  });
+
+  it('resolves loser from fallen Ancient and refuses to guess when winner is unknown', () => {
+    expect(resolveAuditSide(fixtureTrace, 'loser')).toEqual({
+      side: 'dire',
+      teamId: 3,
+      winner: 'radiant',
+      won: false,
+    });
+    expect(resolveAuditSide(fixtureTrace, 'radiant')).toEqual({
+      side: 'radiant',
+      teamId: 2,
+      winner: 'radiant',
+      won: true,
+    });
+
+    const noFortTrace = { ...fixtureTrace, buildings: [] };
+    expect(resolveAuditSide(noFortTrace, 'loser')).toEqual({
+      error: 'winner_unknown',
+      side: null,
+      teamId: null,
+      winner: null,
+      won: null,
+    });
+    // Explicit side still works with won: null (Unknown is not false).
+    expect(resolveAuditSide(noFortTrace, 'dire')).toEqual({
+      side: 'dire',
+      teamId: 3,
+      winner: null,
+      won: null,
+    });
+    // Match metadata fallback resolves loser when buildings are missing.
+    expect(resolveAuditSide(noFortTrace, 'loser', { radiant_win: false })).toEqual({
+      side: 'radiant',
+      teamId: 2,
+      winner: 'dire',
+      won: false,
+    });
+  });
+});
+
+describe('lib/agent/teamAudit — buildTeamPhaseDossier', () => {
+  it('builds a compact, fact-only 3-phase dossier on the real fixture with 100% resolvable refs and zero win-chance leaks', () => {
+    const built = buildTeamPhaseDossier(fixtureTrace, { side: 'loser', lang: 'zh' });
+    expect('error' in built).toBe(false);
+    if ('error' in built) return;
+
+    expect(built.side).toBe('dire');
+    expect(built.won).toBe(false);
+    expect(built.heroKeys).toHaveLength(5);
+    expect(built.duration_clock).toBe('42:31');
+
+    const serialized = JSON.stringify(built.dossier);
+    expect(Buffer.byteLength(serialized, 'utf8')).toBeLessThanOrEqual(14_500);
+    expect(serialized).not.toMatch(/win_chance/i);
+
+    expect(built.dossier.phases.laning.status).toBe('ok');
+    expect(built.dossier.phases.midgame.status).toBe('ok');
+    expect(built.dossier.phases.late_fights.status).toBe('ok');
+    expect(built.dossier.phases.late_fights.fights?.length).toBeGreaterThan(0);
+    expect(built.candidateRefs.length).toBeGreaterThan(10);
+
+    // Every emitted candidate ref MUST resolve via evidence.js using refHeroMap!
+    const linked = linkHeroNames(fixtureTrace);
+    for (const ref of built.candidateRefs) {
+      const hero = built.refHeroMap[ref];
+      expect(built.heroKeys).toContain(hero);
+      const resolved = resolveRef(linked, ref, { hero, lang: 'zh' });
+      expect(resolved, `ref ${ref} with hero ${hero}`).not.toBeNull();
+    }
+  });
+
+  it('upholds Unknown-is-not-false on blanked traces and short (<10m) games', () => {
+    const blanked = {
+      schema: fixtureTrace.schema,
+      match_id: 777001,
+      t0: 0,
+      n: 1200,
+      heroes: fixtureTrace.heroes,
+      names: fixtureTrace.names,
+      // Intentionally omit deaths, states, buildings, items, damage, wards, buybacks
+    };
+    const builtBlank = buildTeamPhaseDossier(blanked, { side: 'dire', lang: 'en' });
+    expect('error' in builtBlank).toBe(false);
+    if ('error' in builtBlank) return;
+
+    expect(builtBlank.won).toBeNull();
+    expect(builtBlank.dossier.phases.laning.by_hero.sven.deaths_before_10_count).toBeNull();
+    expect(builtBlank.dossier.phases.laning.by_hero.sven.deaths).toBeNull();
+    expect(builtBlank.dossier.phases.laning.gaps.some((g: any) => g.topic === 'deaths')).toBe(true);
+    expect(builtBlank.dossier.phases.midgame.by_hero?.sven.big_items).toBeNull();
+    expect(builtBlank.dossier.phases.late_fights.fights).toBeNull();
+    expect(builtBlank.dossier.phases.late_fights.gaps.some((g: any) => g.topic === 'fights')).toBe(true);
+
+    // Short game (< 10:00): midgame & late_fights must be not_reached with gaps
+    const shortTrace = buildShortTrace(420);
+    const builtShort = buildTeamPhaseDossier(shortTrace, { side: 'loser', lang: 'en' });
+    expect('error' in builtShort).toBe(false);
+    if ('error' in builtShort) return;
+    expect(builtShort.side).toBe('dire');
+    expect(builtShort.dossier.phases.laning.by_hero.zuus.lh_at_10).toBeNull();
+    expect(builtShort.dossier.phases.laning.gaps.some((g: any) => g.reason === 'game_ended_before_10_00')).toBe(true);
+    expect(builtShort.dossier.phases.midgame.status).toBe('not_reached');
+    expect(builtShort.dossier.phases.midgame.by_hero).toBeNull();
+    expect(builtShort.dossier.phases.late_fights.status).toBe('not_reached');
+    expect(builtShort.dossier.phases.late_fights.fights).toBeNull();
+  });
+});
+
+describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
+  it('succeeds on valid structured output, formats hero display names, and attaches ref_heroes & clocks', async () => {
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(validMockVerdictEn()),
+      usage: { input: 2400, output: 520, source: 'provider_usage' },
+    }));
+
+    const out = await runTeamAudit({
+      complete,
+      trace: fixtureTrace,
+      side: 'loser',
+      lang: 'en',
+      tone: 'spicy',
+    });
+
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(out.verification.repaired).toBe(false);
+    expect(out.verification.dropped).toBe(0);
+    expect(out.audit.schema).toBe(TEAM_AUDIT_SCHEMA);
+    expect(out.audit.side).toBe('dire');
+    expect(out.audit.won).toBe(false);
+    expect(out.audit.phases).toHaveLength(3);
+    expect(out.audit.reversal_arcs).toHaveLength(1);
+    expect(out.audit.phases[0].redeemed).toHaveLength(1);
+    // Raw engine keys in prose replaced with display names
+    expect(out.audit.phases[0].culprits[0].roast).toContain('Undying');
+    expect(out.audit.phases[0].culprits[0].roast).toContain('Venomancer');
+    expect(out.audit.phases[0].culprits[0].roast).not.toContain('dire_bot_lane');
+    // Verified clock & ref_heroes populated
+    expect(out.audit.phases[0].culprits[0].evidence[0].clock).toBe('1:20');
+    expect(out.audit.ref_heroes['death:undying:1']).toBe('undying');
+    expect(out.audit.ref_heroes['fight:16']).toBe('sven');
+    expect(out.usage?.input).toBe(2400);
+  });
+
+  it('triggers 1 repair round on hallucinated clock / vision claim and accepts clean repaired output', async () => {
+    const bad = validMockVerdictEn();
+    bad.phase_verdicts[0].culprits[0].roast = 'Undying walked into fog with no vision and died at 9:59.';
+    const complete = vi
+      .fn()
+      .mockResolvedValueOnce({ text: JSON.stringify(bad), usage: { input: 2000, output: 400, source: 'provider_usage' } })
+      .mockResolvedValueOnce({ text: JSON.stringify(validMockVerdictEn()), usage: { input: 2600, output: 450, source: 'provider_usage' } });
+
+    const out = await runTeamAudit({ complete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'spicy' });
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(out.verification.repaired).toBe(true);
+    expect(out.verification.dropped).toBe(0);
+    // Repair prompt named the exact vision/time violations
+    const repairCall = complete.mock.calls[1][0];
+    const repairPrompt = String(repairCall.messages.at(-1)?.content ?? '');
+    expect(repairPrompt).toMatch(/sight|time/);
+  });
+
+  it('drops persistent unverified claims, vision claims, invalid hero keys, and bogus refs after repair', async () => {
+    const persistentBad = {
+      headline: 'Enemy had full vision of Dire and wiped them at 88:88.',
+      phase_verdicts: [
+        {
+          phase: 'laning',
+          phase_summary: 'Undying died at 1:20. They had no vision in river.',
+          team_shared: false,
+          culprits: [
+            {
+              // Radiant hero on a Dire audit -> MUST be dropped!
+              hero: 'axe',
+              tag: 'Wrong Team',
+              roast: 'Axe should not be audited on Dire.',
+              evidence: [{ refs: ['death:undying:1'], fact: '1:20 killed.' }],
+            },
+            {
+              hero: 'undying',
+              tag: 'Early Feed',
+              roast: 'Undying died at 1:20 to Venomancer. Enemy spotted him in the fog at 9:44.',
+              evidence: [
+                { refs: ['death:fake_hero:99'], fact: 'Fake ref should be dropped.' },
+                { refs: ['death:undying:1'], fact: '1:20 killed by venomancer.' },
+              ],
+            },
+          ],
+          redeemed: [{ hero: 'phantom_assassin', note: 'Enemy hero must be dropped.' }],
+        },
+        { phase: 'midgame', phase_summary: 'Beastmaster fell at 11:03.', team_shared: true, culprits: [], redeemed: [] },
+        { phase: 'late_fights', phase_summary: 'Dire wiped at 41:57.', team_shared: true, culprits: [], redeemed: [] },
+      ],
+      reversal_arcs: [],
+      blind_spots: [],
+    };
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(persistentBad),
+      usage: { input: 1500, output: 300, source: 'provider_usage' },
+    }));
+
+    const out = await runTeamAudit({ complete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'objective' });
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+    expect(complete).toHaveBeenCalledTimes(2); // 1 initial + 1 repair
+    expect(out.verification.repaired).toBe(true);
+    expect(out.verification.dropped).toBeGreaterThan(0);
+
+    // Bad headline falls back to safe deterministic headline
+    expect(out.audit.headline).not.toContain('88:88');
+    expect(out.audit.headline).not.toMatch(/vision/i);
+
+    // Off-side heroes stripped
+    expect(out.audit.phases[0].culprits.map((c: any) => c.hero)).toEqual(['undying']);
+    expect(out.audit.phases[0].redeemed).toEqual([]);
+    // Vision sentence dropped while grounded sentence kept
+    expect(out.audit.phases[0].culprits[0].roast).toContain('1:20');
+    expect(out.audit.phases[0].culprits[0].roast).not.toMatch(/fog|9:44/i);
+    // Invalid ref stripped, valid ref preserved
+    expect(out.audit.phases[0].culprits[0].evidence).toHaveLength(1);
+    expect(out.audit.phases[0].culprits[0].evidence[0].refs).toEqual(['death:undying:1']);
+    // Default honest blind spots filled in
+    expect(out.audit.blind_spots.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('service caching, single-flight dedup, HTTP contract, router & analytics', () => {
+  it('caches completed team audits and coalesces concurrent requests into 1 LLM call', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const complete = vi.fn(async () => {
+      await gate;
+      return { text: JSON.stringify(validMockVerdictEn()), usage: { input: 2000, output: 400, source: 'provider_usage' } };
+    });
+    const docs = createMemoryDocs();
+    const admit = vi.fn(() => null);
+    const service = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      complete,
+      model: 'deepseek-chat',
+      docs,
+    });
+
+    // Cold status is 'none'
+    expect(await service.teamAuditStatus(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy' })).toMatchObject({
+      status: 'none',
+      side: 'dire',
+      won: false,
+    });
+
+    // Two concurrent starts coalesce into ONE LLM call and ONE admit call!
+    const p1 = service.teamAuditStart(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy', admit });
+    const p2 = service.teamAuditStart(MATCH_ID, { side: 'dire', lang: 'en', tone: 'spicy', admit });
+
+    // Yield to allow both calls to enter teamAuditStart before releasing LLM
+    await new Promise((r) => setTimeout(r, 25));
+    expect(await service.teamAuditStatus(MATCH_ID, { side: 'dire', lang: 'en', tone: 'spicy' })).toMatchObject({
+      status: 'running',
+      side: 'dire',
+    });
+
+    release();
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.status).toBe('ready');
+    expect(r2.status).toBe('ready');
+    expect(r1.cached).toBe(false);
+    expect(r2.cached).toBe(true);
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(admit).toHaveBeenCalledTimes(1);
+
+    // Cache key matches expected format
+    expect(docs.map.has(`team-audit.${MATCH_ID}.dire.en.spicy.v${TEAM_AUDIT_PROMPT_VERSION}.json`)).toBe(true);
+
+    // Subsequent status & start hit disk cache with ZERO additional LLM or admit calls
+    const statusAfter = await service.teamAuditStatus(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy' });
+    expect(statusAfter).toMatchObject({ status: 'ready', cached: true });
+
+    const r3 = await service.teamAuditStart(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy', admit });
+    expect(r3).toMatchObject({ status: 'ready', cached: true });
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(admit).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects balanceMonitor pause before admitting or calling the model', async () => {
+    const monitor = createBalanceMonitor({
+      models: [{ id: 'deepseek-flash', provider: 'deepseek', apiKey: 'sk-test' }],
+      readBalanceFn: async () => ({ known: true as const, available: false, total: 0, currency: 'CNY' }),
+    });
+    await monitor.check();
+
+    const complete = vi.fn();
+    const admit = vi.fn(() => null);
+    const service = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      models: { 'deepseek-flash': { name: 'deepseek-flash', complete } },
+      defaultModel: 'deepseek-flash',
+      balanceMonitor: monitor,
+    });
+
+    const res = await service.teamAuditStart(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy', admit });
+    expect(res).toEqual({ status: 'unavailable', reason: 'model_out_of_credit', retry_in_sec: 300 });
+    expect(admit).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('serves GET/POST /api/agent/:matchId/team-audit via Express router with guard and cache-skips-rate-limit', async () => {
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(validMockVerdictEn()),
+      usage: { input: 2000, output: 400, source: 'provider_usage' },
+    }));
+    const docs = createMemoryDocs();
+    const service = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      complete,
+      model: 'deepseek-chat',
+      docs,
+    });
+
+    // Limit chatLimiter to 1 per minute so a 2nd uncached POST would 429 — proving cache hits NEVER burn quota!
+    const chatLimiter = createSlots({ limit: 1, windowMs: 60_000 });
+    let allowOrigin = true;
+    const router = createAgentRouter({
+      service,
+      resolveClientIp: () => '127.0.0.1',
+      guard: () => (allowOrigin ? { ok: true } : { ok: false, status: 403, error: 'Forbidden origin' }),
+      chatLimiter,
+    });
+
+    const app = express();
+    app.use(express.json());
+    app.use(router);
+    const server = await new Promise<any>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+    try {
+      // 1. Invalid side -> 400
+      const badQ = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit?side=bogus`);
+      expect(badQ.status).toBe(400);
+
+      // 2. GET cold -> 200 status: none
+      const cold = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit?side=loser&lang=en&tone=spicy`);
+      expect(cold.status).toBe(200);
+      expect(await cold.json()).toMatchObject({ status: 'none', side: 'dire' });
+
+      // 3. Guard blocks cross-origin POST -> 403
+      allowOrigin = false;
+      const blocked = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side: 'loser', lang: 'en', tone: 'spicy' }),
+      });
+      expect(blocked.status).toBe(403);
+      allowOrigin = true;
+
+      // 4. First POST runs model (consumes the 1 available slot) -> 200 ready, cached: false
+      const first = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side: 'loser', lang: 'en', tone: 'spicy' }),
+      });
+      expect(first.status).toBe(200);
+      const firstBody = await first.json();
+      expect(firstBody).toMatchObject({ status: 'ready', cached: false });
+      expect(complete).toHaveBeenCalledTimes(1);
+
+      // 5. Second POST for SAME key hits cache and SUCCEEDS (200) even though chatLimiter slot is exhausted!
+      const second = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side: 'dire', lang: 'en', tone: 'spicy' }),
+      });
+      expect(second.status).toBe(200);
+      expect(await second.json()).toMatchObject({ status: 'ready', cached: true });
+      expect(complete).toHaveBeenCalledTimes(1);
+
+      // 6. POST for a DIFFERENT uncached tone hits the exhausted limiter -> 429
+      const limitedRes = await fetch(`${base}/api/agent/${MATCH_ID}/team-audit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ side: 'dire', lang: 'en', tone: 'objective' }),
+      });
+      expect(limitedRes.status).toBe(429);
+
+      // 7. httpContract handler directly validates matchId
+      const handlers = createAgentHandlers({ service });
+      const badStatusRes: any = await handlers.teamAuditStatus('not-a-match');
+      const badStartRes: any = await handlers.teamAuditStart('not-a-match', {});
+      expect(badStatusRes.status).toBe(400);
+      expect(badStartRes.status).toBe(400);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('allowlists team_audit_* analytics events with scalar props only and strips PII', () => {
+    const reqEv = validateAnalyticsEvent({
+      event: 'team_audit_requested',
+      props: { matchId: MATCH_ID, lang: 'zh', side: 'loser', tone: 'spicy', freeText: 'secret name' },
+    });
+    expect(reqEv.ok).toBe(true);
+    if (reqEv.ok) expect(reqEv.props).toEqual({ matchId: MATCH_ID, lang: 'zh', side: 'loser', tone: 'spicy' });
+
+    const readyEv = validateAnalyticsEvent({
+      event: 'team_audit_ready',
+      props: { matchId: MATCH_ID, lang: 'en', side: 'dire', tone: 'objective', cached: true },
+    });
+    expect(readyEv.ok).toBe(true);
+    if (readyEv.ok) expect(readyEv.props).toEqual({ matchId: MATCH_ID, lang: 'en', side: 'dire', tone: 'objective', cached: true });
+
+    const sharedEv = validateAnalyticsEvent({
+      event: 'team_audit_shared',
+      props: { matchId: MATCH_ID, lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy', email: 'a@b.com' },
+    });
+    expect(sharedEv.ok).toBe(true);
+    if (sharedEv.ok) expect(sharedEv.props).toEqual({ matchId: MATCH_ID, lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy' });
+  });
+});

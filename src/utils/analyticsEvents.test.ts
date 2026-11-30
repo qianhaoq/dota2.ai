@@ -35,6 +35,9 @@ describe('validateAnalyticsEvent', () => {
       ['focus_checked', { matchId: '9100904021', lang: 'en', hero: 'axe', domain: 'item_timing_and_answer', verdict: 'practiced', commentary: 'free text' }, { matchId: '9100904021', lang: 'en', hero: 'axe', domain: 'item_timing_and_answer', verdict: 'practiced' }],
       ['active_recall_picked', { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', kind: 'plan', plan: 'push', note: 'free text' }, { matchId: '9100904020', lang: 'zh', hero: 'beastmaster', kind: 'plan', plan: 'push' }],
       ['pro_items_opened', { matchId: '9100904020', lang: 'en', hero: 'beastmaster', extra: 'nope' }, { matchId: '9100904020', lang: 'en', hero: 'beastmaster' }],
+      ['team_audit_requested', { matchId: '9100904020', lang: 'zh', side: 'loser', tone: 'spicy', player: 'free text' }, { matchId: '9100904020', lang: 'zh', side: 'loser', tone: 'spicy' }],
+      ['team_audit_ready', { matchId: '9100904020', lang: 'en', side: 'dire', tone: 'objective', cached: true, roast: 'free text' }, { matchId: '9100904020', lang: 'en', side: 'dire', tone: 'objective', cached: true }],
+      ['team_audit_shared', { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy', url: '/r/x' }, { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy' }],
     ];
     expect(cases.map((c) => c[0]).sort()).toEqual([...ANALYTICS_EVENTS].sort());
     // review_failed's reason is a word the server made, never text: anything else is dropped.

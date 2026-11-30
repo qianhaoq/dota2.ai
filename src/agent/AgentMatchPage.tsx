@@ -7,7 +7,18 @@ import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
 import { MatchBoard } from './MatchBoard';
 import { FightStrip, PLAN_INTENTS, ReviewDoc, type Fight } from './ReviewDoc';
-import { fetchEvidence, runFocusCheckApi } from './api';
+import {
+  AgentApiError,
+  fetchEvidence,
+  fetchTeamAudit,
+  runFocusCheckApi,
+  runTeamAuditApi,
+  type TeamAuditRequestedSide,
+  type TeamAuditResponse,
+  type TeamAuditSide,
+  type TeamAuditTone,
+} from './api';
+import { TeamAuditView } from './TeamAuditView';
 import {
   saveFocusCheck,
   setFocus,
@@ -65,6 +76,22 @@ const FOCUS_CHECK_COPY = {
   } as Record<FocusVerdict, Bi>,
 };
 
+const TEAM_MODE_COPY = {
+  modeNav: { en: 'Review mode', zh: '复盘模式', ru: 'Режим разбора' },
+  soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор' },
+  teamTab: { en: 'Party Blame Audit', zh: '开黑抓战犯', ru: 'Разбор команды' },
+  parseTitle: { en: 'Parse replay for Party Blame Audit', zh: '先解析录像，再开启开黑抓战犯', ru: 'Разбор реплея для командного отчёта' },
+  parseBody: {
+    en: 'This match replay has not been parsed yet. Fetching and extracting the Valve replay takes ~1–2 minutes; once ready, the 3-phase team audit runs automatically and is shared across all 5 teammates.',
+    zh: '本局录像尚未解析。向 Valve 拉取并解析录像大约需要 1–2 分钟；解析完成后会自动启动三阶段抓战犯，5 名队友共享 1 份结果。',
+    ru: 'Реплей этого матча ещё не разобран. Загрузка и разбор займут 1–2 минуты, после чего автоматически запустится командный разбор по трём этапам.',
+  },
+  parseBtn: { en: 'Parse Replay & Start Party Audit', zh: '解析录像并开始抓战犯', ru: 'Разобрать реплей и начать' },
+  rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.' },
+  busyErr: { en: 'The audit service is at capacity. Try again shortly.', zh: '审案服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.' },
+  failErr: { en: 'Could not generate the party audit right now. Please try again.', zh: '暂时无法生成团队审案，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.' },
+};
+
 export const AgentMatchPage: React.FC = () => {
   const { matchId = '' } = useParams();
   const { lang } = useLang();
@@ -74,13 +101,143 @@ export const AgentMatchPage: React.FC = () => {
   const user = useUserState();
   const machine = useMatchReviewMachine(matchId, lang);
   const {
-    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again,
+    pickHero, go, again, prepareReplay,
   } = machine;
+
+  const isTeamMode = search.get('mode') === 'team';
+  const rawSideParam = search.get('side');
+  const teamSide: TeamAuditRequestedSide = rawSideParam === 'radiant' || rawSideParam === 'dire' ? rawSideParam : 'loser';
+  const teamTone: TeamAuditTone = search.get('tone') === 'objective' ? 'objective' : 'spicy';
+
+  const [teamState, setTeamState] = useState<TeamAuditResponse | null>(null);
+  const [teamBusy, setTeamBusy] = useState(false);
+  const [teamError, setTeamError] = useState<string | null>(null);
+  const [teamPendingParse, setTeamPendingParse] = useState(false);
+  const teamAutoRunRef = useRef(false);
+  const teamReqSeq = useRef(0);
+
+  const openTeamAudit = (side?: TeamAuditSide) => {
+    const next = new URLSearchParams(search);
+    next.set('mode', 'team');
+    if (side) next.set('side', side);
+    setSearch(next, { replace: false });
+  };
+  const exitTeamAudit = (targetHero?: string) => {
+    const next = new URLSearchParams(search);
+    next.delete('mode');
+    next.delete('side');
+    next.delete('tone');
+    if (targetHero) next.set('hero', targetHero);
+    setSearch(next, { replace: false });
+  };
+  const setTeamSide = (side: TeamAuditSide) => {
+    const next = new URLSearchParams(search);
+    next.set('mode', 'team');
+    next.set('side', side);
+    setSearch(next, { replace: true });
+  };
+  const setTeamTone = (tone: TeamAuditTone) => {
+    const next = new URLSearchParams(search);
+    next.set('mode', 'team');
+    if (tone === 'spicy') next.delete('tone');
+    else next.set('tone', tone);
+    setSearch(next, { replace: true });
+  };
+
+  const runTeamAudit = async (refresh = false) => {
+    if (!hasTrace || teamBusy) return;
+    const seq = ++teamReqSeq.current;
+    setTeamBusy(true);
+    setTeamError(null);
+    trackEvent('team_audit_requested', {
+      matchId,
+      lang,
+      side: teamSide,
+      tone: teamTone,
+      ...(writtenBy ? { model: writtenBy } : {}),
+    });
+    try {
+      const res = await runTeamAuditApi(matchId, {
+        side: teamSide,
+        lang,
+        tone: teamTone,
+        model,
+        refresh,
+      });
+      if (teamReqSeq.current !== seq) return;
+      setTeamState(res);
+      if (res.status === 'ready') {
+        trackEvent('team_audit_ready', {
+          matchId,
+          lang,
+          side: res.audit.side,
+          tone: res.audit.tone,
+          cached: res.cached === true,
+          ...(writtenBy ? { model: writtenBy } : {}),
+        });
+      }
+    } catch (e) {
+      if (teamReqSeq.current !== seq) return;
+      if (e instanceof AgentApiError) {
+        if (e.status === 429) setTeamError(t(TEAM_MODE_COPY.rateErr));
+        else if (e.status === 503) setTeamError(t(TEAM_MODE_COPY.busyErr));
+        else setTeamError(t(TEAM_MODE_COPY.failErr));
+      } else {
+        setTeamError(t(TEAM_MODE_COPY.failErr));
+      }
+    } finally {
+      if (teamReqSeq.current === seq) setTeamBusy(false);
+    }
+  };
+  const runTeamAuditRef = useRef(runTeamAudit);
+  runTeamAuditRef.current = runTeamAudit;
+
+  useEffect(() => {
+    if (hasTrace && teamPendingParse) setTeamPendingParse(false);
+  }, [hasTrace, teamPendingParse]);
+
+  useEffect(() => {
+    if (!isTeamMode || !hasTrace) {
+      setTeamState(null);
+      setTeamError(null);
+      return undefined;
+    }
+    const seq = ++teamReqSeq.current;
+    const ac = new AbortController();
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    setTeamState(null);
+    setTeamError(null);
+
+    const loadStatus = async () => {
+      try {
+        const res = await fetchTeamAudit(matchId, { side: teamSide, lang, tone: teamTone, model }, ac.signal);
+        if (teamReqSeq.current !== seq || ac.signal.aborted) return;
+        setTeamState(res);
+        if (res.status === 'running') {
+          pollTimer = setTimeout(() => { void loadStatus(); }, 2500);
+        } else if (res.status === 'none' && teamAutoRunRef.current) {
+          teamAutoRunRef.current = false;
+          void runTeamAuditRef.current(false);
+        } else if (res.status === 'ready') {
+          teamAutoRunRef.current = false;
+        }
+      } catch (e) {
+        if ((e as Error).name === 'AbortError' || teamReqSeq.current !== seq) return;
+        setTeamState({ status: 'failed' });
+      }
+    };
+
+    void loadStatus();
+    return () => {
+      ac.abort();
+      if (pollTimer) clearTimeout(pollTimer);
+    };
+  }, [isTeamMode, hasTrace, matchId, teamSide, lang, teamTone, model]);
 
   const [startOverview, setStartOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
   const pinnedFocus = useActiveFocus();
@@ -257,24 +414,129 @@ export const AgentMatchPage: React.FC = () => {
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 
+  const modeSwitchBar = (roster.length > 0 && (hero || isTeamMode)) ? (
+    <div className="ag-mode-switch" role="tablist" aria-label={t(TEAM_MODE_COPY.modeNav)}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={!isTeamMode}
+        className={`ag-mode-tab${!isTeamMode ? ' is-active' : ''}`}
+        onClick={() => { if (isTeamMode) exitTeamAudit(); }}
+      >
+        {t(TEAM_MODE_COPY.soloTab)}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isTeamMode}
+        className={`ag-mode-tab is-team${isTeamMode ? ' is-active' : ''}`}
+        onClick={() => { if (!isTeamMode) openTeamAudit(); }}
+      >
+        {t(TEAM_MODE_COPY.teamTab)}
+      </button>
+    </div>
+  ) : null;
+
   const header = (
     <MatchHeroBanner
       matchId={matchId}
       lang={lang}
-      hero={hero}
+      hero={isTeamMode ? null : hero}
       roster={roster}
       board={board}
-      onPickHero={pickHero}
-      autoSelectedMine={autoSelectedMine}
+      onPickHero={(k) => {
+        if (isTeamMode && k) exitTeamAudit(k);
+        else pickHero(k);
+      }}
+      autoSelectedMine={!isTeamMode && autoSelectedMine}
+      extra={modeSwitchBar}
     />
   );
-  const scoreboard = board && <MatchBoard report={board} hero={heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
+  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
   const dead = (title: Bi, body: Bi, retry = false, own = false) => (
     <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={again} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
   );
 
   if (roster.length === 0) return dead(T.notFound, T.notFoundBody);
+
+  if (isTeamMode) {
+    if (!hasTrace) {
+      if (parse?.status === 'failed') {
+        if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody);
+        if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true);
+        if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
+        return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
+      }
+      if (!avail.can_parse) return dead(T.offTitle, T.offBody);
+      if (parsing || teamPendingParse) {
+        return (
+          <ReviewWaitingView
+            header={header}
+            scoreboard={scoreboard}
+            callbackButton={callback.button}
+            matchId={matchId}
+            heroKey={null}
+            lang={lang}
+            roster={roster}
+            avail={avail}
+            state={null}
+            hasTrace={false}
+            parsing={true}
+            workTime={null}
+          />
+        );
+      }
+      return (
+        <Shell>
+          {header}
+          <div className="ag-state">
+            <h1>{t(TEAM_MODE_COPY.parseTitle)}</h1>
+            <p>{t(TEAM_MODE_COPY.parseBody)}</p>
+            <div className="ag-start-cta">
+              <button
+                type="button"
+                className="ag-btn is-primary"
+                onClick={() => {
+                  teamAutoRunRef.current = true;
+                  setTeamPendingParse(true);
+                  void prepareReplay();
+                }}
+              >
+                {t(TEAM_MODE_COPY.parseBtn)}
+              </button>
+              {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+            </div>
+          </div>
+          {scoreboard}
+        </Shell>
+      );
+    }
+
+    return (
+      <Shell wide>
+        {header}
+        <TeamAuditView
+          matchId={matchId}
+          lang={lang}
+          roster={roster}
+          board={board}
+          side={teamSide}
+          tone={teamTone}
+          modelConfigured={avail.model_configured}
+          state={teamState}
+          busy={teamBusy}
+          error={teamError}
+          onChangeSide={setTeamSide}
+          onChangeTone={setTeamTone}
+          onRun={(refresh) => void runTeamAudit(Boolean(refresh))}
+          onSwitchSolo={() => exitTeamAudit()}
+          onInspectHero={(hk) => exitTeamAudit(hk)}
+        />
+        {scoreboard}
+      </Shell>
+    );
+  }
 
   if (!hero) {
     return (
@@ -286,6 +548,7 @@ export const AgentMatchPage: React.FC = () => {
         arrivedBy={arrivedBy}
         hasUnknownHeroParam={search.has('hero')}
         onPickHero={pickHero}
+        onOpenTeamAudit={() => openTeamAudit()}
       />
     );
   }

@@ -11,6 +11,17 @@ const Portrait: React.FC<{ hero: AgentHero; report: CoachReport | null }> = ({ h
   return img ? <SafeImg src={img} alt="" className="ag-portrait" /> : <span className="ag-portrait ag-portrait--blank" aria-hidden="true" />;
 };
 
+const PARTY_CTA = {
+  eyebrow: { en: 'Party Mode · 5-Player Shared Cache', zh: '开黑模式 · 5 人共享 1 次复盘', ru: 'Режим пати · Общий кэш на команду' },
+  title: { en: 'Played in a party? Settle the blame by phase', zh: '开黑打完来分锅？三阶段录像审案', ru: 'Играли в пати? Разберите матч по этапам' },
+  desc: {
+    en: 'Audit all 5 teammates across Laning, Midgame & Late Fights with clickable replay evidence and a chat-ready roast card.',
+    zh: '按对线 / 中期 / 后期关键团逐段调录像取证，自带 2D 沙盘对质与群聊战报卡。',
+    ru: 'Разбор всех 5 героев по лайнингу, мидгейму и поздним дракам с 2D-повторами и карточкой для чата.',
+  },
+  btn: { en: 'Party Blame Audit →', zh: '开黑抓战犯 →', ru: 'Разбор команды →' },
+} as const;
+
 interface HeroPickerViewProps {
   header: React.ReactNode;
   lang: Lang;
@@ -19,15 +30,28 @@ interface HeroPickerViewProps {
   arrivedBy: 'team' | 'share' | null;
   hasUnknownHeroParam: boolean;
   onPickHero: (key: string) => void;
+  onOpenTeamAudit?: () => void;
 }
 
 export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
-  header, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero,
+  header, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   return (
     <Shell>
       {header}
+      {onOpenTeamAudit && (
+        <aside className="ag-pick-party" aria-label={t(PARTY_CTA.title)}>
+          <div className="ag-pick-party-copy">
+            <span className="ag-pick-party-eyebrow">{t(PARTY_CTA.eyebrow)}</span>
+            <h2>{t(PARTY_CTA.title)}</h2>
+            <p>{t(PARTY_CTA.desc)}</p>
+          </div>
+          <button type="button" className="ag-btn is-primary ag-pick-party-btn" onClick={onOpenTeamAudit}>
+            {t(PARTY_CTA.btn)}
+          </button>
+        </aside>
+      )}
       <section className="ag-pick">
         <h1>{t(T.pick)}</h1>
         {arrivedBy === 'team' && <p className="ag-pick-from">{t(T.fromTeam)}</p>}

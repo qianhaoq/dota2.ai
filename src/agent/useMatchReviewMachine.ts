@@ -288,7 +288,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [board, user]);
 
   const autoHero = useMemo(() => {
-    if (explicitHero || search.has('hero') || search.has('p') || arrivedBy === 'team') return null;
+    if (explicitHero || search.has('hero') || search.has('p') || arrivedBy === 'team' || search.get('mode') === 'team') return null;
     if (autoHeroDismissedFor === matchId || !matchedMySeat) return null;
     return roster.find((h) => h.hero_id === matchedMySeat.hero.id || h.hero === matchedMySeat.hero.slug) ?? null;
   }, [explicitHero, search, arrivedBy, autoHeroDismissedFor, matchId, matchedMySeat, roster]);
@@ -650,11 +650,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const waitShown = valid && Boolean(avail) && parse?.status !== 'failed' && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
   return {
-    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again,
+    pickHero, go, again, prepareReplay: sendPrepare,
   };
 }

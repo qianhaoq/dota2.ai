@@ -1,0 +1,293 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { AgentHero, TeamAuditReport, TeamAuditResponse } from './api';
+import { TeamAuditView } from './TeamAuditView';
+import { formatTeamAuditShareCard, teamAuditShareUrl } from './teamAuditShare';
+
+vi.mock('./MomentReplay', () => ({
+  MomentReplay: ({ matchId, hero, t }: { matchId: string; hero: string; t: number }) => (
+    <div data-testid="mock-moment-replay">{`replay:${matchId}:${hero}:${t}`}</div>
+  ),
+}));
+
+vi.mock('./EvidenceCard', () => ({
+  EvidenceRecordView: ({ data }: { data: { ref: string } }) => (
+    <div data-testid="mock-evidence-record">{`record:${data.ref}`}</div>
+  ),
+}));
+
+const fetchEvidenceMock = vi.fn(async (_matchId: string, _hero: string, _lang: string, ref: string) => ({
+  status: 'ok' as const,
+  ref,
+  kind: 'death',
+  record: { ref, clock: '1:20' },
+  names: { undying: 'Undying' },
+}));
+
+vi.mock('./api', async () => {
+  const actual = await vi.importActual<typeof import('./api')>('./api');
+  return {
+    ...actual,
+    fetchEvidence: (...args: Parameters<typeof actual.fetchEvidence>) => fetchEvidenceMock(...args),
+  };
+});
+
+const SAMPLE_ROSTER: AgentHero[] = [
+  { hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王', ru: 'Axe' },
+  { hero: 'sven', team: 'dire', hero_id: 18, en: 'Sven', zh: '斯温', ru: 'Sven' },
+  { hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王', ru: 'Beastmaster' },
+  { hero: 'undying', team: 'dire', hero_id: 85, en: 'Undying', zh: '不朽尸王', ru: 'Undying' },
+  { hero: 'skywrath_mage', team: 'dire', hero_id: 101, en: 'Skywrath Mage', zh: '天怒法师', ru: 'Skywrath Mage' },
+  { hero: 'dark_willow', team: 'dire', hero_id: 119, en: 'Dark Willow', zh: '邪影芳灵', ru: 'Dark Willow' },
+];
+
+const SAMPLE_AUDIT_ZH: TeamAuditReport = {
+  schema: 'dota2.ai/team-audit@1',
+  prompt_version: 1,
+  match_id: 9100904020,
+  side: 'dire',
+  won: false,
+  duration_sec: 2551,
+  duration_clock: '42:31',
+  lang: 'zh',
+  tone: 'spicy',
+  headline: '夜魇从下路对线崩盘一路雪球滚到 41:57 基地团灭。',
+  phases: [
+    {
+      phase: 'laning',
+      window: '0:00–10:00',
+      status: 'ok',
+      phase_summary: '不朽尸王 1:20 下路白给直接打开缺口。',
+      team_shared: false,
+      culprits: [
+        {
+          hero: 'undying',
+          position: 5,
+          tag: '下路先送一血',
+          roast: '不朽尸王在 1:20 被剧毒术士单杀且没有换到人头。',
+          evidence: [
+            { refs: ['death:undying:1'], clock: '1:20', fact: '1:20 下路未换头阵亡。' },
+          ],
+        },
+      ],
+      redeemed: [
+        { hero: 'dark_willow', position: 4, note: '邪影芳灵对线期稳住了节奏没有白给。' },
+      ],
+    },
+    {
+      phase: 'midgame',
+      window: '10:00–25:00',
+      status: 'ok',
+      phase_summary: '全队中期推进脱节，团战配合不足。',
+      team_shared: true,
+      culprits: [],
+      redeemed: [],
+    },
+    {
+      phase: 'late_fights',
+      window: '25:00+',
+      status: 'ok',
+      phase_summary: '41:57 决胜团 0 换 5 直接交代比赛。',
+      team_shared: false,
+      culprits: [
+        {
+          hero: 'sven',
+          position: 1,
+          tag: '后期双连送',
+          roast: '斯温在 39:41 单独阵亡，随后在 41:57 决胜团再次倒下。',
+          evidence: [
+            { refs: ['death:sven:9'], clock: '39:41', fact: '39:41 团外单独被击杀。' },
+            { refs: ['fight:16'], clock: '41:57', fact: '41:57 决胜团夜魇 5 死 0 杀。' },
+          ],
+        },
+      ],
+      redeemed: [],
+    },
+  ],
+  reversal_arcs: [
+    {
+      hero: 'sven',
+      from_phase: 'laning',
+      to_phase: 'late_fights',
+      arc_label: '前期稳健 → 后期背大锅',
+      summary: '斯温对线稳住经济，但 39:41 暴毙直接拖垮 41:57 决胜团。',
+    },
+  ],
+  blind_spots: [
+    '录像不包含战争迷雾与视野信息。',
+    '队内语音与沟通不在录像中。',
+  ],
+  heroes: [
+    { hero: 'sven', position: 1, lane: 'top', kda: { kills: 6, deaths: 10, assists: 8 }, deaths: 10, en: 'Sven', zh: '斯温', ru: 'Sven' },
+    { hero: 'beastmaster', position: 3, lane: 'bot', kda: null, deaths: 11, en: 'Beastmaster', zh: '兽王', ru: 'Beastmaster' },
+    { hero: 'undying', position: 5, lane: 'bot', kda: null, deaths: 15, en: 'Undying', zh: '不朽尸王', ru: 'Undying' },
+    { hero: 'skywrath_mage', position: 2, lane: 'mid', kda: null, deaths: 9, en: 'Skywrath Mage', zh: '天怒法师', ru: 'Skywrath Mage' },
+    { hero: 'dark_willow', position: 4, lane: 'top', kda: null, deaths: 6, en: 'Dark Willow', zh: '邪影芳灵', ru: 'Dark Willow' },
+  ],
+  display_names: {
+    sven: '斯温',
+    beastmaster: '兽王',
+    undying: '不朽尸王',
+    skywrath_mage: '天怒法师',
+    dark_willow: '邪影芳灵',
+  },
+  ref_heroes: {
+    'death:undying:1': 'undying',
+    'death:sven:9': 'sven',
+    'fight:16': 'sven',
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  fetchEvidenceMock.mockClear();
+});
+
+describe('src/agent/teamAuditShare.ts', () => {
+  it('formats crisp trilingual group-chat roast cards with match ID, phase culprits, clocks, and share link', () => {
+    const zhCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'zh' });
+    expect(zhCard).toContain('【开黑抓战犯】比赛 #9100904020 · 夜魇 (失利 · 42:31)');
+    expect(zhCard).toContain('1. 对线期 (0:00–10:00)：不朽尸王 (下路先送一血) [1:20]');
+    expect(zhCard).toContain('★ 本阶段洗白/大腿：邪影芳灵');
+    expect(zhCard).toContain('2. 中期运营 (10:00–25:00)：全队分锅');
+    expect(zhCard).toContain('3. 后期关键团 (25:00+)：斯温 (后期双连送) [39:41, 41:57]');
+    expect(zhCard).toContain('⚡ 反差剧情：斯温 (对线期 → 后期关键团)');
+    expect(zhCard).toContain('https://dota2.ai/r/9100904020?mode=team&side=dire&lang=zh&ref=share');
+
+    const enCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'en' });
+    expect(enCard).toContain('[Party Blame Audit] Match #9100904020 · Dire (Loss · 42:31)');
+    expect(enCard).toContain('1. Laning (0:00–10:00): Undying');
+    expect(enCard).toContain('Teamwide / Draft');
+    expect(enCard).toContain('mode=team&side=dire&lang=en&ref=share');
+
+    const ruCard = formatTeamAuditShareCard(SAMPLE_AUDIT_ZH, { matchId: '9100904020', lang: 'ru' });
+    expect(ruCard).toContain('[Разбор команды] Матч #9100904020 · Силы Тьмы (Поражение · 42:31)');
+    expect(ruCard).toContain('mode=team&side=dire&lang=ru&ref=share');
+
+    expect(teamAuditShareUrl('9100904020', { side: 'radiant', lang: 'en', tone: 'objective' })).toBe(
+      'https://dota2.ai/r/9100904020?mode=team&side=radiant&lang=en&tone=objective&ref=share',
+    );
+  });
+});
+
+describe('src/agent/TeamAuditView.tsx', () => {
+  const readyState: TeamAuditResponse = {
+    status: 'ready',
+    cached: true,
+    audit: SAMPLE_AUDIT_ZH,
+    verification: { repaired: false, dropped: 0 },
+  };
+
+  it('renders zh phase cards, reversal arc, redeemed badge, team_shared badge, blind spots, and interactive evidence + 2D replay', async () => {
+    const onChangeSide = vi.fn();
+    const onChangeTone = vi.fn();
+    const onOpenEvidence = vi.fn();
+    const onJumpMoment = vi.fn();
+    const onInspectHero = vi.fn();
+    const onSwitchSolo = vi.fn();
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    render(
+      <TeamAuditView
+        matchId="9100904020"
+        lang="zh"
+        roster={SAMPLE_ROSTER}
+        board={null}
+        side="loser"
+        tone="spicy"
+        modelConfigured={true}
+        state={readyState}
+        busy={false}
+        error={null}
+        onChangeSide={onChangeSide}
+        onChangeTone={onChangeTone}
+        onRun={vi.fn()}
+        onSwitchSolo={onSwitchSolo}
+        onInspectHero={onInspectHero}
+        onOpenEvidence={onOpenEvidence}
+        onJumpMoment={onJumpMoment}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: '开黑抓战犯' })).toBeTruthy();
+    expect(screen.getByText('对线 / 中期 / 关键团三阶段录像审案')).toBeTruthy();
+    expect(screen.getByText('全队共享缓存')).toBeTruthy();
+    expect(screen.getByText('前期稳健 → 后期背大锅')).toBeTruthy();
+    expect(screen.getByText('全队分锅 / 整体问题')).toBeTruthy();
+    expect(screen.getByText('★ 本阶段洗白 / 大腿')).toBeTruthy();
+    expect(screen.getByText('录像不包含战争迷雾与视野信息。')).toBeTruthy();
+
+    // Clicking EvidenceChip calls onOpenEvidence + fetches real trace record via ref_heroes!
+    fireEvent.click(screen.getByRole('button', { name: /阵亡 #1/ }));
+    expect(onOpenEvidence).toHaveBeenCalledWith('death:undying:1', 'undying');
+    expect(fetchEvidenceMock).toHaveBeenCalledWith('9100904020', 'undying', 'zh', 'death:undying:1');
+    expect((await screen.findByTestId('mock-evidence-record')).textContent).toBe('record:death:undying:1');
+
+    // Clicking clock chip jumps directly to 2D MomentReplay!
+    fireEvent.click(screen.getAllByRole('button', { name: /在 2D 沙盘回放 39:41/ })[0]);
+    expect(onJumpMoment).toHaveBeenCalledWith(2381, 'sven', '39:41');
+    expect(screen.getByTestId('mock-moment-replay').textContent).toBe('replay:9100904020:sven:2381');
+
+    // Copy share card button copies formatted battle roast card
+    fireEvent.click(screen.getByRole('button', { name: '复制群聊战报' }));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('【开黑抓战犯】比赛 #9100904020');
+
+    // Side & tone switchers fire callbacks
+    fireEvent.click(screen.getByRole('radio', { name: /天辉/ }));
+    expect(onChangeSide).toHaveBeenCalledWith('radiant');
+    fireEvent.click(screen.getByRole('radio', { name: '客观版' }));
+    expect(onChangeTone).toHaveBeenCalledWith('objective');
+  });
+
+  it('renders en and ru copy cleanly and triggers Run CTA when status is none', () => {
+    const onRun = vi.fn();
+    const { rerender } = render(
+      <TeamAuditView
+        matchId="9100904020"
+        lang="en"
+        roster={SAMPLE_ROSTER}
+        board={null}
+        side="loser"
+        tone="spicy"
+        modelConfigured={true}
+        state={{ status: 'none', side: 'dire', won: false, tone: 'spicy', lang: 'en' }}
+        busy={false}
+        error={null}
+        onChangeSide={vi.fn()}
+        onChangeTone={vi.fn()}
+        onRun={onRun}
+        onSwitchSolo={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Party Blame Audit' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run 3-Phase Party Audit' }));
+    expect(onRun).toHaveBeenCalledWith(false);
+
+    rerender(
+      <TeamAuditView
+        matchId="9100904020"
+        lang="ru"
+        roster={SAMPLE_ROSTER}
+        board={null}
+        side="loser"
+        tone="objective"
+        modelConfigured={true}
+        state={{ status: 'none', side: 'dire', won: false, tone: 'objective', lang: 'ru' }}
+        busy={false}
+        error={null}
+        onChangeSide={vi.fn()}
+        onChangeTone={vi.fn()}
+        onRun={onRun}
+        onSwitchSolo={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Разбор команды по этапам' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Запустить разбор команды' })).toBeTruthy();
+  });
+});

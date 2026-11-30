@@ -31,7 +31,10 @@ export type AnalyticsEventName =
   | 'focus_pinned'
   | 'focus_checked'
   | 'active_recall_picked'
-  | 'pro_items_opened';
+  | 'pro_items_opened'
+  | 'team_audit_requested'
+  | 'team_audit_ready'
+  | 'team_audit_shared';
 
 export type AnalyticsProps = Record<string, string | number | boolean>;
 

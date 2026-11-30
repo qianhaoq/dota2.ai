@@ -74,6 +74,95 @@ export interface FocusCheckResponse {
   unverified?: { kind: string; text: string }[];
 }
 
+export type TeamAuditPhaseId = 'laning' | 'midgame' | 'late_fights';
+export type TeamAuditTone = 'spicy' | 'objective';
+export type TeamAuditSide = 'radiant' | 'dire';
+export type TeamAuditRequestedSide = TeamAuditSide | 'loser';
+
+export interface TeamAuditEvidence {
+  refs: string[];
+  clock?: string;
+  fact: string;
+}
+
+export interface TeamAuditCulprit {
+  hero: string;
+  position: number | null;
+  tag: string;
+  roast: string;
+  evidence: TeamAuditEvidence[];
+}
+
+export interface TeamAuditRedeemed {
+  hero: string;
+  position: number | null;
+  note: string;
+}
+
+export interface TeamAuditPhase {
+  phase: TeamAuditPhaseId;
+  window: string;
+  status: 'ok' | 'not_reached';
+  phase_summary: string;
+  team_shared: boolean;
+  culprits: TeamAuditCulprit[];
+  redeemed: TeamAuditRedeemed[];
+}
+
+export interface TeamAuditReversalArc {
+  hero: string;
+  from_phase: TeamAuditPhaseId;
+  to_phase: TeamAuditPhaseId;
+  arc_label: string;
+  summary: string;
+}
+
+export interface TeamAuditHeroMeta {
+  hero: string;
+  position: number | null;
+  lane: string | null;
+  kda: { kills: number; deaths: number; assists: number } | null;
+  deaths: number | null;
+  en: string;
+  zh: string;
+  ru: string;
+}
+
+export interface TeamAuditReport {
+  schema: string;
+  prompt_version: number;
+  match_id: number | null;
+  side: TeamAuditSide;
+  won: boolean | null;
+  duration_sec: number | null;
+  duration_clock: string | null;
+  lang: 'en' | 'zh' | 'ru';
+  tone: TeamAuditTone;
+  headline: string;
+  phases: TeamAuditPhase[];
+  reversal_arcs: TeamAuditReversalArc[];
+  blind_spots: string[];
+  heroes: TeamAuditHeroMeta[];
+  display_names: Record<string, string>;
+  ref_heroes: Record<string, string>;
+}
+
+export type TeamAuditResponse =
+  | { status: 'no_trace' | 'winner_unknown' }
+  | { status: 'none' | 'running'; side: TeamAuditSide; won: boolean | null; tone: TeamAuditTone; lang: 'en' | 'zh' | 'ru' }
+  | {
+      status: 'ready';
+      cached?: boolean;
+      audit: TeamAuditReport;
+      model?: string | null;
+      usage?: TokenUsageBreakdown | null;
+      usage_source?: 'provider_usage' | null;
+      verification?: { repaired: boolean; dropped: number; remaining_problems?: number };
+      prompt_version?: number;
+    }
+  | { status: 'failed'; reason?: string }
+  | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
+
 export interface DeepReview {
   /** The plan the player named before the review, if they did (lib/agent/plans.js). */
   plan?: string;
@@ -205,6 +294,37 @@ export const runFocusCheckApi = (
     }),
     signal,
   }).then((r) => json<FocusCheckResponse>(r));
+
+export const fetchTeamAudit = (
+  matchId: string,
+  opts: { side?: TeamAuditRequestedSide; lang: string; tone?: TeamAuditTone; model?: string | null },
+  signal?: AbortSignal,
+) => {
+  const qs = new URLSearchParams({ lang: opts.lang });
+  if (opts.side) qs.set('side', opts.side);
+  if (opts.tone) qs.set('tone', opts.tone);
+  if (opts.model) qs.set('model', opts.model);
+  return runtimeFetch(`/api/agent/${enc(matchId)}/team-audit?${qs.toString()}`, { signal })
+    .then((r) => json<TeamAuditResponse>(r));
+};
+
+export const runTeamAuditApi = (
+  matchId: string,
+  payload: { side?: TeamAuditRequestedSide; lang: string; tone?: TeamAuditTone; model?: string | null; refresh?: boolean },
+  signal?: AbortSignal,
+) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/team-audit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({
+      side: payload.side ?? 'loser',
+      lang: payload.lang,
+      tone: payload.tone ?? 'spicy',
+      ...(payload.model ? { model: payload.model } : {}),
+      ...(payload.refresh ? { refresh: true } : {}),
+    }),
+    signal,
+  }).then((r) => json<TeamAuditResponse>(r));
 
 /** Where the ten heroes were around a game time (lib/agent/moment.js): what the page replays. */
 export interface Moment {
