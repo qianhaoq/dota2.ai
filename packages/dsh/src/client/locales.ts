@@ -26,6 +26,15 @@ export const zh = {
   renderErrorTitle: '页面视图暂时无法显示',
   renderErrorBody: '本地已保存的录像缓存、复盘与练习课题均完好保留。',
   restore: '重新加载视图',
+  wikiTitle: 'dota2.ai · 刀塔百科',
+  openWiki: '查看刀塔百科',
+  wikiPatch: '百科版本 {p}',
+  wikiMatches: '{n} 条匹配',
+  wikiRows: '{n} 行',
+  wikiTables: '{n} 张表',
+  wikiRedirected: '跳转自 {from}',
+  wikiUpstreamEmpty: '上游空表（未知，非无）',
+  wikiInteractCount: '{n} 项交互',
 } as const;
 
 export const en = {
@@ -56,6 +65,15 @@ export const en = {
   renderErrorTitle: 'This view could not be displayed',
   renderErrorBody: 'Your cached replays, reviews and practice focus cards are safe.',
   restore: 'Reload view',
+  wikiTitle: 'dota2.ai · Dota 2 Wiki',
+  openWiki: 'Open Dota 2 Wiki',
+  wikiPatch: 'Wiki {p}',
+  wikiMatches: '{n} matches',
+  wikiRows: '{n} rows',
+  wikiTables: '{n} tables',
+  wikiRedirected: 'from {from}',
+  wikiUpstreamEmpty: 'Upstream empty (unknown, not none)',
+  wikiInteractCount: '{n} interactions',
 } as const;
 
 export const ru = {
@@ -86,6 +104,15 @@ export const ru = {
   renderErrorTitle: 'Не удалось отобразить страницу',
   renderErrorBody: 'Ваши локальные реплеи, разборы и карточки фокуса в сохранности.',
   restore: 'Перезагрузить вид',
+  wikiTitle: 'dota2.ai · Dota 2 Вики',
+  openWiki: 'Открыть Dota 2 Вики',
+  wikiPatch: 'Вики {p}',
+  wikiMatches: 'Совпадений: {n}',
+  wikiRows: 'Строк: {n}',
+  wikiTables: 'Таблиц: {n}',
+  wikiRedirected: 'из {from}',
+  wikiUpstreamEmpty: 'Пустая таблица источника (неизвестно)',
+  wikiInteractCount: 'Взаимодействий: {n}',
 } as const;
 
 export type LocaleKey = keyof typeof en;

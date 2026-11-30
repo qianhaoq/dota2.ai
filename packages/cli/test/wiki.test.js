@@ -17,7 +17,12 @@ describe('dota2ai wiki CLI', () => {
     const res = await invoke(['wiki', 'help']);
     expect(res.code).toBe(0);
     expect(res.out).toContain('dota2ai wiki search');
+    expect(res.out).toContain('dota2ai wiki interact');
     expect(res.out).toContain('dota2ai wiki sync');
+
+    const rootHelp = await invoke(['help']);
+    expect(rootHelp.code).toBe(0);
+    expect(rootHelp.out).toContain('interact');
   });
 
   it('runs offline search, mechanic, hero, item, table, and list with --json', async () => {
@@ -55,8 +60,106 @@ describe('dota2ai wiki CLI', () => {
     const missingArg = await invoke(['wiki', 'search']);
     expect(missingArg.code).toBe(2);
 
+    expect((await invoke(['wiki', 'search', 'bkb', '--type', 'bogus'])).code).toBe(2);
+    expect((await invoke(['wiki', 'search', 'bkb', '--limit', '0'])).code).toBe(2);
+    expect((await invoke(['wiki', 'search', 'bkb', '--limit', '201'])).code).toBe(2);
+    expect((await invoke(['wiki', 'search', 'bkb', '--limit', 'abc'])).code).toBe(2);
+    expect((await invoke(['wiki', 'mechanic', '驱散', '--offset', '-5'])).code).toBe(2);
+    expect((await invoke(['wiki', 'mechanic', '驱散', '--offset', 'abc'])).code).toBe(2);
+    expect((await invoke(['wiki', 'table', '1', '--limit', '0'])).code).toBe(2);
+    expect((await invoke(['wiki', 'table', '1', '--offset', 'nope'])).code).toBe(2);
+    expect((await invoke(['wiki', 'interact'])).code).toBe(2);
+    expect((await invoke(['wiki', 'interact', 'axe', '--topics', 'totally_unknown_topic'])).code).toBe(2);
+
     const notFound = await invoke(['wiki', 'item', 'definitely_not_a_dota_item_999', '--json']);
     expect(notFound.code).toBe(3);
+
+    const badAbility = await invoke(['wiki', 'hero', 'antimage', '--ability', 'no_such_spell_999']);
+    expect(badAbility.code).toBe(3);
+    expect(badAbility.err).toContain('Available abilities');
+    expect(badAbility.err).toContain('antimage_blink');
+
+    const badHero = await invoke(['wiki', 'hero', 'anti']);
+    expect(badHero.code).toBe(3);
+    expect(badHero.err).toContain('antimage');
+  });
+
+  it('supports interact subcommand, --heroes on table, --links --json without body, and --lang en|zh|ru', async () => {
+    const inter = await invoke(['wiki', 'interact', 'axe,bristleback', '--items', 'bkb', '--topics', 'bkb,break', '--lang', 'en', '--json']);
+    expect(inter.code).toBe(0);
+    const interJson = JSON.parse(inter.out);
+    expect(interJson.kind).toBe('interact');
+    expect(interJson.heroes).toEqual(['axe', 'bristleback']);
+    expect(interJson.items).toEqual(['black_king_bar']);
+    expect(interJson.interactions.breakable?.some((e) => e.hero === 'bristleback')).toBe(true);
+
+    const interTextZh = await invoke(['wiki', 'interact', 'axe,bristleback', '--topics', 'bkb,break', '--lang', 'zh']);
+    expect(interTextZh.code).toBe(0);
+    expect(interTextZh.out).toContain('刀塔百科交互矩阵');
+    expect(interTextZh.out).toContain('bristleback');
+
+    const interTextRu = await invoke(['wiki', 'interact', 'axe,bristleback', '--topics', 'bkb,break', '--lang', 'ru']);
+    expect(interTextRu.code).toBe(0);
+    expect(interTextRu.out).toContain('Матрица взаимодействий Dota 2 Вики');
+
+    const tblMulti = await invoke(['wiki', 'table', '1', '--heroes', 'hoodwink,axe', '--json']);
+    expect(tblMulti.code).toBe(0);
+    const tblMultiJson = JSON.parse(tblMulti.out);
+    expect(tblMultiJson.filtered_heroes).toEqual(expect.arrayContaining(['hoodwink', 'axe']));
+    expect(tblMultiJson.rows.length).toBeGreaterThan(0);
+
+    const linksOnly = await invoke(['wiki', 'mechanic', '伤害传递', '--links', '--json']);
+    expect(linksOnly.code).toBe(0);
+    const linksJson = JSON.parse(linksOnly.out);
+    expect(linksJson.body).toBeUndefined();
+    expect(linksJson.related_links.length).toBeGreaterThan(0);
+
+    const enMech = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'en', '--json']);
+    expect(enMech.code).toBe(0);
+    const enJson = JSON.parse(enMech.out);
+    expect(enJson.body).not.toContain('wiki:mechanic:');
+    expect(enJson.en_glossary?.['强驱散']).toBe('strong dispel');
+    expect(enJson.ru_glossary).toBeUndefined();
+
+    const ruMech = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'ru', '--json']);
+    expect(ruMech.code).toBe(0);
+    const ruJson = JSON.parse(ruMech.out);
+    expect(ruJson.body).not.toContain('wiki:mechanic:');
+    expect(ruJson.ru_glossary).toBeTruthy();
+    expect(ruJson.en_glossary).toBeTruthy();
+
+    const zhMech = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'zh', '--json']);
+    expect(zhMech.code).toBe(0);
+    const zhJson = JSON.parse(zhMech.out);
+    expect(zhJson.en_glossary).toBeUndefined();
+    expect(zhJson.ru_glossary).toBeUndefined();
+  });
+
+  it('renders readable plain-text output across search, mechanic, hero, item, table, and list', async () => {
+    const sZh = await invoke(['wiki', 'search', '护甲公式', '--lang', 'zh']);
+    expect(sZh.code).toBe(0);
+    expect(sZh.out).toContain('刀塔百科搜索');
+
+    const mRu = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'ru']);
+    expect(mRu.code).toBe(0);
+    expect(mRu.out).toContain('перенаправлено с');
+    expect(mRu.out).not.toContain('wiki:mechanic:');
+
+    const hEn = await invoke(['wiki', 'hero', 'antimage', '--ability', '闪烁', '--lang', 'en']);
+    expect(hEn.code).toBe(0);
+    expect(hEn.out).toContain('Anti-Mage');
+
+    const itEn = await invoke(['wiki', 'item', 'bkb', '--lang', 'en']);
+    expect(itEn.code).toBe(0);
+    expect(itEn.out).toContain('Black King Bar');
+
+    const tblEn = await invoke(['wiki', 'table', '184', '--lang', 'en']);
+    expect(tblEn.code).toBe(0);
+    expect(tblEn.out).toContain('unknown, not none');
+
+    const lsZh = await invoke(['wiki', 'list', 'categories', '--lang', 'zh']);
+    expect(lsZh.code).toBe(0);
+    expect(lsZh.out).toContain('刀塔百科目录');
   });
 
   it('prefers newer DOTA2AI_WIKI_CACHE_DIR over bundled snapshot', async () => {

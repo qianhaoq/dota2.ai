@@ -18,7 +18,7 @@ Stdout is reserved for MCP protocol messages.
 
 - **Hosted HTTP MCP (recommended)**: `claude mcp add --transport http dota2ai https://dota2.ai/mcp`
 - **Local stdio**: `claude mcp add dota2ai -- node /absolute/path/to/packages/mcp/bin/dota2ai-mcp.js`
-- Pair it with the skill `packages/cli/skills/dota2ai-coach/SKILL.md`.
+- Pair it with the skills `packages/cli/skills/dota2ai-coach/SKILL.md` and `packages/cli/skills/dota2-wiki/SKILL.md`.
 
 ### Tools (6 on hosted `/mcp`, 5 on local stdio)
 
@@ -29,7 +29,7 @@ Stdout is reserved for MCP protocol messages.
 - `match_scoreboard({match_id, hero?})`: factual 10-player scoreboard, roles, items, key item timings, and data gaps.
 - `replay_ask({match_id, hero, question, lang?})`: replay-backed follow-up Q&A for a match with a parsed trace (`lang`: `en` | `zh` | `ru`).
 - `hero_matchup({hero, vs, rank?})`: hero vs hero from pro games + STRATZ public ranked games (`hg`, `ca`, `la`, `di`) + Valve ability facts. Credit STRATZ (`rank_source.attribution`) when quoting rank stats.
-- `wiki_lookup({mode?, query?, hero?, ability?, item?, table?, limit?, offset?})`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, hero/item edge cases, and embedded interaction tables).
+- `wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices via `mode: "interact"`, `lang`: `en` | `zh` | `ru`). Local stdio runs offline in <5 ms from the bundled/cached snapshot before falling back to `/api/agent/wiki`.
 
 `createMcpServer(options)` creates the SDK server. `attachMcp(expressApp, options)`
 mounts stateless Streamable HTTP at `/mcp` (override with `path`). Mount `express.json()` first.

@@ -117,15 +117,19 @@ describe('home: where to use it', () => {
     fireEvent.click(within(ways).getByRole('tab', { name: 'Agent (MCP)' }));
     expect(ways.querySelector('pre')?.textContent).toBe(`claude mcp add --transport http dota2ai ${MCP_URL}`);
     expect(ways.textContent).toContain('replay_review and replay_ask');
+    expect(ways.textContent).toContain('wiki_lookup');
     expect(ways.textContent).toContain('daily limit');
     expect(MCP_TOOLS).toHaveLength(6);
     expect(ways.id).toBe('ways');
     expect(ways.querySelector('#ways-dsh')).not.toBeNull();
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
     expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter');
+    expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js wiki interact');
+    expect(ways.textContent).toContain('--lang en|zh|ru');
     expect(ways.textContent).toContain('Not published on npm yet');
     fireEvent.click(within(ways).getByRole('tab', { name: 'HTTP' }));
     expect(ways.querySelector('pre')?.textContent).toContain('curl https://dota2.ai/api/agent/9091400302/scoreboard');
+    expect(ways.querySelector('pre')?.textContent).toContain('/api/agent/wiki');
     expect(within(ways).getByRole('link', { name: 'llms.txt' }).getAttribute('href')).toBe('/llms.txt');
   });
 

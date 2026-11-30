@@ -31,6 +31,13 @@ it('stdio bin speaks MCP without stdout diagnostics', async () => {
     expect((await client.listTools()).tools.map((t) => t.name)).toEqual([
       'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup',
     ]);
+    const wikiRes = await client.callTool({
+      name: 'wiki_lookup',
+      arguments: { mode: 'interact', heroes: ['axe', 'bristleback'], topics: ['bkb', 'break'], lang: 'en' },
+    });
+    expect(wikiRes.isError).toBeFalsy();
+    expect(wikiRes.structuredContent.kind).toBe('interact');
+    expect(wikiRes.structuredContent.interactions.breakable?.some((e) => e.hero === 'bristleback')).toBe(true);
   } finally {
     await client.close();
   }

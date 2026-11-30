@@ -9,7 +9,7 @@ export const HELP = `dota2ai — the dota2.ai replay coach in your terminal (and
   dota2ai scoreboard <matchId> [--hero h]               factual 10-player match scoreboard
   dota2ai ask        <matchId> --hero h "question"      follow-up question answered from the parsed replay
   dota2ai matchup    <hero> <vs> [--rank di]            hero vs hero: pro games + public games at a rank
-  dota2ai wiki       <search|mechanic|hero|item|table|list|sync>  offline-first Dota 2 Wiki lookup
+  dota2ai wiki       <search|mechanic|hero|item|table|interact|list|sync>  offline-first Dota 2 Wiki lookup
   dota2ai trace      [<tool> --trace file …]            query a parsed replay trace (JSON; no tool = list them)
 
 Every command takes --lang en|zh|ru and --json (stable machine output).

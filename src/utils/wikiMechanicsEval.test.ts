@@ -1,0 +1,343 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import {
+  clearWikiCache,
+  wikiHero,
+  wikiHeroAbilityMechanics,
+  wikiInteract,
+  wikiItem,
+  wikiItemMeta,
+  wikiMechanic,
+  wikiSearch,
+  wikiTable,
+} from '../../lib/data/wiki/query.js';
+import { isAllowedWikiUrl } from '../../lib/data/wiki/sync.js';
+import {
+  dispatchWikiQuery,
+  isWikiReferenceResult,
+  selectGlossary,
+  wikiLookup,
+} from '../../lib/agent/wikiLookup.js';
+import { reviewToolkit, runDeepReview } from '../../lib/agent/deepReview.js';
+import { AGENT_DEFAULTS } from '../../lib/agent/loop.js';
+import { verifyText } from '../../lib/agent/review/verify.js';
+import { buildTeamPhaseDossier } from '../../lib/agent/teamAudit.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
+import { LLMS_TXT } from '../../lib/llmsTxt.js';
+import { accessSnippets, MCP_TOOLS } from '../coach/accessSnippets';
+
+const trace = linkHeroNames(
+  JSON.parse(
+    gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString(),
+  ),
+);
+
+describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
+  it('resolves all 7 canonical mechanics families across EN, ZH, and RU queries under tool budget', () => {
+    clearWikiCache();
+    const cases: Array<[string, string]> = [
+      // Dispel
+      ['strong dispel', '驱散'],
+      ['undispellable', '驱散'],
+      ['развеивание', '驱散'],
+      ['сильное развеивание', '驱散'],
+      // Debuff immunity / BKB
+      ['debuff immunity', '减益免疫'],
+      ['бкб', '减益免疫'],
+      // Break
+      ['break', '破坏'],
+      ['истощение', '破坏'],
+      // Damage order & formulas
+      ['damage order', '伤害结算流程'],
+      ['порядок урона', '伤害结算流程'],
+      ['magic barrier', '伤害护盾'],
+      ['сила предметов', '物品威力'],
+      // Illusions & clones
+      ['illusions', '幻象'],
+      ['иллюзии', '幻象'],
+      ['tempest double', '克隆体'],
+      // Linken's & Lotus
+      ['linkens', '技能抵挡'],
+      ['lotus orb', '技能反弹'],
+      ['линкен', '技能抵挡'],
+      ['лотус', '技能反弹'],
+      // Economy / aggro
+      ['buyback', '金钱'],
+      ['creep aggro', '仇恨'],
+    ];
+
+    for (const [query, expectedName] of cases) {
+      const res: any = wikiLookup(trace, { query }, { lang: 'en' });
+      expect(res.error, `query=${query}`).toBeUndefined();
+      expect(res.name, `query=${query}`).toBe(expectedName);
+      expect(res.background_only).toBe(true);
+      expect(res.truncated, `query=${query} truncated`).toBeUndefined();
+      expect(JSON.stringify(res).length, `query=${query} budget`).toBeLessThan(AGENT_DEFAULTS.maxToolChars);
+    }
+  });
+
+  it('finds tables, formulas, and multi-word queries via wikiSearch v2', () => {
+    const formulaArmor: any = wikiSearch({ query: 'armor formula', limit: 8 });
+    expect(formulaArmor.kind).toBe('search');
+    expect(formulaArmor.results.some((r: any) => r.name === '护甲' || r.mechanism === '护甲')).toBe(true);
+
+    const formulaStatus: any = wikiSearch({ query: 'status resistance formula', limit: 8 });
+    expect(formulaStatus.results.some((r: any) => r.name === '状态抗性' || r.mechanism === '状态抗性')).toBe(true);
+
+    const pierceBkb: any = wikiSearch({ query: 'pierce bkb', limit: 8 });
+    expect(pierceBkb.results.some((r: any) => r.name === '减益免疫')).toBe(true);
+
+    const attackLanded: any = wikiSearch({ query: 'ATTACK_LANDED', type: 'table', limit: 5 });
+    expect(attackLanded.results.some((r: any) => r.kind === 'table' && String(r.name).includes('ATTACK_LANDED'))).toBe(true);
+
+    const fullDisable: any = wikiSearch({ query: '完全控制', limit: 8 });
+    expect(fullDisable.results.some((r: any) => r.name === '完全控制' || r.kind === 'table')).toBe(true);
+
+    const ruHero: any = wikiHero({ hero: 'антимаг' });
+    expect(ruHero.error).toBeUndefined();
+    expect(ruHero.hero).toBe('antimage');
+    expect(ruHero.abilities.some((a: any) => Array.isArray(a.key_tags) && a.key_tags.length > 0)).toBe(true);
+
+    for (const [alias, expected] of [
+      ['stick', 'magic_stick'],
+      ['mango', 'enchanted_mango'],
+      ['drums', 'ancient_janggo'],
+      ['линкен', 'sphere'],
+      ['лотус', 'lotus_orb'],
+      ['бкб', 'black_king_bar'],
+      ['шива', 'shivas_guard'],
+    ]) {
+      const itRes: any = wikiItem({ item: alias });
+      expect(itRes.error, `item=${alias}`).toBeUndefined();
+      expect(itRes.key, `item=${alias}`).toBe(expected);
+    }
+  });
+
+  it('builds accurate 1-call cross-hero/item interaction matrix (dispels, Break, BKB, root/stun, illusions)', () => {
+    // Dispel discriminator: Aeon Disk & Abaddon/LC apply strong dispel; Slark Pounce does NOT apply bkb dispel
+    const dispel: any = wikiInteract({
+      heroes: ['abaddon', 'legion_commander', 'slark', 'ursa'],
+      items: ['aeon_disk', 'silver_edge', 'rapier', 'black_king_bar'],
+    });
+    expect(dispel.kind).toBe('interact');
+    expect(dispel.interactions.applies_strong_dispel.some((e: any) => e.hero === 'abaddon')).toBe(true);
+    expect(dispel.interactions.applies_strong_dispel.some((e: any) => e.hero === 'legion_commander')).toBe(true);
+    expect(dispel.interactions.applies_strong_dispel.some((e: any) => e.item === 'aeon_disk')).toBe(true);
+    expect((dispel.interactions.applies_bkb_dispel ?? []).some((e: any) => e.ability === 'slark_pounce')).toBe(false);
+    expect(dispel.interactions.applies_break.some((e: any) => e.item === 'silver_edge')).toBe(true);
+    expect(dispel.interactions.tempest_clonable_false.some((e: any) => e.item === 'rapier')).toBe(true);
+    expect(dispel.interactions.castable_while_stunned.some((e: any) => e.ability === 'abaddon_borrowed_time')).toBe(true);
+
+    // Upstream Break tag-vs-text contradiction fix: elder_titan_momentum & bristleback_prickly are break_immune
+    const breakCheck: any = wikiInteract({
+      heroes: ['elder_titan', 'bristleback', 'antimage', 'shredder'],
+      topics: ['break', 'cast'],
+    });
+    expect((breakCheck.interactions.breakable ?? []).some((e: any) => e.ability === 'elder_titan_momentum')).toBe(false);
+    expect((breakCheck.interactions.breakable ?? []).some((e: any) => e.ability === 'bristleback_prickly')).toBe(false);
+    expect((breakCheck.interactions.break_immune ?? []).some((e: any) => e.ability === 'elder_titan_momentum')).toBe(true);
+    expect((breakCheck.interactions.break_immune ?? []).some((e: any) => e.ability === 'bristleback_prickly')).toBe(true);
+    expect((breakCheck.interactions.root_blocks_cast ?? []).some((e: any) => e.ability === 'antimage_blink')).toBe(true);
+    expect((breakCheck.interactions.root_blocks_cast ?? []).some((e: any) => e.ability === 'shredder_timber_chain')).toBe(true);
+
+    // Match-scoped 10-hero interact via reviewToolkit partitions player-relative sides (me/ally/enemy)
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const matchMatrix: any = kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact' });
+    expect(matchMatrix.kind).toBe('interact');
+    expect(matchMatrix.background_only).toBe(true);
+    expect(matchMatrix.teams?.my_team).toContain('beastmaster');
+    expect(matchMatrix.teams?.enemy?.length).toBeGreaterThan(0);
+    expect(matchMatrix.interactions.pierces_bkb.some((e: any) => e.ability === 'beastmaster_primal_roar' && e.side === 'me')).toBe(true);
+  });
+});
+
+describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
+  it('never injects inverted Break/Lotus/Linken glosses when negated tags appear', () => {
+    const breakImmuneGloss = selectGlossary({ text: '本技能不会被破坏禁用。' }, {
+      会被破坏: 'disabled by Break',
+      不会被破坏: 'not disabled by Break',
+    });
+    expect(breakImmuneGloss).toEqual({ 不会被破坏: 'not disabled by Break' });
+    expect(breakImmuneGloss).not.toHaveProperty('会被破坏');
+
+    const noReflectGloss = selectGlossary({ text: '不会反弹，不会抵挡。' }, {
+      不反弹: 'no-reflection',
+      会反弹: 'reflected by Lotus Orb',
+      不会反弹: 'not reflected by Lotus Orb',
+      会抵挡: 'blocked by Linken\'s Sphere',
+      不会抵挡: 'not blocked by Linken\'s Sphere',
+    });
+    expect(noReflectGloss).toEqual({
+      不会反弹: 'not reflected by Lotus Orb',
+      不会抵挡: 'not blocked by Linken\'s Sphere',
+    });
+
+    const ruRes: any = wikiLookup(trace, { query: 'strong dispel' }, { lang: 'ru' });
+    expect(ruRes.ru_glossary).toBeTruthy();
+    expect(ruRes.en_glossary).toBeTruthy();
+  });
+
+  it('preserves upstream_empty & incomplete_upstream honesty in gaps/note and auto-filters type-1 tables by entry count', () => {
+    const emptyTbl: any = wikiLookup(trace, { table: '184' }, { lang: 'en' });
+    expect(emptyTbl.upstream_empty).toBe(true);
+    expect(emptyTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
+    expect(emptyTbl.note).toMatch(/unknown, not none/i);
+
+    const incompleteTbl: any = wikiLookup(trace, { table: '188', hero: 'all' }, { lang: 'en' });
+    expect(incompleteTbl.incomplete_upstream).toBe(true);
+    expect(incompleteTbl.scope).toBe('hero_abilities_only');
+    expect(incompleteTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
+
+    // Table #3 (基础攻击间隔) has <=30 rows (7 rows) but 127 hero entries -> must auto-filter to 10 match heroes
+    const batTbl: any = wikiLookup(trace, { table: '3' }, { lang: 'en' });
+    expect(batTbl.match_filtered).toBe(true);
+    expect(batTbl.unfiltered_total_entries).toBeGreaterThan(100);
+    expect(batTbl.total_entries).toBeLessThanOrEqual(15);
+  });
+
+  it('enforces strict HTTPS allowlist on isAllowedWikiUrl (SSRF guard)', () => {
+    expect(isAllowedWikiUrl('https://wiki.dota2.com.cn/apg/config/list')).toBe(true);
+    expect(isAllowedWikiUrl('https://www.dota2.com.cn/datafeed/heroList?task=hero')).toBe(true);
+    expect(isAllowedWikiUrl('http://wiki.dota2.com.cn/apg/config/list')).toBe(false);
+    expect(isAllowedWikiUrl('file:///etc/passwd')).toBe(false);
+    expect(isAllowedWikiUrl('https://169.254.169.254/latest/meta-data/')).toBe(false);
+    expect(isAllowedWikiUrl('https://evil.example.com/apg/config/list')).toBe(false);
+    expect(isAllowedWikiUrl('https://user:pass@wiki.dota2.com.cn/apg/config/list')).toBe(false);
+    // CDN hosts allowed ONLY for binary image downloads
+    expect(isAllowedWikiUrl('https://img.dota2.com.cn/foo.png', { binary: false })).toBe(false);
+    expect(isAllowedWikiUrl('https://img.dota2.com.cn/foo.png', { binary: true })).toBe(true);
+    expect(isAllowedWikiUrl('https://esports-static.oss-cn-shanghai.aliyuncs.com/bar.png', { binary: true })).toBe(true);
+  });
+});
+
+describe('End-to-End Review Isolation, Digit-Free Bridges & Language Guards', () => {
+  it('isolates wiki example numbers and rejects CJK + Chinese punctuation leaks in runDeepReview end-to-end', async () => {
+    let calls = 0;
+    const submitGood = {
+      verdict: 'Your Primal Roar at 27:27 set up the fight cleanly.',
+      highlights: [{ clock: '27:27', title: 'Roar timing', detail: 'Primal Roar landed at 27:27.', refs: ['cast:beastmaster:primal_roar:6'] }],
+      findings: [],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame fight', analysis: 'Primal Roar landed cleanly at 27:27.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Primal Roar cast at 27:27.' }] },
+        { topic: 'skills_and_items', title: 'Spell priority', analysis: 'Keep prioritizing BKB-piercing disables.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Primal Roar used at 27:27.' }] },
+      ],
+      game_plan: { main_reason: 'your_play', why: 'Your Primal Roar timing at 27:27 mattered.' },
+      blind_spots: [],
+    };
+    const submitBad = {
+      ...submitGood,
+      verdict: 'You took 6000 damage，triggered 强驱散 at 27:27.',
+    };
+
+    const complete = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          toolCalls: [
+            { id: 't1', name: 'reference_lookup', args: { kind: 'wiki', query: 'damage order' } },
+            { id: 't2', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
+          ],
+        };
+      }
+      if (calls === 2) {
+        return { toolCalls: [{ id: 's1', name: 'submit_review', args: submitBad }] };
+      }
+      return { toolCalls: [{ id: 's2', name: 'submit_review', args: submitGood }] };
+    };
+
+    const res: any = await runDeepReview({ complete, trace, hero: 'beastmaster', lang: 'en' });
+    expect(res.verification.repaired).toBe(true);
+    expect(res.review.verdict).toBe(submitGood.verdict);
+    // Telemetry logged reference_lookup wiki sub-kind
+    const wikiLog = res.tool_call_log.find((e: any) => (e.name ?? e.tool) === 'reference_lookup' && e.args_kind === 'wiki');
+    expect(wikiLog).toBeTruthy();
+    expect(wikiLog.wiki_truncated).toBe(false);
+  });
+
+  it('rejects leaked full-width CJK punctuation in EN/RU verifyText and ignores wiki bridge keys in collectFacts', () => {
+    const punctLeak = verifyText('Silver Edge applies Break，disabling passives。', [], [], { lang: 'en' });
+    expect(punctLeak.ok).toBe(false);
+    expect(punctLeak.problems.some((p: any) => p.kind === 'language')).toBe(true);
+
+    const ruClean = verifyText('Silver Edge накладывает Истощение — пассивка отключена.', [], [], { lang: 'ru' });
+    expect(ruClean.ok).toBe(true);
+
+    // Bridge outputs (abilities, item, build_check, death_context, teamAudit) never smuggle wiki_patch numbers into collectFacts
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const ab = kit.runTool('reference_lookup', { kind: 'abilities', hero: 'beastmaster' });
+    const it = kit.runTool('reference_lookup', { kind: 'item', item: 'black_king_bar' });
+    expect(ab.wiki_mechanics?.wiki_patch).toBeTruthy();
+    expect(it.wiki_meta?.wiki_patch).toBeTruthy();
+
+    // Verify IGNORED_FACT_KEYS prevents digits in wiki_mechanics / wiki_meta from validating fabricated numbers
+    const fakeSources = [
+      { wiki_mechanics: { wiki_patch: '7.42a', fabricated: 8765 }, wiki_meta: { wiki_patch: '7.42a', fabricated: 4321 } },
+    ];
+    const check = verifyText('You dealt 8765 damage and spent 4321 gold.', fakeSources, [], { lang: 'en' });
+    expect(check.ok).toBe(false);
+
+    // Team audit dossier stays under budget and carries digit-free ability_mechanics when applicable
+    const built: any = buildTeamPhaseDossier(trace, { side: 'loser', lang: 'en' });
+    expect('error' in built).toBe(false);
+    expect(Buffer.byteLength(JSON.stringify(built.dossier), 'utf8')).toBeLessThanOrEqual(14_000);
+  });
+});
+
+describe('Discovery Drift & Wiki Snapshot Integrity Gates', () => {
+  it('keeps LLMS_TXT and accessSnippets synced with MCP_TOOLS and /api/agent/wiki', () => {
+    for (const tool of MCP_TOOLS) {
+      expect(LLMS_TXT, `LLMS_TXT missing ${tool}`).toContain(tool);
+    }
+    expect(LLMS_TXT).toContain('GET  /api/agent/wiki');
+    expect(LLMS_TXT).toContain('dota2ai.js wiki');
+    expect(LLMS_TXT).toContain('--lang en|zh|ru');
+
+    const modes = accessSnippets('9100904020', 'beastmaster');
+    const mcpMode = modes.find((m) => m.mode === 'mcp');
+    const cliMode = modes.find((m) => m.mode === 'cli');
+    const httpMode = modes.find((m) => m.mode === 'http');
+    expect(mcpMode?.note.en).toContain('wiki_lookup');
+    expect(mcpMode?.note.zh).toContain('wiki_lookup');
+    expect(mcpMode?.note.ru).toContain('wiki_lookup');
+    expect(cliMode?.lines.join('\n')).toContain('wiki');
+    expect(httpMode?.lines.join('\n')).toContain('/api/agent/wiki');
+  });
+
+  it('enforces wiki snapshot referential integrity across meta, mechanisms, tables, heroes, items, and aliases', () => {
+    const load = (f: string) => JSON.parse(readFileSync(new URL(`../../lib/data/wiki/data/${f}`, import.meta.url), 'utf8'));
+    const meta = load('meta.json');
+    const index = load('index.json');
+    const mechanisms = load('mechanisms.json');
+    const tables = load('tables.json');
+    const heroes = load('hero-notes.json');
+    const items = load('item-notes.json');
+    const formulas = load('formulas.json');
+
+    expect(Object.keys(mechanisms).length).toBe(meta.counts.mechanisms);
+    expect(Object.keys(tables).length).toBe(meta.counts.tables);
+    expect(Object.keys(heroes).length).toBe(meta.counts.heroes);
+    expect(Object.keys(items).length).toBe(meta.counts.items);
+    expect(Object.keys(formulas.images ?? {}).length).toBe(meta.counts.formulas);
+
+    for (const [name, mech] of Object.entries<any>(mechanisms)) {
+      for (const link of mech.links ?? []) {
+        expect(mechanisms[link], `${name} broken link -> ${link}`).toBeTruthy();
+      }
+      for (const t of mech.tables ?? []) {
+        expect(tables[String(t.id)], `${name} broken table -> #${t.id}`).toBeTruthy();
+      }
+    }
+    for (const [alias, target] of Object.entries<string>(index.en_aliases ?? {})) {
+      expect(mechanisms[target], `broken en_alias ${alias} -> ${target}`).toBeTruthy();
+    }
+
+    // Hero ability & item bridge metadata helpers return cleanly with zero digits
+    const bm = wikiHeroAbilityMechanics('beastmaster');
+    expect(bm?.abilities?.beastmaster_primal_roar?.pierces_bkb).toBe(true);
+    const bkb = wikiItemMeta('black_king_bar');
+    expect(bkb?.key).toBe('black_king_bar');
+    expect(dispatchWikiQuery({ mode: 'invalid_xyz' }).error).toBe('invalid_mode');
+    expect(isWikiReferenceResult(wikiLookup(trace, { query: 'dispel' }))).toBe(true);
+  });
+});

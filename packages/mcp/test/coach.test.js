@@ -106,3 +106,36 @@ describe('hero_matchup', () => {
     expect(r.lines.en.some((x) => x.startsWith('Crusader–Archon public games ('))).toBe(true);
   });
 });
+
+describe('wiki_lookup (offline-first stdio)', () => {
+  it('runs mechanic, interact, and list mechanisms offline with lang decoration and maps not_found cleanly', async () => {
+    const client = await connect({ coach });
+    const mech = await call(client, 'wiki_lookup', { mode: 'mechanic', query: 'strong dispel', lang: 'en' });
+    expect(mech).toMatchObject({ kind: 'mechanic', name: '驱散', redirected_from: '强驱散' });
+    expect(mech.body).not.toContain('wiki:mechanic:');
+    expect(mech.en_glossary?.['强驱散']).toBe('strong dispel');
+
+    const mechRu = await call(client, 'wiki_lookup', { mode: 'mechanic', query: 'strong dispel', lang: 'ru' });
+    expect(mechRu.ru_glossary).toBeTruthy();
+
+    const inter = await call(client, 'wiki_lookup', {
+      mode: 'interact',
+      heroes: ['axe', 'bristleback'],
+      items: ['bkb'],
+      topics: ['bkb', 'break'],
+      lang: 'en',
+    });
+    expect(inter.kind).toBe('interact');
+    expect(inter.heroes).toEqual(['axe', 'bristleback']);
+    expect(inter.items).toEqual(['black_king_bar']);
+    expect(inter.interactions.breakable?.some((e) => e.hero === 'bristleback')).toBe(true);
+
+    const ls = await call(client, 'wiki_lookup', { mode: 'list', scope: 'mechanisms' });
+    expect(ls.kind).toBe('list');
+    expect(ls.scope).toBe('mechanisms');
+    expect(Object.keys(ls.sections).length).toBeGreaterThan(3);
+
+    const missing = await call(client, 'wiki_lookup', { mode: 'item', item: 'nonexistent_item_xyz_999' });
+    expect(missing.error).toBe('item_not_found');
+  });
+});

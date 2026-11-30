@@ -182,7 +182,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 | `dota2ai_match_scoreboard` | Фактическая таблица 10 игроков, предметы, график золота и `data_gaps` |
 | `dota2ai_replay_ask` | Ответы на уточняющие вопросы по разобранной трассе реплея (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Статистика матчапа героев в про-играх и по рангам |
-| `dota2ai_wiki_lookup` | Офлайн-поиск по Dota 2 Wiki: механики, формулы, нюансы героев/предметов и таблицы взаимодействий |
+| `dota2ai_wiki_lookup` | Офлайн-поиск по Dota 2 Wiki: механики, формулы, нюансы героев/предметов, таблицы и матрицы взаимодействий (`mode="interact"`) |
 
 </details>
 
@@ -205,10 +205,11 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <код-друга-или-ссылка-профиля> --lang ru
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang ru
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang ru
-node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" --lang ru [--offset N]
+node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang ru
 ```
 
-Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md)); для продолжения обрезанных статей вики длиннее 22 000 символов передайте `--offset <next_offset>` (смещение в символах). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
+Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md), навыки агента: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); для продолжения обрезанных статей вики длиннее 22 000 символов передайте `--offset <next_offset>` (смещение в символах). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 
@@ -228,6 +229,7 @@ npm run start:dev                        # Vite (:5173) + Express (:8080)
 lib/agent/                        Агент разбора: цикл, 23 инструмента, verifyReview, доказательства, пати-разбор, чат
 lib/upstream/                     Клиенты источников данных (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
 lib/data/                         Снимки констант 7.40–7.42a и хотфиксов, про-данные и статистика по рангам
+lib/data/wiki/                    Офлайн-снимок Dota 2 Wiki, движок поиска и компилятор взаимодействий героев/предметов
 packages/review-engine/src/trace  Чистый построитель трассы реплея и примитивы запросов
 src/agent/, src/coach/, src/user/ Страница разбора, план 5v5, пати-разбор, Мой кабинет Dota 2, мультиаккаунт
 packages/dsh/, packages/mcp/      Нативный плагин DeepSeek Harness и Streamable HTTP MCP-сервер

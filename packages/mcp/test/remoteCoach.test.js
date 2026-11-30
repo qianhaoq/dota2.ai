@@ -116,10 +116,25 @@ describe('remote /mcp with unified agent router', () => {
     });
     expect(ask.structuredContent.answer).toContain('Why did I die so much?');
 
-    const wiki = await client.callTool({ name: 'wiki_lookup', arguments: { mode: 'mechanic', query: 'strong dispel' } });
+    const wiki = await client.callTool({ name: 'wiki_lookup', arguments: { mode: 'mechanic', query: 'strong dispel', lang: 'en' } });
     expect(wiki.isError).toBeFalsy();
     expect(wiki.structuredContent.name).toBe('驱散');
     expect(wiki.structuredContent.redirected_from).toBe('强驱散');
+    expect(wiki.structuredContent.en_glossary?.['强驱散']).toBe('strong dispel');
+
+    const wikiInteract = await client.callTool({
+      name: 'wiki_lookup',
+      arguments: { mode: 'interact', heroes: ['axe', 'bristleback'], items: ['bkb'], topics: ['bkb', 'break'], lang: 'en' },
+    });
+    expect(wikiInteract.isError).toBeFalsy();
+    expect(wikiInteract.structuredContent.kind).toBe('interact');
+    expect(wikiInteract.structuredContent.interactions.breakable?.some((e) => e.hero === 'bristleback')).toBe(true);
+
+    const wikiList = await client.callTool({ name: 'wiki_lookup', arguments: { mode: 'list', scope: 'mechanisms' } });
+    expect(wikiList.isError).toBeFalsy();
+    expect(wikiList.structuredContent.kind).toBe('list');
+    expect(wikiList.structuredContent.scope).toBe('mechanisms');
+    expect(Object.keys(wikiList.structuredContent.sections).length).toBeGreaterThan(3);
   });
 
   it('replay_ask returns a clear error when no trace exists yet', async () => {
@@ -179,6 +194,22 @@ describe('remote /mcp rate limits per caller, shared with the web routes', () =>
     for (let i = 0; i < 3; i++) expect((await c.callTool({ name: 'hero_matchup', arguments: { hero: 'tidehunter', vs: 'ursa' } })).isError).toBeFalsy();
     expect(upstream()).toBe(0);
     expect((await c.callTool({ name: 'match_scoreboard', arguments: { match_id: 9091400302 } })).isError).toBeFalsy();
+  });
+
+  it('wiki_lookup on /mcp and GET /api/agent/wiki share the per-caller readLimiter', async () => {
+    const { base } = await start({ limit: 2 });
+    const ip = '198.51.100.42';
+    const r1 = await fetch(`${base}/api/agent/wiki?mode=interact&heroes=axe,bristleback&topics=bkb,break`, { headers: { 'x-test-ip': ip } });
+    expect(r1.status).toBe(200);
+    const c = await connect(base, ip);
+    const r2 = await c.callTool({ name: 'wiki_lookup', arguments: { mode: 'list', scope: 'mechanisms' } });
+    expect(r2.isError).toBeFalsy();
+    const r3 = await c.callTool({ name: 'wiki_lookup', arguments: { mode: 'list', scope: 'categories' } });
+    expect(r3.isError).toBe(true);
+    expect(r3.content[0].text).toMatch(/^Rate limited: try again in \d+s$/);
+    const r4 = await fetch(`${base}/api/agent/wiki?mode=list&scope=categories`, { headers: { 'x-test-ip': ip } });
+    expect(r4.status).toBe(429);
+    expect(Number(r4.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 });
 

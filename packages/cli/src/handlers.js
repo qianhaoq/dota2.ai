@@ -1,6 +1,7 @@
 import { invalid } from './client.js';
-import { createCoachApi, findSeat } from './coachApi.js';
+import { apiError, createCoachApi, findSeat } from './coachApi.js';
 import { seatScoreboardJson } from './coach.js';
+import { dispatchLocalWiki } from './wiki.js';
 
 /**
  * Shared handlers for personal agents (MCP stdio/remote and DSH plugin):
@@ -8,9 +9,12 @@ import { seatScoreboardJson } from './coach.js';
  *   - match_scoreboard
  *   - replay_ask
  *   - hero_matchup
+ *   - wiki_lookup
  */
 export function createCoachHandlers(options = {}) {
-  const api = options.coach ?? createCoachApi(options);
+  const customApi = options.coach ?? options.api ?? null;
+  const api = customApi ?? createCoachApi(options);
+  const explicitWiki = typeof customApi?.wiki === 'function' ? customApi.wiki.bind(customApi) : null;
   const surface = options.surface ?? null;
   const toolPrefix = typeof options.toolPrefix === 'string' ? options.toolPrefix : '';
   const replayTool = `${toolPrefix}replay_review`;
@@ -60,7 +64,20 @@ export function createCoachHandlers(options = {}) {
       return api.ask(args.match_id, args.hero, question, { lang: args.lang });
     },
     hero_matchup: (args) => api.matchup(args.hero, args.vs, args.rank),
-    wiki_lookup: (args) => api.wiki(args),
+    async wiki_lookup(args) {
+      if (explicitWiki) return explicitWiki(args ?? {});
+      const local = await dispatchLocalWiki(args ?? {}, { env: options.env });
+      if (local && !local.error) return local;
+      if (local?.error && /missing/.test(local.error)) {
+        if (typeof api.wiki === 'function') return api.wiki(args ?? {});
+        throw apiError('UPSTREAM', local.error);
+      }
+      if (local?.error) {
+        throw apiError(/not_found/.test(local.error) ? 'NOT_FOUND' : 'INVALID_INPUT', local.error);
+      }
+      if (typeof api.wiki === 'function') return api.wiki(args ?? {});
+      throw apiError('UPSTREAM', 'wiki_lookup unavailable');
+    },
   };
 }
 

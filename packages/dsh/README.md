@@ -84,7 +84,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 | `dota2ai_match_scoreboard` | Factual 10-player scoreboard, roles, final items, key item timings, and data gaps (`hero` optional) |
 | `dota2ai_replay_ask` | A follow-up question answered locally by your DSH model using replay lookup tools |
 | `dota2ai_hero_matchup` | Hero vs hero from pro games; `by_rank` from STRATZ (credit STRATZ when quoting it) |
-| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, transcribed formulas, hero/item edge cases, and embedded interaction tables |
+| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices (`mode: "interact"`, `lang`: `en` / `zh` / `ru`; see also `packages/cli/skills/dota2-wiki/SKILL.md`) |
 
 ## Settings
 

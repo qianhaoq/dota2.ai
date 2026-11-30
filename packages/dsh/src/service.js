@@ -293,9 +293,14 @@ export function createDshService({
       return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh'), ru: matchupLines(brief, 'ru') } };
     },
     wiki_lookup: async (args) => {
-      const out = dispatchWikiQuery(args ?? {});
+      const out = dispatchWikiQuery(args ?? {}, { env });
       if (out?.error) {
-        throw Object.assign(new Error(out.error), { code: /not_found/.test(out.error) ? 'NOT_FOUND' : 'INVALID_INPUT' });
+        const code = /missing/.test(out.error)
+          ? 'UPSTREAM'
+          : /not_found/.test(out.error)
+            ? 'NOT_FOUND'
+            : 'INVALID_INPUT';
+        throw Object.assign(new Error(out.error), { code });
       }
       return out;
     },
@@ -428,7 +433,7 @@ export function createDshService({
         return reply(agentHandlers.matchup(queryObj()));
       }
       if (m === 'GET' && path === '/api/agent/wiki') {
-        return reply(agentHandlers.wiki(queryObj()));
+        return reply(agentHandlers.wiki(queryObj(), { env }));
       }
       if (m === 'GET' && path === '/api/agent/players/resolve') {
         const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal });

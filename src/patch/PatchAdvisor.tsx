@@ -17,13 +17,14 @@ type Bi = Record<Lang, string>;
 const T = {
   title: { en: 'Patch {v} advisor', zh: '{v} 版本顾问', ru: 'Советник по патчу {v}' },
   releases: { en: 'Notes from', zh: '更新日志：', ru: 'Патчноуты:' },
-  sub: { en: 'Ask what {v} changed, or how a hero is doing since. Changes are quoted from Valve\'s notes; win and pick rates are public matches before and since the patch.', zh: '问它 {v} 改了什么，或者某个英雄改动后表现如何。改动逐条引自官方更新日志；胜率和出场率来自补丁前后的路人局。', ru: 'Спросите, что изменилось в {v} или как чувствует себя герой. Изменения цитируются из заметок Valve; винрейт и пикрейт — по пабликам до и после патча.' },
+  sub: { en: 'Ask what {v} changed, how a hero is doing since, or how a mechanic works. Changes are quoted from Valve\'s notes; win and pick rates are public matches before and since the patch; rules and formulas come from Dota 2 Wiki.', zh: '问它 {v} 改了什么、英雄改动后表现如何，或某条机制如何结算。改动逐条引自官方更新日志；胜率和出场率来自补丁前后的路人局；机制与公式来自刀塔百科。', ru: 'Спросите, что изменилось в {v}, как чувствует себя герой или как работает механика. Изменения цитируются из заметок Valve; винрейт и пикрейт — по пабликам до и после патча; механики и формулы — из Dota 2 Wiki.' },
   winUp: { en: 'Win rate up', zh: '胜率上升', ru: 'Рост винрейта' }, winDown: { en: 'Win rate down', zh: '胜率下降', ru: 'Падение винрейта' },
   pickUp: { en: 'Picked more', zh: '出场率上升', ru: 'Пикают чаще' }, pickDown: { en: 'Picked less', zh: '出场率下降', ru: 'Пикают реже' },
   hero: { en: 'Hero', zh: '英雄', ru: 'Герой' }, before: { en: 'Before', zh: '补丁前', ru: 'До' }, after: { en: 'Since', zh: '补丁后', ru: 'После' }, change: { en: 'Change', zh: '变化', ru: 'Изм.' },
   windows: { en: 'Before: {b0} – {b1} ({bd} days). Since: {a0} – {a1} ({ad} days). All brackets, public matches. A few days of a new patch: these will move.', zh: '补丁前：{b0} 至 {b1}（{bd} 天）；补丁后：{a0} 至 {a1}（{ad} 天）。全部分段的路人局。新版本才几天，数字还会变。', ru: 'До: {b0} – {b1} ({bd} дн.). После: {a0} – {a1} ({ad} дн.). Все ранги, паблики. В начале патча цифры ещё будут меняться.' },
   credit: { en: 'Data: STRATZ', zh: '数据：STRATZ', ru: 'Данные: STRATZ' },
   notes: { en: 'Valve\'s {v} notes', zh: '{v} 官方更新日志', ru: 'Патчноут {v} от Valve' },
+  wiki: { en: 'Dota 2 Wiki', zh: '刀塔百科', ru: 'Dota 2 Wiki' },
   askHero: { en: 'What did {v} change for {h}, and how did its win rate and pick rate move?', zh: '{h}在 {v} 改了什么？胜率和出场率怎么变了？', ru: 'Что изменили у {h} в {v} и как изменились его винрейт и пикрейт?' },
   askAbout: { en: 'Ask about {h}', zh: '问问{h}', ru: 'Спросить про {h}' },
   chat: { en: 'Ask the advisor', zh: '问顾问', ru: 'Спросить советника' },
@@ -48,6 +49,7 @@ const SUGGEST: Bi[] = [
   { en: 'Who got stronger and who got weaker since the patch?', zh: '这个版本谁变强了，谁变弱了？', ru: 'Кто стал сильнее, а кто слабее после патча?' },
   { en: 'What are the biggest general changes, and what do they mean for how I play?', zh: '最大的全局改动有哪些？对我的打法意味着什么？', ru: 'Какие главные общие изменения и как они влияют на игру?' },
   { en: 'Which heroes rose in win rate without being changed in the notes?', zh: '哪些英雄没被改动，胜率却涨了？', ru: 'У каких героев вырос винрейт, хотя их не меняли в патчноуте?' },
+  { en: 'How do the new 7.42 items (Skypiercer, Caduceus, Consecrated Wraps) and Item Potency work?', zh: '7.42 新物品（破天之矛、双蛇杖、圣化护服）和物品威力/护盾机制怎么运作？', ru: 'Как работают новые предметы 7.42 (Skypiercer, Caduceus, Consecrated Wraps) и Item Potency?' },
 ];
 
 const TOOLS: Record<string, Bi> = {
@@ -57,6 +59,7 @@ const TOOLS: Record<string, Bi> = {
   item_patch: { en: 'Reading an item\'s notes', zh: '查物品改动', ru: 'Читаю изменения предмета' },
   general_changes: { en: 'Reading the general changes', zh: '查全局改动', ru: 'Читаю общие изменения' },
   search_notes: { en: 'Searching the patch notes', zh: '搜索更新日志', ru: 'Ищу в патчноутах' },
+  wiki_lookup: { en: 'Checking Dota 2 Wiki mechanics', zh: '查阅刀塔百科机制', ru: 'Проверяю механики в Dota 2 Wiki' },
 };
 export function advisorStepLabel(step: ToolStep, lang: Lang): string {
   const base = TOOLS[step.tool]?.[lang] ?? step.tool;
@@ -234,7 +237,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                     <><strong className="pa-old-numbers">{t(T.oldNumbers).replace('{n}', w.numbers_patch).replace('{m}', ready.major_patch)}</strong>{' '}</>
                   )}
                   {t(T.windows).replace('{b0}', w.before_the_patch.from).replace('{b1}', w.before_the_patch.to).replace('{bd}', String(w.before_the_patch.days)).replace('{a0}', w.since_the_patch.from).replace('{a1}', w.since_the_patch.to).replace('{ad}', String(w.since_the_patch.days))}
-                  {' '}<a href="https://stratz.com" target="_blank" rel="noreferrer">{t(T.credit)}</a> · <a href={notesUrl} target="_blank" rel="noreferrer">{t(T.notes)} ↗</a>
+                  {' '}<a href="https://stratz.com" target="_blank" rel="noreferrer">{t(T.credit)}</a> · <a href={notesUrl} target="_blank" rel="noreferrer">{t(T.notes)} ↗</a> · <a href="https://wiki.dota2.com.cn" target="_blank" rel="noreferrer">{t(T.wiki)} ↗</a>
                 </p>
               )}
             </>

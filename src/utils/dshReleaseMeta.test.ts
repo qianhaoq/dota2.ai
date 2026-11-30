@@ -677,6 +677,7 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
 
     const bundledRepoFiles = new Set<string>([
       'lib/data/constants/patches/index.json',
+      'lib/data/wiki/data/index.json',
       'LICENSE',
       'packages/dsh/package.json',
       'packages/dsh/cordis.patch.yml',

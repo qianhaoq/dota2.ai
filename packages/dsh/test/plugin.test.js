@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +23,8 @@ import { createAgentService } from '../../../lib/agent/service.js';
 import { gzipSync } from 'node:zlib';
 import { buildPlugin } from '../scripts/build.mjs';
 import { releaseManifest } from '../scripts/pack.mjs';
+import { ToolCard } from '../src/client/ToolCard.tsx';
+import { en as dshEn, ru as dshRu, zh as dshZh } from '../src/client/locales.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
 const board = buildScoreboard(fixture);
@@ -1241,6 +1245,131 @@ describe('DSH local service end-to-end (service.js)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('serves local wiki_lookup (mechanic, interact, error mapping) and GET /api/agent/wiki', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-wiki-e2e-'));
+    try {
+      const svc = createDshService({
+        ctx: { llm: { listProviders: () => [], listModels: async () => [] } },
+        config: { homeDir: dir, apiBase: 'https://dota2.ai' },
+        fetchImpl: vi.fn(async () => { throw new Error('wiki lookup must stay offline'); }),
+      });
+
+      const mechEn = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'strong dispel', lang: 'en' });
+      expect(mechEn).toMatchObject({ kind: 'mechanic', name: '驱散', redirected_from: '强驱散' });
+      expect(mechEn.body).not.toContain('wiki:mechanic:');
+      expect(mechEn.en_glossary?.['强驱散']).toBe('strong dispel');
+
+      const mechRu = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'strong dispel', lang: 'ru' });
+      expect(mechRu.ru_glossary).toBeTruthy();
+
+      const inter = await svc.coach.wiki_lookup({ mode: 'interact', heroes: ['axe', 'bristleback'], topics: ['bkb', 'break'], lang: 'en' });
+      expect(inter.kind).toBe('interact');
+      expect(inter.interactions.breakable.some((e) => e.hero === 'bristleback')).toBe(true);
+
+      await expect(svc.coach.wiki_lookup({ mode: 'item', item: 'nonexistent_wiki_item_xyz' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(svc.coach.wiki_lookup({ mode: 'bogus_mode' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      await expect(svc.coach.wiki_lookup({ mode: 'hero' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+      const httpInteract = await svc.handleRequest({
+        method: 'GET',
+        url: '/api/agent/wiki?mode=interact&heroes=axe,bristleback&topics=bkb,break&lang=en',
+      });
+      expect(httpInteract.status).toBe(200);
+      expect(httpInteract.body.kind).toBe('interact');
+      expect(httpInteract.body.heroes).toEqual(['axe', 'bristleback']);
+
+      const httpMechId = await svc.handleRequest({ method: 'GET', url: '/api/agent/wiki?mode=mechanic&id=1' });
+      expect(httpMechId.status).toBe(200);
+      expect(httpMechId.body.kind).toBe('mechanic');
+
+      const httpBadMode = await svc.handleRequest({ method: 'GET', url: '/api/agent/wiki?mode=nope' });
+      expect(httpBadMode.status).toBe(400);
+      expect(httpBadMode.body.code).toBe('invalid_input');
+
+      for (const qs of [
+        'mode=search&q=bkb&type=bad',
+        'mode=list&scope=bad',
+        'mode=hero&hero=axe&detail=bad',
+        'mode=search&q=bkb&lang=fr',
+        'mode=search&q=bkb&limit=0',
+        'mode=search&q=bkb&limit=201',
+        'mode=table&id=1&offset=-1',
+        'mode=mechanic&q=bkb&tables=maybe',
+      ]) {
+        const res = await svc.handleRequest({ method: 'GET', url: `/api/agent/wiki?${qs}` });
+        expect(res.status, qs).toBe(400);
+        expect(res.body.code, qs).toBe('invalid_input');
+      }
+
+      const httpNotFound = await svc.handleRequest({ method: 'GET', url: '/api/agent/wiki?mode=item&item=nonexistent_xyz' });
+      expect(httpNotFound.status).toBe(404);
+
+      svc.shutdown();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('renders dota2ai_wiki_lookup ToolCard with external wiki link or no workbench button', () => {
+    const renderCard = (payload, dict) => renderToStaticMarkup(
+      React.createElement(ToolCard, {
+        toolName: 'dota2ai_wiki_lookup',
+        block: {
+          call: { argsRaw: JSON.stringify({ mode: 'mechanic', query: 'strong dispel' }) },
+          content: [{ type: 'text', text: JSON.stringify(payload) }],
+        },
+        t: (k) => dict[k],
+        openPath: () => {},
+      }),
+    );
+
+    const mechHtml = renderCard({
+      kind: 'mechanic',
+      name: '驱散',
+      redirected_from: '强驱散',
+      wiki_patch: '7.42a',
+      tables: [{ id: '188', name: '强驱散' }, { id: '189', name: '弱驱散' }],
+      url: 'https://wiki.dota2.com.cn/%E6%9C%BA%E5%88%B6/%E9%A9%B1%E6%95%A3',
+    }, dshEn);
+    expect(mechHtml).toContain('dota2.ai · Dota 2 Wiki');
+    expect(mechHtml).toContain('Wiki 7.42a');
+    expect(mechHtml).toContain('from 强驱散');
+    expect(mechHtml).toContain('2 tables');
+    expect(mechHtml).toContain('href="https://wiki.dota2.com.cn/%E6%9C%BA%E5%88%B6/%E9%A9%B1%E6%95%A3"');
+    expect(mechHtml).toContain('target="_blank"');
+    expect(mechHtml).toContain('Open Dota 2 Wiki');
+    expect(mechHtml).not.toContain('Open dota2.ai workbench');
+
+    const zhEmptyTableHtml = renderCard({
+      kind: 'table',
+      id: '184',
+      name: '测试空表',
+      wiki_patch: '7.42a',
+      total_rows: 0,
+      upstream_empty: true,
+    }, dshZh);
+    expect(zhEmptyTableHtml).toContain('dota2.ai · 刀塔百科');
+    expect(zhEmptyTableHtml).toContain('上游空表（未知，非无）');
+    expect(zhEmptyTableHtml).not.toContain('<a ');
+    expect(zhEmptyTableHtml).not.toContain('打开 dota2.ai 工作台');
+
+    const ruInteractHtml = renderCard({
+      kind: 'interact',
+      wiki_patch: '7.42a',
+      heroes: ['axe', 'bristleback'],
+      interactions: {
+        pierces_bkb: [{ hero: 'axe', ability: 'axe_berserkers_call' }],
+        breakable: [{ hero: 'bristleback', ability: 'bristleback_bristleback' }],
+      },
+      url: 'javascript:alert(1)',
+    }, dshRu);
+    expect(ruInteractHtml).toContain('dota2.ai · Dota 2 Вики');
+    expect(ruInteractHtml).toContain('Взаимодействий: 2');
+    expect(ruInteractHtml).not.toContain('href=');
+    expect(ruInteractHtml).not.toContain('<a ');
+    expect(ruInteractHtml).not.toContain('Открыть кабинет dota2.ai');
   });
 });
 

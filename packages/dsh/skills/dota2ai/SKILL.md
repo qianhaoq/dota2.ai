@@ -1,6 +1,6 @@
 ---
 name: dota2ai
-description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, match scoreboards, recent games, and hero-vs-hero matchups. Use when someone asks to review a Dota 2 match, why they lost, what to practise, or how their last game went.
+description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, why they lost, what to practise, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
 ---
 
 # dota2.ai coach (DSH plugin)
@@ -22,7 +22,7 @@ every point with numbers from that replay. Inside DSH:
   and local practice log.
 
 You relay and organise what the tools return; you do not add Dota knowledge of
-your own. Answer in the user's language and pass it as `lang` (`en` or `zh`).
+your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, or `ru`).
 
 ## Tools
 
@@ -33,7 +33,7 @@ your own. Answer in the user's language and pass it as `lang` (`en` or `zh`).
 | Factual 10-player scoreboard / roster | `dota2ai_match_scoreboard({match_id, hero?})` |
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
-| Dota 2 Wiki mechanics, formulas & hero/item edge cases | `dota2ai_wiki_lookup({mode?, query?, hero?, ability?, item?, table?})` |
+| Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:
 a Steam friend code (the number in Dota 2's friends tab) or a
@@ -100,6 +100,30 @@ resolved, so ask for the friend code.
   = too few games: say so). `by_rank` is public games from STRATZ: credit
   STRATZ (`rank_source.attribution`) when you quote it. Items are "pros build
   this more often", never "this wins".
+- `dota2ai_wiki_lookup`: offline-first lookup over the bundled DOTA2 刀塔百科
+  snapshot (`wiki.dota2.com.cn`). Always use a progressive 3-layer workflow
+  instead of dumping large payloads:
+  1. **Layer 1 (Search / Interaction Matrix)**: start with
+     `mode: "search"` (filter `type`: `all|mechanic|hero|item|table|formula`) or
+     `mode: "interact"` with `heroes`, `items`, and `topics` (`bkb`, `break`,
+     `dispel`, `linkens`, `lotus`, `illusion`, `root`, `stun`) for complete
+     cross-hero + cross-item coverage (preferred over incomplete upstream tables).
+  2. **Layer 2 (Focused Entry)**: call `mode: "mechanic"` (`offset` for articles
+     over 22k chars), `mode: "hero"` (with `ability` for full skill notes or
+     `detail: "full"`), or `mode: "item"`.
+  3. **Layer 3 (Table Drill-Down)**: open one embedded table via `mode: "table"`
+     with `table`, filtered by `hero`/`heroes` or `ability` and paginated with
+     `offset`/`limit`.
+  - **Wiki guardrails**: (1) **Patch discipline** — wiki reflects `wiki_patch`;
+    verify exact patch-specific numbers/recipes via replay/match tools when
+    patches differ. (2) **Background reference only** — never cite wiki text as
+    a replay evidence `ref` or quote wiki example numbers as match facts.
+    (3) **Unknown is not false** — if a table has `upstream_empty: true` or
+    `incomplete_upstream: true`, treat missing rows as unknown/unpopulated
+    (switch to `mode: "interact"`), never as "none". (4) **Language
+    consistency** — pass `lang: "en" | "zh" | "ru"`; when answering in English
+    or Russian, translate Chinese wiki prose using `en_glossary` / `ru_glossary`
+    and never leave raw Chinese characters in English or Russian replies.
 
 ## Workflows
 

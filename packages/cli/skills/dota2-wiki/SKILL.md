@@ -22,34 +22,48 @@ Call this skill (via CLI `dota2ai wiki`, MCP `wiki_lookup`, DSH `dota2ai_wiki_lo
 
 Never dump giant raw JSON or multiple full tables into context. Always drill down progressively:
 
-### Layer 1 — Search / Catalog (< 2 KB)
+### Layer 1 — Search / Catalog / Interaction Matrix (< 2–4 KB)
 ```sh
-dota2ai wiki search "减益免疫" --json
-dota2ai wiki search "damage order" --type mechanic --json
+dota2ai wiki search "减益免疫" --lang en --json
+dota2ai wiki search "damage order" --type mechanic --lang en --json
+dota2ai wiki search "护甲公式" --type formula --lang zh --json
 dota2ai wiki list categories --json
+dota2ai wiki interact axe,bristleback,antimage --items bkb,lotus --topics bkb,break,dispel --lang en --json
 ```
-Or via tool: `wiki_lookup({ mode: "search", query: "break" })` / `reference_lookup({ kind: "wiki", query: "break" })`.
+Or via MCP / DSH / Review Agent tools:
+- MCP: `wiki_lookup({ mode: "search", query: "break", type: "mechanic", lang: "en" })`
+- MCP `interact`: `wiki_lookup({ mode: "interact", heroes: ["axe", "bristleback"], items: ["bkb", "lotus"], topics: ["bkb", "break", "dispel"], lang: "en" })`
+- DSH: `dota2ai_wiki_lookup({ mode: "interact", heroes: ["axe", "bristleback"], topics: ["bkb", "break"], lang: "zh" })`
+- Review agent: `reference_lookup({ kind: "wiki", mode: "interact", topics: "bkb,break,dispel" })` (auto-scopes to the 10 heroes in the match with `me` / `ally` / `enemy` sides!)
+
+Use `interact` whenever checking **which heroes or items** pierce BKB, apply/suffer Break, apply/suffer Basic/Strong Dispel, trigger Linken's/Lotus/Soulbind, inherit on illusions, or are blocked by Root / castable while Stunned — it compiles structured tags across all 127 heroes and 279 items, replacing severely under-populated upstream tables (`#146`, `#147`, `#156`, `#182`, `#188`).
 
 ### Layer 2 — Read Focused Entry + Formulas + Jump Links (2–12 KB)
 ```sh
-dota2ai wiki mechanic "伤害结算流程" --json          # includes transcribed formulas + related_links + tables index
-dota2ai wiki mechanic "常用测试指令" --offset 22000  # continue reading truncated >22k-char articles by character offset
-dota2ai wiki mechanic "strong dispel" --links       # auto-follows redirect stub -> 驱散
-dota2ai wiki hero antimage --json                   # hero overview + ability mechanism summary
-dota2ai wiki hero antimage --ability 闪烁 --json     # full skill_notes & effect tags for one ability
-dota2ai wiki item black_king_bar --json             # stats, notes, shareability, Tempest Double, bound abilities
+dota2ai wiki mechanic "伤害结算流程" --lang en --json          # includes transcribed formulas + related_links + tables index
+dota2ai wiki mechanic "常用测试指令" --offset 22000 --json     # continue reading truncated >22k-char articles by character offset
+dota2ai wiki mechanic "strong dispel" --links --json           # auto-follows redirect stub -> 驱散; omits body when --links --json
+dota2ai wiki hero antimage --lang en --json                    # hero overview + ability mechanism summary
+dota2ai wiki hero antimage --ability 闪烁 --lang ru --json     # full skill_notes & effect tags + ru_glossary/en_glossary
+dota2ai wiki item black_king_bar --lang en --json              # stats, notes, shareability, Tempest Double, bound abilities
 ```
+Or via MCP / DSH tools:
+- `wiki_lookup({ mode: "mechanic", query: "damage order", lang: "en" })`
+- `dota2ai_wiki_lookup({ mode: "hero", hero: "antimage", ability: "Blink", lang: "en" })`
+- `wiki_lookup({ mode: "item", item: "bkb", lang: "ru" })`
 
 ### Layer 3 — Drill Down into Embedded Tables or Follow Jump Links
 Every mechanic entry lists `related_links` (jump links to related mechanics) and `tables` (`{ id, name, rows }`). Open only the table you need, filtered to the relevant hero(es):
 ```sh
-dota2ai wiki table 1 --hero hoodwink --json
+dota2ai wiki table 1 --hero hoodwink --lang en --json
+dota2ai wiki table 1 --heroes hoodwink,axe --lang zh --json
 dota2ai wiki table 86 --offset 0 --limit 30 --json
 ```
+Or via MCP / DSH tools: `wiki_lookup({ mode: "table", table: "1", heroes: ["hoodwink", "axe"], lang: "en" })`.
 
 ## Freshness & Real-Time Fallback
 
-- **Default (offline snapshot)**: reads the newer of `~/.dota2ai/wiki-cache/` and the bundled snapshot (<5 ms, deterministic, works offline).
+- **Default (offline snapshot)**: reads the newer of `~/.dota2ai/wiki-cache/` and the bundled snapshot (<5 ms, deterministic, works offline in CLI, stdio MCP, and DSH).
 - **Hotfix just landed?**:
   - Refresh local cache once: `dota2ai wiki sync`
   - Or fetch one live entry with automatic local fallback: `dota2ai wiki mechanic "物品威力" --live`
@@ -58,5 +72,5 @@ dota2ai wiki table 86 --offset 0 --limit 30 --json
 
 1. **Patch discipline (`wiki_patch` vs `game_patch`)**: the wiki always reflects the latest patch (`meta.wiki_patch`, e.g. `7.42a`). When reviewing an older replay or quoting exact cooldowns/mana costs/recipes, ALWAYS verify exact patch numbers via `reference_lookup({ kind: "abilities" | "item" })` — never blindly copy raw numbers from wiki prose when patches differ.
 2. **Background reference only (never cite as replay evidence)**: in `dota2.ai` replay reviews, wiki lookups are strictly `background_only`. Never cite a wiki lookup as a match `ref`, and never present a wiki example number as a match statistic.
-3. **Unknown is not false**: if an embedded table has `upstream_empty: true` (0 rows), treat it as *unpopulated upstream*, never as "no hero has this mechanic".
-4. **Language consistency**: wiki text is Chinese. When writing an English review or response, translate mechanics cleanly into natural Dota 2 English (using `en_glossary` when provided) and never leave Chinese characters in English output.
+3. **Unknown is not false**: if an embedded table has `upstream_empty: true` (0 rows) or `incomplete_upstream: true`, treat missing entries as *unpopulated upstream* (and switch to `mode: "interact"`), never as "no hero/item has this mechanic".
+4. **Language consistency (`--lang en|zh|ru`)**: wiki text is Chinese. When writing an **English (`en`)** or **Russian (`ru`)** review or response, pass `lang: "en"` / `lang: "ru"` (or `--lang en` / `--lang ru`), translate mechanics cleanly into natural Dota 2 English or Russian using `en_glossary` and `ru_glossary`, and **never leave raw Chinese characters** in English or Russian output.

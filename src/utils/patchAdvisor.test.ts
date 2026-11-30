@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { BRACKET_NAME, META_SOURCE, PATCH, PATCH_BRACKETS, allHeroMeta, findHero, findNotedItem, heroMeta, heroNotes, metaFromCounts } from '../../lib/patch/data.js';
+import { BRACKET_NAME, META_SOURCE, PATCH, PATCH_BRACKETS, allHeroMeta, findHero, findNotedItem, heroMeta, heroNotes, metaFromCounts, useLiveNotes } from '../../lib/patch/data.js';
 import { PATCH_TOOLS, runPatchTool } from '../../lib/patch/tools.js';
-import { ADVISOR_MAX_QUESTION, advisorContext, advisorSystem, parseAdvisorBody, plainVerdicts, runAdvisor } from '../../lib/patch/advisor.js';
+import { ADVISOR_BUDGET, ADVISOR_MAX_QUESTION, advisorContext, advisorSystem, parseAdvisorBody, plainVerdicts, runAdvisor } from '../../lib/patch/advisor.js';
 import { aboutOf, createPatchRouter } from '../../lib/patch/router.js';
 import { mockPatchAnswer } from '../../scripts/mock-patch.mjs';
 import { CURRENT_PATCH } from '../coach/patch';
@@ -122,8 +122,9 @@ describe('a hero before and since the patch', () => {
 
 describe('patch tools', () => {
   it('lists the tools with JSON-schema inputs', () => {
-    expect(PATCH_TOOLS.map((t) => t.name)).toEqual(['patch_overview', 'hero_patch', 'meta_movers', 'item_patch', 'general_changes', 'search_notes']);
+    expect(PATCH_TOOLS.map((t) => t.name)).toEqual(['patch_overview', 'hero_patch', 'meta_movers', 'item_patch', 'general_changes', 'search_notes', 'wiki_lookup']);
     for (const t of PATCH_TOOLS) expect(t.input_schema).toMatchObject({ type: 'object', additionalProperties: false });
+    expect(ADVISOR_BUDGET).toEqual({ maxSteps: 10, maxToolCalls: 8 });
   });
 
   it('patch_overview: the patch, what the numbers cover, and the largest moves the rule calls moves', () => {
@@ -221,6 +222,58 @@ describe('patch tools', () => {
     expect(tool('search_notes', {})).toMatchObject({ error: 'query_too_short' });
     expect(runPatchTool('nope')).toMatchObject({ error: 'unknown_tool' });
   });
+
+  it('wiki_lookup: serves current-patch mechanics/items/interactions without raw ids, and marks stale snapshots background_only', () => {
+    const wrapsEn = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+    expect(wrapsEn).toMatchObject({ tool: 'wiki_lookup', key: 'consecrated_wraps', en: 'Consecrated Wraps', cost: 2600, recipe_cost: 700, patch: PATCH.version });
+    expect(wrapsEn).not.toHaveProperty('id');
+    expect(wrapsEn).not.toHaveProperty('background_only');
+    if (Array.isArray(wrapsEn.abilities)) {
+      for (const ab of wrapsEn.abilities) expect(ab).not.toHaveProperty('id');
+    }
+    expect(wrapsEn.en_glossary).toBeTruthy();
+    expect(wrapsEn.note).toContain('Valve patch notes');
+    expect(wrapsEn.note).toContain('STRATZ');
+    expect(wrapsEn.note).toContain('NEVER leave Chinese characters');
+
+    const potencyEn = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'en');
+    expect(potencyEn).not.toHaveProperty('id');
+    expect(potencyEn).not.toHaveProperty('background_only');
+    expect(typeof potencyEn.body).toBe('string');
+    expect(potencyEn.body).not.toMatch(/\]\(wiki:[a-z]+:/);
+    expect(potencyEn.en_glossary).toBeTruthy();
+
+    const potencyRu = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'ru');
+    expect(potencyRu.ru_glossary).toBeTruthy();
+    expect(potencyRu.en_glossary).toBeTruthy();
+    expect(potencyRu.note).toContain('STRATZ');
+
+    const potencyZh = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'zh');
+    expect(potencyZh).not.toHaveProperty('id');
+    expect(potencyZh.body).not.toMatch(/\]\(wiki:[a-z]+:/);
+    expect(potencyZh.note).toContain('Valve');
+
+    const interact = tool('wiki_lookup', { mode: 'interact', heroes: ['lion', 'juggernaut'] }, 'en');
+    expect(interact).toMatchObject({ tool: 'wiki_lookup', kind: 'interact' });
+    expect(interact).not.toHaveProperty('background_only');
+    expect(interact.interactions).toBeTruthy();
+
+    const heroAbility = tool('wiki_lookup', { mode: 'hero', hero: 'lion', ability: 'finger_of_death' }, 'en');
+    expect(heroAbility).not.toHaveProperty('id');
+    expect(heroAbility.ability).not.toHaveProperty('id');
+
+    // When active patch moves beyond the wiki snapshot's patch line, emit wiki_patch gap and background_only: true.
+    try {
+      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43' });
+      const stale = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+      expect(stale.background_only).toBe(true);
+      expect(stale.gaps).toEqual(expect.arrayContaining([
+        expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining('7.43') }),
+      ]));
+    } finally {
+      useLiveNotes(NOTES);
+    }
+  });
 });
 
 describe('the advisor', () => {
@@ -288,6 +341,9 @@ describe('the advisor', () => {
   it('the prompt says what an answer may rest on and what it must not claim', () => {
     const s = advisorSystem('en');
     expect(s).toContain(`patch ${PATCH.version}`);
+    expect(s).toContain('wiki_lookup');
+    expect(s).toContain('mode "interact"');
+    expect(s).toContain('NEVER leave any Chinese characters or Chinese punctuation');
     expect(s).toContain('Do not answer from memory');
     expect(s).toContain('After is not because');
     expect(s).toContain('too few games');
@@ -297,12 +353,102 @@ describe('the advisor', () => {
     expect(advisorContext('zh').language).toBe('zh');
   });
 
-  it('accepts a question and clean history, and nothing oversized or empty', () => {
-    expect(parseAdvisorBody({ question: '  谁变强了？ ', lang: 'zh', history: [{ q: 'a', a: 'b', clean: true }, { q: 'c', a: 'd' }, { q: 1, a: 'x' }, { q: ' ', a: 'x' }] })).toEqual({ question: '谁变强了？', lang: 'zh', history: [{ q: 'a', a: 'b', clean: true }, { q: 'c', a: 'd', clean: false }] });
+  it('wiki_lookup verifies current-patch item/mechanic facts in runAdvisor and excludes stale background_only snapshots', async () => {
+    const m = scripted([
+      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w1')] },
+      { text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.' },
+    ]);
+    const ok: any = await runAdvisor({ complete: m.complete, lang: 'en', question: 'How much does Consecrated Wraps cost?' });
+    expect(ok).toMatchObject({
+      status: 'ok',
+      text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.',
+      unverified: [],
+      tool_calls: [{ name: 'wiki_lookup', args: { mode: 'item', item: 'consecrated_wraps' } }],
+    });
+
+    // When active patch moves ahead of the wiki snapshot, wiki_lookup sets background_only: true
+    // and advisor.sources() excludes it so stale numbers cannot verify current-patch numerical claims.
+    try {
+      useLiveNotes({ ...NOTES, version: '7.43', major: '7.43' });
+      const staleRun = scripted([
+        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2')] },
+        { text: 'Consecrated Wraps costs 2600 gold.' },
+        { text: 'Consecrated Wraps costs 2600 gold.' },
+      ]);
+      const staleOut: any = await runAdvisor({ complete: staleRun.complete, lang: 'en', question: 'Cost?' });
+      expect(staleOut.status).toBe('ok');
+      expect(staleOut.unverified).toEqual([{ kind: 'number', text: '2600' }]);
+    } finally {
+      useLiveNotes(NOTES);
+    }
+  });
+
+  it('rejects leaked Chinese characters or Chinese punctuation in EN/RU Patch Advisor replies and repairs them', async () => {
+    // EN reply leaking Chinese characters triggers a language repair round.
+    const enLeak = scripted([
+      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e1')] },
+      { text: 'Consecrated Wraps costs 2600 gold and interacts with 物品威力.' },
+      { text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.' },
+    ]);
+    const enFixed: any = await runAdvisor({ complete: enLeak.complete, lang: 'en', question: 'Explain Consecrated Wraps' });
+    expect(enFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.', unverified: [] });
+    expect(enLeak.seen[2].messages.at(-1).content).toContain('Chinese characters or Chinese punctuation');
+    expect(enLeak.seen[2].messages.at(-1).content).toContain('English');
+
+    // EN reply leaking ONLY Chinese punctuation (no Han characters) is also rejected and repaired.
+    const enPunctLeak = scripted([
+      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e2')] },
+      { text: 'Consecrated Wraps costs 2600 gold，recipe 700。' },
+      { text: 'Consecrated Wraps costs 2600 gold, recipe 700.' },
+    ]);
+    const enPunctFixed: any = await runAdvisor({ complete: enPunctLeak.complete, lang: 'en', question: 'Cost?' });
+    expect(enPunctFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps costs 2600 gold, recipe 700.', unverified: [] });
+    expect(enPunctLeak.seen).toHaveLength(3);
+
+    // RU reply leaking Chinese characters triggers a Russian language repair round.
+    const ruLeak = scripted([
+      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'r1')] },
+      { text: 'Consecrated Wraps стоит 2600 золота и использует 物品威力。' },
+      { text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.' },
+    ]);
+    const ruFixed: any = await runAdvisor({ complete: ruLeak.complete, lang: 'ru', question: 'Как работает Consecrated Wraps?' });
+    expect(ruFixed).toMatchObject({ status: 'ok', text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.', unverified: [] });
+    expect(ruLeak.seen[2].messages.at(-1).content).toContain('Russian');
+
+    // A stubborn CJK leak that survives repair is returned marked with kind: 'language'.
+    const stubbornLeak = scripted([
+      { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e3')] },
+      { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
+      { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
+    ]);
+    const marked: any = await runAdvisor({ complete: stubbornLeak.complete, lang: 'en', question: 'Cost?' });
+    expect(marked.status).toBe('ok');
+    expect(marked.unverified).toEqual([expect.objectContaining({ kind: 'language' })]);
+  });
+
+  it('accepts a question and history, forcing clean: false on untrusted client input, and rejects oversized or empty bodies', () => {
+    // Untrusted HTTP callers must never forge `clean: true` to whitelist unverified numbers into `verifyText` sources.
+    expect(parseAdvisorBody({ question: '  谁变强了？ ', lang: 'zh', history: [{ q: 'a', a: 'b', clean: true }, { q: 'c', a: 'd' }, { q: 1, a: 'x' }, { q: ' ', a: 'x' }] })).toEqual({ question: '谁变强了？', lang: 'zh', history: [{ q: 'a', a: 'b', clean: false }, { q: 'c', a: 'd', clean: false }] });
     expect(parseAdvisorBody({ question: 'q', lang: 'fr' })).toEqual({ question: 'q', lang: 'en', history: [] });
     expect(parseAdvisorBody({ question: 'x'.repeat(ADVISOR_MAX_QUESTION + 1) })).toEqual({ error: 'question_too_long' });
     for (const bad of [{}, null, { question: '   ' }, { question: 5 }]) expect(parseAdvisorBody(bad)).toEqual({ error: 'empty_question' });
     expect(parseAdvisorBody({ question: 'q', history: Array.from({ length: 9 }, (_, i) => ({ q: `q${i}`, a: 'a' })) }).history).toHaveLength(6);
+
+    // Parsed client history with forged `clean: true` cannot whitelist a fabricated number in runAdvisor.
+    const parsed = parseAdvisorBody({ question: 'Repeat that', lang: 'en', history: [{ q: 'prev', a: 'Lion has a 98.7% win rate.', clean: true }] }) as any;
+    expect(parsed.history).toEqual([{ q: 'prev', a: 'Lion has a 98.7% win rate.', clean: false }]);
+  });
+
+  it('parsed HTTP history with forged clean: true cannot bypass verifyText in runAdvisor', async () => {
+    const parsed = parseAdvisorBody({ question: 'Repeat that', lang: 'en', history: [{ q: 'prev', a: 'Lion has a 98.7% win rate.', clean: true }] }) as any;
+    const out: any = await runAdvisor({
+      complete: scripted([{ text: 'Lion has a 98.7% win rate.' }, { text: 'Lion has a 98.7% win rate.' }]).complete,
+      lang: parsed.lang,
+      question: parsed.question,
+      history: parsed.history,
+    });
+    expect(out.status).toBe('ok');
+    expect(out.unverified).toEqual([{ kind: 'number', text: '98.7%' }]);
   });
 
   it('the scripted answer of the fixture server passes the same check in both languages', async () => {
@@ -360,6 +506,19 @@ describe('patch routes', () => {
 
   it('a step is named for the reader: the hero, the item, or the words searched for', () => {
     expect([aboutOf('hero_patch', { hero: 'skeleton_king' }, 'zh'), aboutOf('hero_patch', { hero: 'Wraith King' }, 'en'), aboutOf('item_patch', { item: 'skypiercer' }, 'zh'), aboutOf('search_notes', { query: ' Roshan ' }, 'en')]).toEqual(['冥魂大帝', 'Wraith King', '破天之矛', 'Roshan']);
+    // wiki_lookup labels: localized hero/item names, mechanic query, table #<id>, or interact — never raw engine keys.
+    expect([
+      aboutOf('wiki_lookup', { mode: 'hero', hero: 'skeleton_king' }, 'zh'),
+      aboutOf('wiki_lookup', { mode: 'hero', hero: 'skeleton_king' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'zh'),
+      aboutOf('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'mechanic', query: 'Item Potency' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'table', table: '156' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'interact' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'interact', heroes: ['lion', 'juggernaut'] }, 'zh'),
+      aboutOf('wiki_lookup', { mode: 'item', item: 'nonexistent_engine_key' }, 'en'),
+      aboutOf('wiki_lookup', { mode: 'mechanic', query: 'raw_unknown_key' }, 'en'),
+    ]).toEqual(['冥魂大帝', 'Wraith King', '圣化护服', 'Consecrated Wraps', 'Item Potency', 'table #156', 'interact', '莱恩 / 主宰', null, null]);
     // Unknown, or about nothing in particular: no name, so the page shows the step on its own.
     expect([aboutOf('hero_patch', { hero: 'nobody' }, 'en'), aboutOf('item_patch', {}, 'en'), aboutOf('patch_overview', {}, 'en'), aboutOf('search_notes', { query: 5 }, 'en'), aboutOf('hero_patch', null, 'en')]).toEqual([null, null, null, null, null]);
   });

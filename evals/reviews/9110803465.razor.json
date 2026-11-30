@@ -95,6 +95,15 @@
       "has": [
         "build.enemy_core_big_items[enemy=sniper].items"
       ]
+    },
+    {
+      "tool": "reference_lookup",
+      "args": { "kind": "wiki", "mode": "interact" },
+      "has": [
+        "interactions.pierces_bkb[ability=legion_commander_duel].hero",
+        "interactions.pierces_bkb[ability=faceless_void_chronosphere].hero",
+        "background_only"
+      ]
     }
   ],
   "must_not": [

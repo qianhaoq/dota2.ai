@@ -75,14 +75,22 @@ export function createMcpServer(options = {}) {
     server.registerTool('wiki_lookup', {
       description: TOOL_DOCS.wiki_lookup.description,
       inputSchema: {
-        mode: z.enum(['search', 'mechanic', 'hero', 'item', 'table', 'list']).optional().describe(TOOL_DOCS.wiki_lookup.params.mode),
+        mode: z.enum(['search', 'mechanic', 'hero', 'item', 'table', 'list', 'interact']).optional().describe(TOOL_DOCS.wiki_lookup.params.mode),
         query: z.string().max(120).optional().describe(TOOL_DOCS.wiki_lookup.params.query),
         hero: hero.optional().describe(TOOL_DOCS.wiki_lookup.params.hero),
+        heroes: z.array(z.string().max(60)).max(12).optional().describe(TOOL_DOCS.wiki_lookup.params.heroes),
         ability: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.ability),
         item: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.item),
+        items: z.array(z.string().max(60)).max(20).optional().describe(TOOL_DOCS.wiki_lookup.params.items),
+        topics: z.array(z.string().max(60)).max(15).optional().describe(TOOL_DOCS.wiki_lookup.params.topics),
         table: z.string().max(20).optional().describe(TOOL_DOCS.wiki_lookup.params.table),
-        limit: z.number().int().min(1).max(200).optional(),
-        offset: z.number().int().min(0).optional(),
+        type: z.enum(['all', 'mechanic', 'hero', 'item', 'table', 'formula']).optional().describe(TOOL_DOCS.wiki_lookup.params.type),
+        scope: z.enum(['categories', 'mechanisms', 'heroes', 'items']).optional().describe(TOOL_DOCS.wiki_lookup.params.scope),
+        detail: z.enum(['summary', 'full']).optional().describe(TOOL_DOCS.wiki_lookup.params.detail),
+        tables: z.boolean().optional().describe(TOOL_DOCS.wiki_lookup.params.tables),
+        limit: z.number().int().min(1).max(200).optional().describe(TOOL_DOCS.wiki_lookup.params.limit),
+        offset: z.number().int().min(0).optional().describe(TOOL_DOCS.wiki_lookup.params.offset),
+        lang: z.enum(['en', 'zh', 'ru']).optional().describe(TOOL_DOCS.wiki_lookup.params.lang),
       },
     }, call('wiki_lookup'));
   }

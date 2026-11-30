@@ -182,7 +182,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 | `dota2ai_match_scoreboard` | 10 人客观记分板、出装、经济曲线与 `data_gaps` |
 | `dota2ai_replay_ask` | 基于已解析录像轨迹回答赛后追问（支持 `en \| zh \| ru`） |
 | `dota2ai_hero_matchup` | 职业局与分段位英雄克制与出装参考 |
-| `dota2ai_wiki_lookup` | 离线优先刀塔百科机制、公式、英雄/物品边界规则与交互表渐进式查询 |
+| `dota2ai_wiki_lookup` | 离线优先刀塔百科机制、公式、英雄/物品边界规则、交互表与 `mode="interact"` 跨英雄/物品交互矩阵 |
 
 </details>
 
@@ -206,9 +206,10 @@ node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 node packages/cli/bin/dota2ai.js wiki mechanic 驱散 [--offset N]
+node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh
 ```
 
-所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）；超过 22,000 字符被截断的百科机制长文可通过 `--offset <next_offset>`（字符偏移量）续读后续内容。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)，配套 Agent Skill：[`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md)、[`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)）；超过 22,000 字符被截断的百科机制长文可通过 `--offset <next_offset>`（字符偏移量）续读后续内容。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 
@@ -228,6 +229,7 @@ npm run start:dev                        # Vite (:5173) + Express (:8080)
 lib/agent/                        复盘 Agent：循环、23 个工具、verifyReview、证据卡、开黑复盘局、追问
 lib/upstream/                     多上游客户端（OpenDota、STRATZ、Steam Web API、Steam GC、odota/parser）
 lib/data/                         按版本对齐的 7.40–7.42a 常量、热修快照、职业与分段位参照表
+lib/data/wiki/                    离线刀塔百科快照、渐进式查询引擎与跨英雄/物品交互编译器
 packages/review-engine/src/trace  纯函数列式录像轨迹构建与查询原语
 src/agent/、src/coach/、src/user/ 复盘页、5v5 赢法蓝图、开黑复盘局、我的复盘工作台、多账号本地存储
 packages/dsh/、packages/mcp/      DeepSeek Harness 原生插件与 Streamable HTTP MCP 服务

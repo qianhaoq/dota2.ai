@@ -32,8 +32,25 @@ try {
   if (opts.check) {
     const metaPath = join(opts.outDir, 'meta.json');
     const cur = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : null;
-    const { wikiPatch, maxUpdate } = await probeWikiFreshness();
-    if (cur && cur.wiki_patch === wikiPatch && Number(cur.max_update_time) >= maxUpdate) {
+    const heroNotesPath = join(opts.outDir, 'hero-notes.json');
+    const heroAbIds = [];
+    if (existsSync(heroNotesPath)) {
+      const heroNotes = JSON.parse(readFileSync(heroNotesPath, 'utf8'));
+      if (heroNotes && typeof heroNotes === 'object') {
+        for (const h of Object.values(heroNotes)) {
+          for (const ab of h?.abilities ?? []) {
+            if (Number.isInteger(Number(ab?.id)) && Number(ab.id) > 0) heroAbIds.push(Number(ab.id));
+          }
+        }
+      }
+    }
+    const { wikiPatch, maxUpdate, abilityFreshnessEstablished } = await probeWikiFreshness({ heroAbIds });
+    if (
+      cur
+      && (!heroAbIds.length || abilityFreshnessEstablished)
+      && cur.wiki_patch === wikiPatch
+      && Number(cur.max_update_time) >= maxUpdate
+    ) {
       console.log(`[wiki] up to date (patch=${wikiPatch}, max_update_time=${maxUpdate})`);
       process.exit(0);
     }

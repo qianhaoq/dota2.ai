@@ -34,6 +34,31 @@ interface PreviewChapter {
   title: string;
 }
 
+interface WikiPreview {
+  entryTitle: string | null;
+  wikiPatch: string | null;
+  redirectedFrom: string | null;
+  totalMatches: number | null;
+  totalRows: number | null;
+  tablesCount: number | null;
+  upstreamEmpty: boolean;
+  interactCount: number | null;
+  url: string | null;
+}
+
+function safeWikiUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol === 'https:' && u.hostname === 'wiki.dota2.com.cn') {
+      return u.toString();
+    }
+  } catch {
+    // Ignore malformed external URLs.
+  }
+  return null;
+}
+
 const CHAPTER_ORDER: Record<ChapterTopic, number> = {
   draft: 0,
   game_plan: 1,
@@ -60,6 +85,7 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string }> = {
   dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板', ru: 'dota2.ai · Таблица матча' },
   dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру' },
   dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев' },
+  dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики' },
 };
 
 const normHero = (raw: string) => raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
@@ -111,6 +137,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       ? block.result.content
       : [];
   const rawText = content.map((c: any) => (c?.type === 'text' && typeof c.text === 'string' ? c.text : '')).join('\n');
+  const isWikiTool = toolName === 'dota2ai_wiki_lookup';
   let verdict: string | null = null;
   let statusBadge: string | null = null;
   let cachedBadge: string | null = null;
@@ -119,78 +146,132 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let highlights: PreviewHighlight[] = [];
   let chapters: PreviewChapter[] = [];
   let runMeta: ReviewRunMeta | null = null;
+  let wikiPreview: WikiPreview | null = null;
 
   if (rawText) {
     try {
       const parsed = JSON.parse(rawText);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const parsedId = normalizeMatchId(parsed.match_id);
-        if (!matchId && parsedId) {
-          matchId = parsedId;
-        }
-        if (typeof parsed.hero === 'string' && parsed.hero.trim()) {
-          hero = normHero(parsed.hero);
-        }
-        if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru') {
-          lang = parsed.lang;
-        }
-        if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
-        else if (
-          ['failed', 'replay_unavailable', 'unavailable', 'no_parsed_match'].includes(parsed.status)
-          && typeof parsed.message === 'string'
-          && parsed.message.trim()
-        ) {
-          verdict = parsed.message.trim();
-        }
-        if (parsed.status === 'ready') statusBadge = tr('statusReady');
-        else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
-        else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
-        else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
-        else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
-        else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
+        if (isWikiTool) {
+          const kind = typeof parsed.kind === 'string' ? parsed.kind : '';
+          const zhName = typeof parsed.zh === 'string' && parsed.zh.trim() ? parsed.zh.trim() : '';
+          const enName = typeof parsed.en === 'string' && parsed.en.trim() ? parsed.en.trim() : '';
+          const rawName = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : '';
+          let entryTitle: string | null = null;
+          if (kind === 'hero_ability') {
+            const heroPair = [zhName, enName].filter(Boolean).join(' · ');
+            const ab = parsed.ability && typeof parsed.ability === 'object' ? parsed.ability : null;
+            const abName = [
+              typeof ab?.zh === 'string' ? ab.zh.trim() : '',
+              typeof ab?.en === 'string' ? ab.en.trim() : '',
+            ].filter(Boolean).join(' / ');
+            entryTitle = [heroPair, abName].filter(Boolean).join(' — ') || null;
+          } else if (zhName || enName) {
+            entryTitle = [zhName, enName].filter(Boolean).join(' · ');
+          } else if (kind === 'table' && rawName) {
+            entryTitle = `${parsed.id != null ? `#${parsed.id} ` : ''}${rawName}`;
+          } else if (rawName) {
+            entryTitle = rawName;
+          } else if (kind === 'search' && typeof parsed.query === 'string' && parsed.query.trim()) {
+            entryTitle = `"${parsed.query.trim()}"`;
+          } else if (kind === 'interact') {
+            const entities = [
+              ...(Array.isArray(parsed.heroes) ? parsed.heroes.filter((x: unknown): x is string => typeof x === 'string' && Boolean(x.trim())) : []),
+              ...(Array.isArray(parsed.items) ? parsed.items.filter((x: unknown): x is string => typeof x === 'string' && Boolean(x.trim())) : []),
+            ];
+            entryTitle = entities.length ? entities.join(', ') : null;
+          } else if (kind === 'list' && typeof parsed.scope === 'string' && parsed.scope.trim()) {
+            entryTitle = parsed.scope.trim();
+          }
 
-        if (toolName === 'dota2ai_replay_review' && parsed.status === 'ready') {
-          if (parsed.cache_scope === 'dsh_local') isLocalCache = true;
-          if (parsed.stale_version === true && Number.isInteger(parsed.prompt_version)) {
-            cachedBadge = tr('statusCachedVersion').replace('{v}', String(parsed.prompt_version));
-            cachedTitle = Number.isInteger(parsed.latest_prompt_version)
-              ? tr('statusCachedTitle').replace('{v}', String(parsed.prompt_version)).replace('{latest}', String(parsed.latest_prompt_version))
-              : cachedBadge;
+          let interactCount: number | null = null;
+          if (parsed.interactions && typeof parsed.interactions === 'object' && !Array.isArray(parsed.interactions)) {
+            interactCount = Object.values(parsed.interactions).reduce<number>(
+              (sum, bucket) => sum + (Array.isArray(bucket) ? bucket.length : 0),
+              0,
+            );
           }
-          if (Array.isArray(parsed.highlights)) {
-            const rawHighlights: unknown[] = parsed.highlights;
-            highlights = rawHighlights
-              .filter((h): h is Record<string, unknown> => Boolean(h) && typeof h === 'object' && !Array.isArray(h))
-              .map((h): PreviewHighlight => ({
-                title: typeof h.title === 'string' ? h.title.trim() : '',
-                detail: typeof h.detail === 'string' ? h.detail.trim() : '',
-              }))
-              .filter((h) => Boolean(h.title || h.detail));
+
+          wikiPreview = {
+            entryTitle,
+            wikiPatch: typeof parsed.wiki_patch === 'string' && parsed.wiki_patch.trim() ? parsed.wiki_patch.trim() : null,
+            redirectedFrom: typeof parsed.redirected_from === 'string' && parsed.redirected_from.trim() ? parsed.redirected_from.trim() : null,
+            totalMatches: typeof parsed.total_matches === 'number' && Number.isFinite(parsed.total_matches) ? parsed.total_matches : null,
+            totalRows: typeof parsed.total_rows === 'number' && Number.isFinite(parsed.total_rows) ? parsed.total_rows : null,
+            tablesCount: Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables.length : null,
+            upstreamEmpty: parsed.upstream_empty === true,
+            interactCount,
+            url: safeWikiUrl(parsed.url),
+          };
+        } else {
+          const parsedId = normalizeMatchId(parsed.match_id);
+          if (!matchId && parsedId) {
+            matchId = parsedId;
           }
-          if (Array.isArray(parsed.chapters)) {
-            const rawChapters: unknown[] = parsed.chapters;
-            chapters = rawChapters
-              .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === 'object' && !Array.isArray(c))
-              .map((c): PreviewChapter | null => {
-                const rawTopic = typeof c.topic === 'string' ? c.topic.trim() : '';
-                const title = typeof c.title === 'string' ? c.title.trim() : '';
-                const analysis = typeof c.analysis === 'string' ? c.analysis.trim() : '';
-                if (!rawTopic && !title && !analysis) return null;
-                const topic: ChapterTopic = Object.prototype.hasOwnProperty.call(TOPIC_KEYS, rawTopic)
-                  ? (rawTopic as ChapterTopic)
-                  : 'other';
-                return { topic, title };
-              })
-              .filter((c): c is PreviewChapter => c !== null)
-              .map((chapter, originalIndex) => ({ chapter, originalIndex }))
-              .sort((a, b) => {
-                const oa = CHAPTER_ORDER[a.chapter.topic] ?? CHAPTER_ORDER.other;
-                const ob = CHAPTER_ORDER[b.chapter.topic] ?? CHAPTER_ORDER.other;
-                return oa !== ob ? oa - ob : a.originalIndex - b.originalIndex;
-              })
-              .map(({ chapter }) => chapter);
+          if (typeof parsed.hero === 'string' && parsed.hero.trim()) {
+            hero = normHero(parsed.hero);
           }
-          runMeta = parseReviewRunMeta(parsed);
+          if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru') {
+            lang = parsed.lang;
+          }
+          if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
+          else if (
+            ['failed', 'replay_unavailable', 'unavailable', 'no_parsed_match'].includes(parsed.status)
+            && typeof parsed.message === 'string'
+            && parsed.message.trim()
+          ) {
+            verdict = parsed.message.trim();
+          }
+          if (parsed.status === 'ready') statusBadge = tr('statusReady');
+          else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
+          else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
+          else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
+          else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
+          else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
+
+          if (toolName === 'dota2ai_replay_review' && parsed.status === 'ready') {
+            if (parsed.cache_scope === 'dsh_local') isLocalCache = true;
+            if (parsed.stale_version === true && Number.isInteger(parsed.prompt_version)) {
+              cachedBadge = tr('statusCachedVersion').replace('{v}', String(parsed.prompt_version));
+              cachedTitle = Number.isInteger(parsed.latest_prompt_version)
+                ? tr('statusCachedTitle').replace('{v}', String(parsed.prompt_version)).replace('{latest}', String(parsed.latest_prompt_version))
+                : cachedBadge;
+            }
+            if (Array.isArray(parsed.highlights)) {
+              const rawHighlights: unknown[] = parsed.highlights;
+              highlights = rawHighlights
+                .filter((h): h is Record<string, unknown> => Boolean(h) && typeof h === 'object' && !Array.isArray(h))
+                .map((h): PreviewHighlight => ({
+                  title: typeof h.title === 'string' ? h.title.trim() : '',
+                  detail: typeof h.detail === 'string' ? h.detail.trim() : '',
+                }))
+                .filter((h) => Boolean(h.title || h.detail));
+            }
+            if (Array.isArray(parsed.chapters)) {
+              const rawChapters: unknown[] = parsed.chapters;
+              chapters = rawChapters
+                .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === 'object' && !Array.isArray(c))
+                .map((c): PreviewChapter | null => {
+                  const rawTopic = typeof c.topic === 'string' ? c.topic.trim() : '';
+                  const title = typeof c.title === 'string' ? c.title.trim() : '';
+                  const analysis = typeof c.analysis === 'string' ? c.analysis.trim() : '';
+                  if (!rawTopic && !title && !analysis) return null;
+                  const topic: ChapterTopic = Object.prototype.hasOwnProperty.call(TOPIC_KEYS, rawTopic)
+                    ? (rawTopic as ChapterTopic)
+                    : 'other';
+                  return { topic, title };
+                })
+                .filter((c): c is PreviewChapter => c !== null)
+                .map((chapter, originalIndex) => ({ chapter, originalIndex }))
+                .sort((a, b) => {
+                  const oa = CHAPTER_ORDER[a.chapter.topic] ?? CHAPTER_ORDER.other;
+                  const ob = CHAPTER_ORDER[b.chapter.topic] ?? CHAPTER_ORDER.other;
+                  return oa !== ob ? oa - ob : a.originalIndex - b.originalIndex;
+                })
+                .map(({ chapter }) => chapter);
+            }
+            runMeta = parseReviewRunMeta(parsed);
+          }
         }
       }
     } catch {
@@ -205,7 +286,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       : `/?lang=${lang}`;
 
   const titlePair = TOOL_TITLES[toolName];
-  const title = titlePair ? titlePair[uiLang] : toolName;
+  const title = isWikiTool ? tr('wikiTitle') : (titlePair ? titlePair[uiLang] : toolName);
   const topHighlight = highlights.find((h) => h.title)?.title ?? highlights[0]?.detail ?? '';
   const highlightsBadge = highlights.length === 1
     ? tr('highlightCountOne')
@@ -213,21 +294,61 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   const hasCoachPreview = highlights.length > 0 || chapters.length > 0;
   const formattedUsage = formatUsageSummary(runMeta, uiLang);
 
+  const wikiStatPills: string[] = [];
+  if (wikiPreview) {
+    if (wikiPreview.totalMatches !== null) wikiStatPills.push(tr('wikiMatches').replace('{n}', String(wikiPreview.totalMatches)));
+    if (wikiPreview.totalRows !== null) wikiStatPills.push(tr('wikiRows').replace('{n}', String(wikiPreview.totalRows)));
+    if (wikiPreview.tablesCount !== null) wikiStatPills.push(tr('wikiTables').replace('{n}', String(wikiPreview.tablesCount)));
+    if (wikiPreview.interactCount !== null) wikiStatPills.push(tr('wikiInteractCount').replace('{n}', String(wikiPreview.interactCount)));
+    if (wikiPreview.upstreamEmpty) wikiStatPills.push(tr('wikiUpstreamEmpty'));
+  }
+  const hasWikiPreview = Boolean(wikiPreview && (wikiPreview.entryTitle || wikiStatPills.length > 0));
+
   return (
     <div className="dota2ai-tool-card">
       <div className="dota2ai-tool-head">
         <span className="dota2ai-tool-brand">
           <NavIcon size={16} />
           <strong>{title}</strong>
-          {matchId && <span className="dota2ai-tool-id">#{matchId}</span>}
+          {!isWikiTool && matchId && <span className="dota2ai-tool-id">#{matchId}</span>}
+          {wikiPreview?.wikiPatch && <span className="dota2ai-tool-badge is-cached">{tr('wikiPatch').replace('{p}', wikiPreview.wikiPatch)}</span>}
+          {wikiPreview?.redirectedFrom && <span className="dota2ai-tool-badge">{tr('wikiRedirected').replace('{from}', wikiPreview.redirectedFrom)}</span>}
           {statusBadge && <span className="dota2ai-tool-badge">{statusBadge}</span>}
           {cachedBadge && <span className="dota2ai-tool-badge is-cached" title={cachedTitle ?? undefined}>{cachedBadge}</span>}
         </span>
-        <button type="button" className="dota2ai-tool-open" onClick={() => openPath(targetPath)}>
-          {matchId || account ? tr('open') : tr('openHome')} →
-        </button>
+        {isWikiTool ? (
+          wikiPreview?.url ? (
+            <a className="dota2ai-tool-open" href={wikiPreview.url} target="_blank" rel="noreferrer">
+              {tr('openWiki')} ↗
+            </a>
+          ) : null
+        ) : (
+          <button type="button" className="dota2ai-tool-open" onClick={() => openPath(targetPath)}>
+            {matchId || account ? tr('open') : tr('openHome')} →
+          </button>
+        )}
       </div>
       {verdict && <p className="dota2ai-tool-verdict">{verdict}</p>}
+      {hasWikiPreview && wikiPreview && (
+        <div className="dota2ai-tool-preview">
+          {wikiPreview.entryTitle && (
+            <div className="dota2ai-tool-highlights">
+              <span className="dota2ai-tool-highlight-top" title={wikiPreview.entryTitle}>
+                {wikiPreview.entryTitle}
+              </span>
+            </div>
+          )}
+          {wikiStatPills.length > 0 && (
+            <div className="dota2ai-tool-chapters">
+              {wikiStatPills.map((pill, idx) => (
+                <span key={idx} className="dota2ai-tool-chapter">
+                  {pill}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {hasCoachPreview && (
         <div className="dota2ai-tool-preview">
           {highlights.length > 0 && (

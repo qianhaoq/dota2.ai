@@ -80,6 +80,11 @@ export const TOOLS: Record<string, Record<Lang, string>> = {
   reference_lookup: { en: 'Looking up patch & hero/item reference', zh: '查版本技能、物品与对位数据', ru: 'Сверяю справочник патча и героев' },
   web_search: { en: 'Searching the web', zh: '搜索网页资料', ru: 'Ищу в интернете' },
 };
+const WIKI_STEP_LABEL: Record<Lang, string> = {
+  en: 'Checking Dota 2 Wiki mechanics',
+  zh: '查阅刀塔百科机制',
+  ru: 'Проверяю механики Dota 2 Wiki',
+};
 const clockOf = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}` : String(v); };
 export function stepLabel(step: ToolStep, lang: Lang): string {
   const base = TOOLS[step.tool]?.[lang] ?? step.tool;
@@ -87,6 +92,30 @@ export function stepLabel(step: ToolStep, lang: Lang): string {
   if (step.tool === 'fight_timeline' && a.from != null && a.to != null) return `${base} ${clockOf(a.from)}–${clockOf(a.to)}`;
   if (step.tool === 'death_context' && a.index != null) return `${base} #${a.index}`;
   if (step.tool === 'web_search' && typeof a.query === 'string' && a.query.trim()) return `${base}: ${a.query.trim().slice(0, 60)}`;
+  if (step.tool === 'reference_lookup' && a.kind === 'wiki') {
+    const wikiBase = WIKI_STEP_LABEL[lang];
+    const sep = lang === 'zh' ? '：' : ': ';
+    const mode = typeof a.mode === 'string' ? a.mode.trim().toLowerCase() : '';
+    const cleanText = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : '');
+    const prettyKey = (v: unknown) => {
+      const s = cleanText(v);
+      if (!s) return '';
+      return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(s) ? s.replace(/_/g, ' ') : s;
+    };
+    const q = cleanText(a.query);
+    const tbl = a.table != null && String(a.table).trim() ? String(a.table).trim().slice(0, 24) : '';
+    const hero = prettyKey(a.hero);
+    const item = prettyKey(a.item);
+    if (mode === 'interact') {
+      const suffix = q || (lang === 'zh' ? '对局交互' : lang === 'ru' ? 'взаимодействия' : 'interactions');
+      return `${wikiBase}${sep}${suffix}`;
+    }
+    if (tbl) return `${wikiBase}${sep}#${tbl}`;
+    if (q) return `${wikiBase}${sep}${q}`;
+    if (item) return `${wikiBase}${sep}${item}`;
+    if (hero && hero.toLowerCase() !== 'all') return `${wikiBase}${sep}${hero}`;
+    return wikiBase;
+  }
   return base;
 }
 

@@ -5,7 +5,7 @@
 //      validates the shipped `./typert` artifact with DSH's real `validateTypertManifest()`;
 //   2. the installed plugin, loaded in a Cordis context where @deepseek-ai/* come from
 //      the DSH installation and the Typert manifest is registered by the host harness
-//      (never manually by the plugin), registers its 7 tools, skill, and `Dota2AiRemote`
+//      (never manually by the plugin), registers its 6 tools, skill, and `Dota2AiRemote`
 //      service, streams against a mock host `ctx.llm`, refuses bad arguments, and
 //      survives `fiber.restart()`;
 //   3. boots a real `dsh web --no-open --host 127.0.0.1 --port 0` profile by default,
@@ -275,7 +275,7 @@ try {
   await fiber.inertia;
   await new Promise((r) => setTimeout(r, 50));
 
-  const names = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup'].map((n) => `dota2ai_${n}`);
+  const names = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup'].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
   const call = async (name, a) => {
     const def = ctx.tools.get(name);
@@ -295,6 +295,17 @@ try {
   const localMatchup = await call('dota2ai_hero_matchup', { hero: 'tidehunter', vs: 'ursa' });
   assert.equal(localMatchup.isError, false, JSON.stringify(localMatchup));
   assert.ok(localMatchup.value.lines?.en?.length, 'offline matchup lines from bundled snapshots');
+
+  const localWiki = await call('dota2ai_wiki_lookup', { mode: 'mechanic', query: 'strong dispel', lang: 'en' });
+  assert.equal(localWiki.isError, false, JSON.stringify(localWiki));
+  assert.equal(localWiki.value.name, '驱散', 'offline wiki_lookup resolved strong dispel redirect');
+  assert.equal(localWiki.value.redirected_from, '强驱散');
+  assert.ok(localWiki.value.en_glossary?.['强驱散'], 'offline wiki_lookup attached en_glossary');
+
+  const localWikiInteract = await call('dota2ai_wiki_lookup', { mode: 'interact', heroes: ['axe', 'bristleback'], topics: ['bkb', 'break'] });
+  assert.equal(localWikiInteract.isError, false, JSON.stringify(localWikiInteract));
+  assert.equal(localWikiInteract.value.kind, 'interact');
+  assert.ok(localWikiInteract.value.interactions?.breakable?.some((e) => e.hero === 'bristleback'), 'offline wiki_lookup interact matrix works from packed data/wiki');
 
   const remoteSvc = ctx.get('dota2ai');
   assert.ok(remoteSvc, 'Dota2AiRemote mounted on Cordis context');

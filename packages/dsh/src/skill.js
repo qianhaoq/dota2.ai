@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 /** The skill the plugin registers on a host with a skill registry (`ctx.skills`). */
 export const SKILL = {
   name: 'dota2ai',
-  description: 'Review a player\'s own Dota 2 game with dota2.ai: the replay review with checked evidence, replay-backed follow-up Q&A, match scoreboards, recent games, and hero-vs-hero matchups.',
-  whenToUse: 'Someone asks to review a Dota 2 match, why they lost, what to practise, how their last game went, or how one hero plays against another.',
+  description: 'Review a player\'s own Dota 2 game with dota2.ai: the replay review with checked evidence, replay-backed follow-up Q&A, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics, formulas, and hero/item interaction matrices.',
+  whenToUse: 'Someone asks to review a Dota 2 match, why they lost, what to practise, how their last game went, how one hero plays against another, or how Dota 2 mechanics, dispels, BKB/debuff immunity, Break, illusions, or hero/item interactions work.',
   source: 'runtime',
 };
 

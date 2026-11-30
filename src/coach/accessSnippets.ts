@@ -2,7 +2,7 @@
  * How to use dota2.ai outside the web page — one source for the home page's
  * "ways to use it" block and the review page's snippet drawer, so commands and
  * tool names never drift apart. Every command here works as written:
- * the remote MCP is live at /mcp with these 9 tools (tested in
+ * the remote MCP is live at /mcp with these 6 tools (tested in
  * packages/mcp/test/remoteCoach.test.js and src/utils/agentReplayTool.test.ts); the CLI is not on npm, so it runs
  * from a checkout.
  */
@@ -128,9 +128,9 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       lines: [AGENT_CLIENTS[0].line],
       clients: AGENT_CLIENTS,
       note: {
-        en: `Hosted, no install, no key. replay_review and replay_ask run on the match's parsed Valve replay within a daily limit; match_scoreboard, recent_matches and hero_matchup answer at once.`,
-        zh: `线上直连，不用安装，不要 Key。replay_review 与 replay_ask 基于录像跑完整复盘与追问（每天有名额上限）；match_scoreboard、recent_matches 和 hero_matchup 即时返回。`,
-        ru: `Работает онлайн, без установки и ключа. replay_review и replay_ask работают по реплею с дневным лимитом; match_scoreboard, recent_matches и hero_matchup отвечают сразу.`,
+        en: `Hosted, no install, no key. replay_review and replay_ask run on the match's parsed Valve replay within a daily limit; match_scoreboard, recent_matches, hero_matchup and wiki_lookup answer at once.`,
+        zh: `线上直连，不用安装，不要 Key。replay_review 与 replay_ask 基于录像跑完整复盘与追问（每天有名额上限）；match_scoreboard、recent_matches、hero_matchup 和 wiki_lookup 即时返回。`,
+        ru: `Работает онлайн, без установки и ключа. replay_review и replay_ask работают по реплею с дневным лимитом; match_scoreboard, recent_matches, hero_matchup и wiki_lookup отвечают сразу.`,
       },
     },
     {
@@ -140,11 +140,12 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
         'git clone https://github.com/qianhaoq/dota2.ai && cd dota2.ai && npm ci',
         `${CLI} scoreboard ${matchId} --hero ${hero}`,
         `${CLI} matchup tidehunter ursa --rank legend`,
+        `${CLI} wiki interact axe,bristleback --topics bkb,break`,
       ],
       note: {
-        en: 'Not published on npm yet: run it from a checkout. Every command takes --json and --lang en|zh.',
-        zh: '还没有发布到 npm：clone 仓库后运行。所有命令都支持 --json 和 --lang en|zh。',
-        ru: 'Пока не опубликован в npm: запускайте из клона репозитория. Команды поддерживают --json и --lang en|zh.',
+        en: 'Not published on npm yet: run it from a checkout. Every command takes --json and --lang en|zh|ru.',
+        zh: '还没有发布到 npm：clone 仓库后运行。所有命令都支持 --json 和 --lang en|zh|ru。',
+        ru: 'Пока не опубликован в npm: запускайте из клона репозитория. Команды поддерживают --json и --lang en|zh|ru.',
       },
     },
     {
@@ -153,6 +154,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       lines: [
         `curl https://dota2.ai/api/agent/${matchId}/scoreboard`,
         `curl 'https://dota2.ai/api/agent/${matchId}'`,
+        `curl 'https://dota2.ai/api/agent/wiki?mode=interact&heroes=axe,bristleback&topics=bkb,break'`,
       ],
       note: { en: 'JSON, no key. Rate-limited per caller.', zh: '返回 JSON，无需密钥；按调用方限流。', ru: 'JSON без API-ключа. Действуют лимиты запросов.' },
       links: [{ href: '/llms.txt', label: 'llms.txt' }],

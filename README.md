@@ -182,7 +182,7 @@ Shared local `$DSH_HOME/dota2ai` cache with 6 session tools ([`packages/dsh`](pa
 | `dota2ai_match_scoreboard` | Factual 10-player scoreboard, items, gold curve, and `data_gaps` |
 | `dota2ai_replay_ask` | Follow-up Q&A backed by the parsed replay trace (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Hero-vs-hero matchup stats from pro games and rank brackets |
-| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, formulas, hero/item edge cases & interaction tables |
+| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, formulas, hero/item edge cases, interaction tables & `mode="interact"` matrices |
 
 </details>
 
@@ -206,9 +206,10 @@ node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
+node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break
 ```
 
-Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md)); for truncated >22,000-character wiki mechanic articles, pass `--offset <next_offset>` (character offset) to continue reading. Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md), agent skills: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); for truncated >22,000-character wiki mechanic articles, pass `--offset <next_offset>` (character offset) to continue reading. Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 
@@ -228,6 +229,7 @@ npm run start:dev                        # Vite on :5173 + Express on :8080
 lib/agent/                        Review agent: loop, 23 tools, verifyReview, evidence, Party Recap, chat
 lib/upstream/                     Multi-source upstream clients (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
 lib/data/                         Patch-matched 7.40–7.42a constants, hotfix snapshots, pro & rank-bracket references
+lib/data/wiki/                    Offline Dota 2 Wiki snapshot, progressive query engine & hero/item interaction compiler
 packages/review-engine/src/trace  Pure columnar replay trace builder & query primitives
 src/agent/, src/coach/, src/user/ Match review page, 5v5 Blueprint, Party Recap, My Dota Cockpit, multi-account store
 packages/dsh/, packages/mcp/      DeepSeek Harness native plugin & Streamable HTTP MCP server
