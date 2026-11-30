@@ -182,6 +182,77 @@ describe('PR-21a: toolStatsOf & summarize (#538 truncation and per-step token te
     expect(allUncut.cut_by_tool).toEqual({});
   });
 
+  it('preserves unknown wiki outcome telemetry on historical and mixed-version tool_call_log entries (Unknown is not false)', () => {
+    // Historical log entry with kind='wiki' but no wiki_* outcome booleans: wiki_calls is known,
+    // while truncated/patch_mismatch/upstream_empty MUST remain absent (never coerced to 0).
+    const historicalLog = makeStored({
+      tool_call_log: [
+        { name: 'reference_lookup', args: { kind: 'wiki', query: 'dispel' }, ok: true },
+        { name: 'reference_lookup', args: { kind: 'abilities', hero: 'beastmaster' }, ok: true },
+      ],
+    });
+    const histStats = toolStatsOf(historicalLog);
+    expect(histStats?.reference_lookup_by_kind).toEqual({ abilities: 1, wiki: 1 });
+    expect(histStats?.wiki_calls).toBe(1);
+    expect(histStats?.wiki_truncated).toBeUndefined();
+    expect(histStats?.wiki_patch_mismatch).toBeUndefined();
+    expect(histStats?.wiki_upstream_empty).toBeUndefined();
+
+    // Partially instrumented review (one wiki call has flags, one lacks them): outcomes stay unknown.
+    const partialLog = makeStored({
+      tool_call_log: [
+        { name: 'reference_lookup', args: { kind: 'wiki' }, ok: true, wiki_truncated: false, wiki_patch_mismatch: false, wiki_upstream_empty: false },
+        { name: 'reference_lookup', args: { kind: 'wiki' }, ok: true },
+      ],
+    });
+    const partialStats = toolStatsOf(partialLog);
+    expect(partialStats?.wiki_calls).toBe(2);
+    expect(partialStats?.wiki_truncated).toBeUndefined();
+    expect(partialStats?.wiki_patch_mismatch).toBeUndefined();
+    expect(partialStats?.wiki_upstream_empty).toBeUndefined();
+
+    // Fully instrumented review records exact counts (including explicit 0).
+    const instrumentedLog = makeStored({
+      tool_call_log: [
+        { name: 'reference_lookup', args: { kind: 'wiki' }, ok: true, wiki_truncated: true, wiki_patch_mismatch: false, wiki_upstream_empty: true },
+        { name: 'reference_lookup', args: { kind: 'wiki' }, ok: true, wiki_truncated: false, wiki_patch_mismatch: false, wiki_upstream_empty: false },
+      ],
+    });
+    const instStats = toolStatsOf(instrumentedLog);
+    expect(instStats?.wiki_calls).toBe(2);
+    expect(instStats?.wiki_truncated).toBe(1);
+    expect(instStats?.wiki_patch_mismatch).toBe(0);
+    expect(instStats?.wiki_upstream_empty).toBe(1);
+
+    const histScore = scoreReview(historicalLog);
+    const instScore = scoreReview(instrumentedLog);
+    const noWikiScore = scoreReview(makeStored({
+      tool_call_log: [{ name: 'match_overview', args: {}, ok: true }],
+    }));
+
+    // Pure historical batch: wiki_calls=1, all 3 outcome totals strictly null.
+    const histSum = summarize([histScore]);
+    expect(histSum.wiki_calls).toBe(1);
+    expect(histSum.wiki_truncated).toBeNull();
+    expect(histSum.wiki_patch_mismatch).toBeNull();
+    expect(histSum.wiki_upstream_empty).toBeNull();
+
+    // Mixed historical + instrumented batch: wiki_calls=3, all 3 outcome totals stay null
+    // so missing historical telemetry never undercounts wiki failures.
+    const mixedSum = summarize([histScore, instScore]);
+    expect(mixedSum.wiki_calls).toBe(3);
+    expect(mixedSum.wiki_truncated).toBeNull();
+    expect(mixedSum.wiki_patch_mismatch).toBeNull();
+    expect(mixedSum.wiki_upstream_empty).toBeNull();
+
+    // Instrumented wiki review alongside a non-wiki review sums accurately.
+    const cleanSum = summarize([instScore, noWikiScore]);
+    expect(cleanSum.wiki_calls).toBe(2);
+    expect(cleanSum.wiki_truncated).toBe(1);
+    expect(cleanSum.wiki_patch_mismatch).toBe(0);
+    expect(cleanSum.wiki_upstream_empty).toBe(1);
+  });
+
   it('flags tool_cut_rate regressions in compareSummaries without gating raw token jitter in BETTER', () => {
     expect(BETTER.tool_cut_rate).toBe(-1);
     expect(BETTER).not.toHaveProperty('tokens_per_step_mean');

@@ -12,7 +12,7 @@ import {
   wikiSearch,
   wikiTable,
 } from '../../lib/data/wiki/query.js';
-import { isAllowedWikiUrl } from '../../lib/data/wiki/sync.js';
+import { CN_EN_GLOSSARY, CN_RU_GLOSSARY, isAllowedWikiUrl } from '../../lib/data/wiki/sync.js';
 import {
   dispatchWikiQuery,
   isWikiReferenceResult,
@@ -150,6 +150,57 @@ describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
     expect(matchMatrix.teams?.enemy?.length).toBeGreaterThan(0);
     expect(matchMatrix.interactions.pierces_bkb.some((e: any) => e.ability === 'beastmaster_primal_roar' && e.side === 'me')).toBe(true);
   });
+
+  it('preserves effect-target semantics for pierces_bkb (excludes self/ally/illusion-only tags and qualifies partial enemy-hero pierces)', () => {
+    // Self-only, ally-only, illusion-only, or creep-only 无视减益免疫 effects must NOT mark pierces_bkb
+    const bkbCheck: any = wikiInteract({
+      heroes: ['monkey_king', 'sand_king', 'undying', 'abaddon', 'tusk', 'phoenix', 'beastmaster', 'legion_commander', 'faceless_void'],
+      items: ['dagon', 'sheepstick', 'helm_of_the_dominator', 'abyssal_blade', 'basher', 'desolator'],
+      topics: ['pierces_bkb'],
+    });
+    const list: any[] = bkbCheck.interactions.pierces_bkb ?? [];
+    const abKeys = list.filter((e) => e.hero).map((e) => e.ability);
+    const itemKeys = list.filter((e) => e.item).map((e) => e.item);
+
+    expect(abKeys).not.toContain('monkey_king_boundless_strike');
+    expect(abKeys).not.toContain('sandking_burrowstrike');
+    expect(abKeys).not.toContain('undying_decay');
+    expect(abKeys).not.toContain('abaddon_death_coil');
+    expect(itemKeys).not.toContain('dagon');
+    expect(itemKeys).not.toContain('sheepstick');
+    expect(itemKeys).not.toContain('helm_of_the_dominator');
+
+    expect(itemKeys).toContain('abyssal_blade');
+    expect(itemKeys).toContain('basher');
+    expect(itemKeys).toContain('desolator');
+
+    // Full enemy-hero BKB piercers remain unqualified
+    for (const fullAb of ['beastmaster_primal_roar', 'legion_commander_duel', 'faceless_void_chronosphere']) {
+      const entry = list.find((e) => e.ability === fullAb);
+      expect(entry, fullAb).toBeTruthy();
+      expect(entry.note, fullAb).toBeUndefined();
+    }
+
+    // Mixed enemy-hero abilities stay explicitly qualified as partial with effect lists
+    const snowball = list.find((e) => e.ability === 'tusk_snowball');
+    expect(snowball?.note).toBe('partial');
+    expect(snowball?.piercing_effects?.length).toBeGreaterThan(0);
+    expect(snowball?.blocked_effects?.length).toBeGreaterThan(0);
+
+    const supernova = list.find((e) => e.ability === 'phoenix_supernova');
+    expect(supernova?.note).toBe('partial');
+    expect(supernova?.piercing_effects?.length).toBeGreaterThan(0);
+    expect(supernova?.blocked_effects?.length).toBeGreaterThan(0);
+
+    // Hero ability mechanics map and summary key_tags stay consistent
+    expect(wikiHeroAbilityMechanics('monkey_king')?.abilities?.monkey_king_boundless_strike?.pierces_bkb).toBeUndefined();
+    expect(wikiHeroAbilityMechanics('tusk')?.abilities?.tusk_snowball?.pierces_bkb).toBe('partial');
+    expect(wikiHeroAbilityMechanics('beastmaster')?.abilities?.beastmaster_primal_roar?.pierces_bkb).toBe(true);
+
+    const mkSummary: any = wikiHero({ hero: 'monkey_king' });
+    const boundless = mkSummary.abilities.find((a: any) => a.key === 'monkey_king_boundless_strike');
+    expect(boundless?.key_tags ?? []).not.toContain('无视减益免疫');
+  });
 });
 
 describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
@@ -176,6 +227,19 @@ describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
     const ruRes: any = wikiLookup(trace, { query: 'strong dispel' }, { lang: 'ru' });
     expect(ruRes.ru_glossary).toBeTruthy();
     expect(ruRes.en_glossary).toBeTruthy();
+
+    // Dispel glossary polarity: 负面弱驱散 removes debuffs; 正面弱驱散 removes buffs
+    expect(CN_EN_GLOSSARY['负面弱驱散']).toMatch(/removes debuffs/i);
+    expect(CN_EN_GLOSSARY['负面弱驱散']).not.toMatch(/enemies/i);
+    expect(CN_EN_GLOSSARY['正面弱驱散']).toMatch(/removes buffs/i);
+    expect(CN_EN_GLOSSARY['正面弱驱散']).not.toMatch(/allies/i);
+    expect(CN_EN_GLOSSARY['双面弱驱散']).toMatch(/debuffs on allies.*buffs on enemies/i);
+    expect(CN_EN_GLOSSARY['全面弱驱散']).toMatch(/both buffs and debuffs/i);
+    expect(CN_RU_GLOSSARY['负面弱驱散']).toMatch(/отрицательные эффекты/i);
+    expect(CN_RU_GLOSSARY['正面弱驱散']).toMatch(/положительные эффекты/i);
+
+    const enchantEn: any = wikiLookup(trace, { hero: 'enchantress', ability: 'enchant' }, { lang: 'en' });
+    expect(enchantEn.en_glossary?.['正面弱驱散']).toMatch(/removes buffs/i);
   });
 
   it('preserves upstream_empty & incomplete_upstream honesty in gaps/note and auto-filters type-1 tables by entry count', () => {

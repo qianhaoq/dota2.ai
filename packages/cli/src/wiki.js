@@ -623,12 +623,17 @@ function renderInteract(res, lang = 'en') {
   for (const [bucket, entries] of entriesByBucket) {
     lines.push('', `[${bucket}] (${entries.length}):`);
     for (const e of entries) {
+      const partialDetail = e.note === 'partial' && Array.isArray(e.piercing_effects) && e.piercing_effects.length
+        ? ` [partial: ${e.piercing_effects.join(', ')}]`
+        : e.note
+          ? ` [${e.note}]`
+          : '';
       if (e.hero) {
         const abLabel = [e.ability_zh, e.ability_en].filter(Boolean).join(' / ') || e.ability || '';
-        lines.push(`  - ${e.hero_zh ?? e.hero} (${e.hero})${abLabel ? ` · ${abLabel}` : ''}${e.note ? ` [${e.note}]` : ''}`);
+        lines.push(`  - ${e.hero_zh ?? e.hero} (${e.hero})${abLabel ? ` · ${abLabel}` : ''}${partialDetail}`);
       } else if (e.item) {
         const itLabel = [e.item_zh, e.item_en].filter(Boolean).join(' / ') || e.item;
-        lines.push(`  - ${itLabel} (${e.item})${e.ability ? ` · ${e.ability}` : ''}${e.note ? ` [${e.note}]` : ''}`);
+        lines.push(`  - ${itLabel} (${e.item})${e.ability ? ` · ${e.ability}` : ''}${partialDetail}`);
       }
     }
   }
