@@ -15,6 +15,7 @@ const T = {
   radiantWin: { en: 'Radiant Victory', zh: '天辉胜利', ru: 'Победа Сил Света' },
   direWin: { en: 'Dire Victory', zh: '夜魇胜利', ru: 'Победа Сил Тьмы' },
   change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя' },
+  autoMine: { en: 'Auto-detected: You', zh: '已自动定位你的英雄', ru: 'Определено: вы' },
   kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П' },
   lhdn: { en: 'LH / DN', zh: '正 / 反补', ru: 'Д / О' },
   nw: { en: 'Net worth', zh: '总经济', ru: 'Нетворс' },
@@ -39,6 +40,7 @@ export interface MatchHeroBannerProps {
   roster: AgentHero[];
   board: CoachReport | null;
   onPickHero: (key: string | null) => void;
+  autoSelectedMine?: boolean;
   extra?: React.ReactNode;
 }
 
@@ -49,6 +51,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
   roster,
   board,
   onPickHero,
+  autoSelectedMine = false,
   extra = null,
 }) => {
   const t = (b: Record<Lang, string>) => b[lang];
@@ -142,6 +145,9 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
                   <span className={`ag-result-pill ${playerWon ? 'is-win' : 'is-loss'}`}>
                     {t(playerWon ? T.victory : T.defeat)}
                   </span>
+                )}
+                {autoSelectedMine && (
+                  <span className="ag-mine-pill">{t(T.autoMine)}</span>
                 )}
               </div>
               <button type="button" className="ag-link ag-change-btn" onClick={() => onPickHero(null)}>

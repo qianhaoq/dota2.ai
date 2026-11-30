@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchScoreboard } from '../coach/api';
-import { markReviewed } from '../coach/accountInput';
+import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
 import { parseMatchInput } from '../v2/parseMatchInput';
@@ -186,9 +186,11 @@ const session = () => { try { return window.sessionStorage; } catch { return nul
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [search, setSearch] = useSearchParams();
+  const user = useUserState();
   // How this visit arrived: a teammate's "send to my team" link, or someone's own review shared.
   const refParam = search.get('ref');
   const arrivedBy: 'team' | 'share' | null = refParam === 'team' || refParam === 'share' ? refParam : null;
+  const [autoHeroDismissedFor, setAutoHeroDismissedFor] = useState<string | null>(null);
   const t = (b: Bi) => b[lang] ?? b.en;
   const valid = parseMatchInput(matchId) === matchId;
   const [avail, setAvail] = useState<Availability | null>(null);
@@ -261,14 +263,41 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [valid, avail, availTick, loadAvail]);
 
   // ?hero=<key>, or an older ?p=<slot> link resolved through the scoreboard.
-  const hero = useMemo(() => {
+  const explicitHero = useMemo(() => {
     const key = search.get('hero');
     if (key) return roster.find((h) => h.hero === key) ?? null;
     const slot = search.has('p') ? Number(search.get('p')) : null;
     const id = slot != null && board ? board.players?.[slot]?.hero.id : null;
     return id != null ? roster.find((h) => h.hero_id === id) ?? null : null;
   }, [roster, search, board]);
+
+  // Match bound Steam account(s) against the scoreboard so returning players skip manual hero picking
+  // (never skips the picker on teammate share links `?ref=team`, unknown `?hero=`, or after clicking "Change hero").
+  const matchedMySeat = useMemo(() => {
+    if (!board?.players?.length || user.accounts.length === 0) return null;
+    const myIds = myAccountIdSet(user);
+    const hits = board.players.filter((p) => p.account_id != null && myIds.has(String(p.account_id)));
+    if (hits.length === 0) return null;
+    const primaryHit = user.primaryAccountId
+      ? hits.find((p) => String(p.account_id) === user.primaryAccountId)
+      : null;
+    return primaryHit ?? (hits.length === 1 ? hits[0] : null);
+  }, [board, user]);
+
+  const autoHero = useMemo(() => {
+    if (explicitHero || search.has('hero') || search.has('p') || arrivedBy === 'team') return null;
+    if (autoHeroDismissedFor === matchId || !matchedMySeat) return null;
+    return roster.find((h) => h.hero_id === matchedMySeat.hero.id || h.hero === matchedMySeat.hero.slug) ?? null;
+  }, [explicitHero, search, arrivedBy, autoHeroDismissedFor, matchId, matchedMySeat, roster]);
+
+  const hero = explicitHero ?? autoHero;
+  const autoSelectedMine = Boolean(!explicitHero && autoHero);
   const heroKey = hero?.hero ?? null;
+  const selectedPlayerAccountId = useMemo(() => {
+    if (!hero || !board?.players?.length) return null;
+    const pl = board.players.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero);
+    return pl?.account_id != null && pl.account_id > 0 ? String(pl.account_id) : null;
+  }, [hero, board]);
 
   // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.
   const plan = planKey(search.get('plan'));
@@ -330,6 +359,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const parse = avail && !avail.trace ? avail.parse ?? { status: 'none' as const } : null;
 
   const pickHero = (key: string | null) => {
+    if (!key) setAutoHeroDismissedFor(matchId);
     const next = new URLSearchParams(search);
     next.delete('p'); next.delete('pos');
     if (key) next.set('hero', key); else next.delete('hero');
@@ -588,7 +618,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   useEffect(() => {
     if (!ready || !heroKey) return;
     want(false);
-    markReviewed(matchId);
+    markMatchReviewed(matchId, { hero: heroKey, accountId: selectedPlayerAccountId });
     trackReviewViewed(matchId, { ui: 'agent', hero: heroKey, lang, ...(arrivedBy ? { ref: arrivedBy } : {}) });
     if (intent) { const src = trafficSource(); trackOnce(`${matchId}.${heroKey}.${lang}.${plan ?? ''}${model ? `.${model}` : ''}`, 'review_ready', { matchId, hero: heroKey, lang, ...(src ? { src } : {}), ...(writtenBy ? { model: writtenBy } : {}) }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -617,7 +647,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const waitShown = valid && Boolean(avail) && parse?.status !== 'failed' && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
   return {
-    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey,
+    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,

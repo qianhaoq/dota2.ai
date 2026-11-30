@@ -33,6 +33,7 @@ import {
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
 import { ReviewWaitingView } from './ReviewWaitingView';
+import { isMyAccount, useUserState } from '../user/userStore';
 import './agent.css';
 
 export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
@@ -70,9 +71,10 @@ export const AgentMatchPage: React.FC = () => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const inDsh = useDota2AiRuntime().surface === 'dsh';
 
+  const user = useUserState();
   const machine = useMatchReviewMachine(matchId, lang);
   const {
-    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey,
+    valid, search, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
@@ -127,7 +129,8 @@ export const AgentMatchPage: React.FC = () => {
       setFocusBusy(false);
     }
   };
-  const focusCheckBanner = (hasTrace && heroKey && pinnedFocus && String(pinnedFocus.fromMatch) !== matchId) ? (
+  const isViewingOthersHero = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && !isMyAccount(selectedPlayerAccountId, user));
+  const focusCheckBanner = (hasTrace && heroKey && pinnedFocus && !isViewingOthersHero && String(pinnedFocus.fromMatch) !== matchId) ? (
     <aside className="ag-focus-check" aria-label={t(FOCUS_CHECK_COPY.eyebrow)}>
       <div className="ag-focus-check-top">
         <div>
@@ -261,6 +264,7 @@ export const AgentMatchPage: React.FC = () => {
       roster={roster}
       board={board}
       onPickHero={pickHero}
+      autoSelectedMine={autoSelectedMine}
     />
   );
   const scoreboard = board && <MatchBoard report={board} hero={heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
@@ -367,6 +371,7 @@ export const AgentMatchPage: React.FC = () => {
               matchId={matchId}
               review={state.review}
               lang={lang}
+              playerAccountId={selectedPlayerAccountId}
               onAsk={ask}
               onPlan={sendPlanQuestion}
               onReplan={(k) => pickPlan(k)}

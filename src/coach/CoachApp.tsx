@@ -1,7 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CoachApiError, fetchPatchNews, fetchPlayerTrends, fetchRecentMatches, type PlayerTrends } from './api';
-import { PROFILE_CHANGED_EVENT, markSeen, parseAccountInput, rememberAccount, rememberedAccount, reviewedMatches, seenUntil } from './accountInput';
+import {
+  CoachApiError,
+  fetchPatchNews,
+  fetchPlayerProfile,
+  fetchPlayerTrends,
+  fetchRecentMatches,
+  resolveVanityAccount,
+  type PlayerTrends,
+} from './api';
+import { extractVanityName, parseAccountInput, reviewedMatches } from './accountInput';
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
 import { AccessModes, HowItWorks } from './HomeBlocks';
@@ -26,6 +34,17 @@ import {
 } from './goalStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
+import {
+  bindAccount,
+  isMyAccount,
+  markAccountSeen,
+  removeAccount,
+  seenUntilForAccount,
+  switchPrimaryAccount,
+  updateAccountProfile,
+  useUserState,
+} from '../user/userStore';
+import { MAX_LINKED_ACCOUNTS, type PlayerProfile } from '../user/types';
 import './coach.css';
 import './cards.css';
 import './review.css';
@@ -82,6 +101,15 @@ const UI = {
   recentLimited: { en: 'OpenDota is unavailable right now, so this list comes from Steam: results, K/D/A and game length are not shown. Open a game to review it.', zh: 'OpenDota 暂时不可用，这份列表来自 Steam：暂不显示胜负、KDA 和比赛时长。点开任意一场即可复盘。', ru: 'OpenDota сейчас недоступна, список получен из Steam: исход, KDA и длительность не показаны. Откройте любой матч для разбора.' },
   recentFilterEmpty: { en: 'No recent games match this filter.', zh: '当前筛选条件下没有比赛。', ru: 'Нет матчей, подходящих под фильтр.' },
   notMe: { en: 'Not you? Forget this account', zh: '不是你？忘掉这个账号', ru: 'Не вы? Забыть аккаунт' },
+  myPrimaryTag: { en: 'My account', zh: '我的主账号', ru: 'Мой аккаунт' },
+  myAltTag: { en: 'My linked account', zh: '我的小号', ru: 'Мой доп. аккаунт' },
+  publicViewTag: { en: 'Public profile', zh: '公开查看', ru: 'Публичный профиль' },
+  setAsMine: { en: 'This is me — set as my account', zh: '这是我，设为我的账号', ru: 'Это я — сделать моим' },
+  addAsAlt: { en: 'Add to my accounts', zh: '添加为我的账号', ru: 'Добавить в мои аккаунты' },
+  makePrimary: { en: 'Set as primary', zh: '设为主账号', ru: 'Сделать основным' },
+  removeAccount: { en: 'Remove account', zh: '移除此账号', ru: 'Удалить аккаунт' },
+  accountLimitHint: { en: 'Up to {max} linked accounts reached', zh: '已达最多 {max} 个关联账号上限', ru: 'Достигнут лимит: {max} аккаунтов' },
+  resolvingVanity: { en: 'Looking up Steam URL…', zh: '正在解析 Steam 自定义链接…', ru: 'Поиск ссылки Steam…' },
   latestTitle: { en: 'Your latest game', zh: '你刚打完的那局', ru: 'Ваша последняя игра' },
   latestCta: { en: 'Review it', zh: '复盘这局', ru: 'Разобрать' },
   allRecent: { en: 'All recent games', zh: '全部最近比赛', ru: 'Все недавние игры' },
@@ -280,18 +308,29 @@ const GoalNavBadge: React.FC = () => {
   );
 };
 
+const RANK_MEDALS: Record<number, Bi> = {
+  1: { en: 'Herald', zh: '先锋', ru: 'Рекрут' },
+  2: { en: 'Guardian', zh: '卫士', ru: 'Страж' },
+  3: { en: 'Crusader', zh: '中军', ru: 'Рыцарь' },
+  4: { en: 'Archon', zh: '统帅', ru: 'Герой' },
+  5: { en: 'Legend', zh: '传奇', ru: 'Легенда' },
+  6: { en: 'Ancient', zh: '万古流芳', ru: 'Властелин' },
+  7: { en: 'Divine', zh: '超凡入圣', ru: 'Божество' },
+  8: { en: 'Immortal', zh: '冠绝一世', ru: 'Титан' },
+};
+
+function formatRankTier(rankTier: number | null | undefined, lang: Lang): string | null {
+  if (typeof rankTier !== 'number' || !Number.isInteger(rankTier) || rankTier < 11 || rankTier > 80) return null;
+  const medal = Math.floor(rankTier / 10);
+  const star = rankTier % 10;
+  const label = RANK_MEDALS[medal]?.[lang] ?? RANK_MEDALS[medal]?.en;
+  if (!label) return null;
+  if (medal === 8 || star < 1 || star > 5) return label;
+  return `${label} ${star}`;
+}
+
 function useRememberedAccount(): string | null {
-  const [acc, setAcc] = useState<string | null>(() => rememberedAccount());
-  useEffect(() => {
-    const sync = () => setAcc(rememberedAccount());
-    window.addEventListener(PROFILE_CHANGED_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(PROFILE_CHANGED_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
-  return acc;
+  return useUserState().primaryAccountId;
 }
 
 export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome?: boolean; hideMyGames?: boolean }> = ({
@@ -387,9 +426,18 @@ export const CoachPlayerPage: React.FC = () => {
 const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
+  const user = useUserState();
+  const isOwner = isMyAccount(accountId, user);
+  const isPrimary = user.primaryAccountId === accountId;
+  const hasAnyBound = user.accounts.length > 0;
+  const linkedMeta = user.accounts.find((a) => a.accountId === accountId) ?? null;
+  const canAddMore = user.accounts.length < MAX_LINKED_ACCOUNTS;
+
   const [data, setData] = useState<RecentMatches | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [trends, setTrends] = useState<PlayerTrends | null>(null);
   const [error, setError] = useState<CoachApiError | null>(null);
+  const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
   const goal = useActiveGoal();
@@ -397,20 +445,24 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const focusHistory = useFocusChecks(focusCard?.id ?? null);
   const focusArchiveList = useFocusArchive();
   const allFocusChecks = useAllFocusChecks();
-  // Read once per visit, before this visit marks the list as seen.
-  const [seen] = useState(() => (rememberedAccount() === accountId ? seenUntil() : null));
+  // Read once per visit, before this visit marks the list as seen (strictly for owned accounts).
+  const [seen] = useState(() => (isMyAccount(accountId) ? seenUntilForAccount(accountId) : null));
   const [reviewed] = useState(() => reviewedMatches());
   const valid = /^[1-9]\d{0,9}$/.test(accountId) && Number(accountId) <= 2 ** 32 - 1;
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!valid) return;
-    setError(null); setData(null); setTrends(null);
-    void fetchPlayerTrends(accountId, signal).then((tr) => { if (!signal?.aborted) setTrends(tr); });
+    setError(null); setData(null); setProfile(null); setTrends(null);
+    void Promise.resolve(fetchPlayerTrends(accountId, signal)).then((tr) => { if (!signal?.aborted) setTrends(tr ?? null); }).catch(() => {});
+    void Promise.resolve(fetchPlayerProfile(accountId, signal)).then((pr) => {
+      if (signal?.aborted || !pr) return;
+      setProfile(pr);
+      if (isMyAccount(accountId)) updateAccountProfile(accountId, pr);
+    }).catch(() => {});
     try {
       const r = await fetchRecentMatches(accountId, signal);
       setData(r);
-      if (r.matches.length) {
-        rememberAccount(accountId);
-        markSeen(Math.max(...r.matches.map((x) => x.start_time ?? 0)));
+      if (r.matches.length && isMyAccount(accountId)) {
+        markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -423,22 +475,26 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     return () => ac.abort();
   }, [load]);
 
-  // A goal belongs to the player it was set from. One without a recorded account (older
-  // goals) is shown only on the account this browser remembers: unknown is not "yours".
-  const isGoalOwner = Boolean(goal) && (goal!.accountId != null
+  // Private coaching state (Goal, Focus Card, Practice Log) never leaks onto another player's profile.
+  // When the user has bound accounts, ownership is strictly gated by `isOwner`.
+  // When no account is bound yet (legacy browser), an explicitly-tagged record still shows only on its exact accountId.
+  const canViewPrivate = isOwner || !hasAnyBound;
+  const isGoalOwner = Boolean(goal) && canViewPrivate && (goal!.accountId != null
     ? String(goal!.accountId) === accountId
-    : rememberedAccount() === accountId);
-  const isFocusOwner = Boolean(focusCard) && (focusCard!.accountId != null
+    : isPrimary);
+  const isFocusOwner = Boolean(focusCard) && canViewPrivate && (focusCard!.accountId != null
     ? String(focusCard!.accountId) === accountId
-    : rememberedAccount() === accountId);
+    : isPrimary);
 
   const practiceLog = useMemo(
-    () => summarizePracticeLog(focusArchiveList, allFocusChecks, {
-      accountId,
-      lang,
-      activeCard: focusCard,
-    }),
-    [focusArchiveList, allFocusChecks, accountId, lang, focusCard],
+    () => (canViewPrivate
+      ? summarizePracticeLog(focusArchiveList, allFocusChecks, {
+        accountId,
+        lang,
+        activeCard: focusCard,
+      })
+      : { totalCards: 0, totalChecks: 0, verdicts: { practiced: 0, needs_work: 0, not_triggered: 0 }, byDomain: [], recentChecks: [] }),
+    [canViewPrivate, focusArchiveList, allFocusChecks, accountId, lang, focusCard],
   );
 
   const checkByMatch = useMemo(() => {
@@ -491,19 +547,70 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   });
 
   const tl = goal ? tally(goal.id) : null;
+  const displayName = profile?.name ?? linkedMeta?.personaName ?? null;
+  const avatarUrl = profile?.avatar ?? linkedMeta?.avatarUrl ?? null;
+  const rankLabel = formatRankTier(profile?.rank_tier ?? linkedMeta?.rankTier, lang);
+
+  const handleBindAccount = () => {
+    setBindNotice(null);
+    const res = bindAccount(accountId, { setPrimary: !hasAnyBound, profile });
+    if (!res.ok) {
+      if (res.reason === 'limit_reached') {
+        setBindNotice(L(UI.accountLimitHint).replace('{max}', String(MAX_LINKED_ACCOUNTS)));
+      }
+      return;
+    }
+    if (data.matches.length) {
+      markAccountSeen(accountId, Math.max(...data.matches.map((x) => x.start_time ?? 0)));
+    }
+  };
+
+  const handleRemoveAccount = () => {
+    setBindNotice(null);
+    const next = removeAccount(accountId);
+    if (!next.primaryAccountId) navigate(`/?lang=${lang}`);
+  };
 
   return (
-    <Shell hideMyGames>
+    <Shell hideMyGames={isOwner}>
       <section className="cx-recent">
         <div className="cx-recent-head">
-          <div>
-            <p className="cx-eyebrow">{L(UI.recentTitle)} · <span className="cx-mono">#{accountId}</span></p>
-            <h1 className="cx-h2">{L(UI.recentSub)}</h1>
+          <div className="pl-ident">
+            {avatarUrl && <SafeImg src={avatarUrl} alt="" className="pl-avatar" />}
+            <div>
+              <p className="cx-eyebrow pl-eyebrow-row">
+                <span>{L(UI.recentTitle)} · <span className="cx-mono">#{accountId}</span></span>
+                <span className={`pl-owner-pill ${isOwner ? 'is-mine' : 'is-public'}`}>
+                  {L(isOwner ? (isPrimary ? UI.myPrimaryTag : UI.myAltTag) : UI.publicViewTag)}
+                </span>
+                {rankLabel && <span className="pl-rank-pill">{rankLabel}</span>}
+              </p>
+              <h1 className="cx-h2">{displayName ?? L(UI.recentSub)}</h1>
+              {displayName && <p className="pl-sub-note">{L(UI.recentSub)}</p>}
+            </div>
           </div>
-          <button type="button" className="cx-ghost" onClick={() => { rememberAccount(null); navigate(`/?lang=${lang}`); }}>
-            {L(UI.notMe)}
-          </button>
+          <div className="pl-head-actions">
+            {isOwner ? (
+              <>
+                {!isPrimary && (
+                  <button type="button" className="cx-ghost" onClick={() => switchPrimaryAccount(accountId)}>
+                    {L(UI.makePrimary)}
+                  </button>
+                )}
+                <button type="button" className="cx-ghost" onClick={handleRemoveAccount}>
+                  {L(user.accounts.length <= 1 ? UI.notMe : UI.removeAccount)}
+                </button>
+              </>
+            ) : canAddMore ? (
+              <button type="button" className="pl-bind-btn" onClick={handleBindAccount}>
+                {L(hasAnyBound ? UI.addAsAlt : UI.setAsMine)}
+              </button>
+            ) : (
+              <span className="pl-limit-note">{L(UI.accountLimitHint).replace('{max}', String(MAX_LINKED_ACCOUNTS))}</span>
+            )}
+          </div>
         </div>
+        {bindNotice && <p className="cx-err" role="alert">{bindNotice}</p>}
 
         {stats && (stats.winPct != null || stats.kdaRatio != null) && (
           <div className="pl-stats" aria-label={L(UI.recentTitle)}>
@@ -756,8 +863,8 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                         {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
                         <span className="cx-recent-hero">
                           {lang === 'zh' ? m.hero.zh : m.hero.en}
-                          {seen != null && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
-                          {reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
+                          {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
+                          {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
                           {gc && <ResultPill r={gc.result} />}
                         </span>
                         <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
@@ -898,6 +1005,7 @@ export const CoachHome: React.FC = () => {
   const navigate = useNavigate();
   const [value, setValue] = useState('');
   const [error, setError] = useState<'invalid' | 'vanity' | 'account' | null>(null);
+  const [resolvingVanity, setResolvingVanity] = useState(false);
   // A bare number is both a valid match ID and a valid friend code: the mode says which one it is.
   const [mode, setMode] = useState<'match' | 'account'>('match');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -912,17 +1020,33 @@ export const CoachHome: React.FC = () => {
   const goalNow = useActiveGoal();
   const latestFor = known ?? (goalNow?.accountId != null && goalNow.accountId > 0 && goalNow.accountId < 2 ** 32 - 1 ? String(goalNow.accountId) : null);
 
+  const tryVanity = async (raw: string) => {
+    const vanity = extractVanityName(raw);
+    if (!vanity) { setError('vanity'); return; }
+    setResolvingVanity(true);
+    try {
+      const id = await resolveVanityAccount(vanity);
+      if (id) { navigate(`/p/${id}?lang=${lang}`); return; }
+      setError('vanity');
+    } finally {
+      setResolvingVanity(false);
+    }
+  };
+
   const go = (raw: string) => {
+    if (resolvingVanity) return;
     if (mode === 'account') {
       const a = parseAccountInput(raw);
       if (a.ok) { navigate(`/p/${a.accountId}?lang=${lang}`); return; }
-      setError(a.reason === 'vanity' ? 'vanity' : 'account');
+      if (a.reason === 'vanity') { void tryVanity(raw); return; }
+      setError('account');
       return;
     }
     const r = detectSmartInput(raw);
     if (r.kind === 'match') { navigate(`/r/${r.id}?lang=${lang}`); return; }
     if (r.kind === 'account') { navigate(`/p/${r.id}?lang=${lang}`); return; }
-    setError(r.kind === 'vanity' ? 'vanity' : 'invalid');
+    if (r.kind === 'vanity') { void tryVanity(raw); return; }
+    setError('invalid');
   };
 
   const focusInput = () => { inputRef.current?.focus(); inputRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); };
@@ -990,7 +1114,9 @@ export const CoachHome: React.FC = () => {
                     ✕
                   </button>
                 )}
-                <button type="submit" className="hm-submit">{detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}</button>
+                <button type="submit" className="hm-submit" disabled={resolvingVanity}>
+                  {resolvingVanity ? L(UI.resolvingVanity) : detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}
+                </button>
               </form>
               <div className="hm-status-row">
                 <p className="hm-status" aria-live="polite">

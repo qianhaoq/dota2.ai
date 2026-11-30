@@ -9,8 +9,29 @@
 const STEAM64_BASE = 76561197960265728n;
 const MAX_ACCOUNT = 2n ** 32n - 1n;
 const PROFILE_HOSTS = ['steamcommunity.com', 'opendota.com', 'dotabuff.com', 'stratz.com'];
+const VALID_VANITY_RE = /^[A-Za-z0-9_-]{2,64}$/;
 
 export type AccountParse = { ok: true; accountId: string } | { ok: false; reason: 'invalid' | 'vanity' };
+
+/** Extract `<vanity>` from a `steamcommunity.com/id/<vanity>` link, or null. */
+export function extractVanityName(input: unknown): string | null {
+  const raw = String(input ?? '').trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const host = url.hostname.toLowerCase();
+  if (!(host === 'steamcommunity.com' || host.endsWith('.steamcommunity.com'))) return null;
+  const m = url.pathname.match(/^\/id\/([^/]+)(?:\/.*)?$/i);
+  if (!m) return null;
+  let candidate: string;
+  try { candidate = decodeURIComponent(m[1]).trim(); } catch { return null; }
+  return VALID_VANITY_RE.test(candidate) ? candidate : null;
+}
 
 function fromDigits(d: string): string | null {
   if (!/^\d{1,20}$/.test(d)) return null;
