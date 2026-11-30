@@ -601,6 +601,40 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       at: '15:01',
       opened_fight: false,
     });
+
+    // 13. Deterministic owned summon opens the engagement (Lone Druid's Spirit Bear hits Axe at 15:00 even
+    //     while Lone Druid himself stands >2000 units back and is taunted; Axe responds with Battle Hunger at 15:02):
+    //     opener is enemy lone_druid at 15:00, Axe has opened_fight: false and initiator_hit_by_enemy_before: true.
+    const bBear = createTraceBuilder();
+    for (let t = 890; t <= 920; t += 1) {
+      bBear.addState(heroState(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      bBear.addState(heroState(t, 'lion', 2, 1, { x: 850, y: 0 }));
+      bBear.addState(heroState(t, 'lone_druid', 3, 5, { x: 2600, y: 0, controls: { taunted: t >= 899 && t <= 903 } }));
+      bBear.addState(heroState(t, 'lina', 3, 6, { x: 200, y: 0, life_state: t >= 907 ? 2 : 0 }));
+      bBear.addState(heroState(t, 'zuus', 3, 7, { x: 250, y: 0, life_state: t >= 908 ? 2 : 0 }));
+      bBear.addState(heroState(t, 'crystal_maiden', 3, 8, { x: 300, y: 0, life_state: t >= 909 ? 2 : 0 }));
+    }
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 900, attacker: 'npc_dota_lone_druid_bear4', attacker_hero: false, target: 'npc_dota_hero_axe', target_hero: true, value: 140 }, 1);
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true, inflictor: 'axe_battle_hunger', value: 180 }, 2);
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 903, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true, inflictor: 'lion_impale', value: 240 }, 3);
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_lina', target_hero: true }, 4);
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 908, attacker: 'npc_dota_hero_lion', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, 5);
+    bBear.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_crystal_maiden', target_hero: true }, 6);
+    const rBear: any = fightReport(bBear.finish({ match_id: 999034 }), { hero: 'axe' });
+    expect(rBear.fights[0].opener).toEqual({
+      side: 'enemy',
+      hero: 'lone_druid',
+      target: 'axe',
+      at: '15:00',
+      kind: 'damage',
+      by: 'attack',
+    });
+    expect(rBear.fights[0].my_team.initiation_gap).toMatchObject({
+      initiator: 'axe',
+      at: '15:02',
+      opened_fight: false,
+      initiator_hit_by_enemy_before: true,
+    });
   });
 });
 
