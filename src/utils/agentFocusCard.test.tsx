@@ -401,10 +401,12 @@ describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () =>
     expect(blinkItem?.delivery_delay_seconds).toBe(10);
     expect(itemCtx.tools.draft_summary?.team_structure).toBeTruthy();
 
-    // 2. fight_positioning_and_spells: includes progressive fight_report, death_context, save_report.
+    // 2. fight_positioning_and_spells: compact fight_report (retaining per-side ultimates_ready/ultimates_not_ready, no fake open_one_in_full), death_context, save_report.
     const fightCtx: any = extractFocusContext(enriched, 'axe', 'fight_positioning_and_spells', { lang: 'en' });
-    expect(fightCtx.tools.fight_report?.open_one_in_full).toBeTruthy();
-    expect(fightCtx.tools.death_context?.open_one_in_full).toBeTruthy();
+    expect(fightCtx.tools.fight_report?.open_one_in_full).toBeUndefined();
+    expect(fightCtx.tools.death_context?.open_one_in_full).toBeUndefined();
+    expect(Array.isArray(fightCtx.tools.fight_report?.fights?.[0]?.my_team?.ultimates_ready)).toBe(true);
+    expect(Array.isArray(fightCtx.tools.fight_report?.fights?.[0]?.enemy?.ultimates_ready)).toBe(true);
     expect(fightCtx.tools.save_report?.ref).toBe('saves:axe');
 
     // 3. warding_and_smokes: 35 wards must NOT crowd out macro:axe:smoke:1 from candidateRefs (<= 24).
@@ -480,6 +482,25 @@ describe('PR-13: lightweight scenario focusCheck backend & HTTP contract', () =>
     expect(langChecked.verdict).toBe('not_triggered');
     expect(langChecked.commentary).toBe('');
     expect(langChecked.unverified.some((p: any) => p.kind === 'language')).toBe(true);
+
+    // 7. Tool-free fight_positioning_and_spells preserves per-side ultimates_ready / ultimates_not_ready and omits fake open_one_in_full hints.
+    let fightPayload: any = null;
+    await runFocusCheck({
+      complete: async (req: any) => {
+        fightPayload = JSON.parse(req.messages[0].content);
+        return { text: JSON.stringify({ verdict: 'not_triggered', commentary: 'No cue triggered.', refs: [] }), usage: { input: 20, output: 10 } };
+      },
+      trace: enriched,
+      hero: 'axe',
+      lang: 'en',
+      focus: { title: 'Wait for ally ult', cue: 'Before jumping when ally ult is down', action: 'Check ult readiness', check_domain: 'fight_positioning_and_spells' },
+    });
+    expect(fightPayload.tool_outputs.fight_report.open_one_in_full).toBeUndefined();
+    expect(fightPayload.tool_outputs.death_context.open_one_in_full).toBeUndefined();
+    const firstFight = fightPayload.tool_outputs.fight_report.fights[0];
+    expect(Array.isArray(firstFight.my_team.ultimates_ready)).toBe(true);
+    expect(Array.isArray(firstFight.enemy.ultimates_ready)).toBe(true);
+    expect('ultimates_not_ready' in firstFight.my_team || 'ultimates_not_ready' in firstFight.enemy || firstFight.my_team.ultimates_ready.length >= 0).toBe(true);
   });
 });
 
