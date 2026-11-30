@@ -1120,6 +1120,40 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       { kind: 'number', text: '100%' },
       { kind: 'number', text: '80%' },
     ]);
+    // Item reference `{ key, value }` percentage bonuses (Butterfly evasion, Cloak magic_resistance, Kaya spell_amp)
+    // back `%` claims globally and inside cited evidence, while non-percentage bonuses (`bonus_damage: '25'`) do not.
+    const itemRefs = [{
+      ref: 'item_info:butterfly',
+      item: 'butterfly',
+      bonuses: [
+        { key: 'bonus_evasion', value: '30' },
+        { key: 'bonus_damage', value: '25' },
+        { key: 'magic_resistance', value: '20' },
+        { key: 'spell_amp', value: '10' },
+      ],
+    }];
+    expect(verifyText('Butterfly grants 30% evasion, 20% magic resistance, and 10% spell amp.', itemRefs).ok).toBe(true);
+    expect(verifyText('Butterfly grants 25% evasion.', itemRefs).problems).toEqual([{ kind: 'number', text: '25%' }]);
+    const itemEvRev = review(
+      [{ title: 'BKB', claim: '蝴蝶提供 30% 闪避。', evidence: [{ refs: ['item_info:butterfly'], fact: '30% BKB' }], fix: '出金箍棒。' }],
+      { verdict: '蝴蝶有 30% 闪避。' },
+    );
+    // Both percentage bonus in cited evidence AND language-neutral acronym title/evidence (`BKB`) pass `{ lang: 'zh' }` cleanly.
+    expect(verifyReview(itemEvRev, itemRefs, [], { lang: 'zh' }).ok).toBe(true);
+    // Window `peak_lead.value` is an unsigned magnitude (owned by `ahead`), so an enemy window's peak is not misread as `+2585`.
+    const enemyWindow = [{
+      ref: 'window:beastmaster:1',
+      clock: '12:00–20:00',
+      ahead: 'enemy',
+      peak_lead: { clock: '18:00', value: 2585 },
+      lead_at_start: 2100,
+    }];
+    expect(verifyText('The enemy was ahead by 2585 gold at 18:00.', enemyWindow).ok).toBe(true);
+    const enemyWinRev = review(
+      [{ title: '中期经济', claim: '18:00 对面领先 2585 金。', evidence: [{ refs: ['window:beastmaster:1'], fact: '18:00 对面领先 2585 金。' }], fix: '稳住发育。' }],
+      { verdict: '18:00 对面领先 2585 金。' },
+    );
+    expect(verifyReview(enemyWinRev, enemyWindow, [], { lang: 'zh' }).ok).toBe(true);
     // Expanded COUNT_UNIT (补刀 / 假眼 / CS) and Chinese 万.
     expect(verifyText('10 分钟只有 25 补刀、插了 8 假眼，打了 2.1万 伤害。', sources).problems).toEqual([
       { kind: 'count', text: '25' },
