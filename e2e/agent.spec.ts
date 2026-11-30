@@ -593,7 +593,7 @@ test('PR-G: MatchBoard scrub & mobile substats, QuickJump focus trap, and FightS
   const modal = page.locator('.cx-modal');
   await expect(modal).toBeVisible();
   const matchTab = modal.getByRole('tab', { name: '比赛 ID / 链接' });
-  const accountTab = modal.getByRole('tab', { name: 'Steam 好友代码' });
+  const accountTab = modal.getByRole('tab', { name: 'Steam 好友码' });
   await matchTab.focus();
   await page.keyboard.press('ArrowRight');
   await expect(accountTab).toHaveAttribute('aria-selected', 'true');
