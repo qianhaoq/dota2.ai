@@ -165,6 +165,7 @@ export interface TeamAuditViewProps {
   board: CoachReport | null;
   side: TeamAuditRequestedSide;
   tone: TeamAuditTone;
+  model?: string | null;
   modelConfigured: boolean;
   state: TeamAuditResponse | null;
   busy: boolean;
@@ -185,6 +186,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   board,
   side,
   tone,
+  model = null,
   modelConfigured,
   state,
   busy,
@@ -277,8 +279,8 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   const handleCopyShareCard = async () => {
     if (!audit) return;
     const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://dota2.ai';
-    const url = teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, origin });
-    const text = formatTeamAuditShareCard(audit, { matchId, lang, url });
+    const url = teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, model, origin });
+    const text = formatTeamAuditShareCard(audit, { matchId, lang, url, model });
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);

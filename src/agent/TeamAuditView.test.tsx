@@ -169,6 +169,9 @@ describe('src/agent/teamAuditShare.ts', () => {
     expect(teamAuditShareUrl('9100904020', { side: 'radiant', lang: 'en', tone: 'objective' })).toBe(
       'https://dota2.ai/r/9100904020?mode=team&side=radiant&lang=en&tone=objective&ref=share',
     );
+    expect(teamAuditShareUrl('9100904020', { side: 'dire', lang: 'zh', tone: 'spicy', model: 'deepseek-reasoner' })).toBe(
+      'https://dota2.ai/r/9100904020?mode=team&side=dire&lang=zh&model=deepseek-reasoner&ref=share',
+    );
   });
 });
 
@@ -198,6 +201,7 @@ describe('src/agent/TeamAuditView.tsx', () => {
         board={null}
         side="loser"
         tone="spicy"
+        model="deepseek-reasoner"
         modelConfigured={true}
         state={readyState}
         busy={false}
@@ -231,10 +235,11 @@ describe('src/agent/TeamAuditView.tsx', () => {
     expect(onJumpMoment).toHaveBeenCalledWith(2381, 'sven', '39:41');
     expect(screen.getByTestId('mock-moment-replay').textContent).toBe('replay:9100904020:sven:2381');
 
-    // Copy share card button copies formatted battle roast card
+    // Copy share card button copies formatted battle roast card including non-default model param
     fireEvent.click(screen.getByRole('button', { name: '复制群聊战报' }));
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0][0]).toContain('【开黑抓战犯】比赛 #9100904020');
+    expect(writeText.mock.calls[0][0]).toContain('model=deepseek-reasoner');
 
     // Side & tone switchers fire callbacks
     fireEvent.click(screen.getByRole('radio', { name: /天辉/ }));

@@ -2140,6 +2140,88 @@ describe('AgentMatchPage', () => {
       Object.assign(PARSE_STALL_RECOVERY, was);
     }
   });
+
+  describe('Party Blame Audit (#558) state resilience', () => {
+    it('resets busy state when switching audit side/tone while a POST is in flight', async () => {
+      let releaseFirstPost!: (v: any) => void;
+      let postCalls = 0;
+      const avail = {
+        trace: true,
+        model_configured: true,
+        can_parse: true,
+        heroes: [
+          { hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' },
+          { hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王' },
+        ],
+      };
+      mockFetch({
+        '/api/agent/9100904020/scoreboard': board,
+        '/api/agent/9100904020/team-audit': (_url: string, init?: RequestInit) => {
+          if (init?.method === 'POST') {
+            postCalls += 1;
+            if (postCalls === 1) {
+              return new Promise((r) => { releaseFirstPost = r; });
+            }
+            return {
+              status: 'ready',
+              cached: false,
+              audit: {
+                schema: 'dota2.ai/team-audit@1',
+                prompt_version: 1,
+                match_id: 9100904020,
+                side: 'radiant',
+                won: true,
+                duration_sec: 2500,
+                duration_clock: '41:40',
+                lang: 'en',
+                tone: 'spicy',
+                headline: 'Radiant audit finished after switch.',
+                phases: [],
+                reversal_arcs: [],
+                blind_spots: [],
+                heroes: [],
+                display_names: {},
+                ref_heroes: {},
+              },
+            };
+          }
+          return { status: 'none', side: 'dire', won: false, tone: 'spicy', lang: 'en' };
+        },
+        '/api/agent/9100904020': avail,
+      });
+
+      page('/r/9100904020?mode=team&side=dire&lang=en');
+      const runBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Audit' });
+      fireEvent.click(runBtn);
+      expect(await screen.findByText(/Auditing all 5 heroes/)).toBeTruthy();
+
+      // Switch side while first POST is still pending -> busy MUST reset so new selection shows CTA and can run!
+      fireEvent.click(screen.getByRole('radio', { name: /Radiant/ }));
+      const secondRunBtn = await screen.findByRole('button', { name: 'Run 3-Phase Party Audit' });
+      fireEvent.click(secondRunBtn);
+      expect(await screen.findByText('Radiant audit finished after switch.')).toBeTruthy();
+      expect(postCalls).toBe(2);
+      releaseFirstPost({ status: 'failed' });
+    });
+
+    it('clears teamPendingParse and exposes refusal notice when replay preparation is refused', async () => {
+      const noTraceAvail = { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } };
+      mockFetch({
+        '/api/agent/9100904020/scoreboard': board,
+        '/prepare': () => new Response(JSON.stringify({ code: 'rate_limited', retryAfterSec: 45 }), { status: 429, headers: { 'Content-Type': 'application/json' } }),
+        '/api/agent/9100904020': noTraceAvail,
+      });
+
+      page('/r/9100904020?mode=team&side=dire&lang=en');
+      const parseBtn = await screen.findByRole('button', { name: 'Parse Replay & Start Party Audit' });
+      fireEvent.click(parseBtn);
+
+      // Must NOT stay trapped on ReviewWaitingView; must show the refusal alert and keep the parse button disabled while waiting.
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Working on your review' })).toBeNull();
+      expect((screen.getByRole('button', { name: 'Parse Replay & Start Party Audit' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
 });
 
 describe('helpers', () => {

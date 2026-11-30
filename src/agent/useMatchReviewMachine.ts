@@ -536,12 +536,24 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
    * Ask for this match's parse. One request out at a time per match: a go for another hero or plan of the
    * same match joins the one already out, and its answer (a refusal and its wait too) is that selection's too.
    */
-  async function sendPrepare() {
-    if (preparing.current === matchId) { joined.current.add(selection); return; }
+  async function sendPrepare(): Promise<boolean> {
+    if (preparing.current === matchId) { joined.current.add(selection); return true; }
     preparing.current = matchId;
     setPreparingFor(matchId);
     joined.current = new Set([selection]);
-    try { const p = await prepareMatch(matchId); if (onMatch.current !== matchId) return; applyParse(p); void loadAvail(); } catch (e) { if (onMatch.current === matchId) refuse(e, [...joined.current]); } finally { if (preparing.current === matchId) preparing.current = null; setPreparingFor((cur) => (cur === matchId ? null : cur)); }
+    try {
+      const p = await prepareMatch(matchId);
+      if (onMatch.current !== matchId) return false;
+      applyParse(p);
+      void loadAvail();
+      return p.status === 'running' || p.status === 'ready';
+    } catch (e) {
+      if (onMatch.current === matchId) refuse(e, [...joined.current]);
+      return false;
+    } finally {
+      if (preparing.current === matchId) preparing.current = null;
+      setPreparingFor((cur) => (cur === matchId ? null : cur));
+    }
   }
   const goRef = useRef(go);
   goRef.current = go;

@@ -120,6 +120,17 @@ export const AgentMatchPage: React.FC = () => {
   const [teamPendingParse, setTeamPendingParse] = useState(false);
   const teamAutoRunRef = useRef(false);
   const teamReqSeq = useRef(0);
+  const teamPostAbortRef = useRef<AbortController | null>(null);
+
+  const startTeamPrepare = async () => {
+    teamAutoRunRef.current = true;
+    setTeamPendingParse(true);
+    const ok = await prepareReplay();
+    if (!ok) {
+      teamAutoRunRef.current = false;
+      setTeamPendingParse(false);
+    }
+  };
 
   const openTeamAudit = (side?: TeamAuditSide) => {
     const next = new URLSearchParams(search);
@@ -151,6 +162,9 @@ export const AgentMatchPage: React.FC = () => {
 
   const runTeamAudit = async (refresh = false) => {
     if (!hasTrace || teamBusy) return;
+    teamPostAbortRef.current?.abort();
+    const ac = new AbortController();
+    teamPostAbortRef.current = ac;
     const seq = ++teamReqSeq.current;
     setTeamBusy(true);
     setTeamError(null);
@@ -168,8 +182,8 @@ export const AgentMatchPage: React.FC = () => {
         tone: teamTone,
         model,
         refresh,
-      });
-      if (teamReqSeq.current !== seq) return;
+      }, ac.signal);
+      if (teamReqSeq.current !== seq || ac.signal.aborted) return;
       setTeamState(res);
       if (res.status === 'ready') {
         trackEvent('team_audit_ready', {
@@ -182,7 +196,7 @@ export const AgentMatchPage: React.FC = () => {
         });
       }
     } catch (e) {
-      if (teamReqSeq.current !== seq) return;
+      if ((e as Error)?.name === 'AbortError' || teamReqSeq.current !== seq || ac.signal.aborted) return;
       if (e instanceof AgentApiError) {
         if (e.status === 429) setTeamError(t(TEAM_MODE_COPY.rateErr));
         else if (e.status === 503) setTeamError(t(TEAM_MODE_COPY.busyErr));
@@ -191,6 +205,7 @@ export const AgentMatchPage: React.FC = () => {
         setTeamError(t(TEAM_MODE_COPY.failErr));
       }
     } finally {
+      if (teamPostAbortRef.current === ac) teamPostAbortRef.current = null;
       if (teamReqSeq.current === seq) setTeamBusy(false);
     }
   };
@@ -198,10 +213,16 @@ export const AgentMatchPage: React.FC = () => {
   runTeamAuditRef.current = runTeamAudit;
 
   useEffect(() => {
-    if (hasTrace && teamPendingParse) setTeamPendingParse(false);
-  }, [hasTrace, teamPendingParse]);
+    if (teamPendingParse && (hasTrace || parse?.status === 'failed' || Boolean(notice) || Boolean(wait))) {
+      setTeamPendingParse(false);
+      if (!hasTrace) teamAutoRunRef.current = false;
+    }
+  }, [hasTrace, parse?.status, notice, wait, teamPendingParse]);
 
   useEffect(() => {
+    teamPostAbortRef.current?.abort();
+    teamPostAbortRef.current = null;
+    setTeamBusy(false);
     if (!isTeamMode || !hasTrace) {
       setTeamState(null);
       setTeamError(null);
@@ -235,6 +256,8 @@ export const AgentMatchPage: React.FC = () => {
     void loadStatus();
     return () => {
       ac.abort();
+      teamPostAbortRef.current?.abort();
+      teamPostAbortRef.current = null;
       if (pollTimer) clearTimeout(pollTimer);
     };
   }, [isTeamMode, hasTrace, matchId, teamSide, lang, teamTone, model]);
@@ -454,8 +477,8 @@ export const AgentMatchPage: React.FC = () => {
   );
   const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
-  const dead = (title: Bi, body: Bi, retry = false, own = false) => (
-    <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={again} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
+  const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again) => (
+    <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
   );
 
   if (roster.length === 0) return dead(T.notFound, T.notFoundBody);
@@ -464,9 +487,9 @@ export const AgentMatchPage: React.FC = () => {
     if (!hasTrace) {
       if (parse?.status === 'failed') {
         if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody);
-        if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true);
-        if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
-        return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
+        if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, () => void startTeamPrepare());
+        if (retryingDownload) return dead(T.slowTitle, T.slowBody, true, false, () => void startTeamPrepare());
+        return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final, false, () => void startTeamPrepare());
       }
       if (!avail.can_parse) return dead(T.offTitle, T.offBody);
       if (parsing || teamPendingParse) {
@@ -497,15 +520,13 @@ export const AgentMatchPage: React.FC = () => {
               <button
                 type="button"
                 className="ag-btn is-primary"
-                onClick={() => {
-                  teamAutoRunRef.current = true;
-                  setTeamPendingParse(true);
-                  void prepareReplay();
-                }}
+                disabled={Boolean(wait)}
+                onClick={() => void startTeamPrepare()}
               >
                 {t(TEAM_MODE_COPY.parseBtn)}
               </button>
               {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+              {ownModelNote}
             </div>
           </div>
           {scoreboard}
@@ -523,6 +544,7 @@ export const AgentMatchPage: React.FC = () => {
           board={board}
           side={teamSide}
           tone={teamTone}
+          model={model}
           modelConfigured={avail.model_configured}
           state={teamState}
           busy={teamBusy}

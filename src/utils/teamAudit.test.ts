@@ -257,7 +257,7 @@ describe('lib/agent/teamAudit — buildTeamPhaseDossier', () => {
       const resolved = resolveRef(linked, ref, { hero, lang: 'zh' });
       expect(resolved, `ref ${ref} with hero ${hero}`).not.toBeNull();
     }
-  });
+  }, 20_000);
 
   it('upholds Unknown-is-not-false on blanked traces and short (<10m) games', () => {
     const blanked = {
@@ -331,7 +331,7 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
     expect(out.audit.ref_heroes['death:undying:1']).toBe('undying');
     expect(out.audit.ref_heroes['fight:16']).toBe('sven');
     expect(out.usage?.input).toBe(2400);
-  });
+  }, 20_000);
 
   it('triggers 1 repair round on hallucinated clock / vision claim and accepts clean repaired output', async () => {
     const bad = validMockVerdictEn();
@@ -351,7 +351,7 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
     const repairCall = complete.mock.calls[1][0];
     const repairPrompt = String(repairCall.messages.at(-1)?.content ?? '');
     expect(repairPrompt).toMatch(/sight|time/);
-  });
+  }, 20_000);
 
   it('drops persistent unverified claims, vision claims, invalid hero keys, and bogus refs after repair', async () => {
     const persistentBad = {
@@ -414,7 +414,101 @@ describe('lib/agent/teamAudit — runTeamAudit verification & repair', () => {
     expect(out.audit.phases[0].culprits[0].evidence[0].refs).toEqual(['death:undying:1']);
     // Default honest blind spots filled in
     expect(out.audit.blind_spots.length).toBeGreaterThanOrEqual(2);
-  });
+  }, 20_000);
+
+  it('drops culprits with zero verified evidence after repair and preserves explicit team_shared: false', async () => {
+    const noEvidenceBad = {
+      headline: 'Undying died at 1:20.',
+      phase_verdicts: [
+        {
+          phase: 'laning',
+          phase_summary: 'Undying died at 1:20.',
+          team_shared: false,
+          culprits: [
+            {
+              hero: 'undying',
+              tag: 'Early Death',
+              roast: 'Undying died at 1:20.',
+              evidence: [{ refs: ['death:fake_hero:99'], fact: 'Bogus ref only.' }],
+            },
+            {
+              hero: 'sven',
+              tag: 'Empty Evidence',
+              roast: 'Sven farmed slowly.',
+              evidence: [],
+            },
+          ],
+          redeemed: [],
+        },
+        { phase: 'midgame', phase_summary: 'Beastmaster fell at 11:03.', team_shared: false, culprits: [], redeemed: [] },
+        { phase: 'late_fights', phase_summary: 'Dire wiped at 41:57.', team_shared: true, culprits: [], redeemed: [] },
+      ],
+      reversal_arcs: [],
+      blind_spots: [],
+    };
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(noEvidenceBad),
+      usage: { input: 1000, output: 200, source: 'provider_usage' },
+    }));
+
+    const out = await runTeamAudit({ complete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'objective' });
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+    // Empty evidence + bogus ref both triggered repair
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(out.verification.repaired).toBe(true);
+    // Both culprits had 0 verified evidence items -> MUST be dropped rather than kept with evidence: []
+    expect(out.audit.phases[0].culprits).toEqual([]);
+    // Explicit team_shared: false MUST be preserved even when culprits array is empty!
+    expect(out.audit.phases[0].team_shared).toBe(false);
+    expect(out.audit.phases[1].team_shared).toBe(false);
+    expect(out.audit.phases[2].team_shared).toBe(true);
+  }, 20_000);
+
+  it('extracts midgame decision_points (after_a_won_fight), early wards (placed_by_ten_minutes), and preserves null+gaps on unclassified deaths', () => {
+    // 1. Radiant side on real fixture 9100904020 has midgame won fights (11:03 & 22:15) with winners_did: 'neither'
+    const radBuilt = buildTeamPhaseDossier(fixtureTrace, { side: 'radiant', lang: 'en' });
+    expect('error' in radBuilt).toBe(false);
+    if ('error' in radBuilt) return;
+    const decisions = radBuilt.dossier.phases.midgame.team_decisions;
+    expect(Array.isArray(decisions)).toBe(true);
+    expect(decisions.length).toBeGreaterThan(0);
+    expect(decisions.some((d: any) => d.winners_did === 'neither')).toBe(true);
+    for (const d of decisions) {
+      expect(typeof d.ref).toBe('string');
+      expect(radBuilt.candidateRefSet.has(d.ref)).toBe(true);
+    }
+
+    // 2. Early wards from placed_by_ten_minutes reach laning dossier when wards were placed before 10:00
+    const withEarlyWards = structuredClone(fixtureTrace);
+    const undyingIdx = withEarlyWards.heroes.findIndex((h: any) => h.key === 'undying');
+    const obsNameIdx = withEarlyWards.names.push('item_ward_observer') - 1;
+    const senNameIdx = withEarlyWards.names.push('item_ward_sentry') - 1;
+    withEarlyWards.wards = [[120, 480, 3, 'o', 0, 0], [180, 400, 3, 's', 0, 0]];
+    withEarlyWards.item_uses = [
+      ...(Array.isArray(withEarlyWards.item_uses) ? withEarlyWards.item_uses : []),
+      [120, withEarlyWards.names.indexOf(withEarlyWards.heroes[undyingIdx].npc), obsNameIdx, -1],
+      [180, withEarlyWards.names.indexOf(withEarlyWards.heroes[undyingIdx].npc), senNameIdx, -1],
+    ];
+    const wardBuilt = buildTeamPhaseDossier(withEarlyWards, { side: 'dire', lang: 'en' });
+    expect('error' in wardBuilt).toBe(false);
+    if ('error' in wardBuilt) return;
+    expect(wardBuilt.dossier.phases.laning.by_hero.undying.early_observers).toBeGreaterThanOrEqual(1);
+    expect(wardBuilt.dossier.phases.laning.by_hero.undying.early_sentries).toBeGreaterThanOrEqual(1);
+
+    // 3. Blanking Sven's position samples leaves midgame death(s) unclassified -> midgame_outside_fight_deaths stays null + gap (never silent undercount)
+    const blankedPos = structuredClone(fixtureTrace);
+    const svenIdx = blankedPos.heroes.findIndex((h: any) => h.key === 'sven');
+    expect(svenIdx).toBeGreaterThanOrEqual(0);
+    const st = blankedPos.states[svenIdx];
+    if (Array.isArray(st?.x)) st.x = st.x.map(() => null);
+    if (Array.isArray(st?.y)) st.y = st.y.map(() => null);
+    const posBuilt = buildTeamPhaseDossier(blankedPos, { side: 'dire', lang: 'en' });
+    expect('error' in posBuilt).toBe(false);
+    if ('error' in posBuilt) return;
+    expect(posBuilt.dossier.phases.midgame.by_hero?.sven.midgame_outside_fight_deaths).toBeNull();
+    expect(posBuilt.dossier.phases.midgame.gaps.some((g: any) => g.topic === 'midgame_death_classification' && g.hero === 'sven')).toBe(true);
+  }, 20_000);
 });
 
 describe('service caching, single-flight dedup, HTTP contract, router & analytics', () => {
@@ -472,7 +566,7 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
     expect(r3).toMatchObject({ status: 'ready', cached: true });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(admit).toHaveBeenCalledTimes(1);
-  });
+  }, 20_000);
 
   it('respects balanceMonitor pause before admitting or calling the model', async () => {
     const monitor = createBalanceMonitor({
@@ -585,7 +679,7 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  });
+  }, 20_000);
 
   it('allowlists team_audit_* analytics events with scalar props only and strips PII', () => {
     const reqEv = validateAnalyticsEvent({

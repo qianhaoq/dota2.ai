@@ -33,7 +33,7 @@ const COPY = {
 
 export function teamAuditShareUrl(
   matchId: string,
-  opts: { side: TeamAuditSide; lang: Lang; tone?: TeamAuditTone; origin?: string },
+  opts: { side: TeamAuditSide; lang: Lang; tone?: TeamAuditTone; model?: string | null; origin?: string },
 ): string {
   const base = (opts.origin ?? 'https://dota2.ai').replace(/\/+$/, '');
   const qs = new URLSearchParams({
@@ -42,6 +42,7 @@ export function teamAuditShareUrl(
     lang: opts.lang,
   });
   if (opts.tone && opts.tone !== 'spicy') qs.set('tone', opts.tone);
+  if (opts.model) qs.set('model', opts.model);
   qs.set('ref', 'share');
   return `${base}/r/${encodeURIComponent(matchId)}?${qs.toString()}`;
 }
@@ -58,7 +59,7 @@ function heroNameOf(audit: TeamAuditReport, heroKey: string, lang: Lang): string
  */
 export function formatTeamAuditShareCard(
   audit: TeamAuditReport,
-  opts: { matchId: string; lang?: Lang; url?: string | null; origin?: string },
+  opts: { matchId: string; lang?: Lang; url?: string | null; model?: string | null; origin?: string },
 ): string {
   const lang: Lang = opts.lang === 'en' || opts.lang === 'zh' || opts.lang === 'ru'
     ? opts.lang
@@ -134,7 +135,7 @@ export function formatTeamAuditShareCard(
 
   const shareUrl = opts.url !== undefined
     ? opts.url
-    : teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, origin: opts.origin });
+    : teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, model: opts.model, origin: opts.origin });
   if (shareUrl && shareUrl.trim()) {
     lines.push('');
     lines.push(`${COPY.link[lang]}${sep}${shareUrl.trim()}`);
