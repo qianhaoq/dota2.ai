@@ -101,6 +101,22 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
     expect(ownerHeroOfName(tr, 4)).toEqual({ hero: 0, kind: 'summon' });
     expect(ownerHeroOfName(tr, 5)).toBeNull();
     expect(ownerHeroOfName(tr, 6)).toBeNull();
+
+    // When Rubick (Spell Steal) or Morphling (Morph) is in the match, summon names identify the original
+    // ability's hero rather than the controller -> ownership must stay unknown (null), never assigned to Warlock.
+    const rubickTr = makeSynth({
+      heroes: [['warlock', 2], ['axe', 2], ['rubick', 3]],
+      extraNames: ['npc_dota_warlock_golem_1', 'warlock_rain_of_chaos'],
+    });
+    expect(ownerHeroOfName(rubickTr, 3)).toBeNull();
+    expect(ownerHeroOfName(rubickTr, 0)).toEqual({ hero: 0, kind: 'hero' });
+    expect(ownerHeroOfName(rubickTr, 2)).toEqual({ hero: 2, kind: 'hero' });
+
+    const morphTr = makeSynth({
+      heroes: [['beastmaster', 2], ['morphling', 3]],
+      extraNames: ['npc_dota_beastmaster_boar_1'],
+    });
+    expect(ownerHeroOfName(morphTr, 2)).toBeNull();
   });
 
   it('includes backline saving supports, zero-damage controllers, and hidden-hero summon fighters (Brewmaster/LD) in fightParticipation', () => {
@@ -266,6 +282,36 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
     const legacy = { ...tr, controls: undefined };
     expect(immunityIntervals(legacy)).toHaveLength(1);
     expect(immunityIntervals(legacy)[0].modifier).toBe('modifier_black_king_bar_immune');
+
+    // Overlapping BKB (50-56s) + Blade Fury cast at 55s with continuous sampled immunity 50.1-60.1s:
+    // must retain the uncovered tail [56, 60.1] so a cast at 58s sees target_spell_immune: true.
+    const overlapTr = makeSynth({
+      n: 120,
+      heroes: [['juggernaut', 2], ['lina', 3]],
+      extraNames: ['modifier_black_king_bar_immune', 'item_black_king_bar', 'juggernaut_blade_fury', 'lina_dragon_slave'],
+      abilities: [
+        { juggernaut_blade_fury: { levels: [[1, 1]], cd: [], mana: 100, costs: [[1, 100]] } },
+        { lina_dragon_slave: { levels: [[1, 1]], cd: [[58, 66, 8]], mana: 100, costs: [[1, 100]] } },
+      ],
+      modifiers: [
+        [50, 0, 2, 0, 1, 6, 'i', 1],
+        [56, 0, 2, 0, 0, 0, 'i', 2],
+      ],
+      item_uses: [[50, 0, 3, -1, -1]],
+      casts: [
+        [55, 0, 4, -1, 3], // Blade Fury during BKB
+        [58, 1, 5, 0, 4],  // Lina Dragon Slave during uncovered Blade Fury tail
+      ],
+      controls: [{ debuff_immune: [[50.1, 60.1]] }, {}],
+    });
+    const ovWins = immunityIntervals(overlapTr).map((w: any) => [overlapTr.heroes[w.hero].key, w.modifier, w.from, w.to]);
+    expect(ovWins).toEqual([
+      ['juggernaut', 'modifier_black_king_bar_immune', 50, 56],
+      ['juggernaut', 'juggernaut_blade_fury', 56, 60.1],
+    ]);
+    const ovAudit: any = runTraceTool(overlapTr, 'ability_audit', { hero: 'lina', ability: 'dragon_slave' });
+    expect(ovAudit.casts[0].target_spell_immune).toBe(true);
+    expect(ovAudit.casts[0].target_immunity_remaining_s).toBe(2.1);
   });
 
   it('ability_audit: stops Rubick idle inflation when level drops to 0, records immunity remaining & damage hit, and recognizes BKB-piercing non-stun controls (Duel/Doom)', () => {
@@ -314,15 +360,38 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
     const unrelatedCtrl = makeSynth({
       n: 300,
       heroes: [['lina', 2], ['life_stealer', 3]],
-      extraNames: ['lina_dragon_slave', 'modifier_black_king_bar_immune'],
+      extraNames: ['lina_dragon_slave', 'modifier_black_king_bar_immune', 'modifier_orchid_malevolence_debuff'],
       abilities: [{ lina_dragon_slave: { levels: [[10, 1]], cd: [[100, 108, 8]], mana: 100, costs: [[10, 100]] } }, {}],
-      modifiers: [[98, 1, 3, 1, 1, 0, 'i', 1], [105, 1, 3, 1, 0, 0, 'i', 2]],
+      modifiers: [
+        [98, 1, 3, 1, 1, 0, 'i', 1],
+        [105, 1, 3, 1, 0, 0, 'i', 2],
+        // Lina applies Orchid silence 0.5s after Dragon Slave: modifier name does not match lina_dragon_slave -> must NOT be attributed to Dragon Slave!
+        [100.5, 1, 4, 0, 1, 5.0, 's', 4],
+      ],
       casts: [[100.0, 0, 2, 1, 3]],
-      controls: [{}, { hexed: [[100.2, 103.0]] }],
+      controls: [{}, { hexed: [[100.2, 103.0]], silenced: [[100.5, 105.5]] }],
     });
     const linaAudit: any = runTraceTool(unrelatedCtrl, 'ability_audit', { hero: 'lina', ability: 'dragon_slave' });
     expect(linaAudit.casts[0].target_controlled).toBeUndefined();
     expect(linaAudit.casts_where.target_spell_immune_and_not_stunned).toEqual(['1:40']);
+
+    // Ability-matching control modifier (Skywrath Ancient Seal) IS credited to ancient_seal, never to arcane_bolt.
+    const sealTr = makeSynth({
+      n: 200,
+      heroes: [['skywrath_mage', 2], ['axe', 3]],
+      extraNames: ['skywrath_mage_ancient_seal', 'skywrath_mage_arcane_bolt', 'modifier_skywrath_mage_ancient_seal'],
+      abilities: [{
+        skywrath_mage_ancient_seal: { levels: [[1, 1]], cd: [[60, 70, 10]], mana: 80, costs: [[1, 80]] },
+        skywrath_mage_arcane_bolt: { levels: [[1, 1]], cd: [[59.5, 62, 2.5]], mana: 70, costs: [[1, 70]] },
+      }, {}],
+      casts: [[59.5, 0, 3, 1, 1], [60.0, 0, 2, 1, 2]],
+      modifiers: [[60.1, 1, 4, 0, 1, 4.0, 's', 3]],
+      controls: [{}, { silenced: [[60.1, 64.1]] }],
+    });
+    const sealAudit: any = runTraceTool(sealTr, 'ability_audit', { hero: 'skywrath_mage', ability: 'ancient_seal' });
+    expect(sealAudit.casts[0].target_controlled).toEqual({ kind: 'silenced', seconds: 4 });
+    const boltAudit: any = runTraceTool(sealTr, 'ability_audit', { hero: 'skywrath_mage', ability: 'arcane_bolt' });
+    expect(boltAudit.casts[0].target_controlled).toBeUndefined();
   });
 
   it('deaths.js: counts hex/fear/sleep in disable_seconds, separates spell_blocked vs root seconds, keeps Rubick stolen spells in leftUnused & enemyUltimatesAbsorbed, and keeps Ceaseless Dirge as real death', () => {

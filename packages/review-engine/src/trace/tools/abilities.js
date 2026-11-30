@@ -29,6 +29,20 @@ const STUN_LANDS_WITHIN = 3;
  * the stun was applied (it can be cut short), else the duration the log gives.
  */
 const MOD_CONTROL_MAP = { t: 'stunned', r: 'rooted', s: 'silenced' };
+/** Known Dota 2 engine modifier-name quirks where the modifier key differs from `modifier_<abilityKey>`. */
+const ABILITY_MODIFIER_ALIASES = {
+  beastmaster_primal_roar: ['modifier_beastmaster_prima_roar_push', 'modifier_beastmaster_primal_roar'],
+  dark_willow_terrorize: ['modifier_dark_willow_debuff_fear'],
+  puck_dream_coil: ['modifier_puck_coiled'],
+  drow_ranger_wave_of_silence: ['modifier_drowranger_wave_of_silence_knockback', 'modifier_drow_ranger_wave_of_silence'],
+  underlord_pit_of_malice: ['modifier_abyssal_underlord_pit_of_malice_ensare'],
+};
+function modifierMatchesAbility(modName, abilityKey) {
+  if (typeof modName !== 'string' || !modName || typeof abilityKey !== 'string' || !abilityKey) return false;
+  if (modName === `modifier_${abilityKey}` || modName.startsWith(`modifier_${abilityKey}_`)) return true;
+  const aliases = ABILITY_MODIFIER_ALIASES[abilityKey];
+  return Boolean(aliases && aliases.some((p) => modName === p || modName.startsWith(`${p}_`)));
+}
 /**
  * Hero abilities known from Dota 2 mechanics to apply sampled non-modifier-logged controls
  * (`taunted`, `feared`, `hexed`, `slept`, `nightmared`). Sampled controls are attributed to an
@@ -52,13 +66,21 @@ const ABILITY_SAMPLED_CONTROL_KIND = {
 };
 
 /**
- * Control effect applied by THIS cast (stun, root, silence from combat-log modifiers attributed to the
- * caster, or a sampled taunt/fear/hex/sleep/nightmare explicitly backed by an ability known to apply
- * that control with no competing source on the target in the same window).
+ * Control effect applied by THIS cast (a combat-log modifier explicitly matching the audited
+ * `abilityKey` — never another spell or item such as Orchid/Atos/Gleipnir — or a sampled
+ * taunt/fear/hex/sleep/nightmare explicitly backed by an ability known to apply that control
+ * with no competing source on the target in the same window).
  * Returns `{ kind, seconds }` or null.
  */
 function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
-  const applied = (trace.modifiers ?? []).find((m) => m[4] === 1 && m[6] !== 'i' && m[1] === targetNpc && m[3] === casterNpc && m[0] >= t - 0.2 && m[0] <= until);
+  const names = trace.names ?? [];
+  const applied = (trace.modifiers ?? []).find((m) => m[4] === 1
+    && m[6] !== 'i'
+    && m[1] === targetNpc
+    && m[3] === casterNpc
+    && m[0] >= t - 0.2
+    && m[0] <= until
+    && modifierMatchesAbility(names[m[2]], abilityKey));
   if (applied) {
     const ctrlKey = MOD_CONTROL_MAP[applied[6]] ?? 'stunned';
     const iv = (trace.controls?.[h]?.[ctrlKey] ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);

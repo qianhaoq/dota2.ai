@@ -64,12 +64,20 @@ const DETERMINISTIC_SUMMON_PREFIXES = [
 ];
 
 /**
+ * Heroes that can steal or morph-copy other heroes' summoning spells (Rubick Spell Steal,
+ * Morphling Morph). When either hero is in the match, summon unit names identify the original
+ * ability's hero rather than the controller, so summon ownership stays unknown (`null`).
+ */
+const SPELL_COPIER_HEROES = new Set(['rubick', 'morphling']);
+
+/**
  * Deterministic hero owner of a combat-log unit name index:
  * - direct hero -> `{ hero, kind: 'hero' }`
- * - hero-exclusive summon -> `{ hero, kind: 'summon' }`
+ * - hero-exclusive summon -> `{ hero, kind: 'summon' }` (only when neither Rubick nor Morphling is in the match)
  * Returns `null` for illusions (`illusion:npc_dota_hero_<x>` — `build.js` does not record the illusion's
  * controller, and Dark Seer Wall of Replica / Shadow Demon Disruption / Grimstroke Dark Portrait create
- * hostile illusions of opposing heroes) and for neutral/lane/dominated creeps.
+ * hostile illusions of opposing heroes), for summons when a spell stealer/copier is present, and for
+ * neutral/lane/dominated creeps.
  */
 export function ownerHeroOfName(trace, i) {
   if (i == null || i < 0 || !Array.isArray(trace?.names) || !Array.isArray(trace?.heroes)) return null;
@@ -77,6 +85,7 @@ export function ownerHeroOfName(trace, i) {
   if (typeof s !== 'string' || !s) return null;
   const direct = trace.heroes.findIndex((h) => h.npc === s);
   if (direct >= 0) return { hero: direct, kind: 'hero' };
+  if (trace.heroes.some((h) => SPELL_COPIER_HEROES.has(h.key))) return null;
   for (const [prefix, slug] of DETERMINISTIC_SUMMON_PREFIXES) {
     if (s.startsWith(prefix)) {
       const npc = `npc_dota_hero_${slug}`;
@@ -265,6 +274,26 @@ export function immunityIntervals(trace) {
     }
     return true;
   };
+  // Subtract already-logged `kind === 'i'` windows from a sampled interval so overlaps (e.g. Blade Fury
+  // cast near the end of BKB) retain their uncovered tail while pure duplicates (<= 0.5 s jitter) are dropped.
+  const subtractLogged = (h, a, b) => {
+    const overlaps = logged
+      .filter((w) => w.hero === h && w.from <= b + 0.5 && (w.to == null || w.to >= a - 0.5))
+      .sort((x, y) => x.from - y.from);
+    if (!overlaps.length) return [[a, b]];
+    let segs = [[a, b]];
+    for (const w of overlaps) {
+      const next = [];
+      const wEnd = w.to == null ? Infinity : w.to;
+      for (const [s0, s1] of segs) {
+        if (wEnd <= s0 || w.from >= s1) { next.push([s0, s1]); continue; }
+        if (s0 < w.from) next.push([s0, w.from]);
+        if (wEnd < s1) next.push([wEnd, s1]);
+      }
+      segs = next;
+    }
+    return segs.filter(([s0, s1]) => s1 - s0 > 0.5);
+  };
   if (Array.isArray(trace.controls) && Array.isArray(trace.heroes) && traceEnd != null) {
     const names = trace.names ?? [];
     const itemUses = Array.isArray(trace.item_uses) ? trace.item_uses : [];
@@ -285,35 +314,52 @@ export function immunityIntervals(trace) {
         if (!continuouslySampled(h, a, b)) continue;
         const spanKey = `${h}|${a}|${b}`;
         if (usedSpans.has(spanKey)) continue;
-        if (logged.some((w) => w.hero === h && w.from <= b + 0.5 && (w.to == null || w.to >= a - 0.5))) continue;
         usedSpans.add(spanKey);
 
-        let sourceMod = null;
-        let from = a;
-        if (npc >= 0) {
-          const itemHit = itemUses.find((u) => Number.isFinite(u[0]) && u[0] >= a - 0.5 && u[0] <= a + 0.5 && b > u[0]
-            && (u[1] === npc || u[4] === npc)
-            && KNOWN_IMMUNITY_ITEMS.has(names[u[2]]));
-          if (itemHit) {
-            const itemName = names[itemHit[2]];
-            sourceMod = itemName === 'item_minotaur_horn' ? 'modifier_minotaur_horn_immune' : itemName;
-            from = itemHit[0];
-          }
-        }
-        if (!sourceMod && npc >= 0) {
-          const castHit = casts.find((c) => {
-            if (!Number.isFinite(c[0]) || c[0] < a - 0.5 || c[0] > a + 0.5 || b <= c[0]) return false;
-            if (!KNOWN_IMMUNITY_ABILITIES.has(names[c[2]])) return false;
-            if (c[1] === npc) return true;
-            if (c[3] === npc) {
-              const ch = heroOfName(trace, c[1]);
-              return ch >= 0 && trace.heroes[ch].team === myTeam;
+        const uncovered = subtractLogged(h, a, b);
+        for (const [segFrom, segTo] of uncovered) {
+          const clippedStart = segFrom > a;
+          const matchLo = clippedStart ? a - 0.5 : segFrom - 0.5;
+          const matchHi = segFrom + 0.5;
+          const endingMods = clippedStart
+            ? new Set(logged.filter((w) => w.hero === h && w.to != null && Math.abs(w.to - segFrom) <= 0.5).map((w) => w.modifier))
+            : null;
+          let bestT = -Infinity;
+          let sourceMod = null;
+          let from = segFrom;
+          if (npc >= 0) {
+            for (const u of itemUses) {
+              if (!Number.isFinite(u[0]) || u[0] < matchLo || u[0] > matchHi || segTo <= u[0]) continue;
+              if (u[1] !== npc && u[4] !== npc) continue;
+              const itemName = names[u[2]];
+              if (!KNOWN_IMMUNITY_ITEMS.has(itemName)) continue;
+              const mapped = itemName === 'item_minotaur_horn' ? 'modifier_minotaur_horn_immune' : itemName;
+              if (endingMods && (endingMods.has(mapped) || (itemName === 'item_black_king_bar' && endingMods.has('modifier_black_king_bar_immune')))) continue;
+              if (u[0] >= bestT) {
+                bestT = u[0];
+                sourceMod = mapped;
+                from = clippedStart ? segFrom : u[0];
+              }
             }
-            return false;
-          });
-          if (castHit) sourceMod = names[castHit[2]];
+            for (const c of casts) {
+              if (!Number.isFinite(c[0]) || c[0] < matchLo || c[0] > matchHi || segTo <= c[0]) continue;
+              const abName = names[c[2]];
+              if (!KNOWN_IMMUNITY_ABILITIES.has(abName)) continue;
+              const sameCaster = c[1] === npc;
+              const allyCast = !sameCaster && c[3] === npc && (() => {
+                const ch = heroOfName(trace, c[1]);
+                return ch >= 0 && trace.heroes[ch].team === myTeam;
+              })();
+              if (!sameCaster && !allyCast) continue;
+              if (c[0] >= bestT) {
+                bestT = c[0];
+                sourceMod = abName;
+                from = segFrom;
+              }
+            }
+          }
+          out.push({ hero: h, modifier: sourceMod ?? 'debuff_immune_sampled', from, to: segTo });
         }
-        out.push({ hero: h, modifier: sourceMod ?? 'debuff_immune_sampled', from, to: b });
       }
     }
   }
