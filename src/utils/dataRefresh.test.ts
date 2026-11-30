@@ -6,7 +6,19 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const { steps, sitePatch, onlyDateChanged, body, bumpReviewVersion, refresh, RETRY_WAITS, spawnStep } = createRequire(import.meta.url)('../../.github/scripts/data-refresh.cjs');
+const {
+  steps,
+  sitePatch,
+  onlyDateChanged,
+  latestCompletedStratzWeekEnd,
+  weeklySnapshotFresh,
+  isReviewToolData,
+  body,
+  bumpReviewVersion,
+  refresh,
+  RETRY_WAITS,
+  spawnStep,
+} = createRequire(import.meta.url)('../../.github/scripts/data-refresh.cjs');
 
 describe('data refresh: what counts as a change', () => {
   it('a file whose only change is its fetch date is no change; any data change is', () => {
@@ -40,16 +52,27 @@ describe('data refresh: the steps', () => {
     for (const x of s) expect(() => readFileSync(x.cmd[0])).not.toThrow();
   });
 
-  it('the release snapshots can run: the workflow checks out OpenDota\'s builder and hands it over', () => {
-    // refresh-data.mjs --all refuses to start without DOTACONSTANTS_DIR (and writes nothing): the weekly run must set it.
+  it('the release snapshots can run on the daily schedule: the workflow checks out OpenDota\'s builder and hands it over', () => {
+    // refresh-data.mjs --all refuses to start without DOTACONSTANTS_DIR (and writes nothing): the daily run must set it.
     const wf = readFileSync('.github/workflows/data-refresh.yml', 'utf8');
+    expect(wf).toContain("cron: '0 6 * * *'");
     expect(wf).toContain('git clone --quiet https://github.com/odota/dotaconstants');
     expect(wf).toMatch(/DOTACONSTANTS_DIR: \$\{\{ runner\.temp \}\}\/dotaconstants/);
     // The pinned builder commit is the one the snapshot script documents.
     const pinned = wf.match(/checkout --quiet ([0-9a-f]{7,40})/)![1];
     expect(readFileSync('scripts/coach-patch-snapshots.mjs', 'utf8')).toContain(`git checkout ${pinned}`);
-    // When Valve's release list was read, and when a snapshot was built, are dates only: no weekly change on their own.
+    // When Valve's release list was read, and when a snapshot was built, are dates only: no daily change on their own.
     expect(onlyDateChanged(JSON.stringify({ releases_checked_at: '2026-11-24T13:41:11Z', releases: [1] }), JSON.stringify({ releases_checked_at: '2026-12-01T06:10:00Z', releases: [1] }))).toBe(true);
+  });
+
+  it('marks the three STRATZ weekly-bucket scripts with their output snapshots', () => {
+    const weekly = steps('7.42').filter((x: any) => x.weeklyOutput).map((x: any) => [x.cmd[0], x.weeklyOutput]);
+    expect(weekly).toEqual([
+      ['scripts/coach-matchups-rank.mjs', 'lib/data/reference/data/matchups-rank.json'],
+      ['scripts/coach-hero-timing.mjs', 'lib/data/reference/data/hero-timing.json'],
+      ['scripts/coach-bracket-items.mjs', 'lib/data/reference/data/bracket-items.json'],
+    ]);
+    for (const [, outPath] of weekly) expect(() => readFileSync(outPath)).not.toThrow();
   });
 
   it('reads the patch the site presents from src/coach/patch.ts', () => {
@@ -133,6 +156,73 @@ describe('data refresh: new data raises the review version', () => {
     const text = body({ version: '7.42', steps: [], changed: ['lib/data/reference/data/item-vs.json'], review_version: { from: 35, to: 36 } }, 'ok');
     expect(text).toContain('Review version raised from 35 to 36');
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
+  });
+
+  it('excludes PatchAdvisor-only patch-meta.json from review-version bumps while keeping review-tool data included', () => {
+    expect(isReviewToolData('lib/data/reference/data/patch-meta.json')).toBe(false);
+    expect(isReviewToolData('lib/data/reference/data/patch-notes.json')).toBe(true);
+    expect(isReviewToolData('lib/data/reference/data/matchups-rank.json')).toBe(true);
+    expect(isReviewToolData('lib/data/constants/items.json')).toBe(true);
+    expect(isReviewToolData('README.md')).toBe(false);
+  });
+});
+
+describe('data refresh: daily schedule skips already-fresh STRATZ weekly snapshots', () => {
+  it('computes the latest completed Thursday-Wednesday STRATZ week end date and checks snapshot freshness', () => {
+    // Monday 2026-11-30 06:00 UTC -> current week started Thu 2026-11-26 -> latest completed week ended Wed 2026-11-25.
+    const mon = Date.parse('2026-11-30T06:00:00Z');
+    // Wednesday 2026-12-02 23:59 UTC -> still inside Thu 2026-11-26..Wed 2026-12-02 -> latest completed week is still 2026-11-25.
+    const wedLate = Date.parse('2026-12-02T23:59:59Z');
+    // Thursday 2026-12-03 06:00 UTC -> new week started -> latest completed week is now Wed 2026-12-02.
+    const thu = Date.parse('2026-12-03T06:00:00Z');
+
+    expect(latestCompletedStratzWeekEnd(mon)).toBe('2026-11-25');
+    expect(latestCompletedStratzWeekEnd(wedLate)).toBe('2026-11-25');
+    expect(latestCompletedStratzWeekEnd(thu)).toBe('2026-12-02');
+
+    const readSnap = (to: unknown) => () => JSON.stringify({ patch: '7.42', weeks: { from: '2026-11-19', to, count: 1 } });
+    expect(weeklySnapshotFresh('x.json', mon, readSnap('2026-11-25'))).toEqual({ fresh: true, through: '2026-11-25', targetEnd: '2026-11-25' });
+    expect(weeklySnapshotFresh('x.json', thu, readSnap('2026-11-25'))).toEqual({ fresh: false, through: '2026-11-25', targetEnd: '2026-12-02' });
+    // Malformed, missing, or unreadable snapshots are never treated as fresh.
+    expect(weeklySnapshotFresh('x.json', mon, readSnap(null)).fresh).toBe(false);
+    expect(weeklySnapshotFresh('x.json', mon, () => '{bad json').fresh).toBe(false);
+    expect(weeklySnapshotFresh('x.json', mon, () => { throw new Error('ENOENT'); }).fresh).toBe(false);
+  });
+
+  it('skips fresh weekly steps on non-Thursday daily runs, runs on Thursday or failure retry, and honors DATA_REFRESH_ONLY', () => {
+    const list = [
+      { name: 'Daily', source: 'STRATZ', cmd: ['daily.mjs'], stratz: true },
+      { name: 'Weekly', source: 'STRATZ', cmd: ['weekly.mjs'], stratz: true, weeklyOutput: 'lib/weekly.json' },
+    ];
+    const readFresh = () => JSON.stringify({ weeks: { to: '2026-11-25' } });
+    const runStub = (calls: string[]) => (s: any) => { calls.push(s.name); return { status: 0, stderr: '' }; };
+
+    // Monday with snapshot already through 2026-11-25 -> skips Weekly cleanly, and body() does NOT warn about missing token.
+    const monCalls: string[] = [];
+    const monReport = refresh(null, { STRATZ_API_TOKEN: 't' }, {
+      version: '7.42', list, run: runStub(monCalls), dirty: () => new Set(), restore: () => {},
+      now: () => Date.parse('2026-11-30T06:00:00Z'), readFile: readFresh,
+    });
+    expect(monCalls).toEqual(['Daily']);
+    expect(monReport.steps[1]).toMatchObject({ outcome: 'skipped', detail: 'weekly snapshot up to date through 2026-11-25' });
+    expect(body({ ...monReport, changed: [] }, 'ok')).not.toContain('add the `STRATZ_API_TOKEN` repository secret');
+
+    // Thursday (or Friday retry after Thursday failed) -> snapshot 2026-11-25 < 2026-12-02 -> runs Weekly.
+    const friCalls: string[] = [];
+    const friReport = refresh(null, { STRATZ_API_TOKEN: 't' }, {
+      version: '7.42', list, run: runStub(friCalls), dirty: () => new Set(), restore: () => {},
+      now: () => Date.parse('2026-12-04T06:00:00Z'), readFile: readFresh,
+    });
+    expect(friCalls).toEqual(['Daily', 'Weekly']);
+    expect(friReport.steps[1]).toMatchObject({ outcome: 'ok' });
+
+    // Manual DATA_REFRESH_ONLY forces Weekly even when already fresh.
+    const onlyCalls: string[] = [];
+    refresh(null, { STRATZ_API_TOKEN: 't', DATA_REFRESH_ONLY: 'weekly' }, {
+      version: '7.42', list, run: runStub(onlyCalls), dirty: () => new Set(), restore: () => {},
+      now: () => Date.parse('2026-11-30T06:00:00Z'), readFile: readFresh,
+    });
+    expect(onlyCalls).toEqual(['Weekly']);
   });
 });
 
