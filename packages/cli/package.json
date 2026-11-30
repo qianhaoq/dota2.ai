@@ -12,13 +12,15 @@
     "./agent": "./src/agent.js",
     "./render": "./src/coach.js",
     "./handlers": "./src/handlers.js",
-    "./tools": "./src/toolDocs.js"
+    "./tools": "./src/toolDocs.js",
+    "./wiki": "./src/wiki.js"
   },
   "files": [
     "bin",
     "src",
     "scripts",
-    "skills"
+    "skills",
+    "data"
   ],
   "engines": {
     "node": ">=20.10.0"
@@ -31,6 +33,6 @@
   ],
   "scripts": {
     "prepack": "node scripts/prepare-pack.js",
-    "postpack": "node -e \"const fs=require('node:fs');fs.rmSync('node_modules/@dota2ai/review-engine',{recursive:true,force:true});fs.rmSync('src/vendor',{recursive:true,force:true})\""
+    "postpack": "node -e \"const fs=require('node:fs');fs.rmSync('node_modules/@dota2ai/review-engine',{recursive:true,force:true});fs.rmSync('src/vendor',{recursive:true,force:true});fs.rmSync('data',{recursive:true,force:true})\""
   }
 }

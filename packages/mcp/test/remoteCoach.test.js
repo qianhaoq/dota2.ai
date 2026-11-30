@@ -12,7 +12,7 @@ import { createSlidingWindowLimiter } from '../../../lib/rateLimiter.js';
 
 const parsedMatch = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
 const unparsedMatch = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.unparsed.json', import.meta.url), 'utf8'));
-const ALL = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup'];
+const ALL = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup'];
 
 const servers = [];
 const clients = [];
@@ -115,6 +115,11 @@ describe('remote /mcp with unified agent router', () => {
       surface: 'remote_mcp',
     });
     expect(ask.structuredContent.answer).toContain('Why did I die so much?');
+
+    const wiki = await client.callTool({ name: 'wiki_lookup', arguments: { mode: 'mechanic', query: 'strong dispel' } });
+    expect(wiki.isError).toBeFalsy();
+    expect(wiki.structuredContent.name).toBe('驱散');
+    expect(wiki.structuredContent.redirected_from).toBe('强驱散');
   });
 
   it('replay_ask returns a clear error when no trace exists yet', async () => {

@@ -43,10 +43,10 @@ const call = async (client, name, args) => {
 };
 
 describe('MCP tools (stdio)', () => {
-  it('lists the four scoreboard/matchup/chat tools', async () => {
+  it('lists the five scoreboard/matchup/chat/wiki tools', async () => {
     const client = await connect({ coach });
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(['hero_matchup', 'match_scoreboard', 'recent_matches', 'replay_ask']);
+    expect(names).toEqual(['hero_matchup', 'match_scoreboard', 'recent_matches', 'replay_ask', 'wiki_lookup']);
   });
 
   it('match_scoreboard: roster without a hero, player scoreboard with one', async () => {

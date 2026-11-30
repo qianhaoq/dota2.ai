@@ -60,6 +60,7 @@ export function createCoachHandlers(options = {}) {
       return api.ask(args.match_id, args.hero, question, { lang: args.lang });
     },
     hero_matchup: (args) => api.matchup(args.hero, args.vs, args.rank),
+    wiki_lookup: (args) => api.wiki(args),
   };
 }
 

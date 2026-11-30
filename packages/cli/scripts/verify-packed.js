@@ -16,13 +16,19 @@ try {
   delete env.GEMINI_API_KEY;
 
   const listing = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--pack-destination', directory], { cwd: packageDir, encoding: 'utf8' }))[0].files.map((f) => f.path);
-  for (const f of ['src/coachApi.js', 'src/agent.js', 'src/coach.js', 'src/trace.js', 'skills/dota2ai-coach/SKILL.md']) {
+  for (const f of ['src/coachApi.js', 'src/agent.js', 'src/coach.js', 'src/trace.js', 'src/wiki.js', 'skills/dota2ai-coach/SKILL.md', 'skills/dota2-wiki/SKILL.md', 'data/wiki/index.json']) {
     assert.ok(listing.includes(f), `tarball misses ${f}`);
   }
-  const help = execFileSync('npx', ['--yes', '--offline', '--package', join(directory, 'dota2ai-0.1.0.tgz'), 'dota2ai', 'help'], { cwd: directory, env, encoding: 'utf8' });
+  execFileSync('tar', ['-xzf', join(directory, 'dota2ai-0.1.0.tgz'), '-C', directory]);
+  const bin = join(directory, 'package/bin/dota2ai.js');
+  const help = execFileSync(process.execPath, [bin, 'help'], { cwd: directory, env, encoding: 'utf8' });
   assert.match(help, /dota2ai trace/);
   assert.match(help, /dota2ai scoreboard/);
-  console.log('Packed CLI verified: help runs, scoreboard/trace/skill files present.');
+  assert.match(help, /dota2ai wiki/);
+  const wikiOut = execFileSync(process.execPath, [bin, 'wiki', 'search', '驱散', '--json'], { cwd: directory, env, encoding: 'utf8' });
+  const parsedWiki = JSON.parse(wikiOut);
+  assert.ok(parsedWiki.results?.some((r) => r.name === '驱散'), 'packed CLI offline wiki search failed');
+  console.log('Packed CLI verified: help + offline wiki search run, scoreboard/trace/wiki/skill files present.');
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

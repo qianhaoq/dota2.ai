@@ -1,0 +1,17 @@
+{
+  "source": "https://wiki.dota2.com.cn",
+  "wiki_patch": "7.42a",
+  "fetched": "2026-11-30",
+  "max_update_time": 1796046267,
+  "counts": {
+    "mechanisms": 156,
+    "tables": 290,
+    "heroes": 127,
+    "hero_abilities": 736,
+    "items": 279,
+    "item_abilities": 230,
+    "tags": 1001,
+    "formulas": 77
+  },
+  "content_hash": "3c13f07bb7f5cd85c8096180dedf5082b9056f997652acd581c8a9f5db58c442"
+}

@@ -44,7 +44,7 @@ describe('data refresh: what counts as a change', () => {
 describe('data refresh: the steps', () => {
   it('runs every data script once, Valve\'s notes before the numbers that read them, STRATZ marked', () => {
     const s = steps('7.42');
-    expect(s.map((x: any) => x.cmd[0])).toEqual(['scripts/refresh-data.mjs', 'scripts/patch-match-ids.mjs', 'scripts/coach-matchups.mjs', 'scripts/coach-item-vs.mjs', 'scripts/coach-patch-notes.mjs', 'scripts/coach-matchups-rank.mjs', 'scripts/coach-hero-timing.mjs', 'scripts/coach-patch-meta.mjs', 'scripts/coach-bracket-items.mjs']);
+    expect(s.map((x: any) => x.cmd[0])).toEqual(['scripts/refresh-data.mjs', 'scripts/patch-match-ids.mjs', 'scripts/coach-matchups.mjs', 'scripts/coach-item-vs.mjs', 'scripts/coach-patch-notes.mjs', 'scripts/coach-matchups-rank.mjs', 'scripts/coach-hero-timing.mjs', 'scripts/coach-patch-meta.mjs', 'scripts/coach-bracket-items.mjs', 'scripts/coach-wiki.mjs']);
     expect(s.find((x: any) => x.cmd[0] === 'scripts/coach-patch-notes.mjs').cmd).toEqual(['scripts/coach-patch-notes.mjs', '7.42']);
     expect(s.filter((x: any) => x.stratz).map((x: any) => x.cmd[0])).toEqual(['scripts/patch-match-ids.mjs', 'scripts/coach-matchups-rank.mjs', 'scripts/coach-hero-timing.mjs', 'scripts/coach-patch-meta.mjs', 'scripts/coach-bracket-items.mjs']);
     expect(s.find((x: any) => x.cmd[0] === 'scripts/refresh-data.mjs').cmd).toContain('--all');
@@ -158,8 +158,10 @@ describe('data refresh: new data raises the review version', () => {
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
   });
 
-  it('excludes PatchAdvisor-only patch-meta.json from review-version bumps while keeping review-tool data included', () => {
+  it('excludes PatchAdvisor-only patch-meta.json from review-version bumps while keeping review-tool data (including wiki snapshots) included', () => {
     expect(isReviewToolData('lib/data/reference/data/patch-meta.json')).toBe(false);
+    expect(isReviewToolData('lib/data/wiki/data/mechanisms.json')).toBe(true);
+    expect(isReviewToolData('lib/data/wiki/data/meta.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/patch-notes.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/matchups-rank.json')).toBe(true);
     expect(isReviewToolData('lib/data/constants/items.json')).toBe(true);

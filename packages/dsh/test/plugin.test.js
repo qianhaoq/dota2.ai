@@ -96,10 +96,10 @@ function scriptedDshLlm(turnHandler, { providers = [{ id: 'deepseek', name: 'Dee
 }
 
 describe('DSH tool definitions', () => {
-  it('offers the five prefixed tools so the plugin can sit next to other tools cleanly', () => {
+  it('offers the six prefixed tools so the plugin can sit next to other tools cleanly', () => {
     const tools = toolOptions({ coach: {}, replay: unusedReplay });
     expect(tools.map((t) => t.name)).toEqual(TOOL_NAMES);
-    expect(TOOL_NAMES).toEqual(['dota2ai_replay_review', 'dota2ai_recent_matches', 'dota2ai_match_scoreboard', 'dota2ai_replay_ask', 'dota2ai_hero_matchup']);
+    expect(TOOL_NAMES).toEqual(['dota2ai_replay_review', 'dota2ai_recent_matches', 'dota2ai_match_scoreboard', 'dota2ai_replay_ask', 'dota2ai_hero_matchup', 'dota2ai_wiki_lookup']);
     for (const t of tools) {
       const doc = TOOL_DOCS[t.name.replace('dota2ai_', '')];
       expect(t.description).toBe(doc.dsh ?? doc.description);

@@ -19,6 +19,7 @@ node packages/cli/bin/dota2ai.js help
 | Factual 10-player scoreboard | `dota2ai scoreboard <matchId> [--hero <hero>] --json` |
 | Follow-up question on parsed replay | `dota2ai ask <matchId> --hero <hero> "question" --json` |
 | Hero vs hero (pro games + STRATZ rank bracket) | `dota2ai matchup <hero> <vs> [--rank hg\|ca\|la\|di\|medal] --json` |
+| Dota 2 Wiki mechanics, formulas, hero/item edge cases | `dota2ai wiki <search\|mechanic\|hero\|item\|table\|list\|sync> ... --json` |
 | Build/inspect a local replay trace | `dota2ai trace <events.jsonl> ...` |
 
 For full Valve replay reviews (timestamps, skill/item audits, fights, deaths, decision points), connect to the hosted MCP server (`https://dota2.ai/mcp`) and call `replay_review`, or use the DeepSeek Harness plugin (`@qianhaoq/dsh-dota2ai`).
@@ -30,6 +31,7 @@ For full Valve replay reviews (timestamps, skill/item audits, fights, deaths, de
 - `match_scoreboard`: factual 10-player scoreboard, roles, items, key item timings, and data gaps.
 - `replay_ask`: ask a replay-backed follow-up question for a match that already has a parsed trace.
 - `hero_matchup`: hero-vs-hero pro and rank-bracket (STRATZ) baselines plus Valve ability facts.
+- `wiki_lookup`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, dispel/BKB/Break/illusion/item edge cases, and embedded interaction tables).
 
 ## Never
 

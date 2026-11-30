@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-30",
+  "images": {
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/22/76561198068597491/15d39ffb345708c0369167a16aa4ad71.jpg": {
+      "mechanism": "物品威力",
+      "kind": "formula",
+      "title": "总物品威力叠加公式",
+      "text": "总物品威力 = Σ(i=1..n) 物品威力_n\n总物品威力 = 即时攻击物品威力 × Σ(i=1..n) 其它来源物品威力_n",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/22/76561198068597491/47135d740980b15233534531c1725d9d.jpg": {
+      "mechanism": "物品威力",
+      "kind": "formula",
+      "title": "物品技能实际生效数值公式",
+      "text": "物品技能实际生效数值 = 原数值 × 总物品威力",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/552f675ba945e2e3f18bbb44a60a49b0.webp": {
+      "mechanism": "物品威力",
+      "kind": "diagram",
+      "title": "受物品威力影响的物品技能（7.42a）",
+      "text": "7.42a（2026-11-30 15:58:29，全库扫描 4158 条技能，命中 20 个技能）：\n1. 霜冻攻击（斯嘉蒂之眼 / Frost Attack #207）：远程减速 40%，近战减速 20%，攻击速度降低 25%，生命回复降低 50%\n2. 腐蚀（腐蚀之珠 / Corrosion #239）：护甲降低 2，减速（远程）16%，减速（近战）8%，生命回复降低 18%\n3. 冰霜（冰霜之珠 / Frost Attack #270）：减速（远程）13%，减速（近战）6%，生命回复降低 15%\n4. 重击（深渊之刃 / Bash #78）：触发几率（近战）25%，触发几率（远程）10%\n5. 重击（碎颅锤 / Bash #191）：触发几率（近战）25%，触发几率（远程）10%\n6. 连环闪电（雷神之锤 / Chain Lightning #5）：触发几率 25%\n7. 破法（散魂剑 / Mana #21）：每次燃烧魔法 40\n8. 疾影步（白银之锋 / Shadow Walk #51）：破坏持续时间 5\n9. 连环闪电（漩涡 / Chain Lightning #192）：触发几率 25%\n10. 穿刺（金箍棒 / Pierce #193）：克敌机先触发几率 80%\n11. 毁蚀（黯灭 / Corruption #196）：护甲降低 6\n12. 次级腐蚀（枯萎之珠 / Lesser Corruption #210）：护甲降低 2\n13. 沉默打击（智灭 / Silence Strike #221）：沉默持续时间 2\n14. 巫师之刃（巫师之刃 / Witch Blade #237）：移动速度减缓 25%\n15. 法师克星（法师克星 / Mage Slayer #243）：技能伤害降低 40%\n16. 悍劲（锯齿短刀 / Brutal #273）：触发几率 30%\n17. 巫师之刃（圣斧 / Witch Blade #282）：移动速度减缓 25%\n18. 法力腐蚀（圣斧 / Mana Corrosion #283）：魔法抗性降低 15%\n19. 破法（净魂之刃 / Mana Break #302）：每次燃烧魔法 40\n20. 毒性酊剂（邪恶药瓶 / vile_phial #337）：生命回复降低 35%",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/c90754ec73f294f729a60f2fde97d627.webp": {
+      "mechanism": "物品威力",
+      "kind": "diagram",
+      "title": "包含【物品威力】的来源列表（7.42a）",
+      "text": "7.42a（2026-11-30 15:58:42，全库扫描 4158 条技能，命中 4 个技能，包含【物品威力】）：\n1. 镜像（幻影斧 / Mirror Image #41）：幻象物品威力 35%\n2. 激活幻象神符（幻象神符 / Activate Illusion Ru… #108）：幻象物品威力 40%\n3. 折射（影墟棱晶 / Refract #152）：幻象物品威力 100%\n4. 进化（bonus_potency #40420）：物品威力 20%",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/91aad6101ed133c57f8b1bc4afd0583d.webp": {
+      "mechanism": "物品威力",
+      "kind": "diagram",
+      "title": "包含【幻象继承（物品）】的物品技能列表（7.42a）",
+      "text": "7.42a（2026-11-30 15:58:53，全库扫描 4158 条，命中 11 个技能，包含【幻象继承（物品）】——本技能的所有效果均会被幻象继承，受物品威力影响，通常幻象只继承20%的效果）：\n1. 毒性酊剂（邪恶药瓶 / vile_phial #337）\n2. 破法（净魂之刃 / Mana Break #302）\n3. 法力腐蚀（圣斧 / Mana Corrosion #283）\n4. 悍劲（锯齿短刀 / Brutal #273）\n5. 冰霜（冰霜之珠 / Frost Attack #270）\n6. 法师克星（法师克星 / Mage Slayer #243）：幻象只继承20%的技能伤害降低效果\n7. 腐蚀（腐蚀之珠 / Corrosion #239）\n8. 次级腐蚀（枯萎之珠 / Lesser Corruption #210）\n9. 霜冻攻击（斯嘉蒂之眼 / Frost Attack #207）\n10. 毁蚀（黯灭 / Corruption #196）\n11. 破法（散魂剑 / Mana #21）",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/8/76561198068597491/87a35f9ee9575dcec9046c276dd8cfde.jpg": {
+      "mechanism": "伤害结算流程",
+      "kind": "formula",
+      "title": "加法叠加公式",
+      "text": "y = Σ(i=1..n) x_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/8/76561198068597491/11768b8640e735499926b14443e4de16.jpg": {
+      "mechanism": "伤害结算流程",
+      "kind": "formula",
+      "title": "乘法叠加公式",
+      "text": "y = 100% - Π(i=1..n) (100% - x_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/8/76561198068597491/822c000bac3a7c7f0a0b77586e0e59d8.jpg": {
+      "mechanism": "伤害结算流程",
+      "kind": "formula",
+      "title": "强者为尊与弱者为尊公式",
+      "text": "强者为尊 ⇒ y = max x_i\n弱者为尊 ⇒ y = min x_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/6142fb2c-9a08-4dea-a9f4-df803eac4c81.png": {
+      "mechanism": "冷却时间",
+      "kind": "formula",
+      "title": "百分比冷却调整公式",
+      "text": "总百分比冷却调整 = Π(i=1..n) (100% + 百分比冷却调整) - 1\n冷却时间 = 原冷却时间 × (100% + 总百分比冷却调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/929c04f7-b085-4c3f-9dfa-ce0f4ec83c5d.png": {
+      "mechanism": "冷却时间",
+      "kind": "formula",
+      "title": "冷却速度调整与技能栏剩余冷却时间公式",
+      "text": "技能栏剩余冷却时间 = [1 / (100% + Σ(i=1..n) 冷却速度调整)] × (原剩余冷却时间 + 定值冷却调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/4/29/76561198103948250/a924829b743106e56506cfc82015680b.png": {
+      "mechanism": "金钱",
+      "kind": "formula",
+      "title": "助攻金钱计算公式",
+      "text": "助攻金钱 = floor[round(15 + (50 + 被击杀英雄财产总和 × 0.037) / 助攻均摊人数) × (被击杀英雄所属阵营财产总和 / 击杀英雄所属阵营财产总和)]",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/ede1a064-d1f5-4f44-be5e-a553ff76d962.png": {
+      "mechanism": "强制位移",
+      "kind": "formula",
+      "title": "击退距离计算公式",
+      "text": "击退距离 = 原始击退距离 × (100% + Σ(i=1..n) 击退调整_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/cb39cde8-c65f-473b-831c-01f6e01973bb.png": {
+      "mechanism": "移动速度",
+      "kind": "formula",
+      "title": "移动速度计算公式",
+      "text": "移动速度 = (固有移动速度 + Σ(i=1..n) 定值移动速度_i) × (100% + Σ(i=1..n) 百分比额外移动速度_i) + Σ(i=1..n) 后移速调整定值移速_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/47a51c7a-b8e7-477c-b03b-a64f6d0c2783.png": {
+      "mechanism": "移动速度",
+      "kind": "flowchart",
+      "title": "移速结算流程图",
+      "text": "主流程（由上至下依次结算）：\n1. 固有移速（KV数值）\n2. → 固有移速设定（MODIFIER_PROPERTY_MOVESPEED_BASE_OVERRIDE）\n3. → 定值额外移速（MODIFIER_PROPERTY_MOVESPEED_BONUS_CONSTANT）\n4. → 百分比额外移速（MODIFIER_PROPERTY_MOVESPEED_BONUS_PERCENTAGE）\n5. → 后移速调整定值移速（MODIFIER_PROPERTY_MOVESPEED_POST_MULTIPLIER_BONUS_CONSTANT）\n   - 侧向影响（同时作用于步骤 3、4、5）：左侧「无视减速（MODIFIER_STATE_UNSLOWABLE）」与「百分比减移速效果调整（MODIFIER_PROPERTY_MOVESPEED_REDUCTION_PERCENTAGE）」；右侧「减速抗性（MODIFIER_PROPERTY_SLOW_RESISTANCE_STACKING）」\n6. → 如果结算至此时移速大于标准移速上限，则被设定为标准移速上限\n   - 上限分支：标准移速上限默认为550 → 分别受「标准移速上限设定（MODIFIER_PROPERTY_MOVESPEED_MAX_OVERRIDE）→ 定值标准移速上限（MODIFIER_PROPERTY_MOVESPEED_MAX_BONUS_CONSTANT）」与「解除标准移速上限（MODIFIER_PROPERTY_IGNORE_MOVESPEED_LIMIT）」调整\n7. → 如果结算至此时移速小于标准移速下限，则被设定为标准移速下限\n   - 下限分支：标准移速下限默认为100 → 受「标准移速下限设定（MODIFIER_PROPERTY_MOVESPEED_MIN_OVERRIDE）」调整，且该项同时受右侧「减速抗性（MODIFIER_PROPERTY_SLOW_RESISTANCE_STACKING）」影响\n8. → 移速设定（MODIFIER_PROPERTY_MOVESPEED_ABSOLUTE）\n9. → 绝对移速下限（MODIFIER_PROPERTY_MOVESPEED_ABSOLUTE_MIN）：如果结算至此时移速小于绝对移速下限，则被设定为绝对移速下限\n10. → 绝对移速上限（MODIFIER_PROPERTY_MOVESPEED_LIMIT / MODIFIER_PROPERTY_MOVESPEED_ABSOLUTE_MAX）：如果结算至此时移速大于绝对移速上限，则被设定为绝对移速上限",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/b888f750-527b-4ef4-9958-50ded49bcc16.png": {
+      "mechanism": "减速抗性",
+      "kind": "formula",
+      "title": "实际减速数值计算公式",
+      "text": "实际减速数值 = 原始减速数值 × (100% - 总减速抗性)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/998b3176-cf77-40fa-8431-cdac4caa796c.png": {
+      "mechanism": "减速抗性",
+      "kind": "formula",
+      "title": "总减速抗性叠加公式",
+      "text": "总减速抗性 = 100% - Π(i=1..n) (100% - 减速抗性_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/0f514edf-cbd1-4b6e-98cd-4ed657dd735a.png": {
+      "mechanism": "减速抗性",
+      "kind": "formula",
+      "title": "实际标准移速下限计算公式",
+      "text": "实际标准移速下限 = 原始标准移速下限 × (100% + 总减速抗性)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/fb542cfd-1e53-4f97-9b2b-d78c81a0ae4b.png": {
+      "mechanism": "状态抗性",
+      "kind": "formula",
+      "title": "负面状态持续时间计算公式",
+      "text": "负面状态持续时间 = 原始负面状态持续时间 × (100% + 施法者总负面状态增强) × (100% - 目标总状态抗性)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/aac50e68-d079-46e8-88b3-850b614edbda.png": {
+      "mechanism": "状态抗性",
+      "kind": "formula",
+      "title": "总状态抗性叠加公式",
+      "text": "总状态抗性 = 100% - Π(i=1..n) (100% - 状态抗性)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/525e003b-3724-4773-a61d-83f92dc27b56.png": {
+      "mechanism": "状态抗性",
+      "kind": "formula",
+      "title": "总负面状态增强叠加公式",
+      "text": "总负面状态增强 = Π(i=1..n) (100% + 负面状态增强) - 100%",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/780981cc-995a-4566-a529-1fde5cd162a0.png": {
+      "mechanism": "魔法抗性",
+      "kind": "formula",
+      "title": "总魔法抗性计算公式",
+      "text": "魔法抗性 = 100% - (100% - 基础魔法抗性) × (100% - 虚无额外魔法抗性_min) × Π(i=1..n) (100% - 定值额外魔法抗性_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/1913a9e6-1855-41c3-be12-6e35ccd51300.png": {
+      "mechanism": "魔法抗性",
+      "kind": "formula",
+      "title": "基础魔法抗性计算公式",
+      "text": "基础魔法抗性 = (固有魔法抗性 + 智力魔法抗性) × (100% + 百分比基础魔法抗性调整_min)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/9dbcd041-29a2-4433-8f6e-a9129d03aaa7.png": {
+      "mechanism": "技能增强",
+      "kind": "formula",
+      "title": "技能伤害与技能增强公式",
+      "text": "技能伤害 = 原始技能伤害 × (100% + Σ(i=1..n) 技能增强_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/41c72df7-f63c-4549-8fc9-4d6a7c07eabf.png": {
+      "mechanism": "护甲",
+      "kind": "formula",
+      "title": "总护甲值计算公式",
+      "text": "护甲值 = (基础护甲 × 百分比基础护甲_min + Σ(i=0..n) 定值额外护甲) × (100% + Σ(j=0..m) 百分比额外总护甲)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/d8256571-bacc-4636-963e-c721e69c00f5.png": {
+      "mechanism": "护甲",
+      "kind": "formula",
+      "title": "基础护甲计算公式",
+      "text": "基础护甲 = 固有护甲 + 敏捷护甲",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/7b2d57c0-f0d4-4df9-8809-a980106cb56c.png": {
+      "mechanism": "护甲",
+      "kind": "formula",
+      "title": "物理抗性计算公式",
+      "text": "物理抗性 = 6% × 护甲值 ÷ (1 + 6% × |护甲值|)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/fb460cf3-bfff-4f26-9f9f-483f03080b93.png": {
+      "mechanism": "护甲",
+      "kind": "diagram",
+      "title": "护甲与物理抗性函数曲线图",
+      "text": "坐标系函数曲线图：横轴为护甲值（刻度 -70 至 70，间隔 10），纵轴为物理抗性（刻度 -1 至 1，间隔 0.2）。绿色单调递增奇函数曲线过原点 (0, 0)，对应物理抗性 = 6% × 护甲值 ÷ (1 + 6% × |护甲值|)，随护甲趋向 +∞ / -∞ 分别渐近趋近于 +1 / -1（图中 x = ±10 处约 ±0.38，x = ±20 处约 ±0.55，x = ±50 处为 ±0.75，x = ±70 处约 ±0.81）。",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/a6652f35-221c-4ea7-85dd-fe63cdf3a542.png": {
+      "mechanism": "命中",
+      "kind": "formula",
+      "title": "总闪避概率叠加公式",
+      "text": "总闪避概率 = 100% - Π(i=1..n) (100% - 闪避概率_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/a6427c1f-1a94-498a-b33d-c3a5d8918af2.png": {
+      "mechanism": "命中",
+      "kind": "formula",
+      "title": "总致盲概率叠加公式",
+      "text": "总致盲概率 = Σ(i=1..n) 致盲概率_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/bb9e84e9-9e1b-4471-bffc-5aa020a674a5.png": {
+      "mechanism": "命中",
+      "kind": "formula",
+      "title": "总克敌机先概率叠加公式",
+      "text": "总克敌机先概率 = 100% - Π(i=1..n) (100% - 克敌机先概率_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/98a2e367-65f5-4e98-9884-86fafeee921d.png": {
+      "mechanism": "命中",
+      "kind": "formula",
+      "title": "落空概率与命中率计算公式",
+      "text": "落空概率 = 100% - Σ(i=1..n) (100% - 总闪避概率_i) × (100% - 总致盲概率) × (100% - 上下坡落空概率)（注：原图印作 Σ 且下标为总闪避概率_i；据页面正文“闪避、致盲、上下坡落空之间乘法叠加”及上文总闪避概率公式，实际应为连乘 Π 或单项 (100% - 总闪避概率)）\n命中率 = 100% - 落空概率 × (100% - 总克敌机先概率)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/29/76561198068597491/63eb24a3140f02d0664e078bb6e6ef21.jpg": {
+      "mechanism": "施法距离",
+      "kind": "formula",
+      "title": "施法距离计算公式",
+      "text": "施法距离 = (原施法距离 + ∑_{i=1}^{n} 定值施法距离_i) × (100% + ∑_{j=1}^{m} 百分比施法距离_j)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/f8dde7d48a6d3df4ef0a47d91dd8b328.png": {
+      "mechanism": "生命回复",
+      "kind": "diagram",
+      "title": "生命回复分类与调整层级结构图",
+      "text": "顶层：生命回复（受“生命回复调整”影响）\n下分四类：\n1. 治疗 -> 另受“承受方治疗调整”、“施加方治疗调整”影响\n2. 生命恢复 -> 另受“生命恢复调整”影响\n3. 攻击吸血\n4. 技能吸血",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/12/76561198068597491/c82adfda6166e37e682941b18fddafc3.jpg": {
+      "mechanism": "生命回复",
+      "kind": "formula",
+      "title": "总生命回复调整计算公式",
+      "text": "总生命回复调整 = 总生命回复增强 - 总生命回复降低\n总生命回复增强 = 100% - ∏_{i=1}^{n} (100% - 生命回复增强_i)（原图下标作 n）\n总生命回复降低 = 100% - ∏_{j=1}^{m} (100% - 生命回复降低_j)（原图下标作 m）",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/12/76561198068597491/9156a49716458e566fc44a0eb23c7fc0.jpg": {
+      "mechanism": "生命回复",
+      "kind": "formula",
+      "title": "生命获取调整计算公式（生命恢复/攻击吸血/技能吸血）",
+      "text": "生命获取调整 = (100% + 总生命回复调整) × (100% + 其他调整)\n其中：\n- 当生命回复为生命恢复时，其他 = 总生命恢复（原图文字，指总生命恢复调整）\n- 当生命回复为攻击吸血或技能吸血时，其他调整 = 0",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/12/76561198068597491/be9abf1dfab35767d12828ea0882f015.jpg": {
+      "mechanism": "生命回复",
+      "kind": "formula",
+      "title": "实际治疗值计算公式",
+      "text": "实际治疗值 = 治疗基础值 × (200% - (100% - 总承受方治疗调整) × (100% - 总生命回复调整)) × (100% + 总施加方治疗调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/b34a40f0-9ec2-4f0d-b464-396499eaafd7.png": {
+      "mechanism": "神符",
+      "kind": "diagram",
+      "title": "神符小地图刷新位置示意图",
+      "text": "小地图标注共 6 处神符刷新点：\n- 2 处红色圆形图标（强化神符刷新点 / 0:00 赏金与 2:00/4:00 圣水神符刷新点）：位于上河道与下河道\n- 2 处金色赏金神符图标（赏金神符刷新点）：位于夜魇远古野三角区上方与天辉远古野三角区下方\n- 2 处紫色智慧神符图标（智慧神符刷新点）：位于地图最左侧（天辉上路/劣势路外侧边缘）与最右侧（夜魇下路/劣势路外侧边缘）",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/6cc606a3-89b7-48c8-b756-36b3b58b8f1a.png": {
+      "mechanism": "魔法损耗",
+      "kind": "formula",
+      "title": "总魔法损失调整与魔法损失计算公式",
+      "text": "总魔法损失调整 = ∏_{i=1}^{n} (100% + 魔法损失调整) - 1\n魔法损失 = 原魔法损失 × (100% + 总魔法损失调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/8777fd3e-4627-4da3-b1fa-e7706c6900e1.png": {
+      "mechanism": "魔法获取",
+      "kind": "formula",
+      "title": "总魔法获取调整计算公式",
+      "text": "总魔法获取调整 = ∑_{i=1}^{n} 魔法获取调整",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/21a6a5922572cbe37ca9f75e2e63d0fb.jpg": {
+      "mechanism": "技能吸血",
+      "kind": "formula",
+      "title": "技能吸血值计算公式",
+      "text": "技能吸血值 = 技能吸血基础值 × 技能吸血系数 × (100% + 总生命回复调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/83d18ed01f956f27e6dcb08e1cbb3b5f.jpg": {
+      "mechanism": "攻击吸血",
+      "kind": "formula",
+      "title": "攻击吸血值计算公式",
+      "text": "攻击吸血值 = 攻击吸血基础值 × 攻击吸血系数 × (100% + 总生命回复调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/6479395e-60a7-4857-bcd5-2271068c682d.png": {
+      "mechanism": "攻击溅射",
+      "kind": "diagram",
+      "title": "抓树溅射作用范围尺寸示意图",
+      "text": "抓树作用范围由一个 400 × 400 的正方形与前方半径为 200 的半圆拼接而成（总前方延伸长度 400 + 200 = 600，宽度 400）；红点为攻击者位置，位于正方形左侧边的中点处。",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/401f437d-34c8-4461-85a8-7b9421c6997e.png": {
+      "mechanism": "攻击分裂",
+      "kind": "diagram",
+      "title": "各攻击分裂来源等腰梯形作用范围对比图",
+      "text": "所有分裂作用范围均为沿“分裂朝向”展开的等腰梯形，红点为“攻击者位置”（上底中点），所有来源起始范围（上底之半）均为 150：\n- 1级潮汐使者（红）：距离 650，终止范围（下底之半）500\n- 2级潮汐使者（浅蓝）：距离 800，终止范围 550\n- 3级潮汐使者（绿）：距离 950，终止范围 600\n- 4级潮汐使者（橙）：距离 1100，终止范围 650\n- 巨力挥舞（紫）：距离 700，终止范围 360\n- 飞龙之怒火龙命石（深蓝）：距离 400，终止范围 260\n- 上古巨神天赋、冥魂大帝天赋（棕）：距离 675，终止范围 360\n- 授予力量、死亡之指死亡之拳命石、狂战斧（黑）：距离 650，终止范围 360",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/62b5b2a9-1aea-4c09-9a1d-b887b3a076c5.png": {
+      "mechanism": "攻击分裂",
+      "kind": "diagram",
+      "title": "灵能之刃飞溅矩形作用范围示意图",
+      "text": "以 A 为圆心的圆表示“攻击距离”，射线 A → B 方向为“飞溅方向”：\n- A 为攻击者位置\n- B 为弹道命中位置（矩形起始宽边 CD 的中点，CD ⊥ AB）\n- BC = BD = 90（矩形半宽 90，总宽 180）\n- 矩形沿飞溅方向的长度为“飞溅距离”",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/18a3bc22-48ff-45e6-b55a-0f3d011c81e1.png": {
+      "mechanism": "单位体积",
+      "kind": "diagram",
+      "title": "边界体积对范围技能交互影响示意图（娜迦海妖 vs 拉比克）",
+      "text": "娜迦海妖与拉比克各自拥有半径 R = 1400 的圆形作用范围（海妖之歌）并相向靠近：\n- 娜迦海妖边界体积：8（左上放大框中，拉比克的 R = 1400 圆弧尚未接触到娜迦海妖的边界圆）\n- 拉比克边界体积：24（右下放大框中，娜迦海妖的 R = 1400 圆弧已与拉比克的边界圆相交）\n因此拉比克会先受到娜迦海妖的技能影响。",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/47dacb3e-2dbf-4f3e-abf1-b999117b6078.png": {
+      "mechanism": "单位体积",
+      "kind": "formula",
+      "title": "模型体积计算公式",
+      "text": "模型体积 = 原始模型体积 × (100% + ∑_{i=1}^{n} 百分比模型体积_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/12/76561198068597491/d86e1041345618ce62b62ba337da9b02.jpg": {
+      "mechanism": "治疗",
+      "kind": "formula",
+      "title": "总治疗调整计算公式",
+      "text": "总治疗调整 = (100% + 承受方总治疗调整) × (100% + 施加方总治疗调整) - 100%\n承受方总治疗调整 = ∑_{i=1}^{n} 承受方治疗调整_i（原图下标作 n）\n施加方总治疗调整 = ∑_{j=1}^{m} 施加方治疗调整_j（原图末尾作 m）",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/12/76561198068597491/224592c21487fbebc122597c3e5f98ea.jpg": {
+      "mechanism": "治疗",
+      "kind": "formula",
+      "title": "实际治疗值计算公式",
+      "text": "实际治疗值 = 治疗基础值 × (200% - (100% - 总承受方治疗调整) × (100% - 总生命回复调整)) × (100% + 总施加方治疗调整)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/5b7bf073-1f28-4ecf-8877-22716acba5c5.png": {
+      "mechanism": "弹道",
+      "kind": "formula",
+      "title": "攻击弹道速度与技能弹道速度计算公式",
+      "text": "攻击弹道速度 = (固有攻击弹道速度 + 定值攻击弹道速度) × (1 + ∑_{i=1}^{m} 百分比攻击弹道速度_i) × (1 + ∑_{j=1}^{n} 区域百分比弹道速度_j)\n技能弹道速度 = 技能各自弹道速度 × (1 + ∑_{i=1}^{n} 区域百分比弹道速度_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/2352a8ee-c969-4f34-ad70-a4cbd48467db.png": {
+      "mechanism": "攻击距离",
+      "kind": "formula",
+      "title": "攻击距离计算公式",
+      "text": "攻击距离 = (固有攻击距离 + ∑_{i=0}^{n} 定值额外攻击距离_i) × (100% + ∑_{j=0}^{m} 百分比攻击距离_j)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/5/76561198068597491/9f7bb7175c7316b7cf3fd714257847db.jpg": {
+      "mechanism": "攻击距离",
+      "kind": "diagram",
+      "title": "服务端帧步进对实际攻击距离的影响示意图",
+      "text": "攻击者沿移动方向朝目标移动：\n- 服务端第 X 帧与第 X+1 帧之间的距离为“最小步进”\n- 攻击者在两帧之间到达距目标为“极限攻击距离”的位置并“攻击抬手开始”，但移动要到“服务端第 X+1 帧”结束时才停止（多走过红线段距离）\n- 最终从“服务端第 X+1 帧”位置到目标的距离为“实际攻击距离”（小于极限攻击距离）",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/8/4/76561198068597491/8e179d9398861b383793632c4caf2154.jpg": {
+      "mechanism": "攻击距离",
+      "kind": "formula",
+      "title": "极限攻击距离、最小步进与实际攻击距离计算公式",
+      "text": "极限攻击距离 = 攻击距离 + 自身边界体积 + 目标边界体积\n最小步进 = 移动速度 ÷ 30\n实际攻击距离（分段）：\n- 如果两者距离 ≤ 极限攻击距离，实际攻击距离 = 两者距离\n- 如果两者距离 > 极限攻击距离，实际攻击距离 = 极限攻击距离 - 最小步进 + (两者距离 - 极限攻击距离) mod 最小步进",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/7dab05be-1676-4bda-a7bc-bbba8989aebf.png": {
+      "mechanism": "攻击距离",
+      "kind": "flowchart",
+      "title": "攻击距离修饰器结算流程图",
+      "text": "1. 固有攻击距离（KV数值）\n2. 固有攻击距离设定（MODIFIER_PROPERTY_ATTACK_RANGE_BASE_OVERRIDE）\n3. 定值攻击距离（MODIFIER_PROPERTY_ATTACK_RANGE_BONUS）\n4. 百分比攻击距离（MODIFIER_PROPERTY_ATTACK_RANGE_BONUS_PERCENTAGE）\n5. 绝对攻击距离上限（MODIFIER_PROPERTY_MAX_ATTACK_RANGE）：如果结算至此时攻击距离大于绝对攻击距离上限，则被设定为绝对攻击距离上限",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/a9ae0a5c-e346-45d5-9e77-c816828de6fc.png": {
+      "mechanism": "攻击动作",
+      "kind": "formula",
+      "title": "攻击动作时长计算公式",
+      "text": "攻击动作 = (攻击间隔 / 基础攻击间隔) × 基础攻击动作 × (100% + 百分比攻击动作)\n≒ (100 / 攻击速度) × 基础攻击动作 × (100% + 百分比攻击动作)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/9bc9a954-812e-4007-bf8f-02d57c505251.png": {
+      "mechanism": "攻击动作",
+      "kind": "formula",
+      "title": "攻击前摇计算公式",
+      "text": "攻击前摇 = (攻击间隔 / 基础攻击间隔) × 基础攻击前摇 × (100% + 百分比攻击动作)\n≒ (100 / 攻击速度) × 基础攻击前摇 × (100% + 百分比攻击动作)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/ffae331b-8109-4445-b80b-889d372b6ebd.png": {
+      "mechanism": "攻击动作",
+      "kind": "formula",
+      "title": "基础攻击后摇与攻击后摇计算公式",
+      "text": "基础攻击后摇 = 基础攻击动作 - 基础攻击前摇\n攻击后摇 = 攻击动作 - 攻击前摇\n= (攻击间隔 / 基础攻击间隔) × 基础攻击后摇 × (100% + 百分比攻击动作)\n≒ (100 / 攻击速度) × 基础攻击后摇 × (100% + 百分比攻击动作)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/1d388f76-3c30-456b-9ec9-f5f2a86af18a.png": {
+      "mechanism": "攻击力",
+      "kind": "formula",
+      "title": "基础攻击力计算公式",
+      "text": "基础攻击力 = 固有攻击力 + 属性攻击力 + ∑_{i=1}^{n} 定值基础攻击力 + 活跃基础攻击力",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/d913c46a-8d01-40f4-8ab9-cf1f50cd4874.png": {
+      "mechanism": "攻击力",
+      "kind": "formula",
+      "title": "总攻击力与额外攻击力计算公式",
+      "text": "总攻击力 = 基础攻击力 + 额外攻击力 = (1 + ∑_{j=1}^{m} 百分比总攻击力调整系数_j) × [基础攻击力 × (1 + ∑_{i=1}^{n} 百分比额外攻击力系数_i) + 定值额外攻击力]\n额外攻击力 = (1 + ∑_{j=1}^{m} 百分比总攻击力调整系数_j) × [基础攻击力 × (1 + ∑_{i=1}^{n} 百分比额外攻击力系数_i) + 定值额外攻击力] - 基础攻击力",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/c1959311-cd08-46ba-8bdc-b5d69c8dd893.png": {
+      "mechanism": "攻击力",
+      "kind": "flowchart",
+      "title": "攻击力与原始攻击伤害结算流程图",
+      "text": "主干结算顺序（从上到下）：\n1. 固有攻击力（KV数值）\n2. 属性攻击力\n3. 定值基础攻击力（MODIFIER_PROPERTY_BASEATTACK_BONUSDAMAGE）\n4. 百分比基础额外攻击力（MODIFIER_PROPERTY_BASEDAMAGEOUTGOING_PERCENTAGE）\n5. 定值额外攻击力（目标额外攻击力）（MODIFIER_PROPERTY_PREATTACK_BONUS_DAMAGE）\n6. 活跃基础攻击力（MODIFIER_PROPERTY_BASEATTACK_POSTBONUS）\n7. 目标触发攻击力（MODIFIER_PROPERTY_PREATTACK_BONUS_DAMAGE_TARGET）\n8. 额外攻击百分比调整（MODIFIER_PROPERTY_BONUSDAMAGEOUTGOING_PERCENTAGE）\n9. 总攻击力设定（MODIFIER_PROPERTY_OVERRIDE_ATTACK_DAMAGE）\n10. 百分比总攻击力调整（MODIFIER_PROPERTY_DAMAGEOUTGOING_PERCENTAGE）\n11. 特殊百分比总攻击力调整（MODIFIER_PROPERTY_DAMAGEOUTGOING_PERCENTAGE_MULTIPLICATIVE）\n12. 幻象攻击伤害调整（MODIFIER_PROPERTY_DAMAGEOUTGOING_PERCENTAGE_ILLUSION）\n13. 幻象特殊攻击伤害调整（MODIFIER_PROPERTY_DAMAGEOUTGOING_PERCENTAGE_ILLUSION_AMPLIFY）\n14. 目标致命一击（MODIFIER_PROPERTY_PREATTACK_TARGET_CRITICALSTRIKE）\n15. 致命一击（MODIFIER_PROPERTY_PREATTACK_CRITICALSTRIKE）\n16. 暴击后伤害（MODIFIER_PROPERTY_PREATTACK_BONUS_DAMAGE_POST_CRIT）\n\n侧边归属与作用关系：\n- 左侧“基础攻击力”包含：1 固有攻击力、2 属性攻击力、3 定值基础攻击力、6 活跃基础攻击力\n- 左侧“额外攻击百分比调整”（步骤8）作用于：4 百分比基础额外攻击力、5 定值额外攻击力（目标额外攻击力）、7 目标触发攻击力\n- 右侧“额外攻击力”关联：4 百分比基础额外攻击力、5 定值额外攻击力（目标额外攻击力）、10 百分比总攻击力调整（且步骤6 活跃基础攻击力向右汇入额外攻击力连线）\n\n步骤16后按“攻击伤害类型”分为三支：\n- 左：默认为物理伤害 — 原始攻击伤害标识（DAMAGE_TYPE_ArmorPhysical）\n- 右：纯粹伤害 — 原始攻击伤害标识（DAMAGE_TYPE_Pure）\n- 下：魔法伤害 — 物理魔法伤害转化攻击特效（MODIFIER_PROPERTY_PROCATTACK_CONVERT_PHYSICAL_TO_MAGICAL）",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/11afb222-b104-4bac-9a15-0b9629dd44de.png": {
+      "mechanism": "魔法恢复",
+      "kind": "formula",
+      "title": "魔法恢复速率与基础魔法恢复计算公式",
+      "text": "魔法恢复速率 = 基础魔法恢复 × (总魔法恢复调整 + 100%) + ∑_{j=1}^{m} 百分比最大魔法恢复\n基础魔法恢复 = 固有魔法恢复 + 智力魔法恢复 + ∑_{i=1}^{n} 定值魔法恢复",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/f4c94beb-e1b0-4e2b-b020-00305777f7cd.png": {
+      "mechanism": "魔法恢复",
+      "kind": "formula",
+      "title": "总魔法恢复调整计算公式",
+      "text": "总魔法恢复调整 = ∑_{i=1}^{n} 魔法恢复调整",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/386ede74-16a5-49d3-ad25-b8478d8c5cbc.png": {
+      "mechanism": "魔法值",
+      "kind": "formula",
+      "title": "最大魔法值与最大基础魔法值计算公式",
+      "text": "最大魔法值 = 最大基础魔法值 × (∑_{i=1}^{n} 百分比最大魔法值 + 100%)\n最大基础魔法值 = 固有最大魔法值 + 智力最大魔法值 + ∑_{i=1}^{n} 定值最大魔法值_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/451380495571200469bc3542a4c60284.jpg": {
+      "mechanism": "生命恢复",
+      "kind": "formula",
+      "title": "生命恢复速率计算公式",
+      "text": "生命恢复速率 = 基础生命恢复 × (100% + 总生命回复调整) × (100% + 总生命恢复调整) × (100% + 总生命恢复系数)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/a85749d02cfe55cc2bb38fc1539731e2.jpg": {
+      "mechanism": "生命恢复",
+      "kind": "formula",
+      "title": "基础生命恢复计算公式",
+      "text": "基础生命恢复 = 固有生命恢复 + 力量生命恢复 + ∑_{i=1}^{n} 定值生命恢复_i + ∑_{j=1}^{m} 百分比最大生命恢复_j（原图第二项求和上限作 j）",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/28/76561198068597491/cc6f2766ea85726928f876d9ad776bc8.png": {
+      "mechanism": "生命恢复",
+      "kind": "formula",
+      "title": "总生命恢复调整计算公式",
+      "text": "总生命恢复调整 = 总生命恢复增强 - 总生命恢复降低\n总生命恢复增强 = 100% - ∏_{i=1}^{n} (100% - 生命恢复增强_i)（原图下标作 n）\n总生命恢复降低 = 100% - ∏_{j=1}^{m} (100% - 生命恢复降低_j)（原图下标作 m）",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/48cce289-5f84-4ead-9e75-a7528d181369.png": {
+      "mechanism": "生命恢复",
+      "kind": "formula",
+      "title": "总生命恢复系数计算公式",
+      "text": "总生命恢复系数 = ∑_{i=1}^{n} 生命恢复系数",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/0a0b12ff-bd11-4bab-a7a4-1d6783f3a0e1.png": {
+      "mechanism": "生命值",
+      "kind": "formula",
+      "title": "总生命消耗调整计算公式",
+      "text": "总生命消耗调整 = 100% - ∏_{i=1}^{n} (100% - 生命消耗调整_i)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/c567decf-f393-4f41-8f3d-f4052d0eb154.png": {
+      "mechanism": "生命值",
+      "kind": "formula",
+      "title": "最大生命值与最大基础生命值计算公式",
+      "text": "最大生命值 = 最大基础生命值 × (∑_{i=1}^{n} 百分比最大生命值系数_i + 100%)\n最大基础生命值 = 固有最大生命值 + 力量最大生命值 + ∑_{i=1}^{n} 定值最大生命值_i",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/14/76561198068597491/05172e348165401843f533f92e76612f.png": {
+      "mechanism": "生命值",
+      "kind": "formula",
+      "title": "最大生命值变化时的当前生命值计算（等比例）",
+      "text": "比例系数 X = 当前生命值_1 / 最大生命值_1 = 当前生命值_2 / 最大生命值_2 = (当前生命值_1 + 定值生命值 × X) / (最大生命值_1 + 定值生命值)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/14/76561198068597491/74c5c2f04ebb74693ae458d9320ea4b2.png": {
+      "mechanism": "生命值",
+      "kind": "formula",
+      "title": "最大生命值变化时的当前生命值计算（等数值）",
+      "text": "当前生命值_1 / 最大生命值_1 ⇒ 当前生命值_2 / 最大生命值_2 = (当前生命值_1 + 定值生命值) / (最大生命值_1 + 定值生命值)",
+      "verified_at": "2026-11-30"
+    },
+    "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/7/14/76561198068597491/644acb1e5a92b47bce70a3de80131d09.png": {
+      "mechanism": "生命值",
+      "kind": "formula",
+      "title": "最大生命值变化时的当前生命值计算（不变化）",
+      "text": "当前生命值_1 / 最大生命值_1 ⇒ 当前生命值_2 / 最大生命值_2 = 当前生命值_1 / (最大生命值_1 + 定值生命值)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/68f229ee-9691-4049-8e53-f526a341e10e.png": {
+      "mechanism": "属性",
+      "kind": "formula",
+      "title": "基础属性计算公式",
+      "text": "基础属性 = 固有属性 + 成长属性 + 额外基础属性",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/586eaab7-221c-44d8-8755-5d291f6465cf.png": {
+      "mechanism": "攻击速度",
+      "kind": "formula",
+      "title": "攻击间隔与每秒攻击次数计算公式",
+      "text": "攻击间隔 = (100 / 攻击速度) × 基础攻击间隔\n每秒攻击次数 = 1 / 攻击间隔 = (攻击速度 / 100) ÷ 基础攻击间隔",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/1a80e5f6-8237-408e-9502-6dcf9adeff3b.png": {
+      "mechanism": "攻击速度",
+      "kind": "formula",
+      "title": "总百分比基础攻击间隔计算公式",
+      "text": "总百分比基础攻击间隔 = 100% - ∏_{i=1}^{n} (100% - 百分比基础攻击间隔)",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/2fa7717b-25b3-47f8-8e17-b1d45ad1d92c.png": {
+      "mechanism": "攻击速度",
+      "kind": "formula",
+      "title": "攻击速度计算公式",
+      "text": "攻击速度 = (基础攻击速度 + 敏捷攻击速度 + ∑_{i=1}^{n} 额外攻击速度增加_i) × (100% + ∑_{j=1}^{m} 百分比攻击速度调整)（原图第一项下标作 j）",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/4faf070e-fed3-424c-9189-60a0cea3a297.png": {
+      "mechanism": "攻击速度",
+      "kind": "formula",
+      "title": "标准攻速下限计算公式",
+      "text": "标准攻速下限 = 基础攻击速度 - 80",
+      "verified_at": "2026-11-30"
+    },
+    "https://img.dota2.com.cn/dota2wiki/ddf8d33b-d9b1-4618-9305-02b6c56c0926.png": {
+      "mechanism": "攻击速度",
+      "kind": "flowchart",
+      "title": "攻击间隔、攻击速度与基础攻击间隔结算流程图",
+      "text": "顶层公式：攻击间隔 = (100 / 攻击速度) × 基础攻击间隔\n\n分支一（攻击间隔覆盖）：\n- 固定攻击间隔（MODIFIER_PROPERTY_FIXED_ATTACK_RATE）\n\n分支二（攻击速度结算流程）：\n1. 基础攻速（KV数值）\n2. 敏捷额外攻速\n3. 定值额外攻速（MODIFIER_PROPERTY_ATTACKSPEED_BONUS_CONSTANT）<- 左侧输入：百分比减攻速效果调整（MODIFIER_PROPERTY_ATTACKSPEED_REDUCTION_PERCENTAGE）\n4. 如果结算至此时攻速小于标准攻速下限，则被设定为标准攻速下限（标准攻速下限 = 基础攻速 - 80）\n5. 百分比攻速调整（MODIFIER_PROPERTY_ATTACKSPEED_PERCENTAGE）\n6. 如果结算至此时攻速大于标准攻速上限，则被设定为标准攻速上限（标准攻速上限默认为700；受右侧“突破攻速限制”MODIFIER_PROPERTY_IGNORE_ATTACKSPEED_LIMIT 影响）\n7. 如果结算至此时攻速小于绝对攻速下限，则被设定为绝对攻速下限（绝对攻速下限默认为0；受右侧“突破攻速限制”MODIFIER_PROPERTY_IGNORE_ATTACKSPEED_LIMIT 影响）\n8. 绝对攻速上限（MODIFIER_PROPERTY_ATTACKSPEED_ABSOLUTE_MAX）：如果结算至此时攻速大于绝对攻速上限，则被设定为绝对攻速上限\n9. 攻速设定（MODIFIER_PROPERTY_ATTACKSPEED_BASE_OVERRIDE）\n\n分支三（基础攻击间隔结算流程）：\n1. 基础攻击间隔（KV数值）\n2. 基础攻击间隔设定（MODIFIER_PROPERTY_BASE_ATTACK_TIME_CONSTANT）\n3. 定值基础攻击间隔（MODIFIER_PROPERTY_BASE_ATTACK_TIME_CONSTANT_ADJUST）\n4. 百分比基础攻击间隔（MODIFIER_PROPERTY_BASE_ATTACK_TIME_PERCENTAGE）",
+      "verified_at": "2026-11-30"
+    }
+  }
+}

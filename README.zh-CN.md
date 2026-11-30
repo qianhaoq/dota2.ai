@@ -124,7 +124,7 @@
 | 技能与出装 | `ability_audit`、`skill_build`、`immunity_windows`、`item_analysis`、`power_spikes` |
 | 阵容与对线 | `draft_and_timing`、`lane_report` |
 | 原始记录明细展开 | `replay_query` |
-| 版本资料与参照数据 | `reference_lookup` |
+| 版本资料、参照与百科机制 | `reference_lookup` |
 | 联网查询（仅阅读，不作引用） | `web_search` |
 
 </details>
@@ -163,7 +163,7 @@
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘页与个人工作台，或在任意聊天框直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*
 
 <details>
-<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 5 个本地会话工具</b></summary>
+<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 6 个本地会话工具</b></summary>
 
 需要 Node 24.9+ 与 DSH `0.2.x`（`>= 0.2.1-rc.3`）：
 
@@ -173,7 +173,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-共享本地 `$DSH_HOME/dota2ai` 缓存，内置 5 个会话工具（详见 [`packages/dsh`](packages/dsh/README.md)）：
+共享本地 `$DSH_HOME/dota2ai` 缓存，内置 6 个会话工具（详见 [`packages/dsh`](packages/dsh/README.md)）：
 
 | 工具 | 做什么 |
 | --- | --- |
@@ -182,6 +182,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 | `dota2ai_match_scoreboard` | 10 人客观记分板、出装、经济曲线与 `data_gaps` |
 | `dota2ai_replay_ask` | 基于已解析录像轨迹回答赛后追问（支持 `en \| zh \| ru`） |
 | `dota2ai_hero_matchup` | 职业局与分段位英雄克制与出装参考 |
+| `dota2ai_wiki_lookup` | 离线优先刀塔百科机制、公式、英雄/物品边界规则与交互表渐进式查询 |
 
 </details>
 
@@ -204,9 +205,10 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
+node packages/cli/bin/dota2ai.js wiki mechanic 驱散
 ```
 
-所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)）。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 
