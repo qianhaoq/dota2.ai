@@ -22,6 +22,7 @@ import {
 import { reviewToolkit, runDeepReview } from '../../lib/agent/deepReview.js';
 import { AGENT_DEFAULTS } from '../../lib/agent/loop.js';
 import { verifyText } from '../../lib/agent/review/verify.js';
+import { deathRow } from '../../lib/agent/deathOverview.js';
 import { buildTeamPhaseDossier } from '../../lib/agent/teamAudit.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 import { LLMS_TXT } from '../../lib/llmsTxt.js';
@@ -200,6 +201,53 @@ describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
     const mkSummary: any = wikiHero({ hero: 'monkey_king' });
     const boundless = mkSummary.abilities.find((a: any) => a.key === 'monkey_king_boundless_strike');
     expect(boundless?.key_tags ?? []).not.toContain('无视减益免疫');
+  });
+
+  it('preserves upgrade/state requirements on castable_while_stunned and castable_on_bkb across wikiInteract, mechanics, and deathRow', () => {
+    const res: any = wikiInteract({
+      heroes: ['abaddon', 'templar_assassin', 'morphling', 'ursa', 'troll_warlord', 'earth_spirit', 'phoenix', 'abyssal_underlord'],
+      topics: ['castable_while_stunned', 'castable_on_bkb'],
+    });
+    const stunList: any[] = res.interactions.castable_while_stunned ?? [];
+    const byAb = Object.fromEntries(stunList.map((e) => [e.ability, e]));
+
+    // Only genuinely unconditional stun-castable abilities omit note / get boolean true
+    expect(byAb.abaddon_borrowed_time).toBeTruthy();
+    expect(byAb.abaddon_borrowed_time.note).toBeUndefined();
+
+    // Upgrade- or state-gated stun-castable saves preserve their exact requirement
+    expect(byAb.templar_assassin_refraction?.note).toBe('with_shard');
+    expect(byAb.morphling_morph_agi?.note).toBe('with_shard');
+    expect(byAb.morphling_morph_str?.note).toBe('with_shard');
+    expect(byAb.ursa_enrage?.note).toBe('with_scepter');
+    expect(byAb.troll_warlord_battle_trance?.note).toBe('with_talent');
+    expect(byAb.earth_spirit_boulder_smash?.note).toBe('conditional');
+
+    // Upgrade-gated castable_on_bkb also keeps its requirement
+    const bkbCastList: any[] = res.interactions.castable_on_bkb ?? [];
+    expect(bkbCastList.find((e) => e.ability === 'phoenix_supernova')?.note).toBe('with_scepter');
+    expect(bkbCastList.find((e) => e.ability === 'abyssal_underlord_firestorm')?.note).toBe('with_shard');
+
+    // Normalized mechanics and summary key_tags never claim unconditional true on gated saves
+    expect(wikiHeroAbilityMechanics('abaddon')?.abilities?.abaddon_borrowed_time?.castable_while_stunned).toBe(true);
+    expect(wikiHeroAbilityMechanics('templar_assassin')?.abilities?.templar_assassin_refraction?.castable_while_stunned).toBe('with_shard');
+    expect(wikiHeroAbilityMechanics('ursa')?.abilities?.ursa_enrage?.castable_while_stunned).toBe('with_scepter');
+    expect(wikiHeroAbilityMechanics('troll_warlord')?.abilities?.troll_warlord_battle_trance?.castable_while_stunned).toBe('with_talent');
+    expect(wikiHeroAbilityMechanics('earth_spirit')?.abilities?.earth_spirit_boulder_smash?.castable_while_stunned).toBe('conditional');
+
+    const taSummary: any = wikiHero({ hero: 'templar_assassin' });
+    const refraction = taSummary.abilities.find((a: any) => a.key === 'templar_assassin_refraction');
+    expect(refraction?.key_tags ?? []).not.toContain('无视控制及行动队列');
+
+    // deathRow() must NOT stamp castable_while_stunned: true on unconfirmed Shard/Scepter/Talent saves
+    const taDeath: any = deathRow({ ref: 'death:templar_assassin:1', n: 1, t: 600, clock: '10:00', ready_not_cast: ['templar_assassin_refraction'] });
+    expect(taDeath.wiki_cast_constraints?.templar_assassin_refraction?.castable_while_stunned).toBe('with_shard');
+    const trollDeath: any = deathRow({ ref: 'death:troll_warlord:1', n: 1, t: 900, clock: '15:00', ready_not_cast: ['troll_warlord_battle_trance'] });
+    expect(trollDeath.wiki_cast_constraints?.troll_warlord_battle_trance?.castable_while_stunned).toBe('with_talent');
+    const ursaDeath: any = deathRow({ ref: 'death:ursa:1', n: 1, t: 900, clock: '15:00', ready_not_cast: ['ursa_enrage'] });
+    expect(ursaDeath.wiki_cast_constraints?.ursa_enrage?.castable_while_stunned).toBe('with_scepter');
+    const abaddonDeath: any = deathRow({ ref: 'death:abaddon:1', n: 1, t: 900, clock: '15:00', ready_not_cast: ['abaddon_borrowed_time'] });
+    expect(abaddonDeath.wiki_cast_constraints?.abaddon_borrowed_time?.castable_while_stunned).toBe(true);
   });
 });
 
