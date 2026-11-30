@@ -221,7 +221,7 @@ export const AgentMatchPage: React.FC = () => {
   const reviewReady = state?.status === 'ready';
   useEffect(() => {
     if (!reviewReady || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = ['review-lead', 'review-summary', 'review-chapters', 'tactical-map', 'review-whole'];
+    const ids = ['review-lead', 'review-summary', 'review-blueprint', 'review-chapters', 'tactical-map', 'review-whole'];
     const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
     if (!els.length) return undefined;
     const observer = new IntersectionObserver(
@@ -314,10 +314,20 @@ export const AgentMatchPage: React.FC = () => {
       ? board.match.duration
       : null;
     const hasSummary = (state.review.highlights?.length ?? 0) > 0 || (state.review.findings?.length ?? 0) > 0;
+    const hasBlueprint = Boolean(state.review.draft_blueprint);
     const hasChapters = (state.review.chapters?.length ?? 0) > 0;
+    const heroImgs = Object.fromEntries(
+      roster
+        .map((h) => {
+          const img = board?.players?.find((p) => (h.hero_id != null && p.hero?.id === h.hero_id) || p.hero?.slug === h.hero)?.hero?.img ?? null;
+          return img ? [h.hero, img] : null;
+        })
+        .filter((x): x is [string, string] => Boolean(x)),
+    );
     const navItems = [
       { id: 'review-lead', label: t(T.navVerdict) },
       ...(hasSummary ? [{ id: 'review-summary', label: t(T.navSummary) }] : []),
+      ...(hasBlueprint ? [{ id: 'review-blueprint', label: t(T.navBlueprint) }] : []),
       ...(hasChapters ? [{ id: 'review-chapters', label: t(T.navChapters) }] : []),
       ...(hasTrace ? [{ id: 'tactical-map', label: t(T.navMap) }] : []),
       { id: 'review-whole', label: t(T.navWhole) },
@@ -375,6 +385,8 @@ export const AgentMatchPage: React.FC = () => {
               matchId={matchId}
               review={state.review}
               lang={lang}
+              heroes={roster}
+              heroImgs={heroImgs}
               playerAccountId={selectedPlayerAccountId}
               onAsk={ask}
               onPlan={sendPlanQuestion}

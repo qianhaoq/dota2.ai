@@ -41,6 +41,16 @@ export interface ReviewChapter {
   evidence: EvidenceItem[];
 }
 export interface ReviewFinding { title: string; claim: string; evidence: EvidenceItem[]; fix: string }
+export interface DraftBlueprintHeroRole { hero: string; job: string }
+/** Post-draft 5v5 matchup blueprint: lineup pros/cons, win condition, all 10 hero jobs, and 5v5 teamfight order. */
+export interface DraftBlueprint {
+  our_strengths: string;
+  our_weaknesses: string;
+  win_condition: string;
+  my_team_roles: DraftBlueprintHeroRole[];
+  enemy_roles: DraftBlueprintHeroRole[];
+  teamfight_plan: string;
+}
 /** Concise whole-game attribution (lib/agent/review/verify.js planOf): only what the check let through. */
 export interface GamePlan {
   /** The game read against the plan the player named (only when they named one). */
@@ -85,6 +95,8 @@ export interface DeepReview {
   highlights: ReviewHighlight[];
   /** Up front — highest-leverage, player-controlled improvements. */
   findings: ReviewFinding[];
+  /** Optional post-draft 5v5 matchup blueprint (pros/cons, 10 hero jobs, teamfight order). */
+  draft_blueprint?: DraftBlueprint;
   /** Optional non-mechanical Focus Card for the next game (PR-13). */
   next_game_focus?: NextGameFocus;
   /** Chronological Dota 2 coaching walkthrough chapters. */

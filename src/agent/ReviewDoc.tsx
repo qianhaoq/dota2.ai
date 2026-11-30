@@ -1,13 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { fetchEvidence, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
+import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
 import { normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
+import { SafeImg } from '../coach/ui';
+import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
 import { MomentReplay } from './MomentReplay';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
 import { formatUsageSummary } from './usageFormat';
-import { ChapterTopicIcon, CoachChatIcon, MapRouteIcon, VerifiedShieldIcon } from './DotaIcons';
+import { ChapterTopicIcon, CoachChatIcon, CrossedSwordsIcon, MapRouteIcon, VerifiedShieldIcon } from './DotaIcons';
 import { CheckupCard } from './CheckupCard';
 import { trackEvent } from '../services/analytics';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
@@ -135,6 +137,16 @@ const T = {
   focusWhy: { en: 'Why from this game', zh: '来自本局的原因', ru: 'Почему из этого матча' },
   focusPin: { en: 'Pin as next-game focus', zh: '设为下局练习课题', ru: 'Закрепить на следующую игру' },
   focusPinned: { en: 'Pinned for next game ✓', zh: '已设为下局练习课题 ✓', ru: 'Закреплено на след. игру ✓' },
+  blueprintEyebrow: { en: 'Post-draft tactical overview', zh: '全篇战术总纲', ru: 'Тактический план после драфта' },
+  blueprintTitle: { en: 'Draft matchup & 5v5 win blueprint', zh: '选人博弈与 5v5 赢法分工', ru: 'Разбор драфта и план победы 5v5' },
+  blueprintStrengths: { en: 'Our strengths', zh: '我方优势', ru: 'Наши плюсы' },
+  blueprintWeaknesses: { en: 'Our weaknesses', zh: '我方短板', ru: 'Наши слабые места' },
+  blueprintWinCond: { en: 'Win condition', zh: '本局赢法', ru: 'Условие победы' },
+  blueprintOurRoles: { en: 'Our 5 hero jobs', zh: '我方 5 人职责', ru: 'Задачи наших 5 героев' },
+  blueprintEnemyRoles: { en: 'Enemy 5 threats & counters', zh: '敌方 5 人威胁与针对', ru: 'Угрозы и контригра против 5 врагов' },
+  blueprintTeamfight: { en: '5v5 teamfight execution order', zh: '5v5 团战打法顺序', ru: 'Порядок действий в драке 5v5' },
+  blueprintYou: { en: 'Your job', zh: '你的职责', ru: 'Ваша роль' },
+  blueprintAsk: { en: 'Ask about draft & 5v5 plan', zh: '围绕阵容与团战追问', ru: 'Спросить про драфт и план 5v5' },
   focusDomains: {
     laning_trading: { en: 'Laning & trading', zh: '对线与换血', ru: 'Лайнинг и размен' },
     early_rotation: { en: 'Early rotation', zh: '前期支援游走', ru: 'Ранние ротации' },
@@ -277,6 +289,8 @@ export const ReviewDoc: React.FC<{
   matchId: string;
   review: DeepReview;
   lang: Lang;
+  heroes?: AgentHero[];
+  heroImgs?: Record<string, string>;
   playerAccountId?: string | null;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
@@ -289,7 +303,7 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, playerAccountId = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
@@ -465,6 +479,19 @@ export const ReviewDoc: React.FC<{
     ));
   };
 
+  const heroDisplayName = (key: string): string => {
+    const fromRoster = heroes.find((h) => h.hero === key);
+    if (fromRoster) return fromRoster[lang] ?? fromRoster.en ?? key;
+    const info = heroByKey(key);
+    if (info) return lang === 'zh' ? (info.nameZh ?? info.nameEn ?? key) : (info.nameEn ?? key);
+    return key;
+  };
+  const blueprint = review.draft_blueprint && typeof review.draft_blueprint === 'object' ? review.draft_blueprint : null;
+  const blueprintMyRoles = blueprint && Array.isArray(blueprint.my_team_roles)
+    ? [...blueprint.my_team_roles].sort((a, b) => (a.hero === review.hero ? -1 : b.hero === review.hero ? 1 : 0))
+    : [];
+  const blueprintEnemyRoles = blueprint && Array.isArray(blueprint.enemy_roles) ? blueprint.enemy_roles : [];
+
   return (
     <article className="ag-doc">
       <section id="review-lead" className="ag-lead">
@@ -527,6 +554,95 @@ export const ReviewDoc: React.FC<{
             </section>
           )}
         </div>
+      )}
+
+      {blueprint && (
+        <section id="review-blueprint" className="ag-blueprint" aria-label={t(T.blueprintTitle)}>
+          <header className="ag-bp-head">
+            <div className="ag-bp-head-text">
+              <span className="ag-bp-eyebrow">
+                <CrossedSwordsIcon size={12} />
+                {t(T.blueprintEyebrow)}
+              </span>
+              <h2>{t(T.blueprintTitle)}</h2>
+            </div>
+            <button
+              type="button"
+              className="ag-chapter-act is-ask"
+              onClick={() => onAsk(t(T.blueprintAsk), [`draft:${review.hero}`])}
+            >
+              <CoachChatIcon size={13} />
+              <span>{t(T.blueprintAsk)}</span>
+            </button>
+          </header>
+
+          <div className="ag-bp-grid">
+            <div className="ag-bp-card is-good">
+              <h3>{t(T.blueprintStrengths)}</h3>
+              <p>{renderText(blueprint.our_strengths)}</p>
+            </div>
+            <div className="ag-bp-card is-warn">
+              <h3>{t(T.blueprintWeaknesses)}</h3>
+              <p>{renderText(blueprint.our_weaknesses)}</p>
+            </div>
+            <div className="ag-bp-card is-accent">
+              <h3>{t(T.blueprintWinCond)}</h3>
+              <p>{renderText(blueprint.win_condition)}</p>
+            </div>
+          </div>
+
+          {(blueprintMyRoles.length > 0 || blueprintEnemyRoles.length > 0) && (
+            <div className="ag-bp-sides">
+              {blueprintMyRoles.length > 0 && (
+                <div className="ag-bp-side is-ally">
+                  <h3>{t(T.blueprintOurRoles)}</h3>
+                  <ul className="ag-bp-role-list">
+                    {blueprintMyRoles.map((item) => {
+                      const isMe = item.hero === review.hero;
+                      const img = heroImgs[item.hero];
+                      return (
+                        <li key={item.hero} className={`ag-bp-role${isMe ? ' is-me' : ''}`}>
+                          <div className="ag-bp-role-head">
+                            {img && <SafeImg src={img} alt="" className="ag-bp-portrait" />}
+                            <strong>{heroDisplayName(item.hero)}</strong>
+                            {isMe && <span className="ag-bp-me-tag">{t(T.blueprintYou)}</span>}
+                          </div>
+                          <p>{renderText(item.job)}</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              {blueprintEnemyRoles.length > 0 && (
+                <div className="ag-bp-side is-enemy">
+                  <h3>{t(T.blueprintEnemyRoles)}</h3>
+                  <ul className="ag-bp-role-list">
+                    {blueprintEnemyRoles.map((item) => {
+                      const img = heroImgs[item.hero];
+                      return (
+                        <li key={item.hero} className="ag-bp-role">
+                          <div className="ag-bp-role-head">
+                            {img && <SafeImg src={img} alt="" className="ag-bp-portrait" />}
+                            <strong>{heroDisplayName(item.hero)}</strong>
+                          </div>
+                          <p>{renderText(item.job)}</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {blueprint.teamfight_plan && (
+            <div className="ag-bp-fight">
+              <h3>{t(T.blueprintTeamfight)}</h3>
+              <p>{renderText(blueprint.teamfight_plan)}</p>
+            </div>
+          )}
+        </section>
       )}
 
       {focus && (

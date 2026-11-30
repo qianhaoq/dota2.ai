@@ -715,7 +715,7 @@ describe('runDeepReview', () => {
 
   it('uses clean submit_review schema (no template boxes, minimal game_plan) and teaches summary vs child refs', () => {
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'findings', 'game_plan', 'highlights', 'next_game_focus', 'verdict']);
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'next_game_focus', 'verdict']);
     expect(Object.keys(props.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'why']);
     expect(props.game_plan.required).toEqual(['main_reason', 'why']);
     const s = deepReviewSystem('en');

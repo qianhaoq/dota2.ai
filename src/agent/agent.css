@@ -4816,3 +4816,236 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-wait-presence {
   margin-top: 14px;
 }
+
+/* ==========================================================================
+   Post-Draft 5v5 Matchup Blueprint (#review-blueprint)
+   Positioned immediately below Pros & Cons as the full-match tactical compass.
+   ========================================================================== */
+.ag-blueprint {
+  margin: 22px 0 26px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow-card);
+  scroll-margin-top: calc(var(--ag-subnav-top) + 18px);
+}
+
+.ag-bp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ag-bp-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ag-bp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+}
+
+.ag-bp-head h2 {
+  margin: 0;
+  font-size: var(--fs-h);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ag-bp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ag-bp-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-top-width: 2px;
+}
+
+.ag-bp-card.is-good {
+  border-top-color: var(--good);
+}
+
+.ag-bp-card.is-warn {
+  border-top-color: var(--dire);
+}
+
+.ag-bp-card.is-accent {
+  border-top-color: var(--accent);
+}
+
+.ag-bp-card h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.ag-bp-card.is-good h3 {
+  color: var(--good);
+}
+
+.ag-bp-card.is-warn h3 {
+  color: var(--dire);
+}
+
+.ag-bp-card.is-accent h3 {
+  color: var(--accent-bright);
+}
+
+.ag-bp-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.58;
+  color: var(--text);
+}
+
+.ag-bp-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.ag-bp-side {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(5, 7, 10, 0.55);
+  border: 1px solid var(--line);
+}
+
+.ag-bp-side h3 {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ag-bp-side.is-ally h3 {
+  color: var(--ally);
+}
+
+.ag-bp-side.is-enemy h3 {
+  color: var(--dire);
+}
+
+.ag-bp-role-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ag-bp-role {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.ag-bp-role.is-me {
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--panel) 72%);
+  border-color: var(--edge);
+}
+
+.ag-bp-role-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ag-bp-portrait {
+  width: 34px;
+  height: 19px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--line-2);
+}
+
+.ag-bp-role-head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ag-bp-me-tag {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.ag-bp-role p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ag-bp-role.is-me p {
+  color: var(--text);
+}
+
+.ag-bp-fight {
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--edge);
+}
+
+.ag-bp-fight h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+}
+
+.ag-bp-fight p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--text);
+}
+
+@media (max-width: 820px) {
+  .ag-blueprint {
+    padding: 16px;
+  }
+
+  .ag-bp-grid,
+  .ag-bp-sides {
+    grid-template-columns: 1fr;
+  }
+}

@@ -608,4 +608,69 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     fireEvent.click(document.querySelectorAll('.ag-strip-fight')[0]);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it('renders DraftBlueprintCard directly below Pros & Cons and above Walkthrough chapters, highlighting the player first with all 5v5 roles', () => {
+    const onAsk = vi.fn();
+    const bpReview = review({
+      hero: 'razor',
+      lang: 'zh',
+      draft_blueprint: {
+        our_strengths: '沙王与杰奇洛团控足，剃刀抽攻克制物理核。',
+        our_weaknesses: '对面双穿魔免硬控配合狙击手远程输出。',
+        win_condition: '前中期推塔压节奏，团战双切入处理狙击手。',
+        my_team_roles: [
+          { hero: 'jakiro', job: '封路清墓碑。' },
+          { hero: 'razor', job: '前排撑肉抽攻吸收第一波。' },
+          { hero: 'weaver', job: '侧翼绕后切狙击手。' },
+          { hero: 'sand_king', job: '反手跳大砸后排。' },
+          { hero: 'pudge', job: '留肢解打断决斗救队友。' },
+        ],
+        enemy_roles: [
+          { hero: 'sniper', job: '远距离架炮输出，需沙王和编织者切入。' },
+          { hero: 'faceless_void', job: '时间结界先手，分散站位防全罩。' },
+          { hero: 'legion_commander', job: '跳刀决斗抓单，警惕失踪抱团反打。' },
+          { hero: 'rubick', job: '反手偷大，交大后立刻接小技能。' },
+          { hero: 'undying', job: '墓碑消耗，优先拆墓碑。' },
+        ],
+        teamfight_plan: '剃刀在队友跟进范围内顶前排，沙王与编织者后手切入狙击手。',
+      },
+    });
+    render(
+      <ReviewDoc
+        matchId="9110803465"
+        review={bpReview}
+        lang="zh"
+        onAsk={onAsk}
+        heroImgs={{ razor: 'https://example.com/razor.png' }}
+      />,
+    );
+
+    const summary = document.getElementById('review-summary')!;
+    const bp = document.getElementById('review-blueprint')!;
+    const chapters = document.getElementById('review-chapters')!;
+    expect(summary).toBeTruthy();
+    expect(bp).toBeTruthy();
+    expect(chapters).toBeTruthy();
+    // Strictly positioned right below Pros & Cons and before Walkthrough chapters.
+    expect(Boolean(summary.compareDocumentPosition(bp) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(bp.compareDocumentPosition(chapters) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    // Player's hero (razor) is sorted first in my_team_roles and marked with .is-me + "你的职责".
+    const allyItems = bp.querySelectorAll('.ag-bp-side.is-ally .ag-bp-role');
+    const enemyItems = bp.querySelectorAll('.ag-bp-side.is-enemy .ag-bp-role');
+    expect(allyItems).toHaveLength(5);
+    expect(enemyItems).toHaveLength(5);
+    expect(allyItems[0].classList.contains('is-me')).toBe(true);
+    expect(allyItems[0].textContent).toContain('剃刀');
+    expect(allyItems[0].textContent).toContain('你的职责');
+    expect(bp.textContent).toContain('5v5 团战打法顺序');
+
+    fireEvent.click(within(bp).getByRole('button', { name: '围绕阵容与团战追问' }));
+    expect(onAsk).toHaveBeenCalledWith('围绕阵容与团战追问', ['draft:razor']);
+
+    // Reviews without draft_blueprint (e.g. cached v112/v113) render cleanly without #review-blueprint.
+    cleanup();
+    show(review());
+    expect(document.getElementById('review-blueprint')).toBeNull();
+  });
 });
