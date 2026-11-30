@@ -96,7 +96,8 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
       ],
     });
     expect(ownerHeroOfName(tr, 0)).toEqual({ hero: 0, kind: 'hero' });
-    expect(ownerHeroOfName(tr, 3)).toEqual({ hero: 1, kind: 'illusion' });
+    // Illusions keep ownership unknown (Wall of Replica / Disruption can create hostile illusions of opposing heroes).
+    expect(ownerHeroOfName(tr, 3)).toBeNull();
     expect(ownerHeroOfName(tr, 4)).toEqual({ hero: 0, kind: 'summon' });
     expect(ownerHeroOfName(tr, 5)).toBeNull();
     expect(ownerHeroOfName(tr, 6)).toBeNull();
@@ -157,7 +158,7 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
     expect(part.participation_via.brewmaster).toBe('summon_or_illusion');
   });
 
-  it('credits Spirit Bear / Serpent Ward building pushes in sieges and Boar harass in laneProcess', () => {
+  it('credits summon building pushes without letting remote hero coordinates corrupt siege spot or defender proximity, and credits Boar harass in laneProcess', () => {
     const tr = makeSynth({
       n: 700,
       heroes: [['lone_druid', 2], ['axe', 3]],
@@ -167,16 +168,37 @@ describe('PR-C: ownerHeroOfName, fightParticipation, sieges, and earlyHarass sum
         // 0–6m harass: Spirit Bear hits Axe in bot lane
         [120, 2, 1, -1, 150],
         [125, 0, 1, -1, 100],
-        // Tower siege by Spirit Bear (4 seconds >= SIEGE_MIN_HITS)
+        // Summon-only tower siege by Spirit Bear (no direct hero hit -> spot remains null / unplaced)
         [400, 2, 3, -1, 120],
         [401, 2, 3, -1, 120],
         [402, 2, 3, -1, 120],
         [403, 2, 3, -1, 120],
       ],
     });
-    const pushes = sieges(tr);
-    expect(pushes).toHaveLength(1);
-    expect(pushes[0].hitters).toEqual([0]);
+    const summonOnly = sieges(tr, { includeUnplaced: true });
+    expect(summonOnly).toHaveLength(1);
+    expect(summonOnly[0].hitters).toEqual([0]);
+    expect(summonOnly[0].spot).toBeNull();
+    expect(summonOnly[0].near).toEqual([]);
+
+    // Mixed push: Shadow Shaman hero at (0, 0) + remote Furion Treants while Furion & defender are at (6000, 6000).
+    // Both hitters are credited, but `spot` uses only direct hero hits and the remote defender is NOT in `near`.
+    const remotePush = makeSynth({
+      n: 500,
+      heroes: [['shadow_shaman', 2], ['furion', 2], ['axe', 3]],
+      extraNames: ['npc_dota_furion_treant_1', 'npc_dota_badguys_tower1_mid'],
+      pos: { shadow_shaman: [0, 0], furion: [6000, 6000], axe: [6100, 6000] },
+      damage: [
+        [200, 0, 4, -1, 100], // direct hero hit by Shadow Shaman at (0, 0)
+        [201, 3, 4, -1, 60],  // remote Treant hit (owned by Furion at (6000, 6000))
+        [202, 3, 4, -1, 60],
+      ],
+    });
+    const mixed = sieges(remotePush);
+    expect(mixed).toHaveLength(1);
+    expect(mixed[0].hitters.sort()).toEqual([0, 1]);
+    expect(mixed[0].spot).toEqual({ x: 0, y: 0 });
+    expect(mixed[0].near).toEqual([]);
 
     const lp: any = laneProcess(tr, 0);
     expect(lp.early_harass_damage_0_6.dealt_attacks).toBe(250);
@@ -266,6 +288,20 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
       target_damaged_by_cast: true,
     });
     expect(lcAudit.casts_where.target_spell_immune_and_not_stunned).toEqual([]);
+
+    // An unrelated hex sample during a non-hex cast (Dragon Slave into BKB) must NOT be credited to Dragon Slave.
+    const unrelatedCtrl = makeSynth({
+      n: 300,
+      heroes: [['lina', 2], ['life_stealer', 3]],
+      extraNames: ['lina_dragon_slave', 'modifier_black_king_bar_immune'],
+      abilities: [{ lina_dragon_slave: { levels: [[10, 1]], cd: [[100, 108, 8]], mana: 100, costs: [[10, 100]] } }, {}],
+      modifiers: [[98, 1, 3, 1, 1, 0, 'i', 1], [105, 1, 3, 1, 0, 0, 'i', 2]],
+      casts: [[100.0, 0, 2, 1, 3]],
+      controls: [{}, { hexed: [[100.2, 103.0]] }],
+    });
+    const linaAudit: any = runTraceTool(unrelatedCtrl, 'ability_audit', { hero: 'lina', ability: 'dragon_slave' });
+    expect(linaAudit.casts[0].target_controlled).toBeUndefined();
+    expect(linaAudit.casts_where.target_spell_immune_and_not_stunned).toEqual(['1:40']);
   });
 
   it('deaths.js: counts hex/fear/sleep in disable_seconds, separates spell_blocked vs root seconds, keeps Rubick stolen spells in leftUnused & enemyUltimatesAbsorbed, and keeps Ceaseless Dirge as real death', () => {
@@ -326,6 +362,11 @@ describe('PR-C: 7.33+ debuff_immune intervals, ability_audit modernization, and 
     expect(dNoCtrl.disable_seconds_in_window).toBeNull();
     expect(dNoCtrl.spell_blocked_seconds_in_window).toBeNull();
     expect(dNoCtrl.root_seconds_in_window).toBeNull();
+
+    // Blank trace.items keeps at_window_start.items null (never []) and emits an explicit items gap.
+    const noItemsDc: any = runTraceTool({ ...tr, items: undefined }, 'death_context', { hero: 'rubick' });
+    expect(noItemsDc.deaths[0].at_window_start.items).toBeNull();
+    expect(noItemsDc.gaps).toContainEqual({ topic: 'items', reason: 'items_missing_in_trace' });
   });
 });
 
@@ -384,8 +425,11 @@ describe('PR-C: build_check illusion damage, physical/pure ability routing, >500
     expect(bbAns.ability_damage_type).toBe('physical');
     const bbAll = [...bbAns.stop_it, ...bbAns.other_answers].map((x: any) => x.item);
     expect(bbAll).toContain('ghost');
-    expect(bbAll).toContain('crimson_guard');
+    expect(bbAll).toContain('assault');
     expect(bbAll).toContain('silver_edge');
+    // Crimson Guard only blocks incoming attacks (not physical spells like Quill Spray).
+    const cg = [...bbAns.stop_it, ...bbAns.other_answers].find((x: any) => x.item === 'crimson_guard');
+    expect(cg?.how ?? []).not.toContain('blocks_attack_damage');
     expect(bbAll).not.toContain('pipe');
 
     const timberTrace = makeSynth({

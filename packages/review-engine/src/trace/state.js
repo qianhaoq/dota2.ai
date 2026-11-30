@@ -451,8 +451,13 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
     if (!name || !OBJECTIVE.test(name)) continue;
     const owner = teamOfBuilding(name); const aOwn = ownerHeroOfName(trace, a); const ah = aOwn ? aOwn.hero : -1;
     if (!owner || ah < 0 || trace.heroes[ah].team === owner) continue;
-    // Keyed by (second, hero): the damage log has a row per inflictor, and a hero's attack and spell in one second are one hero-second.
-    let l = by.get(target); if (!l) by.set(target, (l = new Map())); l.set(`${sec}|${ah}`, [sec, ah]);
+    const isHeroHit = aOwn.kind === 'hero';
+    // Keyed by (second, hero): track whether a direct hero hit occurred so remote summon hits credit
+    // ownership (`hitters`) without using the remote hero's position for siege `spot` or defender `near`.
+    let l = by.get(target); if (!l) by.set(target, (l = new Map()));
+    const k = `${sec}|${ah}`;
+    const prev = l.get(k);
+    if (!prev || (isHeroHit && !prev[2])) l.set(k, [sec, ah, isHeroHit]);
   }
   const hasStates = Array.isArray(trace.states);
   const out = [];
@@ -465,13 +470,16 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
     for (const h of hits) { const l = runs.at(-1); if (l && h[0] - l.to <= SIEGE_GAP) { l.to = h[0]; l.hits.push(h); } else runs.push({ from: h[0], to: h[0], hits: [h] }); }
     for (const r of runs) {
       if (r.hits.length < SIEGE_MIN_HITS) continue;
-      const placed = hasStates ? r.hits.map(([sec, h]) => ({ sec, at: trace.states[h] ? stateAt(trace, h, sec) : null })).filter((x) => x.at) : [];
+      // Only direct hero hits provide reliable building-side coordinates; remote summons do not place the hero at the tower.
+      const placed = hasStates
+        ? r.hits.filter(([, , isHero]) => isHero).map(([sec, h]) => ({ sec, at: trace.states[h] ? stateAt(trace, h, sec) : null })).filter((x) => x.at)
+        : [];
       if (!placed.length && !includeUnplaced) continue;
-      // The middle of where the hitters stood: what the others' distances are measured from (null when unplaced).
+      // The middle of where the direct hero hitters stood: what the others' distances are measured from (null when unplaced / summon-only).
       const spot = placed.length
         ? { x: Math.round(placed.reduce((n, p) => n + p.at.x, 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + p.at.y, 0) / placed.length) }
         : null;
-      // An owner is near when alive within SIEGE_NEAR of a hitter, both at the second that hitter hit.
+      // An owner is near when alive within SIEGE_NEAR of a direct hero hitter, both at the second that hitter hit.
       const near = new Set();
       for (const { sec, at } of placed) {
         trace.heroes.forEach((h, i) => { if (h.team !== owner || near.has(i)) return; const st = trace.states[i] ? stateAt(trace, i, sec) : null; if (st?.alive && dist(st, at) <= SIEGE_NEAR) near.add(i); });
@@ -480,7 +488,7 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
       // Dead when it began, whatever they did later (one who respawned and came near is also in `near`). Unknown position: not counted.
       const deadAtStart = hasStates ? trace.heroes.filter((h, i) => h.team === owner && trace.states[i] && stateAt(trace, i, r.from)?.alive === false).length : 0;
       // hits: every [second, hero] of it, for a caller that needs who hit within part of it.
-      out.push({ building: target, name, owner, from: r.from, to: r.to, hitters: [...new Set(r.hits.map((h) => h[1]))], hits: r.hits, near: [...near], dead_owners_at_start: deadAtStart, spot, fell_at: fell ?? null, same_name: /_tower4$/.test(name) });
+      out.push({ building: target, name, owner, from: r.from, to: r.to, hitters: [...new Set(r.hits.map((h) => h[1]))], hits: r.hits.map(([sec, h]) => [sec, h]), near: [...near], dead_owners_at_start: deadAtStart, spot, fell_at: fell ?? null, same_name: /_tower4$/.test(name) });
     }
   }
   return out.sort((x, y) => x.from - y.from);

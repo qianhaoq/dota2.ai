@@ -29,15 +29,35 @@ const STUN_LANDS_WITHIN = 3;
  * the stun was applied (it can be cut short), else the duration the log gives.
  */
 const MOD_CONTROL_MAP = { t: 'stunned', r: 'rooted', s: 'silenced' };
-const SAMPLED_NON_MOD_CONTROLS = ['taunted', 'feared', 'hexed', 'slept', 'nightmared'];
+/**
+ * Hero abilities known from Dota 2 mechanics to apply sampled non-modifier-logged controls
+ * (`taunted`, `feared`, `hexed`, `slept`, `nightmared`). Sampled controls are attributed to an
+ * audited cast ONLY when the cast ability is known to apply that exact control kind and no other
+ * hero cast a competing source of that same kind on the target in the sampling window.
+ */
+const ABILITY_SAMPLED_CONTROL_KIND = {
+  legion_commander_duel: 'taunted',
+  axe_berserkers_call: 'taunted',
+  winter_wyvern_winters_curse: 'taunted',
+  dark_willow_terrorize: 'feared',
+  lone_druid_savage_roar: 'feared',
+  nevermore_requiem: 'feared',
+  muerta_dead_shot: 'feared',
+  ringmaster_tame_the_beasts: 'feared',
+  lion_voodoo: 'hexed',
+  shadow_shaman_voodoo: 'hexed',
+  elder_titan_echo_stomp: 'slept',
+  naga_siren_song_of_the_siren: 'slept',
+  bane_nightmare: 'nightmared',
+};
 
 /**
  * Control effect applied by THIS cast (stun, root, silence from combat-log modifiers attributed to the
- * caster, or taunt/fear/hex/sleep/nightmare sampled on the direct target immediately after cast).
- * Returns `{ kind, seconds }` or null. Prevents BKB-piercing non-stun ultimates (Duel, Call, Overgrowth,
- * Doom) from being misclassified as ineffective casts into spell immunity.
+ * caster, or a sampled taunt/fear/hex/sleep/nightmare explicitly backed by an ability known to apply
+ * that control with no competing source on the target in the same window).
+ * Returns `{ kind, seconds }` or null.
  */
-function controlledByCast(trace, h, casterNpc, targetNpc, t, until) {
+function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
   const applied = (trace.modifiers ?? []).find((m) => m[4] === 1 && m[6] !== 'i' && m[1] === targetNpc && m[3] === casterNpc && m[0] >= t - 0.2 && m[0] <= until);
   if (applied) {
     const ctrlKey = MOD_CONTROL_MAP[applied[6]] ?? 'stunned';
@@ -45,12 +65,25 @@ function controlledByCast(trace, h, casterNpc, targetNpc, t, until) {
     const sec = iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : (applied[5] > 0 ? applied[5] : null);
     return { kind: ctrlKey, seconds: sec };
   }
-  const ctrl = trace.controls?.[h];
+  const expectedKind = ABILITY_SAMPLED_CONTROL_KIND[abilityKey];
+  const ctrl = expectedKind ? trace.controls?.[h] : null;
   if (ctrl && typeof ctrl === 'object') {
     const sampleUntil = Math.min(until, t + 0.75);
-    for (const kind of SAMPLED_NON_MOD_CONTROLS) {
-      const iv = (ctrl[kind] ?? []).find(([a]) => a >= t - 0.2 && a <= sampleUntil);
-      if (iv) return { kind, seconds: Math.round((iv[1] - iv[0]) * 10) / 10 };
+    const iv = (ctrl[expectedKind] ?? []).find(([a]) => a >= t - 0.2 && a <= sampleUntil);
+    if (iv) {
+      // Reject attribution if another hero cast a competing source of the same control kind around this window.
+      const names = trace.names ?? [];
+      const competingCast = (trace.casts ?? []).some((c) => c[1] !== casterNpc
+        && c[0] >= t - 0.75 && c[0] <= sampleUntil
+        && ABILITY_SAMPLED_CONTROL_KIND[names[c[2]]] === expectedKind
+        && (c[3] === targetNpc || c[3] < 0));
+      const competingItem = expectedKind === 'hexed' && (trace.item_uses ?? []).some((u) => u[1] !== casterNpc
+        && u[0] >= t - 0.75 && u[0] <= sampleUntil
+        && names[u[2]] === 'item_sheepstick'
+        && (u[4] === targetNpc || u[4] == null || u[4] < 0));
+      if (!competingCast && !competingItem) {
+        return { kind: expectedKind, seconds: Math.round((iv[1] - iv[0]) * 10) / 10 };
+      }
     }
   }
   return null;
@@ -97,7 +130,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
     const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
     const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
-    const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
+    const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
     if (during && !(stunned > 0) && !controlled) intoImmunity.push(clock(t));
     // Aimed at an enemy hero (the hero itself, not an illusion of it) who did not die in the next 12 seconds.
     if (target >= 0 && trace.heroes[target].team !== trace.heroes[h].team && targetName === trace.heroes[target].key && !real.some((d) => d[1] === c[3] && d[0] >= t && d[0] - t <= 12)) targetLived.push(clock(t));

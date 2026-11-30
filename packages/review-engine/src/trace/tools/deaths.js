@@ -889,8 +889,11 @@ export function deathContext(trace, args = {}, ctx = {}) {
     // Ready is not castable: with less mana all window long than it costs, it was never an option.
     const mana = mostMana(trace, h, from, t);
     const noMana = (a) => a.mana_cost != null && mana != null && mana < a.mana_cost;
-    const items = Object.entries(trace.items?.[h] ?? {}).filter(([, e]) => heldAt(e, from))
-      .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd.length ? { cooldown_left: cooldownLeft(e, from) } : {}) }));
+    const hasItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
+    const items = hasItems
+      ? Object.entries(trace.items[h]).filter(([, e]) => heldAt(e, from))
+        .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd.length ? { cooldown_left: cooldownLeft(e, from) } : {}) }))
+      : null;
     const dmg = new Map(); const sources = new Map(); let firstHero = null; const enemyDamageSecs = []; const attackers = new Set(); let otherUnitDamage = false; let unknownDamageSource = false; let neutralOrCreepDamage = false; let ownSideCreepDamage = false;
     const myCreepSide = trace.heroes[h].team === 2 ? /goodguys/ : /badguys/;
     for (const [sec, a, target, infl, value] of trace.damage ?? []) {
@@ -1111,6 +1114,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const killers = {};
   for (const d of all) { const k = nameOf(trace, d[2]) ?? 'unknown'; killers[k] = (killers[k] ?? 0) + 1; }
   const hasControls = Array.isArray(trace.controls) && Boolean(trace.controls[h]) && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h]);
+  const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
   const incompleteControlWindow = hasControls && shownDeaths.some((x) => x.spell_blocked_intervals === null);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
@@ -1125,6 +1129,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     note: 'Control intervals (`control_intervals`, `spell_blocked_intervals`) come from 4 Hz (0.25 s) hero state samples; damage timestamps are bucketed to whole seconds (`Math.floor`). Accordingly, `unblocked_seconds_from_first_damage` gives `{ min, max }` bounds across the 1 s first-damage bucket (`min === max` when exact), and `spell_blocked_at_first_damage` is `null` whenever a control transition falls inside that bucket or sampling tolerance. Spell-blocking metrics count `stunned`, `hexed`, `silenced`, `taunted`, `feared`, `slept`, `nightmared`, and `command_restricted`, and exclude `rooted` (movement/blinks/TP) and `muted` (items only), which remain visible in `control_intervals` with `blocks_spells: false`. Unblocked seconds do not establish that a specific ability was castable or worthwhile: check cast point, channeling, target range, spell immunity, and mana.',
     gaps: [
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
+      ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),
       ...(autoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
       ...(!hasControls
         ? [{ topic: 'control_intervals', reason: 'controls_missing_in_trace' }]

@@ -66,9 +66,10 @@ const DETERMINISTIC_SUMMON_PREFIXES = [
 /**
  * Deterministic hero owner of a combat-log unit name index:
  * - direct hero -> `{ hero, kind: 'hero' }`
- * - illusion (`illusion:npc_dota_hero_<x>`) -> `{ hero, kind: 'illusion' }`
  * - hero-exclusive summon -> `{ hero, kind: 'summon' }`
- * Never guesses dominated neutral/lane creeps (Chen, Enchantress, HotD): returns `null`.
+ * Returns `null` for illusions (`illusion:npc_dota_hero_<x>` — `build.js` does not record the illusion's
+ * controller, and Dark Seer Wall of Replica / Shadow Demon Disruption / Grimstroke Dark Portrait create
+ * hostile illusions of opposing heroes) and for neutral/lane/dominated creeps.
  */
 export function ownerHeroOfName(trace, i) {
   if (i == null || i < 0 || !Array.isArray(trace?.names) || !Array.isArray(trace?.heroes)) return null;
@@ -76,11 +77,6 @@ export function ownerHeroOfName(trace, i) {
   if (typeof s !== 'string' || !s) return null;
   const direct = trace.heroes.findIndex((h) => h.npc === s);
   if (direct >= 0) return { hero: direct, kind: 'hero' };
-  if (s.startsWith('illusion:')) {
-    const baseNpc = s.slice('illusion:'.length);
-    const ih = trace.heroes.findIndex((h) => h.npc === baseNpc);
-    return ih >= 0 ? { hero: ih, kind: 'illusion' } : null;
-  }
   for (const [prefix, slug] of DETERMINISTIC_SUMMON_PREFIXES) {
     if (s.startsWith(prefix)) {
       const npc = `npc_dota_hero_${slug}`;
