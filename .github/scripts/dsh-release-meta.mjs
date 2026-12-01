@@ -30,6 +30,7 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'lib/matchReview/**',
   'lib/aiLanguage.js',
   'lib/analyticsEvents.js',
+  'lib/llmErrors.js',
   'lib/rateLimiter.js',
   'src/**',
   'LICENSE',

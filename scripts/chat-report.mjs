@@ -69,11 +69,30 @@ console.log(`chat questions: ${s.total} (excluded internal=${s.internal_excluded
 console.log(`  surface: ${fmtMap(s.by_surface)}`);
 console.log(`  lang:    ${fmtMap(s.by_lang)}`);
 console.log(`  status:  ${fmtMap(s.by_status)}`);
+const unverifiedKindsText = Object.keys(s.unverified_by_kind).length ? ` (${fmtMap(s.unverified_by_kind)})` : '';
+console.log(`  unverified: ${s.unverified_turns}${unverifiedKindsText}`);
+console.log(`  repairs: ${s.repair_known_turns > 0 ? `${s.repaired_turns}/${s.repair_known_turns} (${Math.round((s.repair_rate ?? 0) * 100)}%)` : 'unknown'}`);
+console.log(`  tool errors: ${s.tool_errors == null ? 'unknown' : fmtMap(s.tool_errors)}`);
 if (s.top_tools.length) {
   console.log(`  top tools: ${s.top_tools.slice(0, 10).map((t) => `${t.tool}(${t.count})`).join(', ')}`);
 }
 if (s.top_matches.length) {
   console.log(`  top matches: ${s.top_matches.slice(0, 8).map((m) => `${m.match_id}${m.hero ? `/${m.hero}` : ''}(${m.count})`).join(', ')}`);
+}
+if (s.issues.length > 0) {
+  const issueLimit = list > 0 ? Math.min(list, s.issues.length) : s.issues.length;
+  console.log(`\nIssues (${issueLimit} of ${s.issues.length}):`);
+  for (const r of s.issues.slice(0, issueLimit)) {
+    const where = r.surface === 'patch_chat'
+      ? 'patch'
+      : `${r.surface === 'mcp_ask' ? 'mcp:' : ''}${r.match_id ?? '?'} ${r.hero ?? '?'}`;
+    const unv = r.unverified_count > 0
+      ? ` unverified=${r.unverified_count}${r.unverified_kinds.length ? `(${r.unverified_kinds.join(',')})` : ''}`
+      : '';
+    const rep = r.repair_rounds != null && r.repair_rounds > 0 ? ` repairs=${r.repair_rounds}` : '';
+    console.log(`  ${String(r.at ?? '').slice(0, 16)}  ${where} (${r.lang} #${r.turn} ${r.status}${unv}${rep})`);
+    console.log(`    Q: ${r.question.replace(/\r?\n/g, ' ')}`);
+  }
 }
 if (list > 0 && s.recent.length) {
   console.log(`\nNewest questions (${Math.min(list, s.recent.length)} of ${s.recent.length}):`);

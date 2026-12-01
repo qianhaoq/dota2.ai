@@ -5,7 +5,7 @@
  *
  *   node scripts/feedback-to-rubric.mjs <feedback-dir> [--out evals/reviews]
  *                                       [--min-count 1] [--reasons wrong:fact,wrong:judgment,wrong:not_mine,useless:minor]
- *                                       [--overwrite-drafts] [--dry-run]
+ *                                       [--include-internal] [--overwrite-drafts] [--dry-run]
  *
  * Safety invariant: NEVER overwrites an existing rubric with `status === "approved"`,
  * even when `--overwrite-drafts` is passed.
@@ -15,7 +15,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DEFAULT_NEGATIVE_REASONS, buildDraftRubricsFromFeedback } from '../lib/agent/feedbackRubric.js';
 
-const USAGE = 'Usage: node scripts/feedback-to-rubric.mjs <feedback-dir> [--out <dir>] [--min-count <n>] [--reasons <csv>] [--overwrite-drafts] [--dry-run]';
+const USAGE = 'Usage: node scripts/feedback-to-rubric.mjs <feedback-dir> [--out <dir>] [--min-count <n>] [--reasons <csv>] [--include-internal] [--overwrite-drafts] [--dry-run]';
 
 export function parseFeedbackRubricArgs(argv) {
   const o = {
@@ -23,6 +23,7 @@ export function parseFeedbackRubricArgs(argv) {
     out: 'evals/reviews',
     minCount: 1,
     reasons: DEFAULT_NEGATIVE_REASONS,
+    includeInternal: false,
     overwriteDrafts: false,
     dryRun: false,
   };
@@ -30,6 +31,7 @@ export function parseFeedbackRubricArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--overwrite-drafts') o.overwriteDrafts = true;
+    else if (a === '--include-internal') o.includeInternal = true;
     else if (a === '--dry-run') o.dryRun = true;
     else if (a === '--out') {
       const v = argv[i += 1];
@@ -61,13 +63,14 @@ async function readJsonSafe(file) {
 
 /**
  * Load feedback files from `dir`, group into draft rubrics, and write safe skeletons to `out`.
- * @param {{ dir: string, out?: string, minCount?: number, reasons?: string[], overwriteDrafts?: boolean, dryRun?: boolean, today?: string }} o
+ * @param {{ dir: string, out?: string, minCount?: number, reasons?: string[], includeInternal?: boolean, overwriteDrafts?: boolean, dryRun?: boolean, today?: string }} o
  */
 export async function runFeedbackToRubric({
   dir,
   out = 'evals/reviews',
   minCount = 1,
   reasons = DEFAULT_NEGATIVE_REASONS,
+  includeInternal = false,
   overwriteDrafts = false,
   dryRun = false,
   today = undefined,
@@ -79,7 +82,7 @@ export async function runFeedbackToRubric({
     const parsed = await readJsonSafe(join(dir, entry.name));
     if (parsed) records.push(parsed);
   }
-  const built = buildDraftRubricsFromFeedback(records, { minCount, includeReasons: reasons, today });
+  const built = buildDraftRubricsFromFeedback(records, { minCount, includeReasons: reasons, includeInternal, today });
   const written = [];
   const skippedApproved = [];
   const skippedExisting = [];
@@ -110,6 +113,7 @@ export async function runFeedbackToRubric({
   return {
     scanned: built.scanned,
     skipped: built.skipped,
+    internal_excluded: built.internal_excluded,
     matched: built.matched,
     drafts: built.drafts.length,
     written,
@@ -133,7 +137,7 @@ async function main(argv) {
     return 3;
   }
   console.log(
-    `Scanned ${res.scanned} feedback file(s) (matched=${res.matched}, skipped_invalid=${res.skipped}) -> ${res.drafts} draft rubric(s): `
+    `Scanned ${res.scanned} feedback file(s) (matched=${res.matched}, internal_excluded=${res.internal_excluded}, skipped_invalid=${res.skipped}) -> ${res.drafts} draft rubric(s): `
     + `${res.dry_run ? 'would write' : 'wrote'} ${res.written.length}, skipped_approved=${res.skipped_approved.length}, skipped_existing=${res.skipped_existing.length}.`,
   );
   for (const f of res.written) console.log(`  ${res.dry_run ? '[dry-run] ' : ''}${join(o.out, f)}`);

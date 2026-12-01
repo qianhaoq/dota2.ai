@@ -138,6 +138,66 @@ export function evaluate(entries, rubrics, { allVersions = false } = {}) {
 
 const fmt = (v) => (v == null ? '–' : typeof v === 'number' ? String(v) : JSON.stringify(v));
 
+const EFFICIENCY_COMPARISON_METRICS = [
+  ['tokens_per_review', 'int'],
+  ['input_uncached_mean', 'int'],
+  ['cache_read_mean', 'int'],
+  ['cache_hit_rate', 'pct'],
+  ['output_tokens_mean', 'int'],
+  ['tokens_per_step_mean', 'int'],
+  ['repair_token_share', 'pct'],
+  ['steps_mean', 'num'],
+  ['tool_calls_mean', 'num'],
+  ['duplicate_tool_calls_mean', 'num'],
+  ['latency_ms_mean', 'ms'],
+  ['tool_error_count', 'int'],
+];
+
+/**
+ * Format a read-only efficiency & cache delta block between baseline and current summaries.
+ * Returns empty string when every tracked metric is null/absent on both sides.
+ * @param {Record<string, any> | null | undefined} before
+ * @param {Record<string, any> | null | undefined} after
+ * @returns {string}
+ */
+export function formatEfficiencyComparison(before, after) {
+  const fmtMetric = (v, kind) => {
+    if (!Number.isFinite(v)) return '–';
+    if (kind === 'pct') return `${Math.round(v * 100)}%`;
+    if (kind === 'ms') return `${Math.round(v)}ms`;
+    if (kind === 'int') return String(Math.round(v));
+    return String(v);
+  };
+  const fmtDelta = (a, b, kind) => {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return '';
+    const diff = b - a;
+    if (kind === 'pct') {
+      const pp = Math.round(diff * 100);
+      return ` (${pp >= 0 ? '+' : ''}${pp}pp)`;
+    }
+    if (kind === 'ms') {
+      const d = Math.round(diff);
+      return ` (${d >= 0 ? '+' : ''}${d}ms)`;
+    }
+    if (kind === 'int') {
+      const d = Math.round(diff);
+      const pct = a > 0 ? `, ${d >= 0 ? '+' : ''}${Math.round((d / a) * 100)}%` : '';
+      return ` (${d >= 0 ? '+' : ''}${d}${pct})`;
+    }
+    const d = Math.round(diff * 100) / 100;
+    return ` (${d >= 0 ? '+' : ''}${d})`;
+  };
+  const rows = [];
+  for (const [key, kind] of EFFICIENCY_COMPARISON_METRICS) {
+    const a = before?.[key];
+    const b = after?.[key];
+    if (!Number.isFinite(a) && !Number.isFinite(b)) continue;
+    rows.push(`  ${key}: ${fmtMetric(a, kind)} → ${fmtMetric(b, kind)}${fmtDelta(a, b, kind)}`);
+  }
+  if (!rows.length) return '';
+  return `Efficiency & cache (read-only, not judged):\n${rows.join('\n')}`;
+}
+
 /**
  * CLI exit status for a `--judge` batch result.
  * Returns 0 only for no judge run, `--dry-run`, or a complete `done` batch with zero failures and empty `not_run`.
@@ -178,6 +238,9 @@ export async function main(argv, deps = {}) {
   for (const k of ['rubric_approved', 'rubric_draft']) if (out.latest[k]) for (const [kk, v] of Object.entries(out.latest[k])) console.log(`| ${k}.${kk} | ${fmt(v)} |`);
   if (out.latest.cut_by_tool && Object.keys(out.latest.cut_by_tool).length) {
     console.log(`\nCut tool answers (> maxToolChars): ${Object.entries(out.latest.cut_by_tool).map(([t, n]) => `${t} ${n}`).join(', ')}`);
+  }
+  if (out.latest.tool_errors_by_name && Object.keys(out.latest.tool_errors_by_name).length) {
+    console.log(`\nTool errors (ok=false): ${Object.entries(out.latest.tool_errors_by_name).map(([t, n]) => `${t} ${n}`).join(', ')}`);
   }
   console.log(`\nStability over ${out.stability.games} game(s) reviewed three times or more:`);
   for (const s of out.stability.by_game) console.log(`  ${s.game}  reviews=${s.reviews}  main_reason=${JSON.stringify(s.main_reason)} agreement=${fmt(s.main_reason_agreement)}  first_finding_overlap=${fmt(s.first_finding_overlap)}`);
@@ -245,6 +308,8 @@ export async function main(argv, deps = {}) {
     for (const n of noise) console.log(`  can't tell (${n.direction}, sample too small)  ${n.key}: ${n.before} → ${n.after}`);
     const tracked = out.latest?.rubric_approved?.tracked;
     if (tracked) console.log(`  tracked (not judged): ${Object.entries(tracked).map(([k, v]) => `${k} ${v} (was ${base.latest?.rubric_approved?.tracked?.[k] ?? '–'})`).join(', ')}`);
+    const effBlock = formatEfficiencyComparison(base.latest, out.latest);
+    if (effBlock) console.log(`\n${effBlock}`);
     if (worse.length) return 1;
     // A drop the sample cannot tell from noise is not a pass: it needs a judgment, or more runs of the games it is in.
     if (noise.some((n) => n.direction === 'down')) { console.log('  → drops the sample cannot tell: judge them (read the reviews) or run those games again.'); return 4; }

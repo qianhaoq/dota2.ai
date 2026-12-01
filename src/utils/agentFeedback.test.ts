@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
-import { FEEDBACK_MAX_COMMENT, FEEDBACK_SCHEMA, feedbackKey, feedbackRecord, formatFeedbackAuditMarkdown, parseFeedback, summarizeFeedback } from '../../lib/agent/feedback.js';
+import { FEEDBACK_MAX_CLAIM_PREVIEW, FEEDBACK_MAX_COMMENT, FEEDBACK_SCHEMA, feedbackKey, feedbackRecord, formatFeedbackAuditMarkdown, parseFeedback, summarizeFeedback } from '../../lib/agent/feedback.js';
 
 /** A reader's word on one finding: right, wrong or not useful. What is taken, what is kept, and what is counted. */
 
@@ -40,19 +40,65 @@ describe('parseFeedback', () => {
     for (const over of bad) expect([over, parseFeedback(word(over))]).toEqual([over, null]);
     for (const body of [null, undefined, 'right', []]) expect(parseFeedback(body)).toBeNull();
   });
+  it('strips control characters, checks max length before redacting credentials in comment', () => {
+    const fakeKey = ['sk', 'qa', 'secret', '1234567890'].join('-');
+    const parsed = parseFeedback(word({ rating: 'wrong', reason: 'fact', comment: `\x00key leaked ${fakeKey}\x07` }));
+    expect(parsed).not.toBeNull();
+    expect(parsed!.comment).not.toContain(fakeKey);
+    expect(parsed!.comment).not.toMatch(/[\x00-\x08]/);
+    expect(parsed!.comment).toContain('[REDACTED]');
+    // Exactly FEEDBACK_MAX_COMMENT chars containing a short secret (9 chars -> 10 chars '[REDACTED]') still passes length check before redaction.
+    const shortSecret = ['sk', 'abcdef'].join('-');
+    const nearLimit = `${'a'.repeat(FEEDBACK_MAX_COMMENT - shortSecret.length - 1)} ${shortSecret}`;
+    expect(nearLimit.length).toBe(FEEDBACK_MAX_COMMENT);
+    const parsedNear = parseFeedback(word({ rating: 'wrong', reason: 'fact', comment: nearLimit }));
+    expect(parsedNear).not.toBeNull();
+    expect(parsedNear!.comment).not.toContain(shortSecret);
+    expect(parsedNear!.comment).toContain('[REDACTED]');
+  });
 });
 
 describe('feedbackRecord', () => {
   const value = parseFeedback(word({ rating: 'wrong', reason: 'judgment', comment: '这波队友已经阵亡了' }))!;
   const base = { matchId: MATCH, hero: 'beastmaster', lang: 'zh', promptVersion: 37, review, at: Date.UTC(2026, 10, 25, 12, 0, 0) };
 
-  it('copies the finding from the stored review: its place, its title, the records it cites, once each', () => {
+  it('copies the finding from the stored review: its place, its title, bounded claim_preview, and cited refs, once each', () => {
     expect(feedbackRecord({ ...base, value })).toEqual({
       schema: FEEDBACK_SCHEMA, at: '2026-11-25T12:00:00.000Z', match_id: 9100904020, hero: 'beastmaster', lang: 'zh', prompt_version: 37, plan: null, model: null,
-      finding: { index: 0, of: 2, title: '咆哮给了瘟疫法师', refs: ['cast:beastmaster:primal_roar:7', 'immune:phantom_assassin:3:beastmaster-primal_roar'] },
+      focus_fight: null, internal: false,
+      finding: { index: 0, of: 2, title: '咆哮给了瘟疫法师', claim_preview: '30:25 咆哮给了瘟疫法师。', refs: ['cast:beastmaster:primal_roar:7', 'immune:phantom_assassin:3:beastmaster-primal_roar'] },
       rating: 'wrong', reason: 'judgment', comment: '这波队友已经阵亡了',
     });
-    expect(feedbackRecord({ ...base, value, plan: 'split', model: 'kimi-k3.1-pro' })).toMatchObject({ plan: 'split', model: 'kimi-k3.1-pro' });
+    expect(feedbackRecord({ ...base, value, plan: 'split', model: 'kimi-k3.1-pro', focusFight: 'fight:4', internal: true })).toMatchObject({
+      plan: 'split', model: 'kimi-k3.1-pro', focus_fight: 'fight:4', internal: true,
+    });
+
+    // Long claims are truncated to FEEDBACK_MAX_CLAIM_PREVIEW, credentials are redacted defensively in claim_preview and comment, and missing claim stays null.
+    const claimSecret = ['sk', 'claim', 'secret', '123456'].join('-');
+    const bearerSecret = ['secret', 'Token', '12345678'].join('');
+    const longClaimReview = {
+      ...review,
+      findings: [
+        { ...review.findings[0], claim: `\x00${'论'.repeat(FEEDBACK_MAX_CLAIM_PREVIEW + 40)} ${claimSecret}` },
+        { title: '没有黑皇杖', evidence: [] },
+      ],
+    };
+    const longRec: any = feedbackRecord({
+      ...base,
+      review: longClaimReview,
+      value: { ...value, comment: `raw Bearer ${bearerSecret}` },
+    });
+    expect(longRec.finding.claim_preview.length).toBeLessThanOrEqual(FEEDBACK_MAX_CLAIM_PREVIEW);
+    expect(longRec.finding.claim_preview).not.toContain(claimSecret);
+    expect(longRec.comment).not.toContain(bearerSecret);
+    expect(longRec.comment).toContain('[REDACTED]');
+
+    const noClaimRec: any = feedbackRecord({
+      ...base,
+      review: longClaimReview,
+      value: parseFeedback(word({ finding: 1, title: '没有黑皇杖', rating: 'right' }))!,
+    });
+    expect(noClaimRec.finding.claim_preview).toBeNull();
   });
 
   it('is not made for a finding that is not there, nor for another finding standing in its place', () => {
@@ -87,10 +133,35 @@ describe('summarizeFeedback', () => {
   });
 
   it('nothing said is no rate, not a rate of zero; what it cannot read is skipped, never counted as a rating', () => {
-    expect(summarizeFeedback([])).toMatchObject({ all: { n: 0, right_rate: null }, first_finding: { n: 0, right_rate: null }, by_prompt_version: [], not_right: [], skipped: 0 });
-    const s = summarizeFeedback([rec('right'), { schema: 'something/else@1', rating: 'wrong' }, rec('excellent'), rec('wrong', { finding: null }), null]);
+    expect(summarizeFeedback([])).toMatchObject({ all: { n: 0, right_rate: null }, first_finding: { n: 0, right_rate: null }, by_prompt_version: [], not_right: [], skipped: 0, internal_excluded: 0 });
+    const s = summarizeFeedback([rec('right'), { schema: 'something/else@1', rating: 'wrong', internal: true }, rec('excellent'), rec('wrong', { finding: null }), null]);
     expect(s.all).toMatchObject({ n: 1, right: 1, wrong: 0, right_rate: 1 });
     expect(s.skipped).toBe(4);
+    expect(s.internal_excluded).toBe(0);
+  });
+
+  it('excludes internal records by default, supports includeInternal, and enriches not_right metadata', () => {
+    const records = [
+      rec('wrong', { reason: 'fact', focus_fight: 'fight:4', finding: { index: 0, of: 2, title: 'External', claim_preview: 'External claim', refs: ['fight:4'] } }),
+      rec('wrong', { reason: 'fact', internal: true, focus_fight: 'fight:9', finding: { index: 0, of: 2, title: 'Internal QA', claim_preview: 'QA claim', refs: ['fight:9'] } }),
+    ];
+    const excluded = summarizeFeedback(records);
+    expect(excluded.all.n).toBe(1);
+    expect(excluded.internal_excluded).toBe(1);
+    expect(excluded.not_right).toHaveLength(1);
+    expect(excluded.not_right[0]).toMatchObject({
+      title: 'External',
+      focus_fight: 'fight:4',
+      claim_preview: 'External claim',
+      internal: false,
+    });
+    expect(formatFeedbackAuditMarkdown(excluded)).toContain('1 internal excluded');
+
+    const included = summarizeFeedback(records, { includeInternal: true });
+    expect(included.all.n).toBe(2);
+    expect(included.internal_excluded).toBe(0);
+    expect(included.not_right.some((r: any) => r.title === 'Internal QA' && r.internal === true && r.focus_fight === 'fight:9' && r.claim_preview === 'QA claim')).toBe(true);
+    expect(formatFeedbackAuditMarkdown(included)).not.toContain('internal excluded');
   });
 });
 
@@ -123,17 +194,27 @@ describe('service.feedback', () => {
     expect(feedbackKey(reviewKey, value({ finding: 1 }))).toBe(`${reviewKey}.f1.${ID}`);
   });
 
-  it('keeps only the allowlisted finding feedback fields (including optional comment) and strips unknown request keys', async () => {
+  it('keeps only the allowlisted finding feedback fields (including optional comment, focus_fight, internal, claim_preview) and strips unknown request keys', async () => {
     const emitted: any[] = [];
-    const { service, kept } = make({ feedbackLog: (rec: any) => emitted.push(rec) });
+    const logs: string[] = [];
+    const { service, kept } = make({ feedbackLog: (rec: any) => emitted.push(rec), log: (line: string) => logs.push(line) });
     await service.feedback(MATCH, 'beastmaster', 'zh', { value: { ...value({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的' }), note: 'unknown extra', email: 'a@b.c' } as any });
     const r = kept.m.get(`${reviewKey}.f0.${ID}`);
-    expect(Object.keys(r).sort()).toEqual(['at', 'comment', 'finding', 'hero', 'lang', 'match_id', 'model', 'plan', 'prompt_version', 'rating', 'reason', 'schema']);
-    expect(Object.keys(r.finding).sort()).toEqual(['index', 'of', 'refs', 'title']);
+    expect(Object.keys(r).sort()).toEqual(['at', 'comment', 'finding', 'focus_fight', 'hero', 'internal', 'lang', 'match_id', 'model', 'plan', 'prompt_version', 'rating', 'reason', 'schema']);
+    expect(Object.keys(r.finding).sort()).toEqual(['claim_preview', 'index', 'of', 'refs', 'title']);
     expect(r.comment).toBe('28:10 队友先送的');
+    expect(r.focus_fight).toBeNull();
+    expect(r.internal).toBe(false);
+    expect(r.finding.claim_preview).toBe('30:25 咆哮给了瘟疫法师。');
     expect(JSON.stringify(r)).not.toMatch(/unknown extra|a@b\.c/);
     expect(emitted).toHaveLength(1);
-    expect(emitted[0]).toMatchObject({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的' });
+    expect(emitted[0]).toMatchObject({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的', internal: false, focus_fight: null });
+    expect(logs[0]).not.toMatch(/\binternal$/);
+
+    // Internal feedback marks both the persisted record and the log line.
+    await service.feedback(MATCH, 'beastmaster', 'zh', { internal: true, value: value({ rating: 'right', id: 'internalid01234567' }) });
+    expect(kept.m.get(`${reviewKey}.f0.internalid01234567`)?.internal).toBe(true);
+    expect(logs[1]).toMatch(/ internal$/);
   });
 
   it('takes nothing for a review that is not stored, a finding that is not in it, or another finding in its place', async () => {
@@ -195,18 +276,20 @@ describe('POST /api/agent/:matchId/feedback', () => {
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   };
   const stop = () => new Promise((resolve) => server.close(resolve));
-  const post = async (body: any, ip = '10.0.0.1', id = MATCH) => { const r = await fetch(`${base}/api/agent/${id}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-ip': ip }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json(), retry: r.headers.get('retry-after') }; };
+  const post = async (body: any, ip = '10.0.0.1', id = MATCH, extraHeaders: Record<string, string> = {}) => { const r = await fetch(`${base}/api/agent/${id}/feedback`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-ip': ip, ...extraHeaders }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json(), retry: r.headers.get('retry-after') }; };
   beforeAll(() => start());
   afterAll(() => stop());
 
-  it('keeps the word and answers ok; a bad body is refused before anything is looked up', async () => {
+  it('keeps the word and answers ok; propagates X-Dota2ai-Internal and refuses bad bodies before anything is looked up', async () => {
     expect(await post(word({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大' }))).toMatchObject({ status: 200, body: { status: 'ok' } });
-    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大', hero: 'beastmaster', lang: 'zh' });
+    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大', hero: 'beastmaster', lang: 'zh', internal: false, focus_fight: null });
+    expect(await post(word({ id: 'internalhdr0123456', rating: 'right' }), '10.0.0.1', MATCH, { 'x-dota2ai-internal': '1' })).toMatchObject({ status: 200, body: { status: 'ok' } });
+    expect(kept.m.get(`${reviewKey}.f0.internalhdr0123456`)).toMatchObject({ internal: true, rating: 'right' });
     for (const bad of [word({ version: undefined }), word({ rating: 'great' }), word({ rating: 'right', reason: 'fact' }), word({ rating: 'right', comment: 'not allowed' }), word({ rating: 'wrong', comment: 'x'.repeat(FEEDBACK_MAX_COMMENT + 1) }), word({ hero: '' }), word({ finding: 9 }), word({ id: 'x' }), {}]) expect((await post(bad)).status).toBe(400);
     expect(await post(word({ plan: 'not-a-plan' }))).toMatchObject({ status: 400, body: { code: 'invalid_plan' } });
     expect(await post(word({ model: 'gpt-9' }))).toMatchObject({ status: 400, body: { code: 'invalid_model' } });
     expect((await post(word(), '10.0.0.1', 'abc')).status).toBe(400);
-    expect(kept.m.size).toBe(1);
+    expect(kept.m.size).toBe(2);
   });
 
   it('answers 404 with the reason when there is no such review or finding, and writes nothing', async () => {

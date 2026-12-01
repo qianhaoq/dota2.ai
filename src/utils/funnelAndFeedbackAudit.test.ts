@@ -173,9 +173,19 @@ describe('PR-19 (#363): Phase 2 telemetry allowlist, funnel loop, and wrong:fact
       );
       expect(stdoutMd).toContain('## `wrong:fact` Audit (Grouped by Prompt Version, Finding & Refs)');
       expect(stdoutMd).toContain('| 2 | p98 | 误判黑皇杖时机 \\| 测试 |');
+      expect(stdoutMd).not.toContain('internal excluded');
       expect(readFileSync(mdOut, 'utf8')).toBe(stdoutMd);
       const parsedJson = JSON.parse(readFileSync(jsonOut, 'utf8'));
       expect(parsedJson.wrong_fact_audit).toHaveLength(2);
+      expect(parsedJson.internal_excluded).toBe(0);
+
+      // Add an internal record: excluded by default, included with --include-internal
+      writeFileSync(join(fbDir, 'r_internal.json'), JSON.stringify(mk({ internal: true, match_id: 9100904999 })));
+      const stdoutDefault = execFileSync(process.execPath, ['scripts/feedback-report.mjs', fbDir], { encoding: 'utf8' });
+      expect(stdoutDefault).toContain('1 internal excluded');
+      const stdoutWithInternal = execFileSync(process.execPath, ['scripts/feedback-report.mjs', fbDir, '--include-internal'], { encoding: 'utf8' });
+      expect(stdoutWithInternal).toContain('0 internal excluded');
+      expect(stdoutWithInternal).toContain('6 word(s) on findings');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

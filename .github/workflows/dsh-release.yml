@@ -25,6 +25,7 @@ on:
       - 'lib/matchReview/**'
       - 'lib/aiLanguage.js'
       - 'lib/analyticsEvents.js'
+      - 'lib/llmErrors.js'
       - 'lib/rateLimiter.js'
       - 'src/**'
       - 'LICENSE'

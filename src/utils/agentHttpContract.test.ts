@@ -120,5 +120,12 @@ describe('lib/agent/httpContract (shared Web & DSH contract)', () => {
     const regen = await staleHandlers.reviewStart('90001', { hero: 'axe', refresh: true });
     expect(regen.status).toBe(202);
     expect(staleSvc.start).toHaveBeenCalledWith('90001', 'axe', 'en', { plan: null, model: null, refresh: true });
+
+    // handlers.feedback forwards internal flag (default false) and focusFight to service.feedback.
+    const fbBody = { hero: 'axe', lang: 'zh', version: 123, finding: 0, title: 'T', rating: 'right', id: 'abcdefghij0123456789', focus_fight: 'fight:3' };
+    expect((await handlers.feedback('90001', fbBody)).status).toBe(200);
+    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ focusFight: 'fight:3', internal: false }));
+    expect((await handlers.feedback('90001', fbBody, { internal: true })).status).toBe(200);
+    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ focusFight: 'fight:3', internal: true }));
   });
 });
