@@ -18,6 +18,7 @@ import {
   type ParseState,
   type ReviewState,
 } from './api';
+import { activeFocusKey } from '../../lib/agent/activeFocusKey.js';
 import { focusFightKey, planKey } from '../../lib/agent/plans.js';
 import { DEFAULT_AGENT_MODEL, modelId, modelLabel, modelWait, writesSlowly } from '../../lib/agent/models.js';
 
@@ -230,7 +231,20 @@ export const heroLabel = (hero: AgentHero, lang: Lang) => hero[lang] ?? hero.en;
 
 const intentKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
 const legacyIntentKey = (matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
+const focusKeyStorageKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-focus-key.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
+const readPersistedFocusKey = (matchId: string, hero: string | null, plan: string | null = null, model: string | null = null, focusFight: string | null = null): string | null => {
+  if (!hero) return null;
+  try { return activeFocusKey(session()?.getItem(focusKeyStorageKey(matchId, hero, plan, model, focusFight))); } catch { return null; }
+};
+const writePersistedFocusKey = (matchId: string, hero: string | null, plan: string | null, model: string | null, focusFight: string | null, key: string | null): void => {
+  if (!hero) return;
+  try {
+    const k = focusKeyStorageKey(matchId, hero, plan, model, focusFight);
+    if (key) session()?.setItem(k, key);
+    else session()?.removeItem(k);
+  } catch { /* storage blocked */ }
+};
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [search, setSearch] = useSearchParams();
@@ -544,10 +558,23 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
+  const derivedFocusKey = useMemo(() => activeFocusKey(activeFocusForReview), [activeFocusForReview]);
+  const [persistedFocusEntry, setPersistedFocusEntry] = useState<{ base: string; key: string | null }>(() => ({
+    base: baseSelection,
+    key: readPersistedFocusKey(matchId, heroKey, plan, model, focusFight),
+  }));
+  useEffect(() => {
+    setPersistedFocusEntry({ base: baseSelection, key: readPersistedFocusKey(matchId, heroKey, plan, model, focusFight) });
+  }, [baseSelection, matchId, heroKey, plan, model, focusFight]);
+  const persistedFocusKey = persistedFocusEntry.base === baseSelection
+    ? persistedFocusEntry.key
+    : readPersistedFocusKey(matchId, heroKey, plan, model, focusFight);
+  const desiredFocusKey = derivedFocusKey ?? persistedFocusKey;
+
   const reviewSource = hasTrace ? 'trace' : degradedAvailable ? 'degraded' : 'none';
-  const reviewBaseSelection = `${baseSelection}|${reviewSource}`;
+  const reviewBaseSelection = `${baseSelection}|${reviewSource}|${desiredFocusKey ?? ''}`;
   const selection = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
-  const reviewSelection = `${selection}|${reviewSource}`;
+  const reviewSelection = `${selection}|${reviewSource}|${desiredFocusKey ?? ''}`;
   const selected = useRef(selection);
   selected.current = selection;
   const reviewSelected = useRef(reviewSelection);
@@ -556,20 +583,27 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   /** The refusal's wait, when it was for what is on screen now. */
   const wait = waits[selection] ?? null;
   const [reviewTick, setReviewTick] = useState(0);
-  // Keep track of which (match|hero|plan|focusFight|model|source) the current state belongs to, so toggling language
+  // Keep track of which (match|hero|plan|focusFight|model|source|focusKey) the current state belongs to, so toggling language
   // switches instantaneously from the pre-generated trilingual bundle while upgrading degraded -> full trace refetches.
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
   stateRef.current = state;
-  const activeReviewFocusKeyRef = useRef<{ sel: string; key: string } | null>(null);
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
-    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
-    const fk = activeReviewFocusKeyRef.current?.sel === baseSel ? activeReviewFocusKeyRef.current.key : null;
+    const fk = desiredFocusKey;
+    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}|${fk ?? ''}`;
+    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}|${fk ?? ''}`;
     try {
       const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, fk);
-      if (reviewSelected.current === asked) { stateBaseRef.current = baseSel; setState(next); }
+      if (reviewSelected.current === asked) {
+        const nextFk = ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) ? activeFocusKey(next.focus_key) : null;
+        if (nextFk && (next.status === 'ready' || next.status === 'running')) {
+          writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, nextFk);
+          setPersistedFocusEntry({ base: baseSelection, key: nextFk });
+        }
+        stateBaseRef.current = baseSel;
+        setState(next);
+      }
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
       if (e instanceof AgentApiError && e.code === 'invalid_focus_fight' && focusFight) {
@@ -581,12 +615,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource, desiredFocusKey]);
 
   useEffect(() => {
-    if (activeReviewFocusKeyRef.current && activeReviewFocusKeyRef.current.sel !== reviewBaseSelection) {
-      activeReviewFocusKeyRef.current = null;
-    }
     if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
     // Instant zero-network switch when switching language within the same current-version trilingual review bundle.
     const cur = stateRef.current;
@@ -662,18 +693,25 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const refreshing = refreshingFor === selection;
   const begin = useCallback(async (refresh = false) => {
     const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
-    const askedReview = `${asked}|${reviewSource}`;
+    const askedBase = baseSelection;
+    const askedFocus = activeFocusRef.current;
+    const expectedFk = activeFocusKey(askedFocus) ?? persistedFocusKey;
+    const askedReview = `${asked}|${reviewSource}|${expectedFk ?? ''}`;
     if (!heroKey || beginning.current === asked) return;
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, activeFocusRef.current);
-      if (reviewSelected.current === askedReview) {
-        if ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) {
-          activeReviewFocusKeyRef.current = { sel: reviewBaseSelection, key: next.focus_key };
-        } else {
-          activeReviewFocusKeyRef.current = null;
-        }
+      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, askedFocus);
+      const nextFk = ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) ? activeFocusKey(next.focus_key) : null;
+      if (nextFk) {
+        writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, nextFk);
+        setPersistedFocusEntry({ base: askedBase, key: nextFk });
+      } else if (next.status === 'ready' || next.status === 'running') {
+        writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, null);
+        setPersistedFocusEntry({ base: askedBase, key: null });
+      }
+      if (reviewSelected.current === askedReview || selected.current === asked) {
+        const nextBaseSel = `${askedBase}|${reviewSource}|${nextFk ?? ''}`;
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
           if (next.status === 'unavailable') setOwnModel({ sel: asked, kind: 'refused' });
@@ -681,7 +719,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
           if (reason) trackOnce(`${asked}.failed.review.${reason}`, 'review_failed', { matchId, hero: heroKey, lang, stage: 'review', reason, final: false });
           want(false);
         } else {
-          stateBaseRef.current = reviewBaseSelection;
+          stateBaseRef.current = nextBaseSel;
           setState(next);
         }
       }
@@ -692,7 +730,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource, reviewBaseSelection]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource, persistedFocusKey]);
 
   /** The one click: fetch and parse the replay if needed, then the review follows on its own. */
   const preparing = useRef<string | null>(null);
@@ -838,9 +876,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!canReview || state === null || state.status === 'none'));
   const waitShown = valid && Boolean(avail) && !parseBlocked && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
+  const reviewFocusKey = (state && 'focus_key' in state && typeof state.focus_key === 'string' && state.focus_key)
+    ? activeFocusKey(state.focus_key)
+    : desiredFocusKey;
+
   return {
     valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus,
+    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus, reviewFocusKey,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,

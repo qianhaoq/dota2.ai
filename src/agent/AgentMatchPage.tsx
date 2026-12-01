@@ -102,7 +102,7 @@ export const AgentMatchPage: React.FC = () => {
   const machine = useMatchReviewMachine(matchId, lang);
   const {
     valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus,
+    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus, reviewFocusKey,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
@@ -807,7 +807,7 @@ export const AgentMatchPage: React.FC = () => {
                 usage: state.usage ?? null,
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, model: writtenBy, version: state.prompt_version as number } : null}
+              feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, focusKey: reviewFocusKey, model: writtenBy, version: state.prompt_version as number } : null}
             />
             <p className="ag-checked">{t(isDegradedReview ? T.degradedChecked : T.checked)}{(state.verification?.dropped ?? 0) > 0 ? ` ${state.verification.dropped} ${t(T.dropped)}.` : ''}</p>
             {/* Which model wrote it, and the choice of another: after the review, not between the reader and its first line. */}
@@ -827,6 +827,7 @@ export const AgentMatchPage: React.FC = () => {
             suggestions={suggestions}
             plan={plan}
             focusFight={focusFight}
+            focusKey={reviewFocusKey}
             model={model}
             heroName={heroLabel(hero, lang)}
             heroImg={heroPortraitUrl}

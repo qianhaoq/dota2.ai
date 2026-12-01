@@ -17,7 +17,8 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
   );
 
   if (data.kind === 'death') {
-    const max = Math.max(...r.damage_taken.map((d: any) => d.value), 1);
+    const dmgRows = Array.isArray(r.damage_taken) ? r.damage_taken : null;
+    const max = dmgRows ? Math.max(...dmgRows.map((d: any) => d.value), 1) : 1;
     const ctrlLabel = (k: string) => (T.controlKind[k] ? t(T.controlKind[k]) : pretty(k));
     const fmtDt = (v: number) => (v === 0 ? `0${t(T.sec)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}${t(T.sec)}`);
     const fmtRange = (rng: any) => (
@@ -225,7 +226,11 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
           </p>
         )}
         <p className="ag-rec-sub">{t(T.damage)}</p>
-        <ul className="ag-bars">{r.damage_taken.slice(0, 5).map((d: any, i: number) => <Bar key={i} label={`${N(d.from)} · ${d.by === 'attack' ? t(T.attack) : N(d.by)}`} value={d.value} max={max} />)}</ul>
+        {dmgRows == null ? (
+          <p className="ag-none">{t(T.damageUnknown)}</p>
+        ) : (
+          <ul className="ag-bars">{dmgRows.slice(0, 5).map((d: any, i: number) => <Bar key={i} label={`${N(d.from)} · ${d.by === 'attack' ? t(T.attack) : N(d.by)}`} value={d.value} max={max} />)}</ul>
+        )}
       </div>
     );
   }

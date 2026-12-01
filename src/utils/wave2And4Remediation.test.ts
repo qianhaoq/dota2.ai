@@ -1,14 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createTraceBuilder, linkHeroNames, runTraceTool, classifyDeath, realDeaths, resurrections, traceHeroIndex } from '../../packages/review-engine/src/trace/index.js';
 import { verifyReview, collectFacts } from '../../lib/agent/review/verify.js';
 import { applyTranslation } from '../../lib/agent/review/translate.js';
 import { runAgent, openAiCompatible } from '../../lib/agent/loop.js';
-import { runChat, chatSystem } from '../../lib/agent/chat.js';
+import { runChat, chatSystem, parseChatBody } from '../../lib/agent/chat.js';
 import { createDegradedToolkit, buildDegradedMatchBrief } from '../../lib/agent/matchJsonAdapter.js';
 import { activeFocusKey } from '../../lib/agent/activeFocusKey.js';
 import { createAgentService } from '../../lib/agent/service.js';
+import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
+import { EvidenceRecordView } from '../agent/EvidenceCard';
 import { heroInfo } from '../../lib/agent/referenceTools.js';
 import { deepseekLanguageLock, getReviewSystemPrompt, getLoreSystemInstruction } from '../../lib/aiLanguage.js';
 import { focusCardOf } from '../../lib/agent/evalReview.js';
@@ -260,6 +266,47 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     // Focused en review is ready with matching focus_key
     const focusedStatus = await svc.status('9100904020', 'beastmaster', 'en', null, null, null, key1);
     expect(focusedStatus).toMatchObject({ status: 'ready', focus_key: key1 });
+
+    // Pure-JS SHA-256 matches Node crypto bit-for-bit including non-ASCII UTF-8
+    const zhFocus = { check_domain: 'fight_positioning_and_spells', title: '留大招给黑皇杖', cue: '幻影刺客进场', action: '隔着黑皇杖吼住' };
+    const expectedZhKey = createHash('sha256').update(JSON.stringify({ ...zhFocus, source_hero: null, source_role: null })).digest('hex').slice(0, 8);
+    expect(activeFocusKey(zhFocus)).toBe(expectedZhKey);
+
+    // Codex P1: chat and feedback thread focus_key to access the .af-<hash> review
+    const fbDocs = new Map<string, any>();
+    let seenReviewInChat = '';
+    const svc2: any = createAgentService({
+      traces: { get: async () => realTrace },
+      docs: docStore,
+      feedback: { put: async (k: string, v: any) => { fbDocs.set(k, v); } },
+      complete: async (o: any) => {
+        if (o.messages?.[0]?.content?.includes('Review of this game:')) {
+          seenReviewInChat = o.messages[0].content;
+          return { text: 'At 27:27 you roared through BKB for 3.4 s.' };
+        }
+        return complete(o);
+      },
+      model: 'test-m',
+    });
+    const chatOut = await svc2.chat({ matchId: '9100904020', hero: 'beastmaster', lang: 'en', focusKey: key1, question: 'What happened at 27:27?', history: [] });
+    expect(chatOut.status).toBe('ok');
+    expect(seenReviewInChat).toContain('27:27 roared through BKB');
+    expect(parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: key1 }).focusKey).toBe(key1);
+    expect(parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: 'bad' })).toEqual({ error: 'invalid_focus_key' });
+
+    const handlers = createAgentHandlers({ service: svc2 });
+    const fbRes = await handlers.feedback('9100904020', {
+      hero: 'beastmaster', lang: 'en', focus_key: key1,
+      version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: 'Roar', rating: 'right', id: 'abc123456789',
+    });
+    expect(fbRes.status).toBe(200);
+    expect([...fbDocs.keys()].some((k) => k.includes(`.af-${key1}`))).toBe(true);
+    // Without focus_key, canonical en review does not exist -> 404 no_review
+    const fbNoKey = await handlers.feedback('9100904020', {
+      hero: 'beastmaster', lang: 'en',
+      version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: 'Roar', rating: 'right', id: 'abc123456789',
+    });
+    expect(fbNoKey.status).toBe(404);
   });
 
   it('P1-5 & P1-6: heroInfo flags letter-patch drift (7.42a vs 7.42 constants) and KB potency list has exact 20 items', () => {
@@ -518,13 +565,18 @@ describe('Wave 4 remediation (P1-16..P1-22 & P2s)', () => {
     expect(iwPersp.windows.length).toBeGreaterThan(0);
     expect(iwPersp.windows.every((w: any) => w.side === 'enemy' && !('team' in w))).toBe(true);
 
-    // Blanked trace.damage on death_context -> null + gap; self-damage excluded from first_hero_damage_dt
+    // Blanked trace.damage on death_context -> null + gap; CombatCards renders unknown damage without throwing
     const noDmgTrace = { ...realTrace, damage: undefined };
     const dcNoDmg: any = runTraceTool(noDmgTrace, 'death_context', { hero: 'beastmaster' });
     expect(dcNoDmg.deaths[0].enemy_heroes_dealing_damage).toBeNull();
     expect(dcNoDmg.deaths[0].damage_taken).toBeNull();
     expect(dcNoDmg.damage_in_death_windows).toBeNull();
     expect(dcNoDmg.gaps).toContainEqual({ topic: 'damage', reason: 'no_damage_rows_in_trace' });
+    const deathHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
+      lang: 'en',
+      data: { status: 'ok', ref: 'death:beastmaster:1', kind: 'death', record: dcNoDmg.deaths[0], names: { beastmaster: 'Beastmaster' } },
+    }));
+    expect(deathHtml).toContain('Damage log not in this replay.');
 
     const bSelf = createTraceBuilder();
     for (let t = 0; t <= 20; t += 1) {
@@ -562,6 +614,19 @@ describe('Wave 4 remediation (P1-16..P1-22 & P2s)', () => {
       { topic: 'buildings', reason: 'no_buildings_in_trace' },
       { topic: 'damage', reason: 'no_damage_rows_in_trace' },
     ]));
+
+    // Roshan with unknown kill side joined to a known Aegis pickup: preserve killing side as unknown (Aegis can be stolen!)
+    const paPickupT = 1938; // 32:18 Phantom Assassin Aegis pickup on realTrace
+    const unknownKillRosh = { ...realTrace, roshan_kills: [[paPickupT - 1, -1, 0, 0]] };
+    const rrUnkKill: any = roshanReport(unknownKillRosh, { hero: 'beastmaster' });
+    expect(rrUnkKill.roshans_my_team_took).toBeNull();
+    expect(rrUnkKill.roshans_enemy_took).toBeNull();
+    expect(rrUnkKill.takes[0].taken_by).toBeNull();
+    expect(rrUnkKill.takes[0].aegis_holder).toBe('phantom_assassin');
+    expect(rrUnkKill.takes[0].aegis_holder_side).toBe('enemy');
+    expect(rrUnkKill.takes[0].aegis_stolen).toBeUndefined();
+    expect(rrUnkKill.buildings_enemy_took_with_aegis).toBe(1);
+    expect(rrUnkKill.gaps).toContainEqual({ topic: 'roshan_owner', reason: 'roshan_taking_side_unknown_for_some_kills' });
 
     // Roshan with unknown Tormentor owner & unsampled hero position
     const bmIdx = realTrace.heroes.findIndex((h: any) => h.key === 'beastmaster');

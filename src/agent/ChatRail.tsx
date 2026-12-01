@@ -147,6 +147,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   suggestions: string[];
   plan?: string | null;
   focusFight?: string | null;
+  focusKey?: string | null;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   heroName?: string | null;
@@ -162,6 +163,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   suggestions,
   plan = null,
   focusFight = null,
+  focusKey = null,
   model = null,
   heroName = null,
   heroImg = null,
@@ -184,7 +186,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
 
-  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${focusKey ?? ''}|${model ?? ''}`;
   const prevSessionRef = useRef(sessionKey);
 
   // Isolate chat session across match, hero, language, plan, focusFight, and model changes:
@@ -324,7 +326,7 @@ export const ChatRail = forwardRef<ChatHandle, {
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
+      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(focusKey ? { focus_key: focusKey } : {}), ...(model ? { model } : {}) }, {
         onStep: (step) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, steps: [...x.steps, step] }));

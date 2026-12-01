@@ -49,9 +49,9 @@ export const MOCK_REVIEW = {
       },
       {
         title: '16 波团战全勤参团，33:23 团战零死反打',
-        detail: '33:23 开打的团战你没有阵亡，打出 841 英雄伤害并帮队伍打出 1 换 3。',
+        detail: '33:23 开打的团战你没有阵亡，打出 1849 英雄伤害并帮队伍打出 1 换 3。',
         evidence: [
-          { refs: ['fights:beastmaster:12'], fact: '33:23 开打的团战你没有阵亡，造成 841 点英雄伤害，双方阵亡比 1 比 3。' },
+          { refs: ['fights:beastmaster:12'], fact: '33:23 开打的团战你没有阵亡，造成 1849 点英雄伤害，双方阵亡比 1 比 3。' },
         ],
       },
     ],
@@ -150,9 +150,9 @@ export const MOCK_REVIEW = {
       },
       {
         title: 'Full fight attendance and a 1-for-3 fight at 33:23',
-        detail: 'In the fight starting at 33:23 you survived without dying, dealt 841 hero damage, and helped your team win the exchange 1 death to 3.',
+        detail: 'In the fight starting at 33:23 you survived without dying, dealt 1849 hero damage, and helped your team win the exchange 1 death to 3.',
         evidence: [
-          { refs: ['fights:beastmaster:12'], fact: 'In the fight starting at 33:23 you survived with 841 hero damage dealt as your team traded 1 death for 3.' },
+          { refs: ['fights:beastmaster:12'], fact: 'In the fight starting at 33:23 you survived with 1849 hero damage dealt as your team traded 1 death for 3.' },
         ],
       },
     ],
@@ -251,9 +251,9 @@ export const MOCK_REVIEW = {
       },
       {
         title: 'Полная явка в драках и размен 1 к 3 на 33:23',
-        detail: 'В драке с 33:23 вы выжили, нанесли 841 урона героям и помогли разменяться 1 в 3.',
+        detail: 'В драке с 33:23 вы выжили, нанесли 1849 урона героям и помогли разменяться 1 в 3.',
         evidence: [
-          { refs: ['fights:beastmaster:12'], fact: 'В драке с 33:23 вы выжили и нанесли 841 урона героям при размене 1 к 3.' },
+          { refs: ['fights:beastmaster:12'], fact: 'В драке с 33:23 вы выжили и нанесли 1849 урона героям при размене 1 к 3.' },
         ],
       },
     ],

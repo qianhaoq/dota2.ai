@@ -24,6 +24,7 @@ export const T = {
   manualCast: { en: 'Manual cast', zh: '主动施放', ru: 'Ручное применение' },
   disables: { en: 'Disables that landed', zh: '吃到的控制', ru: 'Полученный контроль' },
   damage: { en: 'Damage taken', zh: '承受伤害', ru: 'Полученный урон' },
+  damageUnknown: { en: 'Damage log not in this replay.', zh: '本局录像未记录伤害明细。', ru: 'В этом реплее нет лога урона.' },
   attack: { en: 'attacks', zh: '普攻', ru: 'атаки' },
   target: { en: 'Target', zh: '目标', ru: 'Цель' },
   immune: { en: 'spell immune', zh: '技能免疫中', ru: 'невосприимчив к магии' },

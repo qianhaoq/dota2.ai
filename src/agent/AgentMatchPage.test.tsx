@@ -2321,6 +2321,69 @@ describe('AgentMatchPage', () => {
       expect(screen.getByText(/apiBase/)).toBeTruthy();
       expect(screen.getByRole('button', { name: '再试一次' })).toBeTruthy();
     });
+
+    it('preserves focused review selection across page reloads and threads focus_key to chat and feedback', async () => {
+      ui.lang = 'en';
+      const fk = 'a1b2c3d4';
+      const reviewUrls: string[] = [];
+      const feedbackBodies: any[] = [];
+      const focusedReview = {
+        status: 'ready',
+        focus_key: fk,
+        prompt_version: 132,
+        review: {
+          schema: 'dota2.ai/deep-review@2',
+          match_id: 9100904020,
+          hero: 'beastmaster',
+          lang: 'en',
+          verdict: 'Focused verdict for active focus.',
+          highlights: [],
+          findings: [{ title: 'Focused finding', claim: 'Claim body.', evidence: [], fix: 'Hold roar.' }],
+          chapters: [],
+          blind_spots: ['No fog of war.'],
+        },
+      };
+      let startedFocused = false;
+      mockFetch({
+        '/api/agent/9100904020/scoreboard': { match_id: 9100904020, players: [] },
+        '/api/agent/9100904020/evidence': { status: 'ok', ref: 'overview', kind: 'overview', record: { fights: [], duration: { t: 2500 } }, names: {} },
+        '/api/agent/9100904020/review': (url: string, init?: RequestInit) => {
+          if (init?.method === 'POST') {
+            startedFocused = true;
+            return focusedReview;
+          }
+          reviewUrls.push(url);
+          if (startedFocused && url.includes(`focus_key=${fk}`)) return focusedReview;
+          return { status: 'none' };
+        },
+        '/api/agent/9100904020/feedback': (_url: string, init?: RequestInit) => {
+          feedbackBodies.push(JSON.parse(String(init?.body ?? '{}')));
+          return { status: 'ok' };
+        },
+        '/api/agent/9100904020': {
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王' }],
+        },
+      });
+
+      page('/r/9100904020?hero=beastmaster&lang=en');
+      fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
+      expect(await screen.findByRole('heading', { name: 'Focused verdict for active focus.' })).toBeTruthy();
+
+      // Reload (unmount + remount): initial GET must carry persisted focus_key and recover the focused review directly
+      cleanup();
+      reviewUrls.length = 0;
+      page('/r/9100904020?hero=beastmaster&lang=en');
+      expect(await screen.findByRole('heading', { name: 'Focused verdict for active focus.' })).toBeTruthy();
+      expect(reviewUrls.some((u) => u.includes(`focus_key=${fk}`))).toBe(true);
+
+      // Rating a finding sends focus_key alongside the feedback payload
+      fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+      await waitFor(() => expect(feedbackBodies.length).toBeGreaterThan(0));
+      expect(feedbackBodies[0].focus_key).toBe(fk);
+    });
   });
 });
 
