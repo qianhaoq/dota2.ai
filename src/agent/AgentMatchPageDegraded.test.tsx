@@ -177,6 +177,7 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     }
   });
 
+<<<<<<< HEAD
   it('clears pending review intent when availability polling transitions from running to replay_gone + degraded_available without auto-POSTing a degraded review', async () => {
     vi.useFakeTimers();
     let availPolls = 0;
@@ -255,5 +256,39 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     });
     expect(reviewPosts).toBe(1);
     expect(calls.filter((c) => c.url.includes('/review') && c.init?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('mounts DemUploadCard on expired dead-end and degraded banner ONLY when can_upload_dem is true', async () => {
+    mockFetch({
+      '/api/agent/9035042364/scoreboard': board,
+      '/api/agent/9035042364': {
+        trace: false,
+        degraded_available: false,
+        model_configured: true,
+        can_parse: true,
+        can_upload_dem: true,
+        heroes: [],
+        parse: { status: 'failed', reason: 'replay_gone', final: true },
+      },
+    });
+    openPage('/r/9035042364?lang=en');
+    expect(await screen.findByRole('button', { name: /Choose \.dem file/i })).toBeTruthy();
+
+    cleanup();
+    mockFetch({
+      '/api/agent/9035042364/scoreboard': board,
+      '/api/agent/9035042364': {
+        trace: false,
+        degraded_available: true,
+        model_configured: true,
+        can_parse: true,
+        can_upload_dem: true,
+        heroes,
+        parse: { status: 'failed', reason: 'replay_gone', final: true },
+      },
+    });
+    openPage('/r/9035042364?lang=en');
+    expect(await screen.findByText(/OpenDota parsed match analysis only/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Choose \.dem file/i })).toBeTruthy();
   });
 });

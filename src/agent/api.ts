@@ -14,6 +14,8 @@ export interface Availability {
   trace: boolean; model_configured: boolean; can_parse: boolean; heroes: AgentHero[]; parse?: ParseState;
   /** True when Valve's `.dem` replay expired (`replay_gone`) but OpenDota parsed match JSON is available for degraded review. */
   degraded_available?: boolean;
+  /** True when direct browser-to-GCS signed URL `.dem` upload is configured on this server. */
+  can_upload_dem?: boolean;
   /** The models a review can be asked from here (ids of lib/agent/models.js, or host-supplied ids), the default first; absent where there is no choice. */
   models?: string[]; default_model?: string | null;
   /** Display labels and optional measured wait spans for host-supplied models (such as DSH's configured models). */
@@ -298,6 +300,70 @@ export const fetchAvailability = (matchId: string, signal?: AbortSignal) =>
 /** Start parsing the replay into a trace (or learn that it is already running / impossible). */
 export const prepareMatch = (matchId: string) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/prepare`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: '{}' }).then((r) => json<ParseState>(r));
+
+export const DEM_UPLOAD_MAX_BYTES = 256_000_000;
+export const DEM_UPLOAD_MIN_BYTES = 1024;
+
+export interface DemUploadUrlResponse {
+  upload_url: string;
+  upload_key: string;
+  expires_in_sec: number;
+  max_bytes: number;
+}
+
+export type PrepareUploadedResponse =
+  | { status: 'ready' }
+  | { status: 'running'; stage: string | null }
+  | { status: 'failed'; reason: string }
+  | { status: 'unavailable' };
+
+/** Request a short-lived GCS V4 signed PUT URL bound to this match and exact file byte size. */
+export const requestDemUploadUrl = (matchId: string, bytes: number) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/upload-url`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({ bytes }),
+  }).then((r) => json<DemUploadUrlResponse>(r));
+
+/** Ask the private trace worker to verify and parse a newly uploaded `.dem` object in GCS. */
+export const prepareUploadedDem = (matchId: string, uploadKey: string) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/prepare-uploaded`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({ upload_key: uploadKey }),
+  }).then((r) => json<PrepareUploadedResponse>(r));
+
+/**
+ * Stream a local `.dem` / `.bz2` / `.zst` file directly to GCS via `XMLHttpRequest` PUT so the UI
+ * can show real upload progress. The browser sets `Content-Length` automatically from `file.size`.
+ */
+export function putDemWithProgress(
+  uploadUrl: string,
+  file: Blob,
+  onProgress?: (pct: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        onProgress?.(Math.min(100, Math.max(0, Math.round((ev.loaded / ev.total) * 100))));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(new AgentApiError('upload_put_failed', xhr.status));
+      }
+    };
+    xhr.onerror = () => reject(new AgentApiError('upload_network_error', 0));
+    xhr.onabort = () => reject(new AgentApiError('upload_aborted', 0));
+    xhr.send(file);
+  });
+}
 
 /**
  * `plan`: the plan the reader named, if any — a review made for it is its own review.
