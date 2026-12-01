@@ -35,14 +35,15 @@ describe('re-parsing older traces when the replay still exists (#365)', () => {
     expect(traceIsOutdated({ ...modernTrace, build: 2 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 3 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 4 })).toBe(true);
-    // No build number: read from the fields (item uses with their target column, smokes, runes, talents, lane_kills).
+    // No build number: read from the structural fields (item uses with target column, smokes, runes, talents, lane_kills, v5 creep_kill_loc).
     const { build, ...rest } = modernTrace as any;
     const unnumbered = { ...rest, item_uses: [[100, 0, 1, 7, null]] };
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [], lane_kills: [] })).toBe(false);
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [] })).toBe(true);
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], lane_kills: [] })).toBe(true);
-    expect(traceIsOutdated({ ...unnumbered, runes: [], talents: [], lane_kills: [] })).toBe(true);
-    expect(traceIsOutdated({ ...unnumbered, smokes: [], talents: [], lane_kills: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [], lane_kills: [], creep_kill_loc: [] })).toBe(false);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [], lane_kills: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], talents: [], creep_kill_loc: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], runes: [], lane_kills: [], creep_kill_loc: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, runes: [], talents: [], lane_kills: [], creep_kill_loc: [] })).toBe(true);
+    expect(traceIsOutdated({ ...unnumbered, smokes: [], talents: [], lane_kills: [], creep_kill_loc: [] })).toBe(true);
   });
 
   it('re-parses an outdated trace before writing a new review when the replay is kept, upgrading what the review sees', async () => {

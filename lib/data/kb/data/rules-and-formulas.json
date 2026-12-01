@@ -331,9 +331,8 @@
       ],
       "durations": [],
       "map_clocks": [],
-      "affected_item_abilities_count": 21,
+      "affected_item_abilities_count": 20,
       "affected_item_abilities": [
-        "42a（2026-11-30 15:58:29，全库扫描 4158 条技能，命中 20 个技能）：",
         "霜冻攻击（斯嘉蒂之眼 / Frost Attack #207）：远程减速 40%，近战减速 20%，攻击速度降低 25%，生命回复降低 50%",
         "腐蚀（腐蚀之珠 / Corrosion #239）：护甲降低 2，减速（远程）16%，减速（近战）8%，生命回复降低 18%",
         "冰霜（冰霜之珠 / Frost Attack #270）：减速（远程）13%，减速（近战）6%，生命回复降低 15%",
@@ -355,9 +354,9 @@
         "破法（净魂之刃 / Mana Break #302）：每次燃烧魔法 40",
         "毒性酊剂（邪恶药瓶 / vile_phial #337）：生命回复降低 35%"
       ],
-      "en": "Introduced in 7.42/7.42a: Item Potency scales 21 on-hit item abilities (e.g. Skadi, Desolator, Diffusal/Disperser, Mage Slayer, Maelstrom/Mjollnir, Basher/Abyssal, MKB, Silver Edge, Parasma). Default hero attacks have 100% potency; generic illusions inherit 20%, Manta Style illusions 35%, Illusion Rune 40%, Shadow Prism 100%, Evolved neutral enchantment +20%, and Pangolier Swashbuckle 60%.",
-      "zh": "7.42/7.42a 新增「物品威力」机制，影响 21 个攻击特效类物品技能（如冰眼、黯灭、散失/散魂剑、法师克星、电锤/大雷锤、碎颅锤/大晕锤、金箍棒、白银之锋、圣斧等）。英雄普攻默认 100% 威力；普通幻象继承 20%、分身斧幻象 35%、幻象神符 40%、影墟棱晶 100%、进化附魔 +20%、甲壳刺击 60%。",
-      "ru": "В 7.42/7.42a добавлена сила предметов (Item Potency), влияющая на 21 способностей предметов: герой 100%, обычные иллюзии 20%, Manta Style 35%, руна иллюзий 40%, Evolved +20%.",
+      "en": "Introduced in 7.42/7.42a: Item Potency scales 20 on-hit item abilities (e.g. Skadi, Desolator, Diffusal/Disperser, Mage Slayer, Maelstrom/Mjollnir, Basher/Abyssal, MKB, Silver Edge, Parasma). Default hero attacks have 100% potency; generic illusions inherit 20%, Manta Style illusions 35%, Illusion Rune 40%, Shadow Prism 100%, Evolved neutral enchantment +20%, and Pangolier Swashbuckle 60%.",
+      "zh": "7.42/7.42a 新增「物品威力」机制，影响 20 个攻击特效类物品技能（如冰眼、黯灭、散失/散魂剑、法师克星、电锤/大雷锤、碎颅锤/大晕锤、金箍棒、白银之锋、圣斧等）。英雄普攻默认 100% 威力；普通幻象继承 20%、分身斧幻象 35%、幻象神符 40%、影墟棱晶 100%、进化附魔 +20%、甲壳刺击 60%。",
+      "ru": "В 7.42/7.42a добавлена сила предметов (Item Potency), влияющая на 20 способностей предметов: герой 100%, обычные иллюзии 20%, Manta Style 35%, руна иллюзий 40%, Evolved +20%.",
       "source": "Valve 7.42 patch notes & wiki 物品威力 & formulas.json"
     }
   ]

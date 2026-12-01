@@ -17,13 +17,17 @@ export function seconds(v) {
   return v.trim() !== '' && Number.isFinite(n) ? n : null;
 }
 
-const norm = (s) => String(s).trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
+const norm = (s) => String(s).trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/['’]/g, '').replace(/[\s-]+/g, '_');
+const squash = (s) => norm(s).replace(/_/g, '');
 
-/** Index of a hero in the trace by its key ("beastmaster", "Phantom Assassin", "npc_dota_hero_axe"), or -1. */
+/** Index of a hero in the trace by its key ("beastmaster", "Phantom Assassin", "Nature's Prophet", "antimage", "npc_dota_hero_axe"), or -1. */
 export function heroIndex(trace, hero) {
-  if (hero == null) return -1;
+  if (hero == null || !Array.isArray(trace?.heroes)) return -1;
   const k = norm(hero);
-  return trace.heroes.findIndex((h) => h.key === k);
+  const exact = trace.heroes.findIndex((h) => h.key === k);
+  if (exact >= 0) return exact;
+  const sq = squash(hero);
+  return sq ? trace.heroes.findIndex((h) => squash(h.key) === sq) : -1;
 }
 
 /** A unit's name without the engine prefixes: "npc_dota_hero_axe" → "axe". */

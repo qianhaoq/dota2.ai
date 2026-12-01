@@ -18,7 +18,7 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
   const gold = goldLead(trace, ctx);
   const adv = gold?.lead ?? null;
-  const advAt = (t) => (adv && Number.isFinite(adv[Math.floor(t / 60)]) ? adv[Math.floor(t / 60)] : null);
+  const advAt = (t) => { const m = Math.max(0, Math.floor(t / 60)); return adv && Number.isFinite(adv[m]) ? adv[m] : null; };
   const mine = (radiantAdv) => (radiantAdv == null ? null : view.team === 2 ? radiantAdv : -radiantAdv);
   const end = trace.buildings.find((b) => /_fort$/.test(trace.names[b[1]]));
   // Who lost is whose Ancient fell — never who landed the last hit on it: that row often names no side (7 of
@@ -80,11 +80,14 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
     // For a game my_team lost: was it lost from the lanes (lanesLost.js)? null: not known (see gaps) — never "no".
     ...(lanes ? { lanes: lanes.unknown ? null : { ...lanes, rule: LANES_RULE } } : {}),
     fights: fightRows,
-    buildings: trace.buildings.map((b) => ({
-      ref: `building:${unit(trace.names[b[1]])}`, t: b[0], clock: clock(b[0]), building: unit(trace.names[b[1]]),
-      ...(view ? { lost_by: buildingTeam(trace.names[b[1]]) === view.team ? 'my_team' : 'enemy' } : { taken_by: TEAM[b[2]] ?? null }),
-      row: b[3],
-    })),
+    buildings: trace.buildings.map((b) => {
+      const owner = buildingTeam(trace.names[b[1]]);
+      return {
+        ref: `building:${unit(trace.names[b[1]])}`, t: b[0], clock: clock(b[0]), building: unit(trace.names[b[1]]),
+        ...(view ? { lost_by: owner ? (owner === view.team ? 'my_team' : 'enemy') : null } : { taken_by: TEAM[b[2]] ?? null }),
+        row: b[3],
+      };
+    }),
     gaps: [...gapsFor(trace, ['roshan', 'vision']), ...(adv ? [] : [{ topic: 'gold_advantage', reason: 'not_in_trace' }]), ...(turnNotKnown ? [{ topic: 'turning_fight', reason: 'no_gold_lead_around_a_lost_fight_that_could_be_it' }] : []), ...(lanes?.unknown && lanes.unknown !== 'no_gold_lead' ? [{ topic: 'lanes', reason: lanes.unknown }] : [])],
   };
 }

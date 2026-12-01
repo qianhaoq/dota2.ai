@@ -218,7 +218,7 @@ describe('the agent has the tools and is told how to read them', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
     expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['fight_report', 'game_state']));
     expect(kit.runTool('fight_report', { hero: 'beastmaster' }).fights_total).toBe(16);
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(131);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(132);
     const review = deepReviewSystem('zh');
     expect(review).toContain('fight_report');
     // Still never a motive; "farming" only where the tool says so (#359: the replay's creep kills now show it).
@@ -267,7 +267,8 @@ describe('fight_report me_in_fight factual player contribution', () => {
     expect(f9.me).toBe('took_part');
     expect(f9.me_in_fight).toEqual({
       died: true,
-      hero_damage_dealt: 946,
+      // Includes Beastmaster's own hero damage (946) plus owned summons (boar 99 + hawk 421 + thunderhide 510 = 1030).
+      hero_damage_dealt: 1976,
       hero_damage_taken: 2808,
       enemy_deaths_i_damaged: 1,
       ult_cast: true,
@@ -281,13 +282,14 @@ describe('fight_report me_in_fight factual player contribution', () => {
     expect(svenF9.me_in_fight).toBeNull();
 
     // Off-fight skirmish damage during [engaged_at, to] is excluded: in fight:6, Undying dealt 70 damage to
-    // Phantom Assassin at 789s away from the fight while PA did not participate, so encounter damage is 256 (not 326).
+    // Phantom Assassin at 789s away from the fight while PA did not participate, so encounter damage is 448
+    // (256 direct hero + 192 Tombstone Zombies) and taken is 63 (12 hero + 51 Venomancer Plague Wards).
     const undy: any = fightReport(trace, { hero: 'undying' });
     const undyF6 = undy.fights.find((f: any) => f.fight === 'fight:6');
     expect(undyF6.me).toBe('took_part');
     expect(undyF6.enemy.took_part).not.toContain('phantom_assassin');
-    expect(undyF6.me_in_fight.hero_damage_dealt).toBe(256);
-    expect(undyF6.me_in_fight.hero_damage_taken).toBe(12);
+    expect(undyF6.me_in_fight.hero_damage_dealt).toBe(448);
+    expect(undyF6.me_in_fight.hero_damage_taken).toBe(63);
 
     // Initiating item use shortly before first damage exchange: in fight:7 Axe blinks at 1316.3 before first damage at 1317.
     const axe: any = fightReport(trace, { hero: 'axe' });

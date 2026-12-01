@@ -166,7 +166,7 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
         title: 'Initiation spread',
         claim: 'At 30:26 your team had 5 ultimates ready and 2.6 seconds of stun overlap.',
         fix: 'Group before engaging.',
-        evidence: [{ refs: [`fights:${H}:11`], fact: '30:26 fight: 5 ultimates ready, 2.6 s stun overlap, 390 hero damage dealt.' }],
+        evidence: [{ refs: [`fights:${H}:11`], fact: '30:26 fight: 5 ultimates ready, 2.6 s stun overlap, 1140 hero damage dealt.' }],
       }],
     }, [overview]);
     expect(checkOverview.problems.filter((p: any) => !p.soft)).toEqual([]);

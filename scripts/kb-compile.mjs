@@ -195,7 +195,8 @@ function extractPotencyItems(formulas) {
   const items = [];
   for (const line of String(hit.text).split('\n')) {
     const m = line.match(/^\s*(\d+)\.\s*(.+)$/);
-    if (m) items.push(m[2].trim());
+    // Require sequential 1..N list numbering so patch header lines like "7.42a（...全库扫描...）" are never parsed as items.
+    if (m && Number(m[1]) === items.length + 1) items.push(m[2].trim());
   }
   return items;
 }

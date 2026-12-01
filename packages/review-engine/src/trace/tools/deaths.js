@@ -11,7 +11,7 @@ import {
 } from '../query.js';
 import {
   TEAM, OBJECTIVE, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS, NOISE_ITEMS,
-  fail, gapsFor, where, viewer, buildingTeam, needHero, castable, refresherTimes, cooldownActivations,
+  fail, gapsFor, where, viewer, sideOf, buildingTeam, needHero, castable, refresherTimes, cooldownActivations,
   fights, deathRow, heroNearKnown,
 } from './shared.js';
 
@@ -1707,7 +1707,7 @@ export const TRADE_SECONDS = 15;
  * item answer has to match. Facts only: unknown health or position leaves a
  * death out of a list, it does not put it in.
  */
-function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCounts = false } = {}) {
+function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCounts = false, hasDamageLog = true } = {}) {
   // By game time, which is how a death is named to a player (and what a sentence citing this summary will state).
   const of = (test) => deaths.filter(test).map((d) => d.clock);
   const by = new Map(); let total = 0;
@@ -1724,14 +1724,14 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
       ...(includeLegacyHabitCounts ? { health_below_half_at_window_start: of((d) => d.below_half_health_at_window_start === true) } : {}),
       // No count of deaths with no ally within 2200 (owner, 2026-11-27: meaningless): an offlaner alone in a lane, a
       // core farming a free lane, a support rotating are all "alone"; each death still says who was near.
-      three_or_more_enemy_heroes_dealing_damage: of((d) => d.enemy_heroes_dealing_damage >= 3),
+      three_or_more_enemy_heroes_dealing_damage: hasDamageLog ? of((d) => d.enemy_heroes_dealing_damage >= 3) : null,
       // In a fight (one of three or more hero deaths close together in time, with an ally within 2200 before it)
       // or not. Dying low or to several enemies in a fight is what fights are; outside one it is where the hero
       // chose to be. Hence the two lists after. A death whose position was not sampled is in neither list.
       in_a_fight: of((d) => d.in_a_fight === true),
       outside_fights: of((d) => d.in_a_fight === false),
       ...(includeLegacyHabitCounts ? { health_below_half_at_window_start_outside_fights: of((d) => d.below_half_health_at_window_start === true && d.in_a_fight === false) } : {}),
-      three_or_more_enemy_heroes_dealing_damage_outside_fights: of((d) => d.enemy_heroes_dealing_damage >= 3 && d.in_a_fight === false),
+      three_or_more_enemy_heroes_dealing_damage_outside_fights: hasDamageLog ? of((d) => d.enemy_heroes_dealing_damage >= 3 && d.in_a_fight === false) : null,
       nothing_cast_and_no_item_used: of((d) => d.my_casts.length === 0 && Array.isArray(d.my_item_uses) && d.my_item_uses.length === 0),
       // What the hero was doing when the window began, and where they were heading over it (each death's
       // snapshots): the decisions deaths share, beside the conditions above. Unknown doing or heading leaves a
@@ -1758,14 +1758,14 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
       // For each outside-fights list, the deaths it can neither include nor rule out: neither in a fight for sure
       // nor outside one with the condition for sure. A count over the next game is only as sure as these are few.
       ...(includeLegacyHabitCounts ? { health_below_half_at_window_start_outside_fights: deaths.filter((d) => d.in_a_fight !== true && d.below_half_health_at_window_start !== false && !(d.in_a_fight === false && d.below_half_health_at_window_start === true)).length } : {}),
-      three_or_more_enemy_heroes_dealing_damage_outside_fights: deaths.filter((d) => d.in_a_fight == null && d.enemy_heroes_dealing_damage >= 3).length,
+      three_or_more_enemy_heroes_dealing_damage_outside_fights: deaths.filter((d) => (d.in_a_fight == null && d.enemy_heroes_dealing_damage >= 3) || (d.in_a_fight !== true && d.enemy_heroes_dealing_damage == null)).length,
       before_a_nearby_fight_within_30s: deaths.filter((d) => d.nearby_fight === null).length,
       non_hero_without_enemy_hero_damage: deaths.filter((d) => d.non_hero_death_without_enemy_hero_damage == null).length,
       absorbed_enemy_ultimate: deaths.filter((d) => d.enemy_ultimates_absorbed == null).length,
     },
-    damage_in_death_windows_total: total,
-    damage_in_death_windows: Object.fromEntries(top),
-    damage_share_in_death_windows: Object.fromEntries(top.map(([k, v]) => [k, total ? Math.round((v / total) * 100) / 100 : null])),
+    damage_in_death_windows_total: hasDamageLog ? total : null,
+    damage_in_death_windows: hasDamageLog ? Object.fromEntries(top) : null,
+    damage_share_in_death_windows: hasDamageLog ? Object.fromEntries(top.map(([k, v]) => [k, total ? Math.round((v / total) * 100) / 100 : null])) : null,
   };
 }
 
@@ -1882,8 +1882,9 @@ export function deathContext(trace, args = {}, ctx = {}) {
       sources.set(src, (sources.get(src) ?? 0) + value);
       const aOwn = ownerHeroOfName(trace, a);
       const ah = aOwn ? aOwn.hero : -1;
-      if (ah >= 0 && (aOwn.kind === 'hero' || trace.heroes[ah].team !== trace.heroes[h].team) && (firstHero == null || sec < firstHero)) firstHero = sec;
+      // Only enemy hero / enemy-owned summon damage counts as enemy contact (never self-damage like Pudge Rot / Armlet or ally Oracle Flames).
       if (ah >= 0 && trace.heroes[ah].team !== trace.heroes[h].team) {
+        if (firstHero == null || sec < firstHero) firstHero = sec;
         attackers.add(ah);
         enemyDamageSecs.push(sec);
       }
@@ -2050,8 +2051,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       // Killed by neutral/tower/Roshan/Tormentor/lane creep with zero enemy hero or summon damage in the window.
       non_hero_death_without_enemy_hero_damage: nonHeroNoEnemy,
       first_hero_damage_dt: firstHero == null ? null : Math.round(firstHero - t),
-      // Counted over every damage row of the window, not over the ten largest listed below.
-      enemy_heroes_dealing_damage: attackers.size,
+      // Counted over every damage row of the window, not over the ten largest listed below; null when the trace lacks damage rows.
+      enemy_heroes_dealing_damage: hasDamageLog ? attackers.size : null,
       seconds_before_first_disable: unobservedControlEnd || disabledAt == null ? null : Math.max(0, Math.round((disabledAt - from) * 10) / 10),
       disable_seconds_in_window: disableSec,
       spell_blocked_seconds_in_window: spellBlockedSec,
@@ -2072,7 +2073,9 @@ export function deathContext(trace, args = {}, ctx = {}) {
       max_item_unblocked_gap_after_first_item_block: controlChain.max_item_unblocked_gap_after_first_item_block,
       lethal_drop: controlChain.lethal_drop,
       enemy_ultimates_absorbed: enemyUlts,
-      damage_taken: [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10),
+      damage_taken: hasDamageLog
+        ? [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10)
+        : null,
       controls_on_me: controlsOnMeRows
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
@@ -2144,14 +2147,15 @@ export function deathContext(trace, args = {}, ctx = {}) {
   }
   // The counts below are over this window: a non-default one is in the summary's ref, as in each death's.
   return {
-    ref: `deaths:${heroKey}${window === 12 ? '' : `:w${window}`}`, ref_scope: 'summary', hero: heroKey, team: TEAM[trace.heroes[h].team], window, deaths_total: all.length, killed_by: killers,
+    ref: `deaths:${heroKey}${window === 12 ? '' : `:w${window}`}`, ref_scope: 'summary', hero: heroKey, ...(view ? sideOf(view, trace, h) : { team: TEAM[trace.heroes[h].team] }), window, deaths_total: all.length, killed_by: killers,
     ...(myRes.length ? { resurrections_total: myRes.length, resurrections_at: myRes.map((r) => r.clock) } : {}),
-    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts }), ...leftUnused(out, heroKey),
+    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts, hasDamageLog }), ...leftUnused(out, heroKey),
     deaths: shownDeaths,
     ...(myRes.length ? { resurrections: myRes } : {}),
     note: '4 Hz controls, 1 Hz pos/HP, 1 s floored damage. Post-contact cast time: `unblocked_seconds_from_first_damage` (NOT reaction time: `seconds_before_first_disable` starts at `t - window`) & `lethal_drop` (>=95% window peak HP, filters chip DoT). Spell-block excludes `rooted`/`muted`; item-block excludes `silenced`/`rooted`, includes `muted`. `ready_items_not_used` skips item mana cost; Blink marks `damage_disabled_possible`. `initiation_gap_closers` tracks mobility items, >=700 unit/s jumps & smokes; `movement_context` gives pre-contact closing & ally spacing. Wards are locations only, never vision.',
     gaps: [
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
+      ...(!hasDamageLog ? [{ topic: 'damage', reason: 'no_damage_rows_in_trace' }] : []),
       ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),
       ...(!hasTraceItemUses ? [{ topic: 'item_uses', reason: 'item_uses_missing_in_trace' }] : []),
       ...(!hasTraceSmokes ? [{ topic: 'smokes', reason: 'smokes_missing_in_trace' }] : []),

@@ -140,6 +140,25 @@ export function classifyDeath(trace, d) {
   if (hasBuybacks && !boughtBack && revivedInPlace(trace, h, t, rev, { allowBase: false })) {
     return { real: false, by: 'reincarnation', revived_at: rev };
   }
+  // Clone deaths (Arc Warden Tempest Double): combat log names `npc_dota_hero_arc_warden` while the real
+  // hero stays continuously `alive === 1` across [t-1, t+2] without dying or jumping to fountain.
+  if (trace.heroes?.[h]?.key === 'arc_warden' && !boughtBack && rev == null) {
+    const s = trace.states?.[h];
+    const alive = s?.alive;
+    if (Array.isArray(alive) && Number.isFinite(trace.t0)) {
+      const k0 = Math.floor(t) - trace.t0;
+      const samples = [k0 - 1, k0, k0 + 1, k0 + 2].map((k) => (k >= 0 && k < alive.length ? alive[k] : null));
+      if (samples.every((v) => v === 1)) {
+        const before = stateAt(trace, h, t - 1);
+        const after = stateAt(trace, h, t + 1);
+        const stayedNear = before && after && before.x != null && after.x != null && dist(before, after) < IN_PLACE_REVIVE_DIST;
+        const inOwnBase = after && after.x != null && after.y != null && region(after.x, after.y) === ownBase;
+        if (stayedNear && (hasBuybacks || !inOwnBase)) {
+          return { real: false, by: 'clone', revived_at: null };
+        }
+      }
+    }
+  }
   return { real: true };
 }
 
@@ -153,7 +172,7 @@ function splitDeaths(trace) {
   for (const d of trace.deaths ?? []) {
     const c = classifyDeath(trace, d);
     if (c.real) real.push(d);
-    else res.push({ t: d[0], victim: d[1], killer: d[2], row: d[3], heroIndex: heroOfName(trace, d[1]), by: c.by, revived_at: c.revived_at });
+    else if (c.by !== 'clone') res.push({ t: d[0], victim: d[1], killer: d[2], row: d[3], heroIndex: heroOfName(trace, d[1]), by: c.by, revived_at: c.revived_at });
   }
   res.sort((a, b) => a.t - b.t || (a.row ?? 0) - (b.row ?? 0));
   out = { real, res };

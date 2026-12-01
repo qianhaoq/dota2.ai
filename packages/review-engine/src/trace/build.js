@@ -306,7 +306,7 @@ export function createTraceBuilder() {
           y: Number.isFinite(row.y) ? Math.round(row.y) : null,
           hp: row.hp,
           max_hp: row.max_hp,
-          mana: Math.round(row.mana),
+          mana: Number.isFinite(row.mana) ? Math.round(row.mana) : null,
           level: row.level,
           alive: row.life_state === 0 ? 1 : 0,
           xp,
@@ -552,13 +552,22 @@ export function createTraceBuilder() {
           const isBreak = BREAK_MODIFIER.has(e.inflictor);
           const defensive = DEFENSIVE_MODIFIER.has(e.inflictor);
           if (!immune && !control && !isBreak && !defensive) break;
+          // Self- or ally-cast defensive saves (e.g. Eul's Scepter / Wind Waker self-cyclone, which carries
+          // stun_duration > 0 in the combat log) stay tagged 'd' rather than enemy control 't'.
+          const friendlyCast = Boolean(
+            (typeof e.attacker === 'string' && e.attacker === e.target)
+            || (side(e.attacker_team) && side(e.attacker_team) === side(e.target_team)),
+          );
+          const isFriendlyDefensive = defensive && (friendlyCast || (e.inflictor !== 'modifier_eul_cyclone' && e.inflictor !== 'modifier_wind_waker'));
           const tag = immune
             ? 'i'
-            : control
-              ? (e.root === true ? 'r' : e.silence === true ? 's' : 't')
-              : isBreak
-                ? 'b'
-                : 'd';
+            : isFriendlyDefensive
+              ? 'd'
+              : control
+                ? (e.root === true ? 'r' : e.silence === true ? 's' : 't')
+                : isBreak
+                  ? 'b'
+                  : 'd';
           modifiers.push([t, id(e.target), id(e.inflictor), id(e.attacker), add ? 1 : 0, stun, tag, row]);
           break;
         }
@@ -716,10 +725,11 @@ export function createTraceBuilder() {
       const perMinute = graphs.length > 0 && graphs.every((g) => g.length <= minutes);
       const graphOf = (h) => netWorth.get(squash(h.key)) ?? (h.player_index == null ? null : netWorthBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
       const campsOf = (h) => campsStacked.get(squash(h.key)) ?? (h.player_index == null ? null : campsStackedBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
+      const isV5Extractor = Number(meta?.extractor?.trace_version) >= 5;
       let healsOut = null;
       let fullHeals = null;
       let healingTruncated = false;
-      if (healRows > 0) {
+      if (healRows > 0 || isV5Extractor) {
         fullHeals = [...healsMap]
           .map(([k, v]) => [...k.split('|').map(Number), Math.round(v)])
           .filter((r) => r[4] >= MIN_HEAL_HP);
@@ -756,9 +766,9 @@ export function createTraceBuilder() {
         // Absent on traces built before v4 (unknown, never "none").
         talents: list.map((h) => [...h.talents.entries()].map(([name, at]) => [at, name]).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))),
         items: list.map((h) => { closeAll(h.items.values(), lastT); return Object.fromEntries([...h.items].map(([k, e]) => [k, { held: e.held, cd: e.cd }])); }),
-        ...(hasBackpackSlots ? { backpack_items: list.map((h) => { closeAll(h.backpackItems.values(), lastT); return Object.fromEntries([...h.backpackItems].map(([k, e]) => [k, e.held])); }) } : {}),
-        ...(hasStashSlots ? { stash_items: list.map((h) => { closeAll(h.stashItems.values(), lastT); return Object.fromEntries([...h.stashItems].map(([k, e]) => [k, e.held])); }) } : {}),
-        ...(hasItemCharges ? { item_charges: list.map((h) => Object.fromEntries([...h.itemCharges].filter(([, e]) => e.points.length).map(([k, e]) => [k, e.points]))) } : {}),
+        ...(hasBackpackSlots || isV5Extractor ? { backpack_items: list.map((h) => { closeAll(h.backpackItems.values(), lastT); return Object.fromEntries([...h.backpackItems].map(([k, e]) => [k, e.held])); }) } : {}),
+        ...(hasStashSlots || isV5Extractor ? { stash_items: list.map((h) => { closeAll(h.stashItems.values(), lastT); return Object.fromEntries([...h.stashItems].map(([k, e]) => [k, e.held])); }) } : {}),
+        ...(hasItemCharges || isV5Extractor ? { item_charges: list.map((h) => Object.fromEntries([...h.itemCharges].filter(([, e]) => e.points.length).map(([k, e]) => [k, e.points]))) } : {}),
         controls: list.map((h) => { closeAll(h.controls.values(), lastT); return Object.fromEntries([...h.controls].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }),
         ...(hasUnitState ? { unit_states: list.map((h) => { closeAll(h.unitStates.values(), lastT); return Object.fromEntries([...h.unitStates].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }) } : {}),
         names,
@@ -783,7 +793,7 @@ export function createTraceBuilder() {
         // [game minute (negative before the horn), hero, the log's reason code, gold] — a loss is negative.
         ...(goldRows ? { gold: [...gold].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
         // [game minute, hero, EDOTA_XP_Reason (0=other,1=hero,2=creep,3=roshan,4=wisdom/tome,5=outpost), xp]. Absent when no XP rows exist.
-        ...(xpRows ? { xp_sources: [...xpSources].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
+        ...(xpRows || isV5Extractor ? { xp_sources: [...xpSources].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
         // [t, killer, the side that took it (0: the row does not say), event row, visible to Radiant, visible to
         // Dire (the log's flags on the kill row: 1, 0 or null)]. Only kills a hero landed: see the header.
         // [from, hero, the hero who used the smoke, to]; [from, hero, rune kind (doubledamage, haste, invis, regen,
@@ -803,8 +813,8 @@ export function createTraceBuilder() {
         // extract was read with this builder: a trace without the field does not know.
         buybacks: buybackRows.map(([bt, slot]) => [bt, list.findIndex((h) => h.player_index === slot)]).filter(([, i]) => i >= 0),
         // Optional Trace v5 Fortification Glyph `[t, team]` and Scan `[t, team, x|null, y|null]` events.
-        ...(glyphs.length ? { glyphs } : {}),
-        ...(scans.length ? { scans } : {}),
+        ...(glyphs.length || isV5Extractor ? { glyphs } : {}),
+        ...(scans.length || isV5Extractor ? { scans } : {}),
         // Every ward seen: [placed (null: standing when the replay began), ended (null: still up at the end), team,
         // 'o' observer / 's' sentry, x, y, dewarded? (1|0|null when deletion rows carry hp)]. Only when the extract had a ward file.
         ...(wardRows ? {

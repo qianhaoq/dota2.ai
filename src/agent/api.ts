@@ -250,11 +250,12 @@ export interface ReviewRunMeta {
   usage_source?: 'provider_usage' | null;
 }
 export type ReviewState =
-  | { status: 'none' | 'no_trace' | 'unknown_hero'; source_mode?: 'replay' | 'opendota_parsed_only' }
-  | { status: 'running'; steps: ToolStep[]; source_mode?: 'replay' | 'opendota_parsed_only' }
+  | { status: 'none' | 'no_trace' | 'unknown_hero'; source_mode?: 'replay' | 'opendota_parsed_only'; focus_key?: string }
+  | { status: 'running'; steps: ToolStep[]; source_mode?: 'replay' | 'opendota_parsed_only'; focus_key?: string }
   | {
       status: 'ready';
       source_mode?: 'replay' | 'opendota_parsed_only';
+      focus_key?: string;
       review: DeepReview;
       /** All pre-generated language variants when stored as a trilingual bundle. */
       reviews?: Partial<Record<'en' | 'zh' | 'ru', DeepReview>>;
@@ -277,7 +278,7 @@ export type ReviewState =
       /** Set when a recent refresh attempt failed while the older compatible review stays accessible. */
       refresh_failed?: { reason: string | null };
     }
-  | { status: 'failed'; reason?: string }
+  | { status: 'failed'; reason?: string; focus_key?: string }
   /** `retry_in_sec`: the model account refused a review a moment ago (out of credit, key refused) and none is started until then; it can be tried again. */
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
@@ -375,8 +376,8 @@ export function putDemWithProgress(
  * `plan`: the plan the reader named, if any — a review made for it is its own review.
  * `model`: the model the reader chose, when it is not the default — a review written by it is its own review too.
  */
-export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
+export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null, focusKey?: string | null) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${focusKey ? `&focus_key=${enc(focusKey)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
 
 export const startReview = (
   matchId: string,

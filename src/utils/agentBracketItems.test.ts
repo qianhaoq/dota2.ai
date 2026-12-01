@@ -256,10 +256,12 @@ describe('pro_item_choices, build_check & prompt de-rigidification (#423)', () =
     };
     expect(verifyReview(review, [pro, build]).problems).toEqual([]);
 
-    // When replay positions are blanked, both tools fall back to scoreboard GPM rank -> pooled support (200 games).
+    // When replay positions are blanked, both tools fall back to scoreboard GPM rank on Dire (player_slot >= 128):
+    // Beastmaster (450 GPM, #2 farm score on Dire) -> pooled core (680 games); Dark Willow (258 GPM, #5 on Dire) -> support.
     const noPosTrace = { ...trace, states: trace.states.map((s: any) => ({ ...s, x: s.x.map(() => null), y: s.y.map(() => null), alive: s.alive.map(() => null) })) };
-    expect((buildCheck(noPosTrace, { hero: 'beastmaster' }, { lang: 'zh', match: rankedMatch, bracketData: snap }) as any).most_built_in_this_bracket).toMatchObject({ bracket: 'la', role: 'support', public_games: 200 });
-    expect((proItemChoices(noPosTrace, { hero: 'beastmaster' }, { lang: 'zh', match: rankedMatch, bracketData: snap }) as any).public_items_in_this_bracket).toMatchObject({ bracket: 'la', role: 'support', public_games: 200 });
+    expect((buildCheck(noPosTrace, { hero: 'beastmaster' }, { lang: 'zh', match: rankedMatch, bracketData: snap }) as any).most_built_in_this_bracket).toMatchObject({ bracket: 'la', role: 'core', public_games: 680 });
+    expect((proItemChoices(noPosTrace, { hero: 'beastmaster' }, { lang: 'zh', match: rankedMatch, bracketData: snap }) as any).public_items_in_this_bracket).toMatchObject({ bracket: 'la', role: 'core', public_games: 680 });
+    expect((buildCheck(noPosTrace, { hero: 'dark_willow' }, { lang: 'zh', match: rankedMatch, bracketData: snap }) as any).my_role).toBe('support');
   });
 });
 

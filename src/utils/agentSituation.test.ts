@@ -22,16 +22,20 @@ describe('build_check: the build against what killed the player', () => {
     const d: any = deathContext(trace, { hero: 'beastmaster', all_damage_sources: true });
     expect(r).toMatchObject({ ref: 'build:beastmaster', hero: 'beastmaster', deaths_total: d.deaths_total });
     // Over every source of damage in the death windows, not the six largest the death tool shows a reader:
-    // Phantom Assassin's attacks are 0.44 of it, and the other enemies' attacks bring the heroes' share to 0.48.
+    // Phantom Assassin's attacks are 0.44 of it; other enemies' hero attacks + Venomancer's owned Plague Wards bring the share to 0.51.
     expect(Object.keys((deathContext(trace, { hero: 'beastmaster' }) as any).damage_share_in_death_windows)).toHaveLength(6);
     expect(Object.keys(d.damage_share_in_death_windows).length).toBeGreaterThan(6);
-    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(0.48);
+    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(0.51);
     expect(r.damage_in_my_deaths.share_from_enemy_abilities_and_items).toBe(0.49);
-    const heroAttacks = trace.heroes.filter((h: any) => h.team !== trace.heroes.find((x: any) => x.key === 'beastmaster').team).reduce((a: number, h: any) => a + (d.damage_in_death_windows[`${h.key}: attacks`] ?? 0), 0);
-    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(Math.round((heroAttacks / d.damage_in_death_windows_total) * 100) / 100);
-    // A creep's or a ward's attacks are in the total and in neither sum.
+    const enemyHeroAndOwnedWardAttacks = trace.heroes
+      .filter((h: any) => h.team !== trace.heroes.find((x: any) => x.key === 'beastmaster').team)
+      .reduce((a: number, h: any) => a + (d.damage_in_death_windows[`${h.key}: attacks`] ?? 0), 0)
+      + (d.damage_in_death_windows['venomancer_plague_ward: attacks'] ?? 0);
+    expect(r.damage_in_my_deaths.share_from_enemy_attacks).toBe(Math.round((enemyHeroAndOwnedWardAttacks / d.damage_in_death_windows_total) * 100) / 100);
+    // A creep's attacks are in the total and in neither sum, while Venomancer's Plague Ward attacks are credited to Venomancer.
     expect(Object.keys(d.damage_in_death_windows).some((k) => k.startsWith('creep_'))).toBe(true);
-    expect(r.damage_in_my_deaths.by_enemy.find((e: any) => e.enemy === 'venomancer').share_from_their_attacks).toBe(d.damage_share_in_death_windows['venomancer: attacks']);
+    const venoExpectedAttacks = Math.round((((d.damage_in_death_windows['venomancer: attacks'] ?? 0) + (d.damage_in_death_windows['venomancer_plague_ward: attacks'] ?? 0)) / d.damage_in_death_windows_total) * 100) / 100;
+    expect(r.damage_in_my_deaths.by_enemy.find((e: any) => e.enemy === 'venomancer').share_from_their_attacks).toBe(venoExpectedAttacks);
     expect(r.damage_in_my_deaths.by_enemy[0]).toMatchObject({ enemy: 'phantom_assassin', kills_of_me: d.killed_by.phantom_assassin, share_from_their_attacks: d.damage_share_in_death_windows['phantom_assassin: attacks'], share_from_their_abilities_and_items: d.damage_share_in_death_windows['phantom_assassin: abilities and items'], known_for: ['physical', 'evasion'] });
     // An enemy who neither killed the player nor damaged them in a death is not listed; one with no curated trait has no "known_for".
     for (const e of r.damage_in_my_deaths.by_enemy) expect(e.kills_of_me + e.share_from_their_attacks + e.share_from_their_abilities_and_items).toBeGreaterThan(0);

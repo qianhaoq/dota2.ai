@@ -7,7 +7,7 @@ import {
 } from '../query.js';
 import {
   TEAM, DEATH_TRIGGERED_ABILITIES, AUTO_TRIGGERED_ACTIVE_ABILITIES,
-  fail, gapsFor, heroKeys, where, viewer, gameEnd, needHero, isNonCastLogged, castable,
+  fail, gapsFor, heroKeys, where, viewer, sideOf, gameEnd, needHero, isNonCastLogged, castable,
   refresherTimes, cooldownActivations, deathRow, heroNearKnown, resolveAbility,
 } from './shared.js';
 import { deathControlSummary } from './deaths.js';
@@ -85,12 +85,13 @@ function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) 
   if (applied) {
     const ctrlKey = MOD_CONTROL_MAP[applied[6]] ?? 'stunned';
     const iv = (trace.controls?.[h]?.[ctrlKey] ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
+    const ivObserved = Boolean(iv && iv[2] !== 'unobserved_end');
     const modDur = applied[5] > 0 ? applied[5] : null;
-    const sampledSec = iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : null;
+    const sampledSec = ivObserved ? Math.round((iv[1] - iv[0]) * 10) / 10 : null;
     // If another modifier of the same control kind landed during the sampled interval (e.g. Ancient Seal
     // followed by Orchid extending `silenced`), the sampled interval spans multiple sources: keep cast-attributed
     // `seconds` unknown (`null`) and report the merged interval separately as `combined_control_seconds`.
-    const overlappingOther = Boolean(iv && (trace.modifiers ?? []).some((m) => m !== applied
+    const overlappingOther = Boolean(ivObserved && (trace.modifiers ?? []).some((m) => m !== applied
       && m[4] === 1
       && m[6] === applied[6]
       && m[1] === targetNpc
@@ -119,17 +120,27 @@ function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) 
         && names[u[2]] === 'item_sheepstick'
         && (u[4] === targetNpc || u[4] == null || u[4] < 0));
       if (!competingCast && !competingItem) {
-        return { kind: expectedKind, seconds: Math.round((iv[1] - iv[0]) * 10) / 10 };
+        return { kind: expectedKind, seconds: iv[2] === 'unobserved_end' ? null : Math.round((iv[1] - iv[0]) * 10) / 10 };
       }
     }
   }
   return null;
 }
 
-function stunnedByCast(trace, h, casterNpc, targetNpc, t, until) {
-  const applied = trace.modifiers.find((m) => m[4] === 1 && m[6] === 't' && m[1] === targetNpc && m[3] === casterNpc && m[0] >= t - 0.2 && m[0] <= until);
+function stunnedByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
+  const names = trace.names ?? [];
+  const applied = (trace.modifiers ?? []).find((m) => {
+    if (m[4] !== 1 || m[6] !== 't' || m[1] !== targetNpc || m[3] !== casterNpc) return false;
+    if (m[0] < t - 0.2 || m[0] > until) return false;
+    const modName = names[m[2]];
+    // Named modifiers must match the audited ability; generic `modifier_stunned` is used by Dota 2
+    // for many hero stun spells (e.g. Storm Hammer, Primal Roar), whereas `modifier_bashed` / item stuns /
+    // other abilities' modifiers are rejected.
+    return modifierMatchesAbility(modName, abilityKey) || modName === 'modifier_stunned';
+  });
   if (!applied) return 0;
-  const iv = (trace.controls[h]?.stunned ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
+  const iv = (trace.controls?.[h]?.stunned ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
+  if (iv && iv[2] === 'unobserved_end') return applied[5] > 0 ? applied[5] : null;
   return iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : applied[5];
 }
 
@@ -184,7 +195,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     const during = target >= 0 ? immunityEndAt(target, t) : null;
     const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
     const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
-    const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil) : null;
+    const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
     const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
     if (during && !(stunned > 0) && !controlled) intoImmunity.push(clock(t));
     // Aimed at an enemy hero (the hero itself, not an illusion of it) who did not die in the next 12 seconds.
@@ -394,8 +405,13 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   };
 }
 
-export function immunityWindows(trace, args = {}) {
-  const team = args.team === 'radiant' ? 2 : args.team === 'dire' ? 3 : null;
+export function immunityWindows(trace, args = {}, ctx = {}) {
+  const view = viewer(trace, ctx);
+  const team = args.team === 'radiant' ? 2
+    : args.team === 'dire' ? 3
+      : view && args.team === 'my_team' ? view.team
+        : view && args.team === 'enemy' ? (view.team === 2 ? 3 : 2)
+          : null;
   const only = args.hero == null ? -1 : heroIndex(trace, args.hero);
   if (args.hero != null && only < 0) return fail('unknown_hero', { heroes: heroKeys(trace) });
   let watch = null;
@@ -410,7 +426,16 @@ export function immunityWindows(trace, args = {}) {
   const windows = immunityIntervals(trace).map((w) => { const n = (nth.get(w.hero) ?? 0) + 1; nth.set(w.hero, n); return { ...w, n }; }).filter((w) => (only < 0 || w.hero === only) && (team == null || trace.heroes[w.hero].team === team)).map((w) => {
     // A window looked at while watching an ability says so in its ref (the watched state is part of the record).
     const watched = watch ? `:${trace.heroes[watch.h].key}-${watch.key.startsWith(`${trace.heroes[watch.h].key}_`) ? watch.key.slice(trace.heroes[watch.h].key.length + 1) : watch.key}` : '';
-    const row = { ref: `immune:${trace.heroes[w.hero].key}:${w.n}${watched}`, hero: trace.heroes[w.hero].key, team: TEAM[trace.heroes[w.hero].team], modifier: w.modifier.replace(/^modifier_/, ''), from: w.from, clock: clock(w.from), to: w.to, seconds: w.to == null ? null : Math.round((w.to - w.from) * 10) / 10 };
+    const row = {
+      ref: `immune:${trace.heroes[w.hero].key}:${w.n}${watched}`,
+      hero: trace.heroes[w.hero].key,
+      ...(view ? sideOf(view, trace, w.hero) : { team: TEAM[trace.heroes[w.hero].team] }),
+      modifier: w.modifier.replace(/^modifier_/, ''),
+      from: w.from,
+      clock: clock(w.from),
+      to: w.to,
+      seconds: w.to == null ? null : Math.round((w.to - w.from) * 10) / 10,
+    };
     if (!watch) return row;
     const s = stateAt(trace, watch.h, w.from);
     const left = cooldownLeft(watch.entry, w.from);
@@ -434,10 +459,13 @@ export function immunityWindows(trace, args = {}) {
   });
   const states = {};
   if (watch) for (const w of windows) states[w.watched.state] = (states[w.watched.state] ?? 0) + 1;
+  const refTeam = args.team === 'my_team' || args.team === 'enemy' || args.team === 'radiant' || args.team === 'dire'
+    ? args.team
+    : null;
   return {
     ...(watch ? { watching: { hero: trace.heroes[watch.h].key, ability: watch.key }, watched_state_when_window_opened: states, windows_with_a_cast_on_the_immune_hero: windows.filter((w) => w.watched.cast_on_this_hero_during.length).length } : {}),
     // What was watched is part of what the totals say: it is in the ref, so the same answer can be shown again.
-    ref: `immunity:${only >= 0 ? trace.heroes[only].key : team === 2 ? 'radiant' : team === 3 ? 'dire' : 'all'}${watch ? `:${trace.heroes[watch.h].key}:${watch.key.startsWith(`${trace.heroes[watch.h].key}_`) ? watch.key.slice(trace.heroes[watch.h].key.length + 1) : watch.key}` : ''}`, ref_scope: 'summary',
+    ref: `immunity:${only >= 0 ? trace.heroes[only].key : refTeam ?? 'all'}${watch ? `:${trace.heroes[watch.h].key}:${watch.key.startsWith(`${trace.heroes[watch.h].key}_`) ? watch.key.slice(trace.heroes[watch.h].key.length + 1) : watch.key}` : ''}`, ref_scope: 'summary',
     windows_total: windows.length, windows, gaps: gapsFor(trace, ['ability_immunity']),
   };
 }

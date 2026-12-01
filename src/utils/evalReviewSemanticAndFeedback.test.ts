@@ -731,8 +731,15 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
       no_quota: true,
       no_sight: true,
     });
+    // Aligns with verifyReview: teamfight_plan permits forward-looking vision-control advice (`pastSightClaims`)
+    // while strictly rejecting past-tense replay fog claims; non-plan fields reject all sight claims.
+    const forwardVisionPlan = draftBlueprintOf({
+      review: { draft_blueprint: { ...validBlueprint, teamfight_plan: '先布假眼建立高台视野后再开团。' } },
+    });
+    expect(forwardVisionPlan?.valid).toBe(true);
+    expect(forwardVisionPlan?.no_sight).toBe(true);
     const badSight = draftBlueprintOf({
-      review: { draft_blueprint: { ...validBlueprint, teamfight_plan: '不要在没有视野的高台开团。' } },
+      review: { draft_blueprint: { ...validBlueprint, teamfight_plan: '当时我们在没有视野的高台被对面先手。' } },
     });
     expect(badSight?.valid).toBe(false);
     expect(badSight?.no_sight).toBe(false);
@@ -744,7 +751,7 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
     expect(badQuota?.no_quota).toBe(false);
 
     const s1 = scoreReview({ review: { verdict: 'a', draft_blueprint: validBlueprint, findings: [], chapters: [] } });
-    const s2 = scoreReview({ review: { verdict: 'b', draft_blueprint: { ...validBlueprint, teamfight_plan: '不要在没有视野的地方走。' }, findings: [], chapters: [] } });
+    const s2 = scoreReview({ review: { verdict: 'b', draft_blueprint: { ...validBlueprint, teamfight_plan: '当时在没有视野的地方被对面抓了。' }, findings: [], chapters: [] } });
     const s3 = scoreReview({ review: { verdict: 'c', findings: [], chapters: [] } });
     const sum = summarize([s1, s2, s3]);
     expect(sum.blueprint_rate).toBe(0.67);

@@ -561,12 +561,15 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
   stateRef.current = state;
+  const activeReviewFocusKeyRef = useRef<{ sel: string; key: string } | null>(null);
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
     const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
+    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
+    const fk = activeReviewFocusKeyRef.current?.sel === baseSel ? activeReviewFocusKeyRef.current.key : null;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight);
-      if (reviewSelected.current === asked) { stateBaseRef.current = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`; setState(next); }
+      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, fk);
+      if (reviewSelected.current === asked) { stateBaseRef.current = baseSel; setState(next); }
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
       if (e instanceof AgentApiError && e.code === 'invalid_focus_fight' && focusFight) {
@@ -581,6 +584,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource]);
 
   useEffect(() => {
+    if (activeReviewFocusKeyRef.current && activeReviewFocusKeyRef.current.sel !== reviewBaseSelection) {
+      activeReviewFocusKeyRef.current = null;
+    }
     if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
     // Instant zero-network switch when switching language within the same current-version trilingual review bundle.
     const cur = stateRef.current;
@@ -663,6 +669,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     try {
       const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, activeFocusRef.current);
       if (reviewSelected.current === askedReview) {
+        if ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) {
+          activeReviewFocusKeyRef.current = { sel: reviewBaseSelection, key: next.focus_key };
+        } else {
+          activeReviewFocusKeyRef.current = null;
+        }
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
           if (next.status === 'unavailable') setOwnModel({ sel: asked, kind: 'refused' });

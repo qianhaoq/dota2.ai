@@ -26,9 +26,13 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   for (const d of trace.deaths) {
     if (!inWindow(d[0])) continue;
     const c = classifyDeath(trace, d);
+    if (c.by === 'clone') continue;
     rows.push({ p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: nameOf(trace, d[1]), ...sideOf(view, trace, heroOfName(trace, d[1])), killer: nameOf(trace, d[2]), row: d[3] });
   }
-  for (const b of trace.buildings) if (inWindow(b[0])) rows.push({ p: 0, t: b[0], kind: 'building', building: unit(trace.names[b[1]]), ...(view ? { lost_by: buildingTeam(trace.names[b[1]]) === view.team ? 'my_team' : 'enemy' } : { taken_by: TEAM[b[2]] ?? null }), row: b[3] });
+  for (const b of trace.buildings) if (inWindow(b[0])) {
+    const owner = buildingTeam(trace.names[b[1]]);
+    rows.push({ p: 0, t: b[0], kind: 'building', building: unit(trace.names[b[1]]), ...(view ? { lost_by: owner ? (owner === view.team ? 'my_team' : 'enemy') : null } : { taken_by: TEAM[b[2]] ?? null }), row: b[3] });
+  }
   const loggedImm = [];
   for (const m of trace.modifiers ?? []) if (m[6] === 'i' && m[4] === 1 && inWindow(m[0])) {
     const h = heroOfName(trace, m[1]);
@@ -427,7 +431,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
   const end = Math.floor(gameEnd(trace));
   if (!(end > 0)) return fail('no_game_time');
   const adv = goldAdvantage(trace, ctx);
-  const leadAt = (t) => { const v = adv ? adv[Math.floor(t / 60)] : null; return Number.isFinite(v) ? (team === 2 ? v : -v) : null; };
+  const leadAt = (t) => { const v = adv ? adv[Math.max(0, Math.floor(t / 60))] : null; return Number.isFinite(v) ? (team === 2 ? v : -v) : null; };
   const r2 = (n, d) => (d > 0 ? Math.round((n / d) * 100) / 100 : null);
 
   // A building its own side destroyed (a deny) is nobody's objective.

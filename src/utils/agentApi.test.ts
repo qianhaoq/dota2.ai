@@ -30,6 +30,12 @@ const chaptersEn = [
   { topic: 'skills_and_items', title: 'Primal Roar target discipline', analysis: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
 ];
 const submitEn = { verdict: 'Primal Roar was not saved for Phantom Assassin.', highlights: [], findings: [findingEn], chapters: chaptersEn, blind_spots: ['Vision'] };
+const findingRu = { title: 'Рёв', claim: 'Phantom Assassin нажала Black King Bar 7 раз.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }], fix: 'Берегите ульт для неё.' };
+const chaptersRu = [
+  { topic: 'midgame', title: 'Драки в мидгейме и тайминг ульта', analysis: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+  { topic: 'skills_and_items', title: 'Приоритет цели для Primal Roar', analysis: 'Phantom Assassin нажала Black King Bar 7 раз; держите ульт под неё.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+];
+const submitRu = { verdict: 'Primal Roar не приберегли для Phantom Assassin.', highlights: [], findings: [findingRu], chapters: chaptersRu, blind_spots: ['Обзор'] };
 /** A model that looks things up, then submits a review; for chat questions it looks up one death and answers. */
 function model() {
   const seen: any[] = [];
@@ -39,9 +45,9 @@ function model() {
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
       return {
         text: JSON.stringify({
-          en: { verdict: 'Primal Roar was not saved for Phantom Assassin.', mainline: [], findings: [{ title: 'Roar', claim: 'Phantom Assassin used BKB 7 times.', evidence: ['27:27 roared into BKB, stunned 3.4s'], fix: 'Save it for her.' }], blind_spots: ['Vision'] },
-          ru: { verdict: 'Primal Roar не приберегли для Phantom Assassin.', mainline: [], findings: [{ title: 'Рёв', claim: 'Phantom Assassin нажала BKB 7 раз.', evidence: ['27:27 ульт в BKB, оглушение 3.4 с'], fix: 'Берегите для неё.' }], blind_spots: ['Обзор'] },
-          zh: { verdict: submit.verdict, mainline: [], findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], fix: finding.fix }], blind_spots: submit.blind_spots },
+          en: { verdict: submitEn.verdict, highlights: [], chapters: chaptersEn.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: findingEn.title, claim: findingEn.claim, evidence: [findingEn.evidence[0].fact], fix: findingEn.fix }], blind_spots: submitEn.blind_spots },
+          ru: { verdict: submitRu.verdict, highlights: [], chapters: chaptersRu.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: findingRu.title, claim: findingRu.claim, evidence: [findingRu.evidence[0].fact], fix: findingRu.fix }], blind_spots: submitRu.blind_spots },
+          zh: { verdict: submit.verdict, highlights: [], chapters: chapters.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], fix: finding.fix }], blind_spots: submit.blind_spots },
         }),
       };
     }
@@ -53,8 +59,10 @@ function model() {
       return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'd')] };
     }
     if (last.role === 'user') return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] };
-    const wantZh = String(o.system ?? '').includes('简体中文');
-    return { toolCalls: [call('submit_review', wantZh ? submit : submitEn, 's')] };
+    const sys = String(o.system ?? '');
+    const wantZh = sys.includes('简体中文');
+    const wantRu = sys.includes('Russian') || sys.includes('русском');
+    return { toolCalls: [call('submit_review', wantZh ? submit : wantRu ? submitRu : submitEn, 's')] };
   };
   return { seen, complete };
 }

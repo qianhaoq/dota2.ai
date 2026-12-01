@@ -377,10 +377,12 @@ describe('reviewRunner cross-language translation fast-path', () => {
           usage: { input: 250, output: 100, source: 'provider_usage' },
         };
       }
-      const wantZh = String(o.system ?? '').includes('简体中文');
+      const sys = String(o.system ?? '');
+      const wantZh = sys.includes('简体中文');
+      const wantRu = sys.includes('Russian') || sys.includes('русском');
       const last = o.messages.at(-1);
       if (last.role === 'user') {
-        if (!wantZh) enFullCalls += 1;
+        if (!wantZh && !wantRu) enFullCalls += 1;
         return {
           toolCalls: [
             call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
@@ -389,8 +391,23 @@ describe('reviewRunner cross-language translation fast-path', () => {
           usage: { input: 1000, output: 200, source: 'provider_usage' },
         };
       }
+      const ruFullSubmit = {
+        verdict: 'Primal Roar не приберегли для Phantom Assassin.',
+        highlights: [],
+        findings: [{
+          title: 'Рёв',
+          claim: 'Phantom Assassin нажала Black King Bar 7 раз.',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }],
+          fix: 'Берегите ульт для неё.',
+        }],
+        chapters: [
+          { topic: 'midgame', title: 'Драки в мидгейме', analysis: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+          { topic: 'skills_and_items', title: 'Приоритет цели для ульта', analysis: 'Phantom Assassin нажала Black King Bar 7 раз.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+        ],
+        blind_spots: ['Обзор'],
+      };
       return {
-        toolCalls: [call('submit_review', wantZh ? zhSubmit : enFullSubmit, 's')],
+        toolCalls: [call('submit_review', wantZh ? zhSubmit : wantRu ? ruFullSubmit : enFullSubmit, 's')],
         usage: { input: 1200, output: 400, source: 'provider_usage' },
       };
     });

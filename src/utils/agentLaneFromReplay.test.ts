@@ -95,9 +95,10 @@ describe('what the review found on #392: unknown stays unknown', () => {
 describe('the second review of #392', () => {
   const bm = trace.heroes.findIndex((h: any) => h.key === 'beastmaster');
 
-  it('earned gold is the positive sums: a death\'s loss is not taken off', () => {
+  it('earned gold is the positive sums excluding the 600g starting purse: a death\'s loss is not taken off', () => {
     const r: any = laneFromReplay(trace, bm);
-    expect(r.lane_gold_earned_before_10_00).toEqual({ my_team: 5735, enemy: 6301 });
+    // 2v2 lane: 5735 - 1200 (2×600g starting purse) = 4535; 6301 - 1200 = 5101.
+    expect(r.lane_gold_earned_before_10_00).toEqual({ my_team: 4535, enemy: 5101 });
     expect(r.lane_result).toBe('lost');
   });
 

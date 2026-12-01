@@ -777,9 +777,9 @@ describe('runDeepReview', () => {
     // 2. suggestChildRefs points strictly to matching child refs within THAT summary's own tool result.
     expect(suggestChildRefs(strictCheck.problems[0], allSources, strictCheck.refs)).toEqual(['cast:beastmaster:primal_roar:6']);
     expect(suggestChildRefs(strictCheck.problems[1], allSources, strictCheck.refs)).toContain('cast:beastmaster:primal_roar:6');
-    // fights:<hero> -> fights:<hero>:6 (12:58, 753 damage)
+    // fights:<hero> -> fights:<hero>:6 (12:58, 904 damage = 753 hero + 151 Beastmaster Boar)
     expect(suggestChildRefs({ kind: 'moment', text: '12:58 (not in fights:beastmaster)' }, allSources, strictCheck.refs)).toEqual(['fights:beastmaster:6']);
-    expect(suggestChildRefs({ kind: 'moment', text: '753 (not in fights:beastmaster)' }, allSources, strictCheck.refs)).toEqual(['fights:beastmaster:6']);
+    expect(suggestChildRefs({ kind: 'moment', text: '904 (not in fights:beastmaster)' }, allSources, strictCheck.refs)).toEqual(['fights:beastmaster:6']);
     // tempo:<hero> -> phase:<hero>:5 (40:13, 12 buildings)
     expect(suggestChildRefs({ kind: 'moment', text: '40:13 (not in tempo:beastmaster)' }, allSources, strictCheck.refs)).toEqual(['phase:beastmaster:5']);
     expect(suggestChildRefs({ kind: 'moment', text: '12 (not in tempo:beastmaster)' }, allSources, strictCheck.refs)).toContain('phase:beastmaster:5');
@@ -809,8 +809,8 @@ describe('runDeepReview', () => {
       findings: [],
       chapters: [{
         topic: 'midgame', title: '团战执行',
-        analysis: '12:58 这波团你打出 753 点伤害。',
-        evidence: [{ refs: ['fights:beastmaster'], fact: '12:58 团战打出 753 点伤害。' }],
+        analysis: '12:58 这波团你打出 904 点伤害。',
+        evidence: [{ refs: ['fights:beastmaster'], fact: '12:58 团战打出 904 点伤害。' }],
       }, {
         topic: 'vision_and_macro', title: '推进与高地',
         analysis: '40:13 高地告破。',
@@ -825,7 +825,7 @@ describe('runDeepReview', () => {
         evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
       }],
       chapters: [
-        { ...firstSubmit.chapters[0], evidence: [{ refs: ['fights:beastmaster:6'], fact: '12:58 团战打出 753 点伤害。' }] },
+        { ...firstSubmit.chapters[0], evidence: [{ refs: ['fights:beastmaster:6'], fact: '12:58 团战打出 904 点伤害。' }] },
         { ...firstSubmit.chapters[1], evidence: [{ refs: ['phase:beastmaster:5'], fact: '40:13 丢掉中路高地塔。' }] },
       ],
     };
@@ -848,7 +848,7 @@ describe('runDeepReview', () => {
     });
     expect(byText('3.4 (not in audit:beastmaster:primal_roar)').suggested_refs).toContain('cast:beastmaster:primal_roar:6');
     expect(byText('12:58 (not in fights:beastmaster)').suggested_refs).toEqual(['fights:beastmaster:6']);
-    expect(byText('753 (not in fights:beastmaster)').suggested_refs).toEqual(['fights:beastmaster:6']);
+    expect(byText('904 (not in fights:beastmaster)').suggested_refs).toEqual(['fights:beastmaster:6']);
     expect(byText('40:13 (not in tempo:beastmaster)').suggested_refs).toEqual(['phase:beastmaster:5']);
     // No child holds 98.7 -> suggested_refs is omitted completely.
     expect(byText('98.7 (not in audit:beastmaster:primal_roar)')).not.toHaveProperty('suggested_refs');

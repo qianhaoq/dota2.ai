@@ -39,9 +39,11 @@ describe('draft_report', () => {
     }
     expect(r.lanes[0].pairings.some((p: any) => p.lane_when_they_met || p.game)).toBe(true);
     expect(r.lanes[1].pairings[0]).toMatchObject({ hero: 'skywrath_mage', against: 'necrolyte', bracket: 'Legend–Ancient' });
-    // This legacy trace has no gold/creep_kills and the minimal mock match has hero_id: null, so positions and lane_at_10_00 are truthfully reported as gaps.
+    // This legacy 7.42 trace has no gold/creep_kills and the minimal mock match has hero_id: null;
+    // positions, KB patch drift (7.42a KB vs 7.42 game), and lane_at_10_00 are truthfully reported as gaps.
     expect(r.gaps).toEqual([
       { topic: 'positions', reason: 'inferred_position_not_settled_for_all_heroes', heroes: expect.arrayContaining(['beastmaster', 'phantom_assassin']) },
+      { topic: 'match_kb_interactions', reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.42' },
       { topic: 'lane_at_10_00', reason: 'no_lane_economy_in_match_record_or_trace' },
     ]);
   });
@@ -178,7 +180,9 @@ describe('draft_report', () => {
     const parsedMatch = { match_id: 9100904020, duration: 2551, radiant_win: true, players };
     const d: any = draftReport(trace, { hero: 'beastmaster' }, { match: parsedMatch });
 
-    expect(d.gaps).toEqual([]);
+    expect(d.gaps).toEqual([
+      { topic: 'match_kb_interactions', reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.42' },
+    ]);
     const bm = d.lineups.my_team.find((x: any) => x.hero === 'beastmaster');
     expect(bm).toEqual({
       hero: 'beastmaster',
@@ -264,6 +268,7 @@ describe('draft_report', () => {
     expect(d.lineups.my_team.every((x: any) => Number.isInteger(x.inferred_position))).toBe(true);
     // Replay combat-log gold omits passive income & replay creep_kills last hits are lower bounds: both gaps stated.
     expect(d.gaps).toEqual([
+      { topic: 'match_kb_interactions', reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.42' },
       { topic: 'lane_gold_at_10_00', reason: 'replay_gold_log_omits_passive_income' },
       { topic: 'lane_last_hits_at_10_00', reason: 'replay_last_hits_are_lower_bounds_summon_kills_appear_on_next_hero_kill' },
     ]);
