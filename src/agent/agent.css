@@ -6147,3 +6147,78 @@ button.ag-ev-clock.ag-clock-jump {
   border-radius: 50%;
   flex-shrink: 0;
 }
+
+/* Direct browser-to-GCS .dem uploader (Phase 2.3) */
+.ag-dem-upload {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  border: 1px dashed rgba(223, 174, 86, 0.5);
+  background: rgba(18, 22, 30, 0.55);
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.ag-dem-upload.is-compact {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+}
+.ag-dem-upload.is-drag {
+  border-color: #dfae56;
+  background: rgba(223, 174, 86, 0.14);
+}
+.ag-dem-upload-head strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #f6e7c6;
+  margin-bottom: 0.25rem;
+}
+.ag-dem-upload-sub {
+  margin: 0 0 0.65rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: rgba(240, 236, 228, 0.76);
+}
+.ag-dem-input {
+  display: none;
+}
+.ag-dem-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.ag-dem-drop-hint {
+  font-size: 0.8rem;
+  color: rgba(240, 236, 228, 0.65);
+}
+.ag-dem-progress-wrap {
+  margin-top: 0.35rem;
+}
+.ag-dem-status {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  color: #f6e7c6;
+}
+.ag-dem-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.ag-dem-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #dfae56;
+  transition: width 0.15s ease;
+}
+.ag-dem-done {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: #8fd694;
+}
+.ag-dem-error-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}

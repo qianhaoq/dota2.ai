@@ -45,6 +45,7 @@ import {
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
 import { ReviewWaitingView } from './ReviewWaitingView';
+import { DemUploadCard } from './DemUploadCard';
 import './agent.css';
 
 export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
@@ -106,7 +107,7 @@ export const AgentMatchPage: React.FC = () => {
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, prepareReplay,
+    pickHero, go, again, retryOpen, prepareReplay, refreshAvailability,
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
@@ -547,8 +548,11 @@ export const AgentMatchPage: React.FC = () => {
   );
   const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
-  const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again) => (
-    <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
+  const uploadCard = avail.can_upload_dem === true ? (
+    <DemUploadCard matchId={matchId} lang={lang} onUploaded={() => { void refreshAvailability(); }} />
+  ) : null;
+  const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
+    <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
   );
 
   const degradedBanner = (
@@ -558,6 +562,9 @@ export const AgentMatchPage: React.FC = () => {
         <strong className="ag-degraded-title">{t(T.degradedBannerTitle)}</strong>
       </div>
       <p className="ag-degraded-body">{t(T.degradedBannerBody)}</p>
+      {avail.can_upload_dem === true && (
+        <DemUploadCard matchId={matchId} lang={lang} compact onUploaded={() => { void refreshAvailability(); }} />
+      )}
     </aside>
   );
 
@@ -580,13 +587,13 @@ export const AgentMatchPage: React.FC = () => {
   // Check replay_gone BEFORE rendering HeroPickerView when neither trace nor degraded_available exists,
   // so visitors do not pick a hero only to hit a dead screen.
   if (!hasTrace && !degradedAvailable && !isTeamMode && parse?.status === 'failed' && parse.reason === 'replay_gone') {
-    return dead(T.goneTitle, T.goneBody);
+    return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
   }
 
   if (isTeamMode) {
     if (!hasTrace) {
       if (parse?.status === 'failed') {
-        if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody);
+        if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
         if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, () => void startTeamPrepare());
         if (retryingDownload) return dead(T.slowTitle, T.slowBody, true, false, () => void startTeamPrepare());
         return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final, false, () => void startTeamPrepare());
@@ -851,7 +858,7 @@ export const AgentMatchPage: React.FC = () => {
 
   // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
   if (!degradedAvailable && parse?.status === 'failed') {
-    if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody);
+    if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
     if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true);
     if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
     return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);

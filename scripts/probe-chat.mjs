@@ -28,7 +28,7 @@ import { DEEP_REVIEW_PROVIDERS, deepReviewProvider } from '../lib/agent/provider
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { runChat } from '../lib/agent/chat.js';
 import { reviewToolkit } from '../lib/agent/deepReview.js';
-import { buildProbes, gradeProbe, scoreProbes, PROBE_KINDS } from '../lib/agent/probes.js';
+import { ALL_PROBE_KINDS, PROBE_KINDS, buildProbes, gradeProbe, scoreProbes } from '../lib/agent/probes.js';
 import { runProbes } from '../lib/agent/probeRun.js';
 import { readBalance, balanceVerdict, DEFAULT_BALANCE_FLOOR } from '../lib/agent/modelBalance.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
@@ -51,7 +51,7 @@ function parseArgs(argv) {
   // --repeat N: each probe asked N times (a cheap sample: one question, not a whole review).
   o.repeat = Number(o.repeat);
   if (typeof o.only === 'string') o.only = new Set(o.only.split(','));
-  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || o.kinds.some((k) => !PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
+  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || o.kinds.some((k) => !ALL_PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
   return { ...o, dir: rest[0] };
 }
 
@@ -78,7 +78,7 @@ async function main(argv) {
     if (o.players && !chosen) continue;
     const hero = chosen ?? trace.heroes[Number(String(trace.match_id).slice(-1))]?.key ?? trace.heroes[0].key;
     const kit = reviewToolkit({ trace, hero, lang: o.lang });
-    for (const probe of buildProbes(trace, hero, { lang: o.lang }) ?? []) {
+    for (const probe of buildProbes(trace, hero, { lang: o.lang, kinds: o.kinds }) ?? []) {
       if (!o.kinds.includes(probe.kind)) continue;
       for (let k = 1; k <= o.repeat; k += 1) {
         const p = o.repeat > 1 ? { ...probe, id: `${probe.id}#${k}` } : probe;

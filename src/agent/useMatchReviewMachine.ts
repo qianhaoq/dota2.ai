@@ -828,6 +828,6 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, prepareReplay: sendPrepare,
+    pickHero, go, again, retryOpen, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
   };
 }
