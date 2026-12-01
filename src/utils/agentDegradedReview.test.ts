@@ -804,4 +804,19 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
     expect(resolved?.record?.buybacks_total).toBeNull();
     expect(resolved?.record?.buybacks).toBeNull();
   });
+
+  it('uses the preceding minute gold sample for pre-fight measurements and exposes sample clocks', () => {
+    const kit = createDegradedToolkit(parsedMatch, 'faceless_void', { lang: 'en' })!;
+    const ov = kit.runTool('match_overview', { hero: 'faceless_void' });
+    // od:fight:11 starts at 55:37 -> pre-fight sample must be minute 55 (-19377), NOT rounded up to minute 56 (-13863)
+    const fight11 = ov.fights.find((f: any) => f.ref === 'od:fight:11');
+    expect(fight11).toBeTruthy();
+    expect(fight11.gold_lead_before_clock).toBe('55:00');
+    expect(fight11.my_team_gold_lead_before).toBe(-19377);
+    expect(fight11.gold_lead_2min_after_clock).toMatch(/^\d+:00$/);
+
+    const resolved11 = resolveDegradedRef(parsedMatch, 'od:fight:11', { hero: 'faceless_void', lang: 'en' });
+    expect(resolved11?.record?.gold_lead_before_clock).toBe('55:00');
+    expect(resolved11?.record?.my_team_gold_lead_before).toBe(-19377);
+  });
 });
