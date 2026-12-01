@@ -733,4 +733,56 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
       level_18_approx: '33:00',
     });
   });
+
+  it('preserves unknown teamfight player metrics as null with a gap when teamfight.players is absent or incomplete', () => {
+    const brokenFights = structuredClone(parsedMatch);
+    delete brokenFights.teamfights[0].players;
+    expect(canUseDegradedOpenDota(brokenFights)).toBe(true);
+
+    const kit = createDegradedToolkit(brokenFights, 'faceless_void', { lang: 'en' })!;
+    const ov = kit.runTool('match_overview', { hero: 'faceless_void' });
+    const fight1 = ov.fights[0];
+    expect(fight1.my_team_deaths).toBeNull();
+    expect(fight1.enemy_deaths).toBeNull();
+    expect(fight1.lost_fewer_heroes).toBeNull();
+    expect(fight1.my_team_gold_delta_in_fight).toBeNull();
+    expect(fight1.me_observed).toBeNull();
+    expect(fight1.observed_participants).toBeNull();
+    expect(fight1.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'teamfight_players' }),
+    ]));
+    expect(ov.fights_tally).toBeNull();
+    expect(ov.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'teamfight_players' }),
+    ]));
+
+    const resolvedFight1 = resolveDegradedRef(brokenFights, 'od:fight:1', { hero: 'faceless_void', lang: 'en' });
+    expect(resolvedFight1?.record?.my_team_deaths).toBeNull();
+    expect(resolvedFight1?.record?.lost_fewer_heroes).toBeNull();
+    expect(resolvedFight1?.record?.my_team_gold_delta_in_fight).toBeNull();
+
+    const brief = buildDegradedMatchBrief(brokenFights, 'faceless_void', 'en')!;
+    expect(brief.fights_tally).toBeNull();
+    expect(brief.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'teamfight_players' }),
+    ]));
+  });
+
+  it('keeps big_items_count null when purchase_log is absent instead of reporting 0', () => {
+    const noPurchase = structuredClone(parsedMatch);
+    const fv = noPurchase.players.find((p: any) => p.hero_id === 41);
+    delete fv.purchase_log;
+
+    const kit = createDegradedToolkit(noPurchase, 'faceless_void', { lang: 'en' })!;
+    const res = kit.runTool('item_analysis', { hero: 'faceless_void' });
+    expect(res.item_timeline.items).toBeNull();
+    expect(res.item_timeline.big_items_count).toBeNull();
+    expect(res.item_timeline.final_inventory.length).toBeGreaterThan(0);
+    expect(res.item_timeline.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'purchase_log' }),
+    ]));
+
+    const resolved = resolveDegradedRef(noPurchase, 'od:items:faceless_void', { hero: 'faceless_void', lang: 'en' });
+    expect(resolved?.record?.big_items_count).toBeNull();
+  });
 });
