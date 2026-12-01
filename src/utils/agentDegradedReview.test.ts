@@ -819,4 +819,46 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
     expect(resolved11?.record?.gold_lead_before_clock).toBe('55:00');
     expect(resolved11?.record?.my_team_gold_lead_before).toBe(-19377);
   });
+
+  it('preserves unknown final_inventory when slot data is missing and removes false never-held claims from degraded pro_items', () => {
+    // 1. Missing inventory slot fields -> final_inventory is null with explicit gap (never [])
+    const missingInv = structuredClone(parsedMatch);
+    const fv = missingInv.players.find((p: any) => p.hero_id === 41);
+    for (const slot of ['item_0', 'item_1', 'item_2', 'item_3', 'item_4', 'item_5', 'backpack_0', 'backpack_1', 'backpack_2']) {
+      delete fv[slot];
+    }
+    expect(canUseDegradedOpenDota(missingInv)).toBe(true);
+    const kitMissing = createDegradedToolkit(missingInv, 'faceless_void', { lang: 'en' })!;
+    const missingItems = kitMissing.runTool('item_analysis', { hero: 'faceless_void' });
+    expect(missingItems.item_timeline.final_inventory).toBeNull();
+    expect(missingItems.item_timeline.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'final_inventory', reason: 'incomplete_inventory_slots_in_opendota_json' }),
+    ]));
+
+    // 2. Degraded pro_items removes replay-only "never held" claim, exposes player_first_purchased, and adds player_first_held gap
+    const kit = createDegradedToolkit(parsedMatch, 'faceless_void', { lang: 'en' })!;
+    const itemsRes = kit.runTool('item_analysis', { hero: 'faceless_void' });
+    expect(itemsRes.pro_items).toBeTruthy();
+    expect(itemsRes.pro_items.note).not.toMatch(/No first-held time means the player never held it/i);
+    expect(itemsRes.pro_items.note).toMatch(/null never means the player did not hold/i);
+    expect(itemsRes.pro_items.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'player_first_held' }),
+    ]));
+    const allProRows = [
+      ...(itemsRes.pro_items.mid_game_items?.items ?? []),
+      ...(itemsRes.pro_items.public_items_in_this_bracket?.items ?? []),
+      ...(itemsRes.pro_items.built_more_against_these_enemies ?? []),
+    ];
+    const bkbRow = allProRows.find((r: any) => r.item === 'black_king_bar' || r.item === 'mjollnir' || r.item === 'manta');
+    expect(bkbRow).toBeTruthy();
+    expect(bkbRow.player_first_held).toBeNull();
+    expect(bkbRow.player_first_purchased).toMatch(/^\d+:\d{2}$/);
+
+    // Recomputed pro_items:faceless_void evidence also removes the false never-held claim
+    const resolvedPro = resolveDegradedRef(parsedMatch, 'pro_items:faceless_void', { hero: 'faceless_void', lang: 'en', includeGaps: true });
+    expect(resolvedPro?.record?.note).not.toMatch(/No first-held time means the player never held it/i);
+    expect(resolvedPro?.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'player_first_held' }),
+    ]));
+  });
 });
