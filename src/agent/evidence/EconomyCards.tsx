@@ -40,6 +40,65 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
       </div>
     );
   }
+  if (data.kind === 'item_impact') {
+    const items: any[] = Array.isArray(r.items) ? r.items : [];
+    const fmtDelta = (sec: number) => {
+      const abs = Math.abs(sec);
+      const clock = abs >= 60 ? `${Math.floor(abs / 60)}m${String(abs % 60).padStart(2, '0')}${t(T.sec)}` : `${abs}${t(T.sec)}`;
+      return sec < 0 ? `-${clock} · ${t(T.itemImpactBefore)}` : `+${clock} · ${t(T.itemImpactAfter)}`;
+    };
+    const kindLabel = (k: string) => (T.itemImpactCounterKind[k] ? t(T.itemImpactCounterKind[k]) : pretty(k));
+    return (
+      <div className="ag-rec">
+        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.itemImpactTitle)}{r.data_patch && <> · {r.data_patch}</>}</p>
+        {r.has_target_data === false && <p className="ag-rec-note">{t(T.itemImpactNoTargets)}</p>}
+        {items.length === 0 && <p className="ag-rec-note">{t(T.itemImpactNoItems)}</p>}
+        {items.map((it: any) => (
+          <div key={it.item} className="ag-rec-block">
+            <p className="ag-rec-line">
+              <span className="ag-chip is-me"><b>{it.first_held}</b> · {it.name ?? N(it.item)}</span>
+              {it.uses_total != null && <span className="ag-chip"><em>{it.uses_total}</em> {t(T.itemImpactUses)}</span>}
+              {it.uses_on_enemy_heroes != null && <span className="ag-chip">{t(T.itemImpactOnEnemies)} <em>{it.uses_on_enemy_heroes}</em></span>}
+              {typeof it.uses_on_illusions === 'number' && it.uses_on_illusions > 0 && (
+                <span className="ag-chip is-warn">{t(T.itemImpactOnIllusions)} <em>{it.uses_on_illusions}</em></span>
+              )}
+              {it.target_died_within_10s != null && (
+                <span className={`ag-chip ${it.target_died_within_10s > 0 ? 'is-good' : ''}`}>
+                  {t(T.itemImpactKills10s)} <em>{it.target_died_within_10s}</em>
+                </span>
+              )}
+            </p>
+            {Array.isArray(it.target_counter_responses_within_5s) && it.target_counter_responses_within_5s.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.itemImpactResponses5s)}</span>
+                {it.target_counter_responses_within_5s.slice(0, 8).map((ev: any, idx: number) => {
+                  const who = ev.by === 'target' ? N(ev.target) : `${N(ev.by)} → ${N(ev.target)}`;
+                  const resp = ev.response_name ?? (ev.response_item ? N(ev.response_item) : N(ev.response_modifier));
+                  const castNote = ev.cast_on && T.itemImpactCastOn[ev.cast_on] ? ` · ${t(T.itemImpactCastOn[ev.cast_on])}` : '';
+                  return (
+                    <span key={`${ev.clock}-${idx}`} className="ag-chip is-warn">
+                      <b>{ev.clock}</b> {who} · {resp} <em>(+{ev.dt_seconds}{t(T.sec)}{castNote})</em>
+                    </span>
+                  );
+                })}
+              </p>
+            )}
+            {Array.isArray(it.enemy_counter_items_window) && it.enemy_counter_items_window.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.itemImpactCountersWin)}</span>
+                {it.enemy_counter_items_window.slice(0, 8).map((c: any, idx: number) => (
+                  <span key={`${c.enemy}-${c.item}-${idx}`} className="ag-chip is-enemy">
+                    {N(c.enemy)} · {c.name ?? N(c.item)} <em>{c.enemy_first_held} ({fmtDelta(c.seconds_after_my_item)})</em>
+                    {Array.isArray(c.counter_kinds) && c.counter_kinds.length > 0 && ` · ${c.counter_kinds.map(kindLabel).join(' / ')}`}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (data.kind === 'farm') {
     // Individual post-10:00 idle stretch (`farm:<hero>:i<n>`).
     if (typeof r.from === 'string' && typeof r.to === 'string' && typeof r.duration_s === 'number') {

@@ -1,0 +1,396 @@
+import { describe, expect, it } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
+import { briefItemImpact, itemImpact } from '../../lib/agent/itemImpact.js';
+import { buildCheck } from '../../lib/agent/situationTools.js';
+import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { EvidenceRecordView } from '../agent/EvidenceCard';
+
+const realTrace = linkHeroNames(
+  JSON.parse(
+    gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString(),
+  ),
+);
+const realMatch = JSON.parse(
+  readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'),
+);
+
+/**
+ * Synthetic 5-tuple trace modelling NGA #92-B:
+ * Storm Spirit finishes Orchid at 14:30 (870s) and BKB at 20:00 (1200s);
+ * Enemy Puck finishes Eul's at 15:20 (920s, +50s), PA finishes BKB at 18:00 (1080s, +210s) and Nullifier at 25:00 (1500s),
+ * Enemy Abaddon finishes Lotus Orb at 22:00 (1320s, +450s), Enemy Lion holds Force Staff at 17:00 (1020s).
+ */
+function buildStormOrchidTrace() {
+  const names: string[] = [];
+  const id = (s: string) => {
+    const idx = names.indexOf(s);
+    if (idx >= 0) return idx;
+    names.push(s);
+    return names.length - 1;
+  };
+
+  const heroes = [
+    { key: 'storm_spirit', npc: 'npc_dota_hero_storm_spirit', team: 2, hero_id: 17 },
+    { key: 'axe', npc: 'npc_dota_hero_axe', team: 2, hero_id: 2 },
+    { key: 'puck', npc: 'npc_dota_hero_puck', team: 3, hero_id: 13 },
+    { key: 'phantom_assassin', npc: 'npc_dota_hero_phantom_assassin', team: 3, hero_id: 44 },
+    { key: 'lion', npc: 'npc_dota_hero_lion', team: 3, hero_id: 26 },
+    { key: 'abaddon', npc: 'npc_dota_hero_abaddon', team: 3, hero_id: 102 },
+  ];
+
+  const stormNpc = id('npc_dota_hero_storm_spirit');
+  const axeNpc = id('npc_dota_hero_axe');
+  const puckNpc = id('npc_dota_hero_puck');
+  const puckIllusion = id('illusion:npc_dota_hero_puck');
+  const paNpc = id('npc_dota_hero_phantom_assassin');
+  const lionNpc = id('npc_dota_hero_lion');
+  const abaNpc = id('npc_dota_hero_abaddon');
+
+  const itemOrchid = id('item_orchid');
+  const itemBkb = id('item_black_king_bar');
+  const itemCyclone = id('item_cyclone');
+  const itemLotus = id('item_lotus_orb');
+  const itemNullifier = id('item_nullifier');
+  const itemAbyssal = id('item_abyssal_blade');
+  const itemSphere = id('item_sphere');
+  const modBkb = id('modifier_black_king_bar_immune');
+  const modRage = id('modifier_life_stealer_rage');
+
+  const items = [
+    // Storm Spirit (seat 0): Orchid 14:30 (870s), BKB 20:00 (1200s)
+    {
+      item_orchid: { held: [[870, 2000]], cd: [] },
+      item_black_king_bar: { held: [[1200, 2000]], cd: [] },
+    },
+    // Axe (seat 1): Abyssal 21:00 (1260s)
+    {
+      item_abyssal_blade: { held: [[1260, 2000]], cd: [] },
+    },
+    // Puck (seat 2): Eul's 15:20 (920s), Linken's 23:00 (1380s)
+    {
+      item_cyclone: { held: [[920, 2000]], cd: [] },
+      item_sphere: { held: [[1380, 2000]], cd: [] },
+    },
+    // PA (seat 3): BKB 18:00 (1080s), Nullifier 25:00 (1500s)
+    {
+      item_black_king_bar: { held: [[1080, 2000]], cd: [] },
+      item_nullifier: { held: [[1500, 2000]], cd: [] },
+    },
+    // Lion (seat 4)
+    {
+      item_force_staff: { held: [[1020, 2000]], cd: [] },
+    },
+    // Abaddon (seat 5): Lotus Orb 22:00 (1320s)
+    {
+      item_lotus_orb: { held: [[1320, 2000]], cd: [] },
+    },
+  ];
+
+  // 5-tuple item_uses: [t, actorIdx, itemIdx, row, targetIdx]
+  const item_uses: any[] = [
+    // 1. 16:00 (960s) Storm Orchids Puck -> Puck self-Eul's at 961.2s (+1.2s)
+    [960, stormNpc, itemOrchid, 10, puckNpc],
+    [961.2, puckNpc, itemCyclone, 11, puckNpc],
+
+    // 2. 17:30 (1050s) Storm Orchids Puck -> Puck self-Eul's at 1050.8s (+0.8s)
+    [1050, stormNpc, itemOrchid, 20, puckNpc],
+    [1050.8, puckNpc, itemCyclone, 21, puckNpc],
+
+    // 3. 18:40 (1120s) Storm Orchids Puck -> Puck cyclones Storm (cast_on: 'me') at 1121.5s (+1.5s)
+    [1120, stormNpc, itemOrchid, 30, puckNpc],
+    [1121.5, puckNpc, itemCyclone, 31, stormNpc],
+
+    // 4. 22:30 (1350s) Storm Orchids Lion -> enemy Abaddon casts Lotus on Lion (+0.6s), Lion dies at 1354s (+4s)
+    [1350, stormNpc, itemOrchid, 40, lionNpc],
+    [1350.6, abaNpc, itemLotus, 41, lionNpc],
+
+    // 5. 23:10 (1390s) Storm accidentally Orchids Puck's illusion -> counted only in uses_on_illusions
+    [1390, stormNpc, itemOrchid, 50, puckIllusion],
+
+    // 6. 24:00 (1440s) Storm Orchids PA -> PA presses BKB (+0.5s); BKB modifier at +0.6s must be deduplicated
+    [1440, stormNpc, itemOrchid, 60, paNpc],
+    [1440.5, paNpc, itemBkb, 61, null],
+
+    // 7. 26:00 (1560s) Storm Orchids PA -> PA gains non-BKB debuff immunity modifier at +1.0s
+    [1560, stormNpc, itemOrchid, 70, paNpc],
+
+    // Storm self-BKB use (untargeted)
+    [1441, stormNpc, itemBkb, 80, null],
+
+    // Axe Abyssal use on PA
+    [1500, axeNpc, itemAbyssal, 90, paNpc],
+  ];
+
+  // deaths: [t, victimIdx, killerIdx, row]
+  const deaths: any[] = [
+    [1354, lionNpc, stormNpc, 45], // Lion dies 4s after Orchid at 1350s
+    [1000, puckNpc, stormNpc, 18], // Puck dies 40s after Orchid at 960s (outside 10s window)
+  ];
+
+  // modifiers: [t, targetIdx, modIdx, attackerIdx, add(1/0), stun, kind('i'|'r'|'s'|'t'), row]
+  const modifiers: any[] = [
+    [1440.6, paNpc, modBkb, paNpc, 1, 0, 'i', 62], // Within 1s of PA BKB item_use -> deduplicated
+    [1561.0, paNpc, modRage, paNpc, 1, 0, 'i', 72], // Non-BKB debuff immunity -> recorded
+  ];
+
+  return {
+    schema: 'dota2.ai/match-trace@1',
+    match_id: 9100999999,
+    t0: 0,
+    n: 2000,
+    heroes,
+    names,
+    items,
+    item_uses,
+    deaths,
+    modifiers,
+    purchases: [],
+    buildings: [],
+    casts: [],
+    damage: [],
+    states: heroes.map(() => ({ alive: Array(2000).fill(1), x: Array(2000).fill(0), y: Array(2000).fill(0), hp: Array(2000).fill(1000), mhp: Array(2000).fill(1000), mana: Array(2000).fill(500), mm: Array(2000).fill(500), lv: Array(2000).fill(12), nw: Array(2000).fill(8000) })),
+  };
+}
+
+describe('Active big item impact & enemy counter-item timing windows (#595)', () => {
+  it('captures Storm Spirit Orchid vs Puck Eul\'s, ally Lotus save, illusion separation, BKB dedup, and excludes enemy Nullifier', () => {
+    const trace = buildStormOrchidTrace();
+    const res: any = itemImpact(trace, { hero: 'storm_spirit' }, { lang: 'zh', match: { patch: 61 } });
+    expect(res.error).toBeUndefined();
+    expect(res.ref).toBe('item_impact:storm_spirit');
+    expect(res.has_item_uses).toBe(true);
+    expect(res.has_target_data).toBe(true);
+    expect(res.items.map((x: any) => x.item)).toEqual(['orchid', 'black_king_bar']);
+
+    const orchid = res.items[0];
+    expect(orchid.first_held).toBe('14:30');
+    expect(orchid.uses_total).toBe(7);
+    expect(orchid.uses_on_enemy_heroes).toBe(6);
+    expect(orchid.uses_on_illusions).toBe(1);
+    expect(orchid.uses_by_target).toEqual({ puck: 3, lion: 1, phantom_assassin: 2 });
+    expect(orchid.target_died_within_10s).toBe(1);
+    expect(orchid.target_died_within_10s_by_target).toEqual({ lion: 1 });
+
+    // 5s counter responses: 2x Puck self-Eul's, 1x Puck Eul's cast on Storm ('me'), 1x Abaddon Lotus save on Lion,
+    // 1x PA BKB (deduplicated with BKB modifier), 1x PA non-BKB immunity modifier.
+    expect(orchid.target_counter_responses_within_5s).toHaveLength(6);
+    expect(orchid.target_counter_responses_within_5s[0]).toMatchObject({
+      clock: '16:00', target: 'puck', dt_seconds: 1.2, response_item: 'cyclone', by: 'target', cast_on: 'self',
+    });
+    expect(orchid.target_counter_responses_within_5s[2]).toMatchObject({
+      clock: '18:40', target: 'puck', dt_seconds: 1.5, response_item: 'cyclone', by: 'target', cast_on: 'me',
+    });
+    expect(orchid.target_counter_responses_within_5s[3]).toMatchObject({
+      clock: '22:30', target: 'lion', dt_seconds: 0.6, response_item: 'lotus_orb', by: 'abaddon', cast_on: 'target',
+    });
+    expect(orchid.target_counter_responses_within_5s[4]).toMatchObject({
+      clock: '24:00', target: 'phantom_assassin', dt_seconds: 0.5, response_item: 'black_king_bar', by: 'target', cast_on: 'self',
+    });
+    expect(orchid.target_counter_responses_within_5s[5]).toMatchObject({
+      clock: '26:00', target: 'phantom_assassin', dt_seconds: 1, response_modifier: 'modifier_life_stealer_rage', by: 'target', cast_on: 'self',
+    });
+
+    // Enemy counter items window: Puck Eul's (+50s), PA BKB (+210s), Abaddon Lotus (+450s), Puck Linken's (+510s).
+    // Critical: PA's Nullifier (enemy-only offensive dispel) MUST NOT be listed as a defensive counter to Orchid!
+    const counterItems = orchid.enemy_counter_items_window;
+    expect(counterItems.some((c: any) => c.item === 'nullifier')).toBe(false);
+    expect(counterItems.find((c: any) => c.enemy === 'puck' && c.item === 'cyclone')).toMatchObject({
+      enemy_first_held: '15:20',
+      seconds_after_my_item: 50,
+      counter_kinds: ['basic_dispel', 'invulnerable'],
+    });
+    expect(counterItems.find((c: any) => c.enemy === 'phantom_assassin' && c.item === 'black_king_bar')).toMatchObject({
+      enemy_first_held: '18:00',
+      seconds_after_my_item: 210,
+      counter_kinds: ['debuff_immunity'],
+    });
+    expect(counterItems.find((c: any) => c.enemy === 'abaddon' && c.item === 'lotus_orb')).toMatchObject({
+      enemy_first_held: '22:00',
+      seconds_after_my_item: 450,
+      counter_kinds: ['basic_dispel', 'spell_reflect'],
+    });
+    expect(counterItems.find((c: any) => c.enemy === 'puck' && c.item === 'sphere')).toMatchObject({
+      enemy_first_held: '23:00',
+      seconds_after_my_item: 510,
+      counter_kinds: ['spell_block'],
+    });
+
+    // Storm's own BKB is a self/ally defensive item -> no enemy_counter_items_window attached.
+    const bkb = res.items[1];
+    expect(bkb.active_role).toBe('self_or_ally');
+    expect(bkb.uses_total).toBe(1);
+    expect(bkb.uses_untargeted).toBe(1);
+    expect(bkb).not.toHaveProperty('enemy_counter_items_window');
+
+    // briefItemImpact trims enemy counters to <= 6m (+360s) horizon and keeps detail_hint digit-free.
+    const brief = briefItemImpact(res)!;
+    expect(brief.detail_hint).not.toMatch(/\d/);
+    expect(brief.items[0].enemy_counters_within_6m.map((c: any) => c.item)).toEqual(['cyclone', 'black_king_bar']);
+    expect(brief.items[0].counter_responses_within_5s_count).toBe(6);
+
+    // Abyssal Blade pierces BKB -> enemy BKB is NOT listed, while Linken's & Lotus ARE listed.
+    const axeRes: any = itemImpact(trace, { hero: 'axe' }, { lang: 'en', match: { patch: 61 } });
+    const abyssal = axeRes.items.find((x: any) => x.item === 'abyssal_blade');
+    expect(abyssal.enemy_counter_items_window.some((c: any) => c.item === 'black_king_bar')).toBe(false);
+    expect(abyssal.enemy_counter_items_window.some((c: any) => c.item === 'sphere')).toBe(true);
+    expect(abyssal.enemy_counter_items_window.some((c: any) => c.item === 'lotus_orb')).toBe(true);
+  });
+
+  it('degrades honestly on legacy 4-tuple traces (real fixture 9100904020) and blanked trace arrays (Unknown is not false)', () => {
+    // 1. Real 4-tuple fixture: uses_total and enemy_counter_items_window stay readable; target fields stay null + gap.
+    const legacy: any = itemImpact(realTrace, { hero: 'beastmaster' }, { lang: 'en', match: realMatch });
+    expect(legacy.has_item_uses).toBe(true);
+    expect(legacy.has_target_data).toBe(false);
+    expect(legacy.gaps).toContainEqual({ topic: 'item_use_targets', reason: 'item_targets_not_in_trace' });
+    expect(legacy.items.length).toBeGreaterThan(0);
+    for (const it of legacy.items) {
+      expect(typeof it.uses_total).toBe('number');
+      expect(it.uses_on_enemy_heroes).toBeNull();
+      expect(it.uses_on_illusions).toBeNull();
+      expect(it.uses_by_target).toBeNull();
+      expect(it.target_died_within_10s).toBeNull();
+      expect(it.target_counter_responses_within_5s).toBeNull();
+    }
+
+    // 2. Blanked item_uses, deaths, items, and missing Wiki snapshot fallback.
+    const base = buildStormOrchidTrace();
+    const noUses: any = itemImpact({ ...base, item_uses: null }, { hero: 'storm_spirit' }, { match: { patch: 61 } });
+    expect(noUses.has_item_uses).toBe(false);
+    expect(noUses.gaps).toContainEqual({ topic: 'item_uses', reason: 'no_item_uses_in_trace' });
+    expect(noUses.items[0].uses_total).toBeNull();
+    expect(noUses.items[0].enemy_counter_items_window.length).toBeGreaterThan(0);
+
+    const noDeaths: any = itemImpact({ ...base, deaths: null }, { hero: 'storm_spirit' }, { match: { patch: 61 } });
+    expect(noDeaths.gaps).toContainEqual({ topic: 'deaths', reason: 'no_deaths_in_trace' });
+    expect(noDeaths.items[0].target_died_within_10s).toBeNull();
+    expect(noDeaths.items[0].uses_on_enemy_heroes).toBe(6);
+
+    const noItems: any = itemImpact({ ...base, items: null }, { hero: 'storm_spirit' }, { match: { patch: 61 } });
+    expect(noItems.items).toBeNull();
+    expect(noItems.gaps).toContainEqual({ topic: 'player_items', reason: 'no_items_in_trace' });
+
+    const missingOneEnemy = { ...base, items: base.items.map((x, idx) => (idx === 2 ? null : x)) };
+    const partialEnemyRes: any = itemImpact(missingOneEnemy, { hero: 'storm_spirit' }, { match: { patch: 61 } });
+    expect(partialEnemyRes.items[0].enemy_counter_items_window).toBeNull();
+    expect(partialEnemyRes.gaps.some((g: any) => g.topic === 'enemy_counter_items_window' && g.reason.includes('puck'))).toBe(true);
+
+    // Missing Wiki snapshot falls back cleanly to Valve item constants and still detects Puck Eul's while excluding Nullifier.
+    const fallbackRes: any = itemImpact(base, { hero: 'storm_spirit' }, {
+      match: { patch: 61 },
+      wikiInteract: () => ({ error: 'wiki_snapshot_missing' }),
+    });
+    expect(fallbackRes.gaps.some((g: any) => g.topic === 'wiki_item_interactions')).toBe(true);
+    expect(fallbackRes.items[0].enemy_counter_items_window.some((c: any) => c.item === 'cyclone')).toBe(true);
+    expect(fallbackRes.items[0].enemy_counter_items_window.some((c: any) => c.item === 'nullifier')).toBe(false);
+  });
+
+  it('wires cleanly into buildCheck, item_analysis, replay_query, resolveRef, verifyReview, and trilingual EvidenceRecordView', async () => {
+    const trace = buildStormOrchidTrace();
+    const kit = reviewToolkit({ trace, hero: 'storm_spirit', lang: 'zh', match: { patch: 61 } as any })!;
+
+    // 1. build_check embeds compact my_active_item_impact.
+    const build: any = buildCheck(trace, { hero: 'storm_spirit', detail: 'brief' }, { lang: 'zh', match: { patch: 61 } });
+    expect(build.my_active_item_impact?.ref).toBe('item_impact:storm_spirit');
+    expect(build.my_active_item_impact?.items[0]).toMatchObject({ item: 'orchid', uses_total: 7, target_died_within_10s: 1 });
+
+    // 2. item_analysis mode="item_impact" and replay_query mode="ref" both resolve cleanly.
+    const toolRes: any = await kit.runTool('item_analysis', { hero: 'storm_spirit', mode: 'item_impact' });
+    expect(toolRes.ref).toBe('item_impact:storm_spirit');
+    expect(toolRes.zh_terms).toMatchObject({ basic_dispel: '弱驱散', invulnerable: '无敌/吹风', debuff_immunity: '减益免疫' });
+
+    const byRef: any = await kit.runTool('replay_query', { mode: 'ref', ref: 'item_impact:storm_spirit' });
+    expect(byRef.ref).toBe('item_impact:storm_spirit');
+    expect(byRef.items[0].item).toBe('orchid');
+
+    // 3. verifyReview accepts facts cited against item_impact:storm_spirit.
+    const check = verifyReview({
+      verdict: '14:30 做出紫苑后 50 秒帕克就补出吹风，对敌方施放 6 次仅 1 次 10 秒内击杀。',
+      findings: [{
+        title: '紫苑窗口被对手吹风反制',
+        claim: '你 14:30 拿到紫苑，帕克 15:20（晚 50 秒）做出吹风；16:00 对帕克施放紫苑 1.2 秒后被自吹风化解。',
+        fix: '针对帕克提前补出控制链或直接跳过紫苑转输出/保命装。',
+        evidence: [{ refs: ['item_impact:storm_spirit'], fact: '14:30 紫苑共施放 7 次，帕克 15:20 做出吹风（+50 秒），16:00 1.2 秒内自吹风化解。' }],
+      }],
+    }, [toolRes]);
+    expect(check.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    // 4. resolveRef + EvidenceRecordView render cleanly in ZH, EN, and RU without raw enum leakage.
+    for (const lang of ['zh', 'en', 'ru'] as const) {
+      const ev = resolveRef(trace, 'item_impact:storm_spirit', { hero: 'storm_spirit', lang, match: { patch: 61 } });
+      expect(ev).toBeTruthy();
+      const html = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: ev!.ref, kind: ev!.kind, record: ev!.record, names: ev!.names },
+          lang,
+        }),
+      );
+      expect(html).toContain('14:30');
+      expect(html).toContain('15:20');
+      expect(html).not.toContain('basic_dispel');
+      expect(html).not.toContain('debuff_immunity');
+      expect(html).not.toContain('spell_block');
+      if (lang === 'zh') {
+        expect(html).toContain('主动大件实战后效');
+        expect(html).toContain('弱驱散');
+      }
+      if (lang === 'en') {
+        expect(html).toContain('Active big item impact');
+        expect(html).toContain('basic dispel');
+      }
+      if (lang === 'ru') {
+        expect(html).toContain('Эффект активных предметов');
+        expect(html).toContain('базовое развеивание');
+      }
+    }
+  });
+
+  it('links unlinked hero NPC names via linkHeroNames and excludes Spirit Vessel from Linken/Lotus reflect', () => {
+    const trace = {
+      match_id: 99990002,
+      duration_s: 2100,
+      heroes: [
+        { slot: 0, team: 2, key: 'queen_of_pain', npc: 'npc_dota_hero_queen_of_pain' },
+        { slot: 1, team: 3, key: 'anti_mage', npc: 'npc_dota_hero_anti_mage' },
+      ],
+      names: [
+        'npc_dota_hero_queenofpain',
+        'npc_dota_hero_antimage',
+        'item_spirit_vessel',
+      ],
+      items: [
+        { item_spirit_vessel: { held: [[720, 2100]], cd: [] } },
+        {
+          item_sphere: { held: [[1100, 2100]], cd: [] },
+          item_lotus_orb: { held: [[1300, 2100]], cd: [] },
+          item_black_king_bar: { held: [[1400, 2100]], cd: [] },
+        },
+      ],
+      item_uses: [
+        [780, 0, 2, 0, 1],
+      ],
+      deaths: [
+        [786, 1, 0, 2, 1000, 1000, 0],
+      ],
+      modifiers: [],
+      samples: [],
+    };
+    const res: any = itemImpact(trace, { hero: 'queen_of_pain' }, { match: { patch: 61 } as any, lang: 'en' });
+    const vessel = res.items.find((i: any) => i.item === 'spirit_vessel');
+    expect(vessel).toBeTruthy();
+    expect(vessel.uses_total).toBe(1);
+    expect(vessel.uses_on_enemy_heroes).toBe(1);
+    expect(vessel.target_died_within_10s).toBe(1);
+    const counters = vessel.enemy_counter_items_window;
+    // Linken's Sphere does NOT block Spirit Vessel; Lotus Orb dispels it (basic_dispel) but does NOT reflect it.
+    expect(counters.find((c: any) => c.item === 'sphere')).toBeUndefined();
+    const lotus = counters.find((c: any) => c.item === 'lotus_orb');
+    expect(lotus?.counter_kinds).toEqual(['basic_dispel']);
+    const bkb = counters.find((c: any) => c.item === 'black_king_bar');
+    expect(bkb?.counter_kinds).toEqual(['debuff_immunity']);
+  });
+});
