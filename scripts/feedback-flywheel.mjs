@@ -110,6 +110,10 @@ function indexReviewRecord(reviewsByKey, doc) {
   };
   upsert(`${matchId}.${hero}`);
   if (lang) upsert(`${matchId}.${hero}.${lang}`);
+  if (ver > 0) {
+    upsert(`${matchId}.${hero}.p${ver}`);
+    if (lang) upsert(`${matchId}.${hero}.${lang}.p${ver}`);
+  }
 }
 
 async function scanDirectoryJson(dirPath) {

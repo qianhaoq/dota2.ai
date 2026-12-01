@@ -2,6 +2,9 @@
   {
     "origin": [
       "https://dota2.ai",
+      "https://www.dota2.ai",
+      "https://dota2-ai-33hsqtt6sq-de.a.run.app",
+      "https://dota2-ai-preview-33hsqtt6sq-de.a.run.app",
       "http://localhost:5173",
       "http://localhost:8080"
     ],

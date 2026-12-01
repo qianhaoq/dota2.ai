@@ -160,7 +160,14 @@ describe('Phase 2.3: GCS V4 Signed PUT URL & CORS config', () => {
   it('ships valid declarative GCS CORS config in infra/replay-upload-cors.json', () => {
     const cors = JSON.parse(readFileSync('infra/replay-upload-cors.json', 'utf8'));
     expect(Array.isArray(cors)).toBe(true);
-    expect(cors[0].origin).toEqual(expect.arrayContaining(['https://dota2.ai', 'http://localhost:5173', 'http://localhost:8080']));
+    expect(cors[0].origin).toEqual([
+      'https://dota2.ai',
+      'https://www.dota2.ai',
+      'https://dota2-ai-33hsqtt6sq-de.a.run.app',
+      'https://dota2-ai-preview-33hsqtt6sq-de.a.run.app',
+      'http://localhost:5173',
+      'http://localhost:8080',
+    ]);
     expect(cors[0].method).toContain('PUT');
     expect(cors[0].responseHeader).toEqual(expect.arrayContaining(['Content-Type', 'Content-Length']));
   });
@@ -460,7 +467,7 @@ describe('Phase 2.3: HTTP contract for /upload-url and /prepare-uploaded', () =>
     });
   });
 
-  it('validates upload-url size, same-origin guard, and rate limits via parseLimiter (5 / 10 min)', async () => {
+  it('validates upload-url size, same-origin guard, and rate limits via dedicated uploadSignLimiter (5 / 10 min)', async () => {
     const avail = await (await fetch(`${confBase}/api/agent/${MATCH_ID}`)).json();
     expect(avail.can_upload_dem).toBe(true);
     expect(avail.parse).toMatchObject({ status: 'failed', reason: 'replay_gone', final: true });
@@ -534,5 +541,155 @@ describe('Phase 2.3: HTTP contract for /upload-url and /prepare-uploaded', () =>
       status: 409,
       body: { code: 'already_parsed' },
     });
+  });
+
+  it('completes 3 consecutive upload-url + prepare-uploaded pairs under the default 5-slot parseLimiter without 429', async () => {
+    workerMode = 'ok';
+    const ip = '10.0.3.9';
+    for (const matchId of [9100904021, 9100904022, 9100904023]) {
+      const signed = await post(confBase, `/api/agent/${matchId}/upload-url`, { bytes: 8192 }, ip);
+      expect(signed.status).toBe(200);
+      expect(signed.body.upload_key).toBe(`uploads/${matchId}/${VALID_HEX}.dem`);
+
+      const prepped = await post(confBase, `/api/agent/${matchId}/prepare-uploaded`, {
+        upload_key: signed.body.upload_key,
+      }, ip);
+      expect(prepped).toEqual({ status: 200, body: { status: 'ready' } });
+    }
+  });
+});
+
+describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUploaded', () => {
+  function makeHarness({ seededFailed = false } = {}) {
+    const tracesMap = new Map<string, any>();
+    const docsMap = new Map<string, any>();
+    if (seededFailed) {
+      docsMap.set(`${MATCH_ID}.parse.json`, {
+        state: 'failed',
+        reason: 'replay_gone',
+        verified_gone: true,
+        at: Date.now(),
+      });
+    }
+    const traces = {
+      async get(id: number | string) { return tracesMap.get(String(id)) ?? null; },
+      async put(id: number | string, trace: any) { tracesMap.set(String(id), trace); },
+      evict() {},
+    };
+    const docs = {
+      async get(k: string) { return docsMap.get(k) ?? null; },
+      async put(k: string, v: any) { docsMap.set(k, v); },
+      async delete(k: string) { docsMap.delete(k); },
+    };
+    let resolveRun!: (v: { ok: boolean; reason?: string }) => void;
+    let resolveUploaded!: (v: { ok: boolean; reason?: string }) => void;
+    const runCalls: any[] = [];
+    const runUploadedCalls: any[] = [];
+    const pipeline = {
+      run: vi.fn(async (id: number | string) => {
+        runCalls.push(String(id));
+        return await new Promise<{ ok: boolean; reason?: string }>((r) => { resolveRun = r; });
+      }),
+      runUploaded: vi.fn(async (id: number | string, uploadKey: string) => {
+        runUploadedCalls.push({ id: String(id), uploadKey });
+        const res = await new Promise<{ ok: boolean; reason?: string }>((r) => { resolveUploaded = r; });
+        if (res.ok) tracesMap.set(String(id), makeMinimalTrace(Number(id)));
+        return res;
+      }),
+    };
+    const svc = createAgentService({
+      traces,
+      docs,
+      pipeline,
+      demUpload: {
+        bucket: 'dota2ai-agent-test',
+        serviceAccountEmail: 'upload@dota2ai.iam.gserviceaccount.com',
+        signBytes: () => Buffer.from('cafebabe', 'hex'),
+        randomHex: () => VALID_HEX,
+      },
+    });
+    return {
+      svc,
+      pipeline,
+      runCalls,
+      runUploadedCalls,
+      finishRun: (v: { ok: boolean; reason?: string }) => resolveRun(v),
+      finishUploaded: (v: { ok: boolean; reason?: string }) => resolveUploaded(v),
+    };
+  }
+
+  it('deduplicates two simultaneous prepareUploaded calls: invokes admit once and pipeline.runUploaded once', async () => {
+    const h = makeHarness({ seededFailed: true });
+    let admitCount = 0;
+    const admit = vi.fn(async () => {
+      admitCount += 1;
+      await new Promise((r) => setTimeout(r, 15));
+      return null;
+    });
+
+    const p1 = h.svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit });
+    const p2 = h.svc.prepareUploaded(MATCH_ID, `uploads/${MATCH_ID}/fedcba9876543210fedcba9876543210.dem`, { admit });
+
+    // Wait for the single upload parse to start
+    await vi.waitFor(() => expect(h.pipeline.runUploaded).toHaveBeenCalledTimes(1));
+    // The joined duplicate resolves immediately with running state once the job is registered
+    await expect(p2).resolves.toEqual({ status: 'running', stage: 'downloading' });
+
+    // Complete the worker parse
+    h.finishUploaded({ ok: true });
+    await expect(p1).resolves.toEqual({ status: 'ready' });
+
+    expect(admitCount).toBe(1);
+    expect(admit).toHaveBeenCalledTimes(1);
+    expect(h.pipeline.runUploaded).toHaveBeenCalledTimes(1);
+    expect(h.runUploadedCalls).toEqual([{ id: String(MATCH_ID), uploadKey: VALID_KEY }]);
+  });
+
+  it('prevents races between concurrent prepareUploaded() and prepare() in both orderings', async () => {
+    // 1) prepareUploaded first + concurrent prepare -> prepare joins running upload without running CDN pipeline
+    const h1 = makeHarness({ seededFailed: false });
+    const admit1 = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      return null;
+    });
+    const up1 = h1.svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit: admit1 });
+    const prep1 = h1.svc.prepare(MATCH_ID, { admit: admit1 });
+
+    await vi.waitFor(() => expect(h1.pipeline.runUploaded).toHaveBeenCalledTimes(1));
+    await expect(prep1).resolves.toEqual({ status: 'running', stage: 'downloading' });
+    h1.finishUploaded({ ok: true });
+    await expect(up1).resolves.toEqual({ status: 'ready' });
+    expect(admit1).toHaveBeenCalledTimes(1);
+    expect(h1.pipeline.run).not.toHaveBeenCalled();
+
+    // 2) prepare first (healthy match) + concurrent prepareUploaded -> upload joins running CDN parse
+    const h2 = makeHarness({ seededFailed: false });
+    const admit2 = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      return null;
+    });
+    const prep2 = h2.svc.prepare(MATCH_ID, { admit: admit2 });
+    const up2 = h2.svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit: admit2 });
+
+    await vi.waitFor(() => expect(h2.pipeline.run).toHaveBeenCalledTimes(1));
+    await expect(prep2).resolves.toEqual({ status: 'running', stage: 'locating' });
+    await expect(up2).resolves.toEqual({ status: 'running', stage: 'locating' });
+    expect(admit2).toHaveBeenCalledTimes(1);
+    expect(h2.pipeline.runUploaded).not.toHaveBeenCalled();
+    h2.finishRun({ ok: false, reason: 'error' });
+
+    // 3) prepare first (stale replay_gone marker) + concurrent prepareUploaded -> prepare reports replay_gone,
+    //    and prepareUploaded serializes behind it and upgrades the match via runUploaded
+    const h3 = makeHarness({ seededFailed: true });
+    const admit3 = vi.fn(async () => null);
+    const prep3 = h3.svc.prepare(MATCH_ID, { admit: admit3 });
+    const up3 = h3.svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit: admit3 });
+
+    await expect(prep3).resolves.toMatchObject({ status: 'failed', reason: 'replay_gone', final: true });
+    await vi.waitFor(() => expect(h3.pipeline.runUploaded).toHaveBeenCalledTimes(1));
+    h3.finishUploaded({ ok: true });
+    await expect(up3).resolves.toEqual({ status: 'ready' });
+    expect(admit3).toHaveBeenCalledTimes(1);
+    expect(h3.pipeline.run).not.toHaveBeenCalled();
   });
 });

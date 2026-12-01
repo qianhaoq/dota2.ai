@@ -397,4 +397,122 @@ describe('Phase 5: Automated Feedback → Draft Rubric Flywheel', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('never copies an unrelated indexed finding from a newer or regenerated review when finding title is absent', async () => {
+    const olderDeathFeedback = {
+      schema: FEEDBACK_SCHEMA,
+      at: '2026-11-20T02:00:00Z',
+      match_id: 9601,
+      hero: 'axe',
+      lang: 'en',
+      prompt_version: 120,
+      finding: { index: 0, of: 2, title: '18:20 death before BKB', refs: ['death:axe:3'] },
+      rating: 'wrong',
+      reason: 'fact',
+    };
+
+    const newerItemReview = {
+      schema: 'dota2.ai/deep-review-bundle@1',
+      source_mode: 'replay',
+      review: {
+        schema: 'dota2.ai/deep-review@1',
+        match_id: 9601,
+        hero: 'axe',
+        lang: 'en',
+        prompt_version: 125,
+        verdict: 'Late Blink Dagger stalled midgame initiation.',
+        findings: [{
+          title: 'Late Blink Dagger at 24:00',
+          claim: 'You finished Blink Dagger at 24:00, ten minutes behind median.',
+          fix: 'Prioritize Blink Dagger before Blade Mail by 14:00.',
+          evidence: [{ refs: ['build:axe', 'items:axe'], fact: 'Blink at 24:00.' }],
+        }],
+      },
+    };
+
+    // 1) Pure helper: older p120 death complaint at index 0 vs newer p125 item finding at index 0
+    const built = buildDraftRubricsFromFeedback([olderDeathFeedback], {
+      minCount: 2,
+      minFactVotes: 1,
+      reviewsByKey: new Map([
+        ['9601.axe', newerItemReview],
+        ['9601.axe.en', newerItemReview],
+        ['9601.axe.en.p125', newerItemReview],
+      ]),
+      today: '2026-12-01',
+    });
+    expect(built.drafts).toHaveLength(1);
+    const mustNot = built.drafts[0].rubric.must_not[0];
+    expect(mustNot.review_claim).toBeUndefined();
+    expect(mustNot.review_fix).toBeUndefined();
+    expect(mustNot.evidence_refs).toEqual(['death:axe:3']);
+    expect(built.drafts[0].rubric.feedback_provenance.review_verdict).toBeUndefined();
+
+    // 2) Same prompt_version regenerated review with a different title at index 0 still does NOT cross-pollinate
+    const sameVersionOtherTitle = buildDraftRubricsFromFeedback(
+      [{ ...olderDeathFeedback, prompt_version: 125 }],
+      {
+        minCount: 2,
+        minFactVotes: 1,
+        reviewsByKey: new Map([['9601.axe.en.p125', newerItemReview]]),
+        today: '2026-12-01',
+      },
+    );
+    expect(sameVersionOtherTitle.drafts[0].rubric.must_not[0].review_claim).toBeUndefined();
+    expect(sameVersionOtherTitle.drafts[0].rubric.must_not[0].review_fix).toBeUndefined();
+    expect(sameVersionOtherTitle.drafts[0].rubric.must_not[0].evidence_refs).toEqual(['death:axe:3']);
+
+    // 3) End-to-end flywheel: when only newer p125 exists, no unrelated item finding is copied;
+    //    when exact p120 review is also present, the p120 death finding IS enriched accurately.
+    const dir = mkdtempSync(join(tmpdir(), 'fb-mismatch-'));
+    const fbDir = join(dir, 'feedback');
+    const revDir = join(dir, 'reviews');
+    const outDir = join(dir, 'rubrics');
+    try {
+      mkdirSync(fbDir, { recursive: true });
+      mkdirSync(revDir, { recursive: true });
+      mkdirSync(outDir, { recursive: true });
+
+      writeFileSync(
+        join(fbDir, feedbackKey('9601.axe.en.p120', { finding: 0, id: 'mismatch0001' })),
+        JSON.stringify(olderDeathFeedback),
+      );
+      writeFileSync(join(revDir, '9601.axe.en.p125.review.json'), JSON.stringify(newerItemReview));
+
+      await runFeedbackFlywheel({ dir: fbDir, reviewsDir: revDir, out: outDir, today: '2026-12-01' });
+      const withoutOldReview = JSON.parse(readFileSync(join(outDir, '9601.axe.json'), 'utf8'));
+      expect(withoutOldReview.must_not[0].review_claim).toBeUndefined();
+      expect(withoutOldReview.must_not[0].review_fix).toBeUndefined();
+      expect(withoutOldReview.must_not[0].evidence_refs).toEqual(['death:axe:3']);
+      expect(withoutOldReview.feedback_provenance.review_verdict).toBeUndefined();
+
+      // Now add the matching p120 review alongside p125 and re-run with overwriteDrafts
+      writeFileSync(join(revDir, '9601.axe.en.p120.review.json'), JSON.stringify({
+        schema: 'dota2.ai/deep-review-bundle@1',
+        source_mode: 'replay',
+        review: {
+          schema: 'dota2.ai/deep-review@1',
+          match_id: 9601,
+          hero: 'axe',
+          lang: 'en',
+          prompt_version: 120,
+          verdict: '18:20 death before BKB swung the fight.',
+          findings: [{
+            title: '18:20 death before BKB',
+            claim: 'You jumped in at 18:20 while BKB was off cooldown.',
+            fix: 'Press BKB before initiating.',
+            evidence: [{ refs: ['death:axe:3', 'fight:2'], fact: 'Died at 18:20.' }],
+          }],
+        },
+      }));
+      await runFeedbackFlywheel({ dir: fbDir, reviewsDir: revDir, out: outDir, overwriteDrafts: true, today: '2026-12-01' });
+      const withExactVersion = JSON.parse(readFileSync(join(outDir, '9601.axe.json'), 'utf8'));
+      expect(withExactVersion.must_not[0].review_claim).toBe('You jumped in at 18:20 while BKB was off cooldown.');
+      expect(withExactVersion.must_not[0].review_fix).toBe('Press BKB before initiating.');
+      expect(withExactVersion.must_not[0].evidence_refs).toEqual(['death:axe:3', 'fight:2']);
+      expect(withExactVersion.feedback_provenance.review_verdict).toBe('18:20 death before BKB swung the fight.');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

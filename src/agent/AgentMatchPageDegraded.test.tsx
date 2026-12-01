@@ -177,7 +177,6 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     }
   });
 
-<<<<<<< HEAD
   it('clears pending review intent when availability polling transitions from running to replay_gone + degraded_available without auto-POSTing a degraded review', async () => {
     vi.useFakeTimers();
     let availPolls = 0;
