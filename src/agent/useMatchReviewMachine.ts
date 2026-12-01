@@ -267,6 +267,23 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   // GET that began before POST /prepare answered cannot overwrite the fresher running/failed parse state.
   const onMatch = useRef(matchId);
   onMatch.current = matchId;
+  const wantRef = useRef<(on: boolean) => void>(() => {});
+  const clearMatchIntent = useCallback(() => {
+    setIntentOf(null);
+    try {
+      const s = session();
+      if (!s) return;
+      const prefix = `dota2ai.review-intent.${matchId}.`;
+      if (typeof s.length === 'number' && typeof s.key === 'function') {
+        const toRemove: string[] = [];
+        for (let i = 0; i < s.length; i += 1) {
+          const k = s.key(i);
+          if (k && k.startsWith(prefix)) toRemove.push(k);
+        }
+        for (const k of toRemove) s.removeItem(k);
+      }
+    } catch { /* storage blocked */ }
+  }, [matchId]);
   const availSeq = useRef(0);
   const loadAvail = useCallback(async (signal?: AbortSignal) => {
     const seq = ++availSeq.current;
@@ -276,6 +293,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       // Only a server-confirmed running parse re-arms the one-time resume if it later dies with its instance;
       // an optimistic `running` from POST /prepare must not re-arm resume if the very next GET says `none`.
       if (!next.trace && next.parse?.status === 'running') resumed.current = false;
+      // If availability polling discovers the replay expired (`replay_gone`) with OpenDota degraded mode
+      // available, clear pending full-replay intent (matching `applyParse`) so an OpenDota degraded model
+      // run is never auto-POSTed without an explicit click after seeing the degraded banner.
+      if (!next.trace && next.degraded_available === true && next.parse?.status === 'failed' && next.parse.reason === 'replay_gone') {
+        wantRef.current(false);
+        clearMatchIntent();
+      }
       setAvail(next);
     } catch (e) {
       if ((e as Error).name === 'AbortError' || onMatch.current !== matchId) return;
@@ -283,7 +307,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       // "opening" and asks again (below), rather than conclude that reviews are switched off.
     }
     if (onMatch.current === matchId) setAvailTick((n) => n + 1);
-  }, [matchId]);
+  }, [matchId, clearMatchIntent]);
 
   const boardSeq = useRef(0);
   const retryAc = useRef<AbortController | null>(null);
@@ -468,6 +492,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       }
     } catch { /* storage blocked */ }
   };
+  wantRef.current = want;
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
@@ -536,7 +561,10 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (p.status === 'running' || p.status === 'failed') setAvail((prev) => (prev && !prev.trace ? { ...prev, parse: p } : prev));
     // If a parse ends with `replay_gone`, clear full-replay auto-intent so an OpenDota-parsed degraded
     // review requires an explicit reader click after seeing the degraded banner.
-    if (p.status === 'failed' && p.reason === 'replay_gone') want(false);
+    if (p.status === 'failed' && p.reason === 'replay_gone') {
+      want(false);
+      clearMatchIntent();
+    }
     // Parsing is unavailable on the server: leave the wait screen instead of staying on "Fetch the replay".
     if (p.status === 'unavailable') {
       setAvail((prev) => (prev && !prev.trace ? { ...prev, can_parse: false } : prev));

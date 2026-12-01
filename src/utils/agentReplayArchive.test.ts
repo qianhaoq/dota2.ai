@@ -307,10 +307,20 @@ describe('replayArchive (GCS + local LRU dir + env factory + lifecycle policy)',
     expect(gcsArch?.kind).toBe('gcs');
   });
 
-  it('infra/replay-archive-lifecycle.json transitions replays/ to COLDLINE at 14d, deletes uploads/ at 1d, and never touches agent/', () => {
+  it('infra/replay-archive-lifecycle.json keeps existing artifacts/ & agent/corpus/ 90d deletes alongside replays/ COLDLINE (14d) and uploads/ delete (1d), and never touches agent/', () => {
     const policy = JSON.parse(readFileSync(new URL('../../infra/replay-archive-lifecycle.json', import.meta.url), 'utf8'));
     const rules = policy?.lifecycle?.rule ?? [];
-    expect(rules.length).toBe(2);
+    expect(rules.length).toBe(4);
+    const artifactsRule = rules.find((r: any) => r.condition?.matchesPrefix?.includes('artifacts/'));
+    expect(artifactsRule).toEqual({
+      action: { type: 'Delete' },
+      condition: { age: 90, matchesPrefix: ['artifacts/'] },
+    });
+    const corpusRule = rules.find((r: any) => r.condition?.matchesPrefix?.includes('agent/corpus/'));
+    expect(corpusRule).toEqual({
+      action: { type: 'Delete' },
+      condition: { age: 90, matchesPrefix: ['agent/corpus/'] },
+    });
     const replayRule = rules.find((r: any) => r.condition?.matchesPrefix?.includes('replays/'));
     expect(replayRule).toEqual({
       action: { type: 'SetStorageClass', storageClass: 'COLDLINE' },
@@ -674,5 +684,109 @@ describe('Local .dem import (parseLocalDemFile + DSH Steam finder + CLI prepare 
     } as any);
     const busyRes = await bothBusyPipe.run(ID, { onStage: () => {} });
     expect(busyRes).toMatchObject({ ok: false, reason: 'busy' });
+  });
+
+  it('shares ONE timeoutMs deadline across archive attempts and subsequent CDN fallback attempts (must not run 1000s on 840s budget)', async () => {
+    // Case 1: Two 400s archive failures consume 800s of an 840s deadline -> only 40s left, must NOT run two 100s CDN attempts (1000s).
+    {
+      let t = 0;
+      const calls: Array<{ url: string; body: any }> = [];
+      const stageLines: string[] = [];
+      const getMatchDetail = vi.fn(async () => ({ match_id: ID, replay_url: URL_OK, start_time: Math.floor(Date.now() / 1000) }));
+      const pipe = createRemotePipeline({
+        url: 'https://primary.worker',
+        fallback: { url: 'https://spare.worker', auth: async () => 'Bearer tok' },
+        archive: { has: async () => true },
+        getMatchDetail,
+        auth: async () => 'Bearer tok',
+        timeoutMs: 840_000,
+        now: () => t,
+        stageLog: (line: string) => stageLines.push(line),
+        fetchImpl: (async (url: string, init: any) => {
+          const body = JSON.parse(String(init?.body ?? '{}'));
+          calls.push({ url, body });
+          if (body.source === 'archive') {
+            t += 400_000;
+            return new Response(JSON.stringify({ ok: false, reason: 'worker_failed' }), { status: 200 });
+          }
+          t += 100_000;
+          return new Response(JSON.stringify({ ok: false, reason: 'download_failed' }), { status: 200 });
+        }) as any,
+      } as any);
+
+      const res = await pipe.run(ID);
+      expect(res).toEqual({ ok: false, reason: 'worker_failed' });
+      expect(t).toBe(800_000);
+      expect(t).toBeLessThanOrEqual(840_000);
+      expect(calls).toHaveLength(2);
+      expect(calls.every((c) => c.body.source === 'archive')).toBe(true);
+      expect(getMatchDetail).not.toHaveBeenCalled();
+      expect(JSON.parse(stageLines[0])).toMatchObject({
+        host: 'archive',
+        total_ms: 800_000,
+        detail: 'fallback_skipped_low_budget',
+      });
+    }
+
+    // Case 2: Two 300s archive failures (600s) leave 240s >= 180s -> CDN primary runs (100s -> 700s), leaving 140s < 180s -> CDN spare is skipped.
+    {
+      let t = 0;
+      const calls: Array<{ url: string; body: any }> = [];
+      const pipe = createRemotePipeline({
+        url: 'https://primary.worker',
+        fallback: { url: 'https://spare.worker', auth: async () => 'Bearer tok' },
+        archive: { has: async () => true },
+        getMatchDetail: async () => ({ match_id: ID, replay_url: URL_OK, start_time: Math.floor(Date.now() / 1000) }),
+        auth: async () => 'Bearer tok',
+        timeoutMs: 840_000,
+        now: () => t,
+        fetchImpl: (async (url: string, init: any) => {
+          const body = JSON.parse(String(init?.body ?? '{}'));
+          calls.push({ url, body });
+          if (body.source === 'archive') {
+            t += 300_000;
+            return new Response(JSON.stringify({ ok: false, reason: 'worker_failed' }), { status: 200 });
+          }
+          t += 100_000;
+          return new Response(JSON.stringify({ ok: false, reason: 'download_failed' }), { status: 200 });
+        }) as any,
+      } as any);
+
+      const res = await pipe.run(ID);
+      expect(res).toEqual({ ok: false, reason: 'download_failed' });
+      expect(t).toBe(700_000);
+      expect(t).toBeLessThanOrEqual(840_000);
+      expect(calls).toHaveLength(3);
+      expect(calls.filter((c) => c.body.source === 'archive')).toHaveLength(2);
+      expect(calls.filter((c) => c.body.replay_url === URL_OK)).toHaveLength(1);
+    }
+
+    // Case 3: Remaining budget <= 0 after archive stops immediately with deadline_exceeded.
+    {
+      let t = 0;
+      const stageLines: string[] = [];
+      const calls: any[] = [];
+      const pipe = createRemotePipeline({
+        url: 'https://primary.worker',
+        fallback: { url: 'https://spare.worker', auth: async () => 'Bearer tok' },
+        archive: { has: async () => true },
+        getMatchDetail: async () => ({ match_id: ID, replay_url: URL_OK }),
+        auth: async () => 'Bearer tok',
+        timeoutMs: 840_000,
+        now: () => t,
+        stageLog: (line: string) => stageLines.push(line),
+        fetchImpl: (async (_url: string, init: any) => {
+          calls.push(JSON.parse(String(init?.body ?? '{}')));
+          t += 420_000;
+          return new Response(JSON.stringify({ ok: false, reason: 'timeout' }), { status: 200 });
+        }) as any,
+      } as any);
+
+      const res = await pipe.run(ID);
+      expect(res).toEqual({ ok: false, reason: 'timeout' });
+      expect(t).toBe(840_000);
+      expect(calls).toHaveLength(2);
+      expect(JSON.parse(stageLines[0])).toMatchObject({ host: 'archive', detail: 'deadline_exceeded' });
+    }
   });
 });

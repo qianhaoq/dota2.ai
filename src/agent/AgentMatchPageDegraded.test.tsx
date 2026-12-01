@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AgentMatchPage } from './AgentMatchPage';
 import { EvidenceRecordView } from './EvidenceCard';
+import { useMatchReviewMachine } from './useMatchReviewMachine';
 import { createDegradedToolkit, degradedHeroes, resolveDegradedRef } from '../../lib/agent/matchJsonAdapter.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,16 +27,19 @@ const board = {
 };
 
 function mockFetch(routes: Record<string, any>) {
-  vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: any, init?: RequestInit) => {
     const url = String(input);
+    calls.push({ url, init });
     const key = Object.keys(routes).find((k) => (/^\/api\/agent\/\d+$/.test(k) ? url === k : url.includes(k)));
-    const body = key ? (typeof routes[key] === 'function' ? await routes[key](url) : routes[key]) : null;
+    const body = key ? (typeof routes[key] === 'function' ? await routes[key](url, init) : routes[key]) : null;
     if (body instanceof Response) return body;
     return new Response(JSON.stringify(body ?? { code: 'not_found' }), {
       status: body ? (body.__status ?? 200) : 404,
       headers: { 'content-type': 'application/json' },
     });
   }));
+  return calls;
 }
 
 const openPage = (path: string) => render(
@@ -49,6 +53,7 @@ const openPage = (path: string) => render(
 
 afterEach(() => {
   ui.lang = 'en';
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   window.sessionStorage?.clear?.();
@@ -170,5 +175,85 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
       expect(container.querySelector('.ag-rec')).toBeTruthy();
       unmount();
     }
+  });
+
+  it('clears pending review intent when availability polling transitions from running to replay_gone + degraded_available without auto-POSTing a degraded review', async () => {
+    vi.useFakeTimers();
+    let availPolls = 0;
+    let reviewPosts = 0;
+    const calls = mockFetch({
+      '/api/agent/9035042364/scoreboard': board,
+      '/prepare': () => ({ status: 'running', stage: 'locating' }),
+      '/review?': () => (reviewPosts > 0 ? { status: 'running', source_mode: 'opendota_parsed_only', steps: [] } : { status: 'none' }),
+      '/review': (_u: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          reviewPosts += 1;
+          return { status: 'running', source_mode: 'opendota_parsed_only', steps: [] };
+        }
+        return null;
+      },
+      '/api/agent/9035042364': () => {
+        availPolls += 1;
+        if (availPolls === 1) {
+          return { trace: false, degraded_available: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } };
+        }
+        if (availPolls === 2) {
+          return { trace: false, degraded_available: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'running', stage: 'locating' } };
+        }
+        return {
+          trace: false,
+          degraded_available: true,
+          model_configured: true,
+          can_parse: true,
+          heroes,
+          parse: { status: 'failed', reason: 'replay_gone', final: true },
+        };
+      },
+    });
+
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+      <MemoryRouter initialEntries={['/r/9035042364?hero=beastmaster&lang=en']}>
+        {children}
+      </MemoryRouter>
+    );
+    const { result } = renderHook(() => useMatchReviewMachine('9035042364', 'en'), { wrapper });
+
+    // Initial availability & scoreboard load
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(result.current.avail?.parse?.status).toBe('none');
+    expect(result.current.heroKey).toBe('beastmaster');
+
+    // User clicks "Review my game" -> POST /prepare returns running -> first loadAvail confirms running
+    await act(async () => {
+      await result.current.go();
+    });
+    expect(result.current.intent).toBe(true);
+    expect(result.current.parsing).toBe(true);
+    expect(reviewPosts).toBe(0);
+
+    // Next scheduled availability poll (2500ms) reports replay_gone + degraded_available: true
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2600);
+    });
+    // Flush subsequent GET /review? status check and any effects
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    expect(availPolls).toBeGreaterThanOrEqual(3);
+    expect(result.current.degradedAvailable).toBe(true);
+    expect(result.current.state).toEqual({ status: 'none' });
+    // Intent must be cleared so no automatic POST /review is sent and the user leaves the waiting screen
+    expect(result.current.intent).toBe(false);
+    expect(result.current.waitShown).toBe(false);
+    expect(reviewPosts).toBe(0);
+    expect(calls.filter((c) => c.url.includes('/review') && c.init?.method === 'POST')).toHaveLength(0);
+
+    // Only after the user explicitly clicks the degraded review action does POST /review fire
+    await act(async () => {
+      await result.current.go();
+    });
+    expect(reviewPosts).toBe(1);
+    expect(calls.filter((c) => c.url.includes('/review') && c.init?.method === 'POST')).toHaveLength(1);
   });
 });

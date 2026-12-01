@@ -3,6 +3,28 @@
     "rule": [
       {
         "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 90,
+          "matchesPrefix": [
+            "artifacts/"
+          ]
+        }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 90,
+          "matchesPrefix": [
+            "agent/corpus/"
+          ]
+        }
+      },
+      {
+        "action": {
           "type": "SetStorageClass",
           "storageClass": "COLDLINE"
         },

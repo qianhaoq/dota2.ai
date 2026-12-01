@@ -11,6 +11,7 @@ import {
   canUseDegradedOpenDota,
   createDegradedToolkit,
   degradedHeroes,
+  loadXpLevelThresholds,
   resolveDegradedRef,
 } from '../../lib/agent/matchJsonAdapter.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
@@ -526,14 +527,15 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
       expect(resolvedItem?.kind).toBe('od_item');
     }
 
-    // 2. Absent match.teamfights stays null (never 0 or turning_fight: { none: true })
+    // 2. Absent match.teamfights stays null (never 0 or a turning_fight judgment)
     const noTeamfightsMatch = structuredClone(parsedMatch);
     delete noTeamfightsMatch.teamfights;
     const noTfKit = createDegradedToolkit(noTeamfightsMatch, SAMPLE_HERO, { lang: 'en' })!;
     const ovNoTf = noTfKit.runTool('match_overview', {});
     expect(ovNoTf.fights_total).toBeNull();
     expect(ovNoTf.fights_tally).toBeNull();
-    expect(ovNoTf.turning_fight).toBeNull();
+    expect(ovNoTf).not.toHaveProperty('turning_fight');
+    expect(ovNoTf.fights_by_gold_swing).toBeNull();
     expect(ovNoTf.fights).toBeNull();
     expect(ovNoTf.gaps.some((g: any) => g.reason === 'teamfights_not_present_in_opendota_json')).toBe(true);
     const kmNoTf = noTfKit.runTool('key_moments', { hero: SAMPLE_HERO });
@@ -544,7 +546,191 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
     expect(econNoTf.tempo.phases[0].fights).toBeNull();
     const briefNoTf = buildDegradedMatchBrief(noTeamfightsMatch, SAMPLE_HERO, 'en')!;
     expect(briefNoTf.fights_total).toBeNull();
-    expect(briefNoTf.turning_fight).toBeNull();
+    expect(briefNoTf).not.toHaveProperty('turning_fight');
     expect(briefNoTf.top_fights).toBeNull();
+  });
+
+  it('preserves unknown building data as null (never 0 or []) and emits objectives gap when objectives are absent', () => {
+    const noObjMatch = structuredClone(parsedMatch);
+    delete noObjMatch.objectives;
+    expect(canUseDegradedOpenDota(noObjMatch)).toBe(true);
+
+    const kit = createDegradedToolkit(noObjMatch, SAMPLE_HERO, { lang: 'en' })!;
+    const ov = kit.runTool('match_overview', {});
+    expect(ov.buildings).toBeNull();
+    expect(ov.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const econ = kit.runTool('economy_and_tempo', { hero: SAMPLE_HERO });
+    expect(econ.tempo.phases.length).toBeGreaterThan(0);
+    for (const phase of econ.tempo.phases) {
+      expect(phase.my_team_buildings_taken).toBeNull();
+      expect(phase.enemy_buildings_taken).toBeNull();
+    }
+    expect(econ.tempo.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const lane = kit.runTool('lane_report', { hero: SAMPLE_HERO });
+    expect(lane.t1_tower_fall).toBeNull();
+    expect(lane.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const rosh = kit.runTool('roshan_report', { hero: SAMPLE_HERO });
+    expect(rosh.takes).toBeNull();
+    expect(rosh.takes_total).toBeNull();
+    expect(rosh.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const brief = buildDegradedMatchBrief(noObjMatch, SAMPLE_HERO, 'en')!;
+    expect(brief.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    // Recomputed evidence preserves null building counts and surfaces the objectives gap
+    const evOverview = resolveDegradedRef(noObjMatch, 'od:overview', { hero: SAMPLE_HERO, lang: 'en', includeGaps: true });
+    expect(evOverview?.record?.buildings).toBeNull();
+    expect(evOverview?.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const evEconomy = resolveDegradedRef(noObjMatch, `od:economy:${SAMPLE_HERO}`, { hero: SAMPLE_HERO, lang: 'en', includeGaps: true });
+    expect(evEconomy?.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    const evPhase = resolveDegradedRef(noObjMatch, `od:phase:${SAMPLE_HERO}:1`, { hero: SAMPLE_HERO, lang: 'en', includeGaps: true });
+    expect(evPhase?.record?.my_team_buildings_taken).toBeNull();
+    expect(evPhase?.record?.enemy_buildings_taken).toBeNull();
+    expect(evPhase?.gaps).toContainEqual({ topic: 'objectives', reason: 'no_objectives_in_opendota_json' });
+
+    expect(resolveDegradedRef(noObjMatch, 'od:building:1', { hero: SAMPLE_HERO, lang: 'en' })).toBeNull();
+  });
+
+  it('inverts stomp and stomped lane outcomes when lane_report queries an enemy lane', () => {
+    // Bottom lane (lane === 1): Radiant (reviewed player's side) vs Dire (enemy side)
+    const botEnemy = HEROES.find((h: any, idx: number) => h.team === 'dire' && parsedMatch.players[idx]?.lane === 1 && !parsedMatch.players[idx]?.is_roaming)!;
+    expect(botEnemy).toBeTruthy();
+
+    // Case 1: Radiant bot gets stomped (200 vs 8000 at 10:00) -> both own & enemy lookups report 'stomped'
+    const stompedMatch = structuredClone(parsedMatch);
+    stompedMatch.players.forEach((p: any) => {
+      if (p.lane === 1 && !p.is_roaming && Array.isArray(p.gold_t)) {
+        p.gold_t[10] = p.isRadiant ? 100 : 4000;
+      }
+    });
+    const stompedKit = createDegradedToolkit(stompedMatch, SAMPLE_HERO, { lang: 'en' })!;
+    const ownStomped = stompedKit.runTool('lane_report', { hero: SAMPLE_HERO });
+    const enemyStomped = stompedKit.runTool('lane_report', { hero: botEnemy.hero });
+    expect(ownStomped.lane_outcome).toBe('stomped');
+    expect(enemyStomped.lane_outcome).toBe('stomped');
+    expect(enemyStomped.lane_gold_at_10).toEqual({ my_side: 200, enemy_side: 8000, gold_diff: -7800 });
+    expect(resolveDegradedRef(stompedMatch, `od:lane:${botEnemy.hero}`, { hero: SAMPLE_HERO, lang: 'en' })?.record?.lane_outcome).toBe('stomped');
+
+    // Case 2: Radiant bot stomps enemy (8000 vs 200 at 10:00) -> both own & enemy lookups report 'stomp'
+    const stompMatch = structuredClone(parsedMatch);
+    stompMatch.players.forEach((p: any) => {
+      if (p.lane === 1 && !p.is_roaming && Array.isArray(p.gold_t)) {
+        p.gold_t[10] = p.isRadiant ? 4000 : 100;
+      }
+    });
+    const stompKit = createDegradedToolkit(stompMatch, SAMPLE_HERO, { lang: 'en' })!;
+    const ownStomp = stompKit.runTool('lane_report', { hero: SAMPLE_HERO });
+    const enemyStomp = stompKit.runTool('lane_report', { hero: botEnemy.hero });
+    expect(ownStomp.lane_outcome).toBe('stomp');
+    expect(enemyStomp.lane_outcome).toBe('stomp');
+    expect(enemyStomp.lane_gold_at_10).toEqual({ my_side: 8000, enemy_side: 200, gold_diff: 7800 });
+  });
+
+  it('exposes factual ranked fights without declaring a turning_fight judgment even when largest swing favors the losing team', () => {
+    const customMatch = structuredClone(parsedMatch);
+    // Reviewed player (faceless_void) is Radiant; Radiant loses the match.
+    customMatch.radiant_win = false;
+    customMatch.radiant_gold_adv = Array.from({ length: 40 }, () => 0);
+    // Fight 1 (15:00–15:30): +6000 swing in losing team's favor (Radiant wins fight decisively)
+    customMatch.radiant_gold_adv[15] = 0;
+    customMatch.radiant_gold_adv[18] = 6000;
+    // Fight 2 (25:00–25:30): -3500 swing against Radiant
+    customMatch.radiant_gold_adv[25] = 4000;
+    customMatch.radiant_gold_adv[28] = 500;
+    customMatch.teamfights = [
+      {
+        start: 900,
+        end: 930,
+        players: Array.from({ length: 10 }, (_, idx) => ({
+          deaths: idx >= 5 && idx < 9 ? 1 : 0,
+          damage: idx === 0 ? 2500 : 500,
+          healing: 0,
+          gold_delta: idx < 5 ? 900 : -300,
+        })),
+      },
+      {
+        start: 1500,
+        end: 1530,
+        players: Array.from({ length: 10 }, (_, idx) => ({
+          deaths: idx < 4 ? 1 : idx === 5 ? 1 : 0,
+          damage: idx === 0 ? 1200 : 600,
+          healing: 0,
+          gold_delta: idx < 5 ? -500 : 700,
+        })),
+      },
+    ];
+
+    const kit = createDegradedToolkit(customMatch, SAMPLE_HERO, { lang: 'en' })!;
+    const ov = kit.runTool('match_overview', {});
+    const km = kit.runTool('key_moments', { hero: SAMPLE_HERO });
+    const brief = buildDegradedMatchBrief(customMatch, SAMPLE_HERO, 'en')!;
+    const evOv = resolveDegradedRef(customMatch, 'od:overview', { hero: SAMPLE_HERO, lang: 'en' });
+
+    expect(ov).not.toHaveProperty('turning_fight');
+    expect(km).not.toHaveProperty('turning_fight');
+    expect(brief).not.toHaveProperty('turning_fight');
+    expect(evOv?.record).not.toHaveProperty('turning_fight');
+
+    // Factual ranked fights expose swing, deaths, and time so the model judges which fight turned the game
+    expect(ov.fights_by_gold_swing).toHaveLength(2);
+    expect(ov.fights_by_gold_swing[0]).toMatchObject({
+      ref: 'od:fight:1',
+      from: 900,
+      to: 930,
+      clock: '15:00–15:30',
+      my_team_deaths: 0,
+      enemy_deaths: 4,
+      gold_swing: 6000,
+      my_team_gold_lead_before: 0,
+      my_team_gold_lead_2min_after: 6000,
+    });
+    expect(ov.fights_by_gold_swing[1]).toMatchObject({
+      ref: 'od:fight:2',
+      from: 1500,
+      to: 1530,
+      clock: '25:00–25:30',
+      my_team_deaths: 4,
+      enemy_deaths: 1,
+      gold_swing: -3500,
+    });
+    expect(km.largest_changes[0]).toMatchObject({
+      ref: 'od:fight:1',
+      from: 900,
+      to: 930,
+      gold_swing: 6000,
+      my_team_deaths: 0,
+      enemy_deaths: 4,
+    });
+    expect(brief.top_fights?.[0]).toMatchObject({
+      ref: 'od:fight:1',
+      from: 900,
+      to: 930,
+      gold_swing: 6000,
+    });
+  });
+
+  it('derives level 6/12/18 timings from checked-in mechanisms.json XP thresholds (2440/8200/17500)', () => {
+    expect(loadXpLevelThresholds()).toEqual({ 6: 2440, 12: 8200, 18: 17500 });
+
+    const kit = createDegradedToolkit(parsedMatch, 'faceless_void', { lang: 'en' })!;
+    const spikes = kit.runTool('power_spikes', { hero: 'faceless_void' });
+    expect(spikes.ref).toBe('od:spikes:faceless_void');
+    expect(spikes.level_timings_from_minute_xp).toEqual({
+      level_6_approx: '10:00',
+      level_12_approx: '23:00',
+      level_18_approx: '33:00',
+    });
+
+    const resolved = resolveDegradedRef(parsedMatch, 'od:spikes:faceless_void', { hero: 'faceless_void', lang: 'en' });
+    expect(resolved?.record?.level_timings_from_minute_xp).toEqual({
+      level_6_approx: '10:00',
+      level_12_approx: '23:00',
+      level_18_approx: '33:00',
+    });
   });
 });
