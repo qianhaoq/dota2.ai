@@ -1,0 +1,364 @@
+{
+  "schema": "dota2.ai/kb@1",
+  "target_patch": "7.42a",
+  "domains": [
+    "attributes_and_ehp",
+    "economy_and_bounty",
+    "map_timings_and_vision",
+    "item_potency_and_illusions"
+  ],
+  "rules": [
+    {
+      "id": "attributes_scaling",
+      "domain": "attributes_and_ehp",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "BaseHP = 200; +20 HP & +0.1 HP regen / STR; +1 AS & +1/6 armor / AGI; +12 Mana, +0.05 Mana regen & +0.125% Base MR / INT; +1 dmg / primary attr (STR/AGI/INT); +0.45 dmg / any attr (Universal)",
+      "constants": [
+        200,
+        20,
+        0.1,
+        1,
+        6,
+        0.167,
+        12,
+        0.05,
+        0.45
+      ],
+      "percentages": [
+        0.125,
+        25
+      ],
+      "durations": [],
+      "map_clocks": [],
+      "en": "In 7.42a, every hero starts with 200 base HP and 25% base magic resistance. Strength grants 20 HP and 0.1 HP regen per point; Agility grants 1 attack speed and 1/6 armor (0.167) per point; Intelligence grants 12 mana, 0.05 mana regen, and 0.125% base magic resistance per point. Universal heroes gain 0.45 attack damage per point of any attribute.",
+      "zh": "7.42a 版本中，英雄基础生命值为 200，固有魔抗为 25%。每点力量提供 20 点生命值与 0.1 生命恢复；每点敏捷提供 1 攻速与 1/6 点护甲；每点智力提供 12 点魔法、0.05 魔法恢复与 0.125% 基础魔抗；全才英雄每点任意属性提供 0.45 点攻击力。",
+      "ru": "В патче 7.42a базовое здоровье героев — 200, базовое сопротивление магии — 25%. Сила даёт 20 HP и 0.1 регена; Ловкость — 1 скорости атаки и 1/6 брони; Интеллект — 12 маны, 0.05 регена и 0.125% сопротивления магии; универсальные герои получают 0.45 урона за единицу любого атрибута.",
+      "source": "Valve 7.42/7.42a patch notes & wiki 力量/敏捷/智力 (overriding stale 2024 全才/魔法抗性 articles)"
+    },
+    {
+      "id": "armor_and_physical_ehp",
+      "domain": "attributes_and_ehp",
+      "verified_patch": "7.42a",
+      "freshness": "timeless_verified",
+      "formula": "PhysicalResist = (0.06 * Armor) / (1 + 0.06 * |Armor|); Positive Armor grants +6% physical EHP per point",
+      "constants": [
+        0.06,
+        6
+      ],
+      "percentages": [
+        6
+      ],
+      "durations": [],
+      "map_clocks": [],
+      "en": "Physical resistance equals 0.06 * Armor / (1 + 0.06 * |Armor|). Each positive point of armor adds 6% of base HP as physical effective HP (EHP) linearly, while armor reduction hurts most near 0 armor.",
+      "zh": "物理抗性公式为 0.06 × 护甲 / (1 + 0.06 × |护甲|)。每增加 1 点正护甲线性提升 6% 基础血量的物理等效生命值（EHP），而减甲在目标护甲接近 0 时收益最高。",
+      "ru": "Физическое сопротивление = 0.06 × Броня / (1 + 0.06 × |Броня|). Каждая единица положительной брони линейно добавляет 6% физического EHP.",
+      "source": "wiki 护甲 & formulas.json"
+    },
+    {
+      "id": "magic_resistance_stacking",
+      "domain": "attributes_and_ehp",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "TotalMR = 1 - (1 - BaseMR) * (1 - Ethereal_min) * Π(1 - BonusMR_i); BaseMR = 25% + 0.125% * INT",
+      "constants": [
+        1,
+        25,
+        0.125
+      ],
+      "percentages": [
+        25,
+        0.125
+      ],
+      "durations": [],
+      "map_clocks": [],
+      "en": "Magic resistance stacks multiplicatively: TotalMR = 1 - Π(1 - r_i). Heroes have 25% inherent magic resistance plus 0.125% per Intelligence in 7.42a.",
+      "zh": "魔法抗性按乘法叠加：总魔抗 = 1 - Π(1 - r_i)。7.42a 英雄固有魔抗 25%，每点智力额外提供 0.125% 基础魔抗。",
+      "ru": "Сопротивление магии складывается мультипликативно: 1 - Π(1 - r_i). Базовое значение — 25% плюс 0.125% за единицу интеллекта в 7.42a.",
+      "source": "Valve 7.42 patch notes & wiki 魔法抗性/智力"
+    },
+    {
+      "id": "status_and_slow_resistance",
+      "domain": "attributes_and_ehp",
+      "verified_patch": "7.42a",
+      "freshness": "timeless_verified",
+      "formula": "TotalSR = 1 - Π(1 - SR_i); DebuffDuration = BaseDuration * (1 + DebuffAmp) * (1 - TotalSR); EffectiveSlow = BaseSlow * (1 - TotalSlowResist)",
+      "constants": [
+        1
+      ],
+      "percentages": [],
+      "durations": [],
+      "map_clocks": [],
+      "en": "Both Status Resistance and Slow Resistance stack multiplicatively: 1 - Π(1 - r_i). Status Resistance scales debuff durations (excluding auras and some fixed-duration controls) by (1 - TotalSR); Slow Resistance reduces movement slow strength by (1 - TotalSlowResist).",
+      "zh": "状态抗性与减速抗性均按乘法叠加 1 - Π(1 - r_i)。状态抗性缩短负面状态持续时间（光环与部分特例除外），减速抗性按比例削减移速减缓幅度。",
+      "ru": "Сопротивление эффектам и замедлению складываются мультипликативно: 1 - Π(1 - r_i).",
+      "source": "wiki 状态抗性 & 减速抗性 & formulas.json"
+    },
+    {
+      "id": "damage_resolution_order",
+      "domain": "attributes_and_ehp",
+      "verified_patch": "7.42a",
+      "freshness": "timeless_verified",
+      "formula": "8-step order: 1.Source/SpellAmp -> 2.PreArmorBlock(ManaShield) -> 3.FlatDamageBlock(Vanguard/Crimson) -> 4.Negation -> 5.Armor/MagicResist -> 6.DamageBarriers(Pipe/Aphotic) -> 7.IncomingReduction/PostReductionAvoid -> 8.FinalHP/LethalCheck",
+      "constants": [
+        8
+      ],
+      "percentages": [],
+      "durations": [],
+      "map_clocks": [],
+      "en": "Dota 2 resolves damage in 8 ordered steps: (1) outgoing/spell amp, (2) pre-armor unavoidable block (Medusa Mana Shield absorbs damage BEFORE armor and magic resistance), (3) flat physical damage block (Crimson/Vanguard before armor), (4) damage negation, (5) armor or magic resistance, (6) damage barriers (Pipe/Aphotic Shield absorb post-resistance damage), (7) incoming damage manipulation & post-reduction avoidance (Dispersion/Bristleback/Borrowed Time), (8) final HP change & lethal prevention (False Promise/Shallow Grave).",
+      "zh": "伤害按 8 步顺序结算：1.来源增伤/技能增强 → 2.首端伤害格挡（美杜莎魔法盾在护甲与魔抗减伤之前先吸收伤害）→ 3.定值伤害格挡（先锋盾/赤红甲在护甲前生效）→ 4.伤害无效化 → 5.护甲/魔抗减伤 → 6.伤害护盾（烟斗/无光之盾吸收减伤后伤害）→ 7.承受方减伤与尾端伤害无效化（折射/刚毛后背/回光返照）→ 8.最终扣血与致死判定（薄葬/虚妄之诺）。",
+      "ru": "Урон рассчитывается в 8 шагов: 1.усиление источника → 2.блок до брони (Mana Shield Медузы срабатывает ДО брони и магрезиста) → 3.плоский блок (Vanguard/Crimson до брони) → 4.обнуление → 5.броня/магрезист → 6.барьеры (Pipe/Aphotic) → 7.снижение входящего урона и пост-редукция (Dispersion/Borrowed Time) → 8.итоговое изменение HP.",
+      "source": "wiki 伤害结算流程 & tables.json #244"
+    },
+    {
+      "id": "buyback_and_death_gold",
+      "domain": "economy_and_bounty",
+      "verified_patch": "7.42a",
+      "freshness": "timeless_verified",
+      "formula": "BuybackCost = 200 + floor(NetWorth / 13); BuybackCD = 480s; NextRespawnPenalty = +25s; DeathUnreliableLoss = NetWorth / 40",
+      "constants": [
+        200,
+        13,
+        40,
+        25
+      ],
+      "percentages": [],
+      "durations": [
+        480,
+        25
+      ],
+      "map_clocks": [],
+      "en": "Buyback costs 200 + floor(NetWorth / 13), has a 480s (8-minute) cooldown, adds 25s to the next death timer, and spends reliable gold first. Dying loses NetWorth / 40 of unreliable gold only (reliable gold is never lost on death).",
+      "zh": "买活费用 = 200 + floor(财产总和 / 13)，冷却时间 480 秒（8 分钟），并使下次复活时间增加 25 秒，优先消耗可靠金钱。阵亡仅损失 财产总和 / 40 的不可靠金钱（可靠金钱不因阵亡损失）。",
+      "ru": "Стоимость выкупа = 200 + floor(NetWorth / 13), перезарядка 480с (8 мин), штраф +25с к следующему возрождению. При смерти теряется только ненадёжное золото: NetWorth / 40.",
+      "source": "wiki 金钱"
+    },
+    {
+      "id": "assist_gold_and_bounties",
+      "domain": "economy_and_bounty",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "助攻金钱 = floor[round(15 + (50 + 被击杀英雄财产总和 × 0.037) / 助攻均摊人数) × (被击杀英雄所属阵营财产总和 / 击杀英雄所属阵营财产总和)]",
+      "constants": [
+        15,
+        50,
+        0.037,
+        90,
+        50,
+        100,
+        75,
+        125,
+        150,
+        175
+      ],
+      "percentages": [
+        30,
+        15
+      ],
+      "durations": [
+        450
+      ],
+      "map_clocks": [],
+      "en": "Assist gold scales with victim net worth (0.037 factor) and team net worth ratio, split across assisting heroes. Passive income is 90 reliable gold/min and 50 XP/min (7.42). Neutral stackers receive a 30% bonus of base camp bounty when allies clear the stack (stacked camp base gold is reduced by 15%); neutral bounties gain +1 gold every 450s. Tower team bounties in 7.42: T1 75g (+100 LH), T2 100g (+125 LH), T3 150 LH, T4 150g (+175 LH).",
+      "zh": "助攻金钱与被击杀者财产总和（0.037 系数）及双方团队经济比成正比并按助攻人数均摊。被动收入为每分钟 90 可靠金钱与 50 经验（7.42）。拉野叠堆的队友清野时，堆叠者获得原始赏金 30% 奖励（叠堆野怪自身金额降 15%）；中立生物每 450 秒赏金 +1。7.42 防御塔团队赏金：一塔 75（补刀 100）、二塔 100（补刀 125）、三塔补刀 150、四塔 150（补刀 175）。",
+      "ru": "Золото за ассист масштабируется от ценности жертвы (коэффициент 0.037) и соотношения ценности команд. Пассивный доход — 90 золота/мин и 50 опыта/мин (7.42). За стак союзнику начисляется 30% бонуса.",
+      "source": "wiki 金钱, formulas.json & Valve 7.42 patch notes"
+    },
+    {
+      "id": "creep_waves_and_siege",
+      "domain": "economy_and_bounty",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "Wave every 30s; Siege every 5:00 (0:00-29:59, 1 siege), every 2:30 (30:00-59:59, 1 siege; 60:00+, 2 siege); Flagbearer every wave at 30:00+; +1 Ranged creep at 35:00",
+      "constants": [
+        30,
+        5,
+        2.5,
+        1,
+        2
+      ],
+      "percentages": [],
+      "durations": [
+        30,
+        150,
+        300
+      ],
+      "map_clocks": [
+        "0:00",
+        "5:00",
+        "10:00",
+        "15:00",
+        "20:00",
+        "25:00",
+        "30:00",
+        "35:00",
+        "60:00"
+      ],
+      "en": "Lane creep waves spawn every 30s. Siege creeps spawn every 5:00 from 0:00–29:59 (1 per wave), then every 2:30 from 30:00–59:59 (1 per wave) and 2 per wave from 60:00+ in 7.42. Flagbearer creeps spawn every wave starting at 30:00, and an extra Ranged creep joins at 35:00.",
+      "zh": "兵线每 30 秒刷新一波。7.42 攻城车规律：0:00–29:59 每 5 分钟 1 辆，30:00–59:59 每 2.5 分钟 1 辆，60:00 起每 2.5 分钟 2 辆；30:00 起每波自带旗手兵，35:00 增加 1 名远程兵。",
+      "ru": "Волны крипов выходят каждые 30с. Осадные крипы в 7.42: раз в 5 мин до 30:00, затем раз в 2.5 мин; знаменосец в каждой волне с 30:00; дополнительный маг с 35:00.",
+      "source": "Valve 7.42 patch notes"
+    },
+    {
+      "id": "runes_lotus_and_wisdom",
+      "domain": "map_timings_and_vision",
+      "verified_patch": "7.42a",
+      "freshness": "timeless_verified",
+      "formula": "Bounty: 0:00 & every 3:00; Water: 2:00 & 4:00; Lotus: every 3:00; Power Rune: 6:00 & every 2:00; Wisdom Shrine: 7:00 & every 7:00",
+      "constants": [
+        40,
+        36,
+        9,
+        150
+      ],
+      "percentages": [],
+      "durations": [
+        120,
+        180,
+        420,
+        90
+      ],
+      "map_clocks": [
+        "0:00",
+        "2:00",
+        "3:00",
+        "4:00",
+        "6:00",
+        "7:00",
+        "8:00",
+        "9:00",
+        "10:00",
+        "12:00",
+        "14:00",
+        "21:00"
+      ],
+      "en": "Bounty runes spawn at 0:00 and every 3:00 (40g in 0–5m, then 36 + 9 per 5m). Water runes spawn at 2:00 and 4:00. Healing Lotuses spawn every 3:00 (3:00, 6:00, ...). Power runes spawn at 6:00 and every 2:00 (bottled runes expire after 90s). Wisdom Shrines activate at 7:00 and every 7:00 (7:00, 14:00, 21:00, ...).",
+      "zh": "赏金神符 0:00 及之后每 3 分钟刷新（0–5 分钟固定 40 金，之后每 5 分钟增加 9 金）；圣水神符 2:00 与 4:00 刷新；疗伤莲花每 3 分钟刷新；强化神符 6:00 起每 2 分钟刷新（魔瓶最长存 90 秒）；智慧神龛 7:00 起每 7 分钟激活（7:00、14:00、21:00）。",
+      "ru": "Руны богатства: 0:00 и каждые 3 мин; воды: 2:00 и 4:00; лотос: каждые 3 мин; руны усиления: с 6:00 каждые 2 мин; святыня мудрости: с 7:00 каждые 7 мин.",
+      "source": "wiki 神符 & 金钱"
+    },
+    {
+      "id": "shard_tormentor_and_roshan",
+      "domain": "map_timings_and_vision",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "Shard: 15:00 (1400g); Tormentor: 15:00 in 7.42+ (was 20:00 pre-7.42), 10m (600s) respawn, 4000 base barrier, 15%+5%/death reflect (max 30%), 125+50/death gold, Greater Horn always, Shard from 2nd death; Roshan: base respawn max(5, 8 - (deaths - 1)) min (+0-3m window: 8-11m after 1st kill down to 5-8m at 4th+), 300s Aegis, 200-290 LH + 125 team gold",
+      "constants": [
+        1400,
+        4000,
+        125,
+        50,
+        200,
+        290,
+        8,
+        11,
+        5,
+        1,
+        10,
+        2
+      ],
+      "percentages": [
+        15,
+        5,
+        30
+      ],
+      "durations": [
+        600,
+        480,
+        660,
+        300
+      ],
+      "map_clocks": [
+        "15:00",
+        "25:00"
+      ],
+      "en": "Aghanim's Shard unlocks at 15:00 (1400g). In 7.42+, Tormentor first spawns at 15:00 (reduced from 20:00 pre-7.42), respawns every 10 min (600s), starts with a 4000 barrier and 15% + 5%/death damage reflect (up to 30%), awards 125 + 50/death gold per player, always drops Greater Horn of Battle, and starts dropping Aghanim's Shard from the 2nd Tormentor death onward (1st kill does not drop a Shard). In 7.42+, Roshan's base respawn timer starts at 8 min (8–11 min / 480–660s window) and decreases by 1 min each time Roshan is defeated, down to a minimum base respawn of 5 min (5–8 min / 300–480s window). Aegis lasts 300s (5 min), and killing Roshan gives 200–290 killer gold + 125 team gold.",
+      "zh": "阿哈利姆魔晶 15:00 解锁购买（1400 金）。7.42 起痛苦魔方首次刷新提前至 15:00（7.42 前为 20:00），击杀后 10 分钟（600 秒）重生，初始护盾 4000、反弹 15%+5%×阵亡次数（最高 30%）、全队每人 125+50×阵亡次数金钱；每次必定掉落大战斗号角，阿哈利姆魔晶仅从第 2 次击杀起掉落（首杀不掉魔晶）。7.42 起肉山基础复活时间从 8 分钟起步（首杀 8–11 分钟 / 480–660 秒），每次被击杀后基础复活时间减少 1 分钟、最低 5 分钟（最低 5–8 分钟 / 300–480 秒）；不朽之守护持续 300 秒（5 分钟），7.42 团队赏金每人 125 金（击杀者 200–290 金）。",
+      "ru": "Aghanim's Shard доступен с 15:00 (1400 золота). Терзатель в 7.42+ появляется в 15:00 (ранее 20:00), респавн 10 мин (600с), барьер 4000, отражение 15%–30%; всегда роняет Greater Horn of Battle, а Shard — только начиная со 2-й смерти. В 7.42+ базовый таймер возрождения Рошана (с 8 мин, окно 8–11 мин) сокращается на 1 мин после каждой смерти вплоть до минимума 5 мин (окно 5–8 мин); Аегис длится 300с.",
+      "source": "Valve 7.42 patch notes & wiki 肉山/痛苦魔方"
+    },
+    {
+      "id": "vision_smoke_blink_glyph",
+      "domain": "map_timings_and_vision",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "Observer: 1600 vision / 360s (deward 100 + floor(sec/15)g); Sentry: 1050 true sight / 420s; Smoke: 1025 break / 45s; Blink: 1200 range / 3s damage mute; Glyph: 2 charges / 360s replenish / 7s CD (7.42; 300s pre-7.42)",
+      "constants": [
+        1600,
+        1050,
+        1025,
+        1200,
+        100,
+        15,
+        2
+      ],
+      "percentages": [],
+      "durations": [
+        360,
+        420,
+        45,
+        3,
+        7,
+        300
+      ],
+      "map_clocks": [],
+      "en": "Observer Wards grant 1600 vision for 360s (6 min) and yield 100 + floor(gameSec/15) gold when dewarded. Sentry Wards provide 1050 True Sight for 420s (7 min). Smoke of Deceit breaks at 1025 hero/tower range and lasts 45s. Blink Dagger jumps up to 1200 units and has a 3s damage mute. In 7.42, Glyph of Fortification holds 2 charges with a 360s (6 min) replenish time and 7s cooldown between uses (pre-7.42: 300s cooldown with tower resets).",
+      "zh": "侦察守卫（假眼）提供 1600 视野、持续 360 秒（反眼赏金 100 + floor(秒/15)）；岗哨守卫（真眼）提供 1050 真实视域、持续 420 秒；诡计之雾破雾半径 1025、持续 45 秒；闪烁匕首最远 1200 码、受英雄伤害禁用 3 秒；7.42 防御符文改为 2 层充能、360 秒充能时间、使用间隔 7 秒（7.42 前为 300 秒冷却）。",
+      "ru": "Observer Ward: обзор 1600, 360с; Sentry Ward: 1050 истинного зрения, 420с; Smoke of Deceit: радиус раскрытия 1025, 45с; Blink Dagger: дальность 1200, 3с блокировки от урона; Glyph (7.42): 2 заряда, восстановление 360с, кд 7с.",
+      "source": "Valve 7.42 patch notes & wiki 视野/金钱 & 7.42a.json"
+    },
+    {
+      "id": "item_potency_and_illusions",
+      "domain": "item_potency_and_illusions",
+      "verified_patch": "7.42a",
+      "freshness": "fresh",
+      "formula": "EffectiveItemValue = BaseValue * TotalItemPotency; Hero default = 100%; Manta illusion = 35%; Illusion Rune = 40%; Generic illusion = 20%; Shadow Prism = 100%; Evolved = +20%; Swashbuckle = 60%",
+      "constants": [
+        20,
+        100,
+        35,
+        40,
+        60
+      ],
+      "percentages": [
+        100,
+        35,
+        40,
+        20,
+        60
+      ],
+      "durations": [],
+      "map_clocks": [],
+      "affected_item_abilities_count": 21,
+      "affected_item_abilities": [
+        "42a（2026-11-30 15:58:29，全库扫描 4158 条技能，命中 20 个技能）：",
+        "霜冻攻击（斯嘉蒂之眼 / Frost Attack #207）：远程减速 40%，近战减速 20%，攻击速度降低 25%，生命回复降低 50%",
+        "腐蚀（腐蚀之珠 / Corrosion #239）：护甲降低 2，减速（远程）16%，减速（近战）8%，生命回复降低 18%",
+        "冰霜（冰霜之珠 / Frost Attack #270）：减速（远程）13%，减速（近战）6%，生命回复降低 15%",
+        "重击（深渊之刃 / Bash #78）：触发几率（近战）25%，触发几率（远程）10%",
+        "重击（碎颅锤 / Bash #191）：触发几率（近战）25%，触发几率（远程）10%",
+        "连环闪电（雷神之锤 / Chain Lightning #5）：触发几率 25%",
+        "破法（散魂剑 / Mana #21）：每次燃烧魔法 40",
+        "疾影步（白银之锋 / Shadow Walk #51）：破坏持续时间 5",
+        "连环闪电（漩涡 / Chain Lightning #192）：触发几率 25%",
+        "穿刺（金箍棒 / Pierce #193）：克敌机先触发几率 80%",
+        "毁蚀（黯灭 / Corruption #196）：护甲降低 6",
+        "次级腐蚀（枯萎之珠 / Lesser Corruption #210）：护甲降低 2",
+        "沉默打击（智灭 / Silence Strike #221）：沉默持续时间 2",
+        "巫师之刃（巫师之刃 / Witch Blade #237）：移动速度减缓 25%",
+        "法师克星（法师克星 / Mage Slayer #243）：技能伤害降低 40%",
+        "悍劲（锯齿短刀 / Brutal #273）：触发几率 30%",
+        "巫师之刃（圣斧 / Witch Blade #282）：移动速度减缓 25%",
+        "法力腐蚀（圣斧 / Mana Corrosion #283）：魔法抗性降低 15%",
+        "破法（净魂之刃 / Mana Break #302）：每次燃烧魔法 40",
+        "毒性酊剂（邪恶药瓶 / vile_phial #337）：生命回复降低 35%"
+      ],
+      "en": "Introduced in 7.42/7.42a: Item Potency scales 21 on-hit item abilities (e.g. Skadi, Desolator, Diffusal/Disperser, Mage Slayer, Maelstrom/Mjollnir, Basher/Abyssal, MKB, Silver Edge, Parasma). Default hero attacks have 100% potency; generic illusions inherit 20%, Manta Style illusions 35%, Illusion Rune 40%, Shadow Prism 100%, Evolved neutral enchantment +20%, and Pangolier Swashbuckle 60%.",
+      "zh": "7.42/7.42a 新增「物品威力」机制，影响 21 个攻击特效类物品技能（如冰眼、黯灭、散失/散魂剑、法师克星、电锤/大雷锤、碎颅锤/大晕锤、金箍棒、白银之锋、圣斧等）。英雄普攻默认 100% 威力；普通幻象继承 20%、分身斧幻象 35%、幻象神符 40%、影墟棱晶 100%、进化附魔 +20%、甲壳刺击 60%。",
+      "ru": "В 7.42/7.42a добавлена сила предметов (Item Potency), влияющая на 21 способностей предметов: герой 100%, обычные иллюзии 20%, Manta Style 35%, руна иллюзий 40%, Evolved +20%.",
+      "source": "Valve 7.42 patch notes & wiki 物品威力 & formulas.json"
+    }
+  ]
+}

@@ -31,6 +31,7 @@ function steps(version) {
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
     { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
     { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn' },
+    { name: 'Compiled 2-layer structured Dota 2 Knowledge Base', cmd: ['scripts/kb-compile.mjs'], source: 'offline repo compiler' },
   ];
 }
 
@@ -72,7 +73,8 @@ function sitePatch(root = '.') {
 
 /** Top-level fields that only say when a file was made. */
 // releases_checked_at: when Valve's release list was read (lib/data/constants/patches/index.json).
-const DATE_ONLY = ['fetched', 'releases_checked_at'];
+// compiled_at: when the offline KB compiler ran (lib/data/kb/data/meta.json).
+const DATE_ONLY = ['fetched', 'releases_checked_at', 'compiled_at'];
 
 /**
  * True when two versions of a JSON data file differ only in when they were

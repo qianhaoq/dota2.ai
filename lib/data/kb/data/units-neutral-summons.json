@@ -1,0 +1,491 @@
+{
+  "schema": "dota2.ai/kb@1",
+  "target_patch": "7.42a",
+  "neutral_creeps_changed_742": [
+    {
+      "en": "Hill Troll Berserker",
+      "zh": "丘陵巨魔狂战士",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Attack Range decreased from 500 to 450",
+        "Attack Projectile speed increased from 1200 to 1500",
+        "Gold Bounty decreased from 18-20 to 16-18",
+        "Removed Break Ability"
+      ],
+      "patch_notes_742_zh": [
+        "攻击距离从500减少至450",
+        "攻击弹道速度从1200增加至1500",
+        "击杀金钱从18-20减少至16-18",
+        "移除了技能“破坏”"
+      ]
+    },
+    {
+      "en": "Hill Troll Priest",
+      "zh": "丘陵巨魔牧师",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Attack Range decreased from 600 to 500",
+        "Attack Projectile speed increased from 900 to 1500",
+        "Gold Bounty decreased from 18-20 to 16-18"
+      ],
+      "patch_notes_742_zh": [
+        "攻击距离从600减少至500",
+        "攻击弹道速度从900增加至1500",
+        "击杀金钱从18-20减少至16-18"
+      ]
+    },
+    {
+      "en": "Kobold Soldier",
+      "zh": "狗头人士兵",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty decreased from 12-14 to 11-13",
+        "Steal Weapon: Ability Reworked",
+        "After a 1s cast time, pierces all enemies in a line, dealing 50/60/70/80 magical damage and applying Break for 3/3.5/4/4.5s to all affected units",
+        "Cast Range 500. No Mana Cost. Cooldown: 9s"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从12-14减少至11-13",
+        "偷窃武器：技能已重做",
+        "经过1秒施法时间后，穿透一条线上的所有敌人，造成50/60/70/80点魔法伤害，并对所有受到作用的单位施加3/3.5/4/4.5秒的破坏效果",
+        "施法距离为500。无魔法消耗。冷却时间：9秒"
+      ]
+    },
+    {
+      "en": "Kobold",
+      "zh": "狗头人",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Health increased from 240 to 280",
+        "Damage increased from 15-16 to 18-19",
+        "Gold Bounty increased from 3-5 to 6-8",
+        "XP Bounty increased from 14 to 18"
+      ],
+      "patch_notes_742_zh": [
+        "生命值从240增加至280",
+        "攻击力从15-16增加至18-19",
+        "击杀金钱从3-5增加至6-8",
+        "击杀经验从14增加至18"
+      ]
+    },
+    {
+      "en": "Ghost",
+      "zh": "鬼魂",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Attack Projectile speed increased from 900 to 1200"
+      ],
+      "patch_notes_742_zh": [
+        "攻击弹道速度从900增加至1200"
+      ]
+    },
+    {
+      "en": "Ogre Bruiser",
+      "zh": "食人魔拳手",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Ogre Smash!: Now has 1.4s cast point when cast as a player-controlled unit"
+      ],
+      "patch_notes_742_zh": [
+        "食人魔重击！：现在作为玩家控制单位施法时拥有1.4秒施法前摇"
+      ]
+    },
+    {
+      "en": "Satyr Mindstealer",
+      "zh": "萨特窃神者",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Mana decreased from 600 to 300",
+        "Gold Bounty decreased from 18-22 to 16-18",
+        "XP Bounty decreased from 46 to 40"
+      ],
+      "patch_notes_742_zh": [
+        "魔法值从600点减少至300点",
+        "击杀金钱从18-22减少至16-18",
+        "击杀经验从46减少至40"
+      ]
+    },
+    {
+      "en": "Satyr Banisher",
+      "zh": "萨特放逐者",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty increased from 12-14 to 15-17",
+        "XP Bounty increased from 24 to 30",
+        "Purge: Cooldown increased from 3s to 8s",
+        "Purge: Cast Range increased from 350/400/450/500 to 400/450/500/600",
+        "Purge: Slow duration decreased from 5s to 4s"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从12-14增加至15-17",
+        "击杀经验从24增加至30",
+        "净化：冷却时间从3秒增加至8秒",
+        "净化：施法距离从350/400/450/500增加至400/450/500/600",
+        "净化：减速持续时间从5秒减少至4秒"
+      ]
+    },
+    {
+      "en": "Mud Golem",
+      "zh": "泥土傀儡",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Hurl Boulder ability replaced with Hurl Big Boulder",
+        "After a 1s windup, throws a big slow boulder that deals 75/85/95/105 physical damage and stuns all enemies for 2s in a 175 area",
+        "Cast Range: 800. No Mana Cost. Cooldown: 15s. Cast Point: 1s"
+      ],
+      "patch_notes_742_zh": [
+        "投掷巨石技能替换为投掷大巨石",
+        "经过1秒蓄力后，扔出一块缓慢的巨石，对175范围内的敌人造成75/85/95/105点物理伤害并眩晕2秒",
+        "施法距离：800。无魔法消耗。冷却时间：15秒。施法前摇：1秒"
+      ]
+    },
+    {
+      "en": "Radigull",
+      "zh": "狂海鸥",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 4 Ranged Creep",
+        "Eggstremism: Active Ability",
+        "Radigull places 2 eggs on both sides near the aggressor. Eggs explode 2s later, dealing 125/150/175/200 magical damage and silencing enemies caught in the 150 AoE. Eggs have 1 pip of health and can be destroyed to prevent the explosion. Silence Duration: 2s",
+        "Cast Range: 400. Mana Cost: 75. Cooldown: 15s. Cast Point: 0.4s"
+      ],
+      "patch_notes_742_zh": [
+        "全新4级远程中立生物",
+        "极蛋主义：主动技能",
+        "狂海鸥会在攻击者的两侧产下2枚蛋。蛋会在2秒后爆炸，对150范围内的敌人造成125/150/175/200点魔法伤害并使其沉默。蛋拥有1格生命，摧毁后会阻止爆炸。沉默持续时间：2秒",
+        "施法距离：400。魔法消耗：75。冷却时间：15秒。施法前摇：0.4秒"
+      ]
+    },
+    {
+      "en": "Odobenus Frostmage",
+      "zh": "海象冰霜法师",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 5 Melee Creep",
+        "Snowball Shot: Active Ability",
+        "Launches a snowball at the target enemy. The snowball bounces between allied and enemy units, slowing and damaging enemies, while healing allies. Damage/Heal: 70/80/90/100. Bounces: 4/6/8/12. Bounce Range: 500. Slow: 100%. Slow Duration: 1s",
+        "Cast Range: 575. Mana Cost: 100. Cooldown: 15s. Cast Point: 0.2s"
+      ],
+      "patch_notes_742_zh": [
+        "全新5级近战中立生物",
+        "雪球设计：主动技能",
+        "向目标敌人发射一个雪球。雪球会在友军和敌方单位之间弹跳，对敌人造成减速和伤害，并治疗友军。伤害/治疗：70/80/90/100。弹跳次数：4/6/8/12。弹跳距离：500。减速：100%。减速持续时间：1秒",
+        "施法距离：575。魔法消耗：100。冷却时间：15秒。施法前摇：0.2秒"
+      ]
+    },
+    {
+      "en": "Odobenus Footman",
+      "zh": "海象步兵",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 3 Melee Creep",
+        "Odobenus Blight: Passive Ability",
+        "Attacks reduce the target's armor by 2/3/4/5 for 4 seconds"
+      ],
+      "patch_notes_742_zh": [
+        "全新3级近战中立生物",
+        "海象之祸：被动技能",
+        "攻击会降低目标2/3/4/5点护甲，持续4秒"
+      ]
+    },
+    {
+      "en": "Centaur Conqueror",
+      "zh": "半人马征服者",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty decreased from 54-60 to 49-54"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从54-60减少至49-54"
+      ]
+    },
+    {
+      "en": "Wildwing Ripper",
+      "zh": "枭兽撕裂者",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty decreased from 58-64 to 52-58"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从58-64减少至52-58"
+      ]
+    },
+    {
+      "en": "Dark Troll Trapper",
+      "zh": "黑暗巨魔捕手",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Hill Troll (from Dark Troll camp) renamed to Dark Troll Trapper"
+      ],
+      "patch_notes_742_zh": [
+        "丘陵巨魔（来自黑暗巨魔营地）更名为黑暗巨魔捕手"
+      ]
+    },
+    {
+      "en": "Satyr Tormenter",
+      "zh": "萨特苦难使者",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Shockwave: Projectile range decreased from 1380 to 1100",
+        "Shockwave: Damage rescaled from 140/160/180/200 to 110/150/190/230"
+      ],
+      "patch_notes_742_zh": [
+        "冲击波：弹道距离从1380减少至1100",
+        "冲击波：伤害从140/160/180/200点调整为110/150/190/230点"
+      ]
+    },
+    {
+      "en": "Eimermole Foreman",
+      "zh": "矿工鼠工头",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 5 Melee Creep",
+        "Miner's Slam: Active Ability",
+        "The Foreman slowly winds up for an overhead slam, then hammers the ground in front of itself. Stricken area pulses 3 times, dealing 50/65/80/95 magic damage to enemies and slowing their movement speed by 100% for 0.2 seconds. Radius: 300. Pulses Interval: 0.3s",
+        "No Cast Range. Mana Cost: 50. Cooldown: 12s. Cast Point: 1s"
+      ],
+      "patch_notes_742_zh": [
+        "全新5级近战中立生物",
+        "矿工猛击：主动技能",
+        "工头缓缓蓄力，举起武器猛然砸向身前的地面。受击区域会产生3次脉冲，对敌人造成50/65/80/95点魔法伤害,并使其移动速度减缓100%，持续0.2秒。作用范围：300。脉冲间隔：0.3秒",
+        "无施法距离。魔法消耗：50。冷却时间：12秒。施法前摇：1秒"
+      ]
+    },
+    {
+      "en": "Eimermole",
+      "zh": "矿工鼠",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 4 Melee Creep",
+        "Miner's Aura: Passive. Aura",
+        "All enemies within a 1000 range have their health restoration decreased by 20%. Doesn't stack"
+      ],
+      "patch_notes_742_zh": [
+        "全新4级近战中立生物",
+        "矿工光环：被动。光环",
+        "1000范围内所有敌人的生命回复减少20%。不会叠加"
+      ]
+    },
+    {
+      "en": "Ancient Black Dragon",
+      "zh": "远古黑龙",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Fireball ability renamed into Searing Swoop",
+        "Searing Swoop: Duration decreased from 8/9/10/12s to 5/6/7/9s",
+        "Searing Swoop: Damage per second rescaled from 85 to 65/75/85/85",
+        "Searing Swoop: Now causes the Black Dragon to take flight in an arc toward the targeted direction and loop back to its starting position, leaving a trail of fire in its wake. Once the flight starts it cannot be cancelled by the caster, but disables can interrupt it",
+        "Searing Swoop: Flame width: 150. Dive length: 800. Dive width: 400 (affected by AoE bonuses)"
+      ],
+      "patch_notes_742_zh": [
+        "火球技能更名为灼热俯冲",
+        "灼热俯冲：持续时间从8/9/10/12秒减少至5/6/7/9秒",
+        "灼热俯冲：每秒伤害从85点调整为65/75/85/85点",
+        "灼热俯冲：现在会使黑龙朝目标方向呈弧线起飞，并飞回起始位置，在身后留下一道火焰轨迹。一旦开始飞行,施法者无法取消，但控制技能可以将其打断",
+        "灼热俯冲：火焰宽度：150。俯冲距离：800。俯冲宽度：400（受作用范围加成影响）"
+      ]
+    },
+    {
+      "en": "Ancient Granite Golem",
+      "zh": "远古花岗石傀儡",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty decreased from 76-80 to 68-72"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从76-80减少至68-72"
+      ]
+    },
+    {
+      "en": "Ancient Rock Golem",
+      "zh": "远古岩石傀儡",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "Gold Bounty decreased from 37-43 to 33-39"
+      ],
+      "patch_notes_742_zh": [
+        "击杀金钱从37-43减少至33-39"
+      ]
+    },
+    {
+      "en": "Ancient Ogre Seal",
+      "zh": "远古食人魔海豹",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 6 Ancient Melee Creep",
+        "Seal Flop: Active Ability",
+        "Ogre Seal flops forward 2 times, slamming the ground after each one. Enemies caught in the area take 250 damage and have their movement speed slowed by 100% for 1.5s. Slam radius: 250. Flop Distance: 400",
+        "No Cast Range. Mana Cost: 25. Cooldown: 25s. Cast Point: 0.6s"
+      ],
+      "patch_notes_742_zh": [
+        "全新6级近战远古中立生物",
+        "海豹扑打：主动技能",
+        "食人魔海豹向前扑打2次，每次扑打后都会猛击地面。被波及的敌人会受到250点伤害，并且移动速度减缓100%，持续1.5秒。猛击半径：250。扑打距离：400",
+        "无施法距离。魔法消耗：25。冷却时间：25秒。施法前摇：0.6秒"
+      ]
+    },
+    {
+      "en": "Ancient Ogre Seal Pup",
+      "zh": "远古食人魔海豹幼崽",
+      "kind": "neutral_creep",
+      "patch_notes_742": [
+        "New Level 5 Ancient Melee Creep",
+        "Seal of Disapproval Aura: Passive. Aura. Doesn't pierce Debuff Immunity",
+        "All enemies within a 1200 range have their movement slowed by 15/17/19/21%. Doesn't stack"
+      ],
+      "patch_notes_742_zh": [
+        "全新5级近战远古中立生物",
+        "豹力光环：被动。光环。不无视减益免疫",
+        "1200范围内所有敌人的移动速度减缓15/17/19/21%。不会叠加"
+      ]
+    }
+  ],
+  "key_neutral_abilities": [
+    {
+      "ability": "kobold_tunneler_prospecting",
+      "unit_en": "Kobold Foreman / Soldier",
+      "unit_zh": "狗头人",
+      "en_name": "Prospecting Aura",
+      "desc": "Kobolds are adept at finding gold, increasing nearby allied heroes' GPM."
+    },
+    {
+      "ability": "forest_troll_high_priest_heal",
+      "unit_en": "Hill Troll Priest",
+      "unit_zh": "丘陵巨魔牧师",
+      "en_name": "Heal",
+      "desc": "The Hill Troll Priest lays his holy blessing upon the target ally, replenishing some health."
+    },
+    {
+      "ability": "satyr_trickster_purge",
+      "unit_en": "Satyr Banisher",
+      "unit_zh": "萨特放逐者",
+      "en_name": "Purge",
+      "desc": "The Satyr Banisher knows every trick in the book, allowing him to dispel debuffs from allies or buffs from enemies. His trickery also slows the enemy's movement. DISPEL TYPE: Basic Dispel"
+    },
+    {
+      "ability": "dark_troll_warlord_ensnare",
+      "unit_en": "Dark Troll Summoner",
+      "unit_zh": "黑暗巨魔召唤法师",
+      "en_name": "Ensnare",
+      "desc": "The Dark Troll Trapper tosses netting around an enemy's feet, briefly immobilizing the unit, though the unit can still attack and use abilities.",
+      "pierces_bkb": false
+    },
+    {
+      "ability": "centaur_khan_war_stomp",
+      "unit_en": "Centaur Conqueror",
+      "unit_zh": "半人马征服者",
+      "en_name": "War Stomp",
+      "desc": "The Centaur Conqueror's powerful hooves stomp the ground, stunning and damaging nearby enemies. Heroes recover more quickly."
+    },
+    {
+      "ability": "polar_furbolg_ursa_warrior_thunder_clap",
+      "unit_en": "Hellbear Smasher",
+      "unit_zh": "地狱熊怪粉碎者",
+      "en_name": "Thunder Clap",
+      "desc": "The Hellbear Smasher claps his massive hands together, creating a deafening blast. The blast damages nearby enemies and throws them off their footing."
+    },
+    {
+      "ability": "mud_golem_hurl_boulder",
+      "unit_en": "Mud Golem",
+      "unit_zh": "泥土傀儡",
+      "en_name": "Hurl Boulder",
+      "desc": "Hurls a boulder at the target, damaging and stunning them.",
+      "pierces_bkb": false
+    },
+    {
+      "ability": "enraged_wildkin_hurricane",
+      "unit_en": "Wildwing Ripper",
+      "unit_zh": "枭兽撕裂者",
+      "en_name": "Hurricane",
+      "desc": "The Wildwing Ripper calls on the spirit of the wind, creating a hurricane that can push a unit in the direction of Wildwing Ripper's choice.",
+      "pierces_bkb": false
+    },
+    {
+      "ability": "black_dragon_fireball",
+      "unit_en": "Ancient Black Dragon",
+      "unit_zh": "远古黑龙",
+      "en_name": "Searing Swoop",
+      "desc": "Takes flight in an arc toward the targeted direction and loops back to its starting position, leaving a trail of fire in its wake. The fire burns for 5 seconds, dealing 65 damage per second to enemies caught in it.",
+      "pierces_bkb": false
+    },
+    {
+      "ability": "granite_golem_hp_aura",
+      "unit_en": "Ancient Granite Golem",
+      "unit_zh": "远古花岗岩傀儡",
+      "en_name": "Granite Aura",
+      "desc": "Increases the health capacity of nearby units."
+    },
+    {
+      "ability": "big_thunder_lizard_frenzy",
+      "unit_en": "Ancient Thunderhide",
+      "unit_zh": "远古雷肤兽",
+      "en_name": "Frenzy",
+      "desc": "The Ancient Thunderhide works an ally into a frenzy, causing his ally to have increased attack speed."
+    }
+  ],
+  "hero_summons": [
+    {
+      "hero": "lone_druid",
+      "unit_en": "Spirit Bear",
+      "unit_zh": "熊灵",
+      "unit_type": "creep_hero",
+      "key_rules": "Creep-hero companion that equips items; Lone Druid takes 20% max-HP backlash on bear death; Entangling Claws root blocks mobility spells."
+    },
+    {
+      "hero": "visage",
+      "unit_en": "Familiars",
+      "unit_zh": "佣兽",
+      "unit_type": "creep_hero",
+      "key_rules": "Stone Form grants AoE landing stun + invulnerability and rapid HP regen; high kill bounty; alt-cast recalls Familiars after 4s."
+    },
+    {
+      "hero": "beastmaster",
+      "unit_en": "Boar & Hawk",
+      "unit_zh": "豪猪与战鹰",
+      "unit_type": "summon",
+      "key_rules": "Boar Poison slows attack/move speed (basic dispellable); Hawk provides scouting & Dive Bomb root."
+    },
+    {
+      "hero": "lycan",
+      "unit_en": "Lycan Wolves",
+      "unit_zh": "召狼",
+      "unit_type": "summon",
+      "key_rules": "Gain Permanent Invisibility at level 3 and Cripple at level 4 (20% chance for DoT + -60 attack speed for 4s); fast split-push & scouting."
+    },
+    {
+      "hero": "enigma",
+      "unit_en": "Eidolons",
+      "unit_zh": "虚灵",
+      "unit_type": "summon",
+      "key_rules": "Demonic Summoning spawns 3 Eidolons at a target point at the cost of Enigma's health (cannot convert/deny lane creeps); Eidolons split and restore health on the 7th attack."
+    },
+    {
+      "hero": "brewmaster",
+      "unit_en": "Primal Split Brewlings",
+      "unit_zh": "元素战士",
+      "unit_type": "creep_hero",
+      "key_rules": "Splits into elemental warriors inheriting Drunken Brawler stances (Earth boulder stun, Storm Cyclone + Dispel Magic AoE basic dispel + Wind Walk, Fire immolation, Void Astral Pull); Brewmaster is reborn if any survives."
+    },
+    {
+      "hero": "warlock",
+      "unit_en": "Chaotic Offering Golem",
+      "unit_zh": "地狱火",
+      "unit_type": "creep_hero",
+      "key_rules": "AoE BKB-piercing 0.8s stun on summon; lasts 60s with reduced spell damage, Slow Resistance, Permanent Immolation & Flaming Fists."
+    },
+    {
+      "hero": "undying",
+      "unit_en": "Tombstone",
+      "unit_zh": "墓碑",
+      "unit_type": "hit_count_ward",
+      "key_rules": "Hit-count pip health unit (hero attacks deal 1 pip; illusions/creeps 1/4 pip in 7.42); spawns Zombies with Deathlust slow."
+    },
+    {
+      "hero": "phoenix",
+      "unit_en": "Supernova Sun",
+      "unit_zh": "超新星",
+      "unit_type": "hit_count_ward",
+      "key_rules": "Hit-count pip health unit (creeps/illusions deal 25% damage); strong dispel on cast; after 6s explodes with BKB-piercing stun while burn damage is blocked by BKB."
+    }
+  ]
+}

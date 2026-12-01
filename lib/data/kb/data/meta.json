@@ -1,0 +1,60 @@
+{
+  "schema": "dota2.ai/kb@1",
+  "target_patch": "7.42a",
+  "patch_released_at": "2026-11-24",
+  "major_patch_released_at": "2026-11-18",
+  "compiled_at": "2026-12-01",
+  "wiki_patch": "7.42a",
+  "content_hash": "9ef8305f59b78713333f88c3c3f9cb266007c6c711a0c3f8f6e348e258e20523",
+  "freshness_summary": {
+    "fresh": 30,
+    "timeless_verified": 38,
+    "stale_unverified": 89
+  },
+  "conflicts_overridden": [
+    {
+      "mechanism": "全才",
+      "updated": "2024-12-02",
+      "stale_claim": "22 HP per Strength (pre-7.42)",
+      "override_value": "20 HP per Strength (7.42a Valve-verified)",
+      "rule_id": "attributes_and_ehp",
+      "target_patch": "7.42a"
+    },
+    {
+      "mechanism": "全才",
+      "updated": "2024-12-02",
+      "stale_claim": "0.7 attack damage per attribute for Universal heroes (pre-7.42)",
+      "override_value": "0.45 attack damage per attribute for Universal heroes (7.42a Valve-verified)",
+      "rule_id": "attributes_and_ehp",
+      "target_patch": "7.42a"
+    },
+    {
+      "mechanism": "魔法抗性",
+      "updated": "2026-07-06",
+      "stale_claim": "0.1% base magic resistance per Intelligence (pre-7.42)",
+      "override_value": "0.125% base magic resistance per Intelligence (7.42a Valve-verified)",
+      "rule_id": "attributes_and_ehp",
+      "target_patch": "7.42a"
+    },
+    {
+      "mechanism": "痛苦魔方",
+      "updated": "2026-10-08",
+      "stale_claim": "Tormentor spawns at 20:00 with 3000 barrier and 175g (pre-7.42)",
+      "override_value": "Tormentor spawns at 15:00 in 7.42+ with 4000 base barrier, 15%–30% reflect, 125+50/death gold, and drops Greater Horn of Battle",
+      "rule_id": "map_timings_and_vision",
+      "target_patch": "7.42a"
+    }
+  ],
+  "untranscribed_formula_images": 140,
+  "counts": {
+    "rules": 12,
+    "heroes": 127,
+    "hero_abilities": 736,
+    "items_active": 423,
+    "items_historical": 40,
+    "threat_archetypes": 9,
+    "units_neutral_changed": 23,
+    "units_summons": 9,
+    "macro_fight_measures": 8
+  }
+}

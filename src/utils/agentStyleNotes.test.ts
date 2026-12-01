@@ -18,8 +18,10 @@ const review = (extra: any = {}) => ({ verdict: '对线期送了。', highlights
 const notes = (r: any, kind: string) => verifyReview(r, [lane]).problems.filter((p: any) => p.kind === kind);
 
 describe('englishWords', () => {
-  it('finds English words of three letters or more, and leaves what players write the same in any language', () => {
+  it('finds non-loanword English words of three letters or more, and allows standard Chinese Dota loanwords & abbreviations', () => {
     expect(englishWords('这条线是 lost，对位 typical，打完 Roshan 拿了 Aegis。')).toEqual(['lost', 'typical', 'Roshan', 'Aegis']);
+    // Standard Chinese Dota loanwords (gank, farm, push, carry, smoke, blink, stack, pull, solo, lotus, buff, debuff, combo, wave, split, mid, pos).
+    expect(englishWords('中期先 smoke 去 gank，carry 补 farm 再 push，拉野 stack 和 pull 后拿 Lotus，注意 buff/debuff 和 combo。')).toEqual([]);
     // Abbreviations (BKB, TP, GPM) and names that are the same in Chinese are not leaks.
     expect(englishWords('没有 BKB，TP 也没带，GPM 落后；数据来自 OpenDota 和 STRATZ，Valve 的 Dota。')).toEqual([]);
     expect(englishWords('原始咆哮穿过了黑皇杖。')).toEqual([]);
@@ -45,20 +47,21 @@ describe('sentenceFacts', () => {
 });
 
 describe('the check asks once about how a review reads', () => {
-  it('names the English words left in a Chinese review, wherever they stand, and removes nothing for them', () => {
+  it('names non-loanword English words left in a Chinese review, wherever they stand, and removes nothing for them', () => {
     const r = review({
       verdict: '这条线是 lost。',
-      chapters: [{ topic: 'vision_and_macro', title: '肉山节奏', analysis: '打完 Roshan 之后没有推进。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] }],
-      blind_spots: ['Roshan 的视野看不到。'],
+      chapters: [{ topic: 'vision_and_macro', title: '肉山节奏', analysis: '打完肉山之后 tempo 断了，属于 awkward 推进。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] }],
+      blind_spots: ['Vision 数据不可用。'],
       findings: [finding({ claim: '这组对位算 favoured，这局是 typical 的。', evidence: [{ refs: ['death:beastmaster:1'], fact: '效果是 Prevents target from attacking。' }] })],
     });
     expect(notes(r, 'english').map((p: any) => [p.where, p.index, p.text])).toEqual([
-      ['verdict', 0, 'lost'], ['chapter', 0, 'Roshan'], ['blind_spots', 0, 'Roshan'], ['finding', 0, 'favoured, typical, Prevents, target, from, attacking'],
+      ['verdict', 0, 'lost'], ['chapter', 0, 'tempo, awkward'], ['blind_spots', 0, 'Vision'], ['finding', 0, 'favoured, typical, Prevents, target, from, attacking'],
     ]);
     const check = verifyReview(r, [lane]);
     expect(check.problems.filter((p: any) => p.kind === 'english').every((p: any) => p.soft === true)).toBe(true);
     expect(check.unsupported.findings.size).toBe(0);
     expect(check.ok).toBe(false);
+    expect(check.hardOk).toBe(true);
     // A review written in English is not a Chinese review with English in it.
     expect(notes({ verdict: 'The lane was lost.', findings: [finding({ title: 'Lane deaths', claim: 'You died in the lane.', fix: 'Back off.', evidence: [{ refs: ['death:beastmaster:1'], fact: 'Died in the lane.' }] })], blind_spots: [] }, 'english')).toEqual([]);
     // Abbreviations are not asked about.
@@ -95,30 +98,50 @@ describe('the check asks once about how a review reads', () => {
 });
 
 describe('the repair round and the prompt', () => {
-  it('the repair round is told what to do about each, and a review that still reads that way ships whole', async () => {
+  it('soft-only style notes do NOT burn an LLM repair round, while a hard error bundles soft notes into the repair prompt', async () => {
     const call = (name: string, args: any, id: string) => ({ id, name, args });
     const said = review({ verdict: '这条线是 lost。' });
-    const replies = [
+
+    // Soft-only notes ship whole in 2 turns without burning a repair round (`hardOk === true`).
+    const softReplies = [
       { toolCalls: [call('death_context', { hero: 'beastmaster', index: 1 }, 'b')] },
       { toolCalls: [call('submit_review', said, 's1')] },
+    ];
+    const softSeen: any[] = []; let j = 0;
+    const softComplete = async (o: any) => { softSeen.push(JSON.parse(JSON.stringify(o))); return softReplies[Math.min(j++, softReplies.length - 1)]; };
+    const softOut: any = await runDeepReview({ complete: softComplete, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(softSeen).toHaveLength(2);
+    expect(softOut.status).toBe('ok');
+    expect(softOut.review.verdict).toBe('这条线是 lost。');
+    expect(softOut.verification).toMatchObject({ repaired: false, dropped: 0 });
+    expect(softOut.verification.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'verdict', kind: 'english', text: 'lost', soft: true }),
+      expect.objectContaining({ where: 'whole_review', kind: 'unnamed', text: '幻影刺客 (phantom_assassin)', soft: true }),
+    ]));
+
+    // Hard problem present alongside soft notes: triggers 1 repair round and bundles soft notes into the repair prompt.
+    const withHard = review({ verdict: '19:44 这条线是 lost。' });
+    const replies = [
+      { toolCalls: [call('death_context', { hero: 'beastmaster', index: 1 }, 'b')] },
+      { toolCalls: [call('submit_review', withHard, 's1')] },
       { toolCalls: [call('submit_review', said, 's2')] },
     ];
     const seen: any[] = []; let i = 0;
     const complete = async (o: any) => { seen.push(JSON.parse(JSON.stringify(o))); return replies[Math.min(i++, replies.length - 1)]; };
     const out: any = await runDeepReview({ complete, trace, hero: 'beastmaster', lang: 'zh' });
     const repair = JSON.parse(seen[2].messages.at(-1).content);
-    // The hero who killed Beastmaster most is nowhere in this review: asked about in the same round (#495), as a note.
     expect(repair.problems).toEqual([
+      { in: 'verdict', text: '19:44', why: expect.stringContaining('not in any tool result') },
       { in: 'verdict', text: 'lost', why: expect.stringContaining('these English words stand in a Chinese review') },
       { in: 'whole_review', text: '幻影刺客 (phantom_assassin)', why: expect.stringContaining('never calls it by this name') },
     ]);
-    expect(repair.problems[0].why).toContain('Roshan is 肉山');
-    // 3 investigation/repair turns, and no translation call: a review is written in one language.
+    expect(repair.problems[1].why).toContain('Roshan is 肉山');
     expect(seen).toHaveLength(3);
     expect(out.status).toBe('ok');
     expect(out.review.verdict).toBe('这条线是 lost。');
     expect(out.review.findings).toHaveLength(1);
     expect(out.verification).toMatchObject({ repaired: true, dropped: 0 });
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(121);
+    expect(deepReviewSystem('zh')).toContain('natural Dota 2 Chinese');
   });
-
 });

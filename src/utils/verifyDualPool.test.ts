@@ -1,0 +1,419 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import {
+  applyTranslation,
+  collectKnowledgeFacts,
+  pastSightClaims,
+  runDeepReview,
+  sightClaims,
+  verifyReview,
+  verifyText,
+} from '../../lib/agent/deepReview.js';
+import { isKbVerifiedSource, kbLookup } from '../../lib/agent/wikiLookup.js';
+
+const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
+const trace742a = { ...trace, match_id: 9106000000 };
+const trace741 = { ...trace, match_id: 8500000000 };
+
+const baseSources = [
+  {
+    ref: 'death:beastmaster:1',
+    t: 600,
+    clock: '10:00',
+    last_hits: 42,
+    level: 14,
+    hp: 900,
+    damage_taken: [{ source: 'phantom_assassin', amount: 1120 }],
+    spell_blocked_seconds_in_window: 3.4,
+    my_team_gold_lead: -4500,
+    item_cost_reference: 4500,
+  },
+  {
+    ref: 'death:beastmaster:2',
+    t: 1500,
+    clock: '25:00',
+    hp: 1400,
+    damage_taken: [{ source: 'phantom_assassin', amount: 2850 }],
+  },
+];
+
+const mkReview = (overrides: Record<string, any> = {}) => ({
+  verdict: '10:00 阵亡。',
+  highlights: [],
+  findings: [
+    {
+      title: '团战处理',
+      claim: '10:00 阵亡。',
+      evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
+      fix: '提前退到安全位置。',
+    },
+  ],
+  chapters: [
+    { topic: 'laning', title: '对线期', analysis: '10:00 阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }] },
+    { topic: 'midgame', title: '中期', analysis: '25:00 阵亡。', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 剩 1400 血' }] },
+  ],
+  blind_spots: [],
+  ...overrides,
+});
+
+describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh kbFacts)', () => {
+  it('admits fresh patch-matched KB rule constants in prose and chat, while blocking stale 2024 numbers and uncalled KB constants', () => {
+    const attrKb = kbLookup(trace742a, { mode: 'rule', query: 'attributes' }, { lang: 'en' }) as any;
+    const objKb = kbLookup(trace742a, { mode: 'rule', query: 'tormentor' }, { lang: 'en' }) as any;
+    const bbKb = kbLookup(trace742a, { mode: 'rule', query: 'buyback' }, { lang: 'en' }) as any;
+    const potKb = kbLookup(trace742a, { mode: 'rule', query: 'item potency' }, { lang: 'en' }) as any;
+
+    expect(isKbVerifiedSource(attrKb)).toBe(true);
+    expect(isKbVerifiedSource(objKb)).toBe(true);
+    expect(isKbVerifiedSource(bbKb)).toBe(true);
+    expect(isKbVerifiedSource(potKb)).toBe(true);
+    const kbSources = [attrKb, objKb, bbKb, potKb];
+
+    // Fresh 7.42a KB constants pass in prose and chat when KB tools were called in this run
+    const goodProse = verifyReview(
+      mkReview({
+        verdict: '10:00 death; universal heroes get 0.45 damage per attribute and 0.125% MR per INT.',
+        findings: [{
+          title: 'Fight positioning',
+          claim: 'Died at 10:00.',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }],
+          fix: 'Back off to safety.',
+        }],
+        chapters: [
+          { topic: 'laning', title: 'Laning', analysis: 'Tormentor spawns at 15:00 and Manta illusions inherit 35% item potency.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+          { topic: 'midgame', title: 'Midgame', analysis: 'Buyback has a 480 seconds cooldown after 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+        ],
+      }),
+      baseSources,
+      [],
+      { lang: 'en', kbSources },
+    );
+    expect(goodProse.hardOk).toBe(true);
+
+    const goodChat = verifyText('Buyback cooldown is 480 seconds and Tormentor spawns at 15:00 with 0.125% INT magic resist.', baseSources, [], { lang: 'en', kbSources });
+    expect(goodChat.ok).toBe(true);
+
+    // Without calling KB tools, those KB constants are rejected!
+    const withoutKb = verifyText('Buyback cooldown is 480 seconds and Tormentor spawns at 15:00.', baseSources, [], { lang: 'en' });
+    expect(withoutKb.ok).toBe(false);
+
+    // Stale 2024 numbers (0.7 universal, 0.1% INT MR, 20:00 Tormentor) are STRICTLY BLOCKED even when KB was called!
+    const staleProse = verifyText('Universal gives 0.7 damage and 0.1% INT MR, Tormentor spawns at 20:00.', baseSources, [], { lang: 'en', kbSources });
+    expect(staleProse.ok).toBe(false);
+    expect(staleProse.problems.map((p: any) => p.text)).toEqual(expect.arrayContaining(['0.7', '0.1%', '20:00']));
+  });
+
+  it('rejects stale_unverified and patch-mismatched KB sources in collectKnowledgeFacts and kbLookup', () => {
+    const oldPatchKb = kbLookup(trace741, { mode: 'rule', query: 'attributes' }, { lang: 'en' }) as any;
+    expect(oldPatchKb.patch_matched).toBe(false);
+    expect(isKbVerifiedSource(oldPatchKb)).toBe(false);
+    expect(oldPatchKb.kb_verified_facts).toBeUndefined();
+
+    const rejected = collectKnowledgeFacts([
+      { freshness: 'stale_unverified', kb_verified_facts: { freshness: 'stale_unverified', constants: [22, 0.7], percentages: [0.1], durations: [300], map_clocks: ['20:00'] } },
+      { patch_matched: false, kb_verified_facts: { freshness: 'fresh', patch_matched: false, constants: [20, 0.45], percentages: [0.125], durations: [480], map_clocks: ['15:00'] } },
+    ]);
+    expect(rejected.constants.size).toBe(0);
+    expect(rejected.percentages.size).toBe(0);
+    expect(rejected.durations.size).toBe(0);
+    expect(rejected.map_clocks.size).toBe(0);
+  });
+
+  it('keeps evidence.fact strictly replay-only (zero KB relaxation) while allowing standard Dota shorthand (4号位/5v5/6级/4塔)', () => {
+    const bbKb = kbLookup(trace742a, { mode: 'rule', query: 'buyback' }, { lang: 'en' }) as any;
+    const objKb = kbLookup(trace742a, { mode: 'rule', query: 'tormentor' }, { lang: 'en' }) as any;
+
+    // KB constant 480s or map clock 15:00 MUST NOT pass inside evidence.fact!
+    const kbInEvidence = verifyReview(
+      mkReview({
+        findings: [{
+          title: '买活',
+          claim: '10:00 阵亡。',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: '15:00 魔方刷新，买活冷却 480 秒' }],
+          fix: '留意节奏。',
+        }],
+      }),
+      baseSources,
+      [],
+      { lang: 'zh', kbSources: [bbKb, objKb] },
+    );
+    expect(kbInEvidence.hardOk).toBe(false);
+    expect(kbInEvidence.problems.filter((p: any) => p.where === 'finding' && p.kind === 'moment').length).toBeGreaterThanOrEqual(2);
+
+    // Static role & building-tier shorthand passes in evidence.fact
+    const shorthandOk = verifyReview(
+      mkReview({
+        findings: [{
+          title: '站位',
+          claim: '10:00 阵亡。',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 4号位和5号位在4塔前交火，剩 900 血' }],
+          fix: '稳住站位。',
+        }],
+      }),
+      baseSources,
+      [],
+      { lang: 'zh' },
+    );
+    expect(shorthandOk.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    const shorthandEnOk = verifyReview(
+      mkReview({
+        verdict: 'Died at 10:00.',
+        findings: [{
+          title: 'Positioning',
+          claim: 'Died at 10:00.',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: 'At 10:00 pos 4 and pos 5 fought at tier 4 (T4) with 900 HP.' }],
+          fix: 'Wait for your team.',
+        }],
+        chapters: [
+          { topic: 'laning', title: 'Laning', analysis: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+          { topic: 'midgame', title: 'Midgame', analysis: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+        ],
+      }),
+      baseSources,
+      [],
+      { lang: 'en' },
+    );
+    expect(shorthandEnOk.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    // Factual match levels (`level 6` / `6级`) and fight headcounts (`5v5`) remain STRICTLY verified against cited replay records!
+    const badLevelAndHeadcount = verifyReview(
+      mkReview({
+        verdict: 'Died at 10:00.',
+        findings: [{
+          title: 'Positioning',
+          claim: 'Died at 10:00.',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: 'At 10:00 you were level 6 in a 5v5.' }],
+          fix: 'Wait for your team.',
+        }],
+        chapters: [
+          { topic: 'laning', title: 'Laning', analysis: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+          { topic: 'midgame', title: 'Midgame', analysis: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+        ],
+      }),
+      baseSources,
+      [],
+      { lang: 'en' },
+    );
+    expect(badLevelAndHeadcount.hardOk).toBe(false);
+    expect(badLevelAndHeadcount.problems.filter((p: any) => p.kind === 'moment').length).toBeGreaterThanOrEqual(2);
+
+    // Non-shorthand unbacked integers (16级, 88补刀, 1850伤害) remain STRICTLY rejected in evidence.fact!
+    const badEvidence = verifyReview(
+      mkReview({
+        findings: [{
+          title: '站位',
+          claim: '10:00 阵亡。',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 16级吃了 1850 伤害' }],
+          fix: '稳住站位。',
+        }],
+      }),
+      baseSources,
+      [],
+      { lang: 'zh' },
+    );
+    expect(badEvidence.hardOk).toBe(false);
+    expect(badEvidence.problems.filter((p: any) => p.kind === 'moment').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Hole #1 fix (known.moments): catches cross-moment splicing in prose without false-positiving matched or untimed facts', () => {
+    // 2850 damage belongs ONLY to the 25:00 death record, NOT 10:00!
+    const spliced = verifyText('10:00 阵亡时承受了 2850 伤害。', baseSources, [], { lang: 'zh' });
+    expect(spliced.ok).toBe(false);
+    expect(spliced.problems).toContainEqual(expect.objectContaining({ kind: 'moment', text: '2850 (not near 10:00)' }));
+
+    // Matched to the right moment passes cleanly!
+    const matched = verifyText('10:00 阵亡承伤 1120，25:00 阵亡承伤 2850。', baseSources, [], { lang: 'zh' });
+    expect(matched.ok).toBe(true);
+
+    // Untimed item cost from a static reference tool beside a replay clock does not false-positive!
+    const withStaticItem = [...baseSources, { tool: 'reference_lookup', item: 'black_king_bar', cost: 4050 }];
+    const staticOk = verifyText('25:00 还没买出 4050 金的黑皇杖。', withStaticItem, [], { lang: 'zh' });
+    expect(staticOk.ok).toBe(true);
+
+    // Records with BOTH `t` and `[from, to]` preserve the full interval span so endpoint clocks (20:00) verify cleanly!
+    const stretchSource = [{ ref: 'farm:beastmaster:1', t: 600, from: 600, to: 1200, clock: '10:00–20:00', gained_total: 4567 }];
+    expect(verifyText('By 20:00 you gained 4567 gold.', stretchSource, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+  });
+
+  it('Hole #2 fix (known.durations): blocks CS/level integers from backing seconds while accepting genuine duration fields', () => {
+    // last_hits is 42 and level is 14 — neither is a duration!
+    const csAsSeconds = verifyText('你被控了 42 秒。', baseSources, [], { lang: 'zh' });
+    expect(csAsSeconds.ok).toBe(false);
+    expect(csAsSeconds.problems).toContainEqual(expect.objectContaining({ kind: 'count', text: '42' }));
+
+    const lvAsSeconds = verifyText('Stunned for 14 seconds.', baseSources, [], { lang: 'en' });
+    expect(lvAsSeconds.ok).toBe(false);
+    expect(lvAsSeconds.problems).toContainEqual(expect.objectContaining({ kind: 'count', text: '14' }));
+
+    // Genuine duration field `spell_blocked_seconds_in_window: 3.4` passes (exact decimal or rounded integer 3s/4s)!
+    const realDur = verifyText('技能被控 3.4 秒（约 4 秒）。', baseSources, [], { lang: 'zh' });
+    expect(realDur.ok).toBe(true);
+  });
+
+  it('Hole #3 fix (signMismatches): catches directional sign flip even when an unrelated unsigned value collides', () => {
+    // baseSources has BOTH `my_team_gold_lead: -4500` (signed) AND `item_cost_reference: 4500` (unsigned)!
+    const flippedZh = verifyText('10:00 我方领先 4500 经济。', baseSources, [], { lang: 'zh' });
+    expect(flippedZh.ok).toBe(false);
+    expect(flippedZh.problems).toContainEqual(expect.objectContaining({ kind: 'number', text: '+4500' }));
+
+    const flippedOp = verifyText('10:00 经济差 +4500。', baseSources, [], { lang: 'zh' });
+    expect(flippedOp.ok).toBe(false);
+
+    const correctSign = verifyText('10:00 我方落后 4500 经济。', baseSources, [], { lang: 'zh' });
+    expect(correctSign.ok).toBe(true);
+
+    // window_report `{ ahead: 'enemy', peak_lead: { value: 2585 } }` records signed -2585
+    const winSources = [{ ref: 'window:x:1', clock: '12:00–20:00', ahead: 'enemy', peak_lead: { value: 2585 } }];
+    expect(verifyText('12:00–20:00 敌方领先 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(true);
+    expect(verifyText('12:00–20:00 我方落后 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(true);
+    expect(verifyText('12:00–20:00 我方领先 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(false);
+
+    // Chinese & English stat bonuses (`+250 生命值。`, `+250 HP.`) must not trigger sign mismatches against a negative lead
+    const statBonusSource = { my_team_gold_lead: -250, bonus_health: 250 };
+    expect(verifyText('该物品提供 +250 生命值。', statBonusSource, [], { lang: 'zh' })).toEqual({ ok: true, problems: [] });
+    expect(verifyText('该物品提供 +250 血量，提升生存。', statBonusSource, [], { lang: 'zh' })).toEqual({ ok: true, problems: [] });
+    expect(verifyText('Provides +250 HP.', statBonusSource, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+    // Non-stat directional sign flip & Latin prefix collision (`+250 assets` != `as`) remain blocked
+    expect(verifyText('经济差 +250。', statBonusSource, [], { lang: 'zh' }).ok).toBe(false);
+    expect(verifyText('Gold swing +250 assets.', statBonusSource, [], { lang: 'en' }).ok).toBe(false);
+  });
+
+  it('separates sightClaims vs pastSightClaims across advice fields vs descriptive fields and preserves translated forward vision advice', () => {
+    // Forward-looking vision advice allowed by pastSightClaims, blocked by strict sightClaims
+    expect(sightClaims('在肉山坑附近布假眼建立视野后再开雾。').length).toBeGreaterThan(0);
+    expect(pastSightClaims('在肉山坑附近布假眼建立视野后再开雾。')).toEqual([]);
+    expect(pastSightClaims('Establish vision around Roshan before smoking.')).toEqual([]);
+
+    // Past-tense & affirmative historical fog assertions STILL blocked by pastSightClaims
+    expect(pastSightClaims('当时没视野被敌方假眼照到，下次别去了。').length).toBeGreaterThan(0);
+    expect(pastSightClaims('敌方有视野，所以下次等队友。').length).toBeGreaterThan(0);
+    expect(pastSightClaims('You had no vision and were spotted by their ward.').length).toBeGreaterThan(0);
+    expect(pastSightClaims('The enemy could see you, so wait for your team.').length).toBeGreaterThan(0);
+    expect(pastSightClaims('Враг мог увидеть тебя, поэтому подожди команду.').length).toBeGreaterThan(0);
+
+    // Allowed in fix, next_game_focus.cue/action, draft_blueprint.teamfight_plan
+    const adviceOk = verifyReview(
+      mkReview({
+        findings: [{
+          title: '视野控制',
+          claim: '10:00 阵亡。',
+          evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
+          fix: '在肉山坑附近布假眼建立视野，不要独自摸黑进敌方野区。',
+        }],
+        next_game_focus: {
+          title: '提前布假眼建立视野',
+          cue: '推完外塔准备进野区前',
+          action: '先和辅助做假眼视野再推进',
+          why: '10:00 阵亡影响了节奏。',
+          check_domain: 'warding_and_smokes',
+        },
+        draft_blueprint: {
+          our_strengths: '开团稳定。',
+          our_weaknesses: '缺反手。',
+          win_condition: '围绕强势期推进。',
+          my_team_roles: [{ hero: 'beastmaster', job: '先手开团。' }],
+          enemy_roles: [{ hero: 'phantom_assassin', job: '切后排。' }],
+          teamfight_plan: '先在肉山坑外做好视野再开雾先手。',
+        },
+      }),
+      [...baseSources, { hero_names: { beastmaster: '兽王', phantom_assassin: '幻影刺客' } }],
+      [],
+      { lang: 'zh' },
+    );
+    expect(adviceOk.hardOk).toBe(true);
+
+    // Past fog claim in next_game_focus.why or verdict or draft_blueprint.our_weaknesses is STILL blocked!
+    const badWhy = verifyReview(
+      mkReview({
+        next_game_focus: {
+          title: '站位',
+          cue: '推进前',
+          action: '先布假眼建立视野',
+          why: '10:00 在敌方视野里阵亡。',
+          check_domain: 'warding_and_smokes',
+        },
+      }),
+      baseSources,
+      [],
+      { lang: 'zh' },
+    );
+    expect(badWhy.hardOk).toBe(false);
+    expect(badWhy.problems).toContainEqual(expect.objectContaining({ where: 'focus', index: 3, kind: 'sight' }));
+
+    // Forward-looking vision advice survives applyTranslation!
+    const baseRev = mkReview({
+      findings: [{
+        title: '视野节奏',
+        claim: '10:00 阵亡。',
+        evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
+        fix: '在肉山坑附近布假眼建立视野后再开雾。',
+      }],
+    });
+    const translated = applyTranslation(
+      baseRev,
+      {
+        verdict: 'Died at 10:00.',
+        highlights: [],
+        findings: [{
+          title: 'Vision tempo',
+          claim: 'Died at 10:00.',
+          evidence: ['HP 900 at 10:00'],
+          fix: 'Establish vision around Roshan with observer wards before smoking.',
+        }],
+        chapters: [
+          { title: 'Laning', analysis: 'Died at 10:00.', evidence: ['HP 900 at 10:00'] },
+          { title: 'Midgame', analysis: 'Died at 25:00.', evidence: ['HP 1400 at 25:00'] },
+        ],
+        blind_spots: [],
+      },
+      'en',
+      { sources: baseSources },
+    );
+    expect(translated).toBeTruthy();
+    expect(translated.findings[0].fix).toContain('Establish vision');
+  });
+
+  it('returns hardOk: true on soft-only notes and skips repair in runDeepReview', async () => {
+    const softOnly = verifyReview(
+      mkReview({ verdict: '10:00 这条线是 lost。' }),
+      baseSources,
+      [],
+      { lang: 'zh' },
+    );
+    expect(softOnly.ok).toBe(false);
+    expect(softOnly.hardOk).toBe(true);
+    expect(softOnly.problems.every((p: any) => p.soft === true)).toBe(true);
+
+    // End-to-end runDeepReview with soft-only wording note runs 0 repair rounds
+    const calls = (name: string, args: any, id: string) => ({ id, name, args });
+    const replies = [
+      { toolCalls: [calls('death_context', { hero: 'beastmaster', index: 1 }, 'c1')] },
+      {
+        toolCalls: [calls('submit_review', {
+          verdict: '这条线是 lost。',
+          highlights: [],
+          findings: [{ title: '对线阵亡', claim: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }], fix: '稳住站位。' }],
+          chapters: [
+            { topic: 'laning', title: '对线', analysis: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+            { topic: 'midgame', title: '中期', analysis: '保持发育。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+          ],
+          game_plan: { main_reason: 'your_play', why: '对线阵亡拖慢了节奏。' },
+          blind_spots: [],
+        }, 's1')],
+      },
+    ];
+    let idx = 0;
+    const out: any = await runDeepReview({
+      complete: async () => replies[Math.min(idx++, replies.length - 1)],
+      trace,
+      hero: 'beastmaster',
+      lang: 'zh',
+    });
+    expect(out.status).toBe('ok');
+    expect(out.verification.repaired).toBe(false);
+    expect(out.repair_rounds).toBe(0);
+    expect(out.verification.problems.every((p: any) => p.soft === true)).toBe(true);
+  });
+});

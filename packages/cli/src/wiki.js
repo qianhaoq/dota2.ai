@@ -310,6 +310,81 @@ function parseSearchType(raw) {
   return s;
 }
 
+function filterHeroByMechanicLocal(queryMod, heroSlug, query, opts) {
+  const heroFull = queryMod.wikiHero({ hero: heroSlug, detail: 'full' }, opts);
+  if (!heroFull || heroFull.error) return null;
+
+  const interact = typeof queryMod.wikiInteract === 'function'
+    ? queryMod.wikiInteract({ heroes: [heroFull.hero], topics: query }, opts)
+    : null;
+  const hasInteract = Boolean(interact && !interact.error);
+  const mech = typeof queryMod.wikiMechanic === 'function'
+    ? queryMod.wikiMechanic({ name: query, maxChars: 1200 }, opts)
+    : null;
+  const hasMech = Boolean(mech && !mech.error);
+
+  const needles = new Set([query.trim().toLowerCase()]);
+  if (hasMech && mech.name) needles.add(mech.name.toLowerCase());
+  if (hasMech && mech.redirected_from) needles.add(mech.redirected_from.toLowerCase());
+
+  const interactAbilityKeys = new Set();
+  if (hasInteract) {
+    for (const entries of Object.values(interact.interactions ?? {})) {
+      for (const e of entries) {
+        if (e?.ability) interactAbilityKeys.add(e.ability);
+      }
+    }
+  }
+
+  const matchingAbilities = [];
+  for (const a of heroFull.abilities ?? []) {
+    const textBlob = JSON.stringify({
+      detail_tags: a.detail_tags,
+      mechanisms: a.mechanisms,
+      effects: a.effects,
+      notes: a.notes,
+    }).toLowerCase();
+    const matched = interactAbilityKeys.has(a.key)
+      || [...needles].some((n) => n.length >= 2 && textBlob.includes(n));
+    if (matched) {
+      matchingAbilities.push({
+        key: a.key,
+        zh: a.zh,
+        ...(a.en ? { en: a.en } : {}),
+        ...(a.detail_tags?.length ? { detail_tags: a.detail_tags } : {}),
+        ...(a.mechanisms?.length ? { mechanisms: a.mechanisms } : {}),
+        ...(a.notes?.length ? { notes_preview: a.notes.slice(0, 3) } : {}),
+      });
+    }
+  }
+
+  if (!hasInteract && !hasMech && !matchingAbilities.length) return null;
+
+  return {
+    kind: 'hero_mechanic_filter',
+    hero: heroFull.hero,
+    zh: heroFull.zh,
+    en: heroFull.en,
+    url: heroFull.url,
+    wiki_patch: heroFull.wiki_patch,
+    source_origin: heroFull.source_origin,
+    query,
+    ...(hasMech
+      ? {
+          mechanic_summary: {
+            name: mech.name,
+            ...(mech.redirected_from ? { redirected_from: mech.redirected_from } : {}),
+            section: mech.section,
+            ...(mech.desc ? { desc: mech.desc } : {}),
+            body_preview: (mech.body ?? '').slice(0, 600),
+          },
+        }
+      : {}),
+    matching_abilities: matchingAbilities,
+    ...(hasInteract ? { interact: interact.interactions } : {}),
+  };
+}
+
 /**
  * Offline-first local wiki dispatcher for stdio MCP (`packages/cli/src/handlers.js`).
  * Works both inside repository checkouts and inside packed CLI tarballs without
@@ -409,9 +484,9 @@ export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
   if (hero && query && !ability && !item) {
     const abRes = queryMod.wikiHero({ hero, ability: query }, opts);
     if (!abRes.error) return finalize(abRes);
-    if (abRes.error === 'ability_not_found' && typeof queryMod.wikiInteract === 'function') {
-      const interact = queryMod.wikiInteract({ heroes: [abRes.hero], topics: query }, opts);
-      if (interact && !interact.error) return finalize(interact);
+    if (abRes.error === 'ability_not_found') {
+      const filtered = filterHeroByMechanicLocal(queryMod, abRes.hero, query, opts);
+      if (filtered) return finalize(filtered);
     }
     return abRes;
   }
