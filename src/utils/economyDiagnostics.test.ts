@@ -644,6 +644,32 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
     const noCumFr: any = farmReport(noCumTrace, { hero: 'furion' }, {});
     expect(noCumFr.cs_per_min_by_5m).toBeNull();
     expect(noCumFr.gaps).toContainEqual({ topic: 'cs_per_min_by_5m', reason: 'cumulative_last_hits_not_in_trace' });
+
+    // Unobserved pre-10:00 summon farm: only cumulative samples at 11:00 (lh=101) and 14:59 (lh=102) in a 15m trace.
+    // Must leave unestablished 5:00/10:00 boundaries null and report a gap rather than fabricating 0 CS before 10:00 and 102 CS in 10:00–15:00.
+    const bUnobs = createTraceBuilder();
+    for (let t = 0; t <= 900; t += 30) {
+      bUnobs.addState(heroState(t, 'furion', 2, 1000 + t * 8, { x: 1200, y: -2000 }));
+      bUnobs.addState(heroState(t, 'axe', 3, 1000 + t * 8, { x: 4000, y: 4000 }));
+    }
+    bUnobs.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 660,
+      attacker: 'npc_dota_hero_furion', attacker_hero: true, attacker_illusion: false, attacker_team: 2,
+      target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 101, networth: 6000,
+    }, 1);
+    bUnobs.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 899,
+      attacker: 'npc_dota_hero_furion', attacker_hero: true, attacker_illusion: false, attacker_team: 2,
+      target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 102, networth: 6050,
+    }, 2);
+    const unobsTrace = linkHeroNames(bUnobs.finish({ match_id: 9900005019 }));
+    const unobsFr: any = farmReport(unobsTrace, { hero: 'furion' }, {});
+    expect(unobsFr.cs_per_min_by_5m).toEqual([
+      { clock: '0:00–5:00', cs: null, cs_per_min: null },
+      { clock: '5:00–10:00', cs: null, cs_per_min: null },
+      { clock: '10:00–15:00', cs: null, cs_per_min: null },
+    ]);
+    expect(unobsFr.gaps).toContainEqual({ topic: 'cs_per_min_by_5m', reason: 'cumulative_last_hit_boundaries_incomplete' });
   });
 
   it('requires verified kill locality for farm_zones_after_10_00 so enemy-lane illusion farm is never misclassified as own-jungle safe farm (P1 #5)', () => {
