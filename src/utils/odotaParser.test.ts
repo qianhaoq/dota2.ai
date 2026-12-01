@@ -23,10 +23,13 @@ const npc = (id: number) => { const s = heroInfo(id).slug; return s ? `npc_dota_
 const merge = (g: any = gc(), b: any = clone(fx.blob), o: any = {}) => mergeGcAndParsed(g, b, { parsedAt: '2026-11-22T00:01:00.000Z', heroNpcName: npc, ...o }) as any;
 const createOdotaParserClient = (o: any): any => createClient(o);
 
-describe('isAllowedValveReplayUrl: only Valve replay addresses reach the parser', () => {
-  it('accepts the address built from GC data', () => {
+describe('isAllowedValveReplayUrl: only Valve / Perfect World replay addresses reach the parser', () => {
+  it('accepts Valve and Perfect World http(s) replay addresses built from GC data', () => {
     expect(buildValveReplayUrl(gc())).toBe(URL_OK);
     expect(isAllowedValveReplayUrl(URL_OK)).toBe(true);
+    expect(isAllowedValveReplayUrl('https://replay181.valve.net/570/9100809044_366089646.dem.bz2')).toBe(true);
+    expect(isAllowedValveReplayUrl('http://replay225.dota2.com.cn/570/9100809044_366089646.dem.bz2')).toBe(true);
+    expect(isAllowedValveReplayUrl('https://replay225.dota2.com.cn/570/9100809044_366089646.dem.bz2')).toBe(true);
     expect(isAllowedValveReplayUrl('http://replay1.valve.net/570/1_0.dem.bz2')).toBe(true);
   });
 
@@ -34,9 +37,10 @@ describe('isAllowedValveReplayUrl: only Valve replay addresses reach the parser'
     'http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token',
     'http://metadata.google.internal/570/9100809044_366089646.dem.bz2',
     'file:///etc/passwd',
-    'https://replay181.valve.net/570/9100809044_366089646.dem.bz2',
+    'ftp://replay181.valve.net/570/9100809044_366089646.dem.bz2',
     'http://evil.com/570/9100809044_366089646.dem.bz2',
     'http://replay181.valve.net.evil.com/570/9100809044_366089646.dem.bz2',
+    'https://replay225.dota2.com.cn.evil.com/570/9100809044_366089646.dem.bz2',
     'http://evil.com/?http://replay181.valve.net/570/9100809044_366089646.dem.bz2',
     'http://user:pw@replay181.valve.net/570/9100809044_366089646.dem.bz2',
     'http://replay181.valve.net@evil.com/570/9100809044_366089646.dem.bz2',

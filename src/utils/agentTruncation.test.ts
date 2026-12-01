@@ -179,8 +179,10 @@ describe('runDeepReview and createAgentService failure diagnostics & checkpoint 
     });
   });
 
-  it('packages/dsh/src/index.js resolves Cordis function-style ctx.logger', () => {
+  it('packages/dsh/src/index.js resolves Cordis function-style ctx.logger and server.js passes maxTokens: 32_768', () => {
     const src = readFileSync(new URL('../../packages/dsh/src/index.js', import.meta.url), 'utf8');
     expect(src).toContain("typeof ctx.logger === 'function' ? ctx.logger('dota2ai') : ctx.logger");
+    const serverSrc = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
+    expect(serverSrc).toMatch(/openAiCompatible\([^\n]*maxTokens:\s*32_768/);
   });
 });

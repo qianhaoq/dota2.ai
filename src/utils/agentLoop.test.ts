@@ -238,6 +238,71 @@ describe('runAgent', () => {
     expect(rErr.duplicate_tool_calls).toBe(0);
     expect(rErr.transcript).toHaveLength(2);
   });
+
+  it('executes independent tool calls in the same turn concurrently while preserving exact order, same-batch dedup, and budget', async () => {
+    const bigA = { ref: 'a', body: 'A'.repeat(400) };
+    const bigB = { ref: 'b', body: 'B'.repeat(400) };
+    const bigC = { ref: 'c', body: 'C'.repeat(400) };
+
+    // Prove true concurrency: all 3 distinct calls start before any finishes, and resolve in reverse order (c, b, a).
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const resolvers: Record<string, () => void> = {};
+    const started: string[] = [];
+    const m = scripted([
+      {
+        toolCalls: [
+          call('lookup', { k: 'a', n: 1 }, 'c1'),
+          call('lookup', { n: 1, k: 'a' }, 'c2'), // same-batch duplicate of c1 (reordered keys)
+          call('lookup', { k: 'b' }, 'c3'),
+          call('lookup', { k: 'c' }, 'c4'),
+          call('lookup', { k: 'd' }, 'c5'), // exceeds maxToolCalls=4 -> tool_budget_spent
+        ],
+      },
+      { text: 'all done' },
+    ]);
+
+    const runTool = vi.fn(async (_name: string, args: any) => {
+      started.push(args.k);
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise<void>((resolve) => { resolvers[args.k] = resolve; });
+      inFlight -= 1;
+      return args.k === 'a' ? bigA : args.k === 'b' ? bigB : bigC;
+    });
+
+    const promise = runAgent({
+      complete: m.complete,
+      system: 's',
+      messages: [{ role: 'user', content: 'go' }],
+      tools,
+      runTool,
+      maxToolCalls: 4,
+    });
+
+    await vi.waitFor(() => expect(started).toEqual(['a', 'b', 'c']));
+    expect(peakInFlight).toBe(3);
+
+    // Resolve in reverse order: c -> b -> a
+    resolvers.c();
+    resolvers.b();
+    resolvers.a();
+
+    const r = await promise;
+    expect(r.status).toBe('answered');
+    expect(runTool).toHaveBeenCalledTimes(3); // c2 was deduplicated against c1, c5 hit budget
+    expect(r.duplicate_tool_calls).toBe(1);
+
+    // Messages and transcript strictly preserve original toolCalls order!
+    const toolMsgs = r.messages.filter((msg: any) => msg.role === 'tool') as any[];
+    expect(toolMsgs.map((msg) => msg.tool_call_id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5']);
+    expect(JSON.parse(toolMsgs[0].content)).toEqual(bigA);
+    expect(JSON.parse(toolMsgs[1].content)).toMatchObject({ duplicate_of: 'c1', tool: 'lookup' });
+    expect(JSON.parse(toolMsgs[2].content)).toEqual(bigB);
+    expect(JSON.parse(toolMsgs[3].content)).toEqual(bigC);
+    expect(JSON.parse(toolMsgs[4].content)).toEqual({ error: 'tool_budget_spent' });
+    expect(r.transcript.map((t: any) => t.args.k)).toEqual(['a', 'b', 'c']);
+  });
 });
 
 describe('openAiCompatible', () => {

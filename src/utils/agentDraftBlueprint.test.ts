@@ -6,7 +6,9 @@ import {
   extractTranslatable,
   nameHeroes,
   verifyReview,
+  verifyText,
 } from '../../lib/agent/deepReview.js';
+import { checkedPart } from '../../lib/agent/chat.js';
 import { reviewTexts, styleOf } from '../../lib/agent/evalReview.js';
 
 const HERO_NAMES_ZH = {
@@ -287,5 +289,32 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(strict.problems.some((p) => p.where === 'fix' && p.index === 0 && p.kind === 'missing_fix')).toBe(true);
     const loose = verifyReview(withEmptyFix, [DRAFT_SOURCE], [], { lang: 'zh' });
     expect(loose.problems.some((p) => p.where === 'fix' && p.kind === 'missing_fix')).toBe(false);
+  });
+
+  it('includes draft_blueprint prose and role jobs in chat checkedPart so follow-up answers citing the blueprint verify cleanly', () => {
+    const revWithNums = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        win_condition: '利用 20:00 前 1850 码开团优势压制狙击手。',
+        my_team_roles: [
+          { hero: 'razor', job: '在 2400 血量线上顶前排吸收第一波输出。' },
+          ...VALID_BLUEPRINT_ZH.my_team_roles.slice(1),
+        ],
+      },
+    };
+    const part: any = checkedPart(revWithNums);
+    expect(part.draft_blueprint).toEqual({
+      our_strengths: VALID_BLUEPRINT_ZH.our_strengths,
+      our_weaknesses: VALID_BLUEPRINT_ZH.our_weaknesses,
+      win_condition: '利用 20:00 前 1850 码开团优势压制狙击手。',
+      teamfight_plan: VALID_BLUEPRINT_ZH.teamfight_plan,
+      my_team_roles: revWithNums.draft_blueprint.my_team_roles,
+      enemy_roles: VALID_BLUEPRINT_ZH.enemy_roles,
+    });
+
+    // Follow-up chat answer citing numbers from draft_blueprint passes verifyText cleanly without triggering unverified.
+    const check = verifyText('按复盘蓝图，20:00 前靠 1850 码开团压制狙击手，剃刀 2400 血顶前排。', [part], [JSON.stringify(part)], { lang: 'zh' });
+    expect(check).toEqual({ ok: true, problems: [] });
   });
 });

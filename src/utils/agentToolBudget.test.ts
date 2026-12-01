@@ -9,6 +9,8 @@ import { decisionOverview, decisionRow } from '../../lib/agent/decisionOverview.
 import { fightReport } from '../../lib/agent/fightReport.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { AGENT_DEFAULTS, toolStats } from '../../lib/agent/loop.js';
+import { AGENT_TOOLS, MAX_CASTS_LISTED, capAbilityAuditCasts } from '../../lib/agent/consolidatedTools.js';
+import { MAX_CALLS as WEB_SEARCH_MAX_CALLS } from '../../lib/agent/webSearch.js';
 import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
@@ -327,5 +329,79 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
       transcript.push({ name, args: { hero: H }, result });
     }
     expect(toolStats(transcript).cut).toEqual([]);
+  });
+
+  it('caps spammable ability_audit casts at MAX_CASTS_LISTED while keeping exact totals, high-signal priority, and replay_query ref drill-down', async () => {
+    // Every hero + ability in fixture 9100904020 stays strictly under maxToolChars via the agent tool.
+    for (const h of trace.heroes) {
+      const kit = reviewToolkit({ trace, hero: h.key, lang: 'en', match })!;
+      const hIdx = trace.heroes.findIndex((x: any) => x.key === h.key);
+      for (const ab of Object.keys(trace.abilities[hIdx] ?? {})) {
+        const res: any = await kit.runTool('ability_audit', { hero: h.key, ability: ab });
+        expect(JSON.stringify(res).length, `${h.key}:${ab}`).toBeLessThan(AGENT_DEFAULTS.maxToolChars);
+      }
+    }
+
+    const skyKit = reviewToolkit({ trace, hero: 'skywrath_mage', lang: 'en', match })!;
+    const rawBolt: any = runTraceTool(trace, 'ability_audit', { hero: 'skywrath_mage', ability: 'arcane_bolt' }, skyKit.ctx);
+    const cappedBolt: any = await skyKit.runTool('ability_audit', { hero: 'skywrath_mage', ability: 'arcane_bolt' });
+    expect(rawBolt.casts.length).toBeGreaterThan(MAX_CASTS_LISTED);
+    expect(cappedBolt.casts).toHaveLength(MAX_CASTS_LISTED);
+    expect(cappedBolt.casts_total).toBe(rawBolt.casts_total);
+    expect(cappedBolt.by_target).toEqual(rawBolt.by_target);
+    expect(cappedBolt.casts_truncated).toEqual({
+      listed: MAX_CASTS_LISTED,
+      total: rawBolt.casts.length,
+      omitted: rawBolt.casts.length - MAX_CASTS_LISTED,
+    });
+    expect(cappedBolt.open_one_in_full).toMatch(/replay_query/);
+    expect(cappedBolt.open_one_in_full).not.toMatch(/\d/);
+    // Returned casts stay in chronological order.
+    for (let i = 1; i < cappedBolt.casts.length; i += 1) {
+      expect(cappedBolt.casts[i].t).toBeGreaterThanOrEqual(cappedBolt.casts[i - 1].t);
+    }
+    // Every cast into spell immunity is prioritized into the listed slice.
+    const immuneRefs = rawBolt.casts.filter((c: any) => c.target_spell_immune).map((c: any) => c.ref);
+    for (const ref of immuneRefs) expect(cappedBolt.casts.some((c: any) => c.ref === ref)).toBe(true);
+    // An omitted cast can still be opened in full via replay_query { mode: 'ref' }.
+    const listedSet = new Set(cappedBolt.casts.map((c: any) => c.ref));
+    const omittedCast = rawBolt.casts.find((c: any) => !listedSet.has(c.ref));
+    expect(omittedCast).toBeTruthy();
+    const opened: any = await skyKit.runTool('replay_query', { mode: 'ref', ref: omittedCast.ref });
+    expect(opened.ref).toBe(omittedCast.ref);
+
+    // Non-spammable abilities and null casts pass through unchanged without casts_truncated.
+    const bmKit = reviewToolkit({ trace, hero: H, lang: 'en', match })!;
+    const roar: any = await bmKit.runTool('ability_audit', { hero: H, ability: 'primal_roar' });
+    expect(roar.casts).toHaveLength(10);
+    expect(roar.casts_truncated).toBeUndefined();
+    expect(capAbilityAuditCasts({ ref: 'audit:x:y', casts: null })).toEqual({ ref: 'audit:x:y', casts: null });
+  });
+
+  it('deduplicates item_analysis(mode="full") payload and aligns web_search tool description with MAX_CALLS', async () => {
+    const kit = reviewToolkit({ trace, hero: H, lang: 'en', match })!;
+    const full: any = await kit.runTool('item_analysis', { hero: H });
+    expect(full.build.ref).toBe(`build:${H}`);
+    expect(full.build.most_built_by_pros_on_this_hero).toBeTruthy();
+    expect(full.pro_items.ref).toBe(`pro_items:${H}`);
+    // Redundant pro mid-game items (already in build.most_built_by_pros_on_this_hero) and top-killer lifts are omitted from pro_items.
+    expect(full.pro_items).not.toHaveProperty('mid_game_items');
+    expect(full.pro_items).not.toHaveProperty('note');
+    const topKillersWithPro = new Set(
+      (full.build.answers_to_top_killers ?? [])
+        .filter((k: any) => Array.isArray(k.pro_items_against_this_killer) && k.pro_items_against_this_killer.length > 0)
+        .map((k: any) => k.killer),
+    );
+    for (const row of full.pro_items.built_more_against_these_enemies ?? []) {
+      expect(topKillersWithPro.has(row.enemy)).toBe(false);
+    }
+    // item_timeline keeps refs & first_held while dropping duplicate courier deaths, note, and gaps already on build.
+    expect(full.item_timeline.items.length).toBeGreaterThan(0);
+    expect(full.item_timeline).not.toHaveProperty('my_team_courier_deaths');
+    expect(full.item_timeline).not.toHaveProperty('note');
+    expect(full.item_timeline).not.toHaveProperty('gaps');
+
+    const webTool = AGENT_TOOLS.find((t) => t.name === 'web_search');
+    expect(webTool?.description).toContain(`max ${WEB_SEARCH_MAX_CALLS}`);
   });
 });

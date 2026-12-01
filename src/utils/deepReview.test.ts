@@ -1184,4 +1184,37 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       check_domain: 'fight_positioning_and_spells',
     });
   });
+
+  it('bounds the repair pass to min(6, max(1, maxSteps - firstSteps)) steps and min(10, max(1, maxToolCalls - firstCalls)) tool calls', async () => {
+    // 1. Default 28/60 budget: repair pass is capped at 6 steps (never another 28) when the model loops on lookups.
+    let turn = 0;
+    const repairStepCounter = async () => {
+      turn += 1;
+      if (turn === 1) return investigate;
+      if (turn === 2) return { toolCalls: [call('submit_review', fullReview([good, invented]), 's1')] };
+      // Repair pass keeps requesting distinct lookups forever; must terminate after 6 steps (total = 2 + 6 = 8).
+      return { toolCalls: [call('game_state', { hero: 'beastmaster', at: 100 + turn * 10 }, `r${turn}`)] };
+    };
+    const rDefault: any = await runDeepReview({ complete: repairStepCounter, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(rDefault.steps).toBe(8);
+    expect(rDefault.usage.stages.first.steps).toBe(2);
+    expect(rDefault.usage.stages.repair.steps).toBe(6);
+
+    // 2. Remaining budget below cap: maxSteps=5, first uses 2 -> repair gets at most 3 steps; maxToolCalls=4, first uses 3 -> repair gets 1 lookup then only submit_review.
+    let turn2 = 0;
+    const seenTools: string[][] = [];
+    const tightComplete = async (o: any) => {
+      turn2 += 1;
+      seenTools.push(o.tools.map((t: any) => t.name));
+      if (turn2 === 1) return investigate; // 3 tool calls
+      if (turn2 === 2) return { toolCalls: [call('submit_review', fullReview([good, invented]), 's1')] };
+      if (turn2 === 3) return { toolCalls: [call('game_state', { hero: 'beastmaster', at: 500 }, 'r1')] }; // uses remaining 1 call
+      return { toolCalls: [call('submit_review', fullReview([good]), 's2')] };
+    };
+    const rTight: any = await runDeepReview({ complete: tightComplete, trace, hero: 'beastmaster', lang: 'zh', maxSteps: 5, maxToolCalls: 4 });
+    expect(rTight.status).toBe('ok');
+    expect(rTight.usage.stages.repair.steps).toBe(2);
+    // On turn 4 (after repair spent its 1 remaining lookup), only submit_review is offered.
+    expect(seenTools[3]).toEqual(['submit_review']);
+  });
 });

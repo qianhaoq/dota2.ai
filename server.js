@@ -860,7 +860,7 @@ const agentTasks = (() => {
 // One client per offered model. The default one also answers the patch advisor.
 // A model that writes slowly is given longer to finish: those timed took four to ten times as long as DeepSeek
 // (models.js). By what the model is, whether or not it is this server's default.
-const agentEngines = Object.fromEntries(agentOffer.models.map((m) => [m.id, { name: m.model, ...(writesSlowly(m.id) ? { maxMs: SLOW_REVIEW_MAX_MS } : {}), complete: openAiCompatible({ client: new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }), model: m.model, extraBody: m.extraBody }) }]));
+const agentEngines = Object.fromEntries(agentOffer.models.map((m) => [m.id, { name: m.model, ...(writesSlowly(m.id) ? { maxMs: SLOW_REVIEW_MAX_MS } : {}), complete: openAiCompatible({ client: new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }), model: m.model, extraBody: m.extraBody, maxTokens: 32_768 }) }]));
 const agentComplete = agentOffer.default ? agentEngines[agentOffer.default].complete : null;
 console.log(`INFO: review models offered: ${agentOffer.models.map((m) => m.id).join(', ') || 'none'}${agentOffer.default ? ` (default ${agentOffer.default})` : ''}`);
 // Named by id and by the variable that is missing or wrong, never by a value.

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { applyTranslation, extractTranslatable, parseTranslationJson, translateReview } from '../../lib/agent/review/translate.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 
 const baseReview = {
   schema: 'dota2.ai/deep-review@1',
@@ -208,5 +212,260 @@ describe('review trilingual translation', () => {
       complete: async () => { throw new Error('upstream down'); },
     });
     expect(failed.reviews).toEqual({});
+  });
+});
+
+describe('reviewRunner cross-language translation fast-path', () => {
+  const fixtureTrace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+  const MATCH = '9100904020';
+  const call = (name: string, args: any, id: string) => ({ id, name, args });
+
+  const zhSubmit = {
+    verdict: '原始咆哮没有留给幻影刺客。',
+    highlights: [
+      {
+        title: '27:27 隔着黑皇杖吼住她',
+        detail: '27:27 你将幻影刺客定住 3.4 秒。',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
+      },
+    ],
+    findings: [
+      {
+        title: '咆哮给错了目标',
+        claim: '幻影刺客开了 7 次黑皇杖，只有 27:27 那次被定住。',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
+        fix: '把咆哮留给她。',
+      },
+    ],
+    chapters: [
+      {
+        topic: 'midgame',
+        title: '中期打架节奏',
+        analysis: '27:27 你将幻影刺客定住 3.4 秒。',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
+      },
+      {
+        topic: 'skills_and_items',
+        title: '大招留人目标',
+        analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+        evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }],
+      },
+    ],
+    game_plan: {
+      main_reason: 'your_play',
+      why: '幻影刺客开了 7 次黑皇杖，只有 27:27 那次被定住。',
+      evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }],
+    },
+    blind_spots: ['录像里没有视野数据。'],
+  };
+
+  const enTranslatedPayload = {
+    verdict: 'Primal Roar was not saved for Phantom Assassin.',
+    highlights: [
+      {
+        title: 'Roar through BKB at 27:27',
+        detail: 'At 27:27 you stunned Phantom Assassin for 3.4 s.',
+        evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+      },
+    ],
+    findings: [
+      {
+        title: 'Roar used on the wrong target',
+        claim: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
+        evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+        fix: 'Hold Primal Roar for her.',
+      },
+    ],
+    chapters: [
+      {
+        title: 'Midgame fight timing',
+        analysis: 'At 27:27 you stunned Phantom Assassin for 3.4 s.',
+        evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+      },
+      {
+        title: 'Ultimate target priority',
+        analysis: 'Phantom Assassin used BKB 7 times, so Primal Roar must be held for her.',
+        evidence: ['Phantom Assassin used BKB 7 times.'],
+      },
+    ],
+    game_plan: {
+      why: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
+      evidence: ['Phantom Assassin used BKB 7 times.'],
+    },
+    blind_spots: ['Vision is not recorded in the replay.'],
+  };
+
+  const enFullSubmit = {
+    ...enTranslatedPayload,
+    highlights: [{ title: enTranslatedPayload.highlights[0].title, detail: enTranslatedPayload.highlights[0].detail, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.highlights[0].evidence[0] }] }],
+    findings: [{ ...enTranslatedPayload.findings[0], evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.findings[0].evidence[0] }] }],
+    chapters: [
+      { topic: 'midgame', title: enTranslatedPayload.chapters[0].title, analysis: enTranslatedPayload.chapters[0].analysis, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.chapters[0].evidence[0] }] },
+      { topic: 'skills_and_items', title: enTranslatedPayload.chapters[1].title, analysis: enTranslatedPayload.chapters[1].analysis, evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.chapters[1].evidence[0] }] },
+    ],
+    game_plan: { main_reason: 'your_play', why: enTranslatedPayload.game_plan.why, evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.game_plan.evidence[0] }] },
+  };
+
+  const makeDocs = () => {
+    const map = new Map<string, any>();
+    return {
+      map,
+      get: async (k: string) => map.get(k) ?? null,
+      put: async (k: string, v: any) => { map.set(k, structuredClone(v)); },
+      delete: async (k: string) => { map.delete(k); },
+    };
+  };
+
+  it('translates from an existing verified review in another language in 1 call with 0 tool calls and re-verifies strictly', async () => {
+    const docs = makeDocs();
+    let translateCalls = 0;
+    let investigateCalls = 0;
+    const complete = vi.fn(async (o: any) => {
+      if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
+        translateCalls += 1;
+        return { text: JSON.stringify({ en: enTranslatedPayload }), usage: { input: 600, output: 300, source: 'provider_usage' } };
+      }
+      const wantZh = String(o.system ?? '').includes('简体中文');
+      const last = o.messages.at(-1);
+      if (last.role === 'user') {
+        investigateCalls += 1;
+        return {
+          toolCalls: [
+            call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
+            call('immunity_windows', { hero: 'phantom_assassin' }, 'b'),
+          ],
+          usage: { input: 1000, output: 200 },
+        };
+      }
+      return { toolCalls: [call('submit_review', wantZh ? zhSubmit : enFullSubmit, 's')], usage: { input: 1200, output: 400 } };
+    });
+
+    const svc: any = createAgentService({ traces: { get: async () => fixtureTrace }, docs, complete, model: 'deepseek-flash' });
+    // 1. Generate zh review first (full investigation: 2 model calls).
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh' })).toEqual({ status: 'ready' });
+    expect(investigateCalls).toBe(1);
+    expect(translateCalls).toBe(0);
+
+    // 2. Request en review for exact same (match, hero, model, promptVersion) -> fast-path translation!
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en' })).toEqual({ status: 'ready' });
+    expect(translateCalls).toBe(1);
+    expect(investigateCalls).toBe(1); // zero new investigation calls!
+    const enStatus = await svc.status(MATCH, 'beastmaster', 'en');
+    expect(enStatus).toMatchObject({
+      status: 'ready',
+      tool_calls: 0,
+      steps: 1,
+      review: { lang: 'en', verdict: enTranslatedPayload.verdict },
+    });
+
+    // 3. Mismatched custom plan ('push') must NOT reuse default (plan=null) peer review.
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en', plan: 'push' })).toEqual({ status: 'ready' });
+    expect(translateCalls).toBe(1); // still 1 — did not cross-translate!
+    expect(investigateCalls).toBe(2);
+  });
+
+  it('falls back cleanly to full runDeepReview when translation fails verification or when translateEnabled is false', async () => {
+    const docs = makeDocs();
+    let translateCalls = 0;
+    let enFullCalls = 0;
+    const complete = vi.fn(async (o: any) => {
+      if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
+        translateCalls += 1;
+        // Bad translation: hallucinates clock 19:19 and leaks Chinese characters into English review!
+        return {
+          text: JSON.stringify({ en: { ...enTranslatedPayload, verdict: '19:19 乱写的时间' } }),
+          usage: { input: 250, output: 100, source: 'provider_usage' },
+        };
+      }
+      const wantZh = String(o.system ?? '').includes('简体中文');
+      const last = o.messages.at(-1);
+      if (last.role === 'user') {
+        if (!wantZh) enFullCalls += 1;
+        return {
+          toolCalls: [
+            call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
+            call('immunity_windows', { hero: 'phantom_assassin' }, 'b'),
+          ],
+          usage: { input: 1000, output: 200, source: 'provider_usage' },
+        };
+      }
+      return {
+        toolCalls: [call('submit_review', wantZh ? zhSubmit : enFullSubmit, 's')],
+        usage: { input: 1200, output: 400, source: 'provider_usage' },
+      };
+    });
+
+    const svc: any = createAgentService({ traces: { get: async () => fixtureTrace }, docs, complete, model: 'deepseek-flash' });
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh' })).toEqual({ status: 'ready' });
+
+    // Translation fails verification -> falls back to full runDeepReview and succeeds,
+    // retaining attempted translation usage and steps in the merged telemetry.
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en' })).toEqual({ status: 'ready' });
+    expect(translateCalls).toBeGreaterThanOrEqual(1);
+    expect(enFullCalls).toBe(1);
+    const readyEn = await svc.status(MATCH, 'beastmaster', 'en');
+    expect(readyEn).toMatchObject({
+      status: 'ready',
+      tool_calls: 2,
+      steps: 2 + translateCalls,
+      review: { lang: 'en', verdict: enFullSubmit.verdict },
+      usage: {
+        input: 2200 + translateCalls * 250,
+        output: 600 + translateCalls * 100,
+        source: 'provider_usage',
+        stages: {
+          translate: {
+            input: translateCalls * 250,
+            output: translateCalls * 100,
+            steps: translateCalls,
+          },
+        },
+      },
+    });
+
+    // With translateEnabled: false, skips translation completely on Russian request.
+    const prevTranslateCalls = translateCalls;
+    const svcNoTr: any = createAgentService({ traces: { get: async () => fixtureTrace }, docs, complete, model: 'deepseek-flash', translateEnabled: false });
+    expect(await svcNoTr.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'ru' })).toEqual({ status: 'ready' });
+    expect(translateCalls).toBe(prevTranslateCalls);
+  });
+
+  it('preserves attempted translation usage and steps on fallback failure records', async () => {
+    const docs = makeDocs();
+    let trCalls = 0;
+    const complete = vi.fn(async (o: any) => {
+      if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
+        trCalls += 1;
+        return { text: 'not valid json', usage: { input: 300, output: 90, source: 'provider_usage' } };
+      }
+      const wantZh = String(o.system ?? '').includes('简体中文');
+      if (wantZh) {
+        const last = o.messages.at(-1);
+        if (last.role === 'user') {
+          return {
+            toolCalls: [
+              call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
+              call('immunity_windows', { hero: 'phantom_assassin' }, 'b'),
+            ],
+            usage: { input: 900, output: 150, source: 'provider_usage' },
+          };
+        }
+        return { toolCalls: [call('submit_review', zhSubmit, 's')], usage: { input: 1000, output: 300, source: 'provider_usage' } };
+      }
+      // Fallback investigation fails with no tool call / empty review.
+      return { text: 'I cannot review this.', usage: { input: 400, output: 50, source: 'provider_usage' } };
+    });
+
+    const svc: any = createAgentService({ traces: { get: async () => fixtureTrace }, docs, complete, model: 'deepseek-flash' });
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh' })).toEqual({ status: 'ready' });
+    const res = await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en' });
+    expect(res.status).toBe('failed');
+    const failedRec = [...docs.map.entries()].find(([k]) => k.endsWith('.job.json') && k.includes('.en.'))?.[1];
+    expect(failedRec).toBeTruthy();
+    expect(failedRec.state).toBe('failed');
+    expect(trCalls).toBeGreaterThanOrEqual(1);
+    expect(failedRec.steps).toBeGreaterThanOrEqual(trCalls + 1);
+    expect(failedRec.usage?.input).toBeGreaterThanOrEqual(trCalls * 300 + 400);
+    expect(failedRec.usage?.stages?.translate?.steps).toBe(trCalls);
   });
 });

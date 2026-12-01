@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildValveReplayUrl, createSteamGcClient as create, mapGcHistory, mapGcMatch } from '../../lib/upstream/steamGc.js';
+import { clusterReplayHost } from '../../lib/matchReview/replayIngest/discovery.js';
 import { buildScoreboard } from '../../lib/agent/scoreboard.js';
 import { shapeRecent } from '../../lib/agent/recent.js';
 
@@ -123,12 +124,46 @@ describe('mapGcMatch: Valve GC scoreboard → OpenDota shape', () => {
     // No benchmark percentiles were invented: GC has none.
     for (const p of m.players) expect(p.benchmarks).toBeUndefined();
   });
+
+  it('maps protobuf replay_state (0/1/2 and enum names; unknown -> null) and positive selected_facet per player', () => {
+    expect(m.gc_replay_state).toBeNull();
+    expect(mapGcMatch({ ...toGc(od), replay_state: 0 }).gc_replay_state).toBe('available');
+    expect(mapGcMatch({ ...toGc(od), replay_state: 1 }).gc_replay_state).toBe('not_recorded');
+    expect(mapGcMatch({ ...toGc(od), replay_state: 2 }).gc_replay_state).toBe('expired');
+    expect(mapGcMatch({ ...toGc(od), replayState: '2' }).gc_replay_state).toBe('expired');
+    expect(mapGcMatch({ ...toGc(od), replay_state: 'REPLAY_EXPIRED' }).gc_replay_state).toBe('expired');
+    expect(mapGcMatch({ ...toGc(od), replay_state: 99 }).gc_replay_state).toBeNull();
+
+    const withFacets = toGc(od) as any;
+    withFacets.players[0].selected_facet = 2;
+    withFacets.players[1].selectedFacet = '1';
+    withFacets.players[2].selected_facet = 0;
+    withFacets.players[3].selected_facet = -1;
+    const mapped = mapGcMatch(withFacets) as any;
+    const bySlot = (i: number) => mapped.players.find((p: any) => p.player_slot === (withFacets.players[i].team_number === 'DOTA_GC_TEAM_GOOD_GUYS' ? 0 : 128) + withFacets.players[i].team_slot);
+    expect(bySlot(0).selected_facet).toBe(2);
+    expect(bySlot(1).selected_facet).toBe(1);
+    expect(bySlot(2)).not.toHaveProperty('selected_facet');
+    expect(bySlot(3)).not.toHaveProperty('selected_facet');
+    expect(bySlot(4)).not.toHaveProperty('selected_facet');
+  });
 });
 
-describe('buildValveReplayUrl', () => {
-  it('only from three positive integers', () => {
+describe('buildValveReplayUrl & clusterReplayHost', () => {
+  it('only from three positive integers, routing CN clusters 221..236 to dota2.com.cn', () => {
+    expect(clusterReplayHost(221)).toBe('replay221.dota2.com.cn');
+    expect(clusterReplayHost(225)).toBe('replay225.dota2.com.cn');
+    expect(clusterReplayHost(236)).toBe('replay236.dota2.com.cn');
+    expect(clusterReplayHost(220)).toBe('replay220.valve.net');
+    expect(clusterReplayHost(237)).toBe('replay237.valve.net');
+    expect(clusterReplayHost(413)).toBe('replay413.valve.net');
+    expect(clusterReplayHost(0)).toBeNull();
+    expect(clusterReplayHost(-5)).toBeNull();
+
     expect(buildValveReplayUrl({ match_id: 9091400302, cluster: 413, replay_salt: 434748305 })).toBe('http://replay413.valve.net/570/9091400302_434748305.dem.bz2');
     expect(buildValveReplayUrl({ match_id: '9091400302', cluster: '413', replay_salt: '7' })).toBe('http://replay413.valve.net/570/9091400302_7.dem.bz2');
+    expect(buildValveReplayUrl({ match_id: 9091400302, cluster: 225, replay_salt: 434748305 })).toBe('http://replay225.dota2.com.cn/570/9091400302_434748305.dem.bz2');
+    expect(buildValveReplayUrl({ match_id: '9091400302', cluster: '236', replay_salt: '7' })).toBe('http://replay236.dota2.com.cn/570/9091400302_7.dem.bz2');
     for (const bad of [{}, { match_id: 1, cluster: 0, replay_salt: 1 }, { match_id: 1, cluster: 1, replay_salt: -1 }, { match_id: 1, cluster: 'evil.com/', replay_salt: 1 }, { match_id: 1.5, cluster: 1, replay_salt: 1 }]) {
       expect(buildValveReplayUrl(bad as any)).toBeNull();
     }

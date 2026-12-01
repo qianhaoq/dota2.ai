@@ -1117,4 +1117,79 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
     expect(sharedEv.ok).toBe(true);
     if (sharedEv.ok) expect(sharedEv.props).toEqual({ matchId: MATCH_ID, lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy' });
   });
+
+  it('shares a single modelDown circuit breaker between deep-review and team-audit paths', async () => {
+    const creditErr = Object.assign(new Error('Insufficient Balance'), { status: 402 });
+    const clock = { t: 10_000 };
+
+    // 1. A 402 in teamAuditStart immediately trips reviewRunner.start (no admit or extra LLM call).
+    const complete1 = vi.fn(async () => { throw creditErr; });
+    const admit1 = vi.fn(() => null);
+    const svc1: any = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      models: { 'deepseek-flash': { name: 'deepseek-flash', complete: complete1 } },
+      defaultModel: 'deepseek-flash',
+      now: () => clock.t,
+    });
+    expect(await svc1.teamAuditStart(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy' })).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
+    expect(complete1).toHaveBeenCalledTimes(1);
+    expect(await svc1.start(MATCH_ID, 'beastmaster', 'en', { admit: admit1 })).toEqual({ status: 'unavailable', reason: 'model_out_of_credit', retry_in_sec: 300 });
+    expect(admit1).not.toHaveBeenCalled();
+    expect(complete1).toHaveBeenCalledTimes(1);
+
+    // 2. A 401 in reviewRunner.start immediately trips teamAuditStart (no admit or extra LLM call).
+    const keyErr = Object.assign(new Error('Invalid API Key'), { status: 401 });
+    const complete2 = vi.fn(async () => { throw keyErr; });
+    const admit2 = vi.fn(() => null);
+    const svc2: any = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      models: { 'deepseek-flash': { name: 'deepseek-flash', complete: complete2 } },
+      defaultModel: 'deepseek-flash',
+      now: () => clock.t,
+    });
+    expect(await svc2.run({ kind: 'review', matchId: MATCH_ID, hero: 'beastmaster', lang: 'en' })).toEqual({ status: 'failed', reason: 'model_refused_the_key' });
+    expect(complete2).toHaveBeenCalledTimes(1);
+    expect(await svc2.teamAuditStart(MATCH_ID, { side: 'loser', lang: 'en', tone: 'spicy', admit: admit2 })).toEqual({ status: 'unavailable', reason: 'model_refused_the_key', retry_in_sec: 300 });
+    expect(admit2).not.toHaveBeenCalled();
+    expect(complete2).toHaveBeenCalledTimes(1);
+  });
+
+  it('prunes dossier.phases.late_fights.objectives.sieges in 3rd-tier size enforcement for ultra-dense matches', () => {
+    // Fixture trace already has 4 high-ground sieges (13,268 B). Extending it with late buybacks,
+    // diebacks, and Roshan kills pushes it past MAX_DOSSIER_BYTES even after tier-2 pruning so
+    // tier-3 pruning MUST run and trim `phases.late_fights.objectives.sieges` from 4 down to 2.
+    const dense: any = structuredClone(fixtureTrace);
+    const oldEnd = dense.t0 + dense.n;
+    const extraSec = 3900 - oldEnd;
+    dense.n += extraSec;
+    for (const col of dense.states) {
+      for (const [k, arr] of Object.entries(col)) {
+        if (!Array.isArray(arr)) continue;
+        const fill = k === 'alive' ? 1 : (arr[arr.length - 1] ?? 0);
+        for (let s = 0; s < extraSec; s += 1) arr.push(fill);
+      }
+    }
+    const direHeroes = dense.heroes.filter((h: any) => h.team === 3);
+    const radHeroes = dense.heroes.filter((h: any) => h.team === 2);
+    const direNpcs = direHeroes.map((h: any) => dense.names.indexOf(h.npc));
+    const radNpcs = radHeroes.map((h: any) => dense.names.indexOf(h.npc));
+    dense.buybacks = dense.buybacks ?? [];
+    dense.roshan_kills = dense.roshan_kills ?? [];
+    for (let i = 0; i < direHeroes.length; i += 1) {
+      for (let k = 0; k < 3; k += 1) {
+        const t = oldEnd + 50 + k * 300 + i * 20;
+        dense.deaths.push([t, direNpcs[i], radNpcs[i], 900]);
+        dense.buybacks.push([t + 5, direHeroes[i].player_index]);
+        dense.deaths.push([t + 25, direNpcs[i], radNpcs[i], 900]);
+      }
+    }
+    for (let r = 0; r < 3; r += 1) {
+      dense.roshan_kills.push([oldEnd + 100 + r * 400, radNpcs[0], 2]);
+    }
+    const built = buildTeamPhaseDossier(linkHeroNames(dense), { side: 'dire' }) as any;
+    expect('error' in built).toBe(false);
+    expect(built.dossier.phases.late_fights.objectives.sieges).toHaveLength(2);
+    expect(built.dossier.phases.late_fights).not.toHaveProperty('sieges');
+    expect(Buffer.byteLength(JSON.stringify(built.dossier), 'utf8')).toBeLessThanOrEqual(14_000);
+  });
 });

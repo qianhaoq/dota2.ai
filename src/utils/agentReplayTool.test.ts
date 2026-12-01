@@ -193,10 +193,53 @@ describe('replay_review: one call at a time, never blocking', () => {
     expect(shaped).not.toHaveProperty('opening_note');
     expect(shaped).not.toHaveProperty('encouragement');
     expect(shaped).not.toHaveProperty('goal');
+    expect(shaped).not.toHaveProperty('draft_blueprint');
+    expect(shaped).not.toHaveProperty('next_game_focus');
     expect(shaped.highlights).toEqual([{ title: '27:27 关键吼', detail: '定住 3.4 秒', evidence: [{ clock: '27:27', fact: '定住 3.4 秒' }] }]);
     expect(shaped.chapters).toEqual([{ topic: 'midgame', title: '中期打架', analysis: '到场率高', evidence: [{ clock: '33:23', fact: '零死' }] }]);
     expect(shaped.game_plan).toEqual({ main_reason: 'team_play', why: '队伍未转化推塔', evidence: [{ clock: '20:00', fact: '6 波赢团 1 座塔' }] });
     expect(shaped.note).toContain('mechanical next-game numeric quotas');
+
+    // Preserves draft_blueprint and next_game_focus when present on the stored review.
+    const withBlueprintAndFocus: any = shapeReview(MATCH, 'beastmaster', 'en', {
+      review: {
+        verdict: 'Tight midgame.',
+        highlights: [],
+        findings: [],
+        chapters: [],
+        draft_blueprint: {
+          our_strengths: 'Strong BKB-piercing lockdown.',
+          our_weaknesses: 'Low high-ground siege.',
+          win_condition: 'Control midgame Roshan.',
+          my_team_roles: [{ hero: 'beastmaster', job: 'Hold Primal Roar for PA.' }],
+          enemy_roles: [{ hero: 'phantom_assassin', job: 'Burst backline during BKB.' }],
+          teamfight_plan: 'Wait for BKB before committing Roar.',
+        },
+        next_game_focus: {
+          title: 'Hold Roar for BKB',
+          cue: 'Enemy carry pops BKB in a 5v5 fight',
+          action: 'Commit Primal Roar onto the BKB carry immediately',
+          why: 'Only 1 of 7 BKB windows was stopped.',
+          check_domain: 'fight_positioning_and_spells',
+        },
+        blind_spots: [],
+      },
+    });
+    expect(withBlueprintAndFocus.draft_blueprint).toEqual({
+      our_strengths: 'Strong BKB-piercing lockdown.',
+      our_weaknesses: 'Low high-ground siege.',
+      win_condition: 'Control midgame Roshan.',
+      my_team_roles: [{ hero: 'beastmaster', job: 'Hold Primal Roar for PA.' }],
+      enemy_roles: [{ hero: 'phantom_assassin', job: 'Burst backline during BKB.' }],
+      teamfight_plan: 'Wait for BKB before committing Roar.',
+    });
+    expect(withBlueprintAndFocus.next_game_focus).toEqual({
+      title: 'Hold Roar for BKB',
+      cue: 'Enemy carry pops BKB in a 5v5 fight',
+      action: 'Commit Primal Roar onto the BKB carry immediately',
+      why: 'Only 1 of 7 BKB windows was stopped.',
+      check_domain: 'fight_positioning_and_spells',
+    });
   });
 
   it('a non-final parse failure (e.g. Steam GC 429 / no_replay_url) is reported as failed instead of looping as parsing', async () => {

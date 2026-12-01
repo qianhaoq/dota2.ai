@@ -149,7 +149,7 @@ One pure review engine powers four surfaces — with full **English (`en`), Chin
 | **[MCP Server](#mcp-claude-code-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants | 1 command or 1-click link | None | Same hosted daily cap |
 | **[CLI & HTTP API](#cli--http-api)** | Scripts, pipelines & custom agents | Local checkout / `curl` | None | Per-caller rate limit |
 
-> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). Slow replay mirrors (primary region capped at 7 minutes with automatic regional/CN Perfect World fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer.
+> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). When a verified current-version review for the same match, hero, plan, and model already exists in another language, switching languages reuses it via a translation and strict re-verification fast path (falling back to a full investigation if verification fails). Slow replay mirrors (primary region capped at 7 minutes with automatic regional/CN Perfect World fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer.
 
 ### Recommended: DeepSeek Harness Desktop
 

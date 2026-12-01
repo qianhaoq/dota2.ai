@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { classifyGcFailure, createReplaySource } from '../../lib/agent/replaySource.js';
 import { replayUrl } from '../../lib/matchReview/replayIngest/discovery.js';
-import { createTracePipeline } from '../../lib/agent/tracePipeline.js';
+import { createRemotePipeline, createTracePipeline } from '../../lib/agent/tracePipeline.js';
 
 const ID = 9101399999;
 describe('replay source', () => {
@@ -62,5 +62,79 @@ describe('replay source', () => {
     expect(classifyGcFailure({ status: 429 })).toBe('gc_rate_limited');
     expect(classifyGcFailure({ status: 404 })).toBe('gc_not_found');
     expect(classifyGcFailure({ status: 503 })).toBe('gc_unavailable');
+  });
+
+  it('synthesizes dota2.com.cn hosts for Perfect World CN clusters (221..236)', async () => {
+    expect(replayUrl({ match_id: ID, cluster: 225, replay_salt: 77 })).toBe(`https://replay225.dota2.com.cn/570/${ID}_77.dem.bz2`);
+    expect(replayUrl({ match_id: ID, cluster: 221, replay_salt: 77 })).toBe(`https://replay221.dota2.com.cn/570/${ID}_77.dem.bz2`);
+    expect(replayUrl({ match_id: ID, cluster: 236, replay_salt: 77 })).toBe(`https://replay236.dota2.com.cn/570/${ID}_77.dem.bz2`);
+    expect(replayUrl({ match_id: ID, cluster: 220, replay_salt: 77 })).toBe(`https://replay220.valve.net/570/${ID}_77.dem.bz2`);
+  });
+
+  it('surfaces gc_replay_state=expired so tracePipeline and remotePipeline return replay_gone (gc_expired) immediately unless still uploading', async () => {
+    const logs: string[] = [];
+    const nowSec = 1_800_000_000;
+    const oldMatch = { match_id: ID, start_time: nowSec - 5 * 86_400, duration: 2400 };
+    const src = createReplaySource({
+      getMatchDetail: async () => oldMatch,
+      gc: { fetchMatch: async () => ({ match_id: ID, gc_replay_state: 'expired', cluster: 225, replay_salt: 0 }) },
+      log: (m) => logs.push(m),
+    });
+    const got = await src(ID);
+    expect(got).toMatchObject({ match_id: ID, gc_replay_state: 'expired' });
+    expect(logs).toEqual([`replay_source match=${ID} outcome=gc_expired`]);
+
+    // Local tracePipeline returns replay_gone (detail: gc_expired) without attempting download.
+    const metrics: any[] = [];
+    const fetchReplayImpl = vi.fn();
+    const localPipe = createTracePipeline({
+      getMatchDetail: src,
+      extractorBin: '/bin/x',
+      store: { put: async () => {} },
+      fetchReplayImpl: fetchReplayImpl as any,
+      now: () => nowSec * 1000,
+      onMetrics: (r: any) => metrics.push(r),
+    } as any);
+    expect(await localPipe.run(ID)).toEqual({ ok: false, reason: 'replay_gone' });
+    expect(fetchReplayImpl).not.toHaveBeenCalled();
+    expect(metrics[0]).toMatchObject({ reason: 'replay_gone', detail: 'gc_expired' });
+
+    // Remote pipeline returns replay_gone (detail: gc_expired) without calling the remote worker.
+    const remoteMetrics: any[] = [];
+    const remoteFetch = vi.fn();
+    const remotePipe = createRemotePipeline({
+      url: 'https://worker.example',
+      getMatchDetail: src,
+      fetchImpl: remoteFetch as any,
+      now: () => nowSec * 1000,
+      onMetrics: (r) => remoteMetrics.push(r),
+    });
+    expect(await remotePipe.run(ID)).toEqual({ ok: false, reason: 'replay_gone' });
+    expect(remoteFetch).not.toHaveBeenCalled();
+    expect(remoteMetrics[0]).toMatchObject({ reason: 'replay_gone', detail: 'gc_expired' });
+
+    // Even when primary getMatchDetail throws, gc_expired is still surfaced cleanly.
+    const srcAfterErr = createReplaySource({
+      getMatchDetail: async () => { throw new Error('opendota 500'); },
+      gc: { fetchMatch: async () => ({ match_id: ID, gc_replay_state: 'expired', start_time: nowSec - 86_400, duration: 2000 }) },
+    });
+    expect(await srcAfterErr(ID)).toMatchObject({ match_id: ID, gc_replay_state: 'expired' });
+
+    // Freshly ended match (replayStillUploading === true): NEVER mark expired!
+    const freshSrc = createReplaySource({
+      getMatchDetail: async () => ({ match_id: ID, start_time: nowSec - 2600, duration: 2400 }),
+      gc: { fetchMatch: async () => ({ match_id: ID, gc_replay_state: 'expired', cluster: 225, replay_salt: 0 }) },
+    });
+    const freshMetrics: any[] = [];
+    const freshPipe = createTracePipeline({
+      getMatchDetail: freshSrc,
+      extractorBin: '/bin/x',
+      store: { put: async () => {} },
+      fetchReplayImpl: fetchReplayImpl as any,
+      now: () => nowSec * 1000,
+      onMetrics: (r: any) => freshMetrics.push(r),
+    } as any);
+    expect(await freshPipe.run(ID)).toEqual({ ok: false, reason: 'no_replay_url' });
+    expect(freshMetrics[0].reason).toBe('no_replay_url');
   });
 });
