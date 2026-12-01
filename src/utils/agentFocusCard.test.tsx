@@ -20,7 +20,7 @@ import {
   runFocusCheck,
 } from '../../lib/agent/focusCheck.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { createAgentHandlers, parseActiveFocus, parseReviewPostBody } from '../../lib/agent/httpContract.js';
 import { ReviewDoc } from '../agent/ReviewDoc';
 import { AgentMatchPage } from '../agent/AgentMatchPage';
 import { CoachPlayerPage } from '../coach/CoachApp';
@@ -1247,5 +1247,68 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     // verifyReview drops the fabricated `49:59` / `9999` finding because active_focus is NEVER added to sources()!
     expect(res.status).toBe('ok');
     expect(res.review.findings).toEqual([]);
+  });
+
+  it('accepts verified forward-looking vision advice in parseActiveFocus, parseFocusCheckBody, and activeFocusPromptContext while rejecting historical vision claims', async () => {
+    const forwardFocus = {
+      title: 'Place ward before pushing',
+      cue: 'When enemy supports are off the map near Roshan',
+      action: 'Avoid walking blind into unwarded jungle and place an observer ward first',
+      why: 'Died twice on the enemy side of the river without backup.',
+      check_domain: 'warding_and_smokes',
+      source_hero: 'axe',
+      source_role: 'position_3',
+    };
+    const svc = createAgentService({ traces: { get: async () => null } });
+
+    // parseActiveFocus & parseReviewPostBody accept forward-looking vision advice
+    expect(parseActiveFocus(forwardFocus)).toMatchObject({
+      title: forwardFocus.title,
+      action: forwardFocus.action,
+      check_domain: 'warding_and_smokes',
+    });
+    const postOk = parseReviewPostBody(svc, { hero: 'axe', lang: 'en', active_focus: forwardFocus });
+    expect((postOk as any).error).toBeUndefined();
+    expect((postOk as any).activeFocus?.action).toBe(forwardFocus.action);
+
+    // parseFocusCheckBody accepts forward-looking advice in title/cue/action
+    const checkOk = parseFocusCheckBody({ hero: 'axe', lang: 'en', focus: forwardFocus });
+    expect((checkOk as any).error).toBeUndefined();
+    expect((checkOk as any).focus?.action).toBe(forwardFocus.action);
+
+    // Historical replay vision claims are still rejected everywhere (and `why` keeps strict sightClaims)
+    const pastClaimFocus = { ...forwardFocus, action: 'Enemy had vision under their observer ward' };
+    expect(parseActiveFocus(pastClaimFocus)).toBe(false);
+    expect((parseFocusCheckBody({ hero: 'axe', lang: 'en', focus: pastClaimFocus }) as any).error).toBe('invalid_focus');
+    expect((parseFocusCheckBody({
+      hero: 'axe',
+      lang: 'en',
+      focus: { ...forwardFocus, why: 'Died while walking blind into unwarded jungle at 18:00.' },
+    }) as any).error).toBe('invalid_focus');
+
+    // runDeepReview forwards verified forward-looking active_focus into the opening payload
+    const trace = buildSampleTrace(9309);
+    let seenOpening = '';
+    const complete = async (req: any) => {
+      if (!seenOpening) seenOpening = req.messages.find((m: any) => m.role === 'user')?.content ?? '';
+      return {
+        text: '',
+        toolCalls: [{
+          id: 'c1',
+          name: 'submit_review',
+          args: {
+            verdict: 'Axe fought midgame.',
+            highlights: [],
+            findings: [],
+            chapters: [],
+            blind_spots: [],
+          },
+        }],
+        usage: { input: 30, output: 20 },
+      };
+    };
+    await runDeepReview({ complete, trace, hero: 'axe', lang: 'en', activeFocus: forwardFocus });
+    const openingObj = JSON.parse(seenOpening.slice(seenOpening.indexOf('{')));
+    expect(openingObj.active_focus?.action).toBe(forwardFocus.action);
   });
 });

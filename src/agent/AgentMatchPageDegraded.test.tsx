@@ -290,4 +290,62 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     expect(await screen.findByText(/OpenDota parsed match analysis only/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Choose \.dem file/i })).toBeTruthy();
   });
+
+  it('invalidates a loaded degraded review and fetches full-replay review state when availability upgrades to trace: true', async () => {
+    let hasFullTrace = false;
+    let reviewGets = 0;
+    mockFetch({
+      '/api/agent/9035042364/scoreboard': board,
+      '/api/agent/9035042364/review?': () => {
+        reviewGets += 1;
+        if (!hasFullTrace) {
+          return {
+            status: 'ready',
+            source_mode: 'opendota_parsed_only',
+            review: {
+              schema: 'dota2.ai/deep-review@1',
+              lang: 'en',
+              source_mode: 'opendota_parsed_only',
+              verdict: 'Cached degraded verdict.',
+              findings: [],
+              chapters: [],
+              blind_spots: [],
+            },
+          };
+        }
+        return {
+          status: 'none',
+        };
+      },
+      '/api/agent/9035042364': () => (
+        hasFullTrace
+          ? { trace: true, degraded_available: false, model_configured: true, can_parse: true, heroes, parse: { status: 'none' } }
+          : { trace: false, degraded_available: true, model_configured: true, can_parse: true, can_upload_dem: true, heroes, parse: { status: 'failed', reason: 'replay_gone', final: true } }
+      ),
+    });
+
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+      <MemoryRouter initialEntries={['/r/9035042364?hero=beastmaster&lang=en']}>
+        {children}
+      </MemoryRouter>
+    );
+    const { result } = renderHook(() => useMatchReviewMachine('9035042364', 'en'), { wrapper });
+
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(result.current.hasTrace).toBe(false);
+    expect(result.current.state?.status).toBe('ready');
+    expect((result.current.state as any)?.source_mode).toBe('opendota_parsed_only');
+    expect(reviewGets).toBe(1);
+
+    // Simulate .dem upload finishing and triggering availability refresh
+    hasFullTrace = true;
+    await act(async () => {
+      await result.current.refreshAvailability();
+    });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(result.current.hasTrace).toBe(true);
+    expect(reviewGets).toBe(2);
+    expect(result.current.state).toEqual({ status: 'none' });
+  });
 });

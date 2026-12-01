@@ -95,6 +95,24 @@ describe('Phase 5: Deterministic KB/Wiki Mechanics Probes', () => {
     expect(gradeProbe(rootProbe, `Blocked by Root: ${rootExpected.map((x: any) => x.en).join(', ')}.`).pass).toBe(true);
     expect(gradeProbe(rootProbe, `缠绕会禁用：${rootExpected.map((x: any) => x.zh).join('、')}。`, { lang: 'zh' }).pass).toBe(true);
     expect(gradeProbe(rootProbe, `${rootExpected[0].en} is not blocked by root; ${rootExpected.slice(1).map((x: any) => x.en).join(', ')} are.`).pass).toBe(false);
+
+    // Leading and list-governing negations must fail across root, break, and BKB probes
+    const rootAllEn = rootExpected.map((x: any) => x.en).join(', ');
+    const rootAllZh = rootExpected.map((x: any) => x.zh).join('、');
+    expect(gradeProbe(rootProbe, `Root does not block any of these spells: ${rootAllEn}.`).pass).toBe(false);
+    expect(gradeProbe(rootProbe, `${rootAllEn} are not blocked by root.`).pass).toBe(false);
+    expect(gradeProbe(rootProbe, `缠绕不会禁用以下技能：${rootAllZh}。`, { lang: 'zh' }).pass).toBe(false);
+    // Contrast clause before affirmative list still passes
+    expect(gradeProbe(rootProbe, `Other spells are not blocked by root, but ${rootAllEn} are blocked by root.`).pass).toBe(true);
+
+    const breakAllEn = breakExpected.map((x: any) => x.en).join(', ');
+    expect(gradeProbe(breakProbe, `Break does not disable any of these passives: ${breakAllEn}.`).pass).toBe(false);
+    expect(gradeProbe(breakProbe, `${breakAllEn} cannot be broken.`).pass).toBe(false);
+
+    const bkbProbe = probeListForTrace(trace, 'beastmaster', { kinds: ['wiki_bkb_pierce'] })![0];
+    const bkbAllEn = bkbProbe.expect.kb_abilities.required.map((x: any) => x.en).join(', ');
+    expect(gradeProbe(bkbProbe, `None of ${bkbAllEn} pierce BKB.`).pass).toBe(false);
+    expect(gradeProbe(bkbProbe, `Neither ${bkbAllEn} pierces BKB.`).pass).toBe(false);
   });
 
   it('verifies all 5 7.42a wiki_742_rule specs pass 7.42a truth and catch stale 2024 wiki numbers', () => {

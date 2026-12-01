@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createArchiveScheduler } from '../../lib/agent/archiveScheduler.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { createFileStore, createTraceStore } from '../../lib/agent/stores.js';
+import { createBucketStore, createFileStore, createTraceStore } from '../../lib/agent/stores.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -212,6 +212,29 @@ describe('Phase 4.2: Proactive Pre-Expiration Archive Scheduler (archiveSchedule
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('reads both boolean (createGcsBucket) and [boolean] (GCS SDK) responses in createBucketStore.has()', async () => {
+    const present = new Set(['agent/123.trace.json.gz']);
+    const boolBucket = {
+      file: (name: string) => ({
+        exists: async () => present.has(name),
+        download: async () => { throw new Error('must not download'); },
+      }),
+    };
+    const tupleBucket = {
+      file: (name: string) => ({
+        exists: async () => [present.has(name)],
+        download: async () => { throw new Error('must not download'); },
+      }),
+    };
+
+    const boolTraces = createTraceStore(createBucketStore(boolBucket as any, 'agent/'));
+    const tupleTraces = createTraceStore(createBucketStore(tupleBucket as any, 'agent/'));
+    expect(await boolTraces.has('123')).toBe(true);
+    expect(await boolTraces.has('999')).toBe(false);
+    expect(await tupleTraces.has('123')).toBe(true);
+    expect(await tupleTraces.has('999')).toBe(false);
   });
 
   it('wires opt-in archiveScheduler into /players/:accountId/profile and /trends without blocking responses', async () => {
