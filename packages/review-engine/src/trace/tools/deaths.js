@@ -76,11 +76,13 @@ const DEFENSIVE_OR_MOBILITY_ITEMS = new Set([
   'shadow_amulet', 'invis_sword', 'silver_edge',
 ]);
 const BLINK_ITEMS = new Set(['blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink']);
-/** Enemy mobility / initiation items surfaced in `initiation_gap_closers`. */
+/** Enemy mobility / initiation items surfaced in `initiation_gap_closers` (only when movement shows an approach onto `me`). */
 const INITIATION_ITEMS = new Set([
   'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink',
   'harpoon', 'force_staff', 'hurricane_pike', 'silver_edge', 'invis_sword',
 ]);
+/** Stealth approach items whose gap-closing occurs over multiple seconds rather than an instantaneous jump. */
+const STEALTH_INITIATION_ITEMS = new Set(['silver_edge', 'invis_sword']);
 const TELEPORT_ITEMS = new Set(['item_tpscroll', 'item_travel_boots', 'item_travel_boots_2']);
 /**
  * Verified unconditional hero-displacement / blink / leap / dash / charge / teleport abilities that can
@@ -1060,9 +1062,39 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
   }
 
   const events = [];
-  // 1. Initiation / mobility items used by involved enemies.
+  // 1. Initiation / mobility items used by involved enemies — require observed approach onto `me`
+  //    so retreating blinks / escapes stay in `attackers_item_uses` and never become false initiation facts.
   for (const u of attackerItemRows) {
     if (!INITIATION_ITEMS.has(u.item)) continue;
+    if (STEALTH_INITIATION_ITEMS.has(u.item)) {
+      const s0 = Math.max(scanStart, Math.floor(u._t));
+      const m0 = heroAlivePosAt(trace, h, s0);
+      const a0 = heroAlivePosAt(trace, u._hi, s0);
+      if (m0.state !== 'alive' || a0.state !== 'alive') continue;
+      const dAtUse = dist(m0, a0);
+      let minAfter = Infinity;
+      let attackerApproached = false;
+      for (let s = s0 + 1; s <= endSec; s += 1) {
+        const ms = heroAlivePosAt(trace, h, s);
+        const as = heroAlivePosAt(trace, u._hi, s);
+        if (ms.state !== 'alive' || as.state !== 'alive') continue;
+        const ds = dist(ms, as);
+        if (ds < minAfter) minAfter = ds;
+        if (ds <= dAtUse - 100 && dAtUse - dist(m0, as) >= 100) attackerApproached = true;
+      }
+      if (!attackerApproached || !Number.isFinite(minAfter)) continue;
+      events.push({
+        by: u.by,
+        dt: u.dt,
+        via: u.item,
+        kind: 'item',
+        from_dist: dAtUse,
+        to_dist: minAfter,
+        _t: u._t,
+        _hi: u._hi,
+      });
+      continue;
+    }
     let bestClosing = null;
     let bestDrop = -Infinity;
     const sLo = Math.max(scanStart + 1, Math.floor(u._t));
@@ -1076,21 +1108,21 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
       const d0 = dist(m0, a0);
       const d1 = dist(m1, a1);
       const drop = d0 - d1;
+      const aiClosed = d0 - dist(m0, a1);
       if (drop > bestDrop) {
         bestDrop = drop;
-        bestClosing = { fromDist: d0, toDist: d1, drop };
+        bestClosing = { fromDist: d0, toDist: d1, drop, aiClosed };
       }
     }
-    // Skip Force Staff / Hurricane Pike used purely to retreat far away from `me`.
-    if ((u.item === 'force_staff' || u.item === 'hurricane_pike') && bestClosing && bestClosing.toDist > bestClosing.fromDist + 200 && bestClosing.toDist > 900) {
-      continue;
-    }
+    // Require clear closing displacement by the attacker onto `me` (excludes retreating Blinks / Force Staff escapes).
+    if (!bestClosing || bestClosing.drop < 100 || bestClosing.aiClosed < 100) continue;
     events.push({
       by: u.by,
       dt: u.dt,
       via: u.item,
       kind: 'item',
-      ...(bestClosing && bestClosing.drop > 0 ? { from_dist: bestClosing.fromDist, to_dist: bestClosing.toDist } : {}),
+      from_dist: bestClosing.fromDist,
+      to_dist: bestClosing.toDist,
       _t: u._t,
       _hi: u._hi,
     });

@@ -306,6 +306,34 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(dTp.initiation_gap_closers).toEqual([
       expect.objectContaining({ by: 'lion', via: 'tpscroll', kind: 'item', from_dist: 2000, to_dist: 400 }),
     ]);
+
+    // Enemy Blinking AWAY (retreating 400 -> 1600 at 97.8 s) MUST NOT be reported in `initiation_gap_closers`,
+    // while still remaining in `attackers_item_uses`.
+    const trRetreatBlink = makeDeathTrace({
+      enemyPos: (sec) => (sec < 98 ? [400, 0] : [1600, 0]),
+      itemUses: [[97.8, 1, 6, 16]], // Axe uses item_blink to escape
+    });
+    const dRB: any = runTraceTool(trRetreatBlink, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dRB.initiation_gap_closers).toEqual([]);
+    expect(dRB.attackers_item_uses).toEqual([expect.objectContaining({ by: 'axe', item: 'blink' })]);
+
+    // Stealth initiation (Silver Edge): approaching (1200 -> 250) IS included; escaping (400 -> 1400) IS excluded.
+    const trStealthIn = makeDeathTrace({
+      enemyPos: (sec) => (sec < 94 ? [1200, 0] : sec < 96 ? [700, 0] : [250, 0]),
+      extraNames: ['item_silver_edge'],
+      itemUses: [[93.5, 1, 11, 17]],
+    });
+    const dSI: any = runTraceTool(trStealthIn, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dSI.initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', via: 'silver_edge', kind: 'item', from_dist: 1200, to_dist: 250 }),
+    ]);
+    const trStealthOut = makeDeathTrace({
+      enemyPos: (sec) => (sec < 94 ? [400, 0] : [1400, 0]),
+      extraNames: ['item_silver_edge'],
+      itemUses: [[93.5, 1, 11, 18]],
+    });
+    const dSO: any = runTraceTool(trStealthOut, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dSO.initiation_gap_closers).toEqual([]);
   });
 
   it('honors unknown-is-not-false across blanked item_uses, controls, items, damage, states, and max_hp', () => {
@@ -399,6 +427,17 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(rBound.seconds.find((x: any) => x.clock === '1:34')).not.toHaveProperty('controls');
     expect(rBound.seconds.find((x: any) => x.clock === '1:35').controls).toEqual(['stunned']);
     expect(rBound.seconds.find((x: any) => x.clock === '1:36')).not.toHaveProperty('controls');
+
+    // Unobserved control end (`[95, 99, 'unobserved_end']`) MUST NOT publish verified stun across 95–98;
+    // instead marks `controls: null` and emits an explicit controls gap (matching `fightReport.js`).
+    const trUnobs = makeDeathTrace({ controls: { stunned: [[95, 99, 'unobserved_end'] as any] } });
+    const rUnobs: any = heroTrack(trUnobs, { hero: 'beastmaster', from: 94, to: 99 });
+    expect(rUnobs.seconds.find((x: any) => x.clock === '1:34')).not.toHaveProperty('controls');
+    for (const clk of ['1:35', '1:36', '1:37', '1:38']) {
+      expect(rUnobs.seconds.find((x: any) => x.clock === clk).controls).toBeNull();
+    }
+    expect(rUnobs.seconds.find((x: any) => x.clock === '1:39')).not.toHaveProperty('controls');
+    expect(rUnobs.gaps).toContainEqual({ topic: 'controls', reason: 'unobserved_control_end_in_window' });
 
     // Blank an enemy position -> nearest_enemy_dist stays null while nearest_ally_dist stays known.
     const axeIdx = fixture.heroes.findIndex((h: any) => h.key === 'axe');
