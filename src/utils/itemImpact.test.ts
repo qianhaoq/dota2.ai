@@ -450,4 +450,101 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
     }, [defaultItemAnalysis]);
     expect(checkBrief.problems.filter((p: any) => !p.soft)).toEqual([]);
   });
+
+  it('preserves missing-inventory uncertainty and neutral illusion labels in EvidenceRecordView, distinguishes unit-target null casts from self-casts, and enforces effect recipient scope for Hurricane Pike', () => {
+    // 1. Missing player inventory: card renders unavailable-inventory note instead of "No active big items recorded".
+    const noInvTrace: any = { ...buildStormOrchidTrace(), items: undefined };
+    for (const lang of ['en', 'zh', 'ru'] as const) {
+      const ev = resolveRef(noInvTrace, 'item_impact:storm_spirit', { hero: 'storm_spirit', lang, match: { patch: 61 } });
+      expect(ev).toBeTruthy();
+      expect(ev!.record.items).toBeNull();
+      const html = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: ev!.ref, kind: ev!.kind, record: ev!.record, names: ev!.names },
+          lang,
+        }),
+      );
+      if (lang === 'en') {
+        expect(html).toContain('Inventory data is unavailable in this trace.');
+        expect(html).not.toContain('No active big items recorded.');
+      } else if (lang === 'zh') {
+        expect(html).toContain('该录像未记录装备栏数据。');
+        expect(html).not.toContain('未记录到主动大件。');
+      } else {
+        expect(html).toContain('В этой трассе нет данных об инвентаре.');
+        expect(html).not.toContain('Активные крупные предметы не найдены.');
+      }
+    }
+
+    // 2. Illusion count uses neutral ZH label ("对幻象", never "误放幻象").
+    const stormEvZh = resolveRef(buildStormOrchidTrace(), 'item_impact:storm_spirit', { hero: 'storm_spirit', lang: 'zh', match: { patch: 61 } });
+    const stormHtmlZh = renderToStaticMarkup(
+      React.createElement(EvidenceRecordView, {
+        data: { status: 'ok', ref: stormEvZh!.ref, kind: stormEvZh!.kind, record: stormEvZh!.record, names: stormEvZh!.names },
+        lang: 'zh',
+      }),
+    );
+    expect(stormHtmlZh).toContain('对幻象');
+    expect(stormHtmlZh).not.toContain('误放幻象');
+
+    // 3. Unit-target defensive item with null target (e.g. Puck cycloning a creep) reports cast_on: null, NOT 'self';
+    //    No-target defensive item (BKB) with null target still reports cast_on: 'self'.
+    const creepCycloneTrace = buildStormOrchidTrace();
+    const puckNpc = creepCycloneTrace.names.indexOf('npc_dota_hero_puck');
+    const stormNpc = creepCycloneTrace.names.indexOf('npc_dota_hero_storm_spirit');
+    const itemOrchid = creepCycloneTrace.names.indexOf('item_orchid');
+    const itemCyclone = creepCycloneTrace.names.indexOf('item_cyclone');
+    creepCycloneTrace.item_uses.push([1700, stormNpc, itemOrchid, 95, puckNpc]);
+    creepCycloneTrace.item_uses.push([1701.0, puckNpc, itemCyclone, 96, null]);
+    const creepRes: any = itemImpact(creepCycloneTrace, { hero: 'storm_spirit' }, { match: { patch: 61 } as any, lang: 'en' });
+    const orchidRec = creepRes.items.find((i: any) => i.item === 'orchid');
+    const creepResp = orchidRec.target_counter_responses_within_5s.find((r: any) => r.clock === '28:20');
+    expect(creepResp).toMatchObject({ target: 'puck', response_item: 'cyclone', by: 'target', cast_on: null });
+    const bkbResp = orchidRec.target_counter_responses_within_5s.find((r: any) => r.response_item === 'black_king_bar');
+    expect(bkbResp?.cast_on).toBe('self');
+
+    const creepEv = resolveRef(creepCycloneTrace, 'item_impact:storm_spirit', { hero: 'storm_spirit', lang: 'en', match: { patch: 61 } });
+    const creepHtml = renderToStaticMarkup(
+      React.createElement(EvidenceRecordView, {
+        data: { status: 'ok', ref: creepEv!.ref, kind: creepEv!.kind, record: creepEv!.record, names: creepEv!.names },
+        lang: 'en',
+      }),
+    );
+    expect(creepHtml).toContain('target unrecorded / non-hero');
+
+    // 4. Hurricane Pike's basic-dispellable effect is the caster's own attack-range buff, not the push on enemies:
+    //    enemy Manta must NOT be flagged as a basic_dispel counter, and Lotus Orb must only reflect (spell_reflect), not basic_dispel.
+    const pikeTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 99990003,
+      t0: 0,
+      n: 2000,
+      heroes: [
+        { key: 'drow_ranger', npc: 'npc_dota_hero_drow_ranger', team: 2, hero_id: 6 },
+        { key: 'anti_mage', npc: 'npc_dota_hero_anti_mage', team: 3, hero_id: 1 },
+      ],
+      names: ['npc_dota_hero_drow_ranger', 'npc_dota_hero_antimage', 'item_hurricane_pike'],
+      items: [
+        { item_hurricane_pike: { held: [[900, 2000]], cd: [] } },
+        {
+          item_manta: { held: [[1000, 2000]], cd: [] },
+          item_cyclone: { held: [[1050, 2000]], cd: [] },
+          item_lotus_orb: { held: [[1100, 2000]], cd: [] },
+          item_sphere: { held: [[1150, 2000]], cd: [] },
+        },
+      ],
+      item_uses: [[960, 0, 2, 1, 1]],
+      deaths: [],
+      modifiers: [],
+      samples: [],
+    };
+    const pikeRes: any = itemImpact(pikeTrace, { hero: 'drow_ranger' }, { match: { patch: 61 } as any, lang: 'en' });
+    const pike = pikeRes.items.find((i: any) => i.item === 'hurricane_pike');
+    expect(pike).toBeTruthy();
+    const pikeCounters = pike.enemy_counter_items_window;
+    expect(pikeCounters.find((c: any) => c.item === 'manta')).toBeUndefined();
+    expect(pikeCounters.find((c: any) => c.item === 'cyclone')).toBeUndefined();
+    expect(pikeCounters.find((c: any) => c.item === 'lotus_orb')?.counter_kinds).toEqual(['spell_reflect']);
+    expect(pikeCounters.find((c: any) => c.item === 'sphere')?.counter_kinds).toEqual(['spell_block']);
+  });
 });

@@ -41,7 +41,8 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     );
   }
   if (data.kind === 'item_impact') {
-    const items: any[] = Array.isArray(r.items) ? r.items : [];
+    const hasItems = Array.isArray(r.items);
+    const items: any[] = hasItems ? r.items : [];
     const fmtDelta = (sec: number) => {
       const abs = Math.abs(sec);
       const clock = abs >= 60 ? `${Math.floor(abs / 60)}m${String(abs % 60).padStart(2, '0')}${t(T.sec)}` : `${abs}${t(T.sec)}`;
@@ -51,8 +52,16 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.itemImpactTitle)}{r.data_patch && <> · {r.data_patch}</>}</p>
-        {r.has_target_data === false && <p className="ag-rec-note">{t(T.itemImpactNoTargets)}</p>}
-        {items.length === 0 && <p className="ag-rec-note">{t(T.itemImpactNoItems)}</p>}
+        {!hasItems && <p className="ag-rec-note">{t(T.itemImpactNoInventory)}</p>}
+        {r.has_item_uses === false && <p className="ag-rec-note">{t(T.itemImpactNoUses)}</p>}
+        {r.has_item_uses !== false && r.has_target_data === false && <p className="ag-rec-note">{t(T.itemImpactNoTargets)}</p>}
+        {hasItems && r.has_target_data === true && r.counter_responses_within_5s_by_item === null && (
+          <p className="ag-rec-note">{t(T.itemImpactNoModifiers)}</p>
+        )}
+        {hasItems && items.some((it: any) => it.enemy_counter_items_window === null) && (
+          <p className="ag-rec-note">{t(T.itemImpactNoEnemyItems)}</p>
+        )}
+        {hasItems && items.length === 0 && <p className="ag-rec-note">{t(T.itemImpactNoItems)}</p>}
         {items.map((it: any) => (
           <div key={it.item} className="ag-rec-block">
             <p className="ag-rec-line">
@@ -60,7 +69,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
               {it.uses_total != null && <span className="ag-chip"><em>{it.uses_total}</em> {t(T.itemImpactUses)}</span>}
               {it.uses_on_enemy_heroes != null && <span className="ag-chip">{t(T.itemImpactOnEnemies)} <em>{it.uses_on_enemy_heroes}</em></span>}
               {typeof it.uses_on_illusions === 'number' && it.uses_on_illusions > 0 && (
-                <span className="ag-chip is-warn">{t(T.itemImpactOnIllusions)} <em>{it.uses_on_illusions}</em></span>
+                <span className="ag-chip">{t(T.itemImpactOnIllusions)} <em>{it.uses_on_illusions}</em></span>
               )}
               {it.target_died_within_10s != null && (
                 <span className={`ag-chip ${it.target_died_within_10s > 0 ? 'is-good' : ''}`}>
@@ -74,7 +83,11 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
                 {it.target_counter_responses_within_5s.slice(0, 8).map((ev: any, idx: number) => {
                   const who = ev.by === 'target' ? N(ev.target) : `${N(ev.by)} → ${N(ev.target)}`;
                   const resp = ev.response_name ?? (ev.response_item ? N(ev.response_item) : N(ev.response_modifier));
-                  const castNote = ev.cast_on && T.itemImpactCastOn[ev.cast_on] ? ` · ${t(T.itemImpactCastOn[ev.cast_on])}` : '';
+                  const castNote = ev.cast_on == null
+                    ? ` · ${t(T.itemImpactCastOnUnknown)}`
+                    : T.itemImpactCastOn[ev.cast_on]
+                      ? ` · ${t(T.itemImpactCastOn[ev.cast_on])}`
+                      : ` · ${N(ev.cast_on)}`;
                   return (
                     <span key={`${ev.clock}-${idx}`} className="ag-chip is-warn">
                       <b>{ev.clock}</b> {who} · {resp} <em>(+{ev.dt_seconds}{t(T.sec)}{castNote})</em>
