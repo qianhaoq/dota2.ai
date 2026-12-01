@@ -280,6 +280,32 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     });
     const dSB: any = runTraceTool(trSelfBlink, 'death_context', { hero: 'beastmaster' }).deaths[0];
     expect(dSB.initiation_gap_closers).toEqual([]);
+
+    // Non-mobility spell cast (Lion Impale) coinciding with a 2000->400 positional jump MUST NOT be
+    // attributed as the gap-closer (retains `distance_jump`), and MUST NOT block TP Scroll attribution!
+    const trNonMobility = makeDeathTrace({
+      supportPos: (sec) => (sec < 96 ? [2000, 0] : [400, 0]),
+      extraNames: ['lion_impale', 'item_tpscroll'],
+      casts: [[96.0, 2, 11, 0, 15]], // Lion casts lion_impale (index 11)
+      damage: [[96, 1, 0, -1, 600], [96, 2, 0, 11, 250], [98, 1, 0, -1, 1150]],
+    });
+    const dNM: any = runTraceTool(trNonMobility, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNM.initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'lion', via: 'distance_jump', kind: 'jump', from_dist: 2000, to_dist: 400 }),
+    ]);
+
+    // When Lion arrived via TP Scroll (`item_tpscroll`, index 12) and immediately cast `lion_impale`, attribute `tpscroll`.
+    const trTpImpale = makeDeathTrace({
+      supportPos: (sec) => (sec < 96 ? [2000, 0] : [400, 0]),
+      extraNames: ['lion_impale', 'item_tpscroll'],
+      itemUses: [[93.2, 2, 12, 14]],
+      casts: [[96.0, 2, 11, 0, 15]],
+      damage: [[96, 1, 0, -1, 600], [96, 2, 0, 11, 250], [98, 1, 0, -1, 1150]],
+    });
+    const dTp: any = runTraceTool(trTpImpale, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dTp.initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'lion', via: 'tpscroll', kind: 'item', from_dist: 2000, to_dist: 400 }),
+    ]);
   });
 
   it('honors unknown-is-not-false across blanked item_uses, controls, items, damage, states, and max_hp', () => {
@@ -291,7 +317,7 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(rNoItemUses.deaths[0].my_item_uses).toBeNull();
     expect(rNoItemUses.gaps).toContainEqual({ topic: 'item_uses', reason: 'item_uses_missing_in_trace' });
 
-    // 2. Missing controls
+    // 2. Missing controls -> contact onset & contact-dependent movement stay null while endpoints & waypoints stay known.
     const dNoCtrl: any = runTraceTool(makeDeathTrace({ controls: null }), 'death_context', { hero: 'beastmaster' }).deaths[0];
     expect(dNoCtrl.first_spell_block_dt).toBeNull();
     expect(dNoCtrl.unblocked_gaps_after_first_spell_block).toBeNull();
@@ -303,9 +329,19 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(dNoCtrl.continuous_item_block_to_death_seconds).toBeNull();
     expect(dNoCtrl.max_item_unblocked_gap_after_first_item_block).toBeNull();
     expect(dNoCtrl.lethal_drop).toBeNull();
+    expect(dNoCtrl.movement_context.contact_dt).toBeNull();
+    expect(dNoCtrl.movement_context.my_path_distance).toBeNull();
+    expect(dNoCtrl.movement_context.my_closing_toward_attackers).toBeNull();
+    expect(dNoCtrl.movement_context.attackers_closing_toward_me).toBeNull();
+    expect(dNoCtrl.movement_context.closest_attacker_dist.at_contact).toBeNull();
     expect(dNoCtrl.movement_context.closest_attacker_dist.min_while_unblocked).toBeNull();
+    expect(dNoCtrl.movement_context.closest_attacker_dist.at_window_start).toBe(400);
+    expect(dNoCtrl.movement_context.nearest_ally_dist.at_contact).toBeNull();
+    expect(dNoCtrl.movement_context.nearest_ally_dist.at_window_start).toBe(800);
+    expect(dNoCtrl.movement_context.nearest_ally_dist.at_death).toBe(800);
+    expect(dNoCtrl.movement_context.waypoints.length).toBeGreaterThan(0);
 
-    // 3. Missing items / missing damage / missing max_hp / missing ally sample
+    // 3. Missing items / missing damage / missing max_hp (with or without controls) / missing ally sample
     const dNoItems: any = runTraceTool(makeDeathTrace({ items: null }), 'death_context', { hero: 'beastmaster' }).deaths[0];
     expect(dNoItems.ready_items_not_used).toBeNull();
 
@@ -314,10 +350,28 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(dNoDmg.initiation_gap_closers).toBeNull();
     expect(dNoDmg.movement_context.my_closing_toward_attackers).toBeNull();
 
+    // Blanking only max_hp (even when me moves after sec 95 and no spell block exists) must NOT fall back
+    // to lastAliveSec as contact: contact-dependent movement stays null while waypoints stay known.
+    const movePostContact = (sec: number): [number, number] => (sec <= 95 ? [0, 0] : [400, 0]);
+    const dFullHp: any = runTraceTool(makeDeathTrace({ mePos: movePostContact, enemyPos: () => [800, 0] }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dFullHp.movement_context.contact_dt).toBe(-5);
+    expect(dFullHp.movement_context.my_closing_toward_attackers).toBe(0);
+
+    const dNoMaxHpNoStun: any = runTraceTool(makeDeathTrace({ maxHp: null, mePos: movePostContact, enemyPos: () => [800, 0] }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNoMaxHpNoStun.lethal_drop).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.contact_dt).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.my_path_distance).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.my_closing_toward_attackers).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.attackers_closing_toward_me).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.closest_attacker_dist.at_contact).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.nearest_ally_dist.at_contact).toBeNull();
+    expect(dNoMaxHpNoStun.movement_context.waypoints.length).toBeGreaterThan(0);
+
     const dNoMaxHp: any = runTraceTool(makeDeathTrace({ maxHp: null, controls: { stunned: [[97, 100]] } }), 'death_context', { hero: 'beastmaster' }).deaths[0];
     expect(dNoMaxHp.hp_pct_at_first_spell_block).toBeNull();
     expect(dNoMaxHp.hp_pct_at_final_spell_block_start).toBeNull();
     expect(dNoMaxHp.lethal_drop).toBeNull();
+    expect(dNoMaxHp.movement_context.contact_dt).toBeNull();
 
     const trBlankAlly: any = makeDeathTrace();
     trBlankAlly.states[3].x[95] = null; // ally Sven unsampled at contact second
@@ -325,7 +379,7 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(dBlankAlly.movement_context.nearest_ally_dist.at_contact).toBeNull();
   });
 
-  it('enriches replay_query hero_track with 1 Hz step_units, nearest enemy/ally distances, and active controls (with null on missing samples)', () => {
+  it('enriches replay_query hero_track with 1 Hz step_units, nearest enemy/ally distances, and active controls (half-open end & null on missing samples)', () => {
     const r: any = heroTrack(fixture, { hero: 'beastmaster', from: '36:00', to: '36:05' });
     expect(r.seconds).toHaveLength(6);
     expect(r.seconds[0].step_units).toBeNull();
@@ -338,6 +392,13 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(s3603.controls).toContain('taunted');
     expect(s3604.controls).toContain('stunned');
     expect(r.seconds[0]).not.toHaveProperty('controls');
+
+    // Exclusive end timestamp (`[start, end)`): `stunned: [[95, 96]]` marks sec 95 stunned and sec 96 unblocked!
+    const trBoundary = makeDeathTrace({ controls: { stunned: [[95, 96]] } });
+    const rBound: any = heroTrack(trBoundary, { hero: 'beastmaster', from: 94, to: 97 });
+    expect(rBound.seconds.find((x: any) => x.clock === '1:34')).not.toHaveProperty('controls');
+    expect(rBound.seconds.find((x: any) => x.clock === '1:35').controls).toEqual(['stunned']);
+    expect(rBound.seconds.find((x: any) => x.clock === '1:36')).not.toHaveProperty('controls');
 
     // Blank an enemy position -> nearest_enemy_dist stays null while nearest_ally_dist stays known.
     const axeIdx = fixture.heroes.findIndex((h: any) => h.key === 'axe');

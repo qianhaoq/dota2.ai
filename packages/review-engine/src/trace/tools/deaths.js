@@ -82,6 +82,27 @@ const INITIATION_ITEMS = new Set([
   'harpoon', 'force_staff', 'hurricane_pike', 'silver_edge', 'invis_sword',
 ]);
 const TELEPORT_ITEMS = new Set(['item_tpscroll', 'item_travel_boots', 'item_travel_boots_2']);
+/**
+ * Verified unconditional hero-displacement / blink / leap / dash / charge / teleport abilities that can
+ * explain a `>= 700` unit 1-second closing jump in `initiation_gap_closers`. Any other contemporaneous cast
+ * (e.g. Lion Impale cast right after arriving via TP/Force/Toss) is NOT attributed to the jump; the event
+ * falls through to TP lookup or retains `via: 'distance_jump'`.
+ */
+const MOBILITY_GAP_CLOSER_ABILITIES = new Set([
+  'antimage_blink', 'queenofpain_blink', 'phantom_assassin_phantom_strike', 'riki_blink_strike',
+  'faceless_void_time_walk', 'void_spirit_astral_step', 'void_spirit_dissimilate',
+  'puck_ethereal_jaunt', 'phantom_lancer_doppelwalk', 'templar_assassin_trap_teleport',
+  'sandking_burrowstrike', 'magnataur_skewer', 'storm_spirit_ball_lightning', 'ember_spirit_activate_fire_remnant',
+  'earth_spirit_rolling_boulder', 'spirit_breaker_charge_of_darkness', 'spirit_breaker_nether_strike',
+  'pangolier_swashbuckle', 'monkey_king_tree_dance', 'monkey_king_primal_spring', 'slark_pounce', 'mirana_leap',
+  'shredder_timber_chain', 'rattletrap_hookshot', 'tusk_snowball', 'phoenix_icarus_dive',
+  'marci_companion_run', 'primal_beast_onslaught', 'huskar_life_break', 'chaos_knight_reality_rift',
+  'morphling_waveform', 'techies_suicide', 'kez_grappling_claw', 'kez_falcon_rush',
+  'juggernaut_omni_slash', 'juggernaut_swift_slash',
+  'spectre_reality', 'furion_teleportation', 'dawnbreaker_converge', 'dawnbreaker_solar_guardian',
+  'abyssal_underlord_portal_warp', 'wisp_relocate', 'meepo_poof', 'tinker_keen_teleport',
+  'vengefulspirit_nether_swap', 'twin_gate_portal_warp',
+]);
 /** Minimum 1-second closing jump (units) by an attacker toward `me` to count as a geometric gap-closer. */
 const GAP_CLOSER_JUMP_UNITS = 700;
 /** Maximum 1-second walking step counted in `my_path_distance` (filters TP/fountain teleports). */
@@ -1111,10 +1132,11 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
         continue;
       }
 
-      // Match logged enemy cast (preferring casts aimed at `me`) or TP/BoT arrival within the jump window.
+      // Match only verified mobility/teleport casts (preferring casts aimed at `me`) or TP/BoT arrival within the jump window;
+      // never attribute a positional jump to a contemporaneous non-mobility spell (e.g. Lion Impale).
       let matchedCast = null;
       if (hasCasts) {
-        const cands = trace.casts.filter((c) => heroOfName(trace, c[1]) === ai && c[0] >= sec - 1.5 && c[0] <= sec + 0.5 && typeof trace.names?.[c[2]] === 'string' && !isNonCombatAbility(trace.names[c[2]]));
+        const cands = trace.casts.filter((c) => heroOfName(trace, c[1]) === ai && c[0] >= sec - 1.5 && c[0] <= sec + 0.5 && MOBILITY_GAP_CLOSER_ABILITIES.has(trace.names?.[c[2]]));
         cands.sort((x, y) => ((y[3] === npc ? 1 : 0) - (x[3] === npc ? 1 : 0)) || (Math.abs(x[0] - (sec - 0.5)) - Math.abs(y[0] - (sec - 0.5))));
         matchedCast = cands[0] ?? null;
       }
@@ -1218,17 +1240,28 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
     mePos.set(sec, p);
   }
 
+  // Establishing contact onset requires both complete 1 Hz HP/max_hp samples (for lethal HP drop onset)
+  // and complete 4 Hz controls (so an earlier spell-block onset cannot be missed). When either is missing,
+  // keep contact-dependent metrics strictly `null` while retaining independently known waypoints and endpoints.
   const dropStart = lethalDropStartSec(stH, trace.t0, trace.n, from, t, from, null);
-  const candidates = [];
-  if (typeof firstSpellBlockDt === 'number') candidates.push(t + firstSpellBlockDt);
-  if (dropStart != null) candidates.push(dropStart.sec);
-  const contactT = candidates.length ? Math.max(from, Math.min(t, Math.min(...candidates))) : lastAliveSec;
-  const contactSec = Math.max(startSec, Math.min(lastAliveSec, Math.floor(contactT)));
+  const contactKnown = dropStart != null && Array.isArray(spellBlockedIntervals);
+  let contactT = null;
+  let contactSec = null;
+  if (contactKnown) {
+    const candidates = [dropStart.sec];
+    if (typeof firstSpellBlockDt === 'number') candidates.push(t + firstSpellBlockDt);
+    contactT = Math.max(from, Math.min(t, Math.min(...candidates)));
+    contactSec = Math.max(startSec, Math.min(lastAliveSec, Math.floor(contactT)));
+  }
 
-  let pathDist = 0;
-  for (let sec = startSec + 1; sec <= contactSec; sec += 1) {
-    const step = dist(mePos.get(sec - 1), mePos.get(sec));
-    if (step <= MAX_WALK_STEP_UNITS) pathDist += step;
+  let pathDist = null;
+  if (contactSec != null) {
+    pathDist = 0;
+    for (let sec = startSec + 1; sec <= contactSec; sec += 1) {
+      const step = dist(mePos.get(sec - 1), mePos.get(sec));
+      if (step <= MAX_WALK_STEP_UNITS) pathDist += step;
+    }
+    pathDist = Math.round(pathDist);
   }
 
   const closestAttackerAt = (sec) => {
@@ -1270,7 +1303,7 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
 
   let myClosing = null;
   let attackersClosing = null;
-  if (hasDamageLog && involvedEnemies.size > 0) {
+  if (contactSec != null && hasDamageLog && involvedEnemies.size > 0) {
     let anyUnknown = false;
     const startPts = [];
     const contactPts = [];
@@ -1306,9 +1339,13 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
     const lastIv = spellBlockedIntervals.at(-1) ?? null;
     for (let sec = startSec; sec <= lastAliveSec; sec += 1) {
       const dtSec = sec - t;
+      // Control intervals in trace.controls are half-open `[start, end)` (`end` is the first unblocked sample),
+      // except a final interval ending within 4 Hz tolerance of death extends through `dt = 0`.
       const blockedHere = spellBlockedIntervals.some((iv) => {
-        const effTo = iv === lastIv && iv.to_dt >= -CONTROL_SAMPLE_TOLERANCE ? 0 : iv.to_dt;
-        return iv.from_dt <= dtSec + 1e-6 && effTo >= dtSec - 1e-6;
+        if (iv === lastIv && iv.to_dt >= -CONTROL_SAMPLE_TOLERANCE) {
+          return dtSec >= iv.from_dt - 1e-6 && dtSec <= 1e-6;
+        }
+        return dtSec >= iv.from_dt - 1e-6 && dtSec < iv.to_dt - 1e-6;
       });
       if (blockedHere) continue;
       const d = closestAttackerAt(sec);
@@ -1348,18 +1385,18 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
   waypoints.sort((a, b) => a.dt - b.dt);
 
   return {
-    contact_dt: round1(contactT - t),
-    my_path_distance: Math.round(pathDist),
+    contact_dt: contactT != null ? round1(contactT - t) : null,
+    my_path_distance: pathDist,
     my_closing_toward_attackers: myClosing,
     attackers_closing_toward_me: attackersClosing,
     closest_attacker_dist: {
       at_window_start: closestAttackerAt(startSec),
-      at_contact: closestAttackerAt(contactSec),
+      at_contact: contactSec != null ? closestAttackerAt(contactSec) : null,
       min_while_unblocked: minWhileUnblocked,
     },
     nearest_ally_dist: {
       at_window_start: nearestAllyAt(startSec),
-      at_contact: nearestAllyAt(contactSec),
+      at_contact: contactSec != null ? nearestAllyAt(contactSec) : null,
       at_death: nearestAllyAt(lastAliveSec),
     },
     waypoints,
