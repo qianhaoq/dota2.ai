@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+
+// Read the active merged release version from the committed snapshot (e.g. "7.42a")
+// rather than hardcoding a single major patch, since coach-patch-notes.mjs now merges letter updates.
+const PATCH_VERSION: string = JSON.parse(
+  readFileSync(new URL('../lib/data/reference/data/patch-notes.json', import.meta.url), 'utf8'),
+).version;
+const ESCAPED_PATCH_VERSION = PATCH_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The patch advisor on the home page, end to end on the fixture server: the
@@ -9,7 +17,7 @@ import AxeBuilder from '@axe-core/playwright';
 test('home: who moved since the patch, and a question answered from the notes and the numbers', async ({ page }) => {
   await page.goto('/?lang=zh');
   const pa = page.locator('.pa');
-  await expect(pa.getByRole('heading', { name: '7.42 版本顾问' })).toBeVisible();
+  await expect(pa.getByRole('heading', { name: `${PATCH_VERSION} 版本顾问` })).toBeVisible();
   // Four tables of five heroes each, from the snapshot.
   await expect(pa.getByRole('table')).toHaveCount(4);
   for (const name of ['胜率上升', '胜率下降', '出场率上升', '出场率下降']) await expect(pa.getByRole('table', { name }).locator('tbody tr')).toHaveCount(5);
@@ -28,7 +36,7 @@ test('home: who moved since the patch, and a question answered from the notes an
   // A hero in a table asks about that hero.
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/patch/chat') && r.method() === 'POST');
   await pa.getByRole('table', { name: '出场率上升' }).locator('tbody tr').first().getByRole('button').click();
-  expect((await sent).postDataJSON().question).toMatch(/在 7\.42 改了什么？胜率和出场率怎么变了？$/);
+  expect((await sent).postDataJSON().question).toMatch(new RegExp(`在 ${ESCAPED_PATCH_VERSION} 改了什么？胜率和出场率怎么变了？$`));
   await expect(pa.locator('.pa-turn')).toHaveCount(2);
   const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(sw).toBeLessThanOrEqual(cw);
@@ -40,7 +48,7 @@ test('home: who moved since the patch, and a question answered from the notes an
 test('home in English: the same advisor in the reader\'s language', async ({ page }) => {
   await page.goto('/?lang=en');
   const pa = page.locator('.pa');
-  await expect(pa.getByRole('heading', { name: 'Patch 7.42 advisor' })).toBeVisible();
+  await expect(pa.getByRole('heading', { name: `Patch ${PATCH_VERSION} advisor` })).toBeVisible();
   await expect(pa.getByRole('table', { name: 'Win rate up' }).locator('tbody tr')).toHaveCount(5);
   // The page's one input is the match box; the advisor's own opens on request.
   await expect(page.getByRole('textbox')).toHaveCount(1);

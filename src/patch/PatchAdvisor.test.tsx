@@ -31,6 +31,7 @@ describe('PatchAdvisor', () => {
     show();
     expect(screen.getByRole('heading', { level: 2, name: 'Patch 7.42 advisor' })).toBeTruthy();
     const up = within(await screen.findByRole('table', { name: 'Win rate up' }));
+    expect(screen.getByRole('heading', { level: 2, name: `Patch ${o.patch} advisor` })).toBeTruthy();
     const top = o.win_rate_rose_most[0];
     expect(up.getAllByRole('row')).toHaveLength(6);
     expect(up.getByRole('row', { name: `${top.name} ${pct(top.win_rate_before)} ${pct(top.win_rate_after)} ${points(top.win_rate_change_in_points)}` })).toBeTruthy();
@@ -42,7 +43,7 @@ describe('PatchAdvisor', () => {
     const w = o.numbers;
     expect(screen.getByText(new RegExp(`Before: ${w.before_the_patch.from} – ${w.before_the_patch.to} \\(${w.before_the_patch.days} days\\)\\. Since: ${w.since_the_patch.from} – ${w.since_the_patch.to} \\(${w.since_the_patch.days} days\\)\\. All brackets, public matches\\. A few days of a new patch: these will move\\.`))).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Data: STRATZ' }).getAttribute('href')).toBe('https://stratz.com');
-    expect(screen.getByRole('link', { name: /Valve's 7\.42 notes/ }).getAttribute('href')).toBe('https://www.dota2.com/patches/7.42');
+    expect(screen.getByRole('link', { name: new RegExp(`Valve's ${o.patch.replace('.', '\\.')} notes`) }).getAttribute('href')).toBe(o.notes);
   });
 
   it('a question shows the lookups, then the answer; what could not be checked is said; the next turn carries the history', async () => {
@@ -75,9 +76,9 @@ describe('PatchAdvisor', () => {
     const name = o.win_rate_fell_most[0].name;
     fireEvent.click(within(await screen.findByRole('table', { name: '胜率下降' })).getByRole('button', { name }));
     expect(await screen.findByText('答。')).toBeTruthy();
-    expect(JSON.parse(String(calls.find((c) => c.url.includes('/chat'))!.init!.body)).question).toBe(`${name}在 7.42 改了什么？胜率和出场率怎么变了？`);
+    expect(JSON.parse(String(calls.find((c) => c.url.includes('/chat'))!.init!.body)).question).toBe(`${name}在 ${o.patch} 改了什么？胜率和出场率怎么变了？`);
     expect(calls[0].url).toBe('/api/patch?lang=zh');
-    expect(screen.getByRole('heading', { level: 2, name: '7.42 版本顾问' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: `${o.patch} 版本顾问` })).toBeTruthy();
   });
 
   it('says why when it cannot answer, and keeps working when the numbers do not load', async () => {
@@ -134,9 +135,28 @@ describe('PatchAdvisor', () => {
     expect(screen.getByText('这些数字是 7.42 前后的，还不是 7.43 的。')).toBeTruthy();
   });
 
-  it('numbers of the same patch as the notes: no such line', async () => {
+  it('numbers of the same patch as the notes: no such line, and release links appear only when multiple releases are merged', async () => {
     const o = overview('zh');
     mockFetch({ '/api/patch?': o });
+    show('zh');
+    await screen.findByRole('table', { name: '胜率上升' });
+    expect(document.querySelector('.pa-old-numbers')).toBeNull();
+    // Committed snapshot merges 7.42 + 7.42a, so .pa-releases links both releases.
+    const releasesEl = document.querySelector('.pa-releases');
+    expect(releasesEl).not.toBeNull();
+    expect(within(releasesEl as HTMLElement).getByRole('link', { name: '7.42 ↗' }).getAttribute('href')).toBe('https://www.dota2.com/patches/7.42');
+    expect(within(releasesEl as HTMLElement).getByRole('link', { name: '7.42a ↗' }).getAttribute('href')).toBe('https://www.dota2.com/patches/7.42a');
+
+    // A single-release payload omits .pa-releases as well as .pa-old-numbers.
+    cleanup();
+    mockFetch({
+      '/api/patch?': {
+        ...o,
+        patch: '7.42',
+        major_patch: '7.42',
+        releases: [{ version: '7.42', released: o.released, url: 'https://www.dota2.com/patches/7.42' }],
+      },
+    });
     show('zh');
     await screen.findByRole('table', { name: '胜率上升' });
     expect(document.querySelector('.pa-old-numbers')).toBeNull();
