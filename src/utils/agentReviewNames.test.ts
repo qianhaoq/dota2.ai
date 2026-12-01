@@ -537,6 +537,12 @@ describe('wikiHeroDispellableSelfBuffs, dispellableEnemyBuffsBy, and pro_items_a
     expect(dw?.abilities).not.toHaveProperty('dark_willow_bedlam');
     expect(dw?.abilities).not.toHaveProperty('dark_willow_terrorize');
 
+    // Caster recipient (`自身英雄`) required: ally-only buffs like Marci Bodyguard (`被护卫`) and Magnus ally Empower are excluded.
+    const marci = wikiHeroDispellableSelfBuffs('marci');
+    expect(marci?.abilities).not.toHaveProperty('marci_bodyguard');
+    const magnus = wikiHeroDispellableSelfBuffs('magnataur');
+    expect(magnus?.abilities).not.toHaveProperty('magnataur_empower');
+
     // Unknown != false: missing/empty wiki snapshot or unknown hero returns null, never {}.
     const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-buffs-'));
     try {
@@ -570,9 +576,10 @@ describe('wikiHeroDispellableSelfBuffs, dispellableEnemyBuffsBy, and pro_items_a
     // Non-piercing dispel does not claim to dispel Omniknight Repel (debuff immunity).
     const omniKit = pd.heroAbilities(57);
     expect((dispellableEnemyBuffsBy('omniknight', 'an_enemy_target', 'basic', omniKit, null, 'en', undefined, false) ?? []).some((x: any) => x.ability === 'omniknight_martyr')).toBe(false);
-    // Debuffs on allies (Bane Nightmare) and trigger/hidden non-hero modifiers (Dark Willow Jex) are never hero self-buffs.
+    // Debuffs on allies (Bane Nightmare), non-hero modifiers (Dark Willow Jex), and ally-only buffs (Marci Bodyguard) are never caster self-buffs.
     expect((dispellableEnemyBuffsBy('bane', 'an_enemy_target', 'basic', pd.heroAbilities(3), null, 'en') ?? []).some((x: any) => x.ability === 'bane_nightmare')).toBe(false);
     expect(dispellableEnemyBuffsBy('dark_willow', 'an_enemy_target', 'basic', pd.heroAbilities(119), null, 'en')).toEqual([]);
+    expect((dispellableEnemyBuffsBy('marci', 'an_enemy_target', 'basic', pd.heroAbilities(136), null, 'en') ?? []).some((x: any) => x.ability === 'marci_bodyguard')).toBe(false);
     // Self/ally dispel or missing wiki hero data returns null (Unknown != false).
     expect(dispellableEnemyBuffsBy('ursa', 'self_or_allies', 'basic', ursaKit, casts, 'zh')).toBeNull();
     const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-dispellable-'));
