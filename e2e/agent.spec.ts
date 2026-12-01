@@ -280,22 +280,32 @@ test('a moment replayed on the map: the heroes around the cited second, played a
   await expect(replay).toHaveCount(0);
 });
 
-test('each finding is asked about: the word is kept, a reason follows, and the page remembers it', async ({ page }) => {
+test('each finding is asked about: the word is kept, a reason and optional note follow, and the page remembers it', async ({ page }) => {
   await review(page);
   // Under the first finding inside Key Improvements.
   const lead = page.locator('.ag-improvements .ag-finding.is-lead .ag-fb');
   await expect(lead.getByRole('group', { name: '这条说得对吗？' }).getByRole('button')).toHaveText(['说得对', '不对', '没用']);
+  // Before choosing Wrong / Not useful, no comment box is rendered.
+  await expect(lead.locator('input, textarea')).toHaveCount(0);
   const kept = page.waitForResponse((r) => r.url().includes('/feedback') && r.request().method() === 'POST');
   await lead.getByRole('button', { name: '不对', exact: true }).click();
   expect((await kept).status()).toBe(200);
   await expect(lead.getByRole('status')).toHaveText('记下了，谢谢。');
   await expect(lead.getByRole('button', { name: '不对', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // Why, from three fixed answers: nothing is typed.
+  // Why, from three fixed answers plus an optional short note explaining what was wrong.
   const why = lead.getByRole('group', { name: '哪里不对？' });
   await expect(why.getByRole('button')).toHaveText(['事实不对', '事实对，结论不对', '这不是我能改的']);
-  await expect(lead.locator('input, textarea')).toHaveCount(0);
+  const noteBox = lead.getByRole('textbox', { name: '补充说明哪里不对（选填）' });
+  await expect(noteBox).toBeVisible();
+  const reasonSent = page.waitForResponse((r) => r.url().includes('/feedback') && r.request().method() === 'POST');
   await why.getByRole('button', { name: '事实不对', exact: true }).click();
+  expect((await reasonSent).status()).toBe(200);
   await expect(why.getByRole('button', { name: '事实不对', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await noteBox.fill('28 分钟其实已经按了 BKB');
+  const noteSent = page.waitForResponse((r) => r.url().includes('/feedback') && r.request().method() === 'POST');
+  await lead.getByRole('button', { name: '提交说明', exact: true }).click();
+  expect((await noteSent).status()).toBe(200);
+  await expect(lead.getByRole('status')).toHaveText('说明已记下，谢谢！');
   await noSideScroll(page);
   const axe = await new AxeBuilder({ page }).include('.ag-improvements .ag-finding.is-lead .ag-fb').analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
@@ -303,7 +313,7 @@ test('each finding is asked about: the word is kept, a reason follows, and the p
   const second = page.locator('details.ag-finding').first();
   await second.locator('summary').click();
   await expect(second.locator('.ag-fb').getByRole('button', { name: '说得对' })).toHaveAttribute('aria-pressed', 'false');
-  // Back another time: what was said is still shown, and nothing is sent on the way in.
+  // Back another time: what was said (reason + note) is still shown, and nothing is sent on the way in.
   let again = 0;
   page.on('request', (r) => { if (r.url().includes('/feedback')) again += 1; });
   await page.reload();
@@ -311,6 +321,7 @@ test('each finding is asked about: the word is kept, a reason follows, and the p
   const back = page.locator('.ag-improvements .ag-finding.is-lead .ag-fb');
   await expect(back.getByRole('button', { name: '不对', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(back.getByRole('button', { name: '事实不对', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(back.getByRole('textbox', { name: '补充说明哪里不对（选填）' })).toHaveValue('28 分钟其实已经按了 BKB');
   expect(again).toBe(0);
 });
 
@@ -319,10 +330,12 @@ test('ask the coach: the lookups show, then the answer; "ask about this" carries
   const isMobile = test.info().project.name.startsWith('mobile');
   const chat = page.getByRole('complementary', { name: '问教练' });
   if (isMobile) {
-    // Narrow viewports default to closed drawer; opening & closing via Esc works cleanly.
+    // Narrow viewports default to closed drawer with a prominent floating Ask Coach button; Esc closes cleanly.
     await expect(page.locator('.ag-layout')).toHaveAttribute('data-chat-open', 'false');
     await expect(chat).toBeHidden();
-    await page.locator('.ag-subnav-coach').click();
+    const fab = page.getByRole('button', { name: '问教练 · 追问本局' });
+    await expect(fab).toBeVisible();
+    await fab.click();
     await expect(page.locator('.ag-layout')).toHaveAttribute('data-chat-open', 'true');
     await expect(chat).toBeVisible();
     await page.keyboard.press('Escape');

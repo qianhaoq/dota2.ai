@@ -151,6 +151,52 @@ describe('FindingFeedback', () => {
     expect(within(screen.getByRole('group', { name: '为什么没用？' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['我早就知道', '太笼统，不知道怎么做', '不是这局的关键']);
     expect(screen.getByRole('status').textContent).toBe('记下了，谢谢。');
   });
+
+  it('lets readers explain what was wrong in a short note, preserves it across reason changes, restores it from storage, and clears it on Right', async () => {
+    show({ lang: 'zh' });
+    // No comment textbox before choosing Wrong / Not useful.
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await click('不对');
+    const box = screen.getByRole('textbox', { name: '补充说明哪里不对（选填）' }) as HTMLTextAreaElement;
+    const submitBtn = screen.getByRole('button', { name: '提交说明' }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+
+    fireEvent.change(box, { target: { value: '28 分钟其实按了 BKB，只是被斧王吼穿了' } });
+    expect(submitBtn.disabled).toBe(false);
+    fireEvent.click(submitBtn);
+    await settle();
+
+    expect(sent()).toHaveLength(2);
+    expect(sent()[1].body).toMatchObject({
+      rating: 'wrong',
+      reason: null,
+      comment: '28 分钟其实按了 BKB，只是被斧王吼穿了',
+      id: sent()[0].body.id,
+    });
+    expect(screen.getByRole('status').textContent).toBe('说明已记下，谢谢！');
+
+    // Picking a reason chip preserves the saved comment on the same record.
+    await click('事实不对');
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2].body).toMatchObject({
+      rating: 'wrong',
+      reason: 'fact',
+      comment: '28 分钟其实按了 BKB，只是被斧王吼穿了',
+      id: sent()[0].body.id,
+    });
+
+    // Reloading restores both the reason and the note.
+    cleanup();
+    show({ lang: 'zh' });
+    expect((screen.getByRole('textbox', { name: '补充说明哪里不对（选填）' }) as HTMLTextAreaElement).value).toBe('28 分钟其实按了 BKB，只是被斧王吼穿了');
+    expect(screen.getByRole('button', { name: '更新说明' })).toBeTruthy();
+
+    // Switching to Right clears the note and collapses the form.
+    await click('说得对');
+    expect(sent().at(-1)!.body).toMatchObject({ rating: 'right', reason: null });
+    expect(sent().at(-1)!.body).not.toHaveProperty('comment');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
 });
 
 describe('ReviewDoc: each finding is asked about, in its own place', () => {

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
-import { FEEDBACK_SCHEMA, feedbackKey, feedbackRecord, parseFeedback, summarizeFeedback } from '../../lib/agent/feedback.js';
+import { FEEDBACK_MAX_COMMENT, FEEDBACK_SCHEMA, feedbackKey, feedbackRecord, formatFeedbackAuditMarkdown, parseFeedback, summarizeFeedback } from '../../lib/agent/feedback.js';
 
 /** A reader's word on one finding: right, wrong or not useful. What is taken, what is kept, and what is counted. */
 
@@ -22,17 +22,18 @@ const ID = 'abcdefghij0123456789';
 const word = (over: any = {}) => ({ hero: 'beastmaster', lang: 'zh', version: P, finding: 0, title: '咆哮给了瘟疫法师', rating: 'right', id: ID, ...over });
 
 describe('parseFeedback', () => {
-  it('takes a finding, its title, a rating, a reason of that rating, and the page\'s id for it', () => {
-    expect(parseFeedback(word())).toEqual({ version: P, finding: 0, title: '咆哮给了瘟疫法师', rating: 'right', reason: null, id: ID });
-    expect(parseFeedback(word({ rating: 'wrong', reason: 'fact' }))).toMatchObject({ rating: 'wrong', reason: 'fact' });
-    expect(parseFeedback(word({ rating: 'useless', reason: 'vague', finding: 2 }))).toMatchObject({ rating: 'useless', reason: 'vague', finding: 2 });
-    // No reason is a rating on its own.
-    expect(parseFeedback(word({ rating: 'wrong', reason: '' }))).toMatchObject({ rating: 'wrong', reason: null });
+  it('takes a finding, its title, a rating, a reason of that rating, an optional comment for non-right ratings, and the page\'s id for it', () => {
+    expect(parseFeedback(word())).toEqual({ version: P, finding: 0, title: '咆哮给了瘟疫法师', rating: 'right', reason: null, comment: null, id: ID });
+    expect(parseFeedback(word({ rating: 'wrong', reason: 'fact', comment: '  当时被沉默了  ' }))).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时被沉默了' });
+    expect(parseFeedback(word({ rating: 'useless', reason: 'vague', comment: '希望给具体站位建议', finding: 2 }))).toMatchObject({ rating: 'useless', reason: 'vague', comment: '希望给具体站位建议', finding: 2 });
+    // No reason or blank comment normalizes to null.
+    expect(parseFeedback(word({ rating: 'wrong', reason: '', comment: '   ' }))).toMatchObject({ rating: 'wrong', reason: null, comment: null });
   });
 
   it('refuses everything else: nothing is guessed into a rating', () => {
     const bad = [
-      { rating: 'good' }, { rating: undefined }, { rating: 'right', reason: 'fact' }, { rating: 'wrong', reason: 'vague' }, { rating: 'useless', reason: 'because I said so' },
+      { rating: 'good' }, { rating: undefined }, { rating: 'right', reason: 'fact' }, { rating: 'right', comment: 'note on right' }, { rating: 'wrong', reason: 'vague' }, { rating: 'useless', reason: 'because I said so' },
+      { rating: 'wrong', comment: 123 }, { rating: 'wrong', comment: 'x'.repeat(FEEDBACK_MAX_COMMENT + 1) },
       { version: undefined }, { version: 0 }, { version: 36.5 }, { version: '37' }, { finding: -1 }, { finding: 3 }, { finding: 1.5 }, { finding: '0' }, { title: '' }, { title: 'x'.repeat(301) }, { title: 7 },
       { id: 'short' }, { id: 'UPPERCASE0123456789' }, { id: '../../etc/passwd0000' }, { id: undefined },
     ];
@@ -42,14 +43,14 @@ describe('parseFeedback', () => {
 });
 
 describe('feedbackRecord', () => {
-  const value = parseFeedback(word({ rating: 'wrong', reason: 'judgment' }))!;
+  const value = parseFeedback(word({ rating: 'wrong', reason: 'judgment', comment: '这波队友已经阵亡了' }))!;
   const base = { matchId: MATCH, hero: 'beastmaster', lang: 'zh', promptVersion: 37, review, at: Date.UTC(2026, 10, 25, 12, 0, 0) };
 
   it('copies the finding from the stored review: its place, its title, the records it cites, once each', () => {
     expect(feedbackRecord({ ...base, value })).toEqual({
       schema: FEEDBACK_SCHEMA, at: '2026-11-25T12:00:00.000Z', match_id: 9100904020, hero: 'beastmaster', lang: 'zh', prompt_version: 37, plan: null, model: null,
       finding: { index: 0, of: 2, title: '咆哮给了瘟疫法师', refs: ['cast:beastmaster:primal_roar:7', 'immune:phantom_assassin:3:beastmaster-primal_roar'] },
-      rating: 'wrong', reason: 'judgment',
+      rating: 'wrong', reason: 'judgment', comment: '这波队友已经阵亡了',
     });
     expect(feedbackRecord({ ...base, value, plan: 'split', model: 'kimi-k3.1-pro' })).toMatchObject({ plan: 'split', model: 'kimi-k3.1-pro' });
   });
@@ -67,7 +68,7 @@ describe('summarizeFeedback', () => {
 
   it('counts by rating, by prompt version and for the first finding; lists what was not right, newest first', () => {
     const s = summarizeFeedback([
-      rec('right'), rec('right', { finding: { index: 1, of: 3, title: 'B', refs: [] } }), rec('wrong', { reason: 'fact', at: '2026-11-25T13:00:00.000Z' }),
+      rec('right'), rec('right', { finding: { index: 1, of: 3, title: 'B', refs: [] } }), rec('wrong', { reason: 'fact', comment: '其实 28 分钟已经出了 BKB', at: '2026-11-25T13:00:00.000Z' }),
       rec('useless', { reason: 'vague', prompt_version: 36, finding: { index: 2, of: 3, title: 'C', refs: [] }, at: '2026-11-24T09:00:00.000Z' }),
     ]);
     expect(s.all).toEqual({ n: 4, right: 2, wrong: 1, useless: 1, right_rate: 0.5, reasons: { fact: 1, vague: 1 } });
@@ -76,7 +77,12 @@ describe('summarizeFeedback', () => {
       { prompt_version: 37, n: 3, right: 2, wrong: 1, useless: 0, right_rate: 0.67, reasons: { fact: 1 } },
       { prompt_version: 36, n: 1, right: 0, wrong: 0, useless: 1, right_rate: 0, reasons: { vague: 1 } },
     ]);
-    expect(s.not_right.map((r: any) => [r.finding, r.title, r.rating, r.reason, r.prompt_version])).toEqual([[1, 'T', 'wrong', 'fact', 37], [3, 'C', 'useless', 'vague', 36]]);
+    expect(s.not_right.map((r: any) => [r.finding, r.title, r.rating, r.reason, r.comment, r.prompt_version])).toEqual([
+      [1, 'T', 'wrong', 'fact', '其实 28 分钟已经出了 BKB', 37],
+      [3, 'C', 'useless', 'vague', null, 36],
+    ]);
+    expect(s.wrong_fact_audit[0].comments).toEqual(['其实 28 分钟已经出了 BKB']);
+    expect(formatFeedbackAuditMarkdown(s)).toContain('note: "其实 28 分钟已经出了 BKB"');
     expect(s.skipped).toBe(0);
   });
 
@@ -117,13 +123,17 @@ describe('service.feedback', () => {
     expect(feedbackKey(reviewKey, value({ finding: 1 }))).toBe(`${reviewKey}.f1.${ID}`);
   });
 
-  it('what is kept is the stored finding and two labels: nothing the request could have typed', async () => {
-    const { service, kept } = make();
-    await service.feedback(MATCH, 'beastmaster', 'zh', { value: { ...value({ rating: 'wrong', reason: 'not_mine' }), note: 'free text', email: 'a@b.c' } as any });
+  it('keeps only the allowlisted finding feedback fields (including optional comment) and strips unknown request keys', async () => {
+    const emitted: any[] = [];
+    const { service, kept } = make({ feedbackLog: (rec: any) => emitted.push(rec) });
+    await service.feedback(MATCH, 'beastmaster', 'zh', { value: { ...value({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的' }), note: 'unknown extra', email: 'a@b.c' } as any });
     const r = kept.m.get(`${reviewKey}.f0.${ID}`);
-    expect(Object.keys(r).sort()).toEqual(['at', 'finding', 'hero', 'lang', 'match_id', 'model', 'plan', 'prompt_version', 'rating', 'reason', 'schema']);
+    expect(Object.keys(r).sort()).toEqual(['at', 'comment', 'finding', 'hero', 'lang', 'match_id', 'model', 'plan', 'prompt_version', 'rating', 'reason', 'schema']);
     expect(Object.keys(r.finding).sort()).toEqual(['index', 'of', 'refs', 'title']);
-    expect(JSON.stringify(r)).not.toMatch(/free text|a@b\.c/);
+    expect(r.comment).toBe('28:10 队友先送的');
+    expect(JSON.stringify(r)).not.toMatch(/unknown extra|a@b\.c/);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的' });
   });
 
   it('takes nothing for a review that is not stored, a finding that is not in it, or another finding in its place', async () => {
@@ -190,9 +200,9 @@ describe('POST /api/agent/:matchId/feedback', () => {
   afterAll(() => stop());
 
   it('keeps the word and answers ok; a bad body is refused before anything is looked up', async () => {
-    expect(await post(word({ rating: 'wrong', reason: 'fact' }))).toMatchObject({ status: 200, body: { status: 'ok' } });
-    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', hero: 'beastmaster', lang: 'zh' });
-    for (const bad of [word({ version: undefined }), word({ rating: 'great' }), word({ rating: 'right', reason: 'fact' }), word({ hero: '' }), word({ finding: 9 }), word({ id: 'x' }), {}]) expect((await post(bad)).status).toBe(400);
+    expect(await post(word({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大' }))).toMatchObject({ status: 200, body: { status: 'ok' } });
+    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大', hero: 'beastmaster', lang: 'zh' });
+    for (const bad of [word({ version: undefined }), word({ rating: 'great' }), word({ rating: 'right', reason: 'fact' }), word({ rating: 'right', comment: 'not allowed' }), word({ rating: 'wrong', comment: 'x'.repeat(FEEDBACK_MAX_COMMENT + 1) }), word({ hero: '' }), word({ finding: 9 }), word({ id: 'x' }), {}]) expect((await post(bad)).status).toBe(400);
     expect(await post(word({ plan: 'not-a-plan' }))).toMatchObject({ status: 400, body: { code: 'invalid_plan' } });
     expect(await post(word({ model: 'gpt-9' }))).toMatchObject({ status: 400, body: { code: 'invalid_model' } });
     expect((await post(word(), '10.0.0.1', 'abc')).status).toBe(400);

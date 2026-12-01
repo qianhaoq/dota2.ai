@@ -156,6 +156,7 @@ export const MATCH_PAGE_COPY = {
   coachHide: { en: 'Wide mode', zh: '收起教练栏', ru: 'Свернуть чат' },
   coachShow: { en: 'Ask coach', zh: '展开问教练', ru: 'Спросить тренера' },
   coachJump: { en: 'Ask coach', zh: '问教练', ru: 'Тренер' },
+  coachFab: { en: 'Ask the coach', zh: '问教练 · 追问本局', ru: 'Спросить ИИ-тренера' },
 } as const;
 
 const T = MATCH_PAGE_COPY;

@@ -17,14 +17,17 @@ export interface ChatHandle {
   ask: (label: string, refs: string[]) => void;
   /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */
   send: (question: string) => boolean;
+  /** Focus the chat composer (queues focus until panel opens when currently closed). */
+  focus: () => void;
 }
 
 const MAX_WIRE_CHARS = 500;
 
 const T = {
   title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера' },
-  sub: { en: 'The coach looks the moment up in the replay before answering. What the replay cannot show, it says so.', zh: '教练会先去录像里查，再回答；录像看不到的，会直接说明。', ru: 'Тренер проверяет момент по реплею перед ответом. Если данных в реплее нет, он скажет об этом прямо.' },
-  placeholder: { en: 'e.g. How should I have played the fight at 30:26?', zh: '例如：30:26 那波团我该怎么打？', ru: 'Напр.: Как мне стоило сыграть драку на 30:26?' },
+  badge: { en: 'AI Q&A', zh: 'AI 追问', ru: 'ИИ-чат' },
+  sub: { en: 'Ask about any fight, death, or build in this match — the coach checks the replay before answering.', zh: '本局任意团战、阵亡、出装都能直接问；教练会先查录像再回答，录像看不到的会直说。', ru: 'Спросите о любой драке, смерти или сборке — тренер сначала проверит реплей и ответит по фактам.' },
+  placeholder: { en: 'Ask about this match, e.g. How should I have played the fight at 30:26?', zh: '直接问本局任意细节，例如：30:26 那波团我该怎么打？', ru: 'Спросите о матче, напр.: Как мне стоило сыграть драку на 30:26?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить' },
   stop: { en: 'Stop', zh: '停止', ru: 'Стоп' },
   retry: { en: 'Retry', zh: '重试', ru: 'Повторить' },
@@ -246,6 +249,10 @@ export const ChatRail = forwardRef<ChatHandle, {
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       return true;
     },
+    focus: () => {
+      pendingFocusRef.current = true;
+      input.current?.focus();
+    },
   }), []);
 
   const patchTurn = (turnId: number, fn: (turn: Turn) => Turn) => {
@@ -406,7 +413,10 @@ export const ChatRail = forwardRef<ChatHandle, {
       <aside id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
         <header>
           <div className="ag-chat-head-row">
-            <h2>{t(T.title)}</h2>
+            <div className="ag-chat-title-wrap">
+              <h2>{t(T.title)}</h2>
+              <span className="ag-chat-badge">{t(T.badge)}</span>
+            </div>
             <div className="ag-chat-head-tools">
               {heroName && (
                 <span className="ag-chat-hero-pill">
@@ -483,7 +493,7 @@ export const ChatRail = forwardRef<ChatHandle, {
           <textarea
             ref={input}
             value={draft}
-            rows={2}
+            rows={3}
             maxLength={600}
             placeholder={t(T.placeholder)}
             aria-label={t(T.title)}

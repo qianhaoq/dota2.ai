@@ -473,7 +473,7 @@ export type FindingReason = 'fact' | 'judgment' | 'not_mine' | 'knew' | 'vague' 
  * The reader's word on one finding of the review on screen. `id` is made up by the page for this finding: the
  * same id again replaces what was said. True when the server kept it.
  */
-export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; id: string; plan?: string; focus_fight?: string; model?: string }): Promise<boolean> {
+export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; comment?: string | null; id: string; plan?: string; focus_fight?: string; model?: string }): Promise<boolean> {
   try {
     const res = await runtimeFetch(`/api/agent/${enc(matchId)}/feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body) });
     return res.ok;

@@ -1382,6 +1382,7 @@
   color: var(--accent-ink);
   background: linear-gradient(180deg, var(--accent-bright), var(--accent));
   border-color: transparent;
+  box-shadow: 0 6px 18px rgba(223, 174, 86, 0.28);
 }
 
 .ag-doc section {
@@ -3393,6 +3394,79 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-fb-note:not(:empty) { margin-top: 8px; }
 .ag-fb-note.is-failed { color: var(--accent-bright); }
 
+.ag-fb-comment {
+  margin-top: 10px;
+  display: grid;
+  gap: 7px;
+}
+
+.ag-fb-comment textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 54px;
+  max-height: 150px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(226, 234, 245, 0.16);
+  background: rgba(6, 9, 14, 0.72);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ag-fb-comment textarea::placeholder {
+  color: var(--text-3);
+}
+
+.ag-fb-comment textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(223, 174, 86, 0.15);
+}
+
+.ag-fb-comment-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ag-fb-comment-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.ag-fb-comment-count.is-low {
+  color: var(--accent-bright);
+}
+
+.ag-fb-comment-btn {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 174, 86, 0.45);
+  background: rgba(223, 174, 86, 0.16);
+  color: var(--accent-bright);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.ag-fb-comment-btn:hover:not(:disabled) {
+  background: rgba(223, 174, 86, 0.26);
+  border-color: var(--accent-bright);
+}
+
+.ag-fb-comment-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
 .ag-doc details > summary {
   cursor: pointer;
   list-style: none;
@@ -4110,19 +4184,24 @@ button.ag-ev-clock.ag-clock-jump {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--app-height, 100dvh) - var(--ag-subnav-top, 57px) - 77px);
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
-  border: 1px solid rgba(226, 234, 245, 0.14);
-  border-top: 2px solid rgba(223, 174, 86, 0.58);
+  background:
+    radial-gradient(360px 160px at 50% 0%, rgba(223, 174, 86, 0.1), transparent 72%),
+    linear-gradient(180deg, #161d2c 0%, var(--panel) 100%);
+  border: 1px solid rgba(223, 174, 86, 0.36);
+  border-top: 3px solid var(--accent-bright);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-card);
+  box-shadow:
+    0 22px 50px -14px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(223, 174, 86, 0.14),
+    0 0 36px -14px rgba(223, 174, 86, 0.28);
   scroll-margin-top: 126px;
 }
 
 .ag-chat header {
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--line);
-  background: rgba(6, 9, 14, 0.48);
+  padding: 15px 16px 13px;
+  border-bottom: 1px solid rgba(223, 174, 86, 0.2);
+  background: linear-gradient(180deg, rgba(223, 174, 86, 0.13) 0%, rgba(8, 12, 19, 0.72) 100%);
 }
 
 .ag-chat-head-row {
@@ -4132,10 +4211,18 @@ button.ag-ev-clock.ag-clock-jump {
   gap: 8px;
 }
 
+.ag-chat-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .ag-chat h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f6f7fa;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4143,12 +4230,26 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-chat h2::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--radiant);
-  box-shadow: 0 0 8px var(--radiant);
+  box-shadow: 0 0 10px var(--radiant);
   flex: none;
+}
+
+.ag-chat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(223, 174, 86, 0.18);
+  border: 1px solid rgba(223, 174, 86, 0.45);
+  color: var(--accent-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .ag-chat-head-tools {
@@ -4223,20 +4324,24 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-suggest p {
-  margin: 0 0 8px;
-  color: var(--text-2);
+  margin: 0 0 9px;
+  color: var(--accent-bright);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
 .ag-suggest button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
   text-align: left;
-  background: rgba(6, 9, 14, 0.6);
-  border: 1px solid var(--line);
+  background: rgba(223, 174, 86, 0.06);
+  border: 1px solid rgba(223, 174, 86, 0.24);
+  border-left: 2.5px solid rgba(223, 174, 86, 0.6);
   border-radius: 10px;
   padding: 10px 13px;
   color: var(--text);
@@ -4244,12 +4349,21 @@ button.ag-ev-clock.ag-clock-jump {
   line-height: 1.5;
   margin-bottom: 8px;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.ag-suggest button::after {
+  content: '→';
+  flex: none;
+  color: var(--accent-bright);
+  font-weight: 700;
+  opacity: 0.8;
 }
 
 .ag-suggest button:hover {
-  border-color: rgba(223, 174, 86, 0.58);
-  background: var(--panel-3);
+  border-color: rgba(223, 174, 86, 0.68);
+  background: rgba(223, 174, 86, 0.14);
+  transform: translateY(-1px);
 }
 
 .ag-turn { display: grid; gap: 10px; }
@@ -4291,11 +4405,11 @@ button.ag-ev-clock.ag-clock-jump {
 .ag-answer p:last-child { margin-bottom: 0; }
 
 .ag-chat-form {
-  border-top: 1px solid var(--line);
-  padding: 12px 14px 14px;
+  border-top: 1px solid rgba(223, 174, 86, 0.28);
+  padding: 13px 14px 15px;
   display: grid;
-  gap: 8px;
-  background: rgba(6, 9, 14, 0.62);
+  gap: 9px;
+  background: linear-gradient(180deg, rgba(13, 18, 29, 0.92), rgba(7, 10, 16, 0.96));
 }
 
 .ag-context {
@@ -4318,26 +4432,76 @@ button.ag-ev-clock.ag-clock-jump {
   width: 100%;
   box-sizing: border-box;
   resize: none;
-  background: var(--inset);
-  border: 1px solid var(--line-2);
-  border-radius: 10px;
-  padding: 10px 12px;
+  background: rgba(16, 22, 34, 0.95);
+  border: 1.5px solid rgba(223, 174, 86, 0.38);
+  border-radius: 11px;
+  padding: 11px 13px;
   color: var(--text);
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.ag-chat-form textarea::placeholder {
+  color: rgba(226, 234, 245, 0.52);
 }
 
 .ag-chat-form textarea:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(223, 174, 86, 0.16);
+  background: #101724;
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 3px rgba(223, 174, 86, 0.24);
 }
 
 .ag-chat-form .ag-btn {
   border-radius: 999px;
-  padding: 7px 18px;
+  padding: 8px 20px;
   font-size: var(--fs-meta);
+  font-weight: 700;
+}
+
+.ag-chat-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 232, 175, 0.55);
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.55),
+    0 0 0 4px rgba(223, 174, 86, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.ag-chat-fab:hover,
+.ag-chat-fab:focus-visible {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.62),
+    0 0 0 5px rgba(223, 174, 86, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.ag-chat-fab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #178a43;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  flex: none;
 }
 
 .ag-chat-form-foot {
@@ -4440,6 +4604,12 @@ button.ag-ev-clock.ag-clock-jump {
     width: 100%;
     border-radius: 0;
     border-left: 0;
+  }
+  .ag-chat-fab {
+    right: 14px;
+    bottom: 16px;
+    padding: 11px 16px;
+    font-size: 13.5px;
   }
 }
 

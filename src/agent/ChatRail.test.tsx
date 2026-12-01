@@ -120,6 +120,7 @@ describe('ChatRail PR-E upgrades', () => {
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
         send: (q) => ref.current?.send(q) ?? false,
+        focus: () => ref.current?.focus(),
       };
       return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
     };
@@ -166,6 +167,7 @@ describe('ChatRail PR-E upgrades', () => {
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
         send: (q) => ref.current?.send(q) ?? false,
+        focus: () => ref.current?.focus(),
       };
       return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
     };
@@ -202,6 +204,7 @@ describe('ChatRail PR-E upgrades', () => {
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
         send: (q) => ref.current?.send(q) ?? false,
+        focus: () => ref.current?.focus(),
       };
       return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
     };
@@ -240,6 +243,7 @@ describe('ChatRail PR-E upgrades', () => {
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
         send: (q) => ref.current?.send(q) ?? false,
+        focus: () => ref.current?.focus(),
       };
       return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />;
     };
@@ -261,5 +265,25 @@ describe('ChatRail PR-E upgrades', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(sentBodies).toHaveLength(2);
     expect(sentBodies[1].question).toBe('Why did we lose this fight?\n(about fight:11)');
+  });
+
+  it('shows the AI Q&A header badge and focuses the composer via ChatHandle.focus()', () => {
+    let handle: ChatHandle | null = null;
+    const Harness: React.FC = () => {
+      const ref = useRef<ChatHandle>(null);
+      handle = {
+        ask: (l, r) => ref.current?.ask(l, r),
+        send: (q) => ref.current?.send(q) ?? false,
+        focus: () => ref.current?.focus(),
+      };
+      return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="zh" suggestions={[]} />;
+    };
+    render(<Harness />);
+
+    expect(screen.getByText('AI 追问')).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: '问教练' });
+    expect(document.activeElement).not.toBe(box);
+    act(() => { handle!.focus(); });
+    expect(document.activeElement).toBe(box);
   });
 });

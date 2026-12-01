@@ -55,6 +55,7 @@ import { warmShowcase } from './lib/agent/showcase.js';
 import { createPatchRouter } from './lib/patch/router.js';
 import { createPatchNews } from './lib/patch/news.js';
 import { createSiteFeedbackRouter } from './lib/siteFeedback.js';
+import { createChatLogger } from './lib/chatLog.js';
 import { createLiveNotes } from './lib/patch/liveNotes.js';
 import { createValveFetch } from './lib/patch/valveFetch.js';
 import { createTaskAuth, createTaskDispatcher } from './lib/agent/tasks.js';
@@ -881,9 +882,22 @@ const agentService = createAgentService({
   balanceMonitor,
   docs: agentBlobs ? createJsonStore(agentBlobs) : (process.env.AGENT_REVIEW_DIR ? createJsonStore(createFileStore(process.env.AGENT_REVIEW_DIR)) : null),
   feedback: agentFeedbackBlobs ? createJsonStore(agentFeedbackBlobs) : null,
+  feedbackLog: (record) => console.log(JSON.stringify({ type: 'finding_feedback', ...record })),
   getMatchDetail,
   recent: recentService,
   log: (msg) => console.warn(`[agent] ${msg}`),
+});
+// Structured chat question logs (lib/chatLog.js): stdout JSON (`type: 'chat_log'`) + best-effort
+// persistence under chat-logs/ in AGENT_BUCKET or AGENT_REVIEW_DIR/chat-logs.
+const chatLogBlobs = (() => {
+  const name = (process.env.AGENT_BUCKET || '').trim();
+  if (name && agentBlobs) { try { return createBucketStore(createGcsBucket(name), 'chat-logs/'); } catch { return null; } }
+  return process.env.AGENT_REVIEW_DIR ? createFileStore(path.join(process.env.AGENT_REVIEW_DIR, 'chat-logs')) : null;
+})();
+const chatLogger = createChatLogger({
+  store: chatLogBlobs ? createJsonStore(chatLogBlobs) : null,
+  emit: (line) => console.log(line),
+  log: (msg) => console.warn(`[chat-log] ${msg}`),
 });
 // A deploy or scale-down stops the instance with SIGTERM and ten seconds of grace. A review running here
 // cannot finish in that time: say so in its marker, so the next instance (or the queue) starts it again
@@ -922,6 +936,7 @@ const agentRouter = createAgentRouter({
   modelHourlyMax: Number(process.env.AGENT_MODEL_HOURLY_MAX) > 0 ? Number(process.env.AGENT_MODEL_HOURLY_MAX) : undefined,
   guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
   log: (msg) => console.warn(`[agent] ${msg}`),
+  chatLog: chatLogger.record,
 });
 app.use(agentRouter);
 
@@ -946,6 +961,7 @@ app.use(createPatchRouter({
   llm: answersLlmLimit,
   guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
   log: (msg) => console.warn(`[patch] ${msg}`),
+  chatLog: chatLogger.record,
 }));
 
 // Homepage feedback / suggestion box (lib/siteFeedback.js): persisted under site-feedback/ in the bucket or AGENT_REVIEW_DIR.

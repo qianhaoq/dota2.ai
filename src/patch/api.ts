@@ -1,6 +1,7 @@
 /** Client for the patch advisor (lib/patch/router.js). */
 import { readChatStream, type ChatEvents, type ChatTurn } from '../agent/api';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
+import { internalHeaders } from '../services/analytics';
 
 /** One hero in a list of movers: public win rate and pick rate before and since the patch (shares, not percent). */
 export interface MoverRow {
@@ -30,6 +31,6 @@ export const fetchPatchOverview = async (lang: string, signal?: AbortSignal): Pr
 
 /** One question to the advisor over SSE. */
 export async function askAdvisor(body: { lang: string; question: string; history: ChatTurn[] }, ev: ChatEvents, signal?: AbortSignal): Promise<void> {
-  const res = await runtimeFetch('/api/patch/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  const res = await runtimeFetch('/api/patch/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body), signal });
   return readChatStream(res, ev);
 }

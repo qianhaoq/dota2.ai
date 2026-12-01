@@ -28,6 +28,7 @@ const T = {
   askHero: { en: 'What did {v} change for {h}, and how did its win rate and pick rate move?', zh: '{h}在 {v} 改了什么？胜率和出场率怎么变了？', ru: 'Что изменили у {h} в {v} и как изменились его винрейт и пикрейт?' },
   askAbout: { en: 'Ask about {h}', zh: '问问{h}', ru: 'Спросить про {h}' },
   chat: { en: 'Ask the advisor', zh: '问顾问', ru: 'Спросить советника' },
+  chatBadge: { en: 'AI Q&A', zh: 'AI 问答', ru: 'ИИ-чат' },
   log: { en: 'Conversation with the advisor', zh: '与顾问的对话', ru: 'Диалог с советником' },
   placeholder: { en: 'e.g. Which carries got stronger at my rank (Legend)?', zh: '例如：传奇分段哪些大哥变强了？', ru: 'Напр.: Какие керри стали сильнее на ранге Легенда?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить' }, stop: { en: 'Stop', zh: '停止', ru: 'Стоп' },
@@ -244,13 +245,16 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
           )}
         </div>
         <div ref={chatRef} className="pa-chat" role="group" aria-label={t(T.chat)}>
+          <div className="pa-chat-head">
+            <span className="pa-chat-title">{t(T.chat)}</span>
+            <span className="pa-chat-badge">{t(T.chatBadge)}</span>
+          </div>
           {/* It scrolls once the conversation is long: reachable by keyboard, and announced as it grows. */}
           <div ref={logRef} className="pa-log" role="log" aria-label={t(T.log)} tabIndex={0}>
             {turns.length === 0 && (
               <div className="pa-suggest">
                 <p>{t(T.suggest)}</p>
                 {SUGGEST.map((s) => <button key={s.en} type="button" onClick={() => ask(s[lang])}>{s[lang]}</button>)}
-                {!showForm && <button type="button" className="pa-own" onClick={() => setOpen(true)}>{t(T.own)}</button>}
               </div>
             )}
             {turns.map((turn, i) => (
@@ -271,6 +275,14 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
               </div>
             ))}
           </div>
+          {!showForm && (
+            <div className="pa-composer-prompt">
+              <button type="button" className="pa-own" onClick={() => setOpen(true)}>
+                <span className="pa-own-text">{t(T.own)}</span>
+                <span className="pa-own-cta" aria-hidden="true">{t(T.send)}</span>
+              </button>
+            </div>
+          )}
           {showForm && <form className="pa-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
             <textarea ref={input} value={draft} rows={2} maxLength={600} placeholder={t(T.placeholder)} aria-label={t(T.chat)}
               onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}

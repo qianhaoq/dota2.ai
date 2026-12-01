@@ -2222,6 +2222,31 @@ describe('AgentMatchPage', () => {
       expect((screen.getByRole('button', { name: 'Parse Replay & Start Party Recap' }) as HTMLButtonElement).disabled).toBe(true);
     });
   });
+
+  it('shows a prominent floating Ask Coach FAB whenever the coach panel is collapsed and focuses chat when clicked', async () => {
+    ui.lang = 'zh';
+    mockFetch({
+      '/api/agent/9100904020/scoreboard': board,
+      'ref=overview': overview,
+      '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
+      '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
+    });
+    page('/r/9100904020?hero=beastmaster&lang=zh');
+    expect(await screen.findByRole('heading', { level: 1, name: review.verdict })).toBeTruthy();
+
+    // Open by default on desktop -> no floating FAB needed yet.
+    expect(screen.queryByRole('button', { name: '问教练 · 追问本局' })).toBeNull();
+
+    // Collapsing the coach rail reveals the floating FAB.
+    fireEvent.click(screen.getByTitle('收起教练栏'));
+    const fab = screen.getByRole('button', { name: '问教练 · 追问本局' });
+    expect(fab.getAttribute('aria-controls')).toBe('coach-rail');
+
+    // Clicking the FAB re-opens the coach rail and focuses the composer.
+    fireEvent.click(fab);
+    expect(screen.queryByRole('button', { name: '问教练 · 追问本局' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '问教练' }));
+  });
 });
 
 describe('helpers', () => {

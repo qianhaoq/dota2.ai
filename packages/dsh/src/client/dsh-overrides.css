@@ -37,6 +37,12 @@
   }
 }
 
+.dota2ai-dsh-host .ag-chat-fab {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+}
+
 @media (max-width: 1120px) {
   .dota2ai-dsh-host .ag-chat-backdrop {
     position: absolute;

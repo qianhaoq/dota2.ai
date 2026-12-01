@@ -63,10 +63,16 @@ if (markdownStdout) {
     console.log(`\nwrong:fact audit (${s.wrong_fact_audit.length} grouped cluster(s)):`);
     for (const g of s.wrong_fact_audit) {
       console.log(`  x${g.count}  p${g.prompt_version ?? '?'}  ${g.title}  refs=[${g.refs.join(', ')}]  matches=[${g.match_ids.join(', ')}]`);
+      if (Array.isArray(g.comments) && g.comments.length) {
+        for (const c of g.comments) console.log(`      note: ${c.replace(/\r?\n/g, ' ')}`);
+      }
     }
   }
   if (list && s.not_right.length) {
     console.log(`\nNot right, newest first (${Math.min(list, s.not_right.length)} of ${s.not_right.length}):`);
-    for (const r of s.not_right.slice(0, list)) console.log(`  ${String(r.at).slice(0, 16)}  ${r.match_id} ${r.hero} ${r.lang} p${r.prompt_version ?? '?'}${r.model ? ` ${r.model}` : ''}  #${r.finding} ${r.rating}${r.reason ? `:${r.reason}` : ''}  ${r.title}`);
+    for (const r of s.not_right.slice(0, list)) {
+      console.log(`  ${String(r.at).slice(0, 16)}  ${r.match_id} ${r.hero} ${r.lang} p${r.prompt_version ?? '?'}${r.model ? ` ${r.model}` : ''}  #${r.finding} ${r.rating}${r.reason ? `:${r.reason}` : ''}  ${r.title}`);
+      if (r.comment) console.log(`      note: ${r.comment.replace(/\r?\n/g, ' ')}`);
+    }
   }
 }

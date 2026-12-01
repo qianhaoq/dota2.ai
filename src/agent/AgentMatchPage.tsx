@@ -387,6 +387,10 @@ export const AgentMatchPage: React.FC = () => {
     setChatOpen(true);
     chat.current?.ask(label, refs);
   };
+  const openCoach = () => {
+    setChatOpen(true);
+    chat.current?.focus();
+  };
   const sendPlanQuestion = (q: string) => {
     setChatOpen(true);
     return chat.current?.send(q) ?? false;
@@ -723,6 +727,19 @@ export const AgentMatchPage: React.FC = () => {
             } : undefined}
           />
         </div>
+        {!chatOpen && (
+          <button
+            type="button"
+            className="ag-chat-fab"
+            aria-controls="coach-rail"
+            aria-expanded={false}
+            onClick={openCoach}
+          >
+            <span className="ag-chat-fab-dot" aria-hidden="true" />
+            <CoachChatIcon size={16} />
+            <span>{t(T.coachFab)}</span>
+          </button>
+        )}
       </Shell>
     );
   }

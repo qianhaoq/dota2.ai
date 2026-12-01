@@ -192,4 +192,15 @@ describe('PatchAdvisor', () => {
     await waitFor(() => expect(box.value).toBe('What about neutral items?'));
     expect(document.activeElement).toBe(box);
   });
+
+  it('shows a prominent AI Q&A header and composer prompt bar without adding an initial textbox', () => {
+    mockFetch({ '/api/patch?': overview('zh') });
+    show('zh');
+    expect(screen.getByText('问顾问')).toBeTruthy();
+    expect(screen.getByText('AI 问答')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const promptBtn = screen.getByRole('button', { name: '自己提问…' });
+    fireEvent.click(promptBtn);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '问顾问' }));
+  });
 });
