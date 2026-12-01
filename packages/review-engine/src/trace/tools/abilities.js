@@ -76,7 +76,7 @@ const ABILITY_SAMPLED_CONTROL_KIND = {
 function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
   const names = trace.names ?? [];
   const applied = (trace.modifiers ?? []).find((m) => m[4] === 1
-    && m[6] !== 'i'
+    && (m[6] === 't' || m[6] === 'r' || m[6] === 's')
     && m[1] === targetNpc
     && m[3] === casterNpc
     && m[0] >= t - 0.2

@@ -50,10 +50,58 @@
 
 export const TRACE_SCHEMA = 'dota2.ai/match-trace@1';
 
-/** Item slots a hero can use from: inventory 0–5, TP 15, neutral 16–17. Backpack (6–8) is not held. */
+/** Item slots a hero can use from: inventory 0–5, TP 15, neutral 16–17. Backpack (6–8) and stash (9–14) are tracked separately. */
 const usableSlot = (slot) => (slot >= 0 && slot <= 5) || (slot >= 15 && slot <= 17);
+const backpackSlot = (slot) => slot >= 6 && slot <= 8;
+const stashSlot = (slot) => slot >= 9 && slot <= 14;
+/** Key charge-based items whose charge count changes are recorded when `charges` is present in states.jsonl. */
+const CHARGE_ITEMS = new Set([
+  'item_magic_stick',
+  'item_magic_wand',
+  'item_holy_locket',
+  'item_bottle',
+  'item_urn_of_shadows',
+  'item_spirit_vessel',
+]);
 /** Modifiers that make a hero spell immune. Items only: hero abilities are not covered (a stated gap). */
 const IMMUNITY = /black_king_bar_immune|minotaur_horn_immune|magic_immune|debuff_immune|spell_immun/;
+/** Key defensive / save / barrier item modifiers tracked with tag `'d'` (both ADD and REMOVE). */
+const DEFENSIVE_MODIFIER = new Set([
+  'modifier_item_glimmer_cape_fade',
+  'modifier_ghost_state',
+  'modifier_item_ethereal_blade_ethereal',
+  'modifier_item_lotus_orb_active',
+  'modifier_item_aeon_disk_buff',
+  'modifier_eul_cyclone',
+  'modifier_wind_waker',
+  'modifier_item_sphere_target',
+  'modifier_item_pipe_barrier',
+  'modifier_item_crimson_guard_extra',
+]);
+/** Break debuff modifiers tracked with tag `'b'` (both ADD and REMOVE). */
+const BREAK_MODIFIER = new Set([
+  'modifier_silver_edge_debuff',
+]);
+/**
+ * Key `unit_state` bit positions verified empirically against `scripts/observe-effects.mjs`
+ * and `lib/data/reference/data/observed-effects.json` (MODIFIER_STATE enum order:
+ * 0=rooted, 1=disarmed, 2=attack_immune, 3=silenced, 4=muted, 5=stunned, 6=hexed, 7=invisible, 8=invulnerable, 9=magic_immune).
+ */
+const UNIT_STATE_BITS = [
+  ['disarmed', 1n << 1n],
+  ['attack_immune', 1n << 2n],
+  ['invisible', 1n << 7n],
+  ['invulnerable', 1n << 8n],
+];
+const MAX_HEAL_ROWS = 4000;
+const MIN_HEAL_HP = 50;
+function parseUnitState(raw) {
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && Number.isSafeInteger(raw)) return BigInt(raw);
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    try { return BigInt(raw.trim()); } catch { return null; }
+  }
+  return null;
+}
 const BUILDING = /_(tower\d|fort|melee_rax|range_rax)/;
 const ROSHAN = 'npc_dota_roshan';
 const LANE_CREEP = /^npc_dota_(?:creep_(?:goodguys|badguys)_|(?:goodguys|badguys)_siege)/;
@@ -135,9 +183,13 @@ export function createTraceBuilder() {
   const casts = []; const itemUses = []; const deaths = []; const purchases = []; const buildings = []; const modifiers = [];
   /** Buybacks as the log has them: [t, player slot]. The slot is the states' player_index, matched to a hero at finish. */
   const buybackRows = [];
-  /** @type {Map<string, { from: number | null, to: number | null, team: number, kind: string, x: number, y: number }>} by entity id */
+  /** Trace v5 optional Fortification Glyph & Scan events: [t, team] and [t, team, x|null, y|null]. */
+  const glyphs = [];
+  const scans = [];
+  /** @type {Map<string, { from: number | null, to: number | null, team: number, kind: string, x: number, y: number, dewarded: number | null }>} by entity id */
   const wards = new Map();
   let wardRows = 0;
+  let hasWardHp = false;
   /** Trace v5 optional creep-wave fronts per lane: lane -> Map<sec, { off, rad: [x,y,c]|null, dire: [x,y,c]|null }>. */
   const waveSamples = { top: new Map(), mid: new Map(), bot: new Map() };
   let waveRows = 0;
@@ -146,16 +198,28 @@ export function createTraceBuilder() {
   let hasReliableGold = false;
   let hasUnreliableGold = false;
   let hasVisibleEnemy = false;
+  let hasBuybackCd = false;
+  let hasUnitState = false;
+  let hasItemCharges = false;
+  let hasBackpackSlots = false;
+  let hasStashSlots = false;
+  let hasCampsStacked = false;
   /** @type {Map<string, number>} */
   const damage = new Map();
-  const creepKills = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
+  /** @type {Map<string, number>} `second|healer|target|inflictor` → healed HP (real heroes only, >= 50 HP kept at finish) */
+  const healsMap = new Map();
+  let healRows = 0;
+  const creepKills = []; const creepKillLoc = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
   /** Smoke of Deceit and runes on heroes: [from, hero, by (smoke) or rune kind, to or null while it lasted to the end]. */
   const smokes = []; const runes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
   const gold = new Map();
+  /** @type {Map<string, number>} `minute|receiver|xp_reason` → XP */
+  const xpSources = new Map();
   /** @type {Map<string, number>} `second|attacker` → damage to Roshan */
   const roshanDamage = new Map();
   let goldRows = 0;
+  let xpRows = 0;
   let stateRows = 0; let eventRows = 0; let lastT = -Infinity; let firstT = Infinity;
   /** @type {Map<string, number[]>} hero key without underscores → net worth per game minute */
   const netWorth = new Map();
@@ -163,11 +227,30 @@ export function createTraceBuilder() {
   const squash = (key) => key.replace(/_/g, '');
   /** @type {Map<string, number[]>} `team:player id` → graph, for a metadata player with no hero name (seen in 9016476539) */
   const netWorthBySlot = new Map();
+  /** @type {Map<string, number>} hero key without underscores → camps_stacked from metadata.jsonl */
+  const campsStacked = new Map();
+  /** @type {Map<string, number>} `team:player id` → camps_stacked */
+  const campsStackedBySlot = new Map();
 
   function hero(key, row) {
     let h = heroes.get(key);
     if (!h) {
-      h = { key, team: row.team, player_index: row.player_index ?? null, samples: new Map(), peaks: new Map(), abilities: new Map(), talents: new Map(), items: new Map(), controls: new Map() };
+      h = {
+        key,
+        team: row.team,
+        player_index: row.player_index ?? null,
+        facet: null,
+        samples: new Map(),
+        peaks: new Map(),
+        abilities: new Map(),
+        talents: new Map(),
+        items: new Map(),
+        backpackItems: new Map(),
+        stashItems: new Map(),
+        itemCharges: new Map(),
+        controls: new Map(),
+        unitStates: new Map(),
+      };
       heroes.set(key, h);
     }
     return h;
@@ -204,15 +287,23 @@ export function createTraceBuilder() {
       const reliableGold = Number.isFinite(row.reliable_gold) && row.reliable_gold >= 0 ? Math.round(row.reliable_gold) : null;
       const unreliableGold = Number.isFinite(row.unreliable_gold) && row.unreliable_gold >= 0 ? Math.round(row.unreliable_gold) : null;
       const visibleEnemy = row.visible_enemy === true ? 1 : row.visible_enemy === false ? 0 : null;
+      const rawBbCd = row.buyback_cd ?? row.buyback_cooldown;
+      const buybackCd = Number.isFinite(rawBbCd) && rawBbCd >= 0 ? Math.round(rawBbCd) : null;
+      const rawFacet = row.facet ?? row.selected_facet ?? row.hero_facet;
+      if (h.facet == null) {
+        if (Number.isInteger(rawFacet) && rawFacet > 0) h.facet = rawFacet;
+        else if (typeof rawFacet === 'string' && rawFacet.trim()) h.facet = rawFacet.trim();
+      }
       if (xp != null) hasXp = true;
       if (reliableGold != null) hasReliableGold = true;
       if (unreliableGold != null) hasUnreliableGold = true;
       if (visibleEnemy != null) hasVisibleEnemy = true;
+      if (buybackCd != null) hasBuybackCd = true;
       if (!prev || off < prev.off) {
         h.samples.set(sec, {
           off,
-          x: Math.round(row.x),
-          y: Math.round(row.y),
+          x: Number.isFinite(row.x) ? Math.round(row.x) : null,
+          y: Number.isFinite(row.y) ? Math.round(row.y) : null,
           hp: row.hp,
           max_hp: row.max_hp,
           mana: Math.round(row.mana),
@@ -222,6 +313,7 @@ export function createTraceBuilder() {
           reliable_gold: reliableGold,
           unreliable_gold: unreliableGold,
           visible_enemy: visibleEnemy,
+          buyback_cd: buybackCd,
         });
       }
       for (const a of row.abilities ?? []) {
@@ -251,18 +343,54 @@ export function createTraceBuilder() {
         track(e.cd, e.cdState, false, t);
       }
       const seen = new Set();
+      const seenBackpack = new Set();
+      const seenStash = new Set();
+      const seenCharged = new Set();
       for (const i of row.items ?? []) {
-        if (typeof i?.name !== 'string' || !usableSlot(i.slot)) continue;
-        seen.add(i.name);
-        let e = h.items.get(i.name);
-        if (!e) { e = { held: [], heldState: { from: null }, cd: [], cdState: { from: null }, lastCd: 0 }; h.items.set(i.name, e); }
-        track(e.held, e.heldState, true, t);
-        cooldown(e, Number(i.cooldown) || 0, t);
+        if (typeof i?.name !== 'string') continue;
+        if (usableSlot(i.slot)) {
+          seen.add(i.name);
+          let e = h.items.get(i.name);
+          if (!e) { e = { held: [], heldState: { from: null }, cd: [], cdState: { from: null }, lastCd: 0 }; h.items.set(i.name, e); }
+          track(e.held, e.heldState, true, t);
+          cooldown(e, Number(i.cooldown) || 0, t);
+          if (CHARGE_ITEMS.has(i.name) && Number.isInteger(i.charges) && i.charges >= 0) {
+            hasItemCharges = true;
+            seenCharged.add(i.name);
+            let ce = h.itemCharges.get(i.name);
+            if (!ce) { ce = { points: [], lastCharges: null }; h.itemCharges.set(i.name, ce); }
+            if (ce.lastCharges !== i.charges) {
+              ce.points.push([r1(t), i.charges]);
+              ce.lastCharges = i.charges;
+            }
+          }
+        } else if (backpackSlot(i.slot)) {
+          hasBackpackSlots = true;
+          seenBackpack.add(i.name);
+          let be = h.backpackItems.get(i.name);
+          if (!be) { be = { held: [], heldState: { from: null } }; h.backpackItems.set(i.name, be); }
+          track(be.held, be.heldState, true, t);
+        } else if (stashSlot(i.slot)) {
+          hasStashSlots = true;
+          seenStash.add(i.name);
+          let se = h.stashItems.get(i.name);
+          if (!se) { se = { held: [], heldState: { from: null } }; h.stashItems.set(i.name, se); }
+          track(se.held, se.heldState, true, t);
+        }
       }
       for (const [name, e] of h.items) {
         if (seen.has(name)) continue;
         track(e.held, e.heldState, false, t);
         track(e.cd, e.cdState, false, t);
+      }
+      for (const [name, ce] of h.itemCharges) {
+        if (!seenCharged.has(name)) ce.lastCharges = null;
+      }
+      for (const [name, be] of h.backpackItems) {
+        if (!seenBackpack.has(name)) track(be.held, be.heldState, false, t);
+      }
+      for (const [name, se] of h.stashItems) {
+        if (!seenStash.has(name)) track(se.held, se.heldState, false, t);
       }
       const ctrls = row.controls && typeof row.controls === 'object' ? row.controls : null;
       for (const [flag, e] of h.controls) {
@@ -277,6 +405,25 @@ export function createTraceBuilder() {
         } else if (e.state.from != null) {
           e.list.push(e.state.unobserved ? [r1(e.state.from), r1(t), 'unobserved_end'] : [r1(e.state.from), r1(t)]);
           e.state.from = null; e.state.unobserved = false;
+        }
+      }
+      const unitBits = parseUnitState(row.unit_state);
+      if (unitBits == null) {
+        for (const e of h.unitStates.values()) {
+          if (e.state.from != null) e.state.unobserved = true;
+        }
+      } else {
+        hasUnitState = true;
+        for (const [flagName, mask] of UNIT_STATE_BITS) {
+          const on = (unitBits & mask) !== 0n;
+          let e = h.unitStates.get(flagName);
+          if (!e) { if (!on) continue; e = { list: [], state: { from: null, unobserved: false } }; h.unitStates.set(flagName, e); }
+          if (on) {
+            if (e.state.from == null) { e.state.from = t; e.state.unobserved = false; }
+          } else if (e.state.from != null) {
+            e.list.push(e.state.unobserved ? [r1(e.state.from), r1(t), 'unobserved_end'] : [r1(e.state.from), r1(t)]);
+            e.state.from = null; e.state.unobserved = false;
+          }
         }
       }
     },
@@ -311,13 +458,18 @@ export function createTraceBuilder() {
               const kind = killKind(e);
               const attackerId = id(e.attacker);
               creepKills.push([t, attackerId, kind, Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
+              const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
+              const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
+              // Verified locality parallel to creep_kills (Trace v5):
+              // [x, y] when combat log carried explicit non-zero coordinates; 1 when a confirmed non-illusion
+              // direct basic attack guarantees hero-local coordinates; 0 when locality is unestablished
+              // (illusion, unknown attacker_illusion, or spell/DoT without coordinates).
+              creepKillLoc.push(hasExplicitLoc ? [Math.round(e.location_x), Math.round(e.location_y)] : directBasicAttack ? 1 : 0);
               // Verified-local lane-creep kills for observed wave-front proxy (Trace v4):
               // Keep explicit non-zero kill coordinates when present, or confirmed non-illusion direct
               // basic attacks (no spell/DoT inflictor) whose position is local to the real hero.
               // Illusion kills, unknown attacker_illusion, and spell/DoT kills without coordinates are omitted.
               if (kind === 'l' || kind === 'd' || kind === 'u') {
-                const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
-                const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
                 if (hasExplicitLoc) laneKills.push([t, attackerId, Math.round(e.location_x), Math.round(e.location_y)]);
                 else if (directBasicAttack) laneKills.push([t, attackerId]);
               }
@@ -331,6 +483,36 @@ export function createTraceBuilder() {
           const value = e.value > 0x7fffffff ? e.value - 0x100000000 : e.value;
           const key = `${Math.floor(e.t / 60)}|${id(e.target)}|${e.gold_reason}`;
           gold.set(key, (gold.get(key) ?? 0) + value);
+          break;
+        }
+        case 'DOTA_COMBATLOG_XP': {
+          const reason = Number.isInteger(e.xp_reason) ? e.xp_reason : Number.isInteger(e.reason) ? e.reason : null;
+          if (typeof e.target !== 'string' || !e.target.startsWith('npc_dota_hero_') || reason == null || !Number.isFinite(e.value) || !(e.value > 0)) break;
+          xpRows += 1;
+          const key = `${Math.floor(e.t / 60)}|${id(e.target)}|${reason}`;
+          xpSources.set(key, (xpSources.get(key) ?? 0) + e.value);
+          break;
+        }
+        case 'DOTA_COMBATLOG_HEAL': {
+          healRows += 1;
+          if (!realHero(e.attacker_hero, e.attacker_illusion) || !realHero(e.target_hero, e.target_illusion)) break;
+          if (!(e.value > 0)) break;
+          const key = `${Math.floor(e.t)}|${id(e.attacker)}|${id(e.target)}|${id(e.inflictor)}`;
+          healsMap.set(key, (healsMap.get(key) ?? 0) + e.value);
+          break;
+        }
+        case 'DOTA_GLYPH': {
+          const team = side(e.team ?? e.attacker_team ?? e.target_team);
+          if (team) glyphs.push([t, team]);
+          break;
+        }
+        case 'DOTA_RADAR_ALERT':
+        case 'DOTA_SCAN': {
+          const team = side(e.team ?? e.attacker_team ?? e.target_team);
+          const sx = Number.isFinite(e.x) ? Math.round(e.x) : Number.isFinite(e.location_x) ? Math.round(e.location_x) : null;
+          const sy = Number.isFinite(e.y) ? Math.round(e.y) : Number.isFinite(e.location_y) ? Math.round(e.location_y) : null;
+          const hasXY = sx != null && sy != null;
+          if (team) scans.push([t, team, hasXY ? sx : null, hasXY ? sy : null]);
           break;
         }
         case 'DOTA_COMBATLOG_PURCHASE':
@@ -362,8 +544,17 @@ export function createTraceBuilder() {
           const immune = IMMUNITY.test(e.inflictor);
           const stun = Number(e.stun_duration) > 0 ? r1(Number(e.stun_duration)) : 0;
           const control = add && (stun > 0 || e.silence === true || e.root === true);
-          if (!immune && !control) break;
-          modifiers.push([t, id(e.target), id(e.inflictor), id(e.attacker), add ? 1 : 0, stun, immune ? 'i' : e.root === true ? 'r' : e.silence === true ? 's' : 't', row]);
+          const isBreak = BREAK_MODIFIER.has(e.inflictor);
+          const defensive = DEFENSIVE_MODIFIER.has(e.inflictor);
+          if (!immune && !control && !isBreak && !defensive) break;
+          const tag = immune
+            ? 'i'
+            : control
+              ? (e.root === true ? 'r' : e.silence === true ? 's' : 't')
+              : isBreak
+                ? 'b'
+                : 'd';
+          modifiers.push([t, id(e.target), id(e.inflictor), id(e.attacker), add ? 1 : 0, stun, tag, row]);
           break;
         }
         case 'DOTA_COMBATLOG_DAMAGE': {
@@ -396,10 +587,16 @@ export function createTraceBuilder() {
       const t = r1(row.t);
       if (row.event === 'created' || row.event === 'present') {
         if (!(row.team === 2 || row.team === 3) || !(row.kind === 'observer' || row.kind === 'sentry') || !Number.isFinite(row.x) || !Number.isFinite(row.y)) return;
-        wards.set(row.entity_id, { from: row.event === 'created' ? t : null, to: null, team: row.team, kind: row.kind, x: Math.round(row.x), y: Math.round(row.y) });
+        wards.set(row.entity_id, { from: row.event === 'created' ? t : null, to: null, team: row.team, kind: row.kind, x: Math.round(row.x), y: Math.round(row.y), dewarded: null });
       } else if (row.event === 'deleted') {
         const w = wards.get(row.entity_id);
-        if (w && w.to == null) w.to = t;
+        if (w && w.to == null) {
+          w.to = t;
+          if (Number.isFinite(row.hp)) {
+            hasWardHp = true;
+            w.dewarded = row.hp === 0 ? 1 : row.hp > 0 ? 0 : null;
+          }
+        }
       }
     },
 
@@ -412,6 +609,11 @@ export function createTraceBuilder() {
         const key = typeof p?.hero_key === 'string' && p.hero_key ? p.hero_key.replace(/^npc_dota_hero_/, '') : null;
         // Without a hero name, the player's id and team: the same numbers as the states' player_index and team (checked on 9100904020).
         const slot = key == null && Number.isInteger(p?.game_player_id) && (p?.dota_team === 2 || p?.dota_team === 3) ? `${p.dota_team}:${p.game_player_id}` : null;
+        if ((key || slot) && Number.isInteger(p?.camps_stacked) && p.camps_stacked >= 0) {
+          hasCampsStacked = true;
+          if (key) campsStacked.set(squash(key), p.camps_stacked);
+          else campsStackedBySlot.set(slot, p.camps_stacked);
+        }
         const graph = Array.isArray(p?.graph_net_worth) ? p.graph_net_worth : null;
         if ((!key && !slot) || !graph?.length || !graph.every(Number.isFinite)) continue;
         if (!(graph[0] >= NET_WORTH_START[0] && graph[0] <= NET_WORTH_START[1])) continue;
@@ -452,7 +654,10 @@ export function createTraceBuilder() {
       }
     },
 
-    /** @param {{ match_id?: number | null, extractor?: object | null }} [meta] */
+    /**
+     * @param {{ match_id?: number | null, extractor?: object | null }} [meta]
+     * @returns {any}
+     */
     finish(meta = {}) {
       const list = [...heroes.values()].sort((a, b) => a.team - b.team || (a.player_index ?? 0) - (b.player_index ?? 0));
       const t0 = Number.isFinite(firstT) ? Math.round(firstT) : 0;
@@ -474,12 +679,14 @@ export function createTraceBuilder() {
       const keptXp = hasXp && sampleHas('xp');
       const keptReliableGold = hasReliableGold && sampleHas('reliable_gold');
       const keptUnreliableGold = hasUnreliableGold && sampleHas('unreliable_gold');
+      const keptBuybackCd = hasBuybackCd && sampleHas('buyback_cd');
       const visibilityVerified = meta?.extractor?.visibility_verified === true && hasVisibleEnemy && sampleHas('visible_enemy');
       const cols = [
         'x', 'y', 'hp', 'max_hp', 'mana', 'level', 'alive',
         ...(keptXp ? ['xp'] : []),
         ...(keptReliableGold ? ['reliable_gold'] : []),
         ...(keptUnreliableGold ? ['unreliable_gold'] : []),
+        ...(keptBuybackCd ? ['buyback_cd'] : []),
         ...(visibilityVerified ? ['visible_enemy'] : []),
       ];
       let placedWaveSamples = 0;
@@ -503,12 +710,35 @@ export function createTraceBuilder() {
       const graphs = [...netWorth.values(), ...netWorthBySlot.values()];
       const perMinute = graphs.length > 0 && graphs.every((g) => g.length <= minutes);
       const graphOf = (h) => netWorth.get(squash(h.key)) ?? (h.player_index == null ? null : netWorthBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
+      const campsOf = (h) => campsStacked.get(squash(h.key)) ?? (h.player_index == null ? null : campsStackedBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
+      let healsOut = null;
+      let fullHeals = null;
+      let healingTruncated = false;
+      if (healRows > 0) {
+        fullHeals = [...healsMap]
+          .map(([k, v]) => [...k.split('|').map(Number), Math.round(v)])
+          .filter((r) => r[4] >= MIN_HEAL_HP);
+        const detail = fullHeals.slice();
+        if (detail.length > MAX_HEAL_ROWS) {
+          healingTruncated = true;
+          detail.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
+          detail.length = MAX_HEAL_ROWS;
+        }
+        detail.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+        healsOut = detail;
+      }
       const out = {
         schema: TRACE_SCHEMA,
         match_id: meta.match_id ?? null,
         t0,
         n,
-        heroes: list.map((h) => ({ key: h.key, npc: `npc_dota_hero_${h.key}`, team: h.team, player_index: h.player_index })),
+        heroes: list.map((h) => ({
+          key: h.key,
+          npc: `npc_dota_hero_${h.key}`,
+          team: h.team,
+          player_index: h.player_index,
+          ...(h.facet != null ? { facet: h.facet } : {}),
+        })),
         states: list.map((h) => {
           const s = Object.fromEntries(cols.map((c) => [c, new Array(n).fill(null)]));
           for (const [sec, v] of h.samples) { const i = sec - t0; if (i >= 0 && i < n) for (const c of cols) s[c][i] = v[c]; }
@@ -521,7 +751,11 @@ export function createTraceBuilder() {
         // Absent on traces built before v4 (unknown, never "none").
         talents: list.map((h) => [...h.talents.entries()].map(([name, at]) => [at, name]).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))),
         items: list.map((h) => { closeAll(h.items.values(), lastT); return Object.fromEntries([...h.items].map(([k, e]) => [k, { held: e.held, cd: e.cd }])); }),
+        ...(hasBackpackSlots ? { backpack_items: list.map((h) => { closeAll(h.backpackItems.values(), lastT); return Object.fromEntries([...h.backpackItems].map(([k, e]) => [k, e.held])); }) } : {}),
+        ...(hasStashSlots ? { stash_items: list.map((h) => { closeAll(h.stashItems.values(), lastT); return Object.fromEntries([...h.stashItems].map(([k, e]) => [k, e.held])); }) } : {}),
+        ...(hasItemCharges ? { item_charges: list.map((h) => Object.fromEntries([...h.itemCharges].filter(([, e]) => e.points.length).map(([k, e]) => [k, e.points]))) } : {}),
         controls: list.map((h) => { closeAll(h.controls.values(), lastT); return Object.fromEntries([...h.controls].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }),
+        ...(hasUnitState ? { unit_states: list.map((h) => { closeAll(h.unitStates.values(), lastT); return Object.fromEntries([...h.unitStates].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }) } : {}),
         names,
         casts,
         item_uses: itemUses,
@@ -530,20 +764,26 @@ export function createTraceBuilder() {
         buildings,
         modifiers,
         damage: [...damage].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]),
+        ...(healsOut ? { heals: healsOut } : {}),
         // [t, hero (index into names), kind, the hero's last hits after this kill, its net worth then]; the kinds are
         // killKind's. The last two are the log's own running numbers, null when the row has none. A trace without
         // this field was built before it was kept: it does not know.
         creep_kills: creepKills,
+        // Parallel locality per creep_kills row (Trace v5): [x, y] explicit kill coordinates, 1 confirmed non-illusion
+        // direct basic attack (hero-local), or 0 unestablished locality (illusion / unknown / spell without coords).
+        creep_kill_loc: creepKillLoc,
         // Verified-local lane-creep kills (Trace v4): [t, hero] for confirmed non-illusion basic-attack kills,
         // or [t, hero, x, y] when the combat log carried explicit non-zero coordinates. Absent on pre-v4 traces.
         lane_kills: laneKills,
         // [game minute (negative before the horn), hero, the log's reason code, gold] — a loss is negative.
         ...(goldRows ? { gold: [...gold].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
+        // [game minute, hero, EDOTA_XP_Reason (0=other,1=hero,2=creep,3=roshan,4=wisdom/tome,5=outpost), xp]. Absent when no XP rows exist.
+        ...(xpRows ? { xp_sources: [...xpSources].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) } : {}),
         // [t, killer, the side that took it (0: the row does not say), event row, visible to Radiant, visible to
         // Dire (the log's flags on the kill row: 1, 0 or null)]. Only kills a hero landed: see the header.
         // [from, hero, the hero who used the smoke, to]; [from, hero, rune kind (doubledamage, haste, invis, regen,
         // arcane, shield, …), to]. `to` null: still on when the log ended. Bounty and wisdom runes put nothing on a
-        // hero: bounty is in `gold` (reason 17), wisdom is not seen.
+        // hero: bounty is in `gold` (reason 17), wisdom is in `xp_sources` (reason 4) when logged.
         smokes, runes,
         roshan_kills: roshanDeaths,
         // [t, killer, the side that took it (0: the row does not say), event row].
@@ -552,12 +792,23 @@ export function createTraceBuilder() {
         roshan_damage: [...roshanDamage].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]),
         // Per hero, in hero order: net worth at 0:00, 1:00, 2:00 … (null for a hero the metadata did not name).
         ...(perMinute ? { net_worth: list.map(graphOf) } : {}),
+        // Per hero, in hero order: camps stacked from metadata.jsonl (null for a hero lacking it; absent when metadata lacks it).
+        ...(hasCampsStacked ? { camps_stacked: list.map(campsOf) } : {}),
         // [t, hero index] for each buyback whose slot is a hero of this match. An empty list is "none" only when the
         // extract was read with this builder: a trace without the field does not know.
         buybacks: buybackRows.map(([bt, slot]) => [bt, list.findIndex((h) => h.player_index === slot)]).filter(([, i]) => i >= 0),
+        // Optional Trace v5 Fortification Glyph `[t, team]` and Scan `[t, team, x|null, y|null]` events.
+        ...(glyphs.length ? { glyphs } : {}),
+        ...(scans.length ? { scans } : {}),
         // Every ward seen: [placed (null: standing when the replay began), ended (null: still up at the end), team,
-        // 'o' observer / 's' sentry, x, y]. Only when the extract had a ward file.
-        ...(wardRows ? { wards: [...wards.values()].map((w) => [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y]).sort((a, b) => (a[0] ?? -1e9) - (b[0] ?? -1e9)) } : {}),
+        // 'o' observer / 's' sentry, x, y, dewarded? (1|0|null when deletion rows carry hp)]. Only when the extract had a ward file.
+        ...(wardRows ? {
+          wards: [...wards.values()]
+            .map((w) => (hasWardHp
+              ? [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y, w.dewarded]
+              : [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y]))
+            .sort((a, b) => (a[0] ?? -1e9) - (b[0] ?? -1e9)),
+        } : {}),
         // Optional Trace v5 live creep-wave fronts per lane: { top, mid, bot }, each index = sec - t0, entry = [[rx,ry,rc]|null, [dx,dy,dc]|null] | null.
         ...(waves ? { waves } : {}),
         source: {
@@ -583,7 +834,48 @@ export function createTraceBuilder() {
           ...(graphs.length && !perMinute ? [{ topic: 'net_worth', reason: 'metadata_graph_denser_than_one_point_a_minute' }] : []),
         ],
       };
-      return linkHeroNames(out);
+      const linked = linkHeroNames(out);
+      if (fullHeals != null) {
+        const seatOf = new Map(linked.heroes.map((h, i) => [linked.names.indexOf(h.npc), i]).filter(([ni]) => ni >= 0));
+        /** @type {Record<string, { total_hp: number, events_count: number, by_ally: Record<string, number>, by_source: Record<string, number>, _top: Array<[number, string, string, number]> }>} */
+        const totalsAcc = {};
+        for (const r of fullHeals) {
+          const fromSeat = seatOf.get(r[1]);
+          const toSeat = seatOf.get(r[2]);
+          if (fromSeat == null || toSeat == null || fromSeat === toSeat) continue;
+          if (linked.heroes[fromSeat].team !== linked.heroes[toSeat].team) continue;
+          const fromKey = linked.heroes[fromSeat].key;
+          const toKey = linked.heroes[toSeat].key;
+          const srcName = (r[3] >= 0 ? linked.names[r[3]] : null) ?? 'unknown';
+          const srcShort = srcName.replace(/^item_/, '');
+          const amt = r[4];
+          let entry = totalsAcc[fromKey];
+          if (!entry) {
+            entry = { total_hp: 0, events_count: 0, by_ally: {}, by_source: {}, _top: [] };
+            totalsAcc[fromKey] = entry;
+          }
+          entry.total_hp += amt;
+          entry.events_count += 1;
+          entry.by_ally[toKey] = (entry.by_ally[toKey] ?? 0) + amt;
+          entry.by_source[srcShort] = (entry.by_source[srcShort] ?? 0) + amt;
+          entry._top.push([r[0], toKey, srcShort, amt]);
+        }
+        /** @type {Record<string, { total_hp: number, events_count: number, by_ally: Record<string, number>, by_source: Record<string, number>, top_heals: Array<[number, string, string, number]> }>} */
+        const healingTotals = {};
+        for (const [hk, entry] of Object.entries(totalsAcc)) {
+          entry._top.sort((a, b) => b[3] - a[3] || a[0] - b[0]);
+          healingTotals[hk] = {
+            total_hp: entry.total_hp,
+            events_count: entry.events_count,
+            by_ally: entry.by_ally,
+            by_source: entry.by_source,
+            top_heals: entry._top.slice(0, 10),
+          };
+        }
+        linked.healing_totals = healingTotals;
+        if (healingTruncated) linked.healing_truncated = true;
+      }
+      return linked;
     },
   };
 }

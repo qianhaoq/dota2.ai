@@ -15,7 +15,18 @@ import { fetchEvidence } from './api';
 type Lang = 'en' | 'zh' | 'ru';
 
 export interface CheckupMetricRow {
-  key: 'lh_10m' | 'gold_10m' | 'first_big_item_min' | 'post_10m_idle_sec' | 'fight_participation_rate' | 'obs_median_lifespan_s';
+  key:
+    | 'lh_10m'
+    | 'gold_10m'
+    | 'first_big_item_min'
+    | 'post_10m_idle_sec'
+    | 'fight_participation_rate'
+    | 'obs_median_lifespan_s'
+    | 'gpm'
+    | 'xpm'
+    | 'post_10m_cs_per_min'
+    | 'deaths_total'
+    | 'key_item_timing_vs_bracket_median';
   value: number | null;
   direction: 'higher' | 'lower';
   benchmark: { n: number; p25: number; p50: number; p75: number } | null;
@@ -27,6 +38,7 @@ export interface BenchmarkRecord {
   hero: string;
   position: number | null;
   role_kind: string | null;
+  cohort_scope?: 'hero_position' | 'role_bracket' | null;
   cohort_found: boolean;
   compared_metrics: number;
   benchmark_source: {
@@ -35,6 +47,7 @@ export interface BenchmarkRecord {
     min_sample: number;
     games_scanned: number | null;
     generated: string | null;
+    source?: string | null;
   } | null;
   metrics: CheckupMetricRow[];
 }
@@ -68,7 +81,17 @@ const T = {
     post_10m_idle_sec: { en: 'Post-10m idle', zh: '10:00 后空转', ru: 'Простой после 10:00' },
     fight_participation_rate: { en: 'Fight participation', zh: '参团率', ru: 'Участие в драках' },
     obs_median_lifespan_s: { en: 'Obs median lifespan', zh: '假眼中位存活', ru: 'Медиана жизни обсов' },
+    gpm: { en: 'GPM', zh: '每分钟金钱 (GPM)', ru: 'ЗВМ (GPM)' },
+    xpm: { en: 'XPM', zh: '每分钟经验 (XPM)', ru: 'ОВМ (XPM)' },
+    post_10m_cs_per_min: { en: 'Post-10m CS/min', zh: '10:00 后每分补刀', ru: 'Крипы/мин после 10:00' },
+    deaths_total: { en: 'Deaths', zh: '总阵亡数', ru: 'Смерти' },
+    key_item_timing_vs_bracket_median: { en: 'Key item vs bracket median', zh: '关键装对比同分段中位', ru: 'Ключевой предмет vs медиана' },
   } as Record<CheckupMetricRow['key'], Record<Lang, string>>,
+  scopeRoleBracket: {
+    en: 'Role × bracket fallback',
+    zh: '同位置同分段参考',
+    ru: 'Ориентир по роли и рейтингу',
+  },
   direction: {
     higher: { en: '↑ Higher is better', zh: '↑ 越高越好', ru: '↑ Выше — лучше' },
     lower: { en: '↓ Lower is better', zh: '↓ 越低越好', ru: '↓ Ниже — лучше' },
@@ -77,6 +100,11 @@ const T = {
     en: 'Shaded band shows the middle 50% (P25–P75) and median (P50) of parsed corpus games on the same hero and position; metrics with fewer than {m} games are hidden.',
     zh: '阴影区间表示同英雄同位置语料的中间 50%（P25–P75）与中位数（P50）；样本不足 {m} 局的指标不展示。',
     ru: 'Выделенная зона — средние 50% (P25–P75) и медиана (P50) по матчам корпуса на том же герое и позиции; метрики с выборкой меньше {m} скрыты.',
+  },
+  noteRoleBracket: {
+    en: 'Shaded band shows the middle 50% (P25–P75) and median (P50) across the same position and bracket (role-bracket fallback); metrics with fewer than {m} games are hidden.',
+    zh: '阴影区间表示同位置同分段的中间 50%（P25–P75）与中位数（P50）（同位置兜底参考）；样本不足 {m} 局的指标不展示。',
+    ru: 'Выделенная зона — средние 50% (P25–P75) и медиана (P50) по той же позиции и рейтингу (резервный ориентир); метрики с выборкой меньше {m} скрыты.',
   },
   ariaRow: {
     en: '{label} ({dir}): you {val}, cohort P25 {p25}, median {p50}, P75 {p75} across {n} games',
@@ -88,6 +116,8 @@ const T = {
 function formatMetricValue(key: CheckupMetricRow['key'], val: number, lang: Lang): string {
   if (key === 'fight_participation_rate') return `${Math.round(val * 100)}%`;
   if (key === 'first_big_item_min') return `${val.toFixed(1)}${lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm'}`;
+  if (key === 'key_item_timing_vs_bracket_median') return `${val > 0 ? '+' : ''}${val.toFixed(1)}${lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm'}`;
+  if (key === 'post_10m_cs_per_min') return `${val.toFixed(1)}${lang === 'zh' ? '/分' : lang === 'ru' ? '/м' : '/m'}`;
   if (key === 'post_10m_idle_sec' || key === 'obs_median_lifespan_s') return `${Math.round(val)}${lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's'}`;
   if (key === 'gold_10m') return `${Math.round(val).toLocaleString()}${lang === 'zh' ? '金' : lang === 'ru' ? 'з.' : 'g'}`;
   return String(Math.round(val));
@@ -118,9 +148,11 @@ export const CheckupCardView: React.FC<{ record: BenchmarkRecord | null; lang: L
   if (rows.length === 0) return null;
 
   const src = record.benchmark_source;
+  const isRoleBracket = record.cohort_scope === 'role_bracket';
   const bracketText = src?.bracket && T.brackets[src.bracket] ? T.brackets[src.bracket][lang] : null;
   const metaBits = [
     record.position != null ? T.posLabel[lang].replace('{p}', String(record.position)) : null,
+    isRoleBracket ? T.scopeRoleBracket[lang] : null,
     bracketText,
     src?.patch ?? null,
   ].filter(Boolean);
@@ -181,7 +213,7 @@ export const CheckupCardView: React.FC<{ record: BenchmarkRecord | null; lang: L
           );
         })}
       </ul>
-      <p className="ag-checkup-note">{T.note[lang].replace('{m}', String(minSample))}</p>
+      <p className="ag-checkup-note">{(isRoleBracket ? T.noteRoleBracket : T.note)[lang].replace('{m}', String(minSample))}</p>
     </section>
   );
 };

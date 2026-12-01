@@ -30,6 +30,7 @@ function steps(version) {
     { name: 'Win rate by game length', cmd: ['scripts/coach-hero-timing.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/hero-timing.json' },
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
     { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
+    { name: 'Hero & role benchmark snapshot', cmd: ['scripts/compile-benchmarks.mjs'], source: 'offline repo compiler' },
     { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn' },
     { name: 'Compiled 2-layer structured Dota 2 Knowledge Base', cmd: ['scripts/kb-compile.mjs'], source: 'offline repo compiler' },
   ];
@@ -74,7 +75,8 @@ function sitePatch(root = '.') {
 /** Top-level fields that only say when a file was made. */
 // releases_checked_at: when Valve's release list was read (lib/data/constants/patches/index.json).
 // compiled_at: when the offline KB compiler ran (lib/data/kb/data/meta.json).
-const DATE_ONLY = ['fetched', 'releases_checked_at', 'compiled_at'];
+// generated: when the offline benchmark snapshot compiler ran (lib/data/reference/data/benchmarks.json).
+const DATE_ONLY = ['fetched', 'releases_checked_at', 'compiled_at', 'generated'];
 
 /**
  * True when two versions of a JSON data file differ only in when they were

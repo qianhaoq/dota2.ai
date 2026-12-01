@@ -6,7 +6,7 @@
 # checked against _EXTRACTOR_SHA256 before it goes into the image. To pin another build, upload it to
 # gs://aegis-assistant-488913_cloudbuild/vendor/dota-extract/<sha256> and change _EXTRACTOR_SHA256.
 substitutions:
-  _EXTRACTOR_SHA256: e7de32e0c115618d0f17dc7074c55f1a66037eabec9ddef6f9db623d5ce4c18c
+  _EXTRACTOR_SHA256: 997215eacb06489e9c0c44684c80be8254d0f3e3a2be81cbbdafd279b8b4b4fb
   _IMAGE: asia-east1-docker.pkg.dev/aegis-assistant-488913/cloud-run-source-deploy/dota2.ai/dota2-ai-trace-worker
 steps:
 - id: extractor

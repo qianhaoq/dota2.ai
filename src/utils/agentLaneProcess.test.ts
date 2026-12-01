@@ -423,7 +423,10 @@ describe('roaming perception before 10:00 (no single lane, #358 item 3)', () => 
       { lane: 'mid', from: '4:30', to: '6:59', duration_s: 150, traded_damage_with_enemy_hero: true, enemy_deaths_in_lane: 1, ally_deaths_in_lane: 0, my_death: '7:00' },
       { lane: 'top', from: '7:20', to: '9:59', duration_s: 160, traded_damage_with_enemy_hero: true, enemy_deaths_in_lane: 0, ally_deaths_in_lane: 1, my_death: false },
     ]);
-    expect(r.gaps).toEqual([{ topic: 'single_lane', reason: 'no_single_lane_roamer' }]);
+    expect(r.gaps).toEqual([
+      { topic: 'single_lane', reason: 'no_single_lane_roamer' },
+      { topic: 'xp_by_source_before_10_00', reason: 'no_xp_source_rows_in_trace' },
+    ]);
 
     // Wired cleanly in lane_report: lane stays null (never fakes a 10:00 gold diff), how_the_lane_went carries roaming data.
     const lr: any = laneReport(t, { hero: 'undying' }, {});

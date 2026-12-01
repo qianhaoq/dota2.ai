@@ -71,7 +71,14 @@ describe('what the review found on #392: unknown stays unknown', () => {
   });
 
   it('the player\'s own positions missing: no lane at all, said so', () => {
-    expect(laneReport(blank(trace, 'beastmaster', 0, 700), { hero: 'beastmaster' }, {})).toMatchObject({ lane: null, gaps: [{ topic: 'lane_economy' }, { topic: 'lane_from_replay', reason: 'positions_not_known' }] });
+    const r: any = laneReport(blank(trace, 'beastmaster', 0, 700), { hero: 'beastmaster' }, {});
+    expect(r).toMatchObject({ lane: null, camps_stacked: null, ancient_kills: null, lane_efficiency_pct: null, xp_by_source_before_10_00: null });
+    expect(r.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'lane_economy' }),
+      { topic: 'lane_from_replay', reason: 'positions_not_known' },
+      { topic: 'camps_stacked', reason: 'not_in_match_data_or_trace' },
+      { topic: 'xp_by_source_before_10_00', reason: 'no_xp_source_rows_in_trace' },
+    ]));
   });
 
   it('kill rows without the running count: last hits not known — never 0', () => {
@@ -109,7 +116,16 @@ describe('lane_report uses it only when the record cannot speak', () => {
     const r: any = laneReport(trace, { hero: 'beastmaster' }, {});
     expect(r).toMatchObject({ ref: 'lane:beastmaster', read_from: 'replay', lane: 'bot', lane_result: 'lost', lane_result_rule: LANE_FROM_REPLAY_RULE });
     expect(r.note).toContain('Last hits are at least these');
-    expect(r.gaps).toEqual([{ topic: 'lane_economy', reason: 'no_match_data_for_this_game' }, { topic: 'xp_at_10_00', reason: 'not_in_replay_data' }, { topic: 'pro_lane_baseline', reason: 'needs_the_match_record' }, { topic: 'lane_positions_of_creep_waves', reason: 'not_in_data' }]);
+    expect(r.gaps).toEqual([
+      { topic: 'lane_economy', reason: 'no_match_data_for_this_game' },
+      { topic: 'xp_at_10_00', reason: 'not_in_replay_data' },
+      { topic: 'pro_lane_baseline', reason: 'needs_the_match_record' },
+      { topic: 'lane_positions_of_creep_waves', reason: 'not_in_data' },
+      { topic: 'camps_stacked', reason: 'not_in_match_data_or_trace' },
+      { topic: 'ancient_kills', reason: 'not_in_match_data' },
+      { topic: 'lane_efficiency_pct', reason: 'not_in_match_data' },
+      { topic: 'xp_by_source_before_10_00', reason: 'no_xp_source_rows_in_trace' },
+    ]);
     // The deaths before 10:00 are there as always.
     expect(r.my_deaths_before_10_00_total).toBe(4);
   });
@@ -140,7 +156,14 @@ describe('lane_report uses it only when the record cannot speak', () => {
     const r: any = laneReport(bare, { hero: 'beastmaster' }, {});
     expect(r).toMatchObject({ lane: null });
     expect(r).not.toHaveProperty('last_hits_at_10_00');
-    expect(r.gaps).toEqual([{ topic: 'lane_economy', reason: 'no_match_data_for_this_game' }, { topic: 'lane_from_replay', reason: 'no_creep_kills_in_trace' }]);
+    expect(r.gaps).toEqual([
+      { topic: 'lane_economy', reason: 'no_match_data_for_this_game' },
+      { topic: 'lane_from_replay', reason: 'no_creep_kills_in_trace' },
+      { topic: 'camps_stacked', reason: 'not_in_match_data_or_trace' },
+      { topic: 'ancient_kills', reason: 'not_in_match_data' },
+      { topic: 'lane_efficiency_pct', reason: 'not_in_match_data' },
+      { topic: 'xp_by_source_before_10_00', reason: 'no_xp_source_rows_in_trace' },
+    ]);
     expect((laneReport({ ...bare, creep_kills: trace.creep_kills }, { hero: 'beastmaster' }, {}) as any).gaps[1]).toEqual({ topic: 'lane_from_replay', reason: 'no_gold_rows_in_trace' });
   });
 
@@ -151,6 +174,12 @@ describe('lane_report uses it only when the record cannot speak', () => {
     const moved = { ...st, x: st.x.map((v: any, k: number) => (k + trace.t0 >= 60 && k + trace.t0 < 330 ? 0 : v)), y: st.y.map((v: any, k: number) => (k + trace.t0 >= 60 && k + trace.t0 < 330 ? 0 : v)) };
     const t2 = { ...trace, states: trace.states.map((s: any, i: number) => (i === bm ? moved : s)) };
     expect(laneOf(t2, bm)).toBeNull();
-    expect(laneReport(t2, { hero: 'beastmaster' }, {})).toMatchObject({ lane: null, gaps: [{ topic: 'lane_economy' }, { topic: 'lane_from_replay', reason: 'no_single_lane' }] });
+    const rNoLane: any = laneReport(t2, { hero: 'beastmaster' }, {});
+    expect(rNoLane.lane).toBeNull();
+    expect(rNoLane.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'lane_economy' }),
+      { topic: 'lane_from_replay', reason: 'no_single_lane' },
+      { topic: 'xp_by_source_before_10_00', reason: 'no_xp_source_rows_in_trace' },
+    ]));
   });
 });

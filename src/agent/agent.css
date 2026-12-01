@@ -6065,3 +6065,70 @@ button.ag-ev-clock.ag-clock-jump {
   border-color: rgba(223, 174, 86, 0.4);
   background: rgba(223, 174, 86, 0.12);
 }
+
+/* Phase 4.1: Gold Source & Farm Efficiency Breakdown Bar inside EconomyCards */
+.ag-econ-breakdown {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.ag-econ-bar {
+  display: flex;
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  gap: 1px;
+}
+
+.ag-econ-seg {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+}
+
+.ag-econ-seg.is-lane,
+.ag-econ-dot.is-lane {
+  background: var(--radiant);
+}
+
+.ag-econ-seg.is-neutral,
+.ag-econ-dot.is-neutral {
+  background: var(--accent);
+}
+
+.ag-econ-seg.is-kills,
+.ag-econ-dot.is-kills {
+  background: var(--dire);
+}
+
+.ag-econ-seg.is-objectives,
+.ag-econ-dot.is-objectives {
+  background: var(--ally);
+}
+
+.ag-econ-seg.is-other,
+.ag-econ-dot.is-other {
+  background: var(--text-3);
+}
+
+.ag-econ-legend {
+  margin-top: 2px;
+}
+
+.ag-econ-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ag-econ-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}

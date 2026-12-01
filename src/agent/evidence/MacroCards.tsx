@@ -283,6 +283,43 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
         </div>
       );
     }
+    // Individual pre-death buyback drain (`macro:<hero>:bbdrain:<n>`).
+    if (typeof r.death_clock === 'string' && Array.isArray(r.purchases_in_90s_before)) {
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.death_clock}</b> · {t(T.macroBbDrain)}</p>
+          <p className="ag-rec-line">
+            {r.estimated_buyback_cost != null && <span className="ag-chip">{t(T.macroBbCost)} <em>{r.estimated_buyback_cost}</em></span>}
+            {r.liquid_gold_after_death != null && <span className="ag-chip">{t(T.macroLiquidGold)} <em>{r.liquid_gold_after_death}</em></span>}
+            {r.deficit != null && <span className="ag-chip is-warn">{t(T.macroDeficit)} <em>{r.deficit}</em></span>}
+          </p>
+          {r.purchases_in_90s_before.length > 0 && (
+            <p className="ag-rec-line">
+              <span>{t(T.macroSpent90s)} ({r.total_spent_in_90s})</span>
+              {r.purchases_in_90s_before.map((p: any, idx: number) => (
+                <span key={`${p.clock}-${p.item}-${idx}`} className="ag-chip is-warn">
+                  {p.clock} · {N(p.item)} <em>{p.cost}</em>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+      );
+    }
+    // Individual Glyph (`macro:<hero>:glyph:<n>`) or Scan (`macro:<hero>:scan:<n>`).
+    if (typeof r.ref === 'string' && (r.ref.includes(':glyph:') || r.ref.includes(':scan:')) && typeof r.clock === 'string' && r.side) {
+      const isScan = r.ref.includes(':scan:');
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(isScan ? T.macroScan : T.macroGlyph)}</p>
+          <p className="ag-rec-line">
+            <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{t(mine ? T.mine : T.theirs)}</span>
+            {isScan && r.region && <span className="ag-chip">{N(r.region)}</span>}
+          </p>
+        </div>
+      );
+    }
     // Summary (`macro:<hero>`).
     return (
       <div className="ag-rec">

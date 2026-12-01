@@ -1,7 +1,111 @@
 import React from 'react';
-import { Bar, buildingLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx } from './shared';
+import { Bar, buildingLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx, type Tri } from './shared';
+
+type EconSegTone = 'lane' | 'neutral' | 'kills' | 'objectives' | 'other';
+interface EconSeg {
+  key: string;
+  label: string;
+  amount: number;
+  pct: number;
+  tone: EconSegTone;
+}
+
+const GOLD_SOURCE_ORDER: Array<[string, EconSegTone]> = [
+  ['lane_creeps', 'lane'],
+  ['neutrals', 'neutral'],
+  ['hero_kills_and_assists', 'kills'],
+  ['buildings', 'objectives'],
+  ['roshan_and_tormentor', 'objectives'],
+  ['bounty_runes', 'other'],
+  ['other', 'other'],
+];
+
+function EconBreakdownBar({
+  title,
+  segments,
+  lostOnDying,
+  t,
+  testId,
+}: {
+  title: string;
+  segments: EconSeg[];
+  lostOnDying?: number | null;
+  t: (b: Tri) => string;
+  testId: string;
+}) {
+  const visible = segments.filter((s) => s.amount > 0 && s.pct > 0);
+  if (visible.length === 0) return null;
+  const aria = `${title}: ${visible.map((s) => `${s.label} ${s.pct}%`).join(', ')}`;
+  return (
+    <div className="ag-econ-breakdown" data-testid={testId}>
+      <p className="ag-rec-sub">{title}</p>
+      <div className="ag-econ-bar" role="img" aria-label={aria}>
+        {visible.map((s) => (
+          <span
+            key={s.key}
+            className={`ag-econ-seg is-${s.tone}`}
+            style={{ width: `${s.pct}%` }}
+            title={`${s.label}: ${s.pct}% (${s.amount.toLocaleString()})`}
+          />
+        ))}
+      </div>
+      <p className="ag-rec-line ag-econ-legend">
+        {visible.map((s) => (
+          <span key={s.key} className="ag-chip ag-econ-chip">
+            <span className={`ag-econ-dot is-${s.tone}`} aria-hidden="true" />
+            {s.label} <em>{s.pct}% · {s.amount.toLocaleString()}</em>
+          </span>
+        ))}
+        {typeof lostOnDying === 'number' && Number.isFinite(lostOnDying) && lostOnDying !== 0 && (
+          <span className="ag-chip is-warn">
+            {t(T.fmLostOnDying)} <em>−{Math.abs(Math.round(lostOnDying)).toLocaleString()}</em>
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function buildGoldSourceSegments(src: Record<string, any> | null | undefined, t: (b: Tri) => string): EconSeg[] {
+  if (!src || typeof src !== 'object') return [];
+  const raw = GOLD_SOURCE_ORDER
+    .map(([key, tone]) => ({
+      key,
+      tone,
+      amount: typeof src[key] === 'number' && Number.isFinite(src[key]) && src[key] > 0 ? Math.round(src[key]) : 0,
+    }))
+    .filter((x) => x.amount > 0);
+  const total = raw.reduce((acc, x) => acc + x.amount, 0);
+  if (!(total > 0)) return [];
+  return raw.map((x) => ({
+    key: x.key,
+    label: T.fmGoldSources[x.key] ? t(T.fmGoldSources[x.key]) : pretty(x.key),
+    amount: x.amount,
+    pct: Math.max(1, Math.round((x.amount / total) * 100)),
+    tone: x.tone,
+  }));
+}
+
+function buildFarmSplitSegments(split: Record<string, any> | null | undefined, t: (b: Tri) => string): EconSeg[] {
+  if (!split || typeof split !== 'object') return [];
+  const lane = typeof split.lane_creeps === 'number' && Number.isFinite(split.lane_creeps) && split.lane_creeps > 0 ? Math.round(split.lane_creeps) : 0;
+  const neutrals = typeof split.neutrals === 'number' && Number.isFinite(split.neutrals) && split.neutrals > 0 ? Math.round(split.neutrals) : 0;
+  const total = lane + neutrals;
+  if (!(total > 0)) return [];
+  const lanePct = typeof split.lane_share_pct === 'number' && Number.isFinite(split.lane_share_pct)
+    ? Math.round(split.lane_share_pct)
+    : Math.round((lane / total) * 100);
+  const neutralPct = typeof split.neutral_share_pct === 'number' && Number.isFinite(split.neutral_share_pct)
+    ? Math.round(split.neutral_share_pct)
+    : 100 - lanePct;
+  return [
+    { key: 'lane_creeps', label: t(T.fmGoldSources.lane_creeps), amount: lane, pct: lanePct, tone: 'lane' },
+    { key: 'neutrals', label: t(T.fmGoldSources.neutrals), amount: neutrals, pct: neutralPct, tone: 'neutral' },
+  ];
+}
 
 export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+  const medianSuffix = (i: any) => (Number.isInteger(i?.median_minute) ? ` · ${t(T.pubItemMedian)} ${i.median_minute}${t(T.minShort)}` : '');
   if (data.kind === 'item') {
     const isEnemyCourier = Array.isArray(r.enemy_team_courier_deaths_during_delivery);
     const courierDeaths = Array.isArray(r.my_team_courier_deaths_during_delivery)
@@ -137,6 +241,13 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     }
     const gained: Record<string, number | null> | undefined = r.gained ?? r.gained_over_the_game;
     const most = r.gained_most ?? r.gained_most_over_the_game;
+    const goldSourceSegments = buildGoldSourceSegments(r.gold_by_source?.my_team, t);
+    const splitObj = r.my_farm_gold_split_after_10_00 ?? r.my_farm_gold_split ?? null;
+    const farmSplitSegments = buildFarmSplitSegments(splitObj, t);
+    const splitTitle = r.my_farm_gold_split_after_10_00 ? t(T.fmSplitAfter10) : t(T.fmSplitTitle);
+    const hasFarmDiagChips = r.farm_zones_after_10_00?.safe_farm_pct != null
+      || typeof r.core_farm_overlap_seconds === 'number'
+      || (typeof r.total_gold_lost_on_dying === 'number' && goldSourceSegments.length === 0);
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">{r.clock ? <b>{r.clock}</b> : N(r.hero)}{r.ahead ? ` · ${t(r.ahead === 'my_team' ? T.winOurs : T.winTheirs)}` : ''}{r.money ? ` · ${t(r.money === 'replay_net_worth' ? T.fmNw : T.fmGold)}` : ''}</p>
@@ -155,6 +266,43 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
           </div>
         )}
         {most && <p className="ag-rec-line"><span>{t(T.fmMost)}</span>{most.my_team && <span className="ag-chip is-ally">{N(most.my_team)}</span>}{most.enemy && <span className="ag-chip is-enemy">{N(most.enemy)}</span>}</p>}
+        {goldSourceSegments.length > 0 && (
+          <EconBreakdownBar
+            title={t(T.fmGoldBreakdown)}
+            segments={goldSourceSegments}
+            lostOnDying={r.gold_by_source?.my_team?.lost_on_dying ?? null}
+            t={t}
+            testId="gold-source-breakdown"
+          />
+        )}
+        {farmSplitSegments.length > 0 && (
+          <EconBreakdownBar
+            title={splitTitle}
+            segments={farmSplitSegments}
+            t={t}
+            testId="farm-split-breakdown"
+          />
+        )}
+        {hasFarmDiagChips && (
+          <p className="ag-rec-line">
+            {r.farm_zones_after_10_00?.safe_farm_pct != null && (
+              <span className="ag-chip">
+                {t(T.fmSafeFarm)} <em>{r.farm_zones_after_10_00.safe_farm_pct}%</em>
+                {r.farm_zones_after_10_00.enemy_half_pct != null ? ` · ${t(T.fmEnemyHalfFarm)} ${r.farm_zones_after_10_00.enemy_half_pct}%` : ''}
+              </span>
+            )}
+            {typeof r.core_farm_overlap_seconds === 'number' && (
+              <span className={`ag-chip ${r.core_farm_overlap_seconds >= 90 ? 'is-warn' : ''}`}>
+                {t(T.fmCoreOverlap)} <em>{r.core_farm_overlap_seconds}{t(T.sec)}</em>
+              </span>
+            )}
+            {typeof r.total_gold_lost_on_dying === 'number' && goldSourceSegments.length === 0 && (
+              <span className="ag-chip is-warn">
+                {t(T.fmLostOnDying)} <em>−{Math.abs(Math.round(r.total_gold_lost_on_dying)).toLocaleString()}</em>
+              </span>
+            )}
+          </p>
+        )}
         {r.my_idle_stretches_after_10_00?.total_seconds != null && (
           <p className="ag-rec-line">
             <span className="ag-chip">{t(T.fmIdleTotal)} <em>{r.my_idle_stretches_after_10_00.total_seconds}{t(T.sec)}</em></span>
@@ -257,7 +405,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
         {r.most_built_in_this_bracket && (
           <>
             <p className="ag-rec-sub">{r.most_built_in_this_bracket.bracket_name} · {r.most_built_in_this_bracket.role_name} · {r.most_built_in_this_bracket.public_games} {t(T.pubItemGames)} (STRATZ)</p>
-            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul>
+            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul>
           </>
         )}
         {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul></>}
@@ -297,7 +445,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
         {r.public_items_in_this_bracket && (
           <>
             <p className="ag-rec-sub">{r.public_items_in_this_bracket.bracket_name} · {r.public_items_in_this_bracket.role_name} · {r.public_items_in_this_bracket.public_games} {t(T.pubItemGames)}{pubWin ? ` · ${pubWin}` : ''} (STRATZ)</p>
-            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_public_games * 100)} max={100} suffix="%" />)}</ul>
+            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games * 100)} max={100} suffix="%" />)}</ul>
           </>
         )}
         {r.mid_game_items && <p className="ag-rec-sub">{r.mid_game_items.pro_games} {t(T.proShare)}{proWin ? ` · ${proWin}` : ''}</p>}
