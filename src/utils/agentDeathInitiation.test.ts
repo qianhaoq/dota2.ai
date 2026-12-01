@@ -334,6 +334,85 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     });
     const dSO: any = runTraceTool(trStealthOut, 'death_context', { hero: 'beastmaster' }).deaths[0];
     expect(dSO.initiation_gap_closers).toEqual([]);
+
+    // Targeted displacement items (`force_staff`, `hurricane_pike`, `harpoon`): must check BOTH recorded target
+    // and target-appropriate displacement before attributing an initiation event (never blame caster walking).
+    // (a) Codex exact scenario: Axe walks 1200 -> 1000 while Force Staffing teammate Lion (Lion does NOT close onto me):
+    // MUST NOT emit an Axe `force_staff` gap-closer; retain only `attackers_item_uses` with `to_hero: 'lion'`.
+    const trForceAllyNoClose = makeDeathTrace({
+      enemyPos: (sec) => (sec < 96 ? [1200, 0] : [1000, 0]),
+      supportPos: (sec) => (sec < 96 ? [1500, 0] : [2100, 0]), // Lion pushed away from me
+      itemUses: [[95.4, 1, 10, 19, 2]], // Axe (1) uses item_force_staff (10) on Lion (2)
+    });
+    const dFANC: any = runTraceTool(trForceAllyNoClose, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dFANC.initiation_gap_closers).toEqual([]);
+    expect(dFANC.attackers_item_uses).toEqual([
+      expect.objectContaining({ by: 'axe', item: 'force_staff', to_hero: 'lion' }),
+    ]);
+
+    // (b) Axe Force Staffs teammate Lion INTO me (Lion pushed 1000 -> 400): attributes to Lion's displacement with `target: 'lion'`.
+    const trForceAllyIn = makeDeathTrace({
+      enemyPos: () => [1200, 0],
+      supportPos: (sec) => (sec < 96 ? [1000, 0] : [400, 0]),
+      itemUses: [[95.4, 1, 10, 20, 2]],
+    });
+    const dFAI: any = runTraceTool(trForceAllyIn, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dFAI.initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', target: 'lion', via: 'force_staff', kind: 'item', from_dist: 1000, to_dist: 400 }),
+    ]);
+    expect(deathRow(dFAI).enemies.gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', target: 'lion', via: 'force_staff', from_dist: 1000, to_dist: 400 }),
+    ]);
+
+    // (c) Self-cast Force Staff closing 1000 -> 400 IS included; Force Staff pushing `me` 1000 -> 400 toward Axe IS included;
+    // Hurricane Pike cast on `me` (pushes apart) and legacy 4-col Force Staff without recorded target are EXCLUDED.
+    const trSelfForce = makeDeathTrace({
+      enemyPos: (sec) => (sec < 96 ? [1000, 0] : [400, 0]),
+      itemUses: [[95.4, 1, 10, 21, 1]], // Axe self-Force Staff
+    });
+    expect(runTraceTool(trSelfForce, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', via: 'force_staff', kind: 'item', from_dist: 1000, to_dist: 400 }),
+    ]);
+
+    const trForceMe = makeDeathTrace({
+      mePos: (sec) => (sec < 96 ? [0, 0] : [600, 0]),
+      enemyPos: () => [1000, 0],
+      itemUses: [[95.4, 1, 10, 22, 0]], // Axe Force Staffs Beastmaster (0) toward Axe
+    });
+    expect(runTraceTool(trForceMe, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', target: 'beastmaster', via: 'force_staff', kind: 'item', from_dist: 1000, to_dist: 400 }),
+    ]);
+
+    const trPikeEnemy = makeDeathTrace({
+      mePos: (sec) => (sec < 96 ? [0, 0] : [600, 0]),
+      enemyPos: () => [1000, 0],
+      extraNames: ['item_hurricane_pike'],
+      itemUses: [[95.4, 1, 11, 23, 0]], // Hurricane Pike on enemy never closes gap
+    });
+    expect(runTraceTool(trPikeEnemy, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([]);
+
+    const trLegacy4ColForce = makeDeathTrace({
+      enemyPos: (sec) => (sec < 96 ? [1200, 0] : [1000, 0]),
+      itemUses: [[95.4, 1, 10, 24]], // Legacy 4-col item_use: target unknown -> never assume caster Force Staff
+    });
+    expect(runTraceTool(trLegacy4ColForce, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([]);
+
+    // (d) Harpoon targeting `me` (pulls together 650 -> 200) IS included; Harpoon targeting an ally (`sven`) is EXCLUDED.
+    const trHarpoonMe = makeDeathTrace({
+      mePos: (sec) => (sec < 96 ? [0, 0] : [200, 0]),
+      enemyPos: (sec) => (sec < 96 ? [650, 0] : [400, 0]),
+      extraNames: ['item_harpoon'],
+      itemUses: [[95.4, 1, 11, 25, 0]],
+    });
+    expect(runTraceTool(trHarpoonMe, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'axe', target: 'beastmaster', via: 'harpoon', kind: 'item', from_dist: 650, to_dist: 200 }),
+    ]);
+    const trHarpoonAlly = makeDeathTrace({
+      enemyPos: (sec) => (sec < 96 ? [650, 0] : [400, 0]),
+      extraNames: ['item_harpoon'],
+      itemUses: [[95.4, 1, 11, 26, 3]], // Harpoon on ally Sven (3), not Beastmaster (0)
+    });
+    expect(runTraceTool(trHarpoonAlly, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([]);
   });
 
   it('honors unknown-is-not-false across blanked item_uses, controls, items, damage, states, and max_hp', () => {

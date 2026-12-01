@@ -83,6 +83,8 @@ const INITIATION_ITEMS = new Set([
 ]);
 /** Stealth approach items whose gap-closing occurs over multiple seconds rather than an instantaneous jump. */
 const STEALTH_INITIATION_ITEMS = new Set(['silver_edge', 'invis_sword']);
+/** Unit-targeted push items whose displaced hero must be resolved from the recorded item target. */
+const FORCE_DISPLACEMENT_ITEMS = new Set(['force_staff', 'hurricane_pike']);
 const TELEPORT_ITEMS = new Set(['item_tpscroll', 'item_travel_boots', 'item_travel_boots_2']);
 /**
  * Verified unconditional hero-displacement / blink / leap / dash / charge / teleport abilities that can
@@ -1083,14 +1085,19 @@ function attackersItemUsesInWindow(trace, from, t, involvedEnemies, hasDamageLog
     if (hi < 0 || !involvedEnemies.has(hi)) continue;
     const raw = trace.names?.[u[2]];
     if (typeof raw !== 'string' || !raw || NOISE_ITEMS.test(raw)) continue;
+    const hasTargetCol = u.length >= 5;
+    const targetId = hasTargetCol && u[4] != null && u[4] >= 0 ? u[4] : null;
+    const targetHi = targetId != null ? heroOfName(trace, targetId) : -1;
     rows.push({
       dt: round1(u[0] - t),
       by: nameOf(trace, u[1]),
       item: raw.replace(/^item_/, ''),
-      ...(u.length >= 5 && u[4] != null && u[4] >= 0 ? { to_hero: nameOf(trace, u[4]) } : {}),
+      ...(targetId != null ? { to_hero: nameOf(trace, targetId) } : {}),
       row: u[3],
       _t: u[0],
       _hi: hi,
+      _hasTargetCol: hasTargetCol,
+      _targetHi: targetHi >= 0 ? targetHi : null,
     });
   }
   rows.sort((a, b) => a._t - b._t || a.row - b.row);
@@ -1118,8 +1125,9 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
   }
 
   const events = [];
-  // 1. Initiation / mobility items used by involved enemies — require observed approach onto `me`
-  //    so retreating blinks / escapes stay in `attackers_item_uses` and never become false initiation facts.
+  // 1. Initiation / mobility items used by involved enemies — verify both the displaced target and
+  //    target-appropriate closing displacement onto `me` so retreating blinks, Force Staffs on allies,
+  //    or unrelated walking stay in `attackers_item_uses` only.
   for (const u of attackerItemRows) {
     if (!INITIATION_ITEMS.has(u.item)) continue;
     if (STEALTH_INITIATION_ITEMS.has(u.item)) {
@@ -1151,10 +1159,119 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
       });
       continue;
     }
+    if (FORCE_DISPLACEMENT_ITEMS.has(u.item)) {
+      // Force Staff / Hurricane Pike can target self, teammates, or enemies: without the recorded 5th-column target,
+      // who was pushed is unknown (never attribute caster walking to an unverified target).
+      if (!u._hasTargetCol || u._targetHi == null) continue;
+      const sStart = Math.max(scanStart, Math.floor(u._t));
+      const sEnd = Math.min(endSec, Math.ceil(u._t + 0.45));
+      if (sEnd <= sStart) continue;
+      const m0 = heroAlivePosAt(trace, h, sStart);
+      const m1 = heroAlivePosAt(trace, h, sEnd);
+      if (m0.state !== 'alive' || m1.state !== 'alive') continue;
+      const minForceStep = (sEnd - sStart) > 1 ? 550 : 450;
+      const casterTeam = trace.heroes[u._hi].team;
+      if (u._targetHi === u._hi) {
+        // Self-cast Force Staff / Hurricane Pike pushing the caster onto `me` (600-unit push over 0.4 s).
+        const a0 = heroAlivePosAt(trace, u._hi, sStart);
+        const a1 = heroAlivePosAt(trace, u._hi, sEnd);
+        if (a0.state !== 'alive' || a1.state !== 'alive') continue;
+        const d0 = dist(m0, a0);
+        const d1 = dist(m1, a1);
+        const casterStep = dist(a0, a1);
+        const casterClosed = d0 - dist(m0, a1);
+        if (casterStep < minForceStep || d0 - d1 < 300 || casterClosed < 300) continue;
+        events.push({
+          by: u.by,
+          dt: u.dt,
+          via: u.item,
+          kind: 'item',
+          from_dist: d0,
+          to_dist: d1,
+          _t: u._t,
+          _hi: u._hi,
+        });
+      } else if (u._targetHi === h) {
+        // Enemy Force Staff pushing `me` toward the caster (Hurricane Pike on an enemy pushes apart — never a gap-closer).
+        if (u.item !== 'force_staff') continue;
+        const a0 = heroAlivePosAt(trace, u._hi, sStart);
+        const a1 = heroAlivePosAt(trace, u._hi, sEnd);
+        if (a0.state !== 'alive' || a1.state !== 'alive') continue;
+        const d0 = dist(m0, a0);
+        const d1 = dist(m1, a1);
+        const meStep = dist(m0, m1);
+        const meClosedTowardCaster = d0 - dist(m1, a0);
+        if (meStep < minForceStep || d0 - d1 < 300 || meClosedTowardCaster < 300) continue;
+        events.push({
+          by: u.by,
+          target: u.to_hero ?? trace.heroes[h].key,
+          dt: u.dt,
+          via: u.item,
+          kind: 'item',
+          from_dist: d0,
+          to_dist: d1,
+          _t: u._t,
+          _hi: u._hi,
+        });
+      } else if (trace.heroes[u._targetHi]?.team === casterTeam) {
+        // Enemy caster Force Staff / Hurricane Pike on an enemy teammate: verify THAT teammate was pushed onto `me`.
+        const t0 = heroAlivePosAt(trace, u._targetHi, sStart);
+        const t1 = heroAlivePosAt(trace, u._targetHi, sEnd);
+        if (t0.state !== 'alive' || t1.state !== 'alive') continue;
+        const d0 = dist(m0, t0);
+        const d1 = dist(m1, t1);
+        const targetStep = dist(t0, t1);
+        const targetClosed = d0 - dist(m0, t1);
+        if (targetStep < minForceStep || d0 - d1 < 300 || targetClosed < 300) continue;
+        events.push({
+          by: u.by,
+          target: u.to_hero ?? trace.heroes[u._targetHi].key,
+          dt: u.dt,
+          via: u.item,
+          kind: 'item',
+          from_dist: d0,
+          to_dist: d1,
+          _t: u._t,
+          _hi: u._targetHi,
+        });
+      }
+      continue;
+    }
+    if (u.item === 'harpoon') {
+      // Harpoon is unit-targeted onto an enemy hero and pulls both caster and target together.
+      if (!u._hasTargetCol || u._targetHi !== h) continue;
+      const sStart = Math.max(scanStart, Math.floor(u._t));
+      const sEnd = Math.min(endSec, Math.ceil(u._t + 0.55));
+      if (sEnd <= sStart) continue;
+      const m0 = heroAlivePosAt(trace, h, sStart);
+      const m1 = heroAlivePosAt(trace, h, sEnd);
+      const a0 = heroAlivePosAt(trace, u._hi, sStart);
+      const a1 = heroAlivePosAt(trace, u._hi, sEnd);
+      if (m0.state !== 'alive' || m1.state !== 'alive' || a0.state !== 'alive' || a1.state !== 'alive') continue;
+      const d0 = dist(m0, a0);
+      const d1 = dist(m1, a1);
+      const combinedStep = dist(a0, a1) + dist(m0, m1);
+      const eitherClosed = (d0 - dist(m0, a1)) >= 100 || (d0 - dist(m1, a0)) >= 100;
+      if (d0 - d1 < 150 || combinedStep < 250 || !eitherClosed) continue;
+      events.push({
+        by: u.by,
+        target: u.to_hero ?? trace.heroes[h].key,
+        dt: u.dt,
+        via: u.item,
+        kind: 'item',
+        from_dist: d0,
+        to_dist: d1,
+        _t: u._t,
+        _hi: u._hi,
+      });
+      continue;
+    }
+    // Self-only Blink items (`blink`, `*_blink`): inspect only the 1 s step(s) containing `u._t` (±0.15 s rounding tolerance).
+    if (!BLINK_ITEMS.has(u.item)) continue;
     let bestClosing = null;
     let bestDrop = -Infinity;
-    const sLo = Math.max(scanStart + 1, Math.floor(u._t));
-    const sHi = Math.min(endSec, Math.ceil(u._t) + 1);
+    const sLo = Math.max(scanStart + 1, Math.floor(u._t - 0.15) + 1);
+    const sHi = Math.min(endSec, Math.ceil(u._t + 0.15));
     for (let s = sLo; s <= sHi; s += 1) {
       const m0 = heroAlivePosAt(trace, h, s - 1);
       const m1 = heroAlivePosAt(trace, h, s);
@@ -1164,14 +1281,16 @@ function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamage
       const d0 = dist(m0, a0);
       const d1 = dist(m1, a1);
       const drop = d0 - d1;
+      const aiStep = dist(a0, a1);
       const aiClosed = d0 - dist(m0, a1);
+      // Require clear closing blink displacement onto `me` (excludes retreating/sideways Blinks and player-driven closing).
+      if (aiStep < 250 || drop < 200 || aiClosed < 200) continue;
       if (drop > bestDrop) {
         bestDrop = drop;
-        bestClosing = { fromDist: d0, toDist: d1, drop, aiClosed };
+        bestClosing = { fromDist: d0, toDist: d1 };
       }
     }
-    // Require clear closing displacement by the attacker onto `me` (excludes retreating Blinks / Force Staff escapes).
-    if (!bestClosing || bestClosing.drop < 100 || bestClosing.aiClosed < 100) continue;
+    if (!bestClosing) continue;
     events.push({
       by: u.by,
       dt: u.dt,
@@ -1849,7 +1968,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     { const kh = heroOfName(trace, d[2]); if (kh >= 0 && trace.heroes[kh].team !== trace.heroes[h].team) involvedEnemies.add(kh); }
     const readyItemsNotUsed = readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUsesList, hasDamageLog, enemyDamageSecs);
     const attackerItemRows = attackersItemUsesInWindow(trace, from, t, involvedEnemies, hasDamageLog);
-    const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, ...rest }) => rest) : null;
+    const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, _hasTargetCol, _targetHi, ...rest }) => rest) : null;
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
     const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);

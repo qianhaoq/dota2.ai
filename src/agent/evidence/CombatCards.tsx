@@ -120,7 +120,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             <span>{t(T.gapClosers)}</span>
             {r.initiation_gap_closers.map((g: any, i: number) => (
               <span key={`${g.by}-${g.via}-${i}`} className="ag-chip is-enemy">
-                {N(g.by)} · {g.via === 'distance_jump' ? t(T.distanceJump) : N(g.via)}
+                {N(g.by)}{g.target ? ` → ${N(g.target)}` : ''} · {g.via === 'distance_jump' ? t(T.distanceJump) : N(g.via)}
                 <em>{fmtDt(g.dt)}{g.from_dist != null && g.to_dist != null ? ` · ${g.from_dist}→${g.to_dist}` : ''}</em>
               </span>
             ))}
