@@ -5,6 +5,7 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import { toolOptions } from './tools.js';
 import { headersFor, skillRegistration } from './skill.js';
 import { createDshService } from './service.js';
+import { createProxyFetch } from './proxyFetch.js';
 
 const REMOTE_METHOD_DESCRIPTOR = '@deepseek-ai/dsh-typert-protocol/remote-methods';
 
@@ -27,6 +28,7 @@ export const Config = Schema.object({
   skillEnabled: Schema.boolean().default(true).description('Register the dota2ai skill'),
   homeDir: Schema.string().default('').description('Custom local data directory (defaults to $DSH_HOME/dota2ai)'),
   extractorBin: Schema.string().default('').description('Optional path to a local dota-extract binary for offline replay parsing'),
+  proxy: Schema.string().default('').description('Optional HTTP/HTTPS proxy URL (defaults to HTTP_PROXY / HTTPS_PROXY env vars)'),
 });
 
 export class Dota2AiRemote extends TypertRemoteService {
@@ -69,9 +71,15 @@ export function apply(ctx, config = {}) {
   if (config.enabled === false) return;
   const apiBase = config.apiBase || 'https://dota2.ai';
   const headers = headersFor(process.env);
-  const fetchImpl = (url, init = {}) => globalThis.fetch(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
-
   const logger = typeof ctx.logger === 'function' ? ctx.logger('dota2ai') : ctx.logger;
+  const transportFetch = createProxyFetch({
+    proxy: config.proxy || '',
+    env: process.env,
+    baseFetch: globalThis.fetch,
+    log: (msg) => logger?.warn?.(msg),
+  });
+  const fetchImpl = (url, init = {}) => transportFetch(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+
   const dshService = createDshService({
     ctx,
     config: { ...config, apiBase },

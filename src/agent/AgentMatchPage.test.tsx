@@ -2247,6 +2247,81 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByRole('button', { name: '问教练 · 追问本局' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '问教练' }));
   });
+
+  describe('scoreboard error differentiation and retry (#593)', () => {
+    afterEach(() => {
+      configureDota2AiRuntime(null);
+    });
+
+    const emptyAvail = { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } };
+
+    it('distinguishes 502/network, 429, 422, and 404 errors and recovers on Retry click', async () => {
+      let attempt = 0;
+      mockFetch({
+        '/api/agent/8000000101/scoreboard': () => {
+          attempt += 1;
+          if (attempt === 1) return new Response(JSON.stringify({ code: 'UPSTREAM', error: 'Could not reach dota2.ai' }), { status: 502, headers: { 'content-type': 'application/json' } });
+          return board;
+        },
+        '/api/agent/8000000101': emptyAvail,
+      });
+      page('/r/8000000101?lang=en');
+      expect(await screen.findByRole('heading', { name: 'Could not reach the match service' })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'This match could not be opened' })).toBeNull();
+      // Clicking Retry re-fetches and recovers to the hero picker.
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('button', { name: /Beastmaster/ })).toBeTruthy();
+      expect(attempt).toBe(2);
+      cleanup();
+
+      // 429 rate limit shows rate-limit guidance, not 404.
+      mockFetch({
+        '/api/agent/8000000102/scoreboard': () => new Response(JSON.stringify({ code: 'RATE_LIMITED', retryAfterSec: 30 }), { status: 429, headers: { 'content-type': 'application/json' } }),
+        '/api/agent/8000000102': emptyAvail,
+      });
+      page('/r/8000000102?lang=en');
+      expect(await screen.findByRole('heading', { name: 'Too many requests right now' })).toBeTruthy();
+      cleanup();
+
+      // 422 insufficient data shows player breakdown warning, not 404.
+      mockFetch({
+        '/api/agent/8000000103/scoreboard': () => new Response(JSON.stringify({ code: 'insufficient', error: 'No player data' }), { status: 422, headers: { 'content-type': 'application/json' } }),
+        '/api/agent/8000000103': emptyAvail,
+      });
+      page('/r/8000000103?lang=en');
+      expect(await screen.findByRole('heading', { name: 'Match data is not ready yet' })).toBeTruthy();
+      cleanup();
+
+      // Genuine 404 still shows not-found message.
+      mockFetch({
+        '/api/agent/8000000104/scoreboard': () => new Response(JSON.stringify({ code: 'NOT_FOUND', error: 'Match not found' }), { status: 404, headers: { 'content-type': 'application/json' } }),
+        '/api/agent/8000000104': emptyAvail,
+      });
+      page('/r/8000000104?lang=en');
+      expect(await screen.findByRole('heading', { name: 'This match could not be opened' })).toBeTruthy();
+    });
+
+    it('shows DSH-specific proxy and apiBase guidance in Chinese when running inside DSH', async () => {
+      ui.lang = 'zh';
+      configureDota2AiRuntime({
+        surface: 'dsh',
+        apiFetch: async (url) => {
+          if (url.includes('/scoreboard')) {
+            return new Response(
+              JSON.stringify({ code: 'UPSTREAM', reason: 'network_unreachable', error: 'Could not reach https://dota2.ai' }),
+              { status: 502, headers: { 'content-type': 'application/json' } },
+            );
+          }
+          return new Response(JSON.stringify(emptyAvail), { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+      });
+      page('/r/8000000105?lang=zh');
+      expect(await screen.findByRole('heading', { name: '暂时连不上比赛数据服务' })).toBeTruthy();
+      expect(screen.getByText(/HTTPS_PROXY/)).toBeTruthy();
+      expect(screen.getByText(/apiBase/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: '再试一次' })).toBeTruthy();
+    });
+  });
 });
 
 describe('helpers', () => {

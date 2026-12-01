@@ -1371,6 +1371,84 @@ describe('DSH local service end-to-end (service.js)', () => {
     expect(ruInteractHtml).not.toContain('<a ');
     expect(ruInteractHtml).not.toContain('Открыть кабинет dota2.ai');
   });
+
+  it('falls back to OpenDota for scoreboards on dota2.ai 5xx/network failure, preserves 404/422/429 without fallback, and normalizes chat tool error codes (#593)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-scoreboard-fallback-'));
+    try {
+      const openDotaCalls = [];
+      let dota2aiMode = 'network_down';
+      const fetchImpl = vi.fn(async (url, init) => {
+        const u = String(url);
+        if (u.startsWith('https://api.opendota.com/api/matches/')) {
+          openDotaCalls.push(u);
+          if (init?.signal?.aborted) throw init.signal.reason ?? new DOMException('Aborted', 'AbortError');
+          if (u.endsWith('/9091400302')) return new Response(JSON.stringify(fixture), { status: 200 });
+          return new Response(JSON.stringify({ error: 'down' }), { status: 503 });
+        }
+        if (u.includes('/api/agent/9091400302/scoreboard')) {
+          if (dota2aiMode === 'network_down') throw new TypeError('fetch failed');
+          if (dota2aiMode === '502') return new Response(JSON.stringify({ code: 'upstream', error: 'Upstream unavailable' }), { status: 502 });
+        }
+        if (u.includes('/api/agent/9091400303/scoreboard')) {
+          return new Response(JSON.stringify({ code: 'not_found', error: 'Match not found' }), { status: 404 });
+        }
+        if (u.includes('/api/agent/9091400304/scoreboard')) {
+          return new Response(JSON.stringify({ code: 'insufficient', error: 'Match has no player data' }), { status: 422 });
+        }
+        if (u.includes('/api/agent/9091400305/scoreboard')) {
+          return new Response(JSON.stringify({ code: 'rate_limited', error: 'Too many requests', retryAfterSec: 45 }), { status: 429 });
+        }
+        throw new TypeError('connect ECONNREFUSED');
+      });
+
+      const logs = [];
+      const svc = createDshService({
+        ctx: { llm: { listProviders: () => [], listModels: async () => [] } },
+        config: { homeDir: dir, apiBase: 'https://dota2.ai' },
+        fetchImpl,
+        log: (m) => logs.push(m),
+      });
+
+      // 1. Network error on dota2.ai falls back cleanly to OpenDota and returns the 10-player scoreboard.
+      const fallbackRes = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400302/scoreboard' });
+      expect(fallbackRes.status).toBe(200);
+      expect(fallbackRes.body.players).toHaveLength(10);
+      expect(fallbackRes.body.match.id).toBe(9091400302);
+      expect(openDotaCalls).toHaveLength(1);
+      expect(logs.some((m) => m.includes('fallback=opendota'))).toBe(true);
+
+      // 2. 404 / 422 / 429 from dota2.ai do NOT fall back to OpenDota and preserve status + canonical code + reason.
+      const openDotaBefore = openDotaCalls.length;
+      const notFoundRes = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400303/scoreboard' });
+      expect(notFoundRes.status).toBe(404);
+      expect(notFoundRes.body).toMatchObject({ code: 'NOT_FOUND', reason: 'not_found' });
+
+      const insufficientRes = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400304/scoreboard' });
+      expect(insufficientRes.status).toBe(422);
+      expect(insufficientRes.body).toMatchObject({ code: 'NOT_FOUND', reason: 'insufficient' });
+
+      const rateRes = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400305/scoreboard' });
+      expect(rateRes.status).toBe(429);
+      expect(rateRes.body).toMatchObject({ code: 'RATE_LIMITED', reason: 'rate_limited', retryAfterSec: 45 });
+      expect(openDotaCalls).toHaveLength(openDotaBefore);
+
+      // 3. When BOTH dota2.ai and OpenDota fail, handleRequest returns 502 UPSTREAM (not 404)
+      //    and dota2ai_match_scoreboard reports a temporary upstream failure instead of generic "Coach request failed".
+      const bothDownRes = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400399/scoreboard' });
+      expect(bothDownRes.status).toBe(502);
+      expect(bothDownRes.body).toMatchObject({ code: 'UPSTREAM', reason: 'network_unreachable' });
+
+      const tools = byName(toolOptions({ coach: svc.coach, replay: svc.replay }));
+      await expect(tools.dota2ai_match_scoreboard.execute({ match_id: 9091400399 }))
+        .rejects.toThrow(/Could not reach https:\/\/dota2\.ai \(temporary; retry later\)/);
+      await expect(tools.dota2ai_match_scoreboard.execute({ match_id: 9091400303 }))
+        .rejects.toThrow(/^Match not found$/);
+
+      svc.shutdown();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('skill', () => {

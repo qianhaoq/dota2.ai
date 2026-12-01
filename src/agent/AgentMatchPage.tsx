@@ -101,12 +101,12 @@ export const AgentMatchPage: React.FC = () => {
   const user = useUserState();
   const machine = useMatchReviewMachine(matchId, lang);
   const {
-    valid, search, setSearch, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, prepareReplay,
+    pickHero, go, again, retryOpen, prepareReplay,
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
@@ -485,7 +485,21 @@ export const AgentMatchPage: React.FC = () => {
     <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
   );
 
-  if (roster.length === 0) return dead(T.notFound, T.notFoundBody);
+  if (roster.length === 0) {
+    const errCode = scoreboardError?.code?.toUpperCase();
+    const errStatus = scoreboardError?.status;
+    if (errStatus === 429 || errCode === 'RATE_LIMITED') {
+      return dead(T.scoreboardRateTitle, T.scoreboardRateBody, true, false, retryOpen);
+    }
+    if (errStatus === 422 || errCode === 'INSUFFICIENT') {
+      return dead(T.scoreboardInsufficientTitle, T.scoreboardInsufficientBody, true, false, retryOpen);
+    }
+    const isNotFound = errStatus === 404 || errCode === 'NOT_FOUND';
+    if (scoreboardError && !isNotFound) {
+      return dead(T.scoreboardUpstreamTitle, inDsh ? T.scoreboardUpstreamBodyDsh : T.scoreboardUpstreamBody, true, false, retryOpen);
+    }
+    return dead(T.notFound, T.notFoundBody, true, false, retryOpen);
+  }
 
   if (isTeamMode) {
     if (!hasTrace) {

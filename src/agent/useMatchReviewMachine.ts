@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchScoreboard } from '../coach/api';
+import { CoachApiError, fetchScoreboard } from '../coach/api';
 import { normalizePublicAccountId } from '../coach/goalStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
@@ -30,6 +30,13 @@ export const MATCH_PAGE_COPY = {
   match: { en: 'Match', zh: '比赛', ru: 'Матч' },
   notFound: { en: 'This match could not be opened', zh: '这场比赛打不开', ru: 'Не удалось открыть этот матч' },
   notFoundBody: { en: 'Neither the match record nor a parsed replay could be found. Check the ID, or try again in a minute.', zh: '既没有找到比赛记录，也没有解析过的录像。请检查比赛 ID，或一分钟后再试。', ru: 'Не найдена ни запись матча, ни разобранный реплей. Проверьте ID или попробуйте через минуту.' },
+  scoreboardUpstreamTitle: { en: 'Could not reach the match service', zh: '暂时连不上比赛数据服务', ru: 'Не удалось связаться с сервисом матчей' },
+  scoreboardUpstreamBody: { en: 'Loading the match scoreboard failed due to a temporary network or upstream error. Check your connection and try again.', zh: '拉取比赛记分板时遇到网络或上游超时错误，并非比赛不存在。请检查网络后点击重试。', ru: 'Не удалось загрузить таблицу матча из-за временной ошибки сети или сервера. Проверьте подключение и повторите попытку.' },
+  scoreboardUpstreamBodyDsh: { en: 'Could not reach dota2.ai (or OpenDota) to load this match. Check your network, HTTP_PROXY / HTTPS_PROXY environment variables, or the dota2ai plugin proxy / apiBase setting, then try again.', zh: '无法连接到 dota2.ai（及 OpenDota）获取这场比赛。请检查本机网络、系统代理环境变量（HTTP_PROXY / HTTPS_PROXY）或插件的 proxy / apiBase 配置，然后点击重试。', ru: 'Не удалось подключиться к dota2.ai (и OpenDota) для загрузки матча. Проверьте сеть, переменные HTTP_PROXY / HTTPS_PROXY или настройки плагина proxy / apiBase и повторите попытку.' },
+  scoreboardRateTitle: { en: 'Too many requests right now', zh: '当前请求过于频繁', ru: 'Слишком много запросов' },
+  scoreboardRateBody: { en: 'The match data service asked us to slow down. Wait a moment and try again.', zh: '比赛数据服务触发了限流，请稍等片刻后点击重试。', ru: 'Сервис данных ограничил частоту запросов. Подождите немного и повторите попытку.' },
+  scoreboardInsufficientTitle: { en: 'Match data is not ready yet', zh: '这场比赛的数据还没准备好', ru: 'Данные матча ещё не готовы' },
+  scoreboardInsufficientBody: { en: 'Player data for this match is still incomplete — this is common for a game that just ended. Try again in a minute.', zh: '比赛玩家数据尚未完整返回，刚打完的对局常见此情况。请一分钟后点击重试。', ru: 'Данные игроков ещё не поступили — для только что завершившегося матча это нормально. Повторите через минуту.' },
   pick: { en: 'Which hero did you play?', zh: '你玩的是哪个英雄？', ru: 'На каком герое вы играли?' },
   pickSub: { en: 'The review is written for one player: what you could have done differently.', zh: '复盘是写给一个人的：你本可以怎么打。', ru: 'Разбор пишется для одного игрока: что именно вы могли сделать иначе.' },
   fromTeam: { en: 'A teammate sent you this game.', zh: '队友把这局发给了你。', ru: 'Тиммейт поделился с вами этим матчем.' },
@@ -200,6 +207,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const valid = parseMatchInput(matchId) === matchId;
   const [avail, setAvail] = useState<Availability | null>(null);
   const [report, setReport] = useState<CoachReport | null | 'failed'>(null);
+  const [scoreboardError, setScoreboardError] = useState<{ status?: number; code?: string; retryAfterSec?: number } | null>(null);
   const [state, setState] = useState<ReviewState | null>(null);
   // The selection (match|hero|lang|plan) the reader said "go" for. Kept as that key, not a flag, so the render in
   // which the selection changes cannot carry one selection's go over to the next.
@@ -242,14 +250,47 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (onMatch.current === matchId) setAvailTick((n) => n + 1);
   }, [matchId]);
 
+  const boardSeq = useRef(0);
+  const retryAc = useRef<AbortController | null>(null);
+  const loadScoreboard = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++boardSeq.current;
+    try {
+      const next = await fetchScoreboard(matchId, { signal });
+      if (onMatch.current !== matchId || boardSeq.current !== seq) return;
+      setScoreboardError(null);
+      setReport(next);
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError' || onMatch.current !== matchId || boardSeq.current !== seq) return;
+      setReport('failed');
+      if (e instanceof CoachApiError) {
+        setScoreboardError({ status: e.status, code: e.code, retryAfterSec: e.retryAfterSec });
+      } else {
+        setScoreboardError({ code: 'network' });
+      }
+    }
+  }, [matchId]);
+
   useEffect(() => {
     if (!valid) return undefined;
+    retryAc.current?.abort();
+    retryAc.current = null;
     const ac = new AbortController();
-    setAvail(null); setReport(null);
+    setAvail(null); setReport(null); setScoreboardError(null);
     void loadAvail(ac.signal);
-    fetchScoreboard(matchId, { signal: ac.signal }).then(setReport).catch((e) => { if (e.name !== 'AbortError') setReport('failed'); });
-    return () => ac.abort();
-  }, [matchId, valid, loadAvail]);
+    void loadScoreboard(ac.signal);
+    return () => { ac.abort(); retryAc.current?.abort(); retryAc.current = null; };
+  }, [matchId, valid, loadAvail, loadScoreboard]);
+
+  const retryOpen = useCallback(() => {
+    if (!valid) return;
+    retryAc.current?.abort();
+    const ac = new AbortController();
+    retryAc.current = ac;
+    setReport(null);
+    setScoreboardError(null);
+    void loadAvail(ac.signal);
+    void loadScoreboard(ac.signal);
+  }, [valid, loadAvail, loadScoreboard]);
 
   const board = report && report !== 'failed' ? report : null;
   // The roster: from the replay when it is parsed, else from the scoreboard (same hero keys).
@@ -664,11 +705,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const waitShown = valid && Boolean(avail) && parse?.status !== 'failed' && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
   return {
-    valid, search, setSearch, arrivedBy, avail, report, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, prepareReplay: sendPrepare,
+    pickHero, go, again, retryOpen, prepareReplay: sendPrepare,
   };
 }

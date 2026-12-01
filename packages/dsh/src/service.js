@@ -123,6 +123,38 @@ export function createDshService({
     while (matchMemo.size > MATCH_MEMO_MAX) matchMemo.delete(matchMemo.keys().next().value);
   };
 
+  function canonicalScoreboardErrorCode(status, rawCode) {
+    const upper = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+    if (upper === 'INVALID_INPUT' || status === 400) return 'INVALID_INPUT';
+    if (upper === 'NOT_FOUND' || status === 404 || status === 422) return 'NOT_FOUND';
+    if (upper === 'RATE_LIMITED' || status === 429) return 'RATE_LIMITED';
+    return 'UPSTREAM';
+  }
+
+  /** Fast-bounded raw match fetch from OpenDota with shared cooldown backoff. Never trips backoff on caller abort. */
+  async function fetchOpenDotaMatch(id, signal) {
+    if (now() < openDotaBackoffUntil) return null;
+    const timeoutSig = AbortSignal.timeout(openDotaTimeoutMs);
+    const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
+    try {
+      const res = await fetchImpl(`${openDotaBase}/matches/${encodeURIComponent(id)}`, { signal: bounded });
+      if (res.ok) {
+        const raw = await res.json();
+        if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
+          if (Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
+          memoPut(id, raw);
+          return raw;
+        }
+      } else if (res.status === 429 || res.status >= 500) {
+        openDotaBackoffUntil = now() + openDotaCooldownMs;
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      openDotaBackoffUntil = now() + openDotaCooldownMs;
+    }
+    return null;
+  }
+
   /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase scoreboard). */
   async function getMatchDetail(matchId) {
     const id = normalizeMatchId(matchId);
@@ -138,23 +170,8 @@ export function createDshService({
     if (existingFlight) return existingFlight;
 
     const task = (async () => {
-      if (now() >= openDotaBackoffUntil) {
-        try {
-          const res = await fetchImpl(`${openDotaBase}/matches/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(openDotaTimeoutMs) });
-          if (res.ok) {
-            const raw = await res.json();
-            if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
-              if (Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
-              memoPut(id, raw);
-              return raw;
-            }
-          } else if (res.status === 429 || res.status >= 500) {
-            openDotaBackoffUntil = now() + openDotaCooldownMs;
-          }
-        } catch {
-          openDotaBackoffUntil = now() + openDotaCooldownMs;
-        }
-      }
+      const raw = await fetchOpenDotaMatch(id);
+      if (raw) return raw;
 
       const board = await fetchScoreboardRemote(id);
       const synth = synthesizeMatchFromScoreboard(board);
@@ -176,11 +193,22 @@ export function createDshService({
     if (hit?.schema && hit.match?.parsed) return hit;
     const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
-    const res = await fetchImpl(`${apiBase}/api/agent/${encodeURIComponent(id)}/scoreboard`, { signal: bounded });
+    let res;
+    try {
+      res = await fetchImpl(`${apiBase}/api/agent/${encodeURIComponent(id)}/scoreboard`, { signal: bounded });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const timedOut = timeoutSig.aborted || error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      throw Object.assign(
+        new Error(timedOut ? `Timed out reaching ${apiBase}` : `Could not reach ${apiBase}`),
+        { code: 'UPSTREAM', status: 502, reason: timedOut ? 'timeout' : 'network_unreachable', cause: error },
+      );
+    }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw Object.assign(new Error(body.error ?? `HTTP ${res.status}`), {
-        code: body.code ?? (res.status === 404 ? 'NOT_FOUND' : res.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM'),
+        code: canonicalScoreboardErrorCode(res.status, body.code),
+        ...(typeof body.code === 'string' ? { reason: body.code } : {}),
         status: res.status,
         retryAfterSec: body.retryAfterSec,
       });
@@ -196,7 +224,26 @@ export function createDshService({
     if (rawCached && Array.isArray(rawCached.players?.[0]?.gold_t)) {
       return buildScoreboard(rawCached);
     }
-    return fetchScoreboardRemote(id, signal);
+    try {
+      return await fetchScoreboardRemote(id, signal);
+    } catch (remoteErr) {
+      if (signal?.aborted) throw remoteErr;
+      const retryViaOpenDota = (remoteErr?.status >= 500 || remoteErr?.code === 'UPSTREAM' || remoteErr?.status == null)
+        && remoteErr?.status !== 404
+        && remoteErr?.status !== 422
+        && remoteErr?.status !== 429
+        && remoteErr?.status !== 400;
+      if (!retryViaOpenDota) throw remoteErr;
+      const raw = await fetchOpenDotaMatch(id, signal).catch((e) => {
+        if (signal?.aborted) throw e;
+        return null;
+      });
+      if (raw && Array.isArray(raw.players) && raw.players.length === 10) {
+        log(`dsh scoreboard fallback=opendota match=${id}`);
+        return buildScoreboard(raw);
+      }
+      throw remoteErr;
+    }
   }
 
   const rawPipeline = createDshTracePipeline({
@@ -524,7 +571,12 @@ export function createDshService({
       const status = Number.isInteger(error?.status) ? error.status : 502;
       return {
         status,
-        body: { code: error?.code ?? 'upstream', error: error?.message ?? 'Request failed', ...(error?.retryAfterSec ? { retryAfterSec: error.retryAfterSec } : {}) },
+        body: {
+          code: error?.code ?? 'upstream',
+          ...(typeof error?.reason === 'string' ? { reason: error.reason } : {}),
+          error: error?.message ?? 'Request failed',
+          ...(error?.retryAfterSec ? { retryAfterSec: error.retryAfterSec } : {}),
+        },
         ...(error?.retryAfterSec ? { retryAfterSec: error.retryAfterSec } : {}),
       };
     }
