@@ -7,4 +7,7 @@ export const TOOL_NAMES = [
   'dota2ai_replay_ask',
   'dota2ai_hero_matchup',
   'dota2ai_wiki_lookup',
+  'dota2ai_focus_check',
+  'dota2ai_player_trends',
+  'dota2ai_patch_advisor',
 ];

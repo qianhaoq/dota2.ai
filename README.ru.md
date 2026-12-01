@@ -163,7 +163,7 @@
 3. **Нажмите `dota2.ai` в левой панели**, чтобы открыть страницу разбора и личный кабинет — или напишите прямо в чате: *«Разбери мой матч Dota 2 9100904020 на Beastmaster на русском».*
 
 <details>
-<summary><b>Установка на Linux / в терминале (<code>dsh web</code>) и 6 локальных инструментов DSH</b></summary>
+<summary><b>Установка на Linux / в терминале (<code>dsh web</code>) и 9 локальных инструментов DSH</b></summary>
 
 Требуется Node 24.9+ и DSH `0.2.x` (`>= 0.2.1-rc.3`):
 
@@ -173,7 +173,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Общий локальный кэш `$DSH_HOME/dota2ai` и 6 сессионных инструментов ([`packages/dsh`](packages/dsh/README.md)):
+Общий локальный кэш `$DSH_HOME/dota2ai` и 9 сессионных инструментов ([`packages/dsh`](packages/dsh/README.md)):
 
 | Инструмент | Что делает |
 | --- | --- |
@@ -183,6 +183,9 @@ DEEPSEEK_API_KEY=sk-... dsh web
 | `dota2ai_replay_ask` | Ответы на уточняющие вопросы по разобранной трассе реплея (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Статистика матчапа героев в про-играх и по рангам |
 | `dota2ai_wiki_lookup` | Офлайн-поиск по Dota 2 Wiki: механики, формулы, нюансы героев/предметов, таблицы и матрицы взаимодействий (`mode="interact"`) |
+| `dota2ai_focus_check` | Проверка закреплённой фокус-карты по разобранному матчу на вашей модели DSH с доказательствами из реплея |
+| `dota2ai_player_trends` | Межматчевые привычки и динамика игрока с разделением на коров и саппортов из кэшированных реплеев |
+| `dota2ai_patch_advisor` | Советник по патчу и мете на вашей модели DSH по патчноутам Valve, данным STRATZ и офлайн-вики |
 
 </details>
 

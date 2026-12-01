@@ -295,9 +295,46 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 8px 12px;
   margin-bottom: 12px;
+}
+
+.pl-trends-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pl-role-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+
+.pl-role-pill {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pl-role-pill:hover {
+  color: var(--text);
+}
+
+.pl-role-pill.is-on {
+  background: rgba(223, 174, 86, 0.16);
+  color: var(--accent-bright);
 }
 
 .pl-trends-meta {
@@ -341,6 +378,28 @@
 
 .pl-trend-dir.is-lower {
   color: #79c9f2;
+}
+
+.pl-traj-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pl-traj-badge.is-improving {
+  color: #6ce393;
+  background: rgba(86, 214, 128, 0.13);
+  border: 1px solid rgba(86, 214, 128, 0.34);
+}
+
+.pl-traj-badge.is-regressing {
+  color: #f6867b;
+  background: rgba(239, 108, 96, 0.13);
+  border: 1px solid rgba(239, 108, 96, 0.34);
 }
 
 .pl-trend-v {

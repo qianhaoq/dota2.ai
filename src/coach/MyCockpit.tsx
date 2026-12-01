@@ -19,10 +19,12 @@ import {
   fetchRecentMatches,
   resolveVanityAccount,
   type PlayerTrends,
+  type PlayerTrendsMetrics,
+  type TrendTrajectoryStatus,
 } from './api';
 import {
+  clearFocusCard,
   focusCardBelongsToAccount,
-  setFocus,
   summarizePracticeLog,
   useActiveFocus,
   useAllFocusChecks,
@@ -85,12 +87,21 @@ const T = {
   vanityErr: { en: 'Could not look up that custom Steam URL. Paste a friend code or steamcommunity.com/profiles/… link instead.', zh: '暂时无法解析该自定义 Steam 链接。请改贴好友码或 steamcommunity.com/profiles/… 链接。', ru: 'Не удалось найти эту ссылку Steam. Вставьте код друга или steamcommunity.com/profiles/…' },
   trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек' },
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} реплеев' },
+  trendsRoleFilter: { en: 'Role group', zh: '分路分组', ru: 'Роль' },
+  trendsRoleAll: { en: 'All', zh: '全部', ru: 'Все' },
+  trendsRoleCore: { en: 'Core', zh: '核心 (1-3)', ru: 'Коры' },
+  trendsRoleSupport: { en: 'Support', zh: '辅助 (4-5)', ru: 'Саппорты' },
+  trendsImproving: { en: '↗ Improving', zh: '↗ 上升', ru: '↗ Рост' },
+  trendsRegressing: { en: '↘ Regressing', zh: '↘ 下滑', ru: '↘ Спад' },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
   trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
+  trendsLaneShare: { en: 'Post-10m lane gold', zh: '10 分后线兵收入占比', ru: 'Золото с линий (10+)' },
   trendsFightPart: { en: 'Fight participation', zh: '团战参战率', ru: 'Участие в драках' },
   trendsPostFightObj: { en: 'Won fight → objective', zh: '赢团 120s 转目标', ru: 'Драка → объект' },
+  trendsObsMed: { en: 'Obs median lifespan', zh: '假眼中位存活', ru: 'Медиана обсов' },
   trendsBkb: { en: 'BKB hold & median', zh: 'BKB 出装率与中位', ru: 'БКБ: частота и тайминг' },
+  trendsLateNoBb: { en: '30m+ deaths w/o BB', zh: '30 分后无买活阵亡', ru: 'Смерти 30+ без байбэка' },
   practiceTitle: { en: 'Practice log', zh: '跨场练习成长日志', ru: 'Дневник практики' },
   practiceMeta: { en: '{cards} card(s) · {checks} check(s) · {ok} practiced', zh: '累计 {cards} 个课题 · 检验 {checks} 场 · 到位 {ok} 场', ru: 'Фокусов: {cards} · проверок: {checks} · выполнено: {ok}' },
   practiceNoChecks: { en: '{cards} focus card(s) saved', zh: '已沉淀 {cards} 个练习课题', ru: 'Сохранено фокусов: {cards}' },
@@ -139,6 +150,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [trends, setTrends] = useState<PlayerTrends | null>(null);
+  const [trendRole, setTrendRole] = useState<'all' | 'core' | 'support'>('all');
   const [filter, setFilter] = useState<Filter>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -149,12 +161,16 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
   const wrapRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const focusCard = useActiveFocus();
+  const focusCard = useActiveFocus(accountId);
   const focusHistory = useFocusChecks(focusCard?.id ?? null);
   const focusArchiveList = useFocusArchive();
   const allFocusChecks = useAllFocusChecks();
   const reviewed = useMemo(() => reviewedMatches(), [user.reviewedMeta, accountId]);
   const seen = seenUntilForAccount(accountId, user);
+
+  useEffect(() => {
+    setTrendRole('all');
+  }, [accountId]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -283,29 +299,59 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
     setLookupErr('invalid');
   };
 
+  const coreBucket = trends?.by_role_group?.core ?? null;
+  const supportBucket = trends?.by_role_group?.support ?? null;
+  const hasRoleBuckets = Boolean((coreBucket?.games_parsed ?? 0) > 0 || (supportBucket?.games_parsed ?? 0) > 0);
+  const effectiveTrendRole = trendRole === 'core' && !coreBucket
+    ? 'all'
+    : trendRole === 'support' && !supportBucket
+      ? 'all'
+      : trendRole;
+  const activeTrendScope: PlayerTrendsMetrics | null = useMemo(() => {
+    if (!trends || trends.games_parsed <= 0) return null;
+    if (effectiveTrendRole === 'core' && coreBucket) return coreBucket;
+    if (effectiveTrendRole === 'support' && supportBucket) return supportBucket;
+    return trends;
+  }, [trends, effectiveTrendRole, coreBucket, supportBucket]);
+
   const trendCards = useMemo(() => {
-    if (!trends || trends.games_parsed <= 0) return [];
-    const cards: { k: string; v: string; sub: string }[] = [];
+    if (!activeTrendScope || activeTrendScope.games_parsed <= 0) return [];
+    const cards: { k: string; v: string; sub: string; traj?: TrendTrajectoryStatus | null }[] = [];
     const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
     const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
-    if (trends.laning.avg_last_hits_at_10) {
-      cards.push({ k: L(T.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}` });
+    const trajOf = (key: keyof NonNullable<PlayerTrendsMetrics['trajectory']>): TrendTrajectoryStatus | null => {
+      const st = activeTrendScope.trajectory?.[key]?.status;
+      return st === 'improving' || st === 'regressing' ? st : null;
+    };
+    if (activeTrendScope.laning.avg_last_hits_at_10) {
+      cards.push({ k: L(T.trendsLaneCs), v: String(activeTrendScope.laning.avg_last_hits_at_10.value), sub: `n=${activeTrendScope.laning.avg_last_hits_at_10.sample_games}`, traj: trajOf('lh_10m') });
     }
-    if (trends.laning.avg_deaths_before_10) {
-      cards.push({ k: L(T.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}` });
+    if (activeTrendScope.laning.avg_deaths_before_10) {
+      cards.push({ k: L(T.trendsEarlyDeaths), v: String(activeTrendScope.laning.avg_deaths_before_10.value), sub: `n=${activeTrendScope.laning.avg_deaths_before_10.sample_games}`, traj: trajOf('deaths_before_10') });
     }
-    if (trends.farm_tempo.avg_idle_10_to_20_s) {
-      cards.push({ k: L(T.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}` });
+    if (activeTrendScope.farm_tempo.avg_idle_10_to_20_s) {
+      cards.push({ k: L(T.trendsIdle), v: `${activeTrendScope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${activeTrendScope.farm_tempo.avg_idle_10_to_20_s.sample_games}`, traj: trajOf('idle_10_to_20_s') });
     }
-    if (trends.fights_and_objectives.fight_participation_rate) {
-      const fp = trends.fights_and_objectives.fight_participation_rate;
-      cards.push({ k: L(T.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `n=${fp.sample_games}` });
+    if (activeTrendScope.farm_tempo.avg_lane_gold_share_after_10) {
+      cards.push({ k: L(T.trendsLaneShare), v: `${Math.round(activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
     }
-    if (trends.fights_and_objectives.post_won_fight_objective_rate) {
-      const pf = trends.fights_and_objectives.post_won_fight_objective_rate;
+    if (activeTrendScope.fights_and_objectives.fight_participation_rate) {
+      const fp = activeTrendScope.fights_and_objectives.fight_participation_rate;
+      cards.push({ k: L(T.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `n=${fp.sample_games}`, traj: trajOf('fight_participation_rate') });
+    }
+    if (activeTrendScope.fights_and_objectives.post_won_fight_objective_rate) {
+      const pf = activeTrendScope.fights_and_objectives.post_won_fight_objective_rate;
       cards.push({ k: L(T.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `n=${pf.sample_games}` });
     }
-    const bkb = trends.key_items?.black_king_bar;
+    if (activeTrendScope.wards) {
+      cards.push({
+        k: L(T.trendsObsMed),
+        v: `${activeTrendScope.wards.median_observer_lifespan_s}${secU}`,
+        sub: `${activeTrendScope.wards.sample_observers} obs · n=${activeTrendScope.wards.sample_games}`,
+        traj: trajOf('obs_median_lifespan_s'),
+      });
+    }
+    const bkb = activeTrendScope.key_items?.black_king_bar;
     if (bkb && bkb.sample_games > 0) {
       cards.push({
         k: L(T.trendsBkb),
@@ -313,8 +359,12 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
         sub: `${bkb.held_games}/${bkb.sample_games}`,
       });
     }
+    if (activeTrendScope.buyback_discipline.late_deaths_without_buyback_per_late_game) {
+      const lb = activeTrendScope.buyback_discipline.late_deaths_without_buyback_per_late_game;
+      cards.push({ k: L(T.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, traj: trajOf('late_deaths_no_buyback_rate') });
+    }
     return cards;
-  }, [trends, lang, L]);
+  }, [activeTrendScope, lang, L]);
 
   return (
     <section ref={wrapRef} className="ck" aria-label={L(T.eyebrow)}>
@@ -439,7 +489,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
               )}
             </p>
             {ownedFocus && (
-              <button type="button" className="cx-linkbtn" onClick={() => setFocus(null)}>
+              <button type="button" className="cx-linkbtn" onClick={() => clearFocusCard(accountId)}>
                 {L(T.clear)}
               </button>
             )}
@@ -523,18 +573,59 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       </div>
 
       {/* Habits Snapshot & Practice Log */}
-      {trendCards.length > 0 && trends && (
+      {trendCards.length > 0 && activeTrendScope && (
         <section className="pl-trends ck-trends" aria-label={L(T.trendsTitle)}>
           <div className="pl-trends-head">
             <h2 className="cx-eyebrow">{L(T.trendsTitle)}</h2>
-            <span className="pl-trends-meta">{L(T.trendsBasedOn).replace('{n}', String(trends.games_parsed))}</span>
+            <div className="pl-trends-controls">
+              {hasRoleBuckets && (
+                <div className="pl-role-pills" role="group" aria-label={L(T.trendsRoleFilter)}>
+                  <button
+                    type="button"
+                    className={`pl-role-pill ${effectiveTrendRole === 'all' ? 'is-on' : ''}`}
+                    aria-pressed={effectiveTrendRole === 'all'}
+                    onClick={() => setTrendRole('all')}
+                  >
+                    {L(T.trendsRoleAll)} ({trends?.games_parsed ?? 0})
+                  </button>
+                  {coreBucket && coreBucket.games_parsed > 0 && (
+                    <button
+                      type="button"
+                      className={`pl-role-pill ${effectiveTrendRole === 'core' ? 'is-on' : ''}`}
+                      aria-pressed={effectiveTrendRole === 'core'}
+                      onClick={() => setTrendRole('core')}
+                    >
+                      {L(T.trendsRoleCore)} ({coreBucket.games_parsed})
+                    </button>
+                  )}
+                  {supportBucket && supportBucket.games_parsed > 0 && (
+                    <button
+                      type="button"
+                      className={`pl-role-pill ${effectiveTrendRole === 'support' ? 'is-on' : ''}`}
+                      aria-pressed={effectiveTrendRole === 'support'}
+                      onClick={() => setTrendRole('support')}
+                    >
+                      {L(T.trendsRoleSupport)} ({supportBucket.games_parsed})
+                    </button>
+                  )}
+                </div>
+              )}
+              <span className="pl-trends-meta">{L(T.trendsBasedOn).replace('{n}', String(activeTrendScope.games_parsed))}</span>
+            </div>
           </div>
           <div className="pl-trends-grid">
             {trendCards.map((c) => (
               <div key={c.k} className="pl-trend-item">
                 <span className="pl-stat-k">{c.k}</span>
                 <b className="pl-trend-v">{c.v}</b>
-                <small className="pl-stat-sub">{c.sub}</small>
+                <div className="pl-trend-foot">
+                  <small className="pl-stat-sub">{c.sub}</small>
+                  {c.traj && (
+                    <small className={`pl-traj-badge is-${c.traj}`}>
+                      {L(c.traj === 'improving' ? T.trendsImproving : T.trendsRegressing)}
+                    </small>
+                  )}
+                </div>
               </div>
             ))}
           </div>

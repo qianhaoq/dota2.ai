@@ -116,6 +116,7 @@ export interface Player {
   hero: HeroRef;
   name: string | null;
   account_id?: number | null;
+  role?: Role | null;
   rank_tier: number | null;
   kda: [number, number, number];
   last_hits: number;

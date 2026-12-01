@@ -62,6 +62,7 @@ export interface ExportedUserData {
   reviewed: string[];
   reviewedMeta: Record<string, ReviewedMatchMeta>;
   focusCard: FocusCard | null;
+  focusByAccount?: Record<string, FocusCard>;
   focusArchive: FocusCard[];
   focusChecks: FocusCheckEntry[];
 }

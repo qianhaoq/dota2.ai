@@ -8,6 +8,8 @@ import {
   fetchRecentMatches,
   resolveVanityAccount,
   type PlayerTrends,
+  type PlayerTrendsMetrics,
+  type TrendTrajectoryStatus,
 } from './api';
 import { extractVanityName, parseAccountInput, reviewedMatches } from './accountInput';
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
@@ -20,7 +22,7 @@ import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as
 import { PatchAdvisor } from '../patch/PatchAdvisor';
 import {
   backfillFocusAccount,
-  setFocus,
+  clearFocusCard,
   summarizePracticeLog,
   useActiveFocus,
   useAllFocusChecks,
@@ -84,6 +86,12 @@ const UI = {
   trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек' },
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} разобранных реплеев' },
   trendsSmallSample: { en: 'Parse 3+ recent matches for stable multi-game patterns.', zh: '再复盘至 3 场以上，跨场趋势会更稳定。', ru: 'Разберите 3+ недавних матча для стабильных трендов.' },
+  trendsRoleFilter: { en: 'Role group', zh: '分路分组', ru: 'Роль' },
+  trendsRoleAll: { en: 'All', zh: '全部', ru: 'Все' },
+  trendsRoleCore: { en: 'Core', zh: '核心 (1-3)', ru: 'Коры' },
+  trendsRoleSupport: { en: 'Support', zh: '辅助 (4-5)', ru: 'Саппорты' },
+  trendsImproving: { en: '↗ Improving', zh: '↗ 上升', ru: '↗ Рост' },
+  trendsRegressing: { en: '↘ Regressing', zh: '↘ 下滑', ru: '↘ Спад' },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы к 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
   trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
@@ -376,11 +384,14 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [data, setData] = useState<RecentMatches | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [trends, setTrends] = useState<PlayerTrends | null>(null);
+  const [trendRole, setTrendRole] = useState<'all' | 'core' | 'support'>('all');
   const [error, setError] = useState<CoachApiError | null>(null);
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
-  const focusCard = useActiveFocus();
+  const accountFocus = useActiveFocus(accountId);
+  const legacyFocus = useActiveFocus();
+  const focusCard = accountFocus ?? (isPrimary && legacyFocus && legacyFocus.accountId == null ? legacyFocus : null);
   const focusHistory = useFocusChecks(focusCard?.id ?? null);
   const focusArchiveList = useFocusArchive();
   const allFocusChecks = useAllFocusChecks();
@@ -574,33 +585,50 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         )}
 
         {trends && trends.games_parsed > 0 && (() => {
-          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower' }[] = [];
+          const coreBucket = trends.by_role_group?.core ?? null;
+          const supportBucket = trends.by_role_group?.support ?? null;
+          const hasRoleBuckets = Boolean((coreBucket?.games_parsed ?? 0) > 0 || (supportBucket?.games_parsed ?? 0) > 0);
+          const effectiveRole = trendRole === 'core' && !coreBucket
+            ? 'all'
+            : trendRole === 'support' && !supportBucket
+              ? 'all'
+              : trendRole;
+          const scope: PlayerTrendsMetrics = effectiveRole === 'core' && coreBucket
+            ? coreBucket
+            : effectiveRole === 'support' && supportBucket
+              ? supportBucket
+              : trends;
+          const trajOf = (key: keyof NonNullable<PlayerTrendsMetrics['trajectory']>): TrendTrajectoryStatus | null => {
+            const st = scope.trajectory?.[key]?.status;
+            return st === 'improving' || st === 'regressing' ? st : null;
+          };
+          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower'; traj?: TrendTrajectoryStatus | null }[] = [];
           const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
           const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
-          if (trends.laning.avg_last_hits_at_10) {
-            cards.push({ k: L(UI.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}`, dir: 'higher' });
+          if (scope.laning.avg_last_hits_at_10) {
+            cards.push({ k: L(UI.trendsLaneCs), v: String(scope.laning.avg_last_hits_at_10.value), sub: `n=${scope.laning.avg_last_hits_at_10.sample_games}`, dir: 'higher', traj: trajOf('lh_10m') });
           }
-          if (trends.laning.avg_deaths_before_10) {
-            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}`, dir: 'lower' });
+          if (scope.laning.avg_deaths_before_10) {
+            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(scope.laning.avg_deaths_before_10.value), sub: `n=${scope.laning.avg_deaths_before_10.sample_games}`, dir: 'lower', traj: trajOf('deaths_before_10') });
           }
-          if (trends.farm_tempo.avg_idle_10_to_20_s) {
-            cards.push({ k: L(UI.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}`, dir: 'lower' });
+          if (scope.farm_tempo.avg_idle_10_to_20_s) {
+            cards.push({ k: L(UI.trendsIdle), v: `${scope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${scope.farm_tempo.avg_idle_10_to_20_s.sample_games}`, dir: 'lower', traj: trajOf('idle_10_to_20_s') });
           }
-          if (trends.farm_tempo.avg_lane_gold_share_after_10) {
-            cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(trends.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${trends.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
+          if (scope.farm_tempo.avg_lane_gold_share_after_10) {
+            cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(scope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${scope.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
           }
-          if (trends.fights_and_objectives.fight_participation_rate) {
-            const fp = trends.fights_and_objectives.fight_participation_rate;
-            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}`, dir: 'higher' });
+          if (scope.fights_and_objectives.fight_participation_rate) {
+            const fp = scope.fights_and_objectives.fight_participation_rate;
+            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}`, dir: 'higher', traj: trajOf('fight_participation_rate') });
           }
-          if (trends.fights_and_objectives.post_won_fight_objective_rate) {
-            const pf = trends.fights_and_objectives.post_won_fight_objective_rate;
+          if (scope.fights_and_objectives.post_won_fight_objective_rate) {
+            const pf = scope.fights_and_objectives.post_won_fight_objective_rate;
             cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}`, dir: 'higher' });
           }
-          if (trends.wards) {
-            cards.push({ k: L(UI.trendsObsMed), v: `${trends.wards.median_observer_lifespan_s}${secU}`, sub: `${trends.wards.sample_observers} obs · n=${trends.wards.sample_games}`, dir: 'higher' });
+          if (scope.wards) {
+            cards.push({ k: L(UI.trendsObsMed), v: `${scope.wards.median_observer_lifespan_s}${secU}`, sub: `${scope.wards.sample_observers} obs · n=${scope.wards.sample_games}`, dir: 'higher', traj: trajOf('obs_median_lifespan_s') });
           }
-          const bkb = trends.key_items?.black_king_bar;
+          const bkb = scope.key_items?.black_king_bar;
           if (bkb && bkb.sample_games > 0) {
             cards.push({
               k: L(UI.trendsBkb),
@@ -608,16 +636,50 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
               sub: `${bkb.held_games}/${bkb.sample_games}`,
             });
           }
-          if (trends.buyback_discipline.late_deaths_without_buyback_per_late_game) {
-            const lb = trends.buyback_discipline.late_deaths_without_buyback_per_late_game;
-            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower' });
+          if (scope.buyback_discipline.late_deaths_without_buyback_per_late_game) {
+            const lb = scope.buyback_discipline.late_deaths_without_buyback_per_late_game;
+            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower', traj: trajOf('late_deaths_no_buyback_rate') });
           }
           if (cards.length === 0) return null;
           return (
             <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
               <div className="pl-trends-head">
                 <h2 className="cx-eyebrow">{L(UI.trendsTitle)}</h2>
-                <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(trends.games_parsed))}</span>
+                <div className="pl-trends-controls">
+                  {hasRoleBuckets && (
+                    <div className="pl-role-pills" role="group" aria-label={L(UI.trendsRoleFilter)}>
+                      <button
+                        type="button"
+                        className={`pl-role-pill ${effectiveRole === 'all' ? 'is-on' : ''}`}
+                        aria-pressed={effectiveRole === 'all'}
+                        onClick={() => setTrendRole('all')}
+                      >
+                        {L(UI.trendsRoleAll)} ({trends.games_parsed})
+                      </button>
+                      {coreBucket && coreBucket.games_parsed > 0 && (
+                        <button
+                          type="button"
+                          className={`pl-role-pill ${effectiveRole === 'core' ? 'is-on' : ''}`}
+                          aria-pressed={effectiveRole === 'core'}
+                          onClick={() => setTrendRole('core')}
+                        >
+                          {L(UI.trendsRoleCore)} ({coreBucket.games_parsed})
+                        </button>
+                      )}
+                      {supportBucket && supportBucket.games_parsed > 0 && (
+                        <button
+                          type="button"
+                          className={`pl-role-pill ${effectiveRole === 'support' ? 'is-on' : ''}`}
+                          aria-pressed={effectiveRole === 'support'}
+                          onClick={() => setTrendRole('support')}
+                        >
+                          {L(UI.trendsRoleSupport)} ({supportBucket.games_parsed})
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(scope.games_parsed))}</span>
+                </div>
               </div>
               <div className="pl-trends-grid">
                 {cards.map((c) => (
@@ -626,16 +688,20 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                     <b className="pl-trend-v">{c.v}</b>
                     <div className="pl-trend-foot">
                       <small className="pl-stat-sub">{c.sub}</small>
-                      {c.dir && (
+                      {c.traj ? (
+                        <small className={`pl-traj-badge is-${c.traj}`}>
+                          {L(c.traj === 'improving' ? UI.trendsImproving : UI.trendsRegressing)}
+                        </small>
+                      ) : c.dir ? (
                         <small className={`pl-trend-dir is-${c.dir}`}>
                           {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
                         </small>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 ))}
               </div>
-              {!trends.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
+              {!scope.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
             </section>
           );
         })()}
@@ -671,7 +737,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                   <p className="cx-goal-tally">{L(UI.focusCardPending)}</p>
                 )}
               </div>
-              <button type="button" className="cx-linkbtn" onClick={() => setFocus(null)}>{L(UI.goalClear)}</button>
+              <button type="button" className="cx-linkbtn" onClick={() => clearFocusCard(focusCard.accountId != null ? accountId : undefined)}>{L(UI.goalClear)}</button>
             </div>
           </section>
         )}

@@ -23,11 +23,23 @@ export async function fetchScoreboard(
 
 export interface TrendMetric { value: number; sample_games: number; sample_fights?: number; total?: number }
 export interface KeyItemTrend { held_games: number; sample_games: number; hold_rate: number; median_first_held_min: number | null }
-export interface PlayerTrends {
-  schema: string;
-  account_id?: number;
+export type TrendTrajectoryStatus = 'improving' | 'stable' | 'regressing' | 'insufficient_sample';
+export type TrendTrajectoryKey =
+  | 'lh_10m'
+  | 'deaths_before_10'
+  | 'idle_10_to_20_s'
+  | 'fight_participation_rate'
+  | 'obs_median_lifespan_s'
+  | 'late_deaths_no_buyback_rate';
+export interface TrendTrajectoryEntry {
+  status: TrendTrajectoryStatus;
+  older: number | null;
+  newer: number | null;
+  delta: number | null;
+  sample_games: number;
+}
+export interface PlayerTrendsMetrics {
   games_parsed: number;
-  games_considered: number;
   enough_sample: boolean;
   match_ids: number[];
   heroes_played: { hero: string; games: number }[];
@@ -54,6 +66,19 @@ export interface PlayerTrends {
   buyback_discipline: {
     late_deaths_without_buyback_per_late_game: TrendMetric | null;
     diebacks_within_60s_total: TrendMetric | null;
+  };
+  trajectory?: Partial<Record<TrendTrajectoryKey, TrendTrajectoryEntry>>;
+}
+export interface PlayerTrendsRoleBucket extends PlayerTrendsMetrics {
+  role_group: 'core' | 'support';
+}
+export interface PlayerTrends extends PlayerTrendsMetrics {
+  schema: string;
+  account_id?: number;
+  games_considered: number;
+  by_role_group?: {
+    core: PlayerTrendsRoleBucket | null;
+    support: PlayerTrendsRoleBucket | null;
   };
   note?: string;
   gaps?: { topic: string; reason: string }[];

@@ -35,6 +35,10 @@ export const zh = {
   wikiRedirected: '跳转自 {from}',
   wikiUpstreamEmpty: '上游空表（未知，非无）',
   wikiInteractCount: '{n} 项交互',
+  focusPracticed: '已执行到位',
+  focusNeedsWork: '仍需强化',
+  focusNotTriggered: '本局未触发',
+  trendsGames: '已解析 {n} 场',
 } as const;
 
 export const en = {
@@ -74,6 +78,10 @@ export const en = {
   wikiRedirected: 'from {from}',
   wikiUpstreamEmpty: 'Upstream empty (unknown, not none)',
   wikiInteractCount: '{n} interactions',
+  focusPracticed: 'Practiced',
+  focusNeedsWork: 'Needs work',
+  focusNotTriggered: 'Not triggered',
+  trendsGames: '{n} parsed games',
 } as const;
 
 export const ru = {
@@ -113,6 +121,10 @@ export const ru = {
   wikiRedirected: 'из {from}',
   wikiUpstreamEmpty: 'Пустая таблица источника (неизвестно)',
   wikiInteractCount: 'Взаимодействий: {n}',
+  focusPracticed: 'Выполнено',
+  focusNeedsWork: 'Нужна работа',
+  focusNotTriggered: 'Не проявилось',
+  trendsGames: 'Реплеев: {n}',
 } as const;
 
 export type LocaleKey = keyof typeof en;

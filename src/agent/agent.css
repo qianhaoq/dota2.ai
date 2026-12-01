@@ -4813,6 +4813,12 @@ button.ag-ev-clock.ag-clock-jump {
   padding-top: 12px;
   border-top: 1px solid var(--line);
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ag-focus-check-summary {
+  display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 12px;
@@ -4822,6 +4828,15 @@ button.ag-ev-clock.ag-clock-jump {
   margin: 0;
   font-size: 13.5px;
   color: var(--text);
+}
+
+.ag-focus-check-refs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .ag-focus-verdict {

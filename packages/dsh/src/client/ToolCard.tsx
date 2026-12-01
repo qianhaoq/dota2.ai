@@ -86,6 +86,9 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string }> = {
   dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру' },
   dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев' },
   dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики' },
+  dota2ai_focus_check: { en: 'dota2.ai · Focus Check', zh: 'dota2.ai · 练习课题检验', ru: 'dota2.ai · Проверка фокуса' },
+  dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока' },
+  dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу' },
 };
 
 const normHero = (raw: string) => raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
@@ -208,13 +211,30 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           if (!matchId && parsedId) {
             matchId = parsedId;
           }
+          if (!account && typeof parsed.account_id === 'number' && Number.isInteger(parsed.account_id) && parsed.account_id > 0) {
+            account = String(parsed.account_id);
+          }
           if (typeof parsed.hero === 'string' && parsed.hero.trim()) {
             hero = normHero(parsed.hero);
           }
           if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru') {
             lang = parsed.lang;
           }
-          if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
+          if (toolName === 'dota2ai_focus_check') {
+            if (parsed.verdict === 'practiced') statusBadge = tr('focusPracticed');
+            else if (parsed.verdict === 'needs_work') statusBadge = tr('focusNeedsWork');
+            else if (parsed.verdict === 'not_triggered') statusBadge = tr('focusNotTriggered');
+            if (typeof parsed.commentary === 'string' && parsed.commentary.trim()) verdict = parsed.commentary.trim();
+          } else if (toolName === 'dota2ai_player_trends') {
+            if (typeof parsed.games_parsed === 'number' && Number.isFinite(parsed.games_parsed)) {
+              statusBadge = tr('trendsGames').replace('{n}', String(parsed.games_parsed));
+            }
+          } else if (toolName === 'dota2ai_patch_advisor') {
+            if (typeof parsed.answer === 'string' && parsed.answer.trim()) {
+              const firstLine = parsed.answer.trim().split(/\r?\n/)[0] ?? '';
+              verdict = firstLine.length > 200 ? `${firstLine.slice(0, 199)}…` : firstLine;
+            }
+          } else if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
           else if (
             ['failed', 'replay_unavailable', 'unavailable', 'no_parsed_match'].includes(parsed.status)
             && typeof parsed.message === 'string'
@@ -222,12 +242,14 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           ) {
             verdict = parsed.message.trim();
           }
-          if (parsed.status === 'ready') statusBadge = tr('statusReady');
-          else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
-          else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
-          else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
-          else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
-          else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
+          if (!statusBadge) {
+            if (parsed.status === 'ready') statusBadge = tr('statusReady');
+            else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
+            else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
+            else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
+            else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
+            else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
+          }
 
           if (toolName === 'dota2ai_replay_review' && parsed.status === 'ready') {
             if (parsed.cache_scope === 'dsh_local') isLocalCache = true;

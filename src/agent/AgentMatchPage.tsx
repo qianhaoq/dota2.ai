@@ -5,6 +5,7 @@ import { useLang } from '../coach/ui';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
+import { EvidenceCard } from './EvidenceCard';
 import { MatchBoard } from './MatchBoard';
 import { FightStrip, PLAN_INTENTS, ReviewDoc, type Fight } from './ReviewDoc';
 import {
@@ -20,9 +21,8 @@ import {
 } from './api';
 import { TeamAuditView } from './TeamAuditView';
 import {
+  clearFocusCard,
   saveFocusCheck,
-  setFocus,
-  useActiveFocus,
   useFocusChecks,
   type FocusVerdict,
 } from '../coach/goalStore';
@@ -44,7 +44,6 @@ import {
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
 import { ReviewWaitingView } from './ReviewWaitingView';
-import { isMyAccount, useUserState } from '../user/userStore';
 import './agent.css';
 
 export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
@@ -98,10 +97,10 @@ export const AgentMatchPage: React.FC = () => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const inDsh = useDota2AiRuntime().surface === 'dsh';
 
-  const user = useUserState();
   const machine = useMatchReviewMachine(matchId, lang);
   const {
-    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
+    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, focusAccountId, pinnedFocus,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
@@ -263,7 +262,6 @@ export const AgentMatchPage: React.FC = () => {
   }, [isTeamMode, hasTrace, matchId, teamSide, lang, teamTone, model]);
 
   const [startOverview, setStartOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
-  const pinnedFocus = useActiveFocus();
   const focusHistory = useFocusChecks(pinnedFocus?.id ?? null);
   const savedFocusCheck = useMemo(
     () => focusHistory.find((c) => String(c.matchId) === matchId && c.hero === heroKey && c.lang === lang) ?? null,
@@ -271,10 +269,13 @@ export const AgentMatchPage: React.FC = () => {
   );
   const [focusBusy, setFocusBusy] = useState(false);
   const [focusErr, setFocusErr] = useState<string | null>(null);
-  const runFocusCheck = async () => {
-    if (!pinnedFocus || !heroKey || focusBusy) return;
+  const focusBusyRef = useRef(false);
+  const autoCheckedFocusRef = useRef<Set<string>>(new Set());
+  const runFocusCheck = async (opts: { silent?: boolean } = {}) => {
+    if (!pinnedFocus || !heroKey || focusBusyRef.current) return;
+    focusBusyRef.current = true;
     setFocusBusy(true);
-    setFocusErr(null);
+    if (!opts.silent) setFocusErr(null);
     try {
       const res = await runFocusCheckApi(matchId, {
         hero: heroKey,
@@ -286,6 +287,8 @@ export const AgentMatchPage: React.FC = () => {
           action: pinnedFocus.action,
           why: pinnedFocus.why,
           check_domain: pinnedFocus.check_domain,
+          ...(pinnedFocus.hero ? { source_hero: pinnedFocus.hero } : {}),
+          ...(pinnedFocus.source_role ? { source_role: pinnedFocus.source_role } : {}),
         },
       });
       if (res?.status === 'ok') {
@@ -300,53 +303,40 @@ export const AgentMatchPage: React.FC = () => {
           checkedAt: Date.now(),
         });
         trackEvent('focus_checked', { matchId, lang, hero: heroKey, domain: pinnedFocus.check_domain, verdict: res.verdict });
-      } else {
+      } else if (!opts.silent) {
         setFocusErr(t(FOCUS_CHECK_COPY.error));
       }
     } catch {
-      setFocusErr(t(FOCUS_CHECK_COPY.error));
+      if (!opts.silent) setFocusErr(t(FOCUS_CHECK_COPY.error));
     } finally {
+      focusBusyRef.current = false;
       setFocusBusy(false);
     }
   };
-  const isViewingOthersHero = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && !isMyAccount(selectedPlayerAccountId, user));
-  const focusCheckBanner = (canReview && heroKey && pinnedFocus && !isViewingOthersHero && String(pinnedFocus.fromMatch) !== matchId) ? (
-    <aside className="ag-focus-check" aria-label={t(FOCUS_CHECK_COPY.eyebrow)}>
-      <div className="ag-focus-check-top">
-        <div>
-          <p className="ag-focus-eyebrow">
-            {t(FOCUS_CHECK_COPY.eyebrow)} · {t(FOCUS_CHECK_COPY.from).replace('{id}', String(pinnedFocus.fromMatch))}
-          </p>
-          <p className="ag-focus-check-title"><strong>{pinnedFocus.title}</strong></p>
-          <p className="ag-focus-check-sub">{pinnedFocus.cue} → {pinnedFocus.action}</p>
-        </div>
-        <div className="ag-focus-check-actions">
-          {avail?.model_configured && (
-            <button
-              type="button"
-              className="ag-btn"
-              onClick={() => void runFocusCheck()}
-              disabled={focusBusy}
-            >
-              {focusBusy ? t(FOCUS_CHECK_COPY.checking) : t(savedFocusCheck ? FOCUS_CHECK_COPY.recheckBtn : FOCUS_CHECK_COPY.checkBtn)}
-            </button>
-          )}
-          <button type="button" className="ag-link" onClick={() => setFocus(null)}>
-            {t(FOCUS_CHECK_COPY.clear)}
-          </button>
-        </div>
-      </div>
-      {focusErr && <p className="ag-warn" role="alert">{focusErr}</p>}
-      {savedFocusCheck && (
-        <div className="ag-focus-check-result">
-          <span className={`ag-focus-verdict is-${savedFocusCheck.verdict}`}>
-            {t(FOCUS_CHECK_COPY.verdict[savedFocusCheck.verdict])}
-          </span>
-          {savedFocusCheck.commentary && <p>{savedFocusCheck.commentary}</p>}
-        </div>
-      )}
-    </aside>
-  ) : null;
+  const runFocusCheckRef = useRef(runFocusCheck);
+  runFocusCheckRef.current = runFocusCheck;
+
+  // When a follow-up match's full review finishes while a Focus Card from an earlier match is
+  // pinned and has not yet been checked here, run a silent background Focus Check so the
+  // Practice Log updates automatically without manual clicks.
+  useEffect(() => {
+    if (
+      state?.status !== 'ready'
+      || !canReview
+      || !avail?.model_configured
+      || !heroKey
+      || isViewingOthersHero
+      || !pinnedFocus
+      || String(pinnedFocus.fromMatch) === matchId
+      || savedFocusCheck
+      || focusBusyRef.current
+    ) return;
+    const autoKey = `${pinnedFocus.id}|${matchId}|${heroKey}|${lang}`;
+    if (autoCheckedFocusRef.current.has(autoKey)) return;
+    autoCheckedFocusRef.current.add(autoKey);
+    void runFocusCheckRef.current({ silent: true });
+  }, [state?.status, canReview, avail?.model_configured, heroKey, isViewingOthersHero, pinnedFocus, savedFocusCheck, matchId, lang]);
+
   const onStartScreen = Boolean(hasTrace && heroKey && !working && state?.status === 'none');
   useEffect(() => {
     if (!onStartScreen || !heroKey) { setStartOverview(null); return undefined; }
@@ -391,6 +381,69 @@ export const AgentMatchPage: React.FC = () => {
     setChatOpen(true);
     chat.current?.focus();
   };
+  const focusCheckRefs = useMemo(
+    () => (Array.isArray(savedFocusCheck?.refs) ? savedFocusCheck.refs.filter((r): r is string => typeof r === 'string' && r.trim().length > 0) : []),
+    [savedFocusCheck],
+  );
+  const bannerDegraded = Boolean(
+    (state?.status === 'ready' && (state.source_mode === 'opendota_parsed_only' || state.review.source_mode === 'opendota_parsed_only'))
+    || (!hasTrace && degradedAvailable),
+  );
+  const focusCheckBanner = (canReview && heroKey && pinnedFocus && !isViewingOthersHero && String(pinnedFocus.fromMatch) !== matchId) ? (
+    <aside className="ag-focus-check" aria-label={t(FOCUS_CHECK_COPY.eyebrow)}>
+      <div className="ag-focus-check-top">
+        <div>
+          <p className="ag-focus-eyebrow">
+            {t(FOCUS_CHECK_COPY.eyebrow)} · {t(FOCUS_CHECK_COPY.from).replace('{id}', String(pinnedFocus.fromMatch))}
+          </p>
+          <p className="ag-focus-check-title"><strong>{pinnedFocus.title}</strong></p>
+          <p className="ag-focus-check-sub">{pinnedFocus.cue} → {pinnedFocus.action}</p>
+        </div>
+        <div className="ag-focus-check-actions">
+          {avail?.model_configured && (
+            <button
+              type="button"
+              className="ag-btn"
+              onClick={() => void runFocusCheck()}
+              disabled={focusBusy}
+            >
+              {focusBusy ? t(FOCUS_CHECK_COPY.checking) : t(savedFocusCheck ? FOCUS_CHECK_COPY.recheckBtn : FOCUS_CHECK_COPY.checkBtn)}
+            </button>
+          )}
+          <button type="button" className="ag-link" onClick={() => clearFocusCard(focusAccountId ?? undefined)}>
+            {t(FOCUS_CHECK_COPY.clear)}
+          </button>
+        </div>
+      </div>
+      {focusErr && <p className="ag-warn" role="alert">{focusErr}</p>}
+      {savedFocusCheck && (
+        <div className="ag-focus-check-result">
+          <div className="ag-focus-check-summary">
+            <span className={`ag-focus-verdict is-${savedFocusCheck.verdict}`}>
+              {t(FOCUS_CHECK_COPY.verdict[savedFocusCheck.verdict])}
+            </span>
+            {savedFocusCheck.commentary && <p>{savedFocusCheck.commentary}</p>}
+          </div>
+          {focusCheckRefs.length > 0 && (
+            <ul className="ag-evidence ag-focus-check-refs">
+              {focusCheckRefs.map((ref) => (
+                <EvidenceCard
+                  key={ref}
+                  matchId={matchId}
+                  hero={heroKey}
+                  lang={lang}
+                  item={{ refs: [ref], fact: ref }}
+                  onAsk={ask}
+                  onJumpTime={hasTrace && !bannerDegraded && state?.status === 'ready' ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
+                  disableMomentReplay={!hasTrace || bannerDegraded}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </aside>
+  ) : null;
   const sendPlanQuestion = (q: string) => {
     setChatOpen(true);
     return chat.current?.send(q) ?? false;
@@ -714,6 +767,7 @@ export const AgentMatchPage: React.FC = () => {
               heroes={roster}
               heroImgs={heroImgs}
               playerAccountId={selectedPlayerAccountId}
+              playerRole={selectedPlayerRole}
               degraded={isDegradedReview}
               onAsk={ask}
               onPlan={sendPlanQuestion}

@@ -19,14 +19,11 @@ import {
   reviewedMatches,
 } from '../coach/accountInput';
 import {
-  FOCUS_ARCHIVE_CHANGED_EVENT,
-  FOCUS_ARCHIVE_STORAGE_KEY,
   FOCUS_CHECKS_STORAGE_KEY,
   activeFocus,
   focusArchive,
-  saveFocusCheck,
-  setFocus,
-  type FocusCard,
+  importCoachingProfile,
+  loadFocusByAccount,
   type FocusCheckEntry,
 } from '../coach/goalStore';
 import {
@@ -529,6 +526,7 @@ export function exportUserData(now = Date.now()): ExportedUserData {
     reviewed: [...reviewedMatches()],
     reviewedMeta: state.reviewedMeta,
     focusCard: activeFocus(),
+    focusByAccount: loadFocusByAccount(),
     focusArchive: focusArchive(),
     focusChecks: checks,
   };
@@ -584,32 +582,9 @@ export function importUserData(raw: unknown): { ok: true; state: UserState } | {
     }
   }
 
-  // Merge Focus Archive + Active Focus Card + Focus Checks without overwriting newer local cards.
+  // Merge Focus Archive + Per-Account Focus Cards + Active Focus Card + Focus Checks without overwriting newer local cards.
   try {
-    if (Array.isArray(payload.focusArchive) && typeof window !== 'undefined' && window.localStorage) {
-      const existing = focusArchive();
-      const map = new Map<string, FocusCard>(existing.map((c) => [c.id, c]));
-      for (const c of payload.focusArchive) {
-        if (!c || typeof c !== 'object' || typeof c.id !== 'string' || typeof c.title !== 'string') continue;
-        const prev = map.get(c.id);
-        if (!prev || (c.setAt ?? 0) > (prev.setAt ?? 0)) map.set(c.id, c);
-      }
-      window.localStorage.setItem(FOCUS_ARCHIVE_STORAGE_KEY, JSON.stringify([...map.values()].slice(-20)));
-      window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
-    }
-    if (payload.focusCard && typeof payload.focusCard === 'object') {
-      const curFocus = activeFocus();
-      if (!curFocus || (payload.focusCard.setAt ?? 0) > (curFocus.setAt ?? 0)) {
-        setFocus(payload.focusCard);
-      }
-    }
-    if (Array.isArray(payload.focusChecks)) {
-      for (const chk of payload.focusChecks) {
-        if (chk && typeof chk === 'object' && typeof chk.focusId === 'string' && Number.isFinite(chk.matchId)) {
-          saveFocusCheck(chk);
-        }
-      }
-    }
+    importCoachingProfile(payload);
   } catch {
     // Ignore storage issues on focus merge.
   }
