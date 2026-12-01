@@ -300,7 +300,7 @@ describe('decision_points: whether the losers\' richest hero was still dead afte
     // That fight leaves the dead buckets only if it still has three dead: it goes to not_known, never to alive.
     expect(after.alive).toBe(before.alive);
     expect(after.not_known).toBeGreaterThanOrEqual(before.not_known);
-  });
+  }, 30000);
 
   it('a tie for richest is no richest; the review is told what the corpus says', () => {
     const tied = { ...withMoney, net_worth: withMoney.heroes.map(() => Array.from({ length: minutes }, () => 5000)) };

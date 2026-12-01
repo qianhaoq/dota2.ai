@@ -32,6 +32,21 @@ describe('reference tools: knowledge to look up instead of recall (#405)', () =>
     expect(r.base).toMatchObject({ attack_range: 150, base_attack_time: 1.9, base_attack_speed: 110, move_speed: 325 });
     expect((heroInfo(trace, { hero: 'Sven' }, zh) as any).ref).toBe('hero_info:sven');
     expect(heroInfo(trace, { hero: 'nobody' }, zh)).toMatchObject({ error: 'unknown_hero' });
+    // Both canonical Chinese Wiki names and legacy Chinese names resolve across hero_info, hero_matchup, and patch_changes.
+    for (const [legacy, canonical, slug] of [
+      ['剃刀', '雷泽', 'razor'],
+      ['先知', '自然先知', 'furion'],
+      ['德鲁伊', '独行德鲁伊', 'lone_druid'],
+      ['马戏团团长', '百戏大王', 'ringmaster'],
+      ['穆尔塔', '琼英碧灵', 'muerta'],
+      ['凯斯', '凯', 'kez'],
+      ['拉戈', '朗戈', 'largo'],
+    ] as const) {
+      expect(heroInfo(trace, { hero: legacy }, zh), legacy).toMatchObject({ ref: `hero_info:${slug}`, name: canonical });
+      expect(heroInfo(trace, { hero: canonical }, zh), canonical).toMatchObject({ ref: `hero_info:${slug}`, name: canonical });
+      expect(patchChanges(trace, { hero: legacy }, zh), `patch:${legacy}`).toMatchObject({ ref: `patch_notes:${slug}` });
+    }
+    expect(heroMatchup(trace, { hero: '剃刀', against: '先知' }, zh)).toMatchObject({ ref: 'matchup:razor:furion' });
   });
 
   it('hero_info: exposes official Aghanim\'s Scepter and Shard effects (granted abilities + upgrades) and keeps missing data null with gaps', () => {

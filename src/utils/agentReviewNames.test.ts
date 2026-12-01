@@ -528,6 +528,15 @@ describe('wikiHeroDispellableSelfBuffs, dispellableEnemyBuffsBy, and pro_items_a
     // Repel grants debuff immunity so non-piercing shop dispels cannot dispel it.
     expect(omni?.abilities?.omniknight_martyr).toMatchObject({ grants_debuff_immunity: true });
 
+    // Positive BUFF only: Bane's Nightmare (`友方暗红色DEBUFF`) is a debuff, never a hero self-buff.
+    const bane = wikiHeroDispellableSelfBuffs('bane');
+    expect(bane?.abilities).not.toHaveProperty('bane_nightmare');
+
+    // Hero recipient required: Dark Willow's `杰克斯无敌` (`触发单位`/`隐藏`) sits on Jex, not Dark Willow.
+    const dw = wikiHeroDispellableSelfBuffs('dark_willow');
+    expect(dw?.abilities).not.toHaveProperty('dark_willow_bedlam');
+    expect(dw?.abilities).not.toHaveProperty('dark_willow_terrorize');
+
     // Unknown != false: missing/empty wiki snapshot or unknown hero returns null, never {}.
     const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-buffs-'));
     try {
@@ -561,6 +570,9 @@ describe('wikiHeroDispellableSelfBuffs, dispellableEnemyBuffsBy, and pro_items_a
     // Non-piercing dispel does not claim to dispel Omniknight Repel (debuff immunity).
     const omniKit = pd.heroAbilities(57);
     expect((dispellableEnemyBuffsBy('omniknight', 'an_enemy_target', 'basic', omniKit, null, 'en', undefined, false) ?? []).some((x: any) => x.ability === 'omniknight_martyr')).toBe(false);
+    // Debuffs on allies (Bane Nightmare) and trigger/hidden non-hero modifiers (Dark Willow Jex) are never hero self-buffs.
+    expect((dispellableEnemyBuffsBy('bane', 'an_enemy_target', 'basic', pd.heroAbilities(3), null, 'en') ?? []).some((x: any) => x.ability === 'bane_nightmare')).toBe(false);
+    expect(dispellableEnemyBuffsBy('dark_willow', 'an_enemy_target', 'basic', pd.heroAbilities(119), null, 'en')).toEqual([]);
     // Self/ally dispel or missing wiki hero data returns null (Unknown != false).
     expect(dispellableEnemyBuffsBy('ursa', 'self_or_allies', 'basic', ursaKit, casts, 'zh')).toBeNull();
     const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-dispellable-'));
