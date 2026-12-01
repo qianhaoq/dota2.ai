@@ -20,17 +20,37 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     const max = Math.max(...r.damage_taken.map((d: any) => d.value), 1);
     const ctrlLabel = (k: string) => (T.controlKind[k] ? t(T.controlKind[k]) : pretty(k));
     const fmtDt = (v: number) => (v === 0 ? `0${t(T.sec)}` : `${v < 0 ? '−' : '+'}${Math.abs(v)}${t(T.sec)}`);
+    const fmtRange = (rng: any) => (
+      typeof rng === 'number'
+        ? `${rng}${t(T.sec)}`
+        : rng != null && typeof rng === 'object' && typeof rng.min === 'number' && typeof rng.max === 'number'
+          ? (rng.min === rng.max ? `${rng.min}${t(T.sec)}` : `${rng.min}–${rng.max}${t(T.sec)}`)
+          : ''
+    );
     const unblocked = r.unblocked_seconds_from_first_damage;
     const hasUnblocked = typeof unblocked === 'number'
       || (unblocked != null && typeof unblocked === 'object' && typeof unblocked.min === 'number' && typeof unblocked.max === 'number');
-    const unblockedText = typeof unblocked === 'number'
-      ? `${unblocked}${t(T.sec)}`
-      : hasUnblocked
-        ? (unblocked.min === unblocked.max ? `${unblocked.min}${t(T.sec)}` : `${unblocked.min}–${unblocked.max}${t(T.sec)}`)
-        : '';
+    const unblockedText = fmtRange(unblocked);
     const unblockedZeroPossible = typeof unblocked === 'number'
       ? unblocked === 0
       : hasUnblocked && unblocked.min === 0;
+    const lethalDrop = r.lethal_drop && typeof r.lethal_drop === 'object' ? r.lethal_drop : null;
+    const lethalUnblockedText = lethalDrop ? fmtRange(lethalDrop.unblocked_spell_seconds) : '';
+    const showLethalDrop = Boolean(lethalUnblockedText) && (
+      !hasUnblocked
+      || typeof unblocked !== 'object'
+      || Math.abs((lethalDrop.unblocked_spell_seconds?.max ?? 0) - (unblocked.max ?? 0)) >= 0.5
+      || Math.abs((lethalDrop.unblocked_spell_seconds?.min ?? 0) - (unblocked.min ?? 0)) >= 0.5
+    );
+    const mc = r.movement_context && typeof r.movement_context === 'object' ? r.movement_context : null;
+    const hasMovementChips = Boolean(mc && (
+      typeof mc.my_closing_toward_attackers === 'number'
+      || typeof mc.closest_attacker_dist?.at_contact === 'number'
+      || typeof mc.nearest_ally_dist?.at_contact === 'number'
+    ));
+    const showItemBlockDiff = typeof r.continuous_item_block_to_death_seconds === 'number'
+      && typeof r.continuous_spell_block_to_death_seconds === 'number'
+      && r.continuous_item_block_to_death_seconds !== r.continuous_spell_block_to_death_seconds;
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} {N(r.killer)}</p>
@@ -95,7 +115,45 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             ))}
           </p>
         )}
+        {Array.isArray(r.initiation_gap_closers) && r.initiation_gap_closers.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(T.gapClosers)}</span>
+            {r.initiation_gap_closers.map((g: any, i: number) => (
+              <span key={`${g.by}-${g.via}-${i}`} className="ag-chip is-enemy">
+                {N(g.by)} · {g.via === 'distance_jump' ? t(T.distanceJump) : N(g.via)}
+                <em>{fmtDt(g.dt)}{g.from_dist != null && g.to_dist != null ? ` · ${g.from_dist}→${g.to_dist}` : ''}</em>
+              </span>
+            ))}
+          </p>
+        )}
+        {hasMovementChips && mc && (
+          <p className="ag-rec-line">
+            <span>{t(T.preContactMove)}</span>
+            {typeof mc.my_closing_toward_attackers === 'number' && mc.my_closing_toward_attackers !== 0 && (
+              <span className={`ag-chip ${mc.my_closing_toward_attackers > 0 ? 'is-warn' : ''}`}>
+                {t(mc.my_closing_toward_attackers > 0 ? T.closedTowardEnemies : T.movedAwayFromEnemies)}
+                <em>{mc.my_closing_toward_attackers > 0 ? `+${mc.my_closing_toward_attackers}` : `−${Math.abs(mc.my_closing_toward_attackers)}`}</em>
+              </span>
+            )}
+            {typeof mc.closest_attacker_dist?.at_contact === 'number' && (
+              <span className="ag-chip">{t(T.closestAtContact)} <em>{mc.closest_attacker_dist.at_contact}</em></span>
+            )}
+            {typeof mc.nearest_ally_dist?.at_contact === 'number' && (
+              <span className="ag-chip">{t(T.nearestAllyAtContact)} <em>{mc.nearest_ally_dist.at_contact}</em></span>
+            )}
+          </p>
+        )}
         {r.ready_not_cast.length > 0 && <p className="ag-rec-line"><span>{t(T.readyUnused)}</span>{r.ready_not_cast.map((a: string) => <span key={a} className="ag-chip is-warn">{N(a)}</span>)}</p>}
+        {Array.isArray(r.ready_items_not_used) && r.ready_items_not_used.length > 0 && (
+          <p className="ag-rec-line">
+            <span>{t(T.readyItemsUnused)}</span>
+            {r.ready_items_not_used.map((it: any, i: number) => (
+              <span key={`${it.item}-${i}`} className="ag-chip is-warn">
+                {N(it.item)}{it.damage_disabled_possible ? ` (${t(T.blinkDmgDisabled)})` : ''}
+              </span>
+            ))}
+          </p>
+        )}
         {Array.isArray(r.auto_triggered) && r.auto_triggered.length > 0 && (
           <p className="ag-rec-line"><span>{t(T.autoTriggered)}</span>{r.auto_triggered.map((a: any, i: number) => <span key={i} className="ag-chip is-good">{N(a.ability)}{a.clock && <em>{a.clock}</em>}</span>)}</p>
         )}
@@ -138,11 +196,24 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             ))}
           </p>
         )}
-        {((typeof r.continuous_spell_block_to_death_seconds === 'number' && r.continuous_spell_block_to_death_seconds > 0) || hasUnblocked) && (
+        {((typeof r.continuous_spell_block_to_death_seconds === 'number' && r.continuous_spell_block_to_death_seconds > 0) || hasUnblocked || showLethalDrop || showItemBlockDiff) && (
           <p className="ag-rec-line">
             {typeof r.continuous_spell_block_to_death_seconds === 'number' && r.continuous_spell_block_to_death_seconds > 0 && (
               <span className="ag-chip is-warn">
                 {t(T.spellBlockToDeath)} <em>{r.continuous_spell_block_to_death_seconds}{t(T.sec)}</em>
+                {typeof r.hp_pct_at_final_spell_block_start === 'number' && ` · ${t(T.lockFromHp).replace('{hp}', String(r.hp_pct_at_final_spell_block_start))}`}
+                {typeof r.max_unblocked_gap_after_first_spell_block === 'number' && ` · ${t(T.chainGap)} ${r.max_unblocked_gap_after_first_spell_block}${t(T.sec)}`}
+              </span>
+            )}
+            {showItemBlockDiff && (
+              <span className={`ag-chip ${r.continuous_item_block_to_death_seconds > 0 ? 'is-warn' : ''}`}>
+                {t(T.itemBlockToDeath)} <em>{r.continuous_item_block_to_death_seconds}{t(T.sec)}</em>
+              </span>
+            )}
+            {showLethalDrop && lethalDrop && (
+              <span className={`ag-chip ${lethalDrop.unblocked_spell_seconds?.min === 0 ? 'is-warn' : ''}`}>
+                {t(T.lethalDropUnblocked)} <em>{lethalUnblockedText}</em>
+                {typeof lethalDrop.hp_pct_at_start === 'number' && ` · ${t(T.lockFromHp).replace('{hp}', String(lethalDrop.hp_pct_at_start))}`}
               </span>
             )}
             {hasUnblocked && (

@@ -1,0 +1,378 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
+import { deathOverview, deathRow } from '../../lib/agent/deathOverview.js';
+import { heroTrack } from '../../lib/agent/replayQuery.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { verifyReview } from '../../lib/agent/deepReview.js';
+
+const fixture = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+
+/** Build a small synthetic trace centered around a single death at `t = 100`. */
+function makeDeathTrace(opts: {
+  hpSeries?: (sec: number) => number;
+  maxHp?: number | null;
+  mePos?: (sec: number) => [number, number];
+  enemyPos?: (sec: number) => [number, number];
+  supportPos?: (sec: number) => [number, number];
+  allyPos?: (sec: number) => [number, number];
+  controls?: Record<string, [number, number][]> | null;
+  items?: Record<string, any> | null;
+  itemUses?: any[] | null;
+  casts?: any[];
+  modifiers?: any[];
+  damage?: any[] | null;
+  smokes?: any[];
+  extraNames?: string[];
+  deaths?: any[];
+} = {}) {
+  const n = 120;
+  const names = [
+    'npc_dota_hero_beastmaster',
+    'npc_dota_hero_axe',
+    'npc_dota_hero_lion',
+    'npc_dota_hero_sven',
+    'beastmaster_primal_roar',
+    'lion_voodoo',
+    'item_blink',
+    'item_black_king_bar',
+    'item_aeon_disk',
+    'item_magic_wand',
+    'item_force_staff',
+    ...(opts.extraNames ?? []),
+  ];
+  const hpFn = opts.hpSeries ?? ((sec) => (sec <= 95 ? 2000 : sec <= 97 ? 1400 : 600));
+  const mePosFn = opts.mePos ?? (() => [0, 0]);
+  const enPosFn = opts.enemyPos ?? (() => [400, 0]);
+  const supPosFn = opts.supportPos ?? (() => [1500, 0]);
+  const alPosFn = opts.allyPos ?? (() => [-800, 0]);
+  const maxHpVal = opts.maxHp === undefined ? 2000 : opts.maxHp;
+
+  const mkState = (posFn: (s: number) => [number, number], hpFor?: (s: number) => number, deadFrom = 999) => {
+    const x: (number | null)[] = [];
+    const y: (number | null)[] = [];
+    const hp: (number | null)[] = [];
+    const max_hp: (number | null)[] = [];
+    const mana: number[] = [];
+    const mana_peak: number[] = [];
+    const level: number[] = [];
+    const alive: (number | null)[] = [];
+    for (let s = 0; s < n; s += 1) {
+      const [px, py] = posFn(s);
+      x.push(px);
+      y.push(py);
+      hp.push(hpFor ? hpFor(s) : 1500);
+      max_hp.push(hpFor ? maxHpVal : 1500);
+      mana.push(500);
+      mana_peak.push(500);
+      level.push(12);
+      alive.push(s >= deadFrom ? 0 : 1);
+    }
+    return { x, y, hp, max_hp, mana, mana_peak, level, alive };
+  };
+
+  return {
+    schema: 'dota2.ai/match-trace@1',
+    match_id: 999201,
+    t0: 0,
+    n,
+    names,
+    heroes: [
+      { key: 'beastmaster', npc: 'npc_dota_hero_beastmaster', team: 3, player_index: 5 },
+      { key: 'axe', npc: 'npc_dota_hero_axe', team: 2, player_index: 0 },
+      { key: 'lion', npc: 'npc_dota_hero_lion', team: 2, player_index: 1 },
+      { key: 'sven', npc: 'npc_dota_hero_sven', team: 3, player_index: 6 },
+    ],
+    states: [
+      mkState(mePosFn, hpFn, 100),
+      mkState(enPosFn),
+      mkState(supPosFn),
+      mkState(alPosFn),
+    ],
+    abilities: [
+      { beastmaster_primal_roar: { levels: [[1, 2]], cd: [], mana: 150 } },
+      {},
+      { lion_voodoo: { levels: [[1, 4]], cd: [], mana: 125 } },
+      {},
+    ],
+    items: opts.items === null ? undefined : [opts.items ?? {}, {}, {}, {}],
+    controls: opts.controls === null ? undefined : [opts.controls ?? {}, {}, {}, {}],
+    casts: opts.casts ?? [],
+    item_uses: opts.itemUses === null ? undefined : (opts.itemUses ?? []),
+    purchases: [],
+    buildings: [],
+    modifiers: opts.modifiers ?? [],
+    damage: opts.damage === null ? undefined : (opts.damage ?? [[96, 1, 0, -1, 600], [98, 1, 0, -1, 1400]]),
+    deaths: opts.deaths ?? [[100, 0, 1, 50]],
+    buybacks: [],
+    ...(opts.smokes !== undefined ? { smokes: opts.smokes } : {}),
+    gaps: [],
+  };
+}
+
+describe('death initiation, control-chain gaps, spell vs item block, and movement trajectory', () => {
+  it('fixture #9100904020 Beastmaster separates genuine cast window (#5), Blink chain-lock after walking forward (#9), and PA Phantom Strike burst (#11)', () => {
+    const dc: any = runTraceTool(fixture, 'death_context', { hero: 'beastmaster' }, { perspective: 'beastmaster' });
+
+    // Death #5 (11:03 vs Necrophos): no gap-closers, Necro walked right up, 2.4–3.4s unblocked during lethal drop, Scythe hit at 38% HP.
+    const d5 = dc.deaths[4];
+    expect(d5.clock).toBe('11:03');
+    expect(d5.initiation_gap_closers).toEqual([]);
+    expect(d5.hp_pct_at_final_spell_block_start).toBeLessThanOrEqual(45);
+    expect(d5.lethal_drop).toMatchObject({
+      from_dt: -5,
+      hp_pct_at_start: 65,
+      unblocked_spell_seconds: { min: 2.4, max: 3.4 },
+    });
+    expect(d5.movement_context.closest_attacker_dist.min_while_unblocked).toBeLessThanOrEqual(200);
+
+    // Death #9 (36:05 vs Axe/PA/Necro): Poison Sting inflated unblocked_seconds_from_first_damage to 8.1–8.6s,
+    // but lethal_drop drops to 0–0.1s, Axe blinked 1051→137, PA Phantom Struck 1032→56, seamless 0s gap lock from 98% HP,
+    // AND pre-contact movement shows BM walking +1381 toward attackers while separating from nearest ally (417 → 1334).
+    const d9 = dc.deaths[8];
+    expect(d9.clock).toBe('36:05');
+    expect(d9.unblocked_seconds_from_first_damage).toEqual({ min: 8.1, max: 8.6 });
+    expect(d9.hp_pct_at_final_spell_block_start).toBeGreaterThanOrEqual(95);
+    expect(d9.max_unblocked_gap_after_first_spell_block).toBe(0);
+    expect(d9.unblocked_gaps_after_first_spell_block).toEqual([]);
+    expect(d9.lethal_drop).toMatchObject({
+      hp_pct_at_start: 98,
+      unblocked_spell_seconds: { min: 0, max: 0.1 },
+    });
+    expect(d9.initiation_gap_closers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ by: 'axe', via: 'blink', kind: 'item', from_dist: 1051, to_dist: 137 }),
+      expect.objectContaining({ by: 'phantom_assassin', via: 'phantom_assassin_phantom_strike', kind: 'ability', from_dist: 1032, to_dist: 56 }),
+    ]));
+    expect(d9.movement_context.my_closing_toward_attackers).toBeGreaterThan(1000);
+    expect(d9.movement_context.nearest_ally_dist.at_window_start).toBeLessThan(600);
+    expect(d9.movement_context.nearest_ally_dist.at_contact).toBeGreaterThan(1200);
+    expect(d9.movement_context.waypoints.length).toBeGreaterThanOrEqual(5);
+    // Owner 2026-11-27 rule: no ally hero names in movement_context.
+    expect(JSON.stringify(d9.movement_context)).not.toMatch(/sven|undying|dark_willow|skywrath_mage/);
+
+    // Death #11 (41:57 vs PA): PA Phantom Strike 1047→257 + BKB, 100% HP lethal drop start, Pipe ready unused.
+    const d11 = dc.deaths[10];
+    expect(d11.clock).toBe('41:57');
+    expect(d11.initiation_gap_closers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ by: 'phantom_assassin', via: 'phantom_assassin_phantom_strike', from_dist: 1047, to_dist: 257 }),
+    ]));
+    expect(d11.attackers_item_uses).toEqual(expect.arrayContaining([
+      expect.objectContaining({ by: 'phantom_assassin', item: 'black_king_bar' }),
+    ]));
+    expect(d11.lethal_drop.hp_pct_at_start).toBe(100);
+    expect(d11.ready_items_not_used).toEqual([{ item: 'pipe' }]);
+
+    // Level 1 deathOverview surfaces the high-signal initiation/movement/lethal_drop fields verbatim.
+    const ov: any = deathOverview(dc);
+    const r9 = ov.deaths[8];
+    expect(r9.enemies.gap_closers).toHaveLength(2);
+    expect(r9.controls.hp_pct_at_final_spell_block_start).toBe(d9.hp_pct_at_final_spell_block_start);
+    expect(r9.controls.max_unblocked_gap_after_first_spell_block).toBe(0);
+    expect(r9.controls.lethal_drop).toEqual(d9.lethal_drop);
+    expect(r9.movement).toEqual({
+      my_closing_toward_attackers: d9.movement_context.my_closing_toward_attackers,
+      closest_attacker_dist: d9.movement_context.closest_attacker_dist.at_contact,
+      nearest_ally_dist: d9.movement_context.nearest_ally_dist.at_contact,
+    });
+    const r11 = ov.deaths[10];
+    expect(r11.me.ready_items_not_used).toEqual([{ item: 'pipe' }]);
+    expect(r11.controls.continuous_item_block_to_death_seconds).toBe(d11.continuous_item_block_to_death_seconds);
+
+    // resolveRef populates localized place names for movement_context waypoints.
+    const resolved: any = resolveRef(fixture, 'death:beastmaster:9', { hero: 'beastmaster', lang: 'zh' });
+    expect(resolved.names.dire_top_lane).toBe('夜魇上路');
+    expect(resolved.names.blink).toBe('闪烁匕首');
+    expect(resolved.names.phantom_assassin_phantom_strike).toBe('幻影突袭');
+  });
+
+  it('distinguishes silence (blocks spells, NOT items) from mute (blocks items, NOT spells) and tracks ready active defensive items', () => {
+    const items = {
+      item_black_king_bar: { held: [[0, 200]], cd: [] },
+      item_blink: { held: [[0, 200]], cd: [] },
+      item_aeon_disk: { held: [[0, 200]], cd: [] }, // passive: must NOT appear in ready_items_not_used
+      item_magic_wand: { held: [[0, 200]], cd: [] }, // charge-unknown: must NOT appear in ready_items_not_used
+    };
+
+    // Silenced 96..100: spells continuously blocked 4s, items completely unblocked (0s)!
+    const trSilenced = makeDeathTrace({
+      controls: { silenced: [[96, 100]] },
+      items,
+    });
+    const dSil: any = runTraceTool(trSilenced, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dSil.continuous_spell_block_to_death_seconds).toBe(4);
+    expect(dSil.continuous_item_block_to_death_seconds).toBe(0);
+    expect(dSil.item_blocked_intervals).toEqual([]);
+    expect(dSil.item_blocked_seconds_in_window).toBe(0);
+    expect(dSil.lethal_drop.unblocked_spell_seconds).toEqual({ min: 0, max: 1 });
+    expect(dSil.lethal_drop.unblocked_item_seconds).toEqual({ min: 4, max: 5 });
+    expect(dSil.ready_items_not_used).toEqual([
+      { item: 'black_king_bar' },
+      { item: 'blink', damage_disabled_possible: true },
+    ]);
+    // deathRow surfaces continuous_item_block_to_death_seconds & lethal_drop when spell vs item block diverge!
+    const rowSil: any = deathRow(dSil);
+    expect(rowSil.controls.continuous_item_block_to_death_seconds).toBe(0);
+    expect(rowSil.controls.lethal_drop).toEqual(dSil.lethal_drop);
+    expect(rowSil.me.ready_items_not_used).toEqual(dSil.ready_items_not_used);
+
+    // Muted 96..100: spells unblocked (0s), items continuously blocked 4s!
+    const trMuted = makeDeathTrace({
+      controls: { muted: [[96, 100]] },
+      items,
+    });
+    const dMut: any = runTraceTool(trMuted, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dMut.spell_blocked_intervals).toEqual([]);
+    expect(dMut.continuous_spell_block_to_death_seconds).toBe(0);
+    expect(dMut.item_blocked_intervals).toEqual([{ from_dt: -4, to_dt: 0, seconds: 4, kinds: ['muted'] }]);
+    expect(dMut.continuous_item_block_to_death_seconds).toBe(4);
+    expect(dMut.max_item_unblocked_gap_after_first_item_block).toBe(0);
+    expect(dMut.lethal_drop.unblocked_spell_seconds).toEqual({ min: 4, max: 5 });
+    expect(dMut.lethal_drop.unblocked_item_seconds).toEqual({ min: 0, max: 1 });
+  });
+
+  it('computes exact control-chain gaps for seamless overlap, mid-chain opening, and early-ending stun', () => {
+    const trSeamless = makeDeathTrace({
+      controls: { taunted: [[96, 98.5]], stunned: [[98, 100]] },
+    });
+    const d0: any = runTraceTool(trSeamless, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(d0.first_spell_block_dt).toBe(-4);
+    expect(d0.unblocked_gaps_after_first_spell_block).toEqual([]);
+    expect(d0.max_unblocked_gap_after_first_spell_block).toBe(0);
+
+    const trGapped = makeDeathTrace({
+      controls: { stunned: [[95, 96.8], [98, 100]] },
+    });
+    const d1: any = runTraceTool(trGapped, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(d1.first_spell_block_dt).toBe(-5);
+    expect(d1.unblocked_gaps_after_first_spell_block).toEqual([{ from_dt: -3.2, to_dt: -2, seconds: 1.2 }]);
+    expect(d1.max_unblocked_gap_after_first_spell_block).toBe(1.2);
+
+    const trTailGap = makeDeathTrace({
+      controls: { stunned: [[95, 98]] },
+    });
+    const d2: any = runTraceTool(trTailGap, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(d2.unblocked_gaps_after_first_spell_block).toEqual([{ from_dt: -2, to_dt: 0, seconds: 2 }]);
+    expect(d2.max_unblocked_gap_after_first_spell_block).toBe(2);
+    expect(d2.hp_pct_at_final_spell_block_start).toBeNull();
+  });
+
+  it('captures zero-damage Blink-Hex support initiators & smokes without misclassifying player own blink into enemies', () => {
+    // Support Lion deals ZERO damage, but uses Blink + Hex (`casts` on me) and Smoke while Axe deals all damage.
+    const trBlinkHex = makeDeathTrace({
+      supportPos: (sec) => (sec < 96 ? [1400, 0] : [300, 0]),
+      itemUses: [[95.8, 2, 6, 10]], // Lion uses item_blink
+      casts: [[96.0, 2, 5, 0, 11]], // Lion casts lion_voodoo on beastmaster
+      controls: { hexed: [[96.0, 100]] },
+      smokes: [[90, 2, 2, 95.5]],
+    });
+    const dBH: any = runTraceTool(trBlinkHex, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dBH.initiation_gap_closers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ by: 'lion', via: 'smoke_of_deceit', kind: 'smoke' }),
+      expect.objectContaining({ by: 'lion', via: 'blink', kind: 'item', from_dist: 1400, to_dist: 300 }),
+    ]));
+
+    // Player blinks 1100 units into stationary Axe -> MUST NOT flag Axe as an enemy gap-closer!
+    const trSelfBlink = makeDeathTrace({
+      mePos: (sec) => (sec < 96 ? [0, 0] : [1100, 0]),
+      enemyPos: () => [1200, 0],
+      itemUses: [[95.8, 0, 6, 12]], // Beastmaster uses blink
+    });
+    const dSB: any = runTraceTool(trSelfBlink, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dSB.initiation_gap_closers).toEqual([]);
+  });
+
+  it('honors unknown-is-not-false across blanked item_uses, controls, items, damage, states, and max_hp', () => {
+    // 1. Missing item_uses
+    const rNoItemUses: any = runTraceTool(makeDeathTrace({ itemUses: null }), 'death_context', { hero: 'beastmaster' });
+    expect(rNoItemUses.deaths[0].ready_items_not_used).toBeNull();
+    expect(rNoItemUses.deaths[0].attackers_item_uses).toBeNull();
+    expect(rNoItemUses.deaths[0].initiation_gap_closers).toBeNull();
+    expect(rNoItemUses.deaths[0].my_item_uses).toBeNull();
+    expect(rNoItemUses.gaps).toContainEqual({ topic: 'item_uses', reason: 'item_uses_missing_in_trace' });
+
+    // 2. Missing controls
+    const dNoCtrl: any = runTraceTool(makeDeathTrace({ controls: null }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNoCtrl.first_spell_block_dt).toBeNull();
+    expect(dNoCtrl.unblocked_gaps_after_first_spell_block).toBeNull();
+    expect(dNoCtrl.max_unblocked_gap_after_first_spell_block).toBeNull();
+    expect(dNoCtrl.hp_pct_at_first_spell_block).toBeNull();
+    expect(dNoCtrl.hp_pct_at_final_spell_block_start).toBeNull();
+    expect(dNoCtrl.item_blocked_intervals).toBeNull();
+    expect(dNoCtrl.item_blocked_seconds_in_window).toBeNull();
+    expect(dNoCtrl.continuous_item_block_to_death_seconds).toBeNull();
+    expect(dNoCtrl.max_item_unblocked_gap_after_first_item_block).toBeNull();
+    expect(dNoCtrl.lethal_drop).toBeNull();
+    expect(dNoCtrl.movement_context.closest_attacker_dist.min_while_unblocked).toBeNull();
+
+    // 3. Missing items / missing damage / missing max_hp / missing ally sample
+    const dNoItems: any = runTraceTool(makeDeathTrace({ items: null }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNoItems.ready_items_not_used).toBeNull();
+
+    const dNoDmg: any = runTraceTool(makeDeathTrace({ damage: null }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNoDmg.attackers_item_uses).toBeNull();
+    expect(dNoDmg.initiation_gap_closers).toBeNull();
+    expect(dNoDmg.movement_context.my_closing_toward_attackers).toBeNull();
+
+    const dNoMaxHp: any = runTraceTool(makeDeathTrace({ maxHp: null, controls: { stunned: [[97, 100]] } }), 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dNoMaxHp.hp_pct_at_first_spell_block).toBeNull();
+    expect(dNoMaxHp.hp_pct_at_final_spell_block_start).toBeNull();
+    expect(dNoMaxHp.lethal_drop).toBeNull();
+
+    const trBlankAlly: any = makeDeathTrace();
+    trBlankAlly.states[3].x[95] = null; // ally Sven unsampled at contact second
+    const dBlankAlly: any = runTraceTool(trBlankAlly, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dBlankAlly.movement_context.nearest_ally_dist.at_contact).toBeNull();
+  });
+
+  it('enriches replay_query hero_track with 1 Hz step_units, nearest enemy/ally distances, and active controls (with null on missing samples)', () => {
+    const r: any = heroTrack(fixture, { hero: 'beastmaster', from: '36:00', to: '36:05' });
+    expect(r.seconds).toHaveLength(6);
+    expect(r.seconds[0].step_units).toBeNull();
+    expect(typeof r.seconds[1].step_units).toBe('number');
+    expect(typeof r.seconds[1].nearest_enemy_dist).toBe('number');
+    expect(typeof r.seconds[1].nearest_ally_dist).toBe('number');
+    // At 36:03 (sec 2163) and 36:04 (sec 2164) BM is taunted/stunned during Death #9.
+    const s3603 = r.seconds.find((x: any) => x.clock === '36:03');
+    const s3604 = r.seconds.find((x: any) => x.clock === '36:04');
+    expect(s3603.controls).toContain('taunted');
+    expect(s3604.controls).toContain('stunned');
+    expect(r.seconds[0]).not.toHaveProperty('controls');
+
+    // Blank an enemy position -> nearest_enemy_dist stays null while nearest_ally_dist stays known.
+    const axeIdx = fixture.heroes.findIndex((h: any) => h.key === 'axe');
+    const k = 2162 - fixture.t0;
+    const blankEnemy = {
+      ...fixture,
+      states: fixture.states.map((st: any, i: number) => (i === axeIdx ? { ...st, x: st.x.map((v: any, j: number) => (j === k ? null : v)) } : st)),
+    };
+    const rBlank: any = heroTrack(blankEnemy, { hero: 'beastmaster', from: '36:02', to: '36:02' });
+    expect(rBlank.seconds[0].nearest_enemy_dist).toBeNull();
+    expect(typeof rBlank.seconds[0].nearest_ally_dist).toBe('number');
+  });
+
+  it('verifyReview rejects sign inversions on my_closing_toward_attackers while allowing prepositional enemy phrases and enemy-subject attackers_closing_toward_me', () => {
+    const src = {
+      ref: 'death:beastmaster:9',
+      t: 2165.5,
+      clock: '36:05',
+      movement_context: {
+        my_closing_toward_attackers: 1381,
+        attackers_closing_toward_me: 397,
+      },
+    };
+    const ok = verifyReview({
+      verdict: '36:05 接战前你向敌方推进 +1381 码。',
+      findings: [{ title: '走位', claim: '你推进了 +1381 码。', fix: '保持距离。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 向敌方推进 +1381 码，对手拉近 +397 码。' }] }],
+    }, [src]);
+    expect(ok.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    const inverted = verifyReview({
+      verdict: '36:05 接战前你向敌方推进 -1381 码。',
+      findings: [{ title: '走位', claim: '向敌方推进 -1381 码。', fix: '保持距离。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 移动 -1381 码。' }] }],
+    }, [src]);
+    expect(inverted.problems.some((p: any) => p.where === 'verdict' && p.text === '-1381')).toBe(true);
+    expect(inverted.problems.some((p: any) => p.where === 'finding' && p.text === '-1381')).toBe(true);
+    expect(inverted.problems.some((p: any) => p.where === 'finding' && p.kind === 'moment' && p.text.includes('-1381'))).toBe(true);
+  });
+});

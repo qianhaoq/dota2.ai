@@ -861,4 +861,117 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     await waitFor(() => expect(screen.getByText('First strike')).toBeTruthy());
     expect(screen.getByText(/Your team · Sand King → Faceless Void \(Burrowstrike\)/)).toBeTruthy();
   });
+
+  it('renders enemy gap-closers, high-HP lock/gap, lethal drop, item-block divergence, ready unused items, and pre-contact movement on death cards in en/zh/ru', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    const death9Record = {
+      clock: '36:05',
+      killer: 'necrolyte',
+      snapshots: [{ dt: -12, me: { hp: 2915, max_hp: 2915 }, enemies: [] }],
+      ready_not_cast: ['beastmaster_primal_roar'],
+      ready_items_not_used: [
+        { item: 'black_king_bar' },
+        { item: 'blink', damage_disabled_possible: true },
+      ],
+      controls_on_me: [],
+      control_intervals: [{ kind: 'taunted', blocks_spells: true, from_dt: -3.4, to_dt: -0.4, seconds: 3 }],
+      continuous_spell_block_to_death_seconds: 3.4,
+      continuous_item_block_to_death_seconds: 0,
+      hp_pct_at_final_spell_block_start: 98,
+      max_unblocked_gap_after_first_spell_block: 0,
+      unblocked_seconds_from_first_damage: { min: 8.1, max: 8.6 },
+      lethal_drop: {
+        from_dt: -3.5,
+        hp_pct_at_start: 98,
+        unblocked_spell_seconds: { min: 0, max: 0.1 },
+        unblocked_item_seconds: { min: 3.5, max: 3.5 },
+      },
+      initiation_gap_closers: [
+        { by: 'axe', dt: -4, via: 'blink', kind: 'item', from_dist: 1051, to_dist: 137 },
+        { by: 'phantom_assassin', dt: -2.7, via: 'phantom_assassin_phantom_strike', kind: 'ability', from_dist: 1032, to_dist: 56 },
+        { by: 'mirana', dt: -1.5, via: 'distance_jump', kind: 'jump', from_dist: 900, to_dist: 180 },
+      ],
+      movement_context: {
+        contact_dt: -3.5,
+        my_path_distance: 2459,
+        my_closing_toward_attackers: 1381,
+        attackers_closing_toward_me: 397,
+        closest_attacker_dist: { at_window_start: 1975, at_contact: 137, min_while_unblocked: 137 },
+        nearest_ally_dist: { at_window_start: 417, at_contact: 1334, at_death: 1479 },
+        waypoints: [],
+      },
+      damage_taken: [{ from: 'necrolyte', by: 'attack', value: 900 }],
+    };
+    const namesEn = {
+      axe: 'Axe', necrolyte: 'Necrophos', phantom_assassin: 'Phantom Assassin', mirana: 'Mirana',
+      blink: 'Blink Dagger', black_king_bar: 'Black King Bar',
+      phantom_assassin_phantom_strike: 'Phantom Strike', beastmaster_primal_roar: 'Primal Roar',
+    };
+    const namesZh = {
+      axe: '斧王', necrolyte: '瘟疫法师', phantom_assassin: '幻影刺客', mirana: '米拉娜',
+      blink: '闪烁匕首', black_king_bar: '黑皇杖',
+      phantom_assassin_phantom_strike: '幻影突袭', beastmaster_primal_roar: '原始咆哮',
+    };
+
+    // English
+    spy.mockResolvedValueOnce({ status: 'ok', ref: 'death:beastmaster:9', kind: 'death', names: namesEn, record: death9Record });
+    render(
+      <ul>
+        <EvidenceCard matchId="9100904020" hero="beastmaster" lang="en" item={{ clock: '36:05', fact: 'Blink jump chain lock', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    await waitFor(() => expect(screen.getByText('Enemy gap-closers')).toBeTruthy());
+    expect(screen.getByText(/Axe · Blink Dagger/)).toBeTruthy();
+    expect(screen.getByText(/1051→137/)).toBeTruthy();
+    expect(screen.getByText(/Phantom Assassin · Phantom Strike/)).toBeTruthy();
+    expect(screen.getByText(/Mirana · rapid jump/)).toBeTruthy();
+    expect(screen.getByText('Pre-contact movement')).toBeTruthy();
+    expect(screen.getByText('+1381')).toBeTruthy();
+    expect(screen.getByText('1334')).toBeTruthy();
+    expect(screen.getByText('Ready items not used')).toBeTruthy();
+    expect(screen.getByText(/Blink Dagger \(damage CD possible\)/)).toBeTruthy();
+    expect(screen.getByText(/from 98% HP · max gap 0s/)).toBeTruthy();
+    expect(screen.getByText(/Item-blocked to death/)).toBeTruthy();
+    expect(screen.getByText(/Unblocked during lethal drop/)).toBeTruthy();
+    expect(screen.getByText('0–0.1s')).toBeTruthy();
+    expect(screen.queryByText(/distance_jump/)).toBeNull();
+    expect(screen.queryByText(/damage_disabled_possible/)).toBeNull();
+
+    // Chinese
+    cleanup();
+    spy.mockResolvedValueOnce({ status: 'ok', ref: 'death:beastmaster:9', kind: 'death', names: namesZh, record: death9Record });
+    render(
+      <ul>
+        <EvidenceCard matchId="9100904020" hero="beastmaster" lang="zh" item={{ clock: '36:05', fact: '先手跳吼无缝控死', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    await waitFor(() => expect(screen.getByText('敌方先手位移')).toBeTruthy());
+    expect(screen.getByText(/斧王 · 闪烁匕首/)).toBeTruthy();
+    expect(screen.getByText(/米拉娜 · 快速突进/)).toBeTruthy();
+    expect(screen.getByText('接战前移动路线')).toBeTruthy();
+    expect(screen.getByText(/向敌方推进/)).toBeTruthy();
+    expect(screen.getByText('就绪物品未用')).toBeTruthy();
+    expect(screen.getByText(/闪烁匕首 \(可能因受伤害进入冷却\)/)).toBeTruthy();
+    expect(screen.getByText(/自 98% 血量起 · 最大缝隙 0秒/)).toBeTruthy();
+    expect(screen.getByText(/阵亡前连续禁物品/)).toBeTruthy();
+    expect(screen.getByText(/爆发掉血期未禁施法/)).toBeTruthy();
+
+    // Russian
+    cleanup();
+    spy.mockResolvedValueOnce({ status: 'ok', ref: 'death:beastmaster:9', kind: 'death', names: namesEn, record: death9Record });
+    render(
+      <ul>
+        <EvidenceCard matchId="9100904020" hero="beastmaster" lang="ru" item={{ clock: '36:05', fact: 'Прыжок и цепочка контроля', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    await waitFor(() => expect(screen.getByText('Сближение врагов')).toBeTruthy());
+    expect(screen.getByText(/Mirana · резкий рывок/)).toBeTruthy();
+    expect(screen.getByText('Движение до контакта')).toBeTruthy();
+    expect(screen.getByText('Готовые предметы не нажаты')).toBeTruthy();
+    expect(screen.getByText(/Непрерывный запрет предметов до смерти/)).toBeTruthy();
+    expect(screen.getByText(/Окно без контроля при падении HP/)).toBeTruthy();
+  });
 });

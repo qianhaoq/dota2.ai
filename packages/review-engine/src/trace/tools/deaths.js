@@ -10,7 +10,7 @@ import {
   abilityLevel, clock, cooldownLeft, dist, heldAt, heroIndex, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, region, stateAt, unit,
 } from '../query.js';
 import {
-  TEAM, OBJECTIVE, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS,
+  TEAM, OBJECTIVE, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS, NOISE_ITEMS,
   fail, gapsFor, where, viewer, buildingTeam, needHero, castable, refresherTimes, cooldownActivations,
   fights, deathRow, heroNearKnown,
 } from './shared.js';
@@ -52,6 +52,12 @@ function killerKind(trace, killerId, victimHeroIdx, victimNpc) {
  */
 const SPELL_BLOCKING_CONTROLS = ['stunned', 'hexed', 'silenced', 'taunted', 'feared', 'slept', 'nightmared', 'command_restricted'];
 const SPELL_BLOCKING_SET = new Set(SPELL_BLOCKING_CONTROLS);
+/**
+ * Sampled unit-state flags (`trace.controls[h]`) that prevent activating items (BKB, Manta, Force, Blink, etc.).
+ * Excludes `silenced` (does not block active items) and `rooted` (blocks movement/Blink/TP, not BKB/Manta/Force).
+ */
+const ITEM_BLOCKING_CONTROLS = ['stunned', 'hexed', 'taunted', 'feared', 'slept', 'nightmared', 'command_restricted', 'muted'];
+const ITEM_BLOCKING_SET = new Set(ITEM_BLOCKING_CONTROLS);
 /** Non-spell-blocking control flags kept in `control_intervals` with `blocks_spells: false`. */
 const OTHER_TRACKED_CONTROLS = ['rooted', 'muted'];
 const TRACKED_CONTROLS = [...SPELL_BLOCKING_CONTROLS, ...OTHER_TRACKED_CONTROLS];
@@ -59,6 +65,27 @@ const TRACKED_CONTROLS = [...SPELL_BLOCKING_CONTROLS, ...OTHER_TRACKED_CONTROLS]
 const CONTROL_SAMPLE_TOLERANCE = 0.25;
 /** The sampled states in which a hero cannot act freely (all spell-blocking controls + rooted). */
 const DISABLED = [...SPELL_BLOCKING_CONTROLS, 'rooted'];
+
+/** Manually activatable defensive / save / mobility / survival items tracked in `ready_items_not_used` (excludes passive Aeon Disk and charge-unknown Stick/Wand). */
+const DEFENSIVE_OR_MOBILITY_ITEMS = new Set([
+  'black_king_bar', 'minotaur_horn', 'manta',
+  'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink',
+  'force_staff', 'hurricane_pike', 'glimmer_cape', 'cyclone', 'wind_waker',
+  'ghost', 'ethereal_blade', 'satanic', 'lotus_orb', 'crimson_guard', 'pipe',
+  'blade_mail', 'shivas_guard', 'faerie_fire', 'cheese', 'disperser',
+  'shadow_amulet', 'invis_sword', 'silver_edge',
+]);
+const BLINK_ITEMS = new Set(['blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink']);
+/** Enemy mobility / initiation items surfaced in `initiation_gap_closers`. */
+const INITIATION_ITEMS = new Set([
+  'blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink',
+  'harpoon', 'force_staff', 'hurricane_pike', 'silver_edge', 'invis_sword',
+]);
+const TELEPORT_ITEMS = new Set(['item_tpscroll', 'item_travel_boots', 'item_travel_boots_2']);
+/** Minimum 1-second closing jump (units) by an attacker toward `me` to count as a geometric gap-closer. */
+const GAP_CLOSER_JUMP_UNITS = 700;
+/** Maximum 1-second walking step counted in `my_path_distance` (filters TP/fountain teleports). */
+const MAX_WALK_STEP_UNITS = 2500;
 
 const round1 = (x) => {
   const v = Math.round(x * 10) / 10;
@@ -113,20 +140,68 @@ function mergedDisableSeconds(controlsForHero, from, to) {
   return mergedKindsSeconds(controlsForHero, DISABLED, from, to);
 }
 
+const EMPTY_CONTROL_CHAIN = {
+  control_intervals: null,
+  spell_blocked_intervals: null,
+  continuous_spell_block_to_death_seconds: null,
+  unblocked_seconds_from_first_damage: null,
+  spell_blocked_at_first_damage: null,
+  first_spell_block_dt: null,
+  unblocked_gaps_after_first_spell_block: null,
+  max_unblocked_gap_after_first_spell_block: null,
+  hp_pct_at_first_spell_block: null,
+  hp_pct_at_final_spell_block_start: null,
+  item_blocked_intervals: null,
+  continuous_item_block_to_death_seconds: null,
+  max_item_unblocked_gap_after_first_item_block: null,
+  lethal_drop: null,
+};
+
 /**
- * Control-chain intervals and spell-cast opportunity facts inside `[from, t]`, derived purely from
- * 4 Hz `trace.controls[h]` intervals and whole-second (`Math.floor`) enemy hero damage buckets.
- * Call only when `windowSampled` is true; otherwise all returned fields must remain `null`.
+ * Find the latest 1 Hz alive sample in the current life `[scanStart, Math.floor(t)]` where the hero's
+ * HP ratio was still `>= 0.95 * peakRatio` — filtering out trivial pre-engagement DoT/aura ticks
+ * (e.g. 7 dmg/s Poison Sting while hovering at 98–100% HP) to locate when the lethal HP drop began.
+ * Returns `{ sec, hpPct }` or `null` if HP/max_hp samples are incomplete or the life boundary is unknown.
  */
-function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec = null) {
+function lethalDropStartSec(stH, traceT0, traceN, from, t, lifeStart, lastDeadSec) {
+  if (!stH?.alive || !stH?.hp || !stH?.max_hp || lifeStart == null) return null;
+  const scanStart = lastDeadSec != null ? Math.max(Math.floor(from), lastDeadSec + 1) : Math.floor(from);
+  const endSec = Math.floor(t);
+  const samples = [];
+  for (let sec = scanStart; sec <= endSec; sec += 1) {
+    const k = sec - traceT0;
+    if (k < 0 || k >= traceN) return null;
+    const alive = stH.alive[k];
+    if (alive == null) return null;
+    if (alive === 0) {
+      if (sec < endSec) return null;
+      continue;
+    }
+    const hp = stH.hp[k];
+    const maxHp = stH.max_hp[k];
+    if (typeof hp !== 'number' || typeof maxHp !== 'number' || maxHp <= 0) return null;
+    samples.push({ sec, ratio: hp / maxHp, hpPct: Math.round((hp / maxHp) * 100) });
+  }
+  if (!samples.length) return null;
+  let peakRatio = 0;
+  for (const s of samples) if (s.ratio > peakRatio) peakRatio = s.ratio;
+  if (peakRatio <= 0) return null;
+  const threshold = 0.95 * peakRatio;
+  let chosen = samples[0];
+  for (const s of samples) {
+    if (s.ratio >= threshold) chosen = s;
+  }
+  return { sec: chosen.sec, hpPct: chosen.hpPct };
+}
+
+/**
+ * Control-chain intervals and spell/item cast-opportunity facts inside `[from, t]`, derived purely from
+ * 4 Hz `trace.controls[h]` intervals, 1 Hz `trace.states[h]` HP samples, and whole-second (`Math.floor`)
+ * enemy hero damage buckets. Call only when `windowSampled` is true; otherwise all returned fields stay `null`.
+ */
+function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec = null, stH = null, traceT0 = 0, traceN = 0) {
   if (!controlsForHero || typeof controlsForHero !== 'object' || Array.isArray(controlsForHero)) {
-    return {
-      control_intervals: null,
-      spell_blocked_intervals: null,
-      continuous_spell_block_to_death_seconds: null,
-      unblocked_seconds_from_first_damage: null,
-      spell_blocked_at_first_damage: null,
-    };
+    return { ...EMPTY_CONTROL_CHAIN };
   }
   const rawPerKind = [];
   const rawBlockedAll = [];
@@ -134,6 +209,7 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     const list = controlsForHero[kind];
     if (!Array.isArray(list)) continue;
     const blocksSpells = SPELL_BLOCKING_SET.has(kind);
+    const blocksItems = ITEM_BLOCKING_SET.has(kind);
     const clipped = [];
     for (const span of list) {
       if (!Array.isArray(span) || span.length < 2) continue;
@@ -146,7 +222,7 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
       if (cTo > cFrom) clipped.push([cFrom, cTo]);
     }
     for (const [a, b] of mergeSpans(clipped)) {
-      rawPerKind.push({ kind, blocks_spells: blocksSpells, from: a, to: b });
+      rawPerKind.push({ kind, blocks_spells: blocksSpells, blocks_items: blocksItems, from: a, to: b });
     }
   }
   rawPerKind.sort((x, y) => x.from - y.from || x.to - y.to || TRACKED_CONTROLS.indexOf(x.kind) - TRACKED_CONTROLS.indexOf(y.kind));
@@ -167,25 +243,108 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     kinds: x.kinds,
   }));
 
-  const lastBlocked = mergedBlocked.at(-1) ?? null;
-  let continuous_spell_block_to_death_seconds = 0;
-  if (lastBlocked && t - lastBlocked.to <= CONTROL_SAMPLE_TOLERANCE) {
+  const mergedItemBlocked = mergeTaggedSpans(rawPerKind.filter((x) => x.blocks_items));
+  const item_blocked_intervals = mergedItemBlocked.map((x) => ({
+    from_dt: round1(x.from - t),
+    to_dt: round1(x.to - t),
+    seconds: round1(x.to - x.from),
+    kinds: x.kinds,
+  }));
+
+  const continuousBlockToDeath = (merged) => {
+    const last = merged.at(-1) ?? null;
+    if (!last || t - last.to > CONTROL_SAMPLE_TOLERANCE) return 0;
     if (lifeStart == null) {
-      continuous_spell_block_to_death_seconds = lastPriorDeathT != null && lastBlocked.from <= lastPriorDeathT
+      return lastPriorDeathT != null && last.from <= lastPriorDeathT
         ? null
-        : round1(lastBlocked.to - lastBlocked.from);
-    } else if (lastDeadSec != null) {
+        : round1(last.to - last.from);
+    }
+    if (lastDeadSec != null) {
       // A control starting strictly after the last dead sample (plus 4 Hz tolerance) and any prior death
       // belongs unambiguously to the current life; one overlapping the dead sample has unknown start in this life.
-      const crossesDeadSample = lastBlocked.from <= lastDeadSec + CONTROL_SAMPLE_TOLERANCE
-        || (lastPriorDeathT != null && lastBlocked.from <= lastPriorDeathT);
-      continuous_spell_block_to_death_seconds = crossesDeadSample
+      const crossesDeadSample = last.from <= lastDeadSec + CONTROL_SAMPLE_TOLERANCE
+        || (lastPriorDeathT != null && last.from <= lastPriorDeathT);
+      return crossesDeadSample
         ? null
-        : round1(lastBlocked.to - lastBlocked.from);
-    } else {
-      continuous_spell_block_to_death_seconds = round1(lastBlocked.to - lastBlocked.from);
+        : round1(last.to - last.from);
     }
-  }
+    return round1(last.to - last.from);
+  };
+
+  const continuous_spell_block_to_death_seconds = continuousBlockToDeath(mergedBlocked);
+  const continuous_item_block_to_death_seconds = continuousBlockToDeath(mergedItemBlocked);
+
+  const currentLifeIntervals = (merged) => {
+    if (lifeStart == null) return null;
+    const active = [];
+    for (const iv of merged) {
+      if (iv.to <= lifeStart + 1e-6) continue;
+      if (lastDeadSec != null && iv.from <= lastDeadSec + CONTROL_SAMPLE_TOLERANCE) return null;
+      if (lastPriorDeathT != null && iv.from <= lastPriorDeathT) return null;
+      active.push({ from: Math.max(iv.from, lifeStart), to: iv.to, kinds: iv.kinds });
+    }
+    return active;
+  };
+
+  const gapsAfterFirst = (active) => {
+    if (!active || !active.length) return { firstDt: null, gaps: null, maxGap: null };
+    const gaps = [];
+    for (let i = 0; i < active.length - 1; i += 1) {
+      const gapSec = active[i + 1].from - active[i].to;
+      if (gapSec > 1e-6) {
+        gaps.push({
+          from_dt: round1(active[i].to - t),
+          to_dt: round1(active[i + 1].from - t),
+          seconds: round1(gapSec),
+        });
+      }
+    }
+    const last = active[active.length - 1];
+    if (t - last.to > CONTROL_SAMPLE_TOLERANCE) {
+      gaps.push({
+        from_dt: round1(last.to - t),
+        to_dt: 0,
+        seconds: round1(t - last.to),
+      });
+    }
+    return {
+      firstDt: round1(active[0].from - t),
+      gaps,
+      maxGap: gaps.length ? Math.max(...gaps.map((g) => g.seconds)) : 0,
+    };
+  };
+
+  const activeSpell = currentLifeIntervals(mergedBlocked);
+  const activeItem = currentLifeIntervals(mergedItemBlocked);
+  const spellGaps = gapsAfterFirst(activeSpell);
+  const itemGaps = gapsAfterFirst(activeItem);
+
+  const hpPctAt = (ts) => {
+    if (!stH || lifeStart == null) return null;
+    const sec = Math.floor(ts);
+    if (sec < Math.floor(lifeStart) || sec > Math.floor(t)) return null;
+    const k = sec - traceT0;
+    if (k < 0 || k >= traceN || stH.alive?.[k] !== 1) return null;
+    const hp = stH.hp?.[k];
+    const maxHp = stH.max_hp?.[k];
+    if (typeof hp !== 'number' || typeof maxHp !== 'number' || maxHp <= 0) return null;
+    return Math.round((hp / maxHp) * 100);
+  };
+
+  const hp_pct_at_first_spell_block = activeSpell?.length ? hpPctAt(activeSpell[0].from) : null;
+  const hp_pct_at_final_spell_block_start = activeSpell?.length && continuous_spell_block_to_death_seconds != null && continuous_spell_block_to_death_seconds > 0
+    ? hpPctAt(activeSpell[activeSpell.length - 1].from)
+    : null;
+
+  const unblockedFrom = (merged, start) => {
+    let blocked = 0;
+    for (const iv of merged) {
+      const ovFrom = Math.max(iv.from, start);
+      const ovTo = Math.min(iv.to, t);
+      if (ovTo > ovFrom) blocked += ovTo - ovFrom;
+    }
+    return round1(Math.max(0, (t - start) - blocked));
+  };
 
   let unblocked_seconds_from_first_damage = null;
   let spell_blocked_at_first_damage = null;
@@ -198,18 +357,9 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     const winMinStart = Math.max(dmgBucketMin, from);
     const winMaxStart = Math.max(dmgBucketMax, winMinStart);
     if (winMinStart <= t) {
-      const unblockedFrom = (start) => {
-        let blocked = 0;
-        for (const iv of mergedBlocked) {
-          const ovFrom = Math.max(iv.from, start);
-          const ovTo = Math.min(iv.to, t);
-          if (ovTo > ovFrom) blocked += ovTo - ovFrom;
-        }
-        return round1(Math.max(0, (t - start) - blocked));
-      };
       unblocked_seconds_from_first_damage = {
-        min: unblockedFrom(winMaxStart),
-        max: unblockedFrom(winMinStart),
+        min: unblockedFrom(mergedBlocked, winMaxStart),
+        max: unblockedFrom(mergedBlocked, winMinStart),
       };
 
       const rawMergedBlocked = mergeSpans(rawBlockedAll);
@@ -229,12 +379,44 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     }
   }
 
+  let lethal_drop = null;
+  const dropStart = activeSpell != null && activeItem != null
+    ? lethalDropStartSec(stH, traceT0, traceN, from, t, lifeStart, lastDeadSec)
+    : null;
+  if (dropStart != null) {
+    const winMinStart = Math.max(dropStart.sec, lifeStart);
+    const winMaxStart = Math.min(Math.max(dropStart.sec + 1, winMinStart), t);
+    if (winMinStart <= t) {
+      lethal_drop = {
+        from_dt: round1(winMinStart - t),
+        hp_pct_at_start: dropStart.hpPct,
+        unblocked_spell_seconds: {
+          min: unblockedFrom(mergedBlocked, winMaxStart),
+          max: unblockedFrom(mergedBlocked, winMinStart),
+        },
+        unblocked_item_seconds: {
+          min: unblockedFrom(mergedItemBlocked, winMaxStart),
+          max: unblockedFrom(mergedItemBlocked, winMinStart),
+        },
+      };
+    }
+  }
+
   return {
     control_intervals,
     spell_blocked_intervals,
     continuous_spell_block_to_death_seconds,
     unblocked_seconds_from_first_damage,
     spell_blocked_at_first_damage,
+    first_spell_block_dt: spellGaps.firstDt,
+    unblocked_gaps_after_first_spell_block: spellGaps.gaps,
+    max_unblocked_gap_after_first_spell_block: spellGaps.maxGap,
+    hp_pct_at_first_spell_block,
+    hp_pct_at_final_spell_block_start,
+    item_blocked_intervals,
+    continuous_item_block_to_death_seconds,
+    max_item_unblocked_gap_after_first_item_block: itemGaps.maxGap,
+    lethal_drop,
   };
 }
 
@@ -263,6 +445,7 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
   }
   const disableSec = windowSampled ? mergedDisableSeconds(heroControls, from, t) : null;
   const spellBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, SPELL_BLOCKING_CONTROLS, from, t) : null;
+  const itemBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, ITEM_BLOCKING_CONTROLS, from, t) : null;
   const rootSec = windowSampled ? mergedKindsSeconds(heroControls, ['rooted'], from, t) : null;
   let dmgSecs = enemyDamageSecs;
   if (dmgSecs == null) {
@@ -305,21 +488,19 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
     }
   }
   const controlChain = windowSampled
-    ? controlChainInWindow(heroControls, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec)
-    : {
-        control_intervals: null,
-        spell_blocked_intervals: null,
-        continuous_spell_block_to_death_seconds: null,
-        unblocked_seconds_from_first_damage: null,
-        spell_blocked_at_first_damage: null,
-      };
+    ? controlChainInWindow(heroControls, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec, stH, trace.t0, trace.n)
+    : { ...EMPTY_CONTROL_CHAIN };
   return {
     windowSampled,
     disableSec,
     spellBlockedSec,
+    itemBlockedSec,
     rootSec,
     controlChain,
     respawnDamageAmbiguous,
+    lifeStart,
+    lastDeadSec,
+    lastPriorDeathT,
   };
 }
 
@@ -766,6 +947,425 @@ function enemyActiveBuffsInWindow(trace, from, t, attackers, hasDamageLog) {
   return { smokes, runes };
 }
 
+/**
+ * Sample hero `hi`'s 1 Hz alive/position state at exact second `sec`.
+ * Returns `{ state: 'unknown' }` whenever out of bounds, unsampled, or alive without coordinates.
+ */
+function heroAlivePosAt(trace, hi, sec) {
+  const st = trace.states?.[hi];
+  const k = sec - trace.t0;
+  if (!st || k < 0 || k >= trace.n) return { state: 'unknown' };
+  const alive = st.alive?.[k];
+  if (alive == null) return { state: 'unknown' };
+  if (alive === 0) return { state: 'dead' };
+  const x = st.x?.[k];
+  const y = st.y?.[k];
+  if (x == null || y == null) return { state: 'unknown' };
+  return { state: 'alive', x, y };
+}
+
+/**
+ * Manually activatable defensive / save / mobility items held by hero `h` at `from` with
+ * `cooldown_left === 0` and not used in `[from, t]`. Returns `null` when inventory or `item_uses`
+ * is missing or any tracked item lacks `held`/`cd` arrays (`unknown is not false`).
+ * Blink variants include `damage_disabled_possible: true` whenever enemy hero damage occurred (or is unknown).
+ */
+function readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUses, hasDamageLog, enemyDamageSecs) {
+  if (!hasItems || !Array.isArray(trace.item_uses) || !Array.isArray(myItemUses)) return null;
+  const used = new Set(myItemUses.map((u) => u.item));
+  const tookEnemyDamage = !hasDamageLog || enemyDamageSecs.length > 0;
+  const out = [];
+  for (const [k, e] of Object.entries(trace.items[h])) {
+    const short = k.replace(/^item_/, '');
+    if (!DEFENSIVE_OR_MOBILITY_ITEMS.has(short)) continue;
+    if (!Array.isArray(e?.held) || !Array.isArray(e?.cd)) return null;
+    if (!heldAt(e, from)) continue;
+    if (cooldownLeft(e, from) > 0) continue;
+    if (used.has(short)) continue;
+    out.push({
+      item: short,
+      ...(BLINK_ITEMS.has(short) && tookEnemyDamage ? { damage_disabled_possible: true } : {}),
+    });
+  }
+  out.sort((a, b) => a.item.localeCompare(b.item));
+  return out;
+}
+
+/**
+ * Non-noise items used by involved enemy heroes during `[from, t]` from `trace.item_uses`.
+ * Returns `null` when damage log or `trace.item_uses` is missing.
+ */
+function attackersItemUsesInWindow(trace, from, t, involvedEnemies, hasDamageLog) {
+  if (!hasDamageLog || !Array.isArray(trace.item_uses)) return null;
+  const rows = [];
+  for (const u of trace.item_uses) {
+    if (u[0] < from || u[0] > t + 0.05) continue;
+    const hi = heroOfName(trace, u[1]);
+    if (hi < 0 || !involvedEnemies.has(hi)) continue;
+    const raw = trace.names?.[u[2]];
+    if (typeof raw !== 'string' || !raw || NOISE_ITEMS.test(raw)) continue;
+    rows.push({
+      dt: round1(u[0] - t),
+      by: nameOf(trace, u[1]),
+      item: raw.replace(/^item_/, ''),
+      ...(u.length >= 5 && u[4] != null && u[4] >= 0 ? { to_hero: nameOf(trace, u[4]) } : {}),
+      row: u[3],
+      _t: u[0],
+      _hi: hi,
+    });
+  }
+  rows.sort((a, b) => a._t - b._t || a.row - b.row);
+  return rows;
+}
+
+/**
+ * Verified enemy initiation gap-closers in `[from, t]` combining:
+ * 1. Mobility/initiation item uses by involved enemies (`blink`, `*_blink`, `harpoon`, `force_staff`, `hurricane_pike`, `silver_edge`, `invis_sword`),
+ * 2. Geometric 1-second closing jumps (`>= 700` units closing + `>= 700` attacker displacement + `>= 500` pure attacker closing onto `me`, annotated with matching ability cast / TP item when logged),
+ * 3. Enemy Smoke of Deceit overlapping the window (when `trace.smokes` is present).
+ * Returns `null` when damage log, `item_uses`, or 1 Hz samples of `me` / involved enemies are missing (`unknown is not false`).
+ */
+function initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT) {
+  if (!hasDamageLog || !Array.isArray(trace.item_uses) || !Array.isArray(attackerItemRows)) return null;
+  if (lastPriorDeathT != null && lastDeadSec == null) return null;
+  const scanStart = lastDeadSec != null ? Math.max(Math.floor(from), lastDeadSec + 1) : Math.floor(from);
+  const endSec = Math.floor(t);
+  if (scanStart > endSec) return null;
+  for (let sec = scanStart; sec <= endSec; sec += 1) {
+    if (heroAlivePosAt(trace, h, sec).state === 'unknown') return null;
+    for (const ai of involvedEnemies) {
+      if (heroAlivePosAt(trace, ai, sec).state === 'unknown') return null;
+    }
+  }
+
+  const events = [];
+  // 1. Initiation / mobility items used by involved enemies.
+  for (const u of attackerItemRows) {
+    if (!INITIATION_ITEMS.has(u.item)) continue;
+    let bestClosing = null;
+    let bestDrop = -Infinity;
+    const sLo = Math.max(scanStart + 1, Math.floor(u._t));
+    const sHi = Math.min(endSec, Math.ceil(u._t) + 1);
+    for (let s = sLo; s <= sHi; s += 1) {
+      const m0 = heroAlivePosAt(trace, h, s - 1);
+      const m1 = heroAlivePosAt(trace, h, s);
+      const a0 = heroAlivePosAt(trace, u._hi, s - 1);
+      const a1 = heroAlivePosAt(trace, u._hi, s);
+      if (m0.state !== 'alive' || m1.state !== 'alive' || a0.state !== 'alive' || a1.state !== 'alive') continue;
+      const d0 = dist(m0, a0);
+      const d1 = dist(m1, a1);
+      const drop = d0 - d1;
+      if (drop > bestDrop) {
+        bestDrop = drop;
+        bestClosing = { fromDist: d0, toDist: d1, drop };
+      }
+    }
+    // Skip Force Staff / Hurricane Pike used purely to retreat far away from `me`.
+    if ((u.item === 'force_staff' || u.item === 'hurricane_pike') && bestClosing && bestClosing.toDist > bestClosing.fromDist + 200 && bestClosing.toDist > 900) {
+      continue;
+    }
+    events.push({
+      by: u.by,
+      dt: u.dt,
+      via: u.item,
+      kind: 'item',
+      ...(bestClosing && bestClosing.drop > 0 ? { from_dist: bestClosing.fromDist, to_dist: bestClosing.toDist } : {}),
+      _t: u._t,
+      _hi: u._hi,
+    });
+  }
+
+  // 2. Geometric 1-second closing jumps by involved enemies (excluding enemy death/respawn ticks).
+  const enemyDeaths = new Map();
+  for (const rawD of trace.deaths ?? []) {
+    const vh = heroOfName(trace, rawD[1]);
+    if (vh >= 0 && involvedEnemies.has(vh) && rawD[0] >= from - 1 && rawD[0] <= t + 1) {
+      if (!enemyDeaths.has(vh)) enemyDeaths.set(vh, []);
+      enemyDeaths.get(vh).push(rawD[0]);
+    }
+  }
+  const hasCasts = Array.isArray(trace.casts);
+  for (const ai of [...involvedEnemies].sort((a, b) => a - b)) {
+    const deathsAi = enemyDeaths.get(ai) ?? [];
+    for (let sec = scanStart + 1; sec <= endSec; sec += 1) {
+      if (deathsAi.some((dt0) => dt0 >= sec - 1 && dt0 <= sec)) continue;
+      const m0 = heroAlivePosAt(trace, h, sec - 1);
+      const m1 = heroAlivePosAt(trace, h, sec);
+      const a0 = heroAlivePosAt(trace, ai, sec - 1);
+      const a1 = heroAlivePosAt(trace, ai, sec);
+      if (m0.state !== 'alive' || m1.state !== 'alive' || a0.state !== 'alive' || a1.state !== 'alive') continue;
+      const d0 = dist(m0, a0);
+      const d1 = dist(m1, a1);
+      const aiStep = dist(a0, a1);
+      // Pure attacker displacement toward where `me` stood at `sec - 1`: prevents player's own blink into enemy from flagging as enemy gap-closer.
+      const aiClosed = d0 - dist(m0, a1);
+      if (d0 - d1 < GAP_CLOSER_JUMP_UNITS || aiStep < GAP_CLOSER_JUMP_UNITS || aiClosed < 500) continue;
+
+      // Deduplicate against an already-recorded item gap-closer by the same hero within ±1.2 s.
+      const matchedItem = events.find((ev) => ev.kind === 'item' && ev._hi === ai && (Math.abs(ev._t - (sec - 0.5)) <= 1.2 || Math.abs(ev._t - sec) <= 1.2));
+      if (matchedItem) {
+        if (matchedItem.from_dist == null || (d0 - d1) > (matchedItem.from_dist - matchedItem.to_dist)) {
+          matchedItem.from_dist = d0;
+          matchedItem.to_dist = d1;
+        }
+        continue;
+      }
+
+      // Match logged enemy cast (preferring casts aimed at `me`) or TP/BoT arrival within the jump window.
+      let matchedCast = null;
+      if (hasCasts) {
+        const cands = trace.casts.filter((c) => heroOfName(trace, c[1]) === ai && c[0] >= sec - 1.5 && c[0] <= sec + 0.5 && typeof trace.names?.[c[2]] === 'string' && !isNonCombatAbility(trace.names[c[2]]));
+        cands.sort((x, y) => ((y[3] === npc ? 1 : 0) - (x[3] === npc ? 1 : 0)) || (Math.abs(x[0] - (sec - 0.5)) - Math.abs(y[0] - (sec - 0.5))));
+        matchedCast = cands[0] ?? null;
+      }
+      let matchedTp = null;
+      if (!matchedCast && aiStep >= 1500) {
+        matchedTp = trace.item_uses.find((u) => heroOfName(trace, u[1]) === ai && TELEPORT_ITEMS.has(trace.names?.[u[2]]) && u[0] >= sec - 4 && u[0] <= sec + 0.5) ?? null;
+      }
+      if (matchedCast) {
+        events.push({
+          by: trace.heroes[ai].key,
+          dt: round1(matchedCast[0] - t),
+          via: trace.names[matchedCast[2]],
+          kind: 'ability',
+          from_dist: d0,
+          to_dist: d1,
+          _t: matchedCast[0],
+          _hi: ai,
+        });
+      } else if (matchedTp) {
+        events.push({
+          by: trace.heroes[ai].key,
+          dt: round1(matchedTp[0] - t),
+          via: trace.names[matchedTp[2]].replace(/^item_/, ''),
+          kind: 'item',
+          from_dist: d0,
+          to_dist: d1,
+          _t: matchedTp[0],
+          _hi: ai,
+        });
+      } else {
+        events.push({
+          by: trace.heroes[ai].key,
+          dt: round1(sec - t),
+          via: 'distance_jump',
+          kind: 'jump',
+          from_dist: d0,
+          to_dist: d1,
+          _t: sec,
+          _hi: ai,
+        });
+      }
+    }
+  }
+
+  // 3. Enemy Smoke of Deceit overlapping the window (only when `trace.smokes` is present).
+  if (Array.isArray(trace.smokes)) {
+    const seenSmoke = new Set();
+    for (const s of trace.smokes) {
+      const sh = heroOfName(trace, s[1]);
+      if (sh < 0 || !involvedEnemies.has(sh)) continue;
+      if (s[0] > t || (s[3] != null && s[3] < from)) continue;
+      const heroKey = nameOf(trace, s[1]);
+      if (seenSmoke.has(heroKey)) continue;
+      seenSmoke.add(heroKey);
+      const startT = Math.max(s[0], from);
+      events.push({
+        by: heroKey,
+        dt: round1(startT - t),
+        via: 'smoke_of_deceit',
+        kind: 'smoke',
+        _t: startT,
+        _hi: sh,
+      });
+    }
+  }
+
+  events.sort((a, b) => a._t - b._t || a.by.localeCompare(b.by) || a.via.localeCompare(b.via));
+  return events.map(({ _t, _hi, ...rest }) => rest);
+}
+
+/**
+ * Pre-contact movement trajectory and approach dynamics computed strictly from 1 Hz alive samples.
+ * Separates player approach (`my_closing_toward_attackers > 0`) vs retreat (`< 0`), attacker approach
+ * (`attackers_closing_toward_me`), closest attacker distance (including while unblocked), nearest living
+ * ally spacing (numeric distance only — no ally hero names), and 2-second waypoints.
+ * Returns `null` if the window crosses a prior death/revival or `me`'s 1 Hz samples are incomplete.
+ */
+function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, spellBlockedIntervals, firstSpellBlockDt, crossesPriorDeath) {
+  if (crossesPriorDeath) return null;
+  const stH = trace.states?.[h];
+  if (!stH?.alive) return null;
+  const startSec = Math.floor(from);
+  const endSec = Math.floor(t);
+  if (startSec > endSec) return null;
+
+  // Verify every second up to death has a valid alive state, and find last alive second (`endSec` or `endSec - 1`).
+  for (let sec = startSec; sec <= endSec; sec += 1) {
+    const k = sec - trace.t0;
+    if (k < 0 || k >= trace.n || stH.alive[k] == null) return null;
+  }
+  const endPos = heroAlivePosAt(trace, h, endSec);
+  const lastAliveSec = endPos.state === 'alive'
+    ? endSec
+    : (endSec - 1 >= startSec && heroAlivePosAt(trace, h, endSec - 1).state === 'alive' ? endSec - 1 : null);
+  if (lastAliveSec == null) return null;
+
+  const mePos = new Map();
+  for (let sec = startSec; sec <= lastAliveSec; sec += 1) {
+    const p = heroAlivePosAt(trace, h, sec);
+    if (p.state !== 'alive') return null;
+    mePos.set(sec, p);
+  }
+
+  const dropStart = lethalDropStartSec(stH, trace.t0, trace.n, from, t, from, null);
+  const candidates = [];
+  if (typeof firstSpellBlockDt === 'number') candidates.push(t + firstSpellBlockDt);
+  if (dropStart != null) candidates.push(dropStart.sec);
+  const contactT = candidates.length ? Math.max(from, Math.min(t, Math.min(...candidates))) : lastAliveSec;
+  const contactSec = Math.max(startSec, Math.min(lastAliveSec, Math.floor(contactT)));
+
+  let pathDist = 0;
+  for (let sec = startSec + 1; sec <= contactSec; sec += 1) {
+    const step = dist(mePos.get(sec - 1), mePos.get(sec));
+    if (step <= MAX_WALK_STEP_UNITS) pathDist += step;
+  }
+
+  const closestAttackerAt = (sec) => {
+    if (!hasDamageLog || involvedEnemies.size === 0) return null;
+    const mp = mePos.get(sec);
+    if (!mp) return null;
+    let best = Infinity;
+    let foundAlive = false;
+    for (const ai of involvedEnemies) {
+      const ap = heroAlivePosAt(trace, ai, sec);
+      if (ap.state === 'unknown') return null;
+      if (ap.state === 'alive') {
+        foundAlive = true;
+        const d = dist(mp, ap);
+        if (d < best) best = d;
+      }
+    }
+    return foundAlive ? best : null;
+  };
+
+  const myTeam = trace.heroes[h].team;
+  const nearestAllyAt = (sec) => {
+    const mp = mePos.get(sec);
+    if (!mp) return null;
+    let best = Infinity;
+    let foundAlive = false;
+    for (let j = 0; j < trace.heroes.length; j += 1) {
+      if (j === h || trace.heroes[j].team !== myTeam) continue;
+      const ap = heroAlivePosAt(trace, j, sec);
+      if (ap.state === 'unknown') return null;
+      if (ap.state === 'alive') {
+        foundAlive = true;
+        const d = dist(mp, ap);
+        if (d < best) best = d;
+      }
+    }
+    return foundAlive ? best : null;
+  };
+
+  let myClosing = null;
+  let attackersClosing = null;
+  if (hasDamageLog && involvedEnemies.size > 0) {
+    let anyUnknown = false;
+    const startPts = [];
+    const contactPts = [];
+    for (const ai of involvedEnemies) {
+      const p0 = heroAlivePosAt(trace, ai, startSec);
+      const p1 = heroAlivePosAt(trace, ai, contactSec);
+      if (p0.state === 'unknown' || p1.state === 'unknown') { anyUnknown = true; break; }
+      if (p0.state === 'alive' && p1.state === 'alive') {
+        startPts.push(p0);
+        contactPts.push(p1);
+      }
+    }
+    if (!anyUnknown && startPts.length > 0) {
+      const mean = (pts) => ({
+        x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+        y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+      });
+      const attStart = mean(startPts);
+      const attContact = mean(contactPts);
+      const mStart = mePos.get(startSec);
+      const mContact = mePos.get(contactSec);
+      const dStartToAttStart = dist(mStart, attStart);
+      myClosing = dStartToAttStart - dist(mContact, attStart);
+      attackersClosing = dStartToAttStart - dist(mStart, attContact);
+    }
+  }
+
+  let minWhileUnblocked = null;
+  if (hasDamageLog && involvedEnemies.size > 0 && Array.isArray(spellBlockedIntervals)) {
+    let best = Infinity;
+    let unknownFound = false;
+    let sawUnblocked = false;
+    const lastIv = spellBlockedIntervals.at(-1) ?? null;
+    for (let sec = startSec; sec <= lastAliveSec; sec += 1) {
+      const dtSec = sec - t;
+      const blockedHere = spellBlockedIntervals.some((iv) => {
+        const effTo = iv === lastIv && iv.to_dt >= -CONTROL_SAMPLE_TOLERANCE ? 0 : iv.to_dt;
+        return iv.from_dt <= dtSec + 1e-6 && effTo >= dtSec - 1e-6;
+      });
+      if (blockedHere) continue;
+      const d = closestAttackerAt(sec);
+      if (d == null) {
+        // Check if an attacker had an unknown sample vs simply dead at this second.
+        let anyUnk = false;
+        for (const ai of involvedEnemies) if (heroAlivePosAt(trace, ai, sec).state === 'unknown') { anyUnk = true; break; }
+        if (anyUnk) { unknownFound = true; break; }
+        continue;
+      }
+      sawUnblocked = true;
+      if (d < best) best = d;
+    }
+    minWhileUnblocked = !unknownFound && sawUnblocked ? best : null;
+  }
+
+  const offsets = [...new Set([window, 10, 8, 6, 4, 2, 1, 0].filter((x) => x <= window))];
+  const seenSecs = new Set();
+  const waypoints = [];
+  for (const back of offsets) {
+    const sec = Math.min(lastAliveSec, Math.max(startSec, Math.round(t - back)));
+    if (seenSecs.has(sec)) continue;
+    seenSecs.add(sec);
+    const k = sec - trace.t0;
+    const p = mePos.get(sec);
+    const hp = stH.hp?.[k];
+    const maxHp = stH.max_hp?.[k];
+    waypoints.push({
+      dt: round1(sec - t),
+      place: region(p.x, p.y),
+      hp_pct: typeof hp === 'number' && typeof maxHp === 'number' && maxHp > 0 ? Math.round((hp / maxHp) * 100) : null,
+      closest_attacker_dist: closestAttackerAt(sec),
+      nearest_ally_dist: nearestAllyAt(sec),
+      doing: heroStateAt(trace, h, sec).doing ?? null,
+    });
+  }
+  waypoints.sort((a, b) => a.dt - b.dt);
+
+  return {
+    contact_dt: round1(contactT - t),
+    my_path_distance: Math.round(pathDist),
+    my_closing_toward_attackers: myClosing,
+    attackers_closing_toward_me: attackersClosing,
+    closest_attacker_dist: {
+      at_window_start: closestAttackerAt(startSec),
+      at_contact: closestAttackerAt(contactSec),
+      min_while_unblocked: minWhileUnblocked,
+    },
+    nearest_ally_dist: {
+      at_window_start: nearestAllyAt(startSec),
+      at_contact: nearestAllyAt(contactSec),
+      at_death: nearestAllyAt(lastAliveSec),
+    },
+    waypoints,
+  };
+}
+
 const share = (me) => (me?.max_hp ? Math.round((me.hp / me.max_hp) * 100) / 100 : null);
 
 const fountainCache = new WeakMap();
@@ -891,7 +1491,7 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
       outside_fights: of((d) => d.in_a_fight === false),
       ...(includeLegacyHabitCounts ? { health_below_half_at_window_start_outside_fights: of((d) => d.below_half_health_at_window_start === true && d.in_a_fight === false) } : {}),
       three_or_more_enemy_heroes_dealing_damage_outside_fights: of((d) => d.enemy_heroes_dealing_damage >= 3 && d.in_a_fight === false),
-      nothing_cast_and_no_item_used: of((d) => d.my_casts.length === 0 && d.my_item_uses.length === 0),
+      nothing_cast_and_no_item_used: of((d) => d.my_casts.length === 0 && Array.isArray(d.my_item_uses) && d.my_item_uses.length === 0),
       // What the hero was doing when the window began, and where they were heading over it (each death's
       // snapshots): the decisions deaths share, beside the conditions above. Unknown doing or heading leaves a
       // death out of these lists, never in one.
@@ -1095,9 +1695,12 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const {
       disableSec,
       spellBlockedSec,
+      itemBlockedSec,
       rootSec,
       controlChain,
       respawnDamageAmbiguous,
+      lastDeadSec,
+      lastPriorDeathT,
     } = deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs, window);
     const enemyUlts = enemyUltimatesAbsorbed(trace, h, npc, from, t, ctx?.ultimatesOf, ctx?.ultimateOf);
     const inAFight = !fought.has(d) ? false : mostAllies == null ? null : mostAllies >= 1;
@@ -1106,6 +1709,23 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const enemyCtx = enemyContextAtWindowStart(trace, h, from, snapshots[0]);
     const attackersArrived = attackersArrivedAfterWindowStart(trace, h, from, t, snapshots[0], attackers, hasDamageLog);
     const enemyBuffs = enemyActiveBuffsInWindow(trace, from, t, attackers, hasDamageLog);
+    const hasItemUses = Array.isArray(trace.item_uses);
+    const myItemUsesList = hasItemUses
+      ? trace.item_uses.filter((u) => u[1] === npc && inWindow(u[0])).map((u) => ({ dt: dt(u[0]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] }))
+      : null;
+    const enemyCastsOnMe = (trace.casts ?? []).filter((c) => c[3] === npc && c[1] !== npc && inWindow(c[0]) && heroOfName(trace, c[1]) >= 0 && trace.heroes[heroOfName(trace, c[1])].team !== trace.heroes[h].team);
+    const controlsOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] !== 'i' && inWindow(m[0]));
+    // Involved enemies include damage dealers plus enemy casters/disablers/killer (e.g. a support who Blink-Hexes without dealing damage).
+    const involvedEnemies = new Set(attackers);
+    for (const c of enemyCastsOnMe) { const eh = heroOfName(trace, c[1]); if (eh >= 0) involvedEnemies.add(eh); }
+    for (const m of controlsOnMeRows) { const eh = heroOfName(trace, m[3]); if (eh >= 0 && trace.heroes[eh].team !== trace.heroes[h].team) involvedEnemies.add(eh); }
+    { const kh = heroOfName(trace, d[2]); if (kh >= 0 && trace.heroes[kh].team !== trace.heroes[h].team) involvedEnemies.add(kh); }
+    const readyItemsNotUsed = readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUsesList, hasDamageLog, enemyDamageSecs);
+    const attackerItemRows = attackersItemUsesInWindow(trace, from, t, involvedEnemies, hasDamageLog);
+    const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, ...rest }) => rest) : null;
+    const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
+    const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
+    const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
     return {
       // The window is part of what the record says (its damage, its snapshots): a non-default one is in the ref.
       ref: `death:${trace.heroes[h].key}:${n}${window === 12 ? '' : `:w${window}`}`, n, t, clock: clock(t), killer: nameOf(trace, d[2]), killer_kind: kKind, row: d[3],
@@ -1118,6 +1738,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       enemy_active_buffs_in_window: enemyBuffs,
       most_mana_in_window: mana,
       ready_not_cast: abilities.filter((a) => a.cooldown_left === 0 && !castNames.has(a.ability) && !triggeredNames.has(a.ability) && !noMana(a)).map((a) => a.ability),
+      ready_items_not_used: readyItemsNotUsed,
       off_cooldown_without_the_mana: abilities.filter((a) => a.cooldown_left === 0 && !castNames.has(a.ability) && !triggeredNames.has(a.ability) && noMana(a)).map((a) => a.ability),
       ...(autoTriggered.length ? { auto_triggered: autoTriggered } : {}),
       health_share_at_window_start: share(snapshots[0]?.me),
@@ -1127,7 +1748,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       // the fewest of any; 240 began farming (17%). An escape that came too late buys nothing.
       // Both ends alive and in this life: a window that reaches back past the hero's previous death or gravestone
       // (a respawn, buyback or in-place revival less than a window ago) has no heading (Codex P1 on #415).
-      moved_toward_own_fountain: snapshots[0]?.me?.to_own_fountain != null && snapshots.at(-1)?.me?.to_own_fountain != null && !myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from) ? snapshots[0].me.to_own_fountain - snapshots.at(-1).me.to_own_fountain : null,
+      moved_toward_own_fountain: snapshots[0]?.me?.to_own_fountain != null && snapshots.at(-1)?.me?.to_own_fountain != null && !crossesPriorDeath ? snapshots[0].me.to_own_fountain - snapshots.at(-1).me.to_own_fountain : null,
+      movement_context: movementContext,
       // From the health itself, not the rounded share: 495 of 1000 is below half.
       below_half_health_at_window_start: snapshots[0]?.me?.max_hp ? snapshots[0].me.hp * 2 < snapshots[0].me.max_hp : null,
       // Null where the hero's position was not sampled: whether an ally was near is then unknown.
@@ -1144,19 +1766,29 @@ export function deathContext(trace, args = {}, ctx = {}) {
       seconds_before_first_disable: disabledAt == null ? null : Math.max(0, Math.round((disabledAt - from) * 10) / 10),
       disable_seconds_in_window: disableSec,
       spell_blocked_seconds_in_window: spellBlockedSec,
+      item_blocked_seconds_in_window: itemBlockedSec,
       root_seconds_in_window: rootSec,
       control_intervals: controlChain.control_intervals,
       spell_blocked_intervals: controlChain.spell_blocked_intervals,
       continuous_spell_block_to_death_seconds: controlChain.continuous_spell_block_to_death_seconds,
       unblocked_seconds_from_first_damage: controlChain.unblocked_seconds_from_first_damage,
       spell_blocked_at_first_damage: controlChain.spell_blocked_at_first_damage,
+      first_spell_block_dt: controlChain.first_spell_block_dt,
+      unblocked_gaps_after_first_spell_block: controlChain.unblocked_gaps_after_first_spell_block,
+      max_unblocked_gap_after_first_spell_block: controlChain.max_unblocked_gap_after_first_spell_block,
+      hp_pct_at_first_spell_block: controlChain.hp_pct_at_first_spell_block,
+      hp_pct_at_final_spell_block_start: controlChain.hp_pct_at_final_spell_block_start,
+      item_blocked_intervals: controlChain.item_blocked_intervals,
+      continuous_item_block_to_death_seconds: controlChain.continuous_item_block_to_death_seconds,
+      max_item_unblocked_gap_after_first_item_block: controlChain.max_item_unblocked_gap_after_first_item_block,
+      lethal_drop: controlChain.lethal_drop,
       enemy_ultimates_absorbed: enemyUlts,
       damage_taken: [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10),
-      controls_on_me: trace.modifiers.filter((m) => m[1] === npc && m[4] === 1 && m[6] !== 'i' && inWindow(m[0]))
+      controls_on_me: controlsOnMeRows
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       my_casts: myCasts.map((c) => ({ dt: dt(c[0]), ability: trace.names[c[2]], target: nameOf(trace, c[3]), row: c[4] })),
-      my_item_uses: trace.item_uses.filter((u) => u[1] === npc && inWindow(u[0])).map((u) => ({ dt: dt(u[0]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] })),
-      enemy_casts_on_me: trace.casts.filter((c) => c[3] === npc && c[1] !== npc && inWindow(c[0]) && heroOfName(trace, c[1]) >= 0 && trace.heroes[heroOfName(trace, c[1])].team !== trace.heroes[h].team)
+      my_item_uses: myItemUsesList,
+      enemy_casts_on_me: enemyCastsOnMe
         .map((c) => ({ dt: dt(c[0]), by: nameOf(trace, c[1]), ability: trace.names[c[2]], row: c[4] })),
       // What the enemies who damaged the player cast in the window on anything but the player: their own buffs
       // (Overpower, Enrage: `target: "self"` or `"none"`) and spells on others. enemy_casts_on_me holds only those aimed
@@ -1164,6 +1796,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       // Null without a damage log: who the attackers were cannot be told, so neither can their casts (#510 review).
       attackers_casts_not_on_me: !hasDamageLog ? null : trace.casts.filter((c) => c[3] !== npc && inWindow(c[0]) && attackers.has(heroOfName(trace, c[1])))
         .map((c) => ({ dt: dt(c[0]), by: nameOf(trace, c[1]), ability: trace.names[c[2]], target: c[3] === c[1] ? 'self' : c[3] < 0 ? 'none' : nameOf(trace, c[3]), row: c[4] })),
+      attackers_item_uses: attackersItemUses,
+      initiation_gap_closers: gapClosers,
       other_deaths: real.filter((o) => o !== d && Math.abs(o[0] - t) <= 20).map((o) => deathRow(trace, o, t, view)),
       // Whether the team got a hero back for it: an enemy hero died for real within TRADE_SECONDS of this death, before or after.
       traded_within_15s: real.some((o) => { const v = heroOfName(trace, o[1]); return v >= 0 && trace.heroes[v].team !== trace.heroes[h].team && Math.abs(o[0] - t) <= TRADE_SECONDS; }),
@@ -1200,6 +1834,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   for (const d of all) { const k = nameOf(trace, d[2]) ?? 'unknown'; killers[k] = (killers[k] ?? 0) + 1; }
   const hasControls = Array.isArray(trace.controls) && Boolean(trace.controls[h]) && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h]);
   const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
+  const hasTraceItemUses = Array.isArray(trace.item_uses);
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
   const incompleteControlWindow = hasControls && shownDeaths.some((x) => x.spell_blocked_intervals === null);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
@@ -1211,10 +1846,11 @@ export function deathContext(trace, args = {}, ctx = {}) {
     ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts }), ...leftUnused(out, heroKey),
     deaths: shownDeaths,
     ...(myRes.length ? { resurrections: myRes } : {}),
-    note: 'Controls come from 4 Hz (0.25 s) samples; damage is whole-second (`Math.floor`). `unblocked_seconds_from_first_damage` gives `{ min, max }` post-contact cast time (`seconds_before_first_disable` starts at `t - window`, NOT reaction time); `spell_blocked_at_first_damage` is `null` if ambiguous. Spell-blocking excludes `rooted`/`muted`. `enemy_active_buffs_in_window.smokes` tracks Smoke approaches (bypasses observers); ward fields give locations only, never vision. Unblocked time alone does not prove castability.',
+    note: '4 Hz controls, 1 Hz pos/HP, 1 s floored damage. Post-contact cast time: `unblocked_seconds_from_first_damage` (NOT reaction time: `seconds_before_first_disable` starts at `t - window`) & `lethal_drop` (>=95% window peak HP, filters chip DoT). Spell-block excludes `rooted`/`muted`; item-block excludes `silenced`/`rooted`, includes `muted`. `ready_items_not_used` skips item mana cost; Blink marks `damage_disabled_possible`. `initiation_gap_closers` tracks mobility items, >=700 unit/s jumps & smokes; `movement_context` gives pre-contact closing & ally spacing. Wards are locations only, never vision.',
     gaps: [
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
       ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),
+      ...(!hasTraceItemUses ? [{ topic: 'item_uses', reason: 'item_uses_missing_in_trace' }] : []),
       ...(autoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
       ...(!hasControls
         ? [{ topic: 'control_intervals', reason: 'controls_missing_in_trace' }]
