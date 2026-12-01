@@ -644,4 +644,174 @@ describe('#568 reviewRunner + service playerTrends wiring', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('PR4-A: injects only same-role trends on 10-hero traces, omits when same-role < 3, excludes Turbo, and resumes checkpoints idempotently', async () => {
+    const TS_742A = Math.floor(Date.parse('2026-11-28T00:00:00Z') / 1000);
+    const TS_741F = Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000);
+
+    const buildTenHeroTrace = (matchId: number, axeLh: number, cmLh: number) => {
+      const b = createTraceBuilder();
+      const rad = [
+        { hero: 'phantom_assassin', slot: 0, x: 4000, y: -4000, lh: 65 },
+        { hero: 'lina', slot: 1, x: 0, y: 0, lh: 60 },
+        { hero: 'axe', slot: 2, x: -5000, y: 4000, lh: axeLh },
+        { hero: 'lion', slot: 3, x: -4800, y: 3900, lh: 8 },
+        { hero: 'crystal_maiden', slot: 4, x: 3900, y: -3900, lh: cmLh },
+      ];
+      const dire = [
+        { hero: 'juggernaut', slot: 5, x: -4700, y: 4100, lh: 55 },
+        { hero: 'zuus', slot: 6, x: 200, y: 200, lh: 52 },
+        { hero: 'tidehunter', slot: 7, x: 4200, y: -3800, lh: 45 },
+        { hero: 'rubick', slot: 8, x: 4100, y: -3700, lh: 6 },
+        { hero: 'witch_doctor', slot: 9, x: -4600, y: 4200, lh: 4 },
+      ];
+      for (let t = 0; t <= 1260; t += 1) {
+        for (const r of rad) b.addState(heroState(t, r.hero, 2, r.slot, { x: t < 600 ? r.x : 0, y: t < 600 ? r.y : 0 }));
+        for (const d of dire) b.addState(heroState(t, d.hero, 3, d.slot, { x: t < 600 ? d.x : 120, y: t < 600 ? d.y : 0, life_state: t >= 905 && t <= 935 ? 2 : 0 }));
+      }
+      let seq = 1;
+      for (const r of rad) b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 590, attacker: `npc_dota_hero_${r.hero}`, attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_team: 3, last_hits: r.lh }, seq++);
+      for (const d of dire) b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 590, attacker: `npc_dota_hero_${d.hero}`, attacker_hero: true, attacker_team: 3, target: 'npc_dota_creep_goodguys_melee', target_team: 2, last_hits: d.lh }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 700, target: 'npc_dota_hero_axe', target_hero: true, gold_reason: 13, value: 600 }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 700, target: 'npc_dota_hero_crystal_maiden', target_hero: true, gold_reason: 13, value: 200 }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_juggernaut', target_hero: true, value: 400 }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_juggernaut', target_hero: true }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_crystal_maiden', attacker_hero: true, target: 'npc_dota_hero_tidehunter', target_hero: true }, seq++);
+      b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 950, attacker_team: 2, target: 'npc_dota_badguys_tower1_mid' }, seq++);
+      return b.finish({ match_id: matchId });
+    };
+
+    const CUR_ID = 9109000001;
+    const curTrace = buildTenHeroTrace(CUR_ID, 80, 7);
+    const hCore1 = buildTenHeroTrace(9109000011, 52, 5);
+    const hCore2 = buildTenHeroTrace(9109000012, 54, 5);
+    const hCore3 = buildTenHeroTrace(9109000013, 56, 5);
+    const hSup1 = buildTenHeroTrace(9109000021, 50, 4);
+    const hSup2 = buildTenHeroTrace(9109000022, 50, 6);
+    const hTurbo = buildTenHeroTrace(9109000099, 99, 9);
+
+    const cached = new Map<string, any>([
+      [String(CUR_ID), curTrace],
+      ['9109000011', hCore1],
+      ['9109000012', hCore2],
+      ['9109000013', hCore3],
+      ['9109000021', hSup1],
+      ['9109000022', hSup2],
+      ['9109000099', hTurbo],
+    ]);
+
+    const matchDetailFor = (axeAcct: number, cmAcct: number) => ({
+      match_id: CUR_ID,
+      start_time: TS_742A,
+      game_mode: 22,
+      radiant_win: true,
+      duration: 1260,
+      players: [
+        { player_slot: 0, isRadiant: true, hero_id: 44, account_id: 111111 },
+        { player_slot: 1, isRadiant: true, hero_id: 25, account_id: 222222 },
+        { player_slot: 2, isRadiant: true, hero_id: 2, account_id: axeAcct },
+        { player_slot: 3, isRadiant: true, hero_id: 26, account_id: 444444 },
+        { player_slot: 4, isRadiant: true, hero_id: 5, account_id: cmAcct },
+        { player_slot: 128, isRadiant: false, hero_id: 8, account_id: 555555 },
+        { player_slot: 129, isRadiant: false, hero_id: 22, account_id: 666666 },
+        { player_slot: 130, isRadiant: false, hero_id: 29, account_id: 777777 },
+        { player_slot: 131, isRadiant: false, hero_id: 86, account_id: 888888 },
+        { player_slot: 132, isRadiant: false, hero_id: 30, account_id: 999999 },
+      ],
+    });
+
+    const recentRows = {
+      matches: [
+        { match_id: CUR_ID, hero: { id: 2 }, game_mode: 22, start_time: TS_742A },
+        { match_id: 9109000099, hero: { id: 2 }, game_mode: 23, mode: { en: 'Turbo' }, start_time: TS_742A }, // Turbo -> excluded
+        { match_id: 9109000011, hero: { id: 2 }, game_mode: 22, start_time: TS_742A },
+        { match_id: 9109000012, hero: { id: 2 }, game_mode: 22, start_time: TS_742A },
+        { match_id: 9109000013, hero: { id: 2 }, game_mode: 22, start_time: TS_741F },
+        { match_id: 9109000021, hero: { id: 5 }, game_mode: 22, start_time: TS_742A },
+        { match_id: 9109000022, hero: { id: 5 }, game_mode: 22, start_time: TS_742A },
+      ],
+    };
+
+    // 1. Core hero (Axe, Pos 3) gets ONLY the 3 core games (mean 54 CS, cross_patch: true) and resumes checkpoint cleanly on turn 2.
+    {
+      const { blobs, docs } = makeMemoryDocs();
+      const readIds: string[] = [];
+      const traces = {
+        get: async (id: any) => {
+          readIds.push(String(id));
+          return cached.has(String(id)) ? cloneTrace(cached.get(String(id))) : null;
+        },
+      };
+      const firstModel = scriptedReviewModel({ hangAfterFirstTool: true });
+      const svc1 = createAgentService({
+        traces,
+        docs,
+        complete: firstModel.complete,
+        model: 'deepseek-flash',
+        getMatchDetail: async () => matchDetailFor(77712345, 55500001),
+        recent: { get: async () => recentRows },
+      });
+      await svc1.start(CUR_ID, 'axe', 'en');
+      await vi.waitFor(() => expect(blobs.get(`${CUR_ID}.axe.en.p${DEEP_REVIEW_PROMPT_VERSION}.checkpoint.json`)?.run?.steps).toBe(1));
+      await svc1.shutdown();
+
+      // Turbo match trace was NEVER fetched.
+      expect(readIds).not.toContain('9109000099');
+      const openPayload = parseOpeningPayload(firstModel.openingMessages[0]);
+      expect(openPayload?.recent_player_trends?.games_parsed).toBe(3);
+      expect(openPayload?.recent_player_trends?.role_scope).toBe('core');
+      expect(openPayload?.recent_player_trends?.laning?.avg_last_hits_at_10).toEqual({ value: 54, sample_games: 3 });
+      expect(openPayload?.recent_player_trends?.patch_scope).toMatchObject({
+        current_patch: '7.42a',
+        same_patch_games: 2,
+        other_patch_games: 1,
+        cross_patch: true,
+      });
+
+      const resumeLogs: string[] = [];
+      const recentOnResume = vi.fn(async () => recentRows);
+      const secondModel = scriptedReviewModel({
+        verdict: 'Across 3 recent core games you averaged 54 CS and won the 15:05 fight.',
+      });
+      const svc2 = createAgentService({
+        traces,
+        docs,
+        complete: secondModel.complete,
+        model: 'deepseek-flash',
+        getMatchDetail: async () => matchDetailFor(77712345, 55500001),
+        recent: { get: recentOnResume },
+        log: (msg: string) => resumeLogs.push(msg),
+      });
+      await svc2.start(CUR_ID, 'axe', 'en');
+      await vi.waitFor(async () => expect((await svc2.status(CUR_ID, 'axe', 'en')).status).toBe('ready'), { timeout: 5000 });
+
+      expect(recentOnResume).not.toHaveBeenCalled();
+      expect(secondModel.calls).toBe(1); // resumed cleanly on turn 2 -> strict opening/trends idempotency!
+      expect(resumeLogs.some((l) => l.startsWith('deep-review resumed'))).toBe(true);
+      expect(resumeLogs.find((l) => l.startsWith('deep-review ready'))).toContain('trends_games=3');
+      const stored = blobs.get(`${CUR_ID}.axe.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`);
+      expect(stored.has_player_trends).toBe(true);
+      expect(stored.review.verdict).toContain('54 CS');
+    }
+
+    // 2. Support hero (Crystal Maiden, Pos 5) has only 2 support historical games (< 3): degrades to null, never injects core/mixed baseline.
+    {
+      const { blobs, docs } = makeMemoryDocs();
+      const model = scriptedReviewModel();
+      const svc = createAgentService({
+        traces: { get: async (id: any) => (cached.has(String(id)) ? cloneTrace(cached.get(String(id))) : null) },
+        docs,
+        complete: model.complete,
+        model: 'deepseek-flash',
+        getMatchDetail: async () => matchDetailFor(55500001, 77712345),
+        recent: { get: async () => recentRows },
+      });
+      await svc.start(CUR_ID, 'crystal_maiden', 'en');
+      await vi.waitFor(async () => expect((await svc.status(CUR_ID, 'crystal_maiden', 'en')).status).toBe('ready'), { timeout: 5000 });
+
+      expect(parseOpeningPayload(model.openingMessages[0])?.recent_player_trends).toBeUndefined();
+      expect(blobs.get(`${CUR_ID}.crystal_maiden.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`).has_player_trends).toBe(false);
+    }
+  });
 });

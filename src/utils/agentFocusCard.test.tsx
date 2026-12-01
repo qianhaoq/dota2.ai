@@ -24,7 +24,7 @@ import { createAgentHandlers } from '../../lib/agent/httpContract.js';
 import { ReviewDoc } from '../agent/ReviewDoc';
 import { AgentMatchPage } from '../agent/AgentMatchPage';
 import { CoachPlayerPage } from '../coach/CoachApp';
-import { activeFocus, setFocus, saveFocusCheck } from '../coach/goalStore';
+import { activeFocus, FOCUS_STORAGE_KEY, normalizeFocusRole, setFocus, saveFocusCheck } from '../coach/goalStore';
 import { rememberAccount } from '../coach/accountInput';
 
 const ui = vi.hoisted(() => ({ lang: 'en' }));
@@ -652,5 +652,160 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     );
     await screen.findByText(/No public games/);
     expect(screen.queryByText('Private focus card')).toBeNull();
+  });
+
+  it('PR4-A: stores canonical seat role on pin (compatible with legacy localStorage) and forwards source_hero & source_role to focus-check', async () => {
+    expect(normalizeFocusRole({ pos: 3, kind: 'core' })).toBe('pos_3');
+    expect(normalizeFocusRole({ pos: null, kind: 'support' })).toBe('support');
+    expect(normalizeFocusRole('position_1')).toBe('pos_1');
+    expect(normalizeFocusRole('core')).toBe('core');
+    expect(normalizeFocusRole({ pos: null, kind: null })).toBeNull();
+    expect(normalizeFocusRole(undefined)).toBeNull();
+
+    // Legacy localStorage FocusCard without `role` remains valid.
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify({
+      id: '9100:axe:post_fight_objectives',
+      title: 'Legacy focus card',
+      cue: 'After winning a fight',
+      action: 'Hit the nearest tower',
+      why: 'Map control.',
+      check_domain: 'post_fight_objectives',
+      fromMatch: 9100,
+      hero: 'axe',
+      setAt: Date.now(),
+    }));
+    expect(activeFocus()?.title).toBe('Legacy focus card');
+    expect(activeFocus()?.role).toBeUndefined();
+    window.localStorage.clear();
+
+    rememberAccount('123456');
+    const sourceReview: any = {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: 9201,
+      hero: 'axe',
+      lang: 'en',
+      verdict: 'Won midgame.',
+      highlights: [],
+      findings: [],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame', analysis: 'Good call.', evidence: [{ refs: ['overview'], fact: 'Won fight.' }] },
+      ],
+      blind_spots: [],
+      next_game_focus: {
+        title: 'Convert won fights into towers',
+        cue: 'After winning a midgame fight',
+        action: 'Push the nearest tower before farming jungle',
+        why: 'Taking mid tower opened the map.',
+        check_domain: 'post_fight_objectives',
+      },
+    };
+    const sourceBoard = {
+      schema: 'dota2.ai/scoreboard@1',
+      match: { id: 9201, duration: 2000, radiant_win: true, score: [30, 20], patch: '7.42', mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true, start_time: 1795824000, parsed: true, replay_available: true, turbo: false },
+      players: [
+        {
+          slot: 2,
+          radiant: true,
+          hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null, icon: null, roles: [] },
+          role: { pos: 3, kind: 'core', confidence: 'high', source: 'lanes', label: { en: 'Pos 3 · offlane', zh: '3 号位 · 劣势路' } },
+          account_id: 123456,
+          rank_tier: 60,
+          kda: [8, 3, 12],
+          last_hits: 180,
+          denies: 10,
+          gpm: 520,
+          xpm: 610,
+          net_worth: 16500,
+          hero_damage: 21000,
+          tower_damage: 3200,
+          level: 18,
+          items: [],
+          benchmarks: null,
+        },
+      ],
+      timeline: null,
+      data_gaps: [],
+    };
+
+    // 1. Render AgentMatchPage for match 9201 with scoreboard carrying Axe's Pos 3 role, then pin focus card.
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9201')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9201/scoreboard')) {
+        return new Response(JSON.stringify(sourceBoard), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9201/review')) {
+        return new Response(JSON.stringify({
+          status: 'ready',
+          review: sourceReview,
+          verification: { repaired: false, dropped: 0 },
+          model: 'deepseek-chat',
+          tool_calls: 2,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9201?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    const pinBtn = await screen.findByRole('button', { name: 'Pin as next-game focus' });
+    // Wait until scoreboard has loaded (Scoreboard fold appears inside ReviewDoc) before pinning so seat role is present.
+    await screen.findByText('Line-ups and scoreboard');
+    fireEvent.click(pinBtn);
+    expect(activeFocus()?.hero).toBe('axe');
+    expect(activeFocus()?.role).toBe('pos_3');
+    cleanup();
+
+    // 2. On follow-up match 9202 (playing Crystal Maiden), clicking Check forwards source_hero & source_role in POST body.
+    let sentBody: any = null;
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9202')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'crystal_maiden', team: 'radiant', hero_id: 5, en: 'Crystal Maiden', zh: '水晶室女' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9202/review')) {
+        return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9202/focus-check') && init?.method === 'POST') {
+        sentBody = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({
+          status: 'ok',
+          schema: FOCUS_CHECK_SCHEMA,
+          match_id: 9202,
+          hero: 'crystal_maiden',
+          lang: 'en',
+          check_domain: 'post_fight_objectives',
+          verdict: 'not_triggered',
+          commentary: 'Support Crystal Maiden did not match the Pos 3 Axe cue.',
+          refs: [],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9202?hero=crystal_maiden&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Check against this match' }));
+    expect(await screen.findByText('Not triggered')).toBeTruthy();
+    expect(sentBody?.focus?.source_hero).toBe('axe');
+    expect(sentBody?.focus?.source_role).toBe('pos_3');
   });
 });

@@ -206,11 +206,11 @@ node packages/cli/bin/dota2ai.js recent <код-друга-или-ссылка-�
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang ru
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang ru
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>] --lang ru
-node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" --lang ru [--offset N]
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" --lang ru [--section <heading>] [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang ru
 ```
 
-Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md), навыки агента: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); для продолжения обрезанных статей вики длиннее 22 000 символов передайте `--offset <next_offset>` (смещение в символах). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
+Каждая команда CLI поддерживает `--lang en|zh|ru` и `--json` ([`packages/cli`](packages/cli/README.md), навыки агента: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); статьи механик возвращают оглавление `toc`, позволяющее читать нужный раздел через `--section <heading>`, а для продолжения обрезанных статей длиннее 22 000 символов передайте `--offset <next_offset>` (смещение в символах). Публичный HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): см. [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 

@@ -122,6 +122,22 @@ describe('remote /mcp with unified agent router', () => {
     expect(wiki.structuredContent.name).toBe('驱散');
     expect(wiki.structuredContent.redirected_from).toBe('强驱散');
     expect(wiki.structuredContent.en_glossary?.['强驱散']).toBe('strong dispel');
+    expect(Array.isArray(wiki.structuredContent.toc) && wiki.structuredContent.toc.length).toBeGreaterThan(0);
+
+    const wikiSec = await client.callTool({ name: 'wiki_lookup', arguments: { mode: 'mechanic', query: 'damage order', section: '概要', lang: 'en' } });
+    expect(wikiSec.isError).toBeFalsy();
+    expect(wikiSec.structuredContent.selected_section).toBe('概要');
+    expect(wikiSec.structuredContent.toc.length).toBeGreaterThan(5);
+
+    const httpSec = await fetch(`${base}/api/agent/wiki?mode=mechanic&q=${encodeURIComponent('damage order')}&section=${encodeURIComponent('概要')}`);
+    expect(httpSec.status).toBe(200);
+    const httpSecBody = await httpSec.json();
+    expect(httpSecBody.selected_section).toBe('概要');
+    expect(httpSecBody.toc.length).toBeGreaterThan(5);
+
+    const httpSecMiss = await fetch(`${base}/api/agent/wiki?mode=mechanic&q=${encodeURIComponent('damage order')}&section=nonexistent_xyz`);
+    expect(httpSecMiss.status).toBe(404);
+    expect((await httpSecMiss.json()).code).toBe('section_not_found');
 
     const wikiInteract = await client.callTool({
       name: 'wiki_lookup',

@@ -206,11 +206,11 @@ node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>]
-node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
+node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--section <heading>] [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break
 ```
 
-Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md), agent skills: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); for truncated >22,000-character wiki mechanic articles, pass `--offset <next_offset>` (character offset) to continue reading. Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
+Every CLI command supports `--lang en|zh|ru` and `--json` ([`packages/cli`](packages/cli/README.md), agent skills: [`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md), [`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)); wiki mechanic articles return a `toc` of headings so you can jump to one section via `--section <heading>`, or pass `--offset <next_offset>` (character offset) to continue truncated >22,000-character articles. Public HTTP API (`GET /api/agent/<match>`, `GET /api/agent/<match>/scoreboard`, `GET /api/agent/wiki`, `GET /api/agent/players/<accountId>/profile`): see [`llms.txt`](https://dota2.ai/llms.txt).
 
 ---
 

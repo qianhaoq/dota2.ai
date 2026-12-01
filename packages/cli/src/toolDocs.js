@@ -42,11 +42,13 @@ export const TOOL_DOCS = {
     params: {
       mode: 'Lookup mode: search | mechanic | hero | item | table | list | interact (default: auto)',
       query: 'Mechanic name (CN/EN/RU, e.g. "驱散", "damage order", "debuff immunity") or search keywords',
+      section: 'Optional section heading (from a mechanic article\'s toc) to read one section of a mechanic page',
       hero: 'Hero key, English, Chinese, or Russian name, or hero id (also filters table rows)',
       heroes: 'Hero list (up to 12) for mode="interact" or multi-hero table filtering',
       ability: 'Optional ability key, English or Chinese name to drill down into one hero ability or filter table rows',
       item: 'Item key, English/Chinese/Russian name, or nickname (e.g. "black_king_bar", "bkb", "破天之矛")',
       items: 'Item list (up to 20) for mode="interact" cross-item interaction lookup',
+      include_items: 'Include item interactions alongside hero filters in mode="interact"',
       topics: 'Interaction topic filters (up to 15) for mode="interact" (e.g. "bkb", "break", "dispel", "linkens", "lotus", "illusion", "root", "stun")',
       table: 'Embedded interaction table ID (e.g. "12") from a mechanic page\'s tables list',
       type: 'Optional search type filter for mode="search": all | mechanic | hero | item | table | formula',

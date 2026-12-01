@@ -45,9 +45,36 @@ export interface FocusCard {
   check_domain: FocusDomain;
   fromMatch: number;
   hero: string;
+  /** Canonical seat role when pinned ('pos_1'..'pos_5' or 'core' | 'support'); absent/null on legacy cards. */
+  role?: string | null;
   lang?: 'en' | 'zh' | 'ru';
   accountId?: string | null;
   setAt: number;
+}
+
+/**
+ * Normalize a seat role (string or scoreboard role object) to canonical `'pos_1'..'pos_5' | 'core' | 'support'`,
+ * or `null` when unknown. Honors "Unknown is not false".
+ */
+export function normalizeFocusRole(
+  raw: string | { pos?: number | null; kind?: string | null } | null | undefined,
+): string | null {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const s = raw.trim().toLowerCase();
+    if (/^pos_[1-5]$/.test(s)) return s;
+    const posMatch = s.match(/^(?:position[_ -]?|pos[_ -]?)([1-5])$/);
+    if (posMatch) return `pos_${posMatch[1]}`;
+    if (s === 'core' || s === 'support') return s;
+    return null;
+  }
+  if (typeof raw === 'object') {
+    if (typeof raw.pos === 'number' && Number.isInteger(raw.pos) && raw.pos >= 1 && raw.pos <= 5) {
+      return `pos_${raw.pos}`;
+    }
+    if (raw.kind === 'core' || raw.kind === 'support') return raw.kind;
+  }
+  return null;
 }
 
 export interface FocusCheckEntry {

@@ -95,6 +95,15 @@ const UI = {
   trendsLateNoBb: { en: '30m+ deaths w/o BB', zh: '30 分后无买活阵亡', ru: 'Смерти 30+ без байбэка' },
   trendsDirHigher: { en: '↑ Higher is better', zh: '↑ 越高越好', ru: '↑ Выше — лучше' },
   trendsDirLower: { en: '↓ Lower is better', zh: '↓ 越低越好', ru: '↓ Ниже — лучше' },
+  trendsRoleLabel: { en: 'Filter habits by role', zh: '按位置筛选习惯', ru: 'Фильтр привычек по роли' },
+  trendsRoleAll: { en: 'All', zh: '全部', ru: 'Все' },
+  trendsRoleCore: { en: 'Core ({n})', zh: '核心 ({n})', ru: 'Кор ({n})' },
+  trendsRoleSupport: { en: 'Support ({n})', zh: '辅助 ({n})', ru: 'Саппорт ({n})' },
+  trendsRoleEmpty: {
+    en: 'No displayable habit metrics in cached replays for this role yet.',
+    zh: '该位置已缓存的录像里暂时没有可展示的习惯指标。',
+    ru: 'В сохранённых реплеях для этой роли пока нет метрик привычек.',
+  },
   recentEmpty: {
     en: 'No public games for this account. If it is yours, turn on “Expose Public Match Data” in Dota 2’s settings, play a game, then come back.',
     zh: '这个账号没有公开的比赛。如果是你的账号，请在 Dota 2 设置里打开「公开比赛数据」（Expose Public Match Data），打完一局再回来。',
@@ -380,6 +389,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
+  const [trendsRole, setTrendsRole] = useState<'all' | 'core' | 'support'>('all');
   const focusCard = useActiveFocus();
   const focusHistory = useFocusChecks(focusCard?.id ?? null);
   const focusArchiveList = useFocusArchive();
@@ -390,7 +400,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const valid = /^[1-9]\d{0,9}$/.test(accountId) && Number(accountId) <= 2 ** 32 - 1;
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!valid) return;
-    setError(null); setData(null); setProfile(null); setTrends(null);
+    setError(null); setData(null); setProfile(null); setTrends(null); setTrendsRole('all');
     void Promise.resolve(fetchPlayerTrends(accountId, signal)).then((tr) => { if (!signal?.aborted) setTrends(tr ?? null); }).catch(() => {});
     void Promise.resolve(fetchPlayerProfile(accountId, signal)).then((pr) => {
       if (signal?.aborted || !pr) return;
@@ -574,68 +584,117 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         )}
 
         {trends && trends.games_parsed > 0 && (() => {
-          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower' }[] = [];
+          const coreGames = trends.role_counts?.core ?? 0;
+          const supportGames = trends.role_counts?.support ?? 0;
+          const hasBothRoles = coreGames > 0 && supportGames > 0;
+          const canSwitchRoles = Boolean(hasBothRoles && trends.by_role?.core && trends.by_role?.support);
+          const effectiveRole: 'all' | 'core' | 'support' = canSwitchRoles ? trendsRole : 'all';
+          const view = effectiveRole === 'core' && trends.by_role?.core
+            ? trends.by_role.core
+            : effectiveRole === 'support' && trends.by_role?.support
+              ? trends.by_role.support
+              : trends;
           const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
           const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
-          if (trends.laning.avg_last_hits_at_10) {
-            cards.push({ k: L(UI.trendsLaneCs), v: String(trends.laning.avg_last_hits_at_10.value), sub: `n=${trends.laning.avg_last_hits_at_10.sample_games}`, dir: 'higher' });
-          }
-          if (trends.laning.avg_deaths_before_10) {
-            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(trends.laning.avg_deaths_before_10.value), sub: `n=${trends.laning.avg_deaths_before_10.sample_games}`, dir: 'lower' });
-          }
-          if (trends.farm_tempo.avg_idle_10_to_20_s) {
-            cards.push({ k: L(UI.trendsIdle), v: `${trends.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${trends.farm_tempo.avg_idle_10_to_20_s.sample_games}`, dir: 'lower' });
-          }
-          if (trends.farm_tempo.avg_lane_gold_share_after_10) {
-            cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(trends.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${trends.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
-          }
-          if (trends.fights_and_objectives.fight_participation_rate) {
-            const fp = trends.fights_and_objectives.fight_participation_rate;
-            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}`, dir: 'higher' });
-          }
-          if (trends.fights_and_objectives.post_won_fight_objective_rate) {
-            const pf = trends.fights_and_objectives.post_won_fight_objective_rate;
-            cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}`, dir: 'higher' });
-          }
-          if (trends.wards) {
-            cards.push({ k: L(UI.trendsObsMed), v: `${trends.wards.median_observer_lifespan_s}${secU}`, sub: `${trends.wards.sample_observers} obs · n=${trends.wards.sample_games}`, dir: 'higher' });
-          }
-          const bkb = trends.key_items?.black_king_bar;
-          if (bkb && bkb.sample_games > 0) {
-            cards.push({
-              k: L(UI.trendsBkb),
-              v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
-              sub: `${bkb.held_games}/${bkb.sample_games}`,
-            });
-          }
-          if (trends.buyback_discipline.late_deaths_without_buyback_per_late_game) {
-            const lb = trends.buyback_discipline.late_deaths_without_buyback_per_late_game;
-            cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower' });
-          }
-          if (cards.length === 0) return null;
+          const buildCards = (bucket: typeof view, hideRoleArrows: boolean) => {
+            const out: { k: string; v: string; sub: string; dir?: 'higher' | 'lower' }[] = [];
+            if (bucket.laning.avg_last_hits_at_10) {
+              out.push({ k: L(UI.trendsLaneCs), v: String(bucket.laning.avg_last_hits_at_10.value), sub: `n=${bucket.laning.avg_last_hits_at_10.sample_games}`, ...(!hideRoleArrows ? { dir: 'higher' as const } : {}) });
+            }
+            if (bucket.laning.avg_deaths_before_10) {
+              out.push({ k: L(UI.trendsEarlyDeaths), v: String(bucket.laning.avg_deaths_before_10.value), sub: `n=${bucket.laning.avg_deaths_before_10.sample_games}`, dir: 'lower' });
+            }
+            if (bucket.farm_tempo.avg_idle_10_to_20_s) {
+              out.push({ k: L(UI.trendsIdle), v: `${bucket.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${bucket.farm_tempo.avg_idle_10_to_20_s.sample_games}`, ...(!hideRoleArrows ? { dir: 'lower' as const } : {}) });
+            }
+            if (bucket.farm_tempo.avg_lane_gold_share_after_10) {
+              out.push({ k: L(UI.trendsLaneShare), v: `${Math.round(bucket.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${bucket.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
+            }
+            if (bucket.fights_and_objectives.fight_participation_rate) {
+              const fp = bucket.fights_and_objectives.fight_participation_rate;
+              out.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `${fp.sample_fights ?? 0}F · n=${fp.sample_games}`, ...(!hideRoleArrows ? { dir: 'higher' as const } : {}) });
+            }
+            if (bucket.fights_and_objectives.post_won_fight_objective_rate) {
+              const pf = bucket.fights_and_objectives.post_won_fight_objective_rate;
+              out.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `${pf.sample_fights ?? 0}W · n=${pf.sample_games}`, dir: 'higher' });
+            }
+            if (bucket.wards) {
+              out.push({ k: L(UI.trendsObsMed), v: `${bucket.wards.median_observer_lifespan_s}${secU}`, sub: `${bucket.wards.sample_observers} obs · n=${bucket.wards.sample_games}`, dir: 'higher' });
+            }
+            const bkb = bucket.key_items?.black_king_bar;
+            if (bkb && bkb.sample_games > 0) {
+              out.push({
+                k: L(UI.trendsBkb),
+                v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
+                sub: `${bkb.held_games}/${bkb.sample_games}`,
+              });
+            }
+            if (bucket.buyback_discipline.late_deaths_without_buyback_per_late_game) {
+              const lb = bucket.buyback_discipline.late_deaths_without_buyback_per_late_game;
+              out.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower' });
+            }
+            return out;
+          };
+          // In a mixed core+support "All" snapshot, hide direction arrows on role-dependent metrics
+          // (CS@10, idle time, fight participation) so core & support targets are never conflated.
+          const allCards = buildCards(trends, hasBothRoles);
+          const cards = effectiveRole === 'all' ? allCards : buildCards(view, false);
+          if (cards.length === 0 && allCards.length === 0) return null;
           return (
             <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
               <div className="pl-trends-head">
                 <h2 className="cx-eyebrow">{L(UI.trendsTitle)}</h2>
-                <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(trends.games_parsed))}</span>
-              </div>
-              <div className="pl-trends-grid">
-                {cards.map((c) => (
-                  <div key={c.k} className="pl-trend-item">
-                    <span className="pl-stat-k">{c.k}</span>
-                    <b className="pl-trend-v">{c.v}</b>
-                    <div className="pl-trend-foot">
-                      <small className="pl-stat-sub">{c.sub}</small>
-                      {c.dir && (
-                        <small className={`pl-trend-dir is-${c.dir}`}>
-                          {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
-                        </small>
-                      )}
-                    </div>
+                {canSwitchRoles && (
+                  <div className="cx-filter-bar pl-trends-roles" role="group" aria-label={L(UI.trendsRoleLabel)}>
+                    <button
+                      type="button"
+                      className={`cx-filter-pill ${effectiveRole === 'all' ? 'is-on' : ''}`}
+                      aria-pressed={effectiveRole === 'all'}
+                      onClick={() => setTrendsRole('all')}
+                    >
+                      {L(UI.trendsRoleAll)}
+                    </button>
+                    <button
+                      type="button"
+                      className={`cx-filter-pill ${effectiveRole === 'core' ? 'is-on' : ''}`}
+                      aria-pressed={effectiveRole === 'core'}
+                      onClick={() => setTrendsRole('core')}
+                    >
+                      {L(UI.trendsRoleCore).replace('{n}', String(coreGames))}
+                    </button>
+                    <button
+                      type="button"
+                      className={`cx-filter-pill ${effectiveRole === 'support' ? 'is-on' : ''}`}
+                      aria-pressed={effectiveRole === 'support'}
+                      onClick={() => setTrendsRole('support')}
+                    >
+                      {L(UI.trendsRoleSupport).replace('{n}', String(supportGames))}
+                    </button>
                   </div>
-                ))}
+                )}
+                <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(view.games_parsed))}</span>
               </div>
-              {!trends.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
+              {cards.length > 0 ? (
+                <div className="pl-trends-grid">
+                  {cards.map((c) => (
+                    <div key={c.k} className="pl-trend-item">
+                      <span className="pl-stat-k">{c.k}</span>
+                      <b className="pl-trend-v">{c.v}</b>
+                      <div className="pl-trend-foot">
+                        <small className="pl-stat-sub">{c.sub}</small>
+                        {c.dir && (
+                          <small className={`pl-trend-dir is-${c.dir}`}>
+                            {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
+                          </small>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="cx-muted pl-trends-empty">{L(UI.trendsRoleEmpty)}</p>
+              )}
+              {cards.length > 0 && !view.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
             </section>
           );
         })()}

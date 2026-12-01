@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { reviewToolkit } from '../../lib/agent/deepReview.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
-import { deathOverview, deathRow } from '../../lib/agent/deathOverview.js';
+import { attachDeathCastConstraints, deathOverview, deathRow } from '../../lib/agent/deathOverview.js';
+import { extractFocusContext } from '../../lib/agent/focusCheck.js';
+import { buildTeamPhaseDossier } from '../../lib/agent/teamAudit.js';
 import { AGENT_DEFAULTS } from '../../lib/agent/loop.js';
 import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 
@@ -91,5 +93,53 @@ describe('death_context for the review model: progressive', () => {
     const uiCard = resolveRef(noControlsTrace, 'death:beastmaster:1', { hero: 'beastmaster', lang: 'en', match })!;
     expect(uiCard.record).not.toHaveProperty('gaps');
     expect(uiCard).not.toHaveProperty('gaps');
+  });
+
+  it('forwards gamePatch to deathOverview / attachDeathCastConstraints / focusCheck / teamAudit and flags wiki_patch mismatch honestly', async () => {
+    const sampleDeath = { ref: 'death:antimage:1', n: 1, t: 600, clock: '10:00', ready_not_cast: ['antimage_blink'] };
+
+    // Backward-compatible without gamePatch (and when gamePatch matches wiki_patch 7.42a): no mismatch fields
+    const noPatch: any = deathRow(sampleDeath);
+    expect(noPatch.wiki_cast_constraints?.antimage_blink?.blocked_by_root).toBe(true);
+    expect(noPatch.wiki_cast_constraints?.wiki_patch_mismatch).toBeUndefined();
+
+    const matchedPatch: any = deathRow(sampleDeath, null, { gamePatch: noPatch.wiki_cast_constraints.antimage_blink.wiki_patch });
+    expect(matchedPatch.wiki_cast_constraints?.wiki_patch_mismatch).toBeUndefined();
+
+    // Mismatched gamePatch emits game_patch, wiki_patch_mismatch: true, and wiki_patch_note
+    const mismatchedRow: any = deathRow(sampleDeath, null, { gamePatch: '7.41f' });
+    expect(mismatchedRow.wiki_cast_constraints).toMatchObject({
+      antimage_blink: { blocked_by_root: true },
+      game_patch: '7.41f',
+      wiki_patch_mismatch: true,
+    });
+    expect(mismatchedRow.wiki_cast_constraints.wiki_patch_note).toContain('7.41f');
+
+    const mismatchedFull: any = attachDeathCastConstraints({ hero: 'antimage', deaths: [sampleDeath] }, { gamePatch: '7.41f' });
+    expect(mismatchedFull.deaths[0].wiki_cast_constraints?.wiki_patch_mismatch).toBe(true);
+    expect(mismatchedFull.deaths[0].wiki_cast_constraints?.game_patch).toBe('7.41f');
+
+    const mismatchedOv: any = deathOverview({ hero: 'antimage', deaths: [sampleDeath] }, { gamePatch: '7.41f' });
+    expect(mismatchedOv.deaths[0].wiki_cast_constraints?.wiki_patch_mismatch).toBe(true);
+
+    // collectFacts ignores wiki_cast_constraints so patch version strings never leak into replay verification
+    const { collectFacts } = await import('../../lib/agent/review/verify.js');
+    expect(collectFacts([mismatchedRow]).numbers.has(7.41)).toBe(false);
+    expect(collectFacts([mismatchedRow]).numbers.has(7.42)).toBe(false);
+
+    // End-to-end passthrough on 7.42 fixture 9100904020 (differs from 7.42a wiki snapshot) across teamAudit & focusCheck
+    const built: any = buildTeamPhaseDossier(trace, { side: 'loser', lang: 'en', match });
+    expect('error' in built).toBe(false);
+    expect(Buffer.byteLength(JSON.stringify(built.dossier), 'utf8')).toBeLessThanOrEqual(14_000);
+    if (built.dossier.ability_mechanics) {
+      expect(built.dossier.ability_mechanics.game_patch).toBe('7.42');
+      expect(built.dossier.ability_mechanics.wiki_patch_mismatch).toBe(true);
+    }
+
+    // focusCheck & reviewToolkit death_context both pass gamePatch cleanly
+    const focusCtx: any = extractFocusContext(trace, 'beastmaster', 'fight_positioning_and_spells', { match, lang: 'en' });
+    expect(focusCtx?.tools?.death_context?.deaths?.length).toBeGreaterThan(0);
+    const kitSingle: any = await kit.runTool('death_context', { hero: 'beastmaster', index: 1 });
+    expect(kitSingle.deaths).toHaveLength(1);
   });
 });

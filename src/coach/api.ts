@@ -23,14 +23,17 @@ export async function fetchScoreboard(
 
 export interface TrendMetric { value: number; sample_games: number; sample_fights?: number; total?: number }
 export interface KeyItemTrend { held_games: number; sample_games: number; hold_rate: number; median_first_held_min: number | null }
-export interface PlayerTrends {
-  schema: string;
-  account_id?: number;
+export interface TrendPatchSummary { patch: string; games: number; exact: boolean }
+export interface TrendPositionSummary { pos: number; games: number }
+export interface TrendRoleCounts { core: number; support: number; unknown: number }
+export interface TrendExcludedGames { total: number; turbo: number; non_standard_mode: number }
+export interface PlayerTrendsBucket {
   games_parsed: number;
-  games_considered: number;
   enough_sample: boolean;
-  match_ids: number[];
+  match_ids?: number[];
   heroes_played: { hero: string; games: number }[];
+  positions_played?: TrendPositionSummary[];
+  patches?: TrendPatchSummary[];
   laning: {
     avg_last_hits_at_10: TrendMetric | null;
     avg_deaths_before_10: TrendMetric | null;
@@ -55,8 +58,20 @@ export interface PlayerTrends {
     late_deaths_without_buyback_per_late_game: TrendMetric | null;
     diebacks_within_60s_total: TrendMetric | null;
   };
-  note?: string;
   gaps?: { topic: string; reason: string }[];
+}
+export interface PlayerTrends extends PlayerTrendsBucket {
+  schema: string;
+  account_id?: number;
+  games_considered: number;
+  match_ids: number[];
+  role_counts?: TrendRoleCounts;
+  by_role?: {
+    core: PlayerTrendsBucket | null;
+    support: PlayerTrendsBucket | null;
+  };
+  excluded_games?: TrendExcludedGames;
+  note?: string;
 }
 
 /** A player's recent games (Steam friend code -> match picker). */

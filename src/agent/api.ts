@@ -297,7 +297,12 @@ export const startReview = (matchId: string, hero: string, lang: string, plan?: 
 
 export const runFocusCheckApi = (
   matchId: string,
-  payload: { hero: string; lang: string; model?: string | null; focus: NextGameFocus },
+  payload: {
+    hero: string;
+    lang: string;
+    model?: string | null;
+    focus: NextGameFocus & { source_hero?: string; source_role?: string };
+  },
   signal?: AbortSignal,
 ) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/focus-check`, {

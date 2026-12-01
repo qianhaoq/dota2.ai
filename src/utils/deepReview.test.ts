@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { collectFacts, deepReviewSystem, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, wordingProblems, DEEP_REVIEW_SCHEMA, CHAPTER_TOPICS } from '../../lib/agent/deepReview.js';
+import { collectFacts, deepReviewSystem, focusOf, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, CHAPTER_TOPICS } from '../../lib/agent/deepReview.js';
 import { chaptersOf, highlightsOf } from '../../lib/agent/review/verify.js';
 import { applyTranslation, extractTranslatable } from '../../lib/agent/review/translate.js';
 import { logicOf, reviewTexts, rubricOf } from '../../lib/agent/evalReview.js';
@@ -1216,5 +1216,107 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(rTight.usage.stages.repair.steps).toBe(2);
     // On turn 4 (after repair spent its 1 remaining lookup), only submit_review is offered.
     expect(seenTools[3]).toEqual(['submit_review']);
+  });
+
+  it('urlClaims & verifyReview/verifyText block external URLs as hard errors everywhere without breaking wordingProblems, and blind_spots rejects/drops sight & url claims', async () => {
+    expect(urlClaims('See https://example.org/guide. and http://foo.bar/a?b=1）参考https://liquipedia.net/dota2/Axe，详见下文')).toEqual([
+      'https://example.org/guide',
+      'http://foo.bar/a?b=1',
+      'https://liquipedia.net/dota2/Axe',
+    ]);
+    expect(urlClaims('No links here, just 27:27 and cast:beastmaster:primal_roar:6.')).toEqual([]);
+    expect(urlClaims(undefined as any)).toEqual([]);
+
+    // verifyText (chat) treats URLs as hard errors.
+    expect(verifyText('Check https://liquipedia.net/dota2/Beastmaster for details.', [])).toEqual({
+      ok: false,
+      problems: [{ kind: 'url', text: 'https://liquipedia.net/dota2/Beastmaster' }],
+    });
+
+    // verifyReview catches URLs across verdict, finding, fix, evidence, next_game_focus, and blind_spots,
+    // and catches vision claims in blind_spots while allowing honest replay-gap disclaimers.
+    const dirty = {
+      verdict: '详情见 https://evil.example/verdict。',
+      highlights: [],
+      findings: [{
+        title: '链接测试',
+        claim: '参考 https://evil.example/claim。',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 见 https://evil.example/ev。' }],
+        fix: '去 https://evil.example/fix 看攻略。',
+      }],
+      chapters: [
+        { topic: 'midgame', title: '中期', analysis: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖。' }] },
+        { topic: 'skills_and_items', title: '技能', analysis: '保留咆哮。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 定住 3.4 秒。' }] },
+      ],
+      next_game_focus: {
+        title: '看攻略 https://evil.example/focus-title',
+        cue: '开团前见 https://evil.example/focus-cue',
+        action: '按 https://evil.example/focus-action 执行',
+        why: '27:27 见 https://evil.example/focus-why',
+        check_domain: 'fight_positioning_and_spells',
+      },
+      blind_spots: [
+        '录像数据里没有视野，无法判断对方是否看得见你。',
+        '对方在战争迷雾中埋伏并看到了你进野区。',
+        '更多参考 https://evil.example/blind。',
+      ],
+    };
+    const roarSource = { ref: 'cast:beastmaster:primal_roar:6', t: 1647, clock: '27:27', target_stunned_seconds: 3.4 };
+    const check = verifyReview(dirty, [roarSource], [], { requireStructure: true, lang: 'zh' });
+    const hardUrls = check.problems.filter((p: any) => p.kind === 'url' && !p.soft);
+    expect(hardUrls.map((p: any) => `${p.where}:${p.index}`)).toEqual(expect.arrayContaining([
+      'verdict:0',
+      'finding:0',
+      'fix:0',
+      'blind_spots:2',
+      'focus:0',
+      'focus:1',
+      'focus:2',
+      'focus:3',
+    ]));
+    expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 1 && p.kind === 'sight' && !p.soft)).toBe(true);
+    expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 0 && !p.soft)).toBe(false);
+    expect(focusOf(dirty.next_game_focus, check.problems)).toBeNull();
+
+    // End-to-end runDeepReview: repair receives REPAIR_HELP.url, and persistent bad blind_spots (sight/url) are stripped while clean blind_spots survive.
+    const reviewWithBadBlindSpots = fullReview([good], {
+      blind_spots: [
+        '录像数据里没有视野，无法判断对方是否看得见你。',
+        '你在没有视野的野区被抓。',
+        '攻略见 https://evil.example/blind。',
+      ],
+    });
+    const m = scripted([
+      investigate,
+      { toolCalls: [call('submit_review', reviewWithBadBlindSpots, 's1')] },
+      { toolCalls: [call('submit_review', reviewWithBadBlindSpots, 's2')] },
+    ]);
+    const out: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
+    const repairProblems = JSON.parse(m.seen[2].messages.at(-1).content).problems;
+    expect(repairProblems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ in: 'blind_spots 2', why: expect.stringContaining('vision') }),
+      expect.objectContaining({ in: 'blind_spots 3', text: 'https://evil.example/blind', why: expect.stringContaining('external URLs') }),
+    ]));
+    expect(out.status).toBe('ok');
+    expect(out.review.blind_spots).toEqual(['录像数据里没有视野，无法判断对方是否看得见你。']);
+  });
+
+  it('IGNORED_FACT_KEYS prevents trends/patch/flag_diff metadata numbers from backing claims', () => {
+    const metaSource = {
+      games_parsed: 4,
+      patch_scope: { current_patch: '7.42a', same_patch_games: 91, other_patch_games: 17, cross_patch: true, patches: [{ patch: '7.42a', games: 91, exact: true }] },
+      patches: [{ patch: '7.41f', games: 88, exact: true }],
+      positions_played: [{ pos: 3, games: 77 }],
+      role_counts: { core: 66, support: 55, unknown: 44 },
+      excluded_games: { total: 33, turbo: 22, non_standard_mode: 11 },
+      flag_diff: { added: 999, removed: 888 },
+    };
+    const facts = collectFacts([metaSource]);
+    for (const forbidden of [7.42, 7.41, 91, 88, 77, 66, 55, 44, 33, 22, 11, 999, 888]) {
+      expect(facts.numbers.has(forbidden), `number ${forbidden}`).toBe(false);
+      expect(facts.summary.has(forbidden), `summary ${forbidden}`).toBe(false);
+    }
+    expect(facts.numbers.has(4)).toBe(true);
+    expect(verifyText('Dealt 999 damage across 91 games.', [metaSource]).ok).toBe(false);
   });
 });

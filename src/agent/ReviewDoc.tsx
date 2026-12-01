@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
-import { normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
+import { normalizeFocusRole, normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
@@ -309,6 +309,7 @@ export const ReviewDoc: React.FC<{
   heroImgs?: Record<string, string>;
   playerAccountId?: string | null;
   degraded?: boolean;
+  playerRole?: string | { pos?: number | null; kind?: 'core' | 'support' | null } | null;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
@@ -320,7 +321,7 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, degraded = false, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, degraded = false, playerRole = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
@@ -367,6 +368,7 @@ export const ReviewDoc: React.FC<{
           : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
             ? null
             : user.primaryAccountId ?? seatAccountId;
+      const seatRole = normalizeFocusRole(playerRole);
       setFocus({
         id: focusId,
         title: focus.title,
@@ -376,6 +378,7 @@ export const ReviewDoc: React.FC<{
         check_domain: focus.check_domain,
         fromMatch: Number(matchId) || review.match_id || 0,
         hero: review.hero,
+        role: seatRole,
         lang: review.lang ?? lang,
         accountId: resolvedAccountId,
         setAt: Date.now(),

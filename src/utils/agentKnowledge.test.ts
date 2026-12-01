@@ -137,6 +137,58 @@ describe('knowledge tools', () => {
     ]);
   });
 
+  it('hero_abilities: emits lightweight flag_diff only on real Valve vs Wiki hard contradictions without polluting verifyReview', () => {
+    const trace742a = { ...trace, match_id: 9106070129 };
+
+    // Real dispel hard conflict: Tiny Avalanche (Valve strong vs Wiki death_only) & Spirit Breaker Nether Strike (Valve strong vs Wiki mixed(basic,death_only)).
+    const tiny: any = heroAbilities(trace742a, { hero: 'tiny' }, { lang: 'en' });
+    const ava = tiny.abilities.find((a: any) => a.ability === 'tiny_avalanche');
+    expect(ava?.flag_diff).toEqual({ dispelled_by: { valve: 'strong', wiki: 'death_only' } });
+    expect(tiny.flag_diff_note).toContain('flag_diff');
+
+    const sb: any = heroAbilities(trace742a, { hero: 'spirit_breaker' }, { lang: 'en' });
+    const ns = sb.abilities.find((a: any) => a.ability === 'spirit_breaker_nether_strike');
+    expect(ns?.flag_diff).toEqual({ dispelled_by: { valve: 'strong', wiki: 'mixed(basic,death_only)' } });
+
+    // Real non-conflicts: Beastmaster Primal Roar (Valve strong is inside Wiki mixed(basic,strong)) and Monkey King Boundless Strike (no hard conflict).
+    const bm: any = heroAbilities(trace742a, { hero: 'beastmaster' }, { lang: 'en' });
+    const roar = bm.abilities.find((a: any) => a.ability === 'beastmaster_primal_roar');
+    expect(roar?.flag_diff).toBeUndefined();
+    expect(bm.flag_diff_note).toBeUndefined();
+
+    // Synthetic hard BKB conflict vs non-conflicts ('partial' / 'with_scepter' / missing / Valve 'no' == Wiki 'death_only').
+    const mockPd = {
+      name: '7.42a', exact: true, how: 'match_id', hotfix: null, reason: null,
+      heroAbilities: () => [
+        // Hard BKB conflict: Valve says false, Wiki says true (Primal Roar)
+        { id: 'beastmaster_primal_roar', en: 'Primal Roar', zh: '原始咆哮', pierces: false, dispel: 'strong' },
+        // Non-conflict: Valve says false, Wiki says undefined/absent
+        { id: 'beastmaster_wild_axes', en: 'Wild Axes', zh: '野性之斧', pierces: false, dispel: 'no' },
+      ],
+      ultimate: () => null,
+      aghsUpgrades: () => ({ scepter: null, shard: null }),
+    };
+    const bkbConflict: any = heroAbilities(trace742a, { hero: 'beastmaster' }, { lang: 'en', patchData: mockPd });
+    const roarConflict = bkbConflict.abilities.find((a: any) => a.ability === 'beastmaster_primal_roar');
+    expect(roarConflict?.flag_diff).toEqual({ pierces_bkb: { valve: false, wiki: true } });
+    expect(bkbConflict.flag_diff_note).toContain('flag_diff');
+
+    // 'partial' and 'with_scepter' wiki pierces_bkb never trigger hard BKB flag_diff even when Valve says false.
+    const tuskPd = {
+      name: '7.42a', exact: true, how: 'match_id', hotfix: null, reason: null,
+      heroAbilities: () => [{ id: 'tusk_snowball', en: 'Snowball', zh: '雪球', pierces: false }],
+      ultimate: () => null,
+      aghsUpgrades: () => ({ scepter: null, shard: null }),
+    };
+    const tuskRes: any = heroAbilities(trace742a, { hero: 'tusk' }, { lang: 'en', patchData: tuskPd });
+    expect(tuskRes.abilities[0]?.wiki_mechanics?.pierces_bkb).toBe('partial');
+    expect(tuskRes.abilities[0]?.flag_diff).toBeUndefined();
+
+    // flag_diff and flag_diff_note carry zero digits, never fabricating numbers in verifyReview.
+    expect(JSON.stringify(roarConflict.flag_diff)).not.toMatch(/\d/);
+    expect(bkbConflict.flag_diff_note).not.toMatch(/\d/);
+  });
+
   it('pro_item_choices: what pros build, next to when the player held it', () => {
     const r: any = proItemChoices(trace, { hero: 'beastmaster' }, { lang: 'zh' });
     const item = (k: string) => r.mid_game_items.items.find((i: any) => i.item === k);

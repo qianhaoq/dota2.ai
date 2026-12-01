@@ -220,7 +220,15 @@ describe('patch tools', () => {
     expect(many.lines).toHaveLength(40);
     expect(many.lines_total).toBeGreaterThan(40);
     expect(many.truncated).toContain(String(many.lines_total));
-    expect(tool('search_notes', { query: 'zzzz-not-there' })).toMatchObject({ lines_total: 0, lines: [] });
+    const missUnscoped = tool('search_notes', { query: 'zzzz-not-there' });
+    expect(missUnscoped).toMatchObject({ lines_total: 0, lines: [] });
+    expect(missUnscoped.hint).toMatch(/same patch-note line/i);
+    expect(missUnscoped.hint).not.toMatch(/\d/);
+    const missScoped = tool('search_notes', { query: 'zzzz-not-there', in: 'item' });
+    expect(missScoped).toMatchObject({ lines_total: 0, lines: [], in: 'item' });
+    expect(missScoped.hint).toContain('"item"');
+    expect(missScoped.hint).toMatch(/without "in"/i);
+    expect(amp.hint).toBeUndefined();
     expect(tool('search_notes', { query: 'a' })).toMatchObject({ error: 'query_too_short' });
     expect(tool('search_notes', {})).toMatchObject({ error: 'query_too_short' });
     expect(runPatchTool('nope')).toMatchObject({ error: 'unknown_tool' });
@@ -248,6 +256,12 @@ describe('patch tools', () => {
       expect(typeof potencyEn.body).toBe('string');
       expect(potencyEn.body).not.toMatch(/\]\(wiki:[a-z]+:/);
       expect(potencyEn.en_glossary).toBeTruthy();
+
+      const wikiSchema = PATCH_TOOLS.find((t) => t.name === 'wiki_lookup')?.input_schema as any;
+      expect(wikiSchema?.properties?.section?.type).toBe('string');
+      const secRes = tool('wiki_lookup', { mode: 'mechanic', query: 'damage order', section: '概要' }, 'en');
+      expect(secRes.selected_section).toBe('概要');
+      expect(Array.isArray(secRes.toc) && secRes.toc.length).toBeGreaterThan(3);
 
       const potencyRu = tool('wiki_lookup', { mode: 'mechanic', query: '物品威力' }, 'ru');
       expect(potencyRu.ru_glossary).toBeTruthy();

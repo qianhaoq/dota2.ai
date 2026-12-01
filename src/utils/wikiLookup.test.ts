@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   clearWikiCache,
+  parseMarkdownSections,
   wikiHero,
   wikiItem,
   wikiList,
@@ -492,5 +493,159 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(liveOk.truncated).toBe(true);
     expect(liveOk.next_offset).toBe(25);
     expect(liveOk.body.startsWith('ABCDEFGHIJKLMNO')).toBe(true);
+  });
+
+  it('parses Markdown sections (skipping code fences and cleaning wiki links) and routes section across wikiMechanic, live, dispatch, reference_lookup, and HTTP', async () => {
+    const sampleMd = [
+      'Intro line',
+      '```md',
+      '## Fake Heading Inside Code',
+      '```',
+      '## Overview ###',
+      'Top text',
+      '### [Damage Order](wiki:mechanic:伤害结算流程)',
+      'Order details',
+      '#### Sub Detail',
+      'Leaf details',
+      '### Final Section',
+      'End text',
+    ].join('\n');
+    const parsed = parseMarkdownSections(sampleMd);
+    expect(parsed.map(({ level, title }) => ({ level, title }))).toEqual([
+      { level: 2, title: 'Overview' },
+      { level: 3, title: 'Damage Order' },
+      { level: 4, title: 'Sub Detail' },
+      { level: 3, title: 'Final Section' },
+    ]);
+    // Parent section (level 3) spans through child (level 4) until next level <= 3 heading.
+    expect(sampleMd.slice(parsed[1].start, parsed[1].end)).toContain('Leaf details');
+    expect(sampleMd.slice(parsed[1].start, parsed[1].end)).not.toContain('End text');
+    expect(parsed[1].chars).toBe(sampleMd.slice(parsed[1].start, parsed[1].end).trimEnd().length);
+    expect(parseMarkdownSections('No headings here')).toEqual([]);
+
+    // wikiMechanic attaches toc and matches exact -> prefix -> substring (case-insensitive)
+    const dmgFull: any = wikiMechanic({ name: 'damage order' });
+    expect(Array.isArray(dmgFull.toc) && dmgFull.toc.length).toBeGreaterThan(5);
+    expect(dmgFull.toc.every((s: any) => typeof s.level === 'number' && typeof s.title === 'string' && typeof s.chars === 'number')).toBe(true);
+
+    const exact: any = wikiMechanic({ name: 'damage order', section: '概要' });
+    expect(exact.selected_section).toBe('概要');
+    expect(exact.body).toContain('### 概要');
+    expect(exact.body.length).toBeLessThan(dmgFull.body.length);
+
+    const prefix: any = wikiMechanic({ name: 'damage order', section: '攻击伤害调整' });
+    expect(prefix.selected_section).toBe('攻击伤害调整结算流程');
+
+    const sub: any = wikiMechanic({ name: 'damage order', section: 'baseattack_bonusdamage' });
+    expect(sub.selected_section).toContain('MODIFIER_PROPERTY_BASEATTACK_BONUSDAMAGE');
+
+    const miss: any = wikiMechanic({ name: 'damage order', section: 'nonexistent_heading_xyz' });
+    expect(miss).toMatchObject({
+      error: 'section_not_found',
+      kind: 'mechanic',
+      name: '伤害结算流程',
+      section: 'nonexistent_heading_xyz',
+      hint: 'Pick a section title from toc or omit section to read from the start.',
+    });
+    expect(miss.toc.length).toBeGreaterThan(5);
+
+    // Auto-route to wikiMechanic when section is passed without mode (dispatchWikiQuery + reference_lookup)
+    const autoDisp: any = dispatchWikiQuery({ query: 'damage order', section: '概要', lang: 'en' });
+    expect(autoDisp.kind).toBe('mechanic');
+    expect(autoDisp.selected_section).toBe('概要');
+    const autoMiss: any = dispatchWikiQuery({ query: 'damage order', section: 'missing_sec' });
+    expect(autoMiss.error).toBe('section_not_found');
+
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
+    expect(refTool.input_schema.properties.section).toEqual({ type: 'string' });
+    const refSec: any = kit.runTool('reference_lookup', { kind: 'wiki', query: 'damage order', section: '概要' });
+    expect(refSec.kind).toBe('mechanic');
+    expect(refSec.selected_section).toBe('概要');
+    expect(refSec.toc.length).toBeGreaterThan(5);
+    expect(refSec.background_only).toBe(true);
+
+    // HTTP contract forwards section and maps section_not_found -> 404
+    const handlers = createAgentHandlers({ service: {} });
+    const httpOk = handlers.wiki({ mode: 'mechanic', q: 'damage order', section: '概要' });
+    expect(httpOk.status).toBe(200);
+    expect(httpOk.body.selected_section).toBe('概要');
+    const httpMiss = handlers.wiki({ mode: 'mechanic', q: 'damage order', section: 'no_such_sec' });
+    expect(httpMiss.status).toBe(404);
+    expect(httpMiss.body.code).toBe('section_not_found');
+    expect(httpMiss.body.toc.length).toBeGreaterThan(5);
+
+    // fetchLiveWikiEntry preserves section on both live fallback and live success
+    const liveFb: any = await fetchLiveWikiEntry({
+      mode: 'mechanic',
+      name: 'damage order',
+      section: '概要',
+      fetchJsonImpl: async () => { throw new Error('offline'); },
+    });
+    expect(liveFb.live_fallback).toBe(true);
+    expect(liveFb.selected_section).toBe('概要');
+
+    const liveSec: any = await fetchLiveWikiEntry({
+      mode: 'mechanic',
+      name: '驱散',
+      section: 'beta',
+      fetchJsonImpl: async (url: string) => {
+        if (url.includes('/apg/mechanism/list')) return { data: { total: 0, list: [] } };
+        if (url.includes('/apg/config/list')) return { data: [{ key: 'DOTA2最新版本', val: '7.42a' }] };
+        if (url.includes('/apg/real/mechanism/list')) {
+          return { data: { list: [{ id: 1, name: '驱散', content: '<h3>Alpha</h3><p>First</p><h3>Beta Section</h3><p>Second</p>', update_time: 1000 }] } };
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    });
+    expect(liveSec.source_origin).toBe('live');
+    expect(liveSec.selected_section).toBe('Beta Section');
+    expect(liveSec.body).toContain('Second');
+    expect(liveSec.body).not.toContain('First');
+    expect(liveSec.toc).toHaveLength(2);
+  });
+
+  it('exposes include_items on reference_lookup/HTTP and returns item interactions when following incomplete-table next_lookup', () => {
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
+    expect(refTool.input_schema.properties.include_items).toEqual({ type: 'boolean' });
+
+    // Open incomplete table 146 (Linken's) in a match review and execute the exact suggested next_lookup.
+    const t146: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '146' });
+    expect(t146.incomplete_upstream).toBe(true);
+    expect(t146.next_lookup).toEqual({
+      tool: 'reference_lookup',
+      args: { kind: 'wiki', mode: 'interact', query: 'linkens', include_items: true },
+      topics: ['linkens'],
+    });
+    expect(t146.hint).toContain('include_items: true');
+
+    const followed146: any = kit.runTool(t146.next_lookup.tool, t146.next_lookup.args);
+    expect(followed146.kind).toBe('interact');
+    expect(followed146.match_scoped).toBe(true);
+    expect(JSON.stringify(followed146).length).toBeLessThanOrEqual(24_000);
+    const linkensEntries: any[] = followed146.interactions?.blocked_by_linkens ?? [];
+    const linkensItems = linkensEntries.filter((e) => e && e.item);
+    expect(linkensItems.length).toBeGreaterThan(0);
+
+    // Same for table 182 (Break): following next_lookup includes Silver Edge alongside match heroes.
+    const t182: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '182' });
+    const followed182: any = kit.runTool(t182.next_lookup.tool, t182.next_lookup.args);
+    expect(followed182.match_scoped).toBe(true);
+    const breakItems = Object.values<any[]>(followed182.interactions ?? {}).flat().filter((e) => e && e.item);
+    expect(breakItems.some((e) => e.item === 'silver_edge')).toBe(true);
+
+    // Without include_items, match-scoped interact omits items by default.
+    const heroesOnly: any = kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact', query: 'linkens' });
+    const heroesOnlyItems = (heroesOnly.interactions?.blocked_by_linkens ?? []).filter((e: any) => e && e.item);
+    expect(heroesOnlyItems).toHaveLength(0);
+
+    // HTTP contract parses include_items and rejects invalid values.
+    const handlers = createAgentHandlers({ service: {} });
+    const httpWithItems = handlers.wiki({ mode: 'interact', heroes: 'axe', topics: 'linkens', include_items: 'true' });
+    expect(httpWithItems.status).toBe(200);
+    expect((httpWithItems.body.interactions?.blocked_by_linkens ?? []).some((e: any) => e?.item)).toBe(true);
+    const httpBadFlag = handlers.wiki({ mode: 'interact', heroes: 'axe', topics: 'linkens', include_items: 'maybe' });
+    expect(httpBadFlag.status).toBe(400);
   });
 });

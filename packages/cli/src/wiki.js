@@ -2,7 +2,7 @@
  * Local-first, progressive Dota 2 Wiki CLI (`dota2ai wiki ...`) & offline MCP dispatcher:
  *
  *   dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
- *   dota2ai wiki mechanic <name|id>           [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
+ *   dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
  *   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
  *   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
  *   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
@@ -28,7 +28,7 @@ const VALID_LIST_SCOPES = Object.freeze(['categories', 'mechanisms', 'heroes', '
 export const WIKI_HELP = `dota2ai wiki — offline-first Dota 2 Wiki (wiki.dota2.com.cn) progressive lookup
 
   dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
-  dota2ai wiki mechanic <name|id>           [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
+  dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
@@ -44,6 +44,11 @@ const COPY = {
     noMatches: '  (no matches)',
     redirected: (from) => ` (redirected from ${from})`,
     section: 'Section',
+    selectedSection: 'Selected section',
+    tocHead: (n) => `Table of contents (${n}):`,
+    charsUnit: 'chars',
+    sectionNotFound: (name, sec) => `Section not found in ${name}: ${sec}`,
+    availableSections: 'Available sections',
     patch: 'Patch',
     source: 'Source',
     updated: 'Updated',
@@ -94,6 +99,11 @@ const COPY = {
     noMatches: '  （无匹配结果）',
     redirected: (from) => `（自动跳转自 ${from}）`,
     section: '分类',
+    selectedSection: '当前章节',
+    tocHead: (n) => `章节目录（${n}）：`,
+    charsUnit: '字符',
+    sectionNotFound: (name, sec) => `词条「${name}」中未找到章节：${sec}`,
+    availableSections: '可选章节',
     patch: '版本',
     source: '来源',
     updated: '更新',
@@ -144,6 +154,11 @@ const COPY = {
     noMatches: '  (совпадений не найдено)',
     redirected: (from) => ` (перенаправлено с ${from})`,
     section: 'Раздел',
+    selectedSection: 'Выбранный подраздел',
+    tocHead: (n) => `Оглавление (${n}):`,
+    charsUnit: 'симв.',
+    sectionNotFound: (name, sec) => `Подраздел не найден в ${name}: ${sec}`,
+    availableSections: 'Доступные подразделы',
     patch: 'Патч',
     source: 'Источник',
     updated: 'Обновлено',
@@ -327,7 +342,8 @@ export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
   const offset = args.offset != null ? Number(args.offset) : undefined;
   const type = typeof args.type === 'string' && VALID_SEARCH_TYPES.includes(args.type) ? args.type : 'all';
   const includeTables = parseBoolFlag(args.tables);
-  const includeItems = parseBoolFlag(args.includeItems);
+  const includeItems = parseBoolFlag(args.includeItems ?? args.include_items);
+  const section = typeof args.section === 'string' && args.section.trim() ? args.section.trim() : '';
   const lang = typeof args.lang === 'string' ? args.lang.trim().toLowerCase() : null;
 
   const finalize = (res) => {
@@ -369,10 +385,16 @@ export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
     return finalize(queryMod.wikiItem({ item }, opts));
   }
 
-  if (mode === 'mechanic') {
+  if (mode === 'mechanic' || (!mode && section && !hero && !item && !table)) {
     const targetName = query || (typeof args.name === 'string' ? args.name.trim() : '');
     if (!targetName) return { error: 'query_required' };
-    return finalize(queryMod.wikiMechanic({ name: targetName, includeTables, maxChars: args.maxChars, offset }, opts));
+    return finalize(queryMod.wikiMechanic({
+      name: targetName,
+      includeTables,
+      maxChars: args.maxChars,
+      offset,
+      ...(section ? { section } : {}),
+    }, opts));
   }
 
   if (mode === 'search') {
@@ -484,6 +506,16 @@ function renderMechanic(res, { linksOnly = false, lang = 'en' } = {}) {
     `${c.section}: ${res.section ?? '—'} | ${c.patch}: ${res.wiki_patch ?? '?'} | ${c.source}: ${res.source_origin}${res.updated ? ` | ${c.updated}: ${res.updated}` : ''}`,
     `URL: ${res.url}`,
   ];
+  if (res.selected_section) {
+    lines.push(`${c.selectedSection}: ${res.selected_section}`);
+  }
+  if (res.toc?.length) {
+    lines.push('', c.tocHead(res.toc.length));
+    for (const s of res.toc) {
+      const indent = '  '.repeat(Math.max(1, (s.level ?? 2) - 1));
+      lines.push(`${indent}- ${s.title} (${s.chars} ${c.charsUnit})`);
+    }
+  }
   if (!linksOnly && res.body) lines.push('', res.body);
   if (res.related_links?.length) {
     lines.push('', `${c.relatedLinks(res.related_links.length)} ${res.related_links.join(' · ')}`);
@@ -713,27 +745,33 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     }
 
     if (sub === 'mechanic') {
-      const { pos, flags } = parseFlags(args.slice(2), { values: ['--lang', '--offset'], booleans: ['--json', '--tables', '--links', '--live'] });
+      const { pos, flags } = parseFlags(args.slice(2), { values: ['--lang', '--offset', '--section'], booleans: ['--json', '--tables', '--links', '--live'] });
       const name = pos.join(' ').trim();
-      if (!name) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki mechanic <name|id> [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]');
+      if (!name) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki mechanic <name|id> [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]');
       const offset = parseOffset(flags.offset, 0);
+      const section = typeof flags.section === 'string' ? flags.section.trim() : '';
       const uiLang = flags.lang ?? 'en';
       const includeTables = Boolean(flags.tables);
       let rawRes;
       if (flags.live) {
         const liveMod = await loadWikiModule('live.js');
         rawRes = liveMod
-          ? await liveMod.fetchLiveWikiEntry({ mode: 'mechanic', name, includeTables, offset, env, opts })
-          : queryMod.wikiMechanic({ name, includeTables, offset }, opts);
+          ? await liveMod.fetchLiveWikiEntry({ mode: 'mechanic', name, includeTables, offset, ...(section ? { section } : {}), env, opts })
+          : queryMod.wikiMechanic({ name, includeTables, offset, ...(section ? { section } : {}) }, opts);
       } else {
-        rawRes = queryMod.wikiMechanic({ name, includeTables, offset }, opts);
+        rawRes = queryMod.wikiMechanic({ name, includeTables, offset, ...(section ? { section } : {}) }, opts);
       }
       if (rawRes.error) {
         if (rawRes.error.includes('missing')) throw apiError('UPSTREAM', rawRes.error);
         if (flags.json) stdout.write(`${JSON.stringify(rawRes)}\n`);
         else {
           const c = copyOf(uiLang);
-          stderr.write(`${c.mechNotFound(name)}${rawRes.suggestions?.length ? ` (${c.tryHint}: ${rawRes.suggestions.map((s) => s.name).join(', ')})` : ''}\n`);
+          if (rawRes.error === 'section_not_found') {
+            const avail = (rawRes.toc ?? []).map((s) => s.title).join(', ');
+            stderr.write(`${c.sectionNotFound(rawRes.name ?? name, rawRes.section ?? section)}${avail ? `\n${c.availableSections}: ${avail}` : ''}\n`);
+          } else {
+            stderr.write(`${c.mechNotFound(name)}${rawRes.suggestions?.length ? ` (${c.tryHint}: ${rawRes.suggestions.map((s) => s.name).join(', ')})` : ''}\n`);
+          }
         }
         return EXIT.NOT_FOUND;
       }

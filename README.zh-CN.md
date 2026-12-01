@@ -206,11 +206,11 @@ node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>]
-node packages/cli/bin/dota2ai.js wiki mechanic 驱散 [--offset N]
+node packages/cli/bin/dota2ai.js wiki mechanic 驱散 [--section <heading>] [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh
 ```
 
-所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)，配套 Agent Skill：[`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md)、[`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)）；超过 22,000 字符被截断的百科机制长文可通过 `--offset <next_offset>`（字符偏移量）续读后续内容。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
+所有 CLI 命令均支持 `--lang en|zh|ru` 与 `--json`（详见 [`packages/cli`](packages/cli/README.md)，配套 Agent Skill：[`dota2ai-coach`](packages/cli/skills/dota2ai-coach/SKILL.md)、[`dota2-wiki`](packages/cli/skills/dota2-wiki/SKILL.md)）；百科机制词条会返回章节目录 `toc`，支持用 `--section <heading>` 按章节直读，或对超过 22,000 字符被截断的长文通过 `--offset <next_offset>`（字符偏移量）续读。HTTP 接口（`GET /api/agent/<match>`、`GET /api/agent/<match>/scoreboard`、`GET /api/agent/wiki`、`GET /api/agent/players/<accountId>/profile`）详见 [`llms.txt`](https://dota2.ai/llms.txt)。
 
 ---
 

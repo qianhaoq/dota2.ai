@@ -10,6 +10,8 @@ import { fightReport } from '../../lib/agent/fightReport.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { AGENT_DEFAULTS, toolStats } from '../../lib/agent/loop.js';
 import { AGENT_TOOLS, MAX_CASTS_LISTED, capAbilityAuditCasts } from '../../lib/agent/consolidatedTools.js';
+import { INTERACT_MAX_CHARS, wikiLookup } from '../../lib/agent/wikiLookup.js';
+import { wikiInteract } from '../../lib/data/wiki/query.js';
 import { MAX_CALLS as WEB_SEARCH_MAX_CALLS } from '../../lib/agent/webSearch.js';
 import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 
@@ -403,5 +405,60 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
 
     const webTool = AGENT_TOOLS.find((t) => t.name === 'web_search');
     expect(webTool?.description).toContain(`max ${WEB_SEARCH_MAX_CALLS}`);
+  });
+
+  it('governs untargeted wiki mode="interact" under INTERACT_MAX_CHARS without mutating query.js wikiInteract', async () => {
+    // 1. Standard 10-hero match (no Rubick / Grimstroke / Arc Warden): omits hero-conditional buckets,
+    //    strips redundant hero_zh/ability_zh/ability_en, and stays strictly under 24,000 chars.
+    const kit = reviewToolkit({ trace, hero: H, lang: 'en', match })!;
+    const matchInteract: any = await kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact' });
+    expect(JSON.stringify(matchInteract).length).toBeLessThanOrEqual(INTERACT_MAX_CHARS);
+    expect(matchInteract.truncated).toBeUndefined();
+    expect(matchInteract.omitted_buckets).toEqual(
+      expect.arrayContaining(['stealable_by_rubick', 'shared_by_soulbind', 'tempest_clonable_false']),
+    );
+    expect(matchInteract.interactions.stealable_by_rubick).toBeUndefined();
+    expect(matchInteract.interactions.shared_by_soulbind).toBeUndefined();
+    for (const entries of Object.values<any[]>(matchInteract.interactions ?? {})) {
+      for (const e of entries) {
+        expect(e).not.toHaveProperty('hero_zh');
+        expect(e).not.toHaveProperty('ability_zh');
+        expect(e).not.toHaveProperty('ability_en');
+      }
+    }
+    // withHeroNames still supplies centralized hero & ability display names.
+    expect(matchInteract.hero_names?.beastmaster).toBeTruthy();
+    expect(matchInteract.ability_names?.beastmaster_primal_roar).toBeTruthy();
+
+    // 2. Match WITH Rubick & Grimstroke keeps stealable_by_rubick / shared_by_soulbind when under budget,
+    //    and heavy payload (+ includeItems) sheds low-priority buckets + compacts item_interactions <= 24,000.
+    const heavyTrace = {
+      ...trace,
+      heroes: ['invoker', 'rubick', 'morphling', 'doom_bringer', 'kez', 'grimstroke', 'arc_warden', 'ember_spirit', 'shadow_demon', 'pugna'].map((k, i) => ({
+        key: k,
+        npc: `npc_dota_hero_${k}`,
+        team: i < 5 ? 2 : 3,
+      })),
+    };
+    const heavyItems: any = wikiLookup(heavyTrace, { mode: 'interact', includeItems: true }, { lang: 'en', perspective: 'invoker' });
+    expect(JSON.stringify(heavyItems).length).toBeLessThanOrEqual(INTERACT_MAX_CHARS);
+    expect(heavyItems.truncated).toBe(true);
+    expect(heavyItems.hint).toBeTruthy();
+    expect(heavyItems.omitted_buckets?.[0]).toBe('undispellable');
+    expect(heavyItems.item_interactions && typeof heavyItems.item_interactions === 'object').toBe(true);
+    expect(heavyItems.item_interactions.pierces_bkb).toBeGreaterThan(0);
+
+    // 3. hero="all" across all 127 heroes also stays strictly <= INTERACT_MAX_CHARS.
+    const allInteract: any = wikiLookup(trace, { mode: 'interact', hero: 'all' }, { lang: 'en', perspective: H });
+    expect(JSON.stringify(allInteract).length).toBeLessThanOrEqual(INTERACT_MAX_CHARS);
+    expect(allInteract.truncated).toBe(true);
+    expect(allInteract.hint).toBeTruthy();
+
+    // 4. Direct query.js wikiInteract remains untouched (keeps hero_zh / ability_zh / ability_en).
+    const rawDirect: any = wikiInteract({ heroes: ['beastmaster'], topics: ['pierces_bkb'] });
+    const roarEntry = rawDirect.interactions.pierces_bkb.find((e: any) => e.ability === 'beastmaster_primal_roar');
+    expect(roarEntry?.hero_zh).toBe('兽王');
+    expect(roarEntry?.ability_zh).toBe('原始咆哮');
+    expect(roarEntry?.ability_en).toBe('Primal Roar');
   });
 });

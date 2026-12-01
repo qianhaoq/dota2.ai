@@ -40,7 +40,8 @@ Use `interact` whenever checking **which heroes or items** pierce BKB, apply/suf
 
 ### Layer 2 — Read Focused Entry + Formulas + Jump Links (2–12 KB)
 ```sh
-dota2ai wiki mechanic "伤害结算流程" --lang en --json          # includes transcribed formulas + related_links + tables index
+dota2ai wiki mechanic "伤害结算流程" --lang en --json          # includes toc + transcribed formulas + related_links + tables index
+dota2ai wiki mechanic "伤害结算流程" --section "概要" --json   # jump directly to one heading from toc
 dota2ai wiki mechanic "常用测试指令" --offset 22000 --json     # continue reading truncated >22k-char articles by character offset
 dota2ai wiki mechanic "strong dispel" --links --json           # auto-follows redirect stub -> 驱散; omits body when --links --json
 dota2ai wiki hero antimage --lang en --json                    # hero overview + ability mechanism summary
@@ -48,7 +49,7 @@ dota2ai wiki hero antimage --ability 闪烁 --lang ru --json     # full skill_no
 dota2ai wiki item black_king_bar --lang en --json              # stats, notes, shareability, Tempest Double, bound abilities
 ```
 Or via MCP / DSH tools:
-- `wiki_lookup({ mode: "mechanic", query: "damage order", lang: "en" })`
+- `wiki_lookup({ mode: "mechanic", query: "damage order", section: "概要", lang: "en" })`
 - `dota2ai_wiki_lookup({ mode: "hero", hero: "antimage", ability: "Blink", lang: "en" })`
 - `wiki_lookup({ mode: "item", item: "bkb", lang: "ru" })`
 

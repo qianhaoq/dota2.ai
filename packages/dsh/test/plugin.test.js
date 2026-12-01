@@ -1261,6 +1261,11 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(mechEn).toMatchObject({ kind: 'mechanic', name: '驱散', redirected_from: '强驱散' });
       expect(mechEn.body).not.toContain('wiki:mechanic:');
       expect(mechEn.en_glossary?.['强驱散']).toBe('strong dispel');
+      expect(Array.isArray(mechEn.toc) && mechEn.toc.length).toBeGreaterThan(0);
+
+      const mechSec = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'damage order', section: '概要', lang: 'en' });
+      expect(mechSec.selected_section).toBe('概要');
+      await expect(svc.coach.wiki_lookup({ mode: 'mechanic', query: 'damage order', section: 'no_such_section_999' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
       const mechRu = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'strong dispel', lang: 'ru' });
       expect(mechRu.ru_glossary).toBeTruthy();

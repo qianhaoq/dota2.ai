@@ -114,6 +114,7 @@ export interface Player {
   slot: number;
   radiant: boolean;
   hero: HeroRef;
+  role?: { pos: number | null; kind: 'core' | 'support'; farm_rank?: number; confidence?: string; source?: string; label?: Bi } | null;
   account_id?: number | null;
   rank_tier: number | null;
   kda: [number, number, number];
@@ -216,6 +217,8 @@ export interface RecentMatch {
   won: boolean | null;
   /** null when the source has no K/D/A (Steam GC history): never 0/0/0. */
   kda: [number, number, number] | null;
+  game_mode?: number | null;
+  lobby_type?: number | null;
   mode: Bi | null;
   ranked: boolean;
 }

@@ -51,7 +51,7 @@ Set `DOTA2AI_API_BASE` to override the API origin (default `https://dota2.ai`).
 
 ```sh
 dota2ai wiki search   "damage order"       [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
-dota2ai wiki mechanic "strong dispel"      [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
+dota2ai wiki mechanic "strong dispel"      [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
 dota2ai wiki hero     antimage             [--ability 闪烁] [--full] [--live] [--lang en|zh|ru] [--json]
 dota2ai wiki item     bkb                  [--live] [--lang en|zh|ru] [--json]
 dota2ai wiki table    1                    [--hero hoodwink] [--heroes axe,hoodwink] [--ability ...] [--offset N] [--limit N] [--lang en|zh|ru] [--json]

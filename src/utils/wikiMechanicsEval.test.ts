@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   ITEM_SHORT_ALIASES,
@@ -381,12 +383,54 @@ describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
     expect(emptyTbl.upstream_empty).toBe(true);
     expect(emptyTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
     expect(emptyTbl.note).toMatch(/unknown, not none/i);
+    expect(emptyTbl.next_lookup).toBeUndefined();
 
-    // Upstream removed embedded table #188 (强驱散) from 驱散; #182 (破坏, 9 rows) remains an incomplete upstream table.
-    const incompleteTbl: any = wikiLookup(trace, { table: '182', hero: 'all' }, { lang: 'en' });
-    expect(incompleteTbl.incomplete_upstream).toBe(true);
-    expect(incompleteTbl.scope).toBe('hero_abilities_only');
-    expect(incompleteTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
+    // Upstream removed embedded table #188 (强驱散) from 驱散; recoverable incomplete tables (146/147/156/182)
+    // keep gaps AND attach structured next_lookup + hint.
+    for (const [tid, expectedTopics] of [
+      ['146', ['linkens']],
+      ['147', ['lotus']],
+      ['156', ['bkb']],
+      ['182', ['break']],
+    ] as const) {
+      const incompleteTbl: any = wikiLookup(trace, { table: tid, hero: 'all' }, { lang: 'en' });
+      expect(incompleteTbl.incomplete_upstream, tid).toBe(true);
+      expect(incompleteTbl.scope, tid).toBe('hero_abilities_only');
+      expect(incompleteTbl.gaps?.some((g: any) => g.topic === 'wiki_table'), tid).toBe(true);
+      expect(incompleteTbl.next_lookup, tid).toEqual({
+        tool: 'reference_lookup',
+        args: { kind: 'wiki', mode: 'interact', query: expectedTopics.join(','), include_items: true },
+        topics: [...expectedTopics],
+      });
+      expect(incompleteTbl.hint, tid).toContain('mode: "interact"');
+      expect(incompleteTbl.hint, tid).toContain('include_items: true');
+    }
+
+    // Synthetic snapshot check for table 188 (recoverable -> strong_dispel) vs non-recoverable vision tables 216/218 (NO fake next_lookup).
+    const synthDir = mkdtempSync(join(tmpdir(), 'wiki-incomplete-tbls-'));
+    try {
+      writeFileSync(join(synthDir, 'meta.json'), JSON.stringify({ wiki_patch: '7.42a', max_update_time: 1000 }));
+      writeFileSync(join(synthDir, 'index.json'), JSON.stringify({ wiki_patch: '7.42a', mechanisms: [], heroes: [], items: [], categories: [] }));
+      writeFileSync(join(synthDir, 'tables.json'), JSON.stringify({
+        188: { id: '188', name: '强驱散', type: 2, rows: [{ hero: 'abaddon', ability: 'abaddon_aphotic_shield' }] },
+        216: { id: '216', name: '地面视野', type: 2, rows: [{ hero: 'slardar', ability: 'slardar_amplify_damage' }] },
+        218: { id: '218', name: '空中视野', type: 2, rows: [{ hero: 'zeus', ability: 'zuus_thundergods_wrath' }] },
+      }));
+      const wikiOpts = { cacheDir: synthDir, bundledDir: synthDir };
+      const t188: any = wikiLookup(trace, { table: '188', hero: 'all' }, { lang: 'en', wikiOpts });
+      expect(t188.incomplete_upstream).toBe(true);
+      expect(t188.next_lookup?.topics).toEqual(['strong_dispel']);
+      expect(t188.hint).toContain('strong_dispel');
+
+      for (const vid of ['216', '218']) {
+        const vt: any = wikiLookup(trace, { table: vid, hero: 'all' }, { lang: 'en', wikiOpts });
+        expect(vt.incomplete_upstream, vid).toBe(true);
+        expect(vt.gaps?.some((g: any) => g.topic === 'wiki_table'), vid).toBe(true);
+        expect(vt.next_lookup, vid).toBeUndefined();
+      }
+    } finally {
+      rmSync(synthDir, { recursive: true, force: true });
+    }
 
     // Table #3 (基础攻击间隔) has <=30 rows (7 rows) but 127 hero entries -> must auto-filter to 10 match heroes
     const batTbl: any = wikiLookup(trace, { table: '3' }, { lang: 'en' });

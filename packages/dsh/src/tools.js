@@ -38,11 +38,13 @@ export const PARAMETERS = {
   wiki_lookup: {
     mode: { type: 'string', enum: ['search', 'mechanic', 'hero', 'item', 'table', 'list', 'interact'], description: TOOL_DOCS.wiki_lookup.params.mode },
     query: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.query },
+    section: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.section },
     hero: idOrName(TOOL_DOCS.wiki_lookup.params.hero),
     heroes: { type: 'array', items: { type: 'string' }, description: TOOL_DOCS.wiki_lookup.params.heroes },
     ability: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.ability },
     item: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.item },
     items: { type: 'array', items: { type: 'string' }, description: TOOL_DOCS.wiki_lookup.params.items },
+    include_items: { type: 'boolean', description: TOOL_DOCS.wiki_lookup.params.include_items },
     topics: { type: 'array', items: { type: 'string' }, description: TOOL_DOCS.wiki_lookup.params.topics },
     table: { type: 'string', description: TOOL_DOCS.wiki_lookup.params.table },
     type: { type: 'string', enum: ['all', 'mechanic', 'hero', 'item', 'table', 'formula'], description: TOOL_DOCS.wiki_lookup.params.type },

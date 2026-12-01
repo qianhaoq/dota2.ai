@@ -17,6 +17,7 @@ describe('dota2ai wiki CLI', () => {
     const res = await invoke(['wiki', 'help']);
     expect(res.code).toBe(0);
     expect(res.out).toContain('dota2ai wiki search');
+    expect(res.out).toContain('--section <heading>');
     expect(res.out).toContain('dota2ai wiki interact');
     expect(res.out).toContain('dota2ai wiki sync');
 
@@ -182,5 +183,34 @@ describe('dota2ai wiki CLI', () => {
       clearWikiCache();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('supports mechanic --section filtering, toc/selected_section plain-text rendering, and exit 3 on section_not_found', async () => {
+    const secJsonRes = await invoke(['wiki', 'mechanic', 'damage order', '--section', '概要', '--lang', 'en', '--json']);
+    expect(secJsonRes.code).toBe(0);
+    const secJson = JSON.parse(secJsonRes.out);
+    expect(secJson.name).toBe('伤害结算流程');
+    expect(secJson.selected_section).toBe('概要');
+    expect(Array.isArray(secJson.toc) && secJson.toc.length).toBeGreaterThan(5);
+    expect(secJson.body).toContain('### 概要');
+
+    const secTextEn = await invoke(['wiki', 'mechanic', 'damage order', '--section', '概要', '--lang', 'en']);
+    expect(secTextEn.code).toBe(0);
+    expect(secTextEn.out).toContain('Selected section: 概要');
+    expect(secTextEn.out).toContain('Table of contents');
+
+    const secTextZh = await invoke(['wiki', 'mechanic', 'damage order', '--section', '概要', '--lang', 'zh']);
+    expect(secTextZh.code).toBe(0);
+    expect(secTextZh.out).toContain('当前章节: 概要');
+    expect(secTextZh.out).toContain('章节目录');
+
+    const missJson = await invoke(['wiki', 'mechanic', 'damage order', '--section', 'no_such_heading_999', '--json']);
+    expect(missJson.code).toBe(3);
+    expect(JSON.parse(missJson.out).error).toBe('section_not_found');
+
+    const missText = await invoke(['wiki', 'mechanic', 'damage order', '--section', 'no_such_heading_999', '--lang', 'en']);
+    expect(missText.code).toBe(3);
+    expect(missText.err).toContain('Available sections');
+    expect(missText.err).toContain('概要');
   });
 });

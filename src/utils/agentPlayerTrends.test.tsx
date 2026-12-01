@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import {
   PLAYER_TRENDS_SCHEMA,
   TRENDS_MIN_GAMES,
+  classifyTrendMatchMode,
   summarizePlayerTrends,
   trendsPromptContext,
 } from '../../lib/agent/playerTrends.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { CoachPlayerPage } from '../coach/CoachApp';
+import { MyCockpit } from '../coach/MyCockpit';
 
 const ui = vi.hoisted(() => ({ lang: 'en' }));
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: ui.lang, setLang: () => {} }) }));
@@ -263,5 +265,486 @@ describe('PR-12: service.playerTrends (zero downloads), runDeepReview trends inj
     expect(screen.getByText('75% · 23.4m')).toBeTruthy();
     expect(screen.getAllByText('↑ Higher is better').length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText('↓ Lower is better').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+function buildTenHeroRoleTrace(matchId: number, opts: {
+  paLh?: number;
+  axeLh?: number;
+  cmLh?: number;
+} = {}) {
+  const { paLh = 65, axeLh = 50, cmLh = 5 } = opts;
+  const b = createTraceBuilder();
+  const radiantRoster = [
+    { hero: 'phantom_assassin', slot: 0, x: 4000, y: -4000, lh: paLh }, // bot safe Pos 1
+    { hero: 'lina', slot: 1, x: 0, y: 0, lh: 60 },                     // mid Pos 2
+    { hero: 'axe', slot: 2, x: -5000, y: 4000, lh: axeLh },            // top off Pos 3
+    { hero: 'lion', slot: 3, x: -4800, y: 3900, lh: 8 },               // top off Pos 4
+    { hero: 'crystal_maiden', slot: 4, x: 3900, y: -3900, lh: cmLh },  // bot safe Pos 5
+  ];
+  const direRoster = [
+    { hero: 'juggernaut', slot: 5, x: -4700, y: 4100, lh: 55 },
+    { hero: 'zuus', slot: 6, x: 200, y: 200, lh: 52 },
+    { hero: 'tidehunter', slot: 7, x: 4200, y: -3800, lh: 45 },
+    { hero: 'rubick', slot: 8, x: 4100, y: -3700, lh: 6 },
+    { hero: 'witch_doctor', slot: 9, x: -4600, y: 4200, lh: 4 },
+  ];
+  for (let t = 0; t <= 1260; t += 1) {
+    for (const r of radiantRoster) {
+      b.addState(heroState(t, r.hero, 2, r.slot, {
+        x: t < 600 ? r.x : 0,
+        y: t < 600 ? r.y : 0,
+        items: t >= 720 ? [{ name: 'item_blink', slot: 0, cooldown: 0 }] : [],
+      }));
+    }
+    for (const d of direRoster) {
+      b.addState(heroState(t, d.hero, 3, d.slot, {
+        x: t < 600 ? d.x : 120,
+        y: t < 600 ? d.y : 0,
+        life_state: t >= 905 && t <= 935 ? 2 : 0,
+      }));
+    }
+  }
+  let seq = 1;
+  for (const r of radiantRoster) {
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 590, attacker: `npc_dota_hero_${r.hero}`, attacker_hero: true, attacker_team: 2, target: 'npc_dota_creep_badguys_melee', target_team: 3, last_hits: r.lh }, seq++);
+  }
+  for (const d of direRoster) {
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 590, attacker: `npc_dota_hero_${d.hero}`, attacker_hero: true, attacker_team: 3, target: 'npc_dota_creep_goodguys_melee', target_team: 2, last_hits: d.lh }, seq++);
+  }
+  b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 700, target: 'npc_dota_hero_axe', target_hero: true, gold_reason: 13, value: 600 }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 700, target: 'npc_dota_hero_crystal_maiden', target_hero: true, gold_reason: 13, value: 200 }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 901, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_juggernaut', target_hero: true, value: 400 }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 902, attacker: 'npc_dota_hero_crystal_maiden', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true, value: 200 }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 905, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_juggernaut', target_hero: true }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 907, attacker: 'npc_dota_hero_axe', attacker_hero: true, target: 'npc_dota_hero_zuus', target_hero: true }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 909, attacker: 'npc_dota_hero_crystal_maiden', attacker_hero: true, target: 'npc_dota_hero_tidehunter', target_hero: true }, seq++);
+  b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 950, attacker_team: 2, target: 'npc_dota_badguys_tower1_mid' }, seq++);
+  return b.finish({ match_id: matchId });
+}
+
+describe('PR4-A: playerTrends mode isolation, role/patch stratification, idempotent prompt context & mixed-role UI', () => {
+  const TS_742A = Math.floor(Date.parse('2026-11-28T00:00:00Z') / 1000);
+  const TS_741F = Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000);
+
+  it('excludes Turbo & known non-standard modes/lobbies while preserving unknown-mode games with an explicit gap', async () => {
+    expect(classifyTrendMatchMode({ game_mode: 23 })).toEqual({ excluded: true, reason: 'turbo', unknown: false });
+    expect(classifyTrendMatchMode({ mode: { en: 'Turbo', zh: '加速模式' } })).toEqual({ excluded: true, reason: 'turbo', unknown: false });
+    expect(classifyTrendMatchMode({ mode: 'Turbo' })).toEqual({ excluded: true, reason: 'turbo', unknown: false });
+    for (const gm of [18, 15, 19, 20, 11]) {
+      expect(classifyTrendMatchMode({ game_mode: gm })).toEqual({ excluded: true, reason: 'non_standard_mode', unknown: false });
+    }
+    for (const lt of [1, 4, 8]) {
+      expect(classifyTrendMatchMode({ game_mode: 22, lobby_type: lt })).toEqual({ excluded: true, reason: 'non_standard_mode', unknown: false });
+    }
+    expect(classifyTrendMatchMode(null)).toEqual({ excluded: false, reason: null, unknown: true });
+    expect(classifyTrendMatchMode({ game_mode: null, mode: null })).toEqual({ excluded: false, reason: null, unknown: true });
+    expect(classifyTrendMatchMode({ game_mode: 22, lobby_type: 7 })).toEqual({ excluded: false, reason: null, unknown: false });
+
+    const std1 = buildTrendMatchTrace(9301);
+    const std2 = buildTrendMatchTrace(9302);
+    const std3 = buildTrendMatchTrace(9303);
+    const turboT = buildTrendMatchTrace(9399);
+    const adT = buildTrendMatchTrace(9398);
+
+    const direct: any = summarizePlayerTrends([
+      { match_id: 9399, hero: 'axe', trace: turboT, match: { game_mode: 23 } },
+      { match_id: 9398, hero: 'axe', trace: adT, match: { game_mode: 18 } },
+      { match_id: 9301, hero: 'axe', trace: std1, match: { game_mode: 22, lobby_type: 7 } },
+      { match_id: 9302, hero: 'axe', trace: std2, match: { game_mode: null, mode: null } }, // unknown mode -> kept + gap
+      { match_id: 9303, hero: 'axe', trace: std3, match: { game_mode: 22, lobby_type: 0 } },
+    ]);
+    expect(direct.games_parsed).toBe(3);
+    expect(direct.match_ids).toEqual([9301, 9302, 9303]);
+    expect(direct.excluded_games).toEqual({ total: 2, turbo: 1, non_standard_mode: 1 });
+    expect(direct.gaps).toContainEqual({ topic: 'game_mode', reason: 'mode_unknown_for_some_games' });
+
+    // service.playerTrends pre-filters non-standard modes BEFORE reading traces or consuming maxGames.
+    const getTrace = vi.fn(async (id: any) => {
+      const m = new Map<string, any>([['9301', std1], ['9302', std2], ['9303', std3], ['9399', turboT], ['9398', adT]]);
+      return m.get(String(id)) ?? null;
+    });
+    const svc = createAgentService({ traces: { get: getTrace } });
+    const fromSvc: any = await svc.playerTrends([
+      { match_id: 9399, hero: { id: 2 }, game_mode: 23, mode: { en: 'Turbo' }, start_time: TS_742A },
+      { match_id: 9398, hero: { id: 2 }, game_mode: 22, lobby_type: 4, start_time: TS_742A },
+      { match_id: 9301, hero: { id: 2 }, game_mode: 22, lobby_type: 7, start_time: TS_742A },
+      { match_id: 9302, hero: { id: 2 }, game_mode: 22, lobby_type: 7, start_time: TS_742A },
+      { match_id: 9303, hero: { id: 2 }, game_mode: 22, lobby_type: 7, start_time: TS_741F },
+    ], { maxGames: 3 });
+    expect(getTrace.mock.calls.map(([id]) => String(id))).toEqual(['9301', '9302', '9303']);
+    expect(fromSvc.games_parsed).toBe(3);
+    expect(fromSvc.excluded_games).toEqual({ total: 2, turbo: 1, non_standard_mode: 1 });
+    expect(fromSvc.patches).toEqual([
+      { patch: '7.42a', games: 2, exact: true },
+      { patch: '7.41f', games: 1, exact: true },
+    ]);
+  });
+
+  it('stratifies core vs support buckets, computes patch_scope, and guarantees strict trendsPromptContext idempotency', () => {
+    const core1 = buildTenHeroRoleTrace(9401, { axeLh: 54 });
+    const core2 = buildTenHeroRoleTrace(9402, { axeLh: 56 });
+    const core3 = buildTenHeroRoleTrace(9403, { paLh: 70 });
+    const sup1 = buildTenHeroRoleTrace(9404, { cmLh: 4 });
+    const sup2 = buildTenHeroRoleTrace(9405, { cmLh: 6 });
+
+    const tr: any = summarizePlayerTrends([
+      { match_id: 9401, hero: 'axe', trace: core1, match: { game_mode: 22, start_time: TS_742A } },
+      { match_id: 9402, hero: 'axe', trace: core2, match: { game_mode: 22, start_time: TS_742A } },
+      { match_id: 9403, hero: 'phantom_assassin', trace: core3, match: { game_mode: 22, start_time: TS_741F } },
+      { match_id: 9404, hero: 'crystal_maiden', trace: sup1, match: { game_mode: 22, start_time: TS_742A } },
+      { match_id: 9405, hero: 'crystal_maiden', trace: sup2, match: { game_mode: 22, start_time: TS_742A } },
+    ]);
+    expect(tr.games_parsed).toBe(5);
+    expect(tr.role_counts).toEqual({ core: 3, support: 2, unknown: 0 });
+    expect(tr.positions_played).toEqual([
+      { pos: 3, games: 2 },
+      { pos: 5, games: 2 },
+      { pos: 1, games: 1 },
+    ]);
+    expect(tr.by_role.core?.games_parsed).toBe(3);
+    expect(tr.by_role.core?.enough_sample).toBe(true);
+    expect(tr.by_role.core?.laning.avg_last_hits_at_10).toEqual({ value: 60, sample_games: 3 });
+    expect(tr.by_role.support?.games_parsed).toBe(2);
+    expect(tr.by_role.support?.enough_sample).toBe(false);
+    expect(tr.by_role.support?.laning.avg_last_hits_at_10).toEqual({ value: 5, sample_games: 2 });
+
+    // Core-only summary keeps by_role.support strictly null (not empty object).
+    const coreOnly: any = summarizePlayerTrends([
+      { match_id: 9401, hero: 'axe', trace: core1, match: { game_mode: 22, start_time: TS_742A } },
+    ]);
+    expect(coreOnly.by_role.support).toBeNull();
+    expect(coreOnly.by_role.core?.games_parsed).toBe(1);
+
+    // Projecting for a core match takes ONLY the 3 core games and computes cross-patch patch_scope.
+    const coreCtx: any = trendsPromptContext(tr, { currentRole: { kind: 'core', pos: 3 }, currentPatch: { release: '7.42a', exact: true } });
+    expect(coreCtx).not.toBeNull();
+    expect(coreCtx.games_parsed).toBe(3);
+    expect(coreCtx.role_scope).toBe('core');
+    expect(coreCtx.laning.avg_last_hits_at_10).toEqual({ value: 60, sample_games: 3 });
+    expect(coreCtx.positions_played).toEqual([{ pos: 3, games: 2 }, { pos: 1, games: 1 }]);
+    expect(coreCtx.heroes_played).toEqual([{ hero: 'axe', games: 2 }, { hero: 'phantom_assassin', games: 1 }]);
+    expect(coreCtx.patch_scope).toEqual({
+      current_patch: '7.42a',
+      same_patch_games: 2,
+      other_patch_games: 1,
+      cross_patch: true,
+      patches: [
+        { patch: '7.42a', games: 2, exact: true },
+        { patch: '7.41f', games: 1, exact: true },
+      ],
+    });
+    expect(coreCtx.gaps).toContainEqual({ topic: 'patch_scope', reason: 'trends_span_multiple_patches' });
+    expect(coreCtx.match_ids).toBeUndefined();
+
+    // Projecting for a support match (< 3 support games) returns null — never leaks core habits.
+    expect(trendsPromptContext(tr, { currentRole: 'support', currentPatch: '7.42a' })).toBeNull();
+
+    // Unknown currentRole falls back to top-level with role_scope: 'mixed'.
+    const mixedCtx: any = trendsPromptContext(tr, { currentRole: null, currentPatch: '7.42a' });
+    expect(mixedCtx?.role_scope).toBe('mixed');
+    expect(mixedCtx?.games_parsed).toBe(5);
+
+    // Strict idempotency (checkpoint save -> restore -> opening payload) preserves all metadata and strips identifiers.
+    const reprojected = trendsPromptContext(coreCtx, { currentRole: 'support', currentPatch: '7.41f' });
+    expect(JSON.stringify(reprojected)).toBe(JSON.stringify(coreCtx));
+    const fromCheckpoint = trendsPromptContext({
+      enough_sample: true,
+      account_id: 77712345,
+      match_ids: [9401, 9402, 9403],
+      ...coreCtx,
+    }, { currentRole: { kind: 'core', pos: 3 }, currentPatch: '7.42a' });
+    expect(JSON.stringify(fromCheckpoint)).toBe(JSON.stringify(coreCtx));
+    expect((fromCheckpoint as any).account_id).toBeUndefined();
+    expect((fromCheckpoint as any).match_ids).toBeUndefined();
+  });
+
+  it('renders mixed-role switcher in CoachPlayerPage, hides role-dependent arrows in All view, and shows role split tag in MyCockpit', async () => {
+    const mixedTrendsPayload = {
+      schema: PLAYER_TRENDS_SCHEMA,
+      account_id: 123456,
+      games_parsed: 5,
+      games_considered: 5,
+      enough_sample: true,
+      match_ids: [9401, 9402, 9403, 9404, 9405],
+      heroes_played: [{ hero: 'axe', games: 3 }, { hero: 'crystal_maiden', games: 2 }],
+      role_counts: { core: 3, support: 2, unknown: 0 },
+      positions_played: [{ pos: 3, games: 3 }, { pos: 5, games: 2 }],
+      by_role: {
+        core: {
+          games_parsed: 3,
+          enough_sample: true,
+          heroes_played: [{ hero: 'axe', games: 3 }],
+          laning: { avg_last_hits_at_10: { value: 60, sample_games: 3 }, avg_deaths_before_10: { value: 0.7, sample_games: 3 } },
+          farm_tempo: { avg_idle_10_to_20_s: { value: 52, sample_games: 3 }, avg_idle_after_10_s: { value: 90, sample_games: 3 }, avg_lane_gold_share_after_10: { value: 0.6, sample_games: 3 } },
+          fights_and_objectives: { fight_participation_rate: { value: 0.65, sample_fights: 15, sample_games: 3 }, post_won_fight_objective_rate: { value: 0.7, sample_fights: 10, sample_games: 3 } },
+          wards: { median_observer_lifespan_s: 190, short_lived_under_90s_share: 0.2, sample_observers: 5, sample_games: 3 },
+          key_items: { black_king_bar: { held_games: 3, sample_games: 3, hold_rate: 1, median_first_held_min: 21 } },
+          buyback_discipline: { late_deaths_without_buyback_per_late_game: { value: 0.33, total: 1, sample_games: 3 }, diebacks_within_60s_total: { value: 0, sample_games: 3 } },
+        },
+        support: {
+          games_parsed: 2,
+          enough_sample: false,
+          heroes_played: [{ hero: 'crystal_maiden', games: 2 }],
+          laning: { avg_last_hits_at_10: { value: 8, sample_games: 2 }, avg_deaths_before_10: { value: 1.5, sample_games: 2 } },
+          farm_tempo: { avg_idle_10_to_20_s: { value: 110, sample_games: 2 }, avg_idle_after_10_s: { value: 160, sample_games: 2 }, avg_lane_gold_share_after_10: { value: 0.35, sample_games: 2 } },
+          fights_and_objectives: { fight_participation_rate: { value: 0.88, sample_fights: 16, sample_games: 2 }, post_won_fight_objective_rate: { value: 0.5, sample_fights: 6, sample_games: 2 } },
+          wards: { median_observer_lifespan_s: 260, short_lived_under_90s_share: 0.1, sample_observers: 14, sample_games: 2 },
+          key_items: { black_king_bar: null },
+          buyback_discipline: { late_deaths_without_buyback_per_late_game: { value: 0, total: 0, sample_games: 2 }, diebacks_within_60s_total: { value: 0, sample_games: 2 } },
+        },
+      },
+      laning: { avg_last_hits_at_10: { value: 39.2, sample_games: 5 }, avg_deaths_before_10: { value: 1.0, sample_games: 5 } },
+      farm_tempo: { avg_idle_10_to_20_s: { value: 75, sample_games: 5 }, avg_idle_after_10_s: { value: 118, sample_games: 5 }, avg_lane_gold_share_after_10: { value: 0.5, sample_games: 5 } },
+      fights_and_objectives: { fight_participation_rate: { value: 0.77, sample_fights: 31, sample_games: 5 }, post_won_fight_objective_rate: { value: 0.63, sample_fights: 16, sample_games: 5 } },
+      wards: { median_observer_lifespan_s: 240, short_lived_under_90s_share: 0.13, sample_observers: 19, sample_games: 5 },
+      key_items: { black_king_bar: { held_games: 3, sample_games: 5, hold_rate: 0.6, median_first_held_min: 21 } },
+      buyback_discipline: { late_deaths_without_buyback_per_late_game: { value: 0.2, total: 1, sample_games: 5 }, diebacks_within_60s_total: { value: 0, sample_games: 5 } },
+    };
+
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.includes('/recent')) {
+        return new Response(JSON.stringify({
+          account_id: 123456,
+          source: 'opendota',
+          empty_hint: null,
+          matches: [
+            { match_id: 9401, start_time: TS_742A, duration: 2000, hero: { id: 2, en: 'Axe', zh: '斧王', icon: '' }, slot: 2, radiant: true, won: true, kda: [8, 3, 12], mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/trends')) {
+        return new Response(JSON.stringify(mixedTrendsPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/p/123456?lang=en']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('39.2')).toBeTruthy();
+    const roleGroup = screen.getByRole('group', { name: 'Filter habits by role' });
+    const allBtn = within(roleGroup).getByRole('button', { name: 'All' });
+    const coreBtn = within(roleGroup).getByRole('button', { name: 'Core (3)' });
+    const supBtn = within(roleGroup).getByRole('button', { name: 'Support (2)' });
+    expect(allBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // In mixed All view: CS@10, idle 10-20m, and fight participation hide direction arrows;
+    // role-universal metrics (early deaths, won fight -> obj, obs lifespan, late deaths w/o BB) keep arrows.
+    const cardDir = (label: string) => {
+      const item = screen.getByText(label).closest('.pl-trend-item')!;
+      return item.querySelector('.pl-trend-dir')?.textContent ?? null;
+    };
+    expect(cardDir('10:00 avg CS')).toBeNull();
+    expect(cardDir('10–20m avg idle')).toBeNull();
+    expect(cardDir('Fight participation')).toBeNull();
+    expect(cardDir('0–10m avg deaths')).toBe('↓ Lower is better');
+    expect(cardDir('Won fight → objective')).toBe('↑ Higher is better');
+    expect(cardDir('Obs median lifespan')).toBe('↑ Higher is better');
+    expect(cardDir('30m+ deaths w/o BB')).toBe('↓ Lower is better');
+
+    // Switch to Core (3): shows core numbers and restores role-dependent direction arrows.
+    fireEvent.click(coreBtn);
+    expect(coreBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('60')).toBeTruthy();
+    expect(screen.getByText('52s')).toBeTruthy();
+    expect(screen.getByText('65%')).toBeTruthy();
+    expect(cardDir('10:00 avg CS')).toBe('↑ Higher is better');
+    expect(cardDir('10–20m avg idle')).toBe('↓ Lower is better');
+    expect(cardDir('Fight participation')).toBe('↑ Higher is better');
+
+    // Switch to Support (2): shows support numbers and small-sample notice.
+    fireEvent.click(supBtn);
+    expect(screen.getByText('8')).toBeTruthy();
+    expect(screen.getByText('Based on 2 parsed replays')).toBeTruthy();
+    expect(screen.getByText('Parse 3+ recent matches for stable multi-game patterns.')).toBeTruthy();
+    expect(container.querySelector('.pl-trends-roles')).toBeTruthy();
+    cleanup();
+
+    // MyCockpit shows concise role-split tag when hasBothRoles holds.
+    render(
+      <MemoryRouter initialEntries={['/?lang=en']}>
+        <MyCockpit accountId="123456" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Core 3 · Support 2')).toBeTruthy();
+  });
+
+  it('preserves uncertainty when comparing inexact major-only patch labels against same-major releases, while still flagging different majors', () => {
+    // match_id: 0 leaves match-ID placement unavailable so gamePatch falls back to OpenDota major patch id (exact: false).
+    const tMajor1 = buildTenHeroRoleTrace(0, { axeLh: 52 });
+    const tMajor2 = buildTenHeroRoleTrace(0, { axeLh: 54 });
+    const tMajor3 = buildTenHeroRoleTrace(0, { axeLh: 56 });
+    const t1 = buildTenHeroRoleTrace(9501, { axeLh: 52 });
+    const t2 = buildTenHeroRoleTrace(9502, { axeLh: 54 });
+    const t3 = buildTenHeroRoleTrace(9503, { axeLh: 56 });
+
+    // 3 historical games known only by OpenDota major patch 61 -> { patch: '7.42', exact: false }
+    const major742Trends: any = summarizePlayerTrends([
+      { match_id: 0, hero: 'axe', trace: tMajor1, match: { game_mode: 22, patch: 61 } },
+      { match_id: 0, hero: 'axe', trace: tMajor2, match: { game_mode: 22, patch: 61 } },
+      { match_id: 0, hero: 'axe', trace: tMajor3, match: { game_mode: 22, patch: 61 } },
+    ]);
+    expect(major742Trends.patches).toEqual([{ patch: '7.42', games: 3, exact: false }]);
+
+    // Comparing 3 inexact 7.42 games against currentPatch '7.42a' must NOT claim other_patch_games: 3 or cross_patch: true.
+    const sameMajorCtx: any = trendsPromptContext(major742Trends, { currentRole: 'core', currentPatch: '7.42a' });
+    expect(sameMajorCtx).not.toBeNull();
+    expect(sameMajorCtx.patch_scope).toEqual({
+      current_patch: '7.42a',
+      same_patch_games: null,
+      other_patch_games: null,
+      cross_patch: null,
+      patches: [{ patch: '7.42', games: 3, exact: false }],
+    });
+    expect(sameMajorCtx.gaps?.some((g: any) => g.reason === 'trends_span_multiple_patches')).toBeFalsy();
+
+    // Mixed inexact 7.42 + exact 7.42a vs currentPatch '7.42a' also remains unresolved (all 3 may be 7.42a).
+    const mixedSameMajor: any = summarizePlayerTrends([
+      { match_id: 0, hero: 'axe', trace: tMajor1, match: { game_mode: 22, patch: 61 } },
+      { match_id: 0, hero: 'axe', trace: tMajor2, match: { game_mode: 22, patch: 61 } },
+      { match_id: 9503, hero: 'axe', trace: t3, match: { game_mode: 22, start_time: TS_742A } },
+    ]);
+    const mixedSameMajorCtx: any = trendsPromptContext(mixedSameMajor, { currentRole: 'core', currentPatch: '7.42a' });
+    expect(mixedSameMajorCtx.patch_scope.cross_patch).toBeNull();
+    expect(mixedSameMajorCtx.patch_scope.same_patch_games).toBeNull();
+    expect(mixedSameMajorCtx.patch_scope.other_patch_games).toBeNull();
+    expect(mixedSameMajorCtx.gaps?.some((g: any) => g.reason === 'trends_span_multiple_patches')).toBeFalsy();
+
+    // When currentPatch itself is major-only inexact (7.42) vs exact 7.42a history -> unresolved, not cross-patch.
+    const exact742aTrends: any = summarizePlayerTrends([
+      { match_id: 9501, hero: 'axe', trace: t1, match: { game_mode: 22, start_time: TS_742A } },
+      { match_id: 9502, hero: 'axe', trace: t2, match: { game_mode: 22, start_time: TS_742A } },
+      { match_id: 9503, hero: 'axe', trace: t3, match: { game_mode: 22, start_time: TS_742A } },
+    ]);
+    const inexactCurCtx: any = trendsPromptContext(exact742aTrends, {
+      currentRole: 'core',
+      currentPatch: { release: null, id: 61, how: 'match_data', exact: false, reason: 'letter_release_unknown' },
+    });
+    expect(inexactCurCtx.patch_scope).toEqual({
+      current_patch: '7.42',
+      same_patch_games: null,
+      other_patch_games: null,
+      cross_patch: null,
+      patches: [{ patch: '7.42a', games: 3, exact: true }],
+    });
+    expect(inexactCurCtx.gaps?.some((g: any) => g.reason === 'trends_span_multiple_patches')).toBeFalsy();
+
+    // Different major version even when inexact (OpenDota patch 60 -> '7.41', exact: false) vs '7.42a' IS definitely cross-patch.
+    const major741Trends: any = summarizePlayerTrends([
+      { match_id: 0, hero: 'axe', trace: tMajor1, match: { game_mode: 22, patch: 60 } },
+      { match_id: 0, hero: 'axe', trace: tMajor2, match: { game_mode: 22, patch: 60 } },
+      { match_id: 0, hero: 'axe', trace: tMajor3, match: { game_mode: 22, patch: 60 } },
+    ]);
+    expect(major741Trends.patches).toEqual([{ patch: '7.41', games: 3, exact: false }]);
+    const diffMajorCtx: any = trendsPromptContext(major741Trends, { currentRole: 'core', currentPatch: '7.42a' });
+    expect(diffMajorCtx.patch_scope).toEqual({
+      current_patch: '7.42a',
+      same_patch_games: 0,
+      other_patch_games: 3,
+      cross_patch: true,
+      patches: [{ patch: '7.41', games: 3, exact: false }],
+    });
+    expect(diffMajorCtx.gaps).toContainEqual({ topic: 'patch_scope', reason: 'trends_span_multiple_patches' });
+
+    // Mixed inexact 7.42 (2 games) + inexact 7.41 (1 game) vs '7.42a': cross_patch is true, counts stay null due to unresolved 7.42 games.
+    const mixedDiffMajor: any = summarizePlayerTrends([
+      { match_id: 0, hero: 'axe', trace: tMajor1, match: { game_mode: 22, patch: 61 } },
+      { match_id: 0, hero: 'axe', trace: tMajor2, match: { game_mode: 22, patch: 61 } },
+      { match_id: 0, hero: 'axe', trace: tMajor3, match: { game_mode: 22, patch: 60 } },
+    ]);
+    const mixedDiffCtx: any = trendsPromptContext(mixedDiffMajor, { currentRole: 'core', currentPatch: '7.42a' });
+    expect(mixedDiffCtx.patch_scope.cross_patch).toBe(true);
+    expect(mixedDiffCtx.patch_scope.same_patch_games).toBeNull();
+    expect(mixedDiffCtx.patch_scope.other_patch_games).toBeNull();
+    expect(mixedDiffCtx.gaps).toContainEqual({ topic: 'patch_scope', reason: 'trends_span_multiple_patches' });
+  });
+
+  it('keeps the CoachPlayerPage role switcher visible with an empty-state note when a role bucket has all-null metrics', async () => {
+    const emptySupportBucketPayload = {
+      schema: PLAYER_TRENDS_SCHEMA,
+      account_id: 123456,
+      games_parsed: 4,
+      games_considered: 4,
+      enough_sample: true,
+      match_ids: [9601, 9602, 9603, 9604],
+      heroes_played: [{ hero: 'axe', games: 3 }, { hero: 'crystal_maiden', games: 1 }],
+      role_counts: { core: 3, support: 1, unknown: 0 },
+      positions_played: [{ pos: 3, games: 3 }, { pos: 5, games: 1 }],
+      by_role: {
+        core: {
+          games_parsed: 3,
+          enough_sample: true,
+          heroes_played: [{ hero: 'axe', games: 3 }],
+          laning: { avg_last_hits_at_10: { value: 60, sample_games: 3 }, avg_deaths_before_10: null },
+          farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+          fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+          wards: null,
+          key_items: { black_king_bar: null },
+          buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+        },
+        support: {
+          games_parsed: 1,
+          enough_sample: false,
+          heroes_played: [{ hero: 'crystal_maiden', games: 1 }],
+          laning: { avg_last_hits_at_10: null, avg_deaths_before_10: null },
+          farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+          fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+          wards: null,
+          key_items: { black_king_bar: null },
+          buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+        },
+      },
+      laning: { avg_last_hits_at_10: { value: 60, sample_games: 3 }, avg_deaths_before_10: null },
+      farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+      fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+      wards: null,
+      key_items: { black_king_bar: null },
+      buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+    };
+
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.includes('/recent')) {
+        return new Response(JSON.stringify({
+          account_id: 123456,
+          source: 'opendota',
+          empty_hint: null,
+          matches: [
+            { match_id: 9601, start_time: TS_742A, duration: 2000, hero: { id: 2, en: 'Axe', zh: '斧王', icon: '' }, slot: 2, radiant: true, won: true, kda: [8, 3, 12], mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/trends')) {
+        return new Response(JSON.stringify(emptySupportBucketPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/p/123456?lang=en']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('60')).toBeTruthy();
+    const roleGroup = screen.getByRole('group', { name: 'Filter habits by role' });
+    const allBtn = within(roleGroup).getByRole('button', { name: 'All' });
+    const supBtn = within(roleGroup).getByRole('button', { name: 'Support (1)' });
+
+    // Switch to Support (1) whose metrics are all null: role switcher must stay mounted with empty-state message.
+    fireEvent.click(supBtn);
+    expect(screen.getByText('No displayable habit metrics in cached replays for this role yet.')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Filter habits by role' })).toBeTruthy();
+    expect(supBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // User can switch straight back to All and see the metrics again.
+    fireEvent.click(allBtn);
+    expect(allBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('60')).toBeTruthy();
   });
 });

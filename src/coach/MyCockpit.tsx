@@ -85,6 +85,7 @@ const T = {
   vanityErr: { en: 'Could not look up that custom Steam URL. Paste a friend code or steamcommunity.com/profiles/… link instead.', zh: '暂时无法解析该自定义 Steam 链接。请改贴好友码或 steamcommunity.com/profiles/… 链接。', ru: 'Не удалось найти эту ссылку Steam. Вставьте код друга или steamcommunity.com/profiles/…' },
   trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек' },
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} реплеев' },
+  trendsRoleSplit: { en: 'Core {core} · Support {support}', zh: '核心 {core} · 辅助 {support}', ru: 'Кор {core} · Саппорт {support}' },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
   trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
@@ -523,23 +524,35 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       </div>
 
       {/* Habits Snapshot & Practice Log */}
-      {trendCards.length > 0 && trends && (
-        <section className="pl-trends ck-trends" aria-label={L(T.trendsTitle)}>
-          <div className="pl-trends-head">
-            <h2 className="cx-eyebrow">{L(T.trendsTitle)}</h2>
-            <span className="pl-trends-meta">{L(T.trendsBasedOn).replace('{n}', String(trends.games_parsed))}</span>
-          </div>
-          <div className="pl-trends-grid">
-            {trendCards.map((c) => (
-              <div key={c.k} className="pl-trend-item">
-                <span className="pl-stat-k">{c.k}</span>
-                <b className="pl-trend-v">{c.v}</b>
-                <small className="pl-stat-sub">{c.sub}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {trendCards.length > 0 && trends && (() => {
+        const coreGames = trends.role_counts?.core ?? 0;
+        const supportGames = trends.role_counts?.support ?? 0;
+        const hasBothRoles = coreGames > 0 && supportGames > 0;
+        return (
+          <section className="pl-trends ck-trends" aria-label={L(T.trendsTitle)}>
+            <div className="pl-trends-head">
+              <h2 className="cx-eyebrow">{L(T.trendsTitle)}</h2>
+              <span className="pl-trends-meta">
+                {L(T.trendsBasedOn).replace('{n}', String(trends.games_parsed))}
+                {hasBothRoles && (
+                  <span className="cx-tag pl-trends-role-tag">
+                    {L(T.trendsRoleSplit).replace('{core}', String(coreGames)).replace('{support}', String(supportGames))}
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="pl-trends-grid">
+              {trendCards.map((c) => (
+                <div key={c.k} className="pl-trend-item">
+                  <span className="pl-stat-k">{c.k}</span>
+                  <b className="pl-trend-v">{c.v}</b>
+                  <small className="pl-stat-sub">{c.sub}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {(practiceLog.totalCards > 0 || practiceLog.totalChecks > 0) && (
         <section className="ck-practice" aria-label={L(T.practiceTitle)}>

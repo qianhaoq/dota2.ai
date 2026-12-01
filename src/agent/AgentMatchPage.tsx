@@ -20,6 +20,7 @@ import {
 } from './api';
 import { TeamAuditView } from './TeamAuditView';
 import {
+  normalizeFocusRole,
   saveFocusCheck,
   setFocus,
   useActiveFocus,
@@ -276,6 +277,8 @@ export const AgentMatchPage: React.FC = () => {
     setFocusBusy(true);
     setFocusErr(null);
     try {
+      const sourceHero = typeof pinnedFocus.hero === 'string' && pinnedFocus.hero.trim() ? pinnedFocus.hero.trim() : undefined;
+      const sourceRole = normalizeFocusRole(pinnedFocus.role) ?? undefined;
       const res = await runFocusCheckApi(matchId, {
         hero: heroKey,
         lang,
@@ -286,6 +289,8 @@ export const AgentMatchPage: React.FC = () => {
           action: pinnedFocus.action,
           why: pinnedFocus.why,
           check_domain: pinnedFocus.check_domain,
+          ...(sourceHero ? { source_hero: sourceHero } : {}),
+          ...(sourceRole ? { source_role: sourceRole } : {}),
         },
       });
       if (res?.status === 'ok') {
@@ -628,7 +633,7 @@ export const AgentMatchPage: React.FC = () => {
       ? t(T.cacheRegen).replace('{latest}', String(latestVersion))
       : t(T.cacheRegenPlain);
     const refreshFailedMsg = state.refresh_failed ? t(T.cacheRegenFailed) : null;
-    const heroSeat = board?.players?.find((p) => (hero.hero_id != null ? p.hero.id === hero.hero_id : p.hero.slug === hero.hero));
+    const heroSeat = board?.players?.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === state.review.hero || p.hero.slug === hero.hero);
     const heroPortraitUrl = heroSeat?.hero.img ?? null;
     const shareWon = typeof board?.match?.radiant_win === 'boolean'
       ? (hero.team === 'radiant' ? board.match.radiant_win : !board.match.radiant_win)
@@ -715,6 +720,7 @@ export const AgentMatchPage: React.FC = () => {
               heroImgs={heroImgs}
               playerAccountId={selectedPlayerAccountId}
               degraded={isDegradedReview}
+              playerRole={heroSeat?.role ?? null}
               onAsk={ask}
               onPlan={sendPlanQuestion}
               onReplan={(k) => pickPlan(k)}

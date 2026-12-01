@@ -77,11 +77,13 @@ export function createMcpServer(options = {}) {
       inputSchema: {
         mode: z.enum(['search', 'mechanic', 'hero', 'item', 'table', 'list', 'interact']).optional().describe(TOOL_DOCS.wiki_lookup.params.mode),
         query: z.string().max(120).optional().describe(TOOL_DOCS.wiki_lookup.params.query),
+        section: z.string().max(120).optional().describe(TOOL_DOCS.wiki_lookup.params.section),
         hero: hero.optional().describe(TOOL_DOCS.wiki_lookup.params.hero),
         heroes: z.array(z.string().max(60)).max(12).optional().describe(TOOL_DOCS.wiki_lookup.params.heroes),
         ability: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.ability),
         item: z.string().max(80).optional().describe(TOOL_DOCS.wiki_lookup.params.item),
         items: z.array(z.string().max(60)).max(20).optional().describe(TOOL_DOCS.wiki_lookup.params.items),
+        include_items: z.boolean().optional().describe(TOOL_DOCS.wiki_lookup.params.include_items),
         topics: z.array(z.string().max(60)).max(15).optional().describe(TOOL_DOCS.wiki_lookup.params.topics),
         table: z.string().max(20).optional().describe(TOOL_DOCS.wiki_lookup.params.table),
         type: z.enum(['all', 'mechanic', 'hero', 'item', 'table', 'formula']).optional().describe(TOOL_DOCS.wiki_lookup.params.type),
