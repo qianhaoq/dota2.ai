@@ -128,6 +128,7 @@ export function createTraceWorkerServer({
             store: traces,
             archive,
             worker: workerRole,
+            keepUploadOnTransient: body.keep_upload_on_transient === true,
             signal: ac.signal,
             ...(runExtractorImpl ? { runExtractorImpl } : {}),
             ...(buildImpl ? { buildImpl } : {}),

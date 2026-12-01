@@ -848,8 +848,8 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
     expect(await svc.prepareUploaded(oldId, `uploads/${oldId}/${VALID_HEX}.dem`)).toEqual({ status: 'upload_not_allowed' });
   });
 
-  it('falls back to spare worker in createRemotePipeline.runUploaded on busy/worker_failed/timeout', async () => {
-    const calls: string[] = [];
+  it('falls back to spare worker in createRemotePipeline.runUploaded on busy/worker_failed/timeout and preserves upload object until fallback finishes', async () => {
+    const calls: Array<{ url: string; body: any }> = [];
     const metrics: any[] = [];
     const remote = createRemotePipeline({
       url: 'https://primary-worker.internal',
@@ -857,10 +857,10 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
       getMatchDetail: async () => null,
       timeoutMs: 600_000,
       onMetrics: (m: any) => metrics.push(m),
-      fetchImpl: (async (url: string) => {
-        calls.push(url);
+      fetchImpl: (async (url: string, init: any) => {
+        calls.push({ url, body: JSON.parse(init.body) });
         if (url.startsWith('https://primary-worker.internal')) {
-          return new Response(JSON.stringify({ ok: false, reason: 'busy' }), { status: 429 });
+          return new Response(JSON.stringify({ ok: false, reason: 'timeout' }), { status: 200 });
         }
         return new Response(JSON.stringify({ ok: true, bytes: 9999 }), {
           status: 200,
@@ -871,8 +871,88 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
 
     const out = await remote.runUploaded(MATCH_ID, VALID_KEY);
     expect(out).toEqual({ ok: true, bytes: 9999 });
-    expect(calls).toEqual(['https://primary-worker.internal/run', 'https://spare-worker.internal/run']);
-    expect(metrics[0]).toMatchObject({ ok: true, host: 'upload', worker: 'fallback', fallback_tried: true, first_reason: 'busy' });
+    expect(calls).toEqual([
+      { url: 'https://primary-worker.internal/run', body: { match_id: MATCH_ID, source: 'upload', upload_key: VALID_KEY, keep_upload_on_transient: true } },
+      { url: 'https://spare-worker.internal/run', body: { match_id: MATCH_ID, source: 'upload', upload_key: VALID_KEY } },
+    ]);
+    expect(metrics[0]).toMatchObject({ ok: true, host: 'upload', worker: 'fallback', fallback_tried: true, first_reason: 'timeout' });
+
+    // parseUploadedDem with keepUploadOnTransient=true retains the GCS object on timeout/abort so spare can parse & delete it.
+    const makeBucket = (objects: Map<string, Buffer>) => {
+      const deleted: string[] = [];
+      return {
+        deleted,
+        file(key: string) {
+          return {
+            async downloadStream(destPath: string) {
+              const buf = objects.get(key);
+              if (!buf) throw Object.assign(new Error('not found'), { code: 404 });
+              writeFileSync(destPath, buf);
+              return { bytes: buf.length };
+            },
+            async delete() {
+              deleted.push(key);
+              objects.delete(key);
+            },
+          };
+        },
+      };
+    };
+    const objects = new Map<string, Buffer>([[VALID_KEY, makeFakeDemBuffer(2048)]]);
+    const bucket = makeBucket(objects);
+    const ac = new AbortController();
+    const first = await parseUploadedDem({
+      matchId: MATCH_ID,
+      uploadKey: VALID_KEY,
+      bucket,
+      extractorBin: '/fake/dota-extract',
+      store: { put: async () => {} },
+      keepUploadOnTransient: true,
+      signal: ac.signal,
+      runExtractorImpl: async () => {
+        ac.abort(new DOMException('Client disconnected', 'AbortError'));
+        throw new DOMException('Client disconnected', 'AbortError');
+      },
+      buildImpl: async () => makeMinimalTrace(MATCH_ID),
+      log: () => {},
+    });
+    expect(first).toEqual({ ok: false, reason: 'timeout' });
+    expect(bucket.deleted).toEqual([]);
+    expect(objects.has(VALID_KEY)).toBe(true);
+
+    // Subsequent spare attempt (keepUploadOnTransient=false) succeeds and cleans up the GCS object.
+    const saved: Array<number | string> = [];
+    const second = await parseUploadedDem({
+      matchId: MATCH_ID,
+      uploadKey: VALID_KEY,
+      bucket,
+      extractorBin: '/fake/dota-extract',
+      store: { put: async (id: number | string) => { saved.push(id); } },
+      keepUploadOnTransient: false,
+      runExtractorImpl: async () => ({ match_id: MATCH_ID }),
+      buildImpl: async () => makeMinimalTrace(MATCH_ID),
+      log: () => {},
+    });
+    expect(second.ok).toBe(true);
+    expect(saved).toEqual([MATCH_ID]);
+    expect(bucket.deleted).toEqual([VALID_KEY]);
+
+    // Permanent failure (wrong_match) STILL deletes the GCS object immediately even with keepUploadOnTransient=true.
+    const wrongObjects = new Map<string, Buffer>([[VALID_KEY, makeFakeDemBuffer(2048)]]);
+    const wrongBucket = makeBucket(wrongObjects);
+    const wrong = await parseUploadedDem({
+      matchId: MATCH_ID,
+      uploadKey: VALID_KEY,
+      bucket: wrongBucket,
+      extractorBin: '/fake/dota-extract',
+      store: { put: async () => {} },
+      keepUploadOnTransient: true,
+      runExtractorImpl: async () => ({ match_id: MATCH_ID + 1 }),
+      buildImpl: async () => makeMinimalTrace(MATCH_ID + 1),
+      log: () => {},
+    });
+    expect(wrong).toEqual({ ok: false, reason: 'wrong_match' });
+    expect(wrongBucket.deleted).toEqual([VALID_KEY]);
 
     // Non-transient wrong_match does NOT retry on spare worker.
     calls.length = 0;
@@ -880,13 +960,13 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
       url: 'https://primary-worker.internal',
       fallback: { url: 'https://spare-worker.internal' },
       getMatchDetail: async () => null,
-      fetchImpl: (async (url: string) => {
-        calls.push(url);
+      fetchImpl: (async (url: string, init: any) => {
+        calls.push({ url, body: JSON.parse(init.body) });
         return new Response(JSON.stringify({ ok: false, reason: 'wrong_match' }), { status: 200 });
       }) as any,
     });
     expect(await remoteReject.runUploaded(MATCH_ID, VALID_KEY)).toEqual({ ok: false, reason: 'wrong_match' });
-    expect(calls).toEqual(['https://primary-worker.internal/run']);
+    expect(calls.map((c) => c.url)).toEqual(['https://primary-worker.internal/run']);
   });
 
   it('enforces uploadSignGlobal, uploadSignDaily, and parseDaily caps on POST /api/agent/:matchId/upload-url', async () => {
