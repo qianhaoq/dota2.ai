@@ -178,13 +178,18 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     ]));
   });
 
-  it('exposes kind:"kb" and all 9 previously missing schema properties in reference_lookup, blocks hero:"all" on match interact, and returns Layer 2 macro benchmarks + Ursa counter archetypes', () => {
+  it('exposes kind:"kb" and all previously missing schema properties (including role and bracket) in reference_lookup, blocks hero:"all" on match interact, and returns Layer 2 macro benchmarks + Ursa counter archetypes', () => {
     const refTool = AGENT_TOOLS.find((t: any) => t.name === 'reference_lookup') as any;
     expect(refTool.description.length).toBeLessThanOrEqual(300);
+    expect(refTool.input_schema.additionalProperties).toBe(false);
     expect(refTool.input_schema.properties.kind.enum).toContain('kb');
-    for (const prop of ['heroes', 'items', 'topics', 'includeItems', 'type', 'scope', 'detail', 'tables', 'limit']) {
+    for (const prop of ['heroes', 'items', 'topics', 'includeItems', 'type', 'scope', 'role', 'bracket', 'detail', 'tables', 'limit']) {
       expect(refTool.input_schema.properties[prop]).toBeDefined();
     }
+
+    const macroViaTool = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', mode: 'macro', role: 'pos1', bracket: 'di' }, { lang: 'en' }) as any;
+    expect(macroViaTool.error).toBeUndefined();
+    expect(macroViaTool.stratz_bracket_timings?.by_bracket_and_role?.di?.pos_1?.sample_n).toBeGreaterThan(0);
 
     const blocked = runAgentLookup(trace, 'reference_lookup', { kind: 'wiki', mode: 'interact', hero: 'all' }, { perspective: 'beastmaster' }) as any;
     expect(blocked.error).toBe('hero_all_disallowed_in_match_context');
@@ -211,6 +216,48 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     const kbHeroRes = kbHero('phantom_assassin') as any;
     expect(kbHeroRes.hero.slug).toBe('phantom_assassin');
     expect(kbHeroRes.hero.abilities.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('reserves save_invulnerable strictly for actual invulnerability items and gives Glimmer Cape / Aeon Disk accurate defensive capability tags wired into kbCountersForHero', () => {
+    const glimmer = kbItem('glimmer_cape') as any;
+    expect(glimmer.item.capabilities).not.toContain('save_invulnerable');
+    expect(glimmer.item.capabilities).toEqual(expect.arrayContaining(['barrier_magic', 'invis_save']));
+
+    const aeon = kbItem('aeon_disk') as any;
+    expect(aeon.item.capabilities).not.toContain('save_invulnerable');
+    expect(aeon.item.capabilities).toEqual(expect.arrayContaining(['dispel_self', 'save_combo_breaker']));
+
+    const euls = kbItem('cyclone') as any;
+    const windWaker = kbItem('wind_waker') as any;
+    const outworldStaff = kbItem('outworld_staff') as any;
+    expect(euls.item.capabilities).toContain('save_invulnerable');
+    expect(windWaker.item.capabilities).toContain('save_invulnerable');
+    expect(outworldStaff.item.capabilities).toContain('save_invulnerable');
+
+    const kb = loadKb();
+    const invulnKeys = Object.values(kb.itemsAndCounters.items)
+      .filter((it: any) => (it.capabilities ?? []).includes('save_invulnerable'))
+      .map((it: any) => it.key)
+      .sort();
+    expect(invulnKeys).toEqual(['cyclone', 'outworld_staff', 'wind_waker']);
+
+    // Magic burst threats recommend Glimmer Cape via barrier_magic + invis_save and Aeon Disk via save_combo_breaker
+    const skyCounters = kbCountersForHero('skywrath_mage') as any;
+    expect(skyCounters.threat_archetypes.some((a: any) => a.id === 'magic_burst')).toBe(true);
+    expect(skyCounters.counter_items_by_tag.barrier_magic.map((i: any) => i.key)).toContain('glimmer_cape');
+    expect(skyCounters.counter_items_by_tag.invis_save.map((i: any) => i.key)).toContain('glimmer_cape');
+    expect(skyCounters.counter_items_by_tag.save_combo_breaker.map((i: any) => i.key)).toContain('aeon_disk');
+
+    // BKB-piercing / initiation threats recommend Aeon Disk under save_combo_breaker and Eul's/Wind Waker under save_invulnerable
+    const enigmaCounters = kbCountersForHero('enigma') as any;
+    expect(enigmaCounters.counter_items_by_tag.save_combo_breaker.map((i: any) => i.key)).toEqual(['aeon_disk']);
+    expect(enigmaCounters.counter_items_by_tag.save_invulnerable.map((i: any) => i.key)).toEqual(['cyclone', 'wind_waker']);
+
+    // Invis initiators recommend Glimmer Cape, Aeon Disk, and Eul's/Wind Waker under distinct accurate tags
+    const rikiCounters = kbCountersForHero('riki') as any;
+    expect(rikiCounters.counter_items_by_tag.invis_save.map((i: any) => i.key)).toEqual(['glimmer_cape']);
+    expect(rikiCounters.counter_items_by_tag.save_combo_breaker.map((i: any) => i.key)).toEqual(['aeon_disk']);
+    expect(rikiCounters.counter_items_by_tag.save_invulnerable.map((i: any) => i.key)).toEqual(['cyclone', 'wind_waker']);
   });
 
   it('precomputes deterministic opportunity-cost fields (gold_cost_in_farm_minutes, share_of_20m_gold_pct) and upgraded killerWikiMechanics in build_check', () => {

@@ -591,8 +591,11 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
 
 function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   const tags = new Set();
+  const patchAbilityText = (pItem?.abilities ?? [])
+    .map((a) => `${a?.title ?? ''} ${a?.description ?? ''}`)
+    .join(' ');
   const textParts = [
-    ...(pItem?.abilities ?? []).map((a) => `${a?.title ?? ''} ${a?.description ?? ''}`),
+    patchAbilityText,
     wikiItem?.desc ?? '',
     ...(wikiItem?.notes ?? []),
     ...(wikiItem?.abilities ?? []).map((a) => `${a?.zh ?? ''} ${a?.desc ?? ''}`),
@@ -643,7 +646,11 @@ function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   if (key === 'black_king_bar' || /debuff\s+immunity\s+to\s+(?:yourself|you)/i.test(text)) tags.add('debuff_immune');
   if (key === 'sphere' || /blocks?\s+most\s+targeted\s+spells/i.test(text)) tags.add('spell_block');
   if (key === 'lotus_orb' || /re-casts?\s+most\s+targeted\s+spells/i.test(text)) tags.add('spell_reflect');
-  if (key === 'aeon_disk' || key === 'glimmer_cape' || key === 'wind_waker' || /combo\s+breaker/i.test(text)) tags.add('save_invulnerable');
+  if (key === 'outworld_staff' || /\bmak(?:es?|ing)\s+(?:the\s+)?(?:caster|target|them)\s+(?:completely\s+)?invulnerable\b/i.test(patchAbilityText)) {
+    tags.add('save_invulnerable');
+  }
+  if (key === 'aeon_disk' || /combo\s+breaker/i.test(patchAbilityText)) tags.add('save_combo_breaker');
+  if (key === 'glimmer_cape') tags.add('invis_save');
   if (hasStat('restoration_reduction') || /reduces?\s+(?:hp\s+|health\s+)?(?:restoration|regeneration|healing|lifesteal)|生命回复降低/i.test(text) || ['spirit_vessel', 'skadi', 'shivas_guard', 'orb_of_corrosion'].includes(key)) {
     tags.add('anti_heal');
   }
@@ -818,8 +825,8 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     {
       id: 'channel_ult_piercing_bkb',
       heroes: [...new Set(['enigma', 'bane', 'pudge', 'beastmaster', 'batrider', 'magnataur', 'legion_commander', 'faceless_void', 'winter_wyvern', 'crystal_maiden', 'witch_doctor', 'shadow_shaman', 'sand_king', 'warlock', ...bkbPiercingChannelHeroes])].sort(),
-      counter_tags: ['catch_pierces_bkb', 'spell_block', 'spell_reflect', 'save_invulnerable', 'force_reposition'],
-      recommended_items: pickItemsWithTags(['spell_block', 'spell_reflect', 'save_invulnerable', 'force_reposition', 'catch_pierces_bkb'], 8),
+      counter_tags: ['catch_pierces_bkb', 'spell_block', 'spell_reflect', 'save_combo_breaker', 'save_invulnerable', 'force_reposition'],
+      recommended_items: pickItemsWithTags(['spell_block', 'spell_reflect', 'save_combo_breaker', 'save_invulnerable', 'force_reposition', 'catch_pierces_bkb'], 8),
       anti_patterns: ['bkb_alone_insufficient'],
       en: 'BKB-piercing lockdowns or channeled ultimates ignore Debuff Immunity; counter with Linken\'s Sphere, Lotus Orb, Aeon Disk, Wind Waker, Force Staff, or BKB-piercing interrupts (Abyssal).',
       zh: '无视减益免疫的强控或持续施法大招可穿透黑皇杖；单靠 BKB 无法防住，需配合林肯、莲花、永恒之盘、大吹风、推推或无视魔免打断。',
@@ -827,11 +834,20 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     {
       id: 'invis_initiator',
       heroes: ['riki', 'bounty_hunter', 'nyx_assassin', 'clinkz', 'weaver', 'templar_assassin', 'sand_king', 'mirana', 'treant', 'invoker'],
-      counter_tags: ['detection', 'force_reposition', 'save_invulnerable'],
-      recommended_items: pickItemsWithTags(['detection', 'force_reposition', 'save_invulnerable'], 6),
+      counter_tags: ['detection', 'force_reposition', 'invis_save', 'save_combo_breaker', 'save_invulnerable'],
+      recommended_items: pickItemsWithTags(['detection', 'force_reposition', 'invis_save', 'save_combo_breaker', 'save_invulnerable'], 8),
       anti_patterns: ['skipping_true_sight'],
-      en: 'Invisibility-based initiators punish uncontested flanks; carry Dust/Sentries/Gem and defensive saves (Force Staff, Glimmer, Aeon Disk).',
-      zh: '隐身先手/切入英雄专抓落单与后排；必须常备显影之尘/真眼/宝石并配合推推或保命装反制。',
+      en: 'Invisibility-based initiators punish uncontested flanks; carry Dust/Sentries/Gem and defensive saves (Force Staff, Glimmer Cape, Aeon Disk, Eul\'s).',
+      zh: '隐身先手/切入英雄专抓落单与后排；必须常备显影之尘/真眼/宝石，并配合推推、微光披风、永恒之盘或吹风反制。',
+    },
+    {
+      id: 'magic_burst',
+      heroes: ['zuus', 'skywrath_mage', 'lina', 'lion', 'leshrac', 'tinker', 'invoker', 'nyx_assassin', 'pugna', 'queenofpain', 'puck', 'venomancer', 'sand_king', 'necrolyte', 'ancient_apparition', 'dark_willow', 'earthshaker', 'lich', 'jakiro', 'phoenix', 'muerta', 'primal_beast', 'storm_spirit', 'ember_spirit', 'void_spirit'],
+      counter_tags: ['barrier_magic', 'invis_save', 'debuff_immune', 'save_combo_breaker'],
+      recommended_items: pickItemsWithTags(['barrier_magic', 'invis_save', 'debuff_immune', 'save_combo_breaker'], 6),
+      anti_patterns: ['skipping_magic_mitigation'],
+      en: 'Heavy magical burst or combo nukers punish low magic-resistance targets; counter with Glimmer Cape (invisibility + magic barrier), Pipe of Insight, Black King Bar, or Aeon Disk (Combo Breaker).',
+      zh: '高爆发法术或一套秒人核心克制低魔抗目标；优先微光披风（隐身+魔法护盾）、洞察烟斗、黑皇杖或永恒之盘（强断连招）化解爆发。',
     },
     {
       id: 'dispellable_save_or_buff',

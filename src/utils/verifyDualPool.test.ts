@@ -265,6 +265,15 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     expect(verifyText('12:00–20:00 敌方领先 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(true);
     expect(verifyText('12:00–20:00 我方落后 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(true);
     expect(verifyText('12:00–20:00 我方领先 2585 经济。', winSources, [], { lang: 'zh' }).ok).toBe(false);
+
+    // Chinese & English stat bonuses (`+250 生命值。`, `+250 HP.`) must not trigger sign mismatches against a negative lead
+    const statBonusSource = { my_team_gold_lead: -250, bonus_health: 250 };
+    expect(verifyText('该物品提供 +250 生命值。', statBonusSource, [], { lang: 'zh' })).toEqual({ ok: true, problems: [] });
+    expect(verifyText('该物品提供 +250 血量，提升生存。', statBonusSource, [], { lang: 'zh' })).toEqual({ ok: true, problems: [] });
+    expect(verifyText('Provides +250 HP.', statBonusSource, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+    // Non-stat directional sign flip & Latin prefix collision (`+250 assets` != `as`) remain blocked
+    expect(verifyText('经济差 +250。', statBonusSource, [], { lang: 'zh' }).ok).toBe(false);
+    expect(verifyText('Gold swing +250 assets.', statBonusSource, [], { lang: 'en' }).ok).toBe(false);
   });
 
   it('separates sightClaims vs pastSightClaims across advice fields vs descriptive fields and preserves translated forward vision advice', () => {
