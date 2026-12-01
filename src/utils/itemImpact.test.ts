@@ -393,4 +393,61 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
     const bkb = counters.find((c: any) => c.item === 'black_king_bar');
     expect(bkb?.counter_kinds).toEqual(['debuff_immunity']);
   });
+
+  it('keeps combined counter responses null + carries gaps when trace.modifiers is missing, preserves Abyssal piercing on Wiki fallback, and lets default item_analysis pass verifyReview', async () => {
+    // 1. Missing modifiers on a 5-tuple trace: never report counter_responses_within_5s_count: 0.
+    const noModsTrace: any = { ...buildStormOrchidTrace(), modifiers: undefined };
+    const noModsFull: any = itemImpact(noModsTrace, { hero: 'storm_spirit' }, { match: { patch: 61 } as any, lang: 'en' });
+    const noModsOrchid = noModsFull.items.find((i: any) => i.item === 'orchid');
+    expect(noModsOrchid.uses_total).toBe(7);
+    expect(noModsOrchid.uses_on_enemy_heroes).toBe(6);
+    expect(noModsOrchid.target_counter_responses_within_5s).toBeNull();
+    expect(noModsFull.counter_responses_within_5s_by_item).toBeNull();
+    expect(noModsFull.gaps).toEqual(expect.arrayContaining([
+      { topic: 'modifiers', reason: 'no_modifiers_in_trace' },
+    ]));
+    const noModsBrief: any = briefItemImpact(noModsFull);
+    expect(noModsBrief.counter_responses_within_5s_by_item).toBeNull();
+    expect(noModsBrief.items[0].counter_responses_within_5s_count).toBeUndefined();
+    expect(noModsBrief.gaps).toEqual(expect.arrayContaining([
+      { topic: 'modifiers', reason: 'no_modifiers_in_trace' },
+    ]));
+
+    // 2. Wiki unavailable fallback still detects Abyssal Blade's "Pierces Debuff Immunity" from item data.
+    const fullTrace = buildStormOrchidTrace();
+    const wikiDown = () => ({ error: 'wiki_unavailable' });
+    const axeFallback: any = itemImpact(fullTrace, { hero: 'axe' }, { match: { patch: 61 } as any, lang: 'en', wikiInteract: wikiDown });
+    expect(axeFallback.gaps).toEqual(expect.arrayContaining([
+      { topic: 'wiki_item_interactions', reason: 'wiki_unavailable; valve_item_constants_fallback_used' },
+    ]));
+    const axeAbyssal = axeFallback.items.find((i: any) => i.item === 'abyssal_blade');
+    expect(axeAbyssal.enemy_counter_items_window.find((c: any) => c.item === 'black_king_bar')).toBeUndefined();
+    // Same fallback still marks BKB as a debuff_immunity counter to Orchid.
+    const stormFallback: any = itemImpact(fullTrace, { hero: 'storm_spirit' }, { match: { patch: 61 } as any, lang: 'en', wikiInteract: wikiDown });
+    const stormOrchidFb = stormFallback.items.find((i: any) => i.item === 'orchid');
+    expect(stormOrchidFb.enemy_counter_items_window.find((c: any) => c.item === 'black_king_bar')?.counter_kinds).toEqual(['debuff_immunity']);
+
+    // 3. Default item_analysis (brief buildCheck) retains top-level count maps so verifyReview accepts counts
+    // without requiring a separate mode="item_impact" tool call.
+    const pipeTrace = buildStormOrchidTrace();
+    const pipeIdx = pipeTrace.names.push('item_pipe') - 1;
+    (pipeTrace.items[0] as any).item_pipe = { held: [[1000, 2000]], cd: [] };
+    for (let i = 0; i < 47; i += 1) {
+      pipeTrace.item_uses.push([1010 + i * 20, 0, pipeIdx, 0, -1]);
+    }
+    const kit = reviewToolkit({ trace: pipeTrace, hero: 'storm_spirit', lang: 'en', match: { patch: 61 } as any });
+    expect(kit).toBeTruthy();
+    const defaultItemAnalysis: any = await kit!.runTool('item_analysis', { hero: 'storm_spirit' });
+    expect(defaultItemAnalysis.build.my_active_item_impact.uses_by_item).toMatchObject({ orchid: 7, pipe: 47 });
+    const checkBrief = verifyReview({
+      verdict: 'You used Pipe of Insight 47 times and Orchid 7 times (6 on enemies, 1 target died within 10 s).',
+      findings: [{
+        title: 'Active item usage from brief build summary',
+        claim: 'Pipe of Insight was activated 47 times after 16:40, while Orchid had 7 activations and 4 enemy counter responses within 5 s.',
+        fix: 'Keep tracking enemy dispel timings before committing Orchid.',
+        evidence: [{ refs: ['item_impact:storm_spirit'], fact: 'Pipe of Insight had 47 uses and Orchid had 7 uses.' }],
+      }],
+    }, [defaultItemAnalysis]);
+    expect(checkBrief.problems.filter((p: any) => !p.soft)).toEqual([]);
+  });
 });
