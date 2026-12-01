@@ -148,6 +148,13 @@
   font-family: var(--sans);
 }
 
+.ag-banner-meta-pill.is-turbo {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+  font-weight: 500;
+}
+
 /* Hero Identity + Personal Dota HUD Telemetry Strip */
 .ag-banner-hero-row {
   display: flex;

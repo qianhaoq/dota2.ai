@@ -49,7 +49,11 @@ export function synthesizeMatchFromScoreboard(board) {
     radiant_score: board.match.score?.[0] ?? 0,
     dire_score: board.match.score?.[1] ?? 0,
     ...(PATCH_IDS[board.match.patch] ? { patch: PATCH_IDS[board.match.patch] } : {}),
-    ...(board.match.turbo ? { game_mode: 23 } : {}),
+    ...(Number.isInteger(board.match.game_mode) && board.match.game_mode > 0
+      ? { game_mode: board.match.game_mode }
+      : board.match.turbo === true
+        ? { game_mode: 23 }
+        : {}),
     ...(board.match.ranked ? { lobby_type: 7 } : {}),
     ...(goldAdv ? { radiant_gold_adv: goldAdv } : {}),
     players: board.players.map((p) => {

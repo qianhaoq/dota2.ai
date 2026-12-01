@@ -26,6 +26,12 @@ const T = {
   level: { en: 'Lv', zh: 'Lv', ru: 'Ур.' },
   rosterNav: { en: 'Switch hero perspective', zh: '切换英雄复盘视角', ru: 'Сменить героя для разбора' },
   switchTo: { en: 'Review {h}', zh: '切换查看 {h}', ru: 'Открыть разбор: {h}' },
+  turboBadge: { en: 'Turbo · no standard baselines', zh: '加速模式 · 不套用天梯标尺', ru: 'Турбо · без стандартных ориентиров' },
+  turboHint: {
+    en: 'Turbo mode: accelerated gold, XP, couriers, and towers — standard ranked timing baselines are disabled.',
+    zh: '加速模式：经济、经验、信使与防御塔均已加速，不套用标准天梯分位与时间标尺。',
+    ru: 'Режим Турбо: ускоренные золото, опыт, курьеры и башни — стандартные рейтинговые ориентиры отключены.',
+  },
 } as const;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -65,6 +71,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
   const playerWon = hero && radiantWin != null ? (hero.team === 'radiant' ? radiantWin : !radiantWin) : null;
   const score = Array.isArray(m?.score) && m.score.length >= 2 ? m.score : null;
   const duration = num(m?.duration) ? clockOf(m.duration) : null;
+  const isTurbo = m?.turbo === true || m?.game_mode === 23;
   const mode = m?.mode?.[lang] ?? m?.mode?.en ?? null;
 
   const imgOf = (h: AgentHero) =>
@@ -102,7 +109,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
           <span>{t(T.match)} {matchId}{m?.patch ? ` · ${m.patch}` : ''}</span>
         </p>
 
-        {(radiantWin != null || score || duration || mode) && (
+        {(radiantWin != null || score || duration || mode || isTurbo) && (
           <div className="ag-banner-telemetry">
             {radiantWin != null && (
               <span className={`ag-banner-outcome ${radiantWin ? 'is-radiant' : 'is-dire'}`}>
@@ -118,7 +125,9 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
               </span>
             )}
             {duration && <span className="ag-banner-meta-pill">{duration}</span>}
-            {mode && <span className="ag-banner-meta-pill is-mode">{mode}</span>}
+            {isTurbo
+              ? <span className="ag-banner-meta-pill is-mode is-turbo" title={t(T.turboHint)}>{t(T.turboBadge)}</span>
+              : mode && <span className="ag-banner-meta-pill is-mode">{mode}</span>}
           </div>
         )}
       </div>
