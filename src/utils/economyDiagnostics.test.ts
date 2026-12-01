@@ -522,6 +522,37 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
     });
     expect(fr.core_farm_overlap_seconds).toBeGreaterThanOrEqual(5);
     expect(fr.core_farm_overlap_by_ally.lina).toBeGreaterThanOrEqual(5);
+
+    // Remote explicit kill coordinates (Sven kills at [5000, 5000] while standing near Lina at [-3100, -1100])
+    // must NOT count as local core farm overlap!
+    const svenNpc = trace.names.indexOf('npc_dota_hero_sven');
+    const remoteTrace: any = {
+      ...trace,
+      creep_kill_loc: trace.creep_kills.map((r: any[], idx: number) =>
+        r[1] === svenNpc && r[0] >= 600 ? [5000, 5000] : trace.creep_kill_loc[idx],
+      ),
+    };
+    const frRemote: any = farmReport(remoteTrace, { hero: 'sven' }, { match });
+    expect(frRemote.core_farm_overlap_seconds).toBe(0);
+
+    // Unverified kill locality (e.g. illusion kill with loc=0) leaves core_farm_overlap_seconds null + gap.
+    const unverifiedLocTrace: any = {
+      ...trace,
+      creep_kill_loc: trace.creep_kills.map((r: any[], idx: number) =>
+        r[1] === svenNpc && r[0] >= 600 ? 0 : trace.creep_kill_loc[idx],
+      ),
+    };
+    const frUnverified: any = farmReport(unverifiedLocTrace, { hero: 'sven' }, { match });
+    expect(frUnverified.core_farm_overlap_seconds).toBeNull();
+    expect(frUnverified.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'core_farm_overlap_seconds', reason: 'unverified_creep_kill_locality' }),
+    ]));
+
+    // Older trace without creep_kill_loc leaves core_farm_overlap_seconds null + gap.
+    const noLocTrace: any = { ...trace, creep_kill_loc: undefined };
+    const frNoLoc: any = farmReport(noLocTrace, { hero: 'sven' }, { match });
+    expect(frNoLoc.core_farm_overlap_seconds).toBeNull();
+    expect(frNoLoc.gaps).toContainEqual({ topic: 'core_farm_overlap_seconds', reason: 'creep_kill_locality_not_in_trace' });
     expect(fr.total_gold_lost_on_dying).toBe(420);
     expect(fr.wave_push_presence_after_10_00).toMatchObject({
       source: 'creep_waves',
