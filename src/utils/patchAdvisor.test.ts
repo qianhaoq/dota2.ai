@@ -19,13 +19,16 @@ const call = (name: string, args: any, id: string) => ({ id, name, args });
 
 describe('patch notes snapshot', () => {
   it('is Valve\'s notes for the patch the home page names, in both languages line for line', () => {
-    expect(NOTES.version).toBe(CURRENT_PATCH.version);
+    expect(NOTES.major ?? NOTES.version).toBe(CURRENT_PATCH.version);
+    expect(NOTES.version.startsWith(CURRENT_PATCH.version)).toBe(true);
+    expect(NOTES.releases?.map((r: any) => r.version)).toContain(CURRENT_PATCH.version);
+    expect(NOTES.releases?.at(-1)?.version).toBe(NOTES.version);
     expect(NOTES.released.slice(0, 10)).toBe(CURRENT_PATCH.date);
     expect(NOTES.source).toContain('https://www.dota2.com/patches/');
     const lines: any[] = [
       ...NOTES.general.flatMap((g: any) => g.lines),
       ...Object.values(NOTES.heroes).flatMap((parts: any) => parts.flatMap((p: any) => p.lines)),
-      ...Object.values(NOTES.items).flatMap((i: any) => i.lines),
+      ...Object.values(NOTES.items).flatMap((i: any) => [...i.lines, ...(i.updates ?? []).flatMap((u: any) => u.lines)]),
       ...NOTES.creeps.flatMap((c: any) => c.lines),
     ];
     expect(lines.length).toBeGreaterThan(1000);
@@ -56,7 +59,7 @@ describe('patch notes snapshot', () => {
 describe('patch meta snapshot', () => {
   it('names its source and credit, and compares whole days either side of the day the patch landed', () => {
     expect(META_SOURCE.attribution).toEqual({ en: 'Data: STRATZ', url: 'https://stratz.com' });
-    expect(META.patch).toBe(NOTES.version);
+    expect(META.patch).toBe(NOTES.major ?? NOTES.version);
     const landed = Math.floor(Date.parse(NOTES.released) / DAY) * DAY;
     const b0 = Date.parse(META.before.from); const b1 = Date.parse(META.before.to); const a0 = Date.parse(META.after.from); const a1 = Date.parse(META.after.to);
     expect((b1 - b0) / DAY + 1).toBe(META.before.days);
@@ -273,6 +276,14 @@ describe('patch tools', () => {
         expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining('7.42b') }),
       ]));
 
+      // Older base major release (7.42 vs 7.42a wiki) also differs in exact release -> background_only + wiki_patch gap.
+      useLiveNotes({ ...NOTES, version: '7.42', major: '7.42', releases: [] });
+      const baseMismatch = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+      expect(baseMismatch.background_only).toBe(true);
+      expect(baseMismatch.gaps).toEqual(expect.arrayContaining([
+        expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining('7.42') }),
+      ]));
+
       // Different major patch (7.43 vs 7.42a wiki) also emits wiki_patch gap and background_only: true.
       useLiveNotes({ ...NOTES, version: '7.43', major: '7.43', releases: [] });
       const stale = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
@@ -284,11 +295,12 @@ describe('patch tools', () => {
       useLiveNotes(NOTES);
     }
 
-    // Committed 7.42 notes vs 7.42a wiki snapshot also differ in exact release -> background_only + wiki_patch gap.
-    const baseMismatch = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
-    expect(baseMismatch.background_only).toBe(true);
-    expect(baseMismatch.gaps).toEqual(expect.arrayContaining([
-      expect.objectContaining({ topic: 'wiki_patch', reason: expect.stringContaining(PATCH.version) }),
+    // Committed merged 7.42a notes match bundled 7.42a wiki snapshot exactly -> no background_only or wiki_patch gap.
+    const committedMatch = tool('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'en');
+    expect(committedMatch.patch).toBe('7.42a');
+    expect(committedMatch.background_only).toBeUndefined();
+    expect(committedMatch.gaps ?? []).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'wiki_patch' }),
     ]));
   });
 });

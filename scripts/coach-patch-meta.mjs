@@ -51,7 +51,7 @@ const now = Math.floor(Date.now() / 1000);
 const beforeDays = Array.from({ length: BEFORE_DAYS }, (_, i) => patchDay - (i + 1) * DAY).reverse();
 const afterDays = [];
 for (let d = patchDay + DAY; d + DAY + SETTLE_HOURS * 3600 <= now && afterDays.length < MAX_AFTER_DAYS; d += DAY) afterDays.push(d);
-if (!afterDays.length) throw new Error(`no whole day of ${NOTES.version} has been counted yet`);
+if (!afterDays.length) throw new Error(`no whole day of ${NOTES.major ?? NOTES.version} has been counted yet`);
 
 const take = Math.ceil((now - beforeDays[0]) / DAY) + 2;
 const query = `{ heroStats { ${Object.entries(BRACKETS).map(([k, ids]) => `${k}: winDay(take: ${take}${ids ? `, bracketIds: [${ids.join(', ')}]` : ''}) { day heroId matchCount winCount }`).join(' ')} } }`;
@@ -109,7 +109,7 @@ if (Object.values(heroes).some((h) => h.after.length !== after.length)) {
 const out = {
   source: 'STRATZ (https://stratz.com) heroStats.winDay, public matches by day and rank bracket; not filtered by game mode',
   attribution: { en: 'Data: STRATZ', url: 'https://stratz.com' },
-  patch: NOTES.version,
+  patch: NOTES.major ?? NOTES.version,
   released: NOTES.released,
   before: { from: iso(beforeDays[0]), to: iso(beforeDays.at(-1)), days: beforeDays.length },
   after: { from: iso(after[0]), to: iso(after.at(-1)), days: after.length },

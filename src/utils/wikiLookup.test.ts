@@ -33,10 +33,16 @@ describe('Dota 2 Wiki lossless snapshot integrity', () => {
     const heroes = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/hero-notes.json', import.meta.url), 'utf8'));
     const items = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/item-notes.json', import.meta.url), 'utf8'));
 
+    const constHeroes = JSON.parse(readFileSync(new URL('../../lib/data/constants/heroes.json', import.meta.url), 'utf8'));
+    const expectedHeroSlugs = Object.values<any>(constHeroes)
+      .map((h) => String(h.name).replace(/^npc_dota_hero_/, ''))
+      .sort();
+
     expect(meta.wiki_patch).toBeTruthy();
     expect(meta.counts.mechanisms).toBeGreaterThanOrEqual(150);
     expect(meta.counts.tables).toBeGreaterThanOrEqual(280);
-    expect(meta.counts.heroes).toBe(127);
+    expect(meta.counts.heroes).toBe(expectedHeroSlugs.length);
+    expect(Object.keys(heroes).sort()).toEqual(expectedHeroSlugs);
     expect(meta.counts.items).toBeGreaterThanOrEqual(270);
     expect(meta.counts.formulas).toBeGreaterThanOrEqual(70);
 

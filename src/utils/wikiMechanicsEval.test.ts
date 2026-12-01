@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import {
+  ITEM_SHORT_ALIASES,
+  RU_HERO_ALIASES,
   clearWikiCache,
   wikiHero,
   wikiHeroAbilityMechanics,
@@ -12,7 +15,14 @@ import {
   wikiSearch,
   wikiTable,
 } from '../../lib/data/wiki/query.js';
-import { CN_EN_GLOSSARY, CN_RU_GLOSSARY, isAllowedWikiUrl } from '../../lib/data/wiki/sync.js';
+import {
+  CN_EN_GLOSSARY,
+  CN_RU_GLOSSARY,
+  EN_MECHANIC_ALIASES,
+  RU_MECHANIC_ALIASES,
+  isAllowedWikiUrl,
+} from '../../lib/data/wiki/sync.js';
+import { patchChanges } from '../../lib/agent/referenceTools.js';
 import {
   dispatchWikiQuery,
   isWikiReferenceResult,
@@ -372,7 +382,8 @@ describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
     expect(emptyTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
     expect(emptyTbl.note).toMatch(/unknown, not none/i);
 
-    const incompleteTbl: any = wikiLookup(trace, { table: '188', hero: 'all' }, { lang: 'en' });
+    // Upstream removed embedded table #188 (强驱散) from 驱散; #182 (破坏, 9 rows) remains an incomplete upstream table.
+    const incompleteTbl: any = wikiLookup(trace, { table: '182', hero: 'all' }, { lang: 'en' });
     expect(incompleteTbl.incomplete_upstream).toBe(true);
     expect(incompleteTbl.scope).toBe('hero_abilities_only');
     expect(incompleteTbl.gaps?.some((g: any) => g.topic === 'wiki_table')).toBe(true);
@@ -527,5 +538,133 @@ describe('Discovery Drift & Wiki Snapshot Integrity Gates', () => {
     expect(bkb?.key).toBe('black_king_bar');
     expect(dispatchWikiQuery({ mode: 'invalid_xyz' }).error).toBe('invalid_mode');
     expect(isWikiReferenceResult(wikiLookup(trace, { query: 'dispel' }))).toBe(true);
+  });
+
+  it('enforces 100% target validity across all 4 alias tables and zero index.en_aliases drift', () => {
+    const load = (f: string) => JSON.parse(readFileSync(new URL(`../../lib/data/wiki/data/${f}`, import.meta.url), 'utf8'));
+    const index = load('index.json');
+    const mechanisms = load('mechanisms.json');
+    const heroes = load('hero-notes.json');
+    const items = load('item-notes.json');
+
+    for (const [alias, target] of Object.entries<string>(EN_MECHANIC_ALIASES)) {
+      expect(mechanisms[target], `EN_MECHANIC_ALIASES[${alias}] -> ${target}`).toBeTruthy();
+    }
+    for (const [alias, target] of Object.entries<string>(RU_MECHANIC_ALIASES)) {
+      expect(mechanisms[target], `RU_MECHANIC_ALIASES[${alias}] -> ${target}`).toBeTruthy();
+    }
+    for (const [alias, target] of Object.entries<string>(RU_HERO_ALIASES)) {
+      expect(heroes[target], `RU_HERO_ALIASES[${alias}] -> ${target}`).toBeTruthy();
+    }
+    for (const [alias, target] of Object.entries<string>(ITEM_SHORT_ALIASES)) {
+      expect(items[target], `ITEM_SHORT_ALIASES[${alias}] -> ${target}`).toBeTruthy();
+    }
+
+    // Committed index.json en_aliases must strictly match sync.js EN_MECHANIC_ALIASES (zero drift)
+    expect(index.en_aliases).toEqual(EN_MECHANIC_ALIASES);
+    // Regression: crozier alias points to crellas_crozier (never dead wizened_crozier)
+    expect((wikiItem({ item: 'crozier' }) as any).key).toBe('crellas_crozier');
+  });
+
+  it('enforces zero Valve $token leaks, zero untranscribed raw http images, and valid index.categories targets', () => {
+    const loadRaw = (f: string) => readFileSync(new URL(`../../lib/data/wiki/data/${f}`, import.meta.url), 'utf8');
+    const index = JSON.parse(loadRaw('index.json'));
+    const mechanismsRaw = loadRaw('mechanisms.json');
+    const mechanisms = JSON.parse(mechanismsRaw);
+    const itemsRaw = loadRaw('item-notes.json');
+    const items = JSON.parse(itemsRaw);
+
+    // Zero raw Valve localization tokens (e.g. $aoe_bonus) leaked in item-notes.json
+    expect(itemsRaw.match(/\$[a-z_]+/g) ?? []).toEqual([]);
+    expect(items.chasm_stone?.stats).toContain('+作用范围 40');
+    expect(items.shivas_guard?.stats).toContain('+作用范围 60');
+    expect(items.gungir?.stats).toContain('+作用范围 60');
+
+    // Zero untranscribed raw markdown http(s) image links in mechanisms.json
+    expect(mechanismsRaw.match(/!\[[^\]]*\]\(https?:[^)]+\)/g) ?? []).toEqual([]);
+
+    // Every index.categories nav node target resolves to an existing mechanism
+    const walk = (nodes: any[]) => {
+      for (const node of nodes ?? []) {
+        if (node?.target) {
+          expect(mechanisms[node.target], `broken category target -> ${node.target}`).toBeTruthy();
+        }
+        if (Array.isArray(node?.children)) walk(node.children);
+      }
+    };
+    for (const cat of index.categories ?? []) walk(cat.items ?? []);
+  });
+
+  it('enforces zero formula_image_drift and exact SHA-256 content_hash across the 5 core wiki JSONs', () => {
+    const loadRaw = (f: string) => readFileSync(new URL(`../../lib/data/wiki/data/${f}`, import.meta.url), 'utf8');
+    const meta = JSON.parse(loadRaw('meta.json'));
+
+    expect(meta.formula_image_drift ?? []).toEqual([]);
+
+    const digest = createHash('sha256')
+      .update(loadRaw('index.json'))
+      .update(loadRaw('mechanisms.json'))
+      .update(loadRaw('tables.json'))
+      .update(loadRaw('hero-notes.json'))
+      .update(loadRaw('item-notes.json'))
+      .digest('hex');
+    expect(digest).toBe(meta.content_hash);
+  });
+
+  it('enforces item-notes.json non-recipe component referential integrity (with explicit upstream missing allowlist)', () => {
+    // Upstream wiki.dota2.com.cn marks `javelin` as is_obsolete=1 / cate1="已移除物品" (removed by Valve in 7.42),
+    // so sync.js rightly omits it from item-notes.json, while upstream bloodthorn/maelstrom/monkey_king_bar
+    // recipe.components still carry stale "javelin" entries. Never fabricate removed item data.
+    const KNOWN_UPSTREAM_MISSING_COMPONENTS = new Set<string>(['javelin']);
+    const items = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/item-notes.json', import.meta.url), 'utf8'));
+    const unexpectedMissing: string[] = [];
+    for (const [key, item] of Object.entries<any>(items)) {
+      for (const comp of item.components ?? []) {
+        if (typeof comp !== 'string' || comp.startsWith('recipe_')) continue;
+        if (!items[comp] && !KNOWN_UPSTREAM_MISSING_COMPONENTS.has(comp)) {
+          unexpectedMissing.push(`${key}->${comp}`);
+        }
+      }
+    }
+    expect(unexpectedMissing).toEqual([]);
+  });
+
+  it('prevents ally-only BKB false positives while preserving enemy AoE BKB piercers and merged 7.42a patchChanges', () => {
+    // Ally/self-only casts whose upstream buff effects are dual-tagged 友方英雄+敌方英雄 must NOT report pierces_bkb
+    for (const [hero, ability] of [
+      ['ringmaster', 'ringmaster_the_box'],
+      ['snapfire', 'snapfire_firesnap_cookie'],
+      ['oracle', 'oracle_false_promise'],
+      ['shadow_demon', 'shadow_demon_demonic_cleanse'],
+    ] as const) {
+      const m = wikiHeroAbilityMechanics(hero)?.abilities?.[ability];
+      expect(m?.pierces_bkb, `${hero}/${ability} should not pierce BKB`).toBeUndefined();
+    }
+
+    // Genuine enemy-damaging / enemy-stunning effects on ally/self-castable abilities remain BKB-piercing
+    expect(wikiHeroAbilityMechanics('omniknight')?.abilities?.omniknight_purification?.pierces_bkb).toBe(true);
+    expect(wikiHeroAbilityMechanics('phoenix')?.abilities?.phoenix_supernova?.pierces_bkb).toBe('partial');
+
+    const bkbInteract: any = wikiInteract({
+      heroes: ['ringmaster', 'snapfire', 'oracle', 'shadow_demon', 'omniknight', 'phoenix'],
+      topics: ['pierces_bkb'],
+    });
+    const bkbAbilities = (bkbInteract.interactions.pierces_bkb ?? []).map((e: any) => e.ability);
+    expect(bkbAbilities).not.toContain('ringmaster_the_box');
+    expect(bkbAbilities).not.toContain('snapfire_firesnap_cookie');
+    expect(bkbAbilities).not.toContain('oracle_false_promise');
+    expect(bkbAbilities).not.toContain('shadow_demon_demonic_cleanse');
+    expect(bkbAbilities).toContain('omniknight_purification');
+    expect(bkbAbilities).toContain('phoenix_supernova');
+
+    // patchChanges exposes merged 7.42a hero & item changes with `patch: '7.42a'` and clean gaps on 7.42a matches
+    const match742a = { start_time: Date.UTC(2026, 10, 25, 12) / 1000 };
+    const jugg: any = patchChanges(trace, { hero: 'juggernaut' }, { lang: 'en', match: match742a });
+    expect(jugg).toMatchObject({ ref: 'patch_notes:juggernaut', notes_of: '7.42a', game_patch: '7.42a', gaps: [] });
+    expect(jugg.changes.some((c: any) => c.patch === '7.42a' && c.ability === 'Bladeform')).toBe(true);
+
+    const bloodslinger: any = patchChanges(trace, { item: 'bloodslinger' }, { lang: 'zh', match: match742a });
+    expect(bloodslinger).toMatchObject({ ref: 'patch_notes:bloodslinger', notes_of: '7.42a', game_patch: '7.42a', gaps: [] });
+    expect(bloodslinger.changes.some((c: any) => c.patch === '7.42a' && /抛掷榴弹/.test(c.text))).toBe(true);
   });
 });

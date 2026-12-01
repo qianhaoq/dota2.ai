@@ -81,9 +81,9 @@ describe('reference tools: knowledge to look up instead of recall (#405)', () =>
 
   it('patch_changes: a hero\'s lines with the ability named; an item\'s; a hero with none is an empty list from the notes, not unknown', () => {
     const r: any = patchChanges(trace, { hero: 'beastmaster' }, zh);
-    // 9100904020 was played after 7.42's hotfix of 18 November: the notes are 7.42's, and say they do not list it.
-    expect(r).toMatchObject({ ref: 'patch_notes:beastmaster', notes_of: '7.42', game_patch: '7.42' });
-    expect(r.gaps).toEqual([{ topic: 'patch', reason: expect.stringMatching(/^these are the notes of 7\.42; the game was on 7\.42 after the hotfix of 2026-11-18T22:00/) }]);
+    // 9100904020 was played on 7.42 after 7.42's hotfix of 18 November: merged notes cover 7.42 + 7.42a and honestly flag both later 7.42a lines and the hotfix.
+    expect(r).toMatchObject({ ref: 'patch_notes:beastmaster', notes_of: '7.42a', releases: ['7.42', '7.42a'], game_patch: '7.42' });
+    expect(r.gaps).toEqual([{ topic: 'patch', reason: expect.stringMatching(/^these are the notes of 7\.42a \(including later 7\.42a\); the game was on 7\.42 after the hotfix of 2026-11-18T22:00/) }]);
     expect(r.changes.some((c: any) => c.ability === '召唤远古雷肤兽')).toBe(true);
     expect(patchChanges(trace, { item: 'Greater Horn of Battle' }, zh)).toMatchObject({ ref: 'patch_notes:horn_of_battle_greater' });
     expect(patchChanges(trace, {}, zh)).toMatchObject({ error: 'give_hero_or_item' });
@@ -131,11 +131,27 @@ describe('reference tools: knowledge to look up instead of recall (#405)', () =>
     expect(patchChanges(trace, { item: 'blink' }, zh)).toMatchObject({ ref: 'patch_notes:blink', changes: expect.any(Array), gaps: [{ topic: 'patch' }] });
   });
 
-  it('patch_changes: a game on a later letter release than the notes is told the notes may miss its changes (Codex on #409)', () => {
-    const match = { start_time: Date.UTC(2026, 10, 25, 12) / 1000 };
-    const r: any = patchChanges(trace, { item: 'Greater Horn of Battle' }, { ...zh, match });
-    expect(r.game_patch).toBe('7.42a');
-    expect(r.gaps).toEqual([{ topic: 'patch', reason: expect.stringContaining('these are the notes of 7.42; the game was on 7.42a') }]);
+  it('patch_changes: covers merged letter release (7.42a) cleanly and still warns when a game is on a release outside the notes (Codex on #409)', () => {
+    const match742a = { start_time: Date.UTC(2026, 10, 25, 12) / 1000 };
+    const covered: any = patchChanges(trace, { item: 'Bloodslinger' }, { ...zh, match: match742a });
+    expect(covered).toMatchObject({ ref: 'patch_notes:bloodslinger', notes_of: '7.42a', releases: ['7.42', '7.42a'], game_patch: '7.42a', gaps: [] });
+    expect(covered.changes.some((c: any) => c.patch === '7.42a' && /抛掷榴弹/.test(c.text))).toBe(true);
+
+    const jugg: any = patchChanges(trace, { hero: 'juggernaut' }, { lang: 'en', match: match742a });
+    expect(jugg).toMatchObject({ ref: 'patch_notes:juggernaut', notes_of: '7.42a', game_patch: '7.42a', gaps: [] });
+    expect(jugg.changes.some((c: any) => c.patch === '7.42a' && c.ability === 'Bladeform')).toBe(true);
+
+    // When notes lag behind the game's letter release (e.g. 7.42-only notes on a 7.42a game), gaps still warns honestly.
+    const staleNotes = {
+      version: '7.42',
+      url: 'https://www.dota2.com/patches/7.42',
+      releases: [{ version: '7.42' }],
+      heroes: {},
+      items: { horn_of_battle_greater: { name: { en: 'Greater Horn of Battle', zh: '大战斗号角' }, lines: [] } },
+    };
+    const lagging: any = patchChanges(trace, { item: 'Greater Horn of Battle' }, { ...zh, match: match742a, notes: staleNotes });
+    expect(lagging.game_patch).toBe('7.42a');
+    expect(lagging.gaps).toEqual([{ topic: 'patch', reason: expect.stringContaining('these are the notes of 7.42; the game was on 7.42a') }]);
   });
 
   it('item_info carries Valve\'s hint where the numbers alone mislead (Codex on #409)', () => {
