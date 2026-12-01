@@ -243,15 +243,29 @@ export function compileBenchmarks({
     ? corpusSnapshot.games_scanned
     : 0;
 
+  const hasCorpusCohorts = Object.keys(cohorts).length > 0 || Object.keys(roleBracketCohorts).length > 0;
+  const resolvedPatch = hasCorpusCohorts
+    ? (typeof corpusSnapshot?.patch === 'string' && corpusSnapshot.patch.trim() ? corpusSnapshot.patch.trim() : null)
+    : (bracketItems.patch ?? null);
+  const resolvedBracket = hasCorpusCohorts
+    ? (typeof corpusSnapshot?.bracket === 'string' && corpusSnapshot.bracket.trim() ? corpusSnapshot.bracket.trim() : null)
+    : 'all';
+
   return {
     schema: BENCHMARKS_SCHEMA,
-    source: Object.keys(cohorts).length || Object.keys(roleBracketCohorts).length
+    source: hasCorpusCohorts
       ? 'Parsed replay corpus match-level percentiles + STRATZ public item-timing medians (lib/data/reference/data/bracket-items.json; aggregate per-item medians kept separate under item_median_refs)'
       : 'STRATZ public item-timing medians (lib/data/reference/data/bracket-items.json; aggregate per-item medians under item_median_refs — no match-level quartiles without parsed replay corpus)',
     attribution: bracketItems.attribution ?? { en: 'Data: STRATZ', url: 'https://stratz.com' },
-    patch: bracketItems.patch ?? null,
-    weeks: bracketItems.weeks ?? null,
-    bracket: 'all',
+    patch: resolvedPatch,
+    weeks: hasCorpusCohorts ? (corpusSnapshot?.weeks ?? null) : (bracketItems.weeks ?? null),
+    bracket: resolvedBracket,
+    stratz_item_refs_meta: {
+      source: 'STRATZ public item-timing medians (lib/data/reference/data/bracket-items.json)',
+      patch: bracketItems.patch ?? null,
+      weeks: bracketItems.weeks ?? null,
+      games_scanned: totalStratzGames || null,
+    },
     min_sample: minSample,
     generated,
     games_scanned: corpusGamesScanned,

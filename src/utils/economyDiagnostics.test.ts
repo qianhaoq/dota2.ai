@@ -377,6 +377,8 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
       generated: '2026-12-01',
       corpusSnapshot: {
         schema: BENCHMARKS_SCHEMA,
+        patch: '7.41',
+        bracket: 'from_60',
         games_scanned: 42,
         cohorts: {
           'sven:pos1': {
@@ -394,6 +396,10 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
     });
     expect(compiled.cohorts_emitted).toBe(1);
     expect(compiled.games_scanned).toBe(42);
+    // Replay corpus cohorts preserve corpus patch/bracket provenance rather than being overwritten by STRATZ metadata.
+    expect(compiled.patch).toBe('7.41');
+    expect(compiled.bracket).toBe('from_60');
+    expect(compiled.stratz_item_refs_meta?.patch).toBe(bracketItems.patch);
     expect(compiled.cohorts['sven:pos1'].metrics.first_big_item_min).toEqual({
       n: 42, p25: 14.0, p50: 16.0, p75: 18.5, source: 'replay_corpus', observation_unit: 'match',
     });

@@ -1968,7 +1968,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       let val = null;
       for (const [ct, c] of pts) {
         if (ct > ts + 0.25) break;
-        if (ct >= iv[0] - 0.25) val = c;
+        if (ct >= iv[0] - 0.25) val = Number.isInteger(c) && c >= 0 ? c : null;
       }
       return val;
     };

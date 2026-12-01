@@ -384,7 +384,12 @@ export function createTraceBuilder() {
         track(e.cd, e.cdState, false, t);
       }
       for (const [name, ce] of h.itemCharges) {
-        if (!seenCharged.has(name)) ce.lastCharges = null;
+        if (!seenCharged.has(name) && ce.lastCharges !== null) {
+          // Persist an explicit unknown marker whenever charge observations stop (including while still held)
+          // so downstream death lookups return null instead of carrying an earlier charge count forward.
+          ce.points.push([r1(t), null]);
+          ce.lastCharges = null;
+        }
       }
       for (const [name, be] of h.backpackItems) {
         if (!seenBackpack.has(name)) track(be.held, be.heldState, false, t);

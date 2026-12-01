@@ -549,4 +549,40 @@ describe('Phase 3.2: build.js Trace v5 full consumer & pre-v5 blanking', () => {
       { item: 'bottle', charges_at_window_start: 2, charges_at_death: 2 },
     ]);
   });
+
+  it('persists unknown charge markers when state rows stop reporting charges for a continuously held item', () => {
+    const b = createTraceBuilder();
+    for (let t = 1200; t <= 1245; t += 1) {
+      const dead = t >= 1230 && t <= 1238;
+      // Continuously held Magic Wand: charges observed (20) for t < 1220, then omitted for t >= 1220.
+      const wand: Record<string, unknown> = t < 1220
+        ? { name: 'item_magic_wand', slot: 0, cooldown: 0, charges: 20 }
+        : { name: 'item_magic_wand', slot: 0, cooldown: 0 };
+      b.addState(makeState(t, 'axe', 2, 0, {
+        x: 0, y: 0, hp: dead ? 0 : 1000, max_hp: 1000, life_state: dead ? 2 : 0, items: [wand],
+      }));
+      b.addState(makeState(t, 'ursa', 3, 5, { x: 200, y: 200 }));
+    }
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DAMAGE', t: 1228,
+      attacker: 'npc_dota_hero_ursa', attacker_hero: true, attacker_illusion: false,
+      target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false,
+      inflictor: null, value: 1000,
+    }, 1);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 1230,
+      target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false,
+      attacker: 'npc_dota_hero_ursa', attacker_hero: true, attacker_illusion: false,
+    }, 2);
+
+    const trace: any = linkHeroNames(b.finish({ match_id: 9900005020 }));
+    const axeIdx = trace.heroes.findIndex((h: any) => h.key === 'axe');
+    expect(trace.item_charges[axeIdx].item_magic_wand).toEqual([[1200, 20], [1220, null]]);
+    const dc: any = deathContext(trace, { hero: 'axe', index: 1 });
+    const d1 = dc.deaths[0];
+    // Window start at t=1218 has observed 20 charges; death at t=1230 is in the unobserved interval -> null!
+    expect(d1.charge_items_at_death).toEqual([
+      { item: 'magic_wand', charges_at_window_start: 20, charges_at_death: null },
+    ]);
+  });
 });
