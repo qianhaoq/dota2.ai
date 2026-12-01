@@ -7,7 +7,7 @@
  *   node scripts/eval-run.mjs --traces <dir of <match>.trace.json.gz> --out <dir>
  *                             [--matches <dir of <match>.json>] [--rubrics evals/reviews]
  *                             [--games 9100904020.beastmaster,9091400302.tidehunter]
- *                             [--runs 3] [--lang zh] [--budget 5] [--floor 50] [--dry-run]
+ *                             [--runs 3] [--lang zh] [--budget 5] [--floor 10] [--dry-run]
  *
  * Games: every rubric in --rubrics, or the ones --games names. --matches: an OpenDota-shaped match record per
  * game, as production gives the review (scoreboard, gold curve); a game without one is reviewed from the replay

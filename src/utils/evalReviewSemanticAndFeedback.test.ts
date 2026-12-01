@@ -13,6 +13,7 @@ import {
   summarize,
 } from '../../lib/agent/evalReview.js';
 import {
+  DEFAULT_JUDGE_FLOOR,
   JUDGE_COST_ESTIMATE,
   JUDGE_SCHEMA,
   buildJudgePayload,
@@ -20,6 +21,7 @@ import {
   parseJudgeResponse,
   runJudgeBatch,
 } from '../../lib/agent/evalJudge.js';
+import { DEFAULT_BALANCE_FLOOR } from '../../lib/agent/modelBalance.js';
 import { buildDraftRubricsFromFeedback } from '../../lib/agent/feedbackRubric.js';
 import { FEEDBACK_SCHEMA, feedbackKey } from '../../lib/agent/feedback.js';
 import { emptyUsage } from '../../lib/agent/usage.js';
@@ -442,6 +444,8 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
       };
     };
     const items = [{ file: '9301.axe.en.p97.review.json', match_id: 9301, hero: 'axe', lang: 'en', stored, rubric }];
+    expect(DEFAULT_JUDGE_FLOOR).toBe(DEFAULT_BALANCE_FLOOR);
+    expect(DEFAULT_JUDGE_FLOOR).toBe(10);
 
     // Unknown balance -> fail closed
     const unknownBal = await runJudgeBatch({ items, complete, balance: async () => ({ known: false, reason: 'http_500' }), floor: 50, budget: 2 });

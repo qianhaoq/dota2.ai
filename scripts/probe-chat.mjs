@@ -15,7 +15,7 @@
  *
  * The model account is the site's: a key on this machine can bill the account production runs on. Before the
  * first question, and again every 20 questions sent, the run reads the account's balance (lib/agent/modelBalance.js) and
- * does not start, or stops, when it is under --min-balance (default 50, in the account's currency) or cannot be
+ * does not start, or stops, when it is under --min-balance (default 10, in the account's currency) or cannot be
  * read. Probes it did not reach are written as not_asked and are not scored. --no-balance-check turns this off:
  * only for an account nothing else depends on.
  * Exit status: 0 done · 2 usage · 3 no API key or no traces · 4 not started, or stopped early, for the balance.

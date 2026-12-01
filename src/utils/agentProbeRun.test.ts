@@ -43,11 +43,11 @@ describe('model balance: what the account a run spends from has left', () => {
   });
 
   it('a run may spend only with a known balance, an open account and the floor still under it', () => {
-    expect(DEFAULT_BALANCE_FLOOR).toBe(50);
-    expect(balanceVerdict({ known: true, available: true, total: 99.88, currency: 'CNY' })).toEqual({ go: true, reason: 'balance 99.88 CNY, floor 50' });
-    expect(balanceVerdict({ known: true, available: true, total: 50, currency: 'CNY' }).go).toBe(true);
-    expect(balanceVerdict({ known: true, available: true, total: 49.99, currency: 'CNY' })).toEqual({ go: false, reason: 'the balance, 49.99 CNY, is under the floor of 50' });
-    expect(balanceVerdict({ known: true, available: true, total: 49.99, currency: 'CNY' }, 10).go).toBe(true);
+    expect(DEFAULT_BALANCE_FLOOR).toBe(10);
+    expect(balanceVerdict({ known: true, available: true, total: 99.88, currency: 'CNY' })).toEqual({ go: true, reason: 'balance 99.88 CNY, floor 10' });
+    expect(balanceVerdict({ known: true, available: true, total: 10, currency: 'CNY' }).go).toBe(true);
+    expect(balanceVerdict({ known: true, available: true, total: 9.99, currency: 'CNY' })).toEqual({ go: false, reason: 'the balance, 9.99 CNY, is under the floor of 10' });
+    expect(balanceVerdict({ known: true, available: true, total: 49.99, currency: 'CNY' }, 50)).toEqual({ go: false, reason: 'the balance, 49.99 CNY, is under the floor of 50' });
     expect(balanceVerdict({ known: true, available: false, total: 0, currency: 'CNY' }, 0)).toEqual({ go: false, reason: 'the account is not open for calls (no credit left)' });
     expect(balanceVerdict({ known: false, reason: 'the balance endpoint answered 401' })).toEqual({ go: false, reason: 'the balance is not known: the balance endpoint answered 401' });
     expect(balanceVerdict(null).go).toBe(false);
