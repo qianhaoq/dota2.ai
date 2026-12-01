@@ -61,22 +61,121 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
   it('reads exact efficiency & valid focus_card metrics and keeps absent telemetry strictly null', () => {
     expect(efficiencyOf(baseStored)).toEqual({
       total_tokens: 13500,
+      input_tokens: 12000,
+      output_tokens: 1500,
+      input_uncached: null,
+      cache_read: null,
+      cache_hit_rate: null,
+      repair_tokens: null,
+      repair_token_share: null,
       latency_ms: 42350,
       steps: 6,
       tool_calls: 9,
+      repair_rounds: null,
+      truncation_retries: null,
+      duplicate_tool_calls: null,
     });
     expect(efficiencyOf({ seconds: 18.4, review: baseStored.review })).toEqual({
       total_tokens: null,
+      input_tokens: null,
+      output_tokens: null,
+      input_uncached: null,
+      cache_read: null,
+      cache_hit_rate: null,
+      repair_tokens: null,
+      repair_token_share: null,
       latency_ms: 18400,
       steps: null,
       tool_calls: null,
+      repair_rounds: null,
+      truncation_retries: null,
+      duplicate_tool_calls: null,
     });
     expect(efficiencyOf({ review: baseStored.review })).toEqual({
       total_tokens: null,
+      input_tokens: null,
+      output_tokens: null,
+      input_uncached: null,
+      cache_read: null,
+      cache_hit_rate: null,
+      repair_tokens: null,
+      repair_token_share: null,
       latency_ms: null,
       steps: null,
       tool_calls: null,
+      repair_rounds: null,
+      truncation_retries: null,
+      duplicate_tool_calls: null,
     });
+
+    // Prefix cache, repair stage share, and zero-count counters (duplicate_tool_calls: 0, repair_tokens: 0)
+    const richStored = {
+      ...baseStored,
+      usage: {
+        input: 20000,
+        output: 2000,
+        input_uncached: 4000,
+        cache_read: 16000,
+        source: 'provider_usage',
+        stages: {
+          first: { input: 16000, output: 1500, source: 'provider_usage' },
+          repair: { input: 4000, output: 500, source: 'provider_usage' },
+        },
+      },
+      usage_source: 'provider_usage',
+      repair_rounds: 1,
+      truncation_retries: 0,
+      duplicate_tool_calls: 0,
+    };
+    expect(efficiencyOf(richStored)).toEqual({
+      total_tokens: 22000,
+      input_tokens: 20000,
+      output_tokens: 2000,
+      input_uncached: 4000,
+      cache_read: 16000,
+      cache_hit_rate: 0.8,
+      repair_tokens: 4500,
+      repair_token_share: 0.2,
+      latency_ms: 42350,
+      steps: 6,
+      tool_calls: 9,
+      repair_rounds: 1,
+      truncation_retries: 0,
+      duplicate_tool_calls: 0,
+    });
+
+    // Clean unrepaired run with valid stages.first establishes repair_tokens=0 and repair_token_share=0.
+    const cleanStage = efficiencyOf({
+      ...baseStored,
+      usage: {
+        input: 10000,
+        output: 1000,
+        source: 'provider_usage',
+        stages: { first: { input: 10000, output: 1000, source: 'provider_usage' } },
+      },
+      repair_rounds: 0,
+    });
+    expect(cleanStage.repair_tokens).toBe(0);
+    expect(cleanStage.repair_token_share).toBe(0);
+
+    // Translate-only stages (no stages.first) and stages.repair with source: null keep repair_tokens strictly null.
+    const translateOnly = efficiencyOf({
+      ...baseStored,
+      usage: { input: 5000, output: 500, source: 'provider_usage', stages: { translate: { input: 5000, output: 500, source: 'provider_usage' } } },
+    });
+    expect(translateOnly.repair_tokens).toBeNull();
+    expect(translateOnly.repair_token_share).toBeNull();
+    const unknownRepairStage = efficiencyOf({
+      ...baseStored,
+      usage: {
+        input: 10000,
+        output: 1000,
+        source: 'provider_usage',
+        stages: { first: { input: 8000, output: 800, source: 'provider_usage' }, repair: { input: 0, output: 0, source: null } },
+      },
+    });
+    expect(unknownRepairStage.repair_tokens).toBeNull();
+    expect(unknownRepairStage.repair_token_share).toBeNull();
 
     expect(focusCardOf(baseStored)).toEqual({
       valid: true,
@@ -125,9 +224,19 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
     // Explicit unknown usage provenance (usage_source: null / emptyUsage()) must stay null, never 0
     expect(efficiencyOf({ usage: emptyUsage(), usage_source: null, review: baseStored.review })).toEqual({
       total_tokens: null,
+      input_tokens: null,
+      output_tokens: null,
+      input_uncached: null,
+      cache_read: null,
+      cache_hit_rate: null,
+      repair_tokens: null,
+      repair_token_share: null,
       latency_ms: null,
       steps: null,
       tool_calls: null,
+      repair_rounds: null,
+      truncation_retries: null,
+      duplicate_tool_calls: null,
     });
 
     // When no reviews carry measured usage/latency/focus_card, summary values stay null (never 0)
@@ -194,6 +303,8 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
     const bundle = savedDocs.get(bundleKey!);
     expect(typeof bundle.latency_ms).toBe('number');
     expect(bundle.latency_ms).toBeGreaterThan(0);
+    // Zero duplicate_tool_calls must be persisted (not dropped by falsy check).
+    expect(bundle.duplicate_tool_calls).toBe(0);
   });
 });
 
@@ -534,17 +645,45 @@ describe('PR-14: feedback-to-rubric draft generator & approved-rubric protection
       const approvedOrig = { schema: RUBRIC_SCHEMA, match_id: 9403, hero: 'disruptor', status: 'approved', must_hit: [{ id: 'keep_me', says: 'Verified by human' }] };
       writeFileSync(approvedPath, JSON.stringify(approvedOrig, null, 2));
 
-      const pure = buildDraftRubricsFromFeedback([fb1, fb2, fbPositive, fbApprovedGame], { today: '2026-11-29' });
+      const fbInternal = {
+        schema: FEEDBACK_SCHEMA,
+        at: '2026-11-28T12:30:00Z',
+        match_id: 9404,
+        hero: 'axe',
+        lang: 'en',
+        prompt_version: 97,
+        finding: { index: 0, of: 1, title: 'Internal QA note', refs: ['overview'] },
+        rating: 'wrong',
+        reason: 'fact',
+        internal: true,
+      };
+      writeFileSync(join(fbDir, feedbackKey('9404.axe.en.p97', { finding: 0, id: 'abcdefghij4' })), JSON.stringify(fbInternal));
+
+      const pure = buildDraftRubricsFromFeedback([fb1, fb2, fbPositive, fbApprovedGame, fbInternal], { today: '2026-11-29' });
       expect(pure.matched).toBe(3);
+      expect(pure.internal_excluded).toBe(1);
       expect(pure.drafts).toHaveLength(2);
       expect(pure.drafts[0].rubric.status).toBe('draft');
       expect(pure.drafts[0].rubric.must_not[0].feedback_count).toBe(2);
 
+      const pureWithInternal = buildDraftRubricsFromFeedback([fb1, fb2, fbPositive, fbApprovedGame, fbInternal], { includeInternal: true, today: '2026-11-29' });
+      expect(pureWithInternal.matched).toBe(4);
+      expect(pureWithInternal.internal_excluded).toBe(0);
+      expect(pureWithInternal.drafts).toHaveLength(3);
+
       const parsedArgs = parseFeedbackRubricArgs([fbDir, '--out', outDir, '--overwrite-drafts']);
       expect(parsedArgs).not.toBeNull();
+      expect(parsedArgs!.includeInternal).toBe(false);
       const run = await runFeedbackToRubric({ ...parsedArgs!, today: '2026-11-29' });
       expect(run.written).toEqual(['9401.axe.json']);
       expect(run.skipped_approved).toEqual(['9403.disruptor.json']);
+      expect(run.internal_excluded).toBe(1);
+
+      const parsedWithInternal = parseFeedbackRubricArgs([fbDir, '--out', outDir, '--include-internal', '--dry-run']);
+      expect(parsedWithInternal?.includeInternal).toBe(true);
+      const dryRun = await runFeedbackToRubric({ ...parsedWithInternal!, today: '2026-11-29' });
+      expect(dryRun.internal_excluded).toBe(0);
+      expect(dryRun.written).toEqual(['9404.axe.json']);
 
       const writtenRubric = JSON.parse(readFileSync(join(outDir, '9401.axe.json'), 'utf8'));
       expect(writtenRubric.schema).toBe(RUBRIC_SCHEMA);

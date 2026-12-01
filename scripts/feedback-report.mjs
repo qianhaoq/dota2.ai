@@ -5,9 +5,10 @@
  * keeps under agent/feedback/ (lib/agent/feedback.js).
  *
  *   gcloud storage cp -r gs://<bucket>/agent/feedback ./feedback
- *   node scripts/feedback-report.mjs ./feedback [--json out.json] [--list 40] [--markdown] [--markdown-out audit.md]
+ *   node scripts/feedback-report.mjs ./feedback [--json out.json] [--list 40] [--include-internal] [--markdown] [--markdown-out audit.md]
  *
  * --list N: how many of the newest "wrong" / "not useful" words to print (default 20).
+ * --include-internal: include records tagged `internal: true` (excluded by default).
  * --markdown: print an issue-ready Markdown audit report (grouped wrong:fact clusters) to stdout.
  * --markdown-out <file>: write the Markdown audit report to <file>.
  */
@@ -19,10 +20,12 @@ const args = process.argv.slice(2);
 const valueFlags = new Set(['--json', '--list', '--markdown-out']);
 const opts = {};
 let markdownStdout = false;
+let includeInternal = false;
 let dir = null;
 for (let i = 0; i < args.length; i += 1) {
   const a = args[i];
   if (a === '--markdown') { markdownStdout = true; continue; }
+  if (a === '--include-internal') { includeInternal = true; continue; }
   if (valueFlags.has(a)) {
     if (i + 1 >= args.length || args[i + 1].startsWith('--')) {
       console.error(`missing value for ${a}`);
@@ -38,13 +41,13 @@ for (let i = 0; i < args.length; i += 1) {
   }
   if (!dir) dir = a;
 }
-if (!dir) { console.error('usage: node scripts/feedback-report.mjs <dir of feedback records> [--json out.json] [--list N] [--markdown] [--markdown-out audit.md]'); process.exit(2); }
+if (!dir) { console.error('usage: node scripts/feedback-report.mjs <dir of feedback records> [--json out.json] [--list N] [--include-internal] [--markdown] [--markdown-out audit.md]'); process.exit(2); }
 const list = opts['--list'] != null && Number.isInteger(Number(opts['--list'])) && Number(opts['--list']) >= 0 ? Number(opts['--list']) : 20;
 
 let files; try { files = readdirSync(dir).filter((f) => !f.startsWith('.')); } catch { console.error(`cannot read ${dir}`); process.exit(3); }
 const records = []; let unreadable = 0;
 for (const f of files) { try { records.push(JSON.parse(readFileSync(join(dir, f), 'utf8'))); } catch { unreadable += 1; } }
-const s = summarizeFeedback(records);
+const s = summarizeFeedback(records, { includeInternal });
 if (opts['--json']) writeFileSync(opts['--json'], `${JSON.stringify(s, null, 2)}\n`);
 if (opts['--markdown-out']) writeFileSync(opts['--markdown-out'], formatFeedbackAuditMarkdown(s, { list, files: files.length, unreadable }));
 
@@ -54,7 +57,7 @@ if (markdownStdout) {
   const rate = (t) => (t.right_rate == null ? '–' : `${Math.round(t.right_rate * 100)}%`);
   const reasons = (t) => Object.entries(t.reasons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || '–';
   const row = (label, t) => `| ${label} | ${t.n} | ${t.right} | ${t.wrong} | ${t.useless} | ${rate(t)} | ${reasons(t)} |`;
-  console.log(`${files.length} file(s): ${s.all.n} word(s) on findings, ${s.skipped} not a feedback record, ${unreadable} unreadable`);
+  console.log(`${files.length} file(s): ${s.all.n} word(s) on findings, ${s.skipped} not a feedback record, ${s.internal_excluded} internal excluded, ${unreadable} unreadable`);
   console.log('\n| | said | right | wrong | not useful | right rate | reasons |\n|---|---|---|---|---|---|---|');
   console.log(row('all findings', s.all));
   console.log(row('the first finding', s.first_finding));

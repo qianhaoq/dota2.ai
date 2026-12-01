@@ -19,7 +19,9 @@ import {
 import { createFileStore, createJsonStore } from '../../lib/agent/stores.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
+import { runChat } from '../../lib/agent/chat.js';
 import { createPatchRouter } from '../../lib/patch/router.js';
+import { runAdvisor } from '../../lib/patch/advisor.js';
 
 const express = createRequire(import.meta.url)('express');
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
@@ -50,7 +52,12 @@ describe('lib/chatLog', () => {
       question: `我该出什么？顺便 token=${qaFakeKey}\n(about build:beastmaster)`,
       status: 'ok',
       tool_calls: [{ name: 'item_analysis', args: {} }, { name: 'death_context', args: {} }],
-      unverified: [{ kind: 'number', text: '99%' }],
+      tool_details: [
+        { name: 'item_analysis', mode: 'full', ok: true, had_gaps: false },
+        { name: 'death_context', ok: false, had_gaps: false },
+      ],
+      repair_rounds: 1,
+      unverified: [{ kind: 'number', text: '99%' }, { kind: 'number', text: '88%' }, { kind: 'language', text: '测试' }],
       answer: '答'.repeat(CHAT_LOG_MAX_ANSWER_PREVIEW + 50),
       internal: false,
     }, { now: () => Date.UTC(2026, 11, 1, 5, 30, 0), id: 'fixed-id01' });
@@ -69,13 +76,32 @@ describe('lib/chatLog', () => {
       refs: ['build:beastmaster'],
       status: 'ok',
       tools: ['item_analysis', 'death_context'],
-      unverified_count: 1,
+      tool_details: [
+        { name: 'item_analysis', mode: 'full', ok: true, had_gaps: false },
+        { name: 'death_context', ok: false, had_gaps: false },
+      ],
+      unverified_count: 3,
+      unverified_kinds: ['language', 'number'],
+      repair_rounds: 1,
       internal: false,
     });
     expect(rec.question).not.toContain(qaFakeKey);
     expect(rec.question).toContain('[REDACTED]');
     expect(rec.answer_preview!.length).toBeLessThanOrEqual(CHAT_LOG_MAX_ANSWER_PREVIEW);
     expect(chatLogKey(rec)).toBe('2026-12-01.fixed-id01.json');
+
+    // Failed/unknown turns keep repair_rounds and tool_details strictly null (never coerce unknown to 0).
+    const failedRec = buildChatLogRecord({
+      surface: 'match_chat',
+      matchId: MATCH_ID,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'Why did we lose?',
+      status: 'failed',
+    }, { now: () => Date.UTC(2026, 11, 1, 5, 30, 30), id: 'failed-001' });
+    expect(failedRec.repair_rounds).toBeNull();
+    expect(failedRec.tool_details).toBeNull();
+    expect(failedRec.unverified_kinds).toEqual([]);
 
     const patchRec = buildChatLogRecord({
       surface: 'patch_chat',
@@ -153,6 +179,7 @@ describe('lib/chatLog', () => {
     expect(summary.total).toBe(2);
     expect(summary.internal_excluded).toBe(1);
     expect(summary.by_surface).toEqual({ match_chat: 1, patch_chat: 1 });
+    expect(summary.tool_errors).toBeNull();
     expect(summary.recent.map((x: any) => x.question)).toEqual(['What changed for Chen?', '为什么没出BKB？']);
 
     const withInternal = summarizeChatLogs(parsed, { includeInternal: true });
@@ -163,9 +190,61 @@ describe('lib/chatLog', () => {
       encoding: 'utf8',
     });
     expect(cliOut).toContain('chat questions: 2 (excluded internal=1');
+    expect(cliOut).toContain('tool errors: unknown');
+    expect(cliOut).not.toContain('tool errors: none');
     expect(cliOut).toContain('Q: 为什么没出BKB？');
     expect(cliOut).toContain('Q: What changed for Chen?');
     expect(cliOut).not.toContain('internal qa probe');
+    expect(cliOut).not.toContain('Issues (');
+
+    // Unknown is not false: logs lacking boolean `ok` telemetry (malformed or empty tool_details) keep tool_errors=null,
+    // while valid boolean `ok: true` telemetry reports tool_errors={} and prints `tool errors: none`.
+    const malformedDetailsRec = {
+      ...r1,
+      id: 'rec-malformed',
+      tool_details: [{ name: 'item_analysis' }],
+    };
+    const emptyDetailsRec = buildChatLogRecord({ surface: 'match_chat', matchId: 1001, hero: 'spectre', lang: 'en', question: 'Hi?', status: 'ok', tools: [], tool_details: [] }, { now: () => Date.UTC(2026, 11, 1, 3, 30, 0), id: 'rec-empty-td' });
+    expect(summarizeChatLogs([malformedDetailsRec, emptyDetailsRec]).tool_errors).toBeNull();
+    expect(summarizeChatLogs([]).tool_errors).toBeNull();
+    const malformedCli = execFileSync(process.execPath, ['scripts/chat-report.mjs', '--list', '0'], {
+      input: `${JSON.stringify(malformedDetailsRec)}\n`,
+      encoding: 'utf8',
+    });
+    expect(malformedCli).toContain('tool errors: unknown');
+    expect(malformedCli).not.toContain('tool errors: none');
+
+    // Issue tracking: unverified turns, repair rate (only over known turns), tool errors, and Issues block.
+    const rClean = buildChatLogRecord({ surface: 'match_chat', matchId: 1003, hero: 'axe', lang: 'en', question: 'Lane?', status: 'ok', repair_rounds: 0, tool_details: [{ name: 'lane_report', ok: true, had_gaps: false }] }, { now: () => Date.UTC(2026, 11, 1, 4, 0, 0), id: 'rec-4' });
+    expect(summarizeChatLogs([rClean]).tool_errors).toEqual({});
+    const cleanCli = execFileSync(process.execPath, ['scripts/chat-report.mjs', '--list', '0'], {
+      input: `${JSON.stringify(rClean)}\n`,
+      encoding: 'utf8',
+    });
+    expect(cleanCli).toContain('tool errors: none');
+    const rUnv = buildChatLogRecord({ surface: 'match_chat', matchId: 1004, hero: 'lina', lang: 'zh', question: '伤害多少？', status: 'ok', repair_rounds: 1, unverified: [{ kind: 'number', text: '9999' }], tool_details: [{ name: 'fight_report', ok: false, had_gaps: false }] }, { now: () => Date.UTC(2026, 11, 1, 5, 0, 0), id: 'rec-5' });
+    const rNoAns = buildChatLogRecord({ surface: 'patch_chat', lang: 'en', question: '7.42 meta?', status: 'no_answer', repair_rounds: 0, tool_details: [{ name: 'meta_movers', ok: false, had_gaps: false }] }, { now: () => Date.UTC(2026, 11, 1, 6, 0, 0), id: 'rec-6' });
+    const rLegacy = buildChatLogRecord({ surface: 'match_chat', matchId: 1005, hero: 'lion', lang: 'en', question: 'Legacy failed?', status: 'failed' }, { now: () => Date.UTC(2026, 11, 1, 7, 0, 0), id: 'rec-7' });
+    const issueSum = summarizeChatLogs([rClean, rUnv, rNoAns, rLegacy]);
+    expect(issueSum.unverified_turns).toBe(1);
+    expect(issueSum.unverified_by_kind).toEqual({ number: 1 });
+    expect(issueSum.non_ok_turns).toBe(2);
+    expect(issueSum.repair_known_turns).toBe(3);
+    expect(issueSum.repaired_turns).toBe(1);
+    expect(issueSum.repair_rate).toBe(0.33);
+    expect(issueSum.tool_errors).toEqual({ fight_report: 1, meta_movers: 1 });
+    expect(issueSum.issues.map((x: any) => x.question)).toEqual(['Legacy failed?', '7.42 meta?', '伤害多少？']);
+    expect(issueSum.recent[0]).toMatchObject({ status: 'failed', repair_rounds: null, tool_details: null, unverified_count: 0, unverified_kinds: [] });
+
+    const issueCli = execFileSync(process.execPath, ['scripts/chat-report.mjs', '--list', '10'], {
+      input: [rClean, rUnv, rNoAns, rLegacy].map((x) => JSON.stringify(x)).join('\n'),
+      encoding: 'utf8',
+    });
+    expect(issueCli).toContain('unverified: 1 (number=1)');
+    expect(issueCli).toContain('repairs: 1/3 (33%)');
+    expect(issueCli).toContain('tool errors: fight_report=1 meta_movers=1');
+    expect(issueCli).toContain('Issues (3 of 3):');
+    expect(issueCli).toContain('Q: 伤害多少？');
   });
 });
 
@@ -235,8 +314,12 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         refs: ['death:beastmaster:9'],
         status: 'ok',
         tools: ['death_context'],
+        tool_details: [{ name: 'death_context', ok: true, had_gaps: expect.any(Boolean) }],
+        repair_rounds: 0,
+        unverified_kinds: [],
         internal: true,
       });
+      // The scripted mock replies in Chinese to the English mcp_ask turn, triggering 1 repair round and a language unverified tag.
       expect(logged[1]).toMatchObject({
         surface: 'mcp_ask',
         match_id: MATCH_ID,
@@ -246,6 +329,9 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         question: 'How did I die at 36:05?',
         status: 'ok',
         tools: ['death_context'],
+        tool_details: [{ name: 'death_context', ok: true, had_gaps: expect.any(Boolean) }],
+        repair_rounds: 1,
+        unverified_kinds: ['language'],
         internal: false,
       });
       expect(JSON.stringify(logged)).not.toContain('203.0.113.77');
@@ -265,7 +351,15 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
     app.use(createPatchRouter({
       complete: async () => ({ text: 'ok' }),
       resolveClientIp: () => '198.51.100.9',
-      run: async () => ({ status: 'ok', text: 'Chen win rate rose.', unverified: [], tool_calls: [{ name: 'meta_movers', args: {} }], usage: { input: 10, output: 5 } }),
+      run: async () => ({
+        status: 'ok',
+        text: 'Chen win rate rose.',
+        unverified: [],
+        tool_calls: [{ name: 'meta_movers', args: {} }],
+        tool_details: [{ name: 'meta_movers', ok: true, had_gaps: false }],
+        repair_rounds: 0,
+        usage: { input: 10, output: 5 },
+      }),
       chatLog: logger.record,
     }));
     const server = await new Promise<any>((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
@@ -288,6 +382,8 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         question: '7.42 谁变强了？',
         status: 'ok',
         tools: ['meta_movers'],
+        tool_details: [{ name: 'meta_movers', ok: true, had_gaps: false }],
+        repair_rounds: 0,
         answer_preview: 'Chen win rate rose.',
         internal: false,
       });
@@ -295,5 +391,94 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('runChat and runAdvisor attach tool_details, tool_calls, and repair_rounds on both ok and no_answer', async () => {
+    // runChat no_answer after a tool call
+    let chatCalls = 0;
+    const chatNoAns: any = await runChat({
+      complete: async () => {
+        chatCalls += 1;
+        if (chatCalls === 1) return { toolCalls: [{ id: 'c1', name: 'reference_lookup', args: { kind: 'item', item: 'black_king_bar' } }] };
+        return { text: '   ' };
+      },
+      trace,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'What does BKB do?',
+    });
+    expect(chatNoAns.status).toBe('no_answer');
+    expect(chatNoAns.repair_rounds).toBe(0);
+    expect(chatNoAns.tool_calls).toEqual([{ name: 'reference_lookup', args: { kind: 'item', item: 'black_king_bar' } }]);
+    expect(chatNoAns.tool_details).toEqual([{ name: 'reference_lookup', kind: 'item', ok: true, had_gaps: expect.any(Boolean) }]);
+
+    // runAdvisor no_answer after a failing tool call
+    let advCalls = 0;
+    const advNoAns: any = await runAdvisor({
+      complete: async () => {
+        advCalls += 1;
+        if (advCalls === 1) return { toolCalls: [{ id: 'a1', name: 'hero_patch', args: { hero: 'not_a_hero' } }] };
+        return { text: '' };
+      },
+      lang: 'en',
+      question: 'Unknown hero?',
+    });
+    expect(advNoAns.status).toBe('no_answer');
+    expect(advNoAns.repair_rounds).toBe(0);
+    expect(advNoAns.tool_calls).toEqual([{ name: 'hero_patch', args: { hero: 'not_a_hero' } }]);
+    expect(advNoAns.tool_details).toEqual([{ name: 'hero_patch', ok: false, had_gaps: false }]);
+
+    // runAdvisor ok with repair_rounds=1
+    let advRep = 0;
+    const advRepaired: any = await runAdvisor({
+      complete: async () => {
+        advRep += 1;
+        if (advRep === 1) return { text: 'Lion win rate is 99.9%.' };
+        return { text: 'Lion changed in this patch.' };
+      },
+      lang: 'en',
+      question: 'Lion?',
+    });
+    expect(advRepaired.status).toBe('ok');
+    expect(advRepaired.repair_rounds).toBe(1);
+    expect(advRepaired.tool_details).toEqual([]);
+
+    // Unsuccessful repair attempts (empty answer after executing a failing tool call) MUST retain repair tool_calls & tool_details
+    // across both runAdvisor and runChat without letting rejected repair results verify the original answer.
+    let advFailRep = 0;
+    const advFailedRepair: any = await runAdvisor({
+      complete: async () => {
+        advFailRep += 1;
+        if (advFailRep === 1) return { text: 'Lion win rate is 99.9%.' }; // triggers repair
+        if (advFailRep === 2) return { toolCalls: [{ id: 'r1', name: 'hero_patch', args: { hero: 'not_a_hero' } }] }; // failing tool during repair
+        return { text: '   ' }; // repair finishes without an answer -> original text kept
+      },
+      lang: 'en',
+      question: 'Lion win rate?',
+    });
+    expect(advFailedRepair.status).toBe('ok');
+    expect(advFailedRepair.repair_rounds).toBe(1);
+    expect(advFailedRepair.unverified.length).toBeGreaterThan(0);
+    expect(advFailedRepair.tool_calls).toEqual([{ name: 'hero_patch', args: { hero: 'not_a_hero' } }]);
+    expect(advFailedRepair.tool_details).toEqual([{ name: 'hero_patch', ok: false, had_gaps: false }]);
+
+    let chatFailRep = 0;
+    const chatFailedRepair: any = await runChat({
+      complete: async () => {
+        chatFailRep += 1;
+        if (chatFailRep === 1) return { text: 'You had 99999 gold at 10:00.' }; // triggers repair
+        if (chatFailRep === 2) return { toolCalls: [{ id: 'rc1', name: 'death_context', args: { hero: 'not_a_hero', index: 99 } }] }; // failing tool during repair
+        return { text: '' }; // repair finishes without an answer
+      },
+      trace,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'How much gold did I have?',
+    });
+    expect(chatFailedRepair.status).toBe('ok');
+    expect(chatFailedRepair.repair_rounds).toBe(1);
+    expect(chatFailedRepair.unverified.length).toBeGreaterThan(0);
+    expect(chatFailedRepair.tool_calls).toEqual([{ name: 'death_context', args: { hero: 'not_a_hero', index: 99 } }]);
+    expect(chatFailedRepair.tool_details).toEqual([{ name: 'death_context', ok: false, had_gaps: false }]);
   });
 });
