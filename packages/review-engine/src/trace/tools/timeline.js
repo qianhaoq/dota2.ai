@@ -344,6 +344,10 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
   const matchPurchase = buildPurchaseMatcher(trace, h, patchItems);
   const courierDeaths = teamCourierDeaths(trace, heroTeam);
 
+  const hasBackpack = Array.isArray(trace.backpack_items);
+  const hasStash = Array.isArray(trace.stash_items);
+  const overlapIntervals = (ivs, a, b) => Array.isArray(ivs) && ivs.some(([s, e]) => e >= a - 0.5 && s <= b + 0.5);
+
   const items = Object.entries(trace.items?.[h] ?? {}).filter(([k, e]) => !CONSUMABLE.test(k) && e.held.length).map(([k, e]) => {
     const itemKey = k.replace(/^item_/, '');
     const first = e.held[0][0]; const last = e.held.at(-1)[1];
@@ -355,6 +359,12 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
     const courierDuring = purchased != null && delaySec != null && delaySec > 0
       ? (courierDeaths == null ? null : courierDeaths.filter((d) => d.t >= purchased.t && d.t <= first))
       : undefined;
+    const inBackpack = purchased != null && delaySec != null && delaySec > 0 && hasBackpack
+      ? overlapIntervals(trace.backpack_items[h]?.[k], purchased.t, first)
+      : false;
+    const inStash = purchased != null && delaySec != null && delaySec > 0 && hasStash
+      ? overlapIntervals(trace.stash_items[h]?.[k], purchased.t, first)
+      : false;
     return {
       ref: `item:${heroKey}:${itemKey}`,
       item: itemKey,
@@ -362,6 +372,8 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
       first_held: { t: first, clock: clock(first) },
       delivery_delay_seconds: delaySec,
       ...(delaySec != null && delaySec > 0 ? { [courierDeliveryKey]: courierDuring } : {}),
+      ...(inBackpack ? { seen_in_backpack_before_held: true } : {}),
+      ...(inStash ? { seen_in_stash_before_held: true } : {}),
       held_at_end: last >= end - 2,
       ...(last >= end - 2 ? {} : { last_held: { t: last, clock: clock(last) } }),
     };
@@ -379,7 +391,7 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
       ...(courierDeaths == null
         ? [{ topic: 'courier_deaths', reason: 'no_creep_kills_in_trace' }]
         : [{ topic: 'courier_ownership_and_cargo', reason: 'trace_does_not_record_courier_owner_carried_items_or_non_hero_courier_kills' }]),
-      { topic: 'stash_and_backpack_state', reason: 'trace_does_not_separate_courier_transit_from_stash_backpack_or_lock_combining_time' },
+      ...(!hasBackpack && !hasStash ? [{ topic: 'stash_and_backpack_state', reason: 'trace_does_not_separate_courier_transit_from_stash_backpack_or_lock_combining_time' }] : []),
     ],
   };
 }

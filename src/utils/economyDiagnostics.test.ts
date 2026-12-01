@@ -1,0 +1,618 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  createTraceBuilder,
+  linkHeroNames,
+} from '../../packages/review-engine/src/trace/index.js';
+import {
+  BENCHMARKS_SCHEMA,
+  checkupForHero,
+  extractHeroBenchmarkSample,
+  loadDefaultBenchmarks,
+} from '../../lib/agent/benchmarks.js';
+import { compileBenchmarks } from '../../scripts/compile-benchmarks.mjs';
+import { laneReport } from '../../lib/agent/knowledgeTools.js';
+import { farmReport } from '../../lib/agent/farmReport.js';
+import { macroReport } from '../../lib/agent/macroReport.js';
+import { windowReport } from '../../lib/agent/windowReport.js';
+import { economyOverview } from '../../lib/agent/economyOverview.js';
+import { reviewToolkit } from '../../lib/agent/deepReview.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { CheckupCardView, type BenchmarkRecord } from '../agent/CheckupCard';
+import { EvidenceRecordView } from '../agent/EvidenceCard';
+
+const heroState = (t: number, hero: string, team: number, slot: number, extra: Record<string, unknown> = {}) => ({
+  entity_kind: 'real_hero',
+  t,
+  hero,
+  team,
+  player_index: slot,
+  x: 0,
+  y: 0,
+  hp: 1000,
+  max_hp: 1000,
+  mana: 500,
+  level: 12,
+  life_state: 0,
+  abilities: [],
+  items: [],
+  controls: {},
+  ...extra,
+});
+
+/**
+ * Synthetic 30-minute match trace with:
+ * - Radiant: sven (pos1, bot), lina (pos2, mid), axe (pos3, top), dazzle (pos4, top), lion (pos5, bot)
+ * - Dire: ursa, zuus, pudge, earthshaker, crystal_maiden
+ * - Post-10m creep kills in Radiant triangle, own jungle, river/lane, and Dire half
+ * - Sven & Lina farming within 1,400 units for 15s (620..634) -> core_farm_overlap_seconds > 0
+ * - Radiant gold lead window peaking at 18:00 with live v5 wave fronts
+ * - Sven post-25:00 off-CD death at 1620s after buying Demon Edge (2200g) & TP scroll (100g) within 90s -> pre_death_buyback_drains
+ */
+function buildEconomyTrace({ omitLiquidGold = false, blankOverlapPos = false } = {}) {
+  const b = createTraceBuilder();
+  const rad = ['sven', 'lina', 'axe', 'dazzle', 'lion'];
+  const dire = ['ursa', 'zuus', 'pudge', 'earthshaker', 'crystal_maiden'];
+
+  const lanePos: Record<string, [number, number]> = {
+    sven: [4600, -5600], // Radiant bot (safe)
+    lion: [4400, -5800], // Radiant bot (safe sup)
+    lina: [-200, -200],  // Mid
+    axe: [-5800, 4400],  // Radiant top (off)
+    dazzle: [-5600, 4200], // Radiant top (off sup)
+    ursa: [-5200, 4800],
+    crystal_maiden: [-5000, 5000],
+    zuus: [300, 300],
+    pudge: [5000, -5000],
+    earthshaker: [5200, -4800],
+  };
+
+  // Sample every second 0..1800 so coreFarmOverlapOf (10:00..25:00) has dense 1 Hz positions.
+  for (let t = 0; t <= 1800; t += 1) {
+    rad.forEach((hero, i) => {
+      let [x, y] = lanePos[hero];
+      if (t >= 600) {
+        if (hero === 'sven') {
+          if (t >= 620 && t <= 634) { x = -3400; y = -1200; } // Radiant top jungle (triangle) overlapping with Lina
+          else if (t >= 700 && t <= 720) { x = 1800; y = -3600; } // Radiant bot jungle (own jungle)
+          else if (t >= 800 && t <= 820) { x = 0; y = 0; } // River / mid
+          else if (t >= 900 && t <= 920) { x = 3500; y = 2600; } // Dire jungle (enemy half)
+          else { x = -3400; y = -1200; }
+        } else if (hero === 'lina') {
+          if (t >= 620 && t <= 634) { x = -3100; y = -1100; } // Within ~316 units of Sven!
+          else { x = 2200; y = -1800; } // Far away outside overlap window
+        } else if (hero === 'axe') {
+          x = -5400; y = 3200; // Far away from Sven
+        } else {
+          x = -4800; y = -4800;
+        }
+      }
+
+      const dead = hero === 'sven' && t >= 1620 && t <= 1630;
+      const omitPosNow = blankOverlapPos && hero === 'sven' && t === 650;
+      const items: Array<Record<string, unknown>> = [];
+      if (hero === 'sven' && t >= 960) items.push({ name: 'item_black_king_bar', slot: 0, cooldown: 0 });
+      if (hero === 'sven' && t >= 840) items.push({ name: 'item_echo_sabre', slot: 1, cooldown: 0 });
+
+      b.addState(heroState(t, hero, 2, i, {
+        x: omitPosNow ? undefined : x,
+        y: omitPosNow ? undefined : y,
+        hp: dead ? 0 : 1200,
+        max_hp: 1400,
+        life_state: dead ? 2 : 0,
+        xp: Math.round((t / 60) * (hero === 'sven' ? 680 : 500)),
+        ...(!omitLiquidGold
+          ? {
+            reliable_gold: hero === 'sven' ? (t >= 1620 ? 400 : 1500) : 500,
+            unreliable_gold: hero === 'sven' ? (t >= 1620 ? 300 : 1200) : 400,
+          }
+          : {}),
+        buyback_cd: 0,
+        items,
+      }));
+    });
+
+    dire.forEach((hero, i) => {
+      const [x, y] = lanePos[hero];
+      b.addState(heroState(t, hero, 3, 5 + i, {
+        x: t < 600 ? x : 4600,
+        y: t < 600 ? y : 4600,
+        xp: Math.round((t / 60) * 440),
+        ...(!omitLiquidGold ? { reliable_gold: 400, unreliable_gold: 300 } : {}),
+        buyback_cd: 0,
+      }));
+    });
+  }
+
+  let row = 1;
+  // Early 0..10m last hits so roleFromReplay reliably identifies Sven (1), Lina (2), Axe (3), Dazzle (4), Lion (5).
+  const earlyLh: Record<string, number> = { sven: 55, lina: 50, axe: 42, dazzle: 6, lion: 4 };
+  for (const [hk, cnt] of Object.entries(earlyLh)) {
+    for (let k = 1; k <= cnt; k += 1) {
+      b.addEvent({
+        type: 'DOTA_COMBATLOG_DEATH',
+        t: 60 + k * 8,
+        attacker: `npc_dota_hero_${hk}`,
+        attacker_hero: true,
+        attacker_illusion: false,
+        target: 'npc_dota_creep_badguys_melee',
+        target_hero: false,
+        target_team: 3,
+        attacker_team: 2,
+        last_hits: k,
+        networth: 600 + k * 55,
+      }, row += 1);
+    }
+  }
+
+  // Post-10m kills for Sven across all 4 map zones:
+  // - 622..630 (3 kills in Radiant triangle, overlapping with Lina farming at 624, 628!)
+  // - 705, 710 (2 kills in Radiant own jungle)
+  // - 805 (1 kill at river/mid)
+  // - 905, 910 (2 kills in enemy Dire half)
+  // Plus 2 denies & 1 observer ward kill (must NOT inflate CS/min!)
+  const svenPost10: Array<[number, string, number]> = [
+    [622, 'npc_dota_neutral_alpha_wolf', 56],
+    [626, 'npc_dota_neutral_alpha_wolf', 57],
+    [630, 'npc_dota_neutral_alpha_wolf', 58],
+    [705, 'npc_dota_neutral_centaur_khan', 59],
+    [710, 'npc_dota_neutral_centaur_khan', 60],
+    [805, 'npc_dota_creep_badguys_melee', 61],
+    [905, 'npc_dota_neutral_dark_troll', 62],
+    [910, 'npc_dota_neutral_dark_troll', 63],
+  ];
+  for (const [ts, tgt, lh] of svenPost10) {
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH',
+      t: ts,
+      attacker: 'npc_dota_hero_sven',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: tgt,
+      target_hero: false,
+      target_team: 3,
+      attacker_team: 2,
+      last_hits: lh,
+      networth: 6000 + lh * 60,
+    }, row += 1);
+  }
+  // Denies & ward kills after 10:00 (must be excluded from post_10m_cs_per_min & cs_per_min_by_5m!)
+  b.addEvent({
+    type: 'DOTA_COMBATLOG_DEATH', t: 750,
+    attacker: 'npc_dota_hero_sven', attacker_hero: true, attacker_illusion: false,
+    target: 'npc_dota_creep_goodguys_melee', target_hero: false, target_team: 2, attacker_team: 2,
+  }, row += 1);
+  b.addEvent({
+    type: 'DOTA_COMBATLOG_DEATH', t: 755,
+    attacker: 'npc_dota_hero_sven', attacker_hero: true, attacker_illusion: false,
+    target: 'npc_dota_observer_wards', target_hero: false, target_team: 3, attacker_team: 2,
+  }, row += 1);
+
+  // Lina farming right beside Sven at 624s and 628s -> both `doing === 'farming'` within 1,400 units!
+  for (const ts of [624, 628]) {
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH',
+      t: ts,
+      attacker: 'npc_dota_hero_lina',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: 'npc_dota_neutral_alpha_wolf',
+      target_hero: false,
+      target_team: 3,
+      attacker_team: 2,
+      last_hits: 51,
+      networth: 5800,
+    }, row += 1);
+  }
+
+  // Gold rows including lane creeps (13), neutrals (14), kills (12), and dying loss (1)
+  for (let m = 0; m <= 30; m += 1) {
+    b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: m * 60 + 10, target: 'npc_dota_hero_sven', gold_reason: 13, value: 300 }, row += 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: m * 60 + 25, target: 'npc_dota_hero_sven', gold_reason: 14, value: 220 }, row += 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: m * 60 + 30, target: 'npc_dota_hero_ursa', gold_reason: 13, value: 240 }, row += 1);
+  }
+  // Dying gold loss on Sven (-420g) written as unsigned 32-bit negative int just like Clarity
+  b.addEvent({ type: 'DOTA_COMBATLOG_GOLD', t: 1620, target: 'npc_dota_hero_sven', gold_reason: 1, value: 0x100000000 - 420 }, row += 1);
+
+  // Purchases within 90s prior to Sven's 27:00 (1620s) death:
+  // - 1560s: Demon Edge (2200g, non-essential)
+  // - 1590s: TP Scroll (100g, essential consumable -> ignored!)
+  b.addEvent({ type: 'DOTA_COMBATLOG_PURCHASE', t: 1560, target: 'npc_dota_hero_sven', value_name: 'item_demon_edge' }, row += 1);
+  b.addEvent({ type: 'DOTA_COMBATLOG_PURCHASE', t: 1590, target: 'npc_dota_hero_sven', value_name: 'item_tpscroll' }, row += 1);
+  b.addEvent({
+    type: 'DOTA_COMBATLOG_DEATH', t: 1620,
+    target: 'npc_dota_hero_sven', target_hero: true, target_illusion: false,
+    attacker: 'npc_dota_hero_ursa', attacker_hero: true, attacker_illusion: false,
+  }, row += 1);
+
+  // Live v5 creep-wave fronts around minute 18 (peak of gold lead window) and 11..30m
+  for (let m = 11; m <= 30; m += 1) {
+    const t = m * 60;
+    b.addWave({ t, lane: 'top', radiant: { x: 1800, y: 5800, count: 4 }, dire: { x: 2200, y: 5900, count: 3 } }); // enemy half for Radiant
+    b.addWave({ t, lane: 'mid', radiant: { x: -100, y: -100, count: 4 }, dire: { x: 100, y: 100, count: 4 } }); // river
+    b.addWave({ t, lane: 'bot', radiant: { x: -1200, y: -5800, count: 3 }, dire: { x: -800, y: -5800, count: 4 } }); // radiant half
+  }
+
+  // Net worth graph (metadata unit is 10g -> 60 = 600g; Sven NW at 27:00 = 16,900 -> BB cost = 200 + floor(16900/13) = 1500)
+  b.addMetadata({
+    players: [
+      ...rad.map((hk) => ({
+        hero_key: `npc_dota_hero_${hk}`,
+        camps_stacked: hk === 'lion' ? 5 : 1,
+        graph_net_worth: Array.from({ length: 31 }, (_, m) => {
+          if (hk === 'sven') return Math.round((600 + (m / 27) * 16300) / 10);
+          return Math.round((600 + m * (m >= 10 && m <= 23 ? 450 : 320)) / 10);
+        }),
+      })),
+      ...dire.map((hk) => ({
+        hero_key: `npc_dota_hero_${hk}`,
+        camps_stacked: 0,
+        graph_net_worth: Array.from({ length: 31 }, (_, m) => Math.round((600 + m * (m >= 24 ? 520 : 300)) / 10)),
+      })),
+    ],
+  });
+
+  return linkHeroNames(b.finish({ match_id: 9900005002 }));
+}
+
+function buildMatchObj() {
+  return {
+    match_id: 9900005002,
+    duration: 1800,
+    patch: 59,
+    avg_rank_tier: 65, // Ancient -> STRATZ `la` / benchmark `from_60`
+    radiant_gold_adv: Array.from({ length: 31 }, (_, m) => (m >= 10 && m <= 23 ? Math.min(6000, (m - 9) * 750) : m > 23 ? -1200 : 0)),
+    players: [
+      {
+        hero_id: 18, // sven
+        player_slot: 0,
+        rank_tier: 65,
+        gold_per_min: 612,
+        xp_per_min: 685,
+        deaths: 1,
+        camps_stacked: 3,
+        ancient_kills: 9,
+        lane_efficiency: 0.784,
+        lh_t: Array.from({ length: 31 }, (_, m) => m * 7),
+        gold_t: Array.from({ length: 31 }, (_, m) => 600 + m * 612),
+        xp_t: Array.from({ length: 31 }, (_, m) => m * 685),
+      },
+    ],
+  };
+}
+
+describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics', () => {
+  it('loads committed lib/data/reference/data/benchmarks.json with hero×position & role×bracket tiers and compiles deterministically', () => {
+    const table: any = loadDefaultBenchmarks();
+    expect(table).not.toBeNull();
+    expect(table.schema).toBe(BENCHMARKS_SCHEMA);
+    expect(table.games_scanned).toBeGreaterThan(100_000);
+    expect(Object.keys(table.cohorts).length).toBeGreaterThan(500);
+    expect(Object.keys(table.role_bracket_cohorts).length).toBe(20);
+    expect(table.cohorts['sven:pos1']?.metrics?.first_big_item_min).toMatchObject({
+      source: 'stratz_bracket_items',
+    });
+    const m = table.cohorts['sven:pos1'].metrics.first_big_item_min;
+    expect(m.n).toBeGreaterThanOrEqual(table.min_sample);
+    expect(m.p25).toBeLessThanOrEqual(m.p50);
+    expect(m.p50).toBeLessThanOrEqual(m.p75);
+
+    // compileBenchmarks merges an optional replay corpus snapshot on top while keeping strict n >= minSample gating.
+    const bracketItems = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/bracket-items.json', import.meta.url), 'utf8'));
+    const names = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/names.json', import.meta.url), 'utf8'));
+    const compiled = compileBenchmarks({
+      bracketItems,
+      names,
+      generated: '2026-12-01',
+      corpusSnapshot: {
+        schema: BENCHMARKS_SCHEMA,
+        cohorts: {
+          'sven:pos1': {
+            hero: 'sven',
+            position: 1,
+            games: 42,
+            metrics: {
+              gpm: { n: 42, p25: 560, p50: 630, p75: 710 },
+              xpm: { n: 12, p25: 500, p50: 600, p75: 700 }, // < 30 -> MUST be dropped!
+            },
+          },
+        },
+      },
+    });
+    expect(compiled.cohorts['sven:pos1'].metrics.gpm).toEqual({ n: 42, p25: 560, p50: 630, p75: 710, source: 'replay_corpus' });
+    expect(compiled.cohorts['sven:pos1'].metrics.xpm).toBeUndefined();
+    expect(compiled.cohorts['sven:pos1'].metrics.first_big_item_min).toBeDefined();
+  });
+
+  it('extracts new benchmark metrics (filtering denies/wards from post-10m CS), falls back cleanly to role_bracket, and renders CheckupCard in EN/ZH/RU', () => {
+    const trace = buildEconomyTrace();
+    const match: any = buildMatchObj();
+
+    // Match data present: gpm, xpm, post_10m_cs_per_min, deaths_total, key_item_timing_vs_bracket_median
+    const sample: any = extractHeroBenchmarkSample(trace, 'sven', { match });
+    expect(sample.metrics.gpm).toBe(612);
+    expect(sample.metrics.xpm).toBe(685);
+    expect(sample.metrics.post_10m_cs_per_min).toBe(7);
+    expect(sample.metrics.deaths_total).toBe(1);
+    expect(typeof sample.metrics.key_item_timing_vs_bracket_median).toBe('number');
+
+    // Replay-only fallback for post_10m_cs_per_min MUST exclude denies & observer ward kills (8 farm kills over 20m = 0.4/m, NOT 10/20 = 0.5/m).
+    const replayOnly: any = extractHeroBenchmarkSample(trace, 'sven', {});
+    expect(replayOnly.metrics.post_10m_cs_per_min).toBe(0.4);
+    expect(replayOnly.metrics.xpm).toBeGreaterThan(0);
+
+    // Hero×position hit against default benchmarks.json
+    const cb: any = checkupForHero(trace, { hero: 'sven' }, { match });
+    expect(cb.cohort_found).toBe(true);
+    expect(cb.cohort_scope).toBe('hero_position');
+    expect(cb.compared_metrics).toBeGreaterThanOrEqual(1);
+
+    // Role×bracket fallback when hero×position cohort is missing
+    const fallbackTable = {
+      schema: BENCHMARKS_SCHEMA,
+      patch: '7.42',
+      bracket: 'all',
+      min_sample: 30,
+      games_scanned: 5000,
+      generated: '2026-12-01',
+      cohorts: {},
+      role_bracket_cohorts: {
+        'pos1:from_60': {
+          position: 1,
+          bracket: 'from_60',
+          scope: 'role_bracket',
+          metrics: {
+            gpm: { n: 200, p25: 550, p50: 620, p75: 700 },
+            key_item_timing_vs_bracket_median: { n: 200, p25: -2.0, p50: 0.0, p75: 2.5 },
+          },
+        },
+      },
+    };
+    const fb: any = checkupForHero(trace, { hero: 'sven' }, { match, benchmarkTable: fallbackTable });
+    expect(fb.cohort_found).toBe(true);
+    expect(fb.cohort_scope).toBe('role_bracket');
+    expect(fb.cohort_key).toBe('pos1:from_60');
+    expect(fb.gaps.some((g: any) => g.topic === 'benchmarks_scope')).toBe(true);
+
+    const record: BenchmarkRecord = fb;
+    const enHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record, lang: 'en' }));
+    const zhHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record, lang: 'zh' }));
+    const ruHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record, lang: 'ru' }));
+    expect(enHtml).toContain('Role × bracket fallback');
+    expect(enHtml).toContain('GPM');
+    expect(enHtml).toContain('Key item vs bracket median');
+    expect(zhHtml).toContain('同位置同分段参考');
+    expect(zhHtml).toContain('每分钟金钱 (GPM)');
+    expect(ruHtml).toContain('Ориентир по роли и рейтингу');
+    expect(ruHtml).toContain('ЗВМ (GPM)');
+  });
+
+  it('computes lane efficiency/stacks/ancients, 5m CS curve, safe vs enemy-half farm zones, core farm overlap, death gold loss, wave fronts & pre-death buyback drains', async () => {
+    const trace = buildEconomyTrace();
+    const match: any = buildMatchObj();
+
+    // 1. laneReport: camps_stacked (match overrides trace), ancient_kills, lane_efficiency_pct (0.784 -> 78)
+    const lr: any = laneReport(trace, { hero: 'sven' }, { match });
+    expect(lr.camps_stacked).toBe(3);
+    expect(lr.ancient_kills).toBe(9);
+    expect(lr.lane_efficiency_pct).toBe(78);
+
+    // 2. farmReport diagnostics (replay running LH gives 29 in 0:00–5:00 when match has <10 players; match lh_t fallback gives 35 when trace lacks creep_kills)
+    const fr: any = farmReport(trace, { hero: 'sven' }, { match });
+    expect(fr.cs_per_min_by_5m).toHaveLength(6);
+    expect(fr.cs_per_min_by_5m[0]).toEqual({ clock: '0:00–5:00', cs: 29, cs_per_min: 5.8 });
+    const traceNoCreepKills: any = { ...trace, creep_kills: undefined };
+    const frMatchLh: any = farmReport(traceNoCreepKills, { hero: 'sven' }, { match });
+    expect(frMatchLh.cs_per_min_by_5m[0]).toEqual({ clock: '0:00–5:00', cs: 35, cs_per_min: 7 });
+    expect(fr.farm_zones_after_10_00).toMatchObject({
+      own_triangle: 3,
+      own_jungle: 2,
+      river_and_lanes: 1,
+      enemy_half: 2,
+      total_placed_kills: 8,
+      safe_farm_pct: 63,
+      enemy_half_pct: 25,
+    });
+    expect(fr.core_farm_overlap_seconds).toBeGreaterThanOrEqual(5);
+    expect(fr.core_farm_overlap_by_ally.lina).toBeGreaterThanOrEqual(5);
+    expect(fr.total_gold_lost_on_dying).toBe(420);
+    expect(fr.wave_push_presence_after_10_00).toMatchObject({
+      source: 'creep_waves',
+      minutes_sampled: 20,
+      lanes: {
+        top: { observed_minutes: 20, enemy_half_minutes: 20 },
+        mid: { observed_minutes: 20, river_minutes: 20 },
+        bot: { observed_minutes: 20, my_team_half_minutes: 20 },
+      },
+    });
+
+    // Missing 1 Hz position sample during 10..25m keeps core_farm_overlap_seconds null + gap
+    const blankedOverlap = buildEconomyTrace({ blankOverlapPos: true });
+    const frBlank: any = farmReport(blankedOverlap, { hero: 'sven' }, { match });
+    expect(frBlank.core_farm_overlap_seconds).toBeNull();
+    expect(frBlank.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'core_farm_overlap_seconds', reason: 'position_samples_missing_in_10_25_window' }),
+    ]));
+
+    // 3. macroReport: pre_death_buyback_drains
+    const mr: any = macroReport(trace, { hero: 'sven' }, { match });
+    expect(mr.pre_death_buyback_drains).toHaveLength(1);
+    expect(mr.pre_death_buyback_drains[0]).toMatchObject({
+      ref: 'macro:sven:bbdrain:1',
+      death_clock: '27:00',
+      estimated_buyback_cost: 1500,
+      liquid_gold_after_death: 700,
+      deficit: 800,
+      total_spent_in_90s: 2200,
+      purchases_in_90s_before: [{ clock: '26:00', item: 'demon_edge', cost: 2200 }],
+    });
+    const bbDrainEv: any = resolveRef(trace, 'macro:sven:bbdrain:1', { hero: 'sven', lang: 'en', match });
+    expect(bbDrainEv?.record?.ref).toBe('macro:sven:bbdrain:1');
+    const bbCardHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: { status: 'ok', ...bbDrainEv }, lang: 'en' }));
+    expect(bbCardHtml).toContain('Pre-death buyback drain');
+    expect(bbCardHtml).toContain('27:00');
+    expect(bbCardHtml).toContain('2200');
+
+    // Without liquid gold -> pre_death_buyback_drains is null + gap
+    const noGoldTrace = buildEconomyTrace({ omitLiquidGold: true });
+    const mrNoGold: any = macroReport(noGoldTrace, { hero: 'sven' }, { match });
+    expect(mrNoGold.pre_death_buyback_drains).toBeNull();
+    expect(mrNoGold.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'pre_death_buyback_drains', reason: 'no_liquid_gold_in_trace' }),
+    ]));
+
+    // 4. windowReport + economyOverview + consolidated economy_and_tempo tool
+    const wr: any = windowReport(trace, { hero: 'sven' }, { match });
+    expect(wr.windows.length).toBeGreaterThanOrEqual(1);
+    expect(wr.windows[0].observed_wave_fronts_at_peak?.top?.half).toBe('enemy_half');
+    expect(wr.windows[0].observed_wave_fronts_at_end?.mid?.half).toBe('river');
+    const ov: any = economyOverview({ farm: fr, windows: wr }, 'sven');
+    expect(ov.windows.windows[0].observed_wave_fronts_at_peak.top).toEqual({
+      half: 'enemy_half',
+      progress: wr.windows[0].observed_wave_fronts_at_peak.top.progress_toward_enemy_base,
+    });
+
+    const kit: any = reviewToolkit({ trace, hero: 'sven', lang: 'en', match });
+    const eco = await kit.runTool('economy_and_tempo', { hero: 'sven' });
+    expect(eco.checkup_benchmark).toMatchObject({
+      ref: 'benchmark:sven',
+      cohort_key: 'sven:pos1',
+      cohort_scope: 'hero_position',
+    });
+  });
+
+  it('renders STRATZ median_minute in EN/ZH/RU and Gold Source & Farm Efficiency Breakdown Bars inside EconomyCards', () => {
+    // 1. `build` card with STRATZ median_minute (and one item lacking median_minute)
+    const buildData: any = {
+      status: 'ok',
+      ref: 'build:sven',
+      kind: 'build',
+      names: { sven: 'Sven', black_king_bar: 'Black King Bar', blink: 'Blink Dagger' },
+      record: {
+        ref: 'build:sven',
+        hero: 'sven',
+        data_patch: '7.42',
+        damage_in_my_deaths: null,
+        my_big_items_in_order: [],
+        answers_to_top_killers: [],
+        most_built_in_this_bracket: {
+          bracket_name: 'Ancient',
+          role_name: 'Pos 1 (carry)',
+          public_games: 1200,
+          items: [
+            { item: 'black_king_bar', name: 'Black King Bar', share_of_public_games_with_it_by_24_59: 0.72, win_rate: 0.56, median_minute: 19, player_first_held: '16:00' },
+            { item: 'blink', name: 'Blink Dagger', share_of_public_games_with_it_by_24_59: 0.45, win_rate: 0.54, player_first_held: null },
+          ],
+        },
+        most_built_by_pros_on_this_hero: null,
+        gap_closers: { mine: null, enemies: [] },
+      },
+    };
+    const buildEn = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: buildData, lang: 'en' }));
+    const buildZh = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: buildData, lang: 'zh' }));
+    const buildRu = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: buildData, lang: 'ru' }));
+    expect(buildEn).toContain('Black King Bar · win 56% · 16:00 · median 19m');
+    expect(buildEn).toContain('Blink Dagger · win 54% · never held</span>');
+    expect(buildZh).toContain('Black King Bar · 胜率 56% · 16:00 · 中位 19分');
+    expect(buildRu).toContain('Black King Bar · побед 56% · 16:00 · медиана 19м');
+
+    // 2. `pro_items` card also renders STRATZ median_minute
+    const proItemsData: any = {
+      status: 'ok',
+      ref: 'pro_items:sven',
+      kind: 'pro_items',
+      names: { sven: 'Sven' },
+      record: {
+        ref: 'pro_items:sven',
+        hero: 'sven',
+        public_items_in_this_bracket: {
+          bracket_name: 'Ancient',
+          role_name: 'Pos 1',
+          public_games: 1200,
+          window: 'finished between 10:00 and 24:59',
+          items: [
+            { item: 'echo_sabre', name: 'Echo Sabre', share_of_public_games: 0.64, win_rate: 0.55, median_minute: 14, player_first_held: '14:00' },
+          ],
+        },
+        mid_game_items: null,
+        built_more_against_these_enemies: [],
+      },
+    };
+    const proEn = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: proItemsData, lang: 'en' }));
+    expect(proEn).toContain('Echo Sabre · win 55% · 14:00 · median 14m');
+
+    // 3. `farm` stretch card renders Gold Source Breakdown Bar + lost on dying + farm split bar
+    const farmStretchData: any = {
+      status: 'ok',
+      ref: 'farm:sven:2',
+      kind: 'farm',
+      names: { sven: 'Sven', ursa: 'Ursa' },
+      record: {
+        ref: 'farm:sven:2',
+        clock: '10:00–20:00',
+        money: 'match_data_gold_earned',
+        gained: { sven: 6200, ursa: 4900 },
+        gained_most: { my_team: 'sven', enemy: 'ursa' },
+        gold_by_source: {
+          my_team: {
+            lane_creeps: 3200,
+            neutrals: 2100,
+            hero_kills_and_assists: 1400,
+            buildings: 800,
+            roshan_and_tormentor: 0,
+            bounty_runes: 500,
+            other: 0,
+            lost_on_dying: -420,
+            earned: 8000,
+          },
+        },
+        my_farm_gold_split: { lane_creeps: 3000, neutrals: 2000, lane_share_pct: 60, neutral_share_pct: 40 },
+      },
+    };
+    const stretchHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: farmStretchData, lang: 'en' }));
+    expect(stretchHtml).toContain('data-testid="gold-source-breakdown"');
+    expect(stretchHtml).toContain('data-testid="farm-split-breakdown"');
+    expect(stretchHtml).toContain('Team gold by source');
+    expect(stretchHtml).toContain('Lane creeps');
+    expect(stretchHtml).toContain('40%');
+    expect(stretchHtml).toContain('Lost on dying');
+    expect(stretchHtml).toContain('420');
+
+    // 4. `farm` summary card renders Post-10:00 Farm Split Bar + safe farm / core overlap chips
+    const farmSummaryData: any = {
+      status: 'ok',
+      ref: 'farm:sven',
+      kind: 'farm',
+      names: { sven: 'Sven' },
+      record: {
+        ref: 'farm:sven',
+        hero: 'sven',
+        my_farm_gold_split_after_10_00: { lane_creeps: 4500, neutrals: 5500, lane_share_pct: 45, neutral_share_pct: 55 },
+        farm_zones_after_10_00: { own_triangle: 10, own_jungle: 8, river_and_lanes: 4, enemy_half: 8, total_placed_kills: 30, safe_farm_pct: 60, enemy_half_pct: 27 },
+        core_farm_overlap_seconds: 112,
+        total_gold_lost_on_dying: 650,
+      },
+    };
+    const summaryZh = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: farmSummaryData, lang: 'zh' }));
+    expect(summaryZh).toContain('data-testid="farm-split-breakdown"');
+    expect(summaryZh).toContain('10:00 后刷钱构成');
+    expect(summaryZh).toContain('安全区补刀');
+    expect(summaryZh).toContain('60%');
+    expect(summaryZh).toContain('10–25 分核心刷钱重叠');
+    expect(summaryZh).toContain('112秒');
+
+    // 5. Minimal farm card with neither gold_by_source nor my_farm_gold_split* renders cleanly without breakdown bars
+    const bareFarmData: any = {
+      status: 'ok',
+      ref: 'farm:sven',
+      kind: 'farm',
+      names: { sven: 'Sven' },
+      record: { ref: 'farm:sven', hero: 'sven', buildings_your_team_took_total: 2 },
+    };
+    const bareHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, { data: bareFarmData, lang: 'en' }));
+    expect(bareHtml).not.toContain('data-testid="gold-source-breakdown"');
+    expect(bareHtml).not.toContain('data-testid="farm-split-breakdown"');
+  });
+});

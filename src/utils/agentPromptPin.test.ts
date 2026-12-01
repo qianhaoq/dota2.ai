@@ -15,7 +15,7 @@ import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/mat
  * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
  * that both do so meet on this one line when they merge, instead of both shipping as the same version.
  */
-const PIN = { version: 125, hash: '501b1897cf2a430c137f2bb59e7fa2da99170ec5f1c1c73025d160785e91743e' };
+const PIN = { version: 126, hash: 'PENDING_HASH' };
 
 function promptHash() {
   const tools = AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));

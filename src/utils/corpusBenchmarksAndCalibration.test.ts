@@ -120,6 +120,11 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
       post_10m_idle_sec: null,
       fight_participation_rate: null,
       obs_median_lifespan_s: null,
+      gpm: null,
+      xpm: null,
+      post_10m_cs_per_min: null,
+      deaths_total: null,
+      key_item_timing_vs_bracket_median: null,
     });
     expect(bareSample.gaps.length).toBeGreaterThan(0);
 

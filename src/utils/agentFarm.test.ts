@@ -28,9 +28,18 @@ describe('farm_report', () => {
     // Inside the team's window (19:00–29:00): ten minutes of each hero's line.
     const w = r.windows.find((x: any) => x.ahead === 'my_team');
     expect(w).toMatchObject({ ref: 'farm:beastmaster:w2', window: 'window:beastmaster:2', clock: '19:00–29:00', gained: { phantom_assassin: 7000 }, gained_most: { enemy: 'phantom_assassin', my_team: 'sven' } });
-    // The legacy fixture has no gold log or post-v2 activity logs (creep_kills/roshan_damage/smokes):
-    // gold_by_source, idle_stretches, experience_by_source, and where_buildings_stand are reported as gaps.
-    expect(r.gaps.map((g: any) => g.topic)).toEqual(['gold_by_source', 'idle_stretches', 'experience_by_source', 'where_buildings_stand']);
+    // The legacy fixture has no gold log, wave fronts, or post-v2 activity logs (creep_kills/roshan_damage/smokes):
+    // gold_by_source, idle_stretches, experience_by_source, farm_zones_after_10_00, core_farm_overlap_seconds,
+    // wave_push_presence_after_10_00, and where_buildings_stand are reported as gaps.
+    expect(r.gaps.map((g: any) => g.topic)).toEqual([
+      'gold_by_source',
+      'idle_stretches',
+      'experience_by_source',
+      'farm_zones_after_10_00',
+      'core_farm_overlap_seconds',
+      'wave_push_presence_after_10_00',
+      'where_buildings_stand',
+    ]);
   });
 
   it('falls back to the replay\'s net worth, says so, and has no last hits then', () => {
@@ -52,6 +61,10 @@ describe('farm_report', () => {
       { topic: 'money_by_minute', reason: 'no_per_minute_gold_in_the_match_data_and_no_net_worth_in_the_replay' },
       { topic: 'gold_by_source', reason: 'no_gold_rows_in_trace' },
       { topic: 'idle_stretches', reason: 'missing_activity_logs_in_trace', missing: ['creep_kills', 'roshan_damage', 'smokes'] },
+      { topic: 'cs_per_min_by_5m', reason: 'no_last_hit_series_or_creep_kills' },
+      { topic: 'farm_zones_after_10_00', reason: 'no_creep_kills_in_trace' },
+      { topic: 'core_farm_overlap_seconds', reason: 'no_creep_kills_in_trace' },
+      { topic: 'wave_push_presence_after_10_00', reason: 'no_wave_or_lane_kill_data_in_trace' },
     ]);
     expect(r).not.toHaveProperty('stretches');
     expect(r.buildings_your_team_took.map((b: any) => [b.ref, b.clock, b.enemy_heroes_alive, b.enemy_heroes_near_your_team])).toEqual([

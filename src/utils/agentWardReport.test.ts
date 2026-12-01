@@ -49,7 +49,12 @@ describe('ward_report', () => {
     expect((resolveRef(t, 'wards:disruptor:2', { hero: 'disruptor', lang: 'en' }) as any).record).toMatchObject({ clock: '11:40', kind: 'observer' });
     expect(r.my_team_by_observers_placed).toEqual([{ hero: 'disruptor', observers: 2 }, { hero: 'sniper', observers: 1 }, { hero: 'sven', observers: 0 }]);
     expect(r.killed_at).toEqual([{ clock: '10:50', kind: 'observer' }, { clock: '20:00', kind: 'sentry' }]);
-    expect(r.gaps).toEqual([{ topic: 'vision', reason: 'ward_placements_only_not_what_each_side_saw' }]);
+    expect(r.dewarded_count).toBeNull();
+    expect(r.expired_count).toBeNull();
+    expect(r.gaps).toEqual([
+      { topic: 'vision', reason: 'ward_placements_only_not_what_each_side_saw' },
+      { topic: 'ward_dewarded', reason: 'no_ward_deletion_hp_in_trace' },
+    ]);
   });
 
   it('unknown, not none: no placements or no item uses in the trace; no creep kills leaves the wards killed unknown', () => {

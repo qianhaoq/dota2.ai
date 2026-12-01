@@ -81,6 +81,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     cpSync(join(repo, 'lib/data/wiki/data'), join(stage, 'data/wiki'), { recursive: true });
     // Compiled 2-layer structured Dota 2 Knowledge Base read lazily by `lib/data/kb/query.js` via `new URL('../data/kb/…', import.meta.url)`.
     cpSync(join(repo, 'lib/data/kb/data'), join(stage, 'data/kb'), { recursive: true });
+    // Compiled hero×position & role×bracket benchmark snapshot read lazily by `lib/agent/benchmarks.js`.
+    mkdirSync(join(stage, 'data/reference/data'), { recursive: true });
+    cpSync(join(repo, 'lib/data/reference/data/benchmarks.json'), join(stage, 'data/reference/data/benchmarks.json'));
     for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }

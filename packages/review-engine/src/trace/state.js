@@ -368,7 +368,7 @@ export function fightParticipation(trace, fight) {
   }
   for (const m of trace.modifiers ?? []) {
     const mt = m[0];
-    if (m[4] !== 1 || m[6] === 'i' || mt < supportFrom || mt > fight.to) continue;
+    if (m[4] !== 1 || !(m[6] === 't' || m[6] === 'r' || m[6] === 's') || mt < supportFrom || mt > fight.to) continue;
     const th = heroOfName(trace, m[1]);
     const ch = heroOfName(trace, m[3]);
     if (ch < 0 || th < 0 || ch === th || trace.heroes[ch].team === trace.heroes[th].team || !near(ch, mt)) continue;

@@ -30,10 +30,11 @@ describe('re-parsing older traces when the replay still exists (#365)', () => {
     expect(traceIsOutdated(null)).toBe(false);
   });
 
-  it('a trace built before smokes, runes, and talents were kept is outdated too (#405, PR-06)', () => {
-    expect(TRACE_BUILD_VERSION).toBe(4);
+  it('a trace built before smokes, runes, and talents were kept is outdated too (#405, PR-06, Trace v5)', () => {
+    expect(TRACE_BUILD_VERSION).toBe(5);
     expect(traceIsOutdated({ ...modernTrace, build: 2 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 3 })).toBe(true);
+    expect(traceIsOutdated({ ...modernTrace, build: 4 })).toBe(true);
     // No build number: read from the fields (item uses with their target column, smokes, runes, talents, lane_kills).
     const { build, ...rest } = modernTrace as any;
     const unnumbered = { ...rest, item_uses: [[100, 0, 1, 7, null]] };

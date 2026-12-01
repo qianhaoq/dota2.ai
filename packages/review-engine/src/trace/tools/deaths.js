@@ -629,7 +629,7 @@ function enemyUltimatesAbsorbed(trace, h, npc, from, t, ultimatesOf, ultimateOf)
       : null;
   if (!listFor || !Array.isArray(trace.casts) || !Array.isArray(trace.damage) || !Array.isArray(trace.modifiers)) return null;
   const myTeam = trace.heroes[h].team;
-  const debuffsOnMe = trace.modifiers.filter((m) => m[1] === npc && m[4] === 1 && m[6] !== 'i' && m[0] >= from && m[0] <= t + 0.05);
+  const debuffsOnMe = trace.modifiers.filter((m) => m[1] === npc && m[4] === 1 && (m[6] === 't' || m[6] === 'r' || m[6] === 's') && m[0] >= from && m[0] <= t + 0.05);
   const out = [];
   let unknown = false;
   const accountedMods = new Set();
@@ -1905,7 +1905,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     // start counts from 0, whether or not the log shows it being applied inside the window.
     let disabledAt = null;
     for (const kind of DISABLED) for (const [a, b] of trace.controls?.[h]?.[kind] ?? []) if (b > from && a <= t) { const at = Math.max(a, from); if (disabledAt == null || at < disabledAt) disabledAt = at; }
-    for (const m of trace.modifiers) if (m[1] === npc && m[4] === 1 && m[6] !== 'i' && inWindow(m[0]) && (disabledAt == null || m[0] < disabledAt)) disabledAt = m[0];
+    for (const m of trace.modifiers) if (m[1] === npc && m[4] === 1 && (m[6] === 't' || m[6] === 'r' || m[6] === 's') && inWindow(m[0]) && (disabledAt == null || m[0] < disabledAt)) disabledAt = m[0];
     const castNames = new Set(myCasts.map((c) => trace.names[c[2]]));
     const autoTriggered = [];
     const triggeredNames = new Set();
@@ -1957,7 +1957,29 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ? trace.item_uses.filter((u) => u[1] === npc && inWindow(u[0])).map((u) => ({ dt: dt(u[0]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] }))
       : null;
     const enemyCastsOnMe = (trace.casts ?? []).filter((c) => c[3] === npc && c[1] !== npc && inWindow(c[0]) && heroOfName(trace, c[1]) >= 0 && trace.heroes[heroOfName(trace, c[1])].team !== trace.heroes[h].team);
-    const controlsOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] !== 'i' && inWindow(m[0]));
+    const controlsOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && (m[6] === 't' || m[6] === 'r' || m[6] === 's') && inWindow(m[0]));
+    const defensiveOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'd' && inWindow(m[0]));
+    const breakOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'b' && inWindow(m[0]));
+    const heroChargesMap = Array.isArray(trace.item_charges) && trace.item_charges[h] && typeof trace.item_charges[h] === 'object' ? trace.item_charges[h] : null;
+    const chargesAtTs = (pts, ts) => {
+      if (!Array.isArray(pts) || !pts.length) return null;
+      let val = null;
+      for (const [ct, c] of pts) {
+        if (ct <= ts + 0.25) val = c;
+        else break;
+      }
+      return val;
+    };
+    const chargeItemsAtDeath = heroChargesMap && hasItems
+      ? Object.entries(heroChargesMap)
+        .filter(([k]) => heldAt(trace.items[h]?.[k], from) || heldAt(trace.items[h]?.[k], t - 0.5))
+        .map(([k, pts]) => ({
+          item: k.replace(/^item_/, ''),
+          charges_at_window_start: heldAt(trace.items[h]?.[k], from) ? chargesAtTs(pts, from) : null,
+          charges_at_death: chargesAtTs(pts, t),
+        }))
+        .filter((x) => x.charges_at_window_start != null || x.charges_at_death != null)
+      : null;
     // Involved enemies include damage dealers, enemy casters/disablers/killer, and enemy item users whose
     // recorded target connects them to `me` (e.g. Hex/Orchid/Harpoon/Force Staff on `me`) or displaces an
     // already-involved enemy teammate (e.g. a support Force Staffing an initiator onto `me`).
@@ -2051,6 +2073,9 @@ export function deathContext(trace, args = {}, ctx = {}) {
       damage_taken: [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10),
       controls_on_me: controlsOnMeRows
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
+      ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
+      ...(breakOnMeRows.length ? { break_modifiers_in_window: breakOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
+      ...(chargeItemsAtDeath?.length ? { charge_items_at_death: chargeItemsAtDeath } : {}),
       my_casts: myCasts.map((c) => ({ dt: dt(c[0]), ability: trace.names[c[2]], target: nameOf(trace, c[3]), row: c[4] })),
       my_item_uses: myItemUsesList,
       enemy_casts_on_me: enemyCastsOnMe

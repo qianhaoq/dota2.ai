@@ -29,7 +29,16 @@ describe('save_report', () => {
   it('lists what the player used on allies, in danger or not, and whether they died within 5 s; self apart; enemies and others\' uses left out', () => {
     expect([DANGER_BEFORE, DIED_WITHIN]).toEqual([3, 5]);
     const r: any = saveReport(t, { hero: 'disruptor' });
-    expect(r).toMatchObject({ ref: 'saves:disruptor', given_to_allies: 3, given_to_allies_in_danger: 2, of_those_the_ally_died_within_5s: 1, used_on_self: 1, by_ally: { sven: 2, lina: 1 }, gaps: [] });
+    expect(r).toMatchObject({
+      ref: 'saves:disruptor',
+      given_to_allies: 3,
+      given_to_allies_in_danger: 2,
+      of_those_the_ally_died_within_5s: 1,
+      used_on_self: 1,
+      heals_to_allies: null,
+      by_ally: { sven: 2, lina: 1 },
+      gaps: [{ topic: 'heals_to_allies', reason: 'no_heal_rows_in_trace' }],
+    });
     // Uses on allies, each its own record; uses on oneself apart.
     expect(r.given.map((g: any) => [g.ref, g.clock, g.what, g.to, g.in_danger, g.died_within_5s])).toEqual([
       ['saves:disruptor:1', '1:40', 'glimmer_cape', 'sven', true, false],
@@ -64,7 +73,11 @@ describe('save_report', () => {
     const r: any = saveReport(rest, { hero: 'disruptor' });
     expect(r).toMatchObject({ given_to_allies: 3, given_to_allies_in_danger: null, of_those_the_ally_died_within_5s: null });
     expect(r.given[0]).toMatchObject({ in_danger: null, enemy_damage_taken_before: null, died_within_5s: null });
-    expect(r.gaps).toEqual([{ topic: 'danger', reason: 'no_damage_rows_in_trace' }, { topic: 'died_within_5s', reason: 'no_death_rows_in_trace' }]);
+    expect(r.gaps).toEqual([
+      { topic: 'danger', reason: 'no_damage_rows_in_trace' },
+      { topic: 'died_within_5s', reason: 'no_death_rows_in_trace' },
+      { topic: 'heals_to_allies', reason: 'no_heal_rows_in_trace' },
+    ]);
     // Damage known, deaths not: danger is read, what followed is not.
     const d: any = saveReport({ ...rest, damage }, { hero: 'disruptor' });
     expect([d.given_to_allies_in_danger, d.of_those_the_ally_died_within_5s, d.given[0].in_danger, d.given[0].died_within_5s]).toEqual([2, null, true, null]);
@@ -81,7 +94,10 @@ describe('save_report', () => {
     const old = game({ items: [[100, 'disruptor', 'item_glimmer_cape', 'sven']], itemTargets: false, casts: [[600, 'disruptor', 'disruptor_glimpse', 'sven']] });
     const r: any = saveReport(old, { hero: 'disruptor' });
     expect(r.given_to_allies).toBe(1);
-    expect(r.gaps).toEqual([{ topic: 'items_given', reason: 'item_targets_not_in_trace' }]);
+    expect(r.gaps).toEqual([
+      { topic: 'items_given', reason: 'item_targets_not_in_trace' },
+      { topic: 'heals_to_allies', reason: 'no_heal_rows_in_trace' },
+    ]);
   });
 
   it('is offered to the model, resolves as evidence, and the prompt forbids "saved" and "failed to save"', () => {
