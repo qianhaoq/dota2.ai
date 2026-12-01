@@ -87,6 +87,7 @@ describe('Security headers and container/workflow hardening', () => {
         expect(res.headers.get('content-security-policy-report-only')).toBeNull();
         const csp = res.headers.get('content-security-policy') ?? '';
         expect(csp).toContain("default-src 'self'");
+        expect(csp).toContain("connect-src 'self' https://storage.googleapis.com");
         expect(csp).toContain("frame-ancestors 'none'");
         expect(csp).toContain("object-src 'none'");
         expect(csp).toContain('https://fonts.googleapis.com');

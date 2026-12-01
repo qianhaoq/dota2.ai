@@ -1,6 +1,7 @@
 {
   "schema": "dota2.ai/kb@1",
   "target_patch": "7.42a",
+  "target_hotfix": "2026-11-26T02:20:21.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
   "compiled_at": "2026-12-01",

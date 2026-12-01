@@ -64,9 +64,9 @@ async function runAsk(args, io) {
   if (!matchId || !flags.hero || !question) {
     throw apiError('INVALID_INPUT', 'Usage: dota2ai ask <matchId> --hero h "question" [--lang en|zh|ru] [--json]');
   }
-  const out = await io.api.ask(matchId, flags.hero, question, { lang: flags.lang, onText: flags.json ? () => {} : (t) => io.write(t) });
+  const out = await io.api.ask(matchId, flags.hero, question, { lang: flags.lang });
   if (flags.json) return io.out({ question, ...out });
-  io.say('');
+  io.say(out.answer);
 }
 
 /** Hero vs hero: pro lane baseline, win rate, counter items both ways, Valve ability facts; public games at a rank (STRATZ). */

@@ -27,12 +27,47 @@ beforeAll(async () => {
       parse: { status: 'none' },
     }),
     modelOf: () => false,
-    chat: async ({ hero, question }) => ({
-      status: 'ok',
-      text: `Replay answer for ${hero}: ${question}`,
-      tool_calls: [],
-      unverified: [],
-    }),
+    chat: async ({ hero, question, onEvent }) => {
+      if (question === '__stream_ok__') {
+        onEvent?.({ type: 'text_delta', delta: 'Streamed ' });
+        onEvent?.({ type: 'text_delta', delta: `answer for ${hero}` });
+        return {
+          status: 'ok',
+          text: `Streamed answer for ${hero}`,
+          stream_matches: true,
+          tool_calls: [],
+          unverified: [],
+        };
+      }
+      if (question === '__stream_replace__') {
+        onEvent?.({ type: 'text_delta', delta: 'Unverified enemy ward vision claim.' });
+        return {
+          status: 'ok',
+          text: 'Verified replay-only answer.',
+          stream_matches: false,
+          tool_calls: [],
+          unverified: [{ kind: 'sight', text: 'enemy ward vision' }],
+        };
+      }
+      if (question === '__stream_reset__') {
+        onEvent?.({ type: 'text_delta', delta: 'First aborted draft' });
+        onEvent?.({ type: 'text_reset' });
+        onEvent?.({ type: 'text_delta', delta: 'Clean final answer.' });
+        return {
+          status: 'ok',
+          text: 'Clean final answer.',
+          stream_matches: true,
+          tool_calls: [],
+          unverified: [],
+        };
+      }
+      return {
+        status: 'ok',
+        text: `Replay answer for ${hero}: ${question}`,
+        tool_calls: [],
+        unverified: [],
+      };
+    },
   };
   app.use(createAgentRouter({
     service,
@@ -103,6 +138,52 @@ describe('dota2ai recent / ask', () => {
     expect(j.question).toBe('why did I lose fights');
     expect(j.source).toBe('replay');
     expect(j.answer).toContain('Replay answer for tidehunter: why did I lose fights');
+  });
+
+  it('ask handles live SSE delta, replace_text, and text_reset frames in CLI and coachApi (stdio MCP)', async () => {
+    // 1) Pure delta stream (`stream_matches: true` -> router sends only `delta` + `done`, no `text`)
+    const rJson = await cli('ask', '9091400302', '--hero', 'tidehunter', '__stream_ok__', '--json');
+    expect(rJson.code).toBe(0);
+    expect(JSON.parse(rJson.out).answer).toBe('Streamed answer for tidehunter');
+
+    const rPlain = await cli('ask', '9091400302', '--hero', 'tidehunter', '__stream_ok__');
+    expect(rPlain.code).toBe(0);
+    expect(rPlain.out.trim()).toBe('Streamed answer for tidehunter');
+
+    const api = createCoachApi({ env });
+    const mcpRes = await api.ask('9091400302', 'tidehunter', '__stream_ok__');
+    expect(mcpRes.answer).toBe('Streamed answer for tidehunter');
+
+    // 2) Verification repair (`delta` followed by `replace_text`): never leaks unverified draft
+    const repJson = await cli('ask', '9091400302', '--hero', 'tidehunter', '__stream_replace__', '--json');
+    expect(repJson.code).toBe(0);
+    const repObj = JSON.parse(repJson.out);
+    expect(repObj.answer).toBe('Verified replay-only answer.');
+    expect(repObj.unverified).toEqual([{ kind: 'sight', text: 'enemy ward vision' }]);
+
+    const repPlain = await cli('ask', '9091400302', '--hero', 'tidehunter', '__stream_replace__');
+    expect(repPlain.code).toBe(0);
+    expect(repPlain.out.trim()).toBe('Verified replay-only answer.');
+    expect(repPlain.out).not.toContain('Unverified enemy ward');
+
+    // 3) Reset frame (`delta` -> `replace_text: ""` -> `delta`)
+    const resetRes = await api.ask('9091400302', 'tidehunter', '__stream_reset__');
+    expect(resetRes.answer).toBe('Clean final answer.');
+
+    // 4) CRLF chunk-split SSE framing
+    const crlfApi = createCoachApi({
+      env: { DOTA2AI_API_BASE: 'http://x' },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        body: (async function* () {
+          yield new TextEncoder().encode('data: {"delta":"Hel"}\r');
+          yield new TextEncoder().encode('\n\r\ndata: {"delta":"lo"}\r\n\r\ndata: {"done":true}\r\n\r\n');
+        })(),
+        json: async () => ({}),
+      }),
+    });
+    expect((await crlfApi.ask(1, 'tidehunter', 'q')).answer).toBe('Hello');
   });
 
   it('maps errors to exit codes', async () => {

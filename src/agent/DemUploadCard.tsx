@@ -50,10 +50,20 @@ const COPY = {
     zh: '录像校验通过！正在切换到完整录像复盘…',
     ru: 'Реплей проверен! Переключаемся на полный разбор…',
   },
+  doneRunning: {
+    en: 'Replay parsing is already in progress. Refreshing status…',
+    zh: '该局录像已在解析中，正在刷新进度…',
+    ru: 'Разбор реплея уже идёт. Обновляем статус…',
+  },
   resetBtn: {
     en: 'Try another file',
     zh: '换一个文件重试',
     ru: 'Выбрать другой файл',
+  },
+  errNotAllowed: {
+    en: 'Direct .dem upload is only enabled when Valve CDN replay download is unavailable for this match.',
+    zh: '仅当本局无法从 Valve CDN 拉取录像时才需要手动上传 .dem 文件。',
+    ru: 'Прямая загрузка .dem доступна только если реплей недоступен в Valve CDN.',
   },
   errTooSmall: {
     en: 'This file is too small to be a valid Dota 2 replay.',
@@ -99,7 +109,7 @@ const COPY = {
 
 const ACCEPTED_EXT_RE = /\.(dem|bz2|zst)$/i;
 
-type UploadPhase = 'idle' | 'signing' | 'uploading' | 'parsing' | 'done' | 'error';
+type UploadPhase = 'idle' | 'signing' | 'uploading' | 'parsing' | 'done' | 'done_running' | 'error';
 
 export interface DemUploadCardProps {
   matchId: string;
@@ -124,6 +134,7 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
     if (reason === 'invalid_replay') return t(COPY.errInvalidReplay);
     if (reason === 'too_large') return t(COPY.errTooLarge);
     if (reason === 'rate_limited') return t(COPY.errRate);
+    if (reason === 'upload_not_allowed') return t(COPY.errNotAllowed);
     if (reason === 'upload_not_configured' || reason === 'unavailable') return t(COPY.errUnavailable);
     return t(COPY.errGeneric);
   };
@@ -152,14 +163,29 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       setPhase('signing');
       setProgress(0);
       const signed = await requestDemUploadUrl(matchId, file.size);
+      if ('status' in signed) {
+        setPhase(signed.status === 'ready' ? 'done' : 'done_running');
+        await onUploaded();
+        return;
+      }
+      if (typeof signed.upload_url !== 'string' || !signed.upload_url.startsWith('https://') || typeof signed.upload_key !== 'string' || !signed.upload_key) {
+        setPhase('error');
+        setErrorMsg(t(COPY.errGeneric));
+        return;
+      }
 
       setPhase('uploading');
       await putDemWithProgress(signed.upload_url, file, (pct) => setProgress(pct));
 
       setPhase('parsing');
       const prep = await prepareUploadedDem(matchId, signed.upload_key);
-      if (prep.status === 'ready' || prep.status === 'running') {
+      if (prep.status === 'ready') {
         setPhase('done');
+        await onUploaded();
+        return;
+      }
+      if (prep.status === 'running') {
+        setPhase('done_running');
         await onUploaded();
         return;
       }
@@ -254,8 +280,8 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
         </div>
       )}
 
-      {phase === 'done' && (
-        <p className="ag-dem-done" role="status">{t(COPY.done)}</p>
+      {(phase === 'done' || phase === 'done_running') && (
+        <p className="ag-dem-done" role="status">{t(phase === 'done' ? COPY.done : COPY.doneRunning)}</p>
       )}
 
       {phase === 'error' && (

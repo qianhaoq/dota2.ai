@@ -543,10 +543,59 @@ describe('Phase 2.3: HTTP contract for /upload-url and /prepare-uploaded', () =>
     });
   });
 
+  it('rejects upload-url and prepare-uploaded with 409 upload_not_allowed on unfailed or transient-error matches when CDN parsing is enabled', async () => {
+    const freshMatchId = 9100904091;
+    const freshKey = `uploads/${freshMatchId}/${VALID_HEX}.dem`;
+    expect(await post(confBase, `/api/agent/${freshMatchId}/upload-url`, { bytes: 8192 }, '10.0.4.1')).toMatchObject({
+      status: 409,
+      body: { code: 'upload_not_allowed' },
+    });
+    expect(await post(confBase, `/api/agent/${freshMatchId}/prepare-uploaded`, { upload_key: freshKey }, '10.0.4.1')).toMatchObject({
+      status: 409,
+      body: { code: 'upload_not_allowed' },
+    });
+
+    // Transient CDN failure (download_failed) must also reject upload until replay is actually gone/no_replay_url
+    const transientMatchId = 9100904092;
+    const transientKey = `uploads/${transientMatchId}/${VALID_HEX}.dem`;
+    const docStore = createJsonStore(createFileStore(docsDir));
+    await docStore.put(`${transientMatchId}.parse.json`, {
+      state: 'failed',
+      reason: 'download_failed',
+      at: Date.now(),
+    });
+    expect(await post(confBase, `/api/agent/${transientMatchId}/upload-url`, { bytes: 8192 }, '10.0.4.2')).toMatchObject({
+      status: 409,
+      body: { code: 'upload_not_allowed' },
+    });
+    expect(await post(confBase, `/api/agent/${transientMatchId}/prepare-uploaded`, { upload_key: transientKey }, '10.0.4.2')).toMatchObject({
+      status: 409,
+      body: { code: 'upload_not_allowed' },
+    });
+
+    // no_replay_url failed match IS allowed to sign and upload
+    const noUrlMatchId = 9100904093;
+    await docStore.put(`${noUrlMatchId}.parse.json`, {
+      state: 'failed',
+      reason: 'no_replay_url',
+      at: Date.now(),
+    });
+    const signed = await post(confBase, `/api/agent/${noUrlMatchId}/upload-url`, { bytes: 8192 }, '10.0.4.3');
+    expect(signed.status).toBe(200);
+    expect(signed.body.upload_key).toBe(`uploads/${noUrlMatchId}/${VALID_HEX}.dem`);
+  });
+
   it('completes 3 consecutive upload-url + prepare-uploaded pairs under the default 5-slot parseLimiter without 429', async () => {
     workerMode = 'ok';
     const ip = '10.0.3.9';
+    const docStore = createJsonStore(createFileStore(docsDir));
     for (const matchId of [9100904021, 9100904022, 9100904023]) {
+      await docStore.put(`${matchId}.parse.json`, {
+        state: 'failed',
+        reason: 'replay_gone',
+        verified_gone: true,
+        at: Date.now(),
+      });
       const signed = await post(confBase, `/api/agent/${matchId}/upload-url`, { bytes: 8192 }, ip);
       expect(signed.status).toBe(200);
       expect(signed.body.upload_key).toBe(`uploads/${matchId}/${VALID_HEX}.dem`);
@@ -646,8 +695,8 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
   });
 
   it('prevents races between concurrent prepareUploaded() and prepare() in both orderings', async () => {
-    // 1) prepareUploaded first + concurrent prepare -> prepare joins running upload without running CDN pipeline
-    const h1 = makeHarness({ seededFailed: false });
+    // 1) prepareUploaded first (on replay_gone match) + concurrent prepare -> prepare joins running upload without running CDN pipeline
+    const h1 = makeHarness({ seededFailed: true });
     const admit1 = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 10));
       return null;
@@ -691,5 +740,49 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
     await expect(up3).resolves.toEqual({ status: 'ready' });
     expect(admit3).toHaveBeenCalledTimes(1);
     expect(h3.pipeline.run).not.toHaveBeenCalled();
+  });
+
+  it('waitForParse awaits active preparing entries for both prepare() and prepareUploaded() without throwing', async () => {
+    // 1) Racing waitForParse against in-flight prepare() (`kind: 'parse'`)
+    const tracesMap = new Map<string, any>();
+    const docsMap = new Map<string, any>();
+    let resolveRun!: (v: { ok: boolean }) => void;
+    const svc1 = createAgentService({
+      traces: {
+        async get(id: number | string) { return tracesMap.get(String(id)) ?? null; },
+        evict() {},
+      },
+      docs: {
+        async get(k: string) { return docsMap.get(k) ?? null; },
+        async put(k: string, v: any) { docsMap.set(k, v); },
+        async delete(k: string) { docsMap.delete(k); },
+      },
+      pipeline: {
+        run: vi.fn(async (id: number | string) => {
+          const res = await new Promise<{ ok: boolean }>((r) => { resolveRun = r; });
+          if (res.ok) tracesMap.set(String(id), makeMinimalTrace(Number(id)));
+          return res;
+        }),
+      },
+    });
+    const slowAdmit = async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return null;
+    };
+    const prepP = svc1.prepare(MATCH_ID, { admit: slowAdmit });
+    // Invoke waitForParse immediately while preparing.get(id) is active (before activeParses exists)
+    const waitP = svc1.waitForParse(MATCH_ID, { timeoutMs: 5000, pollMs: 10 });
+    await expect(prepP).resolves.toEqual({ status: 'running', stage: 'locating' });
+    resolveRun({ ok: true });
+    await expect(waitP).resolves.toEqual({ status: 'ready' });
+
+    // 2) Racing waitForParse against in-flight prepareUploaded() (`kind: 'upload'`)
+    const h = makeHarness({ seededFailed: true });
+    const upP = h.svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit: slowAdmit });
+    const waitUpP = h.svc.waitForParse(MATCH_ID, { timeoutMs: 5000, pollMs: 10 });
+    await vi.waitFor(() => expect(h.pipeline.runUploaded).toHaveBeenCalledTimes(1));
+    h.finishUploaded({ ok: true });
+    await expect(upP).resolves.toEqual({ status: 'ready' });
+    await expect(waitUpP).resolves.toEqual({ status: 'ready' });
   });
 });

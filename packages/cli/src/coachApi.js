@@ -142,7 +142,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     /**
      * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */
-    async ask(matchId, hero, question, { lang = 'en', onText = () => {} } = {}) {
+    async ask(matchId, hero, question, { lang = 'en', onText = () => {}, onReplace = () => {} } = {}) {
       const id = parseMatchId(matchId);
       const heroKey = normalizeHeroKey(hero);
       const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : 'en';
@@ -165,24 +165,30 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       let buf = '';
       const decoder = new TextDecoder();
       const take = (frame) => {
-        const line = frame.split('\n').find((l) => l.startsWith('data: '));
-        if (!line) return;
-        let msg;
-        try { msg = JSON.parse(line.slice(6)); } catch { return; }
-        if (typeof msg.text === 'string') { answer += msg.text; onText(msg.text); }
-        if (Array.isArray(msg.unverified)) unverified = msg.unverified;
-        if (msg.done) done = true;
-        if (msg.error) {
-          if (msg.error === 'no_trace') throw apiError('NOT_FOUND', 'This match has no parsed replay trace yet. Call replay_review first to parse the Valve replay.', { reason: 'no_trace' });
-          if (msg.error === 'unknown_hero') throw apiError('INVALID_INPUT', `Hero not in this match: ${hero}`);
-          throw apiError('UPSTREAM', String(msg.error));
+        for (const rawLine of frame.split('\n')) {
+          if (!rawLine.startsWith('data:')) continue;
+          const payload = rawLine.slice(5).trim();
+          if (!payload) continue;
+          let msg;
+          try { msg = JSON.parse(payload); } catch { continue; }
+          if (typeof msg.delta === 'string') { answer += msg.delta; onText(msg.delta); }
+          if (typeof msg.replace_text === 'string') { answer = msg.replace_text; onReplace(msg.replace_text); }
+          if (typeof msg.text === 'string') { answer += msg.text; onText(msg.text); }
+          if (Array.isArray(msg.unverified)) unverified = msg.unverified;
+          if (msg.done) done = true;
+          if (msg.error) {
+            if (msg.error === 'no_trace') throw apiError('NOT_FOUND', 'This match has no parsed replay trace yet. Call replay_review first to parse the Valve replay.', { reason: 'no_trace' });
+            if (msg.error === 'unknown_hero') throw apiError('INVALID_INPUT', `Hero not in this match: ${hero}`);
+            throw apiError('UPSTREAM', String(msg.error));
+          }
         }
       };
       for await (const chunk of res.body) {
-        buf += decoder.decode(chunk, { stream: true });
+        buf = (buf + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, '\n');
         let i;
         while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }
+      buf = (buf + decoder.decode()).replace(/\r\n/g, '\n');
       if (buf.trim()) take(buf);
       if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: answer });
       return { match_id: Number(id), hero: heroKey, lang: reqLang, answer, source: 'replay', unverified };

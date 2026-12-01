@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AgentMatchPage } from './AgentMatchPage';
+import { DemUploadCard } from './DemUploadCard';
 import { EvidenceRecordView } from './EvidenceCard';
 import { useMatchReviewMachine } from './useMatchReviewMachine';
 import { createDegradedToolkit, degradedHeroes, resolveDegradedRef } from '../../lib/agent/matchJsonAdapter.js';
@@ -347,5 +348,50 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     expect(result.current.hasTrace).toBe(true);
     expect(reviewGets).toBe(2);
     expect(result.current.state).toEqual({ status: 'none' });
+  });
+
+  it('DemUploadCard handles HTTP 409 already_parsed / parse_running from /upload-url without sending a PUT to undefined', async () => {
+    const xhrOpen = vi.fn();
+    class FakeXhr {
+      upload: Record<string, any> = {};
+      open = xhrOpen;
+      setRequestHeader = vi.fn();
+      send = vi.fn();
+    }
+    vi.stubGlobal('XMLHttpRequest', FakeXhr as any);
+
+    // 1) 409 already_parsed (`status: 'ready'`)
+    mockFetch({
+      '/api/agent/9035042364/upload-url': { __status: 409, code: 'already_parsed', status: 'ready', error: 'Match already has a parsed replay trace' },
+    });
+    const onUploaded1 = vi.fn();
+    const { container } = render(<DemUploadCard matchId="9035042364" lang="en" onUploaded={onUploaded1} />);
+    const input1 = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array(2048)], '9035042364.dem', { type: 'application/octet-stream' });
+    await act(async () => {
+      fireEvent.change(input1, { target: { files: [file] } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(xhrOpen).not.toHaveBeenCalled();
+    expect(onUploaded1).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Replay verified! Switching to full \.dem review/i)).toBeTruthy();
+
+    // 2) 409 parse_running (`status: 'running'`) shows running message (not "Replay verified!") and skips PUT
+    cleanup();
+    mockFetch({
+      '/api/agent/9035042364/upload-url': { __status: 409, code: 'parse_running', status: 'running', error: 'A replay parse is already running for this match' },
+    });
+    const onUploaded2 = vi.fn();
+    const { container: c2 } = render(<DemUploadCard matchId="9035042364" lang="en" onUploaded={onUploaded2} />);
+    const input2 = c2.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(input2, { target: { files: [file] } });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(xhrOpen).not.toHaveBeenCalled();
+    expect(onUploaded2).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Replay parsing is already in progress/i)).toBeTruthy();
   });
 });

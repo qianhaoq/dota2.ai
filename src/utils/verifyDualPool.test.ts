@@ -11,8 +11,10 @@ import {
   verifyText,
 } from '../../lib/agent/deepReview.js';
 import { isKbVerifiedSource, kbLookup } from '../../lib/agent/wikiLookup.js';
+import { kbMacroBenchmark } from '../../lib/data/kb/query.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
+const trace742aPreHotfix = { ...trace, match_id: 9105000000 };
 const trace742a = { ...trace, match_id: 9106000000 };
 const trace741 = { ...trace, match_id: 8500000000 };
 
@@ -415,5 +417,104 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     expect(out.verification.repaired).toBe(false);
     expect(out.repair_rounds).toBe(0);
     expect(out.verification.problems.every((p: any) => p.soft === true)).toBe(true);
+  });
+
+  it('seals dual-pool KB leakage: blocks fabricated counts, cross-type durations, 6% approx KB constants, unfiltered macro dumps, and non-schedule map clocks', () => {
+    const objKb = kbLookup(trace742a, { mode: 'rule', query: 'tormentor' }, { lang: 'en' }) as any;
+    const bbKb = kbLookup(trace742a, { mode: 'rule', query: 'buyback' }, { lang: 'en' }) as any;
+    const waveKb = kbLookup(trace742a, { mode: 'rule', query: 'creep waves' }, { lang: 'en' }) as any;
+    const macroAll = kbLookup(trace742a, { mode: 'macro' }, { lang: 'en' }) as any;
+    const kbSources = [objKb, bbKb, waveKb, macroAll];
+
+    // 1) Fabricated match counts ("8 deaths", "10 wards", "15 CS") must NOT pass via kb.constants
+    const fakeCounts = verifyText('You had 8 deaths, 10 wards, and 15 CS in lane.', baseSources, [], { lang: 'en', kbSources });
+    expect(fakeCounts.ok).toBe(false);
+    expect(fakeCounts.problems.filter((p: any) => p.kind === 'count').map((p: any) => p.text)).toEqual(
+      expect.arrayContaining(['8', '10', '15']),
+    );
+
+    // 2) Cross-type leakage: kb.durations (480s, 660s) must NOT back non-duration big numbers (gold/damage)
+    const fakeDamageFromDur = verifyText('You took 480 damage and lost 660 gold.', baseSources, [], { lang: 'en', kbSources });
+    expect(fakeDamageFromDur.ok).toBe(false);
+    expect(fakeDamageFromDur.problems.filter((p: any) => p.kind === 'number').map((p: any) => p.text)).toEqual(
+      expect.arrayContaining(['480', '660']),
+    );
+    // Genuine duration citation still passes
+    expect(verifyText('Buyback cooldown is 480 seconds.', baseSources, [], { lang: 'en', kbSources }).ok).toBe(true);
+
+    // 3) Approximate 6% band must NOT let fabricated numbers piggyback on KB constants (4000 barrier != ~4200 damage)
+    const fakeApproxKb = verifyText('You took about 4200 damage in that fight.', baseSources, [], { lang: 'en', kbSources });
+    expect(fakeApproxKb.ok).toBe(false);
+    expect(fakeApproxKb.problems).toContainEqual(expect.objectContaining({ kind: 'number', text: '4200' }));
+    // Exact KB constant 4000 (and "4k") still passes
+    expect(verifyText('Tormentor starts with a 4000 barrier.', baseSources, [], { lang: 'en', kbSources }).ok).toBe(true);
+
+    // 4) Cross-moment splice guard must NOT be bypassed by kb.durations for non-duration numbers
+    const spliceSources = [
+      { ref: 'death:beastmaster:1', t: 600, clock: '10:00', hp: 900 },
+      { ref: 'death:beastmaster:2', t: 1500, clock: '25:00', damage_taken: [{ source: 'pa', amount: 480 }] },
+    ];
+    const splicedDur = verifyText('At 10:00 you took 480 damage.', spliceSources, [], { lang: 'en', kbSources });
+    expect(splicedDur.ok).toBe(false);
+    expect(splicedDur.problems).toContainEqual(expect.objectContaining({ kind: 'moment', text: '480 (not near 10:00)' }));
+
+    // 5) Unfiltered kbMacroBenchmark does not dump 200+ STRATZ cohort/purchase integers into kb.constants
+    const rawUnfiltered = kbMacroBenchmark({}) as any;
+    expect((rawUnfiltered.kb_verified_facts?.constants ?? []).length).toBeLessThan(30);
+    const filteredMacro = kbMacroBenchmark({ role: 'pos1', bracket: 'di' }) as any;
+    const diPos1 = filteredMacro.stratz_bracket_timings?.by_bracket_and_role?.di?.pos_1;
+    for (const item of diPos1?.top_midgame_items ?? []) {
+      if (Number.isFinite(item?.purchases)) {
+        expect(filteredMacro.kb_verified_facts?.constants ?? []).not.toContain(item.purchases);
+      }
+    }
+
+    // 6) Unbounded kb.map_clocks: fabricated match-event timestamps (35:00, 60:00) without schedule/spawn context are BLOCKED,
+    //    while genuine Dota 2 map-schedule statements PASS
+    const fakeMatchEventClock = verifyText('At 35:00 you died top and at 60:00 you lost the fight.', baseSources, [], { lang: 'en', kbSources });
+    expect(fakeMatchEventClock.ok).toBe(false);
+    expect(fakeMatchEventClock.problems.filter((p: any) => p.kind === 'time').map((p: any) => p.text)).toEqual(
+      expect.arrayContaining(['35:00', '60:00']),
+    );
+    const fakeMatchClockZh = verifyText('35:00 团战阵亡，60:00 高地被破。', baseSources, [], { lang: 'zh', kbSources });
+    expect(fakeMatchClockZh.ok).toBe(false);
+    expect(fakeMatchClockZh.problems.filter((p: any) => p.kind === 'time').map((p: any) => p.text)).toEqual(
+      expect.arrayContaining(['35:00', '60:00']),
+    );
+    const validScheduleProse = verifyText('Flagbearer creeps spawn at 30:00 and an extra ranged creep joins at 35:00.', baseSources, [], { lang: 'en', kbSources });
+    expect(validScheduleProse.ok).toBe(true);
+    const validScheduleZh = verifyText('痛苦魔方在 15:00 刷新，30:00 起每波兵线自带旗手兵。', baseSources, [], { lang: 'zh', kbSources });
+    expect(validScheduleZh.ok).toBe(true);
+  });
+
+  it('admits kb_item verification on live 7.42a hotfix matches, keeps unchanged items valid across hotfixes, and rejects hotfix-changed or older-patch items with non-contradictory gaps', () => {
+    // 1) Live 7.42a post-hotfix match (match_id > 9105770960) matches compiled KB target_hotfix cleanly
+    const liveBkb = kbLookup(trace742a, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
+    expect(liveBkb.patch_matched).toBe(true);
+    expect(isKbVerifiedSource(liveBkb)).toBe(true);
+    expect(liveBkb.kb_verified_facts?.constants).toContain(4050);
+    expect((liveBkb.gaps ?? []).some((g: any) => g.topic === 'kb_patch')).toBe(false);
+
+    // 2) Pre-hotfix 7.42a match: unchanged item (BKB) still passes exact snapshot comparison,
+    //    while hotfix-modified item (horn_of_battle_greater) is rejected with a clear hotfix-specific gap
+    const preHotfixBkb = kbLookup(trace742aPreHotfix, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
+    expect(preHotfixBkb.patch_matched).toBe(true);
+    expect(preHotfixBkb.kb_verified_facts?.constants).toContain(4050);
+
+    const preHotfixHorn = kbLookup(trace742aPreHotfix, { mode: 'item', item: 'horn_of_battle_greater' }, { lang: 'en' }) as any;
+    expect(preHotfixHorn.patch_matched).toBe(false);
+    expect(preHotfixHorn.kb_verified_facts).toBeUndefined();
+    const hornGap = (preHotfixHorn.gaps ?? []).find((g: any) => g.topic === 'kb_patch');
+    expect(hornGap?.reason).toContain('horn_of_battle_greater');
+    expect(hornGap?.reason).not.toBe('kb_compiled_for_7.42a_does_not_match_game_patch_7.42a');
+
+    // 3) Older letter release (7.42 vs 7.42a) and older major (7.41) STILL reject kb_item
+    const item742 = kbLookup(trace, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
+    expect(item742.patch_matched).toBe(false);
+    expect(item742.kb_verified_facts).toBeUndefined();
+
+    const item741 = kbLookup(trace741, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
+    expect(item741.patch_matched).toBe(false);
+    expect(item741.kb_verified_facts).toBeUndefined();
   });
 });

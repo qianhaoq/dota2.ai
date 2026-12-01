@@ -1118,10 +1118,13 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
   const releases = Array.isArray(patchesIndex?.releases) ? patchesIndex.releases : [];
   const latestRel = releases[releases.length - 1] ?? { name: wikiMeta.wiki_patch ?? '7.42a', major: '7.42', rollout_by: '2026-11-24T00:00:00.000Z', data: '7.42a.json' };
   const targetPatch = latestRel.name;
+  const latestHotfix = (Array.isArray(latestRel.hotfixes) ? latestRel.hotfixes : []).filter((h) => h?.data).at(-1) ?? null;
+  const targetHotfix = latestHotfix?.rollout_by ?? null;
   const patchReleasedAt = String(latestRel.rollout_by ?? latestRel.rollout_from ?? '').slice(0, 10) || null;
   const majorRel = releases.find((r) => r.major === latestRel.major) ?? latestRel;
   const majorReleasedAt = String(majorRel.rollout_by ?? majorRel.rollout_from ?? '').slice(0, 10) || patchReleasedAt;
-  const latestPatch = latestRel.data ? readJson(join(patchesDir, latestRel.data), {}) : {};
+  const latestPatchFile = latestHotfix?.data ?? latestRel.data;
+  const latestPatch = latestPatchFile ? readJson(join(patchesDir, latestPatchFile), {}) : {};
 
   const constHeroes = readJson(join(constDir, 'heroes.json'), {});
   const constAbilities = readJson(join(constDir, 'abilities.json'), {});
@@ -1203,6 +1206,7 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
   const meta = {
     schema: KB_SCHEMA,
     target_patch: targetPatch,
+    target_hotfix: targetHotfix,
     patch_released_at: patchReleasedAt,
     major_patch_released_at: majorReleasedAt,
     compiled_at: compiledAt,

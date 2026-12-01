@@ -304,12 +304,18 @@ export const prepareMatch = (matchId: string) =>
 export const DEM_UPLOAD_MAX_BYTES = 256_000_000;
 export const DEM_UPLOAD_MIN_BYTES = 1024;
 
-export interface DemUploadUrlResponse {
-  upload_url: string;
-  upload_key: string;
-  expires_in_sec: number;
-  max_bytes: number;
-}
+export type DemUploadUrlResponse =
+  | {
+      upload_url: string;
+      upload_key: string;
+      expires_in_sec: number;
+      max_bytes: number;
+    }
+  | {
+      status: 'ready' | 'running';
+      code?: string;
+      error?: string;
+    };
 
 export type PrepareUploadedResponse =
   | { status: 'ready' }
