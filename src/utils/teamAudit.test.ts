@@ -1192,4 +1192,46 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
     expect(built.dossier.phases.late_fights).not.toHaveProperty('sieges');
     expect(Buffer.byteLength(JSON.stringify(built.dossier), 'utf8')).toBeLessThanOrEqual(14_000);
   });
+
+  it('normalizes match-scoped Chinese hero phonetic misnames (e.g. 米兰娜 → 米拉娜) while preserving natural shorthands and non-match names', async () => {
+    const zhMisnamed = {
+      headline: '米兰娜配合白虎游走施压，场外鲁比克不受影响。',
+      phase_verdicts: [
+        {
+          phase: 'laning',
+          phase_summary: '不朽尸王在 1:20 被米兰娜与剧毒术士压制。',
+          team_shared: false,
+          culprits: [
+            {
+              hero: 'undying',
+              tag: '对线掉节奏',
+              roast: '不朽尸王在 1:20 阵亡，米拉纳先手给足压力。',
+              evidence: [
+                { refs: ['death:undying:1'], fact: '1:20 阵亡，米兰娜带起节奏。' },
+              ],
+            },
+          ],
+          redeemed: [{ hero: 'dark_willow', note: '邪影芳灵对位米兰娜与白虎很稳。' }],
+        },
+        { phase: 'midgame', phase_summary: '兽王在 11:03 阵亡。', team_shared: false, culprits: [], redeemed: [] },
+        { phase: 'late_fights', phase_summary: '夜魇在 41:57 团灭。', team_shared: true, culprits: [], redeemed: [] },
+      ],
+      reversal_arcs: [],
+      blind_spots: [],
+    };
+    const complete = vi.fn(async () => ({
+      text: JSON.stringify(zhMisnamed),
+      usage: { input: 900, output: 180, source: 'provider_usage' },
+    }));
+    const out = await runTeamAudit({ complete, trace: fixtureTrace, side: 'loser', lang: 'zh', tone: 'objective' });
+    expect(out.status).toBe('ok');
+    if (out.status !== 'ok') return;
+    // Mirana is in fixtureTrace -> 米兰娜/米拉纳 normalized to 米拉娜; 白虎 (natural shorthand) & 鲁比克 (not in match) preserved.
+    expect(out.audit.headline).toBe('米拉娜配合白虎游走施压，场外鲁比克不受影响。');
+    expect(out.audit.phases[0].phase_summary).toContain('米拉娜');
+    expect(out.audit.phases[0].phase_summary).not.toContain('米兰娜');
+    expect(out.audit.phases[0].culprits[0].roast).toContain('米拉娜先手给足压力');
+    expect(out.audit.phases[0].culprits[0].evidence[0].fact).toContain('米拉娜');
+    expect(out.audit.phases[0].redeemed[0].note).toBe('邪影芳灵对位米拉娜与白虎很稳。');
+  }, 20_000);
 });

@@ -974,4 +974,97 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     expect(screen.getByText(/Непрерывный запрет предметов до смерти/)).toBeTruthy();
     expect(screen.getByText(/Окно без контроля при падении HP/)).toBeTruthy();
   });
+
+  it('renders trilingual counter-item mechanics on build pro_items_against_this_killer chips while staying backwards-compatible with legacy records', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    const makeBuildRecord = (lang: 'en' | 'zh' | 'ru') => ({
+      ref: 'build:tidehunter',
+      hero: 'tidehunter',
+      data_patch: '7.41f',
+      damage_in_my_deaths: {
+        share_from_enemy_attacks: 0.65,
+        share_from_enemy_abilities_and_items: 0.35,
+        by_enemy: [{ enemy: 'ursa', kills_of_me: 8, share_from_their_attacks: 0.65, share_from_their_abilities_and_items: 0.08 }],
+      },
+      my_big_items_in_order: [],
+      answers_to_top_killers: [
+        {
+          killer: 'ursa',
+          kills_of_me: 8,
+          pro_items_against_this_killer: [
+            {
+              item: 'cyclone',
+              name: lang === 'zh' ? 'Eul的神圣法杖' : "Eul's Scepter of Divinity",
+              share_of_pro_games_against_this_hero: 0.37,
+              share_usually: 0.08,
+              pro_games: 98,
+              player_first_held: null,
+              how: ['makes_a_unit_invulnerable', 'applies_a_dispel', 'target_cannot_act', 'removes_their_buffs'],
+              lasts_seconds: 2.5,
+              applies_dispel: 'basic',
+              dispel_lands_on: 'an_enemy_target',
+              their_effects_it_removes: [{ name: lang === 'zh' ? '超强力量' : 'Overpower', removed: 5, games: 3 }],
+              dispellable_enemy_buffs: [{ ability: 'ursa_overpower', name: lang === 'zh' ? '超强力量' : 'Overpower', dispelled_by: 'basic' }],
+            },
+            {
+              // Legacy item without mechanism fields still renders cleanly
+              item: 'blink',
+              name: lang === 'zh' ? '闪烁匕首' : 'Blink Dagger',
+              share_of_pro_games_against_this_hero: 0.81,
+              share_usually: 0.7,
+              pro_games: 98,
+              player_first_held: '29:31',
+            },
+          ],
+        },
+      ],
+      gap_closers: { mine: null, enemies: [] },
+    });
+
+    // Chinese
+    spy.mockResolvedValueOnce({
+      status: 'ok', ref: 'build:tidehunter', kind: 'build',
+      names: { tidehunter: '潮汐猎人', ursa: '熊战士' },
+      record: makeBuildRecord('zh'),
+    });
+    render(
+      <ul>
+        <EvidenceCard matchId="9091400302" hero="tidehunter" lang="zh" item={{ fact: '对熊战士可出风杖限制输出并驱散超强力量', refs: ['build:tidehunter'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    await waitFor(() => expect(screen.getByText(/Eul的神圣法杖 37%/)).toBeTruthy());
+    expect(screen.getByText(/2\.5秒 无法行动 · 驱散 超强力量/)).toBeTruthy();
+    expect(screen.getByText(/闪烁匕首 81% \(平时 70%\)/)).toBeTruthy();
+
+    // English
+    cleanup();
+    spy.mockResolvedValueOnce({
+      status: 'ok', ref: 'build:tidehunter', kind: 'build',
+      names: { tidehunter: 'Tidehunter', ursa: 'Ursa' },
+      record: makeBuildRecord('en'),
+    });
+    render(
+      <ul>
+        <EvidenceCard matchId="9091400302" hero="tidehunter" lang="en" item={{ fact: "Eul's counters Ursa", refs: ['build:tidehunter'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    await waitFor(() => expect(screen.getByText(/2\.5s stops action · dispels Overpower/)).toBeTruthy());
+
+    // Russian
+    cleanup();
+    spy.mockResolvedValueOnce({
+      status: 'ok', ref: 'build:tidehunter', kind: 'build',
+      names: { tidehunter: 'Tidehunter', ursa: 'Ursa' },
+      record: makeBuildRecord('ru'),
+    });
+    render(
+      <ul>
+        <EvidenceCard matchId="9091400302" hero="tidehunter" lang="ru" item={{ fact: "Eul's против Ursa", refs: ['build:tidehunter'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    await waitFor(() => expect(screen.getByText(/2\.5с бездействия · снимает Overpower/)).toBeTruthy());
+  });
 });

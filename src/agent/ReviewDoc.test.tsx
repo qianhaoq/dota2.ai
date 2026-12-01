@@ -661,7 +661,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(allyItems).toHaveLength(5);
     expect(enemyItems).toHaveLength(5);
     expect(allyItems[0].classList.contains('is-me')).toBe(true);
-    expect(allyItems[0].textContent).toContain('剃刀');
+    expect(allyItems[0].textContent).toContain('雷泽');
     expect(allyItems[0].textContent).toContain('你的职责');
     expect(bp.textContent).toContain('5v5 团战打法顺序');
 

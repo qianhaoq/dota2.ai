@@ -34,6 +34,23 @@ describe('item_analysis brief: each top killer\'s kit and how long each stop_it 
           expect(i.their_kills_that_took_no_longer).toBe(full.their_kills_that_took_no_longer);
           expect(i.of_their_kills_timed).toBe(full.of_their_kills_timed);
         }
+        if (full.applies_dispel && full.dispel_lands_on === 'an_enemy_target') {
+          expect(i.dispellable_enemy_buffs).toEqual(full.dispellable_enemy_buffs);
+        }
+      }
+      // Pro counter items in brief mode retain counter-mechanism fields matching killer_detail.
+      for (const p of k.pro_items_against_this_killer ?? []) {
+        const fullP = (d.pro_items_against_this_killer ?? []).find((x: any) => x.item === p.item);
+        expect(fullP).toBeTruthy();
+        if (fullP.lasts_seconds != null) expect(p.lasts_seconds).toBe(fullP.lasts_seconds);
+        if (fullP.applies_dispel) {
+          expect(p.applies_dispel).toBe(fullP.applies_dispel);
+          expect(p.dispel_lands_on).toBe(fullP.dispel_lands_on);
+          expect(p.their_effects_it_removes).toEqual(fullP.their_effects_it_removes);
+          if (fullP.dispel_lands_on === 'an_enemy_target') {
+            expect(p.dispellable_enemy_buffs).toEqual(fullP.dispellable_enemy_buffs);
+          }
+        }
       }
     }
     expect(killers.some((k: any) => k.their_abilities?.some((a: any) => a.cast === 'Passive' || (Array.isArray(a.cast) && a.cast.includes('Passive'))))).toBe(true);

@@ -75,6 +75,31 @@ describe('a hero is found by the key a replay uses for it', () => {
     }
   });
 
+  it('every hero in static-heroes.json matches wiki.dota2.com.cn canonical Chinese names (100% parity)', () => {
+    const wikiHeroes = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/hero-notes.json', import.meta.url), 'utf8'));
+    const heroes = Object.values(STATIC_HEROES as Record<string, any>);
+    expect(heroes.length).toBeGreaterThanOrEqual(127);
+    for (const h of heroes) {
+      const wiki = wikiHeroes[h.internalSlug];
+      expect(wiki, `missing wiki hero for ${h.internalSlug}`).toBeTruthy();
+      expect(h.nameZh, `${h.internalSlug} (${h.id})`).toBe(wiki.zh);
+    }
+    // Spot-check the 7 aligned heroes and ensure their legacy names still resolve cleanly via HERO_INPUT_ALIASES.
+    for (const [slug, official, legacy] of [
+      ['razor', '雷泽', '剃刀'],
+      ['furion', '自然先知', '先知'],
+      ['lone_druid', '独行德鲁伊', '德鲁伊'],
+      ['ringmaster', '百戏大王', '马戏团团长'],
+      ['muerta', '琼英碧灵', '穆尔塔'],
+      ['kez', '凯', '凯斯'],
+      ['largo', '朗戈', '拉戈'],
+    ] as const) {
+      expect(heroByKey(slug)?.nameZh).toBe(official);
+      expect(heroByInput(official)?.internalSlug).toBe(slug);
+      expect(heroByInput(legacy)?.internalSlug).toBe(slug);
+    }
+  });
+
   it('the review names her, and every knowledge tool answers for her under the replay\'s key', () => {
     const { trace, match, qop } = withQueenOfPain();
     const kit: any = reviewToolkit({ trace, hero: 'queen_of_pain', lang: 'zh', match });

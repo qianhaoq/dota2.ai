@@ -349,6 +349,39 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
   if (data.kind === 'build') {
     const pc = (v: number) => `${Math.round(v * 100)}%`;
     const why = (list: string[]) => (list.length ? list : ['not_classified']).map((p) => (T.purpose[p] ? t(T.purpose[p]) : pretty(p))).join(' · ');
+    const COUNTER_WAY_ORDER = [
+      'disarms_target',
+      'target_cannot_act',
+      'physical_immunity',
+      'makes_a_unit_invulnerable',
+      'spell_immunity',
+      'breaks_passives',
+      'silences_target',
+      'moves_a_unit',
+    ] as const;
+    const counterSummary = (x: any): string | null => {
+      const how = Array.isArray(x?.how) ? (x.how as string[]) : [];
+      const primary = COUNTER_WAY_ORDER.find((w) => how.includes(w));
+      const dispelNames: string[] = [];
+      for (const list of [x?.their_effects_it_removes, x?.dispellable_enemy_buffs]) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          const nm = typeof item?.name === 'string' ? item.name.trim() : '';
+          if (nm && !dispelNames.includes(nm)) dispelNames.push(nm);
+        }
+      }
+      const parts: string[] = [];
+      if (primary && T.buildCounterWay[primary]) {
+        const dur = typeof x?.lasts_seconds === 'number' && Number.isFinite(x.lasts_seconds) ? `${x.lasts_seconds}${t(T.sec)} ` : '';
+        parts.push(`${dur}${t(T.buildCounterWay[primary])}`);
+      }
+      if (dispelNames.length > 0) {
+        parts.push(`${t(T.buildDispels)} ${dispelNames.slice(0, 2).join(lang === 'zh' ? '、' : ', ')}`);
+      } else if (!parts.length && (how.includes('removes_their_buffs') || (x?.applies_dispel && x?.dispel_lands_on === 'an_enemy_target'))) {
+        parts.push(t(T.buildCounterWay.applies_a_dispel));
+      }
+      return parts.length ? parts.join(' · ') : null;
+    };
     const d = r.damage_in_my_deaths;
     return (
       <div className="ag-rec">
@@ -400,7 +433,18 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
           </p>
         )}
         {(r.answers_to_top_killers ?? []).filter((k: any) => k.pro_items_against_this_killer?.length).map((k: any) => (
-          <p key={k.killer} className="ag-rec-line"><span>{t(T.buildVsKiller)} {N(k.killer)}</span>{k.pro_items_against_this_killer.slice(0, 6).map((x: any) => <span key={x.item} className={`ag-chip ${x.player_first_held ? 'is-good' : ''}`}>{x.name} {pc(x.share_of_pro_games_against_this_hero)} ({t(T.buildUsually)} {pc(x.share_usually)}) <em>{x.player_first_held ?? t(T.never)}</em></span>)}</p>
+          <p key={k.killer} className="ag-rec-line">
+            <span>{t(T.buildVsKiller)} {N(k.killer)}</span>
+            {k.pro_items_against_this_killer.slice(0, 6).map((x: any) => {
+              const mech = counterSummary(x);
+              return (
+                <span key={x.item} className={`ag-chip ${x.player_first_held ? 'is-good' : ''}`}>
+                  {x.name} {pc(x.share_of_pro_games_against_this_hero)} ({t(T.buildUsually)} {pc(x.share_usually)})
+                  {mech ? ` · ${mech}` : ''} <em>{x.player_first_held ?? t(T.never)}</em>
+                </span>
+              );
+            })}
+          </p>
         ))}
         {r.most_built_in_this_bracket && (
           <>

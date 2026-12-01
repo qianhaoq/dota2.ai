@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { collectFacts, deepReviewSystem, focusOf, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, CHAPTER_TOPICS } from '../../lib/agent/deepReview.js';
 import { chaptersOf, highlightsOf } from '../../lib/agent/review/verify.js';
+import { ZH_HERO_MISNAMES, findZhHeroMisnames, normalizeZhHeroMisnames } from '../../lib/agent/review/zhHeroNames.js';
+import { KNOWN_ZH_NAMES } from '../../lib/agent/evidence.js';
+import { STATIC_HEROES, heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { applyTranslation, extractTranslatable } from '../../lib/agent/review/translate.js';
 import { logicOf, reviewTexts, rubricOf } from '../../lib/agent/evalReview.js';
 import { shapeReview } from '../../lib/agent/replayTool.js';
@@ -1345,5 +1348,66 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     }
     expect(facts.numbers.has(4)).toBe(true);
     expect(verifyText('Dealt 999 damage across 91 games.', [metaSource]).ok).toBe(false);
+  });
+
+  it('ZH_HERO_MISNAMES has valid slugs, zero collisions with KNOWN_ZH_NAMES, and preserves community nicknames', () => {
+    const validSlugs = new Set(Object.values(STATIC_HEROES as Record<string, any>).map((h) => h.internalSlug));
+    const knownList = [...(KNOWN_ZH_NAMES as Set<string>)].filter((n) => typeof n === 'string' && /[\u3400-\u9fff]/.test(n));
+    const allMisnames = new Set<string>();
+    for (const [slug, list] of Object.entries(ZH_HERO_MISNAMES)) {
+      expect(validSlugs.has(slug), `unknown slug ${slug}`).toBe(true);
+      const canonical = heroByKey(slug)?.nameZh;
+      for (const bad of list) {
+        expect(bad.length, bad).toBeGreaterThanOrEqual(2);
+        expect(/^[\u3400-\u9fff]+$/.test(bad), bad).toBe(true);
+        expect(bad).not.toBe(canonical);
+        expect(allMisnames.has(bad), `duplicate misname ${bad}`).toBe(false);
+        allMisnames.add(bad);
+        expect(KNOWN_ZH_NAMES.has(bad), `exact collision ${bad}`).toBe(false);
+        const subHit = knownList.find((k) => k.includes(bad));
+        expect(subHit ?? null, `substring collision ${bad} inside ${subHit}`).toBeNull();
+      }
+    }
+    // Natural player shorthands and traditional old translations must never be overwritten.
+    for (const nickname of ['拍拍熊', '剑圣', '潮汐', '蓝猫', '火猫', '剃刀', '先知', '德鲁伊', '死灵法师', '白虎', '蚂蚁', '幻影剌客', '天赋法师']) {
+      expect(allMisnames.has(nickname), `nickname ${nickname} must stay preserved`).toBe(false);
+    }
+  });
+
+  it('match-scoped Chinese hero misnames (e.g. 乌萨 → 熊战士) are flagged by wordingProblems and normalized by nameHeroes without touching natural shorthands', () => {
+    const matchNames = { ursa: '熊战士', tidehunter: '潮汐猎人', queen_of_pain: '痛苦女王', razor: '雷泽', furion: '自然先知' };
+    // Exact live 9091400302 prose cases
+    expect(wordingProblems('谁能停住乌萨的普攻', { hero_names: matchNames })).toEqual([
+      { kind: 'name', text: '乌萨 (熊战士?)' },
+    ]);
+    expect(findZhHeroMisnames('乌尔萨和厄萨开超强力量追人', matchNames).map((x) => x.bad)).toEqual(['乌尔萨', '厄萨']);
+    const normalized: any = nameHeroes({
+      verdict: '这局没人能限制乌萨和厄萨的输出，但拍拍熊和潮汐的对位思路是对的。',
+      chapters: [{ topic: 'skills_and_items', title: '谁能停住乌萨的普攻', analysis: '剃刀与先知思路不同。', evidence: [{ refs: ['build:tidehunter'], fact: '乌萨击杀你 8 次' }] }],
+      findings: [{ title: '打不过乌萨', claim: '乌尔萨前期起势', fix: '早出风杖限制乌萨', evidence: [] }],
+      next_game_focus: { title: '限制核心', cue: '遇到乌萨这类叠攻击型核心时', action: '早补控制或吹风', why: '避免被滚雪球' },
+      draft_blueprint: {
+        our_strengths: '潮汐先手强',
+        our_weaknesses: '缺少限制乌萨的手段',
+        win_condition: '防住乌萨',
+        teamfight_plan: '先控乌萨',
+        my_team_roles: [{ hero: 'tidehunter', job: '顶住乌萨' }],
+        enemy_roles: [{ hero: 'ursa', job: '乌萨收割' }],
+      },
+      blind_spots: [],
+    }, matchNames, placeNames('zh'));
+    expect(normalized.verdict).toBe('这局没人能限制熊战士和熊战士的输出，但拍拍熊和潮汐的对位思路是对的。');
+    expect(normalized.chapters[0].title).toBe('谁能停住熊战士的普攻');
+    expect(normalized.chapters[0].analysis).toBe('剃刀与先知思路不同。');
+    expect(normalized.chapters[0].evidence[0].fact).toBe('熊战士击杀你 8 次');
+    expect(normalized.findings[0].claim).toBe('熊战士前期起势');
+    expect(normalized.findings[0].fix).toBe('早出风杖限制熊战士');
+    expect(normalized.next_game_focus.cue).toBe('遇到熊战士这类叠攻击型核心时');
+    expect(normalized.draft_blueprint.enemy_roles[0].job).toBe('熊战士收割');
+
+    // Match-scoped: when Ursa is NOT in the match, or in English reviews, "乌萨" is untouched.
+    expect(normalizeZhHeroMisnames('谁能停住乌萨的普攻', { tidehunter: '潮汐猎人' })).toBe('谁能停住乌萨的普攻');
+    expect(normalizeZhHeroMisnames('谁能停住乌萨的普攻', { ursa: 'Ursa' })).toBe('谁能停住乌萨的普攻');
+    expect(wordingProblems('谁能停住乌萨的普攻', { hero_names: { tidehunter: '潮汐猎人' } })).toEqual([]);
   });
 });

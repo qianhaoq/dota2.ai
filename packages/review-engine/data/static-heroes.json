@@ -104,7 +104,7 @@
     "15": {
       "id": 15,
       "nameEn": "Razor",
-      "nameZh": "剃刀",
+      "nameZh": "雷泽",
       "internalSlug": "razor",
       "internalName": "npc_dota_hero_razor"
     },
@@ -363,7 +363,7 @@
     "53": {
       "id": 53,
       "nameEn": "Nature's Prophet",
-      "nameZh": "先知",
+      "nameZh": "自然先知",
       "internalSlug": "furion",
       "internalName": "npc_dota_hero_furion"
     },
@@ -552,7 +552,7 @@
     "80": {
       "id": 80,
       "nameEn": "Lone Druid",
-      "nameZh": "德鲁伊",
+      "nameZh": "独行德鲁伊",
       "internalSlug": "lone_druid",
       "internalName": "npc_dota_hero_lone_druid"
     },
@@ -846,7 +846,7 @@
     "131": {
       "id": 131,
       "nameEn": "Ringmaster",
-      "nameZh": "马戏团团长",
+      "nameZh": "百戏大王",
       "internalSlug": "ringmaster",
       "internalName": "npc_dota_hero_ringmaster"
     },
@@ -874,21 +874,21 @@
     "138": {
       "id": 138,
       "nameEn": "Muerta",
-      "nameZh": "穆尔塔",
+      "nameZh": "琼英碧灵",
       "internalSlug": "muerta",
       "internalName": "npc_dota_hero_muerta"
     },
     "145": {
       "id": 145,
       "nameEn": "Kez",
-      "nameZh": "凯斯",
+      "nameZh": "凯",
       "internalSlug": "kez",
       "internalName": "npc_dota_hero_kez"
     },
     "155": {
       "id": 155,
       "nameEn": "Largo",
-      "nameZh": "拉戈",
+      "nameZh": "朗戈",
       "internalSlug": "largo",
       "internalName": "npc_dota_hero_largo"
     }

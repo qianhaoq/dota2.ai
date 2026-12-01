@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { attackOf, buildCheck, castsInKills, contactBeforeDeaths, effectsRemovedBy, observedPlacement, observedRemoval, observedTargetState, observedWays } from '../../lib/agent/situationTools.js';
+import { attackOf, buildCheck, castsInKills, contactBeforeDeaths, dispellableEnemyBuffsBy, effectsRemovedBy, observedPlacement, observedRemoval, observedTargetState, observedWays } from '../../lib/agent/situationTools.js';
+import { wikiHeroDispellableSelfBuffs } from '../../lib/data/wiki/query.js';
 import { deathContext } from '../../packages/review-engine/src/trace/index.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { withHeroNames } from '../../lib/agent/review/toolkit.js';
@@ -501,5 +504,138 @@ describe('castsInKills: in how many of the killer\'s kills each of their abiliti
     const b: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
     const k = b.answers_to_top_killers[0];
     expect(k.their_casts_in_their_kills).toEqual(castsInKills(k.how_they_killed_me, patchForGame(trace.match_id, match).heroAbilities(44), 'en'));
+  });
+});
+
+describe('wikiHeroDispellableSelfBuffs, dispellableEnemyBuffsBy, and pro_items_against_this_killer counter mechanics (Scheme B)', () => {
+  it('wikiHeroDispellableSelfBuffs extracts per-modifier friendly/self dispellable buffs and returns null when wiki snapshot is missing', () => {
+    const ursa = wikiHeroDispellableSelfBuffs('ursa');
+    expect(ursa?.abilities).toHaveProperty('ursa_overpower', { dispelled_by: 'basic' });
+    expect(ursa?.abilities).not.toHaveProperty('ursa_earthshock');
+    expect(ursa?.abilities).not.toHaveProperty('ursa_enrage');
+
+    const ember = wikiHeroDispellableSelfBuffs('ember_spirit');
+    expect(ember?.abilities).toHaveProperty('ember_spirit_flame_guard', { dispelled_by: 'basic' });
+
+    const wr = wikiHeroDispellableSelfBuffs('windrunner');
+    expect(wr?.abilities).toHaveProperty('windrunner_windrun', { dispelled_by: 'basic' });
+
+    const necro = wikiHeroDispellableSelfBuffs('necrolyte');
+    expect(necro?.abilities).toHaveProperty('necrolyte_ghost_shroud', { dispelled_by: 'basic' });
+
+    const omni = wikiHeroDispellableSelfBuffs('omniknight');
+    expect(omni?.abilities).not.toHaveProperty('omniknight_guardian_angel');
+    // Repel grants debuff immunity so non-piercing shop dispels cannot dispel it.
+    expect(omni?.abilities?.omniknight_martyr).toMatchObject({ grants_debuff_immunity: true });
+
+    // Unknown != false: missing/empty wiki snapshot or unknown hero returns null, never {}.
+    const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-buffs-'));
+    try {
+      writeFileSync(join(emptyDir, 'meta.json'), JSON.stringify({ wiki_patch: 'test' }));
+      writeFileSync(join(emptyDir, 'index.json'), JSON.stringify({ mechanisms: [], heroes: [], items: [] }));
+      expect(wikiHeroDispellableSelfBuffs('ursa', { bundledDir: emptyDir, cacheDir: emptyDir })).toBeNull();
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
+    expect(wikiHeroDispellableSelfBuffs('unknown_hero_xyz')).toBeNull();
+  });
+
+  it('dispellableEnemyBuffsBy pairs Valve dispel flag with Wiki self-buff tags, attaches kill casts when known, and skips debuff-immunity buffs', () => {
+    const pd = patchForGame(9091400302, null);
+    const ursaKit = pd.heroAbilities(70);
+    const casts = { 超强力量: 7, 激怒: 4, of_kills: 8 };
+    expect(dispellableEnemyBuffsBy('ursa', 'an_enemy_target', 'basic', ursaKit, casts, 'zh')).toEqual([
+      { ability: 'ursa_overpower', name: '超强力量', dispelled_by: 'basic', cast_in_kills: 7, of_kills: 8 },
+    ]);
+    // Without cast log: omits cast_in_kills rather than fabricating 0.
+    expect(dispellableEnemyBuffsBy('ursa', 'an_enemy_target', 'basic', ursaKit, null, 'en')).toEqual([
+      { ability: 'ursa_overpower', name: 'Overpower', dispelled_by: 'basic' },
+    ]);
+    // Works for heroes outside the observed-effects corpus (Ember Spirit Flame Guard, Windranger Windrun).
+    expect(dispellableEnemyBuffsBy('ember_spirit', 'an_enemy_target', 'basic', pd.heroAbilities(106), null, 'zh')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ ability: 'ember_spirit_flame_guard', name: '烈火罩', dispelled_by: 'basic' })]),
+    );
+    expect(dispellableEnemyBuffsBy('windrunner', 'an_enemy_target', 'basic', pd.heroAbilities(21), null, 'zh')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ ability: 'windrunner_windrun', name: '风行', dispelled_by: 'basic' })]),
+    );
+    // Non-piercing dispel does not claim to dispel Omniknight Repel (debuff immunity).
+    const omniKit = pd.heroAbilities(57);
+    expect((dispellableEnemyBuffsBy('omniknight', 'an_enemy_target', 'basic', omniKit, null, 'en', undefined, false) ?? []).some((x: any) => x.ability === 'omniknight_martyr')).toBe(false);
+    // Self/ally dispel or missing wiki hero data returns null (Unknown != false).
+    expect(dispellableEnemyBuffsBy('ursa', 'self_or_allies', 'basic', ursaKit, casts, 'zh')).toBeNull();
+    const emptyDir = mkdtempSync(join(tmpdir(), 'wiki-empty-dispellable-'));
+    try {
+      writeFileSync(join(emptyDir, 'meta.json'), JSON.stringify({ wiki_patch: 'test' }));
+      writeFileSync(join(emptyDir, 'index.json'), JSON.stringify({ mechanisms: [], heroes: [], items: [] }));
+      expect(dispellableEnemyBuffsBy('ursa', 'an_enemy_target', 'basic', ursaKit, casts, 'zh', { bundledDir: emptyDir, cacheDir: emptyDir })).toBeNull();
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
+  });
+
+  it('build_check exposes dispellable_enemy_buffs and attaches counter-mechanism fields to pro_items_against_this_killer in both full and brief modes', () => {
+    // Swap Beastmaster -> Tidehunter and Phantom Assassin -> Ursa on the fixture to verify Tidehunter vs Ursa pro items (cyclone) end-to-end.
+    const t = JSON.parse(JSON.stringify(trace));
+    const bmSeat = t.heroes.find((h: any) => h.key === 'beastmaster');
+    const paSeat = t.heroes.find((h: any) => h.key === 'phantom_assassin');
+    t.names[t.names.indexOf(bmSeat.npc)] = 'npc_dota_hero_tidehunter';
+    bmSeat.key = 'tidehunter'; bmSeat.npc = 'npc_dota_hero_tidehunter';
+    t.names[t.names.indexOf(paSeat.npc)] = 'npc_dota_hero_ursa';
+    paSeat.key = 'ursa'; paSeat.npc = 'npc_dota_hero_ursa';
+    const swappedMatch = {
+      ...match,
+      players: match.players.map((p: any) => (p.hero_id === 38 ? { ...p, hero_id: 29 } : p.hero_id === 44 ? { ...p, hero_id: 70 } : p)),
+    };
+
+    for (const detail of [undefined, 'brief'] as const) {
+      const res: any = buildCheck(t, { hero: 'tidehunter', ...(detail ? { detail } : {}) }, { lang: 'zh', match: swappedMatch });
+      const ursa = res.answers_to_top_killers.find((k: any) => k.killer === 'ursa');
+      expect(ursa).toBeTruthy();
+      const eulPro = (ursa.pro_items_against_this_killer ?? []).find((x: any) => x.item === 'cyclone');
+      expect(eulPro).toBeTruthy();
+      expect(eulPro.how).toEqual(expect.arrayContaining(['target_cannot_act', 'makes_a_unit_invulnerable', 'removes_their_buffs', 'applies_a_dispel']));
+      expect(eulPro.lasts_seconds).toBe(2.5);
+      expect(eulPro.applies_dispel).toBe('basic');
+      expect(eulPro.dispel_lands_on).toBe('an_enemy_target');
+      expect(eulPro.their_effects_it_removes).toEqual(expect.arrayContaining([expect.objectContaining({ name: '超强力量' })]));
+      expect(eulPro.dispellable_enemy_buffs).toEqual(expect.arrayContaining([expect.objectContaining({ ability: 'ursa_overpower', name: '超强力量', dispelled_by: 'basic' })]));
+
+      // Enemy-targeted dispels beyond observed corpus (Wind Waker, Nullifier, Disperser) enter stop_it with removes_their_buffs + dispellable_enemy_buffs.
+      const stopList = detail === 'brief' ? ursa.stop_it_items.items : ursa.items_acting_on_their_damage.stop_it;
+      for (const itemKey of ['cyclone', 'wind_waker', 'nullifier', 'disperser']) {
+        const entry = stopList.find((x: any) => x.item === itemKey);
+        expect(entry, `${detail ?? 'full'} stop_it ${itemKey}`).toBeTruthy();
+        expect(entry.how).toContain('removes_their_buffs');
+        expect(entry.dispellable_enemy_buffs).toEqual(expect.arrayContaining([expect.objectContaining({ ability: 'ursa_overpower', name: '超强力量' })]));
+      }
+    }
+
+    // Non-acting pro items (e.g. Helm of the Dominator vs Necrophos on Beastmaster fixture) do NOT get invented mechanism fields.
+    const orig: any = buildCheck(trace, { hero: 'beastmaster', detail: 'brief' }, { lang: 'zh', match });
+    const necro = orig.answers_to_top_killers.find((k: any) => k.killer === 'necrolyte');
+    const hotd = (necro?.pro_items_against_this_killer ?? []).find((x: any) => x.item === 'helm_of_the_dominator');
+    if (hotd) {
+      expect(hotd).not.toHaveProperty('how');
+      expect(hotd).not.toHaveProperty('lasts_seconds');
+      expect(hotd).not.toHaveProperty('dispellable_enemy_buffs');
+    }
+  });
+
+  it('withHeroNames in Chinese attaches zh_terms for build_check counter-mechanism enums', () => {
+    const out: any = withHeroNames({
+      how: ['target_cannot_act', 'disarms_target', 'physical_immunity', 'makes_a_unit_invulnerable', 'removes_their_buffs', 'applies_a_dispel'],
+      dispel_lands_on: 'an_enemy_target',
+      other_target: 'self_or_allies',
+    }, { ursa: '熊战士' }, 'zh');
+    expect(out.zh_terms).toMatchObject({
+      target_cannot_act: '目标无法行动/攻击/施法',
+      disarms_target: '缴械目标（无法普攻）',
+      physical_immunity: '物理免疫（虚无形态）',
+      makes_a_unit_invulnerable: '吹风无敌（限制输出或保命）',
+      removes_their_buffs: '驱散敌方自身增益',
+      applies_a_dispel: '附带驱散',
+      an_enemy_target: '可对敌方目标施放',
+      self_or_allies: '对自身或队友施放',
+    });
   });
 });

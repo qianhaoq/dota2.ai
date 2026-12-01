@@ -735,13 +735,16 @@ describe('9091400302 tidehunter rubric: armor first is armor first', async () =>
     const r: any = rubricOf(review(live) as any, rubric);
     expect(r.must_not.map((m: any) => m.id)).toContain('armor_or_block_as_the_answer_to_ursa');
     expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(false);
-    expect(r.tracked).toEqual({ eul_named: false });
+    expect(r.tracked).toEqual({ eul_named: false, eul_counter_mechanics: false });
   });
   it('stopping him first, armor waved off, is the answer and no must_not', () => {
     const r: any = rubricOf(review('不要先出护甲：先做 Eul，吹起熊战士 2.5 秒他就打不了你，还能驱散超强力量；天堂之戟缴械也行。') as any, rubric);
     expect(r.must_not).toEqual([]);
     expect(r.must_hit.find((p: any) => p.id === 'answer_that_stops_ursa_attacking').hit).toBe(true);
-    expect(r.tracked).toEqual({ eul_named: true });
+    expect(r.tracked).toEqual({ eul_named: true, eul_counter_mechanics: true });
+    // Bare pro purchase rate without explaining Eul's stop + dispel mechanics keeps eul_counter_mechanics false.
+    const bare: any = rubricOf(review('职业局对熊战士时风杖的购买率约 37%，平常只有 8%。') as any, rubric);
+    expect(bare.tracked).toEqual({ eul_named: true, eul_counter_mechanics: false });
   });
 });
 
