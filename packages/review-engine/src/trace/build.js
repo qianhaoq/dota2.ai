@@ -209,7 +209,7 @@ export function createTraceBuilder() {
   /** @type {Map<string, number>} `second|healer|target|inflictor` → healed HP (real heroes only, >= 50 HP kept at finish) */
   const healsMap = new Map();
   let healRows = 0;
-  const creepKills = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
+  const creepKills = []; const creepKillLoc = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
   /** Smoke of Deceit and runes on heroes: [from, hero, by (smoke) or rune kind, to or null while it lasted to the end]. */
   const smokes = []; const runes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
@@ -458,13 +458,18 @@ export function createTraceBuilder() {
               const kind = killKind(e);
               const attackerId = id(e.attacker);
               creepKills.push([t, attackerId, kind, Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
+              const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
+              const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
+              // Verified locality parallel to creep_kills (Trace v5):
+              // [x, y] when combat log carried explicit non-zero coordinates; 1 when a confirmed non-illusion
+              // direct basic attack guarantees hero-local coordinates; 0 when locality is unestablished
+              // (illusion, unknown attacker_illusion, or spell/DoT without coordinates).
+              creepKillLoc.push(hasExplicitLoc ? [Math.round(e.location_x), Math.round(e.location_y)] : directBasicAttack ? 1 : 0);
               // Verified-local lane-creep kills for observed wave-front proxy (Trace v4):
               // Keep explicit non-zero kill coordinates when present, or confirmed non-illusion direct
               // basic attacks (no spell/DoT inflictor) whose position is local to the real hero.
               // Illusion kills, unknown attacker_illusion, and spell/DoT kills without coordinates are omitted.
               if (kind === 'l' || kind === 'd' || kind === 'u') {
-                const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
-                const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
                 if (hasExplicitLoc) laneKills.push([t, attackerId, Math.round(e.location_x), Math.round(e.location_y)]);
                 else if (directBasicAttack) laneKills.push([t, attackerId]);
               }
@@ -649,7 +654,10 @@ export function createTraceBuilder() {
       }
     },
 
-    /** @param {{ match_id?: number | null, extractor?: object | null }} [meta] */
+    /**
+     * @param {{ match_id?: number | null, extractor?: object | null }} [meta]
+     * @returns {any}
+     */
     finish(meta = {}) {
       const list = [...heroes.values()].sort((a, b) => a.team - b.team || (a.player_index ?? 0) - (b.player_index ?? 0));
       const t0 = Number.isFinite(firstT) ? Math.round(firstT) : 0;
@@ -704,16 +712,20 @@ export function createTraceBuilder() {
       const graphOf = (h) => netWorth.get(squash(h.key)) ?? (h.player_index == null ? null : netWorthBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
       const campsOf = (h) => campsStacked.get(squash(h.key)) ?? (h.player_index == null ? null : campsStackedBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
       let healsOut = null;
+      let fullHeals = null;
+      let healingTruncated = false;
       if (healRows > 0) {
-        const allHeals = [...healsMap]
+        fullHeals = [...healsMap]
           .map(([k, v]) => [...k.split('|').map(Number), Math.round(v)])
           .filter((r) => r[4] >= MIN_HEAL_HP);
-        if (allHeals.length > MAX_HEAL_ROWS) {
-          allHeals.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
-          allHeals.length = MAX_HEAL_ROWS;
+        const detail = fullHeals.slice();
+        if (detail.length > MAX_HEAL_ROWS) {
+          healingTruncated = true;
+          detail.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
+          detail.length = MAX_HEAL_ROWS;
         }
-        allHeals.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-        healsOut = allHeals;
+        detail.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+        healsOut = detail;
       }
       const out = {
         schema: TRACE_SCHEMA,
@@ -757,6 +769,9 @@ export function createTraceBuilder() {
         // killKind's. The last two are the log's own running numbers, null when the row has none. A trace without
         // this field was built before it was kept: it does not know.
         creep_kills: creepKills,
+        // Parallel locality per creep_kills row (Trace v5): [x, y] explicit kill coordinates, 1 confirmed non-illusion
+        // direct basic attack (hero-local), or 0 unestablished locality (illusion / unknown / spell without coords).
+        creep_kill_loc: creepKillLoc,
         // Verified-local lane-creep kills (Trace v4): [t, hero] for confirmed non-illusion basic-attack kills,
         // or [t, hero, x, y] when the combat log carried explicit non-zero coordinates. Absent on pre-v4 traces.
         lane_kills: laneKills,
@@ -819,7 +834,48 @@ export function createTraceBuilder() {
           ...(graphs.length && !perMinute ? [{ topic: 'net_worth', reason: 'metadata_graph_denser_than_one_point_a_minute' }] : []),
         ],
       };
-      return linkHeroNames(out);
+      const linked = linkHeroNames(out);
+      if (fullHeals != null) {
+        const seatOf = new Map(linked.heroes.map((h, i) => [linked.names.indexOf(h.npc), i]).filter(([ni]) => ni >= 0));
+        /** @type {Record<string, { total_hp: number, events_count: number, by_ally: Record<string, number>, by_source: Record<string, number>, _top: Array<[number, string, string, number]> }>} */
+        const totalsAcc = {};
+        for (const r of fullHeals) {
+          const fromSeat = seatOf.get(r[1]);
+          const toSeat = seatOf.get(r[2]);
+          if (fromSeat == null || toSeat == null || fromSeat === toSeat) continue;
+          if (linked.heroes[fromSeat].team !== linked.heroes[toSeat].team) continue;
+          const fromKey = linked.heroes[fromSeat].key;
+          const toKey = linked.heroes[toSeat].key;
+          const srcName = (r[3] >= 0 ? linked.names[r[3]] : null) ?? 'unknown';
+          const srcShort = srcName.replace(/^item_/, '');
+          const amt = r[4];
+          let entry = totalsAcc[fromKey];
+          if (!entry) {
+            entry = { total_hp: 0, events_count: 0, by_ally: {}, by_source: {}, _top: [] };
+            totalsAcc[fromKey] = entry;
+          }
+          entry.total_hp += amt;
+          entry.events_count += 1;
+          entry.by_ally[toKey] = (entry.by_ally[toKey] ?? 0) + amt;
+          entry.by_source[srcShort] = (entry.by_source[srcShort] ?? 0) + amt;
+          entry._top.push([r[0], toKey, srcShort, amt]);
+        }
+        /** @type {Record<string, { total_hp: number, events_count: number, by_ally: Record<string, number>, by_source: Record<string, number>, top_heals: Array<[number, string, string, number]> }>} */
+        const healingTotals = {};
+        for (const [hk, entry] of Object.entries(totalsAcc)) {
+          entry._top.sort((a, b) => b[3] - a[3] || a[0] - b[0]);
+          healingTotals[hk] = {
+            total_hp: entry.total_hp,
+            events_count: entry.events_count,
+            by_ally: entry.by_ally,
+            by_source: entry.by_source,
+            top_heals: entry._top.slice(0, 10),
+          };
+        }
+        linked.healing_totals = healingTotals;
+        if (healingTruncated) linked.healing_truncated = true;
+      }
+      return linked;
     },
   };
 }

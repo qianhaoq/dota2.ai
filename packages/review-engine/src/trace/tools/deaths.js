@@ -1961,22 +1961,24 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const defensiveOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'd' && inWindow(m[0]));
     const breakOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'b' && inWindow(m[0]));
     const heroChargesMap = Array.isArray(trace.item_charges) && trace.item_charges[h] && typeof trace.item_charges[h] === 'object' ? trace.item_charges[h] : null;
-    const chargesAtTs = (pts, ts) => {
-      if (!Array.isArray(pts) || !pts.length) return null;
+    const heldIntervalAt = (entry, ts) => (entry?.held ?? []).find(([a, b]) => a <= ts && ts < b) ?? null;
+    const chargesWhileHeld = (entry, pts, ts) => {
+      const iv = heldIntervalAt(entry, ts);
+      if (!iv || !Array.isArray(pts) || !pts.length) return null;
       let val = null;
       for (const [ct, c] of pts) {
-        if (ct <= ts + 0.25) val = c;
-        else break;
+        if (ct > ts + 0.25) break;
+        if (ct >= iv[0] - 0.25) val = c;
       }
       return val;
     };
     const chargeItemsAtDeath = heroChargesMap && hasItems
       ? Object.entries(heroChargesMap)
-        .filter(([k]) => heldAt(trace.items[h]?.[k], from) || heldAt(trace.items[h]?.[k], t - 0.5))
+        .filter(([k]) => heldAt(trace.items[h]?.[k], from) || heldAt(trace.items[h]?.[k], t))
         .map(([k, pts]) => ({
           item: k.replace(/^item_/, ''),
-          charges_at_window_start: heldAt(trace.items[h]?.[k], from) ? chargesAtTs(pts, from) : null,
-          charges_at_death: chargesAtTs(pts, t),
+          charges_at_window_start: chargesWhileHeld(trace.items[h]?.[k], pts, from),
+          charges_at_death: chargesWhileHeld(trace.items[h]?.[k], pts, t),
         }))
         .filter((x) => x.charges_at_window_start != null || x.charges_at_death != null)
       : null;

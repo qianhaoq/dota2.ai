@@ -284,36 +284,107 @@ function buildMatchObj() {
 }
 
 describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics', () => {
-  it('loads committed lib/data/reference/data/benchmarks.json with hero×position & role×bracket tiers and compiles deterministically', () => {
+  it('loads committed lib/data/reference/data/benchmarks.json without fabricating match-level first_big_item_min quartiles from STRATZ aggregates', () => {
     const table: any = loadDefaultBenchmarks();
     expect(table).not.toBeNull();
     expect(table.schema).toBe(BENCHMARKS_SCHEMA);
-    expect(table.games_scanned).toBeGreaterThan(100_000);
-    expect(Object.keys(table.cohorts).length).toBeGreaterThan(500);
-    expect(Object.keys(table.role_bracket_cohorts).length).toBe(20);
-    expect(table.cohorts['sven:pos1']?.metrics?.first_big_item_min).toMatchObject({
+    expect(table.stratz_games_scanned).toBeGreaterThan(100_000);
+    // Without a parsed replay corpus, match-level cohorts MUST stay empty (no fabricated P25/P50/P75 quartiles!).
+    expect(table.cohorts_emitted).toBe(0);
+    expect(Object.keys(table.cohorts)).toHaveLength(0);
+    expect(table.role_bracket_cohorts_emitted).toBe(0);
+    expect(Object.keys(table.role_bracket_cohorts)).toHaveLength(0);
+    // STRATZ aggregate per-item timing medians live separately under item_median_refs.
+    expect(table.item_median_refs_emitted).toBeGreaterThan(500);
+    expect(table.item_median_refs['sven:pos1']).toMatchObject({
+      hero: 'sven',
+      position: 1,
       source: 'stratz_bracket_items',
     });
-    const m = table.cohorts['sven:pos1'].metrics.first_big_item_min;
-    expect(m.n).toBeGreaterThanOrEqual(table.min_sample);
-    expect(m.p25).toBeLessThanOrEqual(m.p50);
-    expect(m.p50).toBeLessThanOrEqual(m.p75);
+    expect(Array.isArray(table.item_median_refs['sven:pos1'].key_item_medians)).toBe(true);
+    expect(table.item_median_refs['sven:pos1']).not.toHaveProperty('metrics');
 
-    // compileBenchmarks merges an optional replay corpus snapshot on top while keeping strict n >= minSample gating.
-    const bracketItems = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/bracket-items.json', import.meta.url), 'utf8'));
+    // Reproducing P1 #1: a single aggregate cell (100 purchases, median 20m) MUST NOT produce fake P25=P50=P75=20 quartiles.
     const names = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/names.json', import.meta.url), 'utf8'));
+    const singleCellCompiled = compileBenchmarks({
+      bracketItems: {
+        patch: '7.42',
+        window: 'finished between 10:00 and 24:59',
+        games: { la: 100 },
+        heroes: {
+          la: {
+            '18': {
+              '1': { games: 100, wins: 52, items: [['black_king_bar', 100, 52, 20]] },
+            },
+          },
+        },
+      },
+      names,
+      generated: '2026-12-01',
+    });
+    expect(singleCellCompiled.cohorts_emitted).toBe(0);
+    expect(singleCellCompiled.cohorts['sven:pos1']).toBeUndefined();
+    expect(singleCellCompiled.role_bracket_cohorts['pos1:from_60']).toBeUndefined();
+    expect(singleCellCompiled.item_median_refs['sven:pos1']).toMatchObject({
+      hero: 'sven',
+      position: 1,
+      games: 100,
+      source: 'stratz_bracket_items',
+      key_item_medians: [
+        { item: 'black_king_bar', buys: 100, median_minute: 20, by_bracket: { la: { buys: 100, median_minute: 20 } } },
+      ],
+    });
+
+    // checkupForHero & CheckupCardView MUST NOT present aggregate item medians as match-level quartiles.
+    const trace = buildEconomyTrace();
+    const match: any = buildMatchObj();
+    const aggCheckup: any = checkupForHero(trace, { hero: 'sven' }, { match, benchmarkTable: singleCellCompiled });
+    expect(aggCheckup.cohort_found).toBe(false);
+    expect(aggCheckup.compared_metrics).toBe(0);
+    expect(aggCheckup.metrics.find((m: any) => m.key === 'first_big_item_min').benchmark).toBeNull();
+    expect(aggCheckup.item_median_ref).toMatchObject({ hero: 'sven', position: 1, games: 100 });
+    expect(renderToStaticMarkup(React.createElement(CheckupCardView, { record: aggCheckup, lang: 'en' }))).toBe('');
+
+    // Defense-in-depth: even if an older/malformed table injects stratz_bracket_items directly under cohorts.metrics, checkupForHero rejects it.
+    const legacyFakeTable = {
+      schema: BENCHMARKS_SCHEMA,
+      patch: '7.42',
+      bracket: 'all',
+      min_sample: 30,
+      games_scanned: 100,
+      generated: '2026-12-01',
+      cohorts: {
+        'sven:pos1': {
+          hero: 'sven',
+          position: 1,
+          games: 100,
+          source: 'stratz_bracket_items',
+          metrics: {
+            first_big_item_min: { n: 100, p25: 20, p50: 20, p75: 20, source: 'stratz_bracket_items' },
+          },
+        },
+      },
+    };
+    const rejectedFake: any = checkupForHero(trace, { hero: 'sven' }, { match, benchmarkTable: legacyFakeTable });
+    expect(rejectedFake.cohort_found).toBe(false);
+    expect(rejectedFake.metrics.find((m: any) => m.key === 'first_big_item_min').benchmark).toBeNull();
+
+    // compileBenchmarks emits match-level cohorts ONLY from genuine replay_corpus snapshots while enforcing n >= minSample.
+    const bracketItems = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/bracket-items.json', import.meta.url), 'utf8'));
     const compiled = compileBenchmarks({
       bracketItems,
       names,
       generated: '2026-12-01',
       corpusSnapshot: {
         schema: BENCHMARKS_SCHEMA,
+        games_scanned: 42,
         cohorts: {
           'sven:pos1': {
             hero: 'sven',
             position: 1,
             games: 42,
             metrics: {
+              first_big_item_min: { n: 42, p25: 14.0, p50: 16.0, p75: 18.5 },
               gpm: { n: 42, p25: 560, p50: 630, p75: 710 },
               xpm: { n: 12, p25: 500, p50: 600, p75: 700 }, // < 30 -> MUST be dropped!
             },
@@ -321,9 +392,15 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
         },
       },
     });
-    expect(compiled.cohorts['sven:pos1'].metrics.gpm).toEqual({ n: 42, p25: 560, p50: 630, p75: 710, source: 'replay_corpus' });
+    expect(compiled.cohorts_emitted).toBe(1);
+    expect(compiled.games_scanned).toBe(42);
+    expect(compiled.cohorts['sven:pos1'].metrics.first_big_item_min).toEqual({
+      n: 42, p25: 14.0, p50: 16.0, p75: 18.5, source: 'replay_corpus', observation_unit: 'match',
+    });
+    expect(compiled.cohorts['sven:pos1'].metrics.gpm).toEqual({
+      n: 42, p25: 560, p50: 630, p75: 710, source: 'replay_corpus', observation_unit: 'match',
+    });
     expect(compiled.cohorts['sven:pos1'].metrics.xpm).toBeUndefined();
-    expect(compiled.cohorts['sven:pos1'].metrics.first_big_item_min).toBeDefined();
   });
 
   it('extracts new benchmark metrics (filtering denies/wards from post-10m CS), falls back cleanly to role_bracket, and renders CheckupCard in EN/ZH/RU', () => {
@@ -343,11 +420,33 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
     expect(replayOnly.metrics.post_10m_cs_per_min).toBe(0.4);
     expect(replayOnly.metrics.xpm).toBeGreaterThan(0);
 
-    // Hero×position hit against default benchmarks.json
-    const cb: any = checkupForHero(trace, { hero: 'sven' }, { match });
+    // Hero×position hit against a genuine match-level benchmark corpus table
+    const corpusTable = {
+      schema: BENCHMARKS_SCHEMA,
+      patch: '7.42',
+      bracket: 'all',
+      min_sample: 30,
+      games_scanned: 50,
+      generated: '2026-12-01',
+      cohorts: {
+        'sven:pos1': {
+          hero: 'sven',
+          position: 1,
+          scope: 'hero_position',
+          source: 'replay_corpus',
+          observation_unit: 'match',
+          games: 50,
+          metrics: {
+            first_big_item_min: { n: 50, p25: 13.5, p50: 15.0, p75: 17.5, source: 'replay_corpus', observation_unit: 'match' },
+            gpm: { n: 50, p25: 550, p50: 620, p75: 700, source: 'replay_corpus', observation_unit: 'match' },
+          },
+        },
+      },
+    };
+    const cb: any = checkupForHero(trace, { hero: 'sven' }, { match, benchmarkTable: corpusTable });
     expect(cb.cohort_found).toBe(true);
     expect(cb.cohort_scope).toBe('hero_position');
-    expect(cb.compared_metrics).toBeGreaterThanOrEqual(1);
+    expect(cb.compared_metrics).toBeGreaterThanOrEqual(2);
 
     // Role×bracket fallback when hero×position cohort is missing
     const fallbackTable = {
@@ -474,13 +573,166 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
       progress: wr.windows[0].observed_wave_fronts_at_peak.top.progress_toward_enemy_base,
     });
 
-    const kit: any = reviewToolkit({ trace, hero: 'sven', lang: 'en', match });
+    const matchLevelTable = {
+      schema: BENCHMARKS_SCHEMA,
+      patch: '7.42',
+      bracket: 'all',
+      min_sample: 30,
+      games_scanned: 60,
+      generated: '2026-12-01',
+      cohorts: {
+        'sven:pos1': {
+          hero: 'sven',
+          position: 1,
+          scope: 'hero_position',
+          source: 'replay_corpus',
+          observation_unit: 'match',
+          games: 60,
+          metrics: {
+            gpm: { n: 60, p25: 550, p50: 620, p75: 700, source: 'replay_corpus', observation_unit: 'match' },
+          },
+        },
+      },
+    };
+    const kit: any = reviewToolkit({ trace, hero: 'sven', lang: 'en', match, benchmarkTable: matchLevelTable });
     const eco = await kit.runTool('economy_and_tempo', { hero: 'sven' });
     expect(eco.checkup_benchmark).toMatchObject({
       ref: 'benchmark:sven',
       cohort_key: 'sven:pos1',
       cohort_scope: 'hero_position',
     });
+  });
+
+  it('derives replay CS rates from cumulative last hits so summon farmers are not undercounted (P1 #4)', () => {
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 1800; t += 30) {
+      b.addState(heroState(t, 'furion', 2, 0, { x: 1800, y: -3600 }));
+      b.addState(heroState(t, 'ursa', 3, 5, { x: 4600, y: 4600 }));
+    }
+    // Cumulative LH reaches 100 before 10:00 (at 580s), then treants get 99 kills after 10:00 and
+    // Nature's Prophet lands only 1 direct hero kill near game end (at 1790s) carrying cumulative LH 200.
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 580,
+      attacker: 'npc_dota_hero_furion', attacker_hero: true, attacker_illusion: false, attacker_team: 2,
+      target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 100, networth: 5200,
+    }, 1);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 1790,
+      attacker: 'npc_dota_hero_furion', attacker_hero: true, attacker_illusion: false, attacker_team: 2,
+      target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 200, networth: 14500,
+    }, 2);
+    const summonTrace = linkHeroNames(b.finish({ match_id: 9900005014 }));
+
+    // Without OpenDota lh_t, post_10m_cs_per_min MUST reflect the +100 cumulative delta over 20m (= 5.0/min), NOT 0 or 0.1!
+    const sample: any = extractHeroBenchmarkSample(summonTrace, 'furion', {});
+    expect(sample.metrics.post_10m_cs_per_min).toBe(5);
+
+    // farmReport cs_per_min_by_5m MUST also derive from cumulative LH (total post-10m CS = 100, NOT 1)!
+    const fr: any = farmReport(summonTrace, { hero: 'furion' }, {});
+    expect(fr.cs_per_min_by_5m).toHaveLength(6);
+    const post10Cs = fr.cs_per_min_by_5m.slice(2).reduce((sum: number, bucket: any) => sum + (bucket.cs ?? 0), 0);
+    expect(post10Cs).toBe(100);
+
+    // When cumulative last-hit column (r[3]) is absent on all rows, NEVER fall back to counting direct-hero rows -> null + gap!
+    const noCumTrace: any = {
+      ...summonTrace,
+      creep_kills: summonTrace.creep_kills.map((r: any[]) => [r[0], r[1], r[2], null, r[4]]),
+    };
+    const noCumSample: any = extractHeroBenchmarkSample(noCumTrace, 'furion', {});
+    expect(noCumSample.metrics.post_10m_cs_per_min).toBeNull();
+    expect(noCumSample.gaps).toContainEqual({ topic: 'post_10m_cs_per_min', reason: 'cumulative_last_hits_not_in_trace' });
+    const noCumFr: any = farmReport(noCumTrace, { hero: 'furion' }, {});
+    expect(noCumFr.cs_per_min_by_5m).toBeNull();
+    expect(noCumFr.gaps).toContainEqual({ topic: 'cs_per_min_by_5m', reason: 'cumulative_last_hits_not_in_trace' });
+  });
+
+  it('requires verified kill locality for farm_zones_after_10_00 so enemy-lane illusion farm is never misclassified as own-jungle safe farm (P1 #5)', () => {
+    // Scenario 1: Radiant Naga Siren stands in own jungle (1800, -3600) while her illusions clear 10 enemy-lane waves (no explicit coords).
+    const b1 = createTraceBuilder();
+    for (let t = 0; t <= 1200; t += 10) {
+      b1.addState(heroState(t, 'naga_siren', 2, 0, { x: 1800, y: -3600 })); // Radiant bot jungle (own jungle)
+      b1.addState(heroState(t, 'ursa', 3, 5, { x: 4600, y: 4600 }));
+    }
+    for (let i = 0; i < 10; i += 1) {
+      b1.addEvent({
+        type: 'DOTA_COMBATLOG_DEATH', t: 650 + i * 10,
+        attacker: 'npc_dota_hero_naga_siren', attacker_hero: true, attacker_illusion: true, attacker_team: 2,
+        target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 80 + i, networth: 7000 + i * 50,
+      }, i + 1);
+    }
+    const illusionOnlyTrace = linkHeroNames(b1.finish({ match_id: 9900005015 }));
+    const frIllusionOnly: any = farmReport(illusionOnlyTrace, { hero: 'naga_siren' }, {});
+    expect(frIllusionOnly.farm_zones_after_10_00).toEqual({
+      own_triangle: 0,
+      own_jungle: 0,
+      river_and_lanes: 0,
+      enemy_half: 0,
+      unknown_zone: 10,
+      total_placed_kills: 0,
+      safe_farm_pct: null,
+      enemy_half_pct: null,
+    });
+    expect(frIllusionOnly.gaps).toContainEqual({
+      topic: 'farm_zones_after_10_00',
+      reason: 'post_10m_creep_kills_lack_verified_locality',
+      unknown_zone_kills: 10,
+      unverified_locality_kills: 10,
+    });
+
+    // Scenario 2: 2 local own-jungle basic-attack kills + 10 illusion kills without coords (unknown_zone)
+    // + 2 illusion kills WITH explicit Dire enemy-half coordinates (3500, 2600) -> 50% safe / 50% enemy half, NOT 86% safe!
+    const b2 = createTraceBuilder();
+    for (let t = 0; t <= 1200; t += 10) {
+      b2.addState(heroState(t, 'naga_siren', 2, 0, { x: 1800, y: -3600 })); // Radiant own jungle
+      b2.addState(heroState(t, 'ursa', 3, 5, { x: 4600, y: 4600 }));
+    }
+    let row = 1;
+    for (const ts of [620, 630]) {
+      b2.addEvent({
+        type: 'DOTA_COMBATLOG_DEATH', t: ts,
+        attacker: 'npc_dota_hero_naga_siren', attacker_hero: true, attacker_illusion: false, attacker_team: 2,
+        target: 'npc_dota_neutral_centaur_khan', target_hero: false, target_team: 4, last_hits: 80 + row, networth: 7000,
+      }, row += 1);
+    }
+    for (let i = 0; i < 10; i += 1) {
+      b2.addEvent({
+        type: 'DOTA_COMBATLOG_DEATH', t: 700 + i * 10,
+        attacker: 'npc_dota_hero_naga_siren', attacker_hero: true, attacker_illusion: true, attacker_team: 2,
+        target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3, last_hits: 82 + i, networth: 7200,
+      }, row += 1);
+    }
+    for (const ts of [900, 910]) {
+      b2.addEvent({
+        type: 'DOTA_COMBATLOG_DEATH', t: ts,
+        attacker: 'npc_dota_hero_naga_siren', attacker_hero: true, attacker_illusion: true, attacker_team: 2,
+        target: 'npc_dota_creep_badguys_melee', target_hero: false, target_team: 3,
+        location_x: 3500, location_y: 2600, last_hits: 95, networth: 7800,
+      }, row += 1);
+    }
+    const mixedTrace = linkHeroNames(b2.finish({ match_id: 9900005016 }));
+    const frMixed: any = farmReport(mixedTrace, { hero: 'naga_siren' }, {});
+    expect(frMixed.farm_zones_after_10_00).toEqual({
+      own_triangle: 0,
+      own_jungle: 2,
+      river_and_lanes: 0,
+      enemy_half: 2,
+      unknown_zone: 10,
+      total_placed_kills: 4,
+      safe_farm_pct: 50,
+      enemy_half_pct: 50,
+    });
+    expect(frMixed.gaps).toContainEqual({
+      topic: 'farm_zones_after_10_00',
+      reason: 'some_post_10m_creep_kills_lack_verified_locality',
+      unknown_zone_kills: 10,
+      unverified_locality_kills: 10,
+    });
+
+    // Scenario 3: Older trace lacking creep_kill_loc -> farm_zones_after_10_00 stays null + explicit gap.
+    const oldTrace: any = { ...mixedTrace, creep_kill_loc: undefined };
+    const frOld: any = farmReport(oldTrace, { hero: 'naga_siren' }, {});
+    expect(frOld.farm_zones_after_10_00).toBeNull();
+    expect(frOld.gaps).toContainEqual({ topic: 'farm_zones_after_10_00', reason: 'creep_kill_locality_not_in_trace' });
   });
 
   it('renders STRATZ median_minute in EN/ZH/RU and Gold Source & Farm Efficiency Breakdown Bars inside EconomyCards', () => {

@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
  * Compile `lib/data/reference/data/benchmarks.json` (`dota2.ai/hero-role-benchmarks@1`)
- * from committed measured STRATZ public match snapshots (`lib/data/reference/data/bracket-items.json`),
+ * from committed measured STRATZ public item-timing snapshots (`lib/data/reference/data/bracket-items.json`),
  * calibration metadata (`data/calibration.v1.json`), and an optional parsed replay-corpus benchmark
  * snapshot (`--corpus <file>`). Zero network calls, zero fabricated numbers.
  *
  *   node scripts/compile-benchmarks.mjs [--out lib/data/reference/data/benchmarks.json] [--corpus <file>] [--min-sample 30]
  *
  * Honesty invariants (AGENTS.md):
- * - Every percentile (`p25`, `p50`, `p75`) and sample count (`n`) comes strictly from measured data.
+ * - Every percentile (`p25`, `p50`, `p75`) and sample count (`n`) in `cohorts` and `role_bracket_cohorts`
+ *   comes STRICTLY from genuine match-level observations (`replay_corpus`, `observation_unit: 'match'`).
+ * - Aggregated per-item completion medians from STRATZ (`bracket-items.json`, 10:00–24:59 window) are NEVER
+ *   treated as match-level observations and NEVER used to synthesize `first_big_item_min` quartiles.
+ *   Instead, they are stored separately under `item_median_refs` (`key_item_medians`) for reference only.
  * - Per-hero×position cohorts (`scope: 'hero_position'`) require `n >= min_sample` (30).
- * - Position×bracket fallback tiers (`role_bracket_cohorts`, `scope: 'role_bracket'`) are kept
- *   explicitly separate so callers always know whether a band is hero+position specific or role+bracket.
- * - Metrics that lack a measured source with `n >= min_sample` stay omitted (never guessed).
+ * - Metrics that lack a measured match-level source with `n >= min_sample` stay omitted (never guessed).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -35,7 +37,6 @@ const STRATZ_TO_GROUP = Object.freeze({
   di: 'from_60',
 });
 const POSITIONS = ['1', '2', '3', '4', '5'];
-const round1 = (n) => Math.round(n * 10) / 10;
 
 /**
  * Weighted quantile over `[value, weight]` pairs sorted ascending by `value`.
@@ -63,9 +64,41 @@ function isBigItem(itemKey, itemNames) {
   return Number.isFinite(cost) && cost >= KEY_ITEM_MIN_COST;
 }
 
+const NON_MATCH_LEVEL_SOURCES = new Set(['stratz_bracket_items', 'aggregate_item_medians']);
+
+function extractMatchLevelMetrics(rawMetrics, minSample) {
+  if (!rawMetrics || typeof rawMetrics !== 'object' || Array.isArray(rawMetrics)) return {};
+  const valid = {};
+  for (const [mk, mv] of Object.entries(rawMetrics)) {
+    if (!mv || typeof mv !== 'object') continue;
+    if (typeof mv.source === 'string' && NON_MATCH_LEVEL_SOURCES.has(mv.source)) continue;
+    if (mv.observation_unit != null && mv.observation_unit !== 'match') continue;
+    if (
+      Number.isInteger(mv.n)
+      && mv.n >= minSample
+      && Number.isFinite(mv.p25)
+      && Number.isFinite(mv.p50)
+      && Number.isFinite(mv.p75)
+      && mv.p25 <= mv.p50
+      && mv.p50 <= mv.p75
+    ) {
+      valid[mk] = {
+        n: mv.n,
+        p25: mv.p25,
+        p50: mv.p50,
+        p75: mv.p75,
+        source: 'replay_corpus',
+        observation_unit: 'match',
+      };
+    }
+  }
+  return valid;
+}
+
 /**
- * Compile a measured `dota2.ai/hero-role-benchmarks@1` snapshot from STRATZ `bracket-items.json`,
- * calibration provenance, and optional parsed replay corpus benchmarks.
+ * Compile a measured `dota2.ai/hero-role-benchmarks@1` snapshot from STRATZ `bracket-items.json`
+ * (stored separately under `item_median_refs`, never as match-level quartiles), calibration provenance,
+ * and optional match-level parsed replay corpus benchmarks (`cohorts` / `role_bracket_cohorts`).
  * @param {{ bracketItems: any, names: any, calibration?: any, corpusSnapshot?: any, minSample?: number, generated?: string }} opts
  */
 export function compileBenchmarks({
@@ -92,10 +125,8 @@ export function compileBenchmarks({
     }
   }
 
-  /** @type {Map<string, { hero: string, position: number, games: number, weighted: [number, number][] }>} */
-  const heroPosAgg = new Map();
-  /** @type {Map<string, { position: number, bracket: string, games: number, weighted: [number, number][] }>} */
-  const roleBracketAgg = new Map();
+  /** @type {Map<string, { hero: string, position: number, games: number, items: Map<string, { item: string, buys: number, by_bracket: Record<string, { buys: number, median_minute: number }> }> }>} */
+  const itemRefAgg = new Map();
 
   for (const [stratzBracket, byHero] of Object.entries(bracketItems.heroes)) {
     const group = STRATZ_TO_GROUP[stratzBracket];
@@ -116,118 +147,118 @@ export function compileBenchmarks({
         const pick = primary.length ? primary : bigs.slice(0, 2);
 
         const hpKey = `${slug}:pos${pos}`;
-        let hp = heroPosAgg.get(hpKey);
+        let hp = itemRefAgg.get(hpKey);
         if (!hp) {
-          hp = { hero: slug, position: pos, games: 0, weighted: [] };
-          heroPosAgg.set(hpKey, hp);
+          hp = { hero: slug, position: pos, games: 0, items: new Map() };
+          itemRefAgg.set(hpKey, hp);
         }
         hp.games += cell.games;
-        for (const [, buys, , medMin] of pick) hp.weighted.push([medMin, buys]);
-
-        // For role_bracket fallback tiers: earliest primary big item median per hero×position×bracket weighted by games.
-        const earliest = pick.reduce((best, cur) => (cur[3] < best[3] || (cur[3] === best[3] && cur[1] > best[1]) ? cur : best));
-        for (const br of [group, 'all']) {
-          const rbKey = `pos${pos}:${br}`;
-          let rb = roleBracketAgg.get(rbKey);
-          if (!rb) {
-            rb = { position: pos, bracket: br, games: 0, weighted: [] };
-            roleBracketAgg.set(rbKey, rb);
+        for (const [itemKey, buys, , medMin] of pick) {
+          let it = hp.items.get(itemKey);
+          if (!it) {
+            it = { item: itemKey, buys: 0, by_bracket: {} };
+            hp.items.set(itemKey, it);
           }
-          rb.games += cell.games;
-          rb.weighted.push([earliest[3], cell.games]);
+          it.buys += buys;
+          it.by_bracket[stratzBracket] = { buys, median_minute: medMin };
         }
       }
     }
   }
 
   /** @type {Record<string, any>} */
-  const cohorts = {};
-  for (const key of [...heroPosAgg.keys()].sort()) {
-    const entry = heroPosAgg.get(key);
-    if (entry.games < minSample || !entry.weighted.length) continue;
-    const p25 = round1(weightedQuantile(entry.weighted, 0.25));
-    const p50 = round1(weightedQuantile(entry.weighted, 0.5));
-    const p75 = round1(weightedQuantile(entry.weighted, 0.75));
-    cohorts[key] = {
+  const itemMedianRefs = {};
+  for (const key of [...itemRefAgg.keys()].sort()) {
+    const entry = itemRefAgg.get(key);
+    if (entry.games < minSample || !entry.items.size) continue;
+    const keyItemMedians = [...entry.items.values()]
+      .sort((a, b) => b.buys - a.buys || a.item.localeCompare(b.item))
+      .map(({ item, buys, by_bracket }) => {
+        const meds = Object.values(by_bracket).map((x) => x.median_minute);
+        const minMed = Math.min(...meds);
+        const maxMed = Math.max(...meds);
+        return {
+          item,
+          buys,
+          ...(minMed === maxMed ? { median_minute: minMed } : { median_minute_range: [minMed, maxMed] }),
+          by_bracket,
+        };
+      });
+    itemMedianRefs[key] = {
       hero: entry.hero,
       position: entry.position,
       scope: 'hero_position',
       source: 'stratz_bracket_items',
+      window: bracketItems.window ?? '10:00-24:59',
       games: entry.games,
-      metrics: {
-        first_big_item_min: { n: entry.games, p25, p50, p75, source: 'stratz_bracket_items' },
-      },
+      key_item_medians: keyItemMedians,
     };
   }
 
-  // Merge optional real parsed replay-corpus cohorts on top (replay corpus wins per metric when n >= minSample).
+  // Match-level percentile cohorts come STRICTLY from genuine per-match replay corpus observations.
+  /** @type {Record<string, any>} */
+  const cohorts = {};
   if (corpusSnapshot?.schema === BENCHMARKS_SCHEMA && corpusSnapshot.cohorts && typeof corpusSnapshot.cohorts === 'object') {
     for (const [key, c] of Object.entries(corpusSnapshot.cohorts)) {
-      if (!c?.metrics || typeof c.metrics !== 'object') continue;
-      const validCorpusMetrics = {};
-      for (const [mk, mv] of Object.entries(c.metrics)) {
-        if (mv && Number.isInteger(mv.n) && mv.n >= minSample && Number.isFinite(mv.p25) && Number.isFinite(mv.p50) && Number.isFinite(mv.p75) && mv.p25 <= mv.p50 && mv.p50 <= mv.p75) {
-          validCorpusMetrics[mk] = { n: mv.n, p25: mv.p25, p50: mv.p50, p75: mv.p75, source: 'replay_corpus' };
-        }
-      }
+      if (!c || typeof c !== 'object') continue;
+      if (c.observation_unit != null && c.observation_unit !== 'match') continue;
+      const validCorpusMetrics = extractMatchLevelMetrics(c.metrics, minSample);
       if (!Object.keys(validCorpusMetrics).length) continue;
-      const prev = cohorts[key];
-      cohorts[key] = prev
-        ? {
-          ...prev,
-          source: 'replay_corpus+stratz_bracket_items',
-          replay_games: Number.isInteger(c.games) ? c.games : prev.replay_games,
-          metrics: { ...prev.metrics, ...validCorpusMetrics },
-        }
-        : {
-          hero: c.hero,
-          position: c.position,
-          scope: 'hero_position',
-          source: 'replay_corpus',
-          games: c.games,
-          metrics: validCorpusMetrics,
-        };
+      cohorts[key] = {
+        hero: c.hero,
+        position: c.position,
+        scope: 'hero_position',
+        source: 'replay_corpus',
+        observation_unit: 'match',
+        games: c.games,
+        metrics: validCorpusMetrics,
+      };
     }
   }
 
   /** @type {Record<string, any>} */
   const roleBracketCohorts = {};
-  for (const key of [...roleBracketAgg.keys()].sort()) {
-    const entry = roleBracketAgg.get(key);
-    if (entry.games < minSample || !entry.weighted.length) continue;
-    const p25 = round1(weightedQuantile(entry.weighted, 0.25));
-    const p50 = round1(weightedQuantile(entry.weighted, 0.5));
-    const p75 = round1(weightedQuantile(entry.weighted, 0.75));
-    roleBracketCohorts[key] = {
-      position: entry.position,
-      bracket: entry.bracket,
-      scope: 'role_bracket',
-      source: 'stratz_bracket_items',
-      games: entry.games,
-      metrics: {
-        first_big_item_min: { n: entry.games, p25, p50, p75, source: 'stratz_bracket_items' },
-      },
-    };
+  if (corpusSnapshot?.schema === BENCHMARKS_SCHEMA && corpusSnapshot.role_bracket_cohorts && typeof corpusSnapshot.role_bracket_cohorts === 'object') {
+    for (const [key, c] of Object.entries(corpusSnapshot.role_bracket_cohorts)) {
+      if (!c || typeof c !== 'object') continue;
+      if (c.observation_unit != null && c.observation_unit !== 'match') continue;
+      const validCorpusMetrics = extractMatchLevelMetrics(c.metrics, minSample);
+      if (!Object.keys(validCorpusMetrics).length) continue;
+      roleBracketCohorts[key] = {
+        position: c.position,
+        bracket: c.bracket,
+        scope: 'role_bracket',
+        source: 'replay_corpus',
+        observation_unit: 'match',
+        games: c.games,
+        metrics: validCorpusMetrics,
+      };
+    }
   }
 
   const totalStratzGames = Object.values(bracketItems.games ?? {})
     .filter((v) => Number.isInteger(v) && v > 0)
     .reduce((a, b) => a + b, 0);
+  const corpusGamesScanned = Number.isInteger(corpusSnapshot?.games_scanned) && corpusSnapshot.games_scanned >= 0
+    ? corpusSnapshot.games_scanned
+    : 0;
 
   return {
     schema: BENCHMARKS_SCHEMA,
-    source: corpusSnapshot
-      ? 'STRATZ public item timings (lib/data/reference/data/bracket-items.json) + parsed replay corpus'
-      : 'STRATZ public item timings (lib/data/reference/data/bracket-items.json); hero_position & role_bracket fallback tiers',
+    source: Object.keys(cohorts).length || Object.keys(roleBracketCohorts).length
+      ? 'Parsed replay corpus match-level percentiles + STRATZ public item-timing medians (lib/data/reference/data/bracket-items.json; aggregate per-item medians kept separate under item_median_refs)'
+      : 'STRATZ public item-timing medians (lib/data/reference/data/bracket-items.json; aggregate per-item medians under item_median_refs — no match-level quartiles without parsed replay corpus)',
     attribution: bracketItems.attribution ?? { en: 'Data: STRATZ', url: 'https://stratz.com' },
     patch: bracketItems.patch ?? null,
     weeks: bracketItems.weeks ?? null,
     bracket: 'all',
     min_sample: minSample,
     generated,
-    games_scanned: totalStratzGames || null,
+    games_scanned: corpusGamesScanned,
+    stratz_games_scanned: totalStratzGames || null,
     cohorts_emitted: Object.keys(cohorts).length,
     role_bracket_cohorts_emitted: Object.keys(roleBracketCohorts).length,
+    item_median_refs_emitted: Object.keys(itemMedianRefs).length,
     ...(calibration && Number.isInteger(calibration.games) ? {
       calibration_reference: {
         source: 'data/calibration.v1.json',
@@ -238,6 +269,7 @@ export function compileBenchmarks({
     } : {}),
     cohorts,
     role_bracket_cohorts: roleBracketCohorts,
+    item_median_refs: itemMedianRefs,
   };
 }
 
@@ -265,7 +297,7 @@ function main(argv) {
   } else {
     mkdirSync(dirname(o.out), { recursive: true });
     writeFileSync(o.out, `${JSON.stringify(doc)}\n`, 'utf8');
-    console.log(`Compiled ${doc.cohorts_emitted} hero×pos cohorts + ${doc.role_bracket_cohorts_emitted} role×bracket tiers (${doc.games_scanned} STRATZ games, patch ${doc.patch}) -> ${o.out}`);
+    console.log(`Compiled ${doc.cohorts_emitted} hero×pos cohorts + ${doc.role_bracket_cohorts_emitted} role×bracket tiers + ${doc.item_median_refs_emitted} STRATZ item-median refs (${doc.stratz_games_scanned ?? 0} STRATZ games, patch ${doc.patch}) -> ${o.out}`);
   }
 }
 

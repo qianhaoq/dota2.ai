@@ -395,6 +395,8 @@ describe('Phase 3.2: build.js Trace v5 full consumer & pre-v5 blanking', () => {
 
     expect(v4Like).not.toHaveProperty('xp_sources');
     expect(v4Like).not.toHaveProperty('heals');
+    expect(v4Like).not.toHaveProperty('healing_totals');
+    expect(v4Like).not.toHaveProperty('healing_truncated');
     expect(v4Like).not.toHaveProperty('unit_states');
     expect(v4Like).not.toHaveProperty('item_charges');
     expect(v4Like).not.toHaveProperty('backpack_items');
@@ -443,5 +445,108 @@ describe('Phase 3.2: build.js Trace v5 full consumer & pre-v5 blanking', () => {
 
     const oldTl: any = itemTimeline(legacyTrace, { hero: 'beastmaster' });
     expect(oldTl.gaps.some((g: any) => g.topic === 'stash_and_backpack_state')).toBe(true);
+  });
+
+  it('preserves complete healing totals across 4,001 qualifying heal rows when trace.heals is capped at 4,000 (P1 #2)', () => {
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 4100; t += 100) {
+      b.addState(makeState(t, 'dazzle', 2, 0));
+      b.addState(makeState(t, 'axe', 2, 1));
+      b.addState(makeState(t, 'ursa', 3, 5));
+    }
+    let row = 1;
+    // 4,001 qualifying 100 HP ally heals at distinct seconds -> exceeds MAX_HEAL_ROWS (4,000).
+    for (let sec = 1; sec <= 4001; sec += 1) {
+      b.addEvent({
+        type: 'DOTA_COMBATLOG_HEAL', t: sec,
+        attacker: 'npc_dota_hero_dazzle', attacker_hero: true, attacker_illusion: false,
+        target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false,
+        inflictor: 'dazzle_shadow_wave', value: 100,
+      }, row += 1);
+    }
+    // Self-heal on Dazzle MUST NOT pollute allied heals_to_allies!
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_HEAL', t: 4005,
+      attacker: 'npc_dota_hero_dazzle', attacker_hero: true, attacker_illusion: false,
+      target: 'npc_dota_hero_dazzle', target_hero: true, target_illusion: false,
+      inflictor: 'dazzle_shadow_wave', value: 500,
+    }, row += 1);
+
+    const trace: any = linkHeroNames(b.finish({ match_id: 9900005012 }));
+    expect(trace.heals).toHaveLength(4000);
+    expect(trace.healing_truncated).toBe(true);
+    expect(trace.healing_totals.dazzle).toMatchObject({
+      total_hp: 400100,
+      events_count: 4001,
+      by_ally: { axe: 400100 },
+      by_source: { dazzle_shadow_wave: 400100 },
+    });
+
+    // saveReport MUST use complete pre-truncation totals (400,100 HP across 4,001 events, NOT 400,000!).
+    const sr: any = saveReport(trace, { hero: 'dazzle' });
+    expect(sr.heals_to_allies).toMatchObject({
+      total_hp: 400100,
+      events_count: 4001,
+      by_ally: { axe: 400100 },
+      by_source: { dazzle_shadow_wave: 400100 },
+    });
+    expect(sr.gaps.some((g: any) => g.topic === 'heals_to_allies')).toBe(false);
+
+    // Hero with zero ally heals in the same match still reads honest 0 from complete totals.
+    const axeSr: any = saveReport(trace, { hero: 'axe' });
+    expect(axeSr.heals_to_allies).toEqual({
+      total_hp: 0,
+      events_count: 0,
+      by_ally: {},
+      by_source: {},
+      top_heals: [],
+    });
+
+    // If healing_truncated is true without healing_totals, saveReport MUST NOT emit understated sums -> null + gap.
+    const truncNoTotals: any = { ...trace, healing_totals: undefined };
+    const srTrunc: any = saveReport(truncNoTotals, { hero: 'dazzle' });
+    expect(srTrunc.heals_to_allies).toBeNull();
+    expect(srTrunc.gaps).toContainEqual({ topic: 'heals_to_allies', reason: 'heal_rows_truncated_without_totals' });
+  });
+
+  it('gates charges_at_death on usable inventory possession at the death timestamp (P1 #3)', () => {
+    const b = createTraceBuilder();
+    for (let t = 1185; t <= 1220; t += 1) {
+      const dead = t >= 1210 && t <= 1218;
+      const axeItems: Array<Record<string, unknown>> = [];
+      // Magic Wand with 20 charges held until t=1204, sold/removed at t=1205 (5s before death at 1210).
+      if (t < 1205) {
+        axeItems.push({ name: 'item_magic_wand', slot: 0, cooldown: 0, charges: 20 });
+      }
+      // Urn of Shadows with 6 charges moved to backpack (slot 6) at t=1205 (5s before death at 1210).
+      axeItems.push({ name: 'item_urn_of_shadows', slot: t < 1205 ? 1 : 6, cooldown: 0, charges: 6 });
+      // Bottle with 2 charges held continuously through death.
+      axeItems.push({ name: 'item_bottle', slot: 2, cooldown: 0, charges: 2 });
+
+      b.addState(makeState(t, 'axe', 2, 0, {
+        x: 0, y: 0, hp: dead ? 0 : 1000, max_hp: 1000, life_state: dead ? 2 : 0, items: axeItems,
+      }));
+      b.addState(makeState(t, 'ursa', 3, 5, { x: 200, y: 200 }));
+    }
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DAMAGE', t: 1208,
+      attacker: 'npc_dota_hero_ursa', attacker_hero: true, attacker_illusion: false,
+      target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false,
+      inflictor: null, value: 1000,
+    }, 1);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH', t: 1210,
+      target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false,
+      attacker: 'npc_dota_hero_ursa', attacker_hero: true, attacker_illusion: false,
+    }, 2);
+
+    const trace: any = linkHeroNames(b.finish({ match_id: 9900005013 }));
+    const dc: any = deathContext(trace, { hero: 'axe', index: 1 });
+    const d1 = dc.deaths[0];
+    expect(d1.charge_items_at_death).toEqual([
+      { item: 'magic_wand', charges_at_window_start: 20, charges_at_death: null },
+      { item: 'urn_of_shadows', charges_at_window_start: 6, charges_at_death: null },
+      { item: 'bottle', charges_at_window_start: 2, charges_at_death: 2 },
+    ]);
   });
 });
