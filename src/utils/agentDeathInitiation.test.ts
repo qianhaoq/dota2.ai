@@ -475,4 +475,80 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(inverted.problems.some((p: any) => p.where === 'finding' && p.text === '-1381')).toBe(true);
     expect(inverted.problems.some((p: any) => p.where === 'finding' && p.kind === 'moment' && p.text.includes('-1381'))).toBe(true);
   });
+
+  it('keeps control-chain, cast-opportunity, and contact movement metrics null with explicit gap on unobserved_end control spans (while ignoring spans outside the death window)', () => {
+    // 1. Overlapping unobserved_end span `[95, 99, 'unobserved_end']` on death at t = 100:
+    // must NOT treat [95, 99] as confirmed blocking (nor publish lethal_drop { min: 1, max: 1 } or contact movement).
+    const trUnobs = makeDeathTrace({
+      controls: { stunned: [[95, 99, 'unobserved_end'] as any] },
+      items: {
+        item_black_king_bar: { held: [[0, 120]], cd: [] },
+      },
+      hpSeries: (s) => (s <= 95 ? 2000 : Math.max(200, 2000 - (s - 95) * 450)),
+      damage: [[95, 1, 0, -1, 1500]],
+    });
+    const dcUnobs: any = runTraceTool(trUnobs, 'death_context', { hero: 'beastmaster' });
+    const d = dcUnobs.deaths[0];
+    expect(d.disable_seconds_in_window).toBeNull();
+    expect(d.spell_blocked_seconds_in_window).toBeNull();
+    expect(d.item_blocked_seconds_in_window).toBeNull();
+    expect(d.root_seconds_in_window).toBeNull();
+    expect(d.seconds_before_first_disable).toBeNull();
+    expect(d.control_intervals).toBeNull();
+    expect(d.spell_blocked_intervals).toBeNull();
+    expect(d.item_blocked_intervals).toBeNull();
+    expect(d.continuous_spell_block_to_death_seconds).toBeNull();
+    expect(d.continuous_item_block_to_death_seconds).toBeNull();
+    expect(d.unblocked_seconds_from_first_damage).toBeNull();
+    expect(d.spell_blocked_at_first_damage).toBeNull();
+    expect(d.first_spell_block_dt).toBeNull();
+    expect(d.unblocked_gaps_after_first_spell_block).toBeNull();
+    expect(d.max_unblocked_gap_after_first_spell_block).toBeNull();
+    expect(d.max_item_unblocked_gap_after_first_item_block).toBeNull();
+    expect(d.hp_pct_at_first_spell_block).toBeNull();
+    expect(d.hp_pct_at_final_spell_block_start).toBeNull();
+    expect(d.lethal_drop).toBeNull();
+    // Contact-dependent movement fields stay null; independent endpoints & waypoints remain populated.
+    expect(d.movement_context.contact_dt).toBeNull();
+    expect(d.movement_context.my_closing_toward_attackers).toBeNull();
+    expect(d.movement_context.attackers_closing_toward_me).toBeNull();
+    expect(d.movement_context.closest_attacker_dist.min_while_unblocked).toBeNull();
+    expect(d.movement_context.closest_attacker_dist.at_window_start).toBeTypeOf('number');
+    expect(d.movement_context.waypoints.length).toBeGreaterThan(0);
+    // Explicit gap emitted (and NOT the misleading incomplete-hero-state gap).
+    expect(dcUnobs.gaps).toContainEqual({ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' });
+    expect(dcUnobs.gaps).not.toContainEqual({ topic: 'control_intervals', reason: 'hero_state_samples_incomplete_in_death_window' });
+
+    // `ability_audit` shares `deathControlSummary`: unused-death row also stays null with gap.
+    const aaUnobs: any = runTraceTool(trUnobs, 'ability_audit', { hero: 'beastmaster', ability: 'beastmaster_primal_roar' });
+    expect(aaUnobs.deaths_with_it_ready_and_not_cast[0]).toMatchObject({
+      spell_blocked_seconds_in_window: null,
+      continuous_spell_block_to_death_seconds: null,
+      unblocked_seconds_from_first_damage: null,
+    });
+    expect(aaUnobs.gaps).toContainEqual({ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' });
+
+    // 2. Legacy 2-tuple control auto-closed at traceEnd (`[95, 119]` on n = 120) is also rejected as unobserved end.
+    const trLegacyEnd = makeDeathTrace({
+      controls: { stunned: [[95, 119]] },
+      hpSeries: (s) => (s <= 95 ? 2000 : Math.max(200, 2000 - (s - 95) * 450)),
+      damage: [[95, 1, 0, -1, 1500]],
+    });
+    const dcLegacy: any = runTraceTool(trLegacyEnd, 'death_context', { hero: 'beastmaster' });
+    expect(dcLegacy.deaths[0].lethal_drop).toBeNull();
+    expect(dcLegacy.deaths[0].spell_blocked_intervals).toBeNull();
+    expect(dcLegacy.gaps).toContainEqual({ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' });
+
+    // 3. An unobserved_end span strictly OUTSIDE the death window `[88, 100]` does NOT null out death at t = 100.
+    const trOutside = makeDeathTrace({
+      controls: { stunned: [[20, 25, 'unobserved_end'] as any, [95, 100]] },
+      hpSeries: (s) => (s <= 95 ? 2000 : Math.max(200, 2000 - (s - 95) * 450)),
+      damage: [[95, 1, 0, -1, 1500]],
+    });
+    const dcOutside: any = runTraceTool(trOutside, 'death_context', { hero: 'beastmaster' });
+    expect(dcOutside.deaths[0].spell_blocked_seconds_in_window).toBe(5);
+    expect(dcOutside.deaths[0].continuous_spell_block_to_death_seconds).toBe(5);
+    expect(dcOutside.deaths[0].lethal_drop.unblocked_spell_seconds).toEqual({ min: 0, max: 0 });
+    expect(dcOutside.gaps).not.toContainEqual({ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' });
+  });
 });

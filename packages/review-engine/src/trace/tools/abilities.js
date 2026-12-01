@@ -230,8 +230,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   }
   const myDeaths = real.filter((d) => d[1] === npc).sort((a, b) => a[0] - b[0]);
   const myRawDeaths = (trace.deaths ?? []).filter((d) => d[1] === npc);
+  let anyUnobservedControlEnd = false;
   const unusedDeathRow = (d) => {
     const ctrl = deathControlSummary(trace, h, npc, d, myRawDeaths, null, 12);
+    if (ctrl.unobservedControlEnd) anyUnobservedControlEnd = true;
     return {
       ref: `death:${trace.heroes[h].key}:${myDeaths.indexOf(d) + 1}`,
       t: d[0],
@@ -332,6 +334,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       && cooldownLeft(entry, d[0] - 0.5) === 0
       && !combined.some((c) => c.t >= d[0] - 12 && c.t <= d[0] + 0.5)
       && !autoInfo.allStarts.some((st) => st.t >= d[0] - 12 && st.t <= d[0] + 0.5)).filter(afford);
+    const unusedAutoRows = unusedAuto.map(unusedDeathRow);
     return {
       ref: `audit:${trace.heroes[h].key}:${short}`, ref_scope: 'summary',
       hero: trace.heroes[h].key, ability: key,
@@ -349,17 +352,19 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       },
       ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
       seconds_alive_since_learned: alive, seconds_alive_and_ready: idle,
-      deaths_with_it_ready_and_not_cast_total: unusedAuto.length,
-      deaths_with_it_ready_and_not_cast: unusedAuto.map(unusedDeathRow),
+      deaths_with_it_ready_and_not_cast_total: unusedAutoRows.length,
+      deaths_with_it_ready_and_not_cast: unusedAutoRows,
       casts: combined,
       note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage.',
       gaps: [
         ...gapsFor(trace, ['ability_immunity', 'vision']),
         ...(autoProximityMissing ? [{ topic: 'hero_positions', reason: 'position_samples_missing_around_auto_trigger' }] : []),
+        ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
       ],
     };
   }
   const unused = passiveOnDeath ? [] : myDeaths.filter((d) => abilityLevel(entry, d[0]) > 0 && cooldownLeft(entry, d[0] - 0.5) === 0 && !rows.some((c) => d[0] - c[0] >= 0 && d[0] - c[0] <= 12)).filter(afford);
+  const unusedRows = unused.map(unusedDeathRow);
   return {
     ref: `audit:${trace.heroes[h].key}:${short}`, ref_scope: 'summary',
     hero: trace.heroes[h].key, ability: key,
@@ -378,11 +383,14 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     // that second, so whether one was near is not known. The count is at least the list, at most the list plus these.
     ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
     seconds_alive_since_learned: alive, seconds_alive_and_ready: idle,
-    deaths_with_it_ready_and_not_cast_total: unused.length,
-    deaths_with_it_ready_and_not_cast: unused.map(unusedDeathRow),
+    deaths_with_it_ready_and_not_cast_total: unusedRows.length,
+    deaths_with_it_ready_and_not_cast: unusedRows,
     casts,
     note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s. deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
-    gaps: gapsFor(trace, ['ability_immunity', 'vision']),
+    gaps: [
+      ...gapsFor(trace, ['ability_immunity', 'vision']),
+      ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
+    ],
   };
 }
 

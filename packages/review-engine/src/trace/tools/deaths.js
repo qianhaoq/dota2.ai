@@ -145,12 +145,64 @@ function mergeTaggedSpans(spans) {
   return out.map((x) => ({ from: x.from, to: x.to, kinds: [...x.kinds] }));
 }
 
+/**
+ * Whether a `trace.controls[h]` interval `[a, b, tag?]` has an observed `false` end rather than
+ * being auto-closed at trace end or after missing control/state samples (`'unobserved_end'`,
+ * legacy 2-tuple reaching `traceEnd`/`heroEnd`, or missing `alive` state samples across `[a, b]`).
+ */
+function hasObservedControlEnd(trace, h, a, b, tag) {
+  if (tag === 'unobserved_end') return false;
+  const alive = trace.states?.[h]?.alive;
+  if (!Array.isArray(alive) || !Number.isFinite(trace.t0) || !Number.isFinite(trace.n) || trace.n <= 0) return false;
+  const traceEnd = trace.t0 + trace.n - 1;
+  if (b >= traceEnd - 0.6) return false;
+  let heroEnd = null;
+  for (let k = Math.min(trace.n, alive.length) - 1; k >= 0; k -= 1) {
+    if (alive[k] != null) { heroEnd = trace.t0 + k; break; }
+  }
+  if (heroEnd == null || b >= heroEnd - 0.6) return false;
+  const fromSec = Math.ceil(a);
+  const toSec = Math.ceil(b);
+  for (let sec = fromSec; sec <= toSec; sec += 1) {
+    const k = sec - trace.t0;
+    if (k < 0 || k >= trace.n || alive[k] == null) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether any tracked control interval overlapping `[Math.floor(from), t]` lacks an observed end
+ * (`'unobserved_end'`, legacy 2-tuple auto-closed at trace/hero end, or missing state samples across it).
+ */
+function hasUnobservedControlInWindow(trace, h, controlsForHero, from, t) {
+  if (!controlsForHero || typeof controlsForHero !== 'object' || Array.isArray(controlsForHero)) return false;
+  const winFloor = Math.floor(from);
+  for (const kind of TRACKED_CONTROLS) {
+    const list = controlsForHero[kind];
+    if (!Array.isArray(list)) continue;
+    for (const span of list) {
+      if (!Array.isArray(span) || span.length < 2) continue;
+      const [a, b, tag] = span;
+      if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+      if (b <= winFloor || a > t) continue;
+      if (!hasObservedControlEnd(trace, h, a, b, tag)) return true;
+    }
+  }
+  return false;
+}
+
 function mergedKindsSeconds(controlsForHero, kinds, from, to) {
   if (!controlsForHero || typeof controlsForHero !== 'object') return null;
   const spans = [];
   for (const kind of kinds) {
-    for (const [a, b] of controlsForHero[kind] ?? []) {
-      if (b > from && a < to) spans.push([Math.max(a, from), Math.min(b, to)]);
+    for (const span of controlsForHero[kind] ?? []) {
+      if (!Array.isArray(span) || span.length < 2) continue;
+      const [a, b, tag] = span;
+      if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+      if (b > from && a < to) {
+        if (tag === 'unobserved_end') return null;
+        spans.push([Math.max(a, from), Math.min(b, to)]);
+      }
     }
   }
   const merged = mergeSpans(spans);
@@ -236,8 +288,9 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
     const clipped = [];
     for (const span of list) {
       if (!Array.isArray(span) || span.length < 2) continue;
-      const [a, b] = span;
+      const [a, b, tag] = span;
       if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+      if (tag === 'unobserved_end' && b > Math.floor(from) && a <= t) return { ...EMPTY_CONTROL_CHAIN };
       if (blocksSpells) rawBlockedAll.push([a, b]);
       if (b <= from || a >= t) continue;
       const cFrom = Math.max(a, from);
@@ -466,10 +519,12 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
       lastDeadSec = sec;
     }
   }
-  const disableSec = windowSampled ? mergedDisableSeconds(heroControls, from, t) : null;
-  const spellBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, SPELL_BLOCKING_CONTROLS, from, t) : null;
-  const itemBlockedSec = windowSampled ? mergedKindsSeconds(heroControls, ITEM_BLOCKING_CONTROLS, from, t) : null;
-  const rootSec = windowSampled ? mergedKindsSeconds(heroControls, ['rooted'], from, t) : null;
+  const unobservedControlEnd = Boolean(heroControls && hasUnobservedControlInWindow(trace, h, heroControls, from, t));
+  const controlsComplete = windowSampled && !unobservedControlEnd;
+  const disableSec = controlsComplete ? mergedDisableSeconds(heroControls, from, t) : null;
+  const spellBlockedSec = controlsComplete ? mergedKindsSeconds(heroControls, SPELL_BLOCKING_CONTROLS, from, t) : null;
+  const itemBlockedSec = controlsComplete ? mergedKindsSeconds(heroControls, ITEM_BLOCKING_CONTROLS, from, t) : null;
+  const rootSec = controlsComplete ? mergedKindsSeconds(heroControls, ['rooted'], from, t) : null;
   let dmgSecs = enemyDamageSecs;
   if (dmgSecs == null) {
     dmgSecs = [];
@@ -510,11 +565,12 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
       if (sec >= minSec && (firstEnemyHero == null || sec < firstEnemyHero)) firstEnemyHero = sec;
     }
   }
-  const controlChain = windowSampled
+  const controlChain = controlsComplete
     ? controlChainInWindow(heroControls, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec, stH, trace.t0, trace.n)
     : { ...EMPTY_CONTROL_CHAIN };
   return {
     windowSampled,
+    unobservedControlEnd,
     disableSec,
     spellBlockedSec,
     itemBlockedSec,
@@ -1762,6 +1818,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       : (unknownDamageSource || possiblePlayerControlledCreep) ? null : true;
     const traceEnd = typeof trace.t0 === 'number' && typeof trace.n === 'number' ? trace.t0 + trace.n - 1 : null;
     const {
+      windowSampled,
+      unobservedControlEnd,
       disableSec,
       spellBlockedSec,
       itemBlockedSec,
@@ -1832,7 +1890,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       first_hero_damage_dt: firstHero == null ? null : Math.round(firstHero - t),
       // Counted over every damage row of the window, not over the ten largest listed below.
       enemy_heroes_dealing_damage: attackers.size,
-      seconds_before_first_disable: disabledAt == null ? null : Math.max(0, Math.round((disabledAt - from) * 10) / 10),
+      seconds_before_first_disable: unobservedControlEnd || disabledAt == null ? null : Math.max(0, Math.round((disabledAt - from) * 10) / 10),
       disable_seconds_in_window: disableSec,
       spell_blocked_seconds_in_window: spellBlockedSec,
       item_blocked_seconds_in_window: itemBlockedSec,
@@ -1878,6 +1936,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...(hasReincarnation ? { reincarnation_at_death: reincarnationAtDeath(trace, h, t) } : {}),
       damage_sources: sources,
       _respawn_damage_ambiguous: respawnDamageAmbiguous,
+      _incomplete_control_window: !windowSampled,
+      _unobserved_control_end: unobservedControlEnd,
     };
   });
   const heroKey = trace.heroes[h].key;
@@ -1905,9 +1965,14 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
   const hasTraceItemUses = Array.isArray(trace.item_uses);
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
-  const incompleteControlWindow = hasControls && shownDeaths.some((x) => x.spell_blocked_intervals === null);
+  const incompleteControlWindow = hasControls && shownDeaths.some((x) => x._incomplete_control_window);
+  const anyUnobservedControlEnd = hasControls && shownDeaths.some((x) => x._unobserved_control_end);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
-  for (const x of out) delete x._respawn_damage_ambiguous;
+  for (const x of out) {
+    delete x._respawn_damage_ambiguous;
+    delete x._incomplete_control_window;
+    delete x._unobserved_control_end;
+  }
   // The counts below are over this window: a non-default one is in the summary's ref, as in each death's.
   return {
     ref: `deaths:${heroKey}${window === 12 ? '' : `:w${window}`}`, ref_scope: 'summary', hero: heroKey, team: TEAM[trace.heroes[h].team], window, deaths_total: all.length, killed_by: killers,
@@ -1923,9 +1988,10 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...(autoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
       ...(!hasControls
         ? [{ topic: 'control_intervals', reason: 'controls_missing_in_trace' }]
-        : incompleteControlWindow
-          ? [{ topic: 'control_intervals', reason: 'hero_state_samples_incomplete_in_death_window' }]
-          : []),
+        : [
+            ...(incompleteControlWindow ? [{ topic: 'control_intervals', reason: 'hero_state_samples_incomplete_in_death_window' }] : []),
+            ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
+          ]),
       ...(anyRespawnDamageAmbiguous ? [{ topic: 'first_damage_after_revival', reason: 'revival_between_1hz_samples_makes_first_current_life_damage_bucket_ambiguous' }] : []),
       { topic: 'cast_opportunity', reason: 'controls_sampled_at_4hz_0.25s_damage_bucketed_to_1s_and_cast_point_channeling_target_range_not_checked' },
     ],
