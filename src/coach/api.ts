@@ -27,7 +27,22 @@ export interface TrendPatchSummary { patch: string; games: number; exact: boolea
 export interface TrendPositionSummary { pos: number; games: number }
 export interface TrendRoleCounts { core: number; support: number; unknown: number }
 export interface TrendExcludedGames { total: number; turbo: number; non_standard_mode: number }
-export interface PlayerTrendsBucket {
+export type TrendTrajectoryDirection = 'up' | 'down' | 'flat' | 'insufficient_sample';
+export type TrendTrajectoryKey =
+  | 'lh_10m'
+  | 'deaths_before_10'
+  | 'idle_10_to_20_s'
+  | 'fight_participation_rate'
+  | 'obs_median_lifespan_s'
+  | 'late_deaths_no_buyback_rate';
+export interface TrendTrajectoryEntry {
+  direction: TrendTrajectoryDirection;
+  earlier_avg: number | null;
+  recent_avg: number | null;
+  delta: number | null;
+  sample_games: number;
+}
+export interface PlayerTrendsMetrics {
   games_parsed: number;
   enough_sample: boolean;
   match_ids?: number[];
@@ -58,9 +73,14 @@ export interface PlayerTrendsBucket {
     late_deaths_without_buyback_per_late_game: TrendMetric | null;
     diebacks_within_60s_total: TrendMetric | null;
   };
+  trajectory?: Partial<Record<TrendTrajectoryKey, TrendTrajectoryEntry>>;
   gaps?: { topic: string; reason: string }[];
 }
-export interface PlayerTrends extends PlayerTrendsBucket {
+export type PlayerTrendsBucket = PlayerTrendsMetrics;
+export interface PlayerTrendsRoleBucket extends PlayerTrendsMetrics {
+  role_group: 'core' | 'support';
+}
+export interface PlayerTrends extends PlayerTrendsMetrics {
   schema: string;
   account_id?: number;
   games_considered: number;
@@ -69,6 +89,10 @@ export interface PlayerTrends extends PlayerTrendsBucket {
   by_role?: {
     core: PlayerTrendsBucket | null;
     support: PlayerTrendsBucket | null;
+  };
+  by_role_group?: {
+    core: PlayerTrendsRoleBucket | null;
+    support: PlayerTrendsRoleBucket | null;
   };
   excluded_games?: TrendExcludedGames;
   note?: string;

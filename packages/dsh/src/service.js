@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PLAYER_TRENDS_TIMEOUT_MS, createAgentService } from '../../../lib/agent/service.js';
+import { createArchiveScheduler } from '../../../lib/agent/archiveScheduler.js';
 import { createDirReplayArchive, DEFAULT_DIR_MAX_BYTES_TOTAL } from '../../../lib/agent/replayArchive.js';
 import { parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
 import { createFileStore, createJsonStore, createTraceStore } from '../../../lib/agent/stores.js';
@@ -10,6 +11,7 @@ import {
   createAgentHandlers,
   parseChatRequest,
 } from '../../../lib/agent/httpContract.js';
+import { parseFocusCheckBody } from '../../../lib/agent/focusCheck.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
@@ -18,6 +20,7 @@ import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupB
 import { dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
 import { runPatchTool } from '../../../lib/patch/tools.js';
+import { parseAccount } from 'dota2ai/coach';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
@@ -366,14 +369,34 @@ export function createDshService({
   });
   const agentHandlers = createAgentHandlers({ service: agent });
 
+  // Opt-in background pre-expiration archival scheduler when local `extractorBin` is configured.
+  // Disabled by default (never activates in tests unless `config.preArchive === true` or `AGENT_PREARCHIVE_ENABLED=1`).
+  const preArchiveEnabled = Boolean(extractorBin) && (config.preArchive === true || env.AGENT_PREARCHIVE_ENABLED === '1');
+  const preArchiveDailyMax = Number.isInteger(Number(env.AGENT_PREARCHIVE_DAILY_MAX)) && Number(env.AGENT_PREARCHIVE_DAILY_MAX) > 0
+    ? Number(env.AGENT_PREARCHIVE_DAILY_MAX)
+    : 25;
+  const archiveScheduler = preArchiveEnabled
+    ? createArchiveScheduler({
+      service: agent,
+      recent,
+      traces,
+      dailyMax: preArchiveDailyMax,
+      now,
+      log,
+    })
+    : null;
+
   // Profile persistence across random `dsh web` ports and DSH chat tools.
-  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusArchive: [], focusChecks: [] };
+  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusByAccount: {}, focusArchive: [], focusChecks: [] };
   async function getProfile() {
     const stored = await rootDocs.get('profile.json');
     return stored && typeof stored === 'object' ? { ...EMPTY_PROFILE, ...stored } : { ...EMPTY_PROFILE };
   }
   async function saveProfile(patch = {}) {
     const cur = await getProfile();
+    const nextFocusByAccount = patch.focusByAccount !== undefined && patch.focusByAccount && typeof patch.focusByAccount === 'object' && !Array.isArray(patch.focusByAccount)
+      ? Object.fromEntries(Object.entries(patch.focusByAccount).slice(0, 20))
+      : cur.focusByAccount;
     const next = {
       accountId: patch.accountId !== undefined ? patch.accountId : cur.accountId,
       reviewed: Array.isArray(patch.reviewed) ? patch.reviewed.slice(-200) : cur.reviewed,
@@ -381,6 +404,7 @@ export function createDshService({
       goal: patch.goal !== undefined ? patch.goal : cur.goal,
       goalChecks: Array.isArray(patch.goalChecks) ? patch.goalChecks.slice(-60) : cur.goalChecks,
       focusCard: patch.focusCard !== undefined ? patch.focusCard : cur.focusCard,
+      focusByAccount: nextFocusByAccount,
       focusArchive: Array.isArray(patch.focusArchive) ? patch.focusArchive.slice(-20) : cur.focusArchive,
       focusChecks: Array.isArray(patch.focusChecks) ? patch.focusChecks.slice(-60) : cur.focusChecks,
     };
@@ -461,6 +485,128 @@ export function createDshService({
         unverified: out.unverified,
         ...(out.usage ? { usage: out.usage } : {}),
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
+      };
+    },
+    focus_check: async (args, signal) => {
+      const lang = normalizeUiLang(args?.lang);
+      const matchId = normalizeMatchId(args?.match_id);
+      if (!matchId) throw Object.assign(new Error(`Not a match id: ${String(args?.match_id ?? '').trim() || '(empty)'}`), { code: 'INVALID_INPUT' });
+      await models.refresh();
+      const avail = await agent.availability(matchId);
+      if (!avail.trace && !avail.degraded_available) {
+        if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
+          throw Object.assign(
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard or import a local .dem file.'),
+            { code: 'NOT_FOUND', reason: 'replay_gone' },
+          );
+        }
+        throw Object.assign(
+          new Error('This match has no parsed replay trace yet. Call dota2ai_replay_review first to parse the Valve replay.'),
+          { code: 'NOT_FOUND', reason: 'no_trace' },
+        );
+      }
+      const resolvedHero = resolveHero(avail.heroes, args?.hero);
+      if (!resolvedHero) throw Object.assign(new Error(`Hero not in this match: ${args?.hero}`), { code: 'INVALID_INPUT' });
+      const parsedFocus = parseFocusCheckBody({
+        hero: resolvedHero.hero,
+        lang,
+        focus: {
+          title: args?.title,
+          cue: args?.cue,
+          action: args?.action,
+          why: args?.why,
+          check_domain: args?.check_domain,
+          ...(args?.source_hero ? { source_hero: args.source_hero } : {}),
+          ...(args?.source_role ? { source_role: args.source_role } : {}),
+        },
+      });
+      if (parsedFocus.error) {
+        throw Object.assign(new Error(`Invalid focus card parameters (${parsedFocus.error})`), { code: 'INVALID_INPUT' });
+      }
+      if (!models.isConfigured()) {
+        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
+      }
+      const out = await agent.focusCheck({
+        matchId,
+        hero: resolvedHero.hero,
+        lang,
+        focus: parsedFocus.focus,
+        signal,
+      });
+      if (out.status !== 'ok') {
+        const msg = out.status === 'no_trace'
+          ? 'This match has no parsed replay trace yet.'
+          : out.status === 'unknown_hero'
+            ? `Hero not in this match: ${args?.hero}`
+            : 'Could not evaluate focus card right now';
+        throw Object.assign(new Error(msg), { code: out.status === 'no_trace' ? 'NOT_FOUND' : out.status === 'unknown_hero' ? 'INVALID_INPUT' : 'UPSTREAM' });
+      }
+      return {
+        ...out,
+        match_id: Number(matchId),
+        hero: resolvedHero.hero,
+        lang,
+        surface: 'native_dsh',
+        panel_route: `/r/${matchId}?hero=${encodeURIComponent(resolvedHero.hero)}&lang=${lang}`,
+      };
+    },
+    player_trends: async (args, signal) => {
+      const accountId = parseAccount(args?.account);
+      const lang = normalizeUiLang(args?.lang);
+      const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
+      const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
+      const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw Object.assign(new Error(b.error ?? `HTTP ${res.status}`), {
+          code: b.code ?? (res.status === 404 ? 'NOT_FOUND' : res.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM'),
+          status: res.status,
+          retryAfterSec: b.retryAfterSec,
+        });
+      }
+      const recentMatches = Array.isArray(b?.matches) ? b.matches : [];
+      try { archiveScheduler?.scheduleForAccount?.(accountId, { recentMatches }); } catch { /* non-fatal */ }
+      const trends = await agent.playerTrends(recentMatches);
+      return {
+        account_id: Number(accountId),
+        ...trends,
+        surface: 'native_dsh',
+        panel_route: `/p/${accountId}?lang=${lang}`,
+      };
+    },
+    patch_advisor: async (args, signal) => {
+      const body = parseAdvisorBody({ question: args?.question, lang: args?.lang, history: [] });
+      if (body.error) {
+        throw Object.assign(
+          new Error(body.error === 'question_too_long' ? 'question must be at most 500 characters' : 'question is required'),
+          { code: 'INVALID_INPUT' },
+        );
+      }
+      await models.refresh();
+      const complete = models.defaultComplete();
+      if (!complete) {
+        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
+      }
+      const out = await runAdvisor({
+        complete,
+        lang: body.lang,
+        question: body.question,
+        history: [],
+        signal,
+      });
+      if (out?.status !== 'ok') {
+        throw Object.assign(new Error('Patch advisor could not answer right now'), { code: 'UPSTREAM' });
+      }
+      return {
+        status: 'ok',
+        lang: body.lang,
+        question: body.question,
+        answer: out.text,
+        unverified: out.unverified ?? [],
+        ...(out.usage ? { usage: out.usage } : {}),
+        ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
+        surface: 'native_dsh',
+        panel_route: `/?lang=${body.lang}`,
       };
     },
   };
@@ -570,6 +716,9 @@ export function createDshService({
         const accountId = decodeURIComponent(match[1]);
         const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal });
         const b = await res.json().catch(() => ({}));
+        if (res.ok) {
+          try { archiveScheduler?.scheduleForAccount?.(accountId); } catch { /* non-fatal */ }
+        }
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
@@ -586,7 +735,9 @@ export function createDshService({
         const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
         const b = await res.json().catch(() => ({}));
         if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
-        const trends = await agent.playerTrends(Array.isArray(b?.matches) ? b.matches : []);
+        const recentMatches = Array.isArray(b?.matches) ? b.matches : [];
+        try { archiveScheduler?.scheduleForAccount?.(accountId, { recentMatches }); } catch { /* non-fatal */ }
+        const trends = await agent.playerTrends(recentMatches);
         return { status: 200, body: { account_id: Number(accountId), ...trends } };
       }
       if ((match = path.match(/^\/api\/agent\/([^/]+)$/))) {
@@ -819,6 +970,7 @@ export function createDshService({
     coach,
     replay,
     replayArchive,
+    archiveScheduler,
     importLocalDem,
     getProfile: async () => cleanJson(await getProfile()),
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
@@ -828,6 +980,9 @@ export function createDshService({
         yield cleanJson(frame);
       }
     },
-    shutdown: () => agent.shutdown?.(),
+    shutdown: () => {
+      archiveScheduler?.stop?.();
+      agent.shutdown?.();
+    },
   };
 }

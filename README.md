@@ -163,7 +163,7 @@ Run the complete `dota2.ai` review workspace natively inside the **[DeepSeek Har
 3. **Click `dota2.ai` in the left sidebar** to open the full match review & cockpit page — or ask directly in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."*
 
 <details>
-<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 6 local DSH session tools</b></summary>
+<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 9 local DSH session tools</b></summary>
 
 Requires Node 24.9+ and DSH `0.2.x` (`>= 0.2.1-rc.3`):
 
@@ -173,7 +173,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Shared local `$DSH_HOME/dota2ai` cache with 6 session tools ([`packages/dsh`](packages/dsh/README.md)):
+Shared local `$DSH_HOME/dota2ai` cache with 9 session tools ([`packages/dsh`](packages/dsh/README.md)):
 
 | Tool | What it does |
 | --- | --- |
@@ -183,6 +183,9 @@ Shared local `$DSH_HOME/dota2ai` cache with 6 session tools ([`packages/dsh`](pa
 | `dota2ai_replay_ask` | Follow-up Q&A backed by the parsed replay trace (`en \| zh \| ru`) |
 | `dota2ai_hero_matchup` | Hero-vs-hero matchup stats from pro games and rank brackets |
 | `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, formulas, hero/item edge cases, interaction tables & `mode="interact"` matrices |
+| `dota2ai_focus_check` | Evaluate a pinned Focus Card against a parsed match using your DSH model & replay evidence |
+| `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`core` vs `support`) from cached replays |
+| `dota2ai_patch_advisor` | Live patch & meta Q&A powered by your DSH model grounded in Valve notes, STRATZ deltas & Wiki/KB |
 
 </details>
 

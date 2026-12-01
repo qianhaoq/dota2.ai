@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
-import { normalizeFocusRole, normalizePublicAccountId, setFocus, useActiveFocus, type FocusDomain } from '../coach/goalStore';
+import { clearFocusCard, normalizeFocusRole, normalizePublicAccountId, saveFocusCard, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
@@ -308,8 +308,8 @@ export const ReviewDoc: React.FC<{
   heroes?: AgentHero[];
   heroImgs?: Record<string, string>;
   playerAccountId?: string | null;
-  degraded?: boolean;
   playerRole?: string | { pos?: number | null; kind?: 'core' | 'support' | null } | null;
+  degraded?: boolean;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
@@ -321,7 +321,7 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, degraded = false, playerRole = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
@@ -346,30 +346,33 @@ export const ReviewDoc: React.FC<{
   const [moments, setMoments] = useState<{ read?: boolean; falls_by_my_part?: FallsByMyPart | null; fights_read?: number; fights_not_read?: number } | null>(null);
   const [proRefOpen, setProRefOpen] = useState(false);
   const [proRef, setProRef] = useState<EvidenceRecord | 'loading' | 'none' | null>(null);
-  const pinnedFocus = useActiveFocus();
+  // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
+  // bound accounts; avoid mis-attributing another player's or an anonymous seat's match to the
+  // user's primary account. When no account is bound yet, fall back to a valid public seat ID.
+  const hasRawSeatAccountId = playerAccountId != null && String(playerAccountId).trim() !== '';
+  const seatAccountId = normalizePublicAccountId(playerAccountId);
+  const isAnonymousSeat = hasRawSeatAccountId && seatAccountId == null;
+  const resolvedAccountId = isAnonymousSeat
+    ? null
+    : seatAccountId && isMyAccount(seatAccountId, user)
+      ? seatAccountId
+      : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
+        ? null
+        : user.primaryAccountId ?? seatAccountId;
+  const pinnedFocus = useActiveFocus(resolvedAccountId ?? undefined);
   const focus = review.next_game_focus ?? null;
   const focusId = focus ? `${matchId}:${review.hero}:${focus.check_domain}` : null;
   const isFocusPinned = Boolean(focusId && pinnedFocus?.id === focusId);
   const togglePinFocus = () => {
     if (!focus || !focusId) return;
     if (isFocusPinned) {
-      setFocus(null);
+      clearFocusCard(resolvedAccountId ?? undefined);
     } else {
-      // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
-      // bound accounts; avoid mis-attributing another player's or an anonymous seat's match to the
-      // user's primary account. When no account is bound yet, fall back to a valid public seat ID.
-      const hasRawSeatAccountId = playerAccountId != null && String(playerAccountId).trim() !== '';
-      const seatAccountId = normalizePublicAccountId(playerAccountId);
-      const isAnonymousSeat = hasRawSeatAccountId && seatAccountId == null;
-      const resolvedAccountId = isAnonymousSeat
-        ? null
-        : seatAccountId && isMyAccount(seatAccountId, user)
-          ? seatAccountId
-          : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
-            ? null
-            : user.primaryAccountId ?? seatAccountId;
-      const seatRole = normalizeFocusRole(playerRole);
-      setFocus({
+      const canonicalRole = normalizeFocusRole(playerRole);
+      const explicitSourceRole = typeof playerRole === 'string' && playerRole.trim()
+        ? playerRole.trim()
+        : canonicalRole;
+      saveFocusCard({
         id: focusId,
         title: focus.title,
         cue: focus.cue,
@@ -378,11 +381,12 @@ export const ReviewDoc: React.FC<{
         check_domain: focus.check_domain,
         fromMatch: Number(matchId) || review.match_id || 0,
         hero: review.hero,
-        role: seatRole,
+        role: canonicalRole,
+        source_role: explicitSourceRole,
         lang: review.lang ?? lang,
         accountId: resolvedAccountId,
         setAt: Date.now(),
-      });
+      }, resolvedAccountId);
       trackEvent('focus_pinned', { matchId, lang, hero: review.hero, domain: focus.check_domain });
     }
   };

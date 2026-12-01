@@ -2,6 +2,7 @@ import { ACCOUNT_STORAGE_KEY, PROFILE_CHANGED_EVENT, REVIEWED_STORAGE_KEY, SEEN_
 import {
   FOCUS_ARCHIVE_CHANGED_EVENT,
   FOCUS_ARCHIVE_STORAGE_KEY,
+  FOCUS_BY_ACCOUNT_STORAGE_KEY,
   FOCUS_CHANGED_EVENT,
   FOCUS_CHECKS_CHANGED_EVENT,
   FOCUS_CHECKS_STORAGE_KEY,
@@ -27,6 +28,7 @@ export interface DshUserProfile {
   goal: Record<string, unknown> | null;
   goalChecks: Record<string, unknown>[];
   focusCard?: Record<string, unknown> | null;
+  focusByAccount?: Record<string, Record<string, unknown>>;
   focusArchive?: Record<string, unknown>[];
   focusChecks?: Record<string, unknown>[];
 }
@@ -150,6 +152,13 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         const nextFocus = p.focusCard ? JSON.stringify(p.focusCard) : null;
         if (syncKey(FOCUS_STORAGE_KEY, nextFocus)) hydratedFocus = true;
       }
+      if (p.focusByAccount !== undefined) {
+        trackFocus = true;
+        const nextByAcc = p.focusByAccount && typeof p.focusByAccount === 'object' && Object.keys(p.focusByAccount).length > 0
+          ? JSON.stringify(p.focusByAccount)
+          : null;
+        if (syncKey(FOCUS_BY_ACCOUNT_STORAGE_KEY, nextByAcc)) hydratedFocus = true;
+      }
       if (p.focusArchive !== undefined) {
         trackFocus = true;
         const nextFocusArchive = Array.isArray(p.focusArchive) && p.focusArchive.length > 0 ? JSON.stringify(p.focusArchive) : null;
@@ -185,12 +194,18 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       const seenUntil = Number.isFinite(seenRaw) && seenRaw > 0 ? seenRaw : null;
       const focusRaw = s.getItem(FOCUS_STORAGE_KEY);
       const focusCard = focusRaw ? JSON.parse(focusRaw) : null;
+      const focusByAccRaw = s.getItem(FOCUS_BY_ACCOUNT_STORAGE_KEY);
+      const focusByAccountParsed = focusByAccRaw ? JSON.parse(focusByAccRaw) : {};
+      const focusByAccount = focusByAccountParsed && typeof focusByAccountParsed === 'object' && !Array.isArray(focusByAccountParsed)
+        ? focusByAccountParsed
+        : {};
       const focusArchiveRaw = s.getItem(FOCUS_ARCHIVE_STORAGE_KEY);
       const focusArchive = focusArchiveRaw ? JSON.parse(focusArchiveRaw) : [];
       const focusChecksRaw = s.getItem(FOCUS_CHECKS_STORAGE_KEY);
       const focusChecks = focusChecksRaw ? JSON.parse(focusChecksRaw) : [];
       const includeFocus = trackFocus
         || focusCard != null
+        || Object.keys(focusByAccount).length > 0
         || (Array.isArray(focusArchive) && focusArchive.length > 0)
         || (Array.isArray(focusChecks) && focusChecks.length > 0);
       return {
@@ -200,6 +215,7 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         ...(includeFocus
           ? {
             focusCard,
+            focusByAccount,
             focusArchive: Array.isArray(focusArchive) ? focusArchive : [],
             focusChecks: Array.isArray(focusChecks) ? focusChecks : [],
           }

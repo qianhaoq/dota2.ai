@@ -2,9 +2,10 @@
  * Persistence and pure aggregators for non-mechanical Focus Cards and the cross-match Practice Log.
  * Mechanical training goals have been retired.
  */
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 export const FOCUS_STORAGE_KEY = 'dota2ai.coach.focus'; // gitleaks:allow (storage key name, not a secret)
+export const FOCUS_BY_ACCOUNT_STORAGE_KEY = 'dota2ai.coach.focusByAccount'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_ARCHIVE_STORAGE_KEY = 'dota2ai.coach.focusArchive'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_CHECKS_STORAGE_KEY = 'dota2ai.coach.focusChecks'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_CHANGED_EVENT = 'dota2ai:focus';
@@ -47,6 +48,8 @@ export interface FocusCard {
   hero: string;
   /** Canonical seat role when pinned ('pos_1'..'pos_5' or 'core' | 'support'); absent/null on legacy cards. */
   role?: string | null;
+  /** Role label forwarded as source_role to focus-check / active_focus ('pos_1'..'pos_5', 'position_1'..'position_5', 'core', 'support'). */
+  source_role?: string | null;
   lang?: 'en' | 'zh' | 'ru';
   accountId?: string | null;
   setAt: number;
@@ -75,6 +78,15 @@ export function normalizeFocusRole(
     if (raw.kind === 'core' || raw.kind === 'support') return raw.kind;
   }
   return null;
+}
+
+export interface ExportedCoachingProfile {
+  schema: 'dota2.ai/coaching-profile@1';
+  exportedAt: number;
+  focusCard: FocusCard | null;
+  focusByAccount: Record<string, FocusCard>;
+  focusArchive: FocusCard[];
+  focusChecks: FocusCheckEntry[];
 }
 
 export interface FocusCheckEntry {
@@ -153,9 +165,73 @@ function isFocusCard(v: unknown): v is FocusCard {
   );
 }
 
-export function activeFocus(): FocusCard | null {
+function isFocusCheckEntry(v: unknown): v is FocusCheckEntry {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const c = v as Partial<FocusCheckEntry>;
+  return (
+    typeof c.focusId === 'string' && c.focusId.trim().length > 0
+    && typeof c.matchId === 'number' && Number.isFinite(c.matchId) && c.matchId > 0
+    && typeof c.hero === 'string' && c.hero.trim().length > 0
+    && typeof c.verdict === 'string' && FOCUS_VERDICTS.has(c.verdict as FocusVerdict)
+  );
+}
+
+function readLegacyFocus(): FocusCard | null {
   const f = read<unknown>(FOCUS_STORAGE_KEY, null);
   return isFocusCard(f) ? f : null;
+}
+
+function readRawFocusByAccount(): Record<string, FocusCard> {
+  const raw = read<unknown>(FOCUS_BY_ACCOUNT_STORAGE_KEY, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, FocusCard> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const norm = normalizePublicAccountId(k);
+    if (norm && isFocusCard(v)) {
+      out[norm] = v.accountId === norm ? v : { ...v, accountId: norm };
+    }
+  }
+  return out;
+}
+
+/**
+ * Return all active per-account Focus Cards (`dota2ai.coach.focusByAccount`), seamlessly
+ * including a legacy `dota2ai.coach.focus` card when its account is not yet in the map
+ * (read-only migration: never mutates storage during render).
+ */
+export function loadFocusByAccount(): Record<string, FocusCard> {
+  const map = readRawFocusByAccount();
+  const legacy = readLegacyFocus();
+  if (legacy) {
+    const legacyAcc = normalizePublicAccountId(legacy.accountId);
+    if (legacyAcc && !map[legacyAcc]) {
+      map[legacyAcc] = legacy;
+    }
+  }
+  return map;
+}
+
+/**
+ * Load the active Focus Card.
+ * - When `accountId` is supplied, reads strictly from that account's isolated slot
+ *   (falling back to legacy `dota2ai.coach.focus` only when that card belongs to `accountId`).
+ * - When omitted, returns the legacy single-slot active card for backward compatibility.
+ */
+export function loadFocusCard(accountId?: string | number | null): FocusCard | null {
+  if (accountId !== undefined && accountId !== null && String(accountId).trim() !== '') {
+    const norm = normalizePublicAccountId(accountId);
+    if (!norm) return null;
+    const map = readRawFocusByAccount();
+    if (map[norm]) return map[norm];
+    const legacy = readLegacyFocus();
+    if (legacy && normalizePublicAccountId(legacy.accountId) === norm) return legacy;
+    return null;
+  }
+  return readLegacyFocus();
+}
+
+export function activeFocus(accountId?: string | number | null): FocusCard | null {
+  return loadFocusCard(accountId);
 }
 
 export function focusArchive(): FocusCard[] {
@@ -163,27 +239,126 @@ export function focusArchive(): FocusCard[] {
   return Array.isArray(all) ? all.filter(isFocusCard) : [];
 }
 
-export function setFocus(f: FocusCard | null): void {
-  const prev = activeFocus();
-  // Preserve any pre-existing active card (e.g. pinned before the archive existed) before
-  // clearing or replacing it, then write BOTH storage keys BEFORE dispatching events so every
-  // listener (including DSH profile sync) reads one consistent snapshot.
+/**
+ * Save an active Focus Card, isolating per `accountId` in `dota2ai.coach.focusByAccount`
+ * while preserving backward-compatible legacy migration and archive persistence.
+ */
+export function saveFocusCard(card: FocusCard, accountId?: string | number | null): void {
+  if (!isFocusCard(card)) return;
+  const legacy = readLegacyFocus();
+  const map = readRawFocusByAccount();
+  let mapChanged = false;
+
+  // Migrate any pre-existing legacy card into the per-account map before replacing legacy slot
+  // so Account A's card is preserved when pinning a new card for Account B.
+  if (legacy) {
+    const legacyAcc = normalizePublicAccountId(legacy.accountId);
+    if (legacyAcc && !map[legacyAcc]) {
+      map[legacyAcc] = legacy;
+      mapChanged = true;
+    }
+  }
+
+  const targetAcc = normalizePublicAccountId(accountId ?? card.accountId);
+  const savedCard: FocusCard = targetAcc ? { ...card, accountId: targetAcc } : card;
+  const prevTarget = targetAcc ? map[targetAcc] ?? null : legacy;
+
+  // Preserve pre-existing active cards before replacing them, then write ALL storage keys
+  // BEFORE dispatching events so listeners (including DSH profile sync) read one consistent snapshot.
   let existing = focusArchive();
   let archiveChanged = false;
-  if (prev && isFocusCard(prev) && !existing.some((item) => item.id === prev.id)) {
-    existing = [...existing, prev];
-    archiveChanged = true;
+  for (const prev of [legacy, prevTarget]) {
+    if (prev && isFocusCard(prev) && !existing.some((item) => item.id === prev.id)) {
+      existing = [...existing, prev];
+      archiveChanged = true;
+    }
   }
-  if (f && isFocusCard(f)) {
-    existing = [...existing.filter((item) => item.id !== f.id), f];
-    archiveChanged = true;
+  existing = [...existing.filter((item) => item.id !== savedCard.id), savedCard];
+  archiveChanged = true;
+
+  if (targetAcc) {
+    map[targetAcc] = savedCard;
+    mapChanged = true;
   }
+
   if (archiveChanged) {
     writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS));
   }
-  writeRaw(FOCUS_STORAGE_KEY, f);
+  if (mapChanged) {
+    writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, Object.keys(map).length > 0 ? map : null);
+  }
+  writeRaw(FOCUS_STORAGE_KEY, savedCard);
   if (archiveChanged) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
   window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+}
+
+/**
+ * Clear an active Focus Card.
+ * - When `accountId` is supplied, removes ONLY that account's slot so other accounts' cards stay intact.
+ * - When omitted, clears only the unassigned / legacy slot while preserving every linked account's card
+ *   in `dota2ai.coach.focusByAccount`.
+ */
+export function clearFocusCard(accountId?: string | number | null): void {
+  const hasAccArg = accountId !== undefined && accountId !== null && String(accountId).trim() !== '';
+  const targetAcc = hasAccArg ? normalizePublicAccountId(accountId) : null;
+  if (hasAccArg && !targetAcc) return;
+
+  const legacy = readLegacyFocus();
+  const map = readRawFocusByAccount();
+  let mapChanged = false;
+
+  if (legacy) {
+    const legacyAcc = normalizePublicAccountId(legacy.accountId);
+    if (legacyAcc && !map[legacyAcc]) {
+      map[legacyAcc] = legacy;
+      mapChanged = true;
+    }
+  }
+
+  let existing = focusArchive();
+  let archiveChanged = false;
+  const archiveIfMissing = (c: FocusCard | null) => {
+    if (c && isFocusCard(c) && !existing.some((item) => item.id === c.id)) {
+      existing = [...existing, c];
+      archiveChanged = true;
+    }
+  };
+
+  if (targetAcc) {
+    const prev = map[targetAcc] ?? (legacy && normalizePublicAccountId(legacy.accountId) === targetAcc ? legacy : null);
+    archiveIfMissing(prev);
+    if (targetAcc in map) {
+      delete map[targetAcc];
+      mapChanged = true;
+    }
+    if (archiveChanged) {
+      writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS));
+    }
+    if (mapChanged) {
+      writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, Object.keys(map).length > 0 ? map : null);
+    }
+    // Only clear legacy slot when it belonged to `targetAcc` so another account's legacy card is untouched.
+    if (legacy && normalizePublicAccountId(legacy.accountId) === targetAcc) {
+      writeRaw(FOCUS_STORAGE_KEY, null);
+    }
+  } else {
+    archiveIfMissing(legacy);
+    if (archiveChanged) {
+      writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS));
+    }
+    if (mapChanged) {
+      writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, Object.keys(map).length > 0 ? map : null);
+    }
+    writeRaw(FOCUS_STORAGE_KEY, null);
+  }
+
+  if (archiveChanged) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
+  window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+}
+
+export function setFocus(f: FocusCard | null, accountId?: string | number | null): void {
+  if (f == null) clearFocusCard(accountId);
+  else saveFocusCard(f, accountId);
 }
 
 export function normalizePublicAccountId(raw: string | number | null | undefined): string | null {
@@ -265,10 +440,154 @@ export function backfillFocusAccount(accountId: string, verifiedMatches: Readonl
 
   if (!activeChanged && !archiveChanged) return 0;
   if (archiveChanged) writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, nextArchive);
-  if (activeChanged) writeRaw(FOCUS_STORAGE_KEY, nextActive);
+  if (activeChanged && nextActive) {
+    writeRaw(FOCUS_STORAGE_KEY, nextActive);
+    const map = readRawFocusByAccount();
+    const existingForAcc = map[normalized];
+    if (!existingForAcc || (nextActive.setAt ?? 0) >= (existingForAcc.setAt ?? 0)) {
+      map[normalized] = nextActive;
+      writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, map);
+    }
+  }
   window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
   window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
   return upgradedIds.size;
+}
+
+/** Export portable local-first coaching state (per-account Focus Cards, archive, and practice checks). */
+export function exportCoachingProfile(now = Date.now()): ExportedCoachingProfile {
+  const rawChecks = read<unknown>(FOCUS_CHECKS_STORAGE_KEY, []);
+  return {
+    schema: 'dota2.ai/coaching-profile@1',
+    exportedAt: Math.floor(now),
+    focusCard: loadFocusCard(),
+    focusByAccount: loadFocusByAccount(),
+    focusArchive: focusArchive(),
+    focusChecks: Array.isArray(rawChecks) ? rawChecks.filter(isFocusCheckEntry) : [],
+  };
+}
+
+/**
+ * Import a previously exported coaching profile (`dota2.ai/coaching-profile@1`) or full user
+ * export (`dota2.ai/user-export@1`), merging per-account Focus Cards, archive, and checks without
+ * overwriting newer local cards.
+ */
+export function importCoachingProfile(
+  raw: unknown,
+): { ok: true; importedCards: number; importedChecks: number } | { ok: false; reason: 'invalid_payload' } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'invalid_payload' };
+  const payload = raw as {
+    schema?: unknown;
+    focusCard?: unknown;
+    focusByAccount?: unknown;
+    focusArchive?: unknown;
+    focusChecks?: unknown;
+  };
+  if (payload.schema !== 'dota2.ai/coaching-profile@1' && payload.schema !== 'dota2.ai/user-export@1') {
+    return { ok: false, reason: 'invalid_payload' };
+  }
+
+  let importedCards = 0;
+  let importedChecks = 0;
+  let archiveChanged = false;
+  let focusChanged = false;
+
+  // 1. Merge archive (newer setAt wins per card id, capped at MAX_ARCHIVED_FOCUS_CARDS)
+  const archiveMap = new Map<string, FocusCard>(focusArchive().map((c) => [c.id, c]));
+  const considerArchive = (c: FocusCard) => {
+    const prev = archiveMap.get(c.id);
+    if (!prev || (c.setAt ?? 0) > (prev.setAt ?? 0)) {
+      archiveMap.set(c.id, c);
+      archiveChanged = true;
+    }
+  };
+  if (Array.isArray(payload.focusArchive)) {
+    for (const item of payload.focusArchive) {
+      if (!isFocusCard(item)) continue;
+      const prev = archiveMap.get(item.id);
+      if (!prev || (item.setAt ?? 0) > (prev.setAt ?? 0)) {
+        importedCards += 1;
+        considerArchive(item);
+      }
+    }
+  }
+
+  // 2. Merge per-account active map (plus legacy focusCard)
+  const byAcc = loadFocusByAccount();
+  let mapChanged = false;
+  const mergeAccountCard = (accRaw: string | null | undefined, card: FocusCard) => {
+    const norm = normalizePublicAccountId(accRaw ?? card.accountId);
+    if (!norm) return;
+    const normalizedCard = card.accountId === norm ? card : { ...card, accountId: norm };
+    const prev = byAcc[norm];
+    if (!prev || (normalizedCard.setAt ?? 0) > (prev.setAt ?? 0)) {
+      byAcc[norm] = normalizedCard;
+      mapChanged = true;
+      focusChanged = true;
+      importedCards += 1;
+    }
+    considerArchive(normalizedCard);
+  };
+
+  if (payload.focusByAccount && typeof payload.focusByAccount === 'object' && !Array.isArray(payload.focusByAccount)) {
+    for (const [accKey, item] of Object.entries(payload.focusByAccount as Record<string, unknown>)) {
+      if (isFocusCard(item)) mergeAccountCard(accKey, item);
+    }
+  }
+
+  const incomingLegacy = isFocusCard(payload.focusCard) ? payload.focusCard : null;
+  let nextLegacy = readLegacyFocus();
+  if (incomingLegacy) {
+    mergeAccountCard(incomingLegacy.accountId, incomingLegacy);
+    considerArchive(incomingLegacy);
+    if (!nextLegacy || (incomingLegacy.setAt ?? 0) > (nextLegacy.setAt ?? 0)) {
+      nextLegacy = incomingLegacy;
+      focusChanged = true;
+    }
+  } else if (!nextLegacy && Object.keys(byAcc).length > 0) {
+    // Keep legacy key populated with the most recent per-account card for backward compatibility.
+    const newest = Object.values(byAcc).sort((a, b) => (b.setAt ?? 0) - (a.setAt ?? 0))[0] ?? null;
+    if (newest) {
+      nextLegacy = newest;
+      focusChanged = true;
+    }
+  }
+
+  if (archiveChanged) {
+    const mergedArchive = [...archiveMap.values()]
+      .sort((a, b) => (a.setAt ?? 0) - (b.setAt ?? 0))
+      .slice(-MAX_ARCHIVED_FOCUS_CARDS);
+    writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, mergedArchive);
+  }
+  if (mapChanged) {
+    writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, Object.keys(byAcc).length > 0 ? byAcc : null);
+  }
+  if (focusChanged && nextLegacy) {
+    writeRaw(FOCUS_STORAGE_KEY, nextLegacy);
+  }
+
+  if (archiveChanged) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
+  if (focusChanged || mapChanged) window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
+
+  // 3. Merge focus checks
+  if (Array.isArray(payload.focusChecks)) {
+    for (const chk of payload.focusChecks) {
+      if (!isFocusCheckEntry(chk)) continue;
+      saveFocusCheck({
+        focusId: chk.focusId,
+        matchId: chk.matchId,
+        hero: chk.hero,
+        lang: chk.lang === 'zh' || chk.lang === 'ru' ? chk.lang : 'en',
+        verdict: chk.verdict,
+        commentary: typeof chk.commentary === 'string' ? chk.commentary : '',
+        refs: Array.isArray(chk.refs) ? chk.refs.filter((r): r is string => typeof r === 'string') : [],
+        checkedAt: Number.isFinite(chk.checkedAt) ? chk.checkedAt : 0,
+      });
+      importedChecks += 1;
+    }
+  }
+
+  return { ok: true, importedCards, importedChecks };
 }
 
 export function focusChecks(focusId: string): FocusCheckEntry[] {
@@ -285,13 +604,30 @@ export function saveFocusCheck(entry: FocusCheckEntry): void {
   write(FOCUS_CHECKS_STORAGE_KEY, kept.slice(-60), FOCUS_CHECKS_CHANGED_EVENT);
 }
 
-let cachedFocusRaw: string | null | undefined;
-let cachedFocus: FocusCard | null = null;
-function focusSnapshot(): FocusCard | null {
-  let raw: string | null = null;
-  try { raw = window.localStorage.getItem(FOCUS_STORAGE_KEY); } catch { raw = null; }
-  if (raw !== cachedFocusRaw) { cachedFocusRaw = raw; cachedFocus = activeFocus(); }
-  return cachedFocus;
+const focusSnapCache = new Map<string, { sig: string; card: FocusCard | null }>();
+function focusSnapshotFor(accountId?: string | number | null): FocusCard | null {
+  const hasAcc = accountId !== undefined && accountId !== null && String(accountId).trim() !== '';
+  const norm = hasAcc ? normalizePublicAccountId(accountId) : null;
+  const cacheKey = hasAcc ? `acc:${norm ?? '__invalid__'}` : '__legacy__';
+  let legacyRaw: string | null = null;
+  let mapRaw: string | null = null;
+  try {
+    legacyRaw = window.localStorage.getItem(FOCUS_STORAGE_KEY);
+    mapRaw = window.localStorage.getItem(FOCUS_BY_ACCOUNT_STORAGE_KEY);
+  } catch {
+    legacyRaw = null;
+    mapRaw = null;
+  }
+  const sig = `${legacyRaw ?? ''}\u0000${mapRaw ?? ''}`;
+  const cached = focusSnapCache.get(cacheKey);
+  if (cached && cached.sig === sig) return cached.card;
+  const card = loadFocusCard(accountId);
+  focusSnapCache.set(cacheKey, { sig, card });
+  if (focusSnapCache.size > 32) {
+    const oldest = focusSnapCache.keys().next().value;
+    if (oldest !== undefined) focusSnapCache.delete(oldest);
+  }
+  return card;
 }
 function subscribeFocus(onChange: () => void): () => void {
   window.addEventListener(FOCUS_CHANGED_EVENT, onChange);
@@ -299,8 +635,9 @@ function subscribeFocus(onChange: () => void): () => void {
   return () => { window.removeEventListener(FOCUS_CHANGED_EVENT, onChange); window.removeEventListener('storage', onChange); };
 }
 
-export function useActiveFocus(): FocusCard | null {
-  return useSyncExternalStore(subscribeFocus, focusSnapshot, () => null);
+export function useActiveFocus(accountId?: string | number | null): FocusCard | null {
+  const getSnapshot = useCallback(() => focusSnapshotFor(accountId), [accountId]);
+  return useSyncExternalStore(subscribeFocus, getSnapshot, () => null);
 }
 
 const EMPTY_FOCUS_CARDS: FocusCard[] = [];

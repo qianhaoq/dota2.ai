@@ -72,6 +72,20 @@ export interface NextGameFocus {
   check_domain: FocusDomain;
 }
 
+export interface ActiveFocusPayload {
+  title: string;
+  cue: string;
+  action: string;
+  check_domain: FocusDomain;
+  source_hero?: string | null;
+  source_role?: string | null;
+}
+
+export interface FocusCheckInput extends NextGameFocus {
+  source_hero?: string | null;
+  source_role?: string | null;
+}
+
 export interface FocusCheckResponse {
   status: 'ok';
   schema: string;
@@ -292,17 +306,33 @@ export const prepareMatch = (matchId: string) =>
 export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
 
-export const startReview = (matchId: string, hero: string, lang: string, plan?: string | null, model?: string | null, refresh = false, focusFight?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify({ hero, lang, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}), ...(refresh ? { refresh: true } : {}) }) }).then((r) => json<ReviewState>(r));
+export const startReview = (
+  matchId: string,
+  hero: string,
+  lang: string,
+  plan?: string | null,
+  model?: string | null,
+  refresh = false,
+  focusFight?: string | null,
+  activeFocus?: ActiveFocusPayload | null,
+) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({
+      hero,
+      lang,
+      ...(plan ? { plan } : {}),
+      ...(focusFight ? { focus_fight: focusFight } : {}),
+      ...(model ? { model } : {}),
+      ...(refresh ? { refresh: true } : {}),
+      ...(activeFocus ? { active_focus: activeFocus } : {}),
+    }),
+  }).then((r) => json<ReviewState>(r));
 
 export const runFocusCheckApi = (
   matchId: string,
-  payload: {
-    hero: string;
-    lang: string;
-    model?: string | null;
-    focus: NextGameFocus & { source_hero?: string; source_role?: string };
-  },
+  payload: { hero: string; lang: string; model?: string | null; focus: FocusCheckInput },
   signal?: AbortSignal,
 ) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/focus-check`, {

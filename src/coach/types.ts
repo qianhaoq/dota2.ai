@@ -114,8 +114,8 @@ export interface Player {
   slot: number;
   radiant: boolean;
   hero: HeroRef;
-  role?: { pos: number | null; kind: 'core' | 'support'; farm_rank?: number; confidence?: string; source?: string; label?: Bi } | null;
   account_id?: number | null;
+  role?: Role | null;
   rank_tier: number | null;
   kda: [number, number, number];
   last_hits: number;

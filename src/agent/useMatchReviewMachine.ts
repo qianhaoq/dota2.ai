@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
-import { normalizePublicAccountId } from '../coach/goalStore';
-import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
+import { normalizeFocusRole, normalizePublicAccountId, useActiveFocus } from '../coach/goalStore';
+import { isMyAccount, markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
 import { parseMatchInput } from '../v2/parseMatchInput';
@@ -12,6 +12,7 @@ import {
   fetchReview,
   prepareMatch,
   startReview,
+  type ActiveFocusPayload,
   type AgentHero,
   type Availability,
   type ParseState,
@@ -398,11 +399,58 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const hero = explicitHero ?? autoHero;
   const autoSelectedMine = Boolean(!explicitHero && autoHero);
   const heroKey = hero?.hero ?? null;
-  const selectedPlayerAccountId = useMemo(() => {
+  const selectedPlayer = useMemo(() => {
     if (!hero || !board?.players?.length) return null;
-    const pl = board.players.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero);
-    return normalizePublicAccountId(pl?.account_id);
+    return board.players.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero) ?? null;
   }, [hero, board]);
+  const selectedPlayerAccountId = useMemo(
+    () => normalizePublicAccountId(selectedPlayer?.account_id),
+    [selectedPlayer],
+  );
+  const selectedPlayerRole = useMemo(() => {
+    const role = selectedPlayer?.role;
+    if (!role) return null;
+    if (typeof role.pos === 'number' && Number.isInteger(role.pos) && role.pos >= 1 && role.pos <= 5) {
+      return `position_${role.pos}`;
+    }
+    return role.kind === 'core' || role.kind === 'support' ? role.kind : null;
+  }, [selectedPlayer]);
+  const isViewingOthersHero = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && !isMyAccount(selectedPlayerAccountId, user));
+  const isConfirmedMySeat = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && isMyAccount(selectedPlayerAccountId, user));
+  const focusAccountId = isViewingOthersHero
+    ? null
+    : selectedPlayerAccountId && (user.accounts.length === 0 || isMyAccount(selectedPlayerAccountId, user))
+      ? selectedPlayerAccountId
+      : user.primaryAccountId ?? null;
+  const accountFocus = useActiveFocus(focusAccountId ?? undefined);
+  const legacyFocus = useActiveFocus();
+  const pinnedFocus = accountFocus ?? (!isViewingOthersHero && user.accounts.length === 0 && legacyFocus && !legacyFocus.accountId ? legacyFocus : null);
+  const activeFocusForReview: ActiveFocusPayload | null = useMemo(() => {
+    const currentMatchNum = Number(matchId);
+    const fromMatchNum = Number(pinnedFocus?.fromMatch);
+    const isStrictlyNewer = Number.isFinite(currentMatchNum)
+      && currentMatchNum > 0
+      && Number.isFinite(fromMatchNum)
+      && fromMatchNum > 0
+      && currentMatchNum > fromMatchNum;
+    const confirmedOwner = pinnedFocus?.accountId
+      ? Boolean(selectedPlayerAccountId && selectedPlayerAccountId === pinnedFocus.accountId && isConfirmedMySeat)
+      : (user.accounts.length === 0 && !isViewingOthersHero);
+    if (!pinnedFocus || isViewingOthersHero || !isStrictlyNewer || !confirmedOwner) return null;
+    const sourceRole = (typeof pinnedFocus.source_role === 'string' && pinnedFocus.source_role.trim()
+      ? pinnedFocus.source_role.trim()
+      : normalizeFocusRole(pinnedFocus.role)) ?? undefined;
+    return {
+      title: pinnedFocus.title,
+      cue: pinnedFocus.cue,
+      action: pinnedFocus.action,
+      check_domain: pinnedFocus.check_domain,
+      ...(pinnedFocus.hero ? { source_hero: pinnedFocus.hero } : {}),
+      ...(sourceRole ? { source_role: sourceRole } : {}),
+    };
+  }, [pinnedFocus, isViewingOthersHero, isConfirmedMySeat, selectedPlayerAccountId, user.accounts.length, matchId]);
+  const activeFocusRef = useRef<ActiveFocusPayload | null>(activeFocusForReview);
+  activeFocusRef.current = activeFocusForReview;
 
   // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.
   const plan = planKey(search.get('plan'));
@@ -607,7 +655,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight);
+      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, activeFocusRef.current);
       if (selected.current === asked) {
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
@@ -774,7 +822,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const waitShown = valid && Boolean(avail) && !parseBlocked && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
   return {
-    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
+    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
+    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,

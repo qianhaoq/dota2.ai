@@ -15,7 +15,7 @@ const REMOTE_METHOD_DESCRIPTOR = '@deepseek-ai/dsh-typert-protocol/remote-method
  *      dota2.ai's home, player, and replay review pages (`src/coach`, `src/agent`);
  *   2. Local review & chat agent (`lib/agent`) powered by DSH's own configured models
  *      (`ctx.llm` / `agentDefaultModel`), caching ~250 KB replay traces under `$DSH_HOME/dota2ai`;
- *   3. Six `dota2ai_*` conversation tools + `dota2ai` skill + chat tool cards sharing
+ *   3. Nine `dota2ai_*` conversation tools + `dota2ai` skill + chat tool cards sharing
  *      the same local service and `$DSH_HOME/dota2ai` storage.
  */
 export const name = 'dota2ai';
@@ -32,6 +32,7 @@ export const Config = Schema.object({
   replaysDir: Schema.string().default('').description('Optional custom Steam Dota 2 replays folder for local .dem import'),
   replayArchiveMaxGb: Schema.number().default(2).description('Maximum local .dem replay archive size in GB (LRU eviction)'),
   enableWebSearch: Schema.boolean().description('Allow local review/chat runs to call DeepSeek Search via DEEPSEEK_API_KEY (off by default unless true or DOTA2AI_DSH_WEB_SEARCH=1)'),
+  preArchive: Schema.boolean().default(false).description('Opt-in background pre-archival of recent (<10d) replays when extractorBin is configured'),
 });
 
 export class Dota2AiRemote extends TypertRemoteService {

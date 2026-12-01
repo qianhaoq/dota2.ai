@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import {
@@ -807,5 +807,445 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     expect(await screen.findByText('Not triggered')).toBeTruthy();
     expect(sentBody?.focus?.source_hero).toBe('axe');
     expect(sentBody?.focus?.source_role).toBe('pos_3');
+  });
+
+  it('captures source_role on pin, forwards source_hero/source_role to /focus-check, renders clickable EvidenceCards for refs, sends active_focus to /review, and auto-checks on ready', async () => {
+    rememberAccount('123456');
+    const review: any = {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: 9401,
+      hero: 'phantom_assassin',
+      lang: 'en',
+      verdict: 'Late BKB cost midgame fights.',
+      highlights: [],
+      findings: [],
+      chapters: [],
+      blind_spots: [],
+      next_game_focus: {
+        title: 'Hold jump until enemy stuns show',
+        cue: 'Before blinking into a 5v5',
+        action: 'Wait for Lion Hex before committing',
+        why: 'Died twice jumping first.',
+        check_domain: 'fight_positioning_and_spells',
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } })));
+
+    // 1. Pinning from ReviewDoc captures source_role alongside hero.
+    render(<ReviewDoc matchId="9401" review={review} lang="en" playerAccountId="123456" playerRole="position_1" onAsk={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    expect(activeFocus()?.hero).toBe('phantom_assassin');
+    expect(activeFocus()?.source_role).toBe('position_1');
+    cleanup();
+
+    // 2. On follow-up match (/r/9402?hero=axe):
+    //    - POST /review includes validated `active_focus` with source_hero & source_role.
+    //    - Clicking Check sends `source_hero` & `source_role` to POST /focus-check.
+    //    - Returned `refs` render as clickable expandable EvidenceCards fetching /evidence.
+    const postedReviews: any[] = [];
+    const postedFocusChecks: any[] = [];
+    const evidenceCalls: string[] = [];
+    const fetchMock = vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9402')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9402/scoreboard')) {
+        return new Response(JSON.stringify({
+          match_id: 9402, duration: 2100, radiant_win: true,
+          players: [{ player_slot: 0, account_id: 123456, hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王' }, kills: 5, deaths: 2, assists: 10 }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9402/review') && init?.method === 'POST') {
+        postedReviews.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({ status: 'running', steps: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9402/review')) {
+        return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9402/focus-check') && init?.method === 'POST') {
+        postedFocusChecks.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({
+          status: 'ok',
+          schema: FOCUS_CHECK_SCHEMA,
+          match_id: 9402,
+          hero: 'axe',
+          lang: 'en',
+          check_domain: 'fight_positioning_and_spells',
+          verdict: 'practiced',
+          commentary: 'Waited for enemy initiation at 22:10.',
+          refs: ['deaths:axe'],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9402/evidence')) {
+        evidenceCalls.push(url);
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'deaths:axe',
+          kind: 'deaths',
+          names: { axe: 'Axe', lina: 'Lina' },
+          record: { deaths_total: 1, killed_by: { lina: 1 }, deaths_where: { in_a_fight: ['22:10'], outside_fights: [] } },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={['/r/9402?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    // Click Focus Check -> sends source_hero & source_role and renders clickable EvidenceCard for `deaths:axe`!
+    fireEvent.click(await screen.findByRole('button', { name: 'Check against this match' }));
+    expect(await screen.findByText('Waited for enemy initiation at 22:10.')).toBeTruthy();
+    expect(postedFocusChecks).toHaveLength(1);
+    expect(postedFocusChecks[0].focus.source_hero).toBe('phantom_assassin');
+    expect(postedFocusChecks[0].focus.source_role).toBe('position_1');
+
+    // Clickable EvidenceCard renders for ref `deaths:axe` and fetches /evidence when expanded.
+    expect(screen.getByText('deaths:axe')).toBeTruthy();
+    const showRecordBtn = screen.getByRole('button', { name: /Show the record/i });
+    fireEvent.click(showRecordBtn);
+    await waitFor(() => expect(evidenceCalls.some((u) => u.includes('ref=deaths%3Aaxe'))).toBe(true));
+
+    // Clicking "Review my game" passes `active_focus` into POST /review.
+    fireEvent.click(screen.getByRole('button', { name: 'Review my game' }));
+    await waitFor(() => expect(postedReviews).toHaveLength(1));
+    expect(postedReviews[0].active_focus).toEqual({
+      title: 'Hold jump until enemy stuns show',
+      cue: 'Before blinking into a 5v5',
+      action: 'Wait for Lion Hex before committing',
+      check_domain: 'fight_positioning_and_spells',
+      source_hero: 'phantom_assassin',
+      source_role: 'position_1',
+    });
+    cleanup();
+
+    // 3. On another follow-up match (/r/9403?hero=axe) whose full review is already `ready` and has no check yet,
+    //    AgentMatchPage automatically triggers a lightweight background /focus-check once to update the Practice Log!
+    const autoChecks: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9403')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9403/scoreboard')) {
+        return new Response(JSON.stringify({
+          match_id: 9403,
+          duration: 2100,
+          radiant_win: true,
+          players: [{
+            player_slot: 0,
+            account_id: 123456,
+            hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王' },
+            kills: 5,
+            deaths: 2,
+            assists: 10,
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9403/review')) {
+        return new Response(JSON.stringify({
+          status: 'ready',
+          review: { ...review, match_id: 9403, hero: 'axe', next_game_focus: undefined },
+          verification: { repaired: false, dropped: 0 },
+          model: 'deepseek-chat',
+          tool_calls: 2,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9403/focus-check') && init?.method === 'POST') {
+        autoChecks.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({
+          status: 'ok',
+          schema: FOCUS_CHECK_SCHEMA,
+          match_id: 9403,
+          hero: 'axe',
+          lang: 'en',
+          check_domain: 'fight_positioning_and_spells',
+          verdict: 'practiced',
+          commentary: 'Auto-checked after review finished.',
+          refs: ['overview'],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9403?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Auto-checked after review finished.')).toBeTruthy();
+    expect(autoChecks).toHaveLength(1);
+    expect(autoChecks[0].focus.source_hero).toBe('phantom_assassin');
+    expect(autoChecks[0].focus.source_role).toBe('position_1');
+  });
+
+  it('does NOT auto-trigger focus check when viewing a cached review older than pinnedFocus.fromMatch', async () => {
+    rememberAccount('123456');
+    setFocus({
+      id: '9450:phantom_assassin:fight_positioning_and_spells',
+      title: 'Hold jump until enemy stuns show',
+      cue: 'Before blinking into a 5v5',
+      action: 'Wait for Lion Hex before committing',
+      why: 'Died twice jumping first.',
+      check_domain: 'fight_positioning_and_spells',
+      fromMatch: 9450,
+      hero: 'phantom_assassin',
+      source_role: 'position_1',
+      accountId: '123456',
+      setAt: Date.now(),
+    });
+
+    const focusCheckCalls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9400')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9400/review')) {
+        return new Response(JSON.stringify({
+          status: 'ready',
+          review: {
+            schema: 'dota2.ai/deep-review@1',
+            match_id: 9400,
+            hero: 'axe',
+            lang: 'en',
+            verdict: 'Older cached review verdict.',
+            highlights: [],
+            findings: [],
+            chapters: [],
+            blind_spots: [],
+          },
+          verification: { repaired: false, dropped: 0 },
+          model: 'deepseek-chat',
+          tool_calls: 2,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/focus-check') && init?.method === 'POST') {
+        focusCheckCalls.push(url);
+        return new Response(JSON.stringify({ status: 'ok', verdict: 'practiced', commentary: 'Unexpected', refs: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9400?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Older cached review verdict.')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(focusCheckCalls).toEqual([]);
+  });
+
+  it('does NOT auto-trigger focus check before scoreboard confirms seat ownership or on anonymous/other-player seats', async () => {
+    rememberAccount('123456');
+    setFocus({
+      id: '9401:phantom_assassin:fight_positioning_and_spells',
+      title: 'Hold jump until enemy stuns show',
+      cue: 'Before blinking into a 5v5',
+      action: 'Wait for Lion Hex before committing',
+      why: 'Died twice jumping first.',
+      check_domain: 'fight_positioning_and_spells',
+      fromMatch: 9401,
+      hero: 'phantom_assassin',
+      source_role: 'position_1',
+      accountId: '123456',
+      setAt: Date.now(),
+    });
+
+    const focusCheckCalls: string[] = [];
+    let resolveScoreboard!: (res: Response) => void;
+    const delayedScoreboard = new Promise<Response>((r) => { resolveScoreboard = r; });
+
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9460')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9460/scoreboard')) {
+        return delayedScoreboard;
+      }
+      if (url.includes('/api/agent/9460/review')) {
+        return new Response(JSON.stringify({
+          status: 'ready',
+          review: {
+            schema: 'dota2.ai/deep-review@1',
+            match_id: 9460,
+            hero: 'axe',
+            lang: 'en',
+            verdict: 'Another player cached review.',
+            highlights: [],
+            findings: [],
+            chapters: [],
+            blind_spots: [],
+          },
+          verification: { repaired: false, dropped: 0 },
+          model: 'deepseek-chat',
+          tool_calls: 2,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/focus-check') && init?.method === 'POST') {
+        focusCheckCalls.push(url);
+        return new Response(JSON.stringify({ status: 'ok', verdict: 'practiced', commentary: 'Unexpected', refs: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9460?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Another player cached review.')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 40));
+    // Scoreboard has not arrived yet -> seat ownership unconfirmed -> must NOT auto-check
+    expect(focusCheckCalls).toEqual([]);
+
+    // Scoreboard arrives showing another player's account (999999) -> still must NOT auto-check
+    resolveScoreboard(new Response(JSON.stringify({
+      match_id: 9460,
+      duration: 2100,
+      radiant_win: true,
+      players: [{
+        player_slot: 0,
+        account_id: 999999,
+        hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王' },
+        kills: 5,
+        deaths: 2,
+        assists: 10,
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+
+    await new Promise((r) => setTimeout(r, 40));
+    expect(focusCheckCalls).toEqual([]);
+  });
+
+  it('omits account-owned active_focus from POST /review when seat ownership is unconfirmed or anonymous', async () => {
+    rememberAccount('123456');
+    setFocus({
+      id: '9401:phantom_assassin:fight_positioning_and_spells',
+      title: 'Hold jump until enemy stuns show',
+      cue: 'Before blinking into a 5v5',
+      action: 'Wait for Lion Hex before committing',
+      why: 'Died twice jumping first.',
+      check_domain: 'fight_positioning_and_spells',
+      fromMatch: 9401,
+      hero: 'phantom_assassin',
+      source_role: 'position_1',
+      accountId: '123456',
+      setAt: Date.now(),
+    });
+    const postedReviews: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9470')) {
+        return new Response(JSON.stringify({ trace: true, model_configured: true, can_parse: true, heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9470/scoreboard')) {
+        return new Response(JSON.stringify({ match_id: 9470, duration: 2100, radiant_win: true, players: [{ player_slot: 0, account_id: null, hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9470/review') && init?.method === 'POST') {
+        postedReviews.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({ status: 'running', steps: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9470/review')) {
+        return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    render(<MemoryRouter initialEntries={['/r/9470?hero=axe&lang=en']}><Routes><Route path='/r/:matchId' element={<AgentMatchPage />} /></Routes></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
+    await waitFor(() => expect(postedReviews).toHaveLength(1));
+    expect(postedReviews[0].active_focus).toBeUndefined();
+  });
+
+  it('injects active_focus into runDeepReview opening payload without trusting it as a verifyReview fact source', async () => {
+    const trace = buildSampleTrace(9405);
+    let seenOpening = '';
+    let step = 0;
+    const complete = async ({ messages }: { messages: any[] }) => {
+      if (!seenOpening) seenOpening = messages.find((m) => m.role === 'user')?.content ?? '';
+      step += 1;
+      if (step === 1) {
+        return { text: '', toolCalls: [{ id: 'c1', name: 'match_overview', args: {} }], usage: { input: 50, output: 10 } };
+      }
+      return {
+        text: '',
+        toolCalls: [{
+          id: 'c2',
+          name: 'submit_review',
+          args: {
+            // Cites a fabricated clock `49:59` that ONLY appears in active_focus — verifyReview MUST NOT trust active_focus!
+            verdict: 'Axe won the midgame fight.',
+            highlights: [],
+            findings: [{
+              title: 'Unbacked claim from active focus',
+              claim: 'Died at 49:59 with 9999 gold unspent.',
+              evidence: [{ refs: ['overview'], clock: '49:59', fact: 'Died at 49:59.' }],
+              fix: 'Wait for spells.',
+            }],
+            chapters: [
+              { topic: 'midgame', title: 'Midgame', analysis: 'Axe played the 15:05 fight.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
+            ],
+            blind_spots: ['Fog of war'],
+          },
+        }],
+        usage: { input: 50, output: 30 },
+      };
+    };
+
+    const res: any = await runDeepReview({
+      complete,
+      trace,
+      hero: 'axe',
+      lang: 'en',
+      activeFocus: {
+        title: 'Remember 49:59 with 9999 gold',
+        cue: 'Before 49:59 highground push',
+        action: 'Hold buyback',
+        check_domain: 'buyback_discipline',
+        source_hero: 'sven',
+        source_role: 'position_1',
+      },
+    });
+
+    expect(seenOpening).toContain('active_focus');
+    const openingObj = JSON.parse(seenOpening.slice(seenOpening.indexOf('{')));
+    expect(openingObj.active_focus).toMatchObject({
+      title: 'Remember 49:59 with 9999 gold',
+      check_domain: 'buyback_discipline',
+      source_hero: 'sven',
+      source_role: 'position_1',
+    });
+    // verifyReview drops the fabricated `49:59` / `9999` finding because active_focus is NEVER added to sources()!
+    expect(res.status).toBe('ok');
+    expect(res.review.findings).toEqual([]);
   });
 });

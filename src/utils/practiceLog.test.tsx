@@ -6,12 +6,19 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   FOCUS_ARCHIVE_CHANGED_EVENT,
   FOCUS_ARCHIVE_STORAGE_KEY,
+  FOCUS_BY_ACCOUNT_STORAGE_KEY,
   FOCUS_CHANGED_EVENT,
   FOCUS_CHECKS_STORAGE_KEY,
   FOCUS_STORAGE_KEY,
   activeFocus,
   backfillFocusAccount,
+  clearFocusCard,
+  exportCoachingProfile,
   focusArchive,
+  importCoachingProfile,
+  loadFocusByAccount,
+  loadFocusCard,
+  saveFocusCard,
   saveFocusCheck,
   setFocus,
   summarizePracticeLog,
@@ -239,6 +246,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     });
     setFocus(card({ id: 'anon', accountId: null, title: 'Direct match visit card', check_domain: 'warding_and_smokes' }));
     setFocus(null);
+    clearFocusCard('123456');
 
     const rOwn = render(
       <MemoryRouter initialEntries={['/p/123456?lang=en']}>
@@ -473,5 +481,117 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
     expect(activeFocus()?.accountId).toBeNull();
     r2.unmount();
+  });
+
+  it('isolates active Focus Cards per accountId, migrates legacy dota2ai.coach.focus safely, and roundtrips exportCoachingProfile/importCoachingProfile', () => {
+    // 1. Legacy single-slot card for Account A exists before focusByAccount map exists.
+    const legacyA = card({
+      id: '9001:axe:laning_trading',
+      title: 'Account A legacy focus',
+      accountId: '111111',
+      source_role: 'position_3',
+      setAt: 1000,
+    });
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(legacyA));
+
+    // Read-only migration: loadFocusCard('111111') finds legacyA; loadFocusCard('222222') stays null!
+    expect(loadFocusCard('111111')?.id).toBe(legacyA.id);
+    expect(loadFocusCard('222222')).toBeNull();
+    expect(loadFocusByAccount()['111111']?.source_role).toBe('position_3');
+
+    // 2. Saving a card for Account B migrates Account A into focusByAccount without overwriting A!
+    const cardB = card({
+      id: '9002:lion:warding_and_smokes',
+      title: 'Account B support focus',
+      hero: 'lion',
+      check_domain: 'warding_and_smokes',
+      accountId: '222222',
+      source_role: 'position_5',
+      setAt: 2000,
+    });
+    saveFocusCard(cardB, '222222');
+
+    expect(loadFocusCard('111111')?.title).toBe('Account A legacy focus');
+    expect(loadFocusCard('222222')?.title).toBe('Account B support focus');
+    expect(JSON.parse(window.localStorage.getItem(FOCUS_BY_ACCOUNT_STORAGE_KEY) || '{}')).toMatchObject({
+      '111111': { id: legacyA.id, source_role: 'position_3' },
+      '222222': { id: cardB.id, source_role: 'position_5' },
+    });
+
+    // 3. Clearing Account B removes ONLY Account B; Account A remains intact!
+    clearFocusCard('222222');
+    expect(loadFocusCard('222222')).toBeNull();
+    expect(loadFocusCard('111111')?.id).toBe(legacyA.id);
+
+    // 4. Re-save B, add check, export coaching profile, wipe storage, and import back cleanly.
+    saveFocusCard(cardB, '222222');
+    saveFocusCheck({
+      focusId: cardB.id,
+      matchId: 9010,
+      hero: 'lion',
+      lang: 'en',
+      verdict: 'practiced',
+      commentary: 'Smoked with offlaner at 14:20.',
+      refs: ['wards:lion'],
+      checkedAt: 3000,
+    });
+    const exported = exportCoachingProfile(4000);
+    expect(exported.schema).toBe('dota2.ai/coaching-profile@1');
+    expect(Object.keys(exported.focusByAccount).sort()).toEqual(['111111', '222222']);
+    expect(exported.focusChecks).toHaveLength(1);
+
+    window.localStorage.clear();
+    expect(importCoachingProfile({ schema: 'bad' })).toEqual({ ok: false, reason: 'invalid_payload' });
+    const imported = importCoachingProfile(exported);
+    expect(imported.ok).toBe(true);
+    expect(loadFocusCard('111111')?.id).toBe(legacyA.id);
+    expect(loadFocusCard('222222')?.id).toBe(cardB.id);
+    expect(loadFocusCard('222222')?.source_role).toBe('position_5');
+    expect(focusArchive().map((x) => x.id)).toEqual(expect.arrayContaining([legacyA.id, cardB.id]));
+  });
+
+  it('preserves linked accounts in focusByAccount when clearFocusCard(undefined) clears an unassigned focus card', () => {
+    const card123 = card({
+      id: '9801:axe:laning_trading',
+      title: 'Account 123 focus',
+      accountId: '123',
+      setAt: 1000,
+    });
+    const card456 = card({
+      id: '9802:lion:warding_and_smokes',
+      title: 'Account 456 focus',
+      hero: 'lion',
+      check_domain: 'warding_and_smokes',
+      accountId: '456',
+      setAt: 2000,
+    });
+    const unassigned = card({
+      id: '9803:lina:post_fight_objectives',
+      title: 'Unassigned stranger focus',
+      hero: 'lina',
+      check_domain: 'post_fight_objectives',
+      accountId: null,
+      setAt: 3000,
+    });
+
+    saveFocusCard(card123, '123');
+    saveFocusCard(card456, '456');
+    saveFocusCard(unassigned);
+
+    expect(loadFocusCard('123')?.id).toBe(card123.id);
+    expect(loadFocusCard('456')?.id).toBe(card456.id);
+    expect(loadFocusCard(undefined)?.id).toBe(unassigned.id);
+
+    // Unpinning the unassigned card MUST NOT wipe accounts 123 or 456!
+    clearFocusCard(undefined);
+
+    expect(loadFocusCard(undefined)).toBeNull();
+    expect(loadFocusCard('123')?.id).toBe(card123.id);
+    expect(loadFocusCard('456')?.id).toBe(card456.id);
+    expect(loadFocusByAccount()).toMatchObject({
+      '123': { id: card123.id, title: 'Account 123 focus' },
+      '456': { id: card456.id, title: 'Account 456 focus' },
+    });
+    expect(focusArchive().map((x) => x.id)).toEqual(expect.arrayContaining([card123.id, card456.id, unassigned.id]));
   });
 });

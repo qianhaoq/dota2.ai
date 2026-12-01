@@ -163,7 +163,7 @@
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘页与个人工作台，或在任意聊天框直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*
 
 <details>
-<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 6 个本地会话工具</b></summary>
+<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 9 个本地会话工具</b></summary>
 
 需要 Node 24.9+ 与 DSH `0.2.x`（`>= 0.2.1-rc.3`）：
 
@@ -173,7 +173,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-共享本地 `$DSH_HOME/dota2ai` 缓存，内置 6 个会话工具（详见 [`packages/dsh`](packages/dsh/README.md)）：
+共享本地 `$DSH_HOME/dota2ai` 缓存，内置 9 个会话工具（详见 [`packages/dsh`](packages/dsh/README.md)）：
 
 | 工具 | 做什么 |
 | --- | --- |
@@ -183,6 +183,9 @@ DEEPSEEK_API_KEY=sk-... dsh web
 | `dota2ai_replay_ask` | 基于已解析录像轨迹回答赛后追问（支持 `en \| zh \| ru`） |
 | `dota2ai_hero_matchup` | 职业局与分段位英雄克制与出装参考 |
 | `dota2ai_wiki_lookup` | 离线优先刀塔百科机制、公式、英雄/物品边界规则、交互表与 `mode="interact"` 跨英雄/物品交互矩阵 |
+| `dota2ai_focus_check` | 用你的 DSH 模型结合录像依据，检验置顶练习课题在本局是否执行到位 |
+| `dota2ai_player_trends` | 基于本地已解析录像生成分角色（核心 vs 辅助）跨场习惯快照与演进趋势 |
+| `dota2ai_patch_advisor` | 用你的 DSH 模型结合 Valve 更新日志、STRATZ 胜率变化与离线百科回答版本与环境问题 |
 
 </details>
 

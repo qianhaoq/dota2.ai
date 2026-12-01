@@ -1,6 +1,6 @@
 ---
 name: dota2ai
-description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, why they lost, what to practise, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
+description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, Focus Card follow-up checks, role-segmented player trends, live patch & meta advice, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, check their practice focus, inspect multi-game trends, ask about the current patch/meta, why they lost, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
 ---
 
 # dota2.ai coach (DSH plugin)
@@ -8,9 +8,10 @@ description: Review a player's own public Dota 2 games with dota2.ai inside DSH 
 dota2.ai reviews one player's public Dota 2 game from its Valve replay and backs
 every point with numbers from that replay. Inside DSH:
 
-- `dota2ai_replay_review` and `dota2ai_replay_ask` run locally using **DSH's own
-  configured model** (no separate `dota2.ai` API key needed), checking every
-  claim against the parsed replay trace cached under `$DSH_HOME/dota2ai`.
+- `dota2ai_replay_review`, `dota2ai_replay_ask`, `dota2ai_focus_check`, and
+  `dota2ai_patch_advisor` run locally using **DSH's own configured model** (no
+  separate `dota2.ai` API key needed), checking replay claims against the parsed
+  replay trace cached under `$DSH_HOME/dota2ai`.
 - Public match scoreboards and ~250 KB parsed replay traces are fetched from
   `dota2.ai` (or parsed offline when `extractorBin` is configured).
 - Users can also open the **dota2.ai** panel in DSH's left sidebar (or click
@@ -34,6 +35,9 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, or `r
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
 | Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
+| Evaluate a pinned Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
+| Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account})` |
+| Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:
 a Steam friend code (the number in Dota 2's friends tab) or a
@@ -124,6 +128,20 @@ resolved, so ask for the friend code.
     consistency** — pass `lang: "en" | "zh" | "ru"`; when answering in English
     or Russian, translate Chinese wiki prose using `en_glossary` / `ru_glossary`
     and never leave raw Chinese characters in English or Russian replies.
+- `dota2ai_focus_check`: evaluates a non-mechanical Focus Card (`title`, `cue`,
+  `action`, `check_domain`, plus optional `source_hero` / `source_role` so cross-hero
+  or cross-role shifts are graded fairly) against a parsed match. Quote the
+  returned `verdict` (`practiced` / `needs_work` / `not_triggered`), verified
+  `commentary`, and `refs`.
+- `dota2ai_player_trends`: aggregates cross-match habits from already-cached
+  replays without triggering downloads. Prefer `by_role_group.core` vs
+  `by_role_group.support` instead of mixing Pos 1–3 with Pos 4–5, report
+  factual `trajectory` (`direction`: `up` / `down` / `flat` /
+  `insufficient_sample`, plus `earlier_avg`, `recent_avg`, and `delta` — interpret
+  direction in match context), and note `gaps` when fewer than 3 matches are cached.
+- `dota2ai_patch_advisor`: answers patch and meta questions locally via your DSH
+  model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.
+  Quote exact numbers and surface any `unverified` notes honestly.
 
 ## Workflows
 

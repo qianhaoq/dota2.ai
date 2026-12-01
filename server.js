@@ -50,6 +50,7 @@ import { createAgentRouter } from './lib/agent/router.js';
 import { createSharedDailyCap } from './lib/agent/sharedDailyCap.js';
 import { createSlots } from './lib/agent/slots.js';
 import { createAgentService, SLOW_REVIEW_MAX_MS } from './lib/agent/service.js';
+import { createArchiveScheduler, DEFAULT_PREARCHIVE_DAILY_MAX } from './lib/agent/archiveScheduler.js';
 import { createBalanceMonitor } from './lib/agent/modelBalance.js';
 import { warmShowcase } from './lib/agent/showcase.js';
 import { createPatchRouter } from './lib/patch/router.js';
@@ -903,6 +904,19 @@ const chatLogger = createChatLogger({
   emit: (line) => console.log(line),
   log: (msg) => console.warn(`[chat-log] ${msg}`),
 });
+const agentArchiveScheduler = process.env.AGENT_PREARCHIVE_ENABLED === '1' && agentPipeline
+  ? (() => {
+    const preArchiveDailyMax = envPositiveInt('AGENT_PREARCHIVE_DAILY_MAX', DEFAULT_PREARCHIVE_DAILY_MAX, 500);
+    return createArchiveScheduler({
+      service: agentService,
+      recent: recentService,
+      traces: agentTraces,
+      dailyMax: preArchiveDailyMax,
+      dailyCap: agentBlobs ? agentDailyCap('prearchive', preArchiveDailyMax) : null,
+      log: (msg) => console.warn(`[agent-prearchive] ${msg}`),
+    });
+  })()
+  : null;
 // A deploy or scale-down stops the instance with SIGTERM and ten seconds of grace. A review running here
 // cannot finish in that time: say so in its marker, so the next instance (or the queue) starts it again
 // instead of reporting "running" until the marker goes stale. Requests already here are not cut off at once:
@@ -910,6 +924,7 @@ const chatLogger = createChatLogger({
 let httpServer = null;
 process.once('SIGTERM', () => {
   balanceMonitor?.stop();
+  agentArchiveScheduler?.stop();
   const marked = Promise.race([agentService.shutdown(), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
   const exit = () => marked.finally(() => process.exit(0));
   setTimeout(exit, 8500).unref();
@@ -925,6 +940,7 @@ const agentRouter = createAgentRouter({
   mapError: mapOpenDotaFetchError,
   recent: recentService,
   playerProfile: playerProfileService,
+  archiveScheduler: agentArchiveScheduler,
   page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, plan, model) => agentService.peek(matchId, hero, lang, plan, model) },
   runAuth: agentTasks?.auth ?? null,
   resolveClientIp,
