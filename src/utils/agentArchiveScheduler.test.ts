@@ -401,4 +401,36 @@ describe('Phase 4.2: Proactive Pre-Expiration Archive Scheduler (archiveSchedule
     await scheduler.drain();
     expect(scheduler.snapshot().stopped).toBe(true);
   });
+
+  it('caps concurrent queued accounts with maxPendingAccounts and returns queue_full until slots free up', async () => {
+    const releases: Array<() => void> = [];
+    const scheduler = createArchiveScheduler({
+      now: () => NOW_MS,
+      maxPerAccount: 1,
+      maxPendingAccounts: 2,
+      traces: { has: async () => false },
+      service: {
+        availability: async () => ({ trace: false, can_parse: true, parse: { status: 'none' } }),
+        prepare: async () => ({ status: 'running', stage: 'locating' }),
+        waitForParse: async () => new Promise((resolve) => { releases.push(() => resolve({ status: 'ready' })); }),
+      },
+    });
+
+    const recent = (id: number) => [{ match_id: id, start_time: NOW_SEC - DAY_SEC }];
+    expect(scheduler.scheduleForAccount('10001', { recentMatches: recent(8001) })).toEqual({ scheduled: true });
+    expect(scheduler.scheduleForAccount('10002', { recentMatches: recent(8002) })).toEqual({ scheduled: true });
+    expect(scheduler.scheduleForAccount('10003', { recentMatches: recent(8003) })).toEqual({ scheduled: false, reason: 'queue_full' });
+
+    await vi.waitFor(() => expect(releases).toHaveLength(1));
+    releases.shift()!();
+    await vi.waitFor(() => expect(releases).toHaveLength(1));
+    releases.shift()!();
+    await scheduler.drain();
+
+    // Once the queue drains, new accounts are accepted again.
+    expect(scheduler.scheduleForAccount('10003', { recentMatches: recent(8003) })).toEqual({ scheduled: true });
+    await vi.waitFor(() => expect(releases).toHaveLength(1));
+    releases.shift()!();
+    await scheduler.drain();
+  });
 });

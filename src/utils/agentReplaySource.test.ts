@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { classifyGcFailure, createReplaySource } from '../../lib/agent/replaySource.js';
-import { replayUrl } from '../../lib/matchReview/replayIngest/discovery.js';
+import { replayUrl, replayUrlIsFor } from '../../lib/matchReview/replayIngest/discovery.js';
 import { createRemotePipeline, createTracePipeline } from '../../lib/agent/tracePipeline.js';
 
 const ID = 9101399999;
@@ -136,5 +136,25 @@ describe('replay source', () => {
     } as any);
     expect(await freshPipe.run(ID)).toEqual({ ok: false, reason: 'no_replay_url' });
     expect(freshMetrics[0].reason).toBe('no_replay_url');
+  });
+
+  it('anchors replayUrlIsFor to /570/<matchId>_<salt>.dem(.bz2)? with no query string and falls back to GC on mismatched OpenDota URLs', async () => {
+    expect(replayUrlIsFor(`https://replay153.valve.net/570/${ID}_77.dem.bz2`, ID)).toBe(true);
+    expect(replayUrlIsFor(`https://replay225.dota2.com.cn/570/${ID}_77.dem`, ID)).toBe(true);
+    // Reject prefix paths, query parameters, wrong match IDs, and non-Valve hosts.
+    expect(replayUrlIsFor(`https://replay153.valve.net/evil/570/${ID}_77.dem.bz2`, ID)).toBe(false);
+    expect(replayUrlIsFor(`https://replay153.valve.net/570/${ID}_77.dem.bz2?token=leak`, ID)).toBe(false);
+    expect(replayUrlIsFor(`https://replay153.valve.net/570/${ID + 1}_77.dem.bz2`, ID)).toBe(false);
+    expect(replayUrlIsFor(`https://evil.example/570/${ID}_77.dem.bz2`, ID)).toBe(false);
+
+    // When OpenDota returns a mismatched replay_url for another match, replaySource falls back to Steam GC.
+    const gc = { fetchMatch: vi.fn(async () => ({ match_id: ID, cluster: 153, replay_salt: 88 })) };
+    const src = createReplaySource({
+      getMatchDetail: async () => ({ match_id: ID, replay_url: `https://replay153.valve.net/570/${ID + 99}_12.dem.bz2` }),
+      gc,
+    });
+    const got = await src(ID);
+    expect(gc.fetchMatch).toHaveBeenCalledTimes(1);
+    expect(replayUrl(got)).toBe(`https://replay153.valve.net/570/${ID}_88.dem.bz2`);
   });
 });

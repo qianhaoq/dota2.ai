@@ -785,4 +785,161 @@ describe('Phase 2.3: parseCoordinator concurrency & deduplication for prepareUpl
     await expect(upP).resolves.toEqual({ status: 'ready' });
     await expect(waitUpP).resolves.toEqual({ status: 'ready' });
   });
+
+  it('keeps no_replay_url upload eligibility alive across the 10-min signed URL window (up to 15 min) and isolates per-IP 429 refusals', async () => {
+    const tracesMap = new Map<string, any>();
+    const docsMap = new Map<string, any>();
+    let nowMs = 1_700_000_000_000;
+    docsMap.set(`${MATCH_ID}.parse.json`, {
+      state: 'failed',
+      reason: 'no_replay_url',
+      at: nowMs,
+    });
+    const runUploaded = vi.fn(async (id: number | string) => {
+      tracesMap.set(String(id), makeMinimalTrace(Number(id)));
+      return { ok: true, bytes: 1024 };
+    });
+    const svc = createAgentService({
+      traces: { async get(id: number | string) { return tracesMap.get(String(id)) ?? null; }, evict() {} },
+      docs: {
+        async get(k: string) { return docsMap.get(k) ?? null; },
+        async put(k: string, v: any) { docsMap.set(k, v); },
+        async delete(k: string) { docsMap.delete(k); },
+      },
+      now: () => nowMs,
+      pipeline: {
+        run: async () => ({ ok: false, reason: 'no_replay_url' }),
+        runUploaded,
+      },
+      demUpload: {
+        bucket: 'dota2ai-agent-test',
+        serviceAccountEmail: 'upload@dota2ai.iam.gserviceaccount.com',
+        signBytes: () => Buffer.from('cafebabe', 'hex'),
+        randomHex: () => VALID_HEX,
+      },
+    });
+
+    // Advance 6 minutes (past 5-minute PARSE_RETRY_MS where parseState() flips to 'none', inside 15-min UPLOAD_ELIGIBILITY_MS).
+    nowMs += 6 * 60_000;
+    const avail = await svc.availability(MATCH_ID);
+    expect(avail.parse).toEqual({ status: 'none' });
+    const signed = await svc.createUploadUrl(MATCH_ID, 2048);
+    expect(signed).toMatchObject({ status: 'ok', upload_key: VALID_KEY });
+
+    // Caller A is refused with 429 while Caller B concurrently calls prepareUploaded -> Caller B must succeed!
+    const refusal = { status: 429, body: { code: 'rate_limited' } };
+    const [rA, rB] = await Promise.all([
+      svc.prepareUploaded(MATCH_ID, VALID_KEY, {
+        admit: async () => {
+          await new Promise((r) => setTimeout(r, 10));
+          return refusal;
+        },
+      }),
+      svc.prepareUploaded(MATCH_ID, VALID_KEY, { admit: async () => null }),
+    ]);
+    expect(rA).toEqual({ status: 'refused', refusal });
+    expect(rB).toEqual({ status: 'ready' });
+    expect(runUploaded).toHaveBeenCalledTimes(1);
+
+    // After 16 minutes (past UPLOAD_ELIGIBILITY_MS) on a fresh match, upload is no longer allowed.
+    const oldId = MATCH_ID + 55;
+    docsMap.set(`${oldId}.parse.json`, { state: 'failed', reason: 'no_replay_url', at: nowMs - 16 * 60_000 });
+    expect(await svc.createUploadUrl(oldId, 2048)).toEqual({ status: 'upload_not_allowed' });
+    expect(await svc.prepareUploaded(oldId, `uploads/${oldId}/${VALID_HEX}.dem`)).toEqual({ status: 'upload_not_allowed' });
+  });
+
+  it('falls back to spare worker in createRemotePipeline.runUploaded on busy/worker_failed/timeout', async () => {
+    const calls: string[] = [];
+    const metrics: any[] = [];
+    const remote = createRemotePipeline({
+      url: 'https://primary-worker.internal',
+      fallback: { url: 'https://spare-worker.internal' },
+      getMatchDetail: async () => null,
+      timeoutMs: 600_000,
+      onMetrics: (m: any) => metrics.push(m),
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        if (url.startsWith('https://primary-worker.internal')) {
+          return new Response(JSON.stringify({ ok: false, reason: 'busy' }), { status: 429 });
+        }
+        return new Response(JSON.stringify({ ok: true, bytes: 9999 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as any,
+    });
+
+    const out = await remote.runUploaded(MATCH_ID, VALID_KEY);
+    expect(out).toEqual({ ok: true, bytes: 9999 });
+    expect(calls).toEqual(['https://primary-worker.internal/run', 'https://spare-worker.internal/run']);
+    expect(metrics[0]).toMatchObject({ ok: true, host: 'upload', worker: 'fallback', fallback_tried: true, first_reason: 'busy' });
+
+    // Non-transient wrong_match does NOT retry on spare worker.
+    calls.length = 0;
+    const remoteReject = createRemotePipeline({
+      url: 'https://primary-worker.internal',
+      fallback: { url: 'https://spare-worker.internal' },
+      getMatchDetail: async () => null,
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        return new Response(JSON.stringify({ ok: false, reason: 'wrong_match' }), { status: 200 });
+      }) as any,
+    });
+    expect(await remoteReject.runUploaded(MATCH_ID, VALID_KEY)).toEqual({ ok: false, reason: 'wrong_match' });
+    expect(calls).toEqual(['https://primary-worker.internal/run']);
+  });
+
+  it('enforces uploadSignGlobal, uploadSignDaily, and parseDaily caps on POST /api/agent/:matchId/upload-url', async () => {
+    const docMap = new Map<string, any>([
+      [`${MATCH_ID}.parse.json`, { state: 'failed', reason: 'replay_gone', verified_gone: true, at: Date.now() }],
+    ]);
+    const svc = createAgentService({
+      traces: { get: async () => null },
+      docs: { get: async (k: string) => docMap.get(k) ?? null, put: async (k: string, v: any) => { docMap.set(k, v); } },
+      pipeline: { run: async () => ({ ok: false, reason: 'replay_gone' }), runUploaded: async () => ({ ok: true }) },
+      demUpload: {
+        bucket: 'dota2ai-agent-test',
+        serviceAccountEmail: 'upload@dota2ai.iam.gserviceaccount.com',
+        signBytes: () => Buffer.from('cafebabe', 'hex'),
+        randomHex: () => VALID_HEX,
+      },
+    });
+    const app = express();
+    app.use(express.json());
+    let parseDailyExhausted = false;
+    app.use(createAgentRouter({
+      service: svc,
+      resolveClientIp: (req: any) => String(req.headers['x-test-ip'] ?? '10.0.0.1'),
+      uploadSignGlobalMax: 2,
+      uploadSignDailyMax: 5,
+      parseDaily: {
+        full: () => parseDailyExhausted,
+        retryAfterSec: () => 120,
+        tryConsume: () => ({ ok: !parseDailyExhausted, retryAfterSec: 120 }),
+      },
+    }));
+    const srv = app.listen(0, '127.0.0.1');
+    await new Promise((r) => srv.once('listening', r));
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    try {
+      const sign = (ip: string) => fetch(`${base}/api/agent/${MATCH_ID}/upload-url`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-test-ip': ip },
+        body: JSON.stringify({ bytes: 2048 }),
+      });
+      // When parseDaily is exhausted, signing immediately fails with 503.
+      parseDailyExhausted = true;
+      expect((await sign('10.0.0.10')).status).toBe(503);
+      parseDailyExhausted = false;
+
+      // Global cap of 2 allows 2 distinct IPs, then 3rd IP gets 503.
+      expect((await sign('10.0.0.11')).status).toBe(200);
+      expect((await sign('10.0.0.12')).status).toBe(200);
+      const capped = await sign('10.0.0.13');
+      expect(capped.status).toBe(503);
+      expect(await capped.json()).toMatchObject({ code: 'busy' });
+    } finally {
+      await new Promise((r) => srv.close(r));
+    }
+  });
 });

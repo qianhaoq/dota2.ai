@@ -776,4 +776,160 @@ describe('parse jobs in the service', () => {
     });
     expect(await svc2.availability(ID)).toMatchObject({ trace: false, parse: { status: 'failed', reason: 'replay_gone', final: true } });
   });
+
+  it('bounds reviewRunner in-memory jobs map via LRU eviction on status() reads', async () => {
+    const { DEEP_REVIEW_PROMPT_VERSION } = await import('../../lib/agent/deepReview.js');
+    const trace = JSON.parse(fixture.toString());
+    const reads = new Map<string, number>();
+    const makeRec = (matchId: number) => ({
+      model: 'm',
+      tool_calls: 1,
+      reviews: {
+        en: {
+          schema: 'dota2.ai/deep-review@1',
+          prompt_version: DEEP_REVIEW_PROMPT_VERSION,
+          match_id: matchId,
+          hero: 'beastmaster',
+          lang: 'en',
+          verdict: 'v',
+          chapters: [{ title: 'c', summary: 's' }],
+          findings: [],
+        },
+      },
+    });
+    const docs = {
+      get: async (k: string) => {
+        reads.set(k, (reads.get(k) ?? 0) + 1);
+        const m = /^(\d+)\.beastmaster\.p\d+\.review\.json$/.exec(k);
+        return m ? makeRec(Number(m[1])) : null;
+      },
+      put: async () => {},
+    };
+    const svc: any = createAgentService({ traces: { get: async () => trace }, docs, complete: null });
+    // Read 210 distinct cached reviews (> MAX_KEPT_JOBS = 200).
+    for (let i = 1; i <= 210; i += 1) {
+      const s = await svc.status(100_000 + i, 'beastmaster', 'en');
+      expect(s.status).toBe('ready');
+    }
+    const key1 = `100001.beastmaster.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`;
+    const key210 = `100210.beastmaster.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`;
+    const readsBefore1 = reads.get(key1) ?? 0;
+    const readsBefore210 = reads.get(key210) ?? 0;
+    // The 210th (most recent) is still served from in-memory cache without re-reading docs.
+    expect((await svc.status(100_210, 'beastmaster', 'en')).status).toBe('ready');
+    expect(reads.get(key210)).toBe(readsBefore210);
+    // The 1st (oldest) was evicted from `jobs` so status() must reload it from docs.
+    expect((await svc.status(100_001, 'beastmaster', 'en')).status).toBe('ready');
+    expect(reads.get(key1)).toBe(readsBefore1 + 1);
+  });
+
+  it('isolates per-IP 429 refusals between concurrent callers in both prepare() and start()', async () => {
+    const refusal = { status: 429, body: { code: 'rate_limited' } };
+    const h = makeService(async () => new Promise(() => {}));
+    const svc = h.service();
+    const [pA, pB] = await Promise.all([
+      svc.prepare(ID, {
+        admit: async () => {
+          await new Promise((r) => setTimeout(r, 10));
+          return refusal;
+        },
+      }),
+      svc.prepare(ID, { admit: async () => null }),
+    ]);
+    expect(pA).toEqual({ status: 'refused', refusal });
+    expect(pB).toMatchObject({ status: 'running' });
+
+    const blobs = new Map<string, any>();
+    const docs = { get: async (k: string) => blobs.get(k) ?? null, put: async (k: string, v: any) => { blobs.set(k, v); } };
+    const trace = JSON.parse(fixture.toString());
+    const reviewSvc: any = createAgentService({
+      traces: { get: async () => trace },
+      docs,
+      complete: () => new Promise(() => {}),
+    });
+    const [rA, rB] = await Promise.all([
+      reviewSvc.start(ID, 'beastmaster', 'en', {
+        admit: async () => {
+          await new Promise((r) => setTimeout(r, 10));
+          return refusal;
+        },
+      }),
+      reviewSvc.start(ID, 'beastmaster', 'en', { admit: async () => null }),
+    ]);
+    expect(rA).toEqual({ status: 'refused', refusal });
+    expect(rB).toMatchObject({ status: 'running' });
+    await reviewSvc.shutdown();
+  });
+
+  it('serializes cross-instance review start and outdated-trace reparse via CAS claims', async () => {
+    // Shared CAS-capable docs store simulating GCS generation preconditions.
+    const store = new Map<string, { value: any; generation: string }>();
+    let genSeq = 1;
+    const makeCasDocs = () => ({
+      get: async (k: string) => store.get(k)?.value ?? null,
+      put: async (k: string, v: any) => { store.set(k, { value: v, generation: String(genSeq++) }); },
+      delete: async (k: string) => { store.delete(k); },
+      getWithMeta: async (k: string) => {
+        const hit = store.get(k);
+        return hit ? { exists: true, value: hit.value, generation: hit.generation } : { exists: false, value: null, generation: '0' };
+      },
+      putIfMatch: async (k: string, v: any, expectedGen: string) => {
+        const hit = store.get(k);
+        const curGen = hit ? hit.generation : '0';
+        if (curGen !== expectedGen) return { ok: false, generation: curGen };
+        const nextGen = String(genSeq++);
+        store.set(k, { value: v, generation: nextGen });
+        return { ok: true, generation: nextGen };
+      },
+      deleteIfMatch: async (k: string, expectedGen: string) => {
+        const hit = store.get(k);
+        if (!hit || hit.generation !== expectedGen) return { ok: false };
+        store.delete(k);
+        return { ok: true };
+      },
+    });
+
+    // 1) Two instances starting the same review simultaneously invoke the model only ONCE.
+    const trace = JSON.parse(fixture.toString());
+    let modelStarts = 0;
+    const complete = () => {
+      modelStarts += 1;
+      return new Promise(() => {});
+    };
+    const instA: any = createAgentService({ traces: { get: async () => trace }, docs: makeCasDocs(), complete });
+    const instB: any = createAgentService({ traces: { get: async () => trace }, docs: makeCasDocs(), complete });
+    const [sA, sB] = await Promise.all([
+      instA.start(ID, 'beastmaster', 'en'),
+      instB.start(ID, 'beastmaster', 'en'),
+    ]);
+    expect(sA.status).toBe('running');
+    expect(sB.status).toBe('running');
+    await new Promise((r) => setTimeout(r, 25));
+    expect(modelStarts).toBe(1);
+    await Promise.all([instA.shutdown(), instB.shutdown()]);
+
+    // 2) Two instances upgrading an outdated trace concurrently invoke pipeline.run only ONCE.
+    store.clear();
+    const outdatedTrace = { ...trace, trace_build_version: 1 };
+    let currentTrace = outdatedTrace;
+    let reparseRuns = 0;
+    const reparsePipeline = {
+      run: async () => {
+        reparseRuns += 1;
+        await new Promise((r) => setTimeout(r, 30));
+        currentTrace = { ...trace, trace_build_version: 9999 };
+        return { ok: true };
+      },
+    };
+    const traces = { get: async () => currentTrace, evict: () => {} };
+    const uA: any = createAgentService({ traces, docs: makeCasDocs(), complete: () => new Promise(() => {}), pipeline: reparsePipeline, reparseOldTraces: true, beatMs: 10 });
+    const uB: any = createAgentService({ traces, docs: makeCasDocs(), complete: () => new Promise(() => {}), pipeline: reparsePipeline, reparseOldTraces: true, beatMs: 10 });
+    await Promise.all([
+      uA.start(ID, 'beastmaster', 'en'),
+      uB.start(ID, 'beastmaster', 'en'),
+    ]);
+    await vi.waitFor(() => expect(currentTrace.trace_build_version).toBe(9999), { timeout: 2000 });
+    expect(reparseRuns).toBe(1);
+    await Promise.all([uA.shutdown(), uB.shutdown()]);
+  });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -289,14 +290,61 @@ describe('POST /api/review/:matchId/parse-request (only submission path)', () =>
     expect(h.fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects an invalid match id with 400', async () => {
+  it('rejects an invalid match id with 400 (including decimals, scientific notation, and leading zeros)', async () => {
     const h = createHarness();
     await startApp(h);
 
-    const res = await jsonPost('not-a-number');
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toBe('Invalid match ID');
+    for (const bad of ['not-a-number', '123.45', '1e5', '09035042364', '99999999999999']) {
+      const res = await jsonPost(bad);
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toBe('Invalid match ID');
+    }
+    expect(h.getMatchDetail).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits pre-fetch spam with 429 before calling getMatchDetail and groups IPv6 /64 prefixes', async () => {
+    const { createSlidingWindowLimiter } = await import('../../lib/rateLimiter.js');
+    const getMatchDetail = vi.fn(async () => unparsedFixture);
+    const submitParseRequest = vi.fn(async (_matchId: number, _clientIp: string) => ({ status: 'requested', jobId: 42, retryAfterSec: null, message: 'ok' }));
+    let clientIp = '2001:db8:abcd:0012::1';
+    const handler = createReviewParseRequestHandler({
+      getMatchDetail,
+      submitParseRequest,
+      resolveClientIp: () => clientIp,
+      rateLimiter: createSlidingWindowLimiter({ limit: 2, globalLimit: 10, windowMs: 60_000 }),
+      log: () => {},
+    });
+    const express = createRequire(import.meta.url)('express') as
+      (() => ExpressApp) & { json: () => unknown };
+    const app = express();
+    app.use(express.json());
+    app.post('/api/review/:matchId/parse-request', handler);
+    const s = app.listen(0, '127.0.0.1');
+    await new Promise((r) => s.once('listening', r));
+    const url = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    try {
+      const post = (id: number) => fetch(`${url}/api/review/${id}/parse-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      expect((await post(9035042364)).status).toBe(200);
+      // Same /64 subnet shares the per-client rate-limit bucket.
+      clientIp = '2001:db8:abcd:0012::9999';
+      expect((await post(9035042365)).status).toBe(200);
+      expect(getMatchDetail).toHaveBeenCalledTimes(2);
+      // And submitParseRequest receives the normalized /64 key, not raw per-address IPv6.
+      expect(submitParseRequest.mock.calls[0][1]).toBe(submitParseRequest.mock.calls[1][1]);
+
+      const third = await post(9035042366);
+      expect(third.status).toBe(429);
+      expect(Number(third.headers.get('retry-after'))).toBeGreaterThan(0);
+      // Pre-fetch gate stopped the request BEFORE calling OpenDota getMatchDetail.
+      expect(getMatchDetail).toHaveBeenCalledTimes(2);
+    } finally {
+      await new Promise((r) => s.close(r));
+    }
   });
 
   it('maps upstream match-fetch failures (404) through the OpenDota error mapper', async () => {

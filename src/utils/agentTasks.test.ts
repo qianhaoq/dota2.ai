@@ -244,12 +244,58 @@ describe('the run route', () => {
     run.mockRejectedValueOnce(new Error('boom'));
     expect(await post(task, 'good')).toEqual({ status: 503, body: { status: 'interrupted' } });
   });
+  it('throttles per-IP failed auth floods with 429 without blocking valid deliveries from another IP', async () => {
+    const w = world();
+    const service = createAgentService({ traces: w.traces, docs: w.docs, complete: model().complete });
+    const app = express();
+    app.use(express.json());
+    const authCalls: string[] = [];
+    app.use(createAgentRouter({
+      service,
+      resolveClientIp: (req: any) => String(req.headers['x-test-ip'] ?? '10.0.0.1'),
+      runAuth: async (req: any) => {
+        authCalls.push(String(req.headers['x-test-ip'] ?? ''));
+        return req.headers.authorization === 'Bearer good';
+      },
+    }));
+    const server = app.listen(0, '127.0.0.1');
+    servers.push(server);
+    await new Promise((r) => server.once('listening', r));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const send = (ip: string, token?: string) => fetch(base + RUN_PATH, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-test-ip': ip,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ kind: 'review', matchId: String(ID), hero: 'pudge' }),
+    });
+
+    for (let i = 0; i < 20; i += 1) {
+      expect((await send('198.51.100.1', 'bad')).status).toBe(403);
+    }
+    const callsBefore429 = authCalls.length;
+    const throttled = await send('198.51.100.1', 'bad');
+    expect(throttled.status).toBe(429);
+    expect(Number(throttled.headers.get('retry-after'))).toBeGreaterThan(0);
+    // 429 short-circuits BEFORE invoking runAuth.
+    expect(authCalls.length).toBe(callsBefore429);
+
+    // Legitimate Cloud Tasks delivery from another IP is unaffected.
+    const ok = await send('203.0.113.5', 'good');
+    expect(ok.status).toBe(200);
+  });
 });
 
 describe('Cloud Tasks: queueing and recognising a delivery', () => {
   const queue = 'projects/p/locations/asia-east1/queues/agent';
   const url = 'https://site.example.run.app';
   const serviceAccount = 'site@p.iam.gserviceaccount.com';
+  const makeJwt = (payload: Record<string, any>, header: Record<string, any> = { alg: 'RS256', typ: 'JWT' }) => {
+    const enc = (obj: Record<string, any>) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+    return `${enc(header)}.${enc(payload)}.sig_placeholder`;
+  };
 
   it('queues a task that calls this service back, as its service account, with the job as the body', async () => {
     const seen: any[] = [];
@@ -274,18 +320,41 @@ describe('Cloud Tasks: queueing and recognising a delivery', () => {
 
   it('accepts only Google\'s token for this service account and this audience, not expired', async () => {
     const good = { aud: url, email: serviceAccount, email_verified: 'true', iss: 'https://accounts.google.com', exp: '2000' };
+    const goodJwt = makeJwt({ aud: url, email: serviceAccount, email_verified: true, iss: 'https://accounts.google.com', exp: 2000 });
     const asked: string[] = [];
     const auth = (claims: any, ok = true) => createTaskAuth({ audience: url, serviceAccount, now: () => 1_000_000, fetchImpl: (async (u: string) => { asked.push(u); return { ok, json: async () => claims }; }) as any });
-    const req = { headers: { authorization: 'Bearer abc.def.ghi' } };
+    const req = { headers: { authorization: `Bearer ${goodJwt}` } };
     expect(await auth(good)(req)).toBe(true);
-    expect(asked[0]).toBe('https://oauth2.googleapis.com/tokeninfo?id_token=abc.def.ghi');
+    expect(asked[0]).toBe(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(goodJwt)}`);
     for (const wrong of [{ aud: 'https://other.example' }, { email: 'someone@gmail.com' }, { email_verified: 'false' }, { iss: 'https://evil.example' }, { exp: '999' }]) expect(await auth({ ...good, ...wrong })(req)).toBe(false);
     expect(await auth(good, false)(req)).toBe(false);
-    // No token, or something that is not one: Google is not even asked.
+    // No token, malformed JWT, wrong claims, expired, or alg:none: Google tokeninfo is never called.
     const before = asked.length;
-    for (const headers of [{}, { authorization: 'Basic abc' }, { authorization: 'Bearer a b' }]) expect(await auth(good)({ headers })).toBe(false);
+    const badHeaders = [
+      {},
+      { authorization: 'Basic abc' },
+      { authorization: 'Bearer a b' },
+      { authorization: 'Bearer abc.def.ghi' },
+      { authorization: `Bearer ${makeJwt({ ...good, aud: 'https://evil.example' })}` },
+      { authorization: `Bearer ${makeJwt({ ...good, email: 'attacker@gmail.com' })}` },
+      { authorization: `Bearer ${makeJwt({ ...good, exp: 999 })}` },
+      { authorization: `Bearer ${makeJwt(good, { alg: 'none' })}` },
+    ];
+    for (const headers of badHeaders) expect(await auth(good)({ headers })).toBe(false);
     expect(await auth(good)(undefined as any)).toBe(false);
     expect(asked).toHaveLength(before);
-    expect(await createTaskAuth({ audience: url, serviceAccount, fetchImpl: (async () => { throw new Error('offline'); }) as any })(req)).toBe(false);
+    expect(await createTaskAuth({ audience: url, serviceAccount, now: () => 1_000_000, fetchImpl: (async () => { throw new Error('offline'); }) as any })(req)).toBe(false);
+
+    // Repeated forged JWT failures trip the global outbound tokeninfo cap.
+    let tokeninfoCalls = 0;
+    const cappedAuth = createTaskAuth({
+      audience: url,
+      serviceAccount,
+      now: () => 1_000_000,
+      tokeninfoFailLimit: 3,
+      fetchImpl: (async () => { tokeninfoCalls += 1; return { ok: false }; }) as any,
+    });
+    for (let i = 0; i < 5; i += 1) expect(await cappedAuth(req)).toBe(false);
+    expect(tokeninfoCalls).toBe(3);
   });
 });

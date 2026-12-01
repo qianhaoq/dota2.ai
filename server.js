@@ -484,7 +484,7 @@ app.get('/api/health/upstream', (req, res) => {
   });
 });
 
-app.get('/api/health', async (req, res) => {
+app.get('/api/health', (req, res) => {
   const health = computeApiHealth({
     heroesLoaded: cache.heroes.data !== null,
     itemsLoaded: cache.items.data !== null,
@@ -956,6 +956,8 @@ const agentRouter = createAgentRouter({
   llm: reviewLlmLimit,
   parseDailyMax,
   parseDaily: agentDailyCap('parse', parseDailyMax),
+  uploadSignDailyMax: parseDailyMax,
+  uploadSignDaily: agentDailyCap('upload-sign', parseDailyMax),
   // What this site pays its model for in a day and an hour (web and MCP replay_review alike); past it the
   // refusal points at the DSH plugin and agents, which run on the reader's own model.
   reviewDailyMax: reviewDailyMax || undefined,
@@ -1017,7 +1019,7 @@ app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 // Explicit OpenDota parse submission — the ONLY path that calls submitParseRequest
 // (facts load and review stream report parse status read-only). GET gets a JSON
 // 405 so it never falls through to the SPA index.html fallback.
-app.post('/api/review/:matchId/parse-request', handleMatchReviewParseRequest);
+app.post('/api/review/:matchId/parse-request', asyncHandler(handleMatchReviewParseRequest));
 app.get('/api/review/:matchId/parse-request', rejectParseRequestGet);
 
 // Client identity for the feedback rate limit and the parse-request budget.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -6,6 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { asyncHandler, internalErrorHandler } from '../../lib/asyncHandler.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createTraceStore, MAX_TRACE_JSON_BYTES } from '../../lib/agent/stores.js';
+import { createSiteFeedbackRouter } from '../../lib/siteFeedback.js';
+import { createGcsBucket } from '../../lib/matchReview/replayIngest/gcs.js';
+import { createTraceWorkerServer } from '../../scripts/trace-worker.mjs';
 import { securityHeaders } from '../../lib/securityHeaders.js';
 import { createDshTracePipeline, MAX_TRACE_GZIP_BYTES, normalizeTraceGzip } from '../../packages/dsh/src/traceSource.js';
 
@@ -156,5 +159,101 @@ describe('Bounded trace decompression and download limits', () => {
     const store = createTraceStore({ get: async () => bomb, put: async () => {} });
     expect(await store.get('9100904020')).toBeNull();
     expect(await store.raw('9100904020')).toBeNull();
+  });
+});
+
+describe('Wave 3 hardening: GCS error names & body draining, siteFeedback asyncHandler, and trace-worker disconnect abort', () => {
+  it('createGcsBucket preserves TimeoutError/AbortError names and cancels unread response bodies on exists/delete', async () => {
+    let cancelCalls = 0;
+    const makeOkRes = () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: { cancel: async () => { cancelCalls += 1; } },
+      text: async () => '',
+    });
+    const okBucket = createGcsBucket('test-bucket', {
+      tokenProvider: async () => 'tok',
+      fetchImpl: (async () => makeOkRes()) as any,
+    });
+    expect(await okBucket.file('a.json').exists()).toBe(true);
+    await okBucket.file('a.json').delete();
+    expect(cancelCalls).toBe(2);
+
+    const errBucket = createGcsBucket('test-bucket', {
+      tokenProvider: async () => 'tok',
+      fetchImpl: (async () => { throw new DOMException('timed out', 'TimeoutError'); }) as any,
+    });
+    await expect(errBucket.file('b.json').exists()).rejects.toMatchObject({ name: 'TimeoutError', message: 'gcs_request_failed' });
+  });
+
+  it('createSiteFeedbackRouter forwards unexpected async throws to internalErrorHandler without unhandledRejection', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (err: unknown) => { unhandled.push(err); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await withServer(
+        (app) => {
+          app.use(createSiteFeedbackRouter({
+            resolveClientIp: () => '10.0.0.1',
+            guard: () => { throw new Error('unexpected-guard-crash'); },
+          }));
+          app.use(internalErrorHandler({ log: () => {} }));
+        },
+        async (base) => {
+          const res = await fetch(`${base}/api/site-feedback`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ message: 'hello' }),
+          });
+          expect(res.status).toBe(500);
+          expect(await res.json()).toEqual({ code: 'internal_error', error: 'Internal Server Error' });
+        },
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('createTraceWorkerServer aborts in-flight parse when client disconnects and releases busy slot', async () => {
+    let aborted = false;
+    let startedResolve!: () => void;
+    const started = new Promise<void>((r) => { startedResolve = r; });
+    const srv = createTraceWorkerServer({
+      bin: '/fake/bin',
+      traces: { put: async () => {} },
+      createPipelineImpl: () => ({
+        run: async (_id: number, opts?: { signal?: AbortSignal }) => {
+          startedResolve();
+          await new Promise<void>((resolve) => {
+            if (opts?.signal?.aborted) { aborted = true; resolve(); return; }
+            opts?.signal?.addEventListener('abort', () => { aborted = true; resolve(); }, { once: true });
+          });
+          return { ok: false, reason: 'aborted' };
+        },
+      }),
+    });
+    srv.listen(0, '127.0.0.1');
+    await new Promise((r) => srv.once('listening', r));
+    const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    try {
+      const ac = new AbortController();
+      const pending = fetch(`${base}/run`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ match_id: 9101399999, replay_url: 'https://replay153.valve.net/570/9101399999_77.dem.bz2' }),
+        signal: ac.signal,
+      });
+      await started;
+      ac.abort();
+      await expect(pending).rejects.toThrow();
+      await vi.waitFor(() => expect(aborted).toBe(true), { timeout: 2000 });
+      // After disconnect cleanup, /health responds and the worker is no longer stuck busy.
+      const health = await fetch(`${base}/health`);
+      expect(health.status).toBe(200);
+    } finally {
+      await new Promise((r) => srv.close(r));
+    }
   });
 });
