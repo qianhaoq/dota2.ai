@@ -785,4 +785,23 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
     const resolved = resolveDegradedRef(noPurchase, 'od:items:faceless_void', { hero: 'faceless_void', lang: 'en' });
     expect(resolved?.record?.big_items_count).toBeNull();
   });
+
+  it('requires complete buyback_log across all players before reporting match-wide buybacks_total', () => {
+    const partialBb = structuredClone(parsedMatch);
+    const fv = partialBb.players.find((p: any) => p.hero_id === 41);
+    delete fv.buyback_log;
+
+    const kit = createDegradedToolkit(partialBb, 'faceless_void', { lang: 'en' })!;
+    const macro = kit.runTool('macro_report', { hero: 'faceless_void' });
+    expect(macro.buybacks_total).toBeNull();
+    expect(macro.buybacks).toBeNull();
+    expect(macro.my_buybacks_total).toBeNull();
+    expect(macro.gaps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ topic: 'buyback_log', reason: 'partial_buyback_log_in_opendota_json' }),
+    ]));
+
+    const resolved = resolveDegradedRef(partialBb, 'od:macro:faceless_void', { hero: 'faceless_void', lang: 'en' });
+    expect(resolved?.record?.buybacks_total).toBeNull();
+    expect(resolved?.record?.buybacks).toBeNull();
+  });
 });
