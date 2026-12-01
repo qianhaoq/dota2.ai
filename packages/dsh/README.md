@@ -91,7 +91,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 | `dota2ai_hero_matchup` | Hero vs hero from pro games; `by_rank` from STRATZ (credit STRATZ when quoting it) |
 | `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices (`mode: "interact"`, `lang`: `en` / `zh` / `ru`; see also `packages/cli/skills/dota2-wiki/SKILL.md`) |
 | `dota2ai_focus_check` | Evaluate a pinned next-game Focus Card against a parsed match using your DSH model and replay evidence (`practiced` / `needs_work` / `not_triggered` + refs) |
-| `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`by_role_group.core` vs `support`, `improving` / `regressing`) from already-cached replays |
+| `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`by_role_group.core` vs `support`, `up` / `down` / `flat` deltas) from already-cached replays |
 | `dota2ai_patch_advisor` | Live patch & meta advisor powered by your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data |
 
 ## Settings

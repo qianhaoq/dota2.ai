@@ -260,4 +260,122 @@ describe('Phase 4.2: Proactive Pre-Expiration Archive Scheduler (archiveSchedule
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('waits for each background parse on real createAgentService before advancing the queue (maxConcurrentActive === 1)', async () => {
+    const matchIds = ['6001', '6002', '6003', '6004', '6005'];
+    const tracesMap = new Map<string, any>();
+    const deferred = new Map<string, () => void>();
+    const started: string[] = [];
+    const completed: string[] = [];
+    let active = 0;
+    let maxConcurrentActive = 0;
+
+    const svc = createAgentService({
+      traces: {
+        get: async (id: string | number) => tracesMap.get(String(id)) ?? null,
+      },
+      pipeline: {
+        run: async (id: string | number) => {
+          const key = String(id);
+          active += 1;
+          maxConcurrentActive = Math.max(maxConcurrentActive, active);
+          started.push(key);
+          await new Promise<void>((resolve) => {
+            deferred.set(key, resolve);
+          });
+          tracesMap.set(key, { match_id: Number(key), heroes: [] });
+          active -= 1;
+          completed.push(key);
+          return { ok: true };
+        },
+      },
+      now: () => NOW_MS,
+    });
+
+    const scheduler = createArchiveScheduler({
+      service: svc,
+      traces: { has: async (id: string) => tracesMap.has(String(id)) },
+      now: () => NOW_MS,
+      maxPerAccount: 5,
+      dailyMax: 25,
+    });
+
+    const recentMatches = matchIds.map((id, idx) => ({
+      match_id: Number(id),
+      start_time: NOW_SEC - (idx + 1) * DAY_SEC,
+    }));
+
+    expect(scheduler.scheduleForAccount('86745912', { recentMatches })).toEqual({ scheduled: true });
+
+    let drained = false;
+    const drainPromise = scheduler.drain().then(() => { drained = true; });
+
+    for (let i = 0; i < matchIds.length; i += 1) {
+      const id = matchIds[i];
+      await vi.waitFor(() => expect(deferred.has(id)).toBe(true), { timeout: 2000 });
+      // Allow microtasks/timers a tick to verify the scheduler does NOT launch the next parse early.
+      await new Promise((r) => setTimeout(r, 15));
+      expect(started).toEqual(matchIds.slice(0, i + 1));
+      expect(completed).toEqual(matchIds.slice(0, i));
+      expect(active).toBe(1);
+      expect(drained).toBe(false);
+      deferred.get(id)!();
+    }
+
+    await drainPromise;
+    expect(drained).toBe(true);
+    expect(maxConcurrentActive).toBe(1);
+    expect(started).toEqual(matchIds);
+    expect(completed).toEqual(matchIds);
+    expect(scheduler.snapshot().used).toBe(5);
+    await svc.shutdown();
+  });
+
+  it('supports availability polling fallback when waitForParse is absent and unblocks drain() on stop()', async () => {
+    const running = new Set<string>();
+    let releaseFirst!: () => void;
+    const started: string[] = [];
+
+    const scheduler = createArchiveScheduler({
+      now: () => NOW_MS,
+      maxPerAccount: 2,
+      pollIntervalMs: 10,
+      parseWaitTimeoutMs: 5000,
+      traces: { has: async () => false },
+      service: {
+        availability: async (id: string) => ({
+          trace: false,
+          can_parse: true,
+          parse: running.has(id) ? { status: 'running', stage: 'downloading' } : { status: 'none' },
+        }),
+        prepare: async (id: string) => {
+          started.push(id);
+          running.add(id);
+          if (id === '7001') {
+            new Promise<void>((resolve) => { releaseFirst = resolve; }).then(() => running.delete(id));
+          }
+          return { status: 'running', stage: 'locating' };
+        },
+      },
+    });
+
+    scheduler.scheduleForAccount('86745912', {
+      recentMatches: [
+        { match_id: 7001, start_time: NOW_SEC - DAY_SEC },
+        { match_id: 7002, start_time: NOW_SEC - 2 * DAY_SEC },
+      ],
+    });
+
+    await vi.waitFor(() => expect(started).toEqual(['7001']), { timeout: 1000 });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(started).toEqual(['7001']);
+
+    releaseFirst();
+    await vi.waitFor(() => expect(started).toEqual(['7001', '7002']), { timeout: 1000 });
+
+    // Stopping while 7002 is still running aborts the wait cleanly instead of hanging drain().
+    scheduler.stop();
+    await scheduler.drain();
+    expect(scheduler.snapshot().stopped).toBe(true);
+  });
 });

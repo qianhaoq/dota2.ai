@@ -1562,6 +1562,8 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(pt.panel_route).toBe('/p/86745912?lang=en');
       expect(pt.by_role_group).toBeTruthy();
       expect(pt.trajectory).toBeTruthy();
+      expect(pt.trajectory.lh_10m.direction).toBe('insufficient_sample');
+      expect(JSON.stringify(pt)).not.toMatch(/\b(improving|regressing)\b/);
 
       // 3. dota2ai_patch_advisor runs locally on DSH host model and rejects invalid questions cleanly.
       const pa = await tools.dota2ai_patch_advisor.execute({ question: 'What changed in the latest patch?', lang: 'en' });

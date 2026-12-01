@@ -20,8 +20,13 @@ import {
   resolveVanityAccount,
   type PlayerTrends,
   type PlayerTrendsMetrics,
-  type TrendTrajectoryStatus,
+  type TrendTrajectoryKey,
 } from './api';
+import {
+  formatTrajectoryBadge,
+  hasDisplayableTrendMetrics,
+  type FormattedTrajectoryBadge,
+} from './trendDisplay';
 import {
   clearFocusCard,
   focusCardBelongsToAccount,
@@ -91,8 +96,11 @@ const T = {
   trendsRoleAll: { en: 'All', zh: '全部', ru: 'Все' },
   trendsRoleCore: { en: 'Core', zh: '核心 (1-3)', ru: 'Коры' },
   trendsRoleSupport: { en: 'Support', zh: '辅助 (4-5)', ru: 'Саппорты' },
-  trendsImproving: { en: '↗ Improving', zh: '↗ 上升', ru: '↗ Рост' },
-  trendsRegressing: { en: '↘ Regressing', zh: '↘ 下滑', ru: '↘ Спад' },
+  trendsRoleEmpty: {
+    en: 'No complete metrics yet for this role group in cached replays.',
+    zh: '已缓存录像中该分路分组暂无可展示的完整指标。',
+    ru: 'В кэшированных реплеях пока нет полных метрик для этой роли.',
+  },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
   trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
@@ -314,15 +322,22 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
     return trends;
   }, [trends, effectiveTrendRole, coreBucket, supportBucket]);
 
+  const hasAnyDisplayableTrends = useMemo(
+    () => Boolean(
+      hasDisplayableTrendMetrics(trends)
+      || hasDisplayableTrendMetrics(coreBucket)
+      || hasDisplayableTrendMetrics(supportBucket),
+    ),
+    [trends, coreBucket, supportBucket],
+  );
+
   const trendCards = useMemo(() => {
     if (!activeTrendScope || activeTrendScope.games_parsed <= 0) return [];
-    const cards: { k: string; v: string; sub: string; traj?: TrendTrajectoryStatus | null }[] = [];
+    const cards: { k: string; v: string; sub: string; traj?: FormattedTrajectoryBadge | null }[] = [];
     const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
     const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
-    const trajOf = (key: keyof NonNullable<PlayerTrendsMetrics['trajectory']>): TrendTrajectoryStatus | null => {
-      const st = activeTrendScope.trajectory?.[key]?.status;
-      return st === 'improving' || st === 'regressing' ? st : null;
-    };
+    const trajOf = (key: TrendTrajectoryKey): FormattedTrajectoryBadge | null =>
+      formatTrajectoryBadge(key, activeTrendScope.trajectory?.[key], lang);
     if (activeTrendScope.laning.avg_last_hits_at_10) {
       cards.push({ k: L(T.trendsLaneCs), v: String(activeTrendScope.laning.avg_last_hits_at_10.value), sub: `n=${activeTrendScope.laning.avg_last_hits_at_10.sample_games}`, traj: trajOf('lh_10m') });
     }
@@ -573,7 +588,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       </div>
 
       {/* Habits Snapshot & Practice Log */}
-      {trendCards.length > 0 && activeTrendScope && (
+      {hasAnyDisplayableTrends && activeTrendScope && (
         <section className="pl-trends ck-trends" aria-label={L(T.trendsTitle)}>
           <div className="pl-trends-head">
             <h2 className="cx-eyebrow">{L(T.trendsTitle)}</h2>
@@ -613,22 +628,26 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
               <span className="pl-trends-meta">{L(T.trendsBasedOn).replace('{n}', String(activeTrendScope.games_parsed))}</span>
             </div>
           </div>
-          <div className="pl-trends-grid">
-            {trendCards.map((c) => (
-              <div key={c.k} className="pl-trend-item">
-                <span className="pl-stat-k">{c.k}</span>
-                <b className="pl-trend-v">{c.v}</b>
-                <div className="pl-trend-foot">
-                  <small className="pl-stat-sub">{c.sub}</small>
-                  {c.traj && (
-                    <small className={`pl-traj-badge is-${c.traj}`}>
-                      {L(c.traj === 'improving' ? T.trendsImproving : T.trendsRegressing)}
-                    </small>
-                  )}
+          {trendCards.length > 0 ? (
+            <div className="pl-trends-grid">
+              {trendCards.map((c) => (
+                <div key={c.k} className="pl-trend-item">
+                  <span className="pl-stat-k">{c.k}</span>
+                  <b className="pl-trend-v">{c.v}</b>
+                  <div className="pl-trend-foot">
+                    <small className="pl-stat-sub">{c.sub}</small>
+                    {c.traj && (
+                      <small className={`pl-traj-badge is-${c.traj.direction}`} title={c.traj.title}>
+                        {c.traj.label}
+                      </small>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="ck-muted pl-trends-empty">{L(T.trendsRoleEmpty)}</p>
+          )}
         </section>
       )}
 

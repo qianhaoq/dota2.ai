@@ -818,6 +818,70 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     expect(autoChecks[0].focus.source_role).toBe('position_1');
   });
 
+  it('does NOT auto-trigger focus check when viewing a cached review older than pinnedFocus.fromMatch', async () => {
+    rememberAccount('123456');
+    setFocus({
+      id: '9450:phantom_assassin:fight_positioning_and_spells',
+      title: 'Hold jump until enemy stuns show',
+      cue: 'Before blinking into a 5v5',
+      action: 'Wait for Lion Hex before committing',
+      why: 'Died twice jumping first.',
+      check_domain: 'fight_positioning_and_spells',
+      fromMatch: 9450,
+      hero: 'phantom_assassin',
+      source_role: 'position_1',
+      accountId: '123456',
+      setAt: Date.now(),
+    });
+
+    const focusCheckCalls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.endsWith('/api/agent/9400')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          can_parse: true,
+          heroes: [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/api/agent/9400/review')) {
+        return new Response(JSON.stringify({
+          status: 'ready',
+          review: {
+            schema: 'dota2.ai/deep-review@1',
+            match_id: 9400,
+            hero: 'axe',
+            lang: 'en',
+            verdict: 'Older cached review verdict.',
+            highlights: [],
+            findings: [],
+            chapters: [],
+            blind_spots: [],
+          },
+          verification: { repaired: false, dropped: 0 },
+          model: 'deepseek-chat',
+          tool_calls: 2,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/focus-check') && init?.method === 'POST') {
+        focusCheckCalls.push(url);
+        return new Response(JSON.stringify({ status: 'ok', verdict: 'practiced', commentary: 'Unexpected', refs: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9400?hero=axe&lang=en']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Older cached review verdict.')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(focusCheckCalls).toEqual([]);
+  });
+
   it('injects active_focus into runDeepReview opening payload without trusting it as a verifyReview fact source', async () => {
     const trace = buildSampleTrace(9405);
     let seenOpening = '';

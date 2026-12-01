@@ -316,10 +316,17 @@ export const AgentMatchPage: React.FC = () => {
   const runFocusCheckRef = useRef(runFocusCheck);
   runFocusCheckRef.current = runFocusCheck;
 
-  // When a follow-up match's full review finishes while a Focus Card from an earlier match is
-  // pinned and has not yet been checked here, run a silent background Focus Check so the
-  // Practice Log updates automatically without manual clicks.
+  // When a strictly newer follow-up match's full review finishes while a Focus Card from an earlier
+  // match is pinned and has not yet been checked here, run a silent background Focus Check so the
+  // Practice Log updates automatically without manual clicks (never auto-runs on older cached reviews).
   useEffect(() => {
+    const currentMatchNum = Number(matchId);
+    const fromMatchNum = Number(pinnedFocus?.fromMatch);
+    const isStrictlyNewerMatch = Number.isFinite(currentMatchNum)
+      && currentMatchNum > 0
+      && Number.isFinite(fromMatchNum)
+      && fromMatchNum > 0
+      && currentMatchNum > fromMatchNum;
     if (
       state?.status !== 'ready'
       || !canReview
@@ -327,7 +334,7 @@ export const AgentMatchPage: React.FC = () => {
       || !heroKey
       || isViewingOthersHero
       || !pinnedFocus
-      || String(pinnedFocus.fromMatch) === matchId
+      || !isStrictlyNewerMatch
       || savedFocusCheck
       || focusBusyRef.current
     ) return;

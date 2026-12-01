@@ -292,7 +292,7 @@ describe('PR-12: service.playerTrends (zero downloads), runDeepReview trends inj
 });
 
 describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, trajectory delta & MyCockpit 9-metric parity', () => {
-  it('separates by_role_group.core vs support, omits unknown roles, computes improving/regressing trajectory, and highlights currentRoleGroup in prompt context', () => {
+  it('separates by_role_group.core vs support, omits unknown roles, computes neutral up/down/flat trajectory deltas (never improving/regressing), and highlights currentRoleGroup in prompt context', () => {
     // 4 Core games (chronological: older 2 have 42 CS & 3 early deaths & 90s obs; newer 2 have 68 CS & 0 early deaths & 240s obs)
     // + 2 Support games (8 CS, 300s obs) + 1 unknown-role game (states blanked -> role omitted, never guessed!).
     const core1 = buildTrendMatchTrace(9501, { fullTeam: true, lhAt10: 40, earlyDeaths: 3, wardLifespan: 90 });
@@ -323,29 +323,65 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
     // Unknown-role game omitted from both buckets and logged in gaps!
     expect(tr.gaps.some((g: any) => g.topic === 'role_segmentation')).toBe(true);
 
-    // Core trajectory: LH@10 jumped 42 -> 68 (improving), early deaths dropped 3 -> 0 (improving), obs lifespan rose 95 -> 250 (improving).
-    expect(tr.by_role_group.core.trajectory.lh_10m.status).toBe('improving');
-    expect(tr.by_role_group.core.trajectory.deaths_before_10.status).toBe('improving');
-    expect(tr.by_role_group.core.trajectory.obs_median_lifespan_s.status).toBe('improving');
+    // Core trajectory reports strictly neutral directions (up/down/flat) + earlier_avg/recent_avg/delta, NEVER coaching judgments!
+    expect(tr.by_role_group.core.trajectory.lh_10m).toMatchObject({
+      direction: 'up',
+      earlier_avg: 42,
+      recent_avg: 68,
+      delta: 26,
+      sample_games: 4,
+    });
+    expect(tr.by_role_group.core.trajectory.deaths_before_10).toMatchObject({
+      direction: 'down',
+      earlier_avg: 3,
+      recent_avg: 0,
+      delta: -3,
+      sample_games: 4,
+    });
+    expect(tr.by_role_group.core.trajectory.obs_median_lifespan_s).toMatchObject({
+      direction: 'up',
+      earlier_avg: 95,
+      recent_avg: 250,
+      delta: 155,
+      sample_games: 4,
+    });
+    // Constant fight participation across all 4 core games (1.0 -> 1.0) is reported as neutral `flat`.
+    expect(tr.by_role_group.core.trajectory.fight_participation_rate).toMatchObject({
+      direction: 'flat',
+      earlier_avg: 1,
+      recent_avg: 1,
+      delta: 0,
+      sample_games: 4,
+    });
     // Support bucket has only 2 games (< 4) -> insufficient_sample.
-    expect(tr.by_role_group.support.trajectory.lh_10m.status).toBe('insufficient_sample');
+    expect(tr.by_role_group.support.trajectory.lh_10m.direction).toBe('insufficient_sample');
+    expect(JSON.stringify(tr)).not.toMatch(/\b(improving|regressing)\b/);
 
-    // Regression case: reverse chronological timestamps on the 4 core games so newer half has lower CS and more deaths!
-    const regTr: any = summarizePlayerTrends([
+    // Reversed chronological timestamps: newer half has lower CS (`down`) and higher deaths (`up`).
+    const revTr: any = summarizePlayerTrends([
       { match_id: 9501, start_time: 1790004000, hero: 'axe', trace: core1 },
       { match_id: 9502, start_time: 1790003000, hero: 'axe', trace: core2 },
       { match_id: 9503, start_time: 1790002000, hero: 'axe', trace: core3 },
       { match_id: 9504, start_time: 1790001000, hero: 'axe', trace: core4 },
     ]);
-    expect(regTr.trajectory.lh_10m.status).toBe('regressing');
-    expect(regTr.trajectory.deaths_before_10.status).toBe('regressing');
+    expect(revTr.trajectory.lh_10m).toMatchObject({ direction: 'down', earlier_avg: 68, recent_avg: 42, delta: -26 });
+    expect(revTr.trajectory.deaths_before_10).toMatchObject({ direction: 'up', earlier_avg: 0, recent_avg: 3, delta: 3 });
+    expect(JSON.stringify(revTr)).not.toMatch(/\b(improving|regressing)\b/);
 
-    // trendsPromptContext highlights matching_role_trends for currentRoleGroup while keeping identifiers stripped.
+    // trendsPromptContext highlights matching_role_trends for currentRoleGroup with neutral direction facts only.
     const coreCtx: any = trendsPromptContext(tr, { currentRoleGroup: 'core' });
     expect(coreCtx.current_role_group).toBe('core');
     expect(coreCtx.matching_role_trends.role_group).toBe('core');
     expect(coreCtx.matching_role_trends.laning.avg_last_hits_at_10.value).toBe(55);
-    expect(coreCtx.matching_role_trends.trajectory.lh_10m.status).toBe('improving');
+    expect(coreCtx.matching_role_trends.trajectory.lh_10m).toEqual({
+      direction: 'up',
+      earlier_avg: 42,
+      recent_avg: 68,
+      delta: 26,
+      sample_games: 4,
+    });
+    expect(coreCtx.matching_role_trends.trajectory.deaths_before_10.direction).toBe('down');
+    expect(JSON.stringify(coreCtx)).not.toMatch(/\b(improving|regressing)\b/);
     expect(coreCtx.match_ids).toBeUndefined();
     expect(coreCtx.account_id).toBeUndefined();
   });
@@ -425,8 +461,9 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
           key_items: { black_king_bar: { held_games: 4, sample_games: 6, hold_rate: 0.67, median_first_held_min: 22.5 } },
           buyback_discipline: { late_deaths_without_buyback_per_late_game: { value: 0.5, total: 2, sample_games: 4 }, diebacks_within_60s_total: { value: 0, sample_games: 6 } },
           trajectory: {
-            lh_10m: { status: 'improving', older: 40, newer: 57, delta: 17, sample_games: 6 },
-            deaths_before_10: { status: 'regressing', older: 0.5, newer: 1.7, delta: 1.2, sample_games: 6 },
+            lh_10m: { direction: 'up', earlier_avg: 40, recent_avg: 57, delta: 17, sample_games: 6 },
+            deaths_before_10: { direction: 'down', earlier_avg: 1.7, recent_avg: 0.5, delta: -1.2, sample_games: 6 },
+            idle_10_to_20_s: { direction: 'flat', earlier_avg: 64, recent_avg: 66, delta: 2, sample_games: 6 },
           },
           by_role_group: {
             core: {
@@ -441,7 +478,7 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
               wards: { median_observer_lifespan_s: 190, short_lived_under_90s_share: 0.2, sample_observers: 4, sample_games: 4 },
               key_items: { black_king_bar: { held_games: 4, sample_games: 4, hold_rate: 1, median_first_held_min: 21.5 } },
               buyback_discipline: { late_deaths_without_buyback_per_late_game: { value: 0.25, sample_games: 4 }, diebacks_within_60s_total: null },
-              trajectory: { lh_10m: { status: 'improving', older: 58, newer: 75, delta: 17, sample_games: 4 } },
+              trajectory: { lh_10m: { direction: 'up', earlier_avg: 58, recent_avg: 75, delta: 17, sample_games: 4 } },
             },
             support: {
               role_group: 'support',
@@ -475,9 +512,11 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
     expect(screen.getByText('64%')).toBeTruthy();
     expect(screen.getByText('215s')).toBeTruthy();
     expect(screen.getByText('0.5/g')).toBeTruthy();
-    // Trajectory badges rendered cleanly!
-    expect(screen.getByText('↗ Improving')).toBeTruthy();
-    expect(screen.getByText('↘ Regressing')).toBeTruthy();
+    // Neutral directional delta badges rendered cleanly (never Improving/Regressing)!
+    expect(screen.getByText('↗ +17')).toBeTruthy();
+    expect(screen.getByText('↘ -1.2')).toBeTruthy();
+    expect(screen.getByText('→ Flat')).toBeTruthy();
+    expect(screen.queryByText(/Improving|Regressing/i)).toBeNull();
 
     // Switching role-group pill to Core updates values to Core-only averages (66.5 CS, 71% lane gold).
     fireEvent.click(screen.getByRole('button', { name: 'Core (4)' }));
@@ -488,5 +527,109 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
     fireEvent.click(screen.getByRole('button', { name: 'Support (2)' }));
     expect(screen.getByText('12.5')).toBeTruthy();
     expect(screen.getByText('265s')).toBeTruthy();
+  });
+
+  it('keeps role filter pills mounted when switching to an empty role bucket and allows switching back to All in both MyCockpit and CoachPlayerPage', async () => {
+    const emptySupportBucket = {
+      role_group: 'support',
+      games_parsed: 1,
+      enough_sample: false,
+      match_ids: [9805],
+      heroes_played: [{ hero: 'lion', games: 1 }],
+      laning: { avg_last_hits_at_10: null, avg_deaths_before_10: null },
+      farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+      fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+      wards: null,
+      key_items: {},
+      buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+      trajectory: {},
+    };
+    const trendsPayload = {
+      schema: PLAYER_TRENDS_SCHEMA,
+      account_id: 86745912,
+      games_parsed: 4,
+      games_considered: 4,
+      enough_sample: true,
+      match_ids: [9801, 9802, 9803, 9805],
+      heroes_played: [{ hero: 'axe', games: 3 }, { hero: 'lion', games: 1 }],
+      laning: { avg_last_hits_at_10: { value: 54, sample_games: 3 }, avg_deaths_before_10: null },
+      farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+      fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+      wards: null,
+      key_items: {},
+      buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+      by_role_group: {
+        core: {
+          role_group: 'core',
+          games_parsed: 3,
+          enough_sample: true,
+          match_ids: [9801, 9802, 9803],
+          heroes_played: [{ hero: 'axe', games: 3 }],
+          laning: { avg_last_hits_at_10: { value: 54, sample_games: 3 }, avg_deaths_before_10: null },
+          farm_tempo: { avg_idle_10_to_20_s: null, avg_idle_after_10_s: null, avg_lane_gold_share_after_10: null },
+          fights_and_objectives: { fight_participation_rate: null, post_won_fight_objective_rate: null },
+          wards: null,
+          key_items: {},
+          buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
+          trajectory: {},
+        },
+        support: emptySupportBucket,
+      },
+    };
+
+    const mockFetch = vi.fn(async (input: any) => {
+      const url = String(input);
+      if (url.includes('/recent')) {
+        return new Response(JSON.stringify({
+          account_id: 86745912,
+          source: 'opendota',
+          empty_hint: null,
+          matches: [
+            { match_id: 9801, start_time: 1795000000, duration: 2400, hero: { id: 2, en: 'Axe', zh: '斧王', icon: null }, slot: 0, radiant: true, won: true, kda: [8, 2, 10], mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/trends')) {
+        return new Response(JSON.stringify(trendsPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+    });
+    vi.stubGlobal('fetch', mockFetch);
+
+    // 1. MyCockpit (English)
+    bindAccount('86745912', { label: 'Main' });
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes><Route path="/" element={<MyCockpit accountId="86745912" />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Recent habits snapshot')).toBeTruthy();
+    expect(screen.getByText('54')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Support (1)' }));
+    expect(screen.getByText('No complete metrics yet for this role group in cached replays.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All (4)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Core (3)' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All (4)' }));
+    expect(screen.getByText('54')).toBeTruthy();
+    cleanup();
+
+    // 2. CoachPlayerPage (Chinese)
+    ui.lang = 'zh';
+    render(
+      <MemoryRouter initialEntries={['/p/86745912?lang=zh']}>
+        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('近期习惯快照')).toBeTruthy();
+    expect(screen.getByText('54')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '辅助 (4-5) (1)' }));
+    expect(screen.getByText('已缓存录像中该分路分组暂无可展示的完整指标。')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '全部 (4)' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '全部 (4)' }));
+    expect(screen.getByText('54')).toBeTruthy();
   });
 });

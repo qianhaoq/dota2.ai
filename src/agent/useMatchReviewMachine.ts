@@ -425,7 +425,14 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const legacyFocus = useActiveFocus();
   const pinnedFocus = accountFocus ?? (!isViewingOthersHero && user.accounts.length === 0 && legacyFocus && !legacyFocus.accountId ? legacyFocus : null);
   const activeFocusForReview: ActiveFocusPayload | null = useMemo(() => {
-    if (!pinnedFocus || isViewingOthersHero || String(pinnedFocus.fromMatch) === matchId) return null;
+    const currentMatchNum = Number(matchId);
+    const fromMatchNum = Number(pinnedFocus?.fromMatch);
+    const isStrictlyNewer = Number.isFinite(currentMatchNum)
+      && currentMatchNum > 0
+      && Number.isFinite(fromMatchNum)
+      && fromMatchNum > 0
+      && currentMatchNum > fromMatchNum;
+    if (!pinnedFocus || isViewingOthersHero || !isStrictlyNewer) return null;
     return {
       title: pinnedFocus.title,
       cue: pinnedFocus.cue,

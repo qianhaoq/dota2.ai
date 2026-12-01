@@ -23,7 +23,7 @@ export async function fetchScoreboard(
 
 export interface TrendMetric { value: number; sample_games: number; sample_fights?: number; total?: number }
 export interface KeyItemTrend { held_games: number; sample_games: number; hold_rate: number; median_first_held_min: number | null }
-export type TrendTrajectoryStatus = 'improving' | 'stable' | 'regressing' | 'insufficient_sample';
+export type TrendTrajectoryDirection = 'up' | 'down' | 'flat' | 'insufficient_sample';
 export type TrendTrajectoryKey =
   | 'lh_10m'
   | 'deaths_before_10'
@@ -32,9 +32,9 @@ export type TrendTrajectoryKey =
   | 'obs_median_lifespan_s'
   | 'late_deaths_no_buyback_rate';
 export interface TrendTrajectoryEntry {
-  status: TrendTrajectoryStatus;
-  older: number | null;
-  newer: number | null;
+  direction: TrendTrajectoryDirection;
+  earlier_avg: number | null;
+  recent_avg: number | null;
   delta: number | null;
   sample_games: number;
 }

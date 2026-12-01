@@ -246,6 +246,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     });
     setFocus(card({ id: 'anon', accountId: null, title: 'Direct match visit card', check_domain: 'warding_and_smokes' }));
     setFocus(null);
+    clearFocusCard('123456');
 
     const rOwn = render(
       <MemoryRouter initialEntries={['/p/123456?lang=en']}>
@@ -547,5 +548,50 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(loadFocusCard('222222')?.id).toBe(cardB.id);
     expect(loadFocusCard('222222')?.source_role).toBe('position_5');
     expect(focusArchive().map((x) => x.id)).toEqual(expect.arrayContaining([legacyA.id, cardB.id]));
+  });
+
+  it('preserves linked accounts in focusByAccount when clearFocusCard(undefined) clears an unassigned focus card', () => {
+    const card123 = card({
+      id: '9801:axe:laning_trading',
+      title: 'Account 123 focus',
+      accountId: '123',
+      setAt: 1000,
+    });
+    const card456 = card({
+      id: '9802:lion:warding_and_smokes',
+      title: 'Account 456 focus',
+      hero: 'lion',
+      check_domain: 'warding_and_smokes',
+      accountId: '456',
+      setAt: 2000,
+    });
+    const unassigned = card({
+      id: '9803:lina:post_fight_objectives',
+      title: 'Unassigned stranger focus',
+      hero: 'lina',
+      check_domain: 'post_fight_objectives',
+      accountId: null,
+      setAt: 3000,
+    });
+
+    saveFocusCard(card123, '123');
+    saveFocusCard(card456, '456');
+    saveFocusCard(unassigned);
+
+    expect(loadFocusCard('123')?.id).toBe(card123.id);
+    expect(loadFocusCard('456')?.id).toBe(card456.id);
+    expect(loadFocusCard(undefined)?.id).toBe(unassigned.id);
+
+    // Unpinning the unassigned card MUST NOT wipe accounts 123 or 456!
+    clearFocusCard(undefined);
+
+    expect(loadFocusCard(undefined)).toBeNull();
+    expect(loadFocusCard('123')?.id).toBe(card123.id);
+    expect(loadFocusCard('456')?.id).toBe(card456.id);
+    expect(loadFocusByAccount()).toMatchObject({
+      '123': { id: card123.id, title: 'Account 123 focus' },
+      '456': { id: card456.id, title: 'Account 456 focus' },
+    });
+    expect(focusArchive().map((x) => x.id)).toEqual(expect.arrayContaining([card123.id, card456.id, unassigned.id]));
   });
 });

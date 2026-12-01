@@ -267,7 +267,8 @@ export function saveFocusCard(card: FocusCard, accountId?: string | number | nul
 /**
  * Clear an active Focus Card.
  * - When `accountId` is supplied, removes ONLY that account's slot so other accounts' cards stay intact.
- * - When omitted, clears the legacy slot (and its owning per-account entry if any).
+ * - When omitted, clears only the unassigned / legacy slot while preserving every linked account's card
+ *   in `dota2ai.coach.focusByAccount`.
  */
 export function clearFocusCard(accountId?: string | number | null): void {
   const hasAccArg = accountId !== undefined && accountId !== null && String(accountId).trim() !== '';
@@ -314,13 +315,12 @@ export function clearFocusCard(accountId?: string | number | null): void {
     }
   } else {
     archiveIfMissing(legacy);
-    for (const card of Object.values(map)) {
-      archiveIfMissing(card);
-    }
     if (archiveChanged) {
       writeRaw(FOCUS_ARCHIVE_STORAGE_KEY, existing.slice(-MAX_ARCHIVED_FOCUS_CARDS));
     }
-    writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, null);
+    if (mapChanged) {
+      writeRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY, Object.keys(map).length > 0 ? map : null);
+    }
     writeRaw(FOCUS_STORAGE_KEY, null);
   }
 

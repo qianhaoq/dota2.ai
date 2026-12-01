@@ -136,8 +136,9 @@ resolved, so ask for the friend code.
 - `dota2ai_player_trends`: aggregates cross-match habits from already-cached
   replays without triggering downloads. Prefer `by_role_group.core` vs
   `by_role_group.support` instead of mixing Pos 1–3 with Pos 4–5, report
-  `trajectory` (`improving` / `regressing` / `stable` / `insufficient_sample`),
-  and note `gaps` when fewer than 3 matches are cached.
+  factual `trajectory` (`direction`: `up` / `down` / `flat` /
+  `insufficient_sample`, plus `earlier_avg`, `recent_avg`, and `delta` — interpret
+  direction in match context), and note `gaps` when fewer than 3 matches are cached.
 - `dota2ai_patch_advisor`: answers patch and meta questions locally via your DSH
   model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.
   Quote exact numbers and surface any `unverified` notes honestly.

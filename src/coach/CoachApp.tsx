@@ -9,8 +9,13 @@ import {
   resolveVanityAccount,
   type PlayerTrends,
   type PlayerTrendsMetrics,
-  type TrendTrajectoryStatus,
+  type TrendTrajectoryKey,
 } from './api';
+import {
+  formatTrajectoryBadge,
+  hasDisplayableTrendMetrics,
+  type FormattedTrajectoryBadge,
+} from './trendDisplay';
 import { extractVanityName, parseAccountInput, reviewedMatches } from './accountInput';
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
@@ -90,8 +95,11 @@ const UI = {
   trendsRoleAll: { en: 'All', zh: '全部', ru: 'Все' },
   trendsRoleCore: { en: 'Core', zh: '核心 (1-3)', ru: 'Коры' },
   trendsRoleSupport: { en: 'Support', zh: '辅助 (4-5)', ru: 'Саппорты' },
-  trendsImproving: { en: '↗ Improving', zh: '↗ 上升', ru: '↗ Рост' },
-  trendsRegressing: { en: '↘ Regressing', zh: '↘ 下滑', ru: '↘ Спад' },
+  trendsRoleEmpty: {
+    en: 'No complete metrics yet for this role group in cached replays.',
+    zh: '已缓存录像中该分路分组暂无可展示的完整指标。',
+    ru: 'В кэшированных реплеях пока нет полных метрик для этой роли.',
+  },
   trendsLaneCs: { en: '10:00 avg CS', zh: '10:00 场均补刀', ru: 'Ср. крипы к 10:00' },
   trendsEarlyDeaths: { en: '0–10m avg deaths', zh: '前 10 分场均阵亡', ru: 'Смерти до 10:00' },
   trendsIdle: { en: '10–20m avg idle', zh: '10–20 分场均空转', ru: 'Простой 10–20 м' },
@@ -587,6 +595,10 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         {trends && trends.games_parsed > 0 && (() => {
           const coreBucket = trends.by_role_group?.core ?? null;
           const supportBucket = trends.by_role_group?.support ?? null;
+          const hasAnyDisplayable = hasDisplayableTrendMetrics(trends)
+            || hasDisplayableTrendMetrics(coreBucket)
+            || hasDisplayableTrendMetrics(supportBucket);
+          if (!hasAnyDisplayable) return null;
           const hasRoleBuckets = Boolean((coreBucket?.games_parsed ?? 0) > 0 || (supportBucket?.games_parsed ?? 0) > 0);
           const effectiveRole = trendRole === 'core' && !coreBucket
             ? 'all'
@@ -598,11 +610,9 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             : effectiveRole === 'support' && supportBucket
               ? supportBucket
               : trends;
-          const trajOf = (key: keyof NonNullable<PlayerTrendsMetrics['trajectory']>): TrendTrajectoryStatus | null => {
-            const st = scope.trajectory?.[key]?.status;
-            return st === 'improving' || st === 'regressing' ? st : null;
-          };
-          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower'; traj?: TrendTrajectoryStatus | null }[] = [];
+          const trajOf = (key: TrendTrajectoryKey): FormattedTrajectoryBadge | null =>
+            formatTrajectoryBadge(key, scope.trajectory?.[key], lang);
+          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower'; traj?: FormattedTrajectoryBadge | null }[] = [];
           const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
           const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
           if (scope.laning.avg_last_hits_at_10) {
@@ -640,7 +650,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             const lb = scope.buyback_discipline.late_deaths_without_buyback_per_late_game;
             cards.push({ k: L(UI.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, dir: 'lower', traj: trajOf('late_deaths_no_buyback_rate') });
           }
-          if (cards.length === 0) return null;
           return (
             <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
               <div className="pl-trends-head">
@@ -681,26 +690,30 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                   <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(scope.games_parsed))}</span>
                 </div>
               </div>
-              <div className="pl-trends-grid">
-                {cards.map((c) => (
-                  <div key={c.k} className="pl-trend-item">
-                    <span className="pl-stat-k">{c.k}</span>
-                    <b className="pl-trend-v">{c.v}</b>
-                    <div className="pl-trend-foot">
-                      <small className="pl-stat-sub">{c.sub}</small>
-                      {c.traj ? (
-                        <small className={`pl-traj-badge is-${c.traj}`}>
-                          {L(c.traj === 'improving' ? UI.trendsImproving : UI.trendsRegressing)}
-                        </small>
-                      ) : c.dir ? (
-                        <small className={`pl-trend-dir is-${c.dir}`}>
-                          {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
-                        </small>
-                      ) : null}
+              {cards.length > 0 ? (
+                <div className="pl-trends-grid">
+                  {cards.map((c) => (
+                    <div key={c.k} className="pl-trend-item">
+                      <span className="pl-stat-k">{c.k}</span>
+                      <b className="pl-trend-v">{c.v}</b>
+                      <div className="pl-trend-foot">
+                        <small className="pl-stat-sub">{c.sub}</small>
+                        {c.traj ? (
+                          <small className={`pl-traj-badge is-${c.traj.direction}`} title={c.traj.title}>
+                            {c.traj.label}
+                          </small>
+                        ) : c.dir ? (
+                          <small className={`pl-trend-dir is-${c.dir}`}>
+                            {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
+                          </small>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="cx-muted pl-trends-empty">{L(UI.trendsRoleEmpty)}</p>
+              )}
               {!scope.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
             </section>
           );

@@ -25,7 +25,7 @@ export const DSH_TOOL_DOCS = {
     description: 'Evaluate a pinned next-game Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).',
   },
   player_trends: {
-    description: 'Compute role-segmented cross-match habits & trajectory (Core vs Support, improving/regressing trends) from already-cached replays for a Steam friend code or profile link.',
+    description: 'Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.',
   },
   patch_advisor: {
     description: 'Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.',
