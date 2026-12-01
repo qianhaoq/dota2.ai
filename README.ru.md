@@ -133,7 +133,7 @@
 
 - **Обзор / Туман войны** — Места установки вардов известны, но кто кого видел — нет. Тренер указывает дистанции, но никогда не угадывает вижн.
 - **Положение линий крипов** — Добивания и источники золота известны, но точные координаты пачек крипов пока не извлекаются (`#360`).
-- **Устаревшие реплеи** — Valve хранит реплеи примерно две недели; более старые `.dem`-файлы скачать уже нельзя.
+- **Устаревшие реплеи** — Valve хранит реплеи примерно две недели. Ранее архивированные `.dem`-файлы пересобираются прямо из архива, а локальный `.dem` можно импортировать через CLI (`dota2ai prepare`) или DeepSeek Harness Desktop. Если `.dem` недоступен, но матч разобран в OpenDota, доступен явно отмеченный **упрощённый разбор по OpenDota** (лайнинг, экономика, предметы, варды, Рошан — без посекундных позиций и 2D-повтора); неразобранные старые матчи остаются в режиме таблицы счёта.
 - **Приоритет советов** — Код проверяет факты, но не субъективную стратегию. Если точный по фактам вывод упустил реальную причину поражения, поделитесь матчем в [#164](https://github.com/qianhaoq/dota2.ai/issues/164).
 
 ---
@@ -205,6 +205,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <код-друга-или-ссылка-профиля> --lang ru
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang ru
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang ru
+node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>] --lang ru
 node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" --lang ru [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang ru
 ```
@@ -247,8 +248,8 @@ server.js                         Сервер Express
 | --- | --- |
 | `DEEPSEEK_API_KEY` | Агент разбора, командный разбор пати, чат по реплею и советник по патчу |
 | `STEAM_WEB_API_KEY` | Резервный профиль Steam (`GetPlayerSummaries`), разрешение Vanity URL и список матчей |
-| `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR` | Локальный парсинг `.dem`-реплеев и дисковый кэш |
-| `AGENT_BUCKET`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Внешний воркер парсинга с резервным / CN-зеркалом Perfect World и хранилищем GCS |
+| `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR`, `AGENT_REPLAY_DIR` | Локальный парсинг `.dem`-реплеев, дисковый кэш и локальный LRU-архив `.dem` |
+| `AGENT_BUCKET`, `REPLAY_ARCHIVE_BUCKET`, `REPLAY_ARCHIVE_PREFIX`, `REPLAY_ARCHIVE_DISABLED`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Внешний воркер парсинга с резервным / CN-зеркалом Perfect World, постоянным архивом `.dem` и хранилищем GCS |
 | `OPENDOTA_API_KEY`, `STRATZ_API_TOKEN` | Повышенные лимиты API и резервный источник матчей / ранговой статистики |
 
 </details>

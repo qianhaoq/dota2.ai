@@ -302,7 +302,7 @@ describe('agent API', () => {
     const a = await get(`/api/agent/${MATCH}`);
     expect(a.body).toMatchObject({ trace: true, model_configured: true, can_parse: false });
     expect(a.body.heroes).toContainEqual({ hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王', ru: 'Beastmaster' });
-    expect((await get('/api/agent/999')).body).toEqual({ trace: false, model_configured: true, can_parse: false, heroes: [], parse: { status: 'none' } });
+    expect((await get('/api/agent/999')).body).toEqual({ trace: false, degraded_available: false, model_configured: true, can_parse: false, heroes: [], parse: { status: 'none' } });
     // Without a pipeline nothing can be parsed, and the answer says so.
     expect(await post('/api/agent/999/prepare', {})).toMatchObject({ status: 503, body: { status: 'unavailable' } });
     expect(await post(`/api/agent/${MATCH}/prepare`, {})).toMatchObject({ status: 200, body: { status: 'ready' } });

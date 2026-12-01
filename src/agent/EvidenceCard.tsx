@@ -59,10 +59,11 @@ export const EvidenceCard: React.FC<{
   item: EvidenceItem;
   onAsk: (label: string, refs: string[]) => void;
   onJumpTime?: (sec: number) => void;
-}> = ({ matchId, hero, lang, item, onAsk, onJumpTime }) => {
+  disableMomentReplay?: boolean;
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
-  const moment = momentOf(item);
+  const moment = disableMomentReplay ? null : momentOf(item);
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
   useEffect(() => {
     if (!open || records) return;

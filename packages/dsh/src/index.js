@@ -29,6 +29,8 @@ export const Config = Schema.object({
   homeDir: Schema.string().default('').description('Custom local data directory (defaults to $DSH_HOME/dota2ai)'),
   extractorBin: Schema.string().default('').description('Optional path to a local dota-extract binary for offline replay parsing'),
   proxy: Schema.string().default('').description('Optional HTTP/HTTPS proxy URL (defaults to HTTP_PROXY / HTTPS_PROXY env vars)'),
+  replaysDir: Schema.string().default('').description('Optional custom Steam Dota 2 replays folder for local .dem import'),
+  replayArchiveMaxGb: Schema.number().default(2).description('Maximum local .dem replay archive size in GB (LRU eviction)'),
 });
 
 export class Dota2AiRemote extends TypertRemoteService {

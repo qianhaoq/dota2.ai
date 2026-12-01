@@ -133,7 +133,7 @@ Beyond single-match mistakes, `dota2.ai` connects draft strategy, party play, cr
 
 - **Vision / Fog of War** — Ward placements are known; who could see whom is not. The coach states distances, never sight.
 - **Creep-Wave Equilibrium** — Last hits and gold sources are known; exact creep-wave position is not yet extracted (`#360`).
-- **Expired Replays** — Valve retains replays for roughly two weeks; older `.dem` files cannot be downloaded.
+- **Expired Replays** — Valve retains replays for roughly two weeks. Previously archived `.dem` files are re-parsed directly from the replay archive; you can also import a local `.dem` via CLI (`dota2ai prepare`) or DeepSeek Harness Desktop. If no `.dem` exists and OpenDota has parsed match data, a clearly labeled **OpenDota-parsed degraded review** (macro, laning, items, wards, Roshan — no 1 Hz positioning or 2D replay) is available; unparsed expired matches stay scoreboard-only.
 - **Coaching Priority** — Code verifies facts, not judgment. If a factually accurate finding missed what really decided your game, share it in [#164](https://github.com/qianhaoq/dota2.ai/issues/164).
 
 ---
@@ -205,6 +205,7 @@ No MCP client? Point any web-capable agent at [`https://dota2.ai/llms.txt`](http
 node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
+node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>]
 node packages/cli/bin/dota2ai.js wiki mechanic "debuff immunity" [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break
 ```
@@ -247,8 +248,8 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 | --- | --- |
 | `DEEPSEEK_API_KEY` | Review agent, Party Match Recap, follow-up coach chat, and Patch Advisor |
 | `STEAM_WEB_API_KEY` | Steam profile fallback (`GetPlayerSummaries`), Vanity URL resolution, and match history fallback |
-| `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR` | Local `.dem` replay parsing and disk cache |
-| `AGENT_BUCKET`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Remote parse worker with regional/CN Perfect World fallback and GCS storage |
+| `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR`, `AGENT_REPLAY_DIR` | Local `.dem` replay parsing, disk cache, and local `.dem` LRU archive |
+| `AGENT_BUCKET`, `REPLAY_ARCHIVE_BUCKET`, `REPLAY_ARCHIVE_PREFIX`, `REPLAY_ARCHIVE_DISABLED`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Remote parse worker with regional/CN Perfect World fallback, persistent GCS `.dem` archival, and GCS storage |
 | `OPENDOTA_API_KEY`, `STRATZ_API_TOKEN` | Higher API rate limits and secondary match / rank-bracket data source |
 
 </details>

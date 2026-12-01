@@ -24,6 +24,7 @@ const PARTY_CTA = {
 
 interface HeroPickerViewProps {
   header: React.ReactNode;
+  banner?: React.ReactNode;
   lang: Lang;
   roster: AgentHero[];
   board: CoachReport | null;
@@ -34,12 +35,13 @@ interface HeroPickerViewProps {
 }
 
 export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
-  header, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
+  header, banner = null, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   return (
     <Shell>
       {header}
+      {banner}
       {onOpenTeamAudit && (
         <aside className="ag-pick-party" aria-label={t(PARTY_CTA.title)}>
           <div className="ag-pick-party-copy">

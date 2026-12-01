@@ -133,7 +133,7 @@
 
 - **视野 / 战争迷雾**：能读到眼插在哪里，但读不到「当时谁能看到谁」。教练只陈述距离，绝不编造视野。
 - **兵线精确位置**：能读到补刀和金钱来源，但暂缺实时小兵兵线位置（由 `#360` 跟踪）。
-- **过期录像**：Valve 录像通常保留约两周，更早的对局 `.dem` 已无法下载解析。
+- **过期录像**：Valve 录像通常保留约两周。已归档的 `.dem` 会直接从归档重解析，也可通过 CLI（`dota2ai prepare`）或 DeepSeek Harness 桌面端导入本地 `.dem`；若无录像但 OpenDota 已有解析数据，会提供明确标注的 **OpenDota 降级复盘**（仅覆盖对线/经济/出装/视野/肉山等宏观事实，不含逐秒走位与 2D 时刻回放）；未解析的过期对局保持纯记分板。
 - **策略主观优先级**：代码校验事实真假，不替代战术取舍；若某条事实正确但没抓住真正关键点，欢迎在 [#164](https://github.com/qianhaoq/dota2.ai/issues/164) 投喂比赛。
 
 ---
@@ -205,6 +205,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 node packages/cli/bin/dota2ai.js recent <好友代码或主页链接>
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
+node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem [--out <traceDir>]
 node packages/cli/bin/dota2ai.js wiki mechanic 驱散 [--offset N]
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh
 ```
@@ -247,8 +248,8 @@ server.js                         Express 主服务
 | --- | --- |
 | `DEEPSEEK_API_KEY` | 复盘 Agent、开黑复盘局、赛后教练追问与版本顾问 |
 | `STEAM_WEB_API_KEY` | Steam 玩家档案兜底（`GetPlayerSummaries`）、自定义 Vanity URL 解析与战绩列表回退 |
-| `DOTA_EXTRACT_BIN`、`AGENT_TRACE_DIR`、`AGENT_REVIEW_DIR` | 本机 `.dem` 录像解析与磁盘缓存 |
-| `AGENT_BUCKET`、`TRACE_WORKER_URL`、`TRACE_WORKER_FALLBACK_URL`、`TRACE_WORKER_PREFER_FALLBACK_CN` | 独立解析服务、跨区/国服完美源回退与 GCS 存储 |
+| `DOTA_EXTRACT_BIN`、`AGENT_TRACE_DIR`、`AGENT_REVIEW_DIR`、`AGENT_REPLAY_DIR` | 本机 `.dem` 录像解析、磁盘缓存与本地 `.dem` LRU 归档 |
+| `AGENT_BUCKET`、`REPLAY_ARCHIVE_BUCKET`、`REPLAY_ARCHIVE_PREFIX`、`REPLAY_ARCHIVE_DISABLED`、`TRACE_WORKER_URL`、`TRACE_WORKER_FALLBACK_URL`、`TRACE_WORKER_PREFER_FALLBACK_CN` | 独立解析服务、跨区/国服完美源回退、GCS `.dem` 持久归档与轨迹存储 |
 | `OPENDOTA_API_KEY`、`STRATZ_API_TOKEN` | 更高接口额度与备用对局/分段数据源 |
 
 </details>

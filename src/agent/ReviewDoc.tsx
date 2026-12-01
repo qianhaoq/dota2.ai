@@ -120,6 +120,22 @@ const T = {
   usageLabel: { en: 'Review token usage', zh: '本次复盘用量', ru: 'Расход токенов на разбор' },
   usageStages: { en: 'Stage breakdown', zh: '分阶段明细', ru: 'По этапам' },
   verifiedChip: { en: 'Replay verified', zh: '录像已核验', ru: 'Проверено по реплею' },
+  degradedVerifiedChip: { en: 'OpenDota parsed data only', zh: '仅 OpenDota 解析数据', ru: 'Только данные OpenDota' },
+  degradedBadge: {
+    en: 'OpenDota Parsed Data Only · Replay Expired',
+    zh: '仅基于 OpenDota 解析数据 · 录像已过期',
+    ru: 'Только данные OpenDota · Реплей истёк',
+  },
+  degradedTitle: {
+    en: 'Valve .dem replay expired — OpenDota parsed match analysis only',
+    zh: 'Valve 官方 .dem 录像已过期——本复盘仅基于 OpenDota 解析数据',
+    ru: 'Реплей Valve (.dem) истёк — разбор только по данным OpenDota',
+  },
+  degradedBody: {
+    en: 'Because Valve removes replays after ~14 days, this review uses OpenDota\'s parsed match data only — no 1 Hz hero positioning, movement paths, spell cooldowns, control chains, or 2D moment replay. Import a local .dem file via DSH or the CLI to upgrade to a full replay review.',
+    zh: '由于 Valve 官方录像在约 14 天后失效，本复盘仅基于 OpenDota 解析后的对局数据——不含 1 Hz 英雄站位、走位路线、技能冷却、控制链或 2D 团战回放。通过 DSH 或 CLI 导入本地 .dem 文件可升级为完整录像复盘。',
+    ru: 'Поскольку Valve удаляет реплеи примерно через 14 дней, этот разбор основан только на разобранных данных OpenDota — без посекундных позиций, маршрутов, перезарядок, цепочек контроля и 2D-повтора. Импорт локального .dem через DSH или CLI позволит получить полный разбор.',
+  },
   statPros: { en: '{n} highlights', zh: '{n} 亮点', ru: 'Плюсы: {n}' },
   statCons: { en: '{n} fixes', zh: '{n} 待改进', ru: 'Ошибки: {n}' },
   statPhases: { en: '{n} phases', zh: '{n} 阶段复盘', ru: 'Этапы: {n}' },
@@ -292,6 +308,7 @@ export const ReviewDoc: React.FC<{
   heroes?: AgentHero[];
   heroImgs?: Record<string, string>;
   playerAccountId?: string | null;
+  degraded?: boolean;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
@@ -303,7 +320,8 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, degraded = false, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+  const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
@@ -371,10 +389,12 @@ export const ReviewDoc: React.FC<{
     setSelectedFight(null);
     setReplayFightOpen(false);
     setMoments(null);
-    fetchEvidence(matchId, review.hero, lang, 'overview').then((r) => { if (alive) setOverview(r.record); }).catch(() => {});
-    fetchEvidence(matchId, review.hero, lang, `moments:${review.hero}`).then((r) => { if (alive) setMoments(r.record); }).catch(() => {});
+    fetchEvidence(matchId, review.hero, lang, isDegraded ? 'od:overview' : 'overview').then((r) => { if (alive) setOverview(r.record); }).catch(() => {});
+    if (!isDegraded) {
+      fetchEvidence(matchId, review.hero, lang, `moments:${review.hero}`).then((r) => { if (alive) setMoments(r.record); }).catch(() => {});
+    }
     return () => { alive = false; };
-  }, [matchId, review.hero, lang]);
+  }, [matchId, review.hero, lang, isDegraded]);
   useEffect(() => {
     if (!proRefOpen) { setProRef(null); return undefined; }
     let alive = true;
@@ -391,7 +411,7 @@ export const ReviewDoc: React.FC<{
   const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
-    return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} />)}</ul> : null;
+    return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} disableMomentReplay={isDegraded} />)}</ul> : null;
   };
   const patch = review.data_patch && (review.data_patch.exact
     ? <p className="ag-patch">{t(T.patchExact).replace('{p}', patchName(review.data_patch))}{review.data_patch.known_from && T.patchFrom[review.data_patch.known_from] ? (lang === 'zh' ? `（${t(T.patchFrom[review.data_patch.known_from])}）` : ` (${t(T.patchFrom[review.data_patch.known_from])})`) : ''}</p>
@@ -494,12 +514,21 @@ export const ReviewDoc: React.FC<{
 
   return (
     <article className="ag-doc">
+      {isDegraded && (
+        <aside className="ag-degraded-banner" role="note" aria-label={t(T.degradedBadge)}>
+          <div className="ag-degraded-head">
+            <span className="ag-degraded-badge">{t(T.degradedBadge)}</span>
+            <strong className="ag-degraded-title">{t(T.degradedTitle)}</strong>
+          </div>
+          <p className="ag-degraded-body">{t(T.degradedBody)}</p>
+        </aside>
+      )}
       <section id="review-lead" className="ag-lead">
         <div className="ag-lead-meta">
           {reasonBadge}
-          <span className="ag-lead-verified">
+          <span className={`ag-lead-verified${isDegraded ? ' is-degraded' : ''}`}>
             <VerifiedShieldIcon size={13} />
-            {t(T.verifiedChip)}
+            {t(isDegraded ? T.degradedVerifiedChip : T.verifiedChip)}
           </span>
           {(hasPros || hasCons || hasChapters) && (
             <span className="ag-lead-counts" aria-hidden="true">
@@ -569,7 +598,7 @@ export const ReviewDoc: React.FC<{
             <button
               type="button"
               className="ag-chapter-act is-ask"
-              onClick={() => onAsk(t(T.blueprintAsk), [`draft:${review.hero}`])}
+              onClick={() => onAsk(t(T.blueprintAsk), [isDegraded ? `od:draft:${review.hero}` : `draft:${review.hero}`])}
             >
               <CoachChatIcon size={13} />
               <span>{t(T.blueprintAsk)}</span>
@@ -810,17 +839,19 @@ export const ReviewDoc: React.FC<{
                       {turnRef === activeFight.ref && <em className="ag-strip-tray-turn">{t(T.turn)}</em>}
                     </span>
                     <div className="ag-strip-tray-actions">
-                      <button
-                        type="button"
-                        className="ag-strip-act"
-                        aria-expanded={replayFightOpen}
-                        onClick={() => {
-                          if (!replayFightOpen) trackEvent('moment_played', { matchId, lang, hero: review.hero });
-                          setReplayFightOpen((v) => !v);
-                        }}
-                      >
-                        {t(replayFightOpen ? T.fightReplayHide : T.fightReplay)}
-                      </button>
+                      {!isDegraded && (
+                        <button
+                          type="button"
+                          className="ag-strip-act"
+                          aria-expanded={replayFightOpen}
+                          onClick={() => {
+                            if (!replayFightOpen) trackEvent('moment_played', { matchId, lang, hero: review.hero });
+                            setReplayFightOpen((v) => !v);
+                          }}
+                        >
+                          {t(replayFightOpen ? T.fightReplayHide : T.fightReplay)}
+                        </button>
+                      )}
                       {onJumpTime && (
                         <button
                           type="button"
@@ -840,7 +871,7 @@ export const ReviewDoc: React.FC<{
                     </div>
                   </div>
                 )}
-                {replayFightOpen && activeFight && (
+                {!isDegraded && replayFightOpen && activeFight && (
                   <div className="ag-strip-replay">
                     <MomentReplay matchId={matchId} hero={review.hero} lang={lang} t={activeFight.from} to={activeFight.to} />
                   </div>
@@ -848,9 +879,9 @@ export const ReviewDoc: React.FC<{
               </div>
             );
           })()}
-          {moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />}
+          {!isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />}
         </div>
-        <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />
+        {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
         {(review.game_plan || onPlan) && (
           <details
             ref={planDetailsRef}

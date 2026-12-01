@@ -1,0 +1,29 @@
+{
+  "lifecycle": {
+    "rule": [
+      {
+        "action": {
+          "type": "SetStorageClass",
+          "storageClass": "COLDLINE"
+        },
+        "condition": {
+          "age": 14,
+          "matchesPrefix": [
+            "replays/"
+          ]
+        }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 1,
+          "matchesPrefix": [
+            "uploads/"
+          ]
+        }
+      }
+    ]
+  }
+}

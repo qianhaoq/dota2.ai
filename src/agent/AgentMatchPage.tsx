@@ -103,7 +103,7 @@ export const AgentMatchPage: React.FC = () => {
   const {
     valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
-    writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
+    writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again, retryOpen, prepareReplay,
@@ -310,7 +310,7 @@ export const AgentMatchPage: React.FC = () => {
     }
   };
   const isViewingOthersHero = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && !isMyAccount(selectedPlayerAccountId, user));
-  const focusCheckBanner = (hasTrace && heroKey && pinnedFocus && !isViewingOthersHero && String(pinnedFocus.fromMatch) !== matchId) ? (
+  const focusCheckBanner = (canReview && heroKey && pinnedFocus && !isViewingOthersHero && String(pinnedFocus.fromMatch) !== matchId) ? (
     <aside className="ag-focus-check" aria-label={t(FOCUS_CHECK_COPY.eyebrow)}>
       <div className="ag-focus-check-top">
         <div>
@@ -441,7 +441,7 @@ export const AgentMatchPage: React.FC = () => {
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 
-  const modeSwitchBar = (roster.length > 0 && (hero || isTeamMode)) ? (
+  const modeSwitchBar = (roster.length > 0 && (hero || isTeamMode) && !degradedAvailable) ? (
     <div className="ag-mode-switch" role="tablist" aria-label={t(TEAM_MODE_COPY.modeNav)}>
       <button
         type="button"
@@ -485,6 +485,16 @@ export const AgentMatchPage: React.FC = () => {
     <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}</div>{scoreboard}</Shell>
   );
 
+  const degradedBanner = (
+    <aside className="ag-degraded-banner" role="note" aria-label={t(T.degradedBadge)}>
+      <div className="ag-degraded-head">
+        <span className="ag-degraded-badge">{t(T.degradedBadge)}</span>
+        <strong className="ag-degraded-title">{t(T.degradedBannerTitle)}</strong>
+      </div>
+      <p className="ag-degraded-body">{t(T.degradedBannerBody)}</p>
+    </aside>
+  );
+
   if (roster.length === 0) {
     const errCode = scoreboardError?.code?.toUpperCase();
     const errStatus = scoreboardError?.status;
@@ -499,6 +509,12 @@ export const AgentMatchPage: React.FC = () => {
       return dead(T.scoreboardUpstreamTitle, inDsh ? T.scoreboardUpstreamBodyDsh : T.scoreboardUpstreamBody, true, false, retryOpen);
     }
     return dead(T.notFound, T.notFoundBody, true, false, retryOpen);
+  }
+
+  // Check replay_gone BEFORE rendering HeroPickerView when neither trace nor degraded_available exists,
+  // so visitors do not pick a hero only to hit a dead screen.
+  if (!hasTrace && !degradedAvailable && !isTeamMode && parse?.status === 'failed' && parse.reason === 'replay_gone') {
+    return dead(T.goneTitle, T.goneBody);
   }
 
   if (isTeamMode) {
@@ -582,18 +598,25 @@ export const AgentMatchPage: React.FC = () => {
     return (
       <HeroPickerView
         header={header}
+        banner={degradedAvailable ? degradedBanner : null}
         lang={lang}
         roster={roster}
         board={board}
         arrivedBy={arrivedBy}
         hasUnknownHeroParam={search.has('hero')}
         onPickHero={pickHero}
-        onOpenTeamAudit={() => openTeamAudit()}
+        onOpenTeamAudit={degradedAvailable ? undefined : () => openTeamAudit()}
       />
     );
   }
 
   if (state?.status === 'ready') {
+    const isDegradedReview = Boolean(
+      state.source_mode === 'opendota_parsed_only'
+      || state.review.source_mode === 'opendota_parsed_only'
+      || (!hasTrace && degradedAvailable),
+    );
+    const showTraceVisuals = hasTrace && !isDegradedReview;
     const staleVersion = state.stale_version === true && Number.isInteger(state.prompt_version);
     const latestVersion = Number.isInteger(state.latest_prompt_version) ? state.latest_prompt_version : null;
     const staleText = staleVersion
@@ -632,7 +655,7 @@ export const AgentMatchPage: React.FC = () => {
       ...(hasSummary ? [{ id: 'review-summary', label: t(T.navSummary) }] : []),
       ...(hasBlueprint ? [{ id: 'review-blueprint', label: t(T.navBlueprint) }] : []),
       ...(hasChapters ? [{ id: 'review-chapters', label: t(T.navChapters) }] : []),
-      ...(hasTrace ? [{ id: 'tactical-map', label: t(T.navMap) }] : []),
+      ...(showTraceVisuals ? [{ id: 'tactical-map', label: t(T.navMap) }] : []),
       { id: 'review-whole', label: t(T.navWhole) },
     ];
     return (
@@ -691,12 +714,13 @@ export const AgentMatchPage: React.FC = () => {
               heroes={roster}
               heroImgs={heroImgs}
               playerAccountId={selectedPlayerAccountId}
+              degraded={isDegradedReview}
               onAsk={ask}
               onPlan={sendPlanQuestion}
               onReplan={(k) => pickPlan(k)}
-              onJumpMap={hasTrace ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
-              onJumpTime={hasTrace ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
-              trackMap={hasTrace ? <HeroTrackMap ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
+              onJumpMap={showTraceVisuals ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
+              onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
+              trackMap={showTraceVisuals ? <HeroTrackMap ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
               board={scoreboard}
               share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               quick={!slow}
@@ -711,7 +735,7 @@ export const AgentMatchPage: React.FC = () => {
               } : null}
               feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, model: writtenBy, version: state.prompt_version as number } : null}
             />
-            <p className="ag-checked">{t(T.checked)}{state.verification.dropped > 0 ? ` ${state.verification.dropped} ${t(T.dropped)}.` : ''}</p>
+            <p className="ag-checked">{t(isDegradedReview ? T.degradedChecked : T.checked)}{(state.verification?.dropped ?? 0) > 0 ? ` ${state.verification.dropped} ${t(T.dropped)}.` : ''}</p>
             {/* Which model wrote it, and the choice of another: after the review, not between the reader and its first line. */}
             {offered.length > 1 && (
               <div className="ag-modelbar is-after">
@@ -735,7 +759,7 @@ export const AgentMatchPage: React.FC = () => {
             open={chatOpen}
             drawer={isNarrow}
             onCollapse={() => setChatOpen(false)}
-            onJumpTime={hasTrace ? (sec) => {
+            onJumpTime={showTraceVisuals ? (sec) => {
               if (isNarrow) setChatOpen(false);
               trackMapRef.current?.focusSecond(sec);
             } : undefined}
@@ -758,17 +782,17 @@ export const AgentMatchPage: React.FC = () => {
     );
   }
 
-  // No replay, and none to be had.
-  if (parse?.status === 'failed') {
+  // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
+  if (!degradedAvailable && parse?.status === 'failed') {
     if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody);
     if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true);
     if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
     return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
   }
-  if (!hasTrace && !avail.can_parse) return dead(T.offTitle, T.offBody);
+  if (!canReview && !avail.can_parse) return dead(T.offTitle, T.offBody);
   if (state?.status === 'failed') return dead(T.failedTitle, T.failedBody, true);
-  if (inDsh && hasTrace && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
-  if (state?.status === 'unavailable' || (hasTrace && !avail.model_configured)) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
+  if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
+  if (state?.status === 'unavailable' || (canReview && !avail.model_configured)) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
 
   if (working) {
     return (
@@ -782,7 +806,7 @@ export const AgentMatchPage: React.FC = () => {
         roster={roster}
         avail={avail}
         state={state}
-        hasTrace={hasTrace}
+        hasTrace={canReview}
         parsing={parsing}
         workTime={workTime}
       />
@@ -792,14 +816,15 @@ export const AgentMatchPage: React.FC = () => {
   return (
     <Shell>
       {header}
+      {degradedAvailable && degradedBanner}
       {focusCheckBanner}
       <div className="ag-state">
-        {hasTrace && !state ? <p className="ag-pulse" role="status">{t(T.loading)}</p> : (
+        {canReview && !state ? <p className="ag-pulse" role="status">{t(T.loading)}</p> : (
           <>
-            <h1>{t(T.goTitle)}</h1>
-            <p>{t(T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
+            <h1>{t(degradedAvailable ? T.degradedGoTitle : T.goTitle)}</h1>
+            <p>{t(degradedAvailable ? T.degradedGoBody : T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
             <div className="ag-start-cta">
-              <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(T.go)}</button>
+              <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(degradedAvailable ? T.degradedGo : T.go)}</button>
               {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
               {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
               {ownModelNote}

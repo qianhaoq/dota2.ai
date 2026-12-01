@@ -87,6 +87,41 @@ export const MATCH_PAGE_COPY = {
   retry: { en: 'Try again', zh: '再试一次', ru: 'Попробовать снова' },
   goneTitle: { en: 'The replay of this game is no longer available', zh: '这局的录像已经没有了', ru: 'Реплей этого матча больше недоступен' },
   goneBody: { en: 'Valve keeps replays for about two weeks. Without the replay there is nothing to review honestly, so nothing is shown in its place.', zh: 'Valve 只保留大约两周的录像。没有录像就没有可以诚实复盘的东西，所以这里不放替代内容。', ru: 'Valve хранит реплеи около двух недель. Без реплея честный разбор невозможен.' },
+  degradedBadge: {
+    en: 'OpenDota Parsed Data Only · Replay Expired',
+    zh: '仅基于 OpenDota 解析数据 · 录像已过期',
+    ru: 'Только данные OpenDota · Реплей истёк',
+  },
+  degradedBannerTitle: {
+    en: 'Valve .dem replay expired — OpenDota parsed match analysis only',
+    zh: 'Valve 官方 .dem 录像已过期——当前仅基于 OpenDota 解析数据复盘',
+    ru: 'Реплей Valve (.dem) истёк — разбор только по разобранным данным OpenDota',
+  },
+  degradedBannerBody: {
+    en: 'Because Valve removes replays after ~14 days, this analysis reads OpenDota\'s parsed match JSON only (lanes, gold/XP curves, item timings, teamfight summaries, wards, Roshan, buybacks). It has no 1 Hz hero positioning, movement paths, spell cooldowns, control chains, or 2D moment replay. Import a local .dem file via DSH or the CLI to upgrade to a full replay review.',
+    zh: 'Valve 录像通常在约 14 天后失效，因此本次复盘仅基于 OpenDota 解析的对局数据（对线补刀、经济曲线、出装时间、团战汇总、插眼与肉山/买活），缺少 1 Hz 站位走位、技能冷却、控制链与 2D 团战回放。若本机保留有该局 .dem 文件，可通过 DSH 或 CLI 本地导入升级为完整录像复盘。',
+    ru: 'Valve хранит реплеи около 14 дней, поэтому этот разбор использует только разобранные данные OpenDota (лайнинг, графики золота/опыта, тайминги предметов, сводки драк, варды, Рошан, байбэки) — без посекундных позиций, маршрутов, перезарядок, цепочек контроля и 2D-повтора. Импорт локального .dem через DSH или CLI откроет полный разбор.',
+  },
+  degradedGoTitle: {
+    en: 'Review from OpenDota parsed data',
+    zh: '基于 OpenDota 解析数据复盘',
+    ru: 'Разобрать по данным OpenDota',
+  },
+  degradedGoBody: {
+    en: 'The Valve replay expired (>14 days), but OpenDota parsed this match. The coach can review your draft, laning numbers, gold tempo, item timings, wards, Roshan, and teamfight summaries — without 1 Hz positioning or 2D replays.',
+    zh: '本局 Valve 录像已过期（超过 14 天），但 OpenDota 保留了解析数据。教练可围绕阵容、对线数据、经济节奏、出装时间、眼位、肉山与团战汇总生成诚实复盘（不含 1 Hz 走位与 2D 回放）。',
+    ru: 'Реплей Valve истёк (>14 дней), но у OpenDota есть разобранные данные. Тренер разберёт драфт, лайнинг, темп золота, тайминги предметов, варды, Рошана и сводки драк — без посекундных позиций и 2D-повторов.',
+  },
+  degradedGo: {
+    en: 'Review with OpenDota data',
+    zh: '用 OpenDota 数据开始复盘',
+    ru: 'Разобрать по данным OpenDota',
+  },
+  degradedChecked: {
+    en: 'Times and numbers in this review were checked against OpenDota\'s parsed match records (Valve .dem replay expired).',
+    zh: '这份复盘里的时间点和数字已与 OpenDota 解析数据核对过（Valve .dem 录像已过期）。',
+    ru: 'Все тайминги и числа в этом разборе сверены с разобранными данными OpenDota (реплей Valve .dem истёк).',
+  },
   noUrlTitle: { en: 'The replay is not ready yet', zh: '录像还没准备好', ru: 'Реплей ещё не готов' },
   noUrlBody: { en: 'A game that just ended takes a few minutes before its replay can be fetched. Try again shortly.', zh: '刚打完的比赛要等几分钟才能取到录像。稍后再试。', ru: 'После завершения матча реплей появляется через несколько минут. Попробуйте чуть позже.' },
   noUrlWaiting: { en: 'A game that just ended takes a few minutes before its replay can be fetched. Leave this page open: it will try again by itself in a few minutes. Or come back later.', zh: '刚打完的比赛要等几分钟才能取到录像。这个页面开着就行，过几分钟会自动再试一次；也可以稍后再回来。', ru: 'После завершения матча реплей появляется через пару минут. Оставьте страницу открытой — мы автоматически попробуем ещё раз.' },
@@ -293,9 +328,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [valid, loadAvail, loadScoreboard]);
 
   const board = report && report !== 'failed' ? report : null;
-  // The roster: from the replay when it is parsed, else from the scoreboard (same hero keys).
+  // The roster: from the replay (or OpenDota degraded roster) when available, else from the scoreboard (same hero keys).
   const roster: AgentHero[] = useMemo(() => {
-    if (avail?.trace) return avail.heroes;
+    if (avail?.trace || (avail?.degraded_available && avail.heroes?.length > 0)) return avail.heroes;
     return (board?.players ?? []).map((p) => ({ hero: p.hero.slug, team: p.radiant ? 'radiant' as const : 'dire' as const, hero_id: p.hero.id, en: p.hero.en, zh: p.hero.zh }));
   }, [avail, board]);
 
@@ -402,6 +437,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       : null;
   const workTime = writer != null && timed != null ? t(T.workTime).replace('{m}', labelForModel(writer)).replace('{t}', timed) : null;
   const hasTrace = avail?.trace === true;
+  const degradedAvailable = Boolean(!hasTrace && avail?.degraded_available === true);
+  const canReview = hasTrace || degradedAvailable;
   const parse = avail && !avail.trace ? avail.parse ?? { status: 'none' as const } : null;
 
   const pickHero = (key: string | null) => {
@@ -466,7 +503,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [matchId, heroKey, lang, plan, focusFight, model]);
 
   useEffect(() => {
-    if (!heroKey || !hasTrace) { setState(null); stateBaseRef.current = null; return undefined; }
+    if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
     // Instant zero-network switch when switching language within the same current-version trilingual review bundle.
     const cur = stateRef.current;
     if (stateBaseRef.current === baseSelection && cur?.status === 'ready' && !cur.stale_version && cur.reviews?.[lang]) {
@@ -477,7 +514,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const ac = new AbortController();
     void loadReview(ac.signal);
     return () => ac.abort();
-  }, [heroKey, hasTrace, baseSelection, lang, loadReview]);
+  }, [heroKey, canReview, baseSelection, lang, loadReview]);
 
   // While something is being worked on, ask how far it is every couple of seconds.
   const parsing = parse?.status === 'running';
@@ -497,6 +534,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const applyParse = (p: ParseState) => {
     availSeq.current += 1;
     if (p.status === 'running' || p.status === 'failed') setAvail((prev) => (prev && !prev.trace ? { ...prev, parse: p } : prev));
+    // If a parse ends with `replay_gone`, clear full-replay auto-intent so an OpenDota-parsed degraded
+    // review requires an explicit reader click after seeing the degraded banner.
+    if (p.status === 'failed' && p.reason === 'replay_gone') want(false);
     // Parsing is unavailable on the server: leave the wait screen instead of staying on "Fetch the replay".
     if (p.status === 'unavailable') {
       setAvail((prev) => (prev && !prev.trace ? { ...prev, can_parse: false } : prev));
@@ -569,9 +609,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   async function go() {
     if (wait) return;
     const isStaleRefresh = stateRef.current?.status === 'ready' && stateRef.current.stale_version === true;
-    trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: hasTrace ? 'review' : 'parse', plan: Boolean(plan), ...(writtenBy ? { model: writtenBy } : {}) });
+    trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: canReview ? 'review' : 'parse', plan: Boolean(plan), ...(writtenBy ? { model: writtenBy } : {}) });
     setNotice(null); setOwnModel(null); want(true); resumed.current = true;
-    if (hasTrace) { await begin(isStaleRefresh); return; }
+    if (canReview) { await begin(isStaleRefresh); return; }
     await sendPrepare();
   }
 
@@ -669,8 +709,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // The replay just became available and the reader asked for a review: carry on without a second click.
   useEffect(() => {
-    if (intent && hasTrace && state?.status === 'none' && !wait) void begin();
-  }, [intent, hasTrace, state, begin, wait]);
+    if (intent && canReview && state?.status === 'none' && !wait) void begin();
+  }, [intent, canReview, state, begin, wait]);
 
   const ready = state?.status === 'ready';
   useEffect(() => {
@@ -682,8 +722,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, matchId, heroKey]);
 
-  const reviewDown = hasTrace && state?.status === 'unavailable' && typeof (state as any).reason === 'string';
-  const failedStage = !intent ? null : parse?.status === 'failed' ? 'parse' : (hasTrace && state?.status === 'failed') || reviewDown ? 'review' : null;
+  const reviewDown = canReview && state?.status === 'unavailable' && typeof (state as any).reason === 'string';
+  const parseBlocked = !degradedAvailable && parse?.status === 'failed';
+  const failedStage = !intent ? null : parseBlocked ? 'parse' : (canReview && state?.status === 'failed') || reviewDown ? 'review' : null;
   const failedReason = failedStage === 'parse' ? (parse as any).reason : failedStage === 'review' ? ((state as any).reason || 'unknown') : null;
   const failedFinal = failedStage === 'parse' ? Boolean((parse as any).final) : false;
   useEffect(() => {
@@ -698,16 +739,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  const statusOnly = !intent && hasTrace && state?.status === 'failed' && !('reason' in state && state.reason);
+  const statusOnly = !intent && canReview && state?.status === 'failed' && !('reason' in state && state.reason);
   const again = () => { if (statusOnly) void loadReview(); else void go(); };
   const ownModel = ownModelFor?.sel === selection ? ownModelFor.kind : null;
-  const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!hasTrace || state === null || state.status === 'none'));
-  const waitShown = valid && Boolean(avail) && parse?.status !== 'failed' && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
+  const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!canReview || state === null || state.status === 'none'));
+  const waitShown = valid && Boolean(avail) && !parseBlocked && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
   return {
     valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine, selectedPlayerAccountId,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
-    writer, writtenBy, slow, goTime, workTime, hasTrace, parse, parsing,
+    writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again, retryOpen, prepareReplay: sendPrepare,

@@ -130,6 +130,49 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
       </div>
     );
   }
+  if (data.kind.startsWith('od_')) {
+    const titleParts = [
+      typeof r.clock === 'string' ? r.clock : null,
+      typeof r.name === 'string' ? r.name : (typeof r.item === 'string' ? N(r.item) : null),
+      typeof r.building === 'string' ? pretty(r.building) : null,
+      typeof r.rune === 'string' ? pretty(r.rune) : null,
+      typeof r.ward_type === 'string' ? pretty(r.ward_type) : null,
+      typeof r.hero === 'string' ? N(r.hero) : null,
+      typeof r.lane === 'string' ? pretty(r.lane) : null,
+    ].filter(Boolean);
+    const chips: [string, string][] = [];
+    if (typeof r.my_team_deaths === 'number' || typeof r.enemy_deaths === 'number') {
+      chips.push([t({ en: 'Deaths (us/them)', zh: '阵亡（我/敌）', ru: 'Смерти (мы/враг)' }), `${r.my_team_deaths ?? '—'} / ${r.enemy_deaths ?? '—'}`]);
+    }
+    if (typeof r.gold_swing === 'number') {
+      chips.push([t({ en: 'Gold swing', zh: '经济波动', ru: 'Сдвиг золота' }), `${r.gold_swing >= 0 ? '+' : ''}${r.gold_swing}`]);
+    }
+    if (typeof r.cost === 'number') {
+      chips.push([t(T.refGold), String(r.cost)]);
+    }
+    if (typeof r.taken_by === 'string') {
+      chips.push([t({ en: 'Side', zh: '归属', ru: 'Сторона' }), r.taken_by === 'my_team' ? t({ en: 'Our team', zh: '我方', ru: 'Наша команда' }) : t({ en: 'Enemy', zh: '敌方', ru: 'Враг' })]);
+    }
+    if (typeof r.aegis_carrier === 'string') {
+      chips.push([t({ en: 'Aegis', zh: '不朽盾', ru: 'Аегис' }), N(r.aegis_carrier)]);
+    }
+    if (r.at_10_00 && typeof r.at_10_00 === 'object') {
+      const a10 = r.at_10_00 as Record<string, unknown>;
+      if (typeof a10.last_hits === 'number') chips.push(['10:00 LH', String(a10.last_hits)]);
+      if (typeof a10.gold === 'number') chips.push(['10:00 Gold', String(a10.gold)]);
+    }
+    if (chips.length > 0) {
+      return (
+        <div className="ag-rec">
+          {titleParts.length > 0 && <p className="ag-rec-head"><b>{titleParts.join(' · ')}</b></p>}
+          <p className="ag-rec-line">
+            {chips.map(([k, v]) => <span key={k} className="ag-chip">{k} <em>{v}</em></span>)}
+          </p>
+        </div>
+      );
+    }
+    return null;
+  }
   return null;
 }
 

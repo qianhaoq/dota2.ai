@@ -104,6 +104,8 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 | `skillEnabled` | `true` | Register the `dota2ai` skill |
 | `homeDir` | `""` | Custom local storage directory (defaults to `$DSH_HOME/dota2ai` or `~/.dsh/dota2ai`) |
 | `extractorBin` | `""` | Optional local `dota-extract` binary path for offline replay parsing |
+| `replaysDir` | `""` | Optional custom Steam Dota 2 `replays/` folder searched for local `.dem` files (in addition to standard OS Steam paths) |
+| `replayArchiveMaxGb` | `2` | Maximum disk budget (GB) for the local LRU `.dem` replay archive under `$DSH_HOME/dota2ai/replays/` |
 
 ## Develop
 
@@ -170,7 +172,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 - **左侧栏没有 dota2.ai、会话里没有工具**：profile 的 `package.json` 需要同时在 `dependencies` 和 `dsh.profile.bundles` 里列出本插件，`dsh --profile web --dump-config` 里应能看到 `dota2ai`。
 - **搜索比赛或示例对局提示“暂时连不上比赛数据服务”**：插件需要通过 HTTPS 访问 `apiBase`（默认 `https://dota2.ai`，记分板不可达时会自动兜底尝试 OpenDota）。如果你在代理环境下使用（如 Clash / v2ray / 公司代理），请设置环境变量 `HTTPS_PROXY` / `HTTP_PROXY`（如 `http://127.0.0.1:7890`），或在 `cordis.patch.yml` 的 `dota2ai` 下配置 `proxy`（支持 `NO_PROXY`；仅原生支持 `http://` 和 `https://` 代理）。
 
-同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`（`en`/`zh`/`ru`）、`apiBase`、`proxy`、`skillEnabled`、`homeDir`、`extractorBin`。
+同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`（`en`/`zh`/`ru`）、`apiBase`、`proxy`、`skillEnabled`、`homeDir`、`extractorBin`、`replaysDir`、`replayArchiveMaxGb`。
 
 ---
 
@@ -191,4 +193,4 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
 ```
 
-3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`), `apiBase`, `proxy` (необязательный HTTP/HTTPS-прокси; по умолчанию используются `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`), `skillEnabled`, `homeDir`, `extractorBin`.
+3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`), `apiBase`, `proxy` (необязательный HTTP/HTTPS-прокси; по умолчанию используются `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`), `skillEnabled`, `homeDir`, `extractorBin`, `replaysDir`, `replayArchiveMaxGb`.

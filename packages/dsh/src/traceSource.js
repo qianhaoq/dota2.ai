@@ -1,10 +1,89 @@
+import { readdir, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { createTracePipeline } from '../../../lib/agent/tracePipeline.js';
+import { createTracePipeline, parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
 
 /** Max compressed trace download size (10 MB; typical trace is ~250 KB). */
 export const MAX_TRACE_GZIP_BYTES = 10 * 1024 * 1024;
 /** Max decompressed trace JSON size (32 MB) to guard against gzip bombs. */
 export const MAX_TRACE_JSON_BYTES = 32 * 1024 * 1024;
+const MATCH_ID_RE = /^[1-9]\d{0,14}$/;
+
+/**
+ * Standard Steam Dota 2 replay folders per OS.
+ * @param {{ platform?: string, homeDir?: string, env?: Record<string, string | undefined> }} [o]
+ */
+export function defaultSteamReplayDirs({ platform = process.platform, homeDir = homedir(), env = process.env } = {}) {
+  const rel = join('steamapps', 'common', 'dota 2 beta', 'game', 'dota', 'replays');
+  if (platform === 'darwin') {
+    return [join(homeDir, 'Library', 'Application Support', 'Steam', rel)];
+  }
+  if (platform === 'win32') {
+    const pf86 = env?.['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const pf = env?.ProgramFiles || 'C:\\Program Files';
+    return [
+      join(pf86, 'Steam', rel),
+      join(pf, 'Steam', rel),
+      join('D:\\SteamLibrary', rel),
+      join('E:\\SteamLibrary', rel),
+    ];
+  }
+  return [
+    join(homeDir, '.local', 'share', 'Steam', rel),
+    join(homeDir, '.steam', 'steam', rel),
+    join(homeDir, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam', rel),
+  ];
+}
+
+/**
+ * Search `replaysDir` (when given) and standard Steam Dota 2 replay directories for a local
+ * `<matchId>.dem`, `<matchId>.dem.bz2`, `<matchId>_*.dem`, or `<matchId>_*.dem.bz2` file.
+ * Returns the resolved path of the best matching candidate (>= 1024 bytes), or `null`.
+ *
+ * @param {string | number} matchId
+ * @param {{ replaysDir?: string, extraDirs?: string[], platform?: string, homeDir?: string, env?: Record<string, string | undefined> }} [o]
+ */
+export async function findLocalSteamReplay(matchId, {
+  replaysDir = '',
+  extraDirs = [],
+  platform = process.platform,
+  homeDir = homedir(),
+  env = process.env,
+} = {}) {
+  const id = String(matchId ?? '').trim();
+  if (!MATCH_ID_RE.test(id)) return null;
+  const dirs = [];
+  const seen = new Set();
+  for (const raw of [replaysDir, ...(Array.isArray(extraDirs) ? extraDirs : []), ...defaultSteamReplayDirs({ platform, homeDir, env })]) {
+    const d = typeof raw === 'string' ? raw.trim() : '';
+    if (!d || seen.has(d)) continue;
+    seen.add(d);
+    dirs.push(d);
+  }
+  const pattern = new RegExp(`^${id}(?:_\\d{1,12})?\\.dem(?:\\.bz2)?$`, 'i');
+  for (const dir of dirs) {
+    let entries;
+    try { entries = await readdir(dir); } catch { continue; }
+    const candidates = [];
+    for (const name of entries) {
+      if (!pattern.test(name)) continue;
+      const full = resolve(dir, name);
+      try {
+        const s = await stat(full);
+        if (s.isFile() && s.size >= 1024) {
+          // Prefer uncompressed `.dem` first, then newest mtimeMs, then largest file.
+          candidates.push({ full, isRaw: name.toLowerCase().endsWith('.dem'), mtimeMs: s.mtimeMs, size: s.size });
+        }
+      } catch { /* unreadable */ }
+    }
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => Number(b.isRaw) - Number(a.isRaw) || b.mtimeMs - a.mtimeMs || b.size - a.size);
+      return candidates[0].full;
+    }
+  }
+  return null;
+}
 
 /**
  * Validate raw bytes (gzipped or proxy-decompressed JSON) as a
@@ -55,9 +134,9 @@ async function readBoundedBuffer(res, maxBytes) {
   return buf;
 }
 
-const sleep = (ms, signal) => new Promise((resolve, reject) => {
+const sleep = (ms, signal) => new Promise((resolveDone, reject) => {
   if (signal?.aborted) { reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); return; }
-  const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+  const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolveDone(); }, ms);
   timer.unref?.();
   function onAbort() {
     clearTimeout(timer);
@@ -85,8 +164,11 @@ const failResult = (reason, retryIn = null) => ({
 
 /**
  * Hybrid trace pipeline for DSH:
- * - When `extractorBin` is configured, parses the replay locally via `createTracePipeline`.
- * - Otherwise asks `<apiBase>/api/agent/<id>/prepare` to parse on dota2.ai's worker
+ * - When `extractorBin` is configured:
+ *   1. Checks local Steam replay folders (`replaysDir` + standard OS paths) and parses locally
+ *      via `parseLocalDemFile` (clearing any stale `replay_gone` marker on success!).
+ *   2. Otherwise checks local `.dem` archive (`archive`) and Valve CDN via `createTracePipeline`.
+ * - Without `extractorBin`: asks `<apiBase>/api/agent/<id>/prepare` to parse on dota2.ai's worker
  *   (inheriting Steam GC discovery & shared trace cache, with zero server LLM cost)
  *   and downloads the ~250 KB `.trace.json.gz` from `<apiBase>/api/agent/<id>/trace`
  *   into `$DSH_HOME/dota2ai/traces/`.
@@ -97,20 +179,74 @@ export function createDshTracePipeline({
   traceStore,
   getMatchDetail,
   extractorBin = '',
+  replaysDir = '',
+  archive = null,
+  reviewDocs = null,
+  findLocalReplayImpl = findLocalSteamReplay,
+  parseLocalDemImpl = parseLocalDemFile,
   workRoot,
   pollIntervalMs = 2500,
   timeoutMs = 840_000,
   maxConsecutivePollErrors = 5,
   log = () => {},
 }) {
-  if (extractorBin && String(extractorBin).trim()) {
-    return createTracePipeline({
+  const bin = String(extractorBin || '').trim();
+  const clearStaleReplayGone = async (id) => {
+    if (!reviewDocs || typeof reviewDocs.get !== 'function' || typeof reviewDocs.delete !== 'function') return;
+    try {
+      const marker = await reviewDocs.get(`${id}.parse.json`);
+      if (marker?.state === 'failed' && marker.reason === 'replay_gone') {
+        await reviewDocs.delete(`${id}.parse.json`);
+      }
+    } catch { /* non-fatal */ }
+  };
+
+  if (bin) {
+    const localPipeline = createTracePipeline({
       getMatchDetail,
-      extractorBin: String(extractorBin).trim(),
+      extractorBin: bin,
       store: traceStore,
+      archive,
       workRoot,
       log,
     });
+    return {
+      async run(matchId, opts = {}) {
+        const id = String(matchId);
+        const onStage = opts.onStage ?? (() => {});
+        const signal = opts.signal;
+        if (archive && typeof archive.has === 'function' && await archive.has(id).catch(() => false)) {
+          const archivedRes = await localPipeline.run(id, opts);
+          if (archivedRes?.ok) {
+            await clearStaleReplayGone(id);
+            return archivedRes;
+          }
+        }
+        const localDem = await findLocalReplayImpl(id, { replaysDir }).catch(() => null);
+        if (localDem) {
+          onStage('locating');
+          const parsed = await parseLocalDemImpl({
+            matchId: id,
+            demPath: localDem,
+            extractorBin: bin,
+            store: traceStore,
+            archive,
+            workRoot,
+            onStage,
+            signal,
+            log,
+          });
+          if (parsed?.ok) {
+            await clearStaleReplayGone(id);
+            return parsed;
+          }
+          log(`dsh local .dem import failed match=${id} reason=${parsed?.reason ?? 'error'}; falling back`);
+        }
+        const res = await localPipeline.run(id, opts);
+        if (res?.ok) await clearStaleReplayGone(id);
+        return res;
+      },
+    };
   }
 
   const base = String(apiBase || 'https://dota2.ai').replace(/\/+$/, '');

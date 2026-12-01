@@ -60,6 +60,7 @@ import { createLiveNotes } from './lib/patch/liveNotes.js';
 import { createValveFetch } from './lib/patch/valveFetch.js';
 import { createTaskAuth, createTaskDispatcher } from './lib/agent/tasks.js';
 import { createBucketStore, createFileStore, createJsonStore, createTraceStore } from './lib/agent/stores.js';
+import { createReplayArchiveFromEnv } from './lib/agent/replayArchive.js';
 import { createRemotePipeline, createTracePipeline } from './lib/agent/tracePipeline.js';
 import { createReplaySource } from './lib/agent/replaySource.js';
 import { agentModels } from './lib/agent/providers.js';
@@ -826,6 +827,8 @@ const agentFeedbackBlobs = (() => {
 // Where traces are kept, or null: without it nothing can be parsed, whatever else is configured.
 const agentTraceBlobs = agentBlobs ?? (process.env.AGENT_TRACE_DIR ? createFileStore(process.env.AGENT_TRACE_DIR) : null);
 const agentTraces = createTraceStore(agentTraceBlobs);
+// Persistent `.dem` replay archive (GCS `replays/` or local `AGENT_REPLAY_DIR`; disabled with REPLAY_ARCHIVE_DISABLED=1).
+const agentReplayArchive = createReplayArchiveFromEnv(process.env, { log: (msg) => console.warn(`[agent-archive] ${msg}`) });
 // The replay address: the match record's, else the game coordinator's (when a retriever is configured).
 const agentReplaySource = createReplaySource({ getMatchDetail, gc: steamGc, log: (msg) => console.warn(`[agent] ${msg}`) });
 const agentPipeline = (() => {
@@ -836,10 +839,10 @@ const agentPipeline = (() => {
     const spare = (process.env.TRACE_WORKER_FALLBACK_URL || '').trim();
     const fallback = spare ? { url: spare, auth: createIdTokenProvider({ audience: (process.env.TRACE_WORKER_FALLBACK_AUDIENCE || spare).trim() }) } : null;
     const preferFallbackForCn = process.env.TRACE_WORKER_PREFER_FALLBACK_CN === '1';
-    return createRemotePipeline({ url: worker, getMatchDetail: agentReplaySource, auth: audience ? createIdTokenProvider({ audience }) : undefined, fallback, preferFallbackForCn, log: (msg) => console.warn(`[agent] ${msg}`), stageLog: (line) => console.log(line) });
+    return createRemotePipeline({ url: worker, getMatchDetail: agentReplaySource, archive: agentReplayArchive, auth: audience ? createIdTokenProvider({ audience }) : undefined, fallback, preferFallbackForCn, log: (msg) => console.warn(`[agent] ${msg}`), stageLog: (line) => console.log(line) });
   }
   const bin = process.env.DOTA_EXTRACT_BIN || '';
-  return bin && agentTraceBlobs ? createTracePipeline({ getMatchDetail: agentReplaySource, extractorBin: bin, store: agentTraces, log: (msg) => console.warn(`[agent] ${msg}`), stageLog: (line) => console.log(line) }) : null;
+  return bin && agentTraceBlobs ? createTracePipeline({ getMatchDetail: agentReplaySource, extractorBin: bin, store: agentTraces, archive: agentReplayArchive, log: (msg) => console.warn(`[agent] ${msg}`), stageLog: (line) => console.log(line) }) : null;
 })();
 // AGENT_TASKS_QUEUE (projects/<p>/locations/<l>/queues/<q>) + AGENT_RUN_URL (this service's own https
 // origin) + AGENT_RUN_SA (the service account the queue calls back as): a started parse or review is queued
@@ -875,6 +878,7 @@ balanceMonitor?.start();
 const agentService = createAgentService({
   traces: agentTraces,
   pipeline: agentPipeline,
+  archive: agentReplayArchive,
   reparseOldTraces: process.env.AGENT_REPARSE_OLD_TRACES !== '0',
   dispatch: agentTasks?.dispatch ?? null,
   models: agentEngines,

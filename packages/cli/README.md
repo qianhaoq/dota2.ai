@@ -23,7 +23,7 @@ Use a directory containing only the desired tarball when using the wildcard.
 Packing bundles the workspace review engine, the offline Dota 2 Wiki snapshot
 (`data/wiki/`), and both agent skills in `skills/`. It does not publish anything.
 
-## Commands (6 CLI commands)
+## Commands (7 CLI commands)
 
 ```sh
 node packages/cli/bin/dota2ai.js help
@@ -31,14 +31,16 @@ node packages/cli/bin/dota2ai.js recent     <friend code | profile link>        
 node packages/cli/bin/dota2ai.js scoreboard <matchId> [--hero <hero>]              [--lang en|zh|ru] [--json]
 node packages/cli/bin/dota2ai.js ask        <matchId> --hero <hero> "question"     [--lang en|zh|ru] [--json]
 node packages/cli/bin/dota2ai.js matchup    <hero> <vs> [--rank hg|ca|la|di|medal] [--lang en|zh|ru] [--json]
+node packages/cli/bin/dota2ai.js prepare    <matchId> --dem <path> [--out <dir>] [--extract <bin>] [--lang en|zh|ru] [--json]
 node packages/cli/bin/dota2ai.js wiki       <search|mechanic|hero|item|table|interact|list|sync> ... [--lang en|zh|ru] [--json]
 node packages/cli/bin/dota2ai.js trace      [<tool> --trace <file> ...]
 ```
 
 - `recent <friend code | profile link>`: recent public Dota 2 games (accepts Steam friend code, SteamID64, `[U:1:n]`, or Steam/OpenDota/Dotabuff/STRATZ profile links; Steam `/id/name` vanity URLs are rejected with a hint).
 - `scoreboard <matchId> [--hero <hero>]`: factual 10-player scoreboard, roles, final items, gold timeline, item completion spikes, and `data_gaps`. Omit `--hero` for the full roster; pass `--hero` (slug, English/Chinese name, nickname, or hero id) for one player's slice.
-- `ask <matchId> --hero <hero> "question"`: streams a replay-backed follow-up answer from `POST /api/agent/:matchId/chat` (requires the match to have a parsed Valve replay trace).
+- `ask <matchId> --hero <hero> "question"`: streams a replay-backed follow-up answer from `POST /api/agent/:matchId/chat` (works with a parsed Valve replay trace, or in degraded mode for OpenDota-parsed expired matches).
 - `matchup <hero> <vs> [--rank ...]`: hero vs hero from pro games (win rate, lane gold at 10:00, counter items both ways, Valve ability facts) plus STRATZ public ranked games when `--rank` is passed (`hg`, `ca`, `la`, `di`, medal name, or `rank_tier`). Credit STRATZ (`rank_source.attribution`) when quoting rank stats.
+- `prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>]`: parses a local `.dem` / `.dem.bz2` / `.dem.zst` replay file into a compacted `.trace.json.gz` (validates magic bytes and enforces `summary.match_id === matchId`).
 - `wiki <subcommand>`: offline-first progressive lookup over the bundled/cached **DOTA2 刀塔百科** (`wiki.dota2.com.cn`) snapshot (<5 ms, zero network by default).
 - `trace`: offline query tools over a parsed `.trace.json.gz` replay file (always JSON).
 

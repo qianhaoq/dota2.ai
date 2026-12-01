@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PLAYER_TRENDS_TIMEOUT_MS, createAgentService } from '../../../lib/agent/service.js';
+import { createDirReplayArchive, DEFAULT_DIR_MAX_BYTES_TOTAL } from '../../../lib/agent/replayArchive.js';
+import { parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
 import { createFileStore, createJsonStore, createTraceStore } from '../../../lib/agent/stores.js';
 import {
   MATCH_ID,
@@ -18,7 +20,7 @@ import { runPatchTool } from '../../../lib/patch/tools.js';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
 import { createDshModelRegistry } from './llm.js';
-import { createDshTracePipeline } from './traceSource.js';
+import { createDshTracePipeline, findLocalSteamReplay } from './traceSource.js';
 
 /** Strip nested `undefined` so every return/stream value satisfies Typert's lossless JSON check. */
 const cleanJson = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -250,12 +252,34 @@ export function createDshService({
     }
   }
 
+  const extractorBin = String(config.extractorBin || env.DOTA_EXTRACT_BIN || '').trim();
+  const replaysDir = String(config.replaysDir || env.DOTA_REPLAYS_DIR || '').trim();
+  const archiveMaxGb = Number(config.replayArchiveMaxGb ?? env.REPLAY_ARCHIVE_MAX_GB);
+  const archiveMaxBytes = Number.isFinite(archiveMaxGb) && archiveMaxGb > 0
+    ? Math.round(archiveMaxGb * 1024 ** 3)
+    : DEFAULT_DIR_MAX_BYTES_TOTAL;
+  const replayArchive = createDirReplayArchive({ dir: join(home, 'replays'), maxBytesTotal: archiveMaxBytes, now, log });
+  // When `extractorBin` is configured, treat either a locally archived `.dem.bin` OR a matching Steam replay
+  // folder `.dem` as locally recoverable so stale `replay_gone` markers never block local parsing.
+  const localReplayAvailability = extractorBin
+    ? {
+        ...replayArchive,
+        async has(matchId) {
+          if (await replayArchive.has(matchId)) return true;
+          return Boolean(await findLocalSteamReplay(matchId, { replaysDir }).catch(() => null));
+        },
+      }
+    : null;
+
   const rawPipeline = createDshTracePipeline({
     apiBase,
     fetchImpl,
     traceStore: traces,
     getMatchDetail,
-    extractorBin: config.extractorBin || env.DOTA_EXTRACT_BIN || '',
+    extractorBin,
+    replaysDir,
+    archive: replayArchive,
+    reviewDocs,
     log,
   });
   const inFlightParse = new Map();
@@ -268,6 +292,28 @@ export function createDshService({
       return p;
     },
   };
+
+  async function importLocalDem(matchId, demPath, opts = {}) {
+    const id = normalizeMatchId(matchId);
+    if (!id) return { ok: false, reason: 'no_match' };
+    const res = await parseLocalDemFile({
+      matchId: id,
+      demPath,
+      extractorBin: opts.extractorBin || extractorBin,
+      store: traces,
+      archive: replayArchive,
+      log,
+      ...opts,
+    });
+    if (res.ok) {
+      traces.evict?.(id);
+      const marker = await reviewDocs.get(`${id}.parse.json`).catch(() => null);
+      if (marker?.state === 'failed' && marker.reason === 'replay_gone') {
+        await reviewDocs.delete(`${id}.parse.json`).catch(() => {});
+      }
+    }
+    return res;
+  }
 
   const recent = {
     async get(accountId) {
@@ -290,6 +336,7 @@ export function createDshService({
     docs: reviewDocs,
     feedback: feedbackDocs,
     pipeline,
+    archive: localReplayAvailability,
     reparseOldTraces: true,
     getMatchDetail,
     recent,
@@ -363,7 +410,13 @@ export function createDshService({
       if (!matchId) throw Object.assign(new Error(`Not a match id: ${String(args?.match_id ?? '').trim() || '(empty)'}`), { code: 'INVALID_INPUT' });
       await models.refresh();
       const avail = await agent.availability(matchId);
-      if (!avail.trace) {
+      if (!avail.trace && !avail.degraded_available) {
+        if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
+          throw Object.assign(
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard or import a local .dem file.'),
+            { code: 'NOT_FOUND', reason: 'replay_gone' },
+          );
+        }
         throw Object.assign(
           new Error('This match has no parsed replay trace yet. Call dota2ai_replay_review first to parse the Valve replay.'),
           { code: 'NOT_FOUND', reason: 'no_trace' },
@@ -376,12 +429,14 @@ export function createDshService({
       }
       const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: [], signal });
       if (out.status !== 'ok') throw Object.assign(new Error('Could not answer from the replay right now'), { code: 'UPSTREAM' });
+      const isDegraded = Boolean(!avail.trace && avail.degraded_available) || out.source_mode === 'opendota_parsed_only';
       return {
         match_id: Number(matchId),
         hero: resolvedHero.hero,
         lang,
         answer: out.text,
-        source: 'replay',
+        source: isDegraded ? 'opendota_parsed_only' : 'replay',
+        ...(isDegraded ? { source_mode: 'opendota_parsed_only' } : {}),
         surface: 'native_dsh',
         unverified: out.unverified,
         ...(out.usage ? { usage: out.usage } : {}),
@@ -743,6 +798,8 @@ export function createDshService({
     agent,
     coach,
     replay,
+    replayArchive,
+    importLocalDem,
     getProfile: async () => cleanJson(await getProfile()),
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
     handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),

@@ -12,6 +12,8 @@ export type ParseState = { status: 'none' } | { status: 'running'; stage: string
 export interface ModelMeta { label: string; minutes?: [number, number] | null }
 export interface Availability {
   trace: boolean; model_configured: boolean; can_parse: boolean; heroes: AgentHero[]; parse?: ParseState;
+  /** True when Valve's `.dem` replay expired (`replay_gone`) but OpenDota parsed match JSON is available for degraded review. */
+  degraded_available?: boolean;
   /** The models a review can be asked from here (ids of lib/agent/models.js, or host-supplied ids), the default first; absent where there is no choice. */
   models?: string[]; default_model?: string | null;
   /** Display labels and optional measured wait spans for host-supplied models (such as DSH's configured models). */
@@ -178,6 +180,8 @@ export interface DeepReview {
   plan?: string;
   /** The turning-point fight the player tagged before the review, if they did (`fight:<n>`). */
   focus_fight?: string;
+  /** Set to `'opendota_parsed_only'` when Valve's `.dem` expired and review used OpenDota parsed match JSON only. */
+  source_mode?: 'replay' | 'opendota_parsed_only';
   schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru';
   verdict: string;
   /** Up front — concrete, replay-backed positives from this match. */
@@ -230,10 +234,11 @@ export interface ReviewRunMeta {
   usage_source?: 'provider_usage' | null;
 }
 export type ReviewState =
-  | { status: 'none' | 'no_trace' | 'unknown_hero' }
-  | { status: 'running'; steps: ToolStep[] }
+  | { status: 'none' | 'no_trace' | 'unknown_hero'; source_mode?: 'replay' | 'opendota_parsed_only' }
+  | { status: 'running'; steps: ToolStep[]; source_mode?: 'replay' | 'opendota_parsed_only' }
   | {
       status: 'ready';
+      source_mode?: 'replay' | 'opendota_parsed_only';
       review: DeepReview;
       /** All pre-generated language variants when stored as a trilingual bundle. */
       reviews?: Partial<Record<'en' | 'zh' | 'ru', DeepReview>>;
