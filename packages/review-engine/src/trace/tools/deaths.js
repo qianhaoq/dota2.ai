@@ -1524,17 +1524,14 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
       }
     }
     if (!anyUnknown && startPts.length > 0) {
-      const mean = (pts) => ({
-        x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
-        y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
-      });
-      const attStart = mean(startPts);
-      const attContact = mean(contactPts);
       const mStart = mePos.get(startSec);
       const mContact = mePos.get(contactSec);
-      const dStartToAttStart = dist(mStart, attStart);
-      myClosing = dStartToAttStart - dist(mContact, attStart);
-      attackersClosing = dStartToAttStart - dist(mStart, attContact);
+      const nearestDist = (fromPt, pts) => Math.min(...pts.map((p) => dist(fromPt, p)));
+      const dNearestAtStart = nearestDist(mStart, startPts);
+      // Compare distance to the nearest involved attacker before vs after each side's movement
+      // (never an averaged centroid, which distorts flanking and symmetric convergence).
+      myClosing = dNearestAtStart - nearestDist(mContact, startPts);
+      attackersClosing = dNearestAtStart - nearestDist(mStart, contactPts);
     }
   }
 
@@ -1961,13 +1958,35 @@ export function deathContext(trace, args = {}, ctx = {}) {
       : null;
     const enemyCastsOnMe = (trace.casts ?? []).filter((c) => c[3] === npc && c[1] !== npc && inWindow(c[0]) && heroOfName(trace, c[1]) >= 0 && trace.heroes[heroOfName(trace, c[1])].team !== trace.heroes[h].team);
     const controlsOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] !== 'i' && inWindow(m[0]));
-    // Involved enemies include damage dealers plus enemy casters/disablers/killer (e.g. a support who Blink-Hexes without dealing damage).
+    // Involved enemies include damage dealers, enemy casters/disablers/killer, and enemy item users whose
+    // recorded target connects them to `me` (e.g. Hex/Orchid/Harpoon/Force Staff on `me`) or displaces an
+    // already-involved enemy teammate (e.g. a support Force Staffing an initiator onto `me`).
+    const myTeam = trace.heroes[h].team;
     const involvedEnemies = new Set(attackers);
     for (const c of enemyCastsOnMe) { const eh = heroOfName(trace, c[1]); if (eh >= 0) involvedEnemies.add(eh); }
-    for (const m of controlsOnMeRows) { const eh = heroOfName(trace, m[3]); if (eh >= 0 && trace.heroes[eh].team !== trace.heroes[h].team) involvedEnemies.add(eh); }
-    { const kh = heroOfName(trace, d[2]); if (kh >= 0 && trace.heroes[kh].team !== trace.heroes[h].team) involvedEnemies.add(kh); }
+    for (const m of controlsOnMeRows) { const eh = heroOfName(trace, m[3]); if (eh >= 0 && trace.heroes[eh].team !== myTeam) involvedEnemies.add(eh); }
+    { const kh = heroOfName(trace, d[2]); if (kh >= 0 && trace.heroes[kh].team !== myTeam) involvedEnemies.add(kh); }
+    if (hasItemUses) {
+      for (const u of trace.item_uses) {
+        if (!inWindow(u[0]) || u.length < 5 || u[4] == null || u[4] < 0) continue;
+        const uh = heroOfName(trace, u[1]);
+        if (uh < 0 || trace.heroes[uh].team === myTeam) continue;
+        if (heroOfName(trace, u[4]) === h) involvedEnemies.add(uh);
+      }
+      for (const u of trace.item_uses) {
+        if (!inWindow(u[0]) || u.length < 5 || u[4] == null || u[4] < 0) continue;
+        const uh = heroOfName(trace, u[1]);
+        if (uh < 0 || trace.heroes[uh].team === myTeam || involvedEnemies.has(uh)) continue;
+        const th = heroOfName(trace, u[4]);
+        const itemShort = (trace.names?.[u[2]] ?? '').replace(/^item_/, '');
+        if (th >= 0 && involvedEnemies.has(th) && FORCE_DISPLACEMENT_ITEMS.has(itemShort)) involvedEnemies.add(uh);
+      }
+    }
     const readyItemsNotUsed = readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUsesList, hasDamageLog, enemyDamageSecs);
     const attackerItemRows = attackersItemUsesInWindow(trace, from, t, involvedEnemies, hasDamageLog);
+    const hasUnverifiedDisplacementTarget = Array.isArray(attackerItemRows) && attackerItemRows.some(
+      (u) => !u._hasTargetCol && (FORCE_DISPLACEMENT_ITEMS.has(u.item) || u.item === 'harpoon'),
+    );
     const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, _hasTargetCol, _targetHi, ...rest }) => rest) : null;
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
     const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
@@ -2057,6 +2076,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       _respawn_damage_ambiguous: respawnDamageAmbiguous,
       _incomplete_control_window: !windowSampled,
       _unobserved_control_end: unobservedControlEnd,
+      _unverified_displacement_target: hasUnverifiedDisplacementTarget,
     };
   });
   const heroKey = trace.heroes[h].key;
@@ -2083,14 +2103,17 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const hasControls = Array.isArray(trace.controls) && Boolean(trace.controls[h]) && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h]);
   const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
   const hasTraceItemUses = Array.isArray(trace.item_uses);
+  const hasTraceSmokes = Array.isArray(trace.smokes);
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
   const incompleteControlWindow = hasControls && shownDeaths.some((x) => x._incomplete_control_window);
   const anyUnobservedControlEnd = hasControls && shownDeaths.some((x) => x._unobserved_control_end);
+  const anyUnverifiedDisplacementTarget = shownDeaths.some((x) => x._unverified_displacement_target);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
   for (const x of out) {
     delete x._respawn_damage_ambiguous;
     delete x._incomplete_control_window;
     delete x._unobserved_control_end;
+    delete x._unverified_displacement_target;
   }
   // The counts below are over this window: a non-default one is in the summary's ref, as in each death's.
   return {
@@ -2104,6 +2127,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
       ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),
       ...(!hasTraceItemUses ? [{ topic: 'item_uses', reason: 'item_uses_missing_in_trace' }] : []),
+      ...(!hasTraceSmokes ? [{ topic: 'smokes', reason: 'smokes_missing_in_trace' }] : []),
+      ...(anyUnverifiedDisplacementTarget ? [{ topic: 'initiation_gap_closers', reason: 'item_use_targets_missing_in_trace' }] : []),
       ...(autoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
       ...(!hasControls
         ? [{ topic: 'control_intervals', reason: 'controls_missing_in_trace' }]

@@ -395,7 +395,25 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
       enemyPos: (sec) => (sec < 96 ? [1200, 0] : [1000, 0]),
       itemUses: [[95.4, 1, 10, 24]], // Legacy 4-col item_use: target unknown -> never assume caster Force Staff
     });
-    expect(runTraceTool(trLegacy4ColForce, 'death_context', { hero: 'beastmaster' }).deaths[0].initiation_gap_closers).toEqual([]);
+    const dcLegacyForce: any = runTraceTool(trLegacy4ColForce, 'death_context', { hero: 'beastmaster' });
+    expect(dcLegacyForce.deaths[0].initiation_gap_closers).toEqual([]);
+    expect(dcLegacyForce.gaps).toContainEqual({ topic: 'initiation_gap_closers', reason: 'item_use_targets_missing_in_trace' });
+
+    // (e) Support Lion deals 0 damage and casts 0 spells on me, ONLY Force Staffs damage-dealing Axe (1000 -> 400):
+    // Lion enters involvedEnemies via the recorded target so both `attackers_item_uses` and `initiation_gap_closers` capture it.
+    const trSupportForceAxe = makeDeathTrace({
+      enemyPos: (sec) => (sec < 96 ? [1000, 0] : [400, 0]),
+      supportPos: () => [1400, 0],
+      casts: [],
+      itemUses: [[95.4, 2, 10, 27, 1]], // Lion (2) Force Staffs Axe (1) onto me
+    });
+    const dSFA: any = runTraceTool(trSupportForceAxe, 'death_context', { hero: 'beastmaster' }).deaths[0];
+    expect(dSFA.attackers_item_uses).toEqual([
+      expect.objectContaining({ by: 'lion', item: 'force_staff', to_hero: 'axe' }),
+    ]);
+    expect(dSFA.initiation_gap_closers).toEqual([
+      expect.objectContaining({ by: 'lion', target: 'axe', via: 'force_staff', kind: 'item', from_dist: 1000, to_dist: 400 }),
+    ]);
 
     // (d) Harpoon targeting `me` (pulls together 650 -> 200) IS included; Harpoon targeting an ally (`sven`) is EXCLUDED.
     const trHarpoonMe = makeDeathTrace({
@@ -629,5 +647,61 @@ describe('death initiation, control-chain gaps, spell vs item block, and movemen
     expect(dcOutside.deaths[0].continuous_spell_block_to_death_seconds).toBe(5);
     expect(dcOutside.deaths[0].lethal_drop.unblocked_spell_seconds).toEqual({ min: 0, max: 0 });
     expect(dcOutside.gaps).not.toContainEqual({ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' });
+  });
+
+  it('emits smokes_missing_in_trace gap when smokes stream is absent while preserving verified mobility events', () => {
+    // Fixture 9100904020 has no `smokes` array: death #5 has `initiation_gap_closers: []` AND explicit smoke gap,
+    // while death #9 retains its verified Blink/Phantom Strike gap-closers alongside the smoke gap.
+    const dc5: any = runTraceTool(fixture, 'death_context', { hero: 'beastmaster', index: 5 });
+    expect(dc5.deaths[0].initiation_gap_closers).toEqual([]);
+    expect(dc5.deaths[0].enemy_active_buffs_in_window).toBeNull();
+    expect(dc5.gaps).toContainEqual({ topic: 'smokes', reason: 'smokes_missing_in_trace' });
+
+    const dc9: any = runTraceTool(fixture, 'death_context', { hero: 'beastmaster', index: 9 });
+    expect(dc9.deaths[0].initiation_gap_closers.length).toBeGreaterThanOrEqual(2);
+    expect(dc9.gaps).toContainEqual({ topic: 'smokes', reason: 'smokes_missing_in_trace' });
+
+    // When `smokes: []` IS present in the trace, the missing-smokes gap is absent.
+    const dcWithSmokes: any = runTraceTool(makeDeathTrace({ smokes: [] }), 'death_context', { hero: 'beastmaster' });
+    expect(dcWithSmokes.gaps).not.toContainEqual({ topic: 'smokes', reason: 'smokes_missing_in_trace' });
+  });
+
+  it('measures pre-contact closing distances against nearest attacker rather than attacker centroid (flanking and symmetric convergence)', () => {
+    // 1. Flanking: attackers fixed at x = -1000 and +1000; player walks 0 -> +350 before contact at t = 95.
+    // Nearest attacker distance shrinks 1000 -> 650 (+350 closing, NOT -350 away from centroid at 0).
+    const trFlank = makeDeathTrace({
+      mePos: (sec) => (sec <= 88 ? [0, 0] : [350, 0]),
+      enemyPos: () => [1000, 0],
+      supportPos: () => [-1000, 0],
+      damage: [[96, 1, 0, -1, 1000], [96, 2, 0, -1, 1000]],
+      hpSeries: (s) => (s <= 95 ? 2000 : 800),
+    });
+    const mcFlank: any = runTraceTool(trFlank, 'death_context', { hero: 'beastmaster' }).deaths[0].movement_context;
+    expect(mcFlank.my_closing_toward_attackers).toBe(350);
+    expect(mcFlank.attackers_closing_toward_me).toBe(0);
+
+    // 2. Symmetric convergence: two attackers close symmetrically from ±1000 to ±300 while player stands still at 0.
+    // Nearest attacker distance shrinks 1000 -> 300 (+700 attacker closing, NOT 0 from stationary centroid).
+    const trConverge = makeDeathTrace({
+      mePos: () => [0, 0],
+      enemyPos: (sec) => (sec <= 88 ? [1000, 0] : [300, 0]),
+      supportPos: (sec) => (sec <= 88 ? [-1000, 0] : [-300, 0]),
+      damage: [[96, 1, 0, -1, 1000], [96, 2, 0, -1, 1000]],
+      hpSeries: (s) => (s <= 95 ? 2000 : 800),
+    });
+    const mcConv: any = runTraceTool(trConverge, 'death_context', { hero: 'beastmaster' }).deaths[0].movement_context;
+    expect(mcConv.my_closing_toward_attackers).toBe(0);
+    expect(mcConv.attackers_closing_toward_me).toBe(700);
+
+    // 3. Pure retreat perpendicular from flankers: (0,0) -> (0,-500) moves farther from BOTH flankers (1000 -> 1118, -118).
+    const trRetreat = makeDeathTrace({
+      mePos: (sec) => (sec <= 88 ? [0, 0] : [0, -500]),
+      enemyPos: () => [1000, 0],
+      supportPos: () => [-1000, 0],
+      damage: [[96, 1, 0, -1, 1000], [96, 2, 0, -1, 1000]],
+      hpSeries: (s) => (s <= 95 ? 2000 : 800),
+    });
+    const mcRetreat: any = runTraceTool(trRetreat, 'death_context', { hero: 'beastmaster' }).deaths[0].movement_context;
+    expect(mcRetreat.my_closing_toward_attackers).toBe(-118);
   });
 });
