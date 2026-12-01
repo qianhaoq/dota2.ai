@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { createCoachHandlers, coachErrorText } from 'dota2ai/handlers';
+import { createCoachHandlers, coachErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
 import { TOOL_DOCS } from 'dota2ai/tools';
 
 /** Moved to dota2ai/handlers (shared with the DSH plugin); re-exported for existing callers. */
@@ -24,7 +24,7 @@ export function createMcpServer(options = {}) {
       },
     }, async (args) => {
       try {
-        const result = await options.replay.review(args);
+        const result = withUntrustedDataBoundary(await options.replay.review(args));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) {
         const known = ['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code);
@@ -46,7 +46,7 @@ export function createMcpServer(options = {}) {
     });
     const call = (name) => async (args) => {
       try {
-        const result = await coach[name](args);
+        const result = withUntrustedDataBoundary(await coach[name](args));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) {
         // Known codes carry our own fixed wording (never raw upstream data); see coachErrorText.

@@ -12,12 +12,14 @@ import {
 } from '../../../lib/agent/httpContract.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
+import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
 import { dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
 import { runPatchTool } from '../../../lib/patch/tools.js';
 import { createCoachHandlers } from 'dota2ai/handlers';
+import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline, findLocalSteamReplay } from './traceSource.js';
@@ -94,6 +96,7 @@ export function createDshService({
   config = {},
   env = process.env,
   fetchImpl = globalThis.fetch,
+  webSearchFetchImpl = fetchImpl,
   llmPrimitives,
   openDotaBase = 'https://api.opendota.com/api',
   openDotaTimeoutMs = 4_000,
@@ -196,7 +199,7 @@ export function createDshService({
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const cacheKey = `${id}.scoreboard.json`;
     const hit = await matchDocs.get(cacheKey);
-    if (hit?.schema && hit.match?.parsed) return hit;
+    if (hit?.schema && hit.match?.parsed) return sanitizeScoreboard(hit);
     const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
     let res;
@@ -219,8 +222,9 @@ export function createDshService({
         retryAfterSec: body.retryAfterSec,
       });
     }
-    if (body?.match?.parsed) await matchDocs.put(cacheKey, body);
-    return body;
+    const sanitized = sanitizeScoreboard(body);
+    if (sanitized?.match?.parsed) await matchDocs.put(cacheKey, sanitized);
+    return sanitized;
   }
 
   async function loadScoreboard(matchId, signal) {
@@ -331,6 +335,21 @@ export function createDshService({
     },
   };
 
+  // DSH local reviews/chats disable implicit web_search by default so DEEPSEEK_API_KEY in the host env
+  // never triggers unexpected outbound searches; opt in via config.enableWebSearch=true or DOTA2AI_DSH_WEB_SEARCH=1
+  // (explicit config.enableWebSearch=false or AGENT_WEB_SEARCH=0 always takes precedence).
+  const webSearchEnabled = (
+    config.enableWebSearch === true
+    || (config.enableWebSearch !== false && env.DOTA2AI_DSH_WEB_SEARCH === '1')
+  );
+  const webSearchApiKey = webSearchEnabled && env.AGENT_WEB_SEARCH !== '0'
+    ? (env.DEEPSEEK_API_KEY || null)
+    : null;
+  const resolveWebSearch = () => createWebSearch({
+    apiKey: webSearchApiKey,
+    fetchImpl: webSearchFetchImpl,
+  });
+
   const agent = createAgentService({
     traces,
     docs: reviewDocs,
@@ -341,6 +360,7 @@ export function createDshService({
     getMatchDetail,
     recent,
     resolveModels: () => models.catalog(),
+    resolveWebSearch,
     now,
     log,
   });

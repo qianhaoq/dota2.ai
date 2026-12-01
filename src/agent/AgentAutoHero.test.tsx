@@ -45,14 +45,14 @@ const BOARD = {
     {
       slot: 0, radiant: true,
       hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', slug: 'phantom_assassin', img: null, icon: null },
-      role: null, name: 'MePlayer', account_id: 86745912, rank_tier: 60,
+      role: null, account_id: 86745912, rank_tier: 60,
       kda: [12, 3, 9], last_hits: 280, denies: 12, gpm: 680, xpm: 720, net_worth: 26000,
       hero_damage: 34000, tower_damage: 6000, level: 24, obs_placed: 0, items: [], benchmarks: null,
     },
     {
       slot: 5, radiant: false,
       hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null, icon: null },
-      role: null, name: 'Stranger', account_id: 55555555, rank_tier: 60,
+      role: null, account_id: 55555555, rank_tier: 60,
       kda: [5, 8, 10], last_hits: 190, denies: 4, gpm: 430, xpm: 510, net_worth: 16000,
       hero_damage: 19000, tower_damage: 800, level: 19, obs_placed: 0, items: [], benchmarks: null,
     },

@@ -80,8 +80,25 @@ export function renderScoreboard(board, slot, lang) {
   return lines.join('\n');
 }
 
+/** Strip untrusted Steam display names (`name`, `personaname`) from a scoreboard player row. */
+export function stripPlayerName(player) {
+  if (!player || typeof player !== 'object' || Array.isArray(player)) return player;
+  const { name: _name, personaname: _personaname, ...rest } = player;
+  return rest;
+}
+
+/** Strip untrusted Steam display names from every player row of a scoreboard payload (including legacy caches). */
+export function sanitizeScoreboard(board) {
+  if (!board || typeof board !== 'object' || Array.isArray(board)) return board;
+  if (!Array.isArray(board.players)) return board;
+  return {
+    ...board,
+    players: board.players.map(stripPlayerName),
+  };
+}
+
 export function seatScoreboardJson(board, slot) {
-  const player = board.players[slot];
+  const player = stripPlayerName(board.players[slot]);
   return {
     schema: board.schema,
     match: board.match,
@@ -98,7 +115,7 @@ export async function runScoreboard(args, { stdout, stderr, env = process.env, f
   try { opts = parseScoreboardArgs(args); } catch (e) { stderr.write(`${e.message}\n`); return 2; }
   let board;
   try {
-    board = await createCoachApi({ env, fetchImpl }).scoreboard(opts.matchId);
+    board = sanitizeScoreboard(await createCoachApi({ env, fetchImpl }).scoreboard(opts.matchId));
   } catch (e) {
     stderr.write(`${e.code === 'UPSTREAM' && e.message === 'dota2.ai request failed' ? 'Scoreboard request failed' : e.message}\n`);
     return EXIT[e.code] ?? 4;
