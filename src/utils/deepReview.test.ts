@@ -394,7 +394,7 @@ describe('runDeepReview', () => {
     expect(wordingProblems('两次黑皇杖（34:44 那次 9 秒、38:26 那次 3.2 秒），唯一死在其中的就是 34:53 这一次')).toEqual([]);
   });
 
-  it('wording is sent back once and never costs a finding, a chapter or an evidence item', async () => {
+  it('soft-only wording notes are recorded without burning a repair round, and are bundled when a hard error triggers repair', async () => {
     const worded = {
       ...good,
       claim: '幻影剌客开了 7 次 BKB，只有 27:27 那次你的咆哮吼中了她（killed_by 里她最多）；吼中的两次（27:27、30:25），其中 36:05 那次没放。',
@@ -405,23 +405,45 @@ describe('runDeepReview', () => {
         defaultChapters[1],
       ],
     });
-    const m = scripted([investigate, { toolCalls: [call('submit_review', sent, 's1')] }, { toolCalls: [call('submit_review', sent, 's2')] }]);
-    const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
-    expect(JSON.parse(m.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
+    // Soft-only wording problems do NOT trigger an LLM repair round (`hardOk === true`), and ship whole with notes on record.
+    const mSoftOnly = scripted([investigate, { toolCalls: [call('submit_review', sent, 's1')] }]);
+    const rSoft: any = await runDeepReview({ complete: mSoftOnly.complete, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(rSoft.status).toBe('ok');
+    expect(rSoft.verification).toMatchObject({ repaired: false, dropped: 0 });
+    expect(rSoft.verification.problems.every((p: any) => p.soft)).toBe(true);
+    expect(rSoft.verification.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'finding', index: 0, kind: 'name', text: '幻影剌客 (幻影刺客?)', soft: true }),
+      expect.objectContaining({ where: 'finding', index: 0, kind: 'key', text: 'killed_by', soft: true }),
+      expect.objectContaining({ where: 'finding', index: 0, kind: 'list', text: '36:05 (not among 27:27、30:25)', soft: true }),
+      expect.objectContaining({ where: 'chapter', index: 0, kind: 'key', text: 'cast:beastmaster:primal_roar:6', soft: true }),
+    ]));
+    expect(rSoft.review.chapters).toHaveLength(2);
+
+    // When a hard problem triggers repair, soft wording notes are still included in the repair prompt.
+    const withHard = fullReview([worded], {
+      verdict: '19:44 团战失利。',
+      chapters: [
+        { topic: 'midgame', title: '中期团战', analysis: '30:25 的咆哮给了瘟疫法师，见 cast:beastmaster:primal_roar:6 那次。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住她' }] },
+        defaultChapters[1],
+      ],
+    });
+    const mHard = scripted([investigate, { toolCalls: [call('submit_review', withHard, 's1')] }, { toolCalls: [call('submit_review', sent, 's2')] }]);
+    const rHard: any = await runDeepReview({ complete: mHard.complete, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(JSON.parse(mHard.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
+      { in: 'verdict', text: '19:44', why: expect.stringContaining('not in any tool result') },
       { in: 'finding 1', text: '幻影剌客 (幻影刺客?)', why: expect.stringContaining('hero_names') },
       { in: 'finding 1', text: 'killed_by', why: expect.stringContaining('key or field name') },
       { in: 'finding 1', text: '36:05 (not among 27:27、30:25)', why: expect.stringContaining('agree with itself') },
       { in: 'chapter 1', text: 'cast:beastmaster:primal_roar:6', why: expect.stringContaining('key or field name') },
     ]));
-    // Still there after the repair round: it ships as written, and what was wrong with it is on record.
-    expect(r.status).toBe('ok');
-    expect(r.verification).toMatchObject({ repaired: true, dropped: 0 });
-    expect(r.verification.problems.every((p: any) => p.soft)).toBe(true);
-    expect(r.review.chapters).toHaveLength(2);
-    expect(r.review.findings[0].claim).toBe(worded.claim);
-    expect(r.review.findings[0].evidence).toHaveLength(3);
-    // A repair that words it properly comes back clean.
-    const m2 = scripted([investigate, { toolCalls: [call('submit_review', sent, 's1')] }, { toolCalls: [call('submit_review', fullReview([good]), 's2')] }]);
+    expect(rHard.status).toBe('ok');
+    expect(rHard.verification).toMatchObject({ repaired: true, dropped: 0 });
+    expect(rHard.verification.problems.every((p: any) => p.soft)).toBe(true);
+    expect(rHard.review.chapters).toHaveLength(2);
+    expect(rHard.review.findings[0].claim).toBe(worded.claim);
+    expect(rHard.review.findings[0].evidence).toHaveLength(3);
+    // A repair triggered by a hard problem that fixes both the hard error and the bundled soft wording comes back clean.
+    const m2 = scripted([investigate, { toolCalls: [call('submit_review', withHard, 's1')] }, { toolCalls: [call('submit_review', fullReview([good]), 's2')] }]);
     const r2: any = await runDeepReview({ complete: m2.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(r2.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     // A chat answer is not held to wording.
@@ -1029,15 +1051,20 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(sightClaims('27:27 吼进黑皇杖，定住 3.4 秒。')).toEqual([]);
   });
 
-  it('rejects vision claims and mechanical quotas inside finding.fix and strips stubborn bad fixes cleanly', async () => {
+  it('allows forward-looking vision-control advice in finding.fix while rejecting past fog claims and mechanical quotas, stripping stubborn bad fixes cleanly', async () => {
     const sources = [{ ref: 'death:x:1', t: 600, clock: '10:00', hp: 900 }];
-    const withVisionFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '等有视野再进野区。' }], { verdict: '10:00 阵亡。' });
+    // Forward-looking actionable vision-control advice in `fix` is permitted (`pastSightClaims`).
+    const withForwardVisionFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '在肉山坑外布假眼建立视野后再进野区。' }], { verdict: '10:00 阵亡。' });
+    expect(verifyReview(withForwardVisionFix, sources, [], { lang: 'zh' }).problems.filter((p: any) => p.where === 'fix' && p.kind === 'sight')).toEqual([]);
+
+    // Past-tense replay fog claims and mechanical quotas inside `fix` remain strictly rejected.
+    const withPastVisionFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '当时没视野被敌方假眼照到，下次注意。' }], { verdict: '10:00 阵亡。' });
     const withQuotaFix = review([{ title: '站位', claim: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 剩 900 血' }], fix: '下局阵亡不超过 3 次。' }], { verdict: '10:00 阵亡。' });
-    expect(verifyReview(withVisionFix, sources, [], { lang: 'zh' }).problems).toContainEqual(expect.objectContaining({ where: 'fix', index: 0, kind: 'sight' }));
+    expect(verifyReview(withPastVisionFix, sources, [], { lang: 'zh' }).problems).toContainEqual(expect.objectContaining({ where: 'fix', index: 0, kind: 'sight' }));
     expect(verifyReview(withQuotaFix, sources, [], { lang: 'zh' }).problems).toContainEqual(expect.objectContaining({ where: 'fix', index: 0, kind: 'quota' }));
 
-    // When a finding's fix stubbornly keeps a vision claim after repair, fix is stripped while the verified claim/evidence survive.
-    const badFixFinding = { ...good, fix: '等拿到视野再进场。' };
+    // When a finding's fix stubbornly keeps a past-replay vision claim after repair, fix is stripped while the verified claim/evidence survive.
+    const badFixFinding = { ...good, fix: '这波没视野被对面假眼照到了，下次别去。' };
     const m = scripted([
       investigate,
       { toolCalls: [call('submit_review', fullReview([badFixFinding]), 's1')] },

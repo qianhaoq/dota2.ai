@@ -124,13 +124,24 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(out!.enemy_roles).toHaveLength(5);
   });
 
-  it('rejects vision claims, fabricated clocks/numbers, mechanical quotas, and wrong-team or duplicate heroes inside draft_blueprint', () => {
-    // 1. Vision claim in teamfight_plan -> hard sight problem, blueprintOf drops whole blueprint.
+  it('allows forward-looking vision setup in teamfight_plan while rejecting past fog claims, fabricated clocks/numbers, mechanical quotas, and wrong-team or duplicate heroes inside draft_blueprint', () => {
+    // 1a. Forward-looking vision-control advice in teamfight_plan is allowed (`pastSightClaims`).
+    const forwardVisionOk = {
+      ...BASE_REVIEW_ZH,
+      draft_blueprint: {
+        ...VALID_BLUEPRINT_ZH,
+        teamfight_plan: '先在河道和肉山坑附近布假眼建立视野再开团。',
+      },
+    };
+    const vOk = verifyReview(forwardVisionOk, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(vOk.problems.filter((p) => p.where === 'blueprint' && p.kind === 'sight')).toEqual([]);
+
+    // 1b. Past-replay fog-of-war claim in teamfight_plan -> hard sight problem, blueprintOf drops whole blueprint.
     const visionBad = {
       ...BASE_REVIEW_ZH,
       draft_blueprint: {
         ...VALID_BLUEPRINT_ZH,
-        teamfight_plan: '不要在没有视野的河道强行开团。',
+        teamfight_plan: '当时没视野被敌方假眼照到，不要强行开团。',
       },
     };
     const vRes = verifyReview(visionBad, [DRAFT_SOURCE], [], { lang: 'zh' });
@@ -232,10 +243,15 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(merged.draft_blueprint.my_team_roles.map((r: any) => r.hero)).toEqual(['razor', 'weaver', 'sand_king', 'pudge', 'jakiro']);
     expect(merged.draft_blueprint.enemy_roles.map((r: any) => r.hero)).toEqual(['sniper', 'faceless_void', 'legion_commander', 'rubick', 'undying']);
 
-    // Translation introducing a vision claim or fabricated clock in draft_blueprint is rejected cleanly.
+    // Translation introducing a past-replay vision claim or fabricated clock in draft_blueprint is rejected cleanly.
     const trSight = structuredClone(trGood);
-    trSight.draft_blueprint.teamfight_plan = 'Never walk into the enemy fog of war without vision.';
+    trSight.draft_blueprint.teamfight_plan = 'You had no vision and were spotted by their ward in fog.';
     expect(applyTranslation(BASE_REVIEW_ZH, trSight, 'en', { heroes: HERO_NAMES_EN })).toBeNull();
+
+    // Translation introducing any vision claim in descriptive fields (e.g. our_weaknesses) is also rejected.
+    const trDescSight = structuredClone(trGood);
+    trDescSight.draft_blueprint.our_weaknesses = 'Hard to fight without vision of enemy fog.';
+    expect(applyTranslation(BASE_REVIEW_ZH, trDescSight, 'en', { heroes: HERO_NAMES_EN })).toBeNull();
 
     const trClock = structuredClone(trGood);
     trClock.draft_blueprint.win_condition = 'Push high ground by 22:15.';
