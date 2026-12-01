@@ -8,7 +8,7 @@ import type { CoachReport } from '../coach/types';
 const item = (key: string, en: string, zh: string) => ({ key, en, zh, cost: 0, img: `https://cdn.example/${key}.png` });
 const hero = (id: number, slug: string, en: string, zh: string) => ({ id, slug, en, zh, img: null, icon: null, roles: [] });
 const player = (slot: number, radiant: boolean, h: ReturnType<typeof hero>, nw: number, items: ReturnType<typeof item>[] = []) => ({
-  slot, radiant, hero: h, name: null, rank_tier: null, kda: [slot, 10 - slot, 5] as [number, number, number], last_hits: 100 + slot, denies: slot,
+  slot, radiant, hero: h, rank_tier: null, kda: [slot, 10 - slot, 5] as [number, number, number], last_hits: 100 + slot, denies: slot,
   gpm: 400 + slot, xpm: 500 + slot, net_worth: nw, hero_damage: 20000 + slot, tower_damage: 0, level: 20 + slot, items, benchmarks: null,
 });
 

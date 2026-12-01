@@ -31,6 +31,7 @@ export const Config = Schema.object({
   proxy: Schema.string().default('').description('Optional HTTP/HTTPS proxy URL (defaults to HTTP_PROXY / HTTPS_PROXY env vars)'),
   replaysDir: Schema.string().default('').description('Optional custom Steam Dota 2 replays folder for local .dem import'),
   replayArchiveMaxGb: Schema.number().default(2).description('Maximum local .dem replay archive size in GB (LRU eviction)'),
+  enableWebSearch: Schema.boolean().description('Allow local review/chat runs to call DeepSeek Search via DEEPSEEK_API_KEY (off by default unless true or DOTA2AI_DSH_WEB_SEARCH=1)'),
 });
 
 export class Dota2AiRemote extends TypertRemoteService {
@@ -87,6 +88,7 @@ export function apply(ctx, config = {}) {
     config: { ...config, apiBase },
     env: process.env,
     fetchImpl,
+    webSearchFetchImpl: transportFetch,
     llmPrimitives: { BlockAssembler, createUserMessage, createAssistantMessage, createToolResultMessage },
     log: (msg) => logger?.info?.(msg),
   });

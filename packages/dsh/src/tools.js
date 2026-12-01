@@ -1,5 +1,5 @@
 import { TOOL_DOCS, COACH_TOOLS } from 'dota2ai/tools';
-import { coachErrorText } from 'dota2ai/handlers';
+import { coachErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
 import { PREFIX, TOOL_NAMES } from './toolNames.js';
 
 export { PREFIX, TOOL_NAMES };
@@ -77,7 +77,7 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
     timeoutMs: name === 'replay_ask' ? 200_000 : 60_000,
     async execute(args, exec) {
       try {
-        return await coach[name](withLang(args), exec?.signal);
+        return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));
       } catch (error) {
         throw new ToolFailure(coachErrorText(error));
       }
@@ -92,7 +92,7 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
       timeoutMs: 90_000,
       async execute(args, exec) {
         try {
-          return await replay.review(withLang(args), { signal: exec?.signal });
+          return withUntrustedDataBoundary(await replay.review(withLang(args), { signal: exec?.signal }));
         } catch (error) {
           const known = ['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code);
           throw new ToolFailure(known ? error.message : 'Replay review request failed (temporary; retry later)');

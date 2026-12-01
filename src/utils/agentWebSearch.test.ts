@@ -146,3 +146,113 @@ describe('web_search in a review continued from a checkpoint', () => {
     expect(String(seen.find((m: any) => m.role === 'tool' && m.tool_call_id === 'w5')?.content)).toContain('web_search_limit_reached');
   });
 });
+
+describe('runChat and createAgentService webSearch wiring', () => {
+  it('runChat forwards custom webSearch (zero network when apiKey is null; isolates web numbers when enabled)', async () => {
+    const { runChat } = await import('../../lib/agent/chat.js');
+
+    // 1. Disabled webSearch (apiKey: null) makes zero network calls and surfaces web_search_not_configured.
+    const blockedFetch = vi.fn();
+    let seenToolResult: any = null;
+    let turn = 0;
+    const disabledChat: any = await runChat({
+      complete: async (o: any) => {
+        turn += 1;
+        if (turn === 1) {
+          return { toolCalls: [{ id: 'w1', name: 'web_search', args: { query: 'Ursa counter' } }], usage: { input: 1, output: 1 } };
+        }
+        seenToolResult = JSON.parse(String(o.messages.find((m: any) => m.role === 'tool' && m.tool_call_id === 'w1')?.content));
+        return { text: 'Replay answer without web.', usage: { input: 1, output: 1 } };
+      },
+      trace,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'How do I counter Ursa?',
+      webSearch: createWebSearch({ apiKey: null, fetchImpl: blockedFetch as any }),
+    });
+    expect(disabledChat.status).toBe('ok');
+    expect(blockedFetch).not.toHaveBeenCalled();
+    expect(seenToolResult).toMatchObject({ tool: 'web_search', error: 'web_search_not_configured' });
+
+    // 2. Enabled webSearch calls fetchImpl, and numbers only from web_search stay unverified.
+    const enabledFetch = ok([{ ...page, summary: 'Ursa is countered by Eul in 88888 games.' }]);
+    let turn2 = 0;
+    const enabledChat: any = await runChat({
+      complete: async () => {
+        turn2 += 1;
+        if (turn2 === 1) {
+          return { toolCalls: [{ id: 'w1', name: 'web_search', args: { query: 'Ursa counter' } }], usage: { input: 1, output: 1 } };
+        }
+        return { text: 'Pros bought Eul in 88888 games.', usage: { input: 1, output: 1 } };
+      },
+      trace,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'How do I counter Ursa?',
+      webSearch: createWebSearch({ apiKey: 'sk-chat', fetchImpl: enabledFetch as any }),
+    });
+    expect(enabledFetch).toHaveBeenCalledTimes(1);
+    expect(enabledChat.status).toBe('ok');
+    expect(enabledChat.unverified.some((p: any) => String(p.text).includes('88888'))).toBe(true);
+  });
+
+  it('createAgentService calls resolveWebSearch once per deep review and once per chat turn', async () => {
+    const { createAgentService } = await import('../../lib/agent/service.js');
+    const net = vi.fn();
+    let factoryCalls = 0;
+    const resolveWebSearch = () => {
+      factoryCalls += 1;
+      return createWebSearch({ apiKey: null, fetchImpl: net as any });
+    };
+
+    const submit = {
+      verdict: '幻影刺客开了 7 次黑皇杖。',
+      highlights: [{ title: '27:27 控制', detail: '27:27 吼进黑皇杖，定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] }],
+      findings: [{ title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' }],
+      chapters: [
+        { topic: 'midgame', title: '中期团战', analysis: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+        { topic: 'skills_and_items', title: '大招留人', analysis: '面对 7 次黑皇杖留咆哮。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖' }] },
+      ],
+      blind_spots: ['视野'],
+    };
+
+    const service: any = createAgentService({
+      traces: { get: async () => trace },
+      resolveWebSearch,
+      complete: async (o: any) => {
+        const hasSubmit = (o.tools ?? []).some((t: any) => t.name === 'submit_review');
+        const last = o.messages.at(-1);
+        if (hasSubmit) {
+          if (last.role === 'user') {
+            return {
+              toolCalls: [
+                { id: 'ws1', name: 'web_search', args: { query: 'PA counter' } },
+                { id: 'a1', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
+                { id: 'a2', name: 'immunity_windows', args: { hero: 'phantom_assassin' } },
+              ],
+            };
+          }
+          return { toolCalls: [{ id: 's1', name: 'submit_review', args: submit }] };
+        }
+        if (last.role === 'user') {
+          return { toolCalls: [{ id: 'ws2', name: 'web_search', args: { query: 'Beastmaster items' } }] };
+        }
+        return { text: '27:27 吼进黑皇杖。' };
+      },
+      model: 'test-model',
+    });
+
+    await service.start('9100904020', 'beastmaster', 'zh');
+    await vi.waitFor(async () => {
+      expect((await service.status('9100904020', 'beastmaster', 'zh')).status).toBe('ready');
+    }, { timeout: 5000 });
+    expect(factoryCalls).toBe(1);
+
+    const chatOut = await service.chat({ matchId: '9100904020', hero: 'beastmaster', lang: 'zh', question: '出什么装？', history: [] });
+    expect(chatOut.status).toBe('ok');
+    expect(factoryCalls).toBe(2);
+    expect(net).not.toHaveBeenCalled();
+
+    await service.shutdown();
+  });
+});

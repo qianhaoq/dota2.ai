@@ -114,7 +114,6 @@ export interface Player {
   slot: number;
   radiant: boolean;
   hero: HeroRef;
-  name: string | null;
   account_id?: number | null;
   rank_tier: number | null;
   kda: [number, number, number];
