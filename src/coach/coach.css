@@ -2430,3 +2430,55 @@
   border: 1px solid var(--line);
   color: var(--accent-bright);
 }
+
+/* --------------------------------------------------------------------------
+   The poster look (#633): the top bar on the look's ground, wearing the site's mark
+   -------------------------------------------------------------------------- */
+
+/* The mark is a picture with its own dark ground (scripts/brand-assets.mjs): a small tile beside the name. */
+.cx-brand-mark {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+[data-dota2ai-look='poster'] .cx-top {
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  box-shadow: none;
+}
+
+[data-dota2ai-look='poster'] .cx-brand {
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+[data-dota2ai-look='poster'] .cx-dot {
+  color: var(--accent-bright);
+  font-weight: 800;
+}
+
+[data-dota2ai-look='poster'] .cx-brand-sub {
+  border-color: transparent;
+  background: var(--panel);
+  color: var(--text-2);
+  font-style: normal;
+  font-weight: 600;
+}
+
+[data-dota2ai-look='poster'] .cx-top-link {
+  color: var(--text);
+  font-weight: 600;
+}
+
+[data-dota2ai-look='poster'] .cx-lang {
+  border-color: transparent;
+}
+
+[data-dota2ai-look='poster'] .cx-lang button[aria-pressed='true'] {
+  box-shadow: none;
+}
