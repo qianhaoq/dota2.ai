@@ -198,3 +198,116 @@ describe('MatchBoard', () => {
     expect(board.querySelector('.ag-gold-tip')).toBeNull();
   });
 });
+
+/**
+ * The poster look's ten players (#633): each side as tiles — the hero's picture over the name, K / D / A and net
+ * worth — and the table the tiles stand for, with nothing taken out of it, one fold under them.
+ */
+describe('MatchBoard as tiles (the poster look)', () => {
+  const tilesOf = (board: HTMLElement) => [...board.querySelectorAll('ul.pz-five')].map((ul) => [...ul.querySelectorAll('li.pz-pl')] as HTMLElement[]);
+  const withPlayer = (change: Record<string, unknown>) => ({ ...report, players: [{ ...(report.players[2] as any), ...change }] }) as unknown as CoachReport;
+
+  it('a tile a player: the hero, K / D / A and net worth; your side first, your own tile marked', () => {
+    render(<MatchBoard report={report} hero="ursa" lang="en" tiles />);
+    const board = screen.getByRole('region', { name: 'Scoreboard' });
+    const [mine, theirs] = tilesOf(board);
+    expect(mine.map((t) => t.querySelector('b')!.textContent)).toEqual(['Ursa', 'Skywrath Mage']);
+    expect(theirs.map((t) => t.querySelector('b')!.textContent)).toEqual(['Tidehunter', 'Shadow Shaman']);
+    const ursa = mine[0];
+    expect(ursa.classList.contains('is-me')).toBe(true);
+    expect(ursa.classList.contains('is-dire')).toBe(true);
+    expect(ursa.querySelector('em')!.textContent).toBe('you');
+    expect(ursa.querySelector('.pz-pl-kda')!.textContent).toBe('5 / 5 / 5');
+    expect(ursa.querySelector('.pz-pl-nw')!.textContent).toBe('Net worth 33.9k');
+    expect(board.querySelectorAll('.pz-pl.is-me')).toHaveLength(1);
+    expect(board.querySelectorAll('.pz-pl em')).toHaveLength(1);
+    // The sides' headings are the board's own, as with the table.
+    expect([...board.querySelectorAll('.ag-side h3')].map((h) => h.textContent)).toEqual(['Dire · your sidenet worth 58,204', 'Radiantnet worth 28,819']);
+  });
+
+  it('the table is all there, one fold under the tiles: every row, the items and their times', () => {
+    render(<MatchBoard report={report} hero="tidehunter" lang="zh" tiles />);
+    const board = screen.getByRole('region', { name: '记分板' });
+    const fold = board.querySelector('details.pz-board-full') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')!.textContent).toBe('出装和详细数据');
+    // Both sides, the reader's first, each under its name.
+    expect([...fold.querySelectorAll('.ag-side h4')].map((h) => h.textContent)).toEqual(['天辉', '夜魇']);
+    const rows = [...fold.querySelectorAll('.ag-side > ul > li')] as HTMLElement[];
+    expect(rows).toHaveLength(4);
+    const tide = rows[0];
+    expect(tide.classList.contains('is-me')).toBe(true);
+    expect(tide.textContent).toContain('100 / 0');
+    expect(tide.textContent).toContain('400');
+    expect(within(tide).getByRole('img', { name: '闪烁匕首 · 成型 29:31', hidden: true })).toBeTruthy();
+    expect(within(tide).getByRole('img', { name: '法师克星 · 成型 16:06', hidden: true })).toBeTruthy();
+    // The table stands once, in the fold; outside it are the tiles.
+    expect(board.querySelectorAll('.ag-cols')).toHaveLength(2);
+    expect(fold.querySelectorAll('.ag-cols')).toHaveLength(2);
+    expect(fold.querySelector('.pz-pl')).toBeNull();
+    // The match's own line and the gold lead stay above the tiles.
+    expect(within(board).getByRole('img', { name: '每分钟经济差: 结束时 对方（夜魇） +43,787' })).toBeTruthy();
+    expect(board.querySelector('.ag-board-head')!.textContent).toContain('夜魇 胜利');
+  });
+
+  it('unknown is not a zero: no K / D / A is dashes, no net worth is no line at all', () => {
+    for (const kda of [null, undefined]) {
+      cleanup();
+      render(<MatchBoard report={withPlayer({ kda, net_worth: null })} hero="ursa" lang="en" tiles />);
+      const tile = document.querySelector('li.pz-pl') as HTMLElement;
+      expect(tile.querySelector('.pz-pl-kda')!.textContent).toBe('– / – / –');
+      expect(tile.querySelector('.pz-pl-nw')).toBeNull();
+      expect(tile.textContent).not.toMatch(/\d/);
+    }
+    // One of the three missing: that one is a dash, the others stand.
+    cleanup();
+    render(<MatchBoard report={withPlayer({ kda: [3, null, 2], net_worth: undefined })} hero="ursa" lang="en" tiles />);
+    const tile = document.querySelector('li.pz-pl') as HTMLElement;
+    expect(tile.querySelector('.pz-pl-kda')!.textContent).toBe('3 / – / 2');
+    expect(tile.querySelector('.pz-pl-nw')).toBeNull();
+    // A real zero is a zero.
+    cleanup();
+    render(<MatchBoard report={withPlayer({ kda: [0, 0, 0], net_worth: 0 })} hero="ursa" lang="en" tiles />);
+    const zero = document.querySelector('li.pz-pl') as HTMLElement;
+    expect(zero.querySelector('.pz-pl-kda')!.textContent).toBe('0 / 0 / 0');
+    expect(zero.querySelector('.pz-pl-nw')!.textContent).toBe('Net worth 0');
+  });
+
+  it('the picture is the hero\'s when the record has one, and says nothing twice; without one the tile keeps its shape', () => {
+    render(<MatchBoard report={withPlayer({ hero: { ...(report.players[2] as any).hero, img: 'https://cdn.example/ursa.png' } })} hero="ursa" lang="en" tiles />);
+    const img = document.querySelector('li.pz-pl img.pz-pl-img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('https://cdn.example/ursa.png');
+    expect(img.getAttribute('alt')).toBe('');
+    cleanup();
+    render(<MatchBoard report={report} hero="ursa" lang="en" tiles />);
+    expect(document.querySelectorAll('li.pz-pl img')).toHaveLength(0);
+    expect(document.querySelectorAll('li.pz-pl .pz-pl-img.is-blank')).toHaveLength(4);
+  });
+
+  it('no player is the reader\'s (a team\'s page): Radiant first, no tile marked', () => {
+    render(<MatchBoard report={report} lang="ru" tiles />);
+    const board = screen.getByRole('region', { name: 'Таблица матча' });
+    expect(tilesOf(board).map((side) => side.length)).toEqual([2, 2]);
+    expect(board.querySelector('.ag-side')!.classList.contains('is-radiant')).toBe(true);
+    expect(board.querySelector('.pz-pl.is-me')).toBeNull();
+    expect(board.querySelector('.pz-pl em')).toBeNull();
+    expect(board.querySelector('.pz-pl-nw')!.textContent).toBe('Нетворс 18.7k');
+    expect(board.querySelector('details.pz-board-full summary')!.textContent).toBe('Предметы и все цифры');
+  });
+
+  it('no players in the record: no tiles and no fold to open on nothing', () => {
+    render(<MatchBoard report={{ ...report, players: [] } as unknown as CoachReport} lang="en" tiles />);
+    const board = screen.getByRole('region', { name: 'Scoreboard' });
+    expect(board.querySelector('.pz-five')).toBeNull();
+    expect(board.querySelector('details.pz-board-full')).toBeNull();
+  });
+
+  it('without `tiles` the board is the table it was: no tile, no fold', () => {
+    render(<MatchBoard report={report} hero="ursa" lang="en" />);
+    const board = screen.getByRole('region', { name: 'Scoreboard' });
+    expect(board.querySelector('.pz-five')).toBeNull();
+    expect(board.querySelector('.pz-pl')).toBeNull();
+    expect(board.querySelector('details')).toBeNull();
+    expect(board.querySelectorAll('.ag-side > ul > li')).toHaveLength(4);
+  });
+});

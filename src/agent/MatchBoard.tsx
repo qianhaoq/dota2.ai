@@ -37,6 +37,7 @@ const T = {
   dmgShort: { en: 'DMG', zh: '伤害', ru: 'Урон' },
   items: { en: 'Items', zh: '出装', ru: 'Предметы' },
   done: { en: 'finished', zh: '成型', ru: 'собран' },
+  full: { en: 'Items and every number', zh: '出装和详细数据', ru: 'Предметы и все цифры' },
 } satisfies Record<string, Bi>;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -215,12 +216,32 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
 };
 
 /**
+ * One player as a tile (the poster look's ten players): the hero's picture over the name, K / D / A and net worth,
+ * and "you" on the reader's own. What the match record does not hold is a dash or is left out — never a 0.
+ */
+const Tile: React.FC<{ p: Player; me: boolean; lang: Lang }> = ({ p, me, lang }) => {
+  const [kk, d, a] = Array.isArray(p.kda) ? p.kda : [null, null, null];
+  const heroName = p.hero ? (p.hero[lang] ?? p.hero.en) : '';
+  return (
+    <li className={`pz-pl ${p.radiant ? 'is-radiant' : 'is-dire'}${me ? ' is-me' : ''}`}>
+      {p.hero?.img ? <SafeImg src={p.hero.img} alt="" className="pz-pl-img" /> : <span className="pz-pl-img is-blank" aria-hidden="true" />}
+      <b>{heroName}</b>
+      <span className="pz-pl-kda" title={T.kda[lang]}>{num(kk) ? kk : '–'} / {num(d) ? d : '–'} / {num(a) ? a : '–'}</span>
+      {num(p.net_worth) && <span className="pz-pl-nw">{T.worth[lang]} {k(p.net_worth)}</span>}
+      {me && <em>{T.you[lang]}</em>}
+    </li>
+  );
+};
+
+/**
  * Both line-ups with what each player ended on — level, K/D/A, last hits, net
  * worth, GPM/XPM, hero damage and items — and the gold lead minute by minute.
  * All of it is the match record (the coach report), not the review's words.
  * `hero` is the player the review is for: their side comes first and their row is marked.
+ * `tiles` (the poster look): each side is five tiles, and the table — last hits, GPM, damage, items — is one fold
+ * under them, with nothing taken out of it.
  */
-export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth' }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth' }) => {
+export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** The poster look: five tiles a side, the table folded under them. */ tiles?: boolean }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', tiles = false }) => {
   const players = Array.isArray(report.players) ? report.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
@@ -239,6 +260,18 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
     spikesBySlot.set(s.slot, at);
   }
   const showHead = players.some((p) => num(p.net_worth));
+  const teamOf = (radiant: boolean) => players.filter((p) => p.radiant === radiant);
+  /** A side's table: the column names, then a row a player. */
+  const table = (radiant: boolean) => (
+    <>
+      {showHead && (
+        <p className="ag-cols" aria-hidden="true">
+          <span>{T.hero[lang]}</span><span>{T.kda[lang]}</span><span>{T.lhdn[lang]}</span><span>{T.worth[lang]}</span><span>{T.gpm[lang]}</span><span>{T.dmg[lang]}</span><span>{T.items[lang]}</span>
+        </p>
+      )}
+      <ul>{teamOf(radiant).map((p) => <Row key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} />)}</ul>
+    </>
+  );
   return (
     <section className="ag-board" aria-label={T.scoreboard[lang]}>
       <h2>{T.scoreboard[lang]}</h2>
@@ -252,7 +285,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
       )}
       {adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>}
       {sides.map((radiant) => {
-        const team = players.filter((p) => p.radiant === radiant);
+        const team = teamOf(radiant);
         if (!team.length) return null;
         const worth = team.reduce((s, p) => s + (num(p.net_worth) ? p.net_worth : 0), 0);
         return (
@@ -261,15 +294,21 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
               {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
-            {showHead && (
-              <p className="ag-cols" aria-hidden="true">
-                <span>{T.hero[lang]}</span><span>{T.kda[lang]}</span><span>{T.lhdn[lang]}</span><span>{T.worth[lang]}</span><span>{T.gpm[lang]}</span><span>{T.dmg[lang]}</span><span>{T.items[lang]}</span>
-              </p>
-            )}
-            <ul>{team.map((p) => <Row key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} />)}</ul>
+            {tiles ? <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} lang={lang} />)}</ul> : table(radiant)}
           </div>
         );
       })}
+      {tiles && players.length > 0 && (
+        <details className="pz-board-full">
+          <summary>{T.full[lang]}</summary>
+          {sides.map((radiant) => (teamOf(radiant).length ? (
+            <div key={String(radiant)} className={`ag-side ${radiant ? 'is-radiant' : 'is-dire'}`}>
+              <h4><span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}</span></h4>
+              {table(radiant)}
+            </div>
+          ) : null))}
+        </details>
+      )}
     </section>
   );
 };
