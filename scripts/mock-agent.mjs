@@ -35,7 +35,7 @@ const PRO_BM = proItemsFor(38, patchForGame(AGENT_MATCH, null));
 const proShare = (key) => Math.round(((PRO_BM.items.find(([k]) => k === key)?.[1] ?? 0) / PRO_BM.games) * 100) / 100;
 const call = (name, args, id) => ({ id, name, args });
 
-/** The review the scripted model hands in. Every time and number is in the tool results it asked for. */
+/** The review the scripted model hands in. Every time and number is in the tool results it asked for. Three cards carry a figure; the second finding has none, as a model may leave it out. The one thing to practise next game rests on the first highlight's record. */
 export const MOCK_REVIEW = {
   zh: {
     verdict: '你打满了整场团战，但在幻影刺客拿到黑皇杖后，原始咆哮的目标选择和进场装备还有明显提升空间。',
@@ -43,6 +43,7 @@ export const MOCK_REVIEW = {
       {
         title: '27:27 果断隔着黑皇杖吼住幻影刺客',
         detail: '面对开着黑皇杖的幻影刺客，你 27:27 直接把原始咆哮交在她身上，稳稳控制 3.4 秒并帮队伍在 27:38 完成击杀。',
+        headline: { value: '3.4 秒', label: '隔着黑皇杖晕住她' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。' },
         ],
@@ -50,6 +51,7 @@ export const MOCK_REVIEW = {
       {
         title: '16 波团战全勤参团，33:23 团战零死反打',
         detail: '33:23 开打的团战你没有阵亡，打出 1849 英雄伤害并帮队伍打出 1 换 3。',
+        headline: { value: '1849', label: '这波团战你打的英雄伤害' },
         evidence: [
           { refs: ['fights:beastmaster:12'], fact: '33:23 开打的团战你没有阵亡，造成 1849 点英雄伤害，双方阵亡比 1 比 3。' },
         ],
@@ -59,6 +61,7 @@ export const MOCK_REVIEW = {
       {
         title: '咆哮给错了人',
         claim: '10 次咆哮里只有 4 次给了幻影刺客，另有 3 次阵亡时咆哮就绪却没放。',
+        headline: { value: '36:05', label: '咆哮就绪，人却倒了' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: '30:34 她开黑皇杖时咆哮还在冷却，上一次是 30:25 给了瘟疫法师。' },
@@ -136,6 +139,13 @@ export const MOCK_REVIEW = {
         { refs: ['phase:beastmaster:3'], fact: '20:00 到 30:00 对面拆了 3 座塔（20:02、24:28、25:59），你们在 25:05 拆了 1 座。' },
       ],
     },
+    next_game_focus: {
+      check_domain: 'fight_positioning_and_spells',
+      title: '咆哮只留给开了黑皇杖的核心',
+      cue: '对面核心开着黑皇杖进场',
+      action: '咆哮只吼她，别交给先冲上来的人',
+      why: '27:27 你吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。',
+    },
     blind_spots: ['录像里没有战争迷雾：判断不了当时能不能看到她。'],
   },
   en: {
@@ -144,6 +154,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Decisive BKB-piercing Primal Roar at 27:27',
         detail: 'When Phantom Assassin activated Black King Bar at 27:27, you immediately stunned her through spell immunity for 3.4 seconds and set up her death at 27:38.',
+        headline: { value: '3.4 s', label: 'stunned through Black King Bar' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 you roared into her Black King Bar and she was still stunned 3.4 seconds; she died at 27:38.' },
         ],
@@ -151,6 +162,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Full fight attendance and a 1-for-3 fight at 33:23',
         detail: 'In the fight starting at 33:23 you survived without dying, dealt 1849 hero damage, and helped your team win the exchange 1 death to 3.',
+        headline: { value: '1849', label: 'hero damage in this fight' },
         evidence: [
           { refs: ['fights:beastmaster:12'], fact: 'In the fight starting at 33:23 you survived with 1849 hero damage dealt as your team traded 1 death for 3.' },
         ],
@@ -160,6 +172,7 @@ export const MOCK_REVIEW = {
       {
         title: 'The roar went to the wrong heroes',
         claim: 'Only 4 of 10 roars were on Phantom Assassin, and 3 of your deaths came with it ready and not cast.',
+        headline: { value: '36:05', label: 'died with the roar ready' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 you roared into her Black King Bar and she was still stunned 3.4 seconds; she died at 27:38.' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'When she went immune at 30:34 the roar was on cooldown: it had gone to Necrophos at 30:25.' },
@@ -237,6 +250,13 @@ export const MOCK_REVIEW = {
         { refs: ['phase:beastmaster:3'], fact: 'From 20:00 to 30:00 the enemy took 3 towers (20:02, 24:28, 25:59) and your team 1, at 25:05.' },
       ],
     },
+    next_game_focus: {
+      check_domain: 'fight_positioning_and_spells',
+      title: 'Hold Primal Roar for the core with Black King Bar',
+      cue: 'Their core turns on Black King Bar and walks in',
+      action: 'Roar her and nobody else, even through the immunity',
+      why: 'At 27:27 you roared into her Black King Bar and she was still stunned 3.4 seconds; she died at 27:38.',
+    },
     blind_spots: ['The replay has no fog of war: whether you could see her is unknown.'],
   },
   ru: {
@@ -245,6 +265,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Своевременный Primal Roar сквозь BKB на 27:27',
         detail: 'Когда Phantom Assassin нажала Black King Bar на 27:27, вы сразу пробили иммунитет ультом на 3.4 с и помогли убить её на 27:38.',
+        headline: { value: '3.4 с', label: 'оглушение сквозь Black King Bar' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'На 27:27 вы дали ульт в её Black King Bar, оглушение длилось 3.4 с, и она погибла на 27:38.' },
         ],
@@ -252,6 +273,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Полная явка в драках и размен 1 к 3 на 33:23',
         detail: 'В драке с 33:23 вы выжили, нанесли 1849 урона героям и помогли разменяться 1 в 3.',
+        headline: { value: '1849', label: 'урона героям в этой драке' },
         evidence: [
           { refs: ['fights:beastmaster:12'], fact: 'В драке с 33:23 вы выжили и нанесли 1849 урона героям при размене 1 к 3.' },
         ],
@@ -261,6 +283,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Ульт уходил не в тех героев',
         claim: 'Только 4 из 10 Primal Roar пошли в Phantom Assassin, и 3 раза вы погибли с готовым ультом.',
+        headline: { value: '36:05', label: 'гибель с готовым ультом' },
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'На 27:27 вы дали ульт в её Black King Bar, оглушение длилось 3.4 с, и она погибла на 27:38.' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Когда она нажала BKB на 30:34, ульт был на перезарядке — в 30:25 он ушёл в Necrophos.' },
@@ -338,6 +361,13 @@ export const MOCK_REVIEW = {
         { refs: ['phase:beastmaster:3'], fact: 'С 20:00 по 30:00 враги снесли 3 башни (20:02, 24:28, 25:59), а ваша команда 1 на 25:05.' },
       ],
     },
+    next_game_focus: {
+      check_domain: 'fight_positioning_and_spells',
+      title: 'Primal Roar — только в кор с Black King Bar',
+      cue: 'Их кор включает Black King Bar и заходит в драку',
+      action: 'Давайте ульт в неё и ни в кого другого, даже сквозь иммунитет',
+      why: 'На 27:27 вы дали ульт в её Black King Bar, оглушение длилось 3.4 с, и она погибла на 27:38.',
+    },
     blind_spots: ['В реплее нет тумана войны: неизвестно, видели ли вы её в тот момент.'],
   },
 };
@@ -369,10 +399,11 @@ async function complete({ system, messages, tools }) {
       const base = MOCK_REVIEW[l];
       return {
         verdict: base.verdict,
-        highlights: base.highlights.map((h) => ({ title: h.title, detail: h.detail, ...(h.evidence?.length ? { evidence: h.evidence.map((e) => e.fact) } : {}) })),
-        findings: base.findings.map((f) => ({ title: f.title, claim: f.claim, evidence: f.evidence.map((e) => e.fact), fix: f.fix })),
+        highlights: base.highlights.map((h) => ({ title: h.title, detail: h.detail, ...(h.headline ? { headline: h.headline } : {}), ...(h.evidence?.length ? { evidence: h.evidence.map((e) => e.fact) } : {}) })),
+        findings: base.findings.map((f) => ({ title: f.title, claim: f.claim, ...(f.headline ? { headline: f.headline } : {}), evidence: f.evidence.map((e) => e.fact), fix: f.fix })),
         chapters: base.chapters.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })),
         blind_spots: base.blind_spots,
+        ...(base.next_game_focus ? { next_game_focus: { title: base.next_game_focus.title, cue: base.next_game_focus.cue, action: base.next_game_focus.action, why: base.next_game_focus.why } } : {}),
         game_plan: {
           ...(stated ? { against_your_plan: MOCK_AGAINST[l] } : {}),
           why: base.game_plan.why,
