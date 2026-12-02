@@ -338,6 +338,8 @@ describe('a card\'s big figure: in the other languages', () => {
     ['no label', { value: '4', label: '' }, { value: '2915' }],
     ['not there', undefined, undefined],
     ['not an object', '4 enemies', ['2915', 'HP']],
+    ['a claim of sight in the label', { value: '4', label: 'enemies who saw you at 36:05' }, { value: '2915', label: 'HP when they saw you' }],
+    ['a claim of sight in the value', { value: '4 saw you', label: 'enemies at 36:05' }, { value: '2915 saw you', label: 'HP' }],
   ])('a translated figure with %s leaves the card without one — and the translation stands', (_name, h, f) => {
     const t = en(h, f);
     expect(t).not.toBeNull();
