@@ -6,6 +6,7 @@ import tokensCss from '../../../../src/styles/tokens.css';
 import coachCss from '../../../../src/coach/coach.css';
 import cardsCss from '../../../../src/coach/cards.css';
 import agentCss from '../../../../src/agent/agent.css';
+import posterCss from '../../../../src/agent/poster.css';
 import patchCss from '../../../../src/patch/patch.css';
 import dshOverridesCss from './dsh-overrides.css';
 import remoteInfo from '../typert.js';
@@ -26,7 +27,9 @@ export const inject = [
 ];
 
 const PANEL_ID = 'dota2ai';
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, patchCss, dshOverridesCss].join('\n');
+// Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
+// (src/utils/dshCss.test.ts holds this list to the app's own imports).
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, posterCss, patchCss, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);

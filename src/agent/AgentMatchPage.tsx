@@ -578,6 +578,15 @@ export const AgentMatchPage: React.FC = () => {
     </div>
   ) : null;
 
+  // A written review that rests on the parsed replay has the replay's map on its page; one written from the match
+  // record alone (the replay is gone) has none.
+  const readyDegraded = state?.status === 'ready' && Boolean(
+    state.source_mode === 'opendota_parsed_only'
+    || state.review.source_mode === 'opendota_parsed_only'
+    || (!hasTrace && degradedAvailable),
+  );
+  const readyWithMap = state?.status === 'ready' && hasTrace && !readyDegraded;
+
   // The poster look: once the page is about one hero, the poster stands where the banner and the review's lead
   // stood. A team's page and the hero picker keep the banner until their own turn in the redesign.
   const header = posterLook && hero && !isTeamMode ? (
@@ -590,6 +599,7 @@ export const AgentMatchPage: React.FC = () => {
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
       extra={modeSwitchBar}
+      onJumpTime={readyWithMap ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
     />
   ) : (
     <MatchHeroBanner
@@ -751,12 +761,8 @@ export const AgentMatchPage: React.FC = () => {
   }
 
   if (state?.status === 'ready') {
-    const isDegradedReview = Boolean(
-      state.source_mode === 'opendota_parsed_only'
-      || state.review.source_mode === 'opendota_parsed_only'
-      || (!hasTrace && degradedAvailable),
-    );
-    const showTraceVisuals = hasTrace && !isDegradedReview;
+    const isDegradedReview = readyDegraded;
+    const showTraceVisuals = readyWithMap;
     const staleVersion = state.stale_version === true && Number.isInteger(state.prompt_version);
     const latestVersion = Number.isInteger(state.latest_prompt_version) ? state.latest_prompt_version : null;
     const staleText = staleVersion

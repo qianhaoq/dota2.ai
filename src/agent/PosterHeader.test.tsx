@@ -163,6 +163,24 @@ describe('the poster', () => {
     expect(poster.querySelector('.pz-mine')!.textContent).toBe('你的英雄');
   });
 
+  it('a clock in the verdict shows that moment on the map where the page has one, and is plain text where it has none (Codex on #637)', () => {
+    const onJumpTime = vi.fn();
+    const withMap = mount({ onJumpTime });
+    const h1 = within(withMap.poster).getByRole('heading', { level: 1 });
+    // The lines read the same: the clock is a button inside its sentence.
+    expect(Array.from(h1.querySelectorAll('span')).map((s) => s.textContent)).toEqual(verdictLines(verdictZh));
+    const clock = within(h1).getByRole('button', { name: '在地图上看 30:26' });
+    expect(clock.textContent).toBe('30:26');
+    fireEvent.click(clock);
+    expect(onJumpTime).toHaveBeenCalledWith(30 * 60 + 26);
+    // "前 10 分钟" and "4 次" are not clocks.
+    expect(within(h1).getAllByRole('button')).toHaveLength(1);
+    cleanup();
+    const noMap = mount();
+    expect(within(noMap.poster).getByRole('heading', { level: 1 }).querySelector('button')).toBeNull();
+    expect(within(noMap.poster).getByRole('heading', { level: 1 }).textContent).toBe(verdictZh);
+  });
+
   it('a clipboard that refuses leaves the button as it was', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
     const { poster } = mount();
@@ -220,6 +238,21 @@ describe('the match page', () => {
     expect(document.querySelector('.ag-doc .ag-patch')).toBeTruthy();
     expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
     expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe(posterVars('beastmaster')['--dota2ai-hero']);
+    // The replay is parsed, so its map is on the page: the clock in the verdict leads to it.
+    expect(within(h1).getByRole('button', { name: 'Show 30:26 on the map' }).textContent).toBe('30:26');
+  }, 20000);
+
+  it('a review written without the replay has no map, so the clock in its verdict is plain text', async () => {
+    const withMap = routes['/review?'];
+    routes['/review?'] = { ...withMap, source_mode: 'opendota_parsed_only', review: { ...review, source_mode: 'opendota_parsed_only' } };
+    try {
+      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
+      await waitFor(() => expect(h1.textContent).toBe('The roar was never kept for Phantom Assassin.The 30:26 fight turned it.'), { timeout: 8000 });
+      expect(h1.querySelector('button')).toBeNull();
+    } finally {
+      routes['/review?'] = withMap;
+    }
   }, 20000);
 
   it('with the look off the page is as it was: the banner, and the verdict leading the document', async () => {

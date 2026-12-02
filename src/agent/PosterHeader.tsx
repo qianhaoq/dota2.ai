@@ -9,6 +9,7 @@ import type { CoachReport, Player } from '../coach/types';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { clockOf, verdictLines } from './posterText';
+import { splitClockSegments } from './reviewShareCard';
 import './poster.css';
 
 type Lang = 'en' | 'zh' | 'ru';
@@ -35,6 +36,7 @@ const T = {
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
   change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя' },
   yours: { en: 'Your hero', zh: '你的英雄', ru: 'Ваш герой' },
+  jumpClock: { en: 'Show {clock} on the map', zh: '在地图上看 {clock}', ru: 'Показать {clock} на карте' },
 } as const;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -51,6 +53,11 @@ export interface PosterHeaderProps {
   autoSelectedMine?: boolean;
   /** Controls of the page that belong in the header (solo review / team review). */
   extra?: React.ReactNode;
+  /**
+   * Show a second of the game on the page's map. Given when the page has a map of this replay: a clock in the
+   * verdict is then a button to it, as it is in the rest of the review; without it a clock is plain text.
+   */
+  onJumpTime?: (sec: number) => void;
 }
 
 /** Where a hero's render is served: the site's own static files (the public site when hosted elsewhere). */
@@ -59,7 +66,7 @@ export function renderUrl(hero: string, surface: string): string {
   return `${base}/renders/${encodeURIComponent(hero)}.webp`;
 }
 
-export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null }) => {
+export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime }) => {
   const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
   const m = board?.match;
@@ -99,6 +106,25 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
 
   const who = [heroName, side, duration].filter(Boolean).join(lang === 'zh' ? '，' : ', ');
 
+  /** A line of the verdict, its clocks as buttons to the map where the page has one. */
+  const line = (text: string): React.ReactNode => {
+    if (!onJumpTime) return text;
+    const parts = splitClockSegments(text);
+    if (!parts.some((seg) => seg.kind === 'clock')) return text;
+    return parts.map((seg, i) => (seg.kind === 'clock' ? (
+      <button
+        key={i}
+        type="button"
+        className="pz-clock"
+        title={t(T.jumpClock).replace('{clock}', seg.text)}
+        aria-label={t(T.jumpClock).replace('{clock}', seg.text)}
+        onClick={() => onJumpTime(seg.sec)}
+      >
+        {seg.text}
+      </button>
+    ) : <React.Fragment key={i}>{seg.text}</React.Fragment>));
+  };
+
   return (
     <header id="review-lead" className={`pz-poster${lines.length ? ' has-verdict' : ''}`} data-hero={hero.hero} data-lang={lang}>
       <div className="pz-glow" aria-hidden="true" />
@@ -117,7 +143,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           {autoSelectedMine && <span className="pz-mine">{t(T.yours)}</span>}
         </p>
         {lines.length > 0
-          ? <h1 className="pz-verdict">{lines.map((line, i) => <span key={i}>{line}</span>)}</h1>
+          ? <h1 className="pz-verdict">{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</h1>
           : <h1 className="pz-verdict is-name"><span>{heroName}</span></h1>}
         <p className="pz-sub">
           {kda && (

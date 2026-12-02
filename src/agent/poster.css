@@ -123,6 +123,27 @@
   letter-spacing: -0.025em;
 }
 
+/* A clock in the verdict that shows that moment on the page's map. */
+.pz-clock {
+  margin: 0;
+  padding: 0 0.12em;
+  border: 0;
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--hero-ink) 26%, transparent);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.14em;
+  cursor: pointer;
+}
+
+.pz-clock:hover {
+  background: color-mix(in srgb, var(--hero-ink) 44%, transparent);
+}
+
 .pz-verdict.is-name {
   font-size: clamp(2.4rem, 6vw, 4.6rem);
   line-height: 1.05;
