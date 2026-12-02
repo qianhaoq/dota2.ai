@@ -1,9 +1,9 @@
 {
   "source": "https://wiki.dota2.com.cn",
   "wiki_patch": "7.42a",
-  "fetched": "2026-12-01",
-  "max_update_time": 1796105307,
-  "content_hash": "26cfdf7a7502402d5475900a13a17db7d494358541d818bc3c9b55111ac07041",
+  "fetched": "2026-12-02",
+  "max_update_time": 1796137091,
+  "content_hash": "9c5d9e41feedf837304d00ee8c9335ffcca6d00aaaf42a287e54ed98a81b9a85",
   "counts": {
     "mechanisms": 157,
     "tables": 283,
@@ -13,5 +13,567 @@
     "item_abilities": 230,
     "tags": 1001,
     "formulas": 77
-  }
+  },
+  "untranscribed_formula_images": [
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/5380238e-c93f-4fd1-b302-e12cbe2995bf.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/abd50f49-eda9-4314-b2c4-78961de69f7c.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/758bf5c0-2d33-4930-bd4e-ce689761c632.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/c885429e-2a9b-4ae8-a1dc-baefb1555320.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/bfd318d6-58b0-4a92-9bd2-68db25417f9f.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/a821aa70-a486-4def-ad7e-0285a04db0eb.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/8d342f66-4f81-4db5-855a-ae0e04498130.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/69aa9744-40d2-45d0-8029-c0d4425401c9.png"
+    },
+    {
+      "mechanism": "单位体积",
+      "url": "https://img.dota2.com.cn/dota2wiki/8b83dbd3-29db-45eb-8678-dc8acc0c76d4.gif"
+    },
+    {
+      "mechanism": "禁用帮助",
+      "url": "https://img.dota2.com.cn/dota2wiki/f71204f4-32a0-40a4-afa7-d231ab27ff2c.png"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/ade4a430-fb7d-4aa9-9a8d-2c4d066ec563.png"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
+    },
+    {
+      "mechanism": "攻击距离",
+      "url": "https://img.dota2.com.cn/dota2wiki/54df74d0-a663-4057-be73-794be7354ff9.gif"
+    },
+    {
+      "mechanism": "弹道",
+      "url": "https://img.dota2.com.cn/dota2wiki/69ccebd1-8426-41c5-a453-5cf397cb3ded.png"
+    },
+    {
+      "mechanism": "施法距离",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/29/76561198068597491/ecc263f0f8f79ba9dc742e2a38c3b27b.gif"
+    },
+    {
+      "mechanism": "幻象",
+      "url": "https://img.dota2.com.cn/dota2wiki/49960f02-e0d6-4ea7-87d8-71d7a311a5cc.png"
+    },
+    {
+      "mechanism": "状态",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/6/17/76561198068597491/4c0772c97222675d8f58398a8b4ea593.webp"
+    },
+    {
+      "mechanism": "金钱",
+      "url": "https://img.dota2.com.cn/dota2wiki/35c9b2c5-0d15-4897-bada-9a2c65ea640e.png"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/5/27/76561198068597491/25dec755ab1cfbd4f89506ef666562e7.png"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/45d8670fab669d0dd7b14a272707ee4e.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/86289d70c1d958718ee9d6dd51530b02.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/0325a1e65f41746c74a7d829b596b68b.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/51318cc11d9d19af6d120920f5662a2f.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/7fd2b5b80ea002b906fbb6d2b3f4e29c.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/43c3bc0359da024a26b7fc4d62a9a985.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/74e889b9f1027c9127b5229d7ac0e308.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/d7e92b6364dd89f6485457f17d813158.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/308442c9f03c59a12b58268828b05d3a.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/c9459e024b2fa8eff18c88bdb91aeeaf.webp"
+    },
+    {
+      "mechanism": "伤害结算流程",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/e943af6a588995685978debfddfe6ce3.webp"
+    },
+    {
+      "mechanism": "缠绕",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/12e61bc8725cbeb95452332ff24d78db.webp"
+    },
+    {
+      "mechanism": "缠绕",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/d547dacd7e17c93b68f2d6a1097d9952.webp"
+    },
+    {
+      "mechanism": "缠绕",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/104cf7ae7255ac8e2eba94d3ea0cfe72.webp"
+    },
+    {
+      "mechanism": "沉默",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/7e0623238e5b23100fd5d8af57b20ac4.webp"
+    },
+    {
+      "mechanism": "锁闭",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/1327af99342860efa38bbb96bfb1cf6f.webp"
+    },
+    {
+      "mechanism": "眩晕",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/2e87781aa7c38ad921d07091e7bb3352.webp"
+    },
+    {
+      "mechanism": "破坏",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/f42aabe4ee1a2b32df63111efcc23953.webp"
+    },
+    {
+      "mechanism": "破坏",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/a11d163520892a7953ca2c56bddbae4d.webp"
+    },
+    {
+      "mechanism": "破坏",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/49942b08e10f45b6550439e017fefea6.webp"
+    },
+    {
+      "mechanism": "无法行动",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/9988c48886413ec52c9ae6fee3e611fc.webp"
+    },
+    {
+      "mechanism": "无敌",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/f5971c8b224eca418bc4427ac1885cfd.webp"
+    },
+    {
+      "mechanism": "无敌",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/8fce108d28f50222272768d64a87cf00.webp"
+    },
+    {
+      "mechanism": "减益免疫",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/06253d38dfe9380face4710fda012412.webp"
+    },
+    {
+      "mechanism": "减益免疫",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/968d7d8f55222c05ad7b33d0984cecd6.webp"
+    },
+    {
+      "mechanism": "持续施法",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/470f7eec5a382ef0a380f1f94fd9e618.webp"
+    },
+    {
+      "mechanism": "持续施法",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/33ce01c3b4d037f3b5d6d14e7161d181.webp"
+    },
+    {
+      "mechanism": "持续施法",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/01686203eceba6ed6e7dae859ae8d2a7.webp"
+    },
+    {
+      "mechanism": "日夜",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/ed4a4dc792a036f8ac8c43f5c3d05bd3.webp"
+    },
+    {
+      "mechanism": "日夜",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/d3b5d140c6bd61dc5e2d65b9600bd475.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/4/5/76561198084904025/fd537f97488135e2cfe49d1be6d33b77.gif"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/4/5/76561198084904025/e49c15c560a834050bc5f8863dd9e912.gif"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/375a27d6cd21c71687fe8c319d992f79.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/c03295546d53190e6d88dba6a4939bd0.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/439397df4e63916428d922517ed486f7.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/40918bab313357b735750c85105166d7.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/2c06bcba12c8be967ca8fd7889b7e128.webp"
+    },
+    {
+      "mechanism": "视野",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/777340cc811e016e4fe631f7606a8ada.webp"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/10/7/76561198068597491/5f250322f6c3b7de63b3caa45c7ace9a.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/ebfbe92a2814cb6dc98cb2b66e9b2282.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/ce73f616c9fd26256e651ed8a238137e.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/c3be943800a503edf99aa855f6e940db.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/1afdc8d13319b14629ca6177787a118f.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/c6b02b125ed5e7c8e288f79fe2f89dd8.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/c4378de60f302daf0e68b12dae866189.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/cde8b0fb2f8ab363328e0ebad7f6850e.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/0c0e6e653a5968d251c211e8ab3231b2.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/711b2a3a5ef04c8ec8f4b5a6afb38641.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/88ef2312defbc0511cd1ad1cfa3f1d5e.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/e970d9615d745ca4d77340f06542aab6.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/645c256f2b2d60e88096037d737c8974.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/1836229a0623f0969d9c548d0cc7e30c.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/d0e40f13182e9b6ba2b14b0ed24eb084.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/1cb6a30e28cb4aa7cc55f0531cac81d5.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/97cd8c6a90e71f547efecb68eb2bfafe.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/d3e2b42d0c7f70f6b157b9dbfa50564b.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/95dd72f9ecbbcbc452927d4f579f2a78.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/2f6a652e3369e284c661758019ed41fe.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/7f983483baef902fe4ae1b891c0296ba.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/be247ed0b52dd71212484eb59ea99922.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/a61635d326cbd38764fee69db8e71e6c.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/3f2dbc9b6d348dc38a546c04cd6bfeab.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/723a62c1b0fa60e2a228826b80d2077f.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/e1c9534deb2eb145f5003d82ad6d1c89.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/9e2b476e4a64147c409cd8bdbe5a1561.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/57b3553218643455b9a4676f49bc7acc.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/4dc5dbbd1a6970fdb9ebbf3ca81b0acb.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/fba88d461ecd844315dfc04df1b9981e.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/e49cf40328d7f3ade47093b9bd85f0de.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/de28b8b6bc7754bc4799211759483b20.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/c40f5b673ee187dbffbb93cf7b0d208b.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/1ea46a35e854dd3964a612637735d905.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/f310034ce80a2640c0bf6452c09ccd18.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/798aae21637308ab74f31ead55ba867b.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/473a3234c738975d47ec8e9c13a567d6.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/b2f368598e801399fe94f0f848781223.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/c2315a6d1aabea98db152d8cc21deb96.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/1a5f142f642bb0128815531d90d52999.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/fd929a499a4f10fb46ac41f9a9f0d340.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/a50aa099fd49f9504627ef5490305c02.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/dda1408224aff27677a249ed7ab090e0.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/af58759dd68778c0ef6a7a7d0e38851a.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/9fd9163ab0f60860353e15ea1e1b6d63.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/96bfab8e39ad5a0a4797fc9eb8054d27.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/82dcb341c43478cd245d2f4bb1c699b4.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/9f3f1796e3f9da7b993637a775359eac.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/dd06605b2b56aa037569d4ce6de23d75.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/7f42fc78f3b1f97ea54bd2546fb47f3e.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/f07c5429ce9dd37f9ee9ab1a110ea70f.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/97d4d967acfe0d1f7f9aba470e52bab2.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/9/30/76561198068597491/09224b2ec2d98461e3fdd30e58786960.png"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/b2478b8b818590d83e7fc886ee34e4a6.webp"
+    },
+    {
+      "mechanism": "施法动作",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/476af5b87b2f3ee45d61e4e75b442787.webp"
+    },
+    {
+      "mechanism": "施法转向",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/8aa5d7b7e25d64af82caee1a8009ac1a.png"
+    },
+    {
+      "mechanism": "施法转向",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/b58a76b9327941b4dac6d6433f27482e.webp"
+    },
+    {
+      "mechanism": "施法转向",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/25f64d0119f7a8afbe9994606b598fc4.webp"
+    },
+    {
+      "mechanism": "生命消耗",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/075b02db9f6e65697bd2f0ce23f5c137.webp"
+    },
+    {
+      "mechanism": "河道",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/f3f617f517f14b8263d1ef21d071a837.webp"
+    },
+    {
+      "mechanism": "作用范围",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/390692e827affe561a1b10d1151b5494.webp"
+    },
+    {
+      "mechanism": "作用范围",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/db4ade0d5920853280aa8e3814c4996a.webp"
+    },
+    {
+      "mechanism": "躲避",
+      "url": "https://img.dota2.com.cn/dota2wiki/912b69a7-4e85-4981-9ab5-8178c9017472.png"
+    },
+    {
+      "mechanism": "躲避",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/57fa3fc09ec106c5e6a64d5627f39317.webp"
+    },
+    {
+      "mechanism": "躲避",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/6600519466f6c74f38042228cf58628b.webp"
+    },
+    {
+      "mechanism": "躲避",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/681f194c85a8963b7a1f7aa16b9cc95e.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/a3f75a63ca5df138915caa971a7475d8.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/db36ccbe20762c40a7bb92951b52beac.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/4309d803b6fd5759a085c69497ed869b.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/7d201d67e236c04573317dc8e9fc09bf.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/c9a38d69f1517530d0803b9f7fc7d388.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/6ec079a76c6a35d11b7f559c158b4f05.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/01884ade6f161d9a5438ffd034a35a74.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/95e79e3b0a9c4869b029b9b335eab53f.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/1b61f80b36bf62246428f53f52bb4d3d.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/621901d00deabce1f53100e47c74ad2f.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/59cf2395dfef56dfb3e9a465957ba237.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/bd03e4f87444d86c9b1639ec399866bb.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/1a7a00522f05b69e55c826f373412603.webp"
+    },
+    {
+      "mechanism": "驱散",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/be06d913d15bad18033b15d7b2b82cd3.webp"
+    },
+    {
+      "mechanism": "光环",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/1/76561198068597491/be14d1709aae62b691bfe9f1280149d2.webp"
+    },
+    {
+      "mechanism": "隐身",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/f7d62dd461b2c0dbb8f8fb6dfe53ee43.webp"
+    },
+    {
+      "mechanism": "隐身",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/4b30a6b216df6d70032110fe86dcfae0.webp"
+    }
+  ]
 }
