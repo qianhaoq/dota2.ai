@@ -70,7 +70,7 @@ export function resolveProxyForUrl(target, { proxy = '', env = process.env } = {
     return { proxyUrl: null, reason: 'native_env_proxy' };
   }
 
-  const noProxy = env?.no_proxy ?? env?.NO_PROXY ?? '';
+  const noProxy = (typeof env?.no_proxy === 'string' && env.no_proxy.trim() ? env.no_proxy : env?.NO_PROXY) ?? '';
   if (matchesNoProxy(targetUrl, noProxy)) {
     return { proxyUrl: null, reason: 'no_proxy' };
   }
@@ -120,10 +120,18 @@ function normalizeHeaders(headersInit) {
   return out;
 }
 
+function safeDecodeComponent(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch {
+    return str;
+  }
+}
+
 function proxyAuthHeader(proxyUrl) {
   if (!proxyUrl.username && !proxyUrl.password) return null;
-  const user = decodeURIComponent(proxyUrl.username);
-  const pass = decodeURIComponent(proxyUrl.password);
+  const user = safeDecodeComponent(proxyUrl.username);
+  const pass = safeDecodeComponent(proxyUrl.password);
   return `Basic ${Buffer.from(`${user}:${pass}`, 'utf8').toString('base64')}`;
 }
 
@@ -308,14 +316,14 @@ async function singleProxiedRequest(targetUrl, proxyUrl, init = {}, opts = {}) {
       ...sniOption(targetHost),
       ...(opts.targetTlsOptions ?? {}),
     });
-    const onAbort = () => { sock.destroy(); reject(abortError(signal)); };
+    const onAbort = () => { sock.destroy(); tunnel.destroy(); reject(abortError(signal)); };
     const cleanup = () => {
       sock.removeListener('secureConnect', onSecure);
       sock.removeListener('error', onErr);
       signal?.removeEventListener('abort', onAbort);
     };
     const onSecure = () => { cleanup(); resolve(sock); };
-    const onErr = (err) => { cleanup(); sock.destroy(); reject(err); };
+    const onErr = (err) => { cleanup(); sock.destroy(); tunnel.destroy(); reject(err); };
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     sock.once('secureConnect', onSecure);
     sock.once('error', onErr);
@@ -326,12 +334,13 @@ async function singleProxiedRequest(targetUrl, proxyUrl, init = {}, opts = {}) {
   }
 
   return await new Promise((resolve, reject) => {
-    if (signal?.aborted) { tlsSocket.destroy(); reject(abortError(signal)); return; }
+    if (signal?.aborted) { tlsSocket.destroy(); tunnel.destroy(); reject(abortError(signal)); return; }
     // `tlsSocket` already completed the TLS handshake over the CONNECT tunnel.
     // A one-shot Agent with custom `createConnection` guarantees Node's ClientRequest
     // writes straight to `tlsSocket` instead of opening a fresh direct TCP/TLS socket.
     const agent = new http.Agent({ keepAlive: false });
     agent.createConnection = () => tlsSocket;
+    const closeTunnel = () => { tlsSocket.destroy(); tunnel.destroy(); agent.destroy(); };
     const req = http.request({
       host: targetHost,
       port: targetPortOf(targetUrl),
@@ -341,7 +350,6 @@ async function singleProxiedRequest(targetUrl, proxyUrl, init = {}, opts = {}) {
       agent,
     }, (res) => {
       signal?.removeEventListener('abort', onAbort);
-      const closeTunnel = () => { tlsSocket.destroy(); tunnel.destroy(); agent.destroy(); };
       res.once('end', closeTunnel);
       res.once('close', closeTunnel);
       resolve(toWebResponse(res, method, signal));
@@ -349,13 +357,13 @@ async function singleProxiedRequest(targetUrl, proxyUrl, init = {}, opts = {}) {
     const onAbort = () => {
       const err = abortError(signal);
       req.destroy(err);
-      tlsSocket.destroy();
+      closeTunnel();
       reject(err);
     };
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
     req.on('error', (err) => {
       signal?.removeEventListener('abort', onAbort);
-      tlsSocket.destroy();
+      closeTunnel();
       reject(err);
     });
     if (bodyBuf) req.end(bodyBuf);
@@ -422,8 +430,9 @@ export function createProxyFetch({
       const nextUrl = new URL(location, targetUrl);
       const nextHeaders = normalizeHeaders(currentInit.headers);
       if (nextUrl.origin !== targetUrl.origin) {
+        const stripCrossOrigin = new Set(['authorization', 'proxy-authorization', 'cookie', 'x-dota2ai-internal']);
         for (const k of Object.keys(nextHeaders)) {
-          if (k.toLowerCase() === 'authorization') delete nextHeaders[k];
+          if (stripCrossOrigin.has(k.toLowerCase())) delete nextHeaders[k];
         }
       }
       let nextMethod = String(currentInit.method ?? 'GET').toUpperCase();
@@ -431,6 +440,10 @@ export function createProxyFetch({
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && nextMethod === 'POST')) {
         nextMethod = 'GET';
         nextBody = undefined;
+        const stripBodyHeaders = new Set(['content-length', 'content-type', 'transfer-encoding', 'content-encoding']);
+        for (const k of Object.keys(nextHeaders)) {
+          if (stripBodyHeaders.has(k.toLowerCase())) delete nextHeaders[k];
+        }
       }
       currentUrl = nextUrl.toString();
       currentInit = { ...currentInit, method: nextMethod, body: nextBody, headers: nextHeaders };

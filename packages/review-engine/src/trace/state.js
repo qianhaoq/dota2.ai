@@ -472,7 +472,7 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
     const name = trace.names[target];
     if (!name || !OBJECTIVE.test(name)) continue;
     const owner = teamOfBuilding(name); const aOwn = ownerHeroOfName(trace, a); const ah = aOwn ? aOwn.hero : -1;
-    if (!owner || ah < 0 || trace.heroes[ah].team === owner) continue;
+    if (!owner || !aOwn || ah < 0 || trace.heroes[ah].team === owner) continue;
     const isHeroHit = aOwn.kind === 'hero';
     // Keyed by (second, hero): track whether a direct hero hit occurred so remote summon hits credit
     // ownership (`hitters`) without using the remote hero's position for siege `spot` or defender `near`.
@@ -499,7 +499,7 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
       if (!placed.length && !includeUnplaced) continue;
       // The middle of where the direct hero hitters stood: what the others' distances are measured from (null when unplaced / summon-only).
       const spot = placed.length
-        ? { x: Math.round(placed.reduce((n, p) => n + p.at.x, 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + p.at.y, 0) / placed.length) }
+        ? { x: Math.round(placed.reduce((n, p) => n + (p.at ? p.at.x : 0), 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + (p.at ? p.at.y : 0), 0) / placed.length) }
         : null;
       // An owner is near when alive within SIEGE_NEAR of a direct hero hitter, both at the second that hitter hit.
       const near = new Set();

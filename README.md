@@ -133,7 +133,7 @@ Beyond single-match mistakes, `dota2.ai` connects draft strategy, party play, cr
 
 - **Vision / Fog of War** — Ward placements are known; who could see whom is not. The coach states distances, never sight.
 - **Creep-Wave Equilibrium** — Last hits and gold sources are known; exact creep-wave position is not yet extracted (`#360`).
-- **Expired Replays** — Valve retains replays for roughly two weeks. Previously archived `.dem` files are re-parsed directly from the replay archive; you can also import a local `.dem` via CLI (`dota2ai prepare`) or DeepSeek Harness Desktop. If no `.dem` exists and OpenDota has parsed match data, a clearly labeled **OpenDota-parsed degraded review** (macro, laning, items, wards, Roshan — no 1 Hz positioning or 2D replay) is available; unparsed expired matches stay scoreboard-only.
+- **Expired Replays** — Valve retains replays for roughly two weeks. Previously archived `.dem` files are re-parsed directly from the replay archive; you can also upload a local `.dem` on the web match page (when direct upload is enabled), let DeepSeek Harness Desktop auto-scan your Steam `replaysDir` (with `extractorBin` configured), or parse locally via CLI (`dota2ai prepare <matchId> --dem <path>`). If no `.dem` exists and OpenDota has parsed match data, a clearly labeled **OpenDota-parsed degraded review** (macro, laning, items, wards, Roshan — no 1 Hz positioning or 2D replay) is available; unparsed expired matches stay scoreboard-only.
 - **Coaching Priority** — Code verifies facts, not judgment. If a factually accurate finding missed what really decided your game, share it in [#164](https://github.com/qianhaoq/dota2.ai/issues/164).
 
 ---

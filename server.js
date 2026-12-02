@@ -1009,10 +1009,19 @@ app.use(createSiteFeedbackRouter({
 }));
 
 // Remote MCP endpoint (/mcp) and agent discovery doc (/llms.txt).
+const mcpRequestApis = new WeakMap();
+const mcpApiForRequest = (req, res) => {
+  let api = mcpRequestApis.get(req);
+  if (!api) {
+    api = agentRouter.forRequest(req, res);
+    mcpRequestApis.set(req, api);
+  }
+  return api;
+};
 attachMcp(app, {
-  coachForRequest: (req, res) => agentRouter.forRequest(req, res),
+  coachForRequest: (req, res) => mcpApiForRequest(req, res),
   // MCP replay_review: the agent's deep review, under the same per-caller limits as the page (lib/agent/replayTool.js).
-  replayForRequest: (req, res) => { const api = agentRouter.forRequest(req, res); return { review: (args) => replayReview(api, args) }; },
+  replayForRequest: (req, res) => { const api = mcpApiForRequest(req, res); return { review: (args) => replayReview(api, args) }; },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 

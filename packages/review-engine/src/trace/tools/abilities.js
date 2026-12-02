@@ -329,7 +329,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       return {
         ref: '', t: tr.t, clock: tr.clock, row: null, trigger: 'auto',
         target: null, target_hp: null, target_spell_immune: null, target_stunned_seconds: null,
-        me: meKnown ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
+        me: me && meKnown ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
         allies_within_1300: alliesKnown ? allies.map((a) => a.hero) : null,
         enemies_within_1300: enemiesKnown ? enemies.map((e) => e.hero) : null,
         deaths_within_12s: real.filter((d) => d[0] >= tr.t && d[0] - tr.t <= 12).map((d) => deathRow(trace, d, tr.t, view)),
@@ -423,6 +423,7 @@ export function immunityWindows(trace, args = {}, ctx = {}) {
     watch = { ...w, key, entry: trace.abilities[w.h][key], id: nameId(trace, key) };
   }
   const nth = new Map();
+  /** @type {any[]} */
   const windows = immunityIntervals(trace).map((w) => { const n = (nth.get(w.hero) ?? 0) + 1; nth.set(w.hero, n); return { ...w, n }; }).filter((w) => (only < 0 || w.hero === only) && (team == null || trace.heroes[w.hero].team === team)).map((w) => {
     // A window looked at while watching an ability says so in its ref (the watched state is part of the record).
     const watched = watch ? `:${trace.heroes[watch.h].key}-${watch.key.startsWith(`${trace.heroes[watch.h].key}_`) ? watch.key.slice(trace.heroes[watch.h].key.length + 1) : watch.key}` : '';

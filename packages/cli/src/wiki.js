@@ -6,7 +6,7 @@
  *   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
  *   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
  *   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
- *   dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
+ *   dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
  *   dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru] [--json]
  *   dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru] [--json]
  *
@@ -32,7 +32,7 @@ export const WIKI_HELP = `dota2ai wiki — offline-first Dota 2 Wiki (wiki.dota2
   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
-  dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
+  dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
   dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru] [--json]
   dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru] [--json]
 
@@ -813,7 +813,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
       const uiLang = flags.lang ?? 'en';
       const rawRes = queryMod.wikiSearch({ query: q, type, limit }, opts);
       if (rawRes.error) throw apiError(rawRes.error.includes('missing') ? 'UPSTREAM' : 'INVALID_INPUT', rawRes.error);
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderSearch(res, uiLang)}\n`);
       return 0;
@@ -853,7 +853,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
       const trimmed = flags.links && flags.json
         ? (() => { const { body: _body, ...rest } = rawRes; return rest; })()
         : rawRes;
-      const res = decorateForLang(trimmed, flags.lang, queryMod, opts);
+      const res = decorateForLang(trimmed, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderMechanic(res, { linksOnly: Boolean(flags.links), lang: uiLang })}\n`);
       return 0;
@@ -893,7 +893,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
         }
         return EXIT.NOT_FOUND;
       }
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderHero(res, uiLang)}\n`);
       return 0;
@@ -922,7 +922,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
         }
         return EXIT.NOT_FOUND;
       }
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderItem(res, uiLang)}\n`);
       return 0;
@@ -950,7 +950,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
         else stderr.write(`${copyOf(uiLang).tableNotFound(id)}\n`);
         return EXIT.NOT_FOUND;
       }
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderTable(res, uiLang)}\n`);
       return 0;
@@ -965,7 +965,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
       const items = parseStrList(flags.items);
       const topics = parseStrList(flags.topics);
       if (!heroes && !items && !topics) {
-        throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki interact <hero1,hero2,...> [--items i1,i2] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]');
+        throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki interact <hero1,hero2,...> [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]');
       }
       const uiLang = flags.lang ?? 'en';
       const rawRes = queryMod.wikiInteract({
@@ -980,7 +980,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
           ? `Invalid topics: ${(rawRes.topics ?? []).join(', ')} (try: ${(rawRes.topic_aliases ?? []).slice(0, 10).join(', ')})`
           : rawRes.error);
       }
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderInteract(res, uiLang)}\n`);
       return 0;
@@ -995,7 +995,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
       const uiLang = flags.lang ?? 'en';
       const rawRes = queryMod.wikiList({ scope }, opts);
       if (rawRes.error) throw apiError('UPSTREAM', rawRes.error);
-      const res = decorateForLang(rawRes, flags.lang, queryMod, opts);
+      const res = decorateForLang(rawRes, uiLang, queryMod, opts);
       if (flags.json) stdout.write(`${JSON.stringify(res)}\n`);
       else stdout.write(`${renderList(res, uiLang)}\n`);
       return 0;

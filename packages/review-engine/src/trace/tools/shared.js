@@ -212,6 +212,7 @@ export function matchFights(trace) {
   return fights(trace);
 }
 
+/** @param {any} trace @param {any} d @param {number | null} [t0] @param {any} [view] */
 export function deathRow(trace, d, t0 = null, view = null) {
   const v = heroOfName(trace, d[1]);
   return { t: d[0], clock: clock(d[0]), ...(t0 == null ? {} : { dt: Math.round((d[0] - t0) * 10) / 10 }), hero: nameOf(trace, d[1]), ...(view ? sideOf(view, trace, v) : { team: v >= 0 ? TEAM[trace.heroes[v].team] : null }), killer: nameOf(trace, d[2]), row: d[3] };

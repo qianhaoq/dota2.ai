@@ -431,7 +431,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
   const end = Math.floor(gameEnd(trace));
   if (!(end > 0)) return fail('no_game_time');
   const adv = goldAdvantage(trace, ctx);
-  const leadAt = (t) => { const v = adv ? adv[Math.max(0, Math.floor(t / 60))] : null; return Number.isFinite(v) ? (team === 2 ? v : -v) : null; };
+  const leadAt = (t) => { const v = adv ? adv[Math.max(0, Math.floor(t / 60))] : null; return typeof v === 'number' && Number.isFinite(v) ? (team === 2 ? v : -v) : null; };
   const r2 = (n, d) => (d > 0 ? Math.round((n / d) * 100) / 100 : null);
 
   // A building its own side destroyed (a deny) is nobody's objective.

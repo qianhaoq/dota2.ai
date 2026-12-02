@@ -275,7 +275,17 @@ try {
   await fiber.inertia;
   await new Promise((r) => setTimeout(r, 50));
 
-  const names = ['replay_review', 'recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup'].map((n) => `dota2ai_${n}`);
+  const names = [
+    'replay_review',
+    'recent_matches',
+    'match_scoreboard',
+    'replay_ask',
+    'hero_matchup',
+    'wiki_lookup',
+    'focus_check',
+    'player_trends',
+    'patch_advisor',
+  ].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
   const call = async (name, a) => {
     const def = ctx.tools.get(name);
@@ -323,6 +333,10 @@ try {
   }
   assert.equal(streamFrames.at(-1)?.done, true, 'patch advisor stream completes cleanly');
   assert.ok(streamFrames.some((f) => typeof f.text === 'string' && f.text.includes('Beastmaster')), 'patch advisor streamed answer from host llm');
+
+  const localPatchAdvisor = await call('dota2ai_patch_advisor', { question: 'How is Beastmaster in 7.42?', lang: 'en' });
+  assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));
+  assert.ok(typeof localPatchAdvisor.value?.answer === 'string' && localPatchAdvisor.value.answer.includes('Beastmaster'), 'offline patch_advisor works via mock host llm');
 
   const bad = await call('dota2ai_match_scoreboard', {});
   assert.equal(bad.isError, true, 'missing match_id is refused');

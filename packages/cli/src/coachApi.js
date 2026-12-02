@@ -91,8 +91,8 @@ export function normalizeHeroKey(hero) {
 export const ASK_TIMEOUT_MS = 180_000;
 
 export function createCoachApi({ env = process.env, fetchImpl = (...a) => globalThis.fetch(...a), timeoutMs = 30000, askTimeoutMs = ASK_TIMEOUT_MS } = {}) {
-  const base = env.DOTA2AI_API_BASE || 'https://dota2.ai';
-  const url = (path) => new URL(path, base);
+  const base = String(env.DOTA2AI_API_BASE || 'https://dota2.ai').replace(/\/+$/, '');
+  const url = (path) => new URL(`${base}${path.startsWith('/') ? path : `/${path}`}`);
 
   async function request(path, init = {}, ms = timeoutMs) {
     let res;

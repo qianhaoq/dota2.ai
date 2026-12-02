@@ -24,6 +24,7 @@ import { parseAccount } from 'dota2ai/coach';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
+import { PATCH_NAMES } from '../../../lib/agent/patchData.js';
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline, findLocalSteamReplay } from './traceSource.js';
 
@@ -36,7 +37,9 @@ export function resolveDataHome(config = {}, env = process.env) {
   return join(base, 'dota2ai');
 }
 
-const PATCH_IDS = { '7.39': 58, '7.40': 59, '7.41': 60, '7.42': 61 };
+const PATCH_IDS = Object.freeze(
+  Object.fromEntries(Object.entries(PATCH_NAMES).map(([id, name]) => [name, Number(id)])),
+);
 
 /** Synthesize minimal OpenDota-shaped match metadata from a Scoreboard when OpenDota itself is unreachable. */
 export function synthesizeMatchFromScoreboard(board) {
@@ -202,7 +205,7 @@ export function createDshService({
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const cacheKey = `${id}.scoreboard.json`;
     const hit = await matchDocs.get(cacheKey);
-    if (hit?.schema && hit.match?.parsed) return sanitizeScoreboard(hit);
+    if (hit?.schema && hit.match?.parsed && Array.isArray(hit.players) && hit.players.length === 10) return sanitizeScoreboard(hit);
     const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
     let res;
@@ -226,7 +229,7 @@ export function createDshService({
       });
     }
     const sanitized = sanitizeScoreboard(body);
-    if (sanitized?.match?.parsed) await matchDocs.put(cacheKey, sanitized);
+    if (sanitized?.match?.parsed && Array.isArray(sanitized.players) && sanitized.players.length === 10) await matchDocs.put(cacheKey, sanitized);
     return sanitized;
   }
 
@@ -234,7 +237,7 @@ export function createDshService({
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const rawCached = await matchDocs.get(`${id}.raw.json`);
-    if (rawCached && Array.isArray(rawCached.players?.[0]?.gold_t)) {
+    if (rawCached && Array.isArray(rawCached.players) && rawCached.players.length === 10 && Array.isArray(rawCached.players[0]?.gold_t)) {
       return buildScoreboard(rawCached);
     }
     try {
@@ -457,7 +460,7 @@ export function createDshService({
       if (!avail.trace && !avail.degraded_available) {
         if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
           throw Object.assign(
-            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard or import a local .dem file.'),
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, place the local <matchId>.dem in your Steam replaysDir (with extractorBin configured for auto-scan), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
             { code: 'NOT_FOUND', reason: 'replay_gone' },
           );
         }
@@ -496,7 +499,7 @@ export function createDshService({
       if (!avail.trace && !avail.degraded_available) {
         if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
           throw Object.assign(
-            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard or import a local .dem file.'),
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, place the local <matchId>.dem in your Steam replaysDir (with extractorBin configured for auto-scan), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
             { code: 'NOT_FOUND', reason: 'replay_gone' },
           );
         }
@@ -555,18 +558,29 @@ export function createDshService({
       const lang = normalizeUiLang(args?.lang);
       const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
-      const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+      let res;
+      try {
+        res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+      } catch (error) {
+        if (signal?.aborted) throw Object.assign(new Error('Request cancelled'), { code: 'UPSTREAM', status: 499, cause: error });
+        const timedOut = error?.name === 'TimeoutError' || timeoutSig.aborted;
+        throw Object.assign(
+          new Error(timedOut ? `Timed out reaching ${apiBase}` : `Could not reach ${apiBase}`),
+          { code: 'UPSTREAM', status: 502, reason: timedOut ? 'timeout' : 'network_unreachable', cause: error },
+        );
+      }
       const b = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw Object.assign(new Error(b.error ?? `HTTP ${res.status}`), {
-          code: b.code ?? (res.status === 404 ? 'NOT_FOUND' : res.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM'),
+          code: canonicalScoreboardErrorCode(res.status, b.code),
+          ...(typeof b.code === 'string' ? { reason: b.code } : {}),
           status: res.status,
           retryAfterSec: b.retryAfterSec,
         });
       }
       const recentMatches = Array.isArray(b?.matches) ? b.matches : [];
       try { archiveScheduler?.scheduleForAccount?.(accountId, { recentMatches }); } catch { /* non-fatal */ }
-      const trends = await agent.playerTrends(recentMatches);
+      const trends = await agent.playerTrends(recentMatches, { signal: bounded });
       return {
         account_id: Number(accountId),
         ...trends,
@@ -696,6 +710,11 @@ export function createDshService({
       try { return JSON.parse(String(rawBody)); } catch { return {}; }
     };
 
+    const boundedSignal = (ms = apiTimeoutMs) => {
+      const t = AbortSignal.timeout(ms);
+      return signal ? AbortSignal.any([signal, t]) : t;
+    };
+
     try {
       const queryObj = () => Object.fromEntries(u.searchParams.entries());
       const reply = (r) => ({ status: r.status, body: r.body, ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
@@ -708,13 +727,13 @@ export function createDshService({
         return reply(agentHandlers.wiki(queryObj(), { env }));
       }
       if (m === 'GET' && path === '/api/agent/players/resolve') {
-        const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal });
+        const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/profile$/))) {
         const accountId = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal });
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         if (res.ok) {
           try { archiveScheduler?.scheduleForAccount?.(accountId); } catch { /* non-fatal */ }
@@ -723,7 +742,7 @@ export function createDshService({
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
         const accountId = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
@@ -732,15 +751,16 @@ export function createDshService({
         if (!/^[1-9]\d{0,9}$/.test(accountId) || Number(accountId) > 2 ** 32 - 1) {
           return { status: 400, body: { code: 'invalid_account', error: 'Not a Steam friend code' } };
         }
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const sig = boundedSignal();
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
         const b = await res.json().catch(() => ({}));
         if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
         const recentMatches = Array.isArray(b?.matches) ? b.matches : [];
         try { archiveScheduler?.scheduleForAccount?.(accountId, { recentMatches }); } catch { /* non-fatal */ }
-        const trends = await agent.playerTrends(recentMatches);
+        const trends = await agent.playerTrends(recentMatches, { signal: sig });
         return { status: 200, body: { account_id: Number(accountId), ...trends } };
       }
-      if ((match = path.match(/^\/api\/agent\/([^/]+)$/))) {
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
         return reply(await agentHandlers.availability(id));
@@ -791,7 +811,7 @@ export function createDshService({
         return { status: 200, body: { ...rest, advisor: models.isConfigured() } };
       }
       if (m === 'GET' && path === '/api/patch/news') {
-        const res = await fetchImpl(`${apiBase}/api/patch/news`, { signal });
+        const res = await fetchImpl(`${apiBase}/api/patch/news`, { signal: boundedSignal() });
         if (!res.ok) return { status: res.status, body: { code: 'patch_news_unavailable' } };
         return { status: 200, body: await res.json() };
       }

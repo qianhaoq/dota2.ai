@@ -91,6 +91,10 @@ function waveFrontsFromTraceWaves(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC, t
     const progress = myProgress != null && enProgress != null
       ? Math.round((myProgress + enProgress) / 2)
       : (myProgress ?? enProgress);
+    if (progress == null) {
+      out[lane] = null;
+      continue;
+    }
     out[lane] = {
       source: 'creep_waves',
       observed: true,
@@ -153,6 +157,7 @@ export function observedWaveFrontsAt(trace, t, { lookbackSec = WAVE_LOOKBACK_SEC
   if (!hasStates && !hasAnyExplicitLoc) return null;
 
   const from = t - Math.max(1, lookbackSec);
+  /** @type {Record<string, any>} */
   const latest = { top: null, mid: null, bot: null };
   let latestUnplacedT = -Infinity;
 

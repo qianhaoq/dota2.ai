@@ -45,11 +45,3 @@ if (existsSync(wikiSrcRoot)) {
     writeFileSync(new URL('en-abilities.json', wikiData), `${JSON.stringify(enAbilities)}\n`);
   }
 }
-
-const kbDataSrc = new URL('../../../lib/data/kb/data/', import.meta.url);
-if (existsSync(kbDataSrc)) {
-  const kbDataDest = new URL('../data/kb/', import.meta.url);
-  rmSync(kbDataDest, { recursive: true, force: true });
-  mkdirSync(kbDataDest, { recursive: true });
-  cpSync(kbDataSrc, kbDataDest, { recursive: true });
-}
