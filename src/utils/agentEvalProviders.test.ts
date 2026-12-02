@@ -1,6 +1,7 @@
 /**
  * The models the evaluation scripts may call (lib/agent/evalProviders.js): the site's DeepSeek, and GLM-5.3 Flash
- * for a judge that is not the model it grades and for comparing. The site itself stays DeepSeek-only (#447).
+ * for a judge that is not the model it grades and for comparing. None of them reaches the site (#447); what the
+ * site asks besides DeepSeek is providers.js's `firstAsked` (#633, agentOpenAiFirst.test.ts).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';

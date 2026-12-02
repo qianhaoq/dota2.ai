@@ -224,9 +224,29 @@ made once per match / per (match, hero, language) and kept.
 
 ## Which model writes the review
 
-The site uses DeepSeek 4.1 Flash (`deepseek-flash`) via `DEEPSEEK_API_KEY`
+The site offers one model, DeepSeek 4.1 Flash (`deepseek-flash`) via `DEEPSEEK_API_KEY`
 (`lib/agent/models.js`, `lib/agent/providers.js`). Multi-model switching
-(Kimi / GLM) is disabled; only DeepSeek is offered.
+(Kimi / GLM) is disabled.
+
+**OpenAI first (#633).** With `OPENAI_API_KEY` and `OPENAI_MODEL` set, that one model has two providers behind
+it (`lib/agent/engines.js`, `lib/agent/failover.js`): OpenAI is asked first and DeepSeek answers when OpenAI
+cannot. Nothing changes for a reader: same model id, same stored keys.
+
+- A conversation stays with the provider that began it. A provider's tool-call turns go back to it with the next
+  request and another provider cannot take them over (DeepSeek's thinking mode needs its own reasoning back;
+  OpenAI's needs its own reasoning items). Each reply is marked with the engine that gave it, and the mark is
+  kept on the turn, checkpoints included.
+- A provider that fails a conversation's first call rests (five minutes for an empty account, a refused key or
+  an unknown model; one minute otherwise) and the next is asked at once. A failure half way fails that one
+  review; trying again starts over on the other provider.
+- A stored review's `model` names the engine that wrote it.
+- OpenAI is called through its Responses API (`lib/agent/openaiResponses.js`), statelessly (`store: false`):
+  its models reason and call tools together only there.
+- An empty OpenAI account answers HTTP 429 with the code `insufficient_quota` or `credit_balance_exhausted`;
+  that is read as out of credit, not as a rate limit (`lib/agent/modelFailure.js`).
+- DeepSeek's balance monitor pauses new reviews only while DeepSeek is the provider that would write them.
+  OpenAI has no balance a key can read: what holds when it runs out is the fallback.
+- The web search tool is still DeepSeek's (`lib/agent/webSearch.js`), whichever provider writes.
 
 Scripts can also call GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`): as the judge of an evaluation
 (`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the model that wrote the reviews, and

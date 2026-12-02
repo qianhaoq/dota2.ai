@@ -183,6 +183,8 @@ describe('runDeepReview and createAgentService failure diagnostics & checkpoint 
     const src = readFileSync(new URL('../../packages/dsh/src/index.js', import.meta.url), 'utf8');
     expect(src).toContain("typeof ctx.logger === 'function' ? ctx.logger('dota2ai') : ctx.logger");
     const serverSrc = readFileSync(new URL('../../server.js', import.meta.url), 'utf8');
-    expect(serverSrc).toMatch(/openAiCompatible\([^\n]*maxTokens:\s*32_768/);
+    // The engines are built in lib/agent/engines.js since #633; the limit is still the server's to state, and what is
+    // sent with it is checked on the request itself in agentOpenAiFirst.test.ts.
+    expect(serverSrc).toMatch(/buildAgentEngines\(\{[^;]*maxTokens:\s*32_768/);
   });
 });

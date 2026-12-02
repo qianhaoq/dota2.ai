@@ -64,9 +64,8 @@ import { createBucketStore, createFileStore, createJsonStore, createTraceStore }
 import { createReplayArchiveFromEnv } from './lib/agent/replayArchive.js';
 import { createRemotePipeline, createTracePipeline } from './lib/agent/tracePipeline.js';
 import { createReplaySource } from './lib/agent/replaySource.js';
-import { agentModels } from './lib/agent/providers.js';
-import { writesSlowly } from './lib/agent/models.js';
-import { openAiCompatible } from './lib/agent/loop.js';
+import { agentModels, firstAsked } from './lib/agent/providers.js';
+import { buildAgentEngines } from './lib/agent/engines.js';
 import { createRecentService } from './lib/agent/recent.js';
 import { createPlayerProfileService } from './lib/agent/playerProfile.js';
 import { createLlmRateLimit, withDailyCap } from './lib/llmRateLimit.js';
@@ -816,7 +815,7 @@ const answersLlmLimit = withDailyCap(reviewLlmLimit, answersDaily);
 // scripts/trace-worker.mjs) or, on a machine that has the extractor,
 // DOTA_EXTRACT_BIN in process. With none of these every match answers
 // "no parsed replay" and nothing can be started.
-// Model: DeepSeek only (DEEPSEEK_API_KEY → deepseek-flash).
+// Model: DeepSeek (DEEPSEEK_API_KEY → deepseek-flash); OpenAI before it when OPENAI_API_KEY and OPENAI_MODEL are set.
 const agentOffer = agentModels(process.env);
 // Readers' words on a review's findings (lib/agent/feedback.js): objects under agent/feedback/ in the same
 // bucket, or files in AGENT_REVIEW_DIR/feedback. With neither, the page's buttons are answered "not kept here".
@@ -866,13 +865,29 @@ const agentTasks = (() => {
 // One client per offered model. The default one also answers the patch advisor.
 // A model that writes slowly is given longer to finish: those timed took four to ten times as long as DeepSeek
 // (models.js). By what the model is, whether or not it is this server's default.
-const agentEngines = Object.fromEntries(agentOffer.models.map((m) => [m.id, { name: m.model, ...(writesSlowly(m.id) ? { maxMs: SLOW_REVIEW_MAX_MS } : {}), complete: openAiCompatible({ client: new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }), model: m.model, extraBody: m.extraBody, maxTokens: 32_768 }) }]));
+// OpenAI first (#633): with OPENAI_API_KEY and OPENAI_MODEL set, the default model asks OpenAI, and its own
+// provider answers when OpenAI cannot (lib/agent/failover.js). Without the key nothing changes.
+const agentFirst = firstAsked(process.env);
+const agentBuilt = buildAgentEngines({
+  offer: agentOffer,
+  first: agentFirst,
+  clientFor: (m) => new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }),
+  slowMaxMs: SLOW_REVIEW_MAX_MS,
+  // Room for a thinking model's reasoning and a whole review in one reply (agentTruncation.test.ts).
+  maxTokens: 32_768,
+  log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
+});
+const agentEngines = agentBuilt.engines;
 const agentComplete = agentOffer.default ? agentEngines[agentOffer.default].complete : null;
 console.log(`INFO: review models offered: ${agentOffer.models.map((m) => m.id).join(', ') || 'none'}${agentOffer.default ? ` (default ${agentOffer.default})` : ''}`);
+// Said by provider and by the variable that is missing, never by a value (a model name is somebody's to choose).
+if (agentBuilt.firstFor) console.log(`INFO: ${agentFirst.provider} is asked first for ${agentBuilt.firstFor}; its own provider answers when ${agentFirst.provider} cannot.`);
+else if (agentFirst) console.warn(`WARNING: openai is not asked first (${agentFirst.ok ? 'the default model is not offered, or it has the same model name' : `${agentFirst.error}${agentFirst.needs ? `: ${agentFirst.needs}` : ''}`})`);
 // Named by id and by the variable that is missing or wrong, never by a value.
 for (const m of agentOffer.skipped) console.warn(`WARNING: review model ${m.id} not offered (${m.error}${m.needs ? `: ${m.needs}` : ''})`);
 const balanceMonitor = process.env.AGENT_BALANCE_CHECK === '0' ? null : createBalanceMonitor({
   models: agentOffer.models,
+  billedNow: agentBuilt.billedNow,
   warnBelow: Number.isFinite(Number(process.env.AGENT_BALANCE_WARN)) ? Number(process.env.AGENT_BALANCE_WARN) : undefined,
   pauseBelow: Number.isFinite(Number(process.env.AGENT_BALANCE_PAUSE)) ? Number(process.env.AGENT_BALANCE_PAUSE) : undefined,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
@@ -893,6 +908,7 @@ const agentService = createAgentService({
   dispatch: agentTasks?.dispatch ?? null,
   models: agentEngines,
   defaultModel: agentOffer.default,
+  modelMeta: agentBuilt.modelMeta,
   balanceMonitor,
   docs: agentBlobs ? createJsonStore(agentBlobs) : (process.env.AGENT_REVIEW_DIR ? createJsonStore(createFileStore(process.env.AGENT_REVIEW_DIR)) : null),
   feedback: agentFeedbackBlobs ? createJsonStore(agentFeedbackBlobs) : null,

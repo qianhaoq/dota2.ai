@@ -1,0 +1,577 @@
+/**
+ * OpenAI first, DeepSeek when it cannot (#633; owner, 2026-12-02: an OpenAI balance to be spent before DeepSeek's).
+ * One model in the catalog, two providers behind it: what is asked first, what happens when it fails, and that a
+ * conversation never changes provider half way.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { APIError } from 'openai';
+import { runAgent } from '../../lib/agent/loop.js';
+import { REST_MS, boundTo, createFailover, tracked } from '../../lib/agent/failover.js';
+import { MODEL_DOWN_REASONS, reviewFailure } from '../../lib/agent/modelFailure.js';
+import { completeFor, openAiResponses, responsesInput } from '../../lib/agent/openaiResponses.js';
+import { buildAgentEngines } from '../../lib/agent/engines.js';
+import { agentModels, deepReviewProvider, firstAsked, DEEP_REVIEW_PROVIDERS } from '../../lib/agent/providers.js';
+import { createBalanceMonitor } from '../../lib/agent/modelBalance.js';
+import { createAgentService, reviewFailure as fromService } from '../../lib/agent/service.js';
+
+const err = (status?: number, more: Record<string, unknown> = {}) => Object.assign(new Error('You exceeded your quota, key sk-secret-abc'), status === undefined ? {} : { status }, more);
+const NO_CREDIT = () => err(429, { code: 'insufficient_quota', type: 'insufficient_quota' });
+const user = (content = 'q') => ({ role: 'user', content });
+const call = (name: string, args: any, id: string) => ({ id, name, args });
+/** A mock whose calls can be read back whatever it was called with. */
+const spy = (fn: (...a: any[]) => any) => vi.fn(fn);
+
+describe('why a model call failed: an empty OpenAI account is not a rate limit', () => {
+  it('a 429 is out of credit when the error\'s code or type says so, and a rate limit otherwise', () => {
+    expect(reviewFailure(NO_CREDIT())).toEqual({ reason: 'model_out_of_credit', status: 429 });
+    expect(reviewFailure(err(429, { code: 'credit_balance_exhausted' }))).toEqual({ reason: 'model_out_of_credit', status: 429 });
+    expect(reviewFailure(err(429, { type: 'insufficient_quota' }))).toEqual({ reason: 'model_out_of_credit', status: 429 });
+    expect(reviewFailure(err(429))).toEqual({ reason: 'model_rate_limited', status: 429 });
+    expect(reviewFailure(err(429, { code: 'rate_limit_exceeded' }))).toEqual({ reason: 'model_rate_limited', status: 429 });
+    // The code alone, on another status, decides nothing.
+    expect(reviewFailure(err(400, { code: 'insufficient_quota' }))).toEqual({ reason: 'error', status: 400 });
+    // As the SDK builds it from OpenAI's body.
+    const sdk = APIError.generate(429, { error: { message: 'You exceeded your current quota', type: 'insufficient_quota', code: 'insufficient_quota' } }, 'quota', {} as any);
+    expect(reviewFailure(sdk)).toEqual({ reason: 'model_out_of_credit', status: 429 });
+    expect(MODEL_DOWN_REASONS.has('model_out_of_credit')).toBe(true);
+    // One reading of a failure, wherever it is imported from.
+    expect(fromService).toBe(reviewFailure);
+  });
+});
+
+describe('several providers behind one engine', () => {
+  const engine = (name: string, fn?: (o: any) => any) => {
+    const e: any = { name, label: name === 'gpt-x' ? 'openai' : 'deepseek', seen: [] as any[] };
+    e.complete = vi.fn(async (o: any) => { e.seen.push(o.messages); return fn ? fn(o) : { text: `from ${name}` }; });
+    return e;
+  };
+  const pair = (a?: (o: any) => any, b?: (o: any) => any) => {
+    const clock = { t: 1_000_000 }; const lines: string[] = [];
+    const first = engine('gpt-x', a); const own = engine('deepseek-flash', b);
+    const f = createFailover({ engines: [first, own], now: () => clock.t, log: (m: string) => lines.push(m) });
+    return { f, first, own, clock, lines };
+  };
+
+  it('the first answers, and the reply says who gave it', async () => {
+    const { f, first, own } = pair();
+    const reply = await f.complete({ system: 's', messages: [user()], tools: [] });
+    expect(reply).toEqual({ text: 'from gpt-x', engine: 'gpt-x', providerState: { engine: 'gpt-x' } });
+    expect(first.complete).toHaveBeenCalledTimes(1);
+    expect(own.complete).not.toHaveBeenCalled();
+    expect(f.name).toBe('gpt-x');
+    expect(f.usable()).toBe(true);
+  });
+
+  it('a first call that fails is answered by the next; the one that failed rests, then is asked again', async () => {
+    const { f, first, own, clock, lines } = pair(() => { throw NO_CREDIT(); });
+    expect(await f.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'from deepseek-flash', engine: 'deepseek-flash' });
+    expect(lines).toEqual(['model provider openai rests 300s (first call): reason=model_out_of_credit status=429', 'model provider deepseek asked instead of openai']);
+    // The provider's own words never reach the log.
+    expect(lines.join('\n')).not.toMatch(/quota|sk-secret/);
+    // While it rests, a new conversation goes straight to the next: the empty account is not asked each time.
+    expect(f.name).toBe('deepseek-flash');
+    clock.t += REST_MS.lasting - 1;
+    await f.complete({ system: 's', messages: [user()], tools: [] });
+    expect(first.complete).toHaveBeenCalledTimes(1);
+    expect(own.complete).toHaveBeenCalledTimes(2);
+    // Rested: asked first again (somebody may have topped the account up).
+    clock.t += 2;
+    expect(f.name).toBe('gpt-x');
+    await f.complete({ system: 's', messages: [user()], tools: [] }).catch(() => {});
+    expect(first.complete).toHaveBeenCalledTimes(2);
+  });
+
+  it('how long it rests goes by whether the next call would fail the same way', async () => {
+    expect(REST_MS).toEqual({ lasting: 300_000, passing: 60_000 });
+    const rested = async (e: any) => { const p = pair(() => { throw e; }); await p.f.complete({ system: 's', messages: [user()], tools: [] }); return p.lines[0]; };
+    for (const e of [NO_CREDIT(), err(402), err(401), err(403), err(404)]) expect(await rested(e)).toContain('rests 300s');
+    for (const e of [err(429), err(500), err(503), err(400), err()]) expect(await rested(e)).toContain('rests 60s');
+  });
+
+  it('when every provider fails, the last failure is the caller\'s; resting ones are asked all the same', async () => {
+    const down = err(503);
+    const { f, first, own, clock } = pair(() => { throw NO_CREDIT(); }, () => { throw down; });
+    await expect(f.complete({ system: 's', messages: [user()], tools: [] })).rejects.toBe(down);
+    expect(f.usable()).toBe(false);
+    // Both resting: a rest is a guess, so the next conversation still asks, in order.
+    clock.t += 1000;
+    await expect(f.complete({ system: 's', messages: [user()], tools: [] })).rejects.toBe(down);
+    expect(first.complete).toHaveBeenCalledTimes(2);
+    expect(own.complete).toHaveBeenCalledTimes(2);
+    // One of them back: usable again.
+    clock.t += REST_MS.passing;
+    expect(f.usable()).toBe(true);
+    expect(f.name).toBe('deepseek-flash');
+  });
+
+  it('a conversation stays with the provider that began it, even when that provider then fails', async () => {
+    let turn = 0;
+    const { f, first, own, lines } = pair((o) => {
+      turn += 1;
+      if (turn === 3) throw NO_CREDIT();
+      return { toolCalls: [call('look', { n: turn }, `c${turn}`)], providerState: { output: [`reasoning ${turn}`] } };
+    });
+    const run = runAgent({ complete: f.complete, system: 's', messages: [user()], tools: [{ name: 'look', description: '', input_schema: {} }], runTool: async () => ({ ok: true }) });
+    await expect(run).rejects.toMatchObject({ status: 429 });
+    // Three calls, all to the first; the second provider was never handed the half-written conversation.
+    expect(first.complete).toHaveBeenCalledTimes(3);
+    expect(own.complete).not.toHaveBeenCalled();
+    // What the provider was sent back is its own turn as it wrote it: its replay state, not the mark.
+    const third = first.seen[2];
+    expect(third.filter((m: any) => m.role === 'assistant').map((m: any) => m.provider_state)).toEqual([{ output: ['reasoning 1'] }, { output: ['reasoning 2'] }]);
+    expect(lines).toEqual(['model provider openai rests 300s (conversation under way): reason=model_out_of_credit status=429']);
+    // The next conversation begins on the other.
+    expect(await f.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'deepseek-flash' });
+  });
+
+  it('the mark is on the turn the loop keeps, so a checkpoint carries it; a provider with no replay state gets none back', async () => {
+    const points: any[] = [];
+    const { f, own } = pair(() => { throw err(500); }, (o) => (o.messages.some((m: any) => m.role === 'tool') ? { text: 'done' } : { toolCalls: [call('look', {}, 'c1')], reasoning: 'thought' }));
+    const out = await runAgent({ complete: f.complete, system: 's', messages: [user()], tools: [{ name: 'look', description: '', input_schema: {} }], runTool: async () => ({ ok: true }), onCheckpoint: (s: any) => points.push(JSON.parse(JSON.stringify(s))) });
+    expect(out.status).toBe('answered');
+    expect(points[0].messages[1]).toMatchObject({ role: 'assistant', reasoning_content: 'thought', provider_state: { engine: 'deepseek-flash' } });
+    expect(boundTo(points[0].messages)).toBe('deepseek-flash');
+    // DeepSeek is sent its reasoning back, and no field it did not write.
+    const second = own.seen[1][1];
+    expect(second.reasoning_content).toBe('thought');
+    expect('provider_state' in second).toBe(false);
+  });
+
+  it('a conversation under way with no mark was begun before there were several: it goes to the last, the model\'s own', async () => {
+    const { f, first, own } = pair();
+    const old = [user(), { role: 'assistant', content: '', reasoning_content: 'r', tool_calls: [{ id: 'a', type: 'function', function: { name: 'look', arguments: '{}' } }] }, { role: 'tool', tool_call_id: 'a', content: '{}' }];
+    expect(await f.complete({ system: 's', messages: old, tools: [] })).toMatchObject({ engine: 'deepseek-flash' });
+    expect(first.complete).not.toHaveBeenCalled();
+    expect(own.seen[0]).toBe(old);
+    // Earlier answers in plain text bind nothing: a chat's next question is a new conversation.
+    expect(await f.complete({ system: 's', messages: [user(), { role: 'assistant', content: 'an answer' }, user('and?')], tools: [] })).toMatchObject({ engine: 'gpt-x' });
+  });
+
+  it('the caller\'s own cancel says nothing about the provider; running out of time on a first call does', async () => {
+    const cancelled = new AbortController(); cancelled.abort();
+    const a = pair(() => { throw err(); });
+    await expect(a.f.complete({ system: 's', messages: [user()], tools: [], signal: cancelled.signal })).rejects.toThrow();
+    expect(a.lines).toEqual([]);
+    expect(a.own.complete).not.toHaveBeenCalled();
+    expect(a.f.name).toBe('gpt-x');
+
+    const late = new AbortController(); late.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+    const b = pair(() => { throw err(); });
+    await expect(b.f.complete({ system: 's', messages: [user()], tools: [], signal: late.signal })).rejects.toThrow();
+    // It rests (the next reader is not made to wait on it), and nobody else is asked: there is no time left.
+    expect(b.lines).toEqual(['model provider openai rests 60s (first call): reason=error']);
+    expect(b.own.complete).not.toHaveBeenCalled();
+    // Half way through a conversation the job's own time limit is not held against the provider.
+    const c = pair(() => { throw err(); });
+    await expect(c.f.complete({ system: 's', messages: [user(), { role: 'assistant', content: '', provider_state: { engine: 'gpt-x' }, tool_calls: [{ id: 'a' }] }], tools: [], signal: late.signal })).rejects.toThrow();
+    expect(c.lines).toEqual([]);
+  });
+
+  it('text already on the reader\'s screen is not written a second time by another provider', async () => {
+    const shown: string[] = [];
+    const { f, own } = pair((o) => { o.onDelta('Half an ans'); throw err(500); });
+    await expect(f.complete({ system: 's', messages: [user()], tools: [], onDelta: (d: string) => shown.push(d) })).rejects.toMatchObject({ status: 500 });
+    expect(shown).toEqual(['Half an ans']);
+    expect(own.complete).not.toHaveBeenCalled();
+    // With nothing shown yet, the next answers and its text streams as usual.
+    const p = pair(() => { throw err(500); }, (o) => { o.onDelta('Whole'); return { text: 'Whole' }; });
+    const got: string[] = [];
+    expect(await p.f.complete({ system: 's', messages: [user()], tools: [], onDelta: (d: string) => got.push(d) })).toMatchObject({ text: 'Whole', engine: 'deepseek-flash' });
+    expect(got).toEqual(['Whole']);
+  });
+
+  it('says whether a conversation an engine began can be carried on now', async () => {
+    const { f, clock } = pair(() => { throw err(401); });
+    expect([f.continues('gpt-x'), f.continues('deepseek-flash')]).toEqual([true, true]);
+    for (const not of ['gpt-y', '', null, undefined, 7]) expect(f.continues(not as any)).toBe(false);
+    await f.complete({ system: 's', messages: [user()], tools: [] });
+    expect([f.continues('gpt-x'), f.continues('deepseek-flash')]).toEqual([false, true]);
+    clock.t += REST_MS.lasting + 1;
+    expect(f.continues('gpt-x')).toBe(true);
+  });
+
+  it('a conversation begun by a provider this server no longer has cannot be carried on', async () => {
+    const { f, first, own } = pair();
+    const messages = [user(), { role: 'assistant', content: '', provider_state: { engine: 'gpt-old' }, tool_calls: [{ id: 'a' }] }, { role: 'tool', tool_call_id: 'a', content: '{}' }];
+    await expect(f.complete({ system: 's', messages, tools: [] })).rejects.toThrow(/no longer has/);
+    expect(first.complete).not.toHaveBeenCalled();
+    expect(own.complete).not.toHaveBeenCalled();
+  });
+
+  it('needs engines with a name each', () => {
+    const e = (name: any) => ({ name, complete: async () => ({}) });
+    expect(() => createFailover({ engines: [] })).toThrow();
+    expect(() => createFailover({ engines: [e('a'), e('a')] })).toThrow();
+    expect(() => createFailover({ engines: [e('a'), e('')] })).toThrow();
+    expect(() => createFailover({ engines: [e('a'), e(null)] })).toThrow();
+    expect(createFailover({ engines: [e('a'), e('b')], maxMs: 9 }).maxMs).toBe(9);
+    expect('maxMs' in createFailover({ engines: [e('a'), e('b')] })).toBe(false);
+  });
+
+  it('tracked: the name of the engine that answered, or the engine\'s own', async () => {
+    const plain = tracked({ name: 'm1', complete: async () => ({ text: 'x' }) });
+    expect(plain.name()).toBe('m1');
+    await plain.complete({});
+    expect(plain.name()).toBe('m1');
+    expect(tracked({ complete: async () => ({}) }).name()).toBeNull();
+    const { f } = pair(() => { throw err(500); });
+    const t = tracked(f);
+    // Before anything was asked: the one that would be.
+    expect(t.name()).toBe('gpt-x');
+    await t.complete({ system: 's', messages: [user()], tools: [] });
+    expect(t.name()).toBe('deepseek-flash');
+  });
+});
+
+describe('OpenAI\'s Responses API as an engine', () => {
+  const tools = [{ name: 'look', description: 'Look.', input_schema: { type: 'object', properties: { n: { type: 'number' } } } }];
+  const reasoning = (id: string) => ({ type: 'reasoning', id, summary: [], encrypted_content: `enc-${id}` });
+  const fnCall = (callId: string, args = '{"n":1}', name = 'look') => ({ type: 'function_call', id: `fc_${callId}`, call_id: callId, name, arguments: args, status: 'completed' });
+  const said = (text: string) => ({ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] });
+  const response = (output: any[], more: any = {}) => ({ id: 'resp_1', status: 'completed', output, usage: { input_tokens: 1000, input_tokens_details: { cached_tokens: 600 }, output_tokens: 50, output_tokens_details: { reasoning_tokens: 30 }, total_tokens: 1050 }, ...more });
+  const client = (create: any) => ({ responses: { create } });
+
+  it('sends the conversation as items, keeps nothing at OpenAI, and asks for tools that are not strict', async () => {
+    const create = spy(async () => response([said('Hello.')]));
+    const complete = openAiResponses({ client: client(create), model: 'gpt-x', effort: 'low', maxTokens: 4096 });
+    const signal = new AbortController().signal;
+    const reply = await complete({ system: 'You are a coach.', messages: [user('hi'), { role: 'assistant', content: 'earlier answer' }, user('again')], tools, signal });
+    expect(create).toHaveBeenCalledWith({
+      model: 'gpt-x',
+      instructions: 'You are a coach.',
+      input: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'earlier answer' }, { role: 'user', content: 'again' }],
+      tools: [{ type: 'function', name: 'look', description: 'Look.', parameters: tools[0].input_schema, strict: false }],
+      max_output_tokens: 4096,
+      reasoning: { effort: 'low' },
+      store: false,
+      include: ['reasoning.encrypted_content'],
+    }, { signal });
+    // An answer in text: nothing to carry on from, so no replay state.
+    expect(reply).toEqual({ text: 'Hello.', toolCalls: [], usage: { input: 1000, output: 50, input_uncached: 400, cache_read: 600, cache_write: null, source: 'provider_usage' } });
+    // No effort named, no limit, no tools: none of the three is sent (the model's own defaults stand).
+    const bare = spy(async () => response([said('x')]));
+    await openAiResponses({ client: client(bare), model: 'gpt-x' })({ system: 's', messages: [user()], tools: [] });
+    expect(Object.keys(bare.mock.calls[0][0]).sort()).toEqual(['include', 'input', 'instructions', 'model', 'store']);
+  });
+
+  it('a turn of tool calls comes back with its items, and they are replayed in order before each call\'s output', async () => {
+    const turns = [response([reasoning('rs_1'), fnCall('call_a'), fnCall('call_b', '{"n":2}')]), response([reasoning('rs_2'), said('Done.')])];
+    const create = spy(async () => turns.shift());
+    const out = await runAgent({ complete: openAiResponses({ client: client(create), model: 'gpt-x' }), system: 's', messages: [user()], tools, runTool: async (_n: string, a: any) => ({ saw: a.n }) });
+    expect(out).toMatchObject({ status: 'answered', text: 'Done.', steps: 2 });
+    expect(out.transcript.map((t: any) => t.args)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(create.mock.calls[1][0].input).toEqual([
+      { role: 'user', content: 'q' },
+      reasoning('rs_1'), fnCall('call_a'), fnCall('call_b', '{"n":2}'),
+      { type: 'function_call_output', call_id: 'call_a', output: '{"saw":1}' },
+      { type: 'function_call_output', call_id: 'call_b', output: '{"saw":2}' },
+    ]);
+  });
+
+  it('a call the loop did not keep is not replayed: one with no output is an error at the API', () => {
+    const turn = { role: 'assistant', content: '', provider_state: { output: [reasoning('rs_1'), fnCall('kept'), fnCall('dropped')] }, tool_calls: [{ id: 'kept', type: 'function', function: { name: 'look', arguments: '{}' } }] };
+    expect(responsesInput([user(), turn, { role: 'tool', tool_call_id: 'kept', content: '{}' }])).toEqual([
+      { role: 'user', content: 'q' }, reasoning('rs_1'), fnCall('kept'), { type: 'function_call_output', call_id: 'kept', output: '{}' },
+    ]);
+    // A turn with no items of its own: its text and its calls.
+    const plain = { role: 'assistant', content: 'Let me look.', tool_calls: [{ id: 'x', type: 'function', function: { name: 'look', arguments: '{"n":3}' } }] };
+    expect(responsesInput([plain])).toEqual([{ role: 'assistant', content: 'Let me look.' }, { type: 'function_call', call_id: 'x', name: 'look', arguments: '{"n":3}' }]);
+    expect(responsesInput([])).toEqual([]);
+  });
+
+  it('reads calls, broken arguments and a reply cut at the output limit as the chat adapter does', async () => {
+    const ask = async (res: any) => openAiResponses({ client: client(async () => res), model: 'gpt-x' })({ system: 's', messages: [user()], tools });
+    expect(await ask(response([reasoning('rs_1'), said('Looking.'), fnCall('c1')]))).toMatchObject({ text: 'Looking.', toolCalls: [{ id: 'c1', name: 'look', args: { n: 1 } }], providerState: { output: [reasoning('rs_1'), said('Looking.'), fnCall('c1')] } });
+    expect((await ask(response([fnCall('c1', '{"n":')]))).toolCalls).toEqual([{ id: 'c1', name: 'look', args: {}, argsError: true }]);
+    const cut = await ask(response([fnCall('c1', '{"n":')], { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }));
+    expect(cut).toMatchObject({ truncated: true, toolCalls: [{ argsError: true }] });
+    // Usage the API did not report stays unknown, never zero spent from a cache.
+    expect((await ask(response([said('x')], { usage: { input_tokens: 10, output_tokens: 2 } }))).usage).toMatchObject({ input: 10, output: 2, cache_read: null, input_uncached: null });
+    expect((await ask(response([said('x')], { usage: undefined }))).usage).toMatchObject({ input: 0, output: 0, source: null });
+    // An item of a kind this adapter does not know is not sent back.
+    expect((await ask(response([{ type: 'web_search_call', id: 'ws_1' }, fnCall('c1')]))).providerState).toEqual({ output: [fnCall('c1')] });
+  });
+
+  it('a response that failed is an error read by its code, never by the provider\'s words', async () => {
+    const ask = (res: any) => openAiResponses({ client: client(async () => res), model: 'gpt-x' })({ system: 's', messages: [user()], tools });
+    const failed = (code: string) => response([], { status: 'failed', error: { code, message: 'secret words from the provider' } });
+    const limited: any = await ask(failed('rate_limit_exceeded')).catch((e) => e);
+    expect(reviewFailure(limited)).toEqual({ reason: 'model_rate_limited', status: 429 });
+    expect(limited.message).toBe('openai_response_failed');
+    expect(reviewFailure(await ask(failed('server_error')).catch((e) => e))).toEqual({ reason: 'model_unavailable', status: 500 });
+    expect(reviewFailure(await ask(failed('invalid_prompt')).catch((e) => e))).toEqual({ reason: 'error', status: null });
+    // Cut off for another reason than the output limit, or nothing at all: not an answer.
+    await expect(ask(response([said('half')], { status: 'incomplete', incomplete_details: { reason: 'content_filter' } }))).rejects.toThrow('openai_response_failed');
+    await expect(ask(null)).rejects.toThrow('openai_response_failed');
+    // What the SDK throws (an HTTP error) passes through untouched.
+    const quota = NO_CREDIT();
+    await expect(openAiResponses({ client: client(async () => { throw quota; }), model: 'gpt-x' })({ system: 's', messages: [user()], tools })).rejects.toBe(quota);
+  });
+
+  it('streams the answer\'s text, shows none of a turn that calls a tool, and reads the final event', async () => {
+    const stream = (events: any[]) => ({ async *[Symbol.asyncIterator]() { for (const e of events) yield e; } });
+    const run = async (events: any[]) => {
+      const shown: string[] = [];
+      const create = spy(async () => stream(events));
+      const reply = await openAiResponses({ client: client(create), model: 'gpt-x' })({ system: 's', messages: [user()], tools, onDelta: (d: string) => shown.push(d) });
+      return { reply, shown, body: create.mock.calls[0][0] };
+    };
+    const answer = await run([
+      { type: 'response.created' },
+      { type: 'response.output_text.delta', delta: 'Hel' }, { type: 'response.output_text.delta', delta: 'lo.' },
+      { type: 'response.completed', response: response([said('Hello.')]) },
+    ]);
+    expect(answer.body.stream).toBe(true);
+    expect(answer.shown).toEqual(['Hel', 'lo.']);
+    expect(answer.reply).toMatchObject({ text: 'Hello.', toolCalls: [], usage: { input: 1000, output: 50 } });
+    const withCall = await run([
+      { type: 'response.output_item.added', item: { type: 'function_call', call_id: 'c1', name: 'look' } },
+      { type: 'response.output_text.delta', delta: 'not shown' },
+      { type: 'response.completed', response: response([fnCall('c1')]) },
+    ]);
+    expect(withCall.shown).toEqual([]);
+    expect(withCall.reply.toolCalls).toEqual([{ id: 'c1', name: 'look', args: { n: 1 } }]);
+    // The connection cut before the final event: the provider was unavailable.
+    const cut: any = await run([{ type: 'response.output_text.delta', delta: 'Hel' }]).catch((e) => e);
+    expect(reviewFailure(cut)).toEqual({ reason: 'model_unavailable', status: 502 });
+    const failed: any = await run([{ type: 'response.failed', response: response([], { status: 'failed', error: { code: 'server_error', message: 'x' } }) }]).catch((e) => e);
+    expect(reviewFailure(failed)).toEqual({ reason: 'model_unavailable', status: 500 });
+    await expect(run([{ type: 'error', code: 'server_error', message: 'provider words' }])).rejects.toThrow('openai_response_failed');
+    // A client that answers whole although a stream was asked for is read as a whole answer.
+    const whole = await openAiResponses({ client: client(async () => response([said('Whole.')])), model: 'gpt-x' })({ system: 's', messages: [user()], tools, onDelta: () => {} });
+    expect(whole.text).toBe('Whole.');
+  });
+
+  it('completeFor: the API a provider\'s settings name', async () => {
+    const chat = spy(async () => ({ choices: [{ message: { content: 'chat' } }], usage: {} }));
+    const responses = spy(async () => response([said('responses')]));
+    const c = { chat: { completions: { create: chat } }, responses: { create: responses } };
+    expect((await completeFor({ model: 'deepseek-flash', extraBody: { thinking: { type: 'enabled' } } }, { client: c, maxTokens: 100 })({ system: 's', messages: [user()], tools: [] })).text).toBe('chat');
+    expect(chat.mock.calls[0][0]).toMatchObject({ model: 'deepseek-flash', max_tokens: 100, thinking: { type: 'enabled' } });
+    expect((await completeFor({ model: 'gpt-x', api: 'responses', effort: null }, { client: c, maxTokens: 100 })({ system: 's', messages: [user()], tools: [] })).text).toBe('responses');
+    expect(responses.mock.calls[0][0]).toMatchObject({ model: 'gpt-x', max_output_tokens: 100 });
+    expect('reasoning' in responses.mock.calls[0][0]).toBe(false);
+  });
+});
+
+describe('what the server offers: one model, OpenAI asked first when it is set up', () => {
+  const both = { DEEPSEEK_API_KEY: 'sk-d', OPENAI_API_KEY: 'sk-o', OPENAI_MODEL: 'gpt-x' };
+
+  it('OpenAI needs its key and a model named by the owner; neither is assumed', () => {
+    expect(firstAsked({})).toBeNull();
+    expect(firstAsked({ DEEPSEEK_API_KEY: 'sk-d' })).toBeNull();
+    expect(firstAsked({ OPENAI_API_KEY: 'sk-o' })).toEqual({ ok: false, error: 'missing_model', needs: 'OPENAI_MODEL' });
+    expect(firstAsked({ OPENAI_API_KEY: 'sk-o', OPENAI_MODEL: '  ' })).toEqual({ ok: false, error: 'missing_model', needs: 'OPENAI_MODEL' });
+    expect(firstAsked(both)).toEqual({ ok: true, provider: 'openai', baseURL: 'https://api.openai.com/v1', apiKey: 'sk-o', model: 'gpt-x', thinking: 'default', extraBody: {}, api: 'responses', effort: null });
+    // An effort the API knows is asked for; anything else is not sent.
+    expect(firstAsked({ ...both, OPENAI_REASONING_EFFORT: 'high' })).toMatchObject({ effort: 'high', thinking: 'high' });
+    expect(firstAsked({ ...both, OPENAI_REASONING_EFFORT: 'loud' })).toMatchObject({ effort: null, thinking: 'default' });
+    // A key pasted where the model name goes, or a name that is not one, is no model: nothing of it is used.
+    for (const bad of ['sk-proj-abcdefghijklmnop', 'x y', '../etc', 'my-secret-token', 'a'.repeat(41)]) expect([bad, firstAsked({ ...both, OPENAI_MODEL: bad })]).toEqual([bad, { ok: false, error: 'missing_model', needs: 'OPENAI_MODEL' }]);
+  });
+
+  it('the catalog is unchanged: still one model, and OpenAI is not a provider of its own in it', () => {
+    expect(agentModels(both).models.map((m: any) => [m.id, m.provider])).toEqual([['deepseek-flash', 'deepseek']]);
+    expect(agentModels(both)).toEqual(agentModels({ DEEPSEEK_API_KEY: 'sk-d' }));
+    expect(DEEP_REVIEW_PROVIDERS).toEqual(['deepseek']);
+    expect(deepReviewProvider('openai', both)).toEqual({ ok: false, error: 'unknown_provider' });
+  });
+
+  const build = (env: Record<string, string>, clock = { t: 0 }) => {
+    const made: any[] = [];
+    const chat = spy(async () => ({ choices: [{ message: { content: 'deepseek' } }], usage: {} }));
+    const responses = spy(async (): Promise<any> => ({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'openai' }] }] }));
+    const built = buildAgentEngines({ offer: agentModels(env), first: firstAsked(env), clientFor: (m: any) => { made.push([m.baseURL, m.apiKey]); return { chat: { completions: { create: chat } }, responses: { create: responses } }; }, slowMaxMs: 25 * 60_000, maxTokens: 32_768, now: () => clock.t });
+    return { ...built, made, chat, responses, clock };
+  };
+
+  it('without an OpenAI key the engines are what they were', async () => {
+    const b = build({ DEEPSEEK_API_KEY: 'sk-d' });
+    expect(Object.keys(b.engines)).toEqual(['deepseek-flash']);
+    const e: any = b.engines['deepseek-flash'];
+    expect([e.name, e.maxMs, typeof e.usable, typeof e.continues]).toEqual(['deepseek-flash', undefined, 'undefined', 'undefined']);
+    expect([b.modelMeta, b.firstFor, b.billedNow('deepseek-flash')]).toEqual([null, null, true]);
+    expect(b.made).toEqual([['https://api.deepseek.com', 'sk-d']]);
+    expect(await e.complete({ system: 's', messages: [user()], tools: [] })).toEqual({ text: 'deepseek', toolCalls: [], usage: expect.any(Object) });
+    expect(b.chat.mock.calls[0][0]).toMatchObject({ model: 'deepseek-flash', max_tokens: 32_768, thinking: { type: 'enabled' } });
+    // A key with no model named, or with the default model missing, changes nothing either.
+    expect(build({ DEEPSEEK_API_KEY: 'sk-d', OPENAI_API_KEY: 'sk-o' }).firstFor).toBeNull();
+    expect(build({ OPENAI_API_KEY: 'sk-o', OPENAI_MODEL: 'gpt-x' }).engines).toEqual({});
+    // The same name twice could not be told apart on a stored review.
+    expect(build({ ...both, OPENAI_MODEL: 'deepseek-flash' }).firstFor).toBeNull();
+  });
+
+  it('with both, the default model asks OpenAI through the Responses API and DeepSeek when OpenAI cannot', async () => {
+    const b = build(both);
+    const e: any = b.engines['deepseek-flash'];
+    expect(b.firstFor).toBe('deepseek-flash');
+    // A client each, with its own key.
+    expect([...b.made].sort()).toEqual([['https://api.deepseek.com', 'sk-d'], ['https://api.openai.com/v1', 'sk-o']]);
+    // Not timed yet: no wait is promised to the reader, and a review is given the longer limit.
+    expect(b.modelMeta).toEqual({ 'deepseek-flash': { label: 'gpt-x / DeepSeek 4.1 Flash', minutes: null } });
+    expect([e.name, e.maxMs]).toEqual(['gpt-x', 25 * 60_000]);
+    expect(await e.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'openai', engine: 'gpt-x' });
+    expect(b.responses.mock.calls[0][0]).toMatchObject({ model: 'gpt-x', max_output_tokens: 32_768, store: false });
+    expect(b.chat).not.toHaveBeenCalled();
+    // The DeepSeek balance does not matter to a review begun now…
+    expect(b.billedNow('deepseek-flash')).toBe(false);
+    // …until OpenAI is out of credit: then DeepSeek writes, and its balance is the one to watch.
+    b.responses.mockImplementationOnce(async () => { throw NO_CREDIT(); });
+    expect(await e.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'deepseek', engine: 'deepseek-flash' });
+    expect([e.name, b.billedNow('deepseek-flash')]).toEqual(['deepseek-flash', true]);
+    b.clock.t += REST_MS.lasting + 1;
+    expect([e.name, b.billedNow('deepseek-flash')]).toEqual(['gpt-x', false]);
+    expect(b.billedNow('another-model')).toBe(true);
+  });
+
+  it('a low DeepSeek balance pauses new reviews only when DeepSeek is the one that would write', async () => {
+    let billed = false;
+    const monitor = createBalanceMonitor({ models: [{ id: 'deepseek-flash', provider: 'deepseek', apiKey: 'sk-d' }], billedNow: () => billed, pauseBelow: 5, readBalanceFn: async () => ({ known: true, available: true, total: 1, currency: 'CNY' }), now: () => 0 });
+    await monitor.check();
+    expect(monitor.down('deepseek-flash')).toBeNull();
+    billed = true;
+    expect(monitor.down('deepseek-flash')).toMatchObject({ reason: 'model_out_of_credit' });
+    // Without the option, as before.
+    const plain = createBalanceMonitor({ models: [{ id: 'deepseek-flash', provider: 'deepseek', apiKey: 'sk-d' }], pauseBelow: 5, readBalanceFn: async () => ({ known: true, available: true, total: 1, currency: 'CNY' }), now: () => 0 });
+    await plain.check();
+    expect(plain.down('deepseek-flash')).toMatchObject({ reason: 'model_out_of_credit' });
+  });
+});
+
+describe('a review with two providers behind the model', () => {
+  const fixture = gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url)));
+  const ID = 9100904020;
+  const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
+  const chapters = [
+    { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ];
+  const good = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
+  /** Two lookups, then the review — by where the conversation is, so it behaves the same when handed one half way. */
+  function model(o: { failAt?: number; error?: any; hangAt?: number } = {}) {
+    const m: any = { turns: [] as number[] };
+    m.complete = async (req: any) => {
+      const turn = req.messages.filter((x: any) => x.role === 'assistant').length + 1;
+      m.turns.push(turn);
+      if (turn === o.hangAt) return new Promise(() => {});
+      if (turn === o.failAt) throw o.error;
+      if (turn === 1) return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')], usage: { input: 100, output: 10 } };
+      if (turn === 2) return { toolCalls: [call('immunity_windows', { hero: 'phantom_assassin' }, 'b')], usage: { input: 100, output: 10 } };
+      return { toolCalls: [call('submit_review', good, 's')], usage: { input: 100, output: 10 } };
+    };
+    return m;
+  }
+  function world() {
+    const blobs = new Map<string, any>();
+    const docs = { get: async (k: string) => blobs.get(k) ?? null, put: async (k: string, v: any) => { blobs.set(k, JSON.parse(JSON.stringify(v))); } };
+    const doc = (suffix: string) => blobs.get([...blobs.keys()].find((k) => k.endsWith(suffix))!);
+    return { docs, traces: { get: async () => JSON.parse(fixture.toString()) }, doc };
+  }
+  const task = { kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh' };
+  const service = (w: ReturnType<typeof world>, openai: any, deepseek: any, more: any = {}) => {
+    const clock = more.clock ?? { t: 1_000_000 }; const lines: string[] = [];
+    const engine = createFailover({ engines: [{ name: 'gpt-x', label: 'openai', complete: openai.complete }, { name: 'deepseek-flash', label: 'deepseek', complete: deepseek.complete }], now: () => clock.t, log: (m: string) => lines.push(m) });
+    const svc: any = createAgentService({ traces: w.traces, docs: w.docs, models: { 'deepseek-flash': engine }, defaultModel: 'deepseek-flash', now: () => clock.t, log: (m: string) => lines.push(m), beatMs: 2 ** 30 } as any);
+    return { svc, engine, clock, lines };
+  };
+
+  it('is written by OpenAI, and says so', async () => {
+    const w = world(); const openai = model(); const deepseek = model();
+    const { svc } = service(w, openai, deepseek);
+    expect(await svc.run(task)).toEqual({ status: 'ready' });
+    expect(openai.turns).toEqual([1, 2, 3]);
+    expect(deepseek.turns).toEqual([]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'gpt-x', review: { verdict: good.verdict } });
+  });
+
+  it('with OpenAI out of credit from the start, DeepSeek writes it and the reader is told nothing went wrong', async () => {
+    const w = world(); const openai = model({ failAt: 1, error: NO_CREDIT() }); const deepseek = model();
+    const { svc, lines } = service(w, openai, deepseek);
+    expect(await svc.run(task)).toEqual({ status: 'ready' });
+    expect(openai.turns).toEqual([1]);
+    expect(deepseek.turns).toEqual([1, 2, 3]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+    expect(lines.filter((l) => l.startsWith('model provider'))).toEqual(['model provider openai rests 300s (first call): reason=model_out_of_credit status=429', 'model provider deepseek asked instead of openai']);
+    expect(lines.join('\n')).not.toMatch(/quota|sk-secret/);
+  });
+
+  it('when the credit runs out half way, that review fails once; trying again starts over on DeepSeek, at once', async () => {
+    const w = world(); const openai = model({ failAt: 3, error: NO_CREDIT() }); const deepseek = model();
+    const { svc } = service(w, openai, deepseek);
+    expect(await svc.run(task)).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
+    expect(deepseek.turns).toEqual([]);
+    // Not "no review for five minutes": the model still has a provider to ask.
+    const admit = vi.fn(() => null);
+    expect(await svc.start(ID, 'beastmaster', 'zh', { admit })).toMatchObject({ status: 'running' });
+    await vi.waitFor(async () => expect((await svc.status(ID, 'beastmaster', 'zh')).status).toBe('ready'));
+    expect(openai.turns).toEqual([1, 2, 3]);
+    expect(deepseek.turns).toEqual([1, 2, 3]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+  });
+
+  it('with both out of credit, no review is started for five minutes, as with one', async () => {
+    const w = world(); const openai = model({ failAt: 1, error: NO_CREDIT() }); const deepseek = model({ failAt: 1, error: err(402) });
+    const { svc, clock } = service(w, openai, deepseek);
+    expect(await svc.run(task)).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
+    expect(await svc.start(ID, 'beastmaster', 'zh')).toEqual({ status: 'unavailable', reason: 'model_out_of_credit', retry_in_sec: 300 });
+    clock.t += 300_001;
+    expect(await svc.start(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
+  });
+
+  it('stopped half way: carried on by the provider that began it, with its own turns', async () => {
+    const w = world(); const first = model({ hangAt: 3 }); const idle = model();
+    const a = service(w, first, idle);
+    const running = a.svc.run(task);
+    await vi.waitFor(() => expect(w.doc('.checkpoint.json')?.run?.steps).toBe(2));
+    // The checkpoint names the writer, and its turns carry the mark.
+    expect(w.doc('.checkpoint.json')).toMatchObject({ model: 'gpt-x' });
+    expect(boundTo(w.doc('.checkpoint.json').run.messages)).toBe('gpt-x');
+    await a.svc.shutdown();
+    expect(await running).toEqual({ status: 'interrupted' });
+
+    const openai = model(); const deepseek = model();
+    const b = service(w, openai, deepseek);
+    expect(await b.svc.run(task)).toEqual({ status: 'ready' });
+    expect(openai.turns).toEqual([3]);
+    expect(deepseek.turns).toEqual([]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'gpt-x' });
+  });
+
+  it('stopped half way and its provider is resting when it is picked up: the other starts over rather than take its turns', async () => {
+    const w = world();
+    const a = service(w, model({ hangAt: 3 }), model());
+    const running = a.svc.run(task);
+    await vi.waitFor(() => expect(w.doc('.checkpoint.json')?.run?.steps).toBe(2));
+    await a.svc.shutdown(); await running;
+
+    const openai = model(); const deepseek = model();
+    // Another conversation (one with no tools) is told apart from the review's, so the review's turns can be counted.
+    const b = service(w, { complete: async (o: any) => { if (!o.tools?.length) throw NO_CREDIT(); return openai.complete(o); } }, { complete: async (o: any) => (o.tools?.length ? deepseek.complete(o) : { text: 'an answer' }) });
+    // OpenAI fails that other conversation's first call, and rests.
+    expect(await b.engine.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'deepseek-flash' });
+    expect(b.engine.name).toBe('deepseek-flash');
+    expect(await b.svc.run(task)).toEqual({ status: 'ready' });
+    expect(openai.turns).toEqual([]);
+    expect(deepseek.turns).toEqual([1, 2, 3]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+  });
+
+  it('a review DeepSeek was half way through before OpenAI was set up is finished by DeepSeek', async () => {
+    const w = world();
+    // The server as it was: one engine.
+    const before: any = createAgentService({ traces: w.traces, docs: w.docs, models: { 'deepseek-flash': { name: 'deepseek-flash', complete: model({ hangAt: 3 }).complete } }, defaultModel: 'deepseek-flash', beatMs: 2 ** 30 } as any);
+    const running = before.run(task);
+    await vi.waitFor(() => expect(w.doc('.checkpoint.json')?.run?.steps).toBe(2));
+    expect(boundTo(w.doc('.checkpoint.json').run.messages)).toBeNull();
+    await before.shutdown(); await running;
+
+    const openai = model(); const deepseek = model();
+    const after = service(w, openai, deepseek);
+    expect(await after.svc.run(task)).toEqual({ status: 'ready' });
+    expect(openai.turns).toEqual([]);
+    expect(deepseek.turns).toEqual([3]);
+    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+  });
+});

@@ -3,7 +3,7 @@
  * Run the deep-review agent on a match trace and print the verified review.
  *
  *   node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh]
- *                                [--provider deepseek|glm] [--match <match.json>]
+ *                                [--provider deepseek|glm|openai] [--match <match.json>]
  *                                [--out <file.json>] [--steps]
  *
  * <trace.json.gz> comes from scripts/build-trace.mjs. --match adds the
@@ -14,8 +14,10 @@
  * Model (--provider, default deepseek): DeepSeek through DEEPSEEK_API_KEY
  * (DEEPSEEK_MODEL, default deepseek-flash). Thinking is on;
  * DEEP_REVIEW_THINKING=disabled turns it off. `--provider glm`: GLM-5.3
- * Flash through GLM_API_KEY, for comparing — the site offers DeepSeek only
- * (lib/agent/evalProviders.js). Keys are read from the environment only.
+ * Flash through GLM_API_KEY, for comparing (lib/agent/evalProviders.js).
+ * `--provider openai`: the model OPENAI_MODEL names through OPENAI_API_KEY,
+ * as the site asks it (lib/agent/providers.js `firstAsked`; no model is
+ * assumed). Keys are read from the environment only.
  * Exit status: 0 review written · 2 usage · 3 no API key or unreadable input ·
  * 4 the model produced no verifiable review.
  */
@@ -25,11 +27,12 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
 import { EVAL_PROVIDERS, evalProvider } from '../lib/agent/evalProviders.js';
-import { openAiCompatible } from '../lib/agent/loop.js';
+import { firstAsked } from '../lib/agent/providers.js';
+import { completeFor } from '../lib/agent/openaiResponses.js';
 import { runDeepReview } from '../lib/agent/deepReview.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh] [--provider deepseek|glm] [--match <match.json>] [--out <file.json>] [--steps]';
+const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh] [--provider deepseek|glm|openai] [--match <match.json>] [--out <file.json>] [--steps]';
 
 export function parseArgs(argv) {
   const o = { hero: null, lang: 'en', provider: 'deepseek', match: null, out: null, steps: false }; const rest = [];
@@ -39,7 +42,7 @@ export function parseArgs(argv) {
     else if (['--hero', '--lang', '--provider', '--match', '--out'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
-  if (rest.length !== 1 || !o.hero || !['en', 'zh'].includes(o.lang) || !EVAL_PROVIDERS.includes(o.provider)) return null;
+  if (rest.length !== 1 || !o.hero || !['en', 'zh'].includes(o.lang) || ![...EVAL_PROVIDERS, 'openai'].includes(o.provider)) return null;
   return { ...o, trace: rest[0] };
 }
 
@@ -48,14 +51,15 @@ const readJson = async (path) => { const b = await readFile(path); return JSON.p
 async function main(argv) {
   const o = parseArgs(argv);
   if (!o) { console.error(USAGE); return 2; }
-  const cfg = evalProvider(o.provider, process.env);
+  // OpenAI's settings need its key and a model name: with no key there is nothing to say of the model yet.
+  const cfg = o.provider === 'openai' ? firstAsked(process.env) ?? { ok: false, needs: 'OPENAI_API_KEY' } : evalProvider(o.provider, process.env);
   if (!cfg.ok) { console.error(`${cfg.needs ?? 'Provider'} is not set.`); return 3; }
   let trace; let match = null;
   try { trace = linkHeroNames(await readJson(o.trace)); if (o.match) match = await readJson(o.match); } catch { console.error('Could not read the trace or match file.'); return 3; }
   const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
   const started = Date.now();
   const result = await runDeepReview({
-    complete: openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody }),
+    complete: completeFor(cfg, { client }),
     trace, match, hero: o.hero, lang: o.lang,
     onEvent: o.steps ? (e) => { if (e.type === 'tool_start') console.error(`· ${e.name} ${JSON.stringify(e.args)}`); } : undefined,
   });
