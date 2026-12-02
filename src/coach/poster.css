@@ -9,6 +9,8 @@
    3. The other places the coach runs, as one line
    4. The patch block
    5. Feedback
+   6. A player's page: the recent numbers as figures, the habits as tiles
+   7. Quick jump: one focus ring on its field
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -737,4 +739,122 @@
 [data-dota2ai-look='poster'] .hm-feedback-done {
   border: 0;
   border-radius: 18px;
+}
+
+/* --------------------------------------------------------------------------
+   6. A player's page (/p/:account): the recent numbers as figures, the habits as tiles. The same tiles
+   stand on the returning player's home.
+   -------------------------------------------------------------------------- */
+
+/* The chosen filter is an ink pill, like the language switch: the hero colour on its own tint is 3.9:1. */
+[data-dota2ai-look='poster'] .cx-filter-pill.is-on,
+[data-dota2ai-look='poster'] .pl-role-pill.is-on {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .pl-stats {
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+[data-dota2ai-look='poster'] .pl-stat {
+  gap: 6px;
+  padding: 16px 20px 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: none;
+}
+
+/* A label is a few plain words, not a tracked-out caption. */
+[data-dota2ai-look='poster'] .pl-stat-k {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-2);
+}
+
+[data-dota2ai-look='poster'] .pl-stat-row {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+[data-dota2ai-look='poster'] .pl-stat-v {
+  font-family: var(--sans);
+  font-size: clamp(2.4rem, 4.4vw, 3.4rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+[data-dota2ai-look='poster'] .pl-stat-sub {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+[data-dota2ai-look='poster'] .pl-wr-bar {
+  height: 6px;
+  margin-top: 8px;
+  background: var(--dire-soft);
+}
+
+[data-dota2ai-look='poster'] .pl-trends {
+  padding: 20px 22px 22px;
+  border: 0;
+  border-radius: 26px;
+}
+
+[data-dota2ai-look='poster'] .pl-trends-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+}
+
+[data-dota2ai-look='poster'] .pl-trend-item {
+  gap: 6px;
+  padding: 14px 16px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel-2);
+}
+
+[data-dota2ai-look='poster'] .pl-trend-v {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 480px) {
+  [data-dota2ai-look='poster'] .pl-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-dota2ai-look='poster'] .pl-trends {
+    padding: 16px 14px 16px;
+  }
+
+  [data-dota2ai-look='poster'] .pl-trends-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. Quick jump (the box that opens another match or player from any page): the field's own edge is its
+   focus ring, so the input inside it draws no second one.
+   -------------------------------------------------------------------------- */
+
+[data-dota2ai-look='poster'] .cx-qj-field:focus-within {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+[data-dota2ai-look='poster'] .cx-qj-field input:focus-visible {
+  outline: none;
 }

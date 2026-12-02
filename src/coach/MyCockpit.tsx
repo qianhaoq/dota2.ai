@@ -25,6 +25,9 @@ import {
 import {
   formatTrajectoryBadge,
   hasDisplayableTrendMetrics,
+  heldNote,
+  perGame,
+  sampleNote,
   type FormattedTrajectoryBadge,
 } from './trendDisplay';
 import {
@@ -343,30 +346,30 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
     const trajOf = (key: TrendTrajectoryKey): FormattedTrajectoryBadge | null =>
       formatTrajectoryBadge(key, activeTrendScope.trajectory?.[key], lang);
     if (activeTrendScope.laning.avg_last_hits_at_10) {
-      cards.push({ k: L(T.trendsLaneCs), v: String(activeTrendScope.laning.avg_last_hits_at_10.value), sub: `n=${activeTrendScope.laning.avg_last_hits_at_10.sample_games}`, traj: trajOf('lh_10m') });
+      cards.push({ k: L(T.trendsLaneCs), v: String(activeTrendScope.laning.avg_last_hits_at_10.value), sub: sampleNote(lang, activeTrendScope.laning.avg_last_hits_at_10.sample_games), traj: trajOf('lh_10m') });
     }
     if (activeTrendScope.laning.avg_deaths_before_10) {
-      cards.push({ k: L(T.trendsEarlyDeaths), v: String(activeTrendScope.laning.avg_deaths_before_10.value), sub: `n=${activeTrendScope.laning.avg_deaths_before_10.sample_games}`, traj: trajOf('deaths_before_10') });
+      cards.push({ k: L(T.trendsEarlyDeaths), v: String(activeTrendScope.laning.avg_deaths_before_10.value), sub: sampleNote(lang, activeTrendScope.laning.avg_deaths_before_10.sample_games), traj: trajOf('deaths_before_10') });
     }
     if (activeTrendScope.farm_tempo.avg_idle_10_to_20_s) {
-      cards.push({ k: L(T.trendsIdle), v: `${activeTrendScope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: `n=${activeTrendScope.farm_tempo.avg_idle_10_to_20_s.sample_games}`, traj: trajOf('idle_10_to_20_s') });
+      cards.push({ k: L(T.trendsIdle), v: `${activeTrendScope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: sampleNote(lang, activeTrendScope.farm_tempo.avg_idle_10_to_20_s.sample_games), traj: trajOf('idle_10_to_20_s') });
     }
     if (activeTrendScope.farm_tempo.avg_lane_gold_share_after_10) {
-      cards.push({ k: L(T.trendsLaneShare), v: `${Math.round(activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: `n=${activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.sample_games}` });
+      cards.push({ k: L(T.trendsLaneShare), v: `${Math.round(activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: sampleNote(lang, activeTrendScope.farm_tempo.avg_lane_gold_share_after_10.sample_games) });
     }
     if (activeTrendScope.fights_and_objectives.fight_participation_rate) {
       const fp = activeTrendScope.fights_and_objectives.fight_participation_rate;
-      cards.push({ k: L(T.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: `n=${fp.sample_games}`, traj: trajOf('fight_participation_rate') });
+      cards.push({ k: L(T.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: sampleNote(lang, fp.sample_games, { what: 'fights', count: fp.sample_fights }), traj: trajOf('fight_participation_rate') });
     }
     if (activeTrendScope.fights_and_objectives.post_won_fight_objective_rate) {
       const pf = activeTrendScope.fights_and_objectives.post_won_fight_objective_rate;
-      cards.push({ k: L(T.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: `n=${pf.sample_games}` });
+      cards.push({ k: L(T.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: sampleNote(lang, pf.sample_games, { what: 'won_fights', count: pf.sample_fights }) });
     }
     if (activeTrendScope.wards) {
       cards.push({
         k: L(T.trendsObsMed),
         v: `${activeTrendScope.wards.median_observer_lifespan_s}${secU}`,
-        sub: `${activeTrendScope.wards.sample_observers} obs · n=${activeTrendScope.wards.sample_games}`,
+        sub: sampleNote(lang, activeTrendScope.wards.sample_games, { what: 'observers', count: activeTrendScope.wards.sample_observers }),
         traj: trajOf('obs_median_lifespan_s'),
       });
     }
@@ -375,12 +378,12 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       cards.push({
         k: L(T.trendsBkb),
         v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
-        sub: `${bkb.held_games}/${bkb.sample_games}`,
+        sub: heldNote(lang, bkb.held_games, bkb.sample_games),
       });
     }
     if (activeTrendScope.buyback_discipline.late_deaths_without_buyback_per_late_game) {
       const lb = activeTrendScope.buyback_discipline.late_deaths_without_buyback_per_late_game;
-      cards.push({ k: L(T.trendsLateNoBb), v: `${lb.value}/g`, sub: `n=${lb.sample_games}`, traj: trajOf('late_deaths_no_buyback_rate') });
+      cards.push({ k: L(T.trendsLateNoBb), v: perGame(lang, lb.value), sub: sampleNote(lang, lb.sample_games), traj: trajOf('late_deaths_no_buyback_rate') });
     }
     return cards;
   }, [activeTrendScope, lang, L]);

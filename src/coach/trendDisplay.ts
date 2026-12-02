@@ -18,11 +18,52 @@ const FLAT_LABEL: Record<Lang, string> = {
   ru: '→ Ровно',
 };
 
+type Count = number | null | undefined;
+const isCount = (n: Count): n is number => typeof n === 'number' && Number.isFinite(n);
+/** Russian "of N games": игры after 1, 21, 31… (not 11), игр otherwise. */
+const ruOfGames = (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? 'игры' : 'игр');
+
+const GAMES: Record<Lang, (n: number) => string> = {
+  en: (n) => `${n} ${n === 1 ? 'game' : 'games'}`,
+  zh: (n) => `${n} 场`,
+  ru: (n) => `игр: ${n}`,
+};
+const COUNTED = {
+  fights: { en: (n: number) => `${n} ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `${n} 次团战`, ru: (n: number) => `драк: ${n}` },
+  won_fights: { en: (n: number) => `${n} won ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `赢了 ${n} 次团战`, ru: (n: number) => `выигранных драк: ${n}` },
+  observers: { en: (n: number) => `${n} ${n === 1 ? 'ward' : 'wards'}`, zh: (n: number) => `${n} 个假眼`, ru: (n: number) => `вардов: ${n}` },
+} satisfies Record<string, Record<Lang, (n: number) => string>>;
+
+/**
+ * What a habit number rests on, in the reader's words: "8 games", "48 fights · 8 games" — not "n=8" or "48F".
+ * A count the trends do not hold is left out, never shown as 0.
+ */
+export function sampleNote(lang: Lang, games: Count, counted?: { what: keyof typeof COUNTED; count: Count }): string {
+  const parts: string[] = [];
+  if (counted && isCount(counted.count)) parts.push((COUNTED[counted.what][lang] ?? COUNTED[counted.what].en)(counted.count));
+  if (isCount(games)) parts.push((GAMES[lang] ?? GAMES.en)(games));
+  return parts.join(' · ');
+}
+
+/** In how many of the games counted something was there: "3 of 5 games" — not "3/5". */
+export function heldNote(lang: Lang, held: number, games: number): string {
+  if (lang === 'zh') return `${games} 场里 ${held} 场`;
+  if (lang === 'ru') return `${held} из ${games} ${ruOfGames(games)}`;
+  return `${held} of ${games} ${games === 1 ? 'game' : 'games'}`;
+}
+
+/** A per-game number in words: "1.4 a game" — not "1.4/g". */
+export function perGame(lang: Lang, value: number | string): string {
+  if (lang === 'zh') return `每场 ${value}`;
+  if (lang === 'ru') return `${value} за игру`;
+  return `${value} a game`;
+}
+
 function formatValueForKey(key: TrendTrajectoryKey, value: number, lang: Lang): string {
   const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
   if (key === 'fight_participation_rate') return `${Math.round(value * 100)}%`;
   if (key === 'idle_10_to_20_s' || key === 'obs_median_lifespan_s') return `${value}${secU}`;
-  if (key === 'late_deaths_no_buyback_rate') return `${value}/g`;
+  if (key === 'late_deaths_no_buyback_rate') return perGame(lang, value);
   return String(value);
 }
 
@@ -34,7 +75,7 @@ function formatDeltaForKey(key: TrendTrajectoryKey, delta: number, lang: Lang): 
   }
   const sign = delta > 0 ? '+' : '';
   if (key === 'idle_10_to_20_s' || key === 'obs_median_lifespan_s') return `${sign}${delta}${secU}`;
-  if (key === 'late_deaths_no_buyback_rate') return `${sign}${delta}/g`;
+  if (key === 'late_deaths_no_buyback_rate') return perGame(lang, `${sign}${delta}`);
   return `${sign}${delta}`;
 }
 
