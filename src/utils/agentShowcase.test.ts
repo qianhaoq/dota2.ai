@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHOWCASE_REVIEWS, warmShowcase } from '../../lib/agent/showcase.js';
 
-type Call = [string, string, string];
+type Call = [string, string, string, Record<string, unknown> | undefined];
 
 function fakeService(states: Record<string, string>, { throwOn }: { throwOn?: string } = {}) {
   const started: Call[] = [];
@@ -12,21 +12,37 @@ function fakeService(states: Record<string, string>, { throwOn }: { throwOn?: st
       if (`${matchId}.${lang}` === throwOn) throw new TypeError('store down');
       return { status: states[`${matchId}.${lang}`] ?? 'none' };
     },
-    start: async (matchId: string, hero: string, lang: string) => { started.push([matchId, hero, lang]); return { status: 'running' }; },
+    start: async (matchId: string, hero: string, lang: string, opts?: Record<string, unknown>) => {
+      started.push([matchId, hero, lang, opts]);
+      return { status: 'running' };
+    },
   };
 }
 
 describe('showcase reviews are made before a visitor opens them', () => {
-  it('starts only the ones this prompt version has none of', async () => {
-    const svc = fakeService({ '9091400302.en': 'ready', '9100904020.en': 'none' });
+  it('starts only the ones this prompt version has none of, each natively in its language', async () => {
+    const svc = fakeService({
+      '9091400302.en': 'ready',
+      '9091400302.zh': 'none',
+      '9100904020.en': 'none',
+      '9100904020.zh': 'ready',
+    });
     const out = await warmShowcase(svc);
-    expect(out).toEqual(['ready', 'started:running']);
-    expect(svc.started).toEqual([['9100904020', 'beastmaster', 'en']]);
+    expect(out).toEqual(['ready', 'started:running', 'started:running', 'ready']);
+    expect(svc.started).toEqual([
+      ['9091400302', 'tidehunter', 'zh', { native: true }],
+      ['9100904020', 'beastmaster', 'en', { native: true }],
+    ]);
   });
 
   it('leaves a review that just failed, or has no trace, alone', async () => {
-    const svc = fakeService({ '9091400302.en': 'failed', '9100904020.en': 'no_trace' });
-    expect(await warmShowcase(svc)).toEqual(['failed', 'no_trace']);
+    const svc = fakeService({
+      '9091400302.en': 'failed',
+      '9091400302.zh': 'failed',
+      '9100904020.en': 'no_trace',
+      '9100904020.zh': 'no_trace',
+    });
+    expect(await warmShowcase(svc)).toEqual(['failed', 'failed', 'no_trace', 'no_trace']);
     expect(svc.started).toEqual([]);
   });
 
@@ -34,12 +50,12 @@ describe('showcase reviews are made before a visitor opens them', () => {
     const logs: string[] = [];
     const svc = fakeService({}, { throwOn: '9091400302.en' });
     const out = await warmShowcase(svc, { log: (m: string) => logs.push(m) });
-    expect(out).toEqual(['error:TypeError', 'started:running']);
-    expect(svc.started).toHaveLength(1);
+    expect(out).toEqual(['error:TypeError', 'started:running', 'started:running', 'started:running']);
+    expect(svc.started).toHaveLength(3);
     expect(logs).toContain('showcase match=9091400302 hero=tidehunter lang=en -> error:TypeError');
   });
 
-  it('covers the matches the home page and the agent one-liner send people to (one run warms en/zh/ru)', () => {
+  it('covers the matches the home page and the agent one-liner send people to, in both en and zh natively', () => {
     const app = readFileSync(new URL('../coach/CoachApp.tsx', import.meta.url), 'utf8');
     const snippets = readFileSync(new URL('../coach/accessSnippets.ts', import.meta.url), 'utf8');
     const example = app.match(/const EXAMPLE_MATCH = '(\d+)'/)?.[1];
@@ -48,7 +64,8 @@ describe('showcase reviews are made before a visitor opens them', () => {
     expect(example && ids.has(example)).toBe(true);
     expect(oneLiner && ids.has(oneLiner)).toBe(true);
     for (const id of ids) {
-      expect(SHOWCASE_REVIEWS.filter((r: { matchId: string }) => r.matchId === id)).toHaveLength(1);
+      const langs = SHOWCASE_REVIEWS.filter((r: { matchId: string }) => r.matchId === id).map((r: { lang: string }) => r.lang).sort();
+      expect(langs).toEqual(['en', 'zh']);
     }
   });
 });

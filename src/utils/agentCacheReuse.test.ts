@@ -320,8 +320,11 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
         return { status: 'running' };
       },
     });
-    expect(showcaseOut).toEqual(['started:running', 'ready']);
-    expect(warmed).toEqual([{ id: '9091400302', hero: 'tidehunter', lang: 'en', opts: { refresh: true } }]);
+    expect(showcaseOut).toEqual(['started:running', 'started:running', 'ready', 'ready']);
+    expect(warmed).toEqual([
+      { id: '9091400302', hero: 'tidehunter', lang: 'en', opts: { refresh: true, native: true } },
+      { id: '9091400302', hero: 'tidehunter', lang: 'zh', opts: { refresh: true, native: true } },
+    ]);
   });
 
   it('auto-invalidates malformed v84 cached reviews with 0 chapters (e.g. 9107883117 with 7 findings, 0 chapters) while keeping healthy v84 caches', async () => {
@@ -383,6 +386,45 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(await svcBad.status(MATCH, 'beastmaster', 'zh')).toMatchObject({ status: 'failed', reason: 'unverified' });
     const freshBad: any = createAgentService({ traces: { get: async () => JSON.parse(traceJson) }, docs: docsBad, complete: stubbornModel, model: 'deepseek-flash' });
     expect((await freshBad.status(MATCH, 'beastmaster', 'zh')).status).not.toBe('ready');
+  });
+
+  it('start(..., { native: true }) and queued native tasks bypass cross-language peer translation (showcase warm-up)', async () => {
+    const dir = mkdtempSync(join(root, 'native-showcase-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version English review so a normal zh start would take the translation fast-path.
+    await docs.put(`${MATCH}.beastmaster.en.p${P}.review.json`, storedDoc('English peer review.', {
+      lang: 'en',
+      prompt_version: P,
+      findings: [{ ...finding, title: 'Roar', claim: 'PA used BKB 7 times.', fix: 'Hold it.' }],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame fights', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        { topic: 'skills_and_items', title: 'Item plan', analysis: 'Hold Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+      ],
+    }));
+    const m = mockModel('原生中文示例复盘。');
+    const queued: any[] = [];
+    const svc: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+
+    const res = await svc.start(MATCH, 'beastmaster', 'zh', { native: true });
+    expect(res.status).toBe('running');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh', native: true });
+
+    // Running the queued native task runs the full tool-calling review in zh rather than translating the en peer.
+    const done = await svc.run(queued[0]);
+    expect(done).toMatchObject({ status: 'ready' });
+    // Two model calls: tool lookup + submit_review (translation fast-path would have been a single no-tool JSON call).
+    expect(m.calls).toBe(2);
+    const saved = await docs.get(`${MATCH}.beastmaster.zh.p${P}.review.json`);
+    expect(saved.primary_lang).toBe('zh');
+    expect(saved.translated_from).toBeUndefined();
+    expect(saved.review.verdict).toBe('原生中文示例复盘。');
   });
 
 });
