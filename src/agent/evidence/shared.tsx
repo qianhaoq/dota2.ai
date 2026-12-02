@@ -315,6 +315,7 @@ export const T = {
   richest: { my_team: { en: 'Their richest', zh: '对方经济最高', ru: 'Их топ-нетворс' }, enemy: { en: 'Your richest', zh: '我方经济最高', ru: 'Ваш топ-нетворс' } } as Record<string, Tri>,
   richestAlive: { en: 'alive', zh: '已复活', ru: 'жив' },
   roshanBy: { my_team: { en: 'Your team took Roshan', zh: '我方打掉肉山', ru: 'Ваша команда забрала Рошана' }, enemy: { en: 'They took Roshan', zh: '对方打掉肉山', ru: 'Враги забрали Рошана' } } as Record<string, Tri>,
+  roshanOwnerUnknown: { en: 'Roshan (taking side unknown)', zh: '肉山（击杀方未知）', ru: 'Рошан (сторона неизвестна)' },
   momentsStretch: { en: 'Where the chance fell most', zh: '胜率跌得最多的一段', ru: 'Отрезок наибольшей потери шансов' },
   momentsSplit: { en: 'Of the chance lost in fights, the player was', zh: '团战里丢掉的胜率，玩家当时', ru: 'Из потерянных в драках шансов игрок был' },
   momentsPart: { in_it: { en: 'in the fight', zh: '在团里', ru: 'в драке' }, dead: { en: 'dead', zh: '阵亡中', ru: 'мёртв' }, elsewhere: { en: 'elsewhere', zh: '在别处', ru: 'в другом месте' }, not_known: { en: 'not known', zh: '不确定', ru: 'неизвестно' } } as Record<string, Tri>,

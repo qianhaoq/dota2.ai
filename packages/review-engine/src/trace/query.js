@@ -407,7 +407,13 @@ export function immunityIntervals(trace) {
               }
             }
           }
-          out.push({ hero: h, modifier: sourceMod ?? 'debuff_immune_sampled', from, to: segTo });
+          out.push({
+            hero: h,
+            modifier: sourceMod ?? 'debuff_immune_sampled',
+            from,
+            to: segTo,
+            ...(clippedStart ? { clipped_start: true, ...(Number.isFinite(bestT) ? { activated_at: bestT } : {}) } : {}),
+          });
         }
       }
     }

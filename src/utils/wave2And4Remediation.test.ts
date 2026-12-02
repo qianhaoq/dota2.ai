@@ -12,7 +12,9 @@ import { runChat, chatSystem, parseChatBody } from '../../lib/agent/chat.js';
 import { createDegradedToolkit, buildDegradedMatchBrief } from '../../lib/agent/matchJsonAdapter.js';
 import { activeFocusKey } from '../../lib/agent/activeFocusKey.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { createAgentHandlers, parseActiveFocus } from '../../lib/agent/httpContract.js';
+import { itemImpact } from '../../lib/agent/itemImpact.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
 import { EvidenceRecordView } from '../agent/EvidenceCard';
 import { heroInfo } from '../../lib/agent/referenceTools.js';
@@ -271,6 +273,18 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     const zhFocus = { check_domain: 'fight_positioning_and_spells', title: '留大招给黑皇杖', cue: '幻影刺客进场', action: '隔着黑皇杖吼住' };
     const expectedZhKey = createHash('sha256').update(JSON.stringify({ ...zhFocus, source_hero: null, source_role: null })).digest('hex').slice(0, 8);
     expect(activeFocusKey(zhFocus)).toBe(expectedZhKey);
+
+    // Codex P1: long title/cue/action (>160/320 chars) normalize identically on browser and server parseActiveFocus
+    const longFocus = {
+      check_domain: 'fight_positioning_and_spells',
+      title: `  ${'T'.repeat(210)}  `,
+      cue: `  ${'C'.repeat(406)}  `,
+      action: `  ${'A'.repeat(390)}  `,
+      source_hero: `  ${'h'.repeat(60)}  `,
+    };
+    const sanitized = parseActiveFocus(longFocus);
+    expect(sanitized).toBeTruthy();
+    expect(activeFocusKey(longFocus)).toBe(activeFocusKey(sanitized));
 
     // Codex P1: chat and feedback thread focus_key to access the .af-<hash> review
     const fbDocs = new Map<string, any>();
@@ -627,6 +641,75 @@ describe('Wave 4 remediation (P1-16..P1-22 & P2s)', () => {
     expect(rrUnkKill.takes[0].aegis_stolen).toBeUndefined();
     expect(rrUnkKill.buildings_enemy_took_with_aegis).toBe(1);
     expect(rrUnkKill.gaps).toContainEqual({ topic: 'roshan_owner', reason: 'roshan_taking_side_unknown_for_some_kills' });
+
+    // Codex P1: MacroCards renders nullable Roshan & Decision objective fields explicitly without throwing
+    const roshEv = resolveRef(unknownKillRosh, 'roshan:beastmaster:1', { hero: 'beastmaster', lang: 'en' });
+    expect(roshEv).toBeTruthy();
+    const roshHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, { lang: 'en', data: { status: 'ok', ...roshEv! } }));
+    expect(roshHtml).toContain('Roshan (taking side unknown)');
+    expect(roshHtml).toContain('unknown');
+
+    const dpNoBuildingsHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
+      lang: 'en',
+      data: {
+        status: 'ok',
+        ref: 'decision:beastmaster:1',
+        kind: 'decision',
+        record: {
+          kind: 'after_a_won_fight',
+          clock: '20:00',
+          won_by: 'my_team',
+          deaths: { my_team: 1, enemy: 3 },
+          losers_still_dead_10s_after: 2,
+          losers_respawn_in: null,
+          winners_did: null,
+          buildings_winners_took: null,
+          losers_took_back: null,
+        },
+        names: {},
+      },
+    }));
+    expect(dpNoBuildingsHtml).toContain('unknown');
+
+    const dpNoDmgHtml = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
+      lang: 'en',
+      data: {
+        status: 'ok',
+        ref: 'decision:beastmaster:2',
+        kind: 'decision',
+        record: {
+          kind: 'after_a_tower_fell',
+          clock: '22:00',
+          taken_by: 'my_team',
+          building: 'badguys_tower1_mid',
+          takers_did: null,
+          buildings_takers_took_next: null,
+          owners_took_back: null,
+          hitting: null,
+          me: null,
+        },
+        names: {},
+      },
+    }));
+    expect(dpNoDmgHtml).toContain('unknown');
+
+    // Codex P2: clipped sampled immunity tail after logged BKB does not fabricate a counter-response timing
+    const bImm = createTraceBuilder();
+    for (let t = 0; t <= 30; t += 1) {
+      bImm.addState(stateRow(t, 'axe', 2, 0, { items: ['item_orchid'] }));
+      bImm.addState(stateRow(t, 'life_stealer', 3, 5, {
+        items: ['item_black_king_bar'],
+        controls: t >= 10 && t < 18 ? { debuff_immune: true } : { debuff_immune: false },
+      }));
+    }
+    bImm.addEvent({ t: 10, type: 'DOTA_COMBATLOG_MODIFIER_ADD', target: 'npc_dota_hero_life_stealer', target_hero: true, attacker: 'npc_dota_hero_life_stealer', inflictor: 'modifier_black_king_bar_immune' });
+    bImm.addEvent({ t: 15, type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', target: 'npc_dota_hero_life_stealer', target_hero: true, attacker: 'npc_dota_hero_life_stealer', inflictor: 'modifier_black_king_bar_immune' });
+    bImm.addEvent({ t: 12, type: 'DOTA_COMBATLOG_ABILITY', attacker: 'npc_dota_hero_life_stealer', attacker_hero: true, inflictor: 'life_stealer_rage' });
+    bImm.addEvent({ t: 14, type: 'DOTA_COMBATLOG_ITEM', attacker: 'npc_dota_hero_axe', attacker_hero: true, inflictor: 'item_orchid', target: 'npc_dota_hero_life_stealer' });
+    const immTrace = bImm.finish({ match_id: 999007 });
+    const ii: any = itemImpact(immTrace, { hero: 'axe' }, { lang: 'en' });
+    const orchid = ii.items.find((x: any) => x.item === 'orchid');
+    expect(orchid?.counter_responses ?? []).toEqual([]);
 
     // Roshan with unknown Tormentor owner & unsampled hero position
     const bmIdx = realTrace.heroes.findIndex((h: any) => h.key === 'beastmaster');
