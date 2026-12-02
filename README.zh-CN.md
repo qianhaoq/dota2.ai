@@ -149,7 +149,7 @@
 | **[MCP 服务](#mcpclaude-codecodexgemini-clicursorvs-code)** | 在 AI 编程/对话助手里直调 | 1 行命令或一键安装 | 无需 | 同网页托管每日额度 |
 | **[CLI 与 HTTP API](#cli-与-http-api)** | 脚本自动化 & 自建 Agent | 本地运行 / `curl` | 无需 | 按调用方限流 |
 
-> **一次录像复盘要多久？** 常规约 **2 分钟**（录像下载解析约 45–60 秒，Agent 排查并生成复盘约 60–90 秒）。若同一场对局、同一英雄、同一策略与模型已在其他语言生成当前版本且核验通过的复盘，切换语言会优先走跨语言翻译与严格重验快速通道（若核验未通过则自动回退到完整排查）。遇到录像服务器较慢（主区域 7 分钟超时自动切换跨区/国服完美源，总解析上限 14 分钟）或 60 分钟以上长局进入扩展排查预算时，可能多花几分钟。
+> **一次录像复盘要多久？** 常规约 **2 分钟**（录像下载解析约 45–60 秒，Agent 排查并生成复盘约 60–90 秒）。若同一场对局、同一英雄、同一策略与模型已在其他语言生成当前版本且核验通过的复盘，切换语言会优先走跨语言翻译与严格重验快速通道（若核验未通过则自动回退到完整排查）。遇到录像服务器较慢（主区域 7 分钟超时自动切换跨区/国服完美源，总解析上限 14 分钟）或 60 分钟以上长局进入扩展排查预算时，可能多花几分钟。以上是 DeepSeek 的用时。服务端配置为优先调用 OpenAI 时（`OPENAI_API_KEY` 加 `OPENAI_MODEL`，见[环境变量速查](#本地运行与贡献)），两家都可能执笔，页面不再承诺等待时间；2026-12-02 用 3 场对局实测，排查并生成复盘这一步 `gpt-6.2-sol` 用时 85–143 秒，`gpt-6.1-terra` 80–89 秒，`gpt-6-luna` 60–88 秒。
 
 ### 推荐：DeepSeek Harness 桌面端
 
@@ -250,6 +250,7 @@ server.js                         Express 主服务
 | 环境变量 | 用途 |
 | --- | --- |
 | `DEEPSEEK_API_KEY` | 复盘 Agent、开黑复盘局、赛后教练追问与版本顾问 |
+| `OPENAI_API_KEY`、`OPENAI_MODEL`、`OPENAI_REASONING_EFFORT` | 可选。key 和模型名都配置后，上述功能优先调用 OpenAI，OpenAI 用不了时（余额用完、key 被拒、服务故障）由 DeepSeek 接手。不预设模型名；推理强度可不填。任一未配置时行为不变 |
 | `STEAM_WEB_API_KEY` | Steam 玩家档案兜底（`GetPlayerSummaries`）、自定义 Vanity URL 解析与战绩列表回退 |
 | `DOTA_EXTRACT_BIN`、`AGENT_TRACE_DIR`、`AGENT_REVIEW_DIR`、`AGENT_REPLAY_DIR` | 本机 `.dem` 录像解析、磁盘缓存与本地 `.dem` LRU 归档 |
 | `AGENT_BUCKET`、`REPLAY_ARCHIVE_BUCKET`、`REPLAY_ARCHIVE_PREFIX`、`REPLAY_ARCHIVE_DISABLED`、`TRACE_WORKER_URL`、`TRACE_WORKER_FALLBACK_URL`、`TRACE_WORKER_PREFER_FALLBACK_CN` | 独立解析服务、跨区/国服完美源回退、GCS `.dem` 持久归档与轨迹存储 |
@@ -262,6 +263,7 @@ server.js                         Express 主服务
 
 | 层次 / 用途 | 命令 |
 | --- | --- |
+| **对本地轨迹跑一份复盘**（消耗 token） | `node scripts/deep-review.mjs <trace.json.gz> --hero <英雄> [--lang en\|zh] [--provider deepseek\|glm\|openai] [--out review.json] [--steps]` · `--provider openai` 需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL` |
 | **零成本轨迹事实核对**（不调模型） | `node scripts/eval-facts.mjs --traces <目录> [--rubrics evals/reviews] [--lang zh]` |
 | **低成本出装定向探测** | `node scripts/probe-chat.mjs <traces 目录> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
 | **整局复盘评测与共享基线** | `node scripts/eval-run.mjs --traces <目录> --out <目录> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |

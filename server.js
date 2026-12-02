@@ -868,6 +868,8 @@ const agentTasks = (() => {
 // OpenAI first (#633): with OPENAI_API_KEY and OPENAI_MODEL set, the default model asks OpenAI, and its own
 // provider answers when OpenAI cannot (lib/agent/failover.js). Without the key nothing changes.
 const agentFirst = firstAsked(process.env);
+/** The balance monitor, made below with what the engines say; the engines ask it only once a review runs. */
+let agentBalance = null;
 const agentBuilt = buildAgentEngines({
   offer: agentOffer,
   first: agentFirst,
@@ -875,6 +877,8 @@ const agentBuilt = buildAgentEngines({
   slowMaxMs: SLOW_REVIEW_MAX_MS,
   // Room for a thinking model's reasoning and a whole review in one reply (agentTruncation.test.ts).
   maxTokens: 32_768,
+  // DeepSeek's account read as empty: it does not write the review OpenAI could not begin either.
+  ownBarred: (id) => agentBalance?.exhausted(id) === true,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
 const agentEngines = agentBuilt.engines;
@@ -892,6 +896,7 @@ const balanceMonitor = process.env.AGENT_BALANCE_CHECK === '0' ? null : createBa
   pauseBelow: Number.isFinite(Number(process.env.AGENT_BALANCE_PAUSE)) ? Number(process.env.AGENT_BALANCE_PAUSE) : undefined,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
+agentBalance = balanceMonitor;
 balanceMonitor?.start();
 const agentDemUpload = (() => {
   const bucket = (process.env.AGENT_BUCKET || '').trim();

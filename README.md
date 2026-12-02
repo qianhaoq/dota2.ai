@@ -149,7 +149,7 @@ One pure review engine powers four surfaces — with full **English (`en`), Chin
 | **[MCP Server](#mcp-claude-code-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants | 1 command or 1-click link | None | Same hosted daily cap |
 | **[CLI & HTTP API](#cli--http-api)** | Scripts, pipelines & custom agents | Local checkout / `curl` | None | Per-caller rate limit |
 
-> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). When a verified current-version review for the same match, hero, plan, and model already exists in another language, switching languages reuses it via a translation and strict re-verification fast path (falling back to a full investigation if verification fails). Slow replay mirrors (primary region capped at 7 minutes with automatic regional/CN Perfect World fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer.
+> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write the review). When a verified current-version review for the same match, hero, plan, and model already exists in another language, switching languages reuses it via a translation and strict re-verification fast path (falling back to a full investigation if verification fails). Slow replay mirrors (primary region capped at 7 minutes with automatic regional/CN Perfect World fallback inside a 14-minute parse budget) or complex 60-minute matches using the expanded investigation budget can take a few minutes longer. These times are DeepSeek's. A server set up to ask OpenAI first (`OPENAI_API_KEY` + `OPENAI_MODEL`, see [Environment variables](#run-locally--contribute)) promises no wait on the page, because either provider may write; on three games timed on 2026-12-02 the investigate-and-write step took 85–143s with `gpt-6.2-sol`, 80–89s with `gpt-6.1-terra` and 60–88s with `gpt-6-luna`.
 
 ### Recommended: DeepSeek Harness Desktop
 
@@ -250,6 +250,7 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 | Variable | Enables |
 | --- | --- |
 | `DEEPSEEK_API_KEY` | Review agent, Party Match Recap, follow-up coach chat, and Patch Advisor |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_REASONING_EFFORT` | Optional. With the key and a model name both set, OpenAI is asked first for the same features and DeepSeek answers when OpenAI cannot (out of credit, a refused key, an outage). No model is assumed; the effort is optional. Nothing changes when either is unset |
 | `STEAM_WEB_API_KEY` | Steam profile fallback (`GetPlayerSummaries`), Vanity URL resolution, and match history fallback |
 | `DOTA_EXTRACT_BIN`, `AGENT_TRACE_DIR`, `AGENT_REVIEW_DIR`, `AGENT_REPLAY_DIR` | Local `.dem` replay parsing, disk cache, and local `.dem` LRU archive |
 | `AGENT_BUCKET`, `REPLAY_ARCHIVE_BUCKET`, `REPLAY_ARCHIVE_PREFIX`, `REPLAY_ARCHIVE_DISABLED`, `TRACE_WORKER_URL`, `TRACE_WORKER_FALLBACK_URL`, `TRACE_WORKER_PREFER_FALLBACK_CN` | Remote parse worker with regional/CN Perfect World fallback, persistent GCS `.dem` archival, and GCS storage |
@@ -262,6 +263,7 @@ Pre-PR gate: `npx tsc --noEmit && node --check server.js && npm run build && npm
 
 | Tier / Purpose | Command |
 | --- | --- |
+| **One review of a local trace** (spends tokens) | `node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en\|zh] [--provider deepseek\|glm\|openai] [--out review.json] [--steps]` · `--provider openai` needs `OPENAI_API_KEY` and `OPENAI_MODEL` |
 | **Free trace fact check** (no LLM) | `node scripts/eval-facts.mjs --traces <dir> [--rubrics evals/reviews] [--lang zh]` |
 | **Cheap targeted item probe** | `node scripts/probe-chat.mjs <traces dir> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
 | **Full review eval &amp; shared baseline** | `node scripts/eval-run.mjs --traces <dir> --out <dir> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |

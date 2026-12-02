@@ -245,7 +245,11 @@ cannot. Nothing changes for a reader: same model id, same stored keys.
 - An empty OpenAI account answers HTTP 429 with the code `insufficient_quota` or `credit_balance_exhausted`;
   that is read as out of credit, not as a rate limit (`lib/agent/modelFailure.js`).
 - DeepSeek's balance monitor pauses new reviews only while DeepSeek is the provider that would write them.
+  While its account is read as empty, DeepSeek is not the fallback of a review OpenAI could not begin either
+  (`barred` in `failover.js`): that review fails with OpenAI's reason.
   OpenAI has no balance a key can read: what holds when it runs out is the fallback.
+- The five-minute pause on the model (an empty account, a refused key) is set only when no provider is left to
+  ask, and ends as soon as one can be asked again — a provider that was only briefly unavailable rests a minute.
 - The web search tool is still DeepSeek's (`lib/agent/webSearch.js`), whichever provider writes.
 
 Scripts can also call GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`): as the judge of an evaluation
