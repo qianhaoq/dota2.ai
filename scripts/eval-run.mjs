@@ -7,7 +7,7 @@
  *   node scripts/eval-run.mjs --traces <dir of <match>.trace.json.gz> --out <dir>
  *                             [--matches <dir of <match>.json>] [--rubrics evals/reviews]
  *                             [--games 9100904020.beastmaster,9091400302.tidehunter]
- *                             [--runs 3] [--lang zh] [--provider deepseek|glm] [--budget 5] [--floor 10] [--dry-run]
+ *                             [--runs 3] [--lang zh] [--provider deepseek|glm|openai] [--budget 5] [--floor 10] [--dry-run]
  *
  * Games: every rubric in --rubrics, or the ones --games names. --matches: an OpenDota-shaped match record per
  * game, as production gives the review (scoreboard, gold curve); a game without one is reviewed from the replay
@@ -19,12 +19,15 @@
  *   node scripts/eval-review.mjs <out of the run on main> --json before.json
  *   node scripts/eval-review.mjs <out of the run on the branch> --baseline before.json
  *
- * Model: DeepSeek, as production runs it (lib/agent/providers.js). The key is EVAL_DEEPSEEK_API_KEY, else
- * DEEPSEEK_API_KEY — which is the account production bills, and the run says so.
- * --provider glm writes the reviews with GLM-5.3 Flash instead (GLM_API_KEY, lib/agent/evalProviders.js), to compare
- * another model with the site's: its files carry the model's name (….m-glm-5.3-flash.r1.review.json), it does not
- * use the web search (DeepSeek's, billed to the DeepSeek account), and since that account's balance cannot be
- * read, the budget is kept by an estimate per review. Such reviews say nothing about what the site ships.
+ * Models (--provider):
+ * - deepseek (default): DeepSeek through EVAL_DEEPSEEK_API_KEY, else DEEPSEEK_API_KEY (the fallback account
+ *   production bills, and the run says so).
+ * - openai: the model OPENAI_MODEL names through OPENAI_API_KEY, using the Responses API as production asks first
+ *   (lib/agent/providers.js `firstAsked`; #644). Its files carry the model's name (….m-gpt-6.2-sol.r1.review.json),
+ *   it does not use DeepSeek web search, and since OpenAI has no balance endpoint a key can read, the budget is held
+ *   by the model's measured per-review USD estimate (lib/agent/evalRun.js `reviewCostEstimate`).
+ * - glm: GLM-5.3 Flash (GLM_API_KEY, lib/agent/evalProviders.js), for comparing another model; files carry its name
+ *   and its budget is kept by the per-review estimate.
  * Exit status: 0 every planned review written · 1 some were not (stopped, or the model gave no verifiable
  * review) · 2 usage · 3 not started (no key, no balance, over budget, under the floor, nothing to run, or --out
  * already holds reviews).
@@ -38,15 +41,16 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
 import { evalProvider } from '../lib/agent/evalProviders.js';
-import { openAiCompatible } from '../lib/agent/loop.js';
+import { firstAsked } from '../lib/agent/providers.js';
+import { completeFor } from '../lib/agent/openaiResponses.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
-import { REVIEW_COST_ESTIMATE, failedFileName, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
+import { failedFileName, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 import { loadRubrics } from './eval-review.mjs';
 
-const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm] [--budget N] [--floor N] [--dry-run]';
+const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm|openai] [--budget N] [--floor N] [--dry-run]';
 const readJson = async (file) => { const b = await readFile(file); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')); };
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 /** The code a run was made with: the commit, and whether the checkout had changes on top of it. Null when that cannot be told (no git). */
@@ -63,29 +67,43 @@ async function main(argv) {
   // An earlier run's files in the same directory would be scored with this one's as a single experiment.
   const stale = reviewsAlreadyIn(await readdir(o.out).catch(() => []));
   if (stale.length) { console.error(`Not started: ${o.out} already holds ${stale.length} review(s) (${stale[0]}${stale.length > 1 ? ', …' : ''}). Give a directory of its own to each run.`); return 3; }
-  const cfg = evalProvider(o.provider, env);
-  if (!cfg.ok) { console.error(o.provider === 'deepseek' ? 'No key: set EVAL_DEEPSEEK_API_KEY (an account of its own) or DEEPSEEK_API_KEY.' : `No key: set ${cfg.needs ?? 'the key of this provider'}.`); return 3; }
-  // Another model than the site's: its reviews are named for it, so they are never read as the site's.
+  const cfg = o.provider === 'openai'
+    ? firstAsked(env) ?? { ok: false, error: 'missing_key', needs: 'OPENAI_API_KEY' }
+    : evalProvider(o.provider, env);
+  if (!cfg.ok) {
+    if (cfg.error === 'missing_model') console.error(`No model: set ${cfg.needs ?? 'OPENAI_MODEL'}.`);
+    else console.error(o.provider === 'deepseek' ? 'No key: set EVAL_DEEPSEEK_API_KEY (an account of its own) or DEEPSEEK_API_KEY.' : `No key: set ${cfg.needs ?? 'the key of this provider'}.`);
+    return 3;
+  }
+  // Models other than DeepSeek carry their model name in the filename so runs across models stay distinct (#644).
   const otherModel = o.provider === 'deepseek' ? null : cfg.model;
+  const cost = reviewCostEstimate(cfg.provider, cfg.model);
   const rubrics = await loadRubrics(o.rubrics);
   const games = o.games ?? [...rubrics.values()].map((r) => ({ match_id: r.match_id, hero: r.hero }));
   const traceOf = (id) => join(o.traces, `${id}.trace.json.gz`);
   const matchOf = (id) => (o.matches ? join(o.matches, `${id}.json`) : null);
-  const plan = planRuns({ games, runs: o.runs, firstRun: o.firstRun, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, model: otherModel, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
+  const plan = planRuns({ games, runs: o.runs, firstRun: o.firstRun, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, model: otherModel, cost, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
 
-  // An account with no balance to read (and not the site's) is held to the budget by the run's own count.
+  // An account with no balance endpoint is held to the budget by the run's own per-review estimate.
   const meter = hasBalanceEndpoint(cfg.provider) ? null : estimatedBalance({ budget: o.budget, floor: o.floor });
   const balance = meter ? meter.read : () => readBalance({ provider: cfg.provider, apiKey: cfg.apiKey });
   const before = await balance();
-  console.log(`Prompt version p${DEEP_REVIEW_PROMPT_VERSION}, model ${cfg.model}, thinking ${cfg.thinking}. ${meter ? `Key: ${o.provider.toUpperCase()}_API_KEY — not the site's account; no balance to read, so the budget is kept by an estimate of ${REVIEW_COST_ESTIMATE} a review.` : process.env.EVAL_DEEPSEEK_API_KEY ? 'Key: EVAL_DEEPSEEK_API_KEY.' : 'Key: DEEPSEEK_API_KEY — the account production bills.'}`);
+  const keyNote = o.provider === 'openai'
+    ? `Key: OPENAI_API_KEY — the account production asks first; no balance to read, so the budget is kept by an estimate of ${cost} USD a review.`
+    : meter
+      ? `Key: ${o.provider.toUpperCase()}_API_KEY — not the site's account; no balance to read, so the budget is kept by an estimate of ${cost} a review.`
+      : process.env.EVAL_DEEPSEEK_API_KEY
+        ? 'Key: EVAL_DEEPSEEK_API_KEY.'
+        : 'Key: DEEPSEEK_API_KEY — the account production bills.';
+  console.log(`Prompt version p${DEEP_REVIEW_PROMPT_VERSION}, model ${cfg.model}, thinking ${cfg.thinking}. ${keyNote}`);
   console.log(`To write: ${plan.jobs.length} review(s) — ${o.runs} of each of ${new Set(plan.jobs.map((j) => `${j.match_id}.${j.hero}`)).size} game(s), in ${o.lang}, into ${o.out}`);
   for (const g of new Map(plan.jobs.map((j) => [`${j.match_id}.${j.hero}`, j])).values()) console.log(`  ${g.match_id} ${g.hero}: ${g.match_record ? 'with its match record' : 'from the replay alone (no match record given)'}`);
   for (const m of plan.missing) console.log(`  ${m.match_id} ${m.hero}: NO TRACE in ${o.traces} — not reviewed`);
-  console.log(`Expected spend: ${plan.estimate.toFixed(2)} (${REVIEW_COST_ESTIMATE} a review). Budget ${o.budget}. Balance ${said(before)}; floor ${o.floor}.`);
+  console.log(`Expected spend: ${plan.estimate.toFixed(2)} (${cost} a review). Budget ${o.budget}. Balance ${said(before)}; floor ${o.floor}.`);
   if (o.dryRun) { console.log('Dry run: nothing written.'); return 0; }
 
   const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
-  const complete = openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody });
+  const complete = completeFor(cfg, { client });
   // Where each review comes from: enough to tell later which code, trace, rubric and settings a stored result belongs to.
   const code = codeState();
   const traceHash = new Map();
@@ -118,7 +136,7 @@ async function main(argv) {
     let r;
     try {
       r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
-    } finally { meter?.charge(REVIEW_COST_ESTIMATE); }
+    } finally { meter?.charge(cost); }
     return { ...r, seconds: Math.round((Date.now() - started) / 1000) };
   };
   // The shape the site stores (review, verification, model, tool_calls), with what the run cost beside it.
@@ -126,7 +144,7 @@ async function main(argv) {
   const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify(serializeEvalReview({ job, result: r, model: cfg.model, provenance: await provenanceOf(job) }), null, 1)}\n`); };
   // A run that gave no verifiable review is kept too (<name>.failed.json): it is a result of the change being measured.
   const writeFailed = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, failedFileName(job.file)), `${JSON.stringify(serializeFailedRun({ job, result: r, model: cfg.model, provenance: await provenanceOf(job) }), null, 1)}\n`); };
-  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, writeFailed, log: (line) => console.log(line), concurrency: o.concurrency });
+  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, writeFailed, log: (line) => console.log(line), concurrency: o.concurrency, cost });
 
   if (!out.started) { console.error(`Not started: ${out.reason}.`); return 3; }
   console.log(`\nWritten ${out.written.length}, no verifiable review ${out.failed.length}, not run ${out.not_run.length}${out.reason === 'done' ? '' : ` (stopped: ${out.reason})`}.`);

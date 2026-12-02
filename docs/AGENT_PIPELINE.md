@@ -258,10 +258,13 @@ cannot. Nothing changes for a reader: same model id, same stored keys.
   ask, and ends as soon as one can be asked again — a provider that was only briefly unavailable rests a minute.
 - The web search tool is still DeepSeek's (`lib/agent/webSearch.js`), whichever provider writes.
 
-Scripts can also call GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`): as the judge of an evaluation
-(`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the model that wrote the reviews, and
-to write a review for comparison (`scripts/eval-run.mjs --provider glm`, `scripts/deep-review.mjs --provider glm`).
-The server does not import that file and the site does not offer the model.
+Scripts can also call OpenAI (`--provider openai`, reading `OPENAI_API_KEY` and `OPENAI_MODEL` through the same
+Responses API client production asks first: `scripts/eval-run.mjs --provider openai`,
+`scripts/deep-review.mjs --provider openai`) or GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`) as the
+judge of an evaluation (`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the model that
+wrote the reviews, and to write a review for comparison (`scripts/eval-run.mjs --provider glm`,
+`scripts/deep-review.mjs --provider glm`).
+The server does not import `evalProviders.js` and the site does not offer GLM.
 
 Keys: in the server's environment only, on Cloud Run from Secret Manager
 (`--update-secrets`, never `--set-env-vars`), never in a `VITE_*` variable.

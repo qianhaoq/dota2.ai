@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BUDGET, DEFAULT_FLOOR, REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
+import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
 import { DEFAULT_BALANCE_FLOOR } from '../../lib/agent/modelBalance.js';
 import { evaluate, parseName } from '../../scripts/eval-review.mjs';
 
@@ -243,4 +243,106 @@ describe('runAll in parallel: pending reads do not end a run that fits (#556 rev
     expect(out.reason).toBe('done');
   });
 });
+
+describe('eval-run --provider openai (#644)', () => {
+  it('accepts openai alongside deepseek and glm, and rejects unknown providers', () => {
+    expect([...EVAL_RUN_PROVIDERS]).toEqual(['deepseek', 'glm', 'openai']);
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'openai'])).toMatchObject({ provider: 'openai' });
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'anthropic'])).toBeNull();
+  });
+
+  it('prices OpenAI models by their measured USD estimate and falls back conservatively', () => {
+    expect(reviewCostEstimate('openai', 'gpt-6.2-sol')).toBe(OPENAI_COST_ESTIMATES['gpt-6.2-sol']);
+    expect(reviewCostEstimate('openai', 'gpt-6.2-sol-2026-12')).toBe(OPENAI_COST_ESTIMATES['gpt-6.2-sol']);
+    expect(reviewCostEstimate('openai', 'gpt-6.1-terra')).toBe(OPENAI_COST_ESTIMATES['gpt-6.1-terra']);
+    expect(reviewCostEstimate('openai', 'gpt-6-luna')).toBe(OPENAI_COST_ESTIMATES['gpt-6-luna']);
+    expect(reviewCostEstimate('openai', 'gpt-future-unknown')).toBe(REVIEW_COST_ESTIMATE);
+    expect(reviewCostEstimate('deepseek', 'deepseek-flash')).toBe(REVIEW_COST_ESTIMATE);
+    expect(reviewCostEstimate('glm', 'glm-5.3-flash')).toBe(REVIEW_COST_ESTIMATE);
+  });
+
+  it('planRuns and runAll honor the per-model cost estimate', async () => {
+    const cost = reviewCostEstimate('openai', 'gpt-6.1-terra');
+    const games = [{ match_id: 9100904020, hero: 'beastmaster' }, { match_id: 9091400302, hero: 'tidehunter' }];
+    const p = planRuns({ games, runs: 2, lang: 'zh', version: 134, model: 'gpt-6.1-terra', cost, hasTrace: () => true });
+    expect(p.estimate).toBe(0.6);
+    expect(p.jobs[0].file).toBe('9100904020.beastmaster.zh.p134.m-gpt-6.1-terra.r1.review.json');
+
+    let total = 10.6;
+    const out = await runAll({
+      jobs: p.jobs,
+      floor: 10,
+      budget: 0.6,
+      cost,
+      balance: async () => ({ known: true, available: true, total, currency: 'estimated' }),
+      generate: async () => { total = Math.round((total - cost) * 100) / 100; return { status: 'ok' }; },
+      write: async () => {},
+      concurrency: 2,
+    });
+    expect(out.written).toHaveLength(4);
+    expect(out.reason).toBe('done');
+  });
+
+  it('uses completeFor (Responses API) in scripts/eval-run.mjs and dry-runs openai without network', async () => {
+    const src = readFileSync(new URL('../../scripts/eval-run.mjs', import.meta.url), 'utf8');
+    expect(src).toContain('completeFor(cfg, { client })');
+
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { execFileSync } = await import('node:child_process');
+    const dir = mkdtempSync(join(tmpdir(), 'eval-run-openai-'));
+    const outDir = join(dir, 'out');
+    try {
+      writeFileSync(join(dir, '9100904020.trace.json.gz'), 'stub');
+      const stdout = execFileSync(
+        process.execPath,
+        ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'openai', '--dry-run'],
+        {
+          env: {
+            ...process.env,
+            OPENAI_API_KEY: 'k-test-not-a-key',
+            OPENAI_MODEL: 'gpt-6.1-terra',
+            HTTPS_PROXY: 'http://127.0.0.1:9',
+            https_proxy: 'http://127.0.0.1:9',
+          },
+          encoding: 'utf8',
+          timeout: 30_000,
+        },
+      );
+      expect(stdout).toContain('model gpt-6.1-terra');
+      expect(stdout).toContain('0.15 USD a review');
+      expect(stdout).toContain('Expected spend: 0.15 (0.15 a review)');
+      expect(stdout).toContain('Dry run: nothing written.');
+
+      // Missing OPENAI_MODEL refuses cleanly with exit 3 before any network call.
+      let code = 0; let err = '';
+      try {
+        execFileSync(
+          process.execPath,
+          ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'openai', '--dry-run'],
+          {
+            env: {
+              ...process.env,
+              OPENAI_API_KEY: 'k-test-not-a-key',
+              OPENAI_MODEL: '',
+              HTTPS_PROXY: 'http://127.0.0.1:9',
+              https_proxy: 'http://127.0.0.1:9',
+            },
+            stdio: 'pipe',
+            timeout: 30_000,
+          },
+        );
+      } catch (e: any) {
+        code = e.status;
+        err = String(e.stderr);
+      }
+      expect(code).toBe(3);
+      expect(err).toContain('OPENAI_MODEL');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 
