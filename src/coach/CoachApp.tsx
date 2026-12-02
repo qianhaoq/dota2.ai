@@ -39,7 +39,6 @@ import {
 } from './goalStore';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { useFlags } from '../v2/FlagsProvider';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
 import { MyCockpit } from './MyCockpit';
 import { AccountMenu } from '../user/AccountMenu';
@@ -283,8 +282,8 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
   const inDsh = useDota2AiRuntime().surface === 'dsh';
   const canGoBack = useCanGoBack();
   const navigate = useNavigate();
-  // The poster look (#633) wears the site's own mark; hosted in DSH the file is asked from the public site.
-  const posterLook = useFlags().ui_poster;
+  // The site's mark, cut from the logo (scripts/brand-assets.mjs). Hosted in DSH the file is asked from the
+  // public site; where it does not load, the drawn mark stands in.
   const [markGone, setMarkGone] = useState(false);
   return (
     <div className="cx">
@@ -305,8 +304,8 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
             </button>
           )}
           <Link to={`/?lang=${lang}`} className="cx-brand" aria-label="dota2.ai home">
-            {posterLook && !markGone ? (
-              <img className="cx-brand-mark" src={`${inDsh ? shareOrigin() : ''}/brand/mark.webp`} width={34} height={34} alt="" decoding="async" onError={() => setMarkGone(true)} />
+            {!markGone ? (
+              <img className="cx-brand-mark" src={`${inDsh ? shareOrigin() : ''}/brand/mark.webp`} width={36} height={32} alt="" decoding="async" onError={() => setMarkGone(true)} />
             ) : (
               <svg className="cx-mark-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M12 2.5L21.5 12L12 21.5L2.5 12Z" stroke="currentColor" strokeWidth="1.75" fill="currentColor" fillOpacity="0.14" />

@@ -15,38 +15,11 @@ export const LOOK_ATTRIBUTE = 'data-dota2ai-look';
  */
 export const POSTER_FONTS_HREF = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap';
 const POSTER_FONTS_MARK = 'data-dota2ai-fonts';
-/**
- * The browser tab's icon in the poster look: the site's mark (scripts/brand-assets.mjs). Only the icon link the
- * site's own page marks as its own (index.html) is touched — hosted in another app's page (DSH) there is none,
- * and that app's icon is not ours to change.
- */
-export const POSTER_ICON_HREF = '/brand/icon-64.png';
-const ICON_MARK = 'data-dota2ai-icon';
-const ICON_WAS = 'data-dota2ai-icon-was';
 
-function applyIcon(doc: Document, poster: boolean): void {
-  const link = doc.head?.querySelector<HTMLLinkElement>(`link[${ICON_MARK}]`);
-  if (!link) return;
-  const was = link.getAttribute(ICON_WAS);
-  if (poster && was == null) {
-    link.setAttribute(ICON_WAS, JSON.stringify([link.getAttribute('href') ?? '', link.getAttribute('type') ?? '']));
-    link.setAttribute('type', 'image/png');
-    link.setAttribute('href', POSTER_ICON_HREF);
-  } else if (!poster && was != null) {
-    let before: unknown = null;
-    try { before = JSON.parse(was); } catch { before = null; }
-    const [href, type] = Array.isArray(before) ? before : ['', ''];
-    if (typeof href === 'string' && href) link.setAttribute('href', href);
-    if (typeof type === 'string' && type) link.setAttribute('type', type); else link.removeAttribute('type');
-    link.removeAttribute(ICON_WAS);
-  }
-}
-
-/** Say on the document which look is on; with the poster look, ask for its fonts once and show its tab icon. */
+/** Say on the document which look is on, and ask for the poster look's fonts the first time it is. */
 export function applyLook(doc: Document | null | undefined, poster: boolean): void {
   const root = doc?.documentElement;
   if (!doc || !root) return;
-  applyIcon(doc, poster);
   if (!poster) {
     root.removeAttribute(LOOK_ATTRIBUTE);
     return;

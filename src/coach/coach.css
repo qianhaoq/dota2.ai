@@ -2432,16 +2432,17 @@
 }
 
 /* --------------------------------------------------------------------------
-   The poster look (#633): the top bar on the look's ground, wearing the site's mark
+   The site's mark, and the top bar in the poster look (#633)
    -------------------------------------------------------------------------- */
 
-/* The mark is a picture with its own dark ground (scripts/brand-assets.mjs): a small tile beside the name. */
+/* The mark is a picture with no ground of its own (scripts/brand-assets.mjs), beside the name. It is drawn
+   larger than the room it takes in the row, so the bar keeps the height the page's sticky parts count on
+   (--ag-subnav-top). */
 .cx-brand-mark {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  object-fit: cover;
+  width: 36px;
+  height: 32px;
+  margin-block: -4px;
 }
 
 [data-dota2ai-look='poster'] .cx-top {
@@ -2451,10 +2452,14 @@
 }
 
 [data-dota2ai-look='poster'] .cx-brand {
-  gap: 10px;
-  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+/* The name a size larger, in a line no higher than before: the bar's height is the same in both looks. */
+[data-dota2ai-look='poster'] .cx-brand-word {
+  font-size: 1.12em;
+  line-height: calc(1.6 / 1.12);
 }
 
 [data-dota2ai-look='poster'] .cx-dot {
