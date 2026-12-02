@@ -497,7 +497,7 @@ describe('runDeepReview', () => {
     for (const removed of ['opening_note', 'encouragement', 'story', 'mainline', 'did_well', 'next_game', 'goal']) {
       expect(props).not.toHaveProperty(removed);
     }
-    expect(Object.keys(props.findings.items.properties).sort()).toEqual(['claim', 'evidence', 'fix', 'title']);
+    expect(Object.keys(props.findings.items.properties).sort()).toEqual(['claim', 'evidence', 'fix', 'headline', 'title']);
     expect(Object.keys(props.chapters.items.properties).sort()).toEqual(['analysis', 'evidence', 'title', 'topic']);
     // A finding that is dropped is kept as it was written, for whoever has to find out why.
     const m3 = scripted([investigate, { toolCalls: [call('submit_review', fullReview([good, invented]), 's')] }, { toolCalls: [call('submit_review', fullReview([good, invented]), 's2')] }]);

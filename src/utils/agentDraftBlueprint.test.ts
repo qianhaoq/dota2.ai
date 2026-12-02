@@ -5,6 +5,7 @@ import {
   deepReviewSystem,
   extractTranslatable,
   nameHeroes,
+  SUBMIT_REVIEW,
   verifyReview,
   verifyText,
 } from '../../lib/agent/deepReview.js';
@@ -264,8 +265,22 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(sys).toContain('Concrete item advice');
     expect(sys).toContain('unblocked_seconds_from_first_damage');
     expect(sys).toContain('frontline_core');
-    expect(sys).toContain('optional `draft_blueprint`');
     expect(sys).toContain('damage_profile_abilities');
+  });
+
+  /**
+   * The checklist used to say "optional `draft_blueprint`". With one more thing to hand in per card (its big
+   * figure), gpt-6.1-terra took the word at its meaning: 0 of 12 Chinese reviews carried a blueprint, against 6
+   * of 6 before, and without the list of its fields the English one went too. The line names the part and its
+   * fields; whether to hand it in stays the model's — the schema does not require it, and the check takes out
+   * one that does not hold.
+   */
+  it('the checklist names the blueprint and its fields, and the schema leaves handing it in to the model', () => {
+    for (const lang of ['zh', 'en', 'ru'] as const) {
+      expect(deepReviewSystem(lang)).toContain('- `draft_blueprint` (ground controls in `signature_abilities`/`abilities` — slows!=stuns): `our_strengths`/`our_weaknesses`/`win_condition`, `my_team_roles`/`enemy_roles` (<=5), `teamfight_plan`.');
+    }
+    expect(SUBMIT_REVIEW.input_schema.required).not.toContain('draft_blueprint');
+    expect(SUBMIT_REVIEW.input_schema.properties.draft_blueprint.required).toEqual(['our_strengths', 'our_weaknesses', 'win_condition', 'my_team_roles', 'enemy_roles', 'teamfight_plan']);
   });
 
   it('includes draft_blueprint prose and role jobs in evalReview reviewTexts() and styleOf() English-leak scoring', () => {

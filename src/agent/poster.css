@@ -564,6 +564,54 @@
   line-height: 1.6;
 }
 
+/*
+ * A card's big figure: the one number the coach picked for it, and under it what the number is. What went well
+ * wears the hero's colour; what to change is in ink. The size steps down with the length (ReviewDoc sets it).
+ */
+.pz-card > .pz-fig {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pz-fig > b {
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: clamp(3.4rem, 6vw, 5.2rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.pz-fig > b[data-size='m'] {
+  font-size: clamp(2.6rem, 4.2vw, 3.6rem);
+}
+
+.pz-fig > b[data-size='s'] {
+  font-size: clamp(2rem, 3vw, 2.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.pz-card.is-fix .pz-fig > b {
+  color: var(--text);
+  font-size: clamp(3rem, 5vw, 4rem);
+}
+
+.pz-card.is-fix .pz-fig > b[data-size='m'] {
+  font-size: clamp(2.4rem, 3.6vw, 3.1rem);
+}
+
+.pz-card.is-fix .pz-fig > b[data-size='s'] {
+  font-size: clamp(1.9rem, 2.8vw, 2.4rem);
+}
+
 /* What to do next time: the one line of a card a reader takes away. */
 .pz-card > .pz-do {
   margin-top: 4px;

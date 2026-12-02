@@ -175,6 +175,49 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(cards[0].querySelector('details.pz-more')!.textContent).toContain('Fact 1.');
   });
 
+  it('a card the review gives a figure shows it large over its heading, with what it is; a card without one has no place kept for it', () => {
+    show(review({
+      highlights: [
+        { title: 'A roar through spell immunity', detail: 'You stopped Phantom Assassin.', headline: { value: '3.4 s', label: 'Phantom Assassin held through her BKB' }, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 stunned PA for 3.4 s.' }] },
+        { title: 'Good', detail: 'Went well.' },
+      ],
+      findings: [finding(1, { headline: { value: '7 / 11', label: 'deaths to Phantom Assassin' } }), finding(2)],
+    }));
+    const [good, plain] = Array.from(document.querySelectorAll('#review-summary .pz-card.is-good')) as HTMLElement[];
+    const fig = good.querySelector('p.pz-fig') as HTMLElement;
+    expect(fig.querySelector('b')!.textContent).toBe('3.4 s');
+    expect(fig.querySelector('span')!.textContent).toBe('Phantom Assassin held through her BKB');
+    // The figure comes first on the card, then the heading and the sentence it belongs to.
+    expect(good.firstElementChild).toBe(fig);
+    expect(fig.nextElementSibling!.tagName).toBe('H3');
+    expect(plain.querySelector('.pz-fig')).toBeNull();
+    expect(plain.firstElementChild!.tagName).toBe('H3');
+    const [first, second] = Array.from(document.querySelectorAll('#review-fixes .pz-card.is-fix')) as HTMLElement[];
+    expect(first.querySelector('.pz-fig b')!.textContent).toBe('7 / 11');
+    expect(first.querySelector('.pz-fig span')!.textContent).toBe('deaths to Phantom Assassin');
+    expect(second.querySelector('.pz-fig')).toBeNull();
+  });
+
+  it('a figure is set as large as its length lets it fit a card: short ones full size, longer ones a step down', () => {
+    const sized = (value: string) => {
+      cleanup();
+      show(review({ findings: [finding(1, { headline: { value, label: 'x' } })] }));
+      return document.querySelector('#review-fixes .pz-fig b')!.getAttribute('data-size');
+    };
+    // A Chinese character takes the room of two digits.
+    expect(['7', '16:48', '44%', '7次', '8.1 s', '16 场'].map(sized)).toEqual(['l', 'l', 'l', 'l', 'l', 'l']);
+    expect(['7 / 11', '2,915 HP', '12 分钟', '2000 金'].map(sized)).toEqual(['m', 'm', 'm', 'm']);
+    expect(['2,000 gold', '2000 金币', '100 seconds'].map(sized)).toEqual(['s', 's', 's']);
+  });
+
+  it('half a figure is no figure: a value without its label, or a label without a value, shows nothing — no "0", no empty line', () => {
+    type Headline = NonNullable<DeepReview['findings'][number]['headline']>;
+    const halves = [{ value: '7', label: '' }, { value: '', label: 'deaths' }, { value: '7' }, { label: 'deaths' }, null] as unknown as Headline[];
+    show(review({ findings: halves.slice(0, 3).map((headline, i) => finding(i + 1, { headline })), highlights: halves.slice(3).map((headline) => ({ title: 'Good', detail: 'Went well.', headline })) }));
+    expect(document.querySelector('.pz-fig')).toBeNull();
+    for (const card of Array.from(document.querySelectorAll('.pz-card'))) expect(card.firstElementChild!.tagName).toBe('H3');
+  });
+
   it('a card with no evidence has no "Details"', () => {
     show(review({ findings: [finding(1, { evidence: [] })], highlights: [{ title: 'Good', detail: 'Went well.', evidence: undefined as unknown as [] }] }));
     expect(document.querySelector('#review-fixes .pz-more')).toBeNull();
@@ -315,6 +358,7 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     render(<ReviewDoc matchId="7" review={review()} lang="en" onAsk={() => {}} />);
     expect(document.querySelector('.pz-doc')).toBeNull();
     expect(document.querySelector('.pz-card')).toBeNull();
+    expect(document.querySelector('.pz-fig')).toBeNull();
     expect(document.querySelector('.ag-lead')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'What went well' })).toBeTruthy();
   });

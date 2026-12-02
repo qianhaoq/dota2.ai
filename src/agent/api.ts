@@ -29,8 +29,13 @@ export interface Availability {
 }
 
 export interface EvidenceItem { refs: string[]; clock?: string; fact: string }
+/**
+ * A card's one big figure: a number or a clock from the card's own evidence, and what it is in a few words.
+ * There only when the review's check found it in those records; a card without one is shown without.
+ */
+export interface ReviewHeadline { value: string; label: string }
 /** One evidence-backed positive from the game. */
-export interface ReviewHighlight { title: string; detail: string; evidence?: EvidenceItem[] }
+export interface ReviewHighlight { title: string; detail: string; headline?: ReviewHeadline; evidence?: EvidenceItem[] }
 export type ChapterTopic =
   | 'draft'
   | 'game_plan'
@@ -46,7 +51,7 @@ export interface ReviewChapter {
   analysis: string;
   evidence: EvidenceItem[];
 }
-export interface ReviewFinding { title: string; claim: string; evidence: EvidenceItem[]; fix: string }
+export interface ReviewFinding { title: string; claim: string; headline?: ReviewHeadline; evidence: EvidenceItem[]; fix: string }
 export interface DraftBlueprintHeroRole { hero: string; job: string }
 /** Post-draft 5v5 matchup blueprint: lineup pros/cons, win condition, all 10 hero jobs, and 5v5 teamfight order. */
 export interface DraftBlueprint {

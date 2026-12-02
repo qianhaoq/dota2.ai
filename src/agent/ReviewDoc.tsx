@@ -936,6 +936,15 @@ export const ReviewDoc: React.FC<{
       const list = evidenceList(items ?? []);
       return list ? <details className="pz-more"><summary>{t(P.more)}</summary>{list}</details> : null;
     };
+    /**
+     * A card's big figure, when the review carries one for it: the number large, and what it is under it.
+     * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
+     */
+    const figure = (headline: DeepReview['findings'][number]['headline']) => {
+      if (!headline?.value || !headline.label) return null;
+      const width = [...headline.value].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+      return <p className="pz-fig"><b data-size={width <= 5 ? 'l' : width <= 8 ? 'm' : 's'}>{headline.value}</b><span>{renderText(headline.label)}</span></p>;
+    };
     return (
       <article className="ag-doc pz-doc" data-lang={lang}>
         {degradedNote}
@@ -954,6 +963,7 @@ export const ReviewDoc: React.FC<{
             <div className="pz-trio">
               {highlights.map((h, i) => (
                 <article key={i} className="pz-card is-good">
+                  {figure(h.headline)}
                   <h3>{renderText(h.title)}</h3>
                   <p>{renderText(h.detail)}</p>
                   {more(h.evidence)}
@@ -985,6 +995,7 @@ export const ReviewDoc: React.FC<{
             <div className="pz-trio">
               {findings.map((f, i) => (
                 <article key={i} className="pz-card is-fix">
+                  {figure(f.headline)}
                   <h3>{renderText(f.title)}</h3>
                   <p>{renderText(f.claim)}</p>
                   {f.fix && <p className="pz-do"><span>{t(P.doNext)}</span>{renderText(f.fix)}</p>}

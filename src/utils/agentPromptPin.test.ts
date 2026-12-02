@@ -17,7 +17,7 @@ import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
  * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
  * that both do so meet on this one line when they merge, instead of both shipping as the same version.
  */
-const PIN = { version: 133, hash: '85d4adfd992b306da6bdad7cae5d27630fe88b5e6d03ce4a15f32332e100ba2c' };
+const PIN = { version: 134, hash: '853dd8f9b7b2048fb9cf961ab91e90d38ef74df2c9b09949fb165077f5be9b91' };
 
 function promptHash() {
   const tools = AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
