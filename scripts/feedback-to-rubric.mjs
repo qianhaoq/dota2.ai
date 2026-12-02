@@ -12,7 +12,8 @@
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { DEFAULT_NEGATIVE_REASONS, buildDraftRubricsFromFeedback } from '../lib/agent/feedbackRubric.js';
 
 const USAGE = 'Usage: node scripts/feedback-to-rubric.mjs <feedback-dir> [--out <dir>] [--min-count <n>] [--reasons <csv>] [--include-internal] [--overwrite-drafts] [--dry-run]';
@@ -144,6 +145,6 @@ async function main(argv) {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }

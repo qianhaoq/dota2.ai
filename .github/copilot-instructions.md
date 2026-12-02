@@ -6,15 +6,15 @@ dota2.ai is a Dota 2 coach that reviews one player's game from its replay (Engli
 
 - **Match review** (`/r/:matchId`): the replay is parsed into a trace, an agent investigates it with lookup tools, and what it writes is checked against the tool results before it ships. Evidence, a rule per finding, a goal the next game is checked on, and a chat that goes back to the replay.
 - **Home and player pages** (`/`, `/p/…`): find a match by ID or friend code, recent games, the goal in progress, a patch advisor.
-- **For agents**: a CLI (`packages/cli`), an MCP server (`packages/mcp`, also at `/mcp`), a DSH plugin (`packages/dsh`) and the `/api/v1` review API.
+- **For agents**: a CLI (`packages/cli`), an MCP server (`packages/mcp`, also at `/mcp`), a DSH plugin (`packages/dsh`), and `/llms.txt`.
 
 Live site: `dota2.ai`. Contact / deploy owner: personal project of `qianhaoq`. Overview: `README.md`; how a match ID becomes a review: `docs/AGENT_PIPELINE.md`; what the coach understands and how that is measured: `docs/GAME_UNDERSTANDING.md`.
 
 ## Stack
 
 - Frontend: React 18 + TypeScript + Vite + Tailwind (`src/`)
-- Backend: Express in `server.js` (ESM, Node >= 20.10; CI uses Node 20), routers in `lib/*/router.js` and `routes/v1`
-- Workspace packages (`packages/*`): `review-engine` (pure: no network, clock or model), `cli`, `mcp`
+- Backend: Express in `server.js` (ESM, Node >= 20.10; CI uses Node 20), routers in `lib/agent/router.js`, `lib/patch/router.js`, and `lib/siteFeedback.js`
+- Workspace packages (`packages/*`): `review-engine` (pure: no network, clock or model), `cli`, `mcp`, `dsh`
 - AI: DeepSeek through an OpenAI-compatible client, `DEEPSEEK_API_KEY` (never commit secrets; `.env.example` is the contract). The review agent's provider is chosen in `lib/agent/providers.js`.
 - Replays: a private worker (`Dockerfile.trace-worker`, `scripts/trace-worker.mjs`) runs the pinned extractor; traces and reviews are kept in a bucket
 - Tests: Vitest (`npm test`), Playwright (`npm run test:e2e`, against a zero-outbound fixture server)
@@ -22,15 +22,14 @@ Live site: `dota2.ai`. Contact / deploy owner: personal project of `qianhaoq`. O
 
 ## Architecture map
 
-- `src/agent/` — the match page: review document, evidence cards, scoreboard, chat rail
-- `src/coach/` — home, player page, the goal kept in the browser (`goalStore.ts`)
+- `src/agent/` — the match page: review document, evidence cards, scoreboard, chat rail, Party Match Recap, local `.dem` upload/import
+- `src/coach/` — home, player page, personal cockpit, Focus Cards kept in the browser (`goalStore.ts`)
 - `src/patch/` — patch advisor; `src/services/` — analytics client; `src/utils/` — pure helpers and most tests (tests for `lib/*.js` live here and import `../../lib/…`)
-- `lib/agent/` — the review agent: replay pipeline and stores, lookup tools (`*Report.js`, `knowledgeTools.js`, `situationTools.js`), the agent loop, the review (`review/`: schema, prompt, check, toolkit, run), chat, evidence, router
+- `lib/agent/` — the review agent: replay pipeline and stores, lookup tools (`*Report.js`, `knowledgeTools.js`, `situationTools.js`), the agent loop, the review (`review/`: schema, prompt, check, toolkit, run), chat, evidence, focus check, team audit, router
 - `packages/review-engine/src/trace/` — what a trace contains (`build.js`), state at a second (`state.js`), the trace query tools (`tools.js`)
-- `lib/coach/` — the deterministic engine behind the home and player pages and some agent tools; `lib/coach/data/` — snapshots (matchups, pro items, hero timing) refreshed by `scripts/refresh-data.mjs`
-- `lib/data/constants/patches/` — item and ability numbers per game release
-- `lib/upstream/` — OpenDota / STRATZ / Steam GC clients; `lib/matchReview/replayIngest/` — replay discovery and download
-- `server.js` — `/health`, `/api/health`, mounts `/api/agent/*` (prepare, review, evidence, chat), `/api/coach/*`, `/api/patch/*`, `/api/v1/*`, `/api/events`, then the built app
+- `lib/data/` — reference snapshots (`reference/data/`), item/ability constants and historical release snapshots (`constants/`), compiled structured KB (`kb/`), and offline Dota 2 Wiki snapshot (`wiki/`), refreshed by `scripts/refresh-data.mjs` and `scripts/kb-compile.mjs`
+- `lib/upstream/` — OpenDota / STRATZ / Steam GC clients; `lib/matchReview/replayIngest/` — replay discovery, download, and GCS signing
+- `server.js` — `/health`, `/api/health`, mounts `/api/agent/*` (availability, scoreboard, prepare, upload-url, prepare-uploaded, review, focus-check, team-audit, evidence, chat, players, matchup, wiki), `/api/patch/*`, `/api/site-feedback`, `/mcp`, `/llms.txt`, `/api/events`, then the built app
 
 ## Coding standards
 
@@ -60,7 +59,9 @@ Before finishing a change, the agent should be able to run locally / in setup:
 ```bash
 npm ci
 npx tsc --noEmit
+npx tsc -p packages/review-engine/tsconfig.json --noEmit
 node --check server.js
+node scripts/kb-compile.mjs --check
 npm run build
 npm test
 ```

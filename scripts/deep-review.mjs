@@ -19,6 +19,8 @@
  * 4 the model produced no verifiable review.
  */
 import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
 import { DEEP_REVIEW_PROVIDERS, deepReviewProvider } from '../lib/agent/providers.js';
@@ -61,4 +63,4 @@ async function main(argv) {
   return result.status === 'ok' ? 0 : result.status === 'unknown_hero' ? 2 : 4;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2));

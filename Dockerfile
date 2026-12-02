@@ -3,21 +3,20 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
+# Copy workspace manifests before install (must match package-lock.json workspaces)
 COPY package*.json ./
 COPY packages/review-engine/package.json ./packages/review-engine/
 COPY packages/cli/package.json ./packages/cli/
 COPY packages/mcp/package.json ./packages/mcp/
+COPY packages/dsh/package.json ./packages/dsh/
 
-# Install all dependencies (including devDependencies for build)
+# Install all dependencies (including devDependencies for Vite build)
 RUN npm ci
 
 # Copy source files
 COPY . .
 
-# Build-time UI flag (tier-② rollback). Unset → DEFAULT_FLAGS.ui_v2 (true).
-# Pass via: docker build --build-arg VITE_FF_UI_V2=0 …
-# or Cloud Build substitution (see docs/ROLLBACK.md).
+# Build-time UI flag (optional rollback override). Unset → DEFAULT_FLAGS.ui_v2 (true).
 ARG VITE_FF_UI_V2
 ENV VITE_FF_UI_V2=$VITE_FF_UI_V2
 
@@ -29,37 +28,34 @@ FROM node:20-alpine AS production
 
 WORKDIR /app
 
-# Copy package files
+# Copy workspace manifests for production dependency install
 COPY package*.json ./
 COPY packages/review-engine/package.json ./packages/review-engine/
 COPY packages/cli/package.json ./packages/cli/
 COPY packages/mcp/package.json ./packages/mcp/
+COPY packages/dsh/package.json ./packages/dsh/
 
 # Install only production dependencies
 RUN npm ci --omit=dev
 
-# Copy built frontend from builder stage
-COPY --from=builder --chown=node:node /app/dist ./dist
+# Copy built frontend and server runtime (kept root-owned & read-only for USER node)
+COPY --from=builder /app/dist ./dist
+COPY server.js ./
+COPY lib ./lib
+COPY packages/review-engine/src ./packages/review-engine/src
+COPY packages/review-engine/data ./packages/review-engine/data
+COPY packages/cli/src ./packages/cli/src
+COPY packages/mcp/src ./packages/mcp/src
 
-# Copy server runtime (match review modules + entry)
-COPY --chown=node:node server.js ./
-COPY --chown=node:node lib ./lib
-COPY --chown=node:node packages ./packages
-RUN chown -R node:node /app
-
-# Set environment variables
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=8080
 
 USER node
 
-# Expose port
 EXPOSE 8080
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+  CMD sh -c 'wget --no-verbose --tries=1 --spider "http://127.0.0.1:${PORT:-8080}/health" || exit 1'
 
-# Start the server
 CMD ["node", "server.js"]

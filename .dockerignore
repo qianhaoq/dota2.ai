@@ -1,25 +1,56 @@
-# Dependencies
+# Dependencies & build output
 node_modules
-
-# Build output (will be created during Docker build)
 dist
+dist-dsh
 
-# Development files
+# VCS & local env
 .git
+.github
 .gitignore
-*.md
 .env
 .env.*
 !.env.example
 
-# IDE and editor files
+# Docs & non-runtime directories (~45+ MB excluded from image context)
+*.md
+docs
+e2e
+tests
+eval
+infra
+playwright-report
+test-results
+coverage
+
+# Scripts (keep only trace-worker.mjs for Dockerfile.trace-worker)
+scripts/*
+!scripts/trace-worker.mjs
+
+# Non-runtime workspace files (keep packages/dsh/package.json for npm ci workspaces)
+packages/*/test
+packages/*/scripts
+packages/*/skills
+packages/dsh/src
+packages/dsh/lib
+packages/dsh/data
+packages/dsh/icon.svg
+packages/dsh/cordis.patch.yml
+
+# Test files
+*.test.ts
+*.test.tsx
+*.test.js
+*.spec.ts
+*.spec.tsx
+*.spec.js
+__tests__
+
+# IDE & OS files
 .vscode
 .idea
 *.swp
 *.swo
 *~
-
-# OS files
 .DS_Store
 Thumbs.db
 
@@ -27,20 +58,14 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Test files
-coverage
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
-__tests__
-
-# Docker files (no need to copy these into the image)
+# Docker files
 Dockerfile
+Dockerfile.*
 docker-compose*.yml
 .dockerignore
+cloudbuild*.yaml
 
-# Never bake local feedback submissions into the image
+# Never bake local feedback submissions or scratch data into the image
 data/*.jsonl
 data/**/*.jsonl
 

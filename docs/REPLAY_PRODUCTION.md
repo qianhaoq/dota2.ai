@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Retired / Historical document.** The pre-agent `scripts/replay-worker.mjs` and `REPLAY_HOME` / `REPLAY_GCS_BUCKET` design below has been retired and replaced by `scripts/trace-worker.mjs` + `Dockerfile.trace-worker` + `cloudbuild.trace-worker.yaml`. See [docs/AGENT_PIPELINE.md](AGENT_PIPELINE.md) for current production operations.
+
 # Replay worker: offline implementation and production declarations
 
 Phase D has **not** run. No official CDN was probed, no replay was downloaded

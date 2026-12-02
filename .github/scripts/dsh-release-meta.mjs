@@ -33,6 +33,8 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'lib/llmErrors.js',
   'lib/rateLimiter.js',
   'src/**',
+  'package.json',
+  'package-lock.json',
   'LICENSE',
   '.github/workflows/dsh-release.yml',
   '.github/scripts/dsh-release-meta.mjs',

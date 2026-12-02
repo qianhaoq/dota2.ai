@@ -139,9 +139,9 @@ pinned extractor is fetched from the build bucket by its SHA-256 and checked,
 the image is built and pushed, and both workers are updated. The steps below
 are for a new deployment.
 
-The extractor is built from the companion repository and its checksum is
-pinned there (`docs/REPLAY_EXTRACTOR_PIN.md`). Copy the verified binary into
-the build context; the image never downloads one.
+The extractor is built from the companion repository and its SHA-256 checksum is
+pinned in `cloudbuild.trace-worker.yaml` (`_EXTRACTOR_SHA256`). Copy the verified
+binary into the build context; the image never downloads one.
 
 ```bash
 REGION=asia-east1

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const nodeMajor = Number(process.versions.node.split('.')[0]);
 
 export default defineConfig({
   resolve: {
@@ -18,11 +19,15 @@ export default defineConfig({
       'dota2ai/render': path.resolve(rootDir, 'packages/cli/src/coach.js'),
       'dota2ai/handlers': path.resolve(rootDir, 'packages/cli/src/handlers.js'),
       'dota2ai/tools': path.resolve(rootDir, 'packages/cli/src/toolDocs.js'),
+      'dota2ai/wiki': path.resolve(rootDir, 'packages/cli/src/wiki.js'),
     },
   },
   test: {
     globals: true,
     environment: 'node',
+    // Node 25+/26+ exposes experimental global WebStorage that collides with jsdom's Storage
+    // unless disabled; keep empty on Node 20–24 which do not recognize the flag.
+    ...(nodeMajor >= 25 ? { execArgv: ['--no-experimental-webstorage'] } : {}),
     include: ['src/**/*.test.{ts,tsx}', 'packages/*/test/**/*.test.{js,ts}'],
     server: {
       deps: {

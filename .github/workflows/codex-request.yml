@@ -28,7 +28,8 @@ concurrency:
 
 jobs:
   request:
-    if: github.event.pull_request.draft == false
+    # Restrict pull_request_target + PIPELINE_TOKEN to same-repo PRs (never fork PRs).
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

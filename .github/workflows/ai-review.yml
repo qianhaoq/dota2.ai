@@ -6,12 +6,9 @@ on:
     # Not a required check: skip docs-only changes (saves Actions minutes).
     paths-ignore: ['**/*.md', 'docs/**']
 
-# Pushes (synchronize) only cancel older push runs; the opened / reopened /
-# ready_for_review run that requests the Copilot review is in its own
-# group and is never cancelled by a follow-up push.
 concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}-${{ github.event.action == 'synchronize' && 'push' || github.run_id }}
-  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -19,126 +16,57 @@ permissions:
 
 jobs:
   # ============================================================
-  # RETIRED: GitHub Copilot Code Review
-  # No API key required - uses your Copilot subscription
-  # Configure auto-review: Settings → Copilot → Code review
-  # ============================================================
-  copilot-review:
-    name: Copilot Review
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    if: false  # Copilot retired 2026-11-09; do not auto-request
-    
-    steps:
-      - name: Request Copilot Code Review
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const pull_number = context.issue.number;
-            
-            try {
-              // Request review from GitHub Copilot code review bot
-              await github.rest.pulls.requestReviewers({
-                owner,
-                repo,
-                pull_number,
-                reviewers: ['copilot-pull-request-reviewer']
-              });
-              core.info('✅ Copilot code review requested successfully');
-              core.exportVariable('COPILOT_REQUESTED', 'true');
-            } catch (error) {
-              if (error.status === 422) {
-                // Copilot may not be enabled or already requested
-                core.info('ℹ️ Copilot review could not be requested (may already be assigned or not enabled)');
-                core.info('Enable at: Settings → Copilot → Code review');
-              } else {
-                core.warning(`Copilot review request failed: ${error.message}`);
-              }
-              core.exportVariable('COPILOT_REQUESTED', 'false');
-            }
-
-      - name: Job Summary
-        run: |
-          echo "## 🤖 GitHub Copilot Code Review" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ "$COPILOT_REQUESTED" = "true" ]; then
-            echo "✅ Copilot review has been requested for this PR." >> $GITHUB_STEP_SUMMARY
-          else
-            echo "ℹ️ Copilot review request skipped (may already be assigned or not configured)." >> $GITHUB_STEP_SUMMARY
-          fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Enable Automatic Copilot Reviews" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "No API key required — uses your GitHub Copilot subscription:" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "1. **Settings → Copilot → Code review**" >> $GITHUB_STEP_SUMMARY
-          echo "2. Under Branch rules: **Automatically request Copilot review**" >> $GITHUB_STEP_SUMMARY
-          echo "3. Choose effort level:" >> $GITHUB_STEP_SUMMARY
-          echo "   - **Lite**: Standard review" >> $GITHUB_STEP_SUMMARY
-          echo "   - **Balanced**: Deeper analysis of complex/security-sensitive code" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "📖 [Documentation](https://docs.github.com/en/copilot/concepts/agents/code-review)" >> $GITHUB_STEP_SUMMARY
-
-  # ============================================================
   # OPTIONAL: Custom LLM Review (DeepSeek/OpenAI/xAI)
   # Only runs if API key is configured - skips cleanly otherwise
-  # This is supplementary to Copilot, not required for merge
   # ============================================================
   custom-llm-review:
     if: github.event.pull_request.draft == false
     name: Custom LLM Review (Optional)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    
+
     env:
       AI_REVIEW_PROVIDER: ${{ vars.AI_REVIEW_PROVIDER || 'deepseek' }}
       AI_REVIEW_MODEL: ${{ vars.AI_REVIEW_MODEL || '' }}
-    
+
     steps:
       - name: Check for API Key
         id: check-key
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          AI_REVIEW_API_KEY: ${{ secrets.AI_REVIEW_API_KEY }}
         run: |
-          PROVIDER="${{ env.AI_REVIEW_PROVIDER }}"
-          echo "provider=$PROVIDER" >> $GITHUB_OUTPUT
-          
+          PROVIDER="$AI_REVIEW_PROVIDER"
+          echo "provider=$PROVIDER" >> "$GITHUB_OUTPUT"
+
           HAS_KEY=false
           case "$PROVIDER" in
             openai)
-              [ -n "${{ secrets.OPENAI_API_KEY }}" ] && HAS_KEY=true
-              [ -n "${{ secrets.AI_REVIEW_API_KEY }}" ] && HAS_KEY=true
+              [ -n "$OPENAI_API_KEY" ] && HAS_KEY=true
+              [ -n "$AI_REVIEW_API_KEY" ] && HAS_KEY=true
               ;;
             deepseek)
-              [ -n "${{ secrets.DEEPSEEK_API_KEY }}" ] && HAS_KEY=true
-              [ -n "${{ secrets.AI_REVIEW_API_KEY }}" ] && HAS_KEY=true
+              [ -n "$DEEPSEEK_API_KEY" ] && HAS_KEY=true
+              [ -n "$AI_REVIEW_API_KEY" ] && HAS_KEY=true
               ;;
             xai|grok)
-              [ -n "${{ secrets.XAI_API_KEY }}" ] && HAS_KEY=true
-              [ -n "${{ secrets.AI_REVIEW_API_KEY }}" ] && HAS_KEY=true
+              [ -n "$XAI_API_KEY" ] && HAS_KEY=true
+              [ -n "$AI_REVIEW_API_KEY" ] && HAS_KEY=true
               ;;
             *)
-              [ -n "${{ secrets.AI_REVIEW_API_KEY }}" ] && HAS_KEY=true
+              [ -n "$AI_REVIEW_API_KEY" ] && HAS_KEY=true
               ;;
           esac
-          echo "has_key=$HAS_KEY" >> $GITHUB_OUTPUT
+          echo "has_key=$HAS_KEY" >> "$GITHUB_OUTPUT"
 
       - name: Skip Notice
         if: steps.check-key.outputs.has_key != 'true'
         run: |
-          echo "## Custom LLM Review — Skipped ⏭️" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "No API key configured. This is **optional** and supplementary to Copilot." >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Optional: Enable Custom LLM Review" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Add a secret in **Settings → Secrets → Actions**:" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Provider | Secret Name | Default Model |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|-------------|---------------|" >> $GITHUB_STEP_SUMMARY
-          echo "| DeepSeek | \`DEEPSEEK_API_KEY\` | deepseek-flash |" >> $GITHUB_STEP_SUMMARY
-          echo "| OpenAI | \`OPENAI_API_KEY\` | gpt-4o-mini |" >> $GITHUB_STEP_SUMMARY
-          echo "| xAI (Grok) | \`XAI_API_KEY\` | grok-2-latest |" >> $GITHUB_STEP_SUMMARY
+          echo "## Custom LLM Review — Skipped ⏭️" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "No API key configured. This is **optional**." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout
         if: steps.check-key.outputs.has_key == 'true'
@@ -149,18 +77,20 @@ jobs:
       - name: Get PR Diff
         if: steps.check-key.outputs.has_key == 'true'
         id: diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git diff origin/${{ github.base_ref }}...HEAD > pr_diff.txt
-          
+          git diff "origin/${BASE_REF}...HEAD" > pr_diff.txt
+
           # Truncate large diffs (8000 chars for context window)
-          if [ $(wc -c < pr_diff.txt) -gt 8000 ]; then
+          if [ "$(wc -c < pr_diff.txt)" -gt 8000 ]; then
             head -c 8000 pr_diff.txt > pr_diff_truncated.txt
-            echo -e "\n... [truncated]" >> pr_diff_truncated.txt
+            printf '\n... [truncated]\n' >> pr_diff_truncated.txt
             mv pr_diff_truncated.txt pr_diff.txt
           fi
-          
-          git diff --name-only origin/${{ github.base_ref }}...HEAD > changed_files.txt
-          echo "files_count=$(wc -l < changed_files.txt)" >> $GITHUB_OUTPUT
+
+          git diff --name-only "origin/${BASE_REF}...HEAD" > changed_files.txt
+          echo "files_count=$(wc -l < changed_files.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Run LLM Review
         if: steps.check-key.outputs.has_key == 'true'
@@ -171,11 +101,10 @@ jobs:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           AI_REVIEW_API_KEY: ${{ secrets.AI_REVIEW_API_KEY }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          PROVIDER="${{ env.AI_REVIEW_PROVIDER }}"
-          MODEL="${{ env.AI_REVIEW_MODEL }}"
-          
+          PROVIDER="$AI_REVIEW_PROVIDER"
+          MODEL="$AI_REVIEW_MODEL"
+
           case "$PROVIDER" in
             openai)
               API_URL="https://api.openai.com/v1/chat/completions"
@@ -195,9 +124,9 @@ jobs:
             *)
               echo "Unknown provider: $PROVIDER"; exit 1 ;;
           esac
-          
+
           echo "Using $PROVIDER ($MODEL)"
-          
+
           SYSTEM_PROMPT="You are a code reviewer for a Dota 2 AI assistant (React + TypeScript + Express). Provide structured bilingual feedback.
 
           Focus on:
@@ -218,7 +147,7 @@ jobs:
 
           ### Risk | 风险
           - [ ] High | 高
-          - [ ] Medium | 中  
+          - [ ] Medium | 中
           - [x] Low | 低"
 
           PAYLOAD=$(jq -n \
@@ -237,20 +166,19 @@ jobs:
               temperature: 0.3
             }')
 
-          RESPONSE=$(printf '%s' "$PAYLOAD" | curl -s -X POST "$API_URL" \
+          RESPONSE=$(printf '%s' "$PAYLOAD" | curl -sS --max-time 60 -X POST "$API_URL" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer $API_KEY" \
-            -d @-)
-          
-          CONTENT=$(echo "$RESPONSE" | jq -r '.choices[0].message.content // empty')
-          
+            -d @- || true)
+
+          CONTENT=$(printf '%s' "$RESPONSE" | jq -r '.choices[0].message.content // empty' 2>/dev/null || true)
+
           if [ -z "$CONTENT" ]; then
-            echo "API Error: $RESPONSE"
-            echo "review_ok=false" >> $GITHUB_OUTPUT
+            echo "Custom LLM Review returned empty content or failed"
+            echo "review_ok=false" >> "$GITHUB_OUTPUT"
           else
-            echo "$CONTENT" > review.md
-            echo -e "\n---\n_Reviewed by $PROVIDER ($MODEL)_" >> review.md
-            echo "review_ok=true" >> $GITHUB_OUTPUT
+            printf '%s\n\n---\n_Reviewed by %s (%s)_\n' "$CONTENT" "$PROVIDER" "$MODEL" > review.md
+            echo "review_ok=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Post Review Comment
@@ -260,17 +188,17 @@ jobs:
           script: |
             const fs = require('fs');
             const body = fs.readFileSync('review.md', 'utf8');
-            
+
             const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number
             });
-            
-            const existing = comments.find(c => 
+
+            const existing = comments.find(c =>
               c.body.includes('Custom LLM Review') && c.user.type === 'Bot'
             );
-            
+
             if (existing) {
               await github.rest.issues.updateComment({
                 owner: context.repo.owner,
@@ -290,7 +218,9 @@ jobs:
       - name: Review Summary
         if: steps.check-key.outputs.has_key == 'true' && steps.review.outputs.review_ok == 'true'
         run: |
-          echo "## Custom LLM Review ✅" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Provider: ${{ env.AI_REVIEW_PROVIDER }}" >> $GITHUB_STEP_SUMMARY
-          echo "Files: ${{ steps.diff.outputs.files_count }}" >> $GITHUB_STEP_SUMMARY
+          echo "## Custom LLM Review ✅" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Provider: $AI_REVIEW_PROVIDER" >> "$GITHUB_STEP_SUMMARY"
+          echo "Files: ${FILES_COUNT}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          FILES_COUNT: ${{ steps.diff.outputs.files_count }}

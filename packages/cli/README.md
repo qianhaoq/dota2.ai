@@ -83,7 +83,9 @@ Two bundled agent skills explain when to call each command and how to read the o
 The coach commands above read match/API data. `trace` reads a parsed replay directly: where every hero stood each second, every cooldown, every cast. It is completely offline and always prints JSON.
 
 ```bash
-# 1. Parse the replay with the extractor (docs/REPLAY_INGEST.md), then compact it:
+# 1. Parse a local .dem file into a trace (or see docs/AGENT_PIPELINE.md):
+dota2ai prepare <matchId> --dem /path/to/<matchId>.dem --out . --extract /path/to/dota-extract
+# Or compact an existing extract directory directly:
 node scripts/build-trace.mjs <extractDir> match.trace.json.gz --match <matchId>
 
 # 2. Ask it things:

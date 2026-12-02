@@ -12,7 +12,8 @@
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildTriageReport, formatTriageMarkdown, parseAgentArtifactName } from '../lib/triageReport.js';
 
 const USAGE = 'Usage: node scripts/triage-report.mjs <dir> [--days <n>] [--prompt-version <n>] [--include-internal] [--list <n>] [--markdown] [--json] [--out <file>] [--json-out <file>]';
@@ -216,6 +217,6 @@ export async function runTriageCli(argv, io = {}) {
   return { code: 0, report, markdown };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   runTriageCli(process.argv.slice(2)).then((res) => { process.exitCode = res.code; });
 }

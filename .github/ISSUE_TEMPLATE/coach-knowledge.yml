@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        教练只收**有官方出处**的知识。改动通常只涉及 `lib/coach/knowledge.js`，不需要 API key（见 CONTRIBUTING 的免 key 快速路径）。
-        The coach only takes knowledge with an **official source**. Usually a change to `lib/coach/knowledge.js`, no API key needed.
+        教练只收**有官方出处**的知识。改动通常涉及 `lib/data/kb/` 或 `lib/data/wiki/`（编译验证：`node scripts/kb-compile.mjs --check`），不需要 API key。
+        The coach only takes knowledge with an **official source**. Usually a change to `lib/data/kb/` or `lib/data/wiki/` (verified with `node scripts/kb-compile.mjs --check`), no API key needed.
   - type: input
     id: subject
     attributes:

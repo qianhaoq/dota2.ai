@@ -33,5 +33,5 @@ jobs:
       node_version: '20'          # '' skips setup-node
       python_version: '3.12'      # stdlib identity migration tests
       setup_command: 'npm ci'     # '' skips the setup step
-      test_command: 'python3 -m unittest discover -s tests/identity -v && npx tsc --noEmit && node --check server.js && npm run build && npm test'    # required
+      test_command: 'python3 -m unittest discover -s tests/identity -v && npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && node --check server.js && node scripts/kb-compile.mjs --check && node packages/cli/scripts/verify-packed.js && npm run build && npm test'    # required
       working_directory: '.'      # e.g. 'web' for a monorepo subdir

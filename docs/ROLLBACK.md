@@ -9,9 +9,12 @@
 
 | 级别 Tier | 手段 Lever | 生效方式 | 影响范围 | 恢复 |
 | --- | --- | --- | --- | --- |
-| ① | `LLM_PHRASING=false` | 服务端 env，新修订热读 `process.env` | 仅 LLM 措辞 → 纯模板 | 删 env 或设 `true` |
-| ② | 构建期 `VITE_FF_UI_V2=0` | **重新构建镜像**（Dockerfile `ARG`）并部署新修订 | `/` 回到 legacy UI | 再以默认构建部署 |
-| ③ | Cloud Run 流量切回上一修订 | `gcloud run services update-traffic`（脚本见 `QA.md`） | 整站回到旧版本 | 再切回新修订 |
+| ① | 运行期开关（`AGENT_WEB_SEARCH=0` / `AGENT_SHOWCASE_WARM=0` / `AGENT_BALANCE_CHECK=0` / `REPLAY_ARCHIVE_DISABLED=1`） | 服务端 env，新修订生效 | 精确关闭联网搜索、示例预热、余额门禁或归档 | `--remove-env-vars` 或恢复默认 |
+| ② | 构建期 `VITE_FF_UI_V2=0` | **重新构建镜像**（Dockerfile `ARG`）并部署新修订 | 前端构建期开关覆盖 | 再以默认构建部署 |
+| ③ | Cloud Run 流量切回上一修订 | `gcloud run services update-traffic` | 整站回到旧版本 | 再切回新修订 |
+
+> [!NOTE]
+> 旧版 `/api/v1/review/:id/ask` 的 `LLM_PHRASING=false`（`routes/v1/index.js`）已随 v1 路由下线；当前回滚优先使用上表 ① 的运行期环境变量或 ③ Cloud Run 修订切流。
 
 服务与区域 / Service & region: `dota2-ai` @ `asia-east1`, project `aegis-assistant-488913`。
 

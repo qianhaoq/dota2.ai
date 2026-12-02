@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Retired / Historical document.** The legacy `/api/review/:matchId/replay-ingest` slice and `REPLAY_INGEST_ENABLED` / `dota2.ai/replay-facts@1` artifact format described below have been superseded by the Review Agent Trace v5 pipeline (`lib/agent/tracePipeline.js`, `scripts/trace-worker.mjs`, `Dockerfile.trace-worker`). See [docs/AGENT_PIPELINE.md](AGENT_PIPELINE.md) for the active architecture.
+
 # First-party replay ingest
 
 Opt-in vertical slice: `POST /api/review/:matchId/replay-ingest` with JSON
