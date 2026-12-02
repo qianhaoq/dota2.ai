@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { AgentMatchPage } from '../agent/AgentMatchPage';
+import { PARSE_STALL_RECOVERY } from '../agent/useMatchReviewMachine';
 import { DemUploadCard } from '../agent/DemUploadCard';
 import { EvidenceCard, EvidenceRecordView } from '../agent/EvidenceCard';
 import { MomentReplay } from '../agent/MomentReplay';
@@ -467,7 +468,10 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
       setAt: Date.now(),
     });
 
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const postBodies: any[] = [];
+    const reviewGetUrls: string[] = [];
+    let fallbackStarted = false;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('/scoreboard')) return jsonResp(BOARD);
@@ -478,9 +482,20 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
         if (body.active_focus) {
           return jsonResp({ code: 'invalid_active_focus', error: 'bad active_focus' }, 400);
         }
+        fallbackStarted = true;
         return jsonResp({ status: 'running', steps: [] });
       }
-      if (url.includes('/review?')) return jsonResp({ status: 'none' });
+      if (url.includes('/review?')) {
+        reviewGetUrls.push(url);
+        if (fallbackStarted && !url.includes('focus_key=')) {
+          return jsonResp({
+            status: 'ready',
+            review: { ...SAMPLE_REVIEW, source_mode: undefined },
+            verification: { repaired: false, dropped: 0 },
+          });
+        }
+        return jsonResp({ status: 'none' });
+      }
       return jsonResp({ trace: true, model_configured: true, can_parse: true, heroes: HEROES });
     });
 
@@ -497,6 +512,71 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
     expect(postBodies).toHaveLength(2);
     expect(postBodies[0].active_focus).toBeTruthy();
     expect(postBodies[1].active_focus).toBeUndefined();
+
+    // Advance past the 2.5s running poll interval: poll must query the unfocused review (no focus_key=)
+    // and transition cleanly to ready without re-submitting POST /review.
+    await act(async () => { await vi.advanceTimersByTimeAsync(2700); });
+    expect(await screen.findByRole('heading', { name: 'Won lane and held tempo.' })).toBeTruthy();
+    const postFallbackPolls = reviewGetUrls.slice(1);
+    expect(postFallbackPolls.length).toBeGreaterThanOrEqual(1);
+    expect(postFallbackPolls.every((u) => !u.includes('focus_key='))).toBe(true);
+    expect(postBodies).toHaveLength(2);
+  });
+
+  it('P1-24 (Codex regression): parse stall-recovery polls stay alive until they settle instead of self-aborting', async () => {
+    const prev = { ...PARSE_STALL_RECOVERY };
+    PARSE_STALL_RECOVERY.pollMs = 20;
+    PARSE_STALL_RECOVERY.maxPolls = 3;
+    try {
+      let availCalls = 0;
+      let recoveryPollAborted = false;
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.includes('/scoreboard')) return Promise.resolve(jsonResp(BOARD));
+        if (url.includes('/prepare') && init?.method === 'POST') {
+          return Promise.resolve(jsonResp({ status: 'running', stage: 'locating' }));
+        }
+        if (url.includes('/review?')) return Promise.resolve(jsonResp({ status: 'none' }));
+        if (url.includes('/evidence?')) return Promise.resolve(jsonResp({ kind: 'overview', record: { fights: [], duration: { t: 2200 } }, names: {} }));
+        if (url.includes('/api/agent/9100904020')) {
+          availCalls += 1;
+          // Call 1 (initial) & Call 2 (immediate post-prepare): parse is 'none' (simulates lost marker).
+          // Call 3 (first stall-recovery poll): resolves asynchronously after 25ms with trace: true.
+          if (availCalls >= 3) {
+            return new Promise((resolve, reject) => {
+              const onAbort = () => {
+                recoveryPollAborted = true;
+                const err = new Error('aborted');
+                err.name = 'AbortError';
+                reject(err);
+              };
+              init?.signal?.addEventListener('abort', onAbort, { once: true });
+              setTimeout(() => {
+                init?.signal?.removeEventListener('abort', onAbort);
+                resolve(jsonResp({ trace: true, model_configured: true, can_parse: true, heroes: HEROES }));
+              }, 25);
+            });
+          }
+          return Promise.resolve(jsonResp({ trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'none' } }));
+        }
+        return Promise.resolve(jsonResp({}));
+      });
+
+      render(
+        <MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=en']}>
+          <I18nProvider>
+            <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+          </I18nProvider>
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
+      await waitFor(() => expect(availCalls).toBeGreaterThanOrEqual(3), { timeout: 3000 });
+      await new Promise((r) => setTimeout(r, 80));
+      expect(recoveryPollAborted).toBe(false);
+    } finally {
+      Object.assign(PARSE_STALL_RECOVERY, prev);
+    }
   });
 
   it('P1-27: PatchAdvisor marks truncated SSE stream without {done} as failed instead of keeping partial draft', async () => {

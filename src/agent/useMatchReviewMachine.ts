@@ -482,8 +482,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       ...(sourceRole ? { source_role: sourceRole } : {}),
     };
   }, [pinnedFocus, isViewingOthersHero, isConfirmedMySeat, selectedPlayerAccountId, user.accounts.length, matchId]);
-  const activeFocusRef = useRef<ActiveFocusPayload | null>(activeFocusForReview);
-  activeFocusRef.current = activeFocusForReview;
+  const [rejectedFocusKeys, setRejectedFocusKeys] = useState<Record<string, true>>({});
+  const rawDerivedFocusKey = useMemo(() => activeFocusKey(activeFocusForReview), [activeFocusForReview]);
+  const focusRejected = Boolean(rawDerivedFocusKey && rejectedFocusKeys[rawDerivedFocusKey]);
+  const effectiveActiveFocus = focusRejected ? null : activeFocusForReview;
+  const activeFocusRef = useRef<ActiveFocusPayload | null>(effectiveActiveFocus);
+  activeFocusRef.current = effectiveActiveFocus;
 
   // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.
   const plan = planKey(search.get('plan'));
@@ -577,7 +581,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
-  const derivedFocusKey = useMemo(() => activeFocusKey(activeFocusForReview), [activeFocusForReview]);
+  const derivedFocusKey = focusRejected ? null : rawDerivedFocusKey;
   const [persistedFocusEntry, setPersistedFocusEntry] = useState<{ base: string; key: string | null }>(() => ({
     base: baseSelection,
     key: readPersistedFocusKey(matchId, heroKey, plan, model, focusFight),
@@ -638,11 +642,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   useEffect(() => {
     if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
-    // Instant zero-network switch when switching language within the same current-version trilingual review bundle.
+    // Instant zero-network switch when switching language within the same current-version trilingual review bundle,
+    // or preserve an already-matching running/ready review for the same selection & focus key.
     const cur = stateRef.current;
-    if (stateBaseRef.current === reviewBaseSelection && cur?.status === 'ready' && !cur.stale_version && cur.reviews?.[lang]) {
-      setState({ ...cur, review: cur.reviews[lang]! });
-      return undefined;
+    if (stateBaseRef.current === reviewBaseSelection && cur) {
+      if (cur.status === 'running') return undefined;
+      if (cur.status === 'ready' && !cur.stale_version && cur.reviews?.[lang]) {
+        setState({ ...cur, review: cur.reviews[lang]! });
+        return undefined;
+      }
+      if (cur.status === 'ready' && cur.review?.lang === lang) return undefined;
     }
     setState(null);
     const ac = new AbortController();
@@ -727,7 +736,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
         next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, askedFocus);
       } catch (e) {
         if (askedFocus != null && e instanceof AgentApiError && e.code === 'invalid_active_focus') {
-          // A legacy or malformed focus card from storage must never brick reviews: drop active_focus and retry once.
+          // A legacy or malformed focus card from storage must never brick reviews: suppress the rejected focus
+          // for this session, clear persisted focus key, and retry once without active_focus.
+          const rejectedFk = activeFocusKey(askedFocus);
+          if (rejectedFk) {
+            setRejectedFocusKeys((prev) => (prev[rejectedFk] ? prev : { ...prev, [rejectedFk]: true }));
+          }
           writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, null);
           setPersistedFocusEntry({ base: askedBase, key: null });
           next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
@@ -868,7 +882,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       return undefined;
     }
     const ac = new AbortController();
-    const timer = setTimeout(() => { setNonePolls((n) => n + 1); void loadAvail(ac.signal); }, PARSE_STALL_RECOVERY.pollMs);
+    const timer = setTimeout(() => {
+      void loadAvail(ac.signal).finally(() => {
+        if (!ac.signal.aborted) setNonePolls((n) => n + 1);
+      });
+    }, PARSE_STALL_RECOVERY.pollMs);
     return () => { clearTimeout(timer); ac.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strandedNone, nonePolls, loadAvail]);
