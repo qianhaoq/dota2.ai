@@ -29,6 +29,8 @@
  * review) · 2 usage · 3 not started (no key, no balance, over budget, under the floor, nothing to run, or --out
  * already holds reviews).
  */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -38,7 +40,7 @@ import OpenAI from 'openai';
 import { evalProvider } from '../lib/agent/evalProviders.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
-import { REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, serializeEvalReview } from '../lib/agent/evalRun.js';
+import { REVIEW_COST_ESTIMATE, failedFileName, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
@@ -46,6 +48,12 @@ import { loadRubrics } from './eval-review.mjs';
 
 const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm] [--budget N] [--floor N] [--dry-run]';
 const readJson = async (file) => { const b = await readFile(file); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')); };
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+/** The code a run was made with: the commit, and whether the checkout had changes on top of it. Null when that cannot be told (no git). */
+function codeState() {
+  const git = (...args) => execFileSync('git', args, { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try { return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain', '--untracked-files=no') !== '' }; } catch { return null; }
+}
 const said = (b) => (b.known ? `${b.currency} ${b.total.toFixed(2)}` : `not known (${b.reason})`);
 
 async function main(argv) {
@@ -59,7 +67,8 @@ async function main(argv) {
   if (!cfg.ok) { console.error(o.provider === 'deepseek' ? 'No key: set EVAL_DEEPSEEK_API_KEY (an account of its own) or DEEPSEEK_API_KEY.' : `No key: set ${cfg.needs ?? 'the key of this provider'}.`); return 3; }
   // Another model than the site's: its reviews are named for it, so they are never read as the site's.
   const otherModel = o.provider === 'deepseek' ? null : cfg.model;
-  const games = o.games ?? [...(await loadRubrics(o.rubrics)).values()].map((r) => ({ match_id: r.match_id, hero: r.hero }));
+  const rubrics = await loadRubrics(o.rubrics);
+  const games = o.games ?? [...rubrics.values()].map((r) => ({ match_id: r.match_id, hero: r.hero }));
   const traceOf = (id) => join(o.traces, `${id}.trace.json.gz`);
   const matchOf = (id) => (o.matches ? join(o.matches, `${id}.json`) : null);
   const plan = planRuns({ games, runs: o.runs, firstRun: o.firstRun, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, model: otherModel, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
@@ -77,6 +86,27 @@ async function main(argv) {
 
   const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
   const complete = openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody });
+  // Where each review comes from: enough to tell later which code, trace, rubric and settings a stored result belongs to.
+  const code = codeState();
+  const traceHash = new Map();
+  const searching = o.provider === 'deepseek' && env.AGENT_WEB_SEARCH !== '0' && Boolean(env.DEEPSEEK_API_KEY);
+  const provenanceOf = async (job) => {
+    if (!traceHash.has(job.match_id)) traceHash.set(job.match_id, sha256(await readFile(traceOf(job.match_id))));
+    const rubric = rubrics.get(`${job.match_id}.${job.hero}`) ?? null;
+    return {
+      at: new Date().toISOString(),
+      prompt_version: DEEP_REVIEW_PROMPT_VERSION,
+      commit: code?.commit ?? null,
+      dirty: code?.dirty ?? null,
+      provider: cfg.provider,
+      model: cfg.model,
+      thinking: cfg.thinking,
+      web_search: searching,
+      match_record: job.match_record,
+      trace_sha256: traceHash.get(job.match_id),
+      rubric_sha256: rubric ? sha256(JSON.stringify(rubric)) : null,
+    };
+  };
   const generate = async (job) => {
     const trace = linkHeroNames(await readJson(traceOf(job.match_id)));
     const match = job.match_record ? await readJson(matchOf(job.match_id)) : null;
@@ -93,12 +123,14 @@ async function main(argv) {
   };
   // The shape the site stores (review, verification, model, tool_calls), with what the run cost beside it.
   // The directory is made with the first review written: a run that does not start leaves nothing behind.
-  const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify(serializeEvalReview({ job, result: r, model: cfg.model }), null, 1)}\n`); };
-  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, log: (line) => console.log(line), concurrency: o.concurrency });
+  const write = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, job.file), `${JSON.stringify(serializeEvalReview({ job, result: r, model: cfg.model, provenance: await provenanceOf(job) }), null, 1)}\n`); };
+  // A run that gave no verifiable review is kept too (<name>.failed.json): it is a result of the change being measured.
+  const writeFailed = async (job, r) => { await mkdir(o.out, { recursive: true }); await writeFile(join(o.out, failedFileName(job.file)), `${JSON.stringify(serializeFailedRun({ job, result: r, model: cfg.model, provenance: await provenanceOf(job) }), null, 1)}\n`); };
+  const out = await runAll({ jobs: plan.jobs, floor: o.floor, budget: o.budget, balance, generate, write, writeFailed, log: (line) => console.log(line), concurrency: o.concurrency });
 
   if (!out.started) { console.error(`Not started: ${out.reason}.`); return 3; }
   console.log(`\nWritten ${out.written.length}, no verifiable review ${out.failed.length}, not run ${out.not_run.length}${out.reason === 'done' ? '' : ` (stopped: ${out.reason})`}.`);
-  for (const f of out.failed) console.log(`  no review: ${f.file} (${f.status})`);
+  for (const f of out.failed) console.log(`  no review: ${f.file} (${f.status}) — kept as ${failedFileName(f.file)}`);
   for (const f of out.not_run) console.log(`  not run: ${f}`);
   console.log(`Balance ${said(out.before)} → ${out.after ? said(out.after) : 'not read'}${out.spent != null ? `: ${out.spent.toFixed(2)} less (${meter ? 'counted by the estimate, not read from the account' : 'production spends from the same account, so this is at most what the run cost'})` : ''}.`);
   console.log(`Score them: node scripts/eval-review.mjs ${o.out}`);
