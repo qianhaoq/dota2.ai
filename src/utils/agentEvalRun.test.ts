@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
+import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, evalOpenAiProvider, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
 import { DEFAULT_BALANCE_FLOOR } from '../../lib/agent/modelBalance.js';
 import { evaluate, parseName } from '../../scripts/eval-review.mjs';
 
@@ -283,7 +283,25 @@ describe('eval-run --provider openai (#644)', () => {
     expect(out.reason).toBe('done');
   });
 
-  it('uses completeFor (Responses API) in scripts/eval-run.mjs and dry-runs openai without network', async () => {
+  it('requires an isolated EVAL_OPENAI_API_KEY (never the production OPENAI_API_KEY) and server files never read it', () => {
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-prod-key', OPENAI_MODEL: 'gpt-6.1-terra' })).toEqual({ ok: false, error: 'missing_key', needs: 'EVAL_OPENAI_API_KEY' });
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-same-key', EVAL_OPENAI_API_KEY: 'k-same-key', OPENAI_MODEL: 'gpt-6.1-terra' })).toEqual({ ok: false, error: 'same_as_prod_key', needs: 'EVAL_OPENAI_API_KEY' });
+    expect(evalOpenAiProvider({ EVAL_OPENAI_API_KEY: 'k-eval-key' })).toEqual({ ok: false, error: 'missing_model', needs: 'OPENAI_MODEL' });
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-prod-key', EVAL_OPENAI_API_KEY: 'k-eval-key', OPENAI_MODEL: 'gpt-6.2-sol' })).toMatchObject({
+      ok: true,
+      provider: 'openai',
+      api: 'responses',
+      apiKey: 'k-eval-key',
+      model: 'gpt-6.2-sol',
+    });
+
+    const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    for (const f of ['server.js', 'lib/agent/providers.js', 'lib/agent/service.js', 'lib/agent/chat.js', 'packages/dsh/src/llm.js']) {
+      expect(read(f), f).not.toContain('EVAL_OPENAI_API_KEY');
+    }
+  });
+
+  it('uses completeFor (Responses API) in scripts/eval-run.mjs, refuses production OPENAI_API_KEY, and dry-runs with isolated EVAL_OPENAI_API_KEY', async () => {
     const src = readFileSync(new URL('../../scripts/eval-run.mjs', import.meta.url), 'utf8');
     expect(src).toContain('completeFor(cfg, { client })');
 
@@ -293,52 +311,54 @@ describe('eval-run --provider openai (#644)', () => {
     const { execFileSync } = await import('node:child_process');
     const dir = mkdtempSync(join(tmpdir(), 'eval-run-openai-'));
     const outDir = join(dir, 'out');
-    try {
-      writeFileSync(join(dir, '9100904020.trace.json.gz'), 'stub');
-      const stdout = execFileSync(
-        process.execPath,
-        ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'openai', '--dry-run'],
-        {
-          env: {
-            ...process.env,
-            OPENAI_API_KEY: 'k-test-not-a-key',
-            OPENAI_MODEL: 'gpt-6.1-terra',
-            HTTPS_PROXY: 'http://127.0.0.1:9',
-            https_proxy: 'http://127.0.0.1:9',
-          },
-          encoding: 'utf8',
-          timeout: 30_000,
-        },
-      );
-      expect(stdout).toContain('model gpt-6.1-terra');
-      expect(stdout).toContain('0.15 USD a review');
-      expect(stdout).toContain('Expected spend: 0.15 (0.15 a review)');
-      expect(stdout).toContain('Dry run: nothing written.');
-
-      // Missing OPENAI_MODEL refuses cleanly with exit 3 before any network call.
-      let code = 0; let err = '';
+    const runDry = (envOverrides: Record<string, string>) => {
       try {
-        execFileSync(
+        const stdout = execFileSync(
           process.execPath,
           ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'openai', '--dry-run'],
           {
             env: {
               ...process.env,
-              OPENAI_API_KEY: 'k-test-not-a-key',
-              OPENAI_MODEL: '',
               HTTPS_PROXY: 'http://127.0.0.1:9',
               https_proxy: 'http://127.0.0.1:9',
+              ...envOverrides,
             },
+            encoding: 'utf8',
             stdio: 'pipe',
             timeout: 30_000,
           },
         );
+        return { code: 0, stdout, stderr: '' };
       } catch (e: any) {
-        code = e.status;
-        err = String(e.stderr);
+        return { code: e.status ?? 1, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
       }
-      expect(code).toBe(3);
-      expect(err).toContain('OPENAI_MODEL');
+    };
+    try {
+      writeFileSync(join(dir, '9100904020.trace.json.gz'), 'stub');
+
+      // Production OPENAI_API_KEY alone is refused: OpenAI has no balance endpoint to guard production credit.
+      const prodOnly = runDry({ OPENAI_API_KEY: 'k-prod-not-a-key', EVAL_OPENAI_API_KEY: '', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(prodOnly.code).toBe(3);
+      expect(prodOnly.stderr).toContain('EVAL_OPENAI_API_KEY');
+
+      // Setting EVAL_OPENAI_API_KEY to the same value as OPENAI_API_KEY is also refused.
+      const sameKey = runDry({ OPENAI_API_KEY: 'k-same-not-a-key', EVAL_OPENAI_API_KEY: 'k-same-not-a-key', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(sameKey.code).toBe(3);
+      expect(sameKey.stderr).toContain('matches OPENAI_API_KEY');
+
+      // Distinct isolated EVAL_OPENAI_API_KEY + OPENAI_MODEL dry-runs cleanly without network.
+      const ok = runDry({ OPENAI_API_KEY: 'k-prod-not-a-key', EVAL_OPENAI_API_KEY: 'k-eval-not-a-key', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(ok.code).toBe(0);
+      expect(ok.stdout).toContain('model gpt-6.1-terra');
+      expect(ok.stdout).toContain('EVAL_OPENAI_API_KEY — separate evaluation account');
+      expect(ok.stdout).toContain('0.15 USD a review');
+      expect(ok.stdout).toContain('Expected spend: 0.15 (0.15 a review)');
+      expect(ok.stdout).toContain('Dry run: nothing written.');
+
+      // Missing OPENAI_MODEL refuses cleanly with exit 3 before any network call.
+      const noModel = runDry({ OPENAI_API_KEY: '', EVAL_OPENAI_API_KEY: 'k-eval-not-a-key', OPENAI_MODEL: '' });
+      expect(noModel.code).toBe(3);
+      expect(noModel.stderr).toContain('OPENAI_MODEL');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

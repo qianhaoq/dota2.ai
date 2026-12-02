@@ -22,10 +22,11 @@
  * Models (--provider):
  * - deepseek (default): DeepSeek through EVAL_DEEPSEEK_API_KEY, else DEEPSEEK_API_KEY (the fallback account
  *   production bills, and the run says so).
- * - openai: the model OPENAI_MODEL names through OPENAI_API_KEY, using the Responses API as production asks first
- *   (lib/agent/providers.js `firstAsked`; #644). Its files carry the model's name (….m-gpt-6.2-sol.r1.review.json),
- *   it does not use DeepSeek web search, and since OpenAI has no balance endpoint a key can read, the budget is held
- *   by the model's measured per-review USD estimate (lib/agent/evalRun.js `reviewCostEstimate`).
+ * - openai: the model OPENAI_MODEL names through EVAL_OPENAI_API_KEY (an explicitly isolated evaluation account
+ *   distinct from production OPENAI_API_KEY), using the Responses API as production asks first (#644). OpenAI has
+ *   no balance endpoint a key can read, so batch runs never draw on the production OPENAI_API_KEY (`modelBalance.js`);
+ *   the isolated account is held to `--budget` by the model's measured per-review USD estimate (`reviewCostEstimate`).
+ *   Files carry the model's name (….m-gpt-6.2-sol.r1.review.json), and DeepSeek web search is not used.
  * - glm: GLM-5.3 Flash (GLM_API_KEY, lib/agent/evalProviders.js), for comparing another model; files carry its name
  *   and its budget is kept by the per-review estimate.
  * Exit status: 0 every planned review written · 1 some were not (stopped, or the model gave no verifiable
@@ -41,10 +42,9 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
 import { evalProvider } from '../lib/agent/evalProviders.js';
-import { firstAsked } from '../lib/agent/providers.js';
 import { completeFor } from '../lib/agent/openaiResponses.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
-import { failedFileName, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
+import { evalOpenAiProvider, failedFileName, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
@@ -68,10 +68,12 @@ async function main(argv) {
   const stale = reviewsAlreadyIn(await readdir(o.out).catch(() => []));
   if (stale.length) { console.error(`Not started: ${o.out} already holds ${stale.length} review(s) (${stale[0]}${stale.length > 1 ? ', …' : ''}). Give a directory of its own to each run.`); return 3; }
   const cfg = o.provider === 'openai'
-    ? firstAsked(env) ?? { ok: false, error: 'missing_key', needs: 'OPENAI_API_KEY' }
+    ? evalOpenAiProvider(env)
     : evalProvider(o.provider, env);
   if (!cfg.ok) {
     if (cfg.error === 'missing_model') console.error(`No model: set ${cfg.needs ?? 'OPENAI_MODEL'}.`);
+    else if (cfg.error === 'same_as_prod_key') console.error('Refused: EVAL_OPENAI_API_KEY matches OPENAI_API_KEY (the production account). OpenAI has no balance endpoint to guard production credit; use a separate evaluation key.');
+    else if (o.provider === 'openai') console.error('No key: set EVAL_OPENAI_API_KEY (a separate OpenAI evaluation account key — production OPENAI_API_KEY is not used because OpenAI has no balance endpoint to enforce --floor).');
     else console.error(o.provider === 'deepseek' ? 'No key: set EVAL_DEEPSEEK_API_KEY (an account of its own) or DEEPSEEK_API_KEY.' : `No key: set ${cfg.needs ?? 'the key of this provider'}.`);
     return 3;
   }
@@ -84,12 +86,14 @@ async function main(argv) {
   const matchOf = (id) => (o.matches ? join(o.matches, `${id}.json`) : null);
   const plan = planRuns({ games, runs: o.runs, firstRun: o.firstRun, lang: o.lang, version: DEEP_REVIEW_PROMPT_VERSION, model: otherModel, cost, hasTrace: (id) => existsSync(traceOf(id)), hasMatch: (id) => Boolean(matchOf(id) && existsSync(matchOf(id))) });
 
-  // An account with no balance endpoint is held to the budget by the run's own per-review estimate.
-  const meter = hasBalanceEndpoint(cfg.provider) ? null : estimatedBalance({ budget: o.budget, floor: o.floor });
+  // Only explicitly isolated non-production accounts without a balance endpoint (GLM_API_KEY, EVAL_OPENAI_API_KEY)
+  // use the synthetic estimatedBalance meter; production-billed accounts require a real balance read (modelBalance.js).
+  const isolatedAccount = o.provider === 'glm' || o.provider === 'openai';
+  const meter = !hasBalanceEndpoint(cfg.provider) && isolatedAccount ? estimatedBalance({ budget: o.budget, floor: o.floor }) : null;
   const balance = meter ? meter.read : () => readBalance({ provider: cfg.provider, apiKey: cfg.apiKey });
   const before = await balance();
   const keyNote = o.provider === 'openai'
-    ? `Key: OPENAI_API_KEY — the account production asks first; no balance to read, so the budget is kept by an estimate of ${cost} USD a review.`
+    ? `Key: EVAL_OPENAI_API_KEY — separate evaluation account (not the site's account); no balance to read, so the budget is kept by an estimate of ${cost} USD a review.`
     : meter
       ? `Key: ${o.provider.toUpperCase()}_API_KEY — not the site's account; no balance to read, so the budget is kept by an estimate of ${cost} a review.`
       : process.env.EVAL_DEEPSEEK_API_KEY
