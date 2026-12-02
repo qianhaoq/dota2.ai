@@ -506,7 +506,9 @@ export const AgentMatchPage: React.FC = () => {
   const reviewReady = state?.status === 'ready';
   useEffect(() => {
     if (!reviewReady || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = ['review-lead', 'review-summary', 'review-blueprint', 'review-chapters', 'tactical-map', 'review-whole'];
+    const ids = posterLook
+      ? ['review-lead', 'review-summary', 'review-fixes', 'review-focus', 'review-team', 'review-whole', 'review-map']
+      : ['review-lead', 'review-summary', 'review-blueprint', 'review-chapters', 'tactical-map', 'review-whole'];
     const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
     if (!els.length) return undefined;
     const observer = new IntersectionObserver(
@@ -520,7 +522,7 @@ export const AgentMatchPage: React.FC = () => {
     );
     for (const el of els) observer.observe(el);
     return () => observer.disconnect();
-  }, [reviewReady, matchId, heroKey, lang]);
+  }, [reviewReady, matchId, heroKey, lang, posterLook]);
 
   const callback = useReadyCallback({
     matchId, selection, working: waitShown, step: journeyStep(avail, state), ready: state?.status === 'ready',
@@ -796,7 +798,16 @@ export const AgentMatchPage: React.FC = () => {
         })
         .filter((x): x is [string, string] => Boolean(x)),
     );
-    const navItems = [
+    // The poster look's page has its own sections, in its own order (ReviewDoc's poster arrangement).
+    const navItems = posterLook ? [
+      { id: 'review-lead', label: t(T.navTop) },
+      ...((state.review.highlights?.length ?? 0) > 0 ? [{ id: 'review-summary', label: t(T.navGood) }] : []),
+      ...((state.review.findings?.length ?? 0) > 0 ? [{ id: 'review-fixes', label: t(T.navFixes) }] : []),
+      ...(state.review.next_game_focus ? [{ id: 'review-focus', label: t(T.navFocus) }] : []),
+      ...(scoreboard ? [{ id: 'review-team', label: t(T.navTeam) }] : []),
+      { id: 'review-whole', label: t(T.navGame) },
+      ...(showTraceVisuals ? [{ id: 'review-map', label: t(T.navPosterMap) }] : []),
+    ] : [
       { id: 'review-lead', label: t(T.navVerdict) },
       ...(hasSummary ? [{ id: 'review-summary', label: t(T.navSummary) }] : []),
       ...(hasBlueprint ? [{ id: 'review-blueprint', label: t(T.navBlueprint) }] : []),
@@ -884,7 +895,14 @@ export const AgentMatchPage: React.FC = () => {
               } : null}
               feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, focusKey: reviewFocusKey, model: writtenBy, version: state.prompt_version as number } : null}
             />
-            <p className="ag-checked">{t(isDegradedReview ? T.degradedChecked : T.checked)}{(state.verification?.dropped ?? 0) > 0 ? ` ${state.verification.dropped} ${t(T.dropped)}.` : ''}</p>
+            {(() => {
+              // The poster look does not vouch for itself (#633): the line stays only for what a reader should
+              // know — a review written without the replay, or lines the check removed.
+              const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
+              const lead = isDegradedReview ? t(T.degradedChecked) : posterLook ? '' : t(T.checked);
+              const text = [lead, droppedNote].filter(Boolean).join(' ');
+              return text ? <p className="ag-checked">{text}</p> : null;
+            })()}
             {/* Which model wrote it, and the choice of another: after the review, not between the reader and its first line. */}
             {offered.length > 1 && (
               <div className="ag-modelbar is-after">

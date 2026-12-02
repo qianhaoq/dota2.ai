@@ -14,6 +14,7 @@ import { CheckupCard } from './CheckupCard';
 import { trackEvent } from '../services/analytics';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
 import { splitClockSegments } from './reviewShareCard';
+import { clockOf } from './posterText';
 
 /**
  * The review as a clear, non-templated coaching document:
@@ -24,6 +25,41 @@ import { splitClockSegments } from './reviewShareCard';
  */
 
 type Lang = 'en' | 'zh' | 'ru';
+
+/**
+ * The poster look's own headings and labels (#633): the words a player would use, one job each. Nothing here
+ * vouches for the review; what a line rests on is one tap away under "Details".
+ */
+const P = {
+  slipLabel: { en: 'One thing to practise next game', zh: '下一局只练这一件事', ru: 'Одно, что стоит отработать в следующей игре' },
+  slipGo: { en: 'See how', zh: '看怎么练', ru: 'Как именно' },
+  good: { en: 'First, what you did well', zh: '先说做得好的', ru: 'Сначала — что получилось' },
+  turnTitle: { en: 'Where the game turned', zh: '这局是在哪里翻的', ru: 'Где игра переломилась' },
+  fightsTitle: { en: 'The fights of this game', zh: '这局的团战', ru: 'Драки этого матча' },
+  // One sentence in three parts, so a large line breaks between them and not inside one.
+  turnHead: {
+    en: ['The {c} fight: ', 'your team lost {a}, ', 'theirs lost {b}'],
+    zh: ['{c} 这波团战，', '你们死了 {a} 个，', '对面死了 {b} 个'],
+    ru: ['Драка в {c}: ', 'ваша команда потеряла {a}, ', 'соперник — {b}'],
+  },
+  turnGold: { en: 'Going in, your team was {x}. Two minutes later it was {y}.', zh: '打之前你们经济{x}，两分钟后{y}。', ru: 'Перед ней ваша команда была {x}. Через две минуты — {y}.' },
+  ahead: { en: '{n} gold ahead', zh: '领先 {n}', ru: 'впереди на {n} золота' },
+  behind: { en: '{n} gold behind', zh: '落后 {n}', ru: 'позади на {n} золота' },
+  level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту' },
+  fixes: { en: 'What to change', zh: '要改的地方', ru: 'Что изменить' },
+  doNext: { en: 'Next time', zh: '下次这样打', ru: 'В следующий раз' },
+  more: { en: 'Details', zh: '细节', ru: 'Подробнее' },
+  ticket: { en: 'The card to take into your next game', zh: '带进下一局的卡片', ru: 'Карточка на следующую игру' },
+  cue: { en: 'When you see', zh: '当你看到', ru: 'Когда видите' },
+  action: { en: 'Do this', zh: '就这样做', ru: 'Сделайте так' },
+  why: { en: 'Why, from this game', zh: '这一局的依据', ru: 'Почему — из этого матча' },
+  pin: { en: 'Pin as next-game focus', zh: '设为下局目标', ru: 'Закрепить на следующую игру' },
+  pinned: { en: 'Pinned for your next game', zh: '已设为下局目标', ru: 'Закреплено на следующую игру' },
+  ten: { en: 'The ten players', zh: '这局的十个人', ru: 'Десять игроков матча' },
+  whole: { en: 'The whole game, step by step', zh: '整局过程', ru: 'Весь матч по шагам' },
+  draft: { en: 'The draft', zh: '阵容分析', ru: 'Драфт' },
+  map: { en: 'Map and replay', zh: '地图和回放', ru: 'Карта и повтор' },
+} as const;
 
 /** Canonical chronological progression for walkthrough chapters (ties preserve original order). */
 const CHAPTER_ORDER: Record<ChapterTopic, number> = {
@@ -530,81 +566,9 @@ export const ReviewDoc: React.FC<{
     : [];
   const blueprintEnemyRoles = blueprint && Array.isArray(blueprint.enemy_roles) ? blueprint.enemy_roles : [];
 
-  return (
-    <article className="ag-doc">
-      {isDegraded && (
-        <aside className="ag-degraded-banner" role="note" aria-label={t(T.degradedBadge)}>
-          <div className="ag-degraded-head">
-            <span className="ag-degraded-badge">{t(T.degradedBadge)}</span>
-            <strong className="ag-degraded-title">{t(T.degradedTitle)}</strong>
-          </div>
-          <p className="ag-degraded-body">{t(T.degradedBody)}</p>
-          {degradedExtra}
-        </aside>
-      )}
-      {!poster && <section id="review-lead" className="ag-lead">
-        <div className="ag-lead-meta">
-          {reasonBadge}
-          <span className={`ag-lead-verified${isDegraded ? ' is-degraded' : ''}`}>
-            <VerifiedShieldIcon size={13} />
-            {t(isDegraded ? T.degradedVerifiedChip : T.verifiedChip)}
-          </span>
-          {(hasPros || hasCons || hasChapters) && (
-            <span className="ag-lead-counts" aria-hidden="true">
-              {hasPros && <span className="ag-lead-count is-good">{t(T.statPros).replace('{n}', String(highlights.length))}</span>}
-              {hasCons && <span className="ag-lead-count is-warn">{t(T.statCons).replace('{n}', String(findings.length))}</span>}
-              {hasChapters && <span className="ag-lead-count is-phase">{t(T.statPhases).replace('{n}', String(orderedChapters.length))}</span>}
-            </span>
-          )}
-        </div>
-        <h1>{renderText(review.verdict)}</h1>
-        {patch}
-      </section>}
-
-      {(hasPros || hasCons) && (
-        <div id="review-summary" className={`ag-summary ${hasPros && hasCons ? 'has-both' : ''}`}>
-          {hasPros && (
-            <section className="ag-highlights">
-              <h2><span className="ag-sec-dot is-good" aria-hidden="true" />{t(T.highlightsTitle)}</h2>
-              <div className="ag-highlight-list">
-                {highlights.map((h, i) => (
-                  <article key={i} className="ag-highlight">
-                    <h3>{renderText(h.title)}</h3>
-                    <p className="ag-highlight-detail">{renderText(h.detail)}</p>
-                    {Array.isArray(h.evidence) && h.evidence.length > 0 && evidenceList(h.evidence)}
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {hasCons && (
-            <section className="ag-improvements">
-              <h2><span className="ag-sec-dot is-warn" aria-hidden="true" />{t(T.improvementsTitle)}</h2>
-              {first && (
-                <article className="ag-finding is-lead">
-                  <h3><span className="ag-num" aria-hidden="true">1</span>{renderText(first.title)}</h3>
-                  <p className="ag-claim">{renderText(first.claim)}</p>
-                  {Array.isArray(first.evidence) && first.evidence.length > 0 && evidenceList(first.evidence)}
-                  {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(first.fix)}</p>}
-                  {feedbackOf(first, 0)}
-                </article>
-              )}
-              {rest.map((f, i) => (
-                <details key={i} className="ag-finding">
-                  <summary><h3><span className="ag-num" aria-hidden="true">{i + 2}</span>{f.title}</h3></summary>
-                  <p className="ag-claim">{renderText(f.claim)}</p>
-                  {Array.isArray(f.evidence) && f.evidence.length > 0 && evidenceList(f.evidence)}
-                  {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(f.fix)}</p>}
-                  {feedbackOf(f, i + 1)}
-                </details>
-              ))}
-            </section>
-          )}
-        </div>
-      )}
-
-      {blueprint && (
+  // The document's parts, each built once: the two arrangements below (the page as it is, and the poster look,
+  // #633) set the same parts in a different order.
+  const blueprintSection = blueprint && (
         <section id="review-blueprint" className="ag-blueprint" aria-label={t(T.blueprintTitle)}>
           <header className="ag-bp-head">
             <div className="ag-bp-head-text">
@@ -691,9 +655,8 @@ export const ReviewDoc: React.FC<{
             </div>
           )}
         </section>
-      )}
-
-      {focus && (
+      );
+  const focusSection = focus && (
         <section id="review-focus" className="ag-focus" aria-label={t(T.focusTitle)}>
           <div className="ag-focus-head">
             <div className="ag-focus-meta">
@@ -716,9 +679,8 @@ export const ReviewDoc: React.FC<{
             <div><dt>{t(T.focusWhy)}</dt><dd>{renderText(focus.why)}</dd></div>
           </dl>
         </section>
-      )}
-
-      {hasChapters && (
+      );
+  const chaptersSection = hasChapters && (
         <section id="review-chapters" className="ag-chapters">
           <h2>{t(T.chaptersTitle)}</h2>
           <nav className="ag-chapter-nav" aria-label={t(T.chapterNavLabel)}>
@@ -820,16 +782,8 @@ export const ReviewDoc: React.FC<{
             })}
           </div>
         </section>
-      )}
-
-      {share}
-
-      {trackMap}
-
-      <section id="review-whole" className="ag-whole">
-        <h2>{t(T.whole)}</h2>
-        <div className="ag-workbench-pulse">
-          {overview && Array.isArray(overview.fights) && overview.fights.length > 0 && overview.duration && (() => {
+      );
+  const fightStrip = overview && Array.isArray(overview.fights) && overview.fights.length > 0 && overview.duration && (() => {
             const turnRef = overview.turning_fight && 'ref' in overview.turning_fight ? overview.turning_fight.ref : null;
             const activeFight = selectedFight
               ?? (turnRef ? overview.fights.find((f) => f.ref === turnRef) ?? null : null)
@@ -897,11 +851,9 @@ export const ReviewDoc: React.FC<{
                 )}
               </div>
             );
-          })()}
-          {!isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />}
-        </div>
-        {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
-        {(review.game_plan || onPlan) && (
+          })();
+  const presenceStrip = !isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />;
+  const planFold = (review.game_plan || onPlan) && (
           <details
             ref={planDetailsRef}
             className="ag-fold ag-plan"
@@ -943,16 +895,252 @@ export const ReviewDoc: React.FC<{
               </div>
             )}
           </details>
-        )}
-        {board && (
+        );
+  const boardFold = board && (
           <details className="ag-fold">
             <summary><h3>{t(T.boardFold)}</h3></summary>
             {board}
           </details>
+        );
+  const blindSection = blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>;
+
+  const degradedNote = isDegraded && (
+        <aside className="ag-degraded-banner" role="note" aria-label={t(T.degradedBadge)}>
+          <div className="ag-degraded-head">
+            <span className="ag-degraded-badge">{t(T.degradedBadge)}</span>
+            <strong className="ag-degraded-title">{t(T.degradedTitle)}</strong>
+          </div>
+          <p className="ag-degraded-body">{t(T.degradedBody)}</p>
+          {degradedExtra}
+        </aside>
+      );
+
+  if (poster) {
+    // The poster look (#633): the same parts as a few large cards, read one at a time. The page's poster carries
+    // the verdict, so the document starts with what to practise. Every number below is one the overview record or
+    // the review holds; what either lacks is left out.
+    const turnRef = overview?.turning_fight && 'ref' in overview.turning_fight ? overview.turning_fight.ref : null;
+    const turnFight = turnRef && Array.isArray(overview?.fights) ? overview!.fights.find((f) => f.ref === turnRef) ?? null : null;
+    const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+    // The fight is named by the second it began (the record's clock can be a span, "30:26–30:48").
+    const turnHead = turnFight && isNum(turnFight.from) && isNum(turnFight.my_team_deaths) && isNum(turnFight.enemy_deaths)
+      ? P.turnHead[lang].map((part) => part.replace('{c}', clockOf(turnFight.from)).replace('{a}', String(turnFight.my_team_deaths)).replace('{b}', String(turnFight.enemy_deaths)))
+      : null;
+    const lead = (v: number) => (v === 0 ? t(P.level) : t(v > 0 ? P.ahead : P.behind).replace('{n}', String(Math.abs(Math.round(v)))));
+    const turnGold = turnFight && isNum(turnFight.my_team_gold_lead_before) && isNum(turnFight.my_team_gold_lead_2min_after)
+      ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
+      : null;
+    const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
+    const more = (items: DeepReview['findings'][number]['evidence'] | undefined) => {
+      const list = evidenceList(items ?? []);
+      return list ? <details className="pz-more"><summary>{t(P.more)}</summary>{list}</details> : null;
+    };
+    return (
+      <article className="ag-doc pz-doc" data-lang={lang}>
+        {degradedNote}
+
+        {focus && (
+          <button type="button" className="pz-slip" onClick={() => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
+            <small>{t(P.slipLabel)}</small>
+            <strong>{focus.title}</strong>
+            <span className="pz-slip-go">{t(P.slipGo)}</span>
+          </button>
         )}
+
+        {hasPros && (
+          <section id="review-summary" className="pz-sec">
+            <h2>{t(P.good)}</h2>
+            <div className="pz-trio">
+              {highlights.map((h, i) => (
+                <article key={i} className="pz-card is-good">
+                  <h3>{renderText(h.title)}</h3>
+                  <p>{renderText(h.detail)}</p>
+                  {more(h.evidence)}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(fightStrip || reason) && (
+          <section id="review-turn" className="pz-sec">
+            <h2>{t(turnHead ? P.turnTitle : P.fightsTitle)}</h2>
+            <div className="pz-turn pz-ink">
+              {(turnHead || reason) && (
+                <div className="pz-turn-say">
+                  {turnHead && <h3>{turnHead.map((part, i) => <span key={i}>{part}</span>)}</h3>}
+                  {turnHead && turnGold && <p className="pz-turn-gold">{turnGold}</p>}
+                  {reason && <p className="pz-turn-why"><span className="pz-pill">{t(T.planReason[reason.main_reason!])}</span>{renderText(reason.why!)}</p>}
+                </div>
+              )}
+              {(fightStrip || presenceStrip) && <div className="pz-turn-strip">{fightStrip}{presenceStrip}</div>}
+            </div>
+          </section>
+        )}
+
+        {hasCons && (
+          <section id="review-fixes" className="pz-sec">
+            <h2>{t(P.fixes)}</h2>
+            <div className="pz-trio">
+              {findings.map((f, i) => (
+                <article key={i} className="pz-card is-fix">
+                  <h3>{renderText(f.title)}</h3>
+                  <p>{renderText(f.claim)}</p>
+                  {f.fix && <p className="pz-do"><span>{t(P.doNext)}</span>{renderText(f.fix)}</p>}
+                  {more(f.evidence)}
+                  {feedbackOf(f, i)}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {focus && (
+          <section id="review-focus" className="pz-sec">
+            <h2>{t(P.ticket)}</h2>
+            <div className="pz-ticket">
+              <h3>{renderText(focus.title)}</h3>
+              <dl>
+                <div><dt>{t(P.cue)}</dt><dd>{renderText(focus.cue)}</dd></div>
+                <div><dt>{t(P.action)}</dt><dd>{renderText(focus.action)}</dd></div>
+                <div><dt>{t(P.why)}</dt><dd>{renderText(focus.why)}</dd></div>
+              </dl>
+              <div className="pz-ticket-act">
+                <button type="button" className={`pz-btn${isFocusPinned ? ' is-light' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
+                  {t(isFocusPinned ? P.pinned : P.pin)}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {board && (
+          <section id="review-team" className="pz-sec">
+            <h2>{t(P.ten)}</h2>
+            {board}
+          </section>
+        )}
+
+        <section id="review-whole" className="pz-sec">
+          <h2>{t(P.whole)}</h2>
+          {chaptersSection && (
+            <details className="ag-fold pz-fold">
+              <summary><h3>{t(T.chaptersTitle)}</h3></summary>
+              {chaptersSection}
+            </details>
+          )}
+          {blueprintSection && (
+            <details className="ag-fold pz-fold">
+              <summary><h3>{t(P.draft)}</h3></summary>
+              {blueprintSection}
+            </details>
+          )}
+          {planFold}
+          {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
+        </section>
+
+        {trackMap && (
+          <section id="review-map" className="pz-sec">
+            <h2>{t(P.map)}</h2>
+            {trackMap}
+          </section>
+        )}
+
+        {blindSection}
+        {share}
+        {patch}
+        {usageFooter}
+      </article>
+    );
+  }
+
+  return (
+    <article className="ag-doc">
+      {degradedNote}
+      {!poster && <section id="review-lead" className="ag-lead">
+        <div className="ag-lead-meta">
+          {reasonBadge}
+          <span className={`ag-lead-verified${isDegraded ? ' is-degraded' : ''}`}>
+            <VerifiedShieldIcon size={13} />
+            {t(isDegraded ? T.degradedVerifiedChip : T.verifiedChip)}
+          </span>
+          {(hasPros || hasCons || hasChapters) && (
+            <span className="ag-lead-counts" aria-hidden="true">
+              {hasPros && <span className="ag-lead-count is-good">{t(T.statPros).replace('{n}', String(highlights.length))}</span>}
+              {hasCons && <span className="ag-lead-count is-warn">{t(T.statCons).replace('{n}', String(findings.length))}</span>}
+              {hasChapters && <span className="ag-lead-count is-phase">{t(T.statPhases).replace('{n}', String(orderedChapters.length))}</span>}
+            </span>
+          )}
+        </div>
+        <h1>{renderText(review.verdict)}</h1>
+        {patch}
+      </section>}
+
+      {(hasPros || hasCons) && (
+        <div id="review-summary" className={`ag-summary ${hasPros && hasCons ? 'has-both' : ''}`}>
+          {hasPros && (
+            <section className="ag-highlights">
+              <h2><span className="ag-sec-dot is-good" aria-hidden="true" />{t(T.highlightsTitle)}</h2>
+              <div className="ag-highlight-list">
+                {highlights.map((h, i) => (
+                  <article key={i} className="ag-highlight">
+                    <h3>{renderText(h.title)}</h3>
+                    <p className="ag-highlight-detail">{renderText(h.detail)}</p>
+                    {Array.isArray(h.evidence) && h.evidence.length > 0 && evidenceList(h.evidence)}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {hasCons && (
+            <section className="ag-improvements">
+              <h2><span className="ag-sec-dot is-warn" aria-hidden="true" />{t(T.improvementsTitle)}</h2>
+              {first && (
+                <article className="ag-finding is-lead">
+                  <h3><span className="ag-num" aria-hidden="true">1</span>{renderText(first.title)}</h3>
+                  <p className="ag-claim">{renderText(first.claim)}</p>
+                  {Array.isArray(first.evidence) && first.evidence.length > 0 && evidenceList(first.evidence)}
+                  {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(first.fix)}</p>}
+                  {feedbackOf(first, 0)}
+                </article>
+              )}
+              {rest.map((f, i) => (
+                <details key={i} className="ag-finding">
+                  <summary><h3><span className="ag-num" aria-hidden="true">{i + 2}</span>{f.title}</h3></summary>
+                  <p className="ag-claim">{renderText(f.claim)}</p>
+                  {Array.isArray(f.evidence) && f.evidence.length > 0 && evidenceList(f.evidence)}
+                  {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(f.fix)}</p>}
+                  {feedbackOf(f, i + 1)}
+                </details>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+
+      {blueprintSection}
+
+      {focusSection}
+
+      {chaptersSection}
+
+      {share}
+
+      {trackMap}
+
+      <section id="review-whole" className="ag-whole">
+        <h2>{t(T.whole)}</h2>
+        <div className="ag-workbench-pulse">
+          {fightStrip}
+          {presenceStrip}
+        </div>
+        {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
+        {planFold}
+        {boardFold}
       </section>
 
-      {blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>}
+      {blindSection}
       {/* With the verdict on the poster, what the review's item and ability numbers were read from is said here. */}
       {poster && patch}
       {usageFooter}

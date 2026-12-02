@@ -1,0 +1,321 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ReviewDoc } from './ReviewDoc';
+import { clearAgentCaches, type DeepReview } from './api';
+
+/**
+ * The review in the poster look (#633): the same review as a few large cards, in the order a player reads it —
+ * what to practise, what went well, where the game turned, what to change, the card to take along, then the
+ * whole game. The page's poster carries the verdict, so the document never opens with it.
+ *
+ * Every number on a card is one the review or the overview record holds: the tests below blank each source and
+ * expect the line gone, not a "0" or a guess.
+ */
+
+const finding = (n: number, extra: Partial<DeepReview['findings'][number]> = {}) => ({
+  title: `Finding ${n}`,
+  claim: `Claim ${n}.`,
+  fix: `Fix ${n}.`,
+  evidence: [{ refs: [`death:axe:${n}`], clock: `${n}0:00`, fact: `Fact ${n}.` }],
+  ...extra,
+});
+
+const focus = {
+  title: 'Keep Primal Roar for Phantom Assassin',
+  cue: 'Phantom Assassin shows on the map after 25:00.',
+  action: 'Hold the roar until she jumps.',
+  why: 'At 30:26 the roar went on Necrophos and she killed four.',
+  check_domain: 'post_fight_objectives' as const,
+};
+
+const review = (extra: Partial<DeepReview> = {}): DeepReview => ({
+  schema: 'dota2.ai/deep-review@1',
+  match_id: 7,
+  hero: 'axe',
+  lang: 'en',
+  verdict: 'The roar was never kept for Phantom Assassin. The 30:26 fight turned it.',
+  highlights: [
+    {
+      title: 'A roar through spell immunity at 27:27',
+      detail: 'You stopped Phantom Assassin for 3.4 s.',
+      evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 stunned PA for 3.4 s.' }],
+    },
+  ],
+  findings: [finding(1), finding(2), finding(3)],
+  chapters: [
+    {
+      topic: 'draft',
+      title: 'Your ultimate is the one disable that goes through BKB',
+      analysis: 'Against PA and Necrophos, Primal Roar decides the fight.',
+      evidence: [{ refs: ['draft:beastmaster'], fact: '10-hero lineup breakdown.' }],
+    },
+  ],
+  blind_spots: ['Creep positions.'],
+  game_plan: { main_reason: 'team_play', why: 'Won fights did not become towers.', evidence: [] },
+  next_game_focus: focus,
+  ...extra,
+} as DeepReview);
+
+type Fight = Record<string, unknown>;
+const turnFight: Fight = { ref: 'fight:2', from: 1826, to: 1850, clock: '30:26', my_team_deaths: 4, enemy_deaths: 1, my_team_gold_lead_before: 2500, my_team_gold_lead_2min_after: -1800 };
+const firstFight: Fight = { ref: 'fight:1', from: 900, to: 925, clock: '15:00', my_team_deaths: 1, enemy_deaths: 3, my_team_gold_lead_before: 1200, my_team_gold_lead_2min_after: 2500 };
+
+/** The overview record as the evidence route answers it; `null` = the route has none. */
+function serve(record: Record<string, unknown> | null) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (record && String(url).includes('ref=overview')) {
+      return new Response(JSON.stringify({ status: 'ok', ref: 'overview', kind: 'overview', names: {}, record }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+  }));
+}
+const overview = (extra: Record<string, unknown> = {}) => ({ duration: { t: 2400 }, turning_fight: { ref: 'fight:2' }, fights: [firstFight, turnFight], ...extra });
+
+const show = (r: DeepReview, props: Partial<React.ComponentProps<typeof ReviewDoc>> = {}) =>
+  render(<ReviewDoc matchId="7" review={r} lang="en" onAsk={() => {}} poster {...props} />);
+
+beforeEach(() => {
+  // A record is kept for the session once read: each test starts with none.
+  clearAgentCaches();
+  serve(null);
+  window.localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+describe('ReviewDoc in the poster look: the order of the page', () => {
+  it('reads: what to practise, what went well, where it turned, what to change, the card, the players, the whole game, the map, what the replay cannot show', async () => {
+    serve(overview());
+    show(review(), { board: <div data-testid="board" />, trackMap: <div data-testid="map" />, share: <div data-testid="share" /> });
+    await screen.findByRole('heading', { level: 2, name: 'Where the game turned' });
+
+    const doc = document.querySelector('article.pz-doc')!;
+    // No second verdict, no lead: the poster above the document has it.
+    expect(doc.querySelector('.ag-lead')).toBeNull();
+    expect(doc.textContent).not.toContain('The roar was never kept for Phantom Assassin.');
+    expect(doc.querySelector('h1')).toBeNull();
+
+    const headings = Array.from(doc.querySelectorAll(':scope > section > h2, :scope > .ag-blind > h2')).map((h) => h.textContent);
+    expect(headings).toEqual([
+      'First, what you did well',
+      'Where the game turned',
+      'What to change',
+      'The card to take into your next game',
+      'The ten players',
+      'The whole game, step by step',
+      'Map and replay',
+      'What the replay could not show',
+    ]);
+    // The teaser of the card comes before everything else.
+    expect(doc.firstElementChild!.className).toBe('pz-slip');
+    // Section ids the page's bar can point at, each once.
+    for (const id of ['review-summary', 'review-turn', 'review-fixes', 'review-focus', 'review-team', 'review-whole', 'review-map']) {
+      expect(doc.querySelectorAll(`#${id}`), id).toHaveLength(1);
+    }
+    // What the page hands in sits where it belongs.
+    expect(within(doc.querySelector('#review-team') as HTMLElement).getByTestId('board')).toBeTruthy();
+    expect(within(doc.querySelector('#review-map') as HTMLElement).getByTestId('map')).toBeTruthy();
+    expect(screen.getByTestId('share').compareDocumentPosition(doc.querySelector('.ag-blind')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('a section with nothing to say is not there: no highlights, no focus, no board, no map', async () => {
+    show(review({ highlights: [], next_game_focus: undefined, game_plan: undefined, blind_spots: [] }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to change' })).toBeTruthy());
+    const doc = document.querySelector('article.pz-doc')!;
+    expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to change', 'The whole game, step by step']);
+    expect(doc.querySelector('.pz-slip')).toBeNull();
+    expect(doc.querySelector('#review-turn')).toBeNull();
+    expect(doc.querySelector('.ag-blind')).toBeNull();
+  });
+});
+
+describe('ReviewDoc in the poster look: the cards', () => {
+  it('the teaser names the one thing to practise and leads to its card', () => {
+    const scrolled = vi.fn();
+    show(review());
+    const slip = screen.getByRole('button', { name: /One thing to practise next game/ });
+    expect(slip.textContent).toContain(focus.title);
+    const card = document.getElementById('review-focus')!;
+    card.scrollIntoView = scrolled;
+    fireEvent.click(slip);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it('a highlight is its title and what happened; what it rests on is under "Details", closed', () => {
+    show(review());
+    const card = document.querySelector('#review-summary .pz-card.is-good') as HTMLElement;
+    expect(within(card).getByRole('heading', { level: 3 }).textContent).toBe('A roar through spell immunity at 27:27');
+    expect(card.textContent).toContain('You stopped Phantom Assassin for 3.4 s.');
+    const more = card.querySelector('details.pz-more') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector('summary')!.textContent).toBe('Details');
+    expect(more.textContent).toContain('27:27 stunned PA for 3.4 s.');
+    // Nothing on the card vouches for itself.
+    expect(card.textContent).not.toMatch(/verified|checked against|backed by/i);
+  });
+
+  it('a finding says what happened and what to do next time; without a fix there is no fix box, and no "0"', () => {
+    show(review({ findings: [finding(1), finding(2, { fix: '' }), finding(3, { fix: undefined as unknown as string })] }));
+    const cards = Array.from(document.querySelectorAll('#review-fixes .pz-card.is-fix')) as HTMLElement[];
+    expect(cards).toHaveLength(3);
+    expect(within(cards[0]).getByRole('heading', { level: 3 }).textContent).toBe('Finding 1');
+    expect(cards[0].textContent).toContain('Claim 1.');
+    const fix = cards[0].querySelector('.pz-do')!;
+    expect(fix.textContent).toBe('Next timeFix 1.');
+    for (const card of cards.slice(1)) {
+      expect(card.querySelector('.pz-do')).toBeNull();
+      expect(card.textContent).not.toContain('Next time');
+      expect(card.textContent).not.toMatch(/\b0\b|undefined|null/);
+    }
+    expect(cards[0].querySelector('details.pz-more')!.textContent).toContain('Fact 1.');
+  });
+
+  it('a card with no evidence has no "Details"', () => {
+    show(review({ findings: [finding(1, { evidence: [] })], highlights: [{ title: 'Good', detail: 'Went well.', evidence: undefined as unknown as [] }] }));
+    expect(document.querySelector('#review-fixes .pz-more')).toBeNull();
+    expect(document.querySelector('#review-summary .pz-more')).toBeNull();
+  });
+
+  it('the card to take along: when, what, why, and a pin that says what it did', () => {
+    show(review(), { playerAccountId: '12345' });
+    const ticket = document.querySelector('#review-focus .pz-ticket') as HTMLElement;
+    expect(within(ticket).getByRole('heading', { level: 3 }).textContent).toBe(focus.title);
+    const rows = Array.from(ticket.querySelectorAll('dl > div')).map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
+    expect(rows).toEqual([['When you see', focus.cue], ['Do this', focus.action], ['Why, from this game', focus.why]]);
+    const pin = within(ticket).getByRole('button', { name: 'Pin as next-game focus' });
+    expect(pin.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(pin);
+    expect(within(ticket).getByRole('button', { name: 'Pinned for your next game' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('the whole game is folded away: the walkthrough and the plan check open on demand', () => {
+    show(review());
+    const whole = document.querySelector('#review-whole') as HTMLElement;
+    const folds = Array.from(whole.querySelectorAll(':scope > details')) as HTMLDetailsElement[];
+    expect(folds.length).toBeGreaterThanOrEqual(2);
+    expect(folds.every((d) => !d.open)).toBe(true);
+    expect(folds[0].querySelector('summary')!.textContent).toContain('Match walkthrough');
+    expect(folds[0].textContent).toContain('Your ultimate is the one disable that goes through BKB');
+  });
+});
+
+describe('ReviewDoc in the poster look: where the game turned', () => {
+  const turn = () => document.querySelector('#review-turn .pz-turn') as HTMLElement;
+
+  it('says the turning fight in one line, then the gold before and two minutes after, then the review\'s reason', async () => {
+    serve(overview());
+    show(review());
+    const h3 = await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 4, theirs lost 1' });
+    expect(turn().contains(h3)).toBe(true);
+    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was 2500 gold ahead. Two minutes later it was 1800 gold behind.');
+    expect(turn().querySelector('.pz-turn-why')!.textContent).toContain('Won fights did not become towers.');
+    // The fights of the game are drawn in the same card.
+    expect(turn().querySelectorAll('.ag-strip-fight')).toHaveLength(2);
+  });
+
+  it('gold the record does not hold is not said: no "0 gold", no half sentence', async () => {
+    for (const hole of [
+      { my_team_gold_lead_before: null },
+      { my_team_gold_lead_2min_after: null },
+      { my_team_gold_lead_before: undefined, my_team_gold_lead_2min_after: undefined },
+    ]) {
+      clearAgentCaches();
+      serve(overview({ fights: [firstFight, { ...turnFight, ...hole }] }));
+      show(review());
+      await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 4, theirs lost 1' });
+      expect(turn().querySelector('.pz-turn-gold')).toBeNull();
+      expect(turn().textContent).not.toMatch(/Going in|Two minutes later|\b0 gold|level on gold/);
+      cleanup();
+    }
+  });
+
+  it('gold that was level is said as level, which is not the same as unknown', async () => {
+    serve(overview({ fights: [firstFight, { ...turnFight, my_team_gold_lead_before: 0 }] }));
+    show(review());
+    await screen.findByRole('heading', { level: 3, name: /The 30:26 fight/ });
+    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was level on gold. Two minutes later it was 1800 gold behind.');
+  });
+
+  it('a record that names no turning fight — or one the list of fights does not hold — claims no turn', async () => {
+    for (const turning_fight of [{ none: true }, null, undefined, { ref: 'fight:9' }]) {
+      clearAgentCaches();
+      serve(overview({ turning_fight }));
+      show(review());
+      await screen.findByRole('heading', { level: 2, name: 'The fights of this game' });
+      expect(screen.queryByRole('heading', { level: 2, name: 'Where the game turned' })).toBeNull();
+      expect(turn().querySelector('h3')).toBeNull();
+      // (The drawing of the fights has its own caption; the card's own words are in .pz-turn-say.)
+      expect(turn().querySelector('.pz-turn-say')!.textContent).not.toMatch(/fight: your team lost|Going in/);
+      // The review's own reason is still the review's to give.
+      expect(turn().querySelector('.pz-turn-why')!.textContent).toContain('Won fights did not become towers.');
+      cleanup();
+    }
+  });
+
+  it('deaths or a start the record does not hold leave the line out, and the gold with it', async () => {
+    for (const hole of [{ my_team_deaths: null }, { enemy_deaths: undefined }, { from: null }]) {
+      clearAgentCaches();
+      serve(overview({ fights: [firstFight, { ...turnFight, ...hole }] }));
+      show(review());
+      await waitFor(() => expect(document.querySelectorAll('.ag-strip-fight').length).toBeGreaterThan(0));
+      expect(turn().querySelector('h3')).toBeNull();
+      expect(turn().querySelector('.pz-turn-gold')).toBeNull();
+      expect(turn().querySelector('.pz-turn-say')!.textContent).not.toMatch(/lost null|lost 0|undefined|NaN/);
+      cleanup();
+    }
+  });
+
+  it('names the fight by the second it began when the record\'s clock is a span, and keeps a minus before the horn', async () => {
+    serve(overview({ fights: [firstFight, { ...turnFight, clock: '30:26–30:48' }] }));
+    show(review());
+    expect(await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 4, theirs lost 1' })).toBeTruthy();
+    cleanup();
+    clearAgentCaches();
+    serve(overview({ fights: [{ ...turnFight, from: -30, to: -10, clock: '-0:30' }] }));
+    show(review());
+    expect(await screen.findByRole('heading', { level: 3, name: 'The -0:30 fight: your team lost 4, theirs lost 1' })).toBeTruthy();
+  });
+
+  it('with no overview record the card holds only the review\'s reason; with neither, there is no card', async () => {
+    show(review());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'The fights of this game' })).toBeTruthy());
+    expect(turn().querySelector('h3')).toBeNull();
+    expect(turn().querySelector('.ag-strip-fight')).toBeNull();
+    expect(turn().querySelector('.pz-turn-why')!.textContent).toContain('Won fights did not become towers.');
+    cleanup();
+    show(review({ game_plan: undefined }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to change' })).toBeTruthy());
+    expect(document.querySelector('#review-turn')).toBeNull();
+  });
+});
+
+describe('ReviewDoc in the poster look: the three languages and the page as it was', () => {
+  it('Chinese and Russian have every heading of the look in their own words', async () => {
+    serve(overview());
+    show(review(), { lang: 'zh', board: <div /> });
+    // (Read as text: jsdom has no layout, and the accessible name it computes puts a space between the line's parts.)
+    await waitFor(() => expect(document.querySelector('.pz-turn h3')?.textContent).toBe('30:26 这波团战，你们死了 4 个，对面死了 1 个'));
+    expect(document.querySelector('.pz-turn-gold')!.textContent).toBe('打之前你们经济领先 2500，两分钟后落后 1800。');
+    expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
+      '先说做得好的', '这局是在哪里翻的', '要改的地方', '带进下一局的卡片', '这局的十个人', '整局过程', '录像看不到的',
+    ]);
+    expect(document.querySelector('.pz-do > span')!.textContent).toBe('下次这样打');
+    cleanup();
+    show(review(), { lang: 'ru' });
+    await screen.findByRole('heading', { level: 3, name: 'Драка в 30:26: ваша команда потеряла 4, соперник — 1' });
+    expect(document.querySelector('.pz-doc')!.getAttribute('data-lang')).toBe('ru');
+  });
+
+  it('without the look the document is the one it was', () => {
+    render(<ReviewDoc matchId="7" review={review()} lang="en" onAsk={() => {}} />);
+    expect(document.querySelector('.pz-doc')).toBeNull();
+    expect(document.querySelector('.pz-card')).toBeNull();
+    expect(document.querySelector('.ag-lead')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'What went well' })).toBeTruthy();
+  });
+});

@@ -240,6 +240,27 @@ describe('the match page', () => {
     expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe(posterVars('beastmaster')['--dota2ai-hero']);
     // The replay is parsed, so its map is on the page: the clock in the verdict leads to it.
     expect(within(h1).getByRole('button', { name: 'Show 30:26 on the map' }).textContent).toBe('30:26');
+    // Under the poster, the review as cards; the page's bar names the sections that are there, each a real target.
+    expect(document.querySelector('article.pz-doc')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 5, theirs lost 3' })).toBeTruthy();
+    const links = Array.from(document.querySelectorAll('.ag-subnav-link')) as HTMLAnchorElement[];
+    expect(links.map((a) => a.textContent)).toEqual(['Verdict', 'To change', 'Ten players', 'Whole game', 'Map']);
+    for (const a of links) expect(document.getElementById(a.getAttribute('href')!.slice(1)), a.getAttribute('href')!).toBeTruthy();
+    // The page does not vouch for itself: with nothing removed and the replay read, there is no line to add.
+    expect(document.querySelector('.ag-checked')).toBeNull();
+    expect(document.body.textContent).not.toContain('checked against the replay');
+  }, 20000);
+
+  it('with the look on, lines the check removed are still said, in a sentence of their own', async () => {
+    const kept = routes['/review?'];
+    routes['/review?'] = { ...kept, verification: { repaired: false, dropped: 2 } };
+    try {
+      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      await screen.findByRole('heading', { name: /Roar on the wrong target/ }, { timeout: 8000 });
+      expect(document.querySelector('.ag-checked')!.textContent).toBe('2 removed for lack of evidence.');
+    } finally {
+      routes['/review?'] = kept;
+    }
   }, 20000);
 
   it('a review written without the replay has no map, so the clock in its verdict is plain text', async () => {
@@ -250,6 +271,10 @@ describe('the match page', () => {
       const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
       await waitFor(() => expect(h1.textContent).toBe('The roar was never kept for Phantom Assassin.The 30:26 fight turned it.'), { timeout: 8000 });
       expect(h1.querySelector('button')).toBeNull();
+      // What a reader should know stays: this review was written without the replay. No map, so no link to one.
+      expect(document.querySelector('.ag-checked')!.textContent!.length).toBeGreaterThan(20);
+      expect(Array.from(document.querySelectorAll('.ag-subnav-link')).map((a) => a.textContent)).not.toContain('Map');
+      expect(document.getElementById('review-map')).toBeNull();
     } finally {
       routes['/review?'] = withMap;
     }
@@ -262,6 +287,9 @@ describe('the match page', () => {
     expect(document.querySelector('.ag-banner')).toBeTruthy();
     expect(document.querySelector('.pz-poster')).toBeNull();
     expect(document.querySelector('.ag-lead .ag-patch')).toBeTruthy();
+    expect(document.querySelector('.pz-doc')).toBeNull();
+    expect(Array.from(document.querySelectorAll('.ag-subnav-link')).map((a) => a.textContent)).toEqual(['Verdict', 'Pros & Cons', 'Tactical Map', 'Whole Game']);
+    expect(document.querySelector('.ag-checked')!.textContent).toBe('Times and numbers in this review were checked against the replay records.');
     expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
     expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe('');
   }, 20000);

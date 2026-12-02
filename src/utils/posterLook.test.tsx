@@ -100,6 +100,27 @@ describe('the poster look\'s tokens', () => {
     expect(poster['--accent-ink']).toBe('#ffffff');
   });
 
+  it('a surface in ink inside the look (the card that says where the game turned) has its own values, readable on every hero\'s ink', () => {
+    const ink = block(tokens, "[data-dota2ai-look='poster'] .cx .pz-ink");
+    // Nothing new is named there either, and both of the app's roots that hold a review are covered.
+    for (const name of Object.keys(ink)) if (name.startsWith('--')) expect(base[name], `${name} has no base value`).toBeTruthy();
+    expect(tokens).toContain("[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-ink");
+    expect(ink['color-scheme']).toBe('dark');
+    expect(ink['--text']).toBe('#ffffff');
+    expect(ink['--text-2']).toBe('var(--hero-tint)');
+    const grounds = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
+    for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
+      expect(ink[name], name).toMatch(/^#[0-9a-f]{6}$/);
+      expect(ink[name], name).not.toBe(poster[name]);
+      for (const g of grounds) expect(contrast(ink[name], g.ink), `${name} on ${g.ink}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // White and the hero's tint on the hero's ink: the text of the card.
+    for (const g of grounds) {
+      expect(contrast('#ffffff', g.ink), `white on ${g.ink}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(g.tint, g.ink), `${g.tint} on ${g.ink}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it('the page outside the app\'s roots takes the same ground, with the brand\'s as the fallback', () => {
     const page = block(index, "html[data-dota2ai-look='poster'] #root");
     expect(page['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);

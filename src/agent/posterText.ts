@@ -25,5 +25,5 @@ export function verdictLines(verdict: string | null | undefined, max: number = V
   return [...head, joined];
 }
 
-/** `m:ss` of a number of seconds. */
-export const clockOf = (sec: number): string => `${Math.floor(Math.abs(sec) / 60)}:${String(Math.floor(Math.abs(sec)) % 60).padStart(2, '0')}`;
+/** `m:ss` of a second of the game; a second before the horn keeps its minus sign (`-0:30`). */
+export const clockOf = (sec: number): string => `${sec < 0 ? '-' : ''}${Math.floor(Math.abs(sec) / 60)}:${String(Math.floor(Math.abs(sec)) % 60).padStart(2, '0')}`;

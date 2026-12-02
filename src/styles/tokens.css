@@ -131,3 +131,40 @@
   --shadow-card: 0 1px 0 rgba(36, 18, 12, 0.04), 0 14px 32px -22px rgba(36, 18, 12, 0.4);
   --shadow-float: 0 28px 64px -24px rgba(36, 18, 12, 0.45), 0 0 0 1px rgba(36, 18, 12, 0.06);
 }
+
+/* ==========================================================================
+   A surface in ink inside the poster look (`.pz-ink`: the card that says where the game turned). What sits on
+   it reads the same tokens, so they take the values of a dark ground here: white and the hero's tint for text
+   (the tint on the ink is the ink on the tint, ≥ 7:1), lighter greens and reds for the two sides.
+   ========================================================================== */
+[data-dota2ai-look='poster'] .cx .pz-ink,
+[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-ink {
+  color-scheme: dark;
+
+  --panel: color-mix(in srgb, #ffffff 9%, var(--hero-ink));
+  --panel-2: color-mix(in srgb, #ffffff 14%, var(--hero-ink));
+  --panel-3: color-mix(in srgb, #ffffff 20%, var(--hero-ink));
+  --inset: color-mix(in srgb, #000000 22%, var(--hero-ink));
+
+  --edge: rgba(255, 255, 255, 0.3);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-2: rgba(255, 255, 255, 0.2);
+  --line-strong: rgba(255, 255, 255, 0.36);
+
+  --text: #ffffff;
+  --text-2: var(--hero-tint);
+  --text-3: var(--hero-tint);
+
+  --accent-bright: var(--hero-tint);
+  --accent-soft: color-mix(in srgb, #ffffff 14%, var(--hero-ink));
+
+  --radiant: #7bdc98;
+  --radiant-soft: rgba(123, 220, 152, 0.16);
+  --dire: #ff9a8a;
+  --dire-soft: rgba(255, 154, 138, 0.16);
+  --good: #7bdc98;
+  --fix: #ffc98a;
+  --ally: #9cc8ff;
+
+  --shadow-card: none;
+}

@@ -278,3 +278,403 @@
     padding: 0 20px;
   }
 }
+
+/* --------------------------------------------------------------------------
+   2. The review under the poster: a few large cards, read one at a time
+   -------------------------------------------------------------------------- */
+
+.pz-doc {
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+/* What to practise next, first: a tap takes the reader to the whole card. */
+.pz-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 24px;
+  width: 100%;
+  padding: 22px clamp(20px, 2.6vw, 32px);
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pz-slip small {
+  grid-column: 1;
+  color: var(--accent-bright);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pz-slip strong {
+  grid-column: 1;
+  font-size: clamp(1.25rem, 2.3vw, 1.85rem);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.pz-slip-go {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--panel);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pz-slip:focus-visible,
+.pz-doc .pz-btn:focus-visible,
+.pz-more > summary:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* The old document's rules for its sections, headings and folds (.ag-doc section, .ag-doc h2, .ag-doc details >
+   summary) come later in the bundle: these name the look's document too, and so outrank them. */
+.pz-doc .pz-sec {
+  margin: 0;
+  padding-top: clamp(36px, 5vw, 60px);
+  scroll-margin-top: 96px;
+}
+
+.pz-doc .pz-sec > h2,
+.pz-doc .ag-blind > h2 {
+  margin: 0 0 18px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+
+.pz-doc .ag-blind {
+  margin: 0;
+  padding-top: clamp(36px, 5vw, 60px);
+}
+
+.pz-trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18.5rem, 100%), 1fr));
+  gap: 16px;
+}
+
+.pz-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(22px, 2.4vw, 30px);
+  border-radius: 28px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.pz-card h3 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.pz-card > p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* What to do next time: the one line of a card a reader takes away. */
+.pz-card > .pz-do {
+  margin-top: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.pz-do > span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent-bright);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+/* What a card rests on, one tap away and no louder than that. */
+.pz-more {
+  color: var(--text-2);
+  font-size: 14.5px;
+}
+
+.pz-doc .pz-more > summary {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 36px;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.pz-pill {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+/* Where the game turned: the one dark card of the page (tokens.css sets the tokens for a surface in ink). */
+.pz-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 20px 40px;
+  padding: clamp(22px, 3.2vw, 44px);
+  border-radius: 36px;
+  background: var(--hero-ink);
+  color: var(--text);
+}
+
+.pz-turn > :only-child {
+  grid-column: 1 / -1;
+}
+
+.pz-turn h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: clamp(1.5rem, 2.8vw, 2.2rem);
+  font-weight: 900;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+
+/* The line is one sentence in three parts: it breaks between them. An inline block drops the space it ends with,
+   so the Latin scripts get theirs back as a margin. */
+.pz-turn h3 > span {
+  display: inline-block;
+}
+
+.pz-doc[data-lang='en'] .pz-turn h3 > span:not(:last-child),
+.pz-doc[data-lang='ru'] .pz-turn h3 > span:not(:last-child) {
+  margin-right: 0.26em;
+}
+
+.pz-turn-say > p {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.pz-turn-say > .pz-turn-why {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pz-turn-strip {
+  min-width: 0;
+}
+
+/* The card to take into the next game: the poster's colour again, at the end of the advice. */
+.pz-ticket {
+  display: grid;
+  gap: 26px;
+  padding: clamp(24px, 3.4vw, 48px);
+  border-radius: 36px;
+  background: var(--hero);
+  color: var(--accent-ink);
+}
+
+.pz-ticket h3 {
+  max-width: 15em;
+  margin: 0;
+  color: var(--accent-ink);
+  font-family: var(--sans);
+  font-size: clamp(1.9rem, 4.2vw, 3.4rem);
+  font-weight: 900;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.pz-ticket dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 18px 28px;
+  margin: 0;
+  padding-top: 24px;
+  border-top: 2px dashed color-mix(in srgb, var(--hero-ink) 40%, transparent);
+}
+
+.pz-ticket dt {
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pz-ticket dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.pz-ticket .pz-btn:focus-visible {
+  outline-color: var(--accent-ink);
+}
+
+.pz-doc[data-lang='en'] .pz-card h3,
+.pz-doc[data-lang='en'] .pz-slip strong,
+.pz-doc[data-lang='en'] .pz-sec > h2,
+.pz-doc[data-lang='en'] .pz-turn h3,
+.pz-doc[data-lang='en'] .pz-ticket h3,
+.pz-doc[data-lang='ru'] .pz-card h3,
+.pz-doc[data-lang='ru'] .pz-slip strong,
+.pz-doc[data-lang='ru'] .pz-sec > h2,
+.pz-doc[data-lang='ru'] .pz-turn h3,
+.pz-doc[data-lang='ru'] .pz-ticket h3 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* The folds of the whole game keep their own heading; the section's is not said twice. */
+.pz-fold > .ag-chapters > h2,
+.pz-fold > .ag-blueprint .ag-bp-head-text > h2 {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .pz-turn {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .pz-slip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pz-slip-go {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 8px;
+  }
+
+  .pz-turn,
+  .pz-ticket {
+    border-radius: 28px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. The page's older parts on the look's ground, until each is rebuilt in its turn
+   -------------------------------------------------------------------------- */
+
+[data-dota2ai-look='poster'] .ag-subnav {
+  padding: 6px 8px;
+  border-color: var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+[data-dota2ai-look='poster'] .ag-subnav-link {
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+[data-dota2ai-look='poster'] .ag-subnav-link:hover,
+[data-dota2ai-look='poster'] .ag-subnav-link:focus-visible {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-subnav-link.is-active {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .ag-subnav-coach,
+[data-dota2ai-look='poster'] .ag-layout[data-chat-open='false'] .ag-subnav-coach {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+[data-dota2ai-look='poster'] .ag-layout[data-chat-open='false'] .ag-subnav-coach {
+  background: var(--hero);
+  color: var(--accent-ink);
+}
+
+[data-dota2ai-look='poster'] .ag-chip-btn {
+  border-color: transparent;
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-chip-btn:hover,
+[data-dota2ai-look='poster'] .ag-chip-btn:focus-visible {
+  border-color: var(--text);
+  background: var(--panel-3);
+}
+
+[data-dota2ai-look='poster'] .ag-chip-btn.is-on,
+[data-dota2ai-look='poster'] .ag-fb .ag-chip-btn.is-on {
+  border-color: var(--text);
+  background: var(--text);
+  box-shadow: none;
+  color: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .pz-ink .ag-chip-btn,
+[data-dota2ai-look='poster'] .pz-ink .ag-strip-act {
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-patch {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+[data-dota2ai-look='poster'] .pz-doc .ag-fold,
+[data-dota2ai-look='poster'] .pz-doc .ag-fold[open] {
+  padding-inline: 24px;
+  border: 0;
+  border-radius: 28px;
+}
