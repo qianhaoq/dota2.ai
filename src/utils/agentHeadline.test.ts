@@ -104,6 +104,51 @@ describe('a card\'s big figure: held to the records the card\'s own evidence cit
     expect(figure({ value: '2915', label: 'HP with 5 enemies on you' })).toMatchObject({ holds: false, found: ['5 (not in death:x:9)'] });
   });
 
+  it('a number beside a clock is that moment\'s: one cited record holds both, not the card\'s records pooled', () => {
+    const both = [ev9, ev6];
+    // Each moment's own number at its own clock holds, whichever part the clock is in.
+    expect(figure({ value: '2915 HP', label: 'at 36:05' }, both)).toMatchObject({ holds: true, found: [] });
+    expect(figure({ value: '1200 HP', label: 'at 27:27' }, both)).toMatchObject({ holds: true, found: [] });
+    expect(figure({ value: '27:27', label: 'down to 1200 HP' }, both)).toMatchObject({ holds: true, found: [] });
+    expect(figure({ value: '4', label: 'enemies on you at 36:05' }, both)).toMatchObject({ holds: true, found: [] });
+    // One moment's number at the other's clock does not — big or small, the clock in the label or in the value.
+    expect(figure({ value: '1200 HP', label: 'at 36:05' }, both)).toMatchObject({ holds: false, found: ['1200 (not in one record with 36:05)'] });
+    expect(figure({ value: '36:05', label: 'down to 1200 HP' }, both)).toMatchObject({ holds: false, found: ['1200 (not in one record with 36:05)'] });
+    expect(figure({ value: '2', label: 'enemies on you at 36:05' }, both)).toMatchObject({ holds: false, found: ['2 (not in one record with 36:05)'] });
+    expect(figure({ value: '4', label: 'enemies on you at 27:27' }, both)).toMatchObject({ holds: false, found: ['4 (not in one record with 27:27)'] });
+    // With no clock beside it, a number of either record is the card's to show.
+    expect(figure({ value: '1200 HP', label: 'when they jumped you' }, both).holds).toBe(true);
+    // What it costs: the figure, softly — the highlight ships without it.
+    const cards = [highlight({ value: '1200 HP', label: 'at 36:05' }, both)];
+    const c = check({ highlights: cards });
+    expect(c.headlines.highlights.has(0)).toBe(false);
+    expect(onFigure(c)).toEqual([{ where: 'highlight_headline', index: 0, kind: 'headline', text: '1200 (not in one record with 36:05)', soft: true }]);
+    const shipped = highlightsOf(cards, c.problems, c.refs, c.headlines.highlights);
+    expect(shipped).toHaveLength(1);
+    expect('headline' in shipped[0]).toBe(false);
+    expect(shipped[0].evidence).toHaveLength(2);
+  });
+
+  it('unknown is not another moment\'s: the record at the clock without the field, the same number in another cited record', () => {
+    for (const hp of [null, undefined]) {
+      const src = [{ deaths: [{ ...death9, hp }, { ...death6, hp: 2915 }] }];
+      const ev = [{ refs: ['death:x:9'], fact: 'At 36:05 4 enemies were on you.' }, { refs: ['death:x:6'], fact: 'At 27:27 you had 2915 HP.' }];
+      expect(figure({ value: '2915 HP', label: 'at 36:05' }, ev, src), String(hp)).toMatchObject({ holds: false, found: ['2915 (not in one record with 36:05)'] });
+      expect(figure({ value: '2915 HP', label: 'at 27:27' }, ev, src), String(hp)).toMatchObject({ holds: true, found: [] });
+    }
+  });
+
+  it('inside one record that holds several moments, as in a sentence: the number is one near the clock', () => {
+    const lane = { ref: 'lane:x', deaths: [{ t: 304, clock: '5:04', hp: 620 }, { t: 428, clock: '7:08', hp: 1480 }] };
+    const ev = [{ refs: ['lane:x'], fact: 'You died at 5:04 with 620 HP and at 7:08 with 1480 HP.' }];
+    expect(figure({ value: '1480 HP', label: 'at 7:08' }, ev, [lane])).toMatchObject({ holds: true, found: [] });
+    expect(figure({ value: '620 HP', label: 'at 5:04' }, ev, [lane])).toMatchObject({ holds: true, found: [] });
+    expect(figure({ value: '1480 HP', label: 'at 5:04' }, ev, [lane])).toMatchObject({ holds: false, found: ['1480 (not near 5:04)'] });
+    // The figure is one statement, whatever its punctuation.
+    expect(figure({ value: '1480 HP', label: 'low, at 5:04' }, ev, [lane])).toMatchObject({ holds: false, found: ['1480 (not near 5:04)'] });
+    expect(figure({ value: '5:04', label: 'dead; 1480 HP left' }, ev, [lane])).toMatchObject({ holds: false, found: ['1480 (not near 5:04)'] });
+  });
+
   it('a share is checked as a share', () => {
     expect(figure({ value: '0.44%', label: 'of the damage was attacks' }).holds).toBe(false);
     expect(figure({ value: '4%', label: 'of the damage was attacks' }).holds).toBe(false);
