@@ -264,7 +264,7 @@ server.js                         Сервер Express
 | --- | --- |
 | **Бесплатная проверка фактов трассы** (без LLM) | `node scripts/eval-facts.mjs --traces <dir> [--rubrics evals/reviews] [--lang zh]` |
 | **Дешёвый зонд по предметам** | `node scripts/probe-chat.mjs <traces dir> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
-| **Полный прогон оценки и базовой линии** | `node scripts/eval-run.mjs --traces <dir> --out <dir> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
+| **Полный прогон оценки и базовой линии** | `node scripts/eval-run.mjs --traces <dir> --out <dir> [--provider deepseek\|glm\|openai] [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` (`--provider openai` требует отдельный `EVAL_OPENAI_API_KEY` и `OPENAI_MODEL`) · `scripts/eval-baseline.mjs pull\|push` |
 | **Офлайн-оценка по рубрикам и опциональный судья** | `node scripts/eval-review.mjs <reviews dir> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 10]` |
 | **Аудит отзывов читателей → рубрики** | `node scripts/feedback-report.mjs <feedback dir> [--markdown] [--include-internal]` · `scripts/feedback-to-rubric.mjs <feedback dir> [--out evals/reviews] [--include-internal]` |
 | **Офлайн-триаж без LLM** | `node scripts/triage-report.mjs <dir> [--days 7] [--prompt-version N] [--include-internal] [--markdown\|--json] [--out triage.md] [--json-out triage.json]` |
