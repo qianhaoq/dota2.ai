@@ -127,11 +127,11 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
   await expect(fixes.locator('.pz-card').nth(1).locator('.pz-fig')).toHaveCount(0);
   await expect(fixes.locator('.pz-card').nth(1).getByRole('heading', { level: 3 })).toHaveText('没有跳刀也没有黑皇杖');
   await expect(fixes.locator('.pz-card').nth(0).locator('.pz-do')).toContainText('下次这样打');
-  // The records are one quiet fold on the card, closed until asked for.
-  const more = fixes.locator('.pz-card').nth(0).locator('details.pz-more');
-  await expect(more).not.toHaveAttribute('open', '');
-  await more.locator('summary').click();
-  await expect(more).toContainText('36:05 满血 2915 被连控致死');
+  // The timeline details are open by default beside the takeaway, with redundant leading clocks removed.
+  const evRail = fixes.locator('.pz-card').nth(0).locator('.pz-fix-ev ul.pz-ev-list');
+  await expect(evRail).toBeVisible();
+  await expect(evRail).toContainText('满血 2915 被连控致死');
+  await expect(fixes.locator('details.pz-more')).toHaveCount(0);
 
   // The card to take into the next game, and pinning it.
   const ticket = page.locator('#review-focus .pz-ticket');
@@ -143,7 +143,7 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await pin.click();
   await expect(ticket.getByRole('button', { name: '已设为下局目标' })).toHaveAttribute('aria-pressed', 'true');
-  await slip.click();
+  await slip.locator('.pz-slip-main').click();
   await expect(ticket).toBeInViewport();
 
   // The ten players: a tile each, the reader's own marked; every number of the old table is one fold away.
@@ -157,10 +157,11 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
   await full.locator('summary').click();
   await expect(full.locator('tbody tr, li')).not.toHaveCount(0);
 
-  // The whole game is there, folded.
+  // The whole game walkthrough is open by default in the poster design language.
   const whole = page.locator('#review-whole');
   await expect(whole.getByRole('heading', { level: 2 })).toHaveText('整局过程');
-  await expect(whole.locator('details.pz-fold').first()).not.toHaveAttribute('open', '');
+  await expect(whole.locator('details.pz-fold')).toHaveCount(0);
+  await expect(whole.locator('#review-chapters')).toBeVisible();
 
   await noSideScroll(page);
   await passesAxe(page);

@@ -8,9 +8,12 @@ export const pickLang = (b: Tri | undefined, lang: Lang): string => (b ? (b[lang
 
 export const T = {
   show: { en: 'Show the record', zh: '看原始记录', ru: 'Показать запись' },
+  dataShow: { en: 'Data', zh: '数据明细', ru: 'Данные' },
   hide: { en: 'Hide', zh: '收起', ru: 'Скрыть' },
   ask: { en: 'Ask about this', zh: '就这一刻追问', ru: 'Спросить об этом' },
+  askShort: { en: 'Ask coach', zh: '追问', ru: 'Спросить' },
   replay: { en: 'Replay this moment', zh: '重放这一刻', ru: 'Показать на карте' },
+  replayShort: { en: 'Replay', zh: '地图回放', ru: 'Повтор' },
   replayHide: { en: 'Close the replay', zh: '收起回放', ru: 'Скрыть повтор' },
   loading: { en: 'Loading the record…', zh: '正在取记录…', ru: 'Загрузка записи…' },
   failed: { en: 'Could not load this record.', zh: '这条记录没有取到。', ru: 'Не удалось загрузить запись.' },

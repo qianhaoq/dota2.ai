@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { EvidenceCard } from './EvidenceCard';
+import { EvidenceCard, stripLeadingClock } from './EvidenceCard';
 import * as api from './api';
 
 afterEach(() => {
@@ -1066,5 +1066,47 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
     await waitFor(() => expect(screen.getByText(/2\.5с бездействия · снимает Overpower/)).toBeTruthy());
+  });
+});
+
+describe('EvidenceCard poster timeline variant & leading clock deduplication', () => {
+  it('strips a redundant leading clock matching item.clock while preserving ranges and standalone clocks', () => {
+    expect(stripLeadingClock('27:27 吼进她的黑皇杖，仍然晕住 3.4 秒。', '27:27')).toBe('吼进她的黑皇杖，仍然晕住 3.4 秒。');
+    expect(stripLeadingClock('27:27，原始咆哮眩晕了幻影刺客。', '27:27')).toBe('原始咆哮眩晕了幻影刺客。');
+    expect(stripLeadingClock('27:27: Roar stunned PA.', '27:27')).toBe('Roar stunned PA.');
+    // Time ranges stay intact so grammar never breaks.
+    expect(stripLeadingClock('30:26 到 30:48 这波团里，幻影刺客打出 8524 伤害。', '30:26')).toBe('30:26 到 30:48 这波团里，幻影刺客打出 8524 伤害。');
+    expect(stripLeadingClock('30:26–30:48 fight turned the game.', '30:26')).toBe('30:26–30:48 fight turned the game.');
+    expect(stripLeadingClock('30:26 to 30:48 PA killed four.', '30:26')).toBe('30:26 to 30:48 PA killed four.');
+    // Different leading clock or missing clock stays untouched.
+    expect(stripLeadingClock('30:26 到 30:48 这波团里…', '30:05')).toBe('30:26 到 30:48 这波团里…');
+    expect(stripLeadingClock('27:27', '27:27')).toBe('27:27');
+    expect(stripLeadingClock('No clock here', null)).toBe('No clock here');
+  });
+
+  it('renders clean neutral poster timeline controls without self-justifying "Show the record" copy', async () => {
+    const onJumpTime = vi.fn();
+    const onAsk = vi.fn();
+    render(
+      <ul className="pz-ev-list">
+        <EvidenceCard
+          matchId="9100904020"
+          hero="beastmaster"
+          lang="zh"
+          variant="poster"
+          item={{ clock: '27:27', fact: '27:27 吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。', refs: ['cast:beastmaster:primal_roar:6'] }}
+          onAsk={onAsk}
+          onJumpTime={onJumpTime}
+        />
+      </ul>,
+    );
+    const clockBtn = screen.getByRole('button', { name: '在战术地图上查看 27:27 附近轨迹' });
+    expect(clockBtn.textContent).toBe('27:27');
+    expect(document.querySelector('.pz-ev-fact')!.textContent).toBe('吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。');
+    expect(screen.queryByRole('button', { name: '看原始记录' })).toBeNull();
+    expect(screen.getByRole('button', { name: '数据明细' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '地图回放' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '追问' }));
+    expect(onAsk).toHaveBeenCalledWith('27:27', ['cast:beastmaster:primal_roar:6']);
   });
 });

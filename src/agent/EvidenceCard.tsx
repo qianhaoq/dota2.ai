@@ -52,6 +52,23 @@ export function momentOf(item: EvidenceItem): number | null {
   return (m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
 }
 
+/**
+ * Drop a redundant leading clock from `fact` when the row already renders `item.clock` in its own
+ * timeline rail (e.g. "[27:27] 27:27 吼进她的黑皇杖…" → "[27:27] 吼进她的黑皇杖…"), while keeping
+ * time ranges intact ("30:26 到 30:48 …" / "30:26–30:48 …").
+ */
+export function stripLeadingClock(fact: string, clock?: string | null): string {
+  if (!fact || !clock) return fact;
+  const escaped = clock.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!escaped) return fact;
+  const m = new RegExp(`^\\s*${escaped}(?:\\s*[,，:：]\\s*|\\s+)`).exec(fact);
+  if (!m) return fact;
+  const rest = fact.slice(m[0].length);
+  if (!rest.trim()) return fact;
+  if (/^(?:到|至|to|[-–—~])\s*-?\d{1,3}:[0-5]\d\b/i.test(rest)) return fact;
+  return rest;
+}
+
 export const EvidenceCard: React.FC<{
   matchId: string;
   hero: string;
@@ -60,7 +77,8 @@ export const EvidenceCard: React.FC<{
   onAsk: (label: string, refs: string[]) => void;
   onJumpTime?: (sec: number) => void;
   disableMomentReplay?: boolean;
-}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false }) => {
+  variant?: 'default' | 'poster';
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, variant = 'default' }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
   const moment = disableMomentReplay ? null : momentOf(item);
@@ -107,6 +125,60 @@ export const EvidenceCard: React.FC<{
       )
     ));
   };
+  if (variant === 'poster') {
+    const displayFact = stripLeadingClock(item.fact, item.clock);
+    return (
+      <li className={`ag-ev pz-ev ${open ? 'is-open' : ''}${replay ? ' is-replay' : ''}`}>
+        <div className="pz-ev-main">
+          {item.clock ? (
+            onJumpTime && clockSec != null ? (
+              <button
+                type="button"
+                className="pz-ev-clock ag-clock-jump"
+                title={jumpTitle(item.clock)}
+                aria-label={jumpTitle(item.clock)}
+                onClick={() => onJumpTime(clockSec)}
+              >
+                {item.clock}
+              </button>
+            ) : (
+              <time className="pz-ev-clock">{item.clock}</time>
+            )
+          ) : (
+            <span className="pz-ev-dot" aria-hidden="true" />
+          )}
+          <div className="pz-ev-body">
+            <p className="ag-ev-fact pz-ev-fact">{renderFact(displayFact)}</p>
+            <div className="pz-ev-tools">
+              <button type="button" className={`pz-ev-act${open ? ' is-on' : ''}`} aria-expanded={open} onClick={toggleOpen}>
+                {t(open ? T.hide : T.dataShow)}
+              </button>
+              {moment != null && (
+                <button
+                  type="button"
+                  className={`pz-ev-act${replay ? ' is-on' : ''}`}
+                  aria-expanded={replay}
+                  onClick={() => { if (!replay) trackEvent('moment_played', { matchId, lang, hero }); setReplay((v) => !v); }}
+                >
+                  {t(replay ? T.replayHide : T.replayShort)}
+                </button>
+              )}
+              <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>
+                {t(T.askShort)}
+              </button>
+            </div>
+          </div>
+        </div>
+        {replay && moment != null && <div className="ag-ev-records pz-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
+        {open && (
+          <div className="ag-ev-records pz-ev-records">
+            {!records && <p className="ag-none">{t(T.loading)}</p>}
+            {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
+          </div>
+        )}
+      </li>
+    );
+  }
   return (
     <li className={`ag-ev ${open ? 'is-open' : ''}`}>
       <div className="ag-ev-row">
