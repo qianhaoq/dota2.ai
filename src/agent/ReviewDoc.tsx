@@ -60,6 +60,7 @@ const P = {
   whole: { en: 'The whole game, step by step', zh: '整局过程', ru: 'Весь матч по шагам' },
   draft: { en: 'The draft', zh: '阵容分析', ru: 'Драфт' },
   map: { en: 'Map and replay', zh: '地图和回放', ru: 'Карта и повтор' },
+  fightsLegend: { en: 'Above: won fights · below: lost · line: gold lead', zh: '上方少死 · 下方多死 · 折线为经济差', ru: 'Выше — удачные драки · ниже — потери · линия золота' },
 } as const;
 
 /** Canonical chronological progression for walkthrough chapters (ties preserve original order). */
@@ -229,7 +230,7 @@ export const planQuestion = (key: string, lang: Lang): string | null => {
 
 export interface Fight { ref: string; from: number; to: number; clock: string; my_team_deaths: number; enemy_deaths: number; my_team_gold_lead_before?: number | null; my_team_gold_lead_2min_after?: number | null }
 
-export const FightStrip: React.FC<{ fights: Fight[]; duration: number; turn: string | null; lang: Lang; onAsk: (label: string, refs: string[]) => void; onSelectFight?: (fight: Fight) => void; fightActionLabel?: string; selectedRef?: string | null }> = ({ fights, duration, turn, lang, onAsk, onSelectFight, fightActionLabel, selectedRef = null }) => {
+export const FightStrip: React.FC<{ fights: Fight[]; duration: number; turn: string | null; lang: Lang; onAsk: (label: string, refs: string[]) => void; onSelectFight?: (fight: Fight) => void; fightActionLabel?: string; selectedRef?: string | null; compact?: boolean }> = ({ fights, duration, turn, lang, onAsk, onSelectFight, fightActionLabel, selectedRef = null, compact = false }) => {
   const uid = useId();
   const W = 720; const H = 132; const mid = H / 2; const pad = 10;
   const x = (t: number) => pad + (Math.max(0, t) / Math.max(1, duration)) * (W - pad * 2);
@@ -285,7 +286,7 @@ export const FightStrip: React.FC<{ fights: Fight[]; duration: number; turn: str
           });
         })()}
       </svg>
-      <figcaption>{T.fights[lang]}</figcaption>
+      <figcaption>{compact ? P.fightsLegend[lang] : T.fights[lang]}</figcaption>
     </figure>
   );
 };
@@ -299,7 +300,7 @@ export interface FallsByMyPart {
 
 const PRESENCE_KEYS = ['in_it', 'elsewhere', 'dead', 'not_known'] as const;
 
-export const FightPresenceStrip: React.FC<{ falls: FallsByMyPart; fightsRead: number; fightsNotRead: number; lang: Lang }> = ({ falls, fightsRead, fightsNotRead, lang }) => {
+export const FightPresenceStrip: React.FC<{ falls: FallsByMyPart; fightsRead: number; fightsNotRead: number; lang: Lang; compact?: boolean }> = ({ falls, fightsRead, fightsNotRead, lang, compact = false }) => {
   const parts = PRESENCE_KEYS
     .map((key) => ({ key, share: falls[key] }))
     .filter((p): p is { key: typeof PRESENCE_KEYS[number]; share: number } => typeof p.share === 'number' && p.share > 0);
@@ -333,7 +334,7 @@ export const FightPresenceStrip: React.FC<{ falls: FallsByMyPart; fightsRead: nu
       ) : (
         <p className="ag-presence-unread">{T.presenceUnknown[lang].replace('{u}', String(fightsNotRead))}</p>
       )}
-      <figcaption>{T.presenceNote[lang]}</figcaption>
+      {!compact && <figcaption>{T.presenceNote[lang]}</figcaption>}
     </figure>
   );
 };
@@ -459,10 +460,10 @@ export const ReviewDoc: React.FC<{
   const findings = Array.isArray(review.findings) ? review.findings.filter((f) => f && typeof f === 'object') : [];
   const [first, ...rest] = findings;
   type Finding = DeepReview['findings'][number];
-  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
+  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} compact={poster} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
-    return safe.length > 0 ? <ul className="ag-evidence">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} disableMomentReplay={isDegraded} />)}</ul> : null;
+    return safe.length > 0 ? <ul className={`ag-evidence${poster ? ' pz-ev-list' : ''}`}>{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} disableMomentReplay={isDegraded} variant={poster ? 'poster' : 'default'} />)}</ul> : null;
   };
   const patch = review.data_patch && (review.data_patch.exact
     ? <p className="ag-patch">{t(T.patchExact).replace('{p}', patchName(review.data_patch))}{review.data_patch.known_from && T.patchFrom[review.data_patch.known_from] ? (lang === 'zh' ? `（${t(T.patchFrom[review.data_patch.known_from])}）` : ` (${t(T.patchFrom[review.data_patch.known_from])})`) : ''}</p>
@@ -692,7 +693,7 @@ export const ReviewDoc: React.FC<{
                 return (
                   <li key={i}>
                     <a href={`#chapter-${i}`} className="ag-chapter-nav-link">
-                      <span className="ag-chapter-num">{num}</span>
+                      {!poster && <span className="ag-chapter-num">{num}</span>}
                       <ChapterTopicIcon topic={c.topic} size={13} className="ag-chapter-nav-icon" />
                       <span>{topicLabel}</span>
                     </a>
@@ -712,10 +713,11 @@ export const ReviewDoc: React.FC<{
                 ? [...new Set(c.evidence.map((e) => e?.clock).filter((ck): ck is string => Boolean(ck)))].slice(0, 4)
                 : [];
               const mapAct = chapterMapAction(c.topic);
+              const chapterEv = Array.isArray(c.evidence) && c.evidence.length > 0 ? evidenceList(c.evidence) : null;
               return (
                 <article id={`chapter-${i}`} key={i} className={`ag-chapter is-topic-${c.topic}`}>
                   <div className="ag-chapter-node" aria-hidden="true">
-                    <span className="ag-chapter-step">{num}</span>
+                    {poster ? <span className="pz-chapter-dot" /> : <span className="ag-chapter-step">{num}</span>}
                   </div>
                   <div className="ag-chapter-body">
                     <div className="ag-chapter-meta">
@@ -723,7 +725,7 @@ export const ReviewDoc: React.FC<{
                         <ChapterTopicIcon topic={c.topic} size={14} />
                       </span>
                       <span className="ag-chapter-topic">{topicLabel}</span>
-                      {previewClocks.length > 0 && (
+                      {!poster && previewClocks.length > 0 && (
                         <span className="ag-chapter-clocks" aria-hidden="true">
                           {previewClocks.map((ck) => <time key={ck}>{ck}</time>)}
                         </span>
@@ -753,12 +755,14 @@ export const ReviewDoc: React.FC<{
                     </div>
                     <h3>{renderText(c.title)}</h3>
                     <p className="ag-chapter-analysis">{renderText(c.analysis)}</p>
-                    {Array.isArray(c.evidence) && c.evidence.length > 0 && (
+                    {chapterEv && (poster ? (
+                      <div className="pz-chapter-ev">{chapterEv}</div>
+                    ) : (
                       <details className="ag-chapter-records">
                         <summary>{t(T.records)} · {c.evidence.length}</summary>
-                        {evidenceList(c.evidence)}
+                        {chapterEv}
                       </details>
-                    )}
+                    ))}
                     {c.topic === 'skills_and_items' && (
                       <details
                         className="ag-chapter-records ag-chapter-proref"
@@ -798,6 +802,7 @@ export const ReviewDoc: React.FC<{
                   turn={turnRef}
                   selectedRef={activeFight?.ref ?? null}
                   lang={lang}
+                  compact={poster}
                   onAsk={onAsk}
                   onSelectFight={(f) => {
                     setSelectedFight(f);
@@ -853,7 +858,7 @@ export const ReviewDoc: React.FC<{
               </div>
             );
           })();
-  const presenceStrip = !isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} />;
+  const presenceStrip = !isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} compact={poster} />;
   const planFold = (review.game_plan || onPlan) && (
           <details
             ref={planDetailsRef}
@@ -932,10 +937,7 @@ export const ReviewDoc: React.FC<{
       ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
       : null;
     const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
-    const more = (items: DeepReview['findings'][number]['evidence'] | undefined) => {
-      const list = evidenceList(items ?? []);
-      return list ? <details className="pz-more"><summary>{t(P.more)}</summary>{list}</details> : null;
-    };
+    const scrollToFocus = () => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     /**
      * A card's big figure, when the review carries one for it: the number large, and what it is under it.
      * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
@@ -950,25 +952,35 @@ export const ReviewDoc: React.FC<{
         {degradedNote}
 
         {focus && (
-          <button type="button" className="pz-slip" onClick={() => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
-            <small>{t(P.slipLabel)}</small>
-            <strong>{focus.title}</strong>
-            <span className="pz-slip-go">{t(P.slipGo)}</span>
-          </button>
+          <div className="pz-slip">
+            <button type="button" className="pz-slip-main" onClick={scrollToFocus}>
+              <small>{t(P.slipLabel)}</small>
+              <strong>{focus.title}</strong>
+            </button>
+            <div className="pz-slip-acts">
+              <button type="button" className={`pz-slip-pin${isFocusPinned ? ' is-pinned' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
+                {t(isFocusPinned ? P.pinned : P.pin)}
+              </button>
+              <button type="button" className="pz-slip-go" onClick={scrollToFocus}>{t(P.slipGo)}</button>
+            </div>
+          </div>
         )}
 
         {hasPros && (
           <section id="review-summary" className="pz-sec">
             <h2>{t(P.good)}</h2>
-            <div className="pz-trio">
-              {highlights.map((h, i) => (
-                <article key={i} className="pz-card is-good">
-                  {figure(h.headline)}
-                  <h3>{renderText(h.title)}</h3>
-                  <p>{renderText(h.detail)}</p>
-                  {more(h.evidence)}
-                </article>
-              ))}
+            <div className="pz-duo">
+              {highlights.map((h, i) => {
+                const ev = evidenceList(h.evidence ?? []);
+                return (
+                  <article key={i} className="pz-card is-good">
+                    {figure(h.headline)}
+                    <h3>{renderText(h.title)}</h3>
+                    <p>{renderText(h.detail)}</p>
+                    {ev && <div className="pz-card-ev">{ev}</div>}
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}
@@ -992,17 +1004,22 @@ export const ReviewDoc: React.FC<{
         {hasCons && (
           <section id="review-fixes" className="pz-sec">
             <h2>{t(P.fixes)}</h2>
-            <div className="pz-trio">
-              {findings.map((f, i) => (
-                <article key={i} className="pz-card is-fix">
-                  {figure(f.headline)}
-                  <h3>{renderText(f.title)}</h3>
-                  <p>{renderText(f.claim)}</p>
-                  {f.fix && <p className="pz-do"><span>{t(P.doNext)}</span>{renderText(f.fix)}</p>}
-                  {more(f.evidence)}
-                  {feedbackOf(f, i)}
-                </article>
-              ))}
+            <div className="pz-deck">
+              {findings.map((f, i) => {
+                const ev = evidenceList(f.evidence ?? []);
+                return (
+                  <article key={i} className={`pz-card is-fix pz-fix-deck${ev ? ' has-ev' : ''}`}>
+                    <div className="pz-fix-lead">
+                      {figure(f.headline)}
+                      <h3>{renderText(f.title)}</h3>
+                      <p className="pz-claim">{renderText(f.claim)}</p>
+                      {f.fix && <p className="pz-do"><span>{t(P.doNext)}</span>{renderText(f.fix)}</p>}
+                      {feedbackOf(f, i)}
+                    </div>
+                    {ev && <div className="pz-fix-ev">{ev}</div>}
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}
@@ -1035,18 +1052,8 @@ export const ReviewDoc: React.FC<{
 
         <section id="review-whole" className="pz-sec">
           <h2>{t(P.whole)}</h2>
-          {chaptersSection && (
-            <details className="ag-fold pz-fold">
-              <summary><h3>{t(T.chaptersTitle)}</h3></summary>
-              {chaptersSection}
-            </details>
-          )}
-          {blueprintSection && (
-            <details className="ag-fold pz-fold">
-              <summary><h3>{t(P.draft)}</h3></summary>
-              {blueprintSection}
-            </details>
-          )}
+          {blueprintSection}
+          {chaptersSection}
           {planFold}
           {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
         </section>

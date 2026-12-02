@@ -135,31 +135,38 @@ describe('ReviewDoc in the poster look: the order of the page', () => {
 });
 
 describe('ReviewDoc in the poster look: the cards', () => {
-  it('the teaser names the one thing to practise and leads to its card', () => {
+  it('the teaser names the one thing to practise, jumps to its card, and pins directly from the top', () => {
     const scrolled = vi.fn();
-    show(review());
+    show(review(), { playerAccountId: '12345' });
     const slip = screen.getByRole('button', { name: /One thing to practise next game/ });
     expect(slip.textContent).toContain(focus.title);
     const card = document.getElementById('review-focus')!;
     card.scrollIntoView = scrolled;
     fireEvent.click(slip);
     expect(scrolled).toHaveBeenCalledTimes(1);
+    const topPin = within(document.querySelector('.pz-slip') as HTMLElement).getByRole('button', { name: 'Pin as next-game focus' });
+    expect(topPin.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(topPin);
+    expect(within(document.querySelector('.pz-slip') as HTMLElement).getByRole('button', { name: 'Pinned for your next game' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a highlight is its title and what happened; what it rests on is under "Details", closed', () => {
+  it('a highlight shows its title, detail, and evidence timeline open by default without redundant leading clocks or self-vouching text', () => {
     show(review());
     const card = document.querySelector('#review-summary .pz-card.is-good') as HTMLElement;
     expect(within(card).getByRole('heading', { level: 3 }).textContent).toBe('A roar through spell immunity at 27:27');
     expect(card.textContent).toContain('You stopped Phantom Assassin for 3.4 s.');
-    const more = card.querySelector('details.pz-more') as HTMLDetailsElement;
-    expect(more.open).toBe(false);
-    expect(more.querySelector('summary')!.textContent).toBe('Details');
-    expect(more.textContent).toContain('27:27 stunned PA for 3.4 s.');
+    // Details are open directly inside the card (no collapsed <details> wrapper).
+    expect(card.querySelector('details.pz-more')).toBeNull();
+    const ev = card.querySelector('.pz-card-ev ul.pz-ev-list') as HTMLElement;
+    expect(ev).toBeTruthy();
+    expect(ev.querySelector('.pz-ev-clock')!.textContent).toBe('27:27');
+    expect(ev.querySelector('.pz-ev-fact')!.textContent).toBe('stunned PA for 3.4 s.');
+    expect(ev.textContent).toContain('Data');
     // Nothing on the card vouches for itself.
-    expect(card.textContent).not.toMatch(/verified|checked against|backed by/i);
+    expect(card.textContent).not.toMatch(/verified|checked against|backed by|Show the record/i);
   });
 
-  it('a finding says what happened and what to do next time; without a fix there is no fix box, and no "0"', () => {
+  it('a finding pairs its takeaway on the left with open evidence details on the right; without a fix there is no fix box, and no "0"', () => {
     show(review({ findings: [finding(1), finding(2, { fix: '' }), finding(3, { fix: undefined as unknown as string })] }));
     const cards = Array.from(document.querySelectorAll('#review-fixes .pz-card.is-fix')) as HTMLElement[];
     expect(cards).toHaveLength(3);
@@ -172,7 +179,8 @@ describe('ReviewDoc in the poster look: the cards', () => {
       expect(card.textContent).not.toContain('Next time');
       expect(card.textContent).not.toMatch(/\b0\b|undefined|null/);
     }
-    expect(cards[0].querySelector('details.pz-more')!.textContent).toContain('Fact 1.');
+    expect(cards[0].querySelector('details.pz-more')).toBeNull();
+    expect(cards[0].querySelector('.pz-fix-ev ul.pz-ev-list')!.textContent).toContain('Fact 1.');
   });
 
   it('a card the review gives a figure shows it large over its heading, with what it is; a card without one has no place kept for it', () => {
@@ -215,13 +223,14 @@ describe('ReviewDoc in the poster look: the cards', () => {
     const halves = [{ value: '7', label: '' }, { value: '', label: 'deaths' }, { value: '7' }, { label: 'deaths' }, null] as unknown as Headline[];
     show(review({ findings: halves.slice(0, 3).map((headline, i) => finding(i + 1, { headline })), highlights: halves.slice(3).map((headline) => ({ title: 'Good', detail: 'Went well.', headline })) }));
     expect(document.querySelector('.pz-fig')).toBeNull();
-    for (const card of Array.from(document.querySelectorAll('.pz-card'))) expect(card.firstElementChild!.tagName).toBe('H3');
+    for (const card of Array.from(document.querySelectorAll('.pz-card.is-good'))) expect(card.firstElementChild!.tagName).toBe('H3');
+    for (const lead of Array.from(document.querySelectorAll('.pz-card.is-fix .pz-fix-lead'))) expect(lead.firstElementChild!.tagName).toBe('H3');
   });
 
-  it('a card with no evidence has no "Details"', () => {
+  it('a card with no evidence renders no evidence rail', () => {
     show(review({ findings: [finding(1, { evidence: [] })], highlights: [{ title: 'Good', detail: 'Went well.', evidence: undefined as unknown as [] }] }));
-    expect(document.querySelector('#review-fixes .pz-more')).toBeNull();
-    expect(document.querySelector('#review-summary .pz-more')).toBeNull();
+    expect(document.querySelector('#review-fixes .pz-fix-ev')).toBeNull();
+    expect(document.querySelector('#review-summary .pz-card-ev')).toBeNull();
   });
 
   it('the card to take along: when, what, why, and a pin that says what it did', () => {
@@ -236,14 +245,19 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(within(ticket).getByRole('button', { name: 'Pinned for your next game' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('the whole game is folded away: the walkthrough and the plan check open on demand', () => {
+  it('the whole game renders the walkthrough and chapter details open by default (not folded away)', () => {
     show(review());
     const whole = document.querySelector('#review-whole') as HTMLElement;
-    const folds = Array.from(whole.querySelectorAll(':scope > details')) as HTMLDetailsElement[];
-    expect(folds.length).toBeGreaterThanOrEqual(2);
-    expect(folds.every((d) => !d.open)).toBe(true);
-    expect(folds[0].querySelector('summary')!.textContent).toContain('Match walkthrough');
-    expect(folds[0].textContent).toContain('Your ultimate is the one disable that goes through BKB');
+    expect(whole.querySelector('details.pz-fold')).toBeNull();
+    const chapters = whole.querySelector('#review-chapters') as HTMLElement;
+    expect(chapters).toBeTruthy();
+    expect(chapters.textContent).toContain('Your ultimate is the one disable that goes through BKB');
+    // Chapter evidence is also open directly (no collapsed "Records · N" wrapper).
+    expect(chapters.querySelector('details.ag-chapter-records')).toBeNull();
+    expect(chapters.querySelector('.pz-chapter-ev ul.pz-ev-list')!.textContent).toContain('10-hero lineup breakdown.');
+    // No decorative 01/02 numbering inside poster chapters.
+    expect(chapters.querySelector('.ag-chapter-num')).toBeNull();
+    expect(chapters.querySelector('.ag-chapter-step')).toBeNull();
   });
 });
 
