@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dota2.ai — 方案 C：Radiant Studio 瑞士精工战术画报</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<script src="./shared-data.js"></script>
+<style>
+  :root {
+    --paper: #F4F2EC;
+    --plate: #FFFFFF;
+    --plate-soft: #ECE9E0;
+    --ink: #12151C;
+    --ink-2: #4E5666;
+    --ink-3: #7A8291;
+    --line: rgba(18, 21, 28, 0.10);
+    --line-strong: rgba(18, 21, 28, 0.20);
+    --cinema: #11151D;
+    --cinema-2: #1A202C;
+    --cinema-line: rgba(255, 255, 255, 0.11);
+    --vermilion: #D43627;
+    --vermilion-soft: rgba(212, 54, 39, 0.09);
+    --radiant: #127A54;
+    --radiant-bright: #2EE59D;
+    --radiant-soft: rgba(18, 122, 84, 0.09);
+    --amber: #C47F17;
+    --amber-bright: #F4B94F;
+    --font-display: 'Instrument Sans', 'Noto Sans SC', sans-serif;
+    --font-body: 'Noto Sans SC', 'Instrument Sans', -apple-system, sans-serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-theme="dark"] {
+    --paper: #0F1218;
+    --plate: #161B24;
+    --plate-soft: #1E2430;
+    --ink: #F1F3F7;
+    --ink-2: #A0AAB8;
+    --ink-3: #727D8E;
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --vermilion: #EF5344;
+    --vermilion-soft: rgba(239, 83, 68, 0.14);
+    --radiant: #32D596;
+    --radiant-soft: rgba(50, 213, 150, 0.12);
+    --amber: #F4B94F;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--font-body); font-size: 15px; line-height: 1.65;
+    -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+    overflow-x: clip;
+    transition: background-color 220ms var(--ease), color 220ms var(--ease);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+
+  /* ── Swiss Masthead Header ── */
+  .nav {
+    position: sticky; top: 0; z-index: 40;
+    height: 64px; padding: 0 clamp(20px, 4vw, 56px);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .masthead {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.04em;
+  }
+  .masthead-sq {
+    width: 12px; height: 12px; background: var(--vermilion); transform: rotate(45deg);
+  }
+
+  .seg {
+    display: inline-flex; gap: 2px; padding: 3px;
+    border-radius: 10px; background: var(--plate-soft); border: 1px solid var(--line);
+  }
+  .seg button {
+    padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2);
+    transition: background-color 150ms var(--ease), color 150ms var(--ease); white-space: nowrap;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active { background: var(--plate); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+  .nav-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .theme-toggle {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+    font-weight: 600; color: var(--ink-2);
+    transition: color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--ink); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 1: SWISS EDITORIAL HOMEPAGE + INLAID OBSIDIAN CINEMA STAGE
+     ═══════════════════════════════════════════════════════════════════════ */
+  .ed-hero {
+    max-width: 1240px; margin: 0 auto;
+    padding: 72px clamp(20px, 4vw, 56px) 48px;
+    text-align: center;
+  }
+  .ed-hero h1 {
+    margin: 0 auto; max-width: 16ch;
+    font-family: var(--font-display); font-size: clamp(3rem, 6.8vw, 5.2rem);
+    font-weight: 900; line-height: 1.04; letter-spacing: -0.045em;
+  }
+  .ed-hero-sub {
+    margin: 22px auto 34px; max-width: 54ch; font-size: 17px; color: var(--ink-2);
+  }
+
+  .ink-cmd {
+    max-width: 660px; margin: 0 auto;
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px; border-radius: 14px;
+    background: var(--plate); border: 1.5px solid var(--line-strong);
+    box-shadow: 0 18px 48px rgba(18, 21, 28, 0.08);
+    transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+  }
+  .ink-cmd:focus-within {
+    border-color: var(--vermilion);
+    box-shadow: 0 18px 48px rgba(212, 54, 39, 0.12);
+  }
+  .ink-cmd input {
+    flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+    padding: 11px 14px; font-size: 15px; color: var(--ink);
+  }
+  .ink-cmd input::placeholder { color: var(--ink-3); }
+  .btn-vermilion {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border-radius: 10px;
+    background: var(--vermilion); color: #FFFFFF; font-weight: 700; font-size: 15px; white-space: nowrap;
+    transition: opacity 150ms var(--ease), transform 150ms var(--ease);
+  }
+  .btn-vermilion:hover { opacity: 0.92; transform: translateY(-1px); }
+
+  /* Inlaid Dark Cinema Match Theater on Light Architectural Stone */
+  .cinema-showcase {
+    max-width: 1240px; margin: 44px auto 0; padding: 0 clamp(20px, 4vw, 56px);
+  }
+  .cinema-frame {
+    background: var(--cinema); color: #F4F6FA;
+    border-radius: 22px; overflow: hidden;
+    box-shadow: 0 36px 88px rgba(17, 21, 29, 0.28);
+  }
+  .cinema-top {
+    padding: 24px 32px;
+    background:
+      linear-gradient(95deg, rgba(17,21,29,0.92) 0%, rgba(17,21,29,0.58) 55%, rgba(17,21,29,0.88) 100%),
+      url('./assets/match-banner-ancient.jpg') center / cover no-repeat;
+    border-bottom: 1px solid var(--cinema-line);
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  }
+  .cinema-grid {
+    display: grid; grid-template-columns: 1.15fr 0.85fr;
+  }
+  .cinema-left {
+    padding: 32px; border-right: 1px solid var(--cinema-line);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+  }
+  .cinema-left h2 { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.32; letter-spacing: -0.02em; }
+  .cinema-left p { margin: 0; color: #AEB7C7; max-width: 58ch; }
+  .cinema-right { padding: 26px 28px; background: #0C0F15; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Below-fold Editorial Spread */
+  .ed-spread {
+    max-width: 1240px; margin: 0 auto; padding: 88px clamp(20px, 4vw, 56px) 96px;
+  }
+  .ed-spread h2 {
+    margin: 0 0 12px; font-family: var(--font-display); font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+    font-weight: 800; letter-spacing: -0.03em;
+  }
+  .ed-lead { margin: 0 0 42px; color: var(--ink-2); max-width: 58ch; font-size: 16px; }
+  .loop-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line);
+  }
+  .loop-col {
+    padding: 32px 28px 32px 0; border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .loop-col:not(:first-child) { padding-left: 28px; }
+  .loop-col:last-child { border-right: 0; padding-right: 0; }
+  .loop-col h3 { margin: 0; font-size: 20px; font-weight: 700; }
+  .loop-col p { margin: 0; color: var(--ink-2); }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 2: MATCH REVIEW DOSSIER (Dark Cinema Header + Crisp Paper Report)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .dossier-theater {
+    background: var(--cinema); color: #F4F6FA;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .theater-inner {
+    max-width: 1240px; margin: 0 auto; padding: 28px clamp(20px, 4vw, 56px) 24px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .theater-hero-bar {
+    padding: 22px 26px; border-radius: 16px;
+    background:
+      linear-gradient(95deg, rgba(17,21,29,0.92) 0%, rgba(17,21,29,0.58) 55%, rgba(17,21,29,0.90) 100%),
+      url('./assets/match-banner-ancient.jpg') center / cover no-repeat;
+    border: 1px solid var(--cinema-line);
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  }
+  .hero-strip-ed { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .hero-strip-ed button {
+    width: 38px; height: 22px; border-radius: 4px; overflow: hidden; opacity: 0.5;
+    border: 1.5px solid transparent; transition: opacity 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .hero-strip-ed button img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-strip-ed button.active, .hero-strip-ed button:hover { opacity: 1; border-color: #FFFFFF; }
+
+  .dossier-body {
+    max-width: 1240px; margin: 0 auto; padding: 44px clamp(20px, 4vw, 56px) 92px;
+    display: flex; flex-direction: column; gap: 48px;
+  }
+
+  /* Editorial Verdict Masthead */
+  .verdict-dossier {
+    display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 44px; align-items: start;
+    padding-bottom: 36px; border-bottom: 2px solid var(--ink);
+  }
+  .verdict-dossier h1 {
+    margin: 0 0 16px; font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3.2vw, 2.75rem); font-weight: 900; line-height: 1.18; letter-spacing: -0.035em;
+  }
+  .verdict-dossier p { margin: 0; font-size: 16px; color: var(--ink-2); max-width: 62ch; }
+
+  .focus-note {
+    background: var(--plate); border-left: 4px solid var(--vermilion);
+    padding: 22px 24px; border-radius: 0 12px 12px 0;
+    box-shadow: 0 12px 32px rgba(18, 21, 28, 0.06);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .focus-note h2 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.35; }
+  .focus-note p { margin: 0; font-size: 14px; color: var(--ink-2); }
+
+  /* Two-Column Pros vs Key Issues Editorial Spread */
+  .analysis-grid {
+    display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 44px; align-items: start;
+  }
+  .pros-col {
+    padding-right: 32px; border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  .pros-col h2, .issues-col h2 {
+    margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .pro-item { padding-top: 16px; border-top: 1px solid var(--line); }
+  .pro-item strong { display: block; font-size: 15px; margin-bottom: 4px; }
+  .pro-item p { margin: 0; font-size: 14px; color: var(--ink-2); }
+
+  .issues-col { display: flex; flex-direction: column; gap: 26px; }
+  .issue-entry {
+    padding-top: 22px; border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .issue-entry h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .issue-entry p { margin: 0; color: var(--ink-2); max-width: 64ch; }
+  .issue-fix {
+    padding: 14px 18px; border-radius: 10px; background: var(--plate); border: 1px solid var(--line);
+    font-size: 14px; color: var(--ink);
+  }
+  .proof-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .proof-btn {
+    padding: 8px 14px; border-radius: 8px; background: var(--plate-soft); border: 1px solid var(--line);
+    font-size: 13px; font-weight: 600; color: var(--ink);
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .proof-btn:hover, .proof-btn.active { background: var(--cinema); color: #FFFFFF; border-color: var(--cinema); }
+
+  /* Embedded Dark Replay Theater inside the Dossier */
+  .inline-theater {
+    background: var(--cinema); color: #F4F6FA; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 28px 68px rgba(17, 21, 29, 0.18);
+  }
+  .it-head {
+    padding: 18px 28px; border-bottom: 1px solid var(--cinema-line);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .it-body {
+    display: grid; grid-template-columns: 1fr 1fr;
+  }
+  .it-map { padding: 24px 28px; border-right: 1px solid var(--cinema-line); background: #0C0F15; }
+  .it-detail { padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Editorial Scoreboard Table */
+  .ed-table-wrap { background: var(--plate); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+  .ed-table { width: 100%; border-collapse: collapse; min-width: 780px; }
+  .ed-table th {
+    text-align: left; padding: 13px 16px; font-size: 13px; font-weight: 700; color: var(--ink-3);
+    border-bottom: 1px solid var(--line);
+  }
+  .ed-table td { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .ed-table tr:last-child td { border-bottom: 0; }
+  .ed-table tr.is-me { background: var(--vermilion-soft); }
+  .ed-bar-cell { position: relative; min-width: 96px; }
+  .ed-bar { position: absolute; left: 8px; top: 6px; bottom: 6px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .ed-bar.is-max { background: var(--radiant-soft); }
+  .ed-bar-txt { position: relative; z-index: 1; font-weight: 600; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 3: ATHLETE PERFORMANCE NOTEBOOK (COCKPIT)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .notebook {
+    max-width: 1240px; margin: 0 auto; padding: 48px clamp(20px, 4vw, 56px) 92px;
+    display: flex; flex-direction: column; gap: 40px;
+  }
+  .nb-head {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap;
+    padding-bottom: 24px; border-bottom: 2px solid var(--ink);
+  }
+  .nb-head h1 { margin: 0; font-family: var(--font-display); font-size: 36px; font-weight: 900; letter-spacing: -0.03em; }
+  .nb-habits {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  }
+  .nb-habit {
+    background: var(--plate); padding: 22px 24px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .nb-habit strong { font-family: var(--font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+
+  /* Coach Floating Drawer */
+  .ed-drawer {
+    position: fixed; top: 64px; right: 0; bottom: 0; width: min(430px, 100vw); z-index: 50;
+    background: var(--plate); border-left: 1px solid var(--line-strong);
+    box-shadow: -20px 0 60px rgba(18, 21, 28, 0.18);
+    display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform 220ms var(--ease);
+  }
+  .ed-drawer.open { transform: translateX(0); }
+
+  @media (max-width: 1020px) {
+    .cinema-grid, .loop-grid, .verdict-dossier, .analysis-grid, .it-body, .nb-habits { grid-template-columns: 1fr; }
+    .cinema-left, .it-map, .pros-col, .loop-col { border-right: 0; padding-right: 0; padding-left: 0; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+  }
+  @media (max-width: 640px) {
+    .nav { padding: 0 12px; gap: 8px; }
+    .masthead { font-size: 17px; gap: 7px; }
+    .seg button { padding: 5px 9px; font-size: 12px; }
+    .hide-xs { display: none; }
+    .nav-right { display: none; }
+    .ink-cmd { flex-direction: column; align-items: stretch; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a href="#home" class="masthead" onclick="switchView('home'); return false;">
+    <span class="masthead-sq" aria-hidden="true"></span>
+    <span>dota2<span style="color:var(--vermilion);">.ai</span></span>
+  </a>
+
+  <nav class="seg" aria-label="原型页面切换">
+    <button type="button" class="active" data-view="home" onclick="switchView('home')">首页<span class="hide-xs"> Landing</span></button>
+    <button type="button" data-view="match" onclick="switchView('match')">复盘报告<span class="hide-xs"> #9100904020</span></button>
+    <button type="button" data-view="cockpit" onclick="switchView('cockpit')">成长笔记</button>
+  </nav>
+
+  <div class="nav-right">
+    <a href="./index.html" class="hub-back" style="color:var(--ink-2);font-weight:500;">← 全部 3 套方案</a>
+    <button type="button" class="theme-toggle" id="theme-btn" onclick="toggleTheme()">暗夜模式</button>
+  </div>
+</header>
+
+<!-- ════════════════════ VIEW 1: HOMEPAGE ════════════════════ -->
+<main class="view active" id="view-home">
+  <section class="ed-hero">
+    <h1>每一局失利，都藏着可以证明的答案</h1>
+    <p class="ed-hero-sub">像阅读深度战术简报一样复盘你的 Dota 2 录像：每一句判断都直接挂载 .dem 实证时间点与 2D 团战回放，清清楚楚，毫无噪音。</p>
+
+    <form class="ink-cmd" onsubmit="event.preventDefault(); switchView('match');">
+      <input type="text" placeholder="粘贴比赛 ID、OpenDota 链接或你的 Steam 好友码" aria-label="输入比赛 ID 或好友码">
+      <button type="submit" class="btn-vermilion">开始复盘</button>
+    </form>
+  </section>
+
+  <!-- High-Contrast Dark Cinema Frame sitting on Warm Architectural Stone -->
+  <section class="cinema-showcase">
+    <div class="cinema-frame">
+      <div class="cinema-top">
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+          <strong style="font-family:var(--font-display);font-size:26px;letter-spacing:-0.02em;">
+            <span style="color:#FF645C;">DEFEAT</span> · 43 : 51
+          </strong>
+          <span style="color:#AEB7C7;font-size:14px;">比赛 #9100904020 · 兽王 · Patch 7.42 · 42:31</span>
+        </div>
+        <button type="button" class="btn-vermilion" style="padding:10px 18px;font-size:14px;" onclick="switchView('match')">阅读完整复盘报告 →</button>
+      </div>
+      <div class="cinema-grid">
+        <div class="cinema-left">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <h2>你在 25:00 曾领先 +3,565 金，但 30:34 转折团放走了开出 7 秒黑皇杖的幻影刺客</h2>
+            <p>10:00 补刀 37 对 38 并不落后，问题出在 10 次原始咆哮仅有 4 次给到核心 PA、3 次带大未放阵亡，以及 16:48 神杖后全程未补跳刀或黑皇杖。</p>
+          </div>
+          <div style="padding-top:18px;border-top:1px solid var(--cinema-line);display:flex;gap:28px;flex-wrap:wrap;font-size:14px;">
+            <div><span style="color:#8B96A8;display:block;font-size:12px;">已核验工具调用</span><strong>17 次 · 零幻觉</strong></div>
+            <div><span style="color:#8B96A8;display:block;font-size:12px;">下局唯一课题</span><strong style="color:#F4B94F;">PA 出 BKB 后咆哮只留给她</strong></div>
+          </div>
+        </div>
+        <div class="cinema-right">
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <strong>30:34 转折团 · 2D 录像回放</strong>
+            <span style="color:#F4B94F;font-weight:700;">距离 914 码 · 咆哮冷却 66s</span>
+          </div>
+          <svg id="ed-home-map" viewBox="0 0 100 84" style="width:100%;height:220px;"></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ed-spread">
+    <h2>从一场录像到下一局上分的完整闭环</h2>
+    <p class="ed-lead">把深度的教练洞察排版成舒适易读的战术画报，把冰冷的数据变成你进游戏前真正记得住的一句话。</p>
+
+    <div class="loop-grid">
+      <div class="loop-col">
+        <h3>逐帧核验的真实复盘</h3>
+        <p>下载官方 .dem 文件，用 23 项工具检查每次阵亡、大招冷却、出装节点与目标转化；看不到战争迷雾就明确标为盲区。</p>
+      </div>
+      <div class="loop-col">
+        <h3>一张下局练习课题卡</h3>
+        <p>每局收敛出最值钱的一个改法，置顶到你的个人笔记；下一场打完回到 dota2.ai，自动对照新录像核验你是否练到位。</p>
+      </div>
+      <div class="loop-col">
+        <h3>多端无缝接入</h3>
+        <p>网页端免登录即看即分享；支持 DeepSeek Harness 桌面端自带 Key 无限复盘，也支持 MCP 接入你的 AI 编程工具。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ════════════════════ VIEW 2: MATCH REVIEW DOSSIER ════════════════════ -->
+<div class="view" id="view-match">
+  <!-- Dark Cinema Top Theater -->
+  <section class="dossier-theater">
+    <div class="theater-inner">
+      <div class="theater-hero-bar">
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+          <img id="ed-hero-img" src="" alt="兽王" style="width:86px;height:48px;border-radius:8px;object-fit:cover;border:2px solid #EF5344;">
+          <div>
+            <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;">
+              <strong id="ed-hero-title" style="font-size:22px;">兽王 · 夜魇失利</strong>
+              <span style="font-family:var(--font-display);font-size:22px;font-weight:800;"><span style="color:#FF645C;">43</span> : <span style="color:#2EE59D;">51</span></span>
+            </div>
+            <div style="font-size:13px;color:#AEB7C7;margin-top:2px;">比赛 #9100904020 · Patch 7.42 · 42:31 · 9/11/18 · 16.9k 经济 · 24.5k 伤害</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div class="hero-strip-ed" id="ed-roster"></div>
+          <button type="button" class="btn-vermilion" style="padding:9px 16px;font-size:13px;" onclick="toggleEdDrawer()">向教练追问</button>
+        </div>
+      </div>
+
+      <!-- Integrated Gold Momentum Graph inside Dark Theater -->
+      <div style="background:#0B0E14;border:1px solid var(--cinema-line);border-radius:14px;padding:14px 18px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:#AEB7C7;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+          <span>夜魇（你方）经济走势 · 25:00 曾领先 <strong style="color:#2EE59D;">+3,565</strong></span>
+          <span>点击下方时间点或证据即可联动影院回放</span>
+        </div>
+        <svg id="ed-gold-svg" viewBox="0 0 1120 100" style="width:100%;height:100px;display:block;"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- Crisp Architectural Paper Coaching Dossier -->
+  <div class="dossier-body">
+    <section class="verdict-dossier">
+      <div>
+        <h1>对线四次换血阵亡叠加无跳刀无黑皇杖，放走了 21:29 成型后的幻影刺客</h1>
+        <p>你的 10:00 补刀（37 对 38）和全场 16/16 参战率都在线，真正扭转胜负的是 30:34 转折团：PA 在 914 码外开出 7 秒黑皇杖打出 8,524 伤害时，夜魇唯一的无视魔免控制已在 9.1 秒前交给了瘟疫法师，且你在 11:03、36:05、41:57 三次带着就绪咆哮倒下。</p>
+      </div>
+      <aside class="focus-note">
+        <h2>下局练习课题：对面核心带黑皇杖时，咆哮只留给她</h2>
+        <p><strong>触发信号：</strong>幻影刺客已出 BKB 并切入团战。<br><strong>执行动作：</strong>第一时间施放无视魔免的原始咆哮；16:48 神杖后先补跳刀再看防装。</p>
+      </aside>
+    </section>
+
+    <!-- Editorial Two-Column Pros vs Key Findings -->
+    <section class="analysis-grid">
+      <div class="pros-col">
+        <h2 style="color:var(--radiant);">做得好的地方</h2>
+        <div id="ed-pros"></div>
+      </div>
+
+      <div class="issues-col">
+        <h2 style="color:var(--vermilion);">决定胜负的 3 个关键问题</h2>
+        <div id="ed-issues"></div>
+      </div>
+    </section>
+
+    <!-- Inlaid Obsidian 2D Replay & Pro Build Theater -->
+    <section class="inline-theater" id="ed-theater">
+      <div class="it-head">
+        <div>
+          <strong style="font-size:17px;" id="ed-theater-title">30:34 · 中路河道转折团 2D 回放</strong>
+          <span style="display:block;font-size:13px;color:#AEB7C7;" id="ed-theater-sub">录像核验索引：immune:phantom_assassin:3:beastmaster-primal_roar</span>
+        </div>
+        <div class="seg" style="background:rgba(255,255,255,0.06);border-color:var(--cinema-line);" id="ed-moment-switch">
+          <button type="button" style="color:#C8D0DE;" onclick="setEdMoment('m0047', this)">0:47 首杀</button>
+          <button type="button" style="color:#C8D0DE;" onclick="setEdMoment('m2727', this)">27:27 穿 BKB 吼</button>
+          <button type="button" class="active" style="background:#263042;color:#FFF;" onclick="setEdMoment('m3034', this)">30:34 转折团</button>
+          <button type="button" style="color:#C8D0DE;" onclick="setEdMoment('m3605', this)">36:05 带大阵亡</button>
+        </div>
+      </div>
+      <div class="it-body">
+        <div class="it-map">
+          <svg id="ed-replay-map" viewBox="0 0 100 84" style="width:100%;height:310px;"></svg>
+        </div>
+        <div class="it-detail">
+          <p id="ed-theater-desc" style="margin:0;color:#D6DCE8;font-size:14.5px;"></p>
+          <div id="ed-theater-casts" style="display:flex;flex-direction:column;gap:8px;"></div>
+          <div style="margin-top:auto;padding-top:14px;border-top:1px solid var(--cinema-line);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#8893A6;">
+            <span>1 Hz 真实坐标回放 · 不代表游戏内视野</span>
+            <button type="button" style="color:#F4B94F;font-weight:700;" onclick="toggleEdDrawer()">就这一刻追问教练 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Pro Item Benchmark -->
+    <section>
+      <h2 style="margin:0 0 8px;font-family:var(--font-display);font-size:22px;font-weight:800;">7.42 职业兽王出装对照（17 场样本）</h2>
+      <p style="margin:0 0 20px;color:var(--ink-2);font-size:14px;">你 16:48 的阿哈利姆神杖早于职业中位数，但后续跳刀（47%）与黑皇杖（53%）双双缺席。</p>
+      <div class="ed-table-wrap" id="ed-pro-items"></div>
+    </section>
+
+    <!-- Editorial 10-Player Scoreboard -->
+    <section>
+      <h2 style="margin:0 0 16px;font-family:var(--font-display);font-size:22px;font-weight:800;">完整 10 人数据记分板</h2>
+      <div class="ed-table-wrap" id="ed-scoreboard"></div>
+    </section>
+  </div>
+</div>
+
+<!-- ════════════════════ VIEW 3: ATHLETE PERFORMANCE NOTEBOOK (COCKPIT) ════════════════════ -->
+<main class="view" id="view-cockpit">
+  <div class="notebook">
+    <div class="nb-head">
+      <div>
+        <h1>OfflaneMain</h1>
+        <p style="margin:4px 0 0;color:var(--ink-2);">Steam #86745912 · 超凡入圣 II · 近 21 场 62% 胜率（13 胜 8 负）</p>
+      </div>
+      <button type="button" class="btn-vermilion" onclick="switchView('match')">复盘刚打完的兽王对局 →</button>
+    </div>
+
+    <div class="focus-note">
+      <h2>当前置顶课题：对面核心带黑皇杖时，原始咆哮只留给她</h2>
+      <p>来源：比赛 #9100904020 · 已检验 1 场后续对局（#9101189402 斧王 11/4/16 胜），执行到位率 100%。</p>
+    </div>
+
+    <section>
+      <h2 style="margin:0 0 14px;font-family:var(--font-display);font-size:20px;font-weight:800;">近 6 场已解析录像习惯指标</h2>
+      <div class="nb-habits" id="ed-habits"></div>
+    </section>
+
+    <section>
+      <h2 style="margin:0 0 14px;font-family:var(--font-display);font-size:20px;font-weight:800;">最近对局记录</h2>
+      <div class="ed-table-wrap" id="ed-recent"></div>
+    </section>
+  </div>
+</main>
+
+<!-- Floating Coach Drawer -->
+<aside class="ed-drawer" id="ed-drawer" aria-label="录像教练追问">
+  <div style="padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;">
+    <strong style="font-size:16px;">录像教练追问 · #9100904020</strong>
+    <button type="button" onclick="toggleEdDrawer()" style="font-size:18px;color:var(--ink-2);">✕</button>
+  </div>
+  <div id="ed-chat-log" style="flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px;">
+    <div style="padding:14px 16px;border-radius:12px;background:var(--plate-soft);font-size:14px;">
+      所有回答均会先回查 .dem 轨迹工具再作答。点击下方预设问题试试看：
+    </div>
+  </div>
+  <div id="ed-chat-btns" style="padding:14px 22px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;"></div>
+</aside>
+
+<script>
+const D = window.DOTA_PROTO_DATA;
+let darkMode = false;
+let activeHero = 'beastmaster';
+
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.nav .seg button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function toggleTheme() {
+  darkMode = !darkMode;
+  document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  document.getElementById('theme-btn').textContent = darkMode ? '日间画报' : '暗夜模式';
+}
+
+function toggleEdDrawer() {
+  document.getElementById('ed-drawer').classList.toggle('open');
+}
+
+function drawEdMap(svg, m) {
+  if (!svg || !m) return;
+  const uid = svg.id || 'ed';
+  const clips = m.heroes.map((h, i) => `<clipPath id="${uid}-cp-${i}"><circle cx="${h.x}" cy="${h.y}" r="3.9"/></clipPath>`).join('');
+  const hHtml = m.heroes.map((h, i) => {
+    const col = h.team === 'me' ? '#F4B94F' : h.team === 'ally' ? '#58B8FF' : '#FF645C';
+    const pts = h.trail.map(p => p.join(',')).join(' ');
+    const lx = h.x + (h.lx ?? 0);
+    const ly = h.y + (h.ly ?? -6.2);
+    const anc = h.anchor || 'middle';
+    return `
+      <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="${h.team === 'enemy' ? '2 1.2' : 'none'}"/>
+      ${h.bkb ? `<circle cx="${h.x}" cy="${h.y}" r="6.8" fill="rgba(244,185,79,0.16)" stroke="#F4B94F" stroke-width="0.8" stroke-dasharray="2.1 1.2"/>` : ''}
+      <image href="${D.cdnHero(h.hero)}" x="${h.x - 6.8}" y="${h.y - 4.1}" width="13.6" height="8.2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${uid}-cp-${i})"/>
+      <circle cx="${h.x}" cy="${h.y}" r="4.1" fill="none" stroke="${col}" stroke-width="1.25"/>
+      <text x="${lx}" y="${ly}" text-anchor="${anc}" fill="#F4F6FA" font-size="3.05" font-weight="700" paint-order="stroke" stroke="#0B0E14" stroke-width="1.1">${h.label}</text>
+      ${h.note ? `<text x="${lx}" y="${ly + 3.6}" text-anchor="${anc}" fill="${col}" font-size="2.55" font-weight="700" paint-order="stroke" stroke="#0B0E14" stroke-width="0.9">${h.note}</text>` : ''}
+    `;
+  }).join('');
+  const ml = m.linkLine ? { mx: (m.linkLine.x1 + m.linkLine.x2) / 2, my: (m.linkLine.y1 + m.linkLine.y2) / 2 - 2.2 } : null;
+  svg.innerHTML = `
+    <defs>${clips}</defs>
+    <rect x="0" y="0" width="100" height="84" fill="#0B0E14" rx="4"/>
+    <path d="M0,18 Q30,38 78,84" fill="none" stroke="rgba(88,184,255,0.16)" stroke-width="6.5"/>
+    <path d="M25,0 V84 M50,0 V84 M75,0 V84 M0,21 H100 M0,42 H100 M0,63 H100" stroke="rgba(255,255,255,0.045)" stroke-width="0.35"/>
+    ${m.linkLine ? `<line x1="${m.linkLine.x1}" y1="${m.linkLine.y1}" x2="${m.linkLine.x2}" y2="${m.linkLine.y2}" stroke="#F4B94F" stroke-width="0.8" stroke-dasharray="1.8 1.2"/><text x="${ml.mx}" y="${ml.my}" text-anchor="middle" fill="#F4B94F" font-size="2.65" font-weight="700" paint-order="stroke" stroke="#0B0E14" stroke-width="1">${m.linkLine.label}</text>` : ''}
+    ${hHtml}
+  `;
+}
+
+function renderEdHeader() {
+  const p = D.players.find(x => x.hero === activeHero) || D.players[0];
+  document.getElementById('ed-hero-img').src = p.img;
+  document.getElementById('ed-hero-img').style.borderColor = p.side === 'radiant' ? '#2EE59D' : '#EF5344';
+  document.getElementById('ed-hero-title').textContent = `${p.nameZh} · ${p.side === 'radiant' ? '天辉胜利' : '夜魇失利'}`;
+  document.getElementById('ed-roster').innerHTML = D.players.map(x => `
+    <button type="button" class="${x.hero === activeHero ? 'active' : ''}" title="${x.nameZh}" onclick="activeHero='${x.hero}'; renderEdHeader();">
+      <img src="${x.img}" alt="${x.nameZh}">
+    </button>
+  `).join('');
+}
+
+function renderEdGold() {
+  const adv = D.match.radiantGoldAdv.map(v => -v);
+  const W = 1120, H = 108, mid = 52, pad = 20;
+  const x = (i) => pad + (i / 42) * (W - pad * 2);
+  const scaleV = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.68);
+  const maxS = scaleV(28000);
+  const y = (v) => mid - (scaleV(v) / maxS) * 42;
+  const pts = adv.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area = `${x(0)},${mid} ${pts} ${x(42)},${mid}`;
+  document.getElementById('ed-gold-svg').innerHTML = `
+    <defs>
+      <clipPath id="ed-u"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath>
+      <clipPath id="ed-d"><rect x="0" y="${mid}" width="${W}" height="${H-mid}"/></clipPath>
+    </defs>
+    <polygon points="${area}" fill="rgba(46,229,157,0.28)" clip-path="url(#ed-u)"/>
+    <polygon points="${area}" fill="rgba(239,83,68,0.28)" clip-path="url(#ed-d)"/>
+    <line x1="${pad}" y1="${mid}" x2="${W-pad}" y2="${mid}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 4"/>
+    <polyline points="${pts}" fill="none" stroke="#FFFFFF" stroke-width="2.1"/>
+    <circle cx="${x(25)}" cy="${y(adv[25])}" r="4.5" fill="#2EE59D"/>
+    <text x="${x(25)}" y="${y(adv[25]) - 10}" text-anchor="middle" fill="#2EE59D" font-size="11" font-weight="700">25:00 +3,565</text>
+    <circle cx="${x(30.5)}" cy="${y(adv[30])}" r="5.5" fill="#F4B94F"/>
+    <text x="${x(30.5) + 46}" y="${y(adv[30]) - 8}" text-anchor="middle" fill="#F4B94F" font-size="11" font-weight="700">30:34 转折团</text>
+  `;
+}
+
+function renderEdDossier() {
+  document.getElementById('ed-pros').innerHTML = D.review.highlights.map(h => `
+    <div class="pro-item">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
+        <strong>${h.title}</strong>
+        <span style="font-size:13px;font-weight:700;color:var(--radiant);white-space:nowrap;">${h.metric}</span>
+      </div>
+      <p>${h.detail}</p>
+    </div>
+  `).join('');
+
+  document.getElementById('ed-issues').innerHTML = D.review.findings.map(f => `
+    <article class="issue-entry">
+      <h3>${f.title}</h3>
+      <p>${f.claim}</p>
+      <div class="issue-fix"><strong style="color:var(--vermilion);">下局改法：</strong>${f.fix}</div>
+      <div class="proof-buttons">
+        ${f.evidence.map(e => `
+          <button type="button" class="proof-btn" onclick="jumpEdMoment('${e.momentId}')">${e.clock} · 查看 2D 回放 →</button>
+        `).join('')}
+      </div>
+    </article>
+  `).join('');
+
+  document.getElementById('ed-pro-items').innerHTML = `
+    <table class="ed-table">
+      <thead><tr><th>装备</th><th>职业出场率（7.42）</th><th>职业中位时间</th><th>你的完成时间</th></tr></thead>
+      <tbody>
+        ${D.review.proItems.map(it => `
+          <tr>
+            <td style="display:flex;align-items:center;gap:12px;"><img src="${D.cdnItem(it.key)}" style="width:36px;height:26px;border-radius:4px;"><strong>${it.zh}</strong></td>
+            <td class="ed-bar-cell"><div class="ed-bar ${it.status==='hit'?'is-max':''}" style="width:${it.proShare}%"></div><span class="ed-bar-txt">${it.proShare}%</span></td>
+            <td>${it.proMedian}</td>
+            <td style="font-weight:700;color:${it.status==='hit'?'var(--radiant)':it.status==='miss'?'var(--vermilion)':'var(--amber)'};">${it.yours}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  const maxNW = Math.max(...D.players.map(p => p.nw));
+  const maxHD = Math.max(...D.players.map(p => p.hd));
+  document.getElementById('ed-scoreboard').innerHTML = `
+    <table class="ed-table">
+      <thead><tr><th>英雄</th><th>阵营</th><th>K / D / A</th><th>总经济</th><th>英雄伤害</th><th>终局出装</th></tr></thead>
+      <tbody>
+        ${D.players.map(p => `
+          <tr class="${p.isMe ? 'is-me' : ''}">
+            <td style="display:flex;align-items:center;gap:10px;"><img src="${p.img}" style="width:42px;height:24px;border-radius:4px;"><strong>${p.nameZh}${p.isMe ? '（你）' : ''}</strong></td>
+            <td style="color:${p.side==='radiant'?'var(--radiant)':'var(--vermilion)'};font-weight:600;">${p.side==='radiant'?'天辉':'夜魇'}</td>
+            <td>${p.k} / ${p.d} / ${p.a}</td>
+            <td class="ed-bar-cell"><div class="ed-bar ${p.nw===maxNW?'is-max':''}" style="width:${Math.round(p.nw/maxNW*85)}%"></div><span class="ed-bar-txt">${(p.nw/1000).toFixed(1)}k</span></td>
+            <td class="ed-bar-cell"><div class="ed-bar" style="width:${Math.round(p.hd/maxHD*85)}%"></div><span class="ed-bar-txt">${(p.hd/1000).toFixed(1)}k</span></td>
+            <td><div style="display:flex;gap:4px;">${p.items.map(it=>`<img src="${D.cdnItem(it.key)}" style="width:30px;height:22px;border-radius:3px;">`).join('')}</div></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function setEdMoment(id, btn) {
+  const m = D.review.moments[id];
+  if (!m) return;
+  if (btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => { b.classList.remove('active'); b.style.background = 'transparent'; b.style.color = '#C8D0DE'; });
+    btn.classList.add('active'); btn.style.background = '#263042'; btn.style.color = '#FFFFFF';
+  }
+  document.getElementById('ed-theater-title').textContent = `${m.clock} · ${m.zone}（${m.tag}）`;
+  document.getElementById('ed-theater-sub').textContent = `录像核验索引：${m.rawRef}`;
+  document.getElementById('ed-theater-desc').textContent = m.summary;
+  drawEdMap(document.getElementById('ed-replay-map'), m);
+  document.getElementById('ed-theater-casts').innerHTML = m.casts.map(c => `
+    <div style="display:flex;gap:10px;padding:8px 12px;border-radius:8px;font-size:13px;background:${c.kind==='critical'?'rgba(212,54,39,0.2)':c.kind==='good'?'rgba(46,229,157,0.14)':'rgba(255,255,255,0.04)'};">
+      <strong style="min-width:42px;color:${c.kind==='critical'?'#FF7A70':'#F4B94F'};">${c.t}</strong>
+      <span><strong>${c.who}</strong>：${c.text}</span>
+    </div>
+  `).join('');
+}
+
+function jumpEdMoment(id) {
+  const btn = [...document.querySelectorAll('#ed-moment-switch button')].find(b => b.getAttribute('onclick')?.includes(id));
+  setEdMoment(id, btn);
+  document.getElementById('ed-theater').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderEdCockpit() {
+  document.getElementById('ed-habits').innerHTML = D.cockpit.habits.map(h => `
+    <div class="nb-habit">
+      <span style="font-size:13px;color:var(--ink-2);">${h.label}</span>
+      <strong>${h.value}</strong>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-3);">
+        <span>${h.bench}</span>
+        <span style="color:${h.good?'var(--radiant)':'var(--vermilion)'};font-weight:700;">${h.delta}</span>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('ed-recent').innerHTML = `
+    <table class="ed-table">
+      <thead><tr><th>英雄</th><th>结果与 KDA</th><th>复盘摘要</th><th>状态</th></tr></thead>
+      <tbody>
+        ${D.cockpit.recentMatches.map(m => `
+          <tr style="cursor:pointer;" onclick="switchView('match')">
+            <td style="display:flex;align-items:center;gap:10px;"><img src="${D.cdnHero(m.hero)}" style="width:42px;height:24px;border-radius:4px;"><strong>${m.nameZh}</strong></td>
+            <td><strong style="color:${m.won?'var(--radiant)':'var(--vermilion)'};">${m.won?'胜':'负'}</strong> · ${m.kda}</td>
+            <td style="color:var(--ink-2);">${m.verdict}</td>
+            <td style="font-weight:700;color:${m.reviewed?'var(--radiant)':'var(--amber)'};">${m.status}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  document.getElementById('ed-chat-btns').innerHTML = D.coachQA.map((q, i) => `
+    <button type="button" class="proof-btn" style="text-align:left;" onclick="askEd(${i})">${q.q}</button>
+  `).join('');
+}
+
+function askEd(i) {
+  const q = D.coachQA[i];
+  const log = document.getElementById('ed-chat-log');
+  log.innerHTML += `
+    <div style="padding:12px 14px;border-radius:10px;background:var(--vermilion);color:#FFF;font-size:13.5px;align-self:flex-end;">${q.q}</div>
+    <div style="padding:14px 16px;border-radius:10px;background:var(--plate-soft);font-size:13.5px;line-height:1.6;">
+      <div style="font-size:12px;color:var(--radiant);font-weight:700;margin-bottom:6px;">${q.tools.map(t=>'✓ '+t).join(' · ')}</div>
+      ${q.a}
+    </div>
+  `;
+  log.scrollTop = log.scrollHeight;
+}
+
+drawEdMap(document.getElementById('ed-home-map'), D.review.moments.m3034);
+renderEdHeader();
+renderEdGold();
+renderEdDossier();
+setEdMoment('m3034');
+renderEdCockpit();
+</script>
+</body>
+</html>

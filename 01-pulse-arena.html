@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dota2.ai — 方案 A：Pulse Arena 电竞数据中枢</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="./shared-data.js"></script>
+<style>
+  :root {
+    --bg: #121119;
+    --bg-elev: #1A1824;
+    --bg-card: #201D2D;
+    --bg-hover: #282438;
+    --bg-inset: #0D0C12;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --text: #F4F5F8;
+    --text-2: #A6A8BA;
+    --text-3: #76788E;
+    --accent: #FF4668;
+    --accent-hover: #FF5D7A;
+    --accent-soft: rgba(255, 70, 104, 0.14);
+    --radiant: #2EE59D;
+    --radiant-soft: rgba(46, 229, 157, 0.13);
+    --dire: #FF5E62;
+    --dire-soft: rgba(255, 94, 98, 0.14);
+    --amber: #F5B94E;
+    --amber-soft: rgba(245, 185, 78, 0.14);
+    --sky: #58B8FF;
+    --font-display: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+    --font-body: 'Noto Sans SC', 'Space Grotesk', -apple-system, sans-serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --t-h2: 24px;
+    --t-body: 15px;
+    --t-sm: 13px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: var(--t-body); line-height: 1.55; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; overflow-x: clip; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+
+  /* ── Top Navigation (Single compact line, borderless over hero, clean separation when scrolled) ── */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+    height: 64px; padding: 0 clamp(18px, 3.5vw, 40px);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    background: rgba(18, 17, 25, 0.45);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid transparent;
+    transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+  }
+  .topbar.scrolled, .topbar.solid {
+    background: rgba(18, 17, 25, 0.92);
+    border-bottom-color: var(--line);
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: -0.03em; white-space: nowrap;
+  }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--accent);
+    display: grid; place-items: center; box-shadow: 0 6px 20px rgba(255, 70, 104, 0.35);
+  }
+  .brand-dot { color: var(--accent); }
+
+  .nav-seg {
+    display: inline-flex; align-items: center; gap: 2px; padding: 4px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .nav-seg button {
+    padding: 6px 15px; border-radius: 7px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease); white-space: nowrap;
+  }
+  .nav-seg button:hover { color: var(--text); }
+  .nav-seg button.active { background: var(--bg-card); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+
+  .top-right { display: flex; align-items: center; gap: 12px; }
+  .lang-seg {
+    display: inline-flex; padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,0.03);
+  }
+  .lang-seg button { padding: 4px 9px; border-radius: 6px; font-size: var(--t-sm); color: var(--text-2); font-weight: 500; }
+  .lang-seg button.active { background: var(--text); color: var(--bg); font-weight: 700; }
+  .hub-link { font-size: var(--t-sm); color: var(--text-2); font-weight: 500; padding: 6px 10px; border-radius: 8px; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
+  .hub-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 1: HOMEPAGE (Full-bleed Hero -> Live Match Report Preview)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .hero {
+    position: relative;
+    min-height: 100dvh;
+    padding: 120px clamp(18px, 4vw, 48px) 64px;
+    display: flex; flex-direction: column; align-items: center;
+    background:
+      linear-gradient(180deg, rgba(18,17,25,0.28) 0%, rgba(18,17,25,0.52) 45%, var(--bg) 92%),
+      url('./assets/hero-pulse-arena.jpg') center top / cover no-repeat;
+  }
+  .hero-inner {
+    width: 100%; max-width: 960px; text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .hero h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.85rem, 6.2vw, 4.75rem);
+    font-weight: 900; line-height: 1.06; letter-spacing: -0.035em;
+    color: #FFFFFF;
+    text-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+  }
+  .hero-sub {
+    margin: 20px 0 32px; max-width: 58ch;
+    font-size: 16px; color: #D4D6E4; line-height: 1.65;
+  }
+
+  /* Unified Command Bar */
+  .cmd-wrap {
+    width: 100%; max-width: 680px;
+    background: rgba(26, 24, 36, 0.88);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    display: flex; align-items: center; gap: 8px;
+    transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease);
+  }
+  .cmd-wrap:focus-within {
+    border-color: rgba(255, 70, 104, 0.65);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(255, 70, 104, 0.16);
+  }
+  .cmd-mode {
+    display: inline-flex; background: var(--bg-inset); border-radius: 10px; padding: 3px; flex: none;
+  }
+  .cmd-mode button {
+    padding: 8px 13px; border-radius: 8px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .cmd-mode button.active { background: var(--bg-card); color: var(--text); }
+  .cmd-wrap input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+    padding: 10px 12px; font-size: var(--t-body); color: var(--text);
+  }
+  .cmd-wrap input::placeholder { color: var(--text-3); }
+  .btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border-radius: 11px;
+    background: var(--accent); color: #FFFFFF; font-weight: 700; font-size: var(--t-body);
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(255, 70, 104, 0.32);
+    transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+
+  .hero-sample-note {
+    margin-top: 16px; font-size: var(--t-sm); color: var(--text-2);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
+  }
+  .text-action {
+    color: var(--text); font-weight: 600; border-bottom: 1px solid rgba(255, 70, 104, 0.6);
+    padding-bottom: 1px; transition: color 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .text-action:hover { color: var(--accent-hover); border-color: var(--accent-hover); }
+
+  /* Rising Live Match Preview Stage on Homepage */
+  .hero-stage {
+    width: 100%; max-width: 1180px; margin-top: 52px;
+    border-radius: 20px; overflow: hidden;
+    background: var(--bg-elev);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 36px 90px rgba(0, 0, 0, 0.65);
+  }
+  .stage-banner {
+    position: relative; padding: 26px 32px 22px;
+    background:
+      linear-gradient(90deg, rgba(18,17,25,0.88) 0%, rgba(18,17,25,0.52) 55%, rgba(18,17,25,0.82) 100%),
+      url('./assets/match-banner-ancient.jpg') center / cover no-repeat;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+  }
+  .score-box {
+    display: inline-flex; align-items: center; gap: 18px;
+    background: rgba(13, 12, 18, 0.86); padding: 12px 22px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .score-word { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: 0.02em; }
+  .score-word.is-loss { color: var(--dire); }
+  .score-word.is-win { color: var(--radiant); }
+  .score-nums { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .score-nums .r { color: var(--radiant); }
+  .score-nums .d { color: var(--dire); }
+  .score-meta { color: var(--text-2); font-size: var(--t-sm); display: flex; gap: 14px; flex-wrap: wrap; }
+
+  .stage-grid {
+    display: grid; grid-template-columns: 1.15fr 0.85fr;
+  }
+  .stage-left { padding: 28px 32px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 20px; }
+  .stage-verdict { margin: 0; font-size: var(--t-h2); font-weight: 700; line-height: 1.32; letter-spacing: -0.02em; }
+  .stage-summary { margin: 0; color: var(--text-2); max-width: 62ch; }
+  .stage-podium {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  }
+  .podium-item {
+    background: var(--bg-card); border-radius: 12px; padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 8px;
+    border: 1px solid var(--line);
+  }
+  .podium-top { display: flex; align-items: center; gap: 10px; }
+  .podium-item img { width: 44px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; }
+  .podium-item strong { display: block; font-size: var(--t-sm); font-weight: 700; white-space: nowrap; }
+  .podium-item span.podium-sub { display: block; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .podium-val { margin-left: auto; font-family: var(--font-display); font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .podium-val.good { color: var(--radiant); }
+  .podium-val.warn { color: var(--amber); }
+  .podium-val.bad { color: var(--dire); }
+
+  .stage-right { padding: 24px 28px; background: var(--bg-inset); display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+
+  /* Below-fold Homepage sections */
+  .home-section {
+    max-width: 1180px; margin: 0 auto; padding: 84px clamp(18px, 4vw, 48px) 0;
+  }
+  .home-section h2 {
+    margin: 0 0 12px; font-family: var(--font-display); font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+    font-weight: 700; letter-spacing: -0.03em; line-height: 1.18;
+  }
+  .home-section > p { margin: 0 0 36px; color: var(--text-2); max-width: 60ch; }
+
+  .feature-rows { display: flex; flex-direction: column; gap: 1px; background: var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .feature-row {
+    background: var(--bg); padding: 34px 0;
+    display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center;
+  }
+  .feature-row h3 { margin: 0 0 10px; font-size: 20px; font-weight: 700; }
+  .feature-row p { margin: 0; color: var(--text-2); max-width: 52ch; }
+  .feature-visual {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px;
+  }
+  .code-block {
+    background: var(--bg-inset); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; font-size: var(--t-sm); color: #DCE1EE; overflow-x: auto; line-height: 1.65;
+  }
+  .patch-strip {
+    margin: 72px auto 88px; max-width: 1180px; padding: 0 clamp(18px, 4vw, 48px);
+  }
+  .patch-box {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 18px;
+    padding: 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  }
+  .patch-items { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .patch-item { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-card); padding: 6px 10px; border-radius: 8px; font-size: var(--t-sm); }
+  .patch-item img { width: 28px; height: 20px; border-radius: 4px; object-fit: cover; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 2: MATCH REVIEW WORKSPACE (Leetify-inspired Rail + Broadcast Canvas)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .app-shell {
+    padding-top: 64px;
+    display: grid; grid-template-columns: 76px minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+  .left-rail {
+    position: sticky; top: 64px; height: calc(100dvh - 64px);
+    background: var(--bg-inset); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center; padding: 18px 8px; gap: 8px;
+  }
+  .rail-btn {
+    width: 56px; padding: 10px 4px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    color: var(--text-3); font-size: 12px; font-weight: 600;
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .rail-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .rail-btn.active { color: var(--text); background: var(--bg-card); box-shadow: inset 2px 0 0 var(--accent); }
+  .rail-spacer { flex: 1; }
+  .rail-coach {
+    width: 56px; padding: 12px 4px; border-radius: 12px;
+    background: var(--accent-soft); color: var(--accent-hover); font-size: 12px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: background-color 160ms var(--ease);
+  }
+  .rail-coach:hover { background: rgba(255, 70, 104, 0.24); }
+
+  .match-canvas {
+    padding: 24px clamp(18px, 3vw, 38px) 80px;
+    max-width: 1360px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+
+  /* Atmospheric Match Header Banner */
+  .match-hero {
+    border-radius: 18px; overflow: hidden;
+    background: var(--bg-elev); border: 1px solid var(--line-strong);
+  }
+  .match-hero-top {
+    padding: 24px 28px 20px;
+    background:
+      linear-gradient(95deg, rgba(18,17,25,0.92) 0%, rgba(18,17,25,0.62) 52%, rgba(18,17,25,0.88) 100%),
+      url('./assets/match-banner-ancient.jpg') center / cover no-repeat;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .mh-row1 { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .mh-row2 { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.1); }
+  .mh-player { display: flex; align-items: center; gap: 16px; }
+  .mh-portrait {
+    width: 96px; height: 54px; border-radius: 10px; object-fit: cover;
+    border: 2px solid var(--dire); box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  .mh-name { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin: 0; line-height: 1.2; }
+  .mh-sub { font-size: var(--t-sm); color: var(--text-2); margin-top: 3px; }
+  .mh-kpis { display: flex; gap: 26px; flex-wrap: wrap; }
+  .mh-kpi span { display: block; font-size: var(--t-sm); color: var(--text-3); }
+  .mh-kpi strong { font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+  .mh-inv { display: flex; gap: 6px; align-items: center; }
+  .inv-slot {
+    position: relative; width: 46px; height: 34px; border-radius: 6px; overflow: hidden;
+    background: var(--bg-inset); border: 1px solid var(--line-strong);
+  }
+  .inv-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .inv-slot em {
+    position: absolute; bottom: 0; right: 0; left: 0;
+    font-style: normal; font-size: 10px; font-weight: 700; text-align: center;
+    background: rgba(10,10,15,0.82); color: var(--amber); line-height: 1.35;
+  }
+
+  /* 10-Hero Switcher & Underline Tabs */
+  .mh-bottom {
+    background: rgba(13, 12, 18, 0.72);
+    padding: 0 28px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+  }
+  .match-tabs { display: flex; gap: 26px; overflow-x: auto; }
+  .match-tabs button {
+    padding: 15px 2px; font-size: var(--t-body); font-weight: 600; color: var(--text-2);
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    transition: color 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .match-tabs button:hover { color: var(--text); }
+  .match-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  .hero-strip { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
+  .hero-chip {
+    width: 38px; height: 22px; border-radius: 5px; overflow: hidden; opacity: 0.55;
+    border: 1.5px solid transparent; transition: opacity 150ms var(--ease), transform 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .hero-chip img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-chip:hover { opacity: 0.95; transform: translateY(-1px); }
+  .hero-chip.active { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255, 70, 104, 0.25); }
+  .hero-sep { width: 1px; height: 18px; background: var(--line-strong); margin: 0 4px; }
+
+  .tab-panel { display: none; flex-direction: column; gap: 24px; }
+  .tab-panel.active { display: flex; }
+
+  /* Verdict + Focus Rule Split */
+  .verdict-band {
+    display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 20px;
+  }
+  .panel {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px;
+  }
+  .verdict-band h1 {
+    margin: 0 0 12px; font-size: clamp(1.45rem, 2.2vw, 1.9rem); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em;
+  }
+  .verdict-band p { margin: 0; color: var(--text-2); max-width: 65ch; }
+  .verdict-meta-line {
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font-size: var(--t-sm); color: var(--text-2);
+  }
+
+  .focus-panel {
+    background: linear-gradient(155deg, rgba(255, 70, 104, 0.1) 0%, var(--bg-elev) 65%);
+    border: 1px solid rgba(255, 70, 104, 0.28); border-radius: 16px; padding: 24px 26px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+  }
+  .focus-panel h2 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.35; }
+  .focus-rule-row { font-size: var(--t-sm); color: var(--text-2); display: flex; flex-direction: column; gap: 6px; }
+  .focus-rule-row strong { color: var(--text); }
+  .focus-pin-btn {
+    align-self: flex-start; padding: 9px 16px; border-radius: 10px;
+    background: var(--bg-card); border: 1px solid var(--line-strong);
+    font-size: var(--t-sm); font-weight: 600; color: var(--text);
+    transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .focus-pin-btn.pinned { background: var(--radiant-soft); border-color: rgba(46, 229, 157, 0.45); color: var(--radiant); }
+
+  /* 3 Semi-Circular Telemetry Gauges (Leetify-inspired, 100% real trace facts) */
+  .gauges-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  }
+  .gauge-card {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .gauge-svg { width: 108px; height: 68px; flex: none; overflow: visible; }
+  .gauge-info h3 { margin: 0 0 4px; font-size: var(--t-body); font-weight: 700; }
+  .gauge-info p { margin: 0; font-size: var(--t-sm); color: var(--text-2); }
+
+  /* Interactive Gold & Teamfight Timeline */
+  .timeline-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .timeline-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .timeline-readout { font-size: var(--t-sm); color: var(--text-2); }
+  .timeline-readout strong { color: var(--text); }
+  .timeline-svg { width: 100%; height: 168px; display: block; cursor: crosshair; }
+  .fight-bar { cursor: pointer; transition: opacity 150ms var(--ease); }
+  .fight-bar:hover { opacity: 1 !important; }
+  .fight-pills {
+    margin-top: 12px; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+  }
+  .fight-btn {
+    padding: 7px 12px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--line);
+    font-size: var(--t-sm); color: var(--text-2); white-space: nowrap;
+    transition: border-color 150ms var(--ease), color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .fight-btn:hover { color: var(--text); border-color: var(--line-strong); }
+  .fight-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .fight-btn.is-turn { border-color: rgba(245, 185, 78, 0.5); }
+
+  /* Findings + Live 2D Minimap Split */
+  .evidence-split {
+    display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; align-items: start;
+  }
+  .finding-list { display: flex; flex-direction: column; gap: 14px; }
+  .finding-item {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px;
+    border-left: 3px solid var(--dire);
+  }
+  .finding-item.is-good { border-left-color: var(--radiant); }
+  .finding-item.is-med { border-left-color: var(--amber); }
+  .finding-item h3 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+  .finding-item p { margin: 0 0 12px; color: var(--text-2); }
+  .finding-fix {
+    background: var(--bg-card); border-radius: 10px; padding: 12px 14px;
+    font-size: var(--t-sm); color: var(--text); margin-bottom: 12px;
+  }
+  .ev-links { display: flex; flex-direction: column; gap: 8px; }
+  .ev-row {
+    width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
+    background: var(--bg-inset); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px; font-size: var(--t-sm); color: var(--text-2);
+    transition: border-color 150ms var(--ease), color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .ev-row:hover, .ev-row.active { border-color: var(--accent); color: var(--text); background: var(--bg-card); }
+  .ev-clock { font-family: var(--font-display); font-weight: 700; color: var(--amber); flex: none; min-width: 44px; }
+
+  /* 2D Minimap Replay Box */
+  .map-panel {
+    position: sticky; top: 84px;
+    background: var(--bg-elev); border: 1px solid var(--line-strong); border-radius: 18px; overflow: hidden;
+  }
+  .map-head {
+    padding: 18px 22px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .map-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .map-head span { font-size: var(--t-sm); color: var(--amber); font-weight: 700; }
+  .map-stage {
+    position: relative; aspect-ratio: 1 / 0.86; background: #0C1016; padding: 14px;
+  }
+  .map-svg { width: 100%; height: 100%; display: block; border-radius: 10px; }
+  .map-controls {
+    padding: 14px 20px; border-top: 1px solid var(--line); background: var(--bg-inset);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .play-btn {
+    width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #FFF;
+    display: grid; place-items: center; flex: none;
+    transition: background-color 150ms var(--ease);
+  }
+  .play-btn:hover { background: var(--accent-hover); }
+  .map-scrubber { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .map-log {
+    padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .cast-row {
+    display: flex; gap: 10px; font-size: var(--t-sm); padding: 7px 10px; border-radius: 8px;
+    background: rgba(255,255,255,0.025);
+  }
+  .cast-row.critical { background: rgba(255, 70, 104, 0.12); color: #FFF; }
+  .cast-row.good { background: rgba(46, 229, 157, 0.1); color: #E8FFF5; }
+  .cast-t { font-family: var(--font-display); font-weight: 700; color: var(--text-3); min-width: 40px; }
+  .cast-row.critical .cast-t { color: var(--accent-hover); }
+  .cast-row.good .cast-t { color: var(--radiant); }
+  .map-footnote { padding: 0 20px 16px; font-size: 12px; color: var(--text-3); }
+
+  /* Leetify-Style Scoreboard with Inline Data Bars */
+  .sb-wrap { display: flex; flex-direction: column; gap: 18px; }
+  .sb-table-box { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+  .sb-table { width: 100%; border-collapse: collapse; min-width: 820px; }
+  .sb-table th {
+    text-align: left; padding: 13px 14px; font-size: var(--t-sm); font-weight: 600; color: var(--text-3);
+    border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.02);
+  }
+  .sb-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+  .sb-table tr:last-child td { border-bottom: 0; }
+  .sb-table tr.is-me { background: rgba(255, 70, 104, 0.08); }
+  .sb-table tr:hover td { background: rgba(255, 255, 255, 0.03); }
+  .sb-hero-cell { display: flex; align-items: center; gap: 11px; }
+  .sb-hero-cell img { width: 46px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; }
+  .sb-hero-cell strong { display: block; font-size: var(--t-sm); color: var(--text); }
+  .sb-hero-cell span { display: block; font-size: 12px; color: var(--text-3); }
+  .bar-cell { position: relative; min-width: 96px; }
+  .bar-bg {
+    position: absolute; left: 6px; top: 5px; bottom: 5px; border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06); z-index: 0;
+  }
+  .bar-bg.is-top { background: rgba(46, 229, 157, 0.16); }
+  .bar-bg.is-dmg { background: rgba(255, 70, 104, 0.15); }
+  .bar-val { position: relative; z-index: 1; font-weight: 600; }
+  .star { color: var(--amber); margin-left: 4px; }
+  .sb-items { display: flex; gap: 4px; }
+  .sb-items img { width: 32px; height: 24px; border-radius: 4px; object-fit: cover; border: 1px solid var(--line); }
+
+  /* Pro Item Build Comparison */
+  .pro-item-row {
+    display: grid; grid-template-columns: 200px 1fr 120px; align-items: center; gap: 18px;
+    padding: 14px 0; border-bottom: 1px solid var(--line);
+  }
+  .pro-item-row:last-child { border-bottom: 0; }
+  .pro-item-id { display: flex; align-items: center; gap: 12px; }
+  .pro-item-id img { width: 42px; height: 30px; border-radius: 6px; object-fit: cover; }
+  .pro-bar-track { height: 10px; border-radius: 999px; background: var(--bg-inset); overflow: hidden; }
+  .pro-bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .pro-bar-fill.hit { background: var(--radiant); }
+  .pro-bar-fill.late { background: var(--amber); }
+
+  /* Slide-out AI Coach Drawer */
+  .coach-drawer {
+    position: fixed; top: 64px; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 45;
+    background: var(--bg-elev); border-left: 1px solid var(--line-strong);
+    box-shadow: -24px 0 64px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 240ms var(--ease);
+  }
+  .coach-drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 18px 22px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .drawer-head h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px; }
+  .chat-msg { padding: 14px 16px; border-radius: 14px; font-size: var(--t-sm); line-height: 1.6; }
+  .chat-msg.user { background: var(--accent-soft); border: 1px solid rgba(255,70,104,0.3); align-self: flex-end; max-width: 88%; }
+  .chat-msg.coach { background: var(--bg-card); border: 1px solid var(--line); }
+  .chat-tools { margin-bottom: 8px; font-size: 12px; color: var(--radiant); display: flex; flex-wrap: wrap; gap: 8px; }
+  .drawer-prompts { padding: 12px 22px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .prompt-btn {
+    text-align: left; padding: 9px 12px; border-radius: 9px; background: var(--bg-inset);
+    border: 1px solid var(--line); font-size: var(--t-sm); color: var(--text-2);
+    transition: border-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .prompt-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 3: MY DOTA COCKPIT
+     ═══════════════════════════════════════════════════════════════════════ */
+  .cockpit-wrap {
+    padding: 96px clamp(18px, 4vw, 48px) 80px;
+    max-width: 1240px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+  .ck-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    padding-bottom: 22px; border-bottom: 1px solid var(--line);
+  }
+  .ck-ident { display: flex; align-items: center; gap: 18px; }
+  .ck-avatar {
+    width: 60px; height: 60px; border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), #7C3AED);
+    display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 24px;
+  }
+  .ck-ident h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+  .ck-ident p { margin: 4px 0 0; color: var(--text-2); font-size: var(--t-sm); }
+
+  .ck-deck { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; }
+  .habits-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .habit-card {
+    background: var(--bg-elev); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .habit-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .habit-top span { font-size: var(--t-sm); color: var(--text-2); }
+  .habit-val { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .habit-foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-3); }
+  .habit-delta.good { color: var(--radiant); font-weight: 600; }
+  .habit-delta.warn { color: var(--amber); font-weight: 600; }
+
+  .recent-row {
+    display: grid; grid-template-columns: 190px 100px 1fr 120px 100px; align-items: center; gap: 16px;
+    padding: 14px 20px; border-bottom: 1px solid var(--line); cursor: pointer;
+    transition: background-color 150ms var(--ease);
+  }
+  .recent-row:last-child { border-bottom: 0; }
+  .recent-row:hover { background: var(--bg-hover); }
+
+  @media (max-width: 1020px) {
+    .app-shell { grid-template-columns: 1fr; }
+    .left-rail { display: none; }
+    .stage-grid, .verdict-band, .evidence-split, .feature-row, .ck-deck { grid-template-columns: 1fr; }
+    .stage-left { border-right: 0; border-bottom: 1px solid var(--line); }
+    .gauges-grid, .habits-grid, .stage-podium { grid-template-columns: 1fr; }
+    .map-panel { position: static; }
+    .recent-row { grid-template-columns: 1fr auto; }
+    .recent-row .hide-sm { display: none; }
+  }
+  @media (max-width: 640px) {
+    .topbar { padding: 0 12px; gap: 8px; }
+    .brand { font-size: 17px; gap: 7px; }
+    .brand-mark { width: 24px; height: 24px; border-radius: 6px; }
+    .nav-seg { padding: 3px; }
+    .nav-seg button { padding: 5px 9px; font-size: 12px; }
+    .hide-xs { display: none; }
+    .hub-link, .lang-seg { display: none; }
+    .cmd-wrap { flex-direction: column; align-items: stretch; }
+    .cmd-mode { justify-content: center; }
+    .stage-banner, .match-hero-top { padding: 18px; }
+    .pro-item-row { grid-template-columns: 1fr; gap: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <a href="#home" class="brand" onclick="switchView('home'); return false;">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 20L20 4M8 4H20V16" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span>dota2<span class="brand-dot">.ai</span></span>
+  </a>
+
+  <nav class="nav-seg" aria-label="原型页面切换">
+    <button type="button" class="active" data-view="home" onclick="switchView('home')">首页<span class="hide-xs"> Landing</span></button>
+    <button type="button" data-view="match" onclick="switchView('match')">单局复盘<span class="hide-xs"> #9100904020</span></button>
+    <button type="button" data-view="cockpit" onclick="switchView('cockpit')">工作台</button>
+  </nav>
+
+  <div class="top-right">
+    <a href="./index.html" class="hub-link">← 全部 3 套方案</a>
+    <div class="lang-seg" role="group" aria-label="语言">
+      <button type="button">EN</button>
+      <button type="button" class="active">中文</button>
+      <button type="button">RU</button>
+    </div>
+  </div>
+</header>
+
+<!-- ════════════════════ VIEW 1: HOMEPAGE ════════════════════ -->
+<main class="view active" id="view-home">
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>看透决定胜负的每一波团战</h1>
+      <p class="hero-sub">下载并解析真实 .dem 录像，用 23 项工具逐帧核验每个时间点、技能冷却与出装节点，直接告诉你下局只改哪一件事。</p>
+
+      <form class="cmd-wrap" onsubmit="event.preventDefault(); switchView('match');">
+        <div class="cmd-mode" role="radiogroup" aria-label="输入类型">
+          <button type="button" class="active" id="mode-match" onclick="setCmdMode('match')">比赛 ID</button>
+          <button type="button" id="mode-acc" onclick="setCmdMode('account')">Steam 好友码</button>
+        </div>
+        <input id="cmd-input" type="text" placeholder="粘贴比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接" aria-label="输入比赛 ID 或好友码">
+        <button type="submit" class="btn-primary">开始录像复盘</button>
+      </form>
+
+      <div class="hero-sample-note">
+        <span>支持零注册直接体验</span>
+        <button type="button" class="text-action" onclick="switchView('match')">打开真实复盘样本 #9100904020（兽王 · 7.42）→</button>
+      </div>
+    </div>
+
+    <!-- Live Interactive Match Stage Rising Above the Fold -->
+    <div class="hero-stage">
+      <div class="stage-banner">
+        <div class="score-box">
+          <span class="score-word is-loss">DEFEAT</span>
+          <span class="score-nums"><span class="d">43</span> : <span class="r">51</span></span>
+        </div>
+        <div class="score-meta">
+          <span>比赛 #9100904020</span>
+          <span>Patch 7.42</span>
+          <span>时长 42:31</span>
+          <span>视角：兽王（夜魇劣单）</span>
+        </div>
+        <button type="button" class="btn-primary" style="padding:10px 18px;font-size:14px;" onclick="switchView('match')">进入完整复盘 →</button>
+      </div>
+
+      <div class="stage-grid">
+        <div class="stage-left">
+          <h2 class="stage-verdict">30:34 转折团幻影刺客开出 7 秒黑皇杖，你唯一的穿魔免咆哮刚交给了瘟疫法师</h2>
+          <p class="stage-summary">面板上你 16/16 全勤参战、25:00 曾领先 +3,565 经济；但录像核验发现：全场 10 次原始咆哮仅有 4 次给到 PA，另有 3 次满血带大未放阵亡，且全程未出闪烁匕首与黑皇杖。</p>
+          <div class="stage-podium" id="home-podium"></div>
+        </div>
+        <div class="stage-right">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:15px;">录像实证 · 30:34 转折团 2D 站位</strong>
+            <span style="font-size:13px;color:var(--amber);font-weight:700;">距离 914 码 · 咆哮冷却 66s</span>
+          </div>
+          <svg class="map-svg" id="home-mini-map" viewBox="0 0 100 84" style="height:210px;"></svg>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text-2);">
+            <span>1 Hz 真实坐标回放，所有时间点均经代码核验</span>
+            <button type="button" class="text-action" onclick="switchView('match'); switchMatchTab('replay');">播放完整时刻 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Below the Fold: Sustained Ambition -->
+  <section class="home-section">
+    <h2>不是终局 KDA 算命，是每一帧都有据可查的录像教练</h2>
+    <p>传统数据站只给你冰冷的面板数字；dota2.ai 读取 Valve 官方 .dem 文件，还原你为什么输掉那波团，并把复盘沉淀成下一局可检验的肌肉记忆。</p>
+
+    <div class="feature-rows">
+      <div class="feature-row">
+        <div>
+          <h3>每个结论都绑定真实录像证据与 2D 轨迹</h3>
+          <p>每一句评价里的时钟时间、冷却余秒、英雄距离都由代码对照解析结果逐条核验；录像里看不到的视野与语音，教练会坦诚说明，绝不编造。</p>
+        </div>
+        <div class="feature-visual">
+          <pre class="code-block" style="margin:0;">{
+  "ref": "immune:phantom_assassin:3:beastmaster-primal_roar",
+  "clock": "30:34",  "modifier": "black_king_bar_immune",  "seconds": 7,
+  "watched": { "state": "on_cooldown", "cooldown_left": 66, "distance": 914 }
+}</pre>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div>
+          <h3>把一场失利，收敛成下一局唯一的练习课题</h3>
+          <p>每份复盘提炼一张「触发信号 → 执行动作」课题卡。当你打完下一场天梯回到工作台，一键检验你在新对局里是否真正执行到位。</p>
+        </div>
+        <div class="feature-visual" style="display:flex;flex-direction:column;gap:12px;">
+          <strong style="font-size:16px;">下局课题：对面核心带黑皇杖时，咆哮只留给她</strong>
+          <span style="font-size:13px;color:var(--text-2);">已在后续对局 #9101189402（斧王 11/4/16 胜）自动核验：26:14 与 34:02 两波团均成功留控限制对方 BKB 核心。</span>
+          <div style="height:8px;border-radius:99px;background:var(--bg-inset);overflow:hidden;">
+            <div style="width:100%;height:100%;background:var(--radiant);"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature-row">
+        <div>
+          <h3>桌面端、网页、MCP 与 CLI 全平台共用同一引擎</h3>
+          <p>推荐在 DeepSeek Harness 桌面端使用你自己的 Key 无限次本地复盘；也可直接通过 MCP 接入 Claude Code、Cursor 与 Codex。</p>
+        </div>
+        <div class="feature-visual" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="nav-seg" style="align-self:flex-start;">
+            <button type="button" class="active" onclick="setAccessTab(this,'dsh')">DeepSeek Harness</button>
+            <button type="button" onclick="setAccessTab(this,'mcp')">MCP 接入</button>
+            <button type="button" onclick="setAccessTab(this,'cli')">CLI 本地解析</button>
+          </div>
+          <pre class="code-block" id="access-code" style="margin:0;">Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile.</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="patch-strip">
+    <div class="patch-box">
+      <div>
+        <h2 style="margin:0 0 6px;font-size:20px;">Patch 7.42 实时版本顾问已同步</h2>
+        <p style="margin:0;color:var(--text-2);font-size:14px;">痛苦魔方提前至 15:00 刷新、被动 GPM 不再随时间增长，全套复盘数值严格匹配比赛所属版本与热修复。</p>
+      </div>
+      <div class="patch-items" id="home-patch-items"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ════════════════════ VIEW 2: MATCH REVIEW WORKSPACE ════════════════════ -->
+<div class="view" id="view-match">
+  <div class="app-shell">
+    <aside class="left-rail" aria-label="快捷导航">
+      <button type="button" class="rail-btn" onclick="switchView('home')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>
+        <span>首页</span>
+      </button>
+      <button type="button" class="rail-btn" onclick="switchView('cockpit')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>工作台</span>
+      </button>
+      <button type="button" class="rail-btn active" onclick="switchMatchTab('overview')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M4 15l5-5 4 4 7-8"/></svg>
+        <span>总览</span>
+      </button>
+      <button type="button" class="rail-btn" onclick="switchMatchTab('replay')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>回放</span>
+      </button>
+      <button type="button" class="rail-btn" onclick="switchMatchTab('items')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L3 7v6c0 5.5 3.8 10 9 11 5.2-1 9-5.5 9-11V7l-9-5z"/></svg>
+        <span>出装</span>
+      </button>
+      <button type="button" class="rail-btn" onclick="switchMatchTab('scoreboard')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span>记分板</span>
+      </button>
+      <div class="rail-spacer"></div>
+      <button type="button" class="rail-coach" onclick="toggleCoachDrawer()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        <span>问教练</span>
+      </button>
+    </aside>
+
+    <div class="match-canvas">
+      <!-- Atmospheric Match Hero Banner -->
+      <section class="match-hero">
+        <div class="match-hero-top">
+          <div class="mh-row1">
+            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+              <div class="score-box">
+                <span class="score-word is-loss" id="mh-outcome">DEFEAT</span>
+                <span class="score-nums"><span class="d">43</span> : <span class="r">51</span></span>
+              </div>
+              <div class="score-meta">
+                <span>比赛 #9100904020</span>
+                <span>Patch 7.42</span>
+                <span>42:31</span>
+                <span>全阵营选择 · 天梯</span>
+              </div>
+            </div>
+            <button type="button" class="btn-primary" style="padding:10px 18px;font-size:14px;" onclick="toggleCoachDrawer()">向录像教练追问</button>
+          </div>
+
+          <div class="mh-row2" id="mh-player-bar"></div>
+        </div>
+
+        <div class="mh-bottom">
+          <nav class="match-tabs" id="match-tabs" aria-label="比赛模块">
+            <button type="button" class="active" data-tab="overview" onclick="switchMatchTab('overview')">总览与核心判词</button>
+            <button type="button" data-tab="replay" onclick="switchMatchTab('replay')">2D 团战回放</button>
+            <button type="button" data-tab="items" onclick="switchMatchTab('items')">出装与 7.42 职业对照</button>
+            <button type="button" data-tab="blueprint" onclick="switchMatchTab('blueprint')">5v5 选人蓝图</button>
+            <button type="button" data-tab="scoreboard" onclick="switchMatchTab('scoreboard')">10 人记分板</button>
+          </nav>
+          <div class="hero-strip" id="hero-switcher" title="点击切换任意英雄视角"></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div class="tab-panel active" id="tab-overview">
+        <div class="verdict-band">
+          <section class="panel">
+            <h1>对线四次换血阵亡叠加无跳刀无黑皇杖，放走了 21:29 成型后的幻影刺客</h1>
+            <p>你的 10:00 补刀（37 对 38）和全场 16/16 参战率都在线，但 10 次原始咆哮仅有 4 次给到幻影刺客，且 3 次阵亡时咆哮就绪未放；当 PA 在 30:34 开启 7 秒黑皇杖打出 8,524 伤害时，夜魇唯一的无视魔免控制已在 9.1 秒前交给了瘟疫法师。</p>
+            <div class="verdict-meta-line">
+              <span>已通过 17 次录像工具调用核验 · 全部数值匹配 Patch 7.42</span>
+              <span>整局归因：对手节奏与关键团战转化（9 胜团转 5 塔 vs 我方 6 胜团转 1 塔）</span>
+            </div>
+          </section>
+
+          <aside class="focus-panel">
+            <div>
+              <h2>下局只练这一件事：对面核心带黑皇杖时，原始咆哮只留给她</h2>
+              <div class="focus-rule-row" style="margin-top:12px;">
+                <div><strong>触发信号：</strong>幻影刺客已出黑皇杖并在视野内切入团战</div>
+                <div><strong>执行动作：</strong>第一时间施放无视魔免的原始咆哮，即使她已开 BKB 也照吼不误</div>
+              </div>
+            </div>
+            <button type="button" class="focus-pin-btn" id="pin-focus-btn" onclick="togglePinFocus()">设为下局练习课题</button>
+          </aside>
+        </div>
+
+        <!-- 3 Semi-Circular Telemetry Gauges -->
+        <section class="gauges-grid" id="telemetry-gauges"></section>
+
+        <!-- Interactive Gold Swing & Teamfight River -->
+        <section class="panel">
+          <div class="timeline-head">
+            <h2>经济走势与 8 次关键团战节点（点击任意节点同步下方 2D 回放）</h2>
+            <span class="timeline-readout" id="timeline-readout">当前聚焦：<strong>30:34 全场转折团</strong> · 25:00 峰值曾领先 +3,565</span>
+          </div>
+          <svg class="timeline-svg" id="gold-timeline" viewBox="0 0 920 168"></svg>
+          <div class="fight-pills" id="fight-pills"></div>
+        </section>
+
+        <!-- Evidence Findings + Sticky Synchronized 2D Minimap -->
+        <section class="evidence-split">
+          <div class="finding-list" id="findings-container"></div>
+
+          <aside class="map-panel">
+            <div class="map-head">
+              <h3 id="map-title">30:34 · 中路河道</h3>
+              <span id="map-tag">全场转折点</span>
+            </div>
+            <div class="map-stage">
+              <svg class="map-svg" id="main-minimap" viewBox="0 0 100 86"></svg>
+            </div>
+            <div class="map-controls">
+              <button type="button" class="play-btn" id="play-btn" onclick="togglePlay()" aria-label="播放或暂停">▶</button>
+              <input type="range" min="0" max="100" value="75" class="map-scrubber" id="map-scrubber" oninput="onScrub(this.value)">
+              <span id="map-clock" style="font-family:var(--font-display);font-weight:700;min-width:44px;text-align:right;">30:34</span>
+            </div>
+            <div class="map-log" id="map-casts"></div>
+            <p class="map-footnote">仅绘制录像中真实 1 Hz 坐标轨迹，不代表游戏内战争迷雾或双方视野。</p>
+          </aside>
+        </section>
+
+        <!-- Compact Scoreboard Preview right inside Overview (Leetify Signature!) -->
+        <section class="sb-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <h2 style="margin:0;font-size:20px;">双方 10 人数据对比（带单元占比条）</h2>
+            <span style="font-size:13px;color:var(--text-3);">点击任意英雄切换上方视角</span>
+          </div>
+          <div class="sb-table-box" id="overview-scoreboard"></div>
+        </section>
+      </div>
+
+      <!-- TAB 2: DEDICATED REPLAY VIEW -->
+      <div class="tab-panel" id="tab-replay">
+        <section class="panel" style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:24px;align-items:start;">
+          <div>
+            <h2 style="margin:0 0 14px;">录像关键时刻逐帧检视</h2>
+            <div class="nav-seg" style="margin-bottom:18px;" id="replay-moment-tabs">
+              <button type="button" class="active" onclick="selectMoment('m3034')">30:34 转折团</button>
+              <button type="button" onclick="selectMoment('m2727')">27:27 穿 BKB 吼</button>
+              <button type="button" onclick="selectMoment('m3605')">36:05 带大阵亡</button>
+              <button type="button" onclick="selectMoment('m0047')">0:47 下路首杀</button>
+            </div>
+            <div style="background:#0C1016;border-radius:14px;padding:16px;border:1px solid var(--line);">
+              <svg id="big-minimap" viewBox="0 0 100 84" style="width:100%;height:380px;"></svg>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <h3 id="big-map-headline" style="margin:0;font-size:20px;"></h3>
+            <p id="big-map-summary" style="margin:0;color:var(--text-2);"></p>
+            <div id="big-map-casts" style="display:flex;flex-direction:column;gap:8px;"></div>
+            <div>
+              <strong style="display:block;margin-bottom:8px;font-size:13px;color:var(--text-3);">底层工具核验原始记录（零编造）</strong>
+              <pre class="code-block" id="big-map-json" style="margin:0;"></pre>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: ITEMS & PRO BENCHMARK -->
+      <div class="tab-panel" id="tab-items">
+        <section class="panel">
+          <h2 style="margin:0 0 6px;">兽王 7.42 职业出装参照（17 场职业对局 · 10:00–24:59）</h2>
+          <p style="margin:0 0 22px;color:var(--text-2);font-size:14px;">职业比例反映同版本高分局常规选择而非绝对定论。你 16:48 做出神杖领先中位数，但后续跳刀与黑皇杖全程缺席，导致面对 PA 物理爆发缺乏先手与自保。</p>
+          <div id="pro-items-list"></div>
+        </section>
+      </div>
+
+      <!-- TAB 4: 5V5 DRAFT BLUEPRINT -->
+      <div class="tab-panel" id="tab-blueprint">
+        <section class="panel" style="display:flex;flex-direction:column;gap:20px;">
+          <h2 style="margin:0;">选人博弈与 5v5 赢法蓝图</h2>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
+            <div style="background:var(--bg-card);border-radius:12px;padding:18px;border-top:2px solid var(--radiant);">
+              <h3 style="margin:0 0 8px;font-size:16px;">我方阵容优势</h3>
+              <p style="margin:0;font-size:14px;color:var(--text-2);" id="bp-str"></p>
+            </div>
+            <div style="background:var(--bg-card);border-radius:12px;padding:18px;border-top:2px solid var(--dire);">
+              <h3 style="margin:0 0 8px;font-size:16px;">我方阵容短板</h3>
+              <p style="margin:0;font-size:14px;color:var(--text-2);" id="bp-weak"></p>
+            </div>
+            <div style="background:var(--bg-card);border-radius:12px;padding:18px;border-top:2px solid var(--amber);">
+              <h3 style="margin:0 0 8px;font-size:16px;">核心赢法窗口</h3>
+              <p style="margin:0;font-size:14px;color:var(--text-2);" id="bp-win"></p>
+            </div>
+          </div>
+          <div style="background:var(--bg-inset);border-radius:12px;padding:18px 20px;border:1px solid var(--line);">
+            <h3 style="margin:0 0 8px;font-size:16px;">5v5 团战理想执行顺序</h3>
+            <p style="margin:0;color:var(--text);" id="bp-order"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 5: FULL SCOREBOARD -->
+      <div class="tab-panel" id="tab-scoreboard">
+        <div class="sb-table-box" id="full-scoreboard"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════ VIEW 3: MY DOTA COCKPIT ════════════════════ -->
+<main class="view" id="view-cockpit">
+  <div class="cockpit-wrap">
+    <div class="ck-head">
+      <div class="ck-ident">
+        <div class="ck-avatar">O</div>
+        <div>
+          <h1>OfflaneMain</h1>
+          <p>Steam #86745912 · 超凡入圣 II · 近 21 场 62% 胜率（13 胜 8 负）</p>
+        </div>
+      </div>
+      <div class="nav-seg">
+        <button type="button" class="active">天梯主号</button>
+        <button type="button">开黑小号</button>
+      </div>
+    </div>
+
+    <div class="ck-deck">
+      <section class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:18px;">
+        <div>
+          <h2 style="margin:0 0 14px;font-size:18px;">刚打完的对局</h2>
+          <div style="display:flex;align-items:center;gap:16px;">
+            <img id="ck-latest-img" src="" alt="兽王" style="width:86px;height:48px;border-radius:10px;object-fit:cover;border:1.5px solid var(--radiant);">
+            <div>
+              <strong style="font-size:19px;">兽王 · <span style="color:var(--radiant);">胜利</span> · 8 / 3 / 19</strong>
+              <p style="margin:4px 0 0;font-size:13px;color:var(--text-2);">全阵营选择 · 天梯 · 38:14 · 昨天</p>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:16px;">
+          <button type="button" class="btn-primary" onclick="switchView('match')">复盘并检验下局课题</button>
+        </div>
+      </section>
+
+      <aside class="focus-panel">
+        <div>
+          <h2>当前练习课题：对面核心带黑皇杖时，咆哮只留给她</h2>
+          <p style="margin:10px 0 0;font-size:14px;color:var(--text-2);">来自比赛 #9100904020 · 已检验 1 场后续对局，1 场执行到位（#9101189402 斧王，26:14 与 34:02 均留吼限制 BKB 核心）。</p>
+        </div>
+        <button type="button" class="focus-pin-btn pinned" onclick="switchView('match')">查看课题来源复盘 →</button>
+      </aside>
+    </div>
+
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:20px;">跨场习惯趋势（基于最近 6 场已解析录像）</h2>
+        <span style="font-size:13px;color:var(--text-2);">仅展示有真实样本的指标</span>
+      </div>
+      <div class="habits-grid" id="ck-habits"></div>
+    </section>
+
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <h2 style="margin:0;font-size:20px;">最近对局记录</h2>
+        <div class="nav-seg" id="recent-filters">
+          <button type="button" class="active" onclick="filterRecent('all', this)">全部</button>
+          <button type="button" onclick="filterRecent('unreviewed', this)">未复盘</button>
+          <button type="button" onclick="filterRecent('reviewed', this)">已复盘</button>
+        </div>
+      </div>
+      <div class="panel" style="padding:0;overflow:hidden;" id="ck-recent-list"></div>
+    </section>
+  </div>
+</main>
+
+<!-- SLIDE-OUT AI COACH DRAWER -->
+<aside class="coach-drawer" id="coach-drawer" aria-label="录像教练追问">
+  <div class="drawer-head">
+    <h3>录像教练追问 · #9100904020</h3>
+    <button type="button" onclick="toggleCoachDrawer()" style="font-size:18px;color:var(--text-2);padding:4px 8px;">✕</button>
+  </div>
+  <div class="drawer-body" id="drawer-messages">
+    <div class="chat-msg coach">
+      <div class="chat-tools"><span>已载入 .dem 轨迹</span><span>23 项核验工具就绪</span></div>
+      你可以追问这局任何一波团战、阵亡或出装决策。我会先回查录像工具再作答，录像看不到的（如战争迷雾与语音）会直接说明。
+    </div>
+  </div>
+  <div class="drawer-prompts" id="drawer-prompts"></div>
+</aside>
+
+<script>
+const D = window.DOTA_PROTO_DATA;
+let activeView = 'home';
+let activeHero = 'beastmaster';
+let activeMomentId = 'm3034';
+let playTimer = null;
+let playProgress = 75;
+let focusPinned = false;
+
+window.addEventListener('scroll', () => {
+  document.getElementById('topbar').classList.toggle('scrolled', window.scrollY > 24 || activeView !== 'home');
+});
+
+function switchView(v) {
+  activeView = v;
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.nav-seg button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.getElementById('topbar').classList.toggle('solid', v !== 'home');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function setCmdMode(m) {
+  document.getElementById('mode-match').classList.toggle('active', m === 'match');
+  document.getElementById('mode-acc').classList.toggle('active', m === 'account');
+  document.getElementById('cmd-input').placeholder = m === 'match'
+    ? '粘贴比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接'
+    : '输入 Steam 好友码、SteamID64 或个人资料链接';
+}
+
+function setAccessTab(btn, mode) {
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const map = {
+    dsh: 'Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile.',
+    mcp: 'claude mcp add --transport http dota2ai https://dota2.ai/mcp',
+    cli: 'node packages/cli/bin/dota2ai.js prepare 9100904020 --dem ./9100904020.dem',
+  };
+  document.getElementById('access-code').textContent = map[mode];
+}
+
+function switchMatchTab(tab) {
+  document.querySelectorAll('#match-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  const railMap = { overview: 2, replay: 3, items: 4, scoreboard: 5 };
+  document.querySelectorAll('.left-rail .rail-btn').forEach((b, i) => b.classList.toggle('active', railMap[tab] === i));
+}
+
+function toggleCoachDrawer(forceOpen) {
+  const el = document.getElementById('coach-drawer');
+  if (forceOpen === true) el.classList.add('open');
+  else el.classList.toggle('open');
+}
+
+function togglePinFocus() {
+  focusPinned = !focusPinned;
+  const btn = document.getElementById('pin-focus-btn');
+  btn.classList.toggle('pinned', focusPinned);
+  btn.textContent = focusPinned ? '已设为下局练习课题 ✓' : '设为下局练习课题';
+}
+
+/* ── Render Homepage Podium & Patch ── */
+function renderHomeBits() {
+  const podium = [
+    { hero: 'phantom_assassin', name: '幻影刺客', sub: '全场主导 · 25/4/12', val: '38.6k', cls: 'bad' },
+    { hero: 'skywrath_mage', name: '天怒法师', sub: '夜魇最高输出', val: '43.7k', cls: 'good' },
+    { hero: 'beastmaster', name: '兽王（你）', sub: '3次带大未放阵亡', val: '9/11/18', cls: 'warn' },
+  ];
+  document.getElementById('home-podium').innerHTML = podium.map(p => `
+    <div class="podium-item">
+      <div class="podium-top">
+        <img src="${D.cdnHero(p.hero)}" alt="${p.name}">
+        <strong>${p.name}</strong>
+        <span class="podium-val ${p.cls}">${p.val}</span>
+      </div>
+      <span class="podium-sub">${p.sub}</span>
+    </div>
+  `).join('');
+
+  document.getElementById('home-patch-items').innerHTML = D.cockpit.patch742.items.map(it => `
+    <span class="patch-item"><img src="${D.cdnItem(it.key)}" alt="${it.zh}">${it.zh}</span>
+  `).join('');
+
+  drawMinimapSVG(document.getElementById('home-mini-map'), D.review.moments.m3034, 80);
+}
+
+/* ── Render Match Player Header & 10-Hero Switcher ── */
+function renderMatchHeroBar() {
+  const p = D.players.find(x => x.hero === activeHero) || D.players[0];
+  const won = p.side === 'radiant';
+  const outEl = document.getElementById('mh-outcome');
+  outEl.textContent = won ? 'VICTORY' : 'DEFEAT';
+  outEl.className = 'score-word ' + (won ? 'is-win' : 'is-loss');
+
+  document.getElementById('mh-player-bar').innerHTML = `
+    <div class="mh-player">
+      <img class="mh-portrait" src="${p.img}" alt="${p.nameZh}" style="border-color:${p.side === 'radiant' ? 'var(--radiant)' : 'var(--dire)'}">
+      <div>
+        <h2 class="mh-name">${p.nameZh} <span style="font-size:14px;color:var(--text-2);font-weight:500;">Lv.${p.level} · ${p.role}</span></h2>
+        <div class="mh-sub">${p.verdictShort}</div>
+      </div>
+    </div>
+    <div class="mh-kpis">
+      <div class="mh-kpi"><span>K / D / A</span><strong>${p.k} / ${p.d} / ${p.a}</strong></div>
+      <div class="mh-kpi"><span>总经济</span><strong style="color:var(--amber);">${(p.nw/1000).toFixed(1)}k</strong></div>
+      <div class="mh-kpi"><span>GPM / XPM</span><strong>${p.gpm} / ${p.xpm}</strong></div>
+      <div class="mh-kpi"><span>英雄伤害</span><strong>${(p.hd/1000).toFixed(1)}k</strong></div>
+    </div>
+    <div class="mh-inv">
+      ${p.items.map(it => `<span class="inv-slot" title="${it.zh}${it.time ? ' · ' + it.time : ''}"><img src="${D.cdnItem(it.key)}" alt="${it.zh}">${it.time ? `<em>${it.time}</em>` : ''}</span>`).join('')}
+    </div>
+  `;
+
+  const dire = D.players.filter(x => x.side === 'dire');
+  const rad = D.players.filter(x => x.side === 'radiant');
+  document.getElementById('hero-switcher').innerHTML =
+    dire.map(x => `<button type="button" class="hero-chip ${x.hero === activeHero ? 'active' : ''}" title="${x.nameZh}（夜魇）" onclick="selectHero('${x.hero}')"><img src="${x.img}" alt="${x.nameZh}"></button>`).join('')
+    + '<span class="hero-sep"></span>'
+    + rad.map(x => `<button type="button" class="hero-chip ${x.hero === activeHero ? 'active' : ''}" title="${x.nameZh}（天辉）" onclick="selectHero('${x.hero}')"><img src="${x.img}" alt="${x.nameZh}"></button>`).join('');
+}
+
+function selectHero(hero) {
+  activeHero = hero;
+  renderMatchHeroBar();
+}
+
+/* ── Render 3 Semi-Circular Arc Gauges ── */
+function renderGauges() {
+  const items = [
+    { label: '10:00 对线补刀', val: '37 / 38', pct: 0.94, color: 'var(--radiant)', desc: '与幻影刺客几乎持平，但前 10 分钟 4 次阵亡输掉兵线经济。' },
+    { label: '全场团战参战率', val: '16 / 16', pct: 1.0, color: 'var(--radiant)', desc: '100% 参与所有团战，建筑伤害 4,163 全队最高。' },
+    { label: '咆哮给到核心 PA', val: '4 / 10', pct: 0.40, color: 'var(--accent)', desc: '另有 3 次阵亡时原始咆哮就绪未放（11:03、36:05、41:57）。' },
+  ];
+  const r = 42, circ = Math.PI * r;
+  document.getElementById('telemetry-gauges').innerHTML = items.map(g => `
+    <div class="gauge-card">
+      <svg class="gauge-svg" viewBox="0 0 108 66">
+        <path d="M 12 56 A 42 42 0 0 1 96 56" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="8" stroke-linecap="round"/>
+        <path d="M 12 56 A 42 42 0 0 1 96 56" fill="none" stroke="${g.color}" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="${(circ * g.pct).toFixed(1)} ${circ.toFixed(1)}"/>
+        <text x="54" y="52" text-anchor="middle" fill="#FFFFFF" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="18">${g.val}</text>
+      </svg>
+      <div class="gauge-info">
+        <h3>${g.label}</h3>
+        <p>${g.desc}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ── Render Gold Advantage + Teamfight Timeline SVG ── */
+function renderGoldTimeline() {
+  const adv = D.match.radiantGoldAdv.map(v => -v); // From Dire (player's) perspective: positive = Dire ahead!
+  const W = 920, H = 168, mid = 86, pad = 22;
+  const maxAbs = 28000;
+  const x = (min) => pad + (min / 42) * (W - pad * 2);
+  const y = (v) => mid - (v / maxAbs) * (mid - 16);
+  const pts = adv.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area = `${x(0)},${mid} ${pts} ${x(42)},${mid}`;
+
+  const fightBars = D.review.fights.map(f => {
+    const fx = x(f.min);
+    const barH = Math.max(12, Math.abs(f.diff) * 12);
+    const by = f.diff >= 0 ? mid - barH : mid;
+    const fill = f.turn ? '#F5B94E' : (f.diff >= 0 ? '#2EE59D' : '#FF4668');
+    return `
+      <g class="fight-bar" opacity="${f.turn ? '1' : '0.82'}" onclick="selectMoment('${f.momentId}', '${f.clock} ${f.label}')">
+        <rect x="${(fx - 7).toFixed(1)}" y="${by.toFixed(1)}" width="14" height="${barH}" rx="3" fill="${fill}"/>
+        ${f.turn ? `<text x="${fx.toFixed(1)}" y="156" text-anchor="middle" fill="#F5B94E" font-size="11" font-weight="700">▲ 30:34 转折</text>` : ''}
+      </g>
+    `;
+  }).join('');
+
+  document.getElementById('gold-timeline').innerHTML = `
+    <defs>
+      <clipPath id="pa-up"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath>
+      <clipPath id="pa-dn"><rect x="0" y="${mid}" width="${W}" height="${H - mid}"/></clipPath>
+      <linearGradient id="pa-g-up" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2EE59D" stop-opacity="0.32"/><stop offset="100%" stop-color="#2EE59D" stop-opacity="0.02"/></linearGradient>
+      <linearGradient id="pa-g-dn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF4668" stop-opacity="0.04"/><stop offset="100%" stop-color="#FF4668" stop-opacity="0.34"/></linearGradient>
+    </defs>
+    ${[10, 20, 30, 40].map(m => `<line x1="${x(m)}" y1="10" x2="${x(m)}" y2="${H-16}" stroke="rgba(255,255,255,0.06)"/><text x="${x(m)}" y="${H-2}" text-anchor="middle" fill="#76788E" font-size="11">${m}:00</text>`).join('')}
+    <polygon points="${area}" fill="url(#pa-g-up)" clip-path="url(#pa-up)"/>
+    <polygon points="${area}" fill="url(#pa-g-dn)" clip-path="url(#pa-dn)"/>
+    <line x1="${pad}" y1="${mid}" x2="${W-pad}" y2="${mid}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4"/>
+    <polyline points="${pts}" fill="none" stroke="#E8ECF5" stroke-width="2.2" stroke-linejoin="round"/>
+    ${fightBars}
+    <text x="${pad}" y="18" fill="#2EE59D" font-size="11" font-weight="600">▲ 夜魇（你方）经济领先 · 25:00 峰值 +3,565</text>
+    <text x="${pad}" y="${H-22}" fill="#FF5E62" font-size="11" font-weight="600">▼ 天辉（敌方）经济领先 · 终局 +27,728</text>
+  `;
+
+  document.getElementById('fight-pills').innerHTML = D.review.fights.map(f => `
+    <button type="button" class="fight-btn ${f.turn ? 'active is-turn' : ''}" onclick="selectMoment('${f.momentId}', '${f.clock} ${f.label}', this)">
+      <strong style="color:${f.turn ? 'var(--amber)' : f.diff >= 0 ? 'var(--radiant)' : 'var(--dire)'}">${f.clock}</strong> ${f.label}
+    </button>
+  `).join('');
+}
+
+/* ── Render Findings & Highlights ── */
+function renderFindings() {
+  const fHtml = D.review.findings.map((f, idx) => `
+    <article class="finding-item ${idx === 2 ? 'is-med' : ''}">
+      <h3>${f.title}</h3>
+      <p>${f.claim}</p>
+      <div class="finding-fix"><strong style="color:var(--amber);">下局改法：</strong>${f.fix}</div>
+      <div class="ev-links">
+        ${f.evidence.map(e => `
+          <button type="button" class="ev-row ${e.momentId === activeMomentId ? 'active' : ''}" onclick="selectMoment('${e.momentId}', '${e.clock} 录像实证')">
+            <span class="ev-clock">${e.clock}</span>
+            <span>${e.label}</span>
+          </button>
+        `).join('')}
+      </div>
+    </article>
+  `).join('');
+
+  const hHtml = `
+    <article class="finding-item is-good">
+      <h3>本局做得好的地方（继续保持）</h3>
+      ${D.review.highlights.map(h => `
+        <div style="padding:10px 0;border-top:1px solid var(--line);">
+          <div style="display:flex;justify-content:space-between;gap:12px;">
+            <strong style="font-size:14px;">${h.title}</strong>
+            <span style="font-size:13px;color:var(--radiant);font-weight:700;">${h.metric}</span>
+          </div>
+          <p style="margin:4px 0 0;font-size:13px;">${h.detail}</p>
+        </div>
+      `).join('')}
+    </article>
+  `;
+  document.getElementById('findings-container').innerHTML = fHtml + hHtml;
+}
+
+/* ── Interactive 2D Minimap SVG Drawer ── */
+function drawMinimapSVG(svg, moment, progressPct) {
+  if (!svg || !moment) return;
+  const t = Math.max(0.15, Math.min(1, progressPct / 100));
+  const lerpPos = (trail) => {
+    if (!trail || trail.length < 2) return trail[0] || [50, 50];
+    const scaled = t * (trail.length - 1);
+    const i = Math.min(trail.length - 2, Math.floor(scaled));
+    const frac = scaled - i;
+    return [
+      trail[i][0] + (trail[i+1][0] - trail[i][0]) * frac,
+      trail[i][1] + (trail[i+1][1] - trail[i][1]) * frac,
+    ];
+  };
+
+  const uid = svg.id || 'm';
+  const clips = moment.heroes.map((h, i) => {
+    const [cx, cy] = lerpPos(h.trail);
+    return `<clipPath id="${uid}-cp-${i}"><circle cx="${cx}" cy="${cy}" r="3.9"/></clipPath>`;
+  }).join('');
+
+  const heroesMarkup = moment.heroes.map((h, i) => {
+    const [cx, cy] = lerpPos(h.trail);
+    const col = h.team === 'me' ? '#F5B94E' : h.team === 'ally' ? '#58B8FF' : '#FF5E62';
+    const pathPts = h.trail.map(pt => pt.join(',')).join(' ');
+    const lx = cx + (h.lx ?? 0);
+    const ly = cy + (h.ly ?? -6.2);
+    const anc = h.anchor || 'middle';
+    return `
+      <polyline points="${pathPts}" fill="none" stroke="${col}" stroke-width="1.05" stroke-opacity="0.52" stroke-dasharray="${h.team === 'enemy' ? '2 1.2' : 'none'}"/>
+      ${h.bkb ? `<circle cx="${cx}" cy="${cy}" r="6.8" fill="rgba(245,185,78,0.16)" stroke="#F5B94E" stroke-width="0.85" stroke-dasharray="2.2 1.2"/>` : ''}
+      <image href="${D.cdnHero(h.hero)}" x="${cx - 6.8}" y="${cy - 4.1}" width="13.6" height="8.2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${uid}-cp-${i})"/>
+      <circle cx="${cx}" cy="${cy}" r="4.1" fill="none" stroke="${col}" stroke-width="1.25"/>
+      <text x="${lx}" y="${ly}" text-anchor="${anc}" fill="${h.team === 'me' ? '#F5B94E' : '#F4F5F8'}" font-size="3.1" font-weight="700" paint-order="stroke" stroke="#0C1016" stroke-width="1.1">${h.label}</text>
+      ${h.note ? `<text x="${lx}" y="${ly + 3.6}" text-anchor="${anc}" fill="${col}" font-size="2.55" font-weight="700" paint-order="stroke" stroke="#0C1016" stroke-width="0.9">${h.note}</text>` : ''}
+    `;
+  }).join('');
+
+  const midLine = moment.linkLine ? {
+    mx: (moment.linkLine.x1 + moment.linkLine.x2) / 2,
+    my: (moment.linkLine.y1 + moment.linkLine.y2) / 2 - 2.2
+  } : null;
+
+  svg.innerHTML = `
+    <defs>${clips}</defs>
+    <rect x="0" y="0" width="100" height="86" fill="#0D1219" rx="4"/>
+    <polygon points="0,86 0,46 40,86" fill="rgba(46,229,157,0.08)"/>
+    <polygon points="100,0 60,0 100,40" fill="rgba(255,94,98,0.08)"/>
+    <path d="M25,0 V86 M50,0 V86 M75,0 V86 M0,21.5 H100 M0,43 H100 M0,64.5 H100" stroke="rgba(255,255,255,0.045)" stroke-width="0.4"/>
+    <path d="M0,18 C 28,34 48,54 82,86" fill="none" stroke="rgba(88,184,255,0.16)" stroke-width="6.5" stroke-linecap="round"/>
+    <text x="4" y="83" fill="rgba(46,229,157,0.55)" font-size="2.9">天辉方向</text>
+    <text x="96" y="6" text-anchor="end" fill="rgba(255,94,98,0.55)" font-size="2.9">夜魇方向</text>
+    ${moment.linkLine ? `<line x1="${moment.linkLine.x1}" y1="${moment.linkLine.y1}" x2="${moment.linkLine.x2}" y2="${moment.linkLine.y2}" stroke="#F5B94E" stroke-width="0.85" stroke-dasharray="1.8 1.2"/><text x="${midLine.mx}" y="${midLine.my}" text-anchor="middle" fill="#F5B94E" font-size="2.65" font-weight="700" paint-order="stroke" stroke="#0C1016" stroke-width="1">${moment.linkLine.label}</text>` : ''}
+    ${heroesMarkup}
+  `;
+}
+
+function selectMoment(id, readoutText, pillBtn) {
+  activeMomentId = id;
+  const m = D.review.moments[id];
+  if (!m) return;
+  if (readoutText) {
+    document.getElementById('timeline-readout').innerHTML = `当前聚焦：<strong>${readoutText}</strong>`;
+  }
+  if (pillBtn) {
+    document.querySelectorAll('#fight-pills .fight-btn').forEach(b => b.classList.remove('active'));
+    pillBtn.classList.add('active');
+  }
+  document.getElementById('map-title').textContent = `${m.clock} · ${m.zone}`;
+  document.getElementById('map-tag').textContent = m.tag;
+  document.getElementById('map-clock').textContent = m.clock;
+  playProgress = 85;
+  document.getElementById('map-scrubber').value = 85;
+  drawMinimapSVG(document.getElementById('main-minimap'), m, playProgress);
+  drawMinimapSVG(document.getElementById('big-minimap'), m, playProgress);
+
+  const castsHtml = m.casts.map(c => `
+    <div class="cast-row ${c.kind}">
+      <span class="cast-t">${c.t}</span>
+      <div><strong>${c.who}</strong>：${c.text}</div>
+    </div>
+  `).join('');
+  document.getElementById('map-casts').innerHTML = castsHtml;
+  document.getElementById('big-map-casts').innerHTML = castsHtml;
+  document.getElementById('big-map-headline').textContent = m.headline;
+  document.getElementById('big-map-summary').textContent = m.summary;
+  document.getElementById('big-map-json').textContent = m.rawJson;
+
+  document.querySelectorAll('#replay-moment-tabs button').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick')?.includes(id));
+  });
+}
+
+function onScrub(val) {
+  playProgress = Number(val);
+  const m = D.review.moments[activeMomentId];
+  drawMinimapSVG(document.getElementById('main-minimap'), m, playProgress);
+}
+
+function togglePlay() {
+  const btn = document.getElementById('play-btn');
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    btn.textContent = '▶';
+    return;
+  }
+  btn.textContent = '❚❚';
+  if (playProgress >= 98) playProgress = 15;
+  playTimer = setInterval(() => {
+    playProgress += 3;
+    if (playProgress >= 100) {
+      playProgress = 100;
+      clearInterval(playTimer);
+      playTimer = null;
+      btn.textContent = '▶';
+    }
+    document.getElementById('map-scrubber').value = playProgress;
+    drawMinimapSVG(document.getElementById('main-minimap'), D.review.moments[activeMomentId], playProgress);
+  }, 60);
+}
+
+/* ── Leetify-Style Scoreboard with Proportional Inline Bars ── */
+function buildScoreboardHTML() {
+  const maxNW = Math.max(...D.players.map(p => p.nw));
+  const maxHD = Math.max(...D.players.map(p => p.hd));
+  const maxGPM = Math.max(...D.players.map(p => p.gpm));
+  const renderSide = (side, title, col) => {
+    const list = D.players.filter(p => p.side === side);
+    return `
+      <table class="sb-table">
+        <thead>
+          <tr>
+            <th style="width:210px;color:${col};">${title}</th>
+            <th>K / D / A</th>
+            <th>正 / 反补</th>
+            <th>总经济</th>
+            <th>GPM</th>
+            <th>英雄伤害</th>
+            <th>终局出装</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(p => `
+            <tr class="${p.isMe ? 'is-me' : ''}" style="cursor:pointer;" onclick="selectHero('${p.hero}')">
+              <td>
+                <div class="sb-hero-cell">
+                  <img src="${p.img}" alt="${p.nameZh}">
+                  <div><strong>${p.nameZh}${p.isMe ? '（你）' : ''}</strong><span>Lv.${p.level} · ${p.role}</span></div>
+                </div>
+              </td>
+              <td><strong>${p.k}</strong> / <span style="color:var(--dire);">${p.d}</span> / ${p.a}</td>
+              <td>${p.lh} / ${p.dn}</td>
+              <td class="bar-cell">
+                <div class="bar-bg ${p.nw === maxNW ? 'is-top' : ''}" style="width:${Math.round((p.nw / maxNW) * 86)}%"></div>
+                <span class="bar-val">${(p.nw / 1000).toFixed(1)}k${p.nw === maxNW ? '<span class="star">★</span>' : ''}</span>
+              </td>
+              <td class="bar-cell">
+                <div class="bar-bg ${p.gpm === maxGPM ? 'is-top' : ''}" style="width:${Math.round((p.gpm / maxGPM) * 86)}%"></div>
+                <span class="bar-val">${p.gpm}${p.gpm === maxGPM ? '<span class="star">★</span>' : ''}</span>
+              </td>
+              <td class="bar-cell">
+                <div class="bar-bg is-dmg" style="width:${Math.round((p.hd / maxHD) * 86)}%"></div>
+                <span class="bar-val">${(p.hd / 1000).toFixed(1)}k${p.hd === maxHD ? '<span class="star">★</span>' : ''}</span>
+              </td>
+              <td>
+                <div class="sb-items">${p.items.map(it => `<img src="${D.cdnItem(it.key)}" alt="${it.zh}" title="${it.zh}">`).join('')}</div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  };
+  return renderSide('dire', '夜魇（你方 · 失利）', 'var(--dire)') + renderSide('radiant', '天辉（敌方 · 胜利）', 'var(--radiant)');
+}
+
+/* ── Pro Item Comparison & Blueprint ── */
+function renderItemsAndBlueprint() {
+  document.getElementById('pro-items-list').innerHTML = D.review.proItems.map(it => `
+    <div class="pro-item-row">
+      <div class="pro-item-id">
+        <img src="${D.cdnItem(it.key)}" alt="${it.zh}">
+        <div><strong style="display:block;">${it.zh}</strong><span style="font-size:12px;color:var(--text-3);">职业中位 ${it.proMedian}</span></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <span>职业出场率 <strong>${it.proShare}%</strong></span>
+          <span style="color:${it.status === 'hit' ? 'var(--radiant)' : it.status === 'miss' ? 'var(--accent)' : 'var(--amber)'};font-weight:700;">
+            你的时间：${it.yours}
+          </span>
+        </div>
+        <div class="pro-bar-track"><div class="pro-bar-fill ${it.status}" style="width:${it.proShare}%"></div></div>
+      </div>
+      <div style="text-align:right;font-size:13px;color:var(--text-2);">
+        ${it.status === 'hit' ? '早于中位' : it.status === 'miss' ? '关键缺失' : '偏晚成型'}
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('bp-str').textContent = D.review.blueprint.strengths;
+  document.getElementById('bp-weak').textContent = D.review.blueprint.weaknesses;
+  document.getElementById('bp-win').textContent = D.review.blueprint.winCondition;
+  document.getElementById('bp-order').textContent = D.review.blueprint.teamfightOrder;
+}
+
+/* ── Cockpit Rendering ── */
+function renderCockpit() {
+  document.getElementById('ck-latest-img').src = D.cdnHero('beastmaster');
+  document.getElementById('ck-habits').innerHTML = D.cockpit.habits.map(h => {
+    const maxS = Math.max(...h.spark), minS = Math.min(...h.spark);
+    const pts = h.spark.map((v, i) => {
+      const sx = 6 + (i / (h.spark.length - 1)) * 108;
+      const sy = 26 - ((v - minS) / Math.max(1, maxS - minS)) * 20;
+      return `${sx.toFixed(1)},${sy.toFixed(1)}`;
+    }).join(' ');
+    return `
+      <div class="habit-card">
+        <div class="habit-top">
+          <span>${h.label}</span>
+          <svg width="120" height="30" viewBox="0 0 120 30">
+            <polyline points="${pts}" fill="none" stroke="${h.good ? '#2EE59D' : '#F5B94E'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="habit-val">${h.value}</div>
+        <div class="habit-foot">
+          <span>${h.bench}</span>
+          <span class="habit-delta ${h.good ? 'good' : 'warn'}">${h.delta}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+  filterRecent('all');
+}
+
+function filterRecent(mode, btn) {
+  if (btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const list = D.cockpit.recentMatches.filter(m => mode === 'all' ? true : mode === 'reviewed' ? m.reviewed : !m.reviewed);
+  document.getElementById('ck-recent-list').innerHTML = list.map(m => `
+    <div class="recent-row" onclick="switchView('match')">
+      <div class="sb-hero-cell">
+        <img src="${D.cdnHero(m.hero)}" alt="${m.nameZh}">
+        <div><strong>${m.nameZh}</strong><span>${m.mode} · ${m.dur} · ${m.date}</span></div>
+      </div>
+      <div>
+        <strong style="color:${m.won ? 'var(--radiant)' : 'var(--dire)'}">${m.won ? '胜利' : '失利'}</strong>
+        <div style="font-size:12px;color:var(--text-2);">${m.kda}</div>
+      </div>
+      <div class="hide-sm" style="font-size:13px;color:var(--text-2);">${m.verdict}</div>
+      <div class="hide-sm" style="font-size:13px;font-weight:600;color:${m.reviewed ? 'var(--radiant)' : 'var(--amber)'};">${m.status}</div>
+      <div style="text-align:right;font-size:13px;color:var(--text);font-weight:600;">查看 →</div>
+    </div>
+  `).join('');
+}
+
+/* ── Coach Drawer Q&A ── */
+function renderCoachPrompts() {
+  document.getElementById('drawer-prompts').innerHTML = D.coachQA.map((item, i) => `
+    <button type="button" class="prompt-btn" onclick="askCoach(${i})">${item.q}</button>
+  `).join('');
+}
+
+function askCoach(idx) {
+  const item = D.coachQA[idx];
+  const box = document.getElementById('drawer-messages');
+  box.innerHTML += `
+    <div class="chat-msg user">${item.q}</div>
+    <div class="chat-msg coach">
+      <div class="chat-tools">${item.tools.map(t => `<span>✓ ${t}</span>`).join('')}</div>
+      ${item.a}
+    </div>
+  `;
+  box.scrollTop = box.scrollHeight;
+}
+
+// Init
+renderHomeBits();
+renderMatchHeroBar();
+renderGauges();
+renderGoldTimeline();
+renderFindings();
+selectMoment('m3034');
+const sbHtml = buildScoreboardHTML();
+document.getElementById('overview-scoreboard').innerHTML = sbHtml;
+document.getElementById('full-scoreboard').innerHTML = sbHtml;
+renderItemsAndBlueprint();
+renderCockpit();
+renderCoachPrompts();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dota2.ai — 全新视觉重设计原型对比中心</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0D0E14;
+    --panel: #151721;
+    --line: rgba(255, 255, 255, 0.09);
+    --text: #F4F5F8;
+    --text-2: #A2A7B8;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Noto Sans SC', 'Space Grotesk', sans-serif; font-size: 15px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 56px clamp(20px, 4vw, 48px) 84px; }
+  h1 {
+    margin: 0 0 14px; font-family: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+    font-size: clamp(2.2rem, 4.8vw, 3.6rem); font-weight: 900; letter-spacing: -0.035em; line-height: 1.1;
+  }
+  .lead { margin: 0 0 48px; color: var(--text-2); max-width: 68ch; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px; overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: transform 200ms var(--ease), border-color 200ms var(--ease);
+  }
+  .card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.24); }
+  .thumb { aspect-ratio: 16 / 10; position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .body { padding: 24px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  .body h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+  .body p { margin: 0; font-size: 14px; color: var(--text-2); }
+  .swatches { display: flex; gap: 8px; align-items: center; }
+  .sw { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); }
+  .cta {
+    margin-top: auto; padding: 11px 16px; border-radius: 10px; text-align: center; font-weight: 700; font-size: 14px;
+    transition: opacity 150ms var(--ease);
+  }
+  .cta:hover { opacity: 0.9; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>dota2.ai 视觉与交互重设计原型</h1>
+  <p class="lead">基于真实比赛 #9100904020（兽王 · Patch 7.42 · 42:31）的完整解析数据构建，每套方案都包含可交互的「首页 Landing + 单局复盘页 + 工作台/开黑局」视图、2D 团战回放与教练追问。</p>
+
+  <div class="grid">
+    <a class="card" href="./01-pulse-arena.html">
+      <div class="thumb">
+        <img src="./assets/hero-pulse-arena.jpg" alt="方案 A Pulse Arena 视觉氛围">
+      </div>
+      <div class="body">
+        <h2>方案 A · Pulse Arena</h2>
+        <p><strong>次世代电竞数据中枢（Leetify 基因 × Dota 2 进化）</strong>：深梅紫炭黑底色 + 高能珊瑚红主色 + 左侧快捷工具栏 + 模糊战场头图 + 半圆仪表盘 + 单元占比条记分板。</p>
+        <div class="swatches">
+          <span class="sw" style="background:#121119"></span>
+          <span class="sw" style="background:#201D2D"></span>
+          <span class="sw" style="background:#FF4668"></span>
+          <span class="sw" style="background:#2EE59D"></span>
+          <span class="sw" style="background:#F5B94E"></span>
+        </div>
+        <span class="cta" style="background:#FF4668;color:#fff;">进入交互原型 A →</span>
+      </div>
+    </a>
+
+    <a class="card" href="./02-aegis-film-room.html">
+      <div class="thumb">
+        <img src="./assets/hero-film-room.jpg" alt="方案 B Aegis Film Room 视觉氛围">
+      </div>
+      <div class="body">
+        <h2>方案 B · Aegis Film Room</h2>
+        <p><strong>职业战队同步复盘室（TI 导播台 × 第一性原理空间联动）</strong>：午夜玄武岩 + 香槟金等高线，双栏锁定工作台让左栏文字与右栏 2D 地图 / 出装竞速轴 / 教练对话秒级联动，含开黑 5v5 复盘。</p>
+        <div class="swatches">
+          <span class="sw" style="background:#090D10"></span>
+          <span class="sw" style="background:#151E25"></span>
+          <span class="sw" style="background:#E5BA64"></span>
+          <span class="sw" style="background:#34D8BE"></span>
+          <span class="sw" style="background:#EB5E55"></span>
+        </div>
+        <span class="cta" style="background:#E5BA64;color:#120E04;">进入交互原型 B →</span>
+      </div>
+    </a>
+
+    <a class="card" href="./03-tactical-editorial.html">
+      <div class="thumb">
+        <img src="./assets/match-banner-ancient.jpg" alt="方案 C Radiant Studio 视觉氛围">
+      </div>
+      <div class="body">
+        <h2>方案 C · Radiant Studio</h2>
+        <p><strong>瑞士精工战术画报（明暗双核高定阅读感）</strong>：打破电竞全黑套路，温润建筑石纸底面承载长文复盘 + 嵌入式暗黑影院屏展示 2D 地图与经济走势，内置一键日间/暗夜切换。</p>
+        <div class="swatches">
+          <span class="sw" style="background:#F4F2EC"></span>
+          <span class="sw" style="background:#11151D"></span>
+          <span class="sw" style="background:#D43627"></span>
+          <span class="sw" style="background:#127A54"></span>
+          <span class="sw" style="background:#F4B94F"></span>
+        </div>
+        <span class="cta" style="background:#D43627;color:#fff;">进入交互原型 C →</span>
+      </div>
+    </a>
+  </div>
+</main>
+</body>
+</html>

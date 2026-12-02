@@ -1,0 +1,473 @@
+// Real Match #9100904020 (Patch 7.42, 42:31, Radiant 51 : 43 Dire) dataset from dota2.ai fixtures
+// Every timestamp, gold value, KDA, item, and finding comes directly from match9100904020.scoreboard.json
+// and review-9100904020.beastmaster.zh.p33.json.
+
+const CDN_HERO = (slug) => `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/${slug}.png`;
+const CDN_ITEM = (key) => `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/${key}.png`;
+
+window.DOTA_PROTO_DATA = {
+  match: {
+    id: '9100904020',
+    patch: '7.42',
+    durationSec: 2551,
+    duration: '42:31',
+    mode: '全阵营选择 · 天梯',
+    playedAt: '2026-11-22',
+    radiantWin: true,
+    radiantScore: 51,
+    direScore: 43,
+    heroKey: 'beastmaster',
+    // Radiant gold advantage per minute (0..42). Positive = Radiant ahead; Negative = Dire ahead.
+    radiantGoldAdv: [
+      0, 353, 660, 1045, 1606, 1654, 2585, 1342, 702, -54, 482, 410, 869, 351, 89,
+      -613, 321, -3, 337, -1713, -2245, -2125, -1640, -609, -2313, -3565, -2801,
+      -1825, -82, 574, 745, 2995, 4298, 4664, 2828, 3698, 5924, 7363, 8039, 8877,
+      12847, 20144, 27728
+    ],
+  },
+
+  players: [
+    // Dire (Player's team)
+    {
+      side: 'dire', slot: 129, hero: 'beastmaster', nameZh: '兽王', nameEn: 'Beastmaster', isMe: true, role: '三号位 劣单',
+      level: 21, k: 9, d: 11, a: 18, lh: 260, dn: 5, nw: 16953, gpm: 450, xpm: 657, hd: 24484, td: 4163,
+      items: [
+        { key: 'ultimate_scepter', zh: '阿哈利姆神杖', time: '16:48' },
+        { key: 'pipe', zh: '洞察烟斗', time: '29:08' },
+        { key: 'assault', zh: '强袭胸甲', time: '38:58' },
+        { key: 'arcane_boots', zh: '秘法鞋' },
+        { key: 'ancient_janggo', zh: '韧鼓' },
+        { key: 'dust', zh: '显影之尘' },
+      ],
+      img: CDN_HERO('beastmaster'),
+      verdictShort: '咆哮时机与无跳刀/BKB导致 30:34 转折团无法限制 PA',
+    },
+    {
+      side: 'dire', slot: 128, hero: 'sven', nameZh: '斯温', nameEn: 'Sven', role: '一号位 优势路',
+      level: 24, k: 8, d: 10, a: 7, lh: 413, dn: 5, nw: 17683, gpm: 515, xpm: 822, hd: 27741, td: 480,
+      items: [
+        { key: 'black_king_bar', zh: '黑皇杖' },
+        { key: 'blink', zh: '闪烁匕首' },
+        { key: 'echo_sabre', zh: '回音战刃' },
+        { key: 'mask_of_madness', zh: '疯狂面具' },
+        { key: 'berserkers_sabatons', zh: '莫尔迪基安的护足' },
+        { key: 'bracer', zh: '护腕' },
+      ],
+      img: CDN_HERO('sven'),
+      verdictShort: '刷钱节奏稳健但后期面对 PA 缺乏反手先手与留人',
+    },
+    {
+      side: 'dire', slot: 131, hero: 'skywrath_mage', nameZh: '天怒法师', nameEn: 'Skywrath Mage', role: '二号位 中单',
+      level: 22, k: 11, d: 9, a: 12, lh: 204, dn: 11, nw: 16539, gpm: 460, xpm: 703, hd: 43749, td: 512,
+      items: [
+        { key: 'gungir', zh: '缚灵索' },
+        { key: 'ultimate_scepter', zh: '阿哈利姆神杖' },
+        { key: 'kaya', zh: '慧光' },
+        { key: 'ghost', zh: '幽魂权杖' },
+        { key: 'arcane_boots', zh: '秘法鞋' },
+      ],
+      img: CDN_HERO('skywrath_mage'),
+      verdictShort: '全场夜魇最高输出 43.7k，27:27 精准配合沉默击杀 PA',
+    },
+    {
+      side: 'dire', slot: 130, hero: 'undying', nameZh: '不朽尸王', nameEn: 'Undying', role: '四号位 游走',
+      level: 21, k: 7, d: 15, a: 24, lh: 100, dn: 0, nw: 13132, gpm: 365, xpm: 662, hd: 21141, td: 137,
+      items: [
+        { key: 'guardian_greaves', zh: '卫士胫甲' },
+        { key: 'blade_mail', zh: '刃甲' },
+        { key: 'bloodslinger', zh: '血腥投带' },
+        { key: 'reaver', zh: '掠夺者之斧' },
+        { key: 'bracer', zh: '护腕' },
+      ],
+      img: CDN_HERO('undying'),
+      verdictShort: '前中期墓碑拉扯极强，但 15 次阵亡拖慢整体团队经济',
+    },
+    {
+      side: 'dire', slot: 132, hero: 'dark_willow', nameZh: '邪影芳灵', nameEn: 'Dark Willow', role: '五号位 辅助',
+      level: 19, k: 7, d: 6, a: 18, lh: 18, dn: 2, nw: 9489, gpm: 258, xpm: 550, hd: 15289, td: 242,
+      items: [
+        { key: 'force_staff', zh: '原力法杖' },
+        { key: 'glimmer_cape', zh: '微光披风' },
+        { key: 'ghost', zh: '幽魂权杖' },
+        { key: 'arcane_boots', zh: '秘法鞋' },
+        { key: 'urn_of_shadows', zh: '影之灵龛' },
+      ],
+      img: CDN_HERO('dark_willow'),
+      verdictShort: '夜魇死亡最少仅 6 次，推推微光保人到位',
+    },
+    // Radiant (Enemy team, winners)
+    {
+      side: 'radiant', slot: 1, hero: 'phantom_assassin', nameZh: '幻影刺客', nameEn: 'Phantom Assassin', role: '一号位 优势路',
+      level: 30, k: 25, d: 4, a: 12, lh: 430, dn: 28, nw: 38622, gpm: 929, xpm: 1691, hd: 67890, td: 18238,
+      items: [
+        { key: 'bfury', zh: '狂战斧', time: '15:47' },
+        { key: 'black_king_bar', zh: '黑皇杖', time: '21:29' },
+        { key: 'desolator', zh: '黯灭', time: '30:12' },
+        { key: 'abyssal_blade', zh: '深渊之刃', time: '34:49' },
+        { key: 'satanic', zh: '撒旦之邪力', time: '37:00' },
+        { key: 'power_treads', zh: '动力鞋' },
+      ],
+      img: CDN_HERO('phantom_assassin'),
+      verdictShort: '21:29 黑皇杖成型后彻底接管比赛，30:34 开 BKB 砍下 8,524 伤害',
+    },
+    {
+      side: 'radiant', slot: 2, hero: 'necrolyte', nameZh: '瘟疫法师', nameEn: 'Necrophos', role: '二号位 中单',
+      level: 25, k: 9, d: 6, a: 16, lh: 256, dn: 2, nw: 21676, gpm: 538, xpm: 905, hd: 22431, td: 2833,
+      items: [
+        { key: 'radiance', zh: '辉耀' },
+        { key: 'black_king_bar', zh: '黑皇杖' },
+        { key: 'cyclone', zh: 'Eul 的神圣法杖' },
+        { key: 'boots', zh: '速度之靴' },
+        { key: 'null_talisman', zh: '空灵挂件' },
+      ],
+      img: CDN_HERO('necrolyte'),
+      verdictShort: '30:25 成功骗出兽王原始咆哮，为 PA 创造 7 秒无解输出窗口',
+    },
+    {
+      side: 'radiant', slot: 0, hero: 'axe', nameZh: '斧王', nameEn: 'Axe', role: '三号位 劣单',
+      level: 22, k: 4, d: 12, a: 14, lh: 192, dn: 12, nw: 15182, gpm: 440, xpm: 683, hd: 20064, td: 1065,
+      items: [
+        { key: 'blink', zh: '闪烁匕首', time: '20:18' },
+        { key: 'blade_mail', zh: '刃甲' },
+        { key: 'ultimate_scepter', zh: '阿哈利姆神杖' },
+        { key: 'travel_boots', zh: '远行鞋' },
+      ],
+      img: CDN_HERO('axe'),
+      verdictShort: '20:18 跳刀先手压制夜魇推进窗口，后期多次吼留核心',
+    },
+    {
+      side: 'radiant', slot: 3, hero: 'venomancer', nameZh: '剧毒术士', nameEn: 'Venomancer', role: '四号位 游走',
+      level: 23, k: 9, d: 16, a: 31, lh: 146, dn: 12, nw: 17993, gpm: 460, xpm: 756, hd: 47815, td: 4302,
+      items: [
+        { key: 'ultimate_scepter', zh: '阿哈利姆神杖', time: '28:35' },
+        { key: 'pipe', zh: '洞察烟斗' },
+        { key: 'spirit_vessel', zh: '魂之灵瓮' },
+        { key: 'bloodslinger', zh: '血腥投带' },
+        { key: 'magic_wand', zh: '魔棒' },
+      ],
+      img: CDN_HERO('venomancer'),
+      verdictShort: '全场最高 31 次助攻与 47.8k 伤害，对线期 0:47 配合击杀兽王',
+    },
+    {
+      side: 'radiant', slot: 4, hero: 'mirana', nameZh: '米拉娜', nameEn: 'Mirana', role: '五号位 辅助',
+      level: 23, k: 4, d: 5, a: 23, lh: 115, dn: 4, nw: 15710, gpm: 390, xpm: 773, hd: 16569, td: 4060,
+      items: [
+        { key: 'ultimate_scepter', zh: '阿哈利姆神杖' },
+        { key: 'rod_of_atos', zh: '阿托斯之棍' },
+        { key: 'spirit_vessel', zh: '魂之灵瓮' },
+        { key: 'yasha_and_kaya', zh: '慧夜对剑' },
+        { key: 'power_treads', zh: '动力鞋' },
+      ],
+      img: CDN_HERO('mirana'),
+      verdictShort: '月之暗面掩护 PA 绕后切入，全场仅阵亡 5 次',
+    },
+  ],
+
+  review: {
+    verdictHeadline: '对线四次换血阵亡叠加无跳刀无黑皇杖，放走了 21:29 成型后的幻影刺客',
+    verdictSummary: '你的 10:00 补刀（37 对 38）和全场 16/16 参战率都在线，但 10 次原始咆哮仅有 4 次给到幻影刺客，且 3 次阵亡时咆哮就绪未放；当 PA 在 30:34 开启 7 秒黑皇杖打出 8,524 伤害时，夜魇唯一的无视魔免控制已在 9.1 秒前交给了瘟疫法师。',
+    attribution: '对手节奏与关键团战执行（敌方 9 场胜团 5 次转建筑，我方 6 场胜团仅 1 次）',
+    focusCard: {
+      title: '对面核心带黑皇杖时，原始咆哮只留给她',
+      cue: '幻影刺客已出黑皇杖并在视野内切入团战',
+      action: '第一时间对她施放无视技能免疫的原始咆哮，即使她已经开启 BKB 也照吼不误；先补跳刀再考虑烟斗。',
+      why: '本局 30:34 转折团咆哮差 66 秒冷却，且 11:03、36:05、41:57 三次满血或半血带大未放阵亡。',
+      domain: '团战站位与技能',
+    },
+    highlights: [
+      {
+        title: '对线期补刀稳健，没有被对位压崩经济',
+        metric: '37 vs 38 补刀',
+        detail: '10:00 补刀 37 对幻影刺客 38、金钱 3,758 对 3,932，说明你的基础补刀功底完全能跟住这个劣势路对位。',
+        clock: '10:00',
+      },
+      {
+        title: '27:27 教科书级无视魔免咆哮',
+        metric: '眩晕 3.4 秒 → 击杀',
+        detail: '在夜魇下路精准吼住开启黑皇杖的幻影刺客，硬控 3.4 秒配合天怒法师在 27:38 将其击杀，稳住了 25 分钟后的中期节奏。',
+        clock: '27:27',
+      },
+      {
+        title: '全队最高建筑伤害，撑起唯一胜团转塔',
+        metric: '4,163 建筑伤害',
+        detail: '18:45、19:46、25:05 亲手拔掉三座外塔；22:57 打出 0 换 3 后 120 秒内迅速拆掉天辉上路二塔，是全场唯一一次高效率转目标。',
+        clock: '25:05',
+      },
+    ],
+    findings: [
+      {
+        id: 'roar',
+        severity: 'critical',
+        clock: '30:34',
+        title: '原始咆哮目标偏移，且 3 次带大就绪未放倒下',
+        claim: '全场 10 次原始咆哮仅 4 次给到幻影刺客；30:34 转折团 PA 距你仅 914 码开启 7 秒黑皇杖倾泻 8,524 伤害，你的咆哮因 9.1 秒前交在瘟疫法师身上还剩 66 秒冷却。另在 11:03、36:05、41:57 三次带着就绪大招阵亡。',
+        fix: '把原始咆哮当先手封锁键而非残血救命键：对面 PA 出完 BKB 后，咆哮只盯她一人，不要先手交在瘟疫法师等前排身上。',
+        evidence: [
+          { clock: '30:34', ref: 'immune:phantom_assassin:3', label: 'PA 开启 7 秒黑皇杖 · 距离 914 码 · 造成 8,524 伤害（咆哮冷却剩 66 秒）', momentId: 'm3034' },
+          { clock: '36:05', ref: 'death:beastmaster:9', label: '2,915 满血开团，咆哮冷却 0 未施放，4 人集火中吃 PA 普攻 1,746 阵亡', momentId: 'm3605' },
+          { clock: '27:27', ref: 'cast:beastmaster:primal_roar:6', label: '正面参照：27:27 直接吼住魔免 PA 眩晕 3.4 秒，11 秒后将其击杀', momentId: 'm2727' },
+        ],
+      },
+      {
+        id: 'items',
+        severity: 'high',
+        clock: '29:08',
+        title: '全场无闪烁匕首与黑皇杖，致死伤害 44% 来自 PA 普攻',
+        claim: '你在 16:48 做出阿哈利姆神杖后，后续大件为 29:08 洞察烟斗与 38:58 强袭胸甲，全程未出跳刀或 BKB。7.42 职业兽王 17 场对局中 53% 出黑皇杖、47% 出闪烁匕首，且都在 24:59 前完成。',
+        fix: '16:48 神杖之后第一时间补闪烁匕首掌握先手权，面对 PA 物理爆发用天堂之戟（2,400 金缴械 3 秒）替代 29:08 的烟斗。',
+        evidence: [
+          { clock: '16:48', ref: 'build:beastmaster', label: '你的大件顺序：16:48 神杖 → 29:08 烟斗 → 38:58 强袭（跳刀与 BKB 全场缺失）', momentId: 'm3034' },
+          { clock: '20:18', ref: 'item:axe:blink', label: '对手斧王 20:18 跳刀成型、PA 21:29 黑皇杖成型，双方先手节奏在此拉开', momentId: 'm3034' },
+        ],
+      },
+      {
+        id: 'laning',
+        severity: 'medium',
+        clock: '0:47',
+        title: '前 10 分钟四次孤立换血阵亡，送掉原本占优的对线期',
+        claim: '7.42 同分段 2,136 场兽王对幻影刺客样本里兽王胜率占优（45% 对 32%），你 10:00 补刀 37 对 38 并不落后，但 0:47、2:51、6:13、8:27 四次阵亡直接让敌方线上金钱反超（6,855 对 6,289）。',
+        fix: '下路面对 PA 加剧毒组合，血量跌破 75% 且 2,200 码内无队友时直接回撤己方一塔后只吃塔刀，放弃河道侧强行换血。',
+        evidence: [
+          { clock: '0:47', ref: 'death:beastmaster:1', label: '开局 531/740 血，12 秒内 2,200 码无队友，PA 距离 356 码配合剧毒普攻完成击杀', momentId: 'm0047' },
+          { clock: '2:51', ref: 'death:beastmaster:2', label: '全程 12 秒无队友在侧，血量从 582 跌至 51 被 PA 在 546 码内收割', momentId: 'm0047' },
+        ],
+      },
+    ],
+    proItems: [
+      { key: 'ultimate_scepter', zh: '阿哈利姆神杖', proShare: 94, proMedian: '18:20', yours: '16:48', status: 'hit' },
+      { key: 'black_king_bar', zh: '黑皇杖', proShare: 53, proMedian: '23:10', yours: '未购买', status: 'miss' },
+      { key: 'blink', zh: '闪烁匕首', proShare: 47, proMedian: '22:45', yours: '未购买', status: 'miss' },
+      { key: 'assault', zh: '强袭胸甲', proShare: 24, proMedian: '34:15', yours: '38:58', status: 'late' },
+      { key: 'pipe', zh: '洞察烟斗', proShare: 12, proMedian: '26:40', yours: '29:08', status: 'late' },
+    ],
+    // Real teamfights & turning points along the 42:31 timeline
+    fights: [
+      { min: 0.8, clock: '0:47', label: '下路首杀阵亡', diff: -1, turn: false, momentId: 'm0047', summary: '2,200 码无队友支援，被 PA + 剧毒换血击杀' },
+      { min: 12.9, clock: '12:58', label: '中期首次小团 2 换 3', diff: 1, turn: false, momentId: 'm2727', summary: '夜魇打出 2 换 3，开始扳回对线期劣势' },
+      { min: 18.8, clock: '18:45', label: '连推天辉三路一塔', diff: 2, turn: false, momentId: 'm2727', summary: '18:07 到 19:46 连续拔掉三座外塔，20:00 经济反超 +2,245' },
+      { min: 22.9, clock: '22:57', label: '0 换 3 完胜转上二塔', diff: 3, turn: false, momentId: 'm2727', summary: '全场唯一一次 120 秒内由胜团转化为防御塔，25:00 经济峰值 +3,565' },
+      { min: 27.4, clock: '27:27', label: '下路隔 BKB 吼杀 PA', diff: 2, turn: false, momentId: 'm2727', summary: '教科书咆哮穿 BKB 眩晕 PA 3.4 秒，天怒补大完成击杀' },
+      { min: 30.5, clock: '30:34', label: '全场转折团（咆哮进冷却）', diff: -4, turn: true, momentId: 'm3034', summary: '咆哮 30:25 交予瘟疫法师；PA 914 码开 7 秒 BKB 砍 8,524 伤害，32:18 控盾' },
+      { min: 36.1, clock: '36:05', label: '满血带大未放阵亡', diff: -3, turn: false, momentId: 'm3605', summary: '2,915 满血开团咆哮冷却为 0 未放出，上路二塔随后告破' },
+      { min: 41.9, clock: '41:57', label: '高地决胜团 0 换 5', diff: -5, turn: false, momentId: 'm3605', summary: '满血带大被 PA 贴脸 257 码 2,763 普攻瞬秒，42:31 基地告破' },
+    ],
+    // Interactive 2D minimap replay scenes (coords in 0..100 SVG space, Radiant bottom-left, Dire top-right)
+    moments: {
+      m3034: {
+        id: 'm3034',
+        clock: '30:34',
+        range: '30:22 – 30:48',
+        zone: '中路河道 · 夜魇野区入口',
+        tag: '全场转折点',
+        headline: 'PA 914 码外开启 7 秒黑皇杖，原始咆哮冷却剩 66 秒',
+        summary: '30:25 你在河道高台将原始咆哮交给前排瘟疫法师；仅 9.1 秒后，幻影刺客切入后排开启 7 秒黑皇杖打出 8,524 点英雄伤害，夜魇溃败并丢失肉山盾。',
+        rawRef: 'immune:phantom_assassin:3:beastmaster-primal_roar',
+        rawJson: `{
+  "ref": "immune:phantom_assassin:3:beastmaster-primal_roar",
+  "hero": "phantom_assassin",
+  "modifier": "black_king_bar_immune",
+  "clock": "30:34",
+  "seconds": 7,
+  "damage_dealt": 8524,
+  "watched": {
+    "ability": "primal_roar",
+    "state": "on_cooldown",
+    "cooldown_left": 66,
+    "last_cast": { "clock": "30:25", "target": "necrolyte", "seconds_before": 9.1 },
+    "distance": 914
+  }
+}`,
+        heroes: [
+          { hero: 'beastmaster', team: 'me', label: '你 · 兽王', hp: 64, trail: [[72, 24], [60, 32], [48, 39], [42, 44]], x: 42, y: 44, lx: -7, ly: -5, anchor: 'end', note: '咆哮冷却 66s' },
+          { hero: 'skywrath_mage', team: 'ally', label: '天怒法师', hp: 18, trail: [[82, 18], [76, 24], [70, 29]], x: 70, y: 29, lx: 7, ly: -2, anchor: 'start' },
+          { hero: 'sven', team: 'ally', label: '斯温', hp: 52, trail: [[54, 18], [48, 24], [38, 29]], x: 38, y: 29, lx: -7, ly: -2, anchor: 'end' },
+          { hero: 'undying', team: 'ally', label: '尸王', hp: 31, trail: [[76, 48], [68, 52], [62, 56]], x: 62, y: 56, lx: 7, ly: 3, anchor: 'start' },
+          { hero: 'phantom_assassin', team: 'enemy', label: '幻影刺客', hp: 91, bkb: true, trail: [[22, 64], [38, 55], [56, 46], [62, 40]], x: 62, y: 40, lx: 8, ly: -2, anchor: 'start', note: 'BKB 7s · 8,524' },
+          { hero: 'necrolyte', team: 'enemy', label: '瘟疫法师', hp: 48, trail: [[28, 56], [36, 54], [43, 56]], x: 43, y: 56, lx: -7, ly: 5, anchor: 'end', note: '30:25 吃咆哮' },
+          { hero: 'axe', team: 'enemy', label: '斧王', hp: 72, trail: [[20, 72], [35, 68], [52, 69]], x: 52, y: 69, lx: 7, ly: 3, anchor: 'start' },
+          { hero: 'venomancer', team: 'enemy', label: '剧毒术士', hp: 66, trail: [[14, 70], [20, 68], [24, 67]], x: 24, y: 67, lx: 0, ly: 9, anchor: 'middle' },
+        ],
+        ring: { cx: 62, cy: 40, r: 10, color: '#F7B955', label: 'PA BKB 7s' },
+        linkLine: { x1: 42, y1: 44, x2: 62, y2: 40, label: '914 码' },
+        casts: [
+          { t: '30:25', who: '兽王（你）', text: '原始咆哮 → 瘟疫法师（冷却进入 75s）', kind: 'warn' },
+          { t: '30:28', who: '斧王', text: '闪烁匕首切入 → 狂战士之吼命中 2 人', kind: 'enemy' },
+          { t: '30:34', who: '幻影刺客', text: '开启黑皇杖（持续 7 秒），幻影突袭切入天怒', kind: 'critical' },
+          { t: '30:37', who: '幻影刺客', text: '暴击秒杀天怒法师，7 秒内打出 8,524 伤害', kind: 'critical' },
+          { t: '30:44', who: '夜魇', text: '团战 1 换 4 溃败，随后 32:18 丢失一代肉山盾', kind: 'enemy' },
+        ],
+      },
+      m2727: {
+        id: 'm2727',
+        clock: '27:27',
+        range: '27:18 – 27:42',
+        zone: '夜魇下路二塔外侧',
+        tag: '正面范例',
+        headline: '穿黑皇杖精准咆哮幻影刺客 3.4 秒，11 秒内完成击杀',
+        summary: '这波是你全场执行最好的一次先手：即使 PA 开启黑皇杖，你仍果断交出无视技能免疫的原始咆哮将其定在原地 3.4 秒，让天怒法师接满神秘之耀。',
+        rawRef: 'cast:beastmaster:primal_roar:6',
+        rawJson: `{
+  "ref": "cast:beastmaster:primal_roar:6",
+  "clock": "27:27",
+  "target": "phantom_assassin",
+  "target_spell_immune": true,
+  "stun_duration_s": 3.4,
+  "target_killed_at": "27:38",
+  "allies_within_1200": ["skywrath_mage", "dark_willow"]
+}`,
+        heroes: [
+          { hero: 'beastmaster', team: 'me', label: '你 · 兽王', hp: 86, trail: [[72, 24], [67, 36], [62, 46]], x: 62, y: 46, lx: 8, ly: -3, anchor: 'start', note: '原始咆哮命中' },
+          { hero: 'skywrath_mage', team: 'ally', label: '天怒法师', hp: 92, trail: [[54, 18], [49, 28], [44, 34]], x: 44, y: 34, lx: -7, ly: -2, anchor: 'end' },
+          { hero: 'dark_willow', team: 'ally', label: '邪影芳灵', hp: 78, trail: [[80, 34], [76, 44]], x: 76, y: 44, lx: 7, ly: 3, anchor: 'start' },
+          { hero: 'phantom_assassin', team: 'enemy', label: '幻影刺客', hp: 22, bkb: true, trail: [[30, 68], [40, 62], [49, 55]], x: 49, y: 55, lx: -7, ly: -2, anchor: 'end', note: '穿 BKB 眩晕 3.4s' },
+          { hero: 'venomancer', team: 'enemy', label: '剧毒术士', hp: 58, trail: [[20, 74], [28, 70], [34, 67]], x: 34, y: 67, lx: -7, ly: 4, anchor: 'end' },
+          { hero: 'necrolyte', team: 'enemy', label: '瘟疫法师', hp: 74, trail: [[44, 78], [52, 72]], x: 52, y: 72, lx: 7, ly: 3, anchor: 'start' },
+        ],
+        ring: { cx: 49, cy: 55, r: 9, color: '#2EE59D', label: '穿 BKB 眩晕 3.4s' },
+        linkLine: { x1: 62, y1: 46, x2: 49, y2: 55, label: '咆哮命中' },
+        casts: [
+          { t: '27:20', who: '幻影刺客', text: '幻影突袭切入下路兵线并开启黑皇杖', kind: 'enemy' },
+          { t: '27:26', who: '天怒法师', text: '神秘之耀铺场限制走位', kind: 'ally' },
+          { t: '27:27', who: '兽王（你）', text: '原始咆哮 → 幻影刺客（无视魔免，眩晕 3.4 秒）', kind: 'good' },
+          { t: '27:38', who: '夜魇', text: 'BKB 结束后集火秒杀幻影刺客', kind: 'good' },
+        ],
+      },
+      m3605: {
+        id: 'm3605',
+        clock: '36:05',
+        range: '35:56 – 36:14',
+        zone: '夜魇上路二塔高坡',
+        tag: '带大未放阵亡',
+        headline: '2,915 满血遭遇贴脸，原始咆哮冷却为 0 却未按出',
+        summary: '窗口开始时你处于 2,915/2,915 满血且原始咆哮完全就绪；斧王的狂战士之吼直到你阵亡前 3.6 秒才落下，你原本有充足窗口先手吼住贴脸的 PA。',
+        rawRef: 'death:beastmaster:9',
+        rawJson: `{
+  "ref": "death:beastmaster:9",
+  "clock": "36:05",
+  "hp_start": "2915 / 2915",
+  "primal_roar_cd": 0,
+  "cast_before_death": false,
+  "axe_call_before_death_s": 3.6,
+  "pa_attack_damage": 1746,
+  "attackers": 4
+}`,
+        heroes: [
+          { hero: 'beastmaster', team: 'me', label: '你 · 兽王', hp: 0, trail: [[68, 24], [58, 28], [49, 32]], x: 49, y: 32, lx: 8, ly: -4, anchor: 'start', note: '2,915 血带大亡' },
+          { hero: 'undying', team: 'ally', label: '尸王', hp: 44, trail: [[76, 36], [68, 42]], x: 68, y: 42, lx: 7, ly: 3, anchor: 'start' },
+          { hero: 'sven', team: 'ally', label: '斯温', hp: 62, trail: [[80, 52], [72, 56]], x: 72, y: 56, lx: 7, ly: 3, anchor: 'start' },
+          { hero: 'phantom_assassin', team: 'enemy', label: '幻影刺客', hp: 88, trail: [[22, 44], [30, 39], [36, 36]], x: 36, y: 36, lx: -7, ly: -3, anchor: 'end', note: '普攻 1,746' },
+          { hero: 'axe', team: 'enemy', label: '斧王', hp: 68, trail: [[26, 62], [38, 54], [48, 48]], x: 48, y: 48, lx: -7, ly: 5, anchor: 'end', note: '死前 3.6s 吼' },
+          { hero: 'mirana', team: 'enemy', label: '米拉娜', hp: 90, trail: [[16, 56], [24, 54]], x: 24, y: 54, lx: 0, ly: 9, anchor: 'middle' },
+        ],
+        ring: { cx: 49, cy: 32, r: 9, color: '#FF5C5C', label: '咆哮就绪未放' },
+        linkLine: { x1: 49, y1: 32, x2: 36, y2: 36, label: 'PA 贴脸' },
+        casts: [
+          { t: '35:58', who: '兽王（你）', text: '2,915 满血带线至上路二塔前，原始咆哮冷却 0s', kind: 'warn' },
+          { t: '36:01', who: '斧王', text: '闪烁匕首贴脸狂战士之吼（死前 3.6 秒）', kind: 'enemy' },
+          { t: '36:03', who: '幻影刺客', text: '切入连续普攻打出 1,746 伤害', kind: 'critical' },
+          { t: '36:05', who: '兽王（你）', text: '带着未释放的原始咆哮阵亡，36:22 上二塔告破', kind: 'critical' },
+        ],
+      },
+      m0047: {
+        id: 'm0047',
+        clock: '0:47',
+        range: '0:35 – 0:50',
+        zone: '夜魇下路边线河道侧',
+        tag: '对线期首杀',
+        headline: '531/740 血孤立换血，2,200 码内无队友支援',
+        summary: '开局 0:47 窗口开始时你只有 531/740 血，在 12 秒内周围 2,200 码没有队友，却在河道侧与 PA（356 码）和剧毒（882 码）继续拼血，导致被普攻收割。',
+        rawRef: 'death:beastmaster:1',
+        rawJson: `{
+  "ref": "death:beastmaster:1",
+  "clock": "0:47",
+  "hp_start": "531 / 740",
+  "allies_within_2200": 0,
+  "pa_distance": 356,
+  "venomancer_distance": 882,
+  "damage": { "pa_attack": 201, "venomancer_attack": 147 }
+}`,
+        heroes: [
+          { hero: 'beastmaster', team: 'me', label: '你 · 兽王', hp: 0, trail: [[78, 34], [72, 46], [64, 56]], x: 64, y: 56, lx: 8, ly: -3, anchor: 'start', note: '12s 内无队友' },
+          { hero: 'undying', team: 'ally', label: '尸王（拉野）', hp: 90, trail: [[82, 16], [76, 22]], x: 76, y: 22, lx: -7, ly: -2, anchor: 'end' },
+          { hero: 'phantom_assassin', team: 'enemy', label: '幻影刺客', hp: 64, trail: [[32, 68], [42, 64], [51, 59]], x: 51, y: 59, lx: -7, ly: -3, anchor: 'end', note: '距离 356 码' },
+          { hero: 'venomancer', team: 'enemy', label: '剧毒术士', hp: 72, trail: [[22, 72], [32, 70], [40, 71]], x: 40, y: 71, lx: -7, ly: 5, anchor: 'end', note: '距离 882 码' },
+        ],
+        ring: { cx: 64, cy: 56, r: 9, color: '#FF5C5C', label: '2,200 码无队友' },
+        linkLine: { x1: 64, y1: 56, x2: 51, y2: 59, label: '356 码' },
+        casts: [
+          { t: '0:36', who: '兽王（你）', text: '血量已降至 531/740，尸王在 2,200 码外拉野', kind: 'warn' },
+          { t: '0:42', who: '剧毒术士', text: '瘴气减速叠加普攻 147 伤害', kind: 'enemy' },
+          { t: '0:47', who: '幻影刺客', text: '近身 356 码普攻 201 伤害完成一血击杀', kind: 'critical' },
+        ],
+      },
+    },
+    blueprint: {
+      strengths: '夜魇拥有极强的前中期推进与点杀爆发：兽王神杖加速压塔，不朽尸王墓碑阵地战，配合天怒法师秒杀无 BKB 核心，理想发力期在 15–28 分钟。',
+      weaknesses: '缺少稳定的无视技能免疫硬控与长手先手（仅兽王原始咆哮唯一穿魔免），一旦拖入 30 分钟后 PA 三件套成型，后排天怒与芳灵极难存活。',
+      winCondition: '利用 16–25 分钟兽王神杖 + 斯温中期强势期控下二代外塔与肉山，25 分钟前逼出 PA 缺装接团，避免比赛拖进 35 分钟大后期。',
+      teamfightOrder: '1. 兽王跳刀留手盯防 PA（不先交前排） → 2. 尸王立墓碑卡住河道地形 → 3. 天怒与芳灵集火秒杀被咆哮定住的 PA → 4. 斯温开 BKB 进场收割瘟疫与剧毒。',
+    },
+  },
+
+  cockpit: {
+    player: {
+      name: 'OfflaneMain',
+      accountId: '86745912',
+      rank: '超凡入圣 II',
+      winrate: '62%',
+      record: '13 胜 8 负',
+      parsedCount: 6,
+      accounts: ['天梯主号', '开黑小号'],
+    },
+    habits: [
+      { label: '10:00 场均补刀', value: '54.2', bench: '同分段中位 48.0', delta: '+6.2', good: true, pct: 82, spark: [46, 51, 49, 55, 58, 54] },
+      { label: '0–10 分场均阵亡', value: '1.5', bench: '目标 ≤ 1.0', delta: '-0.4 改善中', good: false, pct: 58, spark: [3, 2, 2, 1, 1, 1.5] },
+      { label: '团战参战率', value: '78%', bench: '劣单基准 70%', delta: '+8%', good: true, pct: 78, spark: [68, 72, 75, 81, 84, 78] },
+      { label: '赢团 120s 转目标', value: '56%', bench: '进阶基准 65%', delta: '+11% 上升', good: true, pct: 56, spark: [33, 40, 50, 62, 60, 56] },
+      { label: 'BKB 出装率与均时', value: '67% · 23m', bench: '近 6 场 4 场出装', delta: '稳定', good: true, pct: 67, spark: [26, 25, 24, 22, 23, 23] },
+      { label: '10–20 分场均空转', value: '38 秒', bench: '目标 ≤ 30 秒', delta: '-12s 优化', good: true, pct: 72, spark: [56, 52, 45, 41, 36, 38] },
+    ],
+    recentMatches: [
+      { id: '9101189402', hero: 'axe', nameZh: '斧王', won: true, kda: '11 / 4 / 16', dur: '41:20', date: '今天', mode: '天梯', status: '课题已到位', reviewed: true, verdict: '26:14 与 34:02 两波团均留吼针对对面 BKB 核心' },
+      { id: '9101052118', hero: 'beastmaster', nameZh: '兽王', won: true, kda: '8 / 3 / 19', dur: '38:14', date: '昨天', mode: '天梯', status: '待复盘', reviewed: false, verdict: '最新对局，可一键检验下局课题执行情况' },
+      { id: '9100904020', hero: 'beastmaster', nameZh: '兽王', won: false, kda: '9 / 11 / 18', dur: '42:31', date: '11/22', mode: '天梯', status: '已复盘', reviewed: true, verdict: '30:34 咆哮交错目标 + 全场无跳刀与黑皇杖' },
+      { id: '9100741905', hero: 'tidehunter', nameZh: '潮汐猎人', won: true, kda: '4 / 5 / 22', dur: '35:48', date: '11/21', mode: '天梯', status: '已复盘', reviewed: true, verdict: '19:10 跳刀毁灭控住 4 人拿下二代肉山' },
+      { id: '9100518220', hero: 'mars', nameZh: '玛尔斯', won: false, kda: '6 / 8 / 14', dur: '44:12', date: '11/20', mode: '天梯', status: '未复盘', reviewed: false, verdict: '点击立即拉取录像并生成教练复盘' },
+    ],
+    patch742: {
+      version: '7.42',
+      date: '2026-11-18',
+      items: [
+        { key: 'bloodslinger', zh: '血腥投带' },
+        { key: 'berserkers_sabatons', zh: '莫尔迪基安的护足' },
+        { key: 'skypiercer', zh: '破天之矛' },
+        { key: 'starforge', zh: '锻星炉' },
+      ],
+      notes: [
+        '痛苦魔方首次刷新提前至 15:00，必掉大战斗号角，中期推进节奏大幅提速。',
+        '基础生命值 120 → 200；被动 GPM 不再随时间增长，线上与资源转化更关键。',
+      ],
+    },
+  },
+
+  coachQA: [
+    {
+      q: '30:34 那波团我具体应该怎么打？',
+      tools: ['fight_timeline 30:22–30:48', 'immunity_windows · phantom_assassin', 'game_state 30:34'],
+      a: '30:25 瘟疫法师站在河道前沿时，你的队伍完全没有秒杀他的爆发（斯温此时在 1,100 码外清线）。正确做法是：只用野性之斧消耗前排，把原始咆哮攥在手里，站位保持在天怒法师身侧 400 码内。30:34 PA 幻影突袭切天怒并开启 7 秒黑皇杖的瞬间，原地秒交咆哮硬控 4 秒，直接废掉她半个 BKB 窗口并保住天怒大招输出。',
+    },
+    {
+      q: '哪一次阵亡是最不该发生的？',
+      tools: ['death_context #1 #2 #9 #11', 'ability_audit · primal_roar'],
+      a: '最致命的是 36:05（第 9 次阵亡）和 0:47（第 1 次阵亡）。36:05 你在 2,915 满血且原始咆哮就绪的情况下走位过深，斧王在死前 3.6 秒才吼中你，之前你有充足时间先手吼 PA 或撤回高坡；而 0:47 在 2,200 码无队友时半血强行换血，直接送出原本兽王占优的下路主动权。',
+    },
+    {
+      q: '这局不出烟斗的话，出什么克制 PA 最划算？',
+      tools: ['item_analysis · beastmaster', 'reference_lookup · patch 7.42'],
+      a: '16:48 神杖后优先补闪烁匕首（2,250 金）把咆哮从被动反手变成主动开团；第二件针对件首选天堂之戟（2,400 金，缴械 3 秒直接断 PA 输出），不要出幽魂权杖（虽然只要 1,500 金，但附带 +30% 魔法伤害易伤，而你本场死亡窗口有 49% 伤害来自剧毒与瘟疫的技能伤害）。',
+    },
+  ],
+
+  cdnHero: CDN_HERO,
+  cdnItem: CDN_ITEM,
+};

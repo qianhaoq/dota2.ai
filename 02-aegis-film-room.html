@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dota2.ai — 方案 B：Aegis Film Room 职业战队复盘室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="./shared-data.js"></script>
+<style>
+  :root {
+    --bg: #090D10;
+    --bg-1: #0F151A;
+    --bg-2: #151E25;
+    --bg-3: #1C2730;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-gold: rgba(229, 186, 100, 0.28);
+    --text: #F2F4F7;
+    --text-2: #9AA8B5;
+    --text-3: #687785;
+    --gold: #E5BA64;
+    --gold-bright: #F4CF7E;
+    --gold-soft: rgba(229, 186, 100, 0.12);
+    --teal: #34D8BE;
+    --teal-soft: rgba(52, 216, 190, 0.12);
+    --crimson: #EB5E55;
+    --crimson-soft: rgba(235, 94, 85, 0.13);
+    --font-display: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+    --font-body: 'Noto Sans SC', 'Plus Jakarta Sans', -apple-system, sans-serif;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--font-body); font-size: 15px; line-height: 1.62;
+    -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; overflow-x: clip;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+
+  /* ── Single-Line Architectural Header ── */
+  .header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+    height: 60px; padding: 0 clamp(20px, 4vw, 48px);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    background: rgba(9, 13, 16, 0.42);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid transparent;
+    transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+  }
+  .header.scrolled, .header.solid {
+    background: rgba(9, 13, 16, 0.94);
+    border-bottom-color: var(--line);
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -0.03em;
+  }
+  .brand-emblem {
+    width: 26px; height: 26px; display: grid; place-items: center;
+    border: 1.5px solid var(--gold); transform: rotate(45deg); border-radius: 4px;
+  }
+  .brand-emblem i { display: block; width: 8px; height: 8px; background: var(--gold); }
+
+  .seg-nav {
+    display: inline-flex; gap: 2px; padding: 3px;
+    border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--line);
+  }
+  .seg-nav button {
+    padding: 6px 15px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--text-2);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease); white-space: nowrap;
+  }
+  .seg-nav button:hover { color: var(--text); }
+  .seg-nav button.active { background: var(--bg-2); color: var(--gold-bright); box-shadow: inset 0 0 0 1px var(--line-gold); }
+
+  .hdr-right { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--text-2); }
+  .hdr-link { padding: 5px 10px; border-radius: 7px; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
+  .hdr-link:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 1: HOMEPAGE — Architectural Horizon + Live Scrubber Workbench
+     ═══════════════════════════════════════════════════════════════════════ */
+  .film-hero {
+    position: relative;
+    min-height: 100dvh;
+    padding: 112px clamp(20px, 5vw, 72px) 64px;
+    background:
+      linear-gradient(105deg, rgba(9,13,16,0.92) 0%, rgba(9,13,16,0.58) 48%, rgba(9,13,16,0.22) 100%),
+      linear-gradient(180deg, rgba(9,13,16,0.25) 0%, rgba(9,13,16,0) 45%, var(--bg) 96%),
+      url('./assets/hero-film-room.jpg') right center / cover no-repeat;
+  }
+  .film-hero-inner { max-width: 1280px; margin: 0 auto; }
+  .film-hero h1 {
+    margin: 0; max-width: 14ch;
+    font-family: var(--font-display); font-size: clamp(3rem, 6.2vw, 5.1rem);
+    font-weight: 800; line-height: 1.04; letter-spacing: -0.04em;
+  }
+  .film-hero-sub {
+    margin: 22px 0 34px; max-width: 50ch; font-size: 16px; color: #C2CDD8; line-height: 1.68;
+  }
+
+  .studio-bar {
+    max-width: 640px; display: flex; align-items: center; gap: 8px;
+    padding: 7px; border-radius: 14px;
+    background: rgba(15, 21, 26, 0.88); backdrop-filter: blur(20px);
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+  }
+  .studio-bar input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+    padding: 11px 14px; font-size: 15px; color: var(--text);
+  }
+  .studio-bar input::placeholder { color: var(--text-3); }
+  .btn-gold {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 10px;
+    background: var(--gold); color: #120E04; font-weight: 700; font-size: 15px; white-space: nowrap;
+    transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .btn-gold:hover { background: var(--gold-bright); transform: translateY(-1px); }
+
+  /* Interactive Scrubber Stage right on Homepage */
+  .hero-workbench {
+    margin-top: 56px;
+    background: rgba(15, 21, 26, 0.92); backdrop-filter: blur(18px);
+    border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    box-shadow: 0 36px 96px rgba(0, 0, 0, 0.7);
+  }
+  .wb-top {
+    padding: 16px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .wb-moments { display: flex; gap: 6px; flex-wrap: wrap; }
+  .wb-moment-btn {
+    padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    color: var(--text-2); border: 1px solid var(--line);
+    transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .wb-moment-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.22); }
+  .wb-moment-btn.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-bright); }
+
+  .wb-body {
+    display: grid; grid-template-columns: 1.05fr 0.95fr;
+  }
+  .wb-map-col { padding: 22px 24px; border-right: 1px solid var(--line); background: #0B1014; }
+  .wb-proof-col { padding: 26px 28px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+  .wb-proof-col h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; }
+  .wb-proof-col p { margin: 0; color: var(--text-2); }
+  .trace-strip {
+    background: var(--bg); border-left: 2px solid var(--gold); padding: 14px 16px;
+    border-radius: 0 10px 10px 0; font-size: 13px; color: #D7E0E8; line-height: 1.6;
+  }
+
+  /* Below-fold Editorial Specs */
+  .below-wrap { max-width: 1280px; margin: 0 auto; padding: 88px clamp(20px, 5vw, 72px) 96px; }
+  .below-wrap h2 {
+    margin: 0 0 14px; font-family: var(--font-display); font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+    font-weight: 800; letter-spacing: -0.03em;
+  }
+  .below-lead { margin: 0 0 44px; color: var(--text-2); max-width: 58ch; }
+  .pillar-list { border-top: 1px solid var(--line); }
+  .pillar-row {
+    display: grid; grid-template-columns: 280px 1fr; gap: 36px; padding: 32px 0;
+    border-bottom: 1px solid var(--line); align-items: start;
+  }
+  .pillar-row h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold-bright); }
+  .pillar-row p { margin: 0; color: var(--text-2); max-width: 64ch; }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 2: SYNCHRONIZED FILM ROOM (/r/9100904020)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .film-room {
+    padding-top: 60px; min-height: 100dvh; display: flex; flex-direction: column;
+  }
+
+  /* Top Broadcast Ribbon + Full-Width Filmstrip Scrubber */
+  .broadcast-spine {
+    background: var(--bg-1); border-bottom: 1px solid var(--line);
+    padding: 18px clamp(20px, 3.5vw, 48px) 20px;
+  }
+  .spine-inner { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .spine-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  }
+  .spine-match { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .spine-hero-img { width: 72px; height: 40px; border-radius: 7px; object-fit: cover; border: 1.5px solid var(--gold); }
+  .spine-score { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .spine-meta { font-size: 13px; color: var(--text-2); }
+
+  .spine-roster { display: flex; align-items: center; gap: 5px; }
+  .roster-dot {
+    width: 34px; height: 20px; border-radius: 4px; overflow: hidden; opacity: 0.48;
+    border: 1.5px solid transparent; transition: opacity 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .roster-dot img { width: 100%; height: 100%; object-fit: cover; }
+  .roster-dot:hover { opacity: 0.9; }
+  .roster-dot.active { opacity: 1; border-color: var(--gold); }
+
+  /* Filmstrip Timeline */
+  .filmstrip-box {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 10px;
+  }
+  .filmstrip-svg { width: 100%; height: 84px; display: block; }
+  .film-node { cursor: pointer; }
+
+  /* Synchronized 2-Column Split Workbench */
+  .desk-grid {
+    max-width: 1440px; width: 100%; margin: 0 auto; flex: 1;
+    display: grid; grid-template-columns: 1.08fr 0.92fr;
+  }
+  .desk-left {
+    padding: 32px clamp(20px, 3vw, 44px) 84px;
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 28px;
+  }
+  .desk-tabs {
+    display: flex; gap: 24px; border-bottom: 1px solid var(--line);
+  }
+  .desk-tabs button {
+    padding: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text-2);
+    border-bottom: 2px solid transparent; transition: color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+  .desk-tabs button:hover { color: var(--text); }
+  .desk-tabs button.active { color: var(--gold-bright); border-bottom-color: var(--gold); }
+
+  .brief-verdict h1 {
+    margin: 0 0 14px; font-family: var(--font-display);
+    font-size: clamp(1.55rem, 2.3vw, 2.05rem); font-weight: 800; line-height: 1.28; letter-spacing: -0.025em;
+  }
+  .brief-verdict p { margin: 0; color: var(--text-2); max-width: 62ch; }
+
+  .rule-callout {
+    padding: 20px 24px; border-radius: 14px;
+    background: linear-gradient(125deg, rgba(229,186,100,0.11), rgba(15,21,26,0.7));
+    border: 1px solid var(--line-gold);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .rule-callout h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold-bright); }
+  .rule-callout p { margin: 0; font-size: 14px; color: var(--text-2); }
+
+  .finding-block {
+    padding: 24px 0; border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .finding-block h3 { margin: 0; font-size: 18px; font-weight: 700; }
+  .finding-block p { margin: 0; color: var(--text-2); max-width: 64ch; }
+  .clock-triggers { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .clock-trigger {
+    width: 100%; text-align: left; padding: 12px 14px; border-radius: 10px;
+    background: var(--bg-1); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--text-2);
+    transition: border-color 150ms var(--ease), background-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .clock-trigger:hover, .clock-trigger.active {
+    background: var(--bg-2); border-color: var(--gold); color: var(--text);
+  }
+  .clock-num { font-family: var(--font-display); font-weight: 700; color: var(--gold); min-width: 44px; flex: none; }
+  .clock-arrow { margin-left: auto; color: var(--text-3); flex: none; }
+  .clock-trigger.active .clock-arrow { color: var(--gold); }
+
+  /* Sticky Right Tactical Stage */
+  .desk-right {
+    position: sticky; top: 60px; height: calc(100dvh - 60px);
+    background: var(--bg-1);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .stage-bar {
+    padding: 14px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .stage-content {
+    flex: 1; overflow-y: auto; padding: 22px 24px 28px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .stage-pane { display: none; flex-direction: column; gap: 16px; }
+  .stage-pane.active { display: flex; }
+
+  .map-frame {
+    background: #070B0E; border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  }
+  .scrub-bar {
+    display: flex; align-items: center; gap: 12px; padding-top: 12px;
+  }
+  .scrub-play {
+    width: 34px; height: 34px; border-radius: 9px; background: var(--gold); color: #120E04;
+    font-weight: 800; display: grid; place-items: center; flex: none;
+  }
+  .scrub-bar input { flex: 1; accent-color: var(--gold); cursor: pointer; }
+
+  .cast-feed { display: flex; flex-direction: column; gap: 6px; }
+  .cast-line {
+    display: flex; gap: 12px; padding: 9px 12px; border-radius: 8px; font-size: 13px;
+    background: rgba(255,255,255,0.025); color: var(--text-2);
+  }
+  .cast-line.critical { background: var(--crimson-soft); color: var(--text); border-left: 2px solid var(--crimson); }
+  .cast-line.good { background: var(--teal-soft); color: var(--text); border-left: 2px solid var(--teal); }
+  .cast-line strong { color: var(--text); }
+
+  /* Horizontal Item Race Track */
+  .race-track { display: flex; flex-direction: column; gap: 18px; }
+  .race-row { display: flex; flex-direction: column; gap: 8px; }
+  .race-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+  .race-lane {
+    position: relative; height: 52px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .race-node {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .race-node img { width: 34px; height: 25px; border-radius: 4px; border: 1.5px solid var(--line-gold); }
+  .race-node span { font-size: 10px; font-weight: 700; color: var(--gold-bright); }
+  .race-missing {
+    padding: 12px 14px; border-radius: 10px; background: var(--crimson-soft);
+    border: 1px solid rgba(235,94,85,0.3); font-size: 13px; color: var(--text);
+  }
+
+  /* Coach Chat inside Sticky Right Stage */
+  .chat-stream { display: flex; flex-direction: column; gap: 12px; }
+  .chat-bubble { padding: 14px 16px; border-radius: 12px; font-size: 13.5px; line-height: 1.62; }
+  .chat-bubble.user { background: var(--gold-soft); border: 1px solid var(--line-gold); align-self: flex-end; max-width: 90%; }
+  .chat-bubble.ai { background: var(--bg-2); border: 1px solid var(--line); }
+  .tool-row { font-size: 12px; color: var(--teal); margin-bottom: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* Scoreboard inside Left Tab */
+  .clean-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .clean-table th { text-align: left; padding: 10px 8px; color: var(--text-3); border-bottom: 1px solid var(--line); font-weight: 600; }
+  .clean-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  .clean-table tr.me { background: var(--gold-soft); }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     VIEW 3: PARTY 5V5 RECAP (开黑复盘局)
+     ═══════════════════════════════════════════════════════════════════════ */
+  .party-wrap {
+    max-width: 1180px; margin: 0 auto; padding: 92px clamp(20px, 4vw, 48px) 84px;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+  .party-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    padding-bottom: 24px; border-bottom: 1px solid var(--line);
+  }
+  .party-head h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.9rem, 3.4vw, 2.7rem); font-weight: 800; letter-spacing: -0.03em; }
+  .phase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .phase-col {
+    background: var(--bg-1); border: 1px solid var(--line); border-radius: 16px; padding: 24px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .phase-col h3 { margin: 0; font-size: 18px; color: var(--gold-bright); }
+  .phase-col p { margin: 0; font-size: 14px; color: var(--text-2); }
+  .teammate-rows { border-top: 1px solid var(--line); }
+  .teammate-row {
+    display: grid; grid-template-columns: 200px 110px 1fr; gap: 20px; align-items: center;
+    padding: 18px 0; border-bottom: 1px solid var(--line);
+  }
+
+  .sub-panel { display: none; }
+  .sub-panel.active { display: block; }
+
+  @media (max-width: 1080px) {
+    .wb-body, .desk-grid, .pillar-row, .phase-grid { grid-template-columns: 1fr; }
+    .wb-map-col, .desk-left { border-right: 0; border-bottom: 1px solid var(--line); }
+    .desk-right { position: static; height: auto; }
+    .teammate-row { grid-template-columns: 1fr; gap: 8px; }
+  }
+  @media (max-width: 640px) {
+    .header { padding: 0 12px; gap: 8px; }
+    .brand { font-size: 16px; gap: 7px; }
+    .brand-emblem { width: 20px; height: 20px; }
+    .seg-nav button { padding: 5px 9px; font-size: 12px; }
+    .hide-xs { display: none; }
+    .hdr-right { display: none; }
+    .studio-bar { flex-direction: column; align-items: stretch; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header" id="header">
+  <a href="#home" class="brand" onclick="switchView('home'); return false;">
+    <span class="brand-emblem" aria-hidden="true"><i></i></span>
+    <span>dota2<span style="color:var(--gold);">.ai</span></span>
+  </a>
+
+  <nav class="seg-nav" aria-label="原型页面切换">
+    <button type="button" class="active" data-view="home" onclick="switchView('home')">首页<span class="hide-xs"> Landing</span></button>
+    <button type="button" data-view="match" onclick="switchView('match')">复盘室<span class="hide-xs"> #9100904020</span></button>
+    <button type="button" data-view="party" onclick="switchView('party')">开黑 5v5</button>
+  </nav>
+
+  <div class="hdr-right">
+    <a href="./index.html" class="hdr-link">← 全部 3 套方案</a>
+    <span>中文 · Patch 7.42</span>
+  </div>
+</header>
+
+<!-- ════════════════════ VIEW 1: HOMEPAGE ════════════════════ -->
+<main class="view active" id="view-home">
+  <section class="film-hero">
+    <div class="film-hero-inner">
+      <h1>把 45 分钟对局，还原成一眼看穿的战局胶片</h1>
+      <p class="film-hero-sub">像职业战队复盘室一样看你的真实 .dem 录像：每一句教练结论都与 2D 站位轨迹、技能冷却与出装时间轴实时联动，零编造、全核验。</p>
+
+      <form class="studio-bar" onsubmit="event.preventDefault(); switchView('match');">
+        <input type="text" placeholder="粘贴比赛 ID、OpenDota 链接或 Steam 好友码" aria-label="输入比赛 ID 或好友码">
+        <button type="submit" class="btn-gold">进入复盘室</button>
+      </form>
+
+      <!-- Interactive Filmstrip Workbench right above/across the fold -->
+      <div class="hero-workbench">
+        <div class="wb-top">
+          <div style="font-size:14px;color:var(--text-2);">
+            <strong style="color:var(--text);">实时交互演示 · 比赛 #9100904020（兽王 · 42:31）</strong> 点击下方时间点即时切换 2D 站位与核验证据
+          </div>
+          <div class="wb-moments" id="home-moment-btns">
+            <button type="button" class="wb-moment-btn" onclick="setHomeMoment('m0047', this)">0:47 下路首杀</button>
+            <button type="button" class="wb-moment-btn" onclick="setHomeMoment('m2727', this)">27:27 穿 BKB 吼</button>
+            <button type="button" class="wb-moment-btn active" onclick="setHomeMoment('m3034', this)">30:34 全场转折</button>
+            <button type="button" class="wb-moment-btn" onclick="setHomeMoment('m3605', this)">36:05 带大阵亡</button>
+          </div>
+        </div>
+
+        <div class="wb-body">
+          <div class="wb-map-col">
+            <svg id="home-wb-map" viewBox="0 0 100 84" style="width:100%;height:290px;"></svg>
+          </div>
+          <div class="wb-proof-col">
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <h2 id="home-wb-title"></h2>
+              <p id="home-wb-desc"></p>
+              <div class="trace-strip" id="home-wb-proof"></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line);">
+              <span style="font-size:13px;color:var(--text-3);">数据来自真实解析 trace，非演示假数据</span>
+              <button type="button" class="btn-gold" style="padding:10px 18px;font-size:14px;" onclick="switchView('match')">打开完整同步复盘室 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="below-wrap">
+    <h2>为什么需要一座真正的 AI 复盘室，而不是又一张数据表</h2>
+    <p class="below-lead">Dota 2 的胜负从来不由终局 KDA 决定，而由两三个关键窗口的站位、冷却与出装选择决定。</p>
+
+    <div class="pillar-list">
+      <div class="pillar-row">
+        <h3>文字与 2D 地图同屏联动</h3>
+        <p>不再需要在长篇复盘文字和折叠回放框之间来回翻找。左栏读结论，右栏常驻 2D 战术地图、出装竞速轴与录像教练对话，点击任意时间点立即定位到那一秒。</p>
+      </div>
+      <div class="pillar-row">
+        <h3>代码核验守住诚实边界</h3>
+        <p>23 项底层工具从 .dem 文件提取精确秒级事实，verifyReview 逐条核对每一个时钟与数值；无法从录像确认的战争迷雾或队内语音，明确列在盲区里绝不胡说。</p>
+      </div>
+      <div class="pillar-row">
+        <h3>单人课题闭环 × 5 人开黑复盘</h3>
+        <p>单排把失误收敛成下一局唯一的练习课题并跨场自动核验；五黑可直接切换三阶段全队复盘，一键生成可转发群聊的复盘战报。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ════════════════════ VIEW 2: SYNCHRONIZED FILM ROOM ════════════════════ -->
+<div class="view" id="view-match">
+  <div class="film-room">
+    <!-- Top Broadcast Spine -->
+    <section class="broadcast-spine">
+      <div class="spine-inner">
+        <div class="spine-row">
+          <div class="spine-match">
+            <img id="spine-hero-img" class="spine-hero-img" src="" alt="兽王">
+            <div>
+              <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
+                <strong style="font-size:19px;" id="spine-hero-name">兽王</strong>
+                <span class="spine-score"><span style="color:var(--crimson);">43</span> : <span style="color:var(--teal);">51</span></span>
+                <span style="font-size:13px;color:var(--crimson);font-weight:700;" id="spine-result">夜魇失利</span>
+              </div>
+              <div class="spine-meta">比赛 #9100904020 · Patch 7.42 · 42:31 · 9/11/18 · 经济 16.9k · 英雄伤害 24.5k</div>
+            </div>
+          </div>
+
+          <div class="spine-roster" id="spine-roster" title="切换 10 名英雄视角"></div>
+        </div>
+
+        <!-- Full-Width Interactive Filmstrip Timeline -->
+        <div class="filmstrip-box">
+          <svg class="filmstrip-svg" id="filmstrip-svg" viewBox="0 0 1200 84"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Synchronized 2-Column Desk -->
+    <div class="desk-grid">
+      <!-- LEFT: Editorial Coaching Brief -->
+      <div class="desk-left">
+        <nav class="desk-tabs" id="left-tabs">
+          <button type="button" class="active" onclick="switchLeftTab('brief', this)">核心复盘与证据</button>
+          <button type="button" onclick="switchLeftTab('blueprint', this)">5v5 选人蓝图</button>
+          <button type="button" onclick="switchLeftTab('board', this)">10 人记分板</button>
+        </nav>
+
+        <div class="sub-panel active" id="left-brief">
+          <section class="brief-verdict">
+            <h1>对线四次换血阵亡叠加无跳刀无黑皇杖，放走了 21:29 成型后的幻影刺客</h1>
+            <p>10:00 补刀（37 对 38）和 16/16 参战率都在线，真正决定战局的是 30:34 转折团：PA 在 914 码外开出 7 秒黑皇杖倾泻 8,524 伤害，而夜魇唯一无视魔免的原始咆哮 9.1 秒前刚交给了瘟疫法师，且全剧终未出跳刀或 BKB。</p>
+          </section>
+
+          <aside class="rule-callout" style="margin-top:24px;">
+            <h2>下局唯一练习课题：对面核心带黑皇杖时，咆哮只留给她</h2>
+            <p><strong>触发信号：</strong>幻影刺客已出黑皇杖并在视野内切入团战。<strong>执行动作：</strong>第一时间对她施放原始咆哮（无视魔免），即使她已经开启 BKB 也照吼不误；16:48 神杖后第一时间补闪烁匕首。</p>
+          </aside>
+
+          <div id="film-findings" style="margin-top:12px;"></div>
+
+          <div class="finding-block">
+            <h3 style="color:var(--teal);">本局做得好的 3 个支点</h3>
+            <div id="film-highlights" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+        </div>
+
+        <div class="sub-panel" id="left-blueprint">
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div>
+              <h2 style="margin:0 0 8px;font-size:20px;">5v5 阵容博弈与赢法窗口</h2>
+              <p style="margin:0;color:var(--text-2);" id="fr-bp-win"></p>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+              <div style="padding:18px;border-radius:12px;background:var(--bg-1);border:1px solid var(--line);">
+                <strong style="display:block;margin-bottom:6px;color:var(--teal);">我方优势</strong>
+                <p style="margin:0;font-size:14px;color:var(--text-2);" id="fr-bp-str"></p>
+              </div>
+              <div style="padding:18px;border-radius:12px;background:var(--bg-1);border:1px solid var(--line);">
+                <strong style="display:block;margin-bottom:6px;color:var(--crimson);">我方短板</strong>
+                <p style="margin:0;font-size:14px;color:var(--text-2);" id="fr-bp-weak"></p>
+              </div>
+            </div>
+            <div style="padding:18px;border-radius:12px;background:var(--bg-1);border-left:3px solid var(--gold);">
+              <strong style="display:block;margin-bottom:6px;">理想团战执行顺序</strong>
+              <p style="margin:0;font-size:14px;color:var(--text);" id="fr-bp-order"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-panel" id="left-board">
+          <div id="fr-scoreboard"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Sticky Synchronized Tactical Stage -->
+      <aside class="desk-right">
+        <div class="stage-bar">
+          <div class="seg-nav" id="right-stage-tabs">
+            <button type="button" class="active" onclick="switchRightStage('map', this)">2D 战术地图</button>
+            <button type="button" onclick="switchRightStage('race', this)">出装时间轴</button>
+            <button type="button" onclick="switchRightStage('chat', this)">录像教练追问</button>
+          </div>
+          <span id="stage-clock-badge" style="font-family:var(--font-display);font-weight:700;color:var(--gold);font-size:14px;">30:34</span>
+        </div>
+
+        <div class="stage-content">
+          <!-- Stage Mode 1: Live 2D Minimap -->
+          <div class="stage-pane active" id="stage-map">
+            <div>
+              <strong style="font-size:17px;display:block;" id="fr-map-headline"></strong>
+              <span style="font-size:13px;color:var(--text-2);" id="fr-map-zone"></span>
+            </div>
+            <div class="map-frame">
+              <svg id="fr-minimap" viewBox="0 0 100 84" style="width:100%;height:300px;"></svg>
+              <div class="scrub-bar">
+                <button type="button" class="scrub-play" id="fr-play" onclick="toggleFrPlay()">▶</button>
+                <input type="range" min="10" max="100" value="85" id="fr-scrub" oninput="onFrScrub(this.value)">
+                <span id="fr-range" style="font-size:12px;color:var(--text-2);white-space:nowrap;">30:22 – 30:48</span>
+              </div>
+            </div>
+            <div class="cast-feed" id="fr-casts"></div>
+            <p style="margin:0;font-size:12px;color:var(--text-3);">基于 .dem 1 Hz 真实坐标绘制，不代表战争迷雾或双方视野。</p>
+          </div>
+
+          <!-- Stage Mode 2: Visual Item Timing Race Track -->
+          <div class="stage-pane" id="stage-race">
+            <div>
+              <strong style="font-size:17px;display:block;">0–42 分钟核心大件竞速轴</strong>
+              <span style="font-size:13px;color:var(--text-2);">直观对比你与敌方关键核心的成型窗口：16:48 神杖后出现 12 分钟先手真空期</span>
+            </div>
+            <div class="race-track" id="fr-race-track"></div>
+            <div class="race-missing">
+              <strong>7.42 职业参照（17 场）：</strong>黑皇杖出场率 53%（中位 23:10），闪烁匕首出场率 47%（中位 22:45）。你在 20:18 斧王跳刀与 21:29 PA 黑皇杖之间缺少对等先手装。
+            </div>
+          </div>
+
+          <!-- Stage Mode 3: Replay-Backed Coach Chat -->
+          <div class="stage-pane" id="stage-chat">
+            <div class="chat-stream" id="fr-chat-stream">
+              <div class="chat-bubble ai">
+                <div class="tool-row"><span>✓ 已绑定当前焦点时刻 30:34</span><span>✓ 23 项工具就绪</span></div>
+                点击下方问题，我会先调用录像工具回查精确数据再回答你。
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto;" id="fr-chat-prompts"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════ VIEW 3: PARTY 5V5 RECAP ════════════════════ -->
+<main class="view" id="view-party">
+  <div class="party-wrap">
+    <div class="party-head">
+      <div>
+        <h1>开黑复盘局 · 夜魇 5 人三阶段复盘</h1>
+        <p style="margin:8px 0 0;color:var(--text-2);">比赛 #9100904020 · 5 名队友共享一份录像实证复盘，支持一键切换语气风格</p>
+      </div>
+      <div class="seg-nav" id="tone-switch">
+        <button type="button" class="active" onclick="setPartyTone('spicy', this)">轻松锐评模式</button>
+        <button type="button" onclick="setPartyTone('objective', this)">客观战术复盘</button>
+      </div>
+    </div>
+
+    <div class="phase-grid" id="party-phases"></div>
+
+    <section>
+      <h2 style="margin:0 0 12px;font-size:20px;">夜魇 5 人定位与本局焦点</h2>
+      <div class="teammate-rows" id="party-roster"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const D = window.DOTA_PROTO_DATA;
+let activeView = 'home';
+let activeHero = 'beastmaster';
+let activeMomentId = 'm3034';
+let frProgress = 85;
+let frTimer = null;
+
+window.addEventListener('scroll', () => {
+  document.getElementById('header').classList.toggle('scrolled', window.scrollY > 20 || activeView !== 'home');
+});
+
+function switchView(v) {
+  activeView = v;
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.seg-nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.getElementById('header').classList.toggle('solid', v !== 'home');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function drawTacticalMap(svg, moment, pct) {
+  if (!svg || !moment) return;
+  const t = Math.max(0.15, Math.min(1, pct / 100));
+  const lerp = (tr) => {
+    const sc = t * (tr.length - 1);
+    const i = Math.min(tr.length - 2, Math.floor(sc));
+    const f = sc - i;
+    return [tr[i][0] + (tr[i+1][0] - tr[i][0]) * f, tr[i][1] + (tr[i+1][1] - tr[i][1]) * f];
+  };
+  const uid = svg.id || 'fr';
+  const clips = moment.heroes.map((h, i) => {
+    const [cx, cy] = lerp(h.trail);
+    return `<clipPath id="${uid}-cp-${i}"><circle cx="${cx}" cy="${cy}" r="3.9"/></clipPath>`;
+  }).join('');
+  const hHtml = moment.heroes.map((h, i) => {
+    const [cx, cy] = lerp(h.trail);
+    const col = h.team === 'me' ? '#E5BA64' : h.team === 'ally' ? '#34D8BE' : '#EB5E55';
+    const pts = h.trail.map(p => p.join(',')).join(' ');
+    const lx = cx + (h.lx ?? 0);
+    const ly = cy + (h.ly ?? -6.2);
+    const anc = h.anchor || 'middle';
+    return `
+      <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="${h.team === 'enemy' ? '2 1.2' : 'none'}"/>
+      ${h.bkb ? `<circle cx="${cx}" cy="${cy}" r="6.8" fill="rgba(229,186,100,0.14)" stroke="#E5BA64" stroke-width="0.8" stroke-dasharray="2.1 1.2"/>` : ''}
+      <image href="${D.cdnHero(h.hero)}" x="${cx - 6.8}" y="${cy - 4.1}" width="13.6" height="8.2" preserveAspectRatio="xMidYMid slice" clip-path="url(#${uid}-cp-${i})"/>
+      <circle cx="${cx}" cy="${cy}" r="4.1" fill="none" stroke="${col}" stroke-width="1.25"/>
+      <text x="${lx}" y="${ly}" text-anchor="${anc}" fill="${h.team === 'me' ? '#F4CF7E' : '#F2F4F7'}" font-size="3.05" font-weight="700" paint-order="stroke" stroke="#080C10" stroke-width="1.1">${h.label}</text>
+      ${h.note ? `<text x="${lx}" y="${ly + 3.6}" text-anchor="${anc}" fill="${col}" font-size="2.55" font-weight="700" paint-order="stroke" stroke="#080C10" stroke-width="0.9">${h.note}</text>` : ''}
+    `;
+  }).join('');
+  const ml = moment.linkLine ? { mx: (moment.linkLine.x1 + moment.linkLine.x2) / 2, my: (moment.linkLine.y1 + moment.linkLine.y2) / 2 - 2.2 } : null;
+
+  svg.innerHTML = `
+    <defs>${clips}</defs>
+    <rect x="0" y="0" width="100" height="84" fill="#080C10" rx="3"/>
+    <path d="M0,16 Q28,36 78,84" fill="none" stroke="rgba(52,216,190,0.14)" stroke-width="6.5"/>
+    <path d="M20,0 V84 M40,0 V84 M60,0 V84 M80,0 V84 M0,21 H100 M0,42 H100 M0,63 H100" stroke="rgba(255,255,255,0.04)" stroke-width="0.35"/>
+    ${moment.linkLine ? `<line x1="${moment.linkLine.x1}" y1="${moment.linkLine.y1}" x2="${moment.linkLine.x2}" y2="${moment.linkLine.y2}" stroke="#E5BA64" stroke-width="0.8" stroke-dasharray="1.8 1.2"/><text x="${ml.mx}" y="${ml.my}" text-anchor="middle" fill="#E5BA64" font-size="2.65" font-weight="700" paint-order="stroke" stroke="#080C10" stroke-width="1">${moment.linkLine.label}</text>` : ''}
+    ${hHtml}
+  `;
+}
+
+/* ── Homepage Interactive Workbench ── */
+function setHomeMoment(id, btn) {
+  const m = D.review.moments[id];
+  if (btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  document.getElementById('home-wb-title').textContent = `${m.clock} · ${m.headline}`;
+  document.getElementById('home-wb-desc').textContent = m.summary;
+  document.getElementById('home-wb-proof').innerHTML = `<strong style="color:var(--gold-bright);">核验记录 ${m.rawRef}</strong><br>${m.casts.map(c => `${c.t} ${c.who}：${c.text}`).join('<br>')}`;
+  drawTacticalMap(document.getElementById('home-wb-map'), m, 88);
+}
+
+/* ── Film Room Top Spine & Filmstrip Scrubber ── */
+function renderSpine() {
+  const p = D.players.find(x => x.hero === activeHero) || D.players[0];
+  document.getElementById('spine-hero-img').src = p.img;
+  document.getElementById('spine-hero-name').textContent = `${p.nameZh} · ${p.role}`;
+  document.getElementById('spine-result').textContent = p.side === 'radiant' ? '天辉胜利' : '夜魇失利';
+  document.getElementById('spine-result').style.color = p.side === 'radiant' ? 'var(--teal)' : 'var(--crimson)';
+
+  document.getElementById('spine-roster').innerHTML = D.players.map(x => `
+    <button type="button" class="roster-dot ${x.hero === activeHero ? 'active' : ''}" title="${x.nameZh}" onclick="activeHero='${x.hero}'; renderSpine();">
+      <img src="${x.img}" alt="${x.nameZh}">
+    </button>
+  `).join('');
+}
+
+function renderFilmstrip() {
+  const adv = D.match.radiantGoldAdv.map(v => -v);
+  const W = 1200, H = 84, mid = 46, pad = 28;
+  const x = (min) => pad + (min / 42) * (W - pad * 2);
+  const y = (v) => mid - (v / 28000) * 32;
+  const pts = adv.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const nodes = [
+    { min: 0.8, clock: '0:47', lbl: '下路首杀', id: 'm0047', col: '#EB5E55', below: false },
+    { min: 16.8, clock: '16:48', lbl: '神杖', id: 'm2727', col: '#34D8BE', below: false },
+    { min: 21.5, clock: '21:29', lbl: 'PA 黑皇杖', id: 'm3034', col: '#EB5E55', below: true },
+    { min: 25, clock: '25:00', lbl: '峰值 +3.6k', id: 'm2727', col: '#34D8BE', below: false },
+    { min: 27.4, clock: '27:27', lbl: '穿 BKB 吼', id: 'm2727', col: '#34D8BE', below: true },
+    { min: 30.5, clock: '30:34', lbl: '转折团', id: 'm3034', col: '#E5BA64', turn: true, below: false },
+    { min: 36.1, clock: '36:05', lbl: '带大阵亡', id: 'm3605', col: '#EB5E55', below: true },
+    { min: 41.9, clock: '41:57', lbl: '高地终局', id: 'm3605', col: '#EB5E55', below: false },
+  ];
+  document.getElementById('filmstrip-svg').innerHTML = `
+    <line x1="${pad}" y1="${mid}" x2="${W-pad}" y2="${mid}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 4"/>
+    <polyline points="${pts}" fill="none" stroke="rgba(242,244,247,0.75)" stroke-width="1.8"/>
+    ${nodes.map(n => `
+      <g class="film-node" onclick="syncMoment('${n.id}')">
+        <line x1="${x(n.min)}" y1="${n.below ? mid : 18}" x2="${x(n.min)}" y2="${n.below ? 66 : mid}" stroke="${n.col}" stroke-opacity="${n.turn ? '0.85' : '0.4'}" stroke-width="${n.turn ? '1.8' : '1'}"/>
+        <circle cx="${x(n.min)}" cy="${mid}" r="${n.turn ? '6' : '4.2'}" fill="#090D10" stroke="${n.col}" stroke-width="2"/>
+        <text x="${x(n.min)}" y="${n.below ? 79 : 13}" text-anchor="middle" fill="${n.turn ? '#F4CF7E' : '#C2CDD8'}" font-size="11.5" font-weight="${n.turn ? '700' : '500'}">${n.clock} ${n.lbl}</text>
+      </g>
+    `).join('')}
+  `;
+}
+
+/* ── Left Brief & Synced Right Stage ── */
+function renderFilmFindings() {
+  document.getElementById('film-findings').innerHTML = D.review.findings.map(f => `
+    <article class="finding-block">
+      <h3>${f.title}</h3>
+      <p>${f.claim}</p>
+      <p style="color:var(--text);font-size:14px;"><strong style="color:var(--gold);">下局改法：</strong>${f.fix}</p>
+      <div class="clock-triggers">
+        ${f.evidence.map(e => `
+          <button type="button" class="clock-trigger ${e.momentId === activeMomentId ? 'active' : ''}" data-mid="${e.momentId}" onclick="syncMoment('${e.momentId}')">
+            <span class="clock-num">${e.clock}</span>
+            <span>${e.label}</span>
+            <span class="clock-arrow">在右侧查看 →</span>
+          </button>
+        `).join('')}
+      </div>
+    </article>
+  `).join('');
+
+  document.getElementById('film-highlights').innerHTML = D.review.highlights.map(h => `
+    <div style="display:flex;justify-content:space-between;gap:16px;padding:12px 14px;background:var(--bg-1);border-radius:10px;border:1px solid var(--line);">
+      <div><strong style="font-size:14px;display:block;">${h.title}</strong><span style="font-size:13px;color:var(--text-2);">${h.detail}</span></div>
+      <span style="font-size:13px;color:var(--teal);font-weight:700;white-space:nowrap;">${h.metric}</span>
+    </div>
+  `).join('');
+
+  document.getElementById('fr-bp-win').textContent = D.review.blueprint.winCondition;
+  document.getElementById('fr-bp-str').textContent = D.review.blueprint.strengths;
+  document.getElementById('fr-bp-weak').textContent = D.review.blueprint.weaknesses;
+  document.getElementById('fr-bp-order').textContent = D.review.blueprint.teamfightOrder;
+
+  document.getElementById('fr-scoreboard').innerHTML = `
+    <table class="clean-table">
+      <thead><tr><th>英雄</th><th>K/D/A</th><th>正补</th><th>经济</th><th>伤害</th></tr></thead>
+      <tbody>
+        ${D.players.map(p => `
+          <tr class="${p.isMe ? 'me' : ''}">
+            <td style="display:flex;align-items:center;gap:10px;"><img src="${p.img}" style="width:40px;height:23px;border-radius:4px;"><strong>${p.nameZh}</strong></td>
+            <td>${p.k} / ${p.d} / ${p.a}</td>
+            <td>${p.lh}</td>
+            <td style="color:var(--gold);font-weight:700;">${(p.nw/1000).toFixed(1)}k</td>
+            <td>${(p.hd/1000).toFixed(1)}k</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function syncMoment(id) {
+  activeMomentId = id;
+  const m = D.review.moments[id];
+  if (!m) return;
+  switchRightStage('map', document.querySelector('#right-stage-tabs button:first-child'));
+  document.getElementById('stage-clock-badge').textContent = m.clock;
+  document.getElementById('fr-map-headline').textContent = m.headline;
+  document.getElementById('fr-map-zone').textContent = `${m.zone} · 核验索引 ${m.rawRef}`;
+  document.getElementById('fr-range').textContent = m.range;
+  frProgress = 85;
+  document.getElementById('fr-scrub').value = 85;
+  drawTacticalMap(document.getElementById('fr-minimap'), m, frProgress);
+  document.getElementById('fr-casts').innerHTML = m.casts.map(c => `
+    <div class="cast-line ${c.kind}">
+      <span style="font-family:var(--font-display);font-weight:700;min-width:40px;">${c.t}</span>
+      <div><strong>${c.who}</strong>：${c.text}</div>
+    </div>
+  `).join('');
+  document.querySelectorAll('.clock-trigger').forEach(b => b.classList.toggle('active', b.dataset.mid === id));
+}
+
+function onFrScrub(val) {
+  frProgress = Number(val);
+  drawTacticalMap(document.getElementById('fr-minimap'), D.review.moments[activeMomentId], frProgress);
+}
+
+function toggleFrPlay() {
+  const btn = document.getElementById('fr-play');
+  if (frTimer) { clearInterval(frTimer); frTimer = null; btn.textContent = '▶'; return; }
+  btn.textContent = '❚❚';
+  if (frProgress >= 98) frProgress = 15;
+  frTimer = setInterval(() => {
+    frProgress += 3;
+    if (frProgress >= 100) { frProgress = 100; clearInterval(frTimer); frTimer = null; btn.textContent = '▶'; }
+    document.getElementById('fr-scrub').value = frProgress;
+    drawTacticalMap(document.getElementById('fr-minimap'), D.review.moments[activeMomentId], frProgress);
+  }, 55);
+}
+
+function switchLeftTab(tab, btn) {
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.desk-left .sub-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('left-' + tab).classList.add('active');
+}
+
+function switchRightStage(tab, btn) {
+  if (btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  document.querySelectorAll('.stage-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('stage-' + tab).classList.add('active');
+}
+
+function renderItemRaceTrack() {
+  const tracks = [
+    {
+      name: '兽王（你）· 实际出装',
+      note: '16:48 神杖后 12 分钟无先手装',
+      nodes: [
+        { min: 16.8, key: 'ultimate_scepter', lbl: '16:48' },
+        { min: 29.1, key: 'pipe', lbl: '29:08' },
+        { min: 39.0, key: 'assault', lbl: '38:58' },
+      ],
+    },
+    {
+      name: '7.42 职业兽王中位窗口',
+      note: '24:59 前双关键装到位',
+      nodes: [
+        { min: 18.3, key: 'ultimate_scepter', lbl: '18:20', left: 38 },
+        { min: 22.8, key: 'blink', lbl: '22:45', left: 53 },
+        { min: 23.2, key: 'black_king_bar', lbl: '23:10', left: 66 },
+      ],
+    },
+    {
+      name: '幻影刺客（敌方核心）',
+      note: '21:29 黑皇杖后一路滚雪球',
+      nodes: [
+        { min: 15.8, key: 'bfury', lbl: '15:47', left: 32 },
+        { min: 21.5, key: 'black_king_bar', lbl: '21:29', left: 48 },
+        { min: 30.2, key: 'desolator', lbl: '30:12', left: 67 },
+        { min: 34.8, key: 'abyssal_blade', lbl: '34:49', left: 79 },
+        { min: 37.0, key: 'satanic', lbl: '37:00', left: 91 },
+      ],
+    },
+  ];
+  document.getElementById('fr-race-track').innerHTML = tracks.map(t => `
+    <div class="race-row">
+      <div class="race-head"><strong style="color:var(--text);">${t.name}</strong><span>${t.note}</span></div>
+      <div class="race-lane">
+        ${t.nodes.map(n => `
+          <div class="race-node" style="left:${(n.left ?? Math.min(92, Math.max(8, (n.min / 42) * 100))).toFixed(1)}%">
+            <img src="${D.cdnItem(n.key)}" alt="${n.key}">
+            <span>${n.lbl}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderFrChat() {
+  document.getElementById('fr-chat-prompts').innerHTML = D.coachQA.map((q, i) => `
+    <button type="button" class="clock-trigger" onclick="sendFrChat(${i})"><span>${q.q}</span><span class="clock-arrow">→</span></button>
+  `).join('');
+}
+
+function sendFrChat(i) {
+  const item = D.coachQA[i];
+  const box = document.getElementById('fr-chat-stream');
+  box.innerHTML += `
+    <div class="chat-bubble user">${item.q}</div>
+    <div class="chat-bubble ai">
+      <div class="tool-row">${item.tools.map(t => `<span>✓ ${t}</span>`).join('')}</div>
+      ${item.a}
+    </div>
+  `;
+}
+
+/* ── Party 5v5 Recap ── */
+function setPartyTone(tone, btn) {
+  if (btn) {
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const phases = tone === 'spicy' ? [
+    { t: '对线期 · 0:00–10:00', d: '下路兽王补刀不虚 PA（37:38），但四次孤立换血把原本占优的线送了出去；中路天怒撑住场面，双方 10 分钟咬得很紧。' },
+    { t: '中期发力 · 10:00–25:00', d: '全队最像职业队的 10 分钟：连推天辉三座一塔，22:57 打出 0 换 3 并速拆上二塔，25:00 经济领先到 +3,565，但随后没把优势换成二代塔与控盾。' },
+    { t: '后期崩盘 · 25:00–42:31', d: 'PA 21:29 黑皇杖一出开始接管剧本；30:34 兽王咆哮刚交瘟疫，PA 7 秒 BKB 砍爆全场顺带拿盾，41:57 高地团 0 换 5 终结。' },
+  ] : [
+    { t: '对线期 · 0:00–10:00', d: '夜魇下路阵亡 4 次导致兵线经济落后（6,289 对 6,855）；上中两路维持均势，10:00 团队经济差保持在 500 金以内。' },
+    { t: '中期节奏 · 10:00–25:00', d: '18:07–19:46 推进三座外塔建立 +2,245 优势，25:00 达全场峰值 +3,565；但 19:00–29:00 窗口内 4 场团战仅赢 1 场，未能压制敌方 PA 发育。' },
+    { t: '后期决胜 · 25:00–42:31', d: '敌方 30:12 黯灭成型后掌控肉山（32:18），并把 9 场胜团中的 5 场转化为防御塔；夜魇缺乏穿魔免稳定先手导致高地失守。' },
+  ];
+  document.getElementById('party-phases').innerHTML = phases.map(p => `
+    <article class="phase-col"><h3>${p.t}</h3><p>${p.d}</p></article>
+  `).join('');
+
+  const dire = D.players.filter(p => p.side === 'dire');
+  document.getElementById('party-roster').innerHTML = dire.map(p => `
+    <div class="teammate-row">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="${p.img}" style="width:52px;height:30px;border-radius:6px;object-fit:cover;">
+        <div><strong>${p.nameZh}</strong><div style="font-size:12px;color:var(--text-3);">${p.role}</div></div>
+      </div>
+      <div style="font-family:var(--font-display);font-weight:700;">${p.k} / ${p.d} / ${p.a}</div>
+      <div style="font-size:14px;color:var(--text-2);">${p.verdictShort}</div>
+    </div>
+  `).join('');
+}
+
+// Init
+setHomeMoment('m3034');
+renderSpine();
+renderFilmstrip();
+renderFilmFindings();
+syncMoment('m3034');
+renderItemRaceTrack();
+renderFrChat();
+setPartyTone('spicy');
+</script>
+</body>
+</html>
