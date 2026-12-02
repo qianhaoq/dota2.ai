@@ -211,8 +211,9 @@ try {
       '@qianhaoq/dsh-dota2ai#dota2ai/stream',
       '@qianhaoq/dsh-dota2ai#dota2ai/getProfile',
       '@qianhaoq/dsh-dota2ai#dota2ai/saveProfile',
+      '@qianhaoq/dsh-dota2ai#dota2ai/importLocalDem',
     ],
-    'all 4 RPC invocation descriptors pass DSH typert-loader validation',
+    'all 5 RPC invocation descriptors pass DSH typert-loader validation',
   );
 
   // 2. Isolated Cordis context for deterministic MockLlm streaming & tool execution.
