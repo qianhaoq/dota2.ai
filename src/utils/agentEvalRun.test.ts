@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BUDGET, DEFAULT_FLOOR, REVIEW_COST_ESTIMATE, parseRunArgs, planRuns, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
+import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, evalOpenAiProvider, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
 import { DEFAULT_BALANCE_FLOOR } from '../../lib/agent/modelBalance.js';
 import { evaluate, parseName } from '../../scripts/eval-review.mjs';
 
@@ -243,4 +243,126 @@ describe('runAll in parallel: pending reads do not end a run that fits (#556 rev
     expect(out.reason).toBe('done');
   });
 });
+
+describe('eval-run --provider openai (#644)', () => {
+  it('accepts openai alongside deepseek and glm, and rejects unknown providers', () => {
+    expect([...EVAL_RUN_PROVIDERS]).toEqual(['deepseek', 'glm', 'openai']);
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'openai'])).toMatchObject({ provider: 'openai' });
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'anthropic'])).toBeNull();
+  });
+
+  it('prices OpenAI models by their measured USD estimate and falls back conservatively', () => {
+    expect(reviewCostEstimate('openai', 'gpt-6.2-sol')).toBe(OPENAI_COST_ESTIMATES['gpt-6.2-sol']);
+    expect(reviewCostEstimate('openai', 'gpt-6.2-sol-2026-12')).toBe(OPENAI_COST_ESTIMATES['gpt-6.2-sol']);
+    expect(reviewCostEstimate('openai', 'gpt-6.1-terra')).toBe(OPENAI_COST_ESTIMATES['gpt-6.1-terra']);
+    expect(reviewCostEstimate('openai', 'gpt-6-luna')).toBe(OPENAI_COST_ESTIMATES['gpt-6-luna']);
+    expect(reviewCostEstimate('openai', 'gpt-future-unknown')).toBe(REVIEW_COST_ESTIMATE);
+    expect(reviewCostEstimate('deepseek', 'deepseek-flash')).toBe(REVIEW_COST_ESTIMATE);
+    expect(reviewCostEstimate('glm', 'glm-5.3-flash')).toBe(REVIEW_COST_ESTIMATE);
+  });
+
+  it('planRuns and runAll honor the per-model cost estimate', async () => {
+    const cost = reviewCostEstimate('openai', 'gpt-6.1-terra');
+    const games = [{ match_id: 9100904020, hero: 'beastmaster' }, { match_id: 9091400302, hero: 'tidehunter' }];
+    const p = planRuns({ games, runs: 2, lang: 'zh', version: 134, model: 'gpt-6.1-terra', cost, hasTrace: () => true });
+    expect(p.estimate).toBe(0.6);
+    expect(p.jobs[0].file).toBe('9100904020.beastmaster.zh.p134.m-gpt-6.1-terra.r1.review.json');
+
+    let total = 10.6;
+    const out = await runAll({
+      jobs: p.jobs,
+      floor: 10,
+      budget: 0.6,
+      cost,
+      balance: async () => ({ known: true, available: true, total, currency: 'estimated' }),
+      generate: async () => { total = Math.round((total - cost) * 100) / 100; return { status: 'ok' }; },
+      write: async () => {},
+      concurrency: 2,
+    });
+    expect(out.written).toHaveLength(4);
+    expect(out.reason).toBe('done');
+  });
+
+  it('requires an isolated EVAL_OPENAI_API_KEY (never the production OPENAI_API_KEY) and server files never read it', () => {
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-prod-key', OPENAI_MODEL: 'gpt-6.1-terra' })).toEqual({ ok: false, error: 'missing_key', needs: 'EVAL_OPENAI_API_KEY' });
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-same-key', EVAL_OPENAI_API_KEY: 'k-same-key', OPENAI_MODEL: 'gpt-6.1-terra' })).toEqual({ ok: false, error: 'same_as_prod_key', needs: 'EVAL_OPENAI_API_KEY' });
+    expect(evalOpenAiProvider({ EVAL_OPENAI_API_KEY: 'k-eval-key' })).toEqual({ ok: false, error: 'missing_model', needs: 'OPENAI_MODEL' });
+    expect(evalOpenAiProvider({ OPENAI_API_KEY: 'k-prod-key', EVAL_OPENAI_API_KEY: 'k-eval-key', OPENAI_MODEL: 'gpt-6.2-sol' })).toMatchObject({
+      ok: true,
+      provider: 'openai',
+      api: 'responses',
+      apiKey: 'k-eval-key',
+      model: 'gpt-6.2-sol',
+    });
+
+    const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    for (const f of ['server.js', 'lib/agent/providers.js', 'lib/agent/service.js', 'lib/agent/chat.js', 'packages/dsh/src/llm.js']) {
+      expect(read(f), f).not.toContain('EVAL_OPENAI_API_KEY');
+    }
+  });
+
+  it('uses completeFor (Responses API) in scripts/eval-run.mjs, refuses production OPENAI_API_KEY, and dry-runs with isolated EVAL_OPENAI_API_KEY', async () => {
+    const src = readFileSync(new URL('../../scripts/eval-run.mjs', import.meta.url), 'utf8');
+    expect(src).toContain('completeFor(cfg, { client })');
+
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { execFileSync } = await import('node:child_process');
+    const dir = mkdtempSync(join(tmpdir(), 'eval-run-openai-'));
+    const outDir = join(dir, 'out');
+    const runDry = (envOverrides: Record<string, string>) => {
+      try {
+        const stdout = execFileSync(
+          process.execPath,
+          ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'openai', '--dry-run'],
+          {
+            env: {
+              ...process.env,
+              HTTPS_PROXY: 'http://127.0.0.1:9',
+              https_proxy: 'http://127.0.0.1:9',
+              ...envOverrides,
+            },
+            encoding: 'utf8',
+            stdio: 'pipe',
+            timeout: 30_000,
+          },
+        );
+        return { code: 0, stdout, stderr: '' };
+      } catch (e: any) {
+        return { code: e.status ?? 1, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
+      }
+    };
+    try {
+      writeFileSync(join(dir, '9100904020.trace.json.gz'), 'stub');
+
+      // Production OPENAI_API_KEY alone is refused: OpenAI has no balance endpoint to guard production credit.
+      const prodOnly = runDry({ OPENAI_API_KEY: 'k-prod-not-a-key', EVAL_OPENAI_API_KEY: '', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(prodOnly.code).toBe(3);
+      expect(prodOnly.stderr).toContain('EVAL_OPENAI_API_KEY');
+
+      // Setting EVAL_OPENAI_API_KEY to the same value as OPENAI_API_KEY is also refused.
+      const sameKey = runDry({ OPENAI_API_KEY: 'k-same-not-a-key', EVAL_OPENAI_API_KEY: 'k-same-not-a-key', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(sameKey.code).toBe(3);
+      expect(sameKey.stderr).toContain('matches OPENAI_API_KEY');
+
+      // Distinct isolated EVAL_OPENAI_API_KEY + OPENAI_MODEL dry-runs cleanly without network.
+      const ok = runDry({ OPENAI_API_KEY: 'k-prod-not-a-key', EVAL_OPENAI_API_KEY: 'k-eval-not-a-key', OPENAI_MODEL: 'gpt-6.1-terra' });
+      expect(ok.code).toBe(0);
+      expect(ok.stdout).toContain('model gpt-6.1-terra');
+      expect(ok.stdout).toContain('EVAL_OPENAI_API_KEY — separate evaluation account');
+      expect(ok.stdout).toContain('0.15 USD a review');
+      expect(ok.stdout).toContain('Expected spend: 0.15 (0.15 a review)');
+      expect(ok.stdout).toContain('Dry run: nothing written.');
+
+      // Missing OPENAI_MODEL refuses cleanly with exit 3 before any network call.
+      const noModel = runDry({ OPENAI_API_KEY: '', EVAL_OPENAI_API_KEY: 'k-eval-not-a-key', OPENAI_MODEL: '' });
+      expect(noModel.code).toBe(3);
+      expect(noModel.stderr).toContain('OPENAI_MODEL');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 

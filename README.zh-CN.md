@@ -266,7 +266,7 @@ server.js                         Express 主服务
 | **对本地轨迹跑一份复盘**（消耗 token） | `node scripts/deep-review.mjs <trace.json.gz> --hero <英雄> [--lang en\|zh] [--provider deepseek\|glm\|openai] [--out review.json] [--steps]` · `--provider openai` 需要 `OPENAI_API_KEY` 和 `OPENAI_MODEL` |
 | **零成本轨迹事实核对**（不调模型） | `node scripts/eval-facts.mjs --traces <目录> [--rubrics evals/reviews] [--lang zh]` |
 | **低成本出装定向探测** | `node scripts/probe-chat.mjs <traces 目录> --lang zh --players <match>.<hero>,… --kinds answer_to_top_killer --repeat 10` |
-| **整局复盘评测与共享基线** | `node scripts/eval-run.mjs --traces <目录> --out <目录> [--games <match>.<hero>,…] [--runs N] [--concurrency 4]` · `scripts/eval-baseline.mjs pull\|push` |
+| **整局复盘评测与共享基线** | `node scripts/eval-run.mjs --traces <目录> --out <目录> [--provider deepseek\|glm\|openai] [--games <match>.<hero>,…] [--runs N] [--concurrency 4]`（`--provider openai` 需要独立评测密钥 `EVAL_OPENAI_API_KEY` 与 `OPENAI_MODEL`）· `scripts/eval-baseline.mjs pull\|push` |
 | **离线 Rubric 评分与可选语义裁判** | `node scripts/eval-review.mjs <reviews 目录> [--rubrics evals/reviews] [--baseline base.json] [--judge --budget 2 --floor 10]` |
 | **读者反馈审计与 Rubric 飞轮** | `node scripts/feedback-report.mjs <feedback 目录> [--markdown] [--include-internal]` · `scripts/feedback-to-rubric.mjs <feedback 目录> [--out evals/reviews] [--include-internal]` · `node scripts/feedback-flywheel.mjs <feedback 目录> [--reviews <目录>] [--out evals/reviews] [--min-votes 2] [--min-fact-votes 1] [--reasons <列表>] [--overwrite-drafts] [--dry-run] [--report-md <文件>] [--report-json <文件>] [--json]` |
 | **零 LLM 离线分诊报告** | `node scripts/triage-report.mjs <目录> [--days 7] [--prompt-version N] [--include-internal] [--markdown\|--json] [--out triage.md] [--json-out triage.json]` |

@@ -622,17 +622,17 @@ node scripts/eval-review.mjs <目录> --all-versions --baseline data/eval-baseli
 **重新生成再打分**（`scripts/eval-run.mjs`，要花钱）。给已存的复盘打分不花钱，但改了提示词或工具之后，要知道复盘变好还是变差，只能让同一批比赛在改之前和改之后各重写几份：
 
 ```bash
-# 在 main 上
-node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/before --runs 3
+# 在 main 上（默认 DeepSeek；OpenAI 批量评测加 --provider openai，须单独配置 EVAL_OPENAI_API_KEY 与 OPENAI_MODEL）
+node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/before --provider openai --runs 3
 node scripts/eval-review.mjs runs/before --json before.json
 # 在改动的分支上
-node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/after --runs 3
+node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/after --provider openai --runs 3
 node scripts/eval-review.mjs runs/after --baseline before.json
 ```
 
-默认重写每份评分表对应的那局（`--games` 可以另指）。`--matches` 给每局的比赛记录（OpenDota 的 JSON），线上生成复盘时也带着它；不给就只凭录像，开跑前的清单会写明每局是哪种。写出的文件名是存量复盘的名字加 `.r<n>`，打分脚本把同一版本的几份都算进去，三份以上就有稳定性数字。
+默认重写每份评分表对应的那局（`--games` 可以另指）。`--matches` 给每局的比赛记录（OpenDota 的 JSON），线上生成复盘时也带着它；不给就只凭录像，开跑前的清单会写明每局是哪种。写出的文件名是存量复盘的名字加 `.r<n>`（非 DeepSeek 模型还带 `.m-<model>`），打分脚本把同一版本的几份都算进去，三份以上就有稳定性数字。
 
-花的是线上同一个 DeepSeek 账户的钱（2026-11-25 一次探针把余额跑空，一位访客的复盘因此失败），所以它这样约束自己（`lib/agent/evalRun.js`）：
+线上现已优先走 OpenAI（`OPENAI_API_KEY` + `OPENAI_MODEL`，Responses API）、余额用完或不可用时落回 DeepSeek。因为 OpenAI 没有可供 API key 查询余额的接口，`--provider openai` 绝不回退到线上 `OPENAI_API_KEY`，必须显式设置隔离的评测账户 `EVAL_OPENAI_API_KEY`（与 `OPENAI_API_KEY` 不同），再按模型实测单价（`reviewCostEstimate`：`gpt-6.2-sol` 0.25、`gpt-6.1-terra` 0.15、`gpt-6-luna` 0.02 美元）扣减 `--budget`；`--provider deepseek` 则仍查线上同一 DeepSeek 账户的实时余额（2026-11-25 一次探针把余额跑空，一位访客的复盘因此失败），约束规则如下（`lib/agent/evalRun.js`）：
 
 | 什么时候 | 做什么 |
 |---|---|
