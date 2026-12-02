@@ -4,7 +4,7 @@ import './lib/installConsoleRedaction.js';
 import { attachMcp } from '@dota2ai/mcp';
 import { securityHeaders } from './lib/securityHeaders.js';
 import { LLMS_TXT } from './lib/llmsTxt.js';
-import { internalErrorHandler } from './lib/asyncHandler.js';
+import { asyncHandler, internalErrorHandler } from './lib/asyncHandler.js';
 
 import express from 'express';
 import path from 'path';
