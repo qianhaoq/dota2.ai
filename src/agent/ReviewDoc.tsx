@@ -42,7 +42,8 @@ const P = {
     zh: ['{c} 这波团战，', '你们死了 {a} 个，', '对面死了 {b} 个'],
     ru: ['Драка в {c}: ', 'ваша команда потеряла {a}, ', 'соперник — {b}'],
   },
-  turnGold: { en: 'Going in, your team was {x}. Two minutes later it was {y}.', zh: '打之前你们经济{x}，两分钟后{y}。', ru: 'Перед ней ваша команда была {x}. Через две минуты — {y}.' },
+  // The record reads the second lead two minutes after the fight's last second (overview: `to + 120`), not after its first.
+  turnGold: { en: 'Going in, your team was {x}. Two minutes after it ended, {y}.', zh: '打之前你们经济{x}，打完两分钟后{y}。', ru: 'Перед ней ваша команда была {x}. Через две минуты после её конца — {y}.' },
   ahead: { en: '{n} gold ahead', zh: '领先 {n}', ru: 'впереди на {n} золота' },
   behind: { en: '{n} gold behind', zh: '落后 {n}', ru: 'позади на {n} золота' },
   level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту' },

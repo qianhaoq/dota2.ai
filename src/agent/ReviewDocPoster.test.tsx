@@ -207,12 +207,12 @@ describe('ReviewDoc in the poster look: the cards', () => {
 describe('ReviewDoc in the poster look: where the game turned', () => {
   const turn = () => document.querySelector('#review-turn .pz-turn') as HTMLElement;
 
-  it('says the turning fight in one line, then the gold before and two minutes after, then the review\'s reason', async () => {
+  it('says the turning fight in one line, then the gold before it and two minutes after its end (when the record reads it), then the review\'s reason', async () => {
     serve(overview());
     show(review());
     const h3 = await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 4, theirs lost 1' });
     expect(turn().contains(h3)).toBe(true);
-    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was 2500 gold ahead. Two minutes later it was 1800 gold behind.');
+    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was 2500 gold ahead. Two minutes after it ended, 1800 gold behind.');
     expect(turn().querySelector('.pz-turn-why')!.textContent).toContain('Won fights did not become towers.');
     // The fights of the game are drawn in the same card.
     expect(turn().querySelectorAll('.ag-strip-fight')).toHaveLength(2);
@@ -229,7 +229,7 @@ describe('ReviewDoc in the poster look: where the game turned', () => {
       show(review());
       await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 4, theirs lost 1' });
       expect(turn().querySelector('.pz-turn-gold')).toBeNull();
-      expect(turn().textContent).not.toMatch(/Going in|Two minutes later|\b0 gold|level on gold/);
+      expect(turn().textContent).not.toMatch(/Going in|Two minutes after|\b0 gold|level on gold/);
       cleanup();
     }
   });
@@ -238,7 +238,7 @@ describe('ReviewDoc in the poster look: where the game turned', () => {
     serve(overview({ fights: [firstFight, { ...turnFight, my_team_gold_lead_before: 0 }] }));
     show(review());
     await screen.findByRole('heading', { level: 3, name: /The 30:26 fight/ });
-    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was level on gold. Two minutes later it was 1800 gold behind.');
+    expect(turn().querySelector('.pz-turn-gold')!.textContent).toBe('Going in, your team was level on gold. Two minutes after it ended, 1800 gold behind.');
   });
 
   it('a record that names no turning fight — or one the list of fights does not hold — claims no turn', async () => {
@@ -300,7 +300,7 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     show(review(), { lang: 'zh', board: <div /> });
     // (Read as text: jsdom has no layout, and the accessible name it computes puts a space between the line's parts.)
     await waitFor(() => expect(document.querySelector('.pz-turn h3')?.textContent).toBe('30:26 这波团战，你们死了 4 个，对面死了 1 个'));
-    expect(document.querySelector('.pz-turn-gold')!.textContent).toBe('打之前你们经济领先 2500，两分钟后落后 1800。');
+    expect(document.querySelector('.pz-turn-gold')!.textContent).toBe('打之前你们经济领先 2500，打完两分钟后落后 1800。');
     expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
       '先说做得好的', '这局是在哪里翻的', '要改的地方', '带进下一局的卡片', '这局的十个人', '整局过程', '录像看不到的',
     ]);
