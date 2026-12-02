@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AgentApiError,
   DEM_UPLOAD_MAX_BYTES,
@@ -121,6 +121,8 @@ export interface DemUploadCardProps {
 export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, compact = false, onUploaded }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const inputRef = useRef<HTMLInputElement>(null);
+  const acRef = useRef<AbortController | null>(null);
+  const opSeqRef = useRef(0);
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -128,6 +130,23 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
   const [dragOver, setDragOver] = useState(false);
 
   const busy = phase === 'signing' || phase === 'uploading' || phase === 'parsing';
+
+  // Abort in-flight upload / parse and reset card state on unmount or match navigation.
+  useEffect(() => {
+    opSeqRef.current += 1;
+    acRef.current?.abort();
+    acRef.current = null;
+    setPhase('idle');
+    setProgress(0);
+    setFileName(null);
+    setErrorMsg(null);
+    setDragOver(false);
+    return () => {
+      opSeqRef.current += 1;
+      acRef.current?.abort();
+      acRef.current = null;
+    };
+  }, [matchId]);
 
   const mapReason = (reason: string): string => {
     if (reason === 'wrong_match') return t(COPY.errWrongMatch).replace('{id}', matchId);
@@ -159,13 +178,24 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       return;
     }
 
+    const seq = ++opSeqRef.current;
+    acRef.current?.abort();
+    const ac = new AbortController();
+    acRef.current = ac;
+    const isStale = () => opSeqRef.current !== seq || ac.signal.aborted;
+
+    const completeRefresh = async (nextPhase: 'done' | 'done_running') => {
+      setPhase(nextPhase);
+      await onUploaded();
+    };
+
     try {
       setPhase('signing');
       setProgress(0);
-      const signed = await requestDemUploadUrl(matchId, file.size);
+      const signed = await requestDemUploadUrl(matchId, file.size, ac.signal);
+      if (isStale()) return;
       if ('status' in signed) {
-        setPhase(signed.status === 'ready' ? 'done' : 'done_running');
-        await onUploaded();
+        await completeRefresh(signed.status === 'ready' ? 'done' : 'done_running');
         return;
       }
       if (typeof signed.upload_url !== 'string' || !signed.upload_url.startsWith('https://') || typeof signed.upload_key !== 'string' || !signed.upload_key) {
@@ -175,18 +205,20 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       }
 
       setPhase('uploading');
-      await putDemWithProgress(signed.upload_url, file, (pct) => setProgress(pct));
+      await putDemWithProgress(signed.upload_url, file, (pct) => {
+        if (!isStale()) setProgress(pct);
+      }, ac.signal);
+      if (isStale()) return;
 
       setPhase('parsing');
-      const prep = await prepareUploadedDem(matchId, signed.upload_key);
+      const prep = await prepareUploadedDem(matchId, signed.upload_key, ac.signal);
+      if (isStale()) return;
       if (prep.status === 'ready') {
-        setPhase('done');
-        await onUploaded();
+        await completeRefresh('done');
         return;
       }
       if (prep.status === 'running') {
-        setPhase('done_running');
-        await onUploaded();
+        await completeRefresh('done_running');
         return;
       }
       if (prep.status === 'failed') {
@@ -197,6 +229,7 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       setPhase('error');
       setErrorMsg(t(COPY.errUnavailable));
     } catch (err) {
+      if (isStale() || (err as Error)?.name === 'AbortError') return;
       setPhase('error');
       if (err instanceof AgentApiError) {
         if (err.status === 429 || err.code === 'rate_limited') setErrorMsg(t(COPY.errRate));
@@ -206,6 +239,8 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       } else {
         setErrorMsg(t(COPY.errGeneric));
       }
+    } finally {
+      if (acRef.current === ac) acRef.current = null;
     }
   };
 
@@ -224,6 +259,9 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
   };
 
   const reset = () => {
+    opSeqRef.current += 1;
+    acRef.current?.abort();
+    acRef.current = null;
     setPhase('idle');
     setProgress(0);
     setErrorMsg(null);
@@ -235,7 +273,7 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       className={`ag-dem-upload${compact ? ' is-compact' : ''}${dragOver ? ' is-drag' : ''}`}
       aria-label={t(COPY.title)}
       onDragOver={(e) => { e.preventDefault(); if (!busy) setDragOver(true); }}
-      onDragLeave={() => setDragOver(false)}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false); }}
       onDrop={onDrop}
     >
       <div className="ag-dem-upload-head">

@@ -89,10 +89,21 @@ export const QuickJump: React.FC = () => {
   const matchTabRef = useRef<HTMLButtonElement>(null);
   const accountTabRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
+  const vanityAcRef = useRef<AbortController | null>(null);
   const known = useUserState().primaryAccountId;
   const shortcutLabel = isApplePlatform() ? '⌘K' : 'Ctrl K';
 
-  const closeModal = () => setOpen(false);
+  const closeModal = () => {
+    vanityAcRef.current?.abort();
+    vanityAcRef.current = null;
+    setResolvingVanity(false);
+    setOpen(false);
+  };
+
+  useEffect(() => () => {
+    vanityAcRef.current?.abort();
+    vanityAcRef.current = null;
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -115,6 +126,9 @@ export const QuickJump: React.FC = () => {
       const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
       return () => window.clearTimeout(timer);
     }
+    vanityAcRef.current?.abort();
+    vanityAcRef.current = null;
+    setResolvingVanity(false);
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
       triggerRef.current?.focus();
@@ -171,9 +185,13 @@ export const QuickJump: React.FC = () => {
   const tryVanity = async (raw: string) => {
     const vanity = extractVanityName(raw);
     if (!vanity) { setError(L(T.vanity)); return; }
+    vanityAcRef.current?.abort();
+    const ac = new AbortController();
+    vanityAcRef.current = ac;
     setResolvingVanity(true);
     try {
-      const id = await resolveVanityAccount(vanity);
+      const id = await resolveVanityAccount(vanity, ac.signal);
+      if (ac.signal.aborted) return;
       if (id) {
         setOpen(false);
         setValue('');
@@ -182,7 +200,8 @@ export const QuickJump: React.FC = () => {
       }
       setError(L(T.vanity));
     } finally {
-      setResolvingVanity(false);
+      if (vanityAcRef.current === ac) vanityAcRef.current = null;
+      if (!ac.signal.aborted) setResolvingVanity(false);
     }
   };
 

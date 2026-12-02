@@ -38,7 +38,7 @@ const ROUTE_COPY = {
 const RouteFallback: React.FC = () => {
   const { L } = useLang();
   return (
-    <main className="cx-route-loading">
+    <main className="cx cx-route-loading">
       <p role="status" aria-live="polite" aria-busy="true">{L(ROUTE_COPY.loading)}</p>
     </main>
   );
@@ -63,7 +63,7 @@ class RouteChunkBoundary extends Component<
   render() {
     if (this.state.failed) {
       return (
-        <main className="cx-route-loading">
+        <main className="cx cx-route-loading">
           <section className="cx-route-error" role="alert">
             <h1>{this.props.title}</h1>
             <p>{this.props.body}</p>

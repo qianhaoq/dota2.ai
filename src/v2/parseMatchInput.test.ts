@@ -2,30 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { isSafeMatchId, parseMatchInput } from './parseMatchInput';
 
 describe('parseMatchInput — bare ids', () => {
-  it('accepts pure digits (1–20) as exact strings', () => {
+  it('accepts pure digits (1–13, no leading zero) as exact strings', () => {
     expect(parseMatchInput('9035042364')).toBe('9035042364');
     expect(parseMatchInput(' 9035042364\n')).toBe('9035042364');
     expect(parseMatchInput('7')).toBe('7');
   });
 
-  it('accepts ids up to Number.MAX_SAFE_INTEGER; rejects anything above it (server does Number(matchId))', () => {
+  it('aligns with backend MATCH_ID_RE (/^[1-9]\\d{0,12}$/): accepts up to 13 digits and rejects 14+ digits', () => {
     expect(parseMatchInput('9035042364')).toBe('9035042364');
-    expect(parseMatchInput('9007199254740991')).toBe('9007199254740991'); // MAX_SAFE_INTEGER
-    expect(parseMatchInput('9007199254740992')).toBeNull(); // MAX_SAFE_INTEGER + 1
+    expect(parseMatchInput('9999999999999')).toBe('9999999999999'); // 13-digit max
+    expect(parseMatchInput('10000000000000')).toBeNull(); // 14 digits — rejected by backend with 400
+    expect(parseMatchInput('9007199254740991')).toBeNull(); // 16 digits — rejected by backend with 400
+    expect(parseMatchInput('9007199254740992')).toBeNull();
     expect(parseMatchInput('12345678901234567')).toBeNull(); // 17 digits
-    expect(parseMatchInput('https://opendota.com/matches/9007199254740992')).toBeNull();
+    expect(parseMatchInput('https://opendota.com/matches/10000000000000')).toBeNull();
   });
 
-  it('rejects 0 and all-zero ids — a match id must be a positive integer', () => {
+  it('rejects 0, all-zero, and leading-zero ids — backend requires ^[1-9]\\d{0,12}$', () => {
     expect(parseMatchInput('0')).toBeNull();
     expect(parseMatchInput('000')).toBeNull();
     expect(parseMatchInput('00000000000000000000')).toBeNull(); // 20 zeros, still zero
+    expect(parseMatchInput('007')).toBeNull();
     expect(parseMatchInput('https://opendota.com/matches/0')).toBeNull();
     expect(parseMatchInput('https://opendota.com/matches/000')).toBeNull();
+    expect(parseMatchInput('https://opendota.com/matches/007')).toBeNull();
     expect(isSafeMatchId('0')).toBe(false);
-    // Positive ids (including zero-padded ones) still pass.
+    expect(isSafeMatchId('007')).toBe(false);
     expect(isSafeMatchId('1')).toBe(true);
-    expect(isSafeMatchId('007')).toBe(true);
+    expect(isSafeMatchId('9999999999999')).toBe(true);
+    expect(isSafeMatchId('10000000000000')).toBe(false);
   });
 
   it('rejects ids longer than 20 digits instead of truncating', () => {

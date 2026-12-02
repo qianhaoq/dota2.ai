@@ -123,7 +123,7 @@ describe('home: start from a friend code', () => {
     // When server vanity lookup resolves, it opens the player page directly.
     fireEvent.change(input, { target: { value: 'https://steamcommunity.com/id/knownvanity' } });
     fireEvent.submit(input.closest('form')!);
-    await waitFor(() => expect(resolveVanity).toHaveBeenCalledWith('knownvanity'));
+    await waitFor(() => expect(resolveVanity).toHaveBeenCalledWith('knownvanity', expect.any(AbortSignal)));
     await waitFor(() => expect(recent).toHaveBeenCalledWith('86745912', expect.anything()));
   });
 

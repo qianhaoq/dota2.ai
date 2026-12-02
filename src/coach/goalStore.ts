@@ -2,7 +2,7 @@
  * Persistence and pure aggregators for non-mechanical Focus Cards and the cross-match Practice Log.
  * Mechanical training goals have been retired.
  */
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 export const FOCUS_STORAGE_KEY = 'dota2ai.coach.focus'; // gitleaks:allow (storage key name, not a secret)
 export const FOCUS_BY_ACCOUNT_STORAGE_KEY = 'dota2ai.coach.focusByAccount'; // gitleaks:allow (storage key name, not a secret)
@@ -130,9 +130,31 @@ export interface PracticeLogSummary {
   recentChecks: PracticeLogCheckItem[];
 }
 
+const memStorage = new Map<string, string | null>();
+
+function getStorageRaw(key: string): string | null {
+  if (memStorage.has(key)) return memStorage.get(key) ?? null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function setStorageRaw(key: string, serialized: string | null): void {
+  try {
+    if (serialized == null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, serialized);
+    memStorage.delete(key);
+  } catch {
+    // Storage blocked or quota exceeded: keep an in-memory session mirror so UI stays functional.
+    memStorage.set(key, serialized);
+  }
+}
+
 function read<T>(key: string, fallback: T): T {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = getStorageRaw(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -140,12 +162,7 @@ function read<T>(key: string, fallback: T): T {
 }
 
 function writeRaw(key: string, value: unknown): void {
-  try {
-    if (value == null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage blocked: the change lasts for this page only.
-  }
+  setStorageRaw(key, value == null ? null : JSON.stringify(value));
 }
 
 function write(key: string, value: unknown, event: string): void {
@@ -159,8 +176,8 @@ function isFocusCard(v: unknown): v is FocusCard {
   return (
     typeof f.id === 'string' && f.id.trim().length > 0
     && typeof f.title === 'string' && f.title.trim().length > 0
-    && typeof f.cue === 'string'
-    && typeof f.action === 'string'
+    && typeof f.cue === 'string' && f.cue.trim().length > 0
+    && typeof f.action === 'string' && f.action.trim().length > 0
     && typeof f.check_domain === 'string' && FOCUS_DOMAIN_SET.has(f.check_domain as FocusDomain)
   );
 }
@@ -590,9 +607,13 @@ export function importCoachingProfile(
   return { ok: true, importedCards, importedChecks };
 }
 
-export function focusChecks(focusId: string): FocusCheckEntry[] {
+export function loadAllFocusChecks(): FocusCheckEntry[] {
   const all = read<FocusCheckEntry[]>(FOCUS_CHECKS_STORAGE_KEY, []);
-  return Array.isArray(all) ? all.filter((c) => c?.focusId === focusId) : [];
+  return Array.isArray(all) ? all : [];
+}
+
+export function focusChecks(focusId: string): FocusCheckEntry[] {
+  return loadAllFocusChecks().filter((c) => c?.focusId === focusId);
 }
 
 export function saveFocusCheck(entry: FocusCheckEntry): void {
@@ -609,15 +630,8 @@ function focusSnapshotFor(accountId?: string | number | null): FocusCard | null 
   const hasAcc = accountId !== undefined && accountId !== null && String(accountId).trim() !== '';
   const norm = hasAcc ? normalizePublicAccountId(accountId) : null;
   const cacheKey = hasAcc ? `acc:${norm ?? '__invalid__'}` : '__legacy__';
-  let legacyRaw: string | null = null;
-  let mapRaw: string | null = null;
-  try {
-    legacyRaw = window.localStorage.getItem(FOCUS_STORAGE_KEY);
-    mapRaw = window.localStorage.getItem(FOCUS_BY_ACCOUNT_STORAGE_KEY);
-  } catch {
-    legacyRaw = null;
-    mapRaw = null;
-  }
+  const legacyRaw = getStorageRaw(FOCUS_STORAGE_KEY);
+  const mapRaw = getStorageRaw(FOCUS_BY_ACCOUNT_STORAGE_KEY);
   const sig = `${legacyRaw ?? ''}\u0000${mapRaw ?? ''}`;
   const cached = focusSnapCache.get(cacheKey);
   if (cached && cached.sig === sig) return cached.card;
@@ -644,8 +658,7 @@ const EMPTY_FOCUS_CARDS: FocusCard[] = [];
 let cachedFocusArchiveRaw: string | null | undefined;
 let cachedFocusArchive: FocusCard[] = EMPTY_FOCUS_CARDS;
 function focusArchiveSnapshot(): FocusCard[] {
-  let raw: string | null = null;
-  try { raw = window.localStorage.getItem(FOCUS_ARCHIVE_STORAGE_KEY); } catch { raw = null; }
+  const raw = getStorageRaw(FOCUS_ARCHIVE_STORAGE_KEY);
   if (raw !== cachedFocusArchiveRaw) {
     cachedFocusArchiveRaw = raw;
     const next = focusArchive();
@@ -667,8 +680,7 @@ const EMPTY_FOCUS_CHECKS: FocusCheckEntry[] = [];
 let cachedFocusChecksRaw: string | null | undefined;
 let cachedFocusChecks: FocusCheckEntry[] = EMPTY_FOCUS_CHECKS;
 function allFocusChecksSnapshot(): FocusCheckEntry[] {
-  let raw: string | null = null;
-  try { raw = window.localStorage.getItem(FOCUS_CHECKS_STORAGE_KEY); } catch { raw = null; }
+  const raw = getStorageRaw(FOCUS_CHECKS_STORAGE_KEY);
   if (raw !== cachedFocusChecksRaw) {
     cachedFocusChecksRaw = raw;
     const parsed = read<FocusCheckEntry[]>(FOCUS_CHECKS_STORAGE_KEY, []);
@@ -688,7 +700,10 @@ export function useAllFocusChecks(): FocusCheckEntry[] {
 
 export function useFocusChecks(focusId: string | null): FocusCheckEntry[] {
   const all = useAllFocusChecks();
-  return focusId ? all.filter((c) => c?.focusId === focusId) : EMPTY_FOCUS_CHECKS;
+  return useMemo(
+    () => (focusId ? all.filter((c) => c?.focusId === focusId) : EMPTY_FOCUS_CHECKS),
+    [all, focusId],
+  );
 }
 
 /**

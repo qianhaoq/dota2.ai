@@ -198,7 +198,9 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   // The list of what happened follows the second shown: the row of that second is brought into its box (the
   // box scrolls, never the page).
   const list = useRef<HTMLOListElement>(null);
-  const shown = data ? data.frames[Math.min(i, data.frames.length - 1)].t : null;
+  const frameCount = data?.frames?.length ?? 0;
+  const cur = frameCount > 0 ? Math.max(0, Math.min(i, frameCount - 1)) : 0;
+  const shown = frameCount > 0 ? data!.frames[cur].t : null;
   useEffect(() => {
     const box = list.current; const now = box?.querySelector<HTMLElement>('li.is-now');
     if (box && now) box.scrollTop = Math.max(0, now.offsetTop - box.clientHeight / 2);
@@ -206,8 +208,9 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
 
   if (failed) return <p className="ag-none">{say(T.failed)}</p>;
   if (!data) return <p className="ag-none">{say(T.loading)}</p>;
+  if (frameCount === 0) return <p className="ag-none">{say(T.failed)}</p>;
 
-  const frame = data.frames[Math.min(i, data.frames.length - 1)];
+  const frame = data.frames[cur];
   const { box } = data;
   const px = (x: number) => ((x - box.x) / box.size) * S;
   const py = (y: number) => S - ((y - box.y) / box.size) * S;
@@ -225,8 +228,8 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   // A second without a sample, or one outside the square, ends the trail: joining across it would draw a path nobody recorded.
   const trail = (k: number) => {
     const points: string[] = [];
-    for (let j = i; j >= Math.max(0, i - TRAIL); j -= 1) {
-      const p = data.frames[j].at[k];
+    for (let j = cur; j >= Math.max(0, cur - TRAIL); j -= 1) {
+      const p = data.frames[j]?.at?.[k] ?? null;
       if (!inside(p)) break;
       points.unshift(`${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`);
     }

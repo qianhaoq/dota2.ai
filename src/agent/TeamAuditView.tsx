@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
+import { shareOrigin } from '../runtime/dota2aiRuntime';
 import { trackEvent } from '../services/analytics';
 import {
   fetchEvidence,
@@ -81,6 +82,11 @@ const COPY = {
     en: 'Could not complete the party recap right now. Please try again.',
     zh: '本次开黑复盘未能完成，请稍后重试。',
     ru: 'Не удалось завершить командный разбор. Попробуйте ещё раз.',
+  },
+  unavailableMsg: {
+    en: 'Party recap service is temporarily unavailable right now. Please try again shortly.',
+    zh: '开黑复盘服务暂时不可用，请稍后重试。',
+    ru: 'Сервис командного разбора временно недоступен. Попробуйте чуть позже.',
   },
   reversalEyebrow: {
     en: 'Match Turning Arcs',
@@ -254,6 +260,8 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   // Evidence accordion state: keyed by `${phase}|${culpritIdx}|${evIdx}|${ref}`
   const [openEvidenceKey, setOpenEvidenceKey] = useState<string | null>(null);
   const [evidenceRecords, setEvidenceRecords] = useState<Record<string, EvidenceRecord | 'loading' | 'error'>>({});
+  const activeMatchRef = useRef(matchId);
+  activeMatchRef.current = matchId;
 
   // Active 2D MomentReplay panel state
   const [activeMoment, setActiveMoment] = useState<{ sec: number; hero: string; clock: string } | null>(null);
@@ -264,6 +272,11 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   useEffect(() => () => {
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, []);
+
+  // Clear evidence cache when navigating to a different match so records do not accumulate unboundedly.
+  useEffect(() => {
+    setEvidenceRecords({});
+  }, [matchId]);
 
   // Reset transient drawers when match / side / tone / lang changes
   useEffect(() => {
@@ -288,11 +301,14 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
     const cacheKey = `${matchId}|${refHero}|${lang}|${ref}`;
     if (evidenceRecords[cacheKey] && evidenceRecords[cacheKey] !== 'error') return;
     setEvidenceRecords((prev) => ({ ...prev, [cacheKey]: 'loading' }));
+    const reqMatch = matchId;
     fetchEvidence(matchId, refHero, lang, ref)
       .then((rec) => {
+        if (activeMatchRef.current !== reqMatch) return;
         setEvidenceRecords((prev) => ({ ...prev, [cacheKey]: rec }));
       })
       .catch(() => {
+        if (activeMatchRef.current !== reqMatch) return;
         setEvidenceRecords((prev) => ({ ...prev, [cacheKey]: 'error' }));
       });
   };
@@ -306,7 +322,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
 
   const handleCopyShareCard = async () => {
     if (!audit) return;
-    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://dota2.ai';
+    const origin = shareOrigin();
     const url = teamAuditShareUrl(matchId, { side: audit.side, lang, tone: audit.tone, model, origin });
     const text = formatTeamAuditShareCard(audit, { matchId, lang, url, model });
     if (await copyText(text)) {
@@ -542,6 +558,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
           )}
           <p className="ag-ta-hint">{t(COPY.cacheHint)}</p>
           {state?.status === 'failed' && <p className="ag-warn" role="alert">{t(COPY.failedMsg)}</p>}
+          {state?.status === 'unavailable' && <p className="ag-warn" role="alert">{t(COPY.unavailableMsg)}</p>}
           {!modelConfigured ? (
             <p className="ag-warn">{t(COPY.noModel)}</p>
           ) : (
@@ -551,7 +568,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
               onClick={() => onRun(false)}
               disabled={busy}
             >
-              {t(state?.status === 'failed' ? COPY.retryCta : COPY.generateCta)}
+              {t(state?.status === 'failed' || state?.status === 'unavailable' ? COPY.retryCta : COPY.generateCta)}
             </button>
           )}
         </div>
@@ -592,7 +609,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
                               <span className="ag-ta-arc-tag">{arc.arc_label}</span>
                             </div>
                             <span className="ag-ta-arc-span">
-                              {t(COPY.phaseTitle[arc.from_phase])} → {t(COPY.phaseTitle[arc.to_phase])}
+                              {COPY.phaseTitle[arc.from_phase] ? t(COPY.phaseTitle[arc.from_phase]) : arc.from_phase} → {COPY.phaseTitle[arc.to_phase] ? t(COPY.phaseTitle[arc.to_phase]) : arc.to_phase}
                             </span>
                           </div>
                         </div>
@@ -628,9 +645,9 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
               <article key={phase.phase} className={`ag-ta-phase${phase.status === 'not_reached' ? ' is-unreached' : ''}`}>
                 <header className="ag-ta-phase-head">
                   <div className="ag-ta-phase-id">
-                    <span className="ag-ta-phase-num">{PHASE_NUM[phase.phase]}</span>
+                    <span className="ag-ta-phase-num">{PHASE_NUM[phase.phase] ?? '—'}</span>
                     <div>
-                      <h3>{t(COPY.phaseTitle[phase.phase])}</h3>
+                      <h3>{COPY.phaseTitle[phase.phase] ? t(COPY.phaseTitle[phase.phase]) : phase.phase}</h3>
                       {phase.window && <span className="ag-ta-phase-window">{phase.window}</span>}
                     </div>
                   </div>

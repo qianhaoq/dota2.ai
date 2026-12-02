@@ -19,12 +19,11 @@ import {
   reviewedMatches,
 } from '../coach/accountInput';
 import {
-  FOCUS_CHECKS_STORAGE_KEY,
   activeFocus,
   focusArchive,
   importCoachingProfile,
+  loadAllFocusChecks,
   loadFocusByAccount,
-  type FocusCheckEntry,
 } from '../coach/goalStore';
 import {
   MAX_LINKED_ACCOUNTS,
@@ -133,17 +132,40 @@ function normalizeReviewedMeta(raw: unknown): Record<string, ReviewedMatchMeta> 
   return Object.fromEntries(entries.slice(-MAX_REVIEWED_META));
 }
 
+const memStorage = new Map<string, string | null>();
+
+function getStorageRaw(key: string): string | null {
+  if (memStorage.has(key)) return memStorage.get(key) ?? null;
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function setStorageRaw(key: string, value: string | null): void {
+  if (typeof window === 'undefined') {
+    memStorage.set(key, value);
+    return;
+  }
+  try {
+    if (value == null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+    memStorage.delete(key);
+  } catch {
+    // Storage blocked or quota exceeded: preserve session state in memory mirror.
+    memStorage.set(key, value);
+  }
+}
+
 function readRawStorage(): { v1: string | null; legacyAccount: string | null; legacySeen: string | null } {
   if (typeof window === 'undefined') return { v1: null, legacyAccount: null, legacySeen: null };
-  try {
-    return {
-      v1: window.localStorage.getItem(USER_STATE_STORAGE_KEY),
-      legacyAccount: window.localStorage.getItem(ACCOUNT_STORAGE_KEY),
-      legacySeen: window.localStorage.getItem(SEEN_STORAGE_KEY),
-    };
-  } catch {
-    return { v1: null, legacyAccount: null, legacySeen: null };
-  }
+  return {
+    v1: getStorageRaw(USER_STATE_STORAGE_KEY),
+    legacyAccount: getStorageRaw(ACCOUNT_STORAGE_KEY),
+    legacySeen: getStorageRaw(SEEN_STORAGE_KEY),
+  };
 }
 
 function buildStateFromRaw(raw: { v1: string | null; legacyAccount: string | null; legacySeen: string | null }): UserState {
@@ -270,28 +292,19 @@ export function getUserState(): UserState {
 
 function persistUserState(next: UserState, opts: { notifyLegacy?: boolean } = {}): UserState {
   const notifyLegacy = opts.notifyLegacy !== false;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const s = window.localStorage;
-      const isEmptyGuest = next.tier === 'guest' && next.accounts.length === 0 && Object.keys(next.reviewedMeta).length === 0;
-      if (isEmptyGuest) s.removeItem(USER_STATE_STORAGE_KEY);
-      else s.setItem(USER_STATE_STORAGE_KEY, JSON.stringify(next));
+  const isEmptyGuest = next.tier === 'guest' && next.accounts.length === 0 && Object.keys(next.reviewedMeta).length === 0;
+  setStorageRaw(USER_STATE_STORAGE_KEY, isEmptyGuest ? null : JSON.stringify(next));
 
-      // Dual-write legacy keys so `rememberedAccount()` and DSH `mountProfileSync` stay in lockstep.
-      if (notifyLegacy) {
-        if (next.primaryAccountId) {
-          s.setItem(ACCOUNT_STORAGE_KEY, next.primaryAccountId);
-          const seen = next.seenUntilByAccount[next.primaryAccountId];
-          if (seen && seen > 0) s.setItem(SEEN_STORAGE_KEY, String(seen));
-          else s.removeItem(SEEN_STORAGE_KEY);
-        } else {
-          s.removeItem(ACCOUNT_STORAGE_KEY);
-          s.removeItem(SEEN_STORAGE_KEY);
-        }
-      }
+  // Dual-write legacy keys so `rememberedAccount()` and DSH `mountProfileSync` stay in lockstep.
+  if (notifyLegacy) {
+    if (next.primaryAccountId) {
+      setStorageRaw(ACCOUNT_STORAGE_KEY, next.primaryAccountId);
+      const seen = next.seenUntilByAccount[next.primaryAccountId];
+      setStorageRaw(SEEN_STORAGE_KEY, seen && seen > 0 ? String(seen) : null);
+    } else {
+      setStorageRaw(ACCOUNT_STORAGE_KEY, null);
+      setStorageRaw(SEEN_STORAGE_KEY, null);
     }
-  } catch {
-    // Storage blocked: degrade gracefully without crashing UI.
   }
   cachedSignature = undefined;
   const fresh = getUserState();
@@ -509,14 +522,7 @@ export function clearLocalIdentity(): UserState {
 /** Snapshot all local user & coaching state into a portable JSON structure. */
 export function exportUserData(now = Date.now()): ExportedUserData {
   const state = getUserState();
-  let checks: FocusCheckEntry[] = [];
-  try {
-    const raw = window.localStorage.getItem(FOCUS_CHECKS_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) checks = parsed;
-  } catch {
-    checks = [];
-  }
+  const checks = loadAllFocusChecks();
   return {
     schema: 'dota2.ai/user-export@1',
     exportedAt: Math.floor(now),

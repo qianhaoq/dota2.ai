@@ -64,13 +64,24 @@ export const EvidenceCard: React.FC<{
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
   const moment = disableMomentReplay ? null : momentOf(item);
+  const refsKey = item.refs.join('\u0000');
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
+  useEffect(() => {
+    setRecords(null);
+  }, [matchId, hero, lang, refsKey]);
   useEffect(() => {
     if (!open || records) return;
     let alive = true;
     Promise.all(item.refs.map((ref) => fetchEvidence(matchId, hero, lang, ref).catch(() => null))).then((rs) => { if (alive) setRecords(rs); });
     return () => { alive = false; };
-  }, [open, records, item.refs, matchId, hero, lang]);
+  }, [open, records, item.refs, refsKey, matchId, hero, lang]);
+  const toggleOpen = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && records?.some((rec) => rec === null)) setRecords(null);
+      return next;
+    });
+  };
   const t = (b: Record<Lang, string>) => b[lang];
   const jumpTitle = (ck: string) => t(T.jumpClockTitle).replace('{clock}', ck);
   const clockSegs = onJumpTime && item.clock ? splitClockSegments(item.clock) : null;
@@ -117,7 +128,7 @@ export const EvidenceCard: React.FC<{
         <p className="ag-ev-fact">{renderFact(item.fact)}</p>
       </div>
       <div className="ag-ev-actions">
-        <button type="button" className="ag-link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t(open ? T.hide : T.show)}</button>
+        <button type="button" className="ag-link" aria-expanded={open} onClick={toggleOpen}>{t(open ? T.hide : T.show)}</button>
         {moment != null && <button type="button" className="ag-link" aria-expanded={replay} onClick={() => { if (!replay) trackEvent('moment_played', { matchId, lang, hero }); setReplay((v) => !v); }}>{t(replay ? T.replayHide : T.replay)}</button>}
         <button type="button" className="ag-link" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>{t(T.ask)}</button>
       </div>

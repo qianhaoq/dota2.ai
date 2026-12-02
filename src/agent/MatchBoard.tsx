@@ -124,8 +124,8 @@ const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radia
           onKeyDown={onCurveKeyDown}
         >
           <defs>
-            <clipPath id="ag-gold-up"><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
-            <clipPath id="ag-gold-down"><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
+            <clipPath id={`${uid}-ag-gold-up`}><rect x="0" y="0" width={W} height={H / 2} /></clipPath>
+            <clipPath id={`${uid}-ag-gold-down`}><rect x="0" y={H / 2} width={W} height={H / 2} /></clipPath>
             <linearGradient id={`${uid}-grad-up`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={upColor} stopOpacity="0.4" />
               <stop offset="100%" stopColor={upColor} stopOpacity="0.04" />
@@ -136,8 +136,8 @@ const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radia
             </linearGradient>
           </defs>
           {ticks.map((i) => <line key={i} className="ag-gold-tick" x1={x(i)} x2={x(i)} y1={0} y2={H} />)}
-          <polygon className={`ag-gold-area is-${up}`} fill={`url(#${uid}-grad-up)`} points={area} clipPath="url(#ag-gold-up)" />
-          <polygon className={`ag-gold-area is-${down}`} fill={`url(#${uid}-grad-down)`} points={area} clipPath="url(#ag-gold-down)" />
+          <polygon className={`ag-gold-area is-${up}`} fill={`url(#${uid}-grad-up)`} points={area} clipPath={`url(#${uid}-ag-gold-up)`} />
+          <polygon className={`ag-gold-area is-${down}`} fill={`url(#${uid}-grad-down)`} points={area} clipPath={`url(#${uid}-ag-gold-down)`} />
           <line className="ag-gold-zero" x1={0} x2={W} y1={H / 2} y2={H / 2} />
           <polyline className="ag-gold-line" points={line} />
           {activeIdx != null && activeVal != null && activeLeader && (

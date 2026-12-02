@@ -101,7 +101,7 @@ export const AgentMatchPage: React.FC = () => {
 
   const machine = useMatchReviewMachine(matchId, lang);
   const {
-    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
+    valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus, reviewFocusKey,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
@@ -272,9 +272,31 @@ export const AgentMatchPage: React.FC = () => {
   const [focusBusy, setFocusBusy] = useState(false);
   const [focusErr, setFocusErr] = useState<string | null>(null);
   const focusBusyRef = useRef(false);
+  const focusAbortRef = useRef<AbortController | null>(null);
+  const focusSeqRef = useRef(0);
   const autoCheckedFocusRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    focusSeqRef.current += 1;
+    focusAbortRef.current?.abort();
+    focusAbortRef.current = null;
+    focusBusyRef.current = false;
+    setFocusBusy(false);
+    setFocusErr(null);
+    return () => {
+      focusSeqRef.current += 1;
+      focusAbortRef.current?.abort();
+      focusAbortRef.current = null;
+      focusBusyRef.current = false;
+    };
+  }, [matchId, heroKey, lang]);
+
   const runFocusCheck = async (opts: { silent?: boolean } = {}) => {
     if (!pinnedFocus || !heroKey || focusBusyRef.current) return;
+    const seq = ++focusSeqRef.current;
+    focusAbortRef.current?.abort();
+    const ac = new AbortController();
+    focusAbortRef.current = ac;
     focusBusyRef.current = true;
     setFocusBusy(true);
     if (!opts.silent) setFocusErr(null);
@@ -296,7 +318,8 @@ export const AgentMatchPage: React.FC = () => {
           ...(sourceHero ? { source_hero: sourceHero } : {}),
           ...(sourceRole ? { source_role: sourceRole } : {}),
         },
-      });
+      }, ac.signal);
+      if (focusSeqRef.current !== seq || ac.signal.aborted) return;
       if (res?.status === 'ok') {
         saveFocusCheck({
           focusId: pinnedFocus.id,
@@ -312,11 +335,15 @@ export const AgentMatchPage: React.FC = () => {
       } else if (!opts.silent) {
         setFocusErr(t(FOCUS_CHECK_COPY.error));
       }
-    } catch {
+    } catch (e) {
+      if (focusSeqRef.current !== seq || ac.signal.aborted || (e as Error)?.name === 'AbortError') return;
       if (!opts.silent) setFocusErr(t(FOCUS_CHECK_COPY.error));
     } finally {
-      focusBusyRef.current = false;
-      setFocusBusy(false);
+      if (focusAbortRef.current === ac) focusAbortRef.current = null;
+      if (focusSeqRef.current === seq) {
+        focusBusyRef.current = false;
+        setFocusBusy(false);
+      }
     }
   };
   const runFocusCheckRef = useRef(runFocusCheck);
@@ -506,6 +533,19 @@ export const AgentMatchPage: React.FC = () => {
   );
 
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
+  if (availError && !avail) {
+    const errBoard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={null} replayLeadIs="net_worth" />;
+    return (
+      <Shell>
+        <div className="ag-state">
+          <h1>{t(T.availErrTitle)}</h1>
+          <p>{t(T.availErrBody)}</p>
+          <button type="button" className="ag-btn is-primary" onClick={retryOpen}>{t(T.retry)}</button>
+        </div>
+        {errBoard}
+      </Shell>
+    );
+  }
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 
   const modeSwitchBar = (roster.length > 0 && (hero || isTeamMode) && !degradedAvailable) ? (
@@ -548,8 +588,15 @@ export const AgentMatchPage: React.FC = () => {
   );
   const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
+  const handleDemUploaded = async () => {
+    const ok = await refreshAvailability();
+    if (!ok) throw new Error('refresh_failed');
+  };
   const uploadCard = avail.can_upload_dem === true ? (
-    <DemUploadCard matchId={matchId} lang={lang} onUploaded={() => { void refreshAvailability(); }} />
+    <DemUploadCard key={matchId} matchId={matchId} lang={lang} onUploaded={handleDemUploaded} />
+  ) : null;
+  const compactUploadCard = avail.can_upload_dem === true ? (
+    <DemUploadCard key={matchId} matchId={matchId} lang={lang} compact onUploaded={handleDemUploaded} />
   ) : null;
   const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
     <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
@@ -562,9 +609,7 @@ export const AgentMatchPage: React.FC = () => {
         <strong className="ag-degraded-title">{t(T.degradedBannerTitle)}</strong>
       </div>
       <p className="ag-degraded-body">{t(T.degradedBannerBody)}</p>
-      {avail.can_upload_dem === true && (
-        <DemUploadCard matchId={matchId} lang={lang} compact onUploaded={() => { void refreshAvailability(); }} />
-      )}
+      {compactUploadCard}
     </aside>
   );
 
@@ -594,7 +639,7 @@ export const AgentMatchPage: React.FC = () => {
     if (!hasTrace) {
       if (parse?.status === 'failed') {
         if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
-        if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, () => void startTeamPrepare());
+        if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, () => void startTeamPrepare(), uploadCard);
         if (retryingDownload) return dead(T.slowTitle, T.slowBody, true, false, () => void startTeamPrepare());
         return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final, false, () => void startTeamPrepare());
       }
@@ -789,12 +834,13 @@ export const AgentMatchPage: React.FC = () => {
               playerAccountId={selectedPlayerAccountId}
               playerRole={heroSeat?.role ?? selectedPlayerRole}
               degraded={isDegradedReview}
+              degradedExtra={isDegradedReview ? compactUploadCard : null}
               onAsk={ask}
               onPlan={sendPlanQuestion}
               onReplan={(k) => pickPlan(k)}
               onJumpMap={showTraceVisuals ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
               onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
-              trackMap={showTraceVisuals ? <HeroTrackMap ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
+              trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
               board={scoreboard}
               share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               quick={!slow}
@@ -860,7 +906,7 @@ export const AgentMatchPage: React.FC = () => {
   // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
   if (!degradedAvailable && parse?.status === 'failed') {
     if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
-    if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true);
+    if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, again, uploadCard);
     if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
     return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
   }
@@ -881,7 +927,7 @@ export const AgentMatchPage: React.FC = () => {
         roster={roster}
         avail={avail}
         state={state}
-        hasTrace={canReview}
+        hasTrace={hasTrace}
         parsing={parsing}
         workTime={workTime}
       />

@@ -484,17 +484,29 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
   if (data.kind === 'pro_items') {
     const pubWin = windowLabel(r.public_items_in_this_bracket?.window, lang);
     const proWin = windowLabel(r.mid_game_items?.window, lang);
+    const isDegradedProItems = r.read_from === 'opendota_parsed_only'
+      || (Array.isArray(r.gaps) && r.gaps.some((g: any) => g?.topic === 'player_first_held'));
+    const playerTiming = (i: any): string => {
+      if (i?.player_first_held) return String(i.player_first_held);
+      if (isDegradedProItems || (i && 'player_first_purchased' in i)) {
+        return i?.player_first_purchased ? `${t(T.purchased)} ${i.player_first_purchased}` : t(T.states.unknown);
+      }
+      return t(T.never);
+    };
+    const pubItems = Array.isArray(r.public_items_in_this_bracket?.items) ? r.public_items_in_this_bracket.items : [];
+    const proItems = Array.isArray(r.mid_game_items?.items) ? r.mid_game_items.items : [];
+    const enemyItems = Array.isArray(r.built_more_against_these_enemies) ? r.built_more_against_these_enemies : [];
     return (
       <div className="ag-rec">
         {r.public_items_in_this_bracket && (
           <>
             <p className="ag-rec-sub">{r.public_items_in_this_bracket.bracket_name} · {r.public_items_in_this_bracket.role_name} · {r.public_items_in_this_bracket.public_games} {t(T.pubItemGames)}{pubWin ? ` · ${pubWin}` : ''} (STRATZ)</p>
-            <ul className="ag-bars">{r.public_items_in_this_bracket.items.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games * 100)} max={100} suffix="%" />)}</ul>
+            <ul className="ag-bars">{pubItems.map((i: any) => <Bar key={i.item} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${playerTiming(i)}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games * 100)} max={100} suffix="%" />)}</ul>
           </>
         )}
         {r.mid_game_items && <p className="ag-rec-sub">{r.mid_game_items.pro_games} {t(T.proShare)}{proWin ? ` · ${proWin}` : ''}</p>}
-        {r.mid_game_items && <ul className="ag-bars">{(r.mid_game_items.items ?? []).map((i: any) => <Bar key={i.item} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games * 100)} max={100} suffix="%" />)}</ul>}
-        {r.built_more_against_these_enemies.length > 0 && <p className="ag-rec-line">{r.built_more_against_these_enemies.map((x: any, i: number) => <span key={i} className="ag-chip">{N(x.enemy)}: {x.name} {Math.round(x.share_of_pro_games_against_this_enemy * 100)}% <em>({Math.round(x.share_usually * 100)}%)</em> · {x.player_first_held ?? t(T.never)}</span>)}</p>}
+        {r.mid_game_items && <ul className="ag-bars">{proItems.map((i: any) => <Bar key={i.item} label={`${i.name} · ${playerTiming(i)}`} value={Math.round(i.share_of_pro_games * 100)} max={100} suffix="%" />)}</ul>}
+        {enemyItems.length > 0 && <p className="ag-rec-line">{enemyItems.map((x: any, i: number) => <span key={i} className="ag-chip">{N(x.enemy)}: {x.name} {Math.round(x.share_of_pro_games_against_this_enemy * 100)}% <em>({Math.round(x.share_usually * 100)}%)</em> · {playerTiming(x)}</span>)}</p>}
       </div>
     );
   }

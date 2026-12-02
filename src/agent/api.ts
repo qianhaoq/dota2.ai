@@ -325,20 +325,28 @@ export type PrepareUploadedResponse =
   | { status: 'unavailable' };
 
 /** Request a short-lived GCS V4 signed PUT URL bound to this match and exact file byte size. */
-export const requestDemUploadUrl = (matchId: string, bytes: number) =>
+export const requestDemUploadUrl = (matchId: string, bytes: number, signal?: AbortSignal) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/upload-url`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...internalHeaders() },
     body: JSON.stringify({ bytes }),
+    signal,
   }).then((r) => json<DemUploadUrlResponse>(r));
 
 /** Ask the private trace worker to verify and parse a newly uploaded `.dem` object in GCS. */
-export const prepareUploadedDem = (matchId: string, uploadKey: string) =>
+export const prepareUploadedDem = (matchId: string, uploadKey: string, signal?: AbortSignal) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/prepare-uploaded`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...internalHeaders() },
     body: JSON.stringify({ upload_key: uploadKey }),
+    signal,
   }).then((r) => json<PrepareUploadedResponse>(r));
+
+function makeAbortError(): Error {
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
 
 /**
  * Stream a local `.dem` / `.bz2` / `.zst` file directly to GCS via `XMLHttpRequest` PUT so the UI
@@ -348,9 +356,30 @@ export function putDemWithProgress(
   uploadUrl: string,
   file: Blob,
   onProgress?: (pct: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(makeAbortError());
+      return;
+    }
     const xhr = new XMLHttpRequest();
+    let settled = false;
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fn();
+    };
+    const onAbort = () => {
+      try { xhr.abort(); } catch { /* ignore */ }
+      finish(() => reject(makeAbortError()));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
     xhr.open('PUT', uploadUrl, true);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = (ev) => {
@@ -361,13 +390,13 @@ export function putDemWithProgress(
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(100);
-        resolve();
+        finish(resolve);
       } else {
-        reject(new AgentApiError('upload_put_failed', xhr.status));
+        finish(() => reject(new AgentApiError('upload_put_failed', xhr.status)));
       }
     };
-    xhr.onerror = () => reject(new AgentApiError('upload_network_error', 0));
-    xhr.onabort = () => reject(new AgentApiError('upload_aborted', 0));
+    xhr.onerror = () => finish(() => reject(new AgentApiError('upload_network_error', 0)));
+    xhr.onabort = () => finish(() => reject(signal?.aborted ? makeAbortError() : new AgentApiError('upload_aborted', 0)));
     xhr.send(file);
   });
 }
@@ -482,7 +511,7 @@ export function fetchMoment(matchId: string, hero: string, lang: string, t: numb
   if (!p) {
     p = runtimeFetch(`/api/agent/${enc(matchId)}/moment?hero=${enc(hero)}&lang=${lang}&t=${t}${end != null ? `&to=${end}` : ''}`).then(async (r) => {
       const out = await json<Moment>(r);
-      if (!out || !Array.isArray(out.frames)) throw new AgentApiError('invalid_moment', r.status);
+      if (!out || !Array.isArray(out.frames) || out.frames.length === 0) throw new AgentApiError('invalid_moment', r.status);
       return out;
     });
     p.catch(() => momentCache.delete(key));

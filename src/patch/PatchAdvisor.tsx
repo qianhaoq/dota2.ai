@@ -157,16 +157,24 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     const myReqId = ++reqIdRef.current;
     abortReason.current = null;
     const ac = new AbortController(); abort.current = ac;
+    let sawDone = false;
+    let sawError = false;
     try {
       await askAdvisor({ lang, question, history }, {
         onStep: (step) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, steps: [...x.steps, step] })); },
         onDelta: (delta) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a: x.a + delta })); },
         onReplace: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
         onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
-        onError: () => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, error: t(T.failed) })); },
+        onDone: () => { sawDone = true; },
+        onError: () => { sawError = true; if (reqIdRef.current === myReqId) patch((x) => ({ ...x, error: t(T.failed) })); },
       }, ac.signal);
       if (reqIdRef.current !== myReqId) return;
-      patch((x) => ({ ...x, pending: false, error: x.a || x.error ? x.error : t(T.failed) }));
+      if (!sawDone && !sawError) {
+        // Stream terminated before `{done}`: never persist an unverified half-streamed draft as a final answer.
+        patch((x) => ({ ...x, a: '', unverified: undefined, pending: false, error: t(T.failed) }));
+      } else {
+        patch((x) => ({ ...x, pending: false, error: x.a || x.error ? x.error : t(T.failed) }));
+      }
     } catch (e) {
       if (reqIdRef.current !== myReqId) return;
       const aborted = (e as Error).name === 'AbortError' || ac.signal.aborted;

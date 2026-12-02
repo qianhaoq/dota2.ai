@@ -173,7 +173,7 @@ export const CheckupCardView: React.FC<{ record: BenchmarkRecord | null; lang: L
           const rightPct = positionPct(p75, scaleMin, scaleMax);
           const medPct = positionPct(p50, scaleMin, scaleMax);
           const valPct = positionPct(m.value, scaleMin, scaleMax);
-          const label = T.metrics[m.key][lang];
+          const label = T.metrics[m.key]?.[lang] ?? m.key;
           const dirText = T.direction[m.direction]?.[lang] ?? '';
           const valStr = formatMetricValue(m.key, m.value, lang);
           const p25Str = formatMetricValue(m.key, p25, lang);

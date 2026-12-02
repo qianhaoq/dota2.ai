@@ -101,9 +101,16 @@ describe('MatchBoard', () => {
     const look = () => {
       const fig = document.querySelector('.ag-gold') as HTMLElement;
       const ys = fig.querySelector('.ag-gold-line')!.getAttribute('points')!.split(' ').map((p) => Number(p.split(',')[1]));
+      const clipIds = new Set(Array.from(fig.querySelectorAll('clipPath')).map((c) => c.getAttribute('id')));
       return {
         axis: Array.from(fig.querySelectorAll('.ag-gold-axis > span')).filter((_, i) => i !== 1).map((e) => [e.textContent, e.className]),
-        areas: Array.from(fig.querySelectorAll('.ag-gold-area')).map((e) => [e.getAttribute('class'), e.getAttribute('clip-path')]),
+        areas: Array.from(fig.querySelectorAll('.ag-gold-area')).map((e) => {
+          const cp = e.getAttribute('clip-path') ?? '';
+          const m = /^url\(#(.+)\)$/.exec(cp);
+          const id = m?.[1] ?? '';
+          expect(clipIds.has(id)).toBe(true);
+          return [e.getAttribute('class'), id.endsWith('-ag-gold-up') ? 'up' : id.endsWith('-ag-gold-down') ? 'down' : id];
+        }),
         end: [fig.querySelector('.ag-gold-end b')!.textContent, fig.querySelector('.ag-gold-end b')!.className],
         // 66 is the zero line of the 132-high drawing: smaller is above it.
         lastIsAbove: ys.at(-1)! < 66,
@@ -114,7 +121,7 @@ describe('MatchBoard', () => {
     render(<MatchBoard report={bare} hero="ursa" lang="en" replayLead={lead} />);
     expect(look()).toEqual({
       axis: [['▲ Your side ahead', 'is-dire'], ['▼ Their side ahead', 'is-radiant']],
-      areas: [['ag-gold-area is-dire', 'url(#ag-gold-up)'], ['ag-gold-area is-radiant', 'url(#ag-gold-down)']],
+      areas: [['ag-gold-area is-dire', 'up'], ['ag-gold-area is-radiant', 'down']],
       end: ['your side (Dire) +4,000', 'is-dire'], lastIsAbove: true,
     });
     cleanup();
@@ -122,7 +129,7 @@ describe('MatchBoard', () => {
     render(<MatchBoard report={bare} hero="tidehunter" lang="zh" replayLead={lead} />);
     expect(look()).toEqual({
       axis: [['▲ 你方领先', 'is-radiant'], ['▼ 对方领先', 'is-dire']],
-      areas: [['ag-gold-area is-radiant', 'url(#ag-gold-up)'], ['ag-gold-area is-dire', 'url(#ag-gold-down)']],
+      areas: [['ag-gold-area is-radiant', 'up'], ['ag-gold-area is-dire', 'down']],
       end: ['对方（夜魇） +4,000', 'is-dire'], lastIsAbove: false,
     });
     cleanup();
@@ -131,7 +138,7 @@ describe('MatchBoard', () => {
       render(<MatchBoard report={bare} hero={hero} lang="en" replayLead={lead} />);
       expect([hero, look()]).toEqual([hero, {
         axis: [['▲ Radiant ahead', 'is-radiant'], ['▼ Dire ahead', 'is-dire']],
-        areas: [['ag-gold-area is-radiant', 'url(#ag-gold-up)'], ['ag-gold-area is-dire', 'url(#ag-gold-down)']],
+        areas: [['ag-gold-area is-radiant', 'up'], ['ag-gold-area is-dire', 'down']],
         end: ['Dire +4,000', 'is-dire'], lastIsAbove: false,
       }]);
       cleanup();

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { extractVanityName, parseAccountInput } from '../coach/accountInput';
@@ -74,8 +74,10 @@ const T = {
   clearBtn: { en: 'Reset local accounts', zh: '清空本机绑定', ru: 'Сбросить аккаунты' },
   clearConfirm: { en: 'Confirm reset?', zh: '确认清空？', ru: 'Подтвердить сброс?' },
   exportDone: { en: 'Backup downloaded.', zh: '已下载 JSON 备份文件。', ru: 'Резервная копия сохранена.' },
+  exportFail: { en: 'Could not download the JSON backup in this browser.', zh: '当前浏览器无法导出 JSON 备份文件。', ru: 'Не удалось сохранить резервную копию JSON в этом браузере.' },
   importDone: { en: 'Data imported and merged.', zh: '数据已导入并合并。', ru: 'Данные импортированы и объединены.' },
   importFail: { en: 'That file is not a valid dota2.ai backup JSON.', zh: '该文件不是有效的 dota2.ai 备份 JSON。', ru: 'Файл не является корректной резервной копией dota2.ai.' },
+  importTooLarge: { en: 'Backup file exceeds the 2 MB limit.', zh: '备份文件超过 2 MB 上限。', ru: 'Файл резервной копии превышает лимит 2 МБ.' },
   helpSummary: { en: 'Can’t see your recent games?', zh: '看不到你最近的比赛？两步排查', ru: 'Не видно недавние игры?' },
   helpStep1: {
     en: 'Open Dota 2 → Settings → Social → turn on “Expose Public Match Data”.',
@@ -95,11 +97,23 @@ export interface AccountSettingsModalProps {
   portalTarget?: Element | null;
 }
 
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  'a[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'summary',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open, onClose, portalTarget }) => {
   const { lang, L } = useLang();
   const runtime = useDota2AiRuntime();
   const navigate = useNavigate();
   const user = useUserState();
+  const titleId = useId();
 
   const [input, setInput] = useState('');
   const [label, setLabel] = useState('');
@@ -112,9 +126,14 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
 
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const vanityAcRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!open) {
+      vanityAcRef.current?.abort();
+      vanityAcRef.current = null;
+      setBusy(false);
       setErr(null);
       setStatusMsg(null);
       setEditingId(null);
@@ -129,12 +148,35 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
     return () => {
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
+      vanityAcRef.current?.abort();
+      vanityAcRef.current = null;
     };
   }, [open, onClose]);
 
   if (!open) return null;
 
   const canAddMore = user.accounts.length < MAX_LINKED_ACCOUNTS;
+
+  const onModalKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const box = modalRef.current;
+    if (!box) return;
+    const focusables = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      .filter((el) => el.tabIndex >= 0 && el.getAttribute('aria-hidden') !== 'true');
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (e.shiftKey) {
+      if (!active || active === first || !box.contains(active)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !box.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,12 +190,17 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
     } else if (parsed.reason === 'vanity') {
       const vanity = extractVanityName(input);
       if (!vanity) { setErr(L(T.errVanity)); return; }
+      vanityAcRef.current?.abort();
+      const ac = new AbortController();
+      vanityAcRef.current = ac;
       setBusy(true);
       try {
-        accountId = await resolveVanityAccount(vanity);
+        accountId = await resolveVanityAccount(vanity, ac.signal);
       } finally {
-        setBusy(false);
+        if (vanityAcRef.current === ac) vanityAcRef.current = null;
+        if (!ac.signal.aborted) setBusy(false);
       }
+      if (ac.signal.aborted) return;
       if (!accountId) { setErr(L(T.errVanity)); return; }
     } else {
       setErr(L(T.errInvalid));
@@ -180,6 +227,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
 
   const handleExport = () => {
     setErr(null);
+    setStatusMsg(null);
     const data = exportUserData();
     const json = JSON.stringify(data, null, 2);
     const stamp = new Date().toISOString().slice(0, 10);
@@ -195,7 +243,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
       URL.revokeObjectURL(url);
       setStatusMsg(L(T.exportDone));
     } catch {
-      setStatusMsg(L(T.exportDone));
+      setErr(L(T.exportFail));
     }
   };
 
@@ -205,6 +253,10 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
     if (!file) return;
     setErr(null);
     setStatusMsg(null);
+    if (file.size > MAX_IMPORT_BYTES) {
+      setErr(L(T.importTooLarge));
+      return;
+    }
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
@@ -300,9 +352,9 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
 
   return createPortal(
     <div className="cx-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="cx-modal ac-modal" role="dialog" aria-modal="true" aria-labelledby="ac-modal-title">
+      <div ref={modalRef} className="cx-modal ac-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onModalKeyDown}>
         <div className="cx-modal-head">
-          <h2 id="ac-modal-title">{L(T.title)}</h2>
+          <h2 id={titleId}>{L(T.title)}</h2>
           <div className="cx-modal-head-right">
             <kbd className="cx-kbd" aria-hidden="true">ESC</kbd>
             <button type="button" className="cx-modal-close" onClick={onClose} aria-label={L(T.close)}>✕</button>

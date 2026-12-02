@@ -82,6 +82,14 @@ export const ShareBar: React.FC<{
   const [manual, setManual] = useState<{ text: string; multiline: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    setManual(null);
+    setCopied(null);
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, [matchId, hero, lang, plan, focusFight, model]);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   const externalModel = model && model.startsWith('dsh.') ? null : model;
   const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel, focusFight);

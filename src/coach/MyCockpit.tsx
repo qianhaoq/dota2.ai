@@ -459,7 +459,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                   : <span className="cx-recent-icon ck-hero-icon" />}
                 <div className="ck-latest-info">
                   <div className="ck-latest-name">
-                    <strong>{lang === 'zh' ? latest.hero.zh : latest.hero.en}</strong>
+                    <strong>{latest.hero[lang] ?? latest.hero.en}</strong>
                     {latest.won != null && (
                       <span className={latest.won ? 'is-win' : 'is-loss'}>{L(latest.won ? T.win : T.loss)}</span>
                     )}
@@ -485,7 +485,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                 </Link>
                 {nextUnreviewed && (
                   <Link to={matchUrl(nextUnreviewed, lang)} className="ck-secondary-link">
-                    {L(T.nextUnreviewed)}: {lang === 'zh' ? nextUnreviewed.hero.zh : nextUnreviewed.hero.en} →
+                    {L(T.nextUnreviewed)}: {nextUnreviewed.hero[lang] ?? nextUnreviewed.hero.en} →
                   </Link>
                 )}
               </div>
@@ -728,7 +728,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                   <Link to={matchUrl(m, lang)} className="cx-recent-row">
                     {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
                     <span className="cx-recent-hero">
-                      {lang === 'zh' ? m.hero.zh : m.hero.en}
+                      {m.hero[lang] ?? m.hero.en}
                       {seen != null && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(T.newTag)}</span>}
                       {reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(T.reviewedTag)}</span>}
                     </span>

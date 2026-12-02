@@ -133,6 +133,8 @@ export const MATCH_PAGE_COPY = {
   parseFailedBody: { en: 'Fetching or reading the replay failed. It usually works on a second try.', zh: '取录像或解析时出了问题，通常再试一次就好。', ru: 'Ошибка загрузки или разбора реплея. Обычно повторная попытка помогает.' },
   offTitle: { en: 'Replay reviews are not switched on here', zh: '这里还没有开启录像复盘', ru: 'Разбор реплеев здесь не включён' },
   offBody: { en: 'This site cannot fetch replays right now, so it cannot review this game.', zh: '这个站点现在取不了录像，所以无法复盘这一局。', ru: 'Этот сервер сейчас не может скачивать реплеи.' },
+  availErrTitle: { en: 'Could not reach the review service', zh: '暂时连不上复盘服务', ru: 'Не удалось связаться с сервисом разбора' },
+  availErrBody: { en: 'Checking replay availability failed after several tries due to a temporary network or server error. Try again shortly.', zh: '多次拉取本局复盘状态均遇到网络或服务异常，并非本站未开启复盘。请稍后点击重试。', ru: 'Не удалось проверить статус реплея после нескольких попыток из-за временной ошибки сети или сервера. Попробуйте ещё раз.' },
   unavailableTitle: { en: 'Cannot generate a review right now', zh: '暂时无法生成', ru: 'Сейчас не удаётся создать разбор' },
   unavailable: { en: 'The coach is not available right now.', zh: '教练暂时不可用。', ru: 'Тренер сейчас недоступен.' },
   dshNoModelTitle: { en: 'No model in DSH yet', zh: 'DSH 里还没有可用的模型', ru: 'В DSH пока нет модели' },
@@ -256,6 +258,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const t = (b: Bi) => b[lang] ?? b.en;
   const valid = parseMatchInput(matchId) === matchId;
   const [avail, setAvail] = useState<Availability | null>(null);
+  const [availError, setAvailError] = useState(false);
   const [report, setReport] = useState<CoachReport | null | 'failed'>(null);
   const [scoreboardError, setScoreboardError] = useState<{ status?: number; code?: string; retryAfterSec?: number } | null>(null);
   const [state, setState] = useState<ReviewState | null>(null);
@@ -300,11 +303,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     } catch { /* storage blocked */ }
   }, [matchId]);
   const availSeq = useRef(0);
-  const loadAvail = useCallback(async (signal?: AbortSignal) => {
+  const loadAvail = useCallback(async (signal?: AbortSignal): Promise<boolean> => {
     const seq = ++availSeq.current;
     try {
       const next = await fetchAvailability(matchId, signal);
-      if (onMatch.current !== matchId || availSeq.current !== seq) return;
+      if (onMatch.current !== matchId || availSeq.current !== seq) return false;
       // Only a server-confirmed running parse re-arms the one-time resume if it later dies with its instance;
       // an optimistic `running` from POST /prepare must not re-arm resume if the very next GET says `none`.
       if (!next.trace && next.parse?.status === 'running') resumed.current = false;
@@ -315,13 +318,17 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
         wantRef.current(false);
         clearMatchIntent();
       }
+      setAvailError(false);
       setAvail(next);
+      setAvailTick((n) => n + 1);
+      return true;
     } catch (e) {
-      if ((e as Error).name === 'AbortError' || onMatch.current !== matchId) return;
+      if ((e as Error).name === 'AbortError' || onMatch.current !== matchId) return false;
       // A request that failed tells us nothing: keep what we know. With nothing known yet the page stays on
       // "opening" and asks again (below), rather than conclude that reviews are switched off.
+      setAvailTick((n) => n + 1);
+      return false;
     }
-    if (onMatch.current === matchId) setAvailTick((n) => n + 1);
   }, [matchId, clearMatchIntent]);
 
   const boardSeq = useRef(0);
@@ -349,7 +356,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     retryAc.current?.abort();
     retryAc.current = null;
     const ac = new AbortController();
-    setAvail(null); setReport(null); setScoreboardError(null);
+    setAvail(null); setAvailTick(0); setAvailError(false); setReport(null); setScoreboardError(null);
     void loadAvail(ac.signal);
     void loadScoreboard(ac.signal);
     return () => { ac.abort(); retryAc.current?.abort(); retryAc.current = null; };
@@ -360,6 +367,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     retryAc.current?.abort();
     const ac = new AbortController();
     retryAc.current = ac;
+    setAvail(null);
+    setAvailTick(0);
+    setAvailError(false);
     setReport(null);
     setScoreboardError(null);
     void loadAvail(ac.signal);
@@ -370,17 +380,26 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   // The roster: from the replay (or OpenDota degraded roster) when available, else from the scoreboard (same hero keys).
   const roster: AgentHero[] = useMemo(() => {
     if (avail?.trace || (avail?.degraded_available && avail.heroes?.length > 0)) return avail.heroes;
-    return (board?.players ?? []).map((p) => ({ hero: p.hero.slug, team: p.radiant ? 'radiant' as const : 'dire' as const, hero_id: p.hero.id, en: p.hero.en, zh: p.hero.zh }));
+    return (board?.players ?? []).map((p) => ({
+      hero: p.hero.slug,
+      team: p.radiant ? 'radiant' as const : 'dire' as const,
+      hero_id: p.hero.id,
+      en: p.hero.en,
+      zh: p.hero.zh,
+      ...(p.hero.ru ? { ru: p.hero.ru } : {}),
+    }));
   }, [avail, board]);
 
   // The first answer has not come (the request failed): ask again every few seconds.
   useEffect(() => {
-    if (!valid || avail || availTick === 0) return undefined;
-    // After a handful of tries the page stops waiting and says what it can (the scoreboard, if that loaded).
-    if (availTick >= 5) { setAvail({ trace: false, model_configured: false, can_parse: false, heroes: [], parse: { status: 'none' } }); return undefined; }
-    const timer = setTimeout(() => { void loadAvail(); }, 3000);
-    return () => clearTimeout(timer);
-  }, [valid, avail, availTick, loadAvail]);
+    if (!valid || avail || availError || availTick === 0) return undefined;
+    // After a handful of tries stop waiting and offer a clear retryable network error instead of
+    // pretending replay reviews are switched off.
+    if (availTick >= 5) { setAvailError(true); return undefined; }
+    const ac = new AbortController();
+    const timer = setTimeout(() => { void loadAvail(ac.signal); }, 3000);
+    return () => { clearTimeout(timer); ac.abort(); };
+  }, [valid, avail, availError, availTick, loadAvail]);
 
   // ?hero=<key>, or an older ?p=<slot> link resolved through the scoreboard.
   const explicitHero = useMemo(() => {
@@ -636,13 +655,15 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   useEffect(() => {
     // Also while a trace is known to exist that this page has not loaded yet (prepare answered "ready").
     if (!parsing && !(expectTrace && !hasTrace)) return undefined;
-    const timer = setTimeout(() => { void loadAvail(); }, 2500);
-    return () => clearTimeout(timer);
+    const ac = new AbortController();
+    const timer = setTimeout(() => { void loadAvail(ac.signal); }, 2500);
+    return () => { clearTimeout(timer); ac.abort(); };
   }, [parsing, expectTrace, hasTrace, availTick, loadAvail]);
   useEffect(() => {
     if (state?.status !== 'running') return undefined;
-    const timer = setTimeout(() => { void loadReview(); }, 2500);
-    return () => clearTimeout(timer);
+    const ac = new AbortController();
+    const timer = setTimeout(() => { void loadReview(ac.signal); }, 2500);
+    return () => { clearTimeout(timer); ac.abort(); };
   }, [state, reviewTick, loadReview]);
 
   /** What prepare answered is the parse state now: a refresh that fails right after must not lose it. */
@@ -701,7 +722,19 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, askedFocus);
+      let next: ReviewState;
+      try {
+        next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, askedFocus);
+      } catch (e) {
+        if (askedFocus != null && e instanceof AgentApiError && e.code === 'invalid_active_focus') {
+          // A legacy or malformed focus card from storage must never brick reviews: drop active_focus and retry once.
+          writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, null);
+          setPersistedFocusEntry({ base: askedBase, key: null });
+          next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
+        } else {
+          throw e;
+        }
+      }
       const nextFk = ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) ? activeFocusKey(next.focus_key) : null;
       if (nextFk) {
         writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, nextFk);
@@ -808,8 +841,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   useEffect(() => { if (awaitingReplay) resumed.current = false; }, [awaitingReplay]);
   useEffect(() => {
     if (!awaitingReplay) return undefined;
-    const timer = setTimeout(() => { void loadAvail(); }, REPLAY_NOT_READY.askEveryMs);
-    return () => clearTimeout(timer);
+    const ac = new AbortController();
+    const timer = setTimeout(() => { void loadAvail(ac.signal); }, REPLAY_NOT_READY.askEveryMs);
+    return () => { clearTimeout(timer); ac.abort(); };
   }, [awaitingReplay, availTick, loadAvail]);
   useEffect(() => { resumed.current = false; }, [selection]);
 
@@ -833,8 +867,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       want(false);
       return undefined;
     }
-    const timer = setTimeout(() => { setNonePolls((n) => n + 1); void loadAvail(); }, PARSE_STALL_RECOVERY.pollMs);
-    return () => clearTimeout(timer);
+    const ac = new AbortController();
+    const timer = setTimeout(() => { setNonePolls((n) => n + 1); void loadAvail(ac.signal); }, PARSE_STALL_RECOVERY.pollMs);
+    return () => { clearTimeout(timer); ac.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strandedNone, nonePolls, loadAvail]);
 
@@ -846,8 +881,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const ready = state?.status === 'ready';
   useEffect(() => {
     if (!ready || !heroKey) return;
-    want(false);
     markMatchReviewed(matchId, { hero: heroKey, accountId: selectedPlayerAccountId });
+  }, [ready, matchId, heroKey, selectedPlayerAccountId]);
+  useEffect(() => {
+    if (!ready || !heroKey) return;
+    want(false);
     trackReviewViewed(matchId, { ui: 'agent', hero: heroKey, lang, ...(arrivedBy ? { ref: arrivedBy } : {}) });
     if (intent) { const src = trafficSource(); trackOnce(`${matchId}.${heroKey}.${lang}.${plan ?? ''}${model ? `.${model}` : ''}`, 'review_ready', { matchId, hero: heroKey, lang, ...(src ? { src } : {}), ...(writtenBy ? { model: writtenBy } : {}) }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -881,7 +919,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     : desiredFocusKey;
 
   return {
-    valid, search, setSearch, arrivedBy, avail, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
+    valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus, reviewFocusKey,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,

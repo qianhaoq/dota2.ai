@@ -210,7 +210,7 @@ export interface RecentMatch {
   match_id: number;
   start_time: number | null;
   duration: number | null;
-  hero: { id: number; en: string; zh: string; slug?: string; icon: string | null };
+  hero: { id: number; en: string; zh: string; ru?: string; slug?: string; icon: string | null };
   /** Seat 0-9; null when the source does not say (Steam GC history). */
   slot: number | null;
   radiant: boolean | null;

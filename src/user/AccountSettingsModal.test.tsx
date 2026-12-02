@@ -58,7 +58,7 @@ describe('AccountMenu & AccountSettingsModal', () => {
     // Bind second account via vanity URL.
     fireEvent.change(accountInput, { target: { value: 'https://steamcommunity.com/id/smurfvanity' } });
     fireEvent.submit(accountInput.closest('form')!);
-    await waitFor(() => expect(resolveVanity).toHaveBeenCalledWith('smurfvanity'));
+    await waitFor(() => expect(resolveVanity).toHaveBeenCalledWith('smurfvanity', expect.any(AbortSignal)));
     await waitFor(() => expect(getUserState().accounts.map((a) => a.accountId)).toEqual(['86745912', '77777777']));
 
     // Switch primary to the alt account.

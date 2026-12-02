@@ -1,30 +1,25 @@
 /**
- * v2 match-input parser (QA P2: match IDs stay strings). Returns the id as a
- * STRING — never Number()/parseInt'd. The server does Number(req.params.matchId),
- * so ids above Number.MAX_SAFE_INTEGER (9007199254740991 — effectively 16
- * digits) are rejected here (BigInt compare, no float coercion). Accepts pure
- * digits (1–20, a positive integer within the safe range — 0 / all-zero ids
- * are rejected) or match URLs whose protocol is ONLY
- * http/https (javascript:, data:, ftp: … are rejected; scheme-less hosts are
- * treated as https) on opendota.com / dotabuff.com / stratz.com (exact host
+ * Match-input parser (match IDs stay strings). Returns the id as a STRING —
+ * never Number()/parseInt'd. Matches the server's strict contract
+ * (`lib/agent/httpContract.js`, `lib/matchReview/parseRequestEndpoint.js`):
+ * positive integer with 1–13 digits and no leading zeros (`/^[1-9]\d{0,12}$/`).
+ * Accepts bare digits or match URLs whose protocol is ONLY http/https
+ * (javascript:, data:, ftp: … are rejected; scheme-less hosts are treated as
+ * https) on opendota.com / dotabuff.com / stratz.com / dota2.ai (exact host
  * or subdomain — lookalikes like opendota.com.evil.test fail the host check).
  */
 
 const MATCH_URL_HOSTS = ['opendota.com', 'dotabuff.com', 'stratz.com'];
 const DOTA2AI_HOSTS = ['dota2.ai'];
-const BARE_ID_RE = /^\d{1,20}$/;
-// The id must end at a path boundary, so a 21-digit id is rejected outright
-// instead of being silently truncated to its first 20 digits.
-const URL_ID_RE = /\/matches\/(\d{1,20})(?=\/|$)/i;
-const DOTA2AI_ID_RE = /^\/(?:r|match)\/(\d{1,20})(?=\/|$)/i;
-const MAX_SAFE_ID = BigInt(Number.MAX_SAFE_INTEGER);
+const BARE_ID_RE = /^[1-9]\d{0,12}$/;
+// The id must end at a path boundary, so a 14+ digit id is rejected outright
+// instead of being silently truncated.
+const URL_ID_RE = /\/matches\/([1-9]\d{0,12})(?=\/|$)/i;
+const DOTA2AI_ID_RE = /^\/(?:r|match)\/([1-9]\d{0,12})(?=\/|$)/i;
 
-/** True when a bare digit id is well-formed AND a positive integer within the
- * server's safe numeric range (0 and all-zero ids are not match ids). */
+/** True when a bare digit id matches the backend's strict match ID format (`^[1-9]\d{0,12}$`). */
 export function isSafeMatchId(raw: string): boolean {
-  if (!BARE_ID_RE.test(raw)) return false;
-  const id = BigInt(raw);
-  return id > 0n && id <= MAX_SAFE_ID;
+  return BARE_ID_RE.test(raw);
 }
 
 export function parseMatchInput(input: unknown): string | null {

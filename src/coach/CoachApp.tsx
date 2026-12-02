@@ -342,8 +342,11 @@ const LatestGame: React.FC<{ accountId: string }> = ({ accountId }) => {
   const { lang, L } = useLang();
   const [latest, setLatest] = useState<RecentMatch | null>(null);
   useEffect(() => {
+    setLatest(null);
     const ac = new AbortController();
-    fetchRecentMatches(accountId, ac.signal).then((r) => setLatest(r.matches[0] ?? null)).catch(() => {});
+    fetchRecentMatches(accountId, ac.signal)
+      .then((r) => { if (!ac.signal.aborted) setLatest(r.matches[0] ?? null); })
+      .catch(() => {});
     return () => ac.abort();
   }, [accountId]);
   const all = <Link to={`/p/${accountId}?lang=${lang}`} className="cx-account-known">{latest ? L(UI.allRecent) : L(UI.myGames)} →</Link>;
@@ -356,7 +359,7 @@ const LatestGame: React.FC<{ accountId: string }> = ({ accountId }) => {
         <div className="cx-latest-row">
           {latest.hero.icon ? <SafeImg src={latest.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
           <span className="cx-latest-text">
-            <b>{lang === 'zh' ? latest.hero.zh : latest.hero.en}</b>{' '}
+            <b>{latest.hero[lang] ?? latest.hero.en}</b>{' '}
             <span className={latest.won ? 'is-win' : latest.won === false ? 'is-loss' : ''}>{latest.won == null ? '' : L(latest.won ? UI.win : UI.loss)}</span>{' '}
             <span className="cx-recent-kda">{latest.kda ? latest.kda.join('/') : '—'}</span>
             {reviewed && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
@@ -838,7 +841,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                 ))}
               </div>
               {topHeroes.length > 1 && (
-                <div className="cx-hero-filters" role="group" aria-label="Hero filter">
+                <div className="cx-hero-filters" role="group" aria-label={lang === 'zh' ? '按英雄筛选' : lang === 'ru' ? 'Фильтр по герою' : 'Hero filter'}>
                   {topHeroes.map(({ hero, count }) => (
                     <button
                       key={hero.id}
@@ -849,7 +852,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                       onClick={() => setHeroFilter((cur) => (cur === hero.id ? null : hero.id))}
                     >
                       {hero.icon && <SafeImg src={hero.icon} alt="" />}
-                      <span>{lang === 'zh' ? hero.zh : hero.en}</span>
+                      <span>{hero[lang] ?? hero.en}</span>
                     </button>
                   ))}
                 </div>
@@ -865,7 +868,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                     <Link to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`} className="cx-recent-row">
                       {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
                       <span className="cx-recent-hero">
-                        {lang === 'zh' ? m.hero.zh : m.hero.en}
+                        {m.hero[lang] ?? m.hero.en}
                         {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
                         {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
                       </span>
@@ -1010,6 +1013,11 @@ export const CoachHome: React.FC = () => {
   // A bare number is both a valid match ID and a valid friend code: the mode says which one it is.
   const [mode, setMode] = useState<'match' | 'account'>('match');
   const inputRef = useRef<HTMLInputElement>(null);
+  const vanityAcRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    vanityAcRef.current?.abort();
+    vanityAcRef.current = null;
+  }, []);
   const detected = useMemo(() => {
     if (mode === 'match') return detectSmartInput(value);
     const r = parseAccountInput(value);
@@ -1021,13 +1029,18 @@ export const CoachHome: React.FC = () => {
   const tryVanity = async (raw: string) => {
     const vanity = extractVanityName(raw);
     if (!vanity) { setError('vanity'); return; }
+    vanityAcRef.current?.abort();
+    const ac = new AbortController();
+    vanityAcRef.current = ac;
     setResolvingVanity(true);
     try {
-      const id = await resolveVanityAccount(vanity);
+      const id = await resolveVanityAccount(vanity, ac.signal);
+      if (ac.signal.aborted) return;
       if (id) { navigate(`/p/${id}?lang=${lang}`); return; }
       setError('vanity');
     } finally {
-      setResolvingVanity(false);
+      if (vanityAcRef.current === ac) vanityAcRef.current = null;
+      if (!ac.signal.aborted) setResolvingVanity(false);
     }
   };
 

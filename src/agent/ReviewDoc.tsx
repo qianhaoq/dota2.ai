@@ -310,6 +310,7 @@ export const ReviewDoc: React.FC<{
   playerAccountId?: string | null;
   playerRole?: string | { pos?: number | null; kind?: 'core' | 'support' | null } | null;
   degraded?: boolean;
+  degradedExtra?: React.ReactNode;
   onAsk: (label: string, refs: string[]) => void;
   onPlan?: (question: string) => boolean;
   onReplan?: (plan: string) => void;
@@ -321,7 +322,7 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
@@ -330,6 +331,10 @@ export const ReviewDoc: React.FC<{
   const [asked, setAsked] = useState<string | null>(null);
   const planDetailsRef = useRef<HTMLDetailsElement>(null);
   const [planOpen, setPlanOpen] = useState(() => Boolean(review.game_plan?.against_your_plan));
+  useEffect(() => {
+    setPlanHeld(false);
+    setAsked(null);
+  }, [matchId, review.hero]);
   useEffect(() => {
     setPlanOpen(Boolean(review.game_plan?.against_your_plan));
   }, [matchId, review.hero, review.plan, review.game_plan?.against_your_plan]);
@@ -509,8 +514,12 @@ export const ReviewDoc: React.FC<{
   const heroDisplayName = (key: string): string => {
     const fromRoster = heroes.find((h) => h.hero === key);
     if (fromRoster) return fromRoster[lang] ?? fromRoster.en ?? key;
-    const info = heroByKey(key);
-    if (info) return lang === 'zh' ? (info.nameZh ?? info.nameEn ?? key) : (info.nameEn ?? key);
+    const info = heroByKey(key) as { nameEn?: string; nameZh?: string; nameRu?: string } | null;
+    if (info) {
+      if (lang === 'zh') return info.nameZh ?? info.nameEn ?? key;
+      if (lang === 'ru') return info.nameRu ?? info.nameEn ?? key;
+      return info.nameEn ?? key;
+    }
     return key;
   };
   const blueprint = review.draft_blueprint && typeof review.draft_blueprint === 'object' ? review.draft_blueprint : null;
@@ -528,6 +537,7 @@ export const ReviewDoc: React.FC<{
             <strong className="ag-degraded-title">{t(T.degradedTitle)}</strong>
           </div>
           <p className="ag-degraded-body">{t(T.degradedBody)}</p>
+          {degradedExtra}
         </aside>
       )}
       <section id="review-lead" className="ag-lead">
