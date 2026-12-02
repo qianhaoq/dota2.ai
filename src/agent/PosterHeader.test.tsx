@@ -1,0 +1,242 @@
+// @vitest-environment jsdom
+/**
+ * The poster at the top of a match page (#633, the poster look): what the scoreboard holds and the review's
+ * verdict, on the hero's colour. With the look off the page is as it was.
+ */
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { PosterHeader, renderUrl } from './PosterHeader';
+import { verdictLines } from './posterText';
+import { AgentMatchPage } from './AgentMatchPage';
+import { FlagsProvider, LOOK_ATTRIBUTE } from '../v2/FlagsProvider';
+import { posterVars } from './heroHue';
+import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
+
+const ui = vi.hoisted(() => ({ lang: 'en' }));
+vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: ui.lang, setLang: () => {} }) }));
+
+const beast = { hero: 'beastmaster', team: 'dire' as const, hero_id: 38, en: 'Beastmaster', zh: '兽王' };
+const axe = { hero: 'axe', team: 'radiant' as const, hero_id: 2, en: 'Axe', zh: '斧王' };
+const board: any = {
+  match: { id: 9100904020, duration: 2551, radiant_win: true, score: [51, 43], patch: '7.42', game_mode: 22, mode: { en: 'All Pick', zh: '全英雄选择' }, ranked: true, turbo: false },
+  players: [
+    { slot: 0, radiant: true, kda: [4, 12, 14], hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null } },
+    { slot: 1, radiant: false, kda: [9, 11, 18], account_id: 77, hero: { id: 38, en: 'Beastmaster', zh: '兽王', slug: 'beastmaster', img: null } },
+  ],
+};
+const verdictZh = '你前 10 分钟死了 4 次，对线就输了。30:26 那波团战是转折点。下一局先出天堂之戟。';
+
+afterEach(() => {
+  ui.lang = 'en';
+  cleanup();
+  vi.unstubAllGlobals();
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  document.documentElement.removeAttribute(LOOK_ATTRIBUTE);
+  for (const n of Object.keys(posterVars(null))) document.documentElement.style.removeProperty(n);
+  configureDota2AiRuntime({ surface: 'web' });
+});
+
+describe('a verdict as lines', () => {
+  it('one sentence to a line, in Chinese and in English, nothing dropped or reworded', () => {
+    expect(verdictLines(verdictZh)).toEqual(['你前 10 分钟死了 4 次，对线就输了。', '30:26 那波团战是转折点。', '下一局先出天堂之戟。']);
+    const en = 'You died 4 times before 10:00. The 30:26 fight turned it! Buy Halberd first?';
+    expect(verdictLines(en)).toEqual(['You died 4 times before 10:00.', 'The 30:26 fight turned it!', 'Buy Halberd first?']);
+    expect(verdictLines(en).join(' ')).toBe(en);
+    expect(verdictLines(verdictZh).join('')).toBe(verdictZh);
+  });
+
+  it('a number with a point and a clock stay whole, and a closing quote stays with its sentence', () => {
+    expect(verdictLines('Net worth fell 2.5k behind by 12:30. Then it was over.')).toEqual(['Net worth fell 2.5k behind by 12:30.', 'Then it was over.']);
+    expect(verdictLines('他说“先打肉山。”然后团灭了。')).toEqual(['他说“先打肉山。”', '然后团灭了。']);
+    expect(verdictLines('He said "go." Then he left?! Nobody followed.')).toEqual(['He said "go."', 'Then he left?!', 'Nobody followed.']);
+    expect(verdictLines('One sentence, no full stop')).toEqual(['One sentence, no full stop']);
+  });
+
+  it('more sentences than lines: the rest stays on the last line', () => {
+    expect(verdictLines('A. B. C. D. E. F.')).toEqual(['A.', 'B.', 'C.', 'D. E. F.']);
+    expect(verdictLines('一。二。三。四。五。')).toEqual(['一。', '二。', '三。', '四。五。']);
+    expect(verdictLines('A. B. C.', 2)).toEqual(['A.', 'B. C.']);
+  });
+
+  it('no verdict is no line', () => {
+    for (const none of [null, undefined, '', '   ']) expect(verdictLines(none as any)).toEqual([]);
+  });
+});
+
+describe('the poster', () => {
+  const mount = (props: Partial<React.ComponentProps<typeof PosterHeader>> = {}) => {
+    const onPickHero = vi.fn();
+    const view = render(<PosterHeader matchId="9100904020" lang="zh" hero={beast} board={board} verdict={verdictZh} onPickHero={onPickHero} {...props} />);
+    return { ...view, onPickHero, poster: view.container.querySelector('.pz-poster') as HTMLElement };
+  };
+
+  it('says the result, the score with the reader\'s side first, the hero, and the verdict a sentence to a line', () => {
+    const { poster } = mount();
+    expect(poster.id).toBe('review-lead');
+    expect(poster.querySelector('.pz-result')!.textContent).toBe('败北');
+    const score = poster.querySelector('.pz-score')!;
+    expect(score.textContent).toBe('43 : 51');
+    expect(score.getAttribute('aria-label')).toBe('夜魇 43，天辉 51');
+    expect(poster.querySelector('.pz-who')!.textContent).toBe('兽王，夜魇，42:31');
+    const h1 = within(poster).getByRole('heading', { level: 1 });
+    expect(Array.from(h1.querySelectorAll('span')).map((s) => s.textContent)).toEqual(verdictLines(verdictZh));
+    expect(poster.querySelector('.pz-sub')!.textContent).toBe('9 杀11 死18 助攻版本 7.42全英雄选择 天梯比赛 9100904020');
+    expect(poster.classList.contains('has-verdict')).toBe(true);
+  });
+
+  it('the winner\'s poster says victory, in the reader\'s language', () => {
+    const { poster } = mount({ hero: axe, lang: 'en', verdict: 'You won the lanes. Then the game.' });
+    expect(poster.querySelector('.pz-result')!.textContent).toBe('Victory');
+    expect(poster.querySelector('.pz-score')!.textContent).toBe('51 : 43');
+    expect(poster.querySelector('.pz-score')!.getAttribute('aria-label')).toBe('Radiant 51, Dire 43');
+    expect(poster.querySelector('.pz-who')!.textContent).toBe('Axe, Radiant, 42:31');
+    expect(poster.querySelector('.pz-sub')!.textContent).toBe('4 kills12 deaths14 assistsPatch 7.42All Pick rankedMatch 9100904020');
+    expect(poster.getAttribute('data-lang')).toBe('en');
+  });
+
+  it('what the scoreboard does not hold is left out, never filled in', () => {
+    // No scoreboard at all: no result, no score, no numbers.
+    const bare = mount({ board: null });
+    expect(bare.poster.querySelector('.pz-result')).toBeNull();
+    expect(bare.poster.querySelector('.pz-score')).toBeNull();
+    expect(bare.poster.querySelector('.pz-who')!.textContent).toBe('兽王，夜魇');
+    expect(bare.poster.querySelector('.pz-sub')!.textContent).toBe('比赛 9100904020');
+    expect(bare.poster.textContent).not.toMatch(/胜利|败北|0 : 0|0 杀/);
+    cleanup();
+    // A scoreboard without a winner, a score, a patch or this seat's numbers.
+    const thin = mount({ board: { match: { radiant_win: null, score: null, duration: null, patch: null, mode: null }, players: [{ slot: 1, radiant: false, kda: [9, null, 18], hero: { id: 38, slug: 'beastmaster' } }] } as any });
+    expect(thin.poster.querySelector('.pz-result')).toBeNull();
+    expect(thin.poster.querySelector('.pz-score')).toBeNull();
+    expect(thin.poster.querySelector('.pz-sub')!.textContent).toBe('比赛 9100904020');
+    cleanup();
+    // A score with a hole in it is no score.
+    const holed = mount({ board: { ...board, match: { ...board.match, score: [51, null] } } });
+    expect(holed.poster.querySelector('.pz-score')).toBeNull();
+    expect(holed.poster.querySelector('.pz-result')!.textContent).toBe('败北');
+  });
+
+  it('a turbo game says so and is not called ranked', () => {
+    const { poster } = mount({ board: { ...board, match: { ...board.match, turbo: true, game_mode: 23, mode: { en: 'Turbo', zh: '加速模式' } } } });
+    expect(poster.querySelector('.pz-sub')!.textContent).toBe('9 杀11 死18 助攻版本 7.42加速模式比赛 9100904020');
+  });
+
+  it('before the review is written it names the hero, and offers nothing to copy', () => {
+    const { poster } = mount({ verdict: null });
+    expect(within(poster).getByRole('heading', { level: 1 }).textContent).toBe('兽王');
+    expect(poster.classList.contains('has-verdict')).toBe(false);
+    expect(within(poster).queryByRole('button', { name: '复制这句结论' })).toBeNull();
+    expect(within(poster).getByRole('button', { name: '换英雄' })).toBeTruthy();
+  });
+
+  it('shows the hero\'s render from the site\'s own files, and goes without one that does not load', () => {
+    const { poster } = mount();
+    const img = poster.querySelector('img.pz-render') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('/renders/beastmaster.webp');
+    expect(img.getAttribute('alt')).toBe('');
+    fireEvent.error(img);
+    expect(poster.querySelector('img.pz-render')).toBeNull();
+    // The text is all still there.
+    expect(within(poster).getByRole('heading', { level: 1 }).textContent).toBe(verdictZh);
+  });
+
+  it('hosted elsewhere (DSH) the render comes from the public site', () => {
+    expect(renderUrl('beastmaster', 'web')).toBe('/renders/beastmaster.webp');
+    configureDota2AiRuntime({ surface: 'dsh' });
+    expect(renderUrl('beastmaster', 'dsh')).toBe('https://dota2.ai/renders/beastmaster.webp');
+    const { poster } = mount();
+    expect(poster.querySelector('img.pz-render')!.getAttribute('src')).toBe('https://dota2.ai/renders/beastmaster.webp');
+  });
+
+  it('copies the verdict as written, changes hero, and carries the page\'s own controls', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const { poster, onPickHero } = mount({ extra: <button type="button">team review</button>, autoSelectedMine: true });
+    fireEvent.click(within(poster).getByRole('button', { name: '复制这句结论' }));
+    await waitFor(() => expect(within(poster).getByRole('button', { name: '已复制' })).toBeTruthy());
+    expect(writeText).toHaveBeenCalledWith(verdictZh);
+    fireEvent.click(within(poster).getByRole('button', { name: '换英雄' }));
+    expect(onPickHero).toHaveBeenCalledWith(null);
+    expect(within(poster).getByRole('button', { name: 'team review' })).toBeTruthy();
+    expect(poster.querySelector('.pz-mine')!.textContent).toBe('你的英雄');
+  });
+
+  it('a clipboard that refuses leaves the button as it was', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    const { poster } = mount();
+    fireEvent.click(within(poster).getByRole('button', { name: '复制这句结论' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(poster).getByRole('button', { name: '复制这句结论' })).toBeTruthy();
+  });
+});
+
+describe('the match page', () => {
+  const heroes = [axe, beast];
+  const review = {
+    schema: 'dota2.ai/deep-review@1', match_id: 9100904020, hero: 'beastmaster', lang: 'en',
+    verdict: 'The roar was never kept for Phantom Assassin. The 30:26 fight turned it.', mainline: [],
+    findings: [{ title: 'Roar on the wrong target', claim: 'Three of ten went to Axe.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Roared into her BKB; stunned 3.4 s.' }], fix: 'Keep it for her.' }],
+    highlights: [], chapters: [], blind_spots: ['Vision.'],
+    data_patch: { name: '7.42', exact: true },
+  };
+  const overview = { status: 'ok', ref: 'overview', kind: 'overview', names: {}, record: { duration: { t: 2551 }, fights: [{ ref: 'fight:11', from: 1826, to: 1848, clock: '30:26–30:48', my_team_deaths: 5, enemy_deaths: 3 }], turning_fight: { ref: 'fight:11', clock: '30:26–30:48' } } };
+  const routes: Record<string, any> = {
+    '/api/agent/9100904020/scoreboard': board,
+    'ref=overview': overview,
+    '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
+    '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
+  };
+  const open = (path: string) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
+      const url = String(input);
+      const key = Object.keys(routes).find((k) => (/^\/api\/agent\/\d+$/.test(k) ? url === k : url.includes(k)));
+      return new Response(JSON.stringify(key ? routes[key] : { code: 'not_found' }), { status: key ? 200 : 404, headers: { 'content-type': 'application/json' } });
+    }));
+    (navigator as any).sendBeacon = () => true;
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <FlagsProvider><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></FlagsProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it('with the look on, the poster stands where the banner and the review\'s lead stood, in the hero\'s colours', async () => {
+    open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+    const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
+    const poster = h1.closest('.pz-poster') as HTMLElement;
+    expect(poster).toBeTruthy();
+    await waitFor(() => expect(Array.from(h1.querySelectorAll('span')).map((s) => s.textContent)).toEqual(['The roar was never kept for Phantom Assassin.', 'The 30:26 fight turned it.']), { timeout: 8000 });
+    // One verdict, one landmark for it: not the banner, and not the document's own lead again.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(document.querySelectorAll('#review-lead')).toHaveLength(1);
+    expect(document.querySelector('.ag-banner')).toBeNull();
+    expect(document.querySelector('.ag-lead')).toBeNull();
+    expect(poster.querySelector('.pz-result')!.textContent).toBe('Defeat');
+    expect(poster.querySelector('.pz-score')!.textContent).toBe('43 : 51');
+    // The rest of the review is there, and what its numbers were read from is still said.
+    expect(await screen.findByRole('heading', { name: /Roar on the wrong target/ })).toBeTruthy();
+    expect(document.querySelector('.ag-doc .ag-patch')).toBeTruthy();
+    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
+    expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe(posterVars('beastmaster')['--dota2ai-hero']);
+  }, 20000);
+
+  it('with the look off the page is as it was: the banner, and the verdict leading the document', async () => {
+    open('/r/9100904020?hero=beastmaster&lang=en');
+    const h1 = await screen.findByRole('heading', { level: 1, name: /The roar was never kept/ }, { timeout: 8000 });
+    expect(h1.closest('.ag-lead')).toBeTruthy();
+    expect(document.querySelector('.ag-banner')).toBeTruthy();
+    expect(document.querySelector('.pz-poster')).toBeNull();
+    expect(document.querySelector('.ag-lead .ag-patch')).toBeTruthy();
+    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
+    expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe('');
+  }, 20000);
+
+  it('the hero picker keeps the banner until its own turn in the redesign', async () => {
+    open('/r/9100904020?lang=en&ff=ui_poster');
+    expect(await screen.findByRole('button', { name: /Beastmaster/ }, { timeout: 8000 })).toBeTruthy();
+    expect(document.querySelector('.pz-poster')).toBeNull();
+    expect(document.querySelector('.ag-banner')).toBeTruthy();
+  }, 20000);
+});

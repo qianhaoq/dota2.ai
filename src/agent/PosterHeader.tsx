@@ -1,0 +1,148 @@
+/**
+ * The poster at the top of a match page (#633, the poster look): the result, the score, the hero, and — once the
+ * review is written — its verdict, one sentence to a line, on the hero's own colour with the hero's render.
+ * It stands where the match banner and the review's lead stood. It states only what the scoreboard holds: a
+ * field the scoreboard lacks is left out, never filled in.
+ */
+import React, { useEffect, useState } from 'react';
+import type { CoachReport, Player } from '../coach/types';
+import type { AgentHero } from './api';
+import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { clockOf, verdictLines } from './posterText';
+import './poster.css';
+
+type Lang = 'en' | 'zh' | 'ru';
+
+const T = {
+  victory: { en: 'Victory', zh: '胜利', ru: 'Победа' },
+  defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение' },
+  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
+  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы' },
+  scoreLabel: { en: '{mine} {a}, {theirs} {b}', zh: '{mine} {a}，{theirs} {b}', ru: '{mine} {a}, {theirs} {b}' },
+  kills: { en: 'kills', zh: '杀', ru: 'убийств' },
+  deaths: { en: 'deaths', zh: '死', ru: 'смертей' },
+  assists: { en: 'assists', zh: '助攻', ru: 'помощи' },
+  patch: { en: 'Patch {p}', zh: '版本 {p}', ru: 'Патч {p}' },
+  ranked: { en: 'ranked', zh: '天梯', ru: 'рейтинг' },
+  turbo: { en: 'Turbo', zh: '加速模式', ru: 'Турбо' },
+  turboHint: {
+    en: 'Turbo: gold, experience, couriers and towers are sped up, so ranked timings are not used.',
+    zh: '加速模式：经济、经验、信使和防御塔都加快了，所以不拿天梯的时间点来比。',
+    ru: 'Турбо: золото, опыт, курьеры и башни ускорены, поэтому рейтинговые ориентиры не применяются.',
+  },
+  match: { en: 'Match {id}', zh: '比赛 {id}', ru: 'Матч {id}' },
+  copy: { en: 'Copy this verdict', zh: '复制这句结论', ru: 'Скопировать вывод' },
+  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
+  change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя' },
+  yours: { en: 'Your hero', zh: '你的英雄', ru: 'Ваш герой' },
+} as const;
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+export interface PosterHeaderProps {
+  matchId: string;
+  lang: Lang;
+  hero: AgentHero;
+  board: CoachReport | null;
+  /** The review's verdict once it is written; until then the poster names the hero. */
+  verdict?: string | null;
+  onPickHero: (key: string | null) => void;
+  /** The seat was found from the visitor's own account. */
+  autoSelectedMine?: boolean;
+  /** Controls of the page that belong in the header (solo review / team review). */
+  extra?: React.ReactNode;
+}
+
+/** Where a hero's render is served: the site's own static files (the public site when hosted elsewhere). */
+export function renderUrl(hero: string, surface: string): string {
+  const base = surface === 'dsh' ? shareOrigin() : '';
+  return `${base}/renders/${encodeURIComponent(hero)}.webp`;
+}
+
+export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null }) => {
+  const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
+  const surface = useDota2AiRuntime().surface;
+  const m = board?.match;
+  const players = Array.isArray(board?.players) ? board!.players : [];
+  const seat: Player | null = players.find((p) => (hero.hero_id != null && p.hero?.id === hero.hero_id) || p.hero?.slug === hero.hero) ?? null;
+
+  const radiantWin = typeof m?.radiant_win === 'boolean' ? m.radiant_win : null;
+  const won = radiantWin == null ? null : hero.team === 'radiant' ? radiantWin : !radiantWin;
+  const score = Array.isArray(m?.score) && m.score.length >= 2 && m.score.every(num) ? m.score : null;
+  const mine = score ? (hero.team === 'radiant' ? score[0] : score[1]) : null;
+  const theirs = score ? (hero.team === 'radiant' ? score[1] : score[0]) : null;
+  const duration = num(m?.duration) ? clockOf(m.duration) : null;
+  const kda = Array.isArray(seat?.kda) && seat.kda.length >= 3 && seat.kda.every(num) ? seat.kda : null;
+  const isTurbo = m?.turbo === true || m?.game_mode === 23;
+  const mode = m?.mode?.[lang] ?? m?.mode?.en ?? null;
+  const patch = typeof m?.patch === 'string' && m.patch ? m.patch : null;
+  const heroName = hero[lang] ?? hero.en;
+  const side = t(hero.team === 'radiant' ? T.radiant : T.dire);
+  const otherSide = t(hero.team === 'radiant' ? T.dire : T.radiant);
+  const lines = verdictLines(verdict);
+
+  // A render that does not load (a new hero, a host that blocks the site's files) leaves the poster without one.
+  const [renderGone, setRenderGone] = useState(false);
+  useEffect(() => { setRenderGone(false); }, [hero.hero]);
+
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setCopied(false); }, [verdict]);
+  const copyVerdict = async () => {
+    if (!verdict) return;
+    try {
+      await navigator.clipboard.writeText(verdict);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const who = [heroName, side, duration].filter(Boolean).join(lang === 'zh' ? '，' : ', ');
+
+  return (
+    <header id="review-lead" className={`pz-poster${lines.length ? ' has-verdict' : ''}`} data-hero={hero.hero} data-lang={lang}>
+      <div className="pz-glow" aria-hidden="true" />
+      {!renderGone && (
+        <img className="pz-render" src={renderUrl(hero.hero, surface)} alt="" decoding="async" onError={() => setRenderGone(true)} />
+      )}
+      <div className="pz-text">
+        <p className="pz-kick">
+          {won != null && <b className="pz-result">{t(won ? T.victory : T.defeat)}</b>}
+          {mine != null && theirs != null && (
+            <span className="pz-score" aria-label={t(T.scoreLabel).replace('{mine}', side).replace('{a}', String(mine)).replace('{theirs}', otherSide).replace('{b}', String(theirs))}>
+              {mine} : {theirs}
+            </span>
+          )}
+          <span className="pz-who">{who}</span>
+          {autoSelectedMine && <span className="pz-mine">{t(T.yours)}</span>}
+        </p>
+        {lines.length > 0
+          ? <h1 className="pz-verdict">{lines.map((line, i) => <span key={i}>{line}</span>)}</h1>
+          : <h1 className="pz-verdict is-name"><span>{heroName}</span></h1>}
+        <p className="pz-sub">
+          {kda && (
+            <>
+              <span><b>{kda[0]}</b> {t(T.kills)}</span>
+              <span><b>{kda[1]}</b> {t(T.deaths)}</span>
+              <span><b>{kda[2]}</b> {t(T.assists)}</span>
+            </>
+          )}
+          {patch && <span>{t(T.patch).replace('{p}', patch)}</span>}
+          {isTurbo
+            ? <span title={t(T.turboHint)}>{t(T.turbo)}</span>
+            : mode && <span>{mode}{m?.ranked === true ? ` ${t(T.ranked)}` : ''}</span>}
+          <span>{t(T.match).replace('{id}', matchId)}</span>
+        </p>
+        <div className="pz-actions">
+          {verdict && (
+            <button type="button" className="pz-btn" onClick={copyVerdict}>
+              <span aria-live="polite">{t(copied ? T.copied : T.copy)}</span>
+            </button>
+          )}
+          <button type="button" className="pz-btn is-light" onClick={() => onPickHero(null)}>{t(T.change)}</button>
+          {extra}
+        </div>
+      </div>
+    </header>
+  );
+};

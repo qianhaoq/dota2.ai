@@ -30,6 +30,8 @@ import {
 import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import { MatchHeroBanner } from './MatchHeroBanner';
 import { usePosterHero } from './usePosterHero';
+import { PosterHeader } from './PosterHeader';
+import { useFlags } from '../v2/FlagsProvider';
 import { CoachChatIcon, PanelToggleIcon } from './DotaIcons';
 import { ShareBar } from './ShareBar';
 import { useReadyCallback } from './readyCallback';
@@ -115,6 +117,7 @@ export const AgentMatchPage: React.FC = () => {
   const isTeamMode = search.get('mode') === 'team';
   // The poster look (#633) takes its colours from the hero the page is about; a team's page is about none.
   usePosterHero(isTeamMode ? null : heroKey);
+  const posterLook = useFlags().ui_poster;
   const rawSideParam = search.get('side');
   const teamSide: TeamAuditRequestedSide = rawSideParam === 'radiant' || rawSideParam === 'dire' ? rawSideParam : 'loser';
   const teamTone: TeamAuditTone = search.get('tone') === 'objective' ? 'objective' : 'spicy';
@@ -575,7 +578,20 @@ export const AgentMatchPage: React.FC = () => {
     </div>
   ) : null;
 
-  const header = (
+  // The poster look: once the page is about one hero, the poster stands where the banner and the review's lead
+  // stood. A team's page and the hero picker keep the banner until their own turn in the redesign.
+  const header = posterLook && hero && !isTeamMode ? (
+    <PosterHeader
+      matchId={matchId}
+      lang={lang}
+      hero={hero}
+      board={board}
+      verdict={state?.status === 'ready' ? state.review.verdict ?? null : null}
+      onPickHero={pickHero}
+      autoSelectedMine={autoSelectedMine}
+      extra={modeSwitchBar}
+    />
+  ) : (
     <MatchHeroBanner
       matchId={matchId}
       lang={lang}
@@ -850,6 +866,7 @@ export const AgentMatchPage: React.FC = () => {
               board={scoreboard}
               share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               quick={!slow}
+              poster={posterLook}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,
                 steps: state.steps,

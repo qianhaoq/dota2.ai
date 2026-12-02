@@ -10,6 +10,7 @@ const CSS_FILES = [
   'src/coach/coach.css',
   'src/coach/cards.css',
   'src/agent/agent.css',
+  'src/agent/poster.css',
   'src/patch/patch.css',
   'packages/dsh/src/client/dsh-overrides.css',
 ];

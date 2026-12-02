@@ -320,9 +320,11 @@ export const ReviewDoc: React.FC<{
   board?: React.ReactNode;
   share?: React.ReactNode;
   quick?: boolean;
+  /** The poster look (#633): the page's poster carries the verdict, so the document does not open with it again. */
+  poster?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, poster = false, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
@@ -540,7 +542,7 @@ export const ReviewDoc: React.FC<{
           {degradedExtra}
         </aside>
       )}
-      <section id="review-lead" className="ag-lead">
+      {!poster && <section id="review-lead" className="ag-lead">
         <div className="ag-lead-meta">
           {reasonBadge}
           <span className={`ag-lead-verified${isDegraded ? ' is-degraded' : ''}`}>
@@ -557,7 +559,7 @@ export const ReviewDoc: React.FC<{
         </div>
         <h1>{renderText(review.verdict)}</h1>
         {patch}
-      </section>
+      </section>}
 
       {(hasPros || hasCons) && (
         <div id="review-summary" className={`ag-summary ${hasPros && hasCons ? 'has-both' : ''}`}>
@@ -951,6 +953,8 @@ export const ReviewDoc: React.FC<{
       </section>
 
       {blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>}
+      {/* With the verdict on the poster, what the review's item and ability numbers were read from is said here. */}
+      {poster && patch}
       {usageFooter}
     </article>
   );
