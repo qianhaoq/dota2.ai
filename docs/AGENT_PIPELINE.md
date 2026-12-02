@@ -42,7 +42,13 @@ that request, which is answered when the job is over:
 - the instance keeps its CPU for as long as the request runs, also after the
   reader closes the page;
 - a delivery that fails (the instance crashed, or was stopped: the route
-  answers 503) is made again, up to the queue's retry limit.
+  answers 503) is made again, up to the queue's retry limit;
+- a review task names the prompt version that asked for it. While a deploy is
+  in progress the new revision can queue a review that the queue brings to
+  the old one (the traffic has not moved yet): an instance on an older prompt
+  version answers 503 instead of writing it with the old prompt or calling its
+  own stored review that one, and the next delivery reaches the revision that
+  asked.
 
 The route trusts only Google's ID token for the site's own service account
 and URL; the service itself stays public. Without the three variables below,

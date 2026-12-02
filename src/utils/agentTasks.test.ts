@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
 import { createTaskAuth, createTaskDispatcher, GOOGLE_OIDC_CERTS_URL, RUN_PATH } from '../../lib/agent/tasks.js';
 
 const express = createRequire(import.meta.url)('express');
@@ -54,7 +55,8 @@ describe('a started review is queued and done inside the request that delivers i
     const b: any = createAgentService({ traces: w.traces, docs: w.docs, complete: back.complete, dispatch: w.dispatch });
     const admit = vi.fn(() => null);
     expect(await a.start(ID, 'Beastmaster', 'zh', { admit })).toEqual({ status: 'running', steps: [] });
-    expect(w.queue).toEqual([{ kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh' }]);
+    // The task says which prompt version asked for it.
+    expect(w.queue).toEqual([{ kind: 'review', version: DEEP_REVIEW_PROMPT_VERSION, matchId: String(ID), hero: 'beastmaster', lang: 'zh' }]);
     // Queued, not started: every instance says "running", and a second click neither queues nor charges again.
     expect(await b.status(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
     expect(await b.start(ID, 'beastmaster', 'zh', { admit })).toMatchObject({ status: 'running' });
@@ -99,6 +101,39 @@ describe('a started review is queued and done inside the request that delivers i
     clock.t += 46_000;
     expect(await b.run(task)).toEqual({ status: 'ready' });
     expect(m.calls).toBe(2);
+  });
+
+  it('a review asked for by a newer prompt version is not this instance\'s to write, nor done: busy, so the queue delivers it again', async () => {
+    const w = world();
+    const m = model();
+    const a: any = createAgentService({ traces: w.traces, docs: w.docs, complete: m.complete });
+    const task = { kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh' };
+    // This instance has the review, written under its own version.
+    expect(await a.run({ ...task, version: DEEP_REVIEW_PROMPT_VERSION })).toEqual({ status: 'ready' });
+    expect(m.calls).toBe(2);
+    // A deploy in progress: the new revision queued the review and the queue brought it here. What is stored
+    // here is not that review — "ready" would end the task with nothing written under the new version.
+    const newer = { ...task, version: DEEP_REVIEW_PROMPT_VERSION + 1 };
+    expect(await a.run(newer)).toEqual({ status: 'busy' });
+    // Nor is it written here, with the older prompt, on an instance that has no review of the game at all.
+    const empty: any = createAgentService({ traces: w.traces, docs: world().docs, complete: m.complete });
+    expect(await empty.run(newer)).toEqual({ status: 'busy' });
+    expect(m.calls).toBe(2);
+    // A task of this version, of an older one, or one that names none (or nothing that is a version) is run as before.
+    for (const version of [DEEP_REVIEW_PROMPT_VERSION, DEEP_REVIEW_PROMPT_VERSION - 1, undefined, null, String(DEEP_REVIEW_PROMPT_VERSION + 1), DEEP_REVIEW_PROMPT_VERSION + 0.5]) {
+      expect(await a.run({ ...task, version }), String(version)).toEqual({ status: 'ready' });
+    }
+    expect(m.calls).toBe(2);
+    // An older version's task on an instance without the review: this instance writes it, with its own prompt.
+    const later: any = createAgentService({ traces: w.traces, docs: world().docs, complete: m.complete });
+    expect(await later.run({ ...task, version: DEEP_REVIEW_PROMPT_VERSION - 1 })).toEqual({ status: 'ready' });
+    expect(m.calls).toBe(4);
+    // A parse names no prompt version and is not held back by one.
+    const store = new Map<string, any>();
+    const ran = vi.fn(async (id: any) => { store.set(String(id), JSON.parse(fixture.toString())); return { ok: true }; });
+    const p: any = createAgentService({ traces: { get: async (id: any) => store.get(String(id)) ?? null }, docs: world().docs, complete: null, pipeline: { run: ran } });
+    expect(await p.run({ kind: 'parse', matchId: String(ID), version: DEEP_REVIEW_PROMPT_VERSION + 1 })).toEqual({ status: 'ready' });
+    expect(ran).toHaveBeenCalledTimes(1);
   });
 
   it('two deliveries of one review arriving together on one instance are one review', async () => {
@@ -240,6 +275,10 @@ describe('the run route', () => {
     expect(await post({ kind: 'review', matchId: String(ID), hero: 'pudge' }, 'good')).toEqual({ status: 200, body: { status: 'gone' } });
     run.mockResolvedValueOnce({ status: 'busy' });
     expect(await post(task, 'good')).toEqual({ status: 503, body: { status: 'busy' } });
+    // A review asked for by a newer prompt version is such a 503, though this instance has one stored: the queue
+    // tries again, and by then the revision that asked has the traffic.
+    expect(await post({ ...task, version: DEEP_REVIEW_PROMPT_VERSION + 1 }, 'good')).toEqual({ status: 503, body: { status: 'busy' } });
+    expect(await post({ ...task, version: DEEP_REVIEW_PROMPT_VERSION }, 'good')).toEqual({ status: 200, body: { status: 'ready' } });
     run.mockResolvedValueOnce({ status: 'interrupted' });
     expect(await post(task, 'good')).toEqual({ status: 503, body: { status: 'interrupted' } });
     run.mockRejectedValueOnce(new Error('boom'));

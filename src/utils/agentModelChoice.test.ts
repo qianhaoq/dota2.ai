@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
 import { parseChatBody } from '../../lib/agent/chat.js';
 import { AGENT_MODELS, AGENT_MODEL_IDS, DEFAULT_AGENT_MODEL, modelId, modelLabel, modelMinutes, modelWait, writesSlowly } from '../../lib/agent/models.js';
 import { agentModel, agentModels, deepReviewProvider } from '../../lib/agent/providers.js';
@@ -144,7 +145,7 @@ describe('a review by another model is its own review', () => {
     await front.svc.start(ID, 'beastmaster', 'zh', { model: 'glm-5.3' });
     await front.svc.start(ID, 'beastmaster', 'zh');
     // Each task names its model, the default's too: what it is run by does not depend on what the default is when it arrives.
-    expect(queue).toEqual([{ kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'glm-5.3' }, { kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'deepseek-flash' }]);
+    expect(queue).toEqual([{ kind: 'review', version: DEEP_REVIEW_PROMPT_VERSION, matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'glm-5.3' }, { kind: 'review', version: DEEP_REVIEW_PROMPT_VERSION, matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'deepseek-flash' }]);
     expect(await back.svc.run({ ...queue[0], model: 'kimi-k3.1-pro' })).toEqual({ status: 'invalid' });
     expect(await back.svc.run(queue[0])).toEqual({ status: 'ready' });
     expect([back.d.asked, back.g.asked > 0]).toEqual([0, true]);
@@ -189,7 +190,7 @@ describe('a review by another model is its own review', () => {
     expect(await kimiOnly.peek(ID, 'beastmaster', 'zh')).toBeNull();
     // Its own review is written by it, under its own name; the task that carries it names it.
     expect(await kimiOnly.start(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
-    expect(queue).toEqual([{ kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'kimi-k3.1-pro' }]);
+    expect(queue).toEqual([{ kind: 'review', version: DEEP_REVIEW_PROMPT_VERSION, matchId: String(ID), hero: 'beastmaster', lang: 'zh', model: 'kimi-k3.1-pro' }]);
     expect(await kimiOnly.run(queue[0])).toEqual({ status: 'ready' });
     expect(k.asked).toBeGreaterThan(0);
     expect(await kimiOnly.status(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'ready', model: 'k3.1-pro' });

@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { runDeepReview, planOf } from '../../lib/agent/deepReview.js';
+import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview, planOf } from '../../lib/agent/deepReview.js';
 import { parseChatBody, runChat } from '../../lib/agent/chat.js';
 import { PLANS, PLAN_KEYS, planByKey, planKey } from '../../lib/agent/plans.js';
 
@@ -97,7 +97,7 @@ describe('a review for a plan is its own review', () => {
     const back = model();
     const worker: any = createAgentService({ traces: w.traces, docs: w.docs, complete: back.complete, getMatchDetail: async () => SCOREBOARD });
     expect(await front.start(ID, 'beastmaster', 'zh', { plan: 'push' })).toEqual({ status: 'running', steps: [] });
-    expect(queue).toEqual([{ kind: 'review', matchId: String(ID), hero: 'beastmaster', lang: 'zh', plan: 'push' }]);
+    expect(queue).toEqual([{ kind: 'review', version: DEEP_REVIEW_PROMPT_VERSION, matchId: String(ID), hero: 'beastmaster', lang: 'zh', plan: 'push' }]);
     // The same game without a plan is not that review: nothing is running for it.
     expect(await front.status(ID, 'beastmaster', 'zh')).toEqual({ status: 'none' });
     expect(await front.status(ID, 'beastmaster', 'zh', 'push')).toMatchObject({ status: 'running' });
