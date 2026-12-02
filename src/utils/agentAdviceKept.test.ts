@@ -92,6 +92,14 @@ describe('rejoinSplitFindings', () => {
     expect(review.verdict).toBe('v');
   });
 
+  it('says where each finding stood in what was submitted', () => {
+    // The model still reads its own submission: what it is told about a finding must use that numbering.
+    expect(rejoinSplitFindings({ findings: [{ title: 'A', claim: 'a', evidence: ev }, { fix: 'do a' }, { title: 'B', claim: 'b', evidence: ev }] }).submittedAt).toEqual([0, 2]);
+    expect(rejoinSplitFindings({ findings: [{ title: 'A', claim: 'a', evidence: ev }, { fix: 'do a', title: 'B' }, { claim: 'b', evidence: ev }, { fix: 'do b' }, { fix: 'whose?' }] }).submittedAt).toEqual([0, 2, 4]);
+    expect(rejoinSplitFindings({ findings: [{ title: 'A', claim: 'a', evidence: ev, fix: 'f' }] }).submittedAt).toBeNull();
+    expect(rejoinSplitFindings(null).submittedAt).toBeNull();
+  });
+
   it('a title that came with the advice is the next finding\'s', () => {
     // The shape of two stored reviews: { title, claim, evidence }, { fix, title }, { claim, evidence }, { fix, title }, …
     const split = { findings: [
@@ -164,6 +172,23 @@ describe('a review submitted with its advice split off', () => {
     expect(r.review.findings[0]).toMatchObject({ title: finding.title, fix: advice });
     expect(r.verification).toMatchObject({ repaired: false, dropped: 0, rejoined_fixes: 1 });
     expect(r.verification.problems.filter((p: any) => p.kind === 'missing_fix')).toEqual([]);
+  });
+
+  it('what the repair round is told about a finding uses the numbering of what the model submitted', async () => {
+    // Submitted: finding 1, its advice as entry 2, and finding 3 with no advice at all. After the advice is put
+    // back the check sees two findings and the second lacks a fix — which the model knows as its entry 3.
+    const seen: any[] = []; let i = 0;
+    const replies = [investigate, { toolCalls: [call('submit_review', submitted([finding, { fix: advice }, { ...finding, title: 'Roar again' }]), 's')] }, { toolCalls: [call('submit_review', submitted([{ ...finding, fix: advice }, { ...finding, title: 'Roar again', fix: advice }]), 's2')] }];
+    const complete = async (o: any) => { seen.push(JSON.parse(JSON.stringify(o))); return replies[Math.min(i++, replies.length - 1)]; };
+    const r: any = await runDeepReview({ complete, trace, hero: 'beastmaster', lang: 'en' });
+    expect(r.verification.repaired).toBe(true);
+    const told = JSON.parse(seen[2].messages.filter((m: any) => m.role === 'tool').at(-1).content);
+    expect(told.error).toBe('unsupported_facts');
+    const places = told.problems.map((p: any) => p.in);
+    expect(places).toContain('finding 3, fix');
+    expect(places.filter((p: string) => /^finding 2\b/.test(p))).toEqual([]);
+    // And the repaired review ships both findings with their advice.
+    expect(r.review.findings.map((f: any) => f.fix)).toEqual([advice, advice]);
   });
 
   it('a finding that truly has no advice is said to have none — never "0"', async () => {
