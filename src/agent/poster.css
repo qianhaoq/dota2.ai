@@ -678,3 +678,181 @@
   border: 0;
   border-radius: 28px;
 }
+
+/* --------------------------------------------------------------------------
+   4. The coach's chat on the look's ground: a white card beside the review, a sheet on a phone
+   -------------------------------------------------------------------------- */
+
+[data-dota2ai-look='poster'] .ag-chat {
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+/* Narrower, the chat is a drawer at the right edge; on a phone it fills the screen. */
+@media (max-width: 1120px) {
+  [data-dota2ai-look='poster'] .ag-chat {
+    border-radius: 28px 0 0 28px;
+  }
+}
+
+@media (max-width: 520px) {
+  [data-dota2ai-look='poster'] .ag-chat {
+    border-radius: 0;
+  }
+}
+
+[data-dota2ai-look='poster'] .ag-chat header {
+  border-bottom-color: var(--line);
+  background: transparent;
+}
+
+[data-dota2ai-look='poster'] .ag-chat h2 {
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+[data-dota2ai-look='poster'] .ag-chat h2::before {
+  box-shadow: none;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-badge {
+  border-color: transparent;
+  background: var(--panel-3);
+  color: var(--text);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-hero-pill,
+[data-dota2ai-look='poster'] .ag-chat-collapse {
+  border-color: transparent;
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-chat-collapse:hover,
+[data-dota2ai-look='poster'] .ag-chat-collapse:focus-visible {
+  border-color: var(--text);
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-suggest p {
+  color: var(--text-2);
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-dota2ai-look='poster'] .ag-suggest button {
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel-2);
+  font-weight: 600;
+}
+
+[data-dota2ai-look='poster'] .ag-suggest button:hover,
+[data-dota2ai-look='poster'] .ag-suggest button:focus-visible {
+  background: var(--panel-3);
+}
+
+/* The reader's own words in ink, the coach's on the tint. */
+[data-dota2ai-look='poster'] .ag-q {
+  border: 0;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--text);
+  color: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .ag-q > span {
+  color: var(--panel-3);
+}
+
+[data-dota2ai-look='poster'] .ag-a {
+  border: 0;
+  border-radius: 6px 18px 18px 18px;
+  background: var(--panel-2);
+}
+
+[data-dota2ai-look='poster'] .ag-q > span,
+[data-dota2ai-look='poster'] .ag-a > span {
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form {
+  border-top-color: var(--line);
+  background: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .ag-context {
+  border-color: transparent;
+  background: var(--panel-2);
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form textarea {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--panel-2);
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form textarea::placeholder {
+  color: var(--text-2);
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form textarea:focus {
+  border-color: var(--text);
+  background: var(--panel);
+  box-shadow: none;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-count {
+  font-family: var(--sans);
+  font-size: 12.5px;
+}
+
+/* Send in the hero's colour. With nothing typed it is a quiet pill, not a faded one. */
+[data-dota2ai-look='poster'] .ag-chat-form .ag-btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form .ag-btn.is-primary {
+  background: var(--hero);
+  color: var(--accent-ink);
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form .ag-btn.is-primary:hover:not(:disabled),
+[data-dota2ai-look='poster'] .ag-chat-form .ag-btn.is-primary:focus-visible:not(:disabled) {
+  background: var(--hero-ink);
+  box-shadow: none;
+  filter: none;
+  transform: none;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-form .ag-btn:disabled {
+  background: var(--panel-3);
+  color: var(--text-2);
+  opacity: 1;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-fab,
+[data-dota2ai-look='poster'] .ag-chat-fab:hover,
+[data-dota2ai-look='poster'] .ag-chat-fab:focus-visible {
+  border: 0;
+  background: var(--hero);
+  box-shadow: var(--shadow-float);
+  filter: none;
+}
+
+[data-dota2ai-look='poster'] .ag-chat-backdrop {
+  background: color-mix(in srgb, var(--hero-ink) 55%, transparent);
+}
