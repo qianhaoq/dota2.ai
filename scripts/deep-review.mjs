@@ -3,7 +3,7 @@
  * Run the deep-review agent on a match trace and print the verified review.
  *
  *   node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh]
- *                                [--provider deepseek] [--match <match.json>]
+ *                                [--provider deepseek|glm] [--match <match.json>]
  *                                [--out <file.json>] [--steps]
  *
  * <trace.json.gz> comes from scripts/build-trace.mjs. --match adds the
@@ -13,8 +13,9 @@
  *
  * Model (--provider, default deepseek): DeepSeek through DEEPSEEK_API_KEY
  * (DEEPSEEK_MODEL, default deepseek-flash). Thinking is on;
- * DEEP_REVIEW_THINKING=disabled turns it off. Keys are read from the
- * environment only.
+ * DEEP_REVIEW_THINKING=disabled turns it off. `--provider glm`: GLM-5.3
+ * Flash through GLM_API_KEY, for comparing — the site offers DeepSeek only
+ * (lib/agent/evalProviders.js). Keys are read from the environment only.
  * Exit status: 0 review written · 2 usage · 3 no API key or unreadable input ·
  * 4 the model produced no verifiable review.
  */
@@ -23,12 +24,12 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
-import { DEEP_REVIEW_PROVIDERS, deepReviewProvider } from '../lib/agent/providers.js';
+import { EVAL_PROVIDERS, evalProvider } from '../lib/agent/evalProviders.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { runDeepReview } from '../lib/agent/deepReview.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh] [--provider deepseek] [--match <match.json>] [--out <file.json>] [--steps]';
+const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh] [--provider deepseek|glm] [--match <match.json>] [--out <file.json>] [--steps]';
 
 export function parseArgs(argv) {
   const o = { hero: null, lang: 'en', provider: 'deepseek', match: null, out: null, steps: false }; const rest = [];
@@ -38,7 +39,7 @@ export function parseArgs(argv) {
     else if (['--hero', '--lang', '--provider', '--match', '--out'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
-  if (rest.length !== 1 || !o.hero || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider)) return null;
+  if (rest.length !== 1 || !o.hero || !['en', 'zh'].includes(o.lang) || !EVAL_PROVIDERS.includes(o.provider)) return null;
   return { ...o, trace: rest[0] };
 }
 
@@ -47,7 +48,7 @@ const readJson = async (path) => { const b = await readFile(path); return JSON.p
 async function main(argv) {
   const o = parseArgs(argv);
   if (!o) { console.error(USAGE); return 2; }
-  const cfg = deepReviewProvider(o.provider, process.env);
+  const cfg = evalProvider(o.provider, process.env);
   if (!cfg.ok) { console.error(`${cfg.needs ?? 'Provider'} is not set.`); return 3; }
   let trace; let match = null;
   try { trace = linkHeroNames(await readJson(o.trace)); if (o.match) match = await readJson(o.match); } catch { console.error('Could not read the trace or match file.'); return 3; }

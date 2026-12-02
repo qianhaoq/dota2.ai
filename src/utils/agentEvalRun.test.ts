@@ -12,7 +12,7 @@ const unknown = (reason: string) => ({ known: false as const, reason });
 
 describe('parseRunArgs', () => {
   it('needs where the traces are and where to write; the rest has defaults that spend little', () => {
-    expect(parseRunArgs(['--traces', 't', '--out', 'o'])).toEqual({ traces: 't', out: 'o', matches: null, rubrics: 'evals/reviews', games: null, runs: 1, firstRun: 1, concurrency: 4, lang: 'zh', budget: DEFAULT_BUDGET, floor: DEFAULT_FLOOR, dryRun: false });
+    expect(parseRunArgs(['--traces', 't', '--out', 'o'])).toEqual({ traces: 't', out: 'o', matches: null, rubrics: 'evals/reviews', games: null, runs: 1, firstRun: 1, concurrency: 4, lang: 'zh', budget: DEFAULT_BUDGET, floor: DEFAULT_FLOOR, dryRun: false, provider: 'deepseek' });
     expect(parseRunArgs(['--traces', 't', '--out', 'o', '--matches', 'm', '--games', '9100904020.beastmaster, 9091400302.tidehunter', '--runs', '3', '--lang', 'en', '--budget', '2.5', '--floor', '60', '--dry-run']))
       .toMatchObject({ matches: 'm', games: [{ match_id: 9100904020, hero: 'beastmaster' }, { match_id: 9091400302, hero: 'tidehunter' }], runs: 3, lang: 'en', budget: 2.5, floor: 60, dryRun: true });
   });
