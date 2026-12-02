@@ -1,10 +1,10 @@
 /**
  * The old look writes many colours out for a dark ground: light greens, reds and near-whites as text,
- * near-black as a ground (src/agent/agent.css). In the poster look the ground is light, so each of those rules
- * needs an answer from the look's tokens (src/agent/poster.css, section 0 and the rules after it) — or the
- * text is pale on a pale card, as the scoreboard's score and the hero picker's tiles were (#633).
+ * near-black as a ground. In the poster look the ground is light, so each of those rules needs an answer from
+ * the look's tokens — or the text is pale on a pale card, as the scoreboard's score, the hero picker's tiles
+ * and the upload box's hints were (#633).
  *
- * This reads both stylesheets and fails for an old rule that has no answer, so a rule added to the old look
+ * This reads the stylesheets and fails for an old rule that has no answer, so a rule added to the old look
  * while both exist cannot go missing in the new one.
  */
 import { describe, expect, it } from 'vitest';
@@ -25,25 +25,60 @@ function rulesOf(css: string): Rule[] {
 }
 
 const WHITE = '#ffffff';
-/** A literal text colour that cannot be read on a white card. */
-const paleText = (value: string) => /^#[0-9a-f]{6}$/i.test(value) && contrast(value, WHITE) < 3;
-/** A literal ground of near-black: one colour that is dark and mostly opaque, or a gradient of such colours. */
-function darkGround(value: string): boolean {
-  const rgba = value.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-  if (rgba) return Math.max(Number(rgba[1]), Number(rgba[2]), Number(rgba[3])) < 60 && (rgba[4] === undefined ? 1 : Number(rgba[4])) >= 0.35;
-  if (/^#[0-9a-f]{6}\b/i.test(value)) return contrast(value.slice(0, 7), WHITE) > 15;
-  if (value.includes('gradient')) {
-    const stops = value.match(/#[0-9a-f]{6}/gi) ?? [];
-    return stops.length > 0 && stops.every((c) => contrast(c, WHITE) > 15);
-  }
-  return false;
+const RGBA = 'rgba?\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)';
+const hexOf = (r: string, g: string, b: string) => `#${[r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+const alphaOf = (a: string | undefined) => (a === undefined ? 1 : Number(a));
+
+/** A literal text colour that cannot be read on a white card: a pale hex, or a pale rgba that is not nearly clear. */
+function paleText(value: string): boolean {
+  if (/^#[0-9a-f]{6}$/i.test(value)) return contrast(value, WHITE) < 3;
+  const m = value.match(new RegExp(`^${RGBA}$`));
+  return m != null && contrast(hexOf(m[1], m[2], m[3]), WHITE) < 3 && alphaOf(m[4]) >= 0.3;
 }
 
-const old = rulesOf(read('src/agent/agent.css'));
-const look = rulesOf(read('src/agent/poster.css'));
+const darkStop = (r: string, g: string, b: string, a: string | undefined) => Math.max(Number(r), Number(g), Number(b)) < 60 && alphaOf(a) >= 0.35;
+/**
+ * A literal ground of near-black: one colour that is dark and mostly opaque, a gradient of dark hex colours,
+ * or a gradient with a dark, mostly opaque rgba stop.
+ */
+function darkGround(value: string): boolean {
+  const first = value.match(new RegExp(`^${RGBA}`));
+  if (first) return darkStop(first[1], first[2], first[3], first[4]);
+  if (/^#[0-9a-f]{6}\b/i.test(value)) return contrast(value.slice(0, 7), WHITE) > 15;
+  if (!value.includes('gradient')) return false;
+  const hex = value.match(/#[0-9a-f]{6}/gi) ?? [];
+  if (hex.length > 0 && hex.every((c) => contrast(c, WHITE) > 15)) return true;
+  return [...value.matchAll(new RegExp(RGBA, 'g'))].some((m) => darkStop(m[1], m[2], m[3], m[4]));
+}
 
-/** What the look says of a property for exactly this selector, last word first. */
-function answer(selector: string, property: 'color' | 'background'): string | null {
+/**
+ * The old look's stylesheets, and where the poster look answers them. A stylesheet of the old look may carry
+ * rules of the look too (the top bar's, in coach.css): those are answers, not questions.
+ * `pale` / `dark`: at least this many are found; `seen`: ones that were seen unreadable on a page.
+ */
+const SETS = [
+  {
+    name: 'the match page',
+    old: ['src/agent/agent.css'],
+    look: ['src/agent/poster.css'],
+    pale: 55,
+    dark: 28,
+    seen: ['.ag-board-head .is-radiant', '.ag-pick-row button', '.ag-dem-upload-sub', '.ag-focus-check'],
+  },
+  {
+    name: 'the home and player pages and the patch advisor',
+    old: ['src/coach/coach.css', 'src/coach/cards.css', 'src/patch/patch.css'],
+    look: ['src/coach/poster.css'],
+    pale: 8,
+    dark: 12,
+    seen: ['.hm-code pre', '.cx-search.hm-ford', '.pa-chat', 'button.pa-own'],
+  },
+];
+
+const isLook = (r: Rule) => r.selectors.every((s) => s.startsWith(`${LOOK} `));
+
+/** What the look's rules say of a property for exactly this selector, last word first. */
+function answerIn(look: Rule[], selector: string, property: 'color' | 'background'): string | null {
   for (let i = look.length - 1; i >= 0; i -= 1) {
     if (!look[i].selectors.includes(`${LOOK} ${selector}`)) continue;
     const d = look[i].declarations;
@@ -53,19 +88,22 @@ function answer(selector: string, property: 'color' | 'background'): string | nu
   return null;
 }
 
-const paleRules = old.flatMap((r) => (r.declarations.color && paleText(r.declarations.color) ? r.selectors.map((s) => [s, r.declarations.color] as const) : []));
-const darkRules = old.flatMap((r) => {
-  const ground = r.declarations.background ?? r.declarations['background-color'];
-  return ground && darkGround(ground) ? r.selectors.map((s) => [s, ground] as const) : [];
-});
+describe.each(SETS)('colours the old look writes for a dark ground: $name', (set) => {
+  const old = set.old.flatMap((file) => rulesOf(read(file))).filter((r) => !isLook(r));
+  const look = [...set.old, ...set.look].flatMap((file) => rulesOf(read(file))).filter(isLook);
+  const answer = (selector: string, property: 'color' | 'background') => answerIn(look, selector, property);
 
-describe('colours the old look writes for a dark ground', () => {
+  const paleRules = old.flatMap((r) => (r.declarations.color && paleText(r.declarations.color) ? r.selectors.map((s) => [s, r.declarations.color] as const) : []));
+  const darkRules = old.flatMap((r) => {
+    const ground = r.declarations.background ?? r.declarations['background-color'];
+    return ground && darkGround(ground) ? r.selectors.map((s) => [s, ground] as const) : [];
+  });
+
   it('are found: the lists are not empty by a parsing mistake', () => {
-    expect(paleRules.length).toBeGreaterThan(50);
-    expect(darkRules.length).toBeGreaterThan(25);
-    // Two that were seen pale on the page before this was written.
-    expect(paleRules.map(([s]) => s)).toContain('.ag-board-head .is-radiant');
-    expect(darkRules.map(([s]) => s)).toContain('.ag-pick-row button');
+    expect(paleRules.length).toBeGreaterThanOrEqual(set.pale);
+    expect(darkRules.length).toBeGreaterThanOrEqual(set.dark);
+    const found = [...paleRules, ...darkRules].map(([s]) => s);
+    for (const s of set.seen) expect(found, s).toContain(s);
   });
 
   it('every pale text colour has an answer in the look, from a token', () => {
@@ -77,7 +115,7 @@ describe('colours the old look writes for a dark ground', () => {
   it('every near-black ground has an answer in the look, from a token', () => {
     const open = darkRules.filter(([s]) => !answer(s, 'background')).map(([s]) => s);
     expect(open).toEqual([]);
-    for (const [s] of darkRules) expect(answer(s, 'background'), s).toMatch(/^(var\(--[\w-]+\)|color-mix\(in srgb, var\(--[\w-]+\) \d+%, transparent\)|transparent)$/);
+    for (const [s] of darkRules) expect(answer(s, 'background'), s).toMatch(/^(var\(--[\w-]+\)|color-mix\(in srgb, var\(--[\w-]+\) \d+%, transparent\)|transparent|none)$/);
   });
 
   it('a side\'s colour stays that side\'s: green for the Radiant, red for the Dire', () => {
@@ -87,6 +125,18 @@ describe('colours the old look writes for a dark ground', () => {
     }
   });
 
+  it('the look\'s own stylesheet for these pages touches nothing with the look off', () => {
+    for (const file of set.look) {
+      if (file === 'src/agent/poster.css') continue; // its `.pz-*` parts are rendered only in the look
+      for (const r of rulesOf(read(file))) {
+        if (/^\s*(from|to|\d+%)\s*$/.test(r.selectors.join(','))) continue;
+        for (const s of r.selectors) expect(s.startsWith(`${LOOK} `), `${file}: ${s}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('what the answers stand on', () => {
   it('the look\'s own tokens for those signals read on a white card and are light again on a surface in ink', () => {
     const tokens = read('src/styles/tokens.css');
     const block = (selectorPart: string) => {
@@ -105,6 +155,6 @@ describe('colours the old look writes for a dark ground', () => {
 
   it('the match\'s strip is one of the surfaces in ink: its rule and its class go together', () => {
     expect(read('src/agent/MatchHeroBanner.tsx')).toContain('ag-head ag-banner pz-ink');
-    expect(answer('.ag-head.ag-banner', 'background')).toBe('var(--hero-ink)');
+    expect(answerIn(rulesOf(read('src/agent/poster.css')), '.ag-head.ag-banner', 'background')).toBe('var(--hero-ink)');
   });
 });

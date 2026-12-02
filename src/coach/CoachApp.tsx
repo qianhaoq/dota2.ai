@@ -41,6 +41,8 @@ import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { OwnModelBanner, OwnModelCallout } from './OwnModel';
 import { MyCockpit } from './MyCockpit';
+import { useFlags } from '../v2/FlagsProvider';
+import { PosterHomeLead, SamplePosters, WaysFold } from './PosterHome';
 import { AccountMenu } from '../user/AccountMenu';
 import { formatRankTier } from '../user/rankTier';
 import {
@@ -1032,6 +1034,7 @@ export const CoachHome: React.FC = () => {
   }, [value, mode]);
   const known = useRememberedAccount();
   const latestFor = known;
+  const poster = useFlags().ui_poster;
 
   const tryVanity = async (raw: string) => {
     const vanity = extractVanityName(raw);
@@ -1075,10 +1078,93 @@ export const CoachHome: React.FC = () => {
   // The river lights up once the box holds something we can open (the page's one memorable moment).
   const state = detected.kind === 'match' || detected.kind === 'account' ? detected.kind : 'idle';
 
+  const sampleLink = (
+    <Link to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&lang=${lang}`} className="hm-sample-link">
+      {L(UI.liveSample)} →
+    </Link>
+  );
+  // In the poster look the samples are posters under the box; the link stands in the row where there are none
+  // to show (inside DSH, whose reviews are the reader's own).
+  const sampleInRow = !poster || inDsh;
+  // What you type into, the same in both looks: which kind of thing, the box, and what the box makes of it.
+  const entry = (
+    <>
+      <div className="hm-mode" role="radiogroup" aria-label={L(HOME.modeLabel)}>
+        {(['match', 'account'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mode === m}
+            className={mode === m ? 'is-on' : ''}
+            onClick={() => { setMode(m); setError(null); inputRef.current?.focus(); }}
+          >
+            {L(m === 'match' ? HOME.modeMatch : HOME.modeAccount)}
+          </button>
+        ))}
+      </div>
+      <form className="cx-search hm-ford" onSubmit={(e) => { e.preventDefault(); go(value); }}>
+        <span className="hm-ford-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </span>
+        <input
+          ref={inputRef}
+          aria-label={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
+          placeholder={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
+          value={value}
+          inputMode="text"
+          autoFocus
+          onChange={(e) => { setValue(e.target.value); setError(null); }}
+        />
+        {value.length > 0 && (
+          <button
+            type="button"
+            className="cx-input-clear"
+            aria-label={L(UI.clearInput)}
+            onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
+          >
+            ✕
+          </button>
+        )}
+        <button type="submit" className="hm-submit" disabled={resolvingVanity}>
+          {resolvingVanity ? L(UI.resolvingVanity) : detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}
+        </button>
+      </form>
+      <div className="hm-status-row">
+        <p className="hm-status" aria-live="polite">
+          {mode === 'match' && detected.kind === 'match' && value.trim() !== detected.id
+            ? <span className="cx-detect-pill is-match">{L(UI.detectedMatch).replace('{id}', detected.id)}</span>
+            : detected.kind === 'account'
+              ? <span className="cx-detect-pill is-account">{L(UI.detectedAccount).replace('{id}', detected.id)}</span>
+              : mode === 'account' ? <span className="hm-hint">{L(UI.accountPlaceholder)}</span>
+              : (
+                <span className="hm-hint">
+                  {L(HOME.hint)} · {L(UI.tryExample)}:{' '}
+                  <button type="button" className="hm-example" onClick={() => go(EXAMPLE_MATCH)}>{EXAMPLE_MATCH}</button>
+                </span>
+              )}
+        </p>
+        {sampleInRow && sampleLink}
+      </div>
+      {error && <p className="cx-err" role="alert">{L(error === 'vanity' ? UI.accountVanity : error === 'account' ? UI.accountInvalid : UI.invalid)}</p>}
+    </>
+  );
+
   return (
     <Shell isHome wide>
       {known ? (
         <MyCockpit key={known} accountId={known} />
+      ) : poster ? (
+        <div className="hp-first">
+          <section className="hp-top" data-state={state}>
+            <PosterHomeLead />
+            {entry}
+          </section>
+          {!inDsh && <SamplePosters fallback={sampleLink} />}
+        </div>
       ) : (
         <div className="hm-first">
           <div className="hm-left">
@@ -1099,69 +1185,7 @@ export const CoachHome: React.FC = () => {
                 <p className="cx-eyebrow hm-badge"><span className="hm-badge-dot" aria-hidden="true" />{L(UI.tagline)}</p>
                 <h1 className="cx-h1 hm-title">{L(HOME.title)}</h1>
                 <p className="hm-sub">{L(HOME.sub)}</p>
-                <div className="hm-mode" role="radiogroup" aria-label={L(HOME.modeLabel)}>
-                  {(['match', 'account'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      role="radio"
-                      aria-checked={mode === m}
-                      className={mode === m ? 'is-on' : ''}
-                      onClick={() => { setMode(m); setError(null); inputRef.current?.focus(); }}
-                    >
-                      {L(m === 'match' ? HOME.modeMatch : HOME.modeAccount)}
-                    </button>
-                  ))}
-                </div>
-                <form className="cx-search hm-ford" onSubmit={(e) => { e.preventDefault(); go(value); }}>
-                  <span className="hm-ford-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m20 20-3.5-3.5" />
-                    </svg>
-                  </span>
-                  <input
-                    ref={inputRef}
-                    aria-label={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
-                    placeholder={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
-                    value={value}
-                    inputMode="text"
-                    autoFocus
-                    onChange={(e) => { setValue(e.target.value); setError(null); }}
-                  />
-                  {value.length > 0 && (
-                    <button
-                      type="button"
-                      className="cx-input-clear"
-                      aria-label={L(UI.clearInput)}
-                      onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
-                    >
-                      ✕
-                    </button>
-                  )}
-                  <button type="submit" className="hm-submit" disabled={resolvingVanity}>
-                    {resolvingVanity ? L(UI.resolvingVanity) : detected.kind === 'account' ? L(UI.showRecent) : L(UI.review)}
-                  </button>
-                </form>
-                <div className="hm-status-row">
-                  <p className="hm-status" aria-live="polite">
-                    {mode === 'match' && detected.kind === 'match' && value.trim() !== detected.id
-                      ? <span className="cx-detect-pill is-match">{L(UI.detectedMatch).replace('{id}', detected.id)}</span>
-                      : detected.kind === 'account'
-                        ? <span className="cx-detect-pill is-account">{L(UI.detectedAccount).replace('{id}', detected.id)}</span>
-                        : mode === 'account' ? <span className="hm-hint">{L(UI.accountPlaceholder)}</span>
-                        : (
-                          <span className="hm-hint">
-                            {L(HOME.hint)} · {L(UI.tryExample)}:{' '}
-                            <button type="button" className="hm-example" onClick={() => go(EXAMPLE_MATCH)}>{EXAMPLE_MATCH}</button>
-                          </span>
-                        )}
-                  </p>
-                  <Link to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&lang=${lang}`} className="hm-sample-link">
-                    {L(UI.liveSample)} →
-                  </Link>
-                </div>
-                {error && <p className="cx-err" role="alert">{L(error === 'vanity' ? UI.accountVanity : error === 'account' ? UI.accountInvalid : UI.invalid)}</p>}
+                {entry}
                 <OwnModelCallout where="home" />
               </div>
             </section>
@@ -1172,7 +1196,9 @@ export const CoachHome: React.FC = () => {
         </div>
       )}
 
-      {!inDsh && <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />}
+      {!inDsh && (poster
+        ? <WaysFold><AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} /></WaysFold>
+        : <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />)}
 
       {/* The patch, one block: Valve's news as its top strip, the advisor under it. */}
       <div className="hm-patch">

@@ -9,6 +9,7 @@ const CSS_FILES = [
   'src/index.css',
   'src/coach/coach.css',
   'src/coach/cards.css',
+  'src/coach/poster.css',
   'src/agent/agent.css',
   'src/agent/poster.css',
   'src/patch/patch.css',
@@ -63,5 +64,35 @@ describe('Phase 3 single-layer CSS token system', () => {
     expect(existsSync(resolve(ROOT, 'tailwind.config.js'))).toBe(false);
     expect(existsSync(resolve(ROOT, 'postcss.config.js'))).toBe(false);
     expect(existsSync(resolve(ROOT, 'src/coach/review.css'))).toBe(false);
+  });
+});
+
+describe('a card with its own hero in the poster look (.pz-own-hero)', () => {
+  const css = readFileSync(resolve(ROOT, 'src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  /** The declarations of the block whose selector list begins with this text. */
+  const block = (selector: string): Record<string, string> => {
+    const at = css.indexOf(selector);
+    expect(at, selector).toBeGreaterThanOrEqual(0);
+    const open = css.indexOf('{', at);
+    return Object.fromEntries(css.slice(open + 1, css.indexOf('}', open)).split(';').map((d) => d.trim()).filter((d) => d.includes(':')).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
+  };
+  const base = () => block('.cx,');
+  const look = () => block("[data-dota2ai-look='poster'] .cx,");
+  const own = () => block("[data-dota2ai-look='poster'] .cx .pz-own-hero");
+
+  it('reads the hero\'s colours from the names the card sets on itself', () => {
+    const [page, card] = [base(), own()];
+    for (const runtime of Object.keys(posterVars(null))) {
+      const token = runtime.replace('--dota2ai-', '--');
+      expect(page[token], token).toContain(`var(${runtime},`);
+      expect(card[token], token).toBe(page[token]);
+    }
+  });
+
+  it('says again every token of the look that stands on the hero\'s colours — or what is inside would read the page\'s', () => {
+    const card = own();
+    const standing = Object.entries(look()).filter(([, value]) => /var\(--hero/.test(value));
+    expect(standing.length).toBeGreaterThanOrEqual(8);
+    for (const [name, value] of standing) expect(card[name], name).toBe(value);
   });
 });

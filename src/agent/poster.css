@@ -159,6 +159,19 @@
   background: var(--panel-3);
 }
 
+/* Written as rgba, and as gradients over near-black: the hints of the upload box, the cards of the focus. */
+[data-dota2ai-look='poster'] .ag-degraded-body,
+[data-dota2ai-look='poster'] .ag-dem-upload-sub,
+[data-dota2ai-look='poster'] .ag-dem-drop-hint,
+[data-dota2ai-look='poster'] .ag-dem-path-input::placeholder {
+  color: var(--text-2);
+}
+
+[data-dota2ai-look='poster'] .ag-focus,
+[data-dota2ai-look='poster'] .ag-focus-check {
+  background: var(--panel);
+}
+
 /* --------------------------------------------------------------------------
    1. The poster
    -------------------------------------------------------------------------- */
@@ -1138,4 +1151,96 @@
 /* What the page shows while the coach works: small facts as pills on the tint. */
 [data-dota2ai-look='poster'] .ag-wait-pill {
   border-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   6. The poster as a card on another page (the home page's samples): the same parts a size down, two side by
+   side where there is room, the action at the foot of each.
+   -------------------------------------------------------------------------- */
+
+.pz-poster.is-card {
+  display: flex;
+  margin: 0;
+  padding: clamp(22px, 2.4vw, 32px);
+  border-radius: 28px;
+}
+
+.pz-poster.is-card .pz-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  max-width: 60%;
+}
+
+.pz-poster.is-card .pz-render {
+  width: 42%;
+}
+
+.pz-poster.is-card .pz-kick {
+  gap: 6px 12px;
+  font-size: 15px;
+}
+
+.pz-poster.is-card .pz-result {
+  padding: 3px 14px;
+  font-size: 15px;
+}
+
+.pz-poster.is-card .pz-score {
+  font-size: 19px;
+}
+
+.pz-poster.is-card .pz-verdict,
+.pz-poster.is-card[data-lang='en'] .pz-verdict,
+.pz-poster.is-card[data-lang='ru'] .pz-verdict {
+  margin-top: 16px;
+  font-size: clamp(1.3rem, 1.9vw, 1.7rem);
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+}
+
+.pz-poster.is-card .pz-verdict.is-name {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.08;
+}
+
+.pz-poster.is-card .pz-sub {
+  gap: 4px 16px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+.pz-poster.is-card .pz-sub b {
+  font-size: 15px;
+}
+
+.pz-poster.is-card .pz-actions {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.pz-poster.is-card .pz-btn {
+  min-height: 46px;
+  text-decoration: none;
+}
+
+.pz-poster.is-card .pz-btn:hover {
+  background: var(--panel);
+  color: var(--hero-ink);
+}
+
+@media (max-width: 820px) {
+  .pz-poster.is-card {
+    display: block;
+    padding: 22px 20px 24px;
+  }
+
+  .pz-poster.is-card .pz-text {
+    max-width: none;
+  }
+
+  .pz-poster.is-card .pz-render {
+    width: 100%;
+    height: 180px;
+  }
 }

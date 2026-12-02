@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { posterVars } from './heroHue';
 import { clockOf, verdictLines } from './posterText';
 import { splitClockSegments } from './reviewShareCard';
 import './poster.css';
@@ -48,7 +49,8 @@ export interface PosterHeaderProps {
   board: CoachReport | null;
   /** The review's verdict once it is written; until then the poster names the hero. */
   verdict?: string | null;
-  onPickHero: (key: string | null) => void;
+  /** Choose another hero of this match. Without it the poster has no such button (a card on another page). */
+  onPickHero?: (key: string | null) => void;
   /** The seat was found from the visitor's own account. */
   autoSelectedMine?: boolean;
   /** Controls of the page that belong in the header (solo review / team review). */
@@ -58,6 +60,12 @@ export interface PosterHeaderProps {
    * verdict is then a button to it, as it is in the rest of the review; without it a clock is plain text.
    */
   onJumpTime?: (sec: number) => void;
+  /**
+   * The poster as a card on a page about no hero (the home page's samples): it carries its own hero's colours,
+   * its verdict is a heading of the level the page gives it, and the page's own action stands where the
+   * poster's buttons are.
+   */
+  card?: { heading: 'h2' | 'h3'; action: React.ReactNode };
 }
 
 /** Where a hero's render is served: the site's own static files (the public site when hosted elsewhere). */
@@ -66,7 +74,7 @@ export function renderUrl(hero: string, surface: string): string {
   return `${base}/renders/${encodeURIComponent(hero)}.webp`;
 }
 
-export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime }) => {
+export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
   const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
   const m = board?.match;
@@ -125,8 +133,16 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
     ) : <React.Fragment key={i}>{seg.text}</React.Fragment>));
   };
 
+  const Root = card ? 'article' : 'header';
+  const Verdict = card ? card.heading : 'h1';
   return (
-    <header id="review-lead" className={`pz-poster${lines.length ? ' has-verdict' : ''}`} data-hero={hero.hero} data-lang={lang}>
+    <Root
+      id={card ? undefined : 'review-lead'}
+      className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}`}
+      style={card ? (posterVars(hero.hero) as React.CSSProperties) : undefined}
+      data-hero={hero.hero}
+      data-lang={lang}
+    >
       <div className="pz-glow" aria-hidden="true" />
       {!renderGone && (
         <img className="pz-render" src={renderUrl(hero.hero, surface)} alt="" decoding="async" onError={() => setRenderGone(true)} />
@@ -143,8 +159,8 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           {autoSelectedMine && <span className="pz-mine">{t(T.yours)}</span>}
         </p>
         {lines.length > 0
-          ? <h1 className="pz-verdict">{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</h1>
-          : <h1 className="pz-verdict is-name"><span>{heroName}</span></h1>}
+          ? <Verdict className="pz-verdict">{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</Verdict>
+          : <Verdict className="pz-verdict is-name"><span>{heroName}</span></Verdict>}
         <p className="pz-sub">
           {kda && (
             <>
@@ -160,15 +176,19 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           <span>{t(T.match).replace('{id}', matchId)}</span>
         </p>
         <div className="pz-actions">
-          {verdict && (
-            <button type="button" className="pz-btn" onClick={copyVerdict}>
-              <span aria-live="polite">{t(copied ? T.copied : T.copy)}</span>
-            </button>
+          {card ? card.action : (
+            <>
+              {verdict && (
+                <button type="button" className="pz-btn" onClick={copyVerdict}>
+                  <span aria-live="polite">{t(copied ? T.copied : T.copy)}</span>
+                </button>
+              )}
+              {onPickHero && <button type="button" className="pz-btn is-light" onClick={() => onPickHero(null)}>{t(T.change)}</button>}
+              {extra}
+            </>
           )}
-          <button type="button" className="pz-btn is-light" onClick={() => onPickHero(null)}>{t(T.change)}</button>
-          {extra}
         </div>
       </div>
-    </header>
+    </Root>
   );
 };

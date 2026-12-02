@@ -168,3 +168,29 @@
 
   --shadow-card: none;
 }
+
+/* ==========================================================================
+   A card about one hero on a page about none, or about another (`.pz-own-hero`: the sample posters on the home
+   page). The card sets the hero's colours on itself, under the names a page sets on the document, and the tokens
+   that stand on them are said again here so that what is inside the card reads the card's own hero.
+   ========================================================================== */
+[data-dota2ai-look='poster'] .cx .pz-own-hero,
+[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-own-hero {
+  --hero: var(--dota2ai-hero, #d64129);
+  --hero-deep: var(--dota2ai-hero-deep, #a8301c);
+  --hero-ink: var(--dota2ai-hero-ink, #2e100b);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #69463e);
+  --hero-tint: var(--dota2ai-hero-tint, #ffd4cb);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #ffebe7);
+
+  --ink: var(--hero-tint);
+  --panel-2: var(--hero-tint-2);
+  --panel-3: var(--hero-tint);
+  --inset: var(--hero-tint-2);
+  --text: var(--hero-ink);
+  --text-2: var(--hero-ink-2);
+  --text-3: var(--hero-ink-2);
+  --accent: var(--hero);
+  --accent-bright: var(--hero-deep);
+  --accent-soft: var(--hero-tint-2);
+}
