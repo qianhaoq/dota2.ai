@@ -138,29 +138,50 @@ describe('Wave 6b — DSH Typert importLocalDem RPC & UI local .dem picker', () 
             buildings: [],
           };
 
-          // Start import #1 using quoted path (like OS "Copy as path")
-          const p1 = svc.importLocalDem({ matchId: '9091400001', demPath: `"${demFile}"` }, {
+          let extractorCalls = 0;
+          // Start two concurrent imports synchronously in the same tick (before resolveLocalDemCandidate settles)
+          // to verify the guard is acquired before the first await and prevents duplicate extractors.
+          const p1 = svc.importLocalDem({ matchId: '9091400001', fileName: '9091400001.dem' }, {
             runExtractorImpl: async () => {
+              extractorCalls += 1;
               await gate;
               return { match_id: 9091400001, trace_version: 5, clock: '40:00' };
             },
             buildImpl: async () => fakeTrace,
           });
+          const p2 = svc.importLocalDem({ matchId: '9091400001', demPath: `"${demFile}"` }, {
+            runExtractorImpl: async () => {
+              extractorCalls += 1;
+              return { match_id: 9091400001, trace_version: 5, clock: '40:00' };
+            },
+            buildImpl: async () => fakeTrace,
+          });
 
-          // Wait a tick for p1 to enter inFlightLocalImport
-          await new Promise((r) => setTimeout(r, 10));
-          // Concurrent import #2 for same match must be rejected with 'busy'
-          const p2 = await svc.importLocalDem({ matchId: '9091400001', fileName: '9091400001.dem' });
-          expect(p2).toEqual({ ok: false, reason: 'busy' });
+          expect(await p2).toEqual({ ok: false, reason: 'busy' });
+
+          // While local import is in flight, GET /api/agent/:id must report parse.status === 'running'
+          // instead of stale final replay_gone so other DSH windows keep polling until completion.
+          const availDuring = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400001' });
+          expect(availDuring.status).toBe(200);
+          expect((availDuring.body as any).trace).toBe(false);
+          expect((availDuring.body as any).parse?.status).toBe('running');
 
           releaseExtract();
           const res1 = await p1;
           expect(res1.ok).toBe(true);
+          expect(extractorCalls).toBe(1);
 
           // Availability must now report trace: true
           const avail = await svc.handleRequest({ method: 'GET', url: '/api/agent/9091400001' });
           expect(avail.status).toBe(200);
           expect((avail.body as any).trace).toBe(true);
+
+          // Quoted path (like OS "Copy as path") is stripped and parsed cleanly after the lock is released
+          const resQuoted = await svc.importLocalDem({ matchId: '9091400001', demPath: `"${demFile}"` }, {
+            runExtractorImpl: async () => ({ match_id: 9091400001, trace_version: 5, clock: '40:00' }),
+            buildImpl: async () => fakeTrace,
+          });
+          expect(resQuoted.ok).toBe(true);
         } finally {
           svc.shutdown();
         }
@@ -204,10 +225,11 @@ describe('Wave 6b — DSH Typert importLocalDem RPC & UI local .dem picker', () 
       // Reset to idle
       fireEvent.click(getByRole('button', { name: 'Try another file' }));
 
-      // 3. One-click Steam scan returning 'busy' triggers done_running + onUploaded
+      // 3. One-click Steam scan returning 'busy' triggers done_running + onUploaded and retains reset recovery control
       fireEvent.click(getByRole('button', { name: 'Scan Steam replays' }));
       await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1));
       expect(getByText(/already in progress/i)).toBeTruthy();
+      expect(getByRole('button', { name: 'Try another file' })).toBeTruthy();
 
       // 4. Electron file pick with `file.path` succeeds and calls onUploaded
       cleanup();

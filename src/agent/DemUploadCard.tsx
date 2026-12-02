@@ -488,7 +488,14 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({
       )}
 
       {(phase === 'done' || phase === 'done_running') && (
-        <p className="ag-dem-done" role="status">{t(phase === 'done' ? COPY.done : COPY.doneRunning)}</p>
+        <div className={phase === 'done_running' && isLocal ? 'ag-dem-error-wrap' : undefined}>
+          <p className="ag-dem-done" role="status">{t(phase === 'done' ? COPY.done : COPY.doneRunning)}</p>
+          {phase === 'done_running' && isLocal && (
+            <button type="button" className="ag-btn" onClick={reset}>
+              {t(COPY.resetBtn)}
+            </button>
+          )}
+        </div>
       )}
 
       {phase === 'error' && (

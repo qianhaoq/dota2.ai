@@ -306,7 +306,8 @@ export function createDshService({
 
   const LOCAL_DEM_EXT_RE = /\.(?:dem|bz2|zst)$/i;
   const MAX_LOCAL_DEM_PATH_CHARS = 1024;
-  const inFlightLocalImport = new Set();
+  /** @type {Map<string, { stage: string }>} */
+  const inFlightLocalImport = new Map();
 
   async function resolveLocalDemCandidate(id, { demPath, fileName } = {}) {
     if (typeof demPath === 'string' && demPath.trim()) {
@@ -378,11 +379,15 @@ export function createDshService({
       return { ok: false, reason: 'busy' };
     }
 
-    const candidate = await resolveLocalDemCandidate(id, { demPath: rawDemPath, fileName: rawFileName });
-    if (!candidate.ok) return { ok: false, reason: candidate.reason };
-
-    inFlightLocalImport.add(id);
+    // Reserve synchronously BEFORE any await (including path resolution) so concurrent
+    // imports for the same match cannot race through `resolveLocalDemCandidate`.
+    const activeEntry = { stage: 'locating' };
+    inFlightLocalImport.set(id, activeEntry);
     try {
+      const candidate = await resolveLocalDemCandidate(id, { demPath: rawDemPath, fileName: rawFileName });
+      if (!candidate.ok) return { ok: false, reason: candidate.reason };
+
+      const userOnStage = typeof opts.onStage === 'function' ? opts.onStage : null;
       const res = await parseLocalDemFile({
         matchId: id,
         demPath: candidate.path,
@@ -391,6 +396,10 @@ export function createDshService({
         archive: replayArchive,
         log,
         ...opts,
+        onStage: (stage) => {
+          activeEntry.stage = stage;
+          userOnStage?.(stage);
+        },
       });
       if (res.ok) {
         traces.evict?.(id);
@@ -844,8 +853,17 @@ export function createDshService({
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
         const availRes = reply(await agentHandlers.availability(id));
-        if (extractorBin && availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
-          return { ...availRes, body: { ...availRes.body, can_import_local_dem: true } };
+        const activeLocal = inFlightLocalImport.get(id);
+        if (availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
+          const patch = {
+            ...(extractorBin ? { can_import_local_dem: true } : {}),
+            ...(activeLocal && !availRes.body.trace
+              ? { parse: { status: 'running', stage: activeLocal.stage } }
+              : {}),
+          };
+          if (Object.keys(patch).length > 0) {
+            return { ...availRes, body: { ...availRes.body, ...patch } };
+          }
         }
         return availRes;
       }
