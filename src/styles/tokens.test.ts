@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { posterVars } from '../agent/heroHue';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const CSS_FILES = [
@@ -13,8 +14,11 @@ const CSS_FILES = [
   'packages/dsh/src/client/dsh-overrides.css',
 ];
 
-/** Runtime-injected custom properties set via JS (not static CSS tokens). */
-const RUNTIME_VARS = new Set(['--app-height']);
+/**
+ * Runtime-injected custom properties set via JS (not static CSS tokens): the viewport's height, and the colours
+ * of the hero a page is about (src/agent/usePosterHero.ts sets exactly the names `posterVars` gives).
+ */
+const RUNTIME_VARS = new Set(['--app-height', ...Object.keys(posterVars(null))]);
 
 describe('Phase 3 single-layer CSS token system', () => {
   const tokensCss = readFileSync(resolve(ROOT, 'src/styles/tokens.css'), 'utf8');

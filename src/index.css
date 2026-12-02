@@ -39,6 +39,25 @@ body {
   line-height: 1.6;
 }
 
+/* The poster look (#633; tokens.css). The page outside the app's own roots takes the same ground: the hero's tint
+   where the page set one on the document, the brand's otherwise. */
+html[data-dota2ai-look='poster'] {
+  color-scheme: light;
+}
+
+html[data-dota2ai-look='poster'],
+html[data-dota2ai-look='poster'] body,
+html[data-dota2ai-look='poster'] #root {
+  background-color: var(--dota2ai-hero-tint, #ffd4cb);
+}
+
+html[data-dota2ai-look='poster'] body {
+  color: var(--dota2ai-hero-ink, #2e100b);
+  font-family: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  font-feature-settings: normal;
+  font-size: 16px;
+}
+
 /* Minimal zero-specificity element reset (replaces unused Tailwind Preflight) */
 :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre, hr) {
   margin: 0;

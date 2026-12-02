@@ -7,6 +7,11 @@
  * URL overrides are honored only in dev builds, when VITE_ALLOW_FF_OVERRIDE=1,
  * or on the v2 preview surfaces (/new and /m/* — carryQuery carries ff across
  * them).
+ *
+ * A preview flag (PREVIEW_FLAGS) is the exception: a visitor may switch it by
+ * URL on any page of any build, and the choice is kept for the tab
+ * (FlagsProvider), so a look can be tried on production before it is the
+ * default.
  */
 
 export const FLAG_NAMES = [
@@ -15,6 +20,7 @@ export const FLAG_NAMES = [
   'legacy_tabs',
   'legacy_next_actions',
   'fakedoor_v2',
+  'ui_poster',
 ] as const;
 
 export type FlagName = (typeof FLAG_NAMES)[number];
@@ -33,7 +39,25 @@ export const DEFAULT_FLAGS: Flags = {
   legacy_tabs: true,
   legacy_next_actions: true,
   fakedoor_v2: true,
+  ui_poster: false,
 };
+
+/**
+ * Flags anybody may switch for themselves with `?ff=`, wherever they are: a
+ * look, with no data or spend behind it. `ui_poster` is the poster redesign
+ * (#633) while it is built page by page — off until every page is done.
+ */
+export const PREVIEW_FLAGS: readonly FlagName[] = ['ui_poster'];
+
+/** The preview flags among a set of overrides, and nothing else. */
+export function previewOnly(overrides: Partial<Flags> | null | undefined): Partial<Flags> {
+  const out: Partial<Flags> = {};
+  for (const name of PREVIEW_FLAGS) {
+    const v = overrides?.[name];
+    if (typeof v === 'boolean') out[name] = v;
+  }
+  return out;
+}
 
 const ENV_PREFIX = 'VITE_FF_';
 
@@ -79,9 +103,11 @@ export interface ResolveFlagsInput {
   search: string;
   /** True in dev or when VITE_ALLOW_FF_OVERRIDE==='1'. */
   allowOverride?: boolean;
+  /** Preview flags this tab chose earlier (FlagsProvider keeps them); anything else in it is ignored. */
+  preview?: Partial<Flags> | null;
 }
 
-export function resolveFlags({ env, pathname, search, allowOverride = false }: ResolveFlagsInput): Flags {
+export function resolveFlags({ env, pathname, search, allowOverride = false, preview = null }: ResolveFlagsInput): Flags {
   const flags: Flags = { ...DEFAULT_FLAGS };
   for (const name of FLAG_NAMES) {
     const parsed = parseBool(env[`${ENV_PREFIX}${name.toUpperCase()}`]);
@@ -104,11 +130,12 @@ export function resolveFlags({ env, pathname, search, allowOverride = false }: R
     flags.legacy_next_actions = true;
   }
 
+  // What the tab chose earlier, for the preview flags only.
+  Object.assign(flags, previewOnly(preview));
+
   // URL override last, and only where allowed (the v2 preview surfaces —
-  // /new and /m/* — always allow).
-  if (allowOverride || onNew || onMatch) {
-    const raw = new URLSearchParams(search.replace(/^\?/, '')).get('ff');
-    Object.assign(flags, parseFfOverride(raw));
-  }
+  // /new and /m/* — always allow); a preview flag is allowed everywhere.
+  const asked = parseFfOverride(new URLSearchParams(search.replace(/^\?/, '')).get('ff'));
+  Object.assign(flags, allowOverride || onNew || onMatch ? asked : previewOnly(asked));
   return flags;
 }

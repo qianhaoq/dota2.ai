@@ -59,4 +59,75 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ag-subnav-top: 57px;
+
+  /* The colours of the hero a page is about: what the page set on the document (src/agent/usePosterHero.ts),
+     or the brand's for a page about no hero. Read by the poster look below. */
+  --hero: var(--dota2ai-hero, #d64129);
+  --hero-deep: var(--dota2ai-hero-deep, #a8301c);
+  --hero-ink: var(--dota2ai-hero-ink, #2e100b);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #69463e);
+  --hero-tint: var(--dota2ai-hero-tint, #ffd4cb);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #ffebe7);
+}
+
+/* ==========================================================================
+   The poster look (#633) — on while the document says so (FlagsProvider sets
+   the attribute from the flag `ui_poster`; off by default). The same token
+   names with light values: a ground tinted by the hero's colour, white cards,
+   the hero's colour as the accent, larger corners, one type family.
+   ========================================================================== */
+
+[data-dota2ai-look='poster'] .cx,
+[data-dota2ai-look='poster'] .cx-modal-backdrop,
+[data-dota2ai-look='poster'] .dota2ai-dsh-host,
+[data-dota2ai-look='poster'] .dota2ai-tool-card {
+  color-scheme: light;
+
+  /* Surfaces */
+  --ink: var(--hero-tint);
+  --panel: #ffffff;
+  --panel-2: var(--hero-tint-2);
+  --panel-3: var(--hero-tint);
+  --inset: var(--hero-tint-2);
+
+  /* Borders */
+  --edge: rgba(36, 18, 12, 0.24);
+  --line: rgba(36, 18, 12, 0.1);
+  --line-2: rgba(36, 18, 12, 0.16);
+  --line-strong: rgba(36, 18, 12, 0.3);
+
+  /* Typography & ink */
+  --text: var(--hero-ink);
+  --text-2: var(--hero-ink-2);
+  --text-3: var(--hero-ink-2);
+
+  --fs-display: 34px;
+  --fs-h: 20px;
+  --fs-body: 16px;
+  --fs-meta: 14px;
+
+  /* One family for headings and text; the old serif name now answers with it. */
+  --sans: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --serif: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+
+  /* Brand & semantic accents */
+  --accent: var(--hero);
+  --accent-bright: var(--hero-deep);
+  --accent-soft: var(--hero-tint-2);
+  --accent-ink: #ffffff;
+
+  --radiant: #14602f;
+  --radiant-soft: rgba(20, 96, 47, 0.12);
+  --dire: #9c2718;
+  --dire-soft: rgba(156, 39, 24, 0.12);
+  --good: #14602f;
+  --fix: #824003;
+  --ally: #174f8f;
+
+  /* Shape & elevation */
+  --radius-lg: 28px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+  --shadow-card: 0 1px 0 rgba(36, 18, 12, 0.04), 0 14px 32px -22px rgba(36, 18, 12, 0.4);
+  --shadow-float: 0 28px 64px -24px rgba(36, 18, 12, 0.45), 0 0 0 1px rgba(36, 18, 12, 0.06);
 }

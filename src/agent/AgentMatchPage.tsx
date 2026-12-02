@@ -29,6 +29,7 @@ import {
 } from '../coach/goalStore';
 import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import { MatchHeroBanner } from './MatchHeroBanner';
+import { usePosterHero } from './usePosterHero';
 import { CoachChatIcon, PanelToggleIcon } from './DotaIcons';
 import { ShareBar } from './ShareBar';
 import { useReadyCallback } from './readyCallback';
@@ -112,6 +113,8 @@ export const AgentMatchPage: React.FC = () => {
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
+  // The poster look (#633) takes its colours from the hero the page is about; a team's page is about none.
+  usePosterHero(isTeamMode ? null : heroKey);
   const rawSideParam = search.get('side');
   const teamSide: TeamAuditRequestedSide = rawSideParam === 'radiant' || rawSideParam === 'dire' ? rawSideParam : 'loser';
   const teamTone: TeamAuditTone = search.get('tone') === 'objective' ? 'objective' : 'spicy';
