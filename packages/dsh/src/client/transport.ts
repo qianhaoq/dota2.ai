@@ -33,6 +33,22 @@ export interface DshUserProfile {
   focusChecks?: Record<string, unknown>[];
 }
 
+export interface DshImportLocalDemRequest {
+  matchId: string;
+  demPath?: string;
+  fileName?: string;
+}
+
+export interface DshImportLocalDemResult {
+  ok: boolean;
+  reason?: string;
+  bytes?: number;
+  demo_bytes?: number;
+  format?: string;
+  ms?: number;
+  source?: string;
+}
+
 export interface Dota2AiClientRemote {
   request(
     req: DshRemoteRequest,
@@ -46,6 +62,10 @@ export interface Dota2AiClientRemote {
   saveProfile(
     patch: Partial<DshUserProfile>,
   ): Promise<{ ok: true; value: DshUserProfile } | { ok: false; error: Error }>;
+  importLocalDem?(
+    req: DshImportLocalDemRequest,
+    signal?: AbortSignal,
+  ): Promise<{ ok: true; value: DshImportLocalDemResult } | { ok: false; error: Error }>;
 }
 
 const STREAM_ROUTE = /^\/api\/(?:agent\/[^/]+\/chat|patch\/chat)(?:\?|$)/;

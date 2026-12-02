@@ -6222,3 +6222,23 @@ button.ag-ev-clock.ag-clock-jump {
   align-items: flex-start;
   gap: 0.5rem;
 }
+.ag-dem-local-path-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.ag-dem-path-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0.42rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 20, 0.72);
+  color: #f4efe6;
+  font-size: 0.8rem;
+  font-family: var(--mono);
+}
+.ag-dem-path-input::placeholder {
+  color: rgba(240, 236, 228, 0.45);
+}

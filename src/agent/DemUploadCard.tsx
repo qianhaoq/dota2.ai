@@ -7,7 +7,10 @@ import {
   putDemWithProgress,
   requestDemUploadUrl,
 } from './api';
+import { useDota2AiRuntime, type LocalDemImportRequest } from '../runtime/dota2aiRuntime';
 import type { Bi, Lang } from './useMatchReviewMachine';
+
+const LOCAL_RAW_DEM_MAX_BYTES = 512 * 1024 * 1024;
 
 const COPY = {
   title: {
@@ -20,10 +23,40 @@ const COPY = {
     zh: '拖入本机 .dem / .dem.bz2 / .dem.zst 文件（最大 256 MB，位于 Steam/.../dota 2 beta/game/dota/replays/）。系统会先校验比赛 ID 再解析。',
     ru: 'Перетащите .dem, .dem.bz2 или .dem.zst (до 256 МБ) из папки Steam/.../dota/replays/. Мы проверим ID матча перед разбором.',
   },
+  localTitle: {
+    en: 'Have the local .dem replay file? Parse it locally for a full replay review',
+    zh: '本机留有该局 .dem 录像文件？直接本地解析即可升级为完整录像复盘',
+    ru: 'Есть локальный файл .dem? Разберите его локально для полного анализа',
+  },
+  localSub: {
+    en: 'Parses directly on this machine with your configured dota-extract binary (no cloud upload). Pick or drop the .dem/.bz2/.zst file, scan your Steam replays folder, or paste its local path.',
+    zh: '使用本机配置的 dota-extract 直接离线解析（无需上传云端）。可选择/拖入 .dem/.bz2/.zst 文件、一键扫描 Steam 录像目录，或直接粘贴本机文件路径。',
+    ru: 'Разбор выполняется локально через настроенный dota-extract (без загрузки в облако). Выберите файл .dem/.bz2/.zst, просканируйте папку реплеев Steam или вставьте локальный путь.',
+  },
   pickBtn: {
     en: 'Choose .dem file',
     zh: '选择 .dem 录像文件',
     ru: 'Выбрать файл .dem',
+  },
+  scanBtn: {
+    en: 'Scan Steam replays',
+    zh: '扫描 Steam 录像目录',
+    ru: 'Найти в папке Steam',
+  },
+  importPathBtn: {
+    en: 'Import path',
+    zh: '导入路径',
+    ru: 'Импортировать',
+  },
+  pathPlaceholder: {
+    en: '/path/to/replays/{id}.dem',
+    zh: '输入本机路径，例如 ~/.../replays/{id}.dem',
+    ru: '/путь/к/replays/{id}.dem',
+  },
+  pathAria: {
+    en: 'Local .dem file path',
+    zh: '本机 .dem 文件路径',
+    ru: 'Локальный путь к файлу .dem',
   },
   dropHint: {
     en: 'or drag and drop here',
@@ -75,20 +108,40 @@ const COPY = {
     zh: '文件超过 256 MB 上限。可压缩为 .dem.bz2 或 .dem.zst 后再上传。',
     ru: 'Файл превышает лимит 256 МБ. Сожмите его в .dem.bz2 или .dem.zst и попробуйте снова.',
   },
+  errLocalTooLarge: {
+    en: 'This replay file exceeds the local parser size limit (512 MB raw .dem / 256 MB compressed).',
+    zh: '该录像文件超过本机解析大小限制（未压缩 .dem 512 MB / 压缩包 256 MB）。',
+    ru: 'Файл превышает лимит локального парсера (512 МБ .dem / 256 МБ сжатый).',
+  },
   errExt: {
     en: 'Unsupported file type. Please choose a .dem, .bz2, or .zst replay file.',
     zh: '文件格式不支持，请选择 .dem、.bz2 或 .zst 录像文件。',
     ru: 'Неподдерживаемый формат. Выберите файл .dem, .bz2 или .zst.',
   },
   errWrongMatch: {
-    en: 'This replay belongs to a different match ID. Please upload the .dem file for match #{id}.',
-    zh: '这份录像对应的比赛 ID 与本局不符，请上传比赛 #{id} 的 .dem 文件。',
-    ru: 'Этот реплей относится к другому матчу. Загрузите файл .dem для матча #{id}.',
+    en: 'This replay belongs to a different match ID. Please provide the .dem file for match #{id}.',
+    zh: '这份录像对应的比赛 ID 与本局不符，请提供比赛 #{id} 的 .dem 文件。',
+    ru: 'Этот реплей относится к другому матчу. Укажите файл .dem для матча #{id}.',
   },
   errInvalidReplay: {
-    en: 'The uploaded file is not a readable Dota 2 Source 2 replay.',
-    zh: '上传的文件不是可读取的 Dota 2 Source 2 录像。',
-    ru: 'Загруженный файл не является корректным реплеем Dota 2 Source 2.',
+    en: 'The selected file is not a readable Dota 2 Source 2 replay (check path and format).',
+    zh: '所选文件不是可读取的 Dota 2 Source 2 录像（请检查绝对路径与文件格式）。',
+    ru: 'Выбранный файл не является корректным реплеем Dota 2 Source 2 (проверьте путь и формат).',
+  },
+  errNotFound: {
+    en: 'Could not find a matching local .dem file in your Steam replays folder. Paste its full path below or configure replaysDir.',
+    zh: '未在 Steam 录像目录中找到本局 .dem 文件。请在下方粘贴完整绝对路径，或在配置中设置 replaysDir。',
+    ru: 'Файл .dem для этого матча не найден в папке Steam. Вставьте полный путь ниже или настройте replaysDir.',
+  },
+  errBrowserPath: {
+    en: 'Your browser hides full local paths and this file was not found in Steam replaysDir. Paste its full path in the box below.',
+    zh: '当前浏览器环境隐藏了文件完整路径，且 Steam 录像目录中未找到该文件。请在下方输入框粘贴完整绝对路径。',
+    ru: 'Браузер скрывает полный путь к файлу, а в папке Steam файл не найден. Вставьте полный путь в поле ниже.',
+  },
+  errNoExtractor: {
+    en: 'Local dota-extract binary is not configured in DSH (set extractorBin in cordis.patch.yml).',
+    zh: 'DSH 尚未配置本地 dota-extract 可执行文件路径（请在 cordis.patch.yml 中设置 extractorBin）。',
+    ru: 'В DSH не настроен бинарник dota-extract (укажите extractorBin в cordis.patch.yml).',
   },
   errRate: {
     en: 'Too many upload attempts right now. Please wait a few minutes and try again.',
@@ -96,36 +149,60 @@ const COPY = {
     ru: 'Слишком много попыток загрузки. Подождите пару минут и повторите.',
   },
   errUnavailable: {
-    en: 'Direct .dem upload is temporarily unavailable on this server.',
-    zh: '当前服务器暂未开启或暂停了直接上传 .dem 功能。',
-    ru: 'Прямая загрузка .dem сейчас недоступна на этом сервере.',
+    en: 'Direct .dem import is temporarily unavailable right now.',
+    zh: '当前暂不可用，请稍后重试。',
+    ru: 'Импорт .dem временно недоступен.',
   },
   errGeneric: {
-    en: 'Upload or replay parsing did not finish. Please check the file and try again.',
-    zh: '上传或录像解析未完成，请检查文件后重试。',
-    ru: 'Не удалось завершить загрузку или разбор реплея. Проверьте файл и попробуйте снова.',
+    en: 'Replay import or parsing did not finish. Please check the file and try again.',
+    zh: '录像导入或解析未完成，请检查文件后重试。',
+    ru: 'Не удалось завершить импорт или разбор реплея. Проверьте файл и попробуйте снова.',
   },
 } as const;
 
 const ACCEPTED_EXT_RE = /\.(dem|bz2|zst)$/i;
+const RAW_DEM_EXT_RE = /\.dem$/i;
+
+function resolveElectronFilePath(file: File): string | null {
+  try {
+    const direct = (file as File & { path?: unknown }).path;
+    if (typeof direct === 'string' && direct.trim()) return direct.trim();
+    const w = typeof window !== 'undefined' ? (window as unknown as { electron?: { webUtils?: { getPathForFile?: (f: File) => string } } }) : null;
+    const fromWebUtils = w?.electron?.webUtils?.getPathForFile?.(file);
+    if (typeof fromWebUtils === 'string' && fromWebUtils.trim()) return fromWebUtils.trim();
+  } catch {
+    // Non-Electron or sandboxed webview without path bridge.
+  }
+  return null;
+}
 
 type UploadPhase = 'idle' | 'signing' | 'uploading' | 'parsing' | 'done' | 'done_running' | 'error';
 
 export interface DemUploadCardProps {
   matchId: string;
   lang: Lang;
+  mode?: 'upload' | 'local';
   compact?: boolean;
   onUploaded: () => void | Promise<void>;
 }
 
-export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, compact = false, onUploaded }) => {
+export const DemUploadCard: React.FC<DemUploadCardProps> = ({
+  matchId,
+  lang,
+  mode = 'upload',
+  compact = false,
+  onUploaded,
+}) => {
   const t = (b: Bi) => b[lang] ?? b.en;
+  const runtime = useDota2AiRuntime();
+  const isLocal = mode === 'local';
   const inputRef = useRef<HTMLInputElement>(null);
   const acRef = useRef<AbortController | null>(null);
   const opSeqRef = useRef(0);
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [localPathInput, setLocalPathInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -139,6 +216,7 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
     setPhase('idle');
     setProgress(0);
     setFileName(null);
+    setLocalPathInput('');
     setErrorMsg(null);
     setDragOver(false);
     return () => {
@@ -148,14 +226,58 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
     };
   }, [matchId]);
 
-  const mapReason = (reason: string): string => {
+  const mapReason = (reason: string, fromBrowserFile = false): string => {
     if (reason === 'wrong_match') return t(COPY.errWrongMatch).replace('{id}', matchId);
     if (reason === 'invalid_replay') return t(COPY.errInvalidReplay);
-    if (reason === 'too_large') return t(COPY.errTooLarge);
+    if (reason === 'too_large') return t(isLocal ? COPY.errLocalTooLarge : COPY.errTooLarge);
+    if (reason === 'file_not_found') return t(fromBrowserFile ? COPY.errBrowserPath : COPY.errNotFound);
+    if (reason === 'no_extractor') return t(COPY.errNoExtractor);
     if (reason === 'rate_limited') return t(COPY.errRate);
     if (reason === 'upload_not_allowed') return t(COPY.errNotAllowed);
     if (reason === 'upload_not_configured' || reason === 'unavailable') return t(COPY.errUnavailable);
     return t(COPY.errGeneric);
+  };
+
+  const runLocalImport = async (req: LocalDemImportRequest, label: string | null, fromBrowserFile = false) => {
+    if (busy) return;
+    if (!runtime.importLocalDem) {
+      setPhase('error');
+      setErrorMsg(t(COPY.errUnavailable));
+      return;
+    }
+    setErrorMsg(null);
+    setFileName(label);
+
+    const seq = ++opSeqRef.current;
+    acRef.current?.abort();
+    const ac = new AbortController();
+    acRef.current = ac;
+    const isStale = () => opSeqRef.current !== seq || ac.signal.aborted;
+
+    try {
+      setPhase('parsing');
+      setProgress(100);
+      const res = await runtime.importLocalDem(req, ac.signal);
+      if (isStale()) return;
+      if (res.ok) {
+        setPhase('done');
+        await onUploaded();
+        return;
+      }
+      if (res.reason === 'busy') {
+        setPhase('done_running');
+        await onUploaded();
+        return;
+      }
+      setPhase('error');
+      setErrorMsg(mapReason(res.reason ?? 'extract_failed', fromBrowserFile));
+    } catch (err) {
+      if (isStale() || (err as Error)?.name === 'AbortError') return;
+      setPhase('error');
+      setErrorMsg(t(COPY.errGeneric));
+    } finally {
+      if (acRef.current === ac) acRef.current = null;
+    }
   };
 
   const handleFile = async (file: File | null | undefined) => {
@@ -172,9 +294,20 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       setErrorMsg(t(COPY.errTooSmall));
       return;
     }
-    if (file.size > DEM_UPLOAD_MAX_BYTES) {
+    const maxBytes = isLocal && RAW_DEM_EXT_RE.test(file.name) ? LOCAL_RAW_DEM_MAX_BYTES : DEM_UPLOAD_MAX_BYTES;
+    if (file.size > maxBytes) {
       setPhase('error');
-      setErrorMsg(t(COPY.errTooLarge));
+      setErrorMsg(t(isLocal ? COPY.errLocalTooLarge : COPY.errTooLarge));
+      return;
+    }
+
+    if (isLocal) {
+      const resolvedPath = resolveElectronFilePath(file);
+      if (resolvedPath) {
+        await runLocalImport({ matchId, demPath: resolvedPath }, file.name, false);
+      } else {
+        await runLocalImport({ matchId, fileName: file.name }, file.name, true);
+      }
       return;
     }
 
@@ -258,6 +391,13 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
     void handleFile(file);
   };
 
+  const onLocalPathSubmit: React.FormEventHandler<HTMLFormElement> = (e) => {
+    e.preventDefault();
+    const cleaned = localPathInput.trim();
+    if (!cleaned || busy) return;
+    void runLocalImport({ matchId, demPath: cleaned }, cleaned, false);
+  };
+
   const reset = () => {
     opSeqRef.current += 1;
     acRef.current?.abort();
@@ -268,17 +408,20 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
     setFileName(null);
   };
 
+  const titleCopy = isLocal ? COPY.localTitle : COPY.title;
+  const subCopy = isLocal ? COPY.localSub : COPY.sub;
+
   return (
     <section
       className={`ag-dem-upload${compact ? ' is-compact' : ''}${dragOver ? ' is-drag' : ''}`}
-      aria-label={t(COPY.title)}
+      aria-label={t(titleCopy)}
       onDragOver={(e) => { e.preventDefault(); if (!busy) setDragOver(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false); }}
       onDrop={onDrop}
     >
       <div className="ag-dem-upload-head">
-        <strong>{t(COPY.title)}</strong>
-        <p className="ag-dem-upload-sub">{t(COPY.sub)}</p>
+        <strong>{t(titleCopy)}</strong>
+        <p className="ag-dem-upload-sub">{t(subCopy)}</p>
       </div>
 
       <input
@@ -292,16 +435,42 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       />
 
       {phase === 'idle' && (
-        <div className="ag-dem-dropzone">
-          <button
-            type="button"
-            className="ag-btn"
-            onClick={() => inputRef.current?.click()}
-          >
-            {t(COPY.pickBtn)}
-          </button>
-          <span className="ag-dem-drop-hint">{t(COPY.dropHint)}</span>
-        </div>
+        <>
+          <div className="ag-dem-dropzone">
+            <button
+              type="button"
+              className="ag-btn"
+              onClick={() => inputRef.current?.click()}
+            >
+              {t(COPY.pickBtn)}
+            </button>
+            {isLocal && (
+              <button
+                type="button"
+                className="ag-btn"
+                onClick={() => void runLocalImport({ matchId }, null, false)}
+              >
+                {t(COPY.scanBtn)}
+              </button>
+            )}
+            <span className="ag-dem-drop-hint">{t(COPY.dropHint)}</span>
+          </div>
+          {isLocal && (
+            <form className="ag-dem-local-path-row" onSubmit={onLocalPathSubmit}>
+              <input
+                type="text"
+                className="ag-dem-path-input"
+                value={localPathInput}
+                onChange={(e) => setLocalPathInput(e.target.value)}
+                placeholder={t(COPY.pathPlaceholder).replace('{id}', matchId)}
+                aria-label={t(COPY.pathAria)}
+              />
+              <button type="submit" className="ag-btn" disabled={!localPathInput.trim()}>
+                {t(COPY.importPathBtn)}
+              </button>
+            </form>
+          )}
+        </>
       )}
 
       {busy && (
@@ -325,6 +494,21 @@ export const DemUploadCard: React.FC<DemUploadCardProps> = ({ matchId, lang, com
       {phase === 'error' && (
         <div className="ag-dem-error-wrap">
           <p className="ag-warn" role="alert">{errorMsg ?? t(COPY.errGeneric)}</p>
+          {isLocal && (
+            <form className="ag-dem-local-path-row" onSubmit={onLocalPathSubmit}>
+              <input
+                type="text"
+                className="ag-dem-path-input"
+                value={localPathInput}
+                onChange={(e) => setLocalPathInput(e.target.value)}
+                placeholder={t(COPY.pathPlaceholder).replace('{id}', matchId)}
+                aria-label={t(COPY.pathAria)}
+              />
+              <button type="submit" className="ag-btn" disabled={!localPathInput.trim()}>
+                {t(COPY.importPathBtn)}
+              </button>
+            </form>
+          )}
           <button type="button" className="ag-btn" onClick={reset}>
             {t(COPY.resetBtn)}
           </button>

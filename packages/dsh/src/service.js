@@ -1,5 +1,6 @@
+import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { PLAYER_TRENDS_TIMEOUT_MS, createAgentService } from '../../../lib/agent/service.js';
 import { createArchiveScheduler } from '../../../lib/agent/archiveScheduler.js';
 import { createDirReplayArchive, DEFAULT_DIR_MAX_BYTES_TOTAL } from '../../../lib/agent/replayArchive.js';
@@ -26,7 +27,7 @@ import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
 import { PATCH_NAMES } from '../../../lib/agent/patchData.js';
 import { createDshModelRegistry } from './llm.js';
-import { createDshTracePipeline, findLocalSteamReplay } from './traceSource.js';
+import { createDshTracePipeline, defaultSteamReplayDirs, findLocalSteamReplay } from './traceSource.js';
 
 /** Strip nested `undefined` so every return/stream value satisfies Typert's lossless JSON check. */
 const cleanJson = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -303,26 +304,105 @@ export function createDshService({
     },
   };
 
-  async function importLocalDem(matchId, demPath, opts = {}) {
-    const id = normalizeMatchId(matchId);
-    if (!id) return { ok: false, reason: 'no_match' };
-    const res = await parseLocalDemFile({
-      matchId: id,
-      demPath,
-      extractorBin: opts.extractorBin || extractorBin,
-      store: traces,
-      archive: replayArchive,
-      log,
-      ...opts,
-    });
-    if (res.ok) {
-      traces.evict?.(id);
-      const marker = await reviewDocs.get(`${id}.parse.json`).catch(() => null);
-      if (marker?.state === 'failed' && marker.reason === 'replay_gone') {
-        await reviewDocs.delete(`${id}.parse.json`).catch(() => {});
+  const LOCAL_DEM_EXT_RE = /\.(?:dem|bz2|zst)$/i;
+  const MAX_LOCAL_DEM_PATH_CHARS = 1024;
+  const inFlightLocalImport = new Set();
+
+  async function resolveLocalDemCandidate(id, { demPath, fileName } = {}) {
+    if (typeof demPath === 'string' && demPath.trim()) {
+      let raw = demPath.trim();
+      if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+        raw = raw.slice(1, -1).trim();
+      }
+      if (!raw || raw.length > MAX_LOCAL_DEM_PATH_CHARS || raw.includes('\0')) {
+        return { ok: false, reason: 'invalid_replay' };
+      }
+      const expanded = raw.startsWith('~/') || raw.startsWith('~\\')
+        ? join(homedir(), raw.slice(2))
+        : raw;
+      if (!isAbsolute(expanded) || !LOCAL_DEM_EXT_RE.test(expanded)) {
+        return { ok: false, reason: 'invalid_replay' };
+      }
+      return { ok: true, path: resolve(expanded) };
+    }
+
+    if (typeof fileName === 'string' && fileName.trim()) {
+      const safeName = fileName.trim();
+      if (
+        safeName.length > 255
+        || safeName.includes('\0')
+        || safeName.includes('/')
+        || safeName.includes('\\')
+        || safeName.includes('..')
+        || basename(safeName) !== safeName
+        || !LOCAL_DEM_EXT_RE.test(safeName)
+      ) {
+        return { ok: false, reason: 'invalid_replay' };
+      }
+      const dirs = [];
+      const seen = new Set();
+      for (const rawDir of [replaysDir, ...defaultSteamReplayDirs({ env })]) {
+        const d = typeof rawDir === 'string' ? rawDir.trim() : '';
+        if (!d || seen.has(d)) continue;
+        seen.add(d);
+        dirs.push(resolve(d));
+      }
+      for (const dir of dirs) {
+        const candidate = join(dir, safeName);
+        try {
+          const info = await stat(candidate);
+          if (info.isFile() && info.size >= 1024) return { ok: true, path: candidate };
+        } catch {
+          // Try next Steam replay directory.
+        }
       }
     }
-    return res;
+
+    const scanned = await findLocalSteamReplay(id, { replaysDir, env }).catch(() => null);
+    if (scanned) return { ok: true, path: scanned };
+    return { ok: false, reason: 'file_not_found' };
+  }
+
+  async function importLocalDem(matchIdOrReq, demPathArg, optsArg = {}) {
+    const isReqObj = matchIdOrReq && typeof matchIdOrReq === 'object' && !Array.isArray(matchIdOrReq);
+    const rawMatchId = isReqObj ? matchIdOrReq.matchId : matchIdOrReq;
+    const rawDemPath = isReqObj ? matchIdOrReq.demPath : demPathArg;
+    const rawFileName = isReqObj ? matchIdOrReq.fileName : undefined;
+    const opts = isReqObj ? (demPathArg && typeof demPathArg === 'object' ? demPathArg : {}) : (optsArg ?? {});
+
+    const id = normalizeMatchId(rawMatchId);
+    if (!id) return { ok: false, reason: 'no_match' };
+    const effectiveBin = String(opts.extractorBin || extractorBin || '').trim();
+    if (!effectiveBin) return { ok: false, reason: 'no_extractor' };
+    if (inFlightLocalImport.has(id) || inFlightParse.has(id)) {
+      return { ok: false, reason: 'busy' };
+    }
+
+    const candidate = await resolveLocalDemCandidate(id, { demPath: rawDemPath, fileName: rawFileName });
+    if (!candidate.ok) return { ok: false, reason: candidate.reason };
+
+    inFlightLocalImport.add(id);
+    try {
+      const res = await parseLocalDemFile({
+        matchId: id,
+        demPath: candidate.path,
+        extractorBin: effectiveBin,
+        store: traces,
+        archive: replayArchive,
+        log,
+        ...opts,
+      });
+      if (res.ok) {
+        traces.evict?.(id);
+        const marker = await reviewDocs.get(`${id}.parse.json`).catch(() => null);
+        if (marker?.state === 'failed') {
+          await reviewDocs.delete(`${id}.parse.json`).catch(() => {});
+        }
+      }
+      return res;
+    } finally {
+      inFlightLocalImport.delete(id);
+    }
   }
 
   const recent = {
@@ -460,7 +540,7 @@ export function createDshService({
       if (!avail.trace && !avail.degraded_available) {
         if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
           throw Object.assign(
-            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, place the local <matchId>.dem in your Steam replaysDir (with extractorBin configured for auto-scan), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, import a local .dem in the DSH dota2.ai panel or Steam replaysDir (with extractorBin configured), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
             { code: 'NOT_FOUND', reason: 'replay_gone' },
           );
         }
@@ -499,7 +579,7 @@ export function createDshService({
       if (!avail.trace && !avail.degraded_available) {
         if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
           throw Object.assign(
-            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, place the local <matchId>.dem in your Steam replaysDir (with extractorBin configured for auto-scan), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
+            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, import a local .dem in the DSH dota2.ai panel or Steam replaysDir (with extractorBin configured), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
             { code: 'NOT_FOUND', reason: 'replay_gone' },
           );
         }
@@ -763,7 +843,11 @@ export function createDshService({
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
-        return reply(await agentHandlers.availability(id));
+        const availRes = reply(await agentHandlers.availability(id));
+        if (extractorBin && availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
+          return { ...availRes, body: { ...availRes.body, can_import_local_dem: true } };
+        }
+        return availRes;
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/scoreboard$/))) {
         const id = decodeURIComponent(match[1]);
@@ -993,6 +1077,7 @@ export function createDshService({
     replayArchive,
     archiveScheduler,
     importLocalDem,
+    importLocalDemRpc: async (req, signal) => cleanJson(await importLocalDem(req, { signal })),
     getProfile: async () => cleanJson(await getProfile()),
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
     handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),

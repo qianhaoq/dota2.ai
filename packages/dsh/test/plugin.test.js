@@ -2075,6 +2075,7 @@ describe('bundle', () => {
         '@qianhaoq/dsh-dota2ai#dota2ai/stream',
         '@qianhaoq/dsh-dota2ai#dota2ai/getProfile',
         '@qianhaoq/dsh-dota2ai#dota2ai/saveProfile',
+        '@qianhaoq/dsh-dota2ai#dota2ai/importLocalDem',
       ]);
 
       // Browser client bundle wraps @qianhaoq/dsh-dota2ai for DSH's __ModuleLoader__.

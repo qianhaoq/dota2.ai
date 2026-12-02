@@ -394,6 +394,16 @@ try {
     assert.equal(patchRpc.status, 200, 'dota2ai/request /api/patch inner status 200');
     assert.ok(patchRpc.body && typeof patchRpc.body === 'object' && Object.keys(patchRpc.body).length > 0, 'dota2ai/request /api/patch body non-empty');
 
+    const importRpc = await callWebRpc({
+      origin,
+      cookieHeader,
+      rpcId: 'verify-import-local-dem',
+      method: 'dota2ai/importLocalDem',
+      rpcArgs: { req: { matchId: '9100904020' } },
+    });
+    assert.equal(importRpc.ok, false, 'dota2ai/importLocalDem refuses cleanly without extractorBin');
+    assert.equal(importRpc.reason, 'no_extractor', 'dota2ai/importLocalDem reports no_extractor when unconfigured');
+
     if (browserCheck) {
       const { chromium } = await import('playwright');
       const browser = await chromium.launch({ headless: true });

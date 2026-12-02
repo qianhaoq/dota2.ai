@@ -97,7 +97,8 @@ export const AgentMatchPage: React.FC = () => {
   const { matchId = '' } = useParams();
   const { lang } = useLang();
   const t = (b: Bi) => b[lang] ?? b.en;
-  const inDsh = useDota2AiRuntime().surface === 'dsh';
+  const runtime = useDota2AiRuntime();
+  const inDsh = runtime.surface === 'dsh';
 
   const machine = useMatchReviewMachine(matchId, lang);
   const {
@@ -592,11 +593,13 @@ export const AgentMatchPage: React.FC = () => {
     const ok = await refreshAvailability();
     if (!ok) throw new Error('refresh_failed');
   };
-  const uploadCard = avail.can_upload_dem === true ? (
-    <DemUploadCard key={matchId} matchId={matchId} lang={lang} onUploaded={handleDemUploaded} />
+  const canLocalImport = Boolean(avail.can_import_local_dem && runtime.importLocalDem);
+  const demCardMode: 'local' | 'upload' | null = canLocalImport ? 'local' : avail.can_upload_dem === true ? 'upload' : null;
+  const uploadCard = demCardMode ? (
+    <DemUploadCard key={matchId} matchId={matchId} lang={lang} mode={demCardMode} onUploaded={handleDemUploaded} />
   ) : null;
-  const compactUploadCard = avail.can_upload_dem === true ? (
-    <DemUploadCard key={matchId} matchId={matchId} lang={lang} compact onUploaded={handleDemUploaded} />
+  const compactUploadCard = demCardMode ? (
+    <DemUploadCard key={matchId} matchId={matchId} lang={lang} mode={demCardMode} compact onUploaded={handleDemUploaded} />
   ) : null;
   const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
     <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>

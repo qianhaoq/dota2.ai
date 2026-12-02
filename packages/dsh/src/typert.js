@@ -177,6 +177,42 @@ const profileJsonSchema = {
   additionalProperties: false,
 };
 
+let importLocalDemReqSchemaVal;
+const importLocalDemReqSchema = () => (importLocalDemReqSchemaVal ??= z.object({
+  matchId: z.string(),
+  demPath: z.string().optional(),
+  fileName: z.string().optional(),
+}));
+
+let importLocalDemReqStrictSchemaVal;
+const importLocalDemReqStrictSchema = () => (importLocalDemReqStrictSchemaVal ??= z.strictObject({
+  matchId: z.string(),
+  demPath: z.string().optional(),
+  fileName: z.string().optional(),
+}));
+
+const importLocalDemReqJsonSchema = {
+  type: 'object',
+  properties: {
+    matchId: { type: 'string' },
+    demPath: { type: 'string' },
+    fileName: { type: 'string' },
+  },
+  required: ['matchId'],
+  additionalProperties: false,
+};
+
+let importLocalDemResSchemaVal;
+const importLocalDemResSchema = () => (importLocalDemResSchemaVal ??= z.object({
+  ok: z.boolean(),
+  reason: z.string().optional(),
+  bytes: z.number().optional(),
+  demo_bytes: z.number().optional(),
+  format: z.string().optional(),
+  ms: z.number().optional(),
+  source: z.string().optional(),
+}));
+
 export const TYPERT_REMOTE = createTypertRemoteInfo({
   package: PACKAGE,
   methods: {
@@ -295,6 +331,49 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         jsonSchema: {
           ...profileJsonSchema,
           required: ['accountId', 'reviewed', 'seenUntil', 'goal', 'goalChecks'],
+          additionalProperties: true,
+        },
+      },
+    },
+    'dota2ai/importLocalDem': {
+      service: 'dota2ai',
+      description: 'Verify and parse a local Dota 2 .dem/.dem.bz2/.dem.zst replay into the local trace cache using configured extractorBin.',
+      invocation: { kind: 'direct' },
+      parameters: [
+        {
+          name: 'req',
+          source: 'json',
+          codec: {
+            mode: 'strict',
+            typeSymbol: `${PACKAGE}#dota2ai/importLocalDem:req`,
+            create: importLocalDemReqSchema,
+            jsonSchema: { ...importLocalDemReqJsonSchema, additionalProperties: true },
+          },
+          strictCodec: {
+            mode: 'strict',
+            typeSymbol: `${PACKAGE}#dota2ai/importLocalDem:req`,
+            create: importLocalDemReqStrictSchema,
+            jsonSchema: importLocalDemReqJsonSchema,
+          },
+        },
+      ],
+      cancellation: { parameter: 'signal' },
+      result: {
+        mode: 'strict',
+        typeSymbol: `${PACKAGE}#dota2ai/importLocalDem:result`,
+        create: importLocalDemResSchema,
+        jsonSchema: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            reason: { type: 'string' },
+            bytes: { type: 'number' },
+            demo_bytes: { type: 'number' },
+            format: { type: 'string' },
+            ms: { type: 'number' },
+            source: { type: 'string' },
+          },
+          required: ['ok'],
           additionalProperties: true,
         },
       },

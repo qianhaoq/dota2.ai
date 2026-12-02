@@ -16,6 +16,8 @@ export interface Availability {
   degraded_available?: boolean;
   /** True when direct browser-to-GCS signed URL `.dem` upload is configured on this server. */
   can_upload_dem?: boolean;
+  /** True when the DSH host has `extractorBin` configured for local `.dem` file import via Typert RPC. */
+  can_import_local_dem?: boolean;
   /** The models a review can be asked from here (ids of lib/agent/models.js, or host-supplied ids), the default first; absent where there is no choice. */
   models?: string[]; default_model?: string | null;
   /** Display labels and optional measured wait spans for host-supplied models (such as DSH's configured models). */

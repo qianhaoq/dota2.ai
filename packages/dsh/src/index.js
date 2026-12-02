@@ -56,6 +56,10 @@ export class Dota2AiRemote extends TypertRemoteService {
   saveProfile(patch) {
     return this._service.saveProfile(patch);
   }
+
+  importLocalDem(req, signal) {
+    return this._service.importLocalDemRpc(req, signal);
+  }
 }
 
 Object.defineProperty(Dota2AiRemote.prototype, REMOTE_METHOD_DESCRIPTOR, {
@@ -67,6 +71,7 @@ Object.defineProperty(Dota2AiRemote.prototype, REMOTE_METHOD_DESCRIPTOR, {
       Object.freeze({ method: 'stream', mode: 'stream', invocation: Object.freeze({ kind: 'direct' }) }),
       Object.freeze({ method: 'getProfile', invocation: Object.freeze({ kind: 'direct' }) }),
       Object.freeze({ method: 'saveProfile', invocation: Object.freeze({ kind: 'direct' }) }),
+      Object.freeze({ method: 'importLocalDem', invocation: Object.freeze({ kind: 'direct' }) }),
     ]),
   }),
 });

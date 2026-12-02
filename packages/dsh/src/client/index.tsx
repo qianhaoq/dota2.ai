@@ -62,6 +62,13 @@ export async function apply(ctx: any): Promise<void> {
       surface: 'dsh',
       publicOrigin: 'https://dota2.ai',
       apiFetch,
+      importLocalDem: typeof remote.importLocalDem === 'function'
+        ? async (req, signal) => {
+          const res = signal ? await remote.importLocalDem!(req, signal) : await remote.importLocalDem!(req);
+          if (!res.ok) return { ok: false, reason: 'unavailable' };
+          return res.value;
+        }
+        : undefined,
       onDiscussInHost: async ({ text }) => {
         const sessionId = navStore.getSnapshot().sessionId;
         if (sessionId) {

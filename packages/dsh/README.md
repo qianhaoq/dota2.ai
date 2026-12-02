@@ -106,7 +106,7 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 | `proxy` | `""` | Optional HTTP/HTTPS proxy URL (e.g. `http://127.0.0.1:7890`); when empty, honors `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` |
 | `skillEnabled` | `true` | Register the `dota2ai` skill |
 | `homeDir` | `""` | Custom local storage directory (defaults to `$DSH_HOME/dota2ai` or `~/.dsh/dota2ai`) |
-| `extractorBin` | `""` | Optional local `dota-extract` binary path for offline replay parsing |
+| `extractorBin` | `""` | Optional local `dota-extract` binary path for offline replay parsing and in-panel local `.dem` import (file picker, Steam scan, or path input via `dota2ai/importLocalDem`) |
 | `replaysDir` | `""` | Optional custom Steam Dota 2 `replays/` folder searched for local `.dem` files (in addition to standard OS Steam paths) |
 | `replayArchiveMaxGb` | `2` | Maximum disk budget (GB) for the local LRU `.dem` replay archive under `$DSH_HOME/dota2ai/replays/` |
 | `enableWebSearch` | *(unset / off)* | Allow local reviews and follow-up chats to call DeepSeek Search (`web_search`) using `DEEPSEEK_API_KEY` (off by default; opt in with `true` or `DOTA2AI_DSH_WEB_SEARCH=1` when unset; explicit `false` or `AGENT_WEB_SEARCH=0` disables) |

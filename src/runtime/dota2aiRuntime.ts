@@ -9,6 +9,22 @@ export interface DiscussInHostPayload {
   text: string;
 }
 
+export interface LocalDemImportRequest {
+  matchId: string;
+  demPath?: string;
+  fileName?: string;
+}
+
+export interface LocalDemImportResult {
+  ok: boolean;
+  reason?: string;
+  bytes?: number;
+  demo_bytes?: number;
+  format?: string;
+  ms?: number;
+  source?: string;
+}
+
 export interface Dota2AiRuntimeConfig {
   surface: Dota2AiSurface;
   /** Public site origin used for external share links when hosted inside DSH (`127.0.0.1` / `file://`). */
@@ -17,6 +33,8 @@ export interface Dota2AiRuntimeConfig {
   apiFetch?: (input: string, init?: RequestInit) => Promise<Response>;
   /** Open or append a prompt in a DSH conversation session from a match review. */
   onDiscussInHost?: (payload: DiscussInHostPayload) => void | Promise<void>;
+  /** Import & locally parse a `.dem`/`.dem.bz2`/`.dem.zst` file via DSH Typert RPC (no cloud upload). */
+  importLocalDem?: (req: LocalDemImportRequest, signal?: AbortSignal) => Promise<LocalDemImportResult>;
 }
 
 const DEFAULT_RUNTIME: Dota2AiRuntimeConfig = Object.freeze({ surface: 'web' });
