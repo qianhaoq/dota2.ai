@@ -81,6 +81,23 @@ describe('a card\'s big figure: held to the records the card\'s own evidence cit
     expect(c.problems).toEqual([]);
   });
 
+  it('a small duration is a duration: a count of the same size in a record whose duration is unknown does not back it', () => {
+    const death = (seconds: number | null | undefined) => ({ ref: 'death:x:3', t: 600, clock: '10:00', enemies_dealing_damage: 3, ...(seconds === undefined ? {} : { unblocked_seconds_from_first_damage: seconds }) });
+    const ev = [{ refs: ['death:x:3'], fact: 'At 10:00 3 enemies were on you.' }];
+    const of = (seconds: number | null | undefined, headline: unknown) => figure(headline, ev, [{ deaths: [death(seconds)] }]);
+    // The source blanked: the duration null, the duration absent.
+    for (const blank of [null, undefined]) {
+      expect(of(blank, { value: '3 seconds', label: 'time to react' })).toMatchObject({ holds: false, found: ['3 (not in death:x:3)'] });
+      expect(of(blank, { value: '3s', label: 'to react' }).holds).toBe(false);
+      // The count the record does hold is still a figure.
+      expect(of(blank, { value: '3', label: 'enemies on you' }).holds).toBe(true);
+    }
+    // The duration there: it holds as one, and another length does not.
+    expect(of(3, { value: '3 seconds', label: 'time to react' }).holds).toBe(true);
+    expect(of(2, { value: '3 seconds', label: 'time to react' }).holds).toBe(false);
+    expect(of(2, { value: '2 seconds', label: 'time to react' }).holds).toBe(true);
+  });
+
   it('the label\'s numbers and clocks are the card\'s records\' as well', () => {
     expect(figure({ value: '2915', label: 'HP at 36:05' }).holds).toBe(true);
     expect(figure({ value: '2915', label: 'HP at 30:00' })).toMatchObject({ holds: false, found: ['30:00 (not in death:x:9)'] });
@@ -141,6 +158,49 @@ describe('a card\'s big figure: held to the records the card\'s own evidence cit
     expect(figure({ value: '4', label: '名敌人在打你' }, [ev9], sources, { lang: 'en' }).holds).toBe(false);
     expect(figure({ value: '4 enemies', label: '在打你' }, [{ refs: ['death:x:9'], fact: '36:05 时 4 名敌人在打你。' }], sources, { lang: 'zh' }).holds).toBe(false);
     expect(figure({ value: '4 名', label: '敌人在打你' }, [{ refs: ['death:x:9'], fact: '36:05 时 4 名敌人在打你。' }], sources, { lang: 'zh' }).holds).toBe(true);
+  });
+
+  it('the value is words a reader sees too: sight and links in it are found like the label\'s', () => {
+    const sight = figure({ value: '4 saw you', label: 'enemies' });
+    expect(sight.holds).toBe(false);
+    expect(onFigure(sight.check).map((p: any) => p.kind)).toEqual(['sight']);
+    const zh = figure({ value: '4 人看到你', label: '敌人' }, [{ refs: ['death:x:9'], fact: '36:05 时 4 名敌人在打你。' }], sources, { lang: 'zh' });
+    expect(zh.holds).toBe(false);
+    expect(onFigure(zh.check).map((p: any) => p.kind)).toContain('sight');
+    const link = figure({ value: '4 https://x.co', label: 'enemies' });
+    expect(link.holds).toBe(false);
+    expect(onFigure(link.check).map((p: any) => p.kind)).toContain('url');
+  });
+
+  it('a figure holds only when nothing stands against it — the notes on wording and language come last and count', () => {
+    const zhEv = [{ refs: ['death:x:9'], fact: '36:05 时 4 名敌人在打你。' }];
+    // Chinese with English words mixed in: a note, not a language problem — and the figure is not shown.
+    for (const headline of [{ value: '4', label: '打你的 enemies' }, { value: '4 个 enemies', label: '在打你' }]) {
+      const mixed = figure(headline, zhEv, sources, { lang: 'zh' });
+      expect(onFigure(mixed.check).map((p: any) => [p.kind, p.soft])).toEqual([['english', true]]);
+      expect(mixed.holds).toBe(false);
+      // The same on a highlight, as it ships: the card stands, without the figure.
+      const card = { ...highlight(headline, zhEv), title: '每波团战都在', detail: '你都到场了。' };
+      const onHighlight = check({ verdict: '这局输了。', highlights: [card] }, sources, { lang: 'zh' });
+      expect(onHighlight.problems.map((p: any) => [p.where, p.kind])).toEqual([['highlight_headline', 'english']]);
+      expect(onHighlight.headlines.highlights.has(0)).toBe(false);
+      const shipped = highlightsOf([card], onHighlight.problems, onHighlight.refs, onHighlight.headlines.highlights);
+      expect(shipped).toHaveLength(1);
+      expect(shipped[0]).toMatchObject({ title: '每波团战都在' });
+      expect(shipped[0]).not.toHaveProperty('headline');
+      // With the label in Chinese throughout, the same card ships its figure.
+      const clean = { ...card, headline: { value: '4', label: '名敌人在打你' } };
+      const ok = check({ verdict: '这局输了。', highlights: [clean] }, sources, { lang: 'zh' });
+      expect(highlightsOf([clean], ok.problems, ok.refs, ok.headlines.highlights)[0]).toMatchObject({ headline: { value: '4', label: '名敌人在打你' } });
+    }
+    // A tool's key left in the label is a wording note: no figure either.
+    const key = figure({ value: '4', label: 'enemies_dealing_damage' });
+    expect(onFigure(key.check).map((p: any) => p.kind)).toEqual(['key']);
+    expect(key.holds).toBe(false);
+    // Every card the check lists has nothing at all against its figure.
+    const both = check({ findings: [finding({ value: '4', label: '打你的 enemies' }, zhEv), finding({ value: '4', label: '名敌人在打你' }, zhEv)] }, sources, { lang: 'zh' });
+    expect([...both.headlines.findings]).toEqual([1]);
+    expect(onFigure(both).map((p: any) => p.index)).toEqual([0]);
   });
 
   it('costs the card its figure and nothing else: every problem is soft, the card and the review stand', () => {
