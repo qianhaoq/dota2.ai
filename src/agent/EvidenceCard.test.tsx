@@ -1100,7 +1100,7 @@ describe('EvidenceCard poster timeline variant & leading clock deduplication', (
         />
       </ul>,
     );
-    const clockBtn = screen.getByRole('button', { name: '在地图上查看 27:27 时的局势' });
+    const clockBtn = screen.getByRole('button', { name: '在战术地图上查看 27:27 附近轨迹' });
     expect(clockBtn.textContent).toBe('27:27');
     expect(document.querySelector('.pz-ev-fact')!.textContent).toBe('吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。');
     expect(screen.queryByRole('button', { name: '看原始记录' })).toBeNull();

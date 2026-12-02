@@ -14,7 +14,7 @@ export const T = {
   askShort: { en: 'Ask coach', zh: '追问', ru: 'Спросить' },
   replay: { en: 'Replay this moment', zh: '重放这一刻', ru: 'Показать на карте' },
   replayShort: { en: 'Replay', zh: '地图回放', ru: 'Повтор' },
-  replayHide: { en: 'Close replay', zh: '收起回放', ru: 'Скрыть повтор' },
+  replayHide: { en: 'Close the replay', zh: '收起回放', ru: 'Скрыть повтор' },
   loading: { en: 'Loading the record…', zh: '正在取记录…', ru: 'Загрузка записи…' },
   failed: { en: 'Could not load this record.', zh: '这条记录没有取到。', ru: 'Не удалось загрузить запись.' },
   killer: { en: 'Killed by', zh: '击杀者', ru: 'Убийца' },
