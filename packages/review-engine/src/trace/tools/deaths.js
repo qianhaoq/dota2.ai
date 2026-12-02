@@ -275,6 +275,16 @@ function lethalDropStartSec(stH, traceT0, traceN, from, t, lifeStart, lastDeadSe
  * Control-chain intervals and spell/item cast-opportunity facts inside `[from, t]`, derived purely from
  * 4 Hz `trace.controls[h]` intervals, 1 Hz `trace.states[h]` HP samples, and whole-second (`Math.floor`)
  * enemy hero damage buckets. Call only when `windowSampled` is true; otherwise all returned fields stay `null`.
+ * @param {any} controlsForHero
+ * @param {number} from
+ * @param {number} t
+ * @param {number | null} firstEnemyHero
+ * @param {number | null} lifeStart
+ * @param {number | null} lastPriorDeathT
+ * @param {number | null} [lastDeadSec]
+ * @param {any} [stH]
+ * @param {number} [traceT0]
+ * @param {number} [traceN]
  */
 function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStart, lastPriorDeathT, lastDeadSec = null, stH = null, traceT0 = 0, traceN = 0) {
   if (!controlsForHero || typeof controlsForHero !== 'object' || Array.isArray(controlsForHero)) {
@@ -461,7 +471,7 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
   const dropStart = activeSpell != null && activeItem != null
     ? lethalDropStartSec(stH, traceT0, traceN, from, t, lifeStart, lastDeadSec)
     : null;
-  if (dropStart != null) {
+  if (dropStart != null && lifeStart != null) {
     const winMinStart = Math.max(dropStart.sec, lifeStart);
     const winMaxStart = Math.min(Math.max(dropStart.sec + 1, winMinStart), t);
     if (winMinStart <= t) {
@@ -502,6 +512,13 @@ function controlChainInWindow(controlsForHero, from, t, firstEnemyHero, lifeStar
  * Pure control-chain summary for one death `d` of hero `h` over `[t - window, t]`.
  * Shared between `death_context` and `ability_audit` so both report identical spell-block and
  * post-contact unblocked-window facts (always `null` when controls or state samples are missing).
+ * @param {any} trace
+ * @param {number} h
+ * @param {number} npc
+ * @param {any} d
+ * @param {any[]} myRawDeaths
+ * @param {number[] | null} [enemyDamageSecs]
+ * @param {number} [window]
  */
 export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs = null, window = 12) {
   const t = d[0];
@@ -539,7 +556,9 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
       }
     }
   }
+  /** @type {number | null} */
   let lifeStart = from;
+  /** @type {number | null} */
   let lastPriorDeathT = null;
   if (windowSampled) {
     if (lastDeadSec != null) lifeStart = Math.max(from, lastDeadSec + 1);
@@ -1577,13 +1596,14 @@ function deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDam
     const p = mePos.get(sec);
     const hp = stH.hp?.[k];
     const maxHp = stH.max_hp?.[k];
+    const heroState = heroStateAt(trace, h, sec);
     waypoints.push({
       dt: round1(sec - t),
       place: region(p.x, p.y),
       hp_pct: typeof hp === 'number' && typeof maxHp === 'number' && maxHp > 0 ? Math.round((hp / maxHp) * 100) : null,
       closest_attacker_dist: closestAttackerAt(sec),
       nearest_ally_dist: nearestAllyAt(sec),
-      doing: heroStateAt(trace, h, sec).doing ?? null,
+      doing: ('doing' in heroState ? heroState.doing : null) ?? null,
     });
   }
   waypoints.sort((a, b) => a.dt - b.dt);
@@ -1847,7 +1867,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       const { me, allies, enemies } = nearby(trace, h, t - back, 2200);
       // What the replay shows the hero doing then (state.js): farming, trading damage with enemy heroes, hitting an
       // enemy building, in their own base — or none of these, when only the place is known.
-      const doing = me ? heroStateAt(trace, h, t - back).doing ?? null : null;
+      const hs = me ? heroStateAt(trace, h, t - back) : null;
+      const doing = hs && 'doing' in hs ? hs.doing ?? null : null;
       // A dead hero's position is the body or the fountain: no distance is measured from it.
       return { dt: -back, me: me ? { hp: me.hp, max_hp: me.max_hp, mana: me.mana, ...where(me), doing, to_own_fountain: fountain && me.alive ? dist(me, fountain) : null } : null, allies, enemies };
     });
@@ -2016,6 +2037,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
     const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
+    const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
+    const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
     return {
       // The window is part of what the record says (its damage, its snapshots): a non-default one is in the ref.
       ref: `death:${trace.heroes[h].key}:${n}${window === 12 ? '' : `:w${window}`}`, n, t, clock: clock(t), killer: nameOf(trace, d[2]), killer_kind: kKind, row: d[3],
@@ -2038,7 +2061,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       // the fewest of any; 240 began farming (17%). An escape that came too late buys nothing.
       // Both ends alive and in this life: a window that reaches back past the hero's previous death or gravestone
       // (a respawn, buyback or in-place revival less than a window ago) has no heading (Codex P1 on #415).
-      moved_toward_own_fountain: snapshots[0]?.me?.to_own_fountain != null && snapshots.at(-1)?.me?.to_own_fountain != null && !crossesPriorDeath ? snapshots[0].me.to_own_fountain - snapshots.at(-1).me.to_own_fountain : null,
+      moved_toward_own_fountain: firstFountainDist != null && lastFountainDist != null && !crossesPriorDeath ? firstFountainDist - lastFountainDist : null,
       movement_context: movementContext,
       // From the health itself, not the rounded share: 495 of 1000 is below half.
       below_half_health_at_window_start: snapshots[0]?.me?.max_hp ? snapshots[0].me.hp * 2 < snapshots[0].me.max_hp : null,
@@ -2149,7 +2172,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   return {
     ref: `deaths:${heroKey}${window === 12 ? '' : `:w${window}`}`, ref_scope: 'summary', hero: heroKey, ...(view ? sideOf(view, trace, h) : { team: TEAM[trace.heroes[h].team] }), window, deaths_total: all.length, killed_by: killers,
     ...(myRes.length ? { resurrections_total: myRes.length, resurrections_at: myRes.map((r) => r.clock) } : {}),
-    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts, hasDamageLog }), ...leftUnused(out, heroKey),
+    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts, hasDamageLog }), ...leftUnused(out),
     deaths: shownDeaths,
     ...(myRes.length ? { resurrections: myRes } : {}),
     note: '4 Hz controls, 1 Hz pos/HP, 1 s floored damage. Post-contact cast time: `unblocked_seconds_from_first_damage` (NOT reaction time: `seconds_before_first_disable` starts at `t - window`) & `lethal_drop` (>=95% window peak HP, filters chip DoT). Spell-block excludes `rooted`/`muted`; item-block excludes `silenced`/`rooted`, includes `muted`. `ready_items_not_used` skips item mana cost; Blink marks `damage_disabled_possible`. `initiation_gap_closers` tracks mobility items, >=700 unit/s jumps & smokes; `movement_context` gives pre-contact closing & ally spacing. Wards are locations only, never vision.',

@@ -34,9 +34,9 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, or `r
 | Factual 10-player scoreboard / roster | `dota2ai_match_scoreboard({match_id, hero?})` |
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
-| Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
+| Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, section?, hero?, heroes?, ability?, item?, items?, include_items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
 | Evaluate a pinned Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
-| Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account})` |
+| Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:

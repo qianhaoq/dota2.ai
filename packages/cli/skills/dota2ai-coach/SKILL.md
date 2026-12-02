@@ -20,7 +20,8 @@ node packages/cli/bin/dota2ai.js help
 | Follow-up question on parsed replay | `dota2ai ask <matchId> --hero <hero> "question" --json` |
 | Hero vs hero (pro games + STRATZ rank bracket) | `dota2ai matchup <hero> <vs> [--rank hg\|ca\|la\|di\|medal] --json` |
 | Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai wiki <search\|mechanic\|hero\|item\|table\|interact\|list\|sync> ... --lang en\|zh\|ru --json` |
-| Build/inspect a local replay trace | `dota2ai trace <tool> --trace <file> ...` |
+| Build/inspect a local replay trace | `dota2ai trace <tool> --trace <file> [--lang en\|zh\|ru] [--json] ...` |
+| Parse a local `.dem` replay file into a trace | `dota2ai prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>] [--lang en\|zh\|ru] [--json]` |
 
 For full Valve replay reviews (timestamps, skill/item audits, fights, deaths, decision points), connect to the hosted MCP server (`https://dota2.ai/mcp`) and call `replay_review`, or use the DeepSeek Harness plugin (`@qianhaoq/dsh-dota2ai`). For deep Dota 2 mechanics and interaction-matrix workflows, also read `packages/cli/skills/dota2-wiki/SKILL.md`.
 

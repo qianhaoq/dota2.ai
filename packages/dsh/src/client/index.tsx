@@ -81,12 +81,15 @@ export async function apply(ctx: any): Promise<void> {
       },
     });
 
+    let disposed = false;
     let disposeProfile = () => {};
     void mountProfileSync(remote).then((fn) => {
-      disposeProfile = fn;
+      if (disposed) fn();
+      else disposeProfile = fn;
     });
 
     scope.effect(() => () => {
+      disposed = true;
       disposeProfile();
       disposeRuntime();
       clearAgentCaches();

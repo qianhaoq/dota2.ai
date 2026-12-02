@@ -47,8 +47,8 @@ const EARNED = new Set(['match_record', 'replay_gold_log']);
 export function lostFromTheLanes(lead, { source = null, end = null } = {}) {
   if (!Array.isArray(lead) || !lead.length) return { unknown: 'no_gold_lead' };
   // The net worth graph, or a lead whose source is not stated: not read.
-  if (!EARNED.has(source)) return { unknown: 'gold_lead_is_not_gold_earned' };
-  if (!Number.isFinite(end) || end <= 0) return { unknown: 'game_end_not_known' };
+  if (typeof source !== 'string' || !EARNED.has(source)) return { unknown: 'gold_lead_is_not_gold_earned' };
+  if (typeof end !== 'number' || !Number.isFinite(end) || end <= 0) return { unknown: 'game_end_not_known' };
   const m = LANES_END / 60; const last = Math.floor(end / 60);
   // A game over by 10:00 has no "after the lanes".
   if (last <= m) return { unknown: 'game_ended_before_the_lanes_did' };

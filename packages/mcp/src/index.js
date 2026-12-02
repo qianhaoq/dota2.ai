@@ -12,12 +12,14 @@ export function createMcpServer(options = {}) {
   // The deep replay review (dota2.ai's own), only where the server has it in process: attachMcp's
   // replayForRequest gives one per caller, under that caller's limits. It never blocks for minutes: it starts
   // what is missing and the agent polls (lib/agent/replayTool.js).
+  const matchIdSchema = z.union([z.string().min(1).max(256), z.number().int().positive()]);
+  const heroSchema = z.union([z.string().min(1).max(80), z.number().int().positive()]);
   if (options.replay) {
     server.registerTool('replay_review', {
       description: TOOL_DOCS.replay_review.description,
       inputSchema: {
-        match_id: z.union([z.string(), z.number()]),
-        hero: z.union([z.string(), z.number()]).optional().describe(TOOL_DOCS.replay_review.params.hero),
+        match_id: matchIdSchema,
+        hero: heroSchema.optional().describe(TOOL_DOCS.replay_review.params.hero),
         lang: z.enum(['en', 'zh', 'ru']).optional(),
         retry: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.retry),
         refresh: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.refresh),
@@ -42,7 +44,6 @@ export function createMcpServer(options = {}) {
     const coach = createCoachHandlers({
       ...options,
       surface,
-      ...(typeof options.coach?.replayAvailability === 'function' ? { replayAvailability: options.coach.replayAvailability } : {}),
     });
     const call = (name) => async (args) => {
       try {
@@ -54,15 +55,15 @@ export function createMcpServer(options = {}) {
         return { isError: true, content: [{ type: 'text', text }] };
       }
     };
-    const hero = z.union([z.string(), z.number()]);
-    const base = { match_id: z.union([z.string(), z.number()]), lang: z.enum(['en', 'zh', 'ru']).optional() };
+    const hero = heroSchema;
+    const base = { match_id: matchIdSchema, lang: z.enum(['en', 'zh', 'ru']).optional() };
     server.registerTool('recent_matches', {
       description: TOOL_DOCS.recent_matches.description,
-      inputSchema: { account: z.string().min(1) },
+      inputSchema: { account: z.string().min(1).max(256) },
     }, call('recent_matches'));
     server.registerTool('match_scoreboard', {
       description: TOOL_DOCS.match_scoreboard.description,
-      inputSchema: { match_id: z.union([z.string(), z.number()]), hero: hero.optional().describe(TOOL_DOCS.match_scoreboard.params.hero) },
+      inputSchema: { match_id: matchIdSchema, hero: hero.optional().describe(TOOL_DOCS.match_scoreboard.params.hero) },
     }, call('match_scoreboard'));
     server.registerTool('replay_ask', {
       description: TOOL_DOCS.replay_ask.description,
@@ -187,5 +188,6 @@ export function attachMcp(app, { path = '/mcp', coachForRequest, replayForReques
   // This stateless server does not open unsolicited SSE streams or sessions.
   app.get(path, (_req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Use POST for stateless MCP' }));
   app.delete(path, (_req, res) => res.status(405).set('Allow', 'POST').end());
+  app.all(path, (_req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Use POST for stateless MCP' }));
   return app;
 }

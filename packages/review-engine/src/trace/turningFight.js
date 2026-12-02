@@ -46,14 +46,15 @@ export const TURN_RULE = `gold-curve indicator (not a cause verdict): of the fig
 export function turnOf(fights, { end = null } = {}) {
   const undecided = []; let best = null; let drop = TURN_DROP; let ended = null;
   for (const f of fights ?? []) {
-    if (!(f.my_team_deaths > f.enemy_deaths)) continue;
+    if (!(typeof f.my_team_deaths === 'number' && typeof f.enemy_deaths === 'number' && f.my_team_deaths > f.enemy_deaths)) continue;
     const before = f.my_team_gold_lead_before; const after = f.my_team_gold_lead_2min_after;
     if (before == null) { undecided.push(f); continue; }
     if (before < STILL_IN_IT) continue;
     if (after == null) {
       // Still in the game, lost, and no lead two minutes on. Because the game was over by then: nothing after this
       // fight can be the turn, so it is. For any other reason (a gold series that stops short): not known.
-      if (Number.isFinite(end) && Number.isFinite(f.to) && end >= f.to && end - f.to <= ENDED_WITHIN) ended = f; else undecided.push(f);
+      if (typeof end === 'number' && Number.isFinite(end) && typeof f.to === 'number' && Number.isFinite(f.to) && end >= f.to && end - f.to <= ENDED_WITHIN) ended = f;
+      else undecided.push(f);
       continue;
     }
     if (before - after > drop) { drop = before - after; best = f; }

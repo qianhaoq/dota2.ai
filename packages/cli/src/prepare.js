@@ -113,14 +113,22 @@ export async function runPrepare(args, {
     makeStore ??= loaded.createTraceStoreImpl;
   }
 
-  const store = makeStore(opts.outDir);
-  const res = await parseFn({
-    matchId: opts.matchId,
-    demPath: opts.demPath,
-    extractorBin: opts.extractorBin,
-    store,
-    archive,
-  });
+  let res;
+  try {
+    const store = makeStore(opts.outDir);
+    res = await parseFn({
+      matchId: opts.matchId,
+      demPath: opts.demPath,
+      extractorBin: opts.extractorBin,
+      store,
+      archive,
+    });
+  } catch {
+    const msg = messageForReason('extract_failed', opts.lang, opts.matchId);
+    if (opts.json) stdout.write(`${JSON.stringify({ ok: false, match_id: Number(opts.matchId), reason: 'extract_failed', error: msg })}\n`);
+    else stderr.write(`${msg}\n`);
+    return 4;
+  }
 
   if (!res?.ok) {
     const reason = res?.reason ?? 'extract_failed';

@@ -162,6 +162,8 @@ export function winProbabilityAt(model, trace, t, ctx = {}, inputs = modelInputs
 export function winProbabilitySwing(model, trace, from, to, ctx = {}) {
   const inputs = modelInputs(trace, ctx);
   const a = winProbabilityAt(model, trace, from, ctx, inputs); const b = winProbabilityAt(model, trace, to, ctx, inputs);
-  if (a.unknown || b.unknown) return { unknown: a.unknown ?? b.unknown };
+  if ('unknown' in a && a.unknown) return { unknown: a.unknown };
+  if ('unknown' in b && b.unknown) return { unknown: b.unknown };
+  if ('unknown' in a || 'unknown' in b) return { unknown: 'no_model' };
   return { from: a, to: b, radiant_change: b.radiant - a.radiant };
 }

@@ -5,25 +5,22 @@
  * Exit codes: 0 ok, 2 invalid input, 3 match missing / no data, 4 upstream.
  */
 import { normalizeMatchId } from '@dota2ai/review-engine';
+import { parseFlags } from './agent.js';
 import { createCoachApi, findSeat, EXIT } from './coachApi.js';
 
 const USAGE = 'Usage: dota2ai scoreboard <matchId> [--hero slug|name|id] [--lang en|zh|ru] [--json]';
 
 export function parseScoreboardArgs(args) {
-  const matchId = normalizeMatchId(args[1]);
-  const opts = { matchId, hero: null, lang: 'en', json: false };
-  if (!opts.matchId) throw usage(USAGE);
-  for (let i = 2; i < args.length; i++) {
-    const flag = args[i];
-    if (flag === '--json') opts.json = true;
-    else if (flag === '--hero' || flag === '--lang') {
-      const v = args[++i];
-      if (!v || v.startsWith('--')) throw usage(`Missing value: ${flag}`);
-      opts[flag.slice(2)] = v;
-    } else throw usage(`Unknown option: ${flag}`);
-  }
-  if (!['en', 'zh', 'ru'].includes(opts.lang)) throw usage('Language must be en, zh or ru');
-  return opts;
+  const { pos, flags } = parseFlags(args.slice(1), { values: ['--hero', '--lang'], booleans: ['--json'] });
+  if (pos.length > 1) throw usage(`Unknown option: ${pos[1]}`);
+  const matchId = normalizeMatchId(pos[0]);
+  if (!matchId) throw usage(USAGE);
+  return {
+    matchId,
+    hero: flags.hero ?? null,
+    lang: flags.lang ?? 'en',
+    json: Boolean(flags.json),
+  };
 }
 
 function usage(message) { return Object.assign(new Error(message), { code: 'INVALID_INPUT' }); }

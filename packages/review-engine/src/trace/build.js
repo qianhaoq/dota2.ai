@@ -87,6 +87,7 @@ const BREAK_MODIFIER = new Set([
  * and `lib/data/reference/data/observed-effects.json` (MODIFIER_STATE enum order:
  * 0=rooted, 1=disarmed, 2=attack_immune, 3=silenced, 4=muted, 5=stunned, 6=hexed, 7=invisible, 8=invulnerable, 9=magic_immune).
  */
+/** @type {Array<[string, bigint]>} */
 const UNIT_STATE_BITS = [
   ['disarmed', 1n << 1n],
   ['attack_immune', 1n << 2n],
@@ -626,13 +627,13 @@ export function createTraceBuilder() {
         if ((key || slot) && Number.isInteger(p?.camps_stacked) && p.camps_stacked >= 0) {
           hasCampsStacked = true;
           if (key) campsStacked.set(squash(key), p.camps_stacked);
-          else campsStackedBySlot.set(slot, p.camps_stacked);
+          else if (slot) campsStackedBySlot.set(slot, p.camps_stacked);
         }
         const graph = Array.isArray(p?.graph_net_worth) ? p.graph_net_worth : null;
         if ((!key && !slot) || !graph?.length || !graph.every(Number.isFinite)) continue;
         if (!(graph[0] >= NET_WORTH_START[0] && graph[0] <= NET_WORTH_START[1])) continue;
         const gold = graph.map((v) => Math.round(v * NET_WORTH_SCALE));
-        if (key) netWorth.set(squash(key), gold); else netWorthBySlot.set(slot, gold);
+        if (key) netWorth.set(squash(key), gold); else if (slot) netWorthBySlot.set(slot, gold);
       }
     },
 
@@ -822,7 +823,7 @@ export function createTraceBuilder() {
             .map((w) => (hasWardHp
               ? [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y, w.dewarded]
               : [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y]))
-            .sort((a, b) => (a[0] ?? -1e9) - (b[0] ?? -1e9)),
+            .sort((a, b) => Number(a[0] ?? -1e9) - Number(b[0] ?? -1e9)),
         } : {}),
         // Optional Trace v5 live creep-wave fronts per lane: { top, mid, bot }, each index = sec - t0, entry = [[rx,ry,rc]|null, [dx,dy,dc]|null] | null.
         ...(waves ? { waves } : {}),

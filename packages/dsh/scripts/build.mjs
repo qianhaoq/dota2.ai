@@ -55,6 +55,7 @@ const workspaceAliases = {
   'dota2ai/render': join(repoRoot, 'packages/cli/src/coach.js'),
   'dota2ai/handlers': join(repoRoot, 'packages/cli/src/handlers.js'),
   'dota2ai/tools': join(repoRoot, 'packages/cli/src/toolDocs.js'),
+  'dota2ai/wiki': join(repoRoot, 'packages/cli/src/wiki.js'),
 };
 
 export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) {

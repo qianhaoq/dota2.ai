@@ -19,7 +19,7 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
   const gold = goldLead(trace, ctx);
   const adv = gold?.lead ?? null;
   const advAt = (t) => { const m = Math.max(0, Math.floor(t / 60)); return adv && Number.isFinite(adv[m]) ? adv[m] : null; };
-  const mine = (radiantAdv) => (radiantAdv == null ? null : view.team === 2 ? radiantAdv : -radiantAdv);
+  const mine = (radiantAdv) => (radiantAdv == null || !view ? null : view.team === 2 ? radiantAdv : -radiantAdv);
   const end = trace.buildings.find((b) => /_fort$/.test(trace.names[b[1]]));
   // Who lost is whose Ancient fell — never who landed the last hit on it: that row often names no side (7 of
   // 32 parsed games), and read that way both teams were told they lost. 0: no Ancient fell in this trace.
@@ -57,7 +57,8 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
     };
   });
   // The fight the game turned on, against the viewer's team: said only with a gold lead to read it from.
-  const turn = view && adv ? turnOf(fightRows, { end: end ? end[0] : null }) : null;
+  const viewedFights = view ? /** @type {any[]} */ (fightRows) : [];
+  const turn = view && adv ? turnOf(viewedFights, { end: end ? end[0] : null }) : null;
   // A lost fight that could be the turn has no gold lead around it, and the game did not end on a fight: not known.
   const turnNotKnown = Boolean(view && loser === view.team && turn && !turn.fight && turn.undecided.length);
   // Was a lost game lost from the lanes? From the viewer's side, and only off a lead that is gold earned.
@@ -78,7 +79,7 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
     // won or one with no Ancient down: the fight a winner's lead fell most in is not where the game turned.
     ...(view && loser === view.team ? { turning_fight: !turn || turnNotKnown ? null : turn.fight ? { ref: turn.fight.ref, from: turn.fight.from, to: turn.fight.to, clock: turn.fight.clock, my_team_deaths: turn.fight.my_team_deaths, enemy_deaths: turn.fight.enemy_deaths, my_team_gold_lead_before: turn.fight.my_team_gold_lead_before, my_team_gold_lead_2min_after: turn.fight.my_team_gold_lead_2min_after, ...(turn.by === 'game_ended_after_it' ? { game_ended_within_two_minutes: true } : {}), rule: TURN_RULE } : { none: true } } : {}),
     // For a game my_team lost: was it lost from the lanes (lanesLost.js)? null: not known (see gaps) — never "no".
-    ...(lanes ? { lanes: lanes.unknown ? null : { ...lanes, rule: LANES_RULE } } : {}),
+    ...(lanes ? { lanes: 'unknown' in lanes ? null : { ...lanes, rule: LANES_RULE } } : {}),
     fights: fightRows,
     buildings: trace.buildings.map((b) => {
       const owner = buildingTeam(trace.names[b[1]]);
@@ -88,6 +89,6 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
         row: b[3],
       };
     }),
-    gaps: [...gapsFor(trace, ['roshan', 'vision']), ...(adv ? [] : [{ topic: 'gold_advantage', reason: 'not_in_trace' }]), ...(turnNotKnown ? [{ topic: 'turning_fight', reason: 'no_gold_lead_around_a_lost_fight_that_could_be_it' }] : []), ...(lanes?.unknown && lanes.unknown !== 'no_gold_lead' ? [{ topic: 'lanes', reason: lanes.unknown }] : [])],
+    gaps: [...gapsFor(trace, ['roshan', 'vision']), ...(adv ? [] : [{ topic: 'gold_advantage', reason: 'not_in_trace' }]), ...(turnNotKnown ? [{ topic: 'turning_fight', reason: 'no_gold_lead_around_a_lost_fight_that_could_be_it' }] : []), ...(lanes && 'unknown' in lanes && lanes.unknown !== 'no_gold_lead' ? [{ topic: 'lanes', reason: lanes.unknown }] : [])],
   };
 }

@@ -62,12 +62,14 @@ export function featuresOf(s) {
  */
 export function featuresOfV2(s) {
   const base = featuresOf(s);
-  if (!base || !Number.isFinite(s.xp) || !Number.isFinite(s.alive_diff)) return null;
-  if (s.alive_diff < -5 || s.alive_diff > 5) return null;
+  const xp = s.xp;
+  const aliveDiff = s.alive_diff;
+  if (!base || typeof xp !== 'number' || !Number.isFinite(xp) || typeof aliveDiff !== 'number' || !Number.isFinite(aliveDiff)) return null;
+  if (aliveDiff < -5 || aliveDiff > 5) return null;
   const minute = Math.min(MINUTE_CAP, Math.max(0, s.minute));
   const t = Math.max(10, minute) / 10;
-  const xpK = s.xp / 1000;
-  return [...base, xpK, xpK / Math.sqrt(t), s.alive_diff];
+  const xpK = xp / 1000;
+  return [...base, xpK, xpK / Math.sqrt(t), aliveDiff];
 }
 
 const sigmoid = (z) => 1 / (1 + Math.exp(-z));
@@ -103,10 +105,10 @@ export function maxDecileCalibrationError(calibration) {
   if (!Array.isArray(calibration)) return null;
   let worst = null;
   for (const bin of calibration) {
-    if (!bin || !(bin.rows > 0)) continue;
+    if (!bin || typeof bin.rows !== 'number' || !(bin.rows > 0)) continue;
     const said = Number.isFinite(bin.mean_said_raw) ? bin.mean_said_raw : bin.mean_said;
     const won = Number.isFinite(bin.radiant_won_raw) ? bin.radiant_won_raw : bin.radiant_won;
-    if (!Number.isFinite(said) || !Number.isFinite(won)) continue;
+    if (typeof said !== 'number' || !Number.isFinite(said) || typeof won !== 'number' || !Number.isFinite(won)) continue;
     const err = Math.abs(said - won);
     if (worst == null || err > worst) worst = err;
   }
@@ -149,7 +151,7 @@ export function stateAt({ lead, xpLead = null, aliveDiff = null, falls, t }) {
     const xa = xpLead[lo]; const xb = xpLead[Math.min(xpLead.length - 1, lo + 1)];
     if (Number.isFinite(xa) && Number.isFinite(xb)) xp = xa + (xb - xa) * (m - lo);
   }
-  const hasAlive = Number.isFinite(aliveDiff) && aliveDiff >= -5 && aliveDiff <= 5;
+  const hasAlive = typeof aliveDiff === 'number' && Number.isFinite(aliveDiff) && aliveDiff >= -5 && aliveDiff <= 5;
   return {
     minute: m,
     gold: a + (b - a) * (m - lo),

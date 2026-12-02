@@ -1,4 +1,4 @@
-import { TOOL_DOCS, COACH_TOOLS } from 'dota2ai/tools';
+import { TOOL_DOCS, COACH_TOOLS, UNTRUSTED_DATA_HINT } from 'dota2ai/tools';
 import { coachErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
 import { PREFIX, TOOL_NAMES } from './toolNames.js';
 
@@ -22,13 +22,13 @@ export const DSH_EXTRA_TOOLS = ['focus_check', 'player_trends', 'patch_advisor']
 
 export const DSH_TOOL_DOCS = {
   focus_check: {
-    description: 'Evaluate a pinned next-game Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).',
+    description: `Evaluate a pinned next-game Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).${UNTRUSTED_DATA_HINT}`,
   },
   player_trends: {
-    description: 'Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.',
+    description: `Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.${UNTRUSTED_DATA_HINT}`,
   },
   patch_advisor: {
-    description: 'Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.',
+    description: `Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.${UNTRUSTED_DATA_HINT}`,
   },
 };
 
@@ -93,6 +93,7 @@ export const PARAMETERS = {
   },
   player_trends: {
     account: { type: 'string', required: true, description: 'Steam friend code or a Steam/OpenDota/Dotabuff/STRATZ profile link' },
+    lang: LANG,
   },
   patch_advisor: {
     question: { type: 'string', required: true, description: 'Patch or meta question (at most 500 characters)' },

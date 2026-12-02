@@ -8,7 +8,7 @@ import { createTracePipeline, parseLocalDemFile } from '../../../lib/agent/trace
 export const MAX_TRACE_GZIP_BYTES = 10 * 1024 * 1024;
 /** Max decompressed trace JSON size (32 MB) to guard against gzip bombs. */
 export const MAX_TRACE_JSON_BYTES = 32 * 1024 * 1024;
-const MATCH_ID_RE = /^[1-9]\d{0,14}$/;
+const MATCH_ID_RE = /^[1-9]\d{0,12}$/;
 
 /**
  * Standard Steam Dota 2 replay folders per OS.
