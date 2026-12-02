@@ -427,4 +427,63 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(saved.review.verdict).toBe('原生中文示例复盘。');
   });
 
+  it('warmShowcase replaces an already-stored current-version translated zh cache with a native zh review and deduplicates concurrent startups', async () => {
+    const { warmShowcase } = await import('../../lib/agent/showcase.js');
+    const dir = mkdtempSync(join(root, 'native-replace-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version translated zh review (exact state already cached in production before this change).
+    await docs.put(`${MATCH}.beastmaster.zh.p${P}.review.json`, {
+      ...storedDoc('翻译版中文复盘。', {
+        lang: 'zh',
+        prompt_version: P,
+        chapters: [
+          { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+          { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+        ],
+      }),
+      primary_lang: 'zh',
+      translated_from: 'en',
+    });
+    const m = mockModel('原生重写中文复盘。');
+    const queued: any[] = [];
+    const makeSvc = () => createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+
+    const svcA: any = makeSvc();
+    const stBefore = await svcA.status(MATCH, 'beastmaster', 'zh');
+    expect(stBefore).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    const list = [{ matchId: MATCH, hero: 'beastmaster', lang: 'zh' }];
+    const first = await warmShowcase(svcA, { list });
+    expect(first).toEqual(['started:running']);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh', native: true });
+
+    // A second instance starting while the queued native job is still running does NOT enqueue a duplicate job.
+    const svcB: any = makeSvc();
+    const second = await warmShowcase(svcB, { list });
+    expect(second).toEqual(['started:running']);
+    expect(queued).toHaveLength(1);
+
+    // Running the queued native task replaces the translated cache on disk rather than returning early as ready.
+    const done = await svcA.run(queued[0]);
+    expect(done).toMatchObject({ status: 'ready' });
+    expect(m.calls).toBe(2);
+
+    const freshSvc: any = makeSvc();
+    const stAfter = await freshSvc.status(MATCH, 'beastmaster', 'zh');
+    expect(stAfter.status).toBe('ready');
+    expect(stAfter.translated_from).toBeUndefined();
+    expect(stAfter.review.verdict).toBe('原生重写中文复盘。');
+
+    // Subsequent warmShowcase sees native ready and does nothing.
+    expect(await warmShowcase(freshSvc, { list })).toEqual(['ready']);
+    expect(queued).toHaveLength(1);
+  });
+
 });

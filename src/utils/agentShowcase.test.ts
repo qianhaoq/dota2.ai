@@ -4,13 +4,18 @@ import { SHOWCASE_REVIEWS, warmShowcase } from '../../lib/agent/showcase.js';
 
 type Call = [string, string, string, Record<string, unknown> | undefined];
 
-function fakeService(states: Record<string, string>, { throwOn }: { throwOn?: string } = {}) {
+function fakeService(
+  states: Record<string, string | Record<string, unknown>>,
+  { throwOn }: { throwOn?: string } = {},
+) {
   const started: Call[] = [];
   return {
     started,
     status: async (matchId: string, hero: string, lang: string) => {
       if (`${matchId}.${lang}` === throwOn) throw new TypeError('store down');
-      return { status: states[`${matchId}.${lang}`] ?? 'none' };
+      const entry = states[`${matchId}.${lang}`];
+      if (entry && typeof entry === 'object') return entry;
+      return { status: entry ?? 'none' };
     },
     start: async (matchId: string, hero: string, lang: string, opts?: Record<string, unknown>) => {
       started.push([matchId, hero, lang, opts]);
@@ -32,6 +37,21 @@ describe('showcase reviews are made before a visitor opens them', () => {
     expect(svc.started).toEqual([
       ['9091400302', 'tidehunter', 'zh', { native: true }],
       ['9100904020', 'beastmaster', 'en', { native: true }],
+    ]);
+  });
+
+  it('replaces already-translated showcase caches with native reviews, while leaving native ready ones alone', async () => {
+    const svc = fakeService({
+      '9091400302.en': { status: 'ready' },
+      '9091400302.zh': { status: 'ready', translated_from: 'en' },
+      '9100904020.en': { status: 'ready' },
+      '9100904020.zh': { status: 'ready', translated_from: 'en' },
+    });
+    const out = await warmShowcase(svc);
+    expect(out).toEqual(['ready', 'started:running', 'ready', 'started:running']);
+    expect(svc.started).toEqual([
+      ['9091400302', 'tidehunter', 'zh', { refresh: true, native: true }],
+      ['9100904020', 'beastmaster', 'zh', { refresh: true, native: true }],
     ]);
   });
 
