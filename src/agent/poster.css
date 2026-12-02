@@ -12,6 +12,154 @@
 }
 
 /* --------------------------------------------------------------------------
+   0. Colours the old look writes out for a dark ground, said again from tokens
+      The selectors are the old rules' own (agent.css): light greens, reds and near-whites set as text, and
+      near-black set as a ground. On a card they take the look's values; on a surface in ink (.pz-ink) the
+      same tokens are the light ones again. A later section of this file that speaks of the same element wins.
+      src/utils/posterSweep.test.ts fails when an old rule of this kind has no answer here.
+   -------------------------------------------------------------------------- */
+
+[data-dota2ai-look='poster'] .ag-banner-outcome.is-radiant,
+[data-dota2ai-look='poster'] .ag-banner-score .is-radiant,
+[data-dota2ai-look='poster'] .ag-team.is-radiant,
+[data-dota2ai-look='poster'] .ag-roster-side.is-radiant .ag-roster-tag,
+[data-dota2ai-look='poster'] .ag-board-head .is-radiant,
+[data-dota2ai-look='poster'] .ag-gold-end .is-radiant,
+[data-dota2ai-look='poster'] .ag-gold-axis .is-radiant,
+[data-dota2ai-look='poster'] .ag-gold-tip .is-radiant,
+[data-dota2ai-look='poster'] .ag-side.is-radiant h3,
+[data-dota2ai-look='poster'] .ag-ta-seg-btn.is-radiant.is-active {
+  color: var(--radiant);
+}
+
+[data-dota2ai-look='poster'] .ag-banner-outcome.is-dire,
+[data-dota2ai-look='poster'] .ag-banner-score .is-dire,
+[data-dota2ai-look='poster'] .ag-team.is-dire,
+[data-dota2ai-look='poster'] .ag-result-pill.is-loss,
+[data-dota2ai-look='poster'] .ag-hud-kda .is-d,
+[data-dota2ai-look='poster'] .ag-roster-side.is-dire .ag-roster-tag,
+[data-dota2ai-look='poster'] .ag-lead-count.is-warn,
+[data-dota2ai-look='poster'] .ag-improvements h2,
+[data-dota2ai-look='poster'] .ag-chapter.is-topic-midgame .ag-chapter-topic-icon,
+[data-dota2ai-look='poster'] .ag-events li.is-death.is-ally,
+[data-dota2ai-look='poster'] .ag-events li.is-death.is-me,
+[data-dota2ai-look='poster'] .ag-replay-deaths li.is-death,
+[data-dota2ai-look='poster'] .ag-replay-deaths li.is-death:not(.is-past),
+[data-dota2ai-look='poster'] .ag-track-death-btn time,
+[data-dota2ai-look='poster'] .ag-board-head .is-dire,
+[data-dota2ai-look='poster'] .ag-gold-end .is-dire,
+[data-dota2ai-look='poster'] .ag-gold-axis .is-dire,
+[data-dota2ai-look='poster'] .ag-gold-tip .is-dire,
+[data-dota2ai-look='poster'] .ag-side.is-dire h3,
+[data-dota2ai-look='poster'] .ag-focus-verdict.is-needs_work,
+[data-dota2ai-look='poster'] .ag-ta-seg-btn.is-dire.is-active,
+[data-dota2ai-look='poster'] .ag-ta-wl.is-loss {
+  color: var(--dire);
+}
+
+[data-dota2ai-look='poster'] .ag-banner-meta-pill.is-turbo,
+[data-dota2ai-look='poster'] .ag-lead-verified.is-degraded {
+  color: var(--fix);
+}
+
+[data-dota2ai-look='poster'] .ag-hero-name-line strong,
+[data-dota2ai-look='poster'] .ag-hud-kda .is-a,
+[data-dota2ai-look='poster'] .ag-lead h1,
+[data-dota2ai-look='poster'] .ag-highlight h3,
+[data-dota2ai-look='poster'] .ag-chapter h3,
+[data-dota2ai-look='poster'] .ag-chapter-analysis,
+[data-dota2ai-look='poster'] .ag-focus h3,
+[data-dota2ai-look='poster'] .ag-focus-check-title,
+[data-dota2ai-look='poster'] .ag-degraded-title,
+[data-dota2ai-look='poster'] .ag-dem-upload-head strong,
+[data-dota2ai-look='poster'] .ag-dem-status,
+[data-dota2ai-look='poster'] .ag-dem-path-input {
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-hud-kda .is-k,
+[data-dota2ai-look='poster'] .ag-notify.is-on,
+[data-dota2ai-look='poster'] .ag-lead-reason.is-team_play,
+[data-dota2ai-look='poster'] .ag-lead-reason.is-enemy_play,
+[data-dota2ai-look='poster'] .ag-lead-reason.is-line_ups,
+[data-dota2ai-look='poster'] .ag-lead-count.is-good,
+[data-dota2ai-look='poster'] .ag-highlights h2,
+[data-dota2ai-look='poster'] .ag-chapter.is-topic-laning .ag-chapter-topic-icon,
+[data-dota2ai-look='poster'] .ag-chip.is-good,
+[data-dota2ai-look='poster'] .ag-events li.is-death.is-enemy,
+[data-dota2ai-look='poster'] .ag-plan-summary-reason.is-team_play,
+[data-dota2ai-look='poster'] .ag-plan-summary-reason.is-enemy_play,
+[data-dota2ai-look='poster'] .ag-plan-summary-reason.is-line_ups,
+[data-dota2ai-look='poster'] .ag-plan-tag.is-team_play,
+[data-dota2ai-look='poster'] .ag-plan-tag.is-enemy_play,
+[data-dota2ai-look='poster'] .ag-plan-tag.is-line_ups,
+[data-dota2ai-look='poster'] .ag-focus-pin.is-pinned,
+[data-dota2ai-look='poster'] .ag-focus-verdict.is-practiced,
+[data-dota2ai-look='poster'] .ag-checkup-dir.is-higher,
+[data-dota2ai-look='poster'] .ag-ta-share-btn.is-copied,
+[data-dota2ai-look='poster'] .ag-ta-redeemed-label,
+[data-dota2ai-look='poster'] .ag-dem-done {
+  color: var(--good);
+}
+
+[data-dota2ai-look='poster'] .ag-lead-verified,
+[data-dota2ai-look='poster'] .ag-chapter.is-topic-vision_and_macro .ag-chapter-topic-icon,
+[data-dota2ai-look='poster'] .ag-checkup-dir.is-lower,
+[data-dota2ai-look='poster'] .ag-ta-pill.is-shared {
+  color: var(--ally);
+}
+
+[data-dota2ai-look='poster'] .ag-chapter.is-topic-draft .ag-chapter-topic-icon,
+[data-dota2ai-look='poster'] .ag-chapter.is-topic-skills_and_items .ag-chapter-topic-icon {
+  color: var(--accent);
+}
+
+[data-dota2ai-look='poster'] .ag-head,
+[data-dota2ai-look='poster'] .ag-banner.is-radiant-win,
+[data-dota2ai-look='poster'] .ag-banner.is-dire-win {
+  background: var(--hero-ink);
+}
+
+[data-dota2ai-look='poster'] .ag-banner-score,
+[data-dota2ai-look='poster'] .ag-hero-lvl,
+[data-dota2ai-look='poster'] .ag-hud-stats,
+[data-dota2ai-look='poster'] .ag-hud-inv,
+[data-dota2ai-look='poster'] .ag-inv-slot,
+[data-dota2ai-look='poster'] .ag-inv-slot.is-empty,
+[data-dota2ai-look='poster'] .ag-inv-time,
+[data-dota2ai-look='poster'] .ag-mode-switch {
+  background: var(--inset);
+}
+
+[data-dota2ai-look='poster'] .ag-pick-row button,
+[data-dota2ai-look='poster'] .ag-wait-pill,
+[data-dota2ai-look='poster'] .ag-lead-reason,
+[data-dota2ai-look='poster'] .ag-chapter-act,
+[data-dota2ai-look='poster'] .ag-replay-jump,
+[data-dota2ai-look='poster'] .ag-replay-jump-manual input,
+[data-dota2ai-look='poster'] .ag-track-avatars,
+[data-dota2ai-look='poster'] .ag-fb-comment textarea,
+[data-dota2ai-look='poster'] .ag-strip-act,
+[data-dota2ai-look='poster'] .ag-plan-summary-reason,
+[data-dota2ai-look='poster'] .ag-focus-domain,
+[data-dota2ai-look='poster'] .ag-bp-side,
+[data-dota2ai-look='poster'] .ag-ta-arc-card,
+[data-dota2ai-look='poster'] .ag-ta-ev,
+[data-dota2ai-look='poster'] .ag-dem-upload,
+[data-dota2ai-look='poster'] .ag-dem-path-input {
+  background: var(--panel-2);
+}
+
+[data-dota2ai-look='poster'] .ag-lead,
+[data-dota2ai-look='poster'] .ag-gold-tip {
+  background: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .ag-chapter-step {
+  background: var(--panel-3);
+}
+
+/* --------------------------------------------------------------------------
    1. The poster
    -------------------------------------------------------------------------- */
 
@@ -855,4 +1003,139 @@
 
 [data-dota2ai-look='poster'] .ag-chat-backdrop {
   background: color-mix(in srgb, var(--hero-ink) 55%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   5. Before the review: the match's strip in ink, the ten heroes as light tiles, the page's states
+   -------------------------------------------------------------------------- */
+
+/* The strip with the match's facts (no hero chosen yet, or a team's page) is a surface in ink: the element
+   carries .pz-ink, so the tokens inside it are the light ones. */
+[data-dota2ai-look='poster'] .ag-head.ag-banner {
+  border: 0;
+  border-radius: 28px;
+  background: var(--hero-ink);
+  box-shadow: none;
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-banner-bar {
+  display: none;
+}
+
+[data-dota2ai-look='poster'] .ag-banner-top > .cx-eyebrow {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  letter-spacing: 0;
+}
+
+[data-dota2ai-look='poster'] .ag-banner-outcome,
+[data-dota2ai-look='poster'] .ag-banner-score,
+[data-dota2ai-look='poster'] .ag-banner-meta-pill {
+  border-color: transparent;
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-dota2ai-look='poster'] .ag-banner-outcome.is-radiant {
+  background: var(--radiant-soft);
+}
+
+[data-dota2ai-look='poster'] .ag-banner-outcome.is-dire {
+  background: var(--dire-soft);
+}
+
+/* The two sides' labels, wherever they stand. */
+[data-dota2ai-look='poster'] .ag-team {
+  border-color: transparent;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-dota2ai-look='poster'] .ag-team.is-radiant {
+  background: var(--radiant-soft);
+}
+
+[data-dota2ai-look='poster'] .ag-team.is-dire {
+  background: var(--dire-soft);
+}
+
+/* Choosing a hero: a white card per side, each hero a tile on the tint. */
+[data-dota2ai-look='poster'] .ag-pick h1 {
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-team,
+[data-dota2ai-look='poster'] .ag-pick-team.is-radiant,
+[data-dota2ai-look='poster'] .ag-pick-team.is-dire {
+  padding: 20px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel);
+  box-shadow: var(--shadow-card);
+}
+
+[data-dota2ai-look='poster'] .ag-pick-row button {
+  padding: 8px 8px 12px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--text);
+}
+
+[data-dota2ai-look='poster'] .ag-pick-row button:hover,
+[data-dota2ai-look='poster'] .ag-pick-row button:focus-visible {
+  background: var(--panel-3);
+  box-shadow: none;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-row .ag-portrait {
+  border-radius: 12px;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-name {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-kda {
+  font-family: var(--sans);
+  font-size: 12.5px;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-nw {
+  color: var(--text);
+  font-weight: 700;
+}
+
+[data-dota2ai-look='poster'] .ag-pick-item {
+  border-color: transparent;
+}
+
+/* A state of the page (ready to start, waiting, could not be written): its title in the look's type, whether
+   it is the page's heading or — under a poster, which has the heading — the next level down. */
+[data-dota2ai-look='poster'] .ag-state {
+  border: 0;
+  border-radius: 28px;
+  background: var(--panel);
+}
+
+[data-dota2ai-look='poster'] .ag-state > h1,
+[data-dota2ai-look='poster'] .ag-state > h2 {
+  margin: 0 0 10px;
+  font-family: var(--sans);
+  font-size: clamp(24px, 3.4vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* What the page shows while the coach works: small facts as pills on the tint. */
+[data-dota2ai-look='poster'] .ag-wait-pill {
+  border-color: transparent;
 }

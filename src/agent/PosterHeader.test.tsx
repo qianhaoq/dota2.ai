@@ -294,10 +294,50 @@ describe('the match page', () => {
     expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe('');
   }, 20000);
 
-  it('the hero picker keeps the banner until its own turn in the redesign', async () => {
+  it('before a hero is chosen there is no poster: the match\'s strip stands, marked as a surface in ink for the look', async () => {
     open('/r/9100904020?lang=en&ff=ui_poster');
     expect(await screen.findByRole('button', { name: /Beastmaster/ }, { timeout: 8000 })).toBeTruthy();
     expect(document.querySelector('.pz-poster')).toBeNull();
-    expect(document.querySelector('.ag-banner')).toBeTruthy();
+    // The look's tokens for a dark surface apply inside .pz-ink (src/styles/tokens.css); with the look off the class says nothing.
+    expect(document.querySelector('.ag-banner')!.classList.contains('pz-ink')).toBe(true);
+    // The picker's question is the page's one heading.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(document.querySelector('.ag-pick h1')).toBeTruthy();
   }, 20000);
+
+  describe('a state of the page under the poster', () => {
+    const stored = routes['/review?'];
+    afterEach(() => { routes['/review?'] = stored; });
+    const cases: Array<[string, any]> = [
+      ['ready to start', { status: 'none' }],
+      ['the review could not be written', { status: 'failed' }],
+    ];
+
+    it.each(cases)('%s: the poster has the page\'s heading, the state is titled one level down', async (_name, answer) => {
+      routes['/review?'] = answer;
+      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
+      expect(h1.closest('.pz-poster')).toBeTruthy();
+      await waitFor(() => expect(document.querySelector('.ag-state > h2')).toBeTruthy(), { timeout: 8000 });
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(document.querySelector('.ag-state > h1')).toBeNull();
+      expect(document.querySelector('.ag-state > h2')!.textContent!.length).toBeGreaterThan(3);
+    }, 20000);
+
+    it.each(cases)('%s, look off: the state\'s title is the heading it was', async (_name, answer) => {
+      routes['/review?'] = answer;
+      open('/r/9100904020?hero=beastmaster&lang=en');
+      await waitFor(() => expect(document.querySelector('.ag-state > h1')).toBeTruthy(), { timeout: 8000 });
+      expect(document.querySelector('.ag-state > h2')).toBeNull();
+      expect(document.querySelector('.pz-poster')).toBeNull();
+    }, 20000);
+
+    it('while the coach works the same holds: one heading on the page, the poster\'s', async () => {
+      routes['/review?'] = { status: 'running', steps: [] };
+      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      await waitFor(() => expect(document.querySelector('.ag-state > h2')).toBeTruthy(), { timeout: 8000 });
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getByRole('heading', { level: 1 }).closest('.pz-poster')).toBeTruthy();
+    }, 20000);
+  });
 });

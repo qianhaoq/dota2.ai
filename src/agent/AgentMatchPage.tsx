@@ -591,7 +591,10 @@ export const AgentMatchPage: React.FC = () => {
 
   // The poster look: once the page is about one hero, the poster stands where the banner and the review's lead
   // stood. A team's page and the hero picker keep the banner until their own turn in the redesign.
-  const header = posterLook && hero && !isTeamMode ? (
+  const posterAbove = posterLook && Boolean(hero) && !isTeamMode;
+  // The poster carries the page's heading (the hero, or the verdict), so a state under it is titled one level down.
+  const StateTitle: 'h1' | 'h2' = posterAbove ? 'h2' : 'h1';
+  const header = posterAbove && hero ? (
     <PosterHeader
       matchId={matchId}
       lang={lang}
@@ -633,7 +636,7 @@ export const AgentMatchPage: React.FC = () => {
     <DemUploadCard key={matchId} matchId={matchId} lang={lang} mode={demCardMode} compact onUploaded={handleDemUploaded} />
   ) : null;
   const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
-    <Shell>{header}<div className="ag-state"><h1>{t(title)}</h1><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
+    <Shell>{header}<div className="ag-state"><StateTitle>{t(title)}</StateTitle><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
   );
 
   const degradedBanner = (
@@ -966,6 +969,7 @@ export const AgentMatchPage: React.FC = () => {
     return (
       <ReviewWaitingView
         header={header}
+        titleAs={StateTitle}
         scoreboard={scoreboard}
         callbackButton={callback.button}
         matchId={matchId}
@@ -989,7 +993,7 @@ export const AgentMatchPage: React.FC = () => {
       <div className="ag-state">
         {canReview && !state ? <p className="ag-pulse" role="status">{t(T.loading)}</p> : (
           <>
-            <h1>{t(degradedAvailable ? T.degradedGoTitle : T.goTitle)}</h1>
+            <StateTitle>{t(degradedAvailable ? T.degradedGoTitle : T.goTitle)}</StateTitle>
             <p>{t(degradedAvailable ? T.degradedGoBody : T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
             <div className="ag-start-cta">
               <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(degradedAvailable ? T.degradedGo : T.go)}</button>

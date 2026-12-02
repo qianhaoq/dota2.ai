@@ -14,6 +14,8 @@ const formatElapsed = (sec: number): string => `${Math.floor(sec / 60)}:${String
 
 interface ReviewWaitingViewProps {
   header: React.ReactNode;
+  /** The level of this view's title: the page's heading, or one down when the header above already is one. */
+  titleAs?: 'h1' | 'h2';
   scoreboard: React.ReactNode;
   callbackButton: React.ReactNode;
   matchId: string;
@@ -28,7 +30,7 @@ interface ReviewWaitingViewProps {
 }
 
 export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
-  header, scoreboard, callbackButton, matchId, heroKey, lang, roster,
+  header, titleAs: Title = 'h1', scoreboard, callbackButton, matchId, heroKey, lang, roster,
   avail, state, hasTrace, parsing, workTime,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
@@ -70,7 +72,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
     <Shell>
       {header}
       <div className="ag-state" role="status">
-        <h1>{t(T.working)}</h1>
+        <Title>{t(T.working)}</Title>
         <p>{t(T.leave)}</p>
         <div className="ag-wait-meta">
           {workTime && <p className="ag-worktime">{workTime}</p>}

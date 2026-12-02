@@ -15,7 +15,10 @@ const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const LOOK = "[data-dota2ai-look='poster']";
 const sheet = read('src/agent/poster.css');
 const start = sheet.indexOf("4. The coach's chat");
-const section = noComments(sheet.slice(sheet.indexOf('*/', start) + 2));
+const from = sheet.indexOf('*/', start) + 2;
+// The section ends where the next numbered section's banner begins (or with the file).
+const until = sheet.indexOf('/* ------', from);
+const section = noComments(sheet.slice(from, until === -1 ? undefined : until));
 
 /** Every rule of the section: its selectors and its declarations. A rule inside @media is read like any other. */
 const rules = [...section.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -104,7 +107,7 @@ describe('the chat in the poster look', () => {
   });
 
   it('the drawer keeps its square edge against the screen, and a phone gets the whole screen', () => {
-    const narrowed = [...noComments(sheet.slice(start)).matchAll(/@media \(max-width: (\d+)px\) \{\s*\[data-dota2ai-look='poster'\] \.ag-chat \{\s*border-radius: ([^;]+);/g)].map((m) => [Number(m[1]), m[2]]);
+    const narrowed = [...section.matchAll(/@media \(max-width: (\d+)px\) \{\s*\[data-dota2ai-look='poster'\] \.ag-chat \{\s*border-radius: ([^;]+);/g)].map((m) => [Number(m[1]), m[2]]);
     expect(narrowed).toEqual([[1120, '28px 0 0 28px'], [520, '0']]);
     // The same widths at which the chat itself becomes a drawer and then a full screen (agent.css).
     const agent = noComments(read('src/agent/agent.css'));

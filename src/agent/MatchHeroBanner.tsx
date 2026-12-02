@@ -100,7 +100,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
   const auraClass = radiantWin === true ? 'is-radiant-win' : radiantWin === false ? 'is-dire-win' : '';
 
   return (
-    <header className={`ag-head ag-banner ${auraClass}${hero ? ' has-hero' : ''}`}>
+    <header className={`ag-head ag-banner pz-ink ${auraClass}${hero ? ' has-hero' : ''}`}>
       <div className="ag-banner-bar" aria-hidden="true" />
 
       <div className="ag-banner-top">
