@@ -73,6 +73,14 @@ const SETS = [
     dark: 12,
     seen: ['.hm-code pre', '.cx-search.hm-ford', '.pa-chat', 'button.pa-own'],
   },
+  {
+    name: 'the DSH panel and conversation tool card',
+    old: ['packages/dsh/src/client/dsh-overrides.css'],
+    look: [],
+    pale: 10,
+    dark: 3,
+    seen: ['.dota2ai-dsh-error', '.dota2ai-tool-card', '.dota2ai-tool-verdict', '.dota2ai-tool-details pre'],
+  },
 ];
 
 const isLook = (r: Rule) => r.selectors.every((s) => s.startsWith(`${LOOK} `));

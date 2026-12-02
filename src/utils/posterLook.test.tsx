@@ -129,4 +129,19 @@ describe('the poster look\'s tokens', () => {
     // The current look's base rule is untouched.
     expect(block(index, 'body {')['background-color']).toBe('#07090d');
   });
+
+  it('the DSH panel toggles the poster look cleanly when navigated with ?ff=ui_poster and clears it on unmount', async () => {
+    const { Dota2AiPanel } = await import('../../packages/dsh/src/client/Dota2AiPanel');
+    const nav = { path: '/?ff=ui_poster&lang=en', revision: 1 };
+    const view = render(
+      <Dota2AiPanel
+        t={(k) => (k === 'open' ? 'Open' : k)}
+        useNav={(sel) => sel(nav)}
+      />,
+    );
+    expect(view.getByTestId('dota2ai-dsh-panel').classList.contains('dota2ai-dsh-host')).toBe(true);
+    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
+    view.unmount();
+    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
+  });
 });
