@@ -28,18 +28,18 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import OpenAI from 'openai';
 import { RUBRIC_SCHEMA, compareSummaries, scoreReview, stabilityOf, summarize } from '../lib/agent/evalReview.js';
-import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, runJudgeBatch } from '../lib/agent/evalJudge.js';
-import { deepReviewProvider } from '../lib/agent/providers.js';
+import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, JUDGE_COST_ESTIMATE, runJudgeBatch } from '../lib/agent/evalJudge.js';
+import { EVAL_PROVIDERS, evalProvider } from '../lib/agent/evalProviders.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
-import { readBalance } from '../lib/agent/modelBalance.js';
+import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 
-const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--budget <n>] [--floor <n>] [--dry-run]';
-const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+)?(?:\.r([1-9]\d?))?\.review\.json$/;
+const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--judge-provider deepseek|glm] [--budget <n>] [--floor <n>] [--dry-run]';
+const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+?)?(?:\.r([1-9]\d?))?\.review\.json$/;
 
 export function parseArgs(argv) {
   const o = { dir: null, rubrics: 'evals/reviews', allVersions: false, json: null, baseline: null };
   let hasJudgeOpts = false;
-  const j = { judge: false, judgeAll: false, budget: DEFAULT_JUDGE_BUDGET, floor: DEFAULT_JUDGE_FLOOR, dryRun: false };
+  const j = { judge: false, judgeAll: false, judgeProvider: 'deepseek', budget: DEFAULT_JUDGE_BUDGET, floor: DEFAULT_JUDGE_FLOOR, dryRun: false };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -47,6 +47,13 @@ export function parseArgs(argv) {
     else if (a === '--judge') { hasJudgeOpts = true; j.judge = true; }
     else if (a === '--judge-all') { hasJudgeOpts = true; j.judge = true; j.judgeAll = true; }
     else if (a === '--dry-run') { hasJudgeOpts = true; j.dryRun = true; }
+    // Which model judges. Another one than wrote the reviews does not share that model's blind spots.
+    else if (a === '--judge-provider') {
+      const v = argv[i += 1];
+      if (!EVAL_PROVIDERS.includes(v)) return null;
+      hasJudgeOpts = true;
+      j.judgeProvider = v;
+    }
     else if (['--rubrics', '--json', '--baseline'].includes(a)) {
       const v = argv[i += 1];
       if (!v || v.startsWith('--')) return null;
@@ -259,23 +266,27 @@ export async function main(argv, deps = {}) {
   if (o.judge) {
     const rawEnv = deps.env ?? process.env;
     const env = { ...rawEnv, ...(rawEnv.EVAL_DEEPSEEK_API_KEY ? { DEEPSEEK_API_KEY: rawEnv.EVAL_DEEPSEEK_API_KEY } : {}) };
-    const cfg = (!deps.complete || !deps.balance) ? deepReviewProvider('deepseek', env) : null;
+    const judgeProvider = o.judgeProvider ?? 'deepseek';
+    const cfg = (!deps.complete || !deps.balance) ? evalProvider(judgeProvider, env) : null;
     if (cfg && !cfg.ok) {
-      console.error('Cannot run --judge: set EVAL_DEEPSEEK_API_KEY or DEEPSEEK_API_KEY.');
+      console.error(judgeProvider === 'deepseek' ? 'Cannot run --judge: set EVAL_DEEPSEEK_API_KEY or DEEPSEEK_API_KEY.' : `Cannot run --judge: set ${cfg.needs ?? 'the key of this provider'}.`);
       return 3;
     }
+    // An account with no balance to read (and not the site's) is held to the budget by the run's own count.
+    const meter = cfg && !hasBalanceEndpoint(cfg.provider) ? estimatedBalance({ budget: o.budget, floor: o.floor }) : null;
     const latestKeys = new Set(out.games.map((g) => `${g.file}:${g.lang}`));
     const judgeItems = entries
       .filter((e) => latestKeys.has(`${e.file}:${e.lang}`))
       .map((e) => ({ ...e, rubric: rubrics.get(`${e.match_id}.${e.hero}`) ?? null }))
       .filter((e) => e.rubric && (o.judgeAll || e.rubric.status === 'approved'));
-    const complete = deps.complete ?? openAiCompatible({
+    const call = deps.complete ?? openAiCompatible({
       client: new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey }),
       model: cfg.model,
       extraBody: cfg.extraBody,
     });
-    const balance = deps.balance ?? (() => readBalance({ provider: 'deepseek', apiKey: cfg.apiKey }));
-    console.log(`\nSemantic --judge (${rawEnv.EVAL_DEEPSEEK_API_KEY ? 'EVAL_DEEPSEEK_API_KEY' : 'DEEPSEEK_API_KEY — production account'}):`);
+    const complete = meter ? async (req) => { try { return await call(req); } finally { meter.charge(JUDGE_COST_ESTIMATE); } } : call;
+    const balance = deps.balance ?? (meter ? meter.read : () => readBalance({ provider: cfg.provider, apiKey: cfg.apiKey }));
+    console.log(`\nSemantic --judge (${cfg && cfg.provider !== 'deepseek' ? `${cfg.model}, ${cfg.provider.toUpperCase()}_API_KEY — not the site's account${meter ? '; budget kept by estimate' : ''}` : rawEnv.EVAL_DEEPSEEK_API_KEY ? 'EVAL_DEEPSEEK_API_KEY' : 'DEEPSEEK_API_KEY — production account'}):`);
     judgeOut = await runJudgeBatch({
       items: judgeItems,
       complete,

@@ -228,6 +228,11 @@ The site uses DeepSeek 4.1 Flash (`deepseek-flash`) via `DEEPSEEK_API_KEY`
 (`lib/agent/models.js`, `lib/agent/providers.js`). Multi-model switching
 (Kimi / GLM) is disabled; only DeepSeek is offered.
 
+Scripts can also call GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`): as the judge of an evaluation
+(`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the model that wrote the reviews, and
+to write a review for comparison (`scripts/eval-run.mjs --provider glm`, `scripts/deep-review.mjs --provider glm`).
+The server does not import that file and the site does not offer the model.
+
 Keys: in the server's environment only, on Cloud Run from Secret Manager
 (`--update-secrets`, never `--set-env-vars`), never in a `VITE_*` variable.
 Every secret the process holds is redacted from its logs by value
