@@ -22,6 +22,7 @@ export interface ChatHandle {
 }
 
 const MAX_WIRE_CHARS = 500;
+const HIGHER_MODAL_SELECTOR = '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], dialog[open]';
 const DRAWER_FOCUSABLE = [
   'button:not([disabled])',
   'a[href]',
@@ -244,14 +245,18 @@ export const ChatRail = forwardRef<ChatHandle, {
       }
     }
     const onKey = (e: KeyboardEvent) => {
+      const box = asideRef.current;
+      if (!box) return;
+      // Suspend drawer trap & Escape close while a higher-level modal dialog (e.g. QuickJump, AccountSettingsModal) is open.
+      const hasHigherModal = Array.from(document.querySelectorAll<HTMLElement>(HIGHER_MODAL_SELECTOR))
+        .some((el) => !box.contains(el) && !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+      if (hasHigherModal) return;
       if (e.key === 'Escape' && onCollapse) {
         e.preventDefault();
         onCollapse();
         return;
       }
       if (e.key !== 'Tab') return;
-      const box = asideRef.current;
-      if (!box) return;
       const focusables = Array.from(box.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE))
         .filter((el) => el.tabIndex >= 0 && el.getAttribute('aria-hidden') !== 'true');
       if (focusables.length === 0) return;

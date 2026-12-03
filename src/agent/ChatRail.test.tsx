@@ -334,4 +334,64 @@ describe('ChatRail PR-E upgrades', () => {
     expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
+
+  it('suspends drawer focus trap and Escape close while a higher-level modal dialog is open, then resumes once closed', () => {
+    const Harness: React.FC = () => {
+      const [drawerOpen, setDrawerOpen] = React.useState(true);
+      const [modalOpen, setModalOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setModalOpen(true)}>Open quick jump</button>
+          {drawerOpen && (
+            <ChatRail
+              matchId="9100904020"
+              hero="beastmaster"
+              lang="en"
+              suggestions={[]}
+              drawer={true}
+              open={drawerOpen}
+              onCollapse={() => setDrawerOpen(false)}
+            />
+          )}
+          {modalOpen && (
+            <div role="dialog" aria-modal="true" aria-label="Jump to match or player">
+              <input aria-label="Quick jump input" />
+              <button type="button" onClick={() => setModalOpen(false)}>Close quick jump</button>
+            </div>
+          )}
+        </div>
+      );
+    };
+    const { container } = render(<Harness />);
+    expect(screen.getByRole('complementary', { name: 'Ask the coach' })).toBeTruthy();
+
+    // Open higher-level modal outside the drawer and focus its input.
+    fireEvent.click(screen.getByRole('button', { name: 'Open quick jump' }));
+    const modalInput = screen.getByRole('textbox', { name: 'Quick jump input' });
+    modalInput.focus();
+    expect(document.activeElement).toBe(modalInput);
+
+    // Tab, Shift+Tab, and Escape must NOT steal focus back to the drawer or close the drawer underneath.
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(modalInput);
+    expect(container.querySelector('#coach-rail')?.contains(document.activeElement)).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(modalInput);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('complementary', { name: 'Ask the coach' })).toBeTruthy();
+
+    // Once the higher-level modal unmounts, drawer Tab trap and Escape close resume normally.
+    fireEvent.click(screen.getByRole('button', { name: 'Close quick jump' }));
+    const closeDrawerBtn = screen.getByRole('button', { name: 'Close coach drawer' });
+    const textarea = screen.getByRole('textbox', { name: 'Ask the coach' });
+    closeDrawerBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(textarea);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeDrawerBtn);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
+  });
 });
