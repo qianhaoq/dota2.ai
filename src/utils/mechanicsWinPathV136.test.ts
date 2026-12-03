@@ -532,5 +532,16 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(ab('monkey_king', 'monkey_king_tree_dance')?.is_control).toBeUndefined();
     expect(ab('witch_doctor', 'witch_doctor_voodoo_switcheroo')?.is_control).toBeUndefined();
     expect(ab('batrider', 'batrider_flaming_lasso')?.control_types ?? []).not.toContain('disarm');
+
+    // Round 5 P1: Other-ability conditional effects (`其他技能来源升级`) and cosmetic-only (`饰品专属`) effects
+    // must NEVER leak into unconditional base control_types, save_defense_types, or ignores_status_resistance.
+    const poisonTouch = ab('dazzle', 'dazzle_poison_touch');
+    expect(poisonTouch?.is_control).toBeUndefined();
+    expect(poisonTouch?.control_types).toBeUndefined();
+    const dazzleBrief: any = kbMatchBrief([{ key: 'dazzle', side: 'enemy' }]);
+    expect(dazzleBrief.enemy.hard_controls ?? []).toEqual([]);
+    expect(ab('dazzle', 'dazzle_shallow_grave')?.save_defense_types).toEqual(['damage_negation']);
+    expect(ab('keeper_of_the_light', 'keeper_of_the_light_illuminate')?.save_defense_types).toBeUndefined();
+    expect(ab('queenofpain', 'queenofpain_sonic_wave')?.ignores_status_resistance).toBeUndefined();
   });
 });
