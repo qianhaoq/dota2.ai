@@ -55,7 +55,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} {N(r.killer)}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-snap">
             <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
             <tbody>
@@ -398,7 +398,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead><tr>{T.stateCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>

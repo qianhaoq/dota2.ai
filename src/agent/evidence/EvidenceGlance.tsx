@@ -274,7 +274,11 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
 
   if (data.kind === 'audit') {
     const total = typeof r.casts_total === 'number' ? r.casts_total : null;
-    const readyDeaths = typeof r.deaths_with_it_ready_and_not_cast === 'number' ? r.deaths_with_it_ready_and_not_cast : null;
+    const readyDeaths = typeof r.deaths_with_it_ready_and_not_cast_total === 'number'
+      ? r.deaths_with_it_ready_and_not_cast_total
+      : Array.isArray(r.deaths_with_it_ready_and_not_cast)
+        ? r.deaths_with_it_ready_and_not_cast.length
+        : null;
     if (total == null && readyDeaths == null) return null;
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
@@ -299,6 +303,8 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     const items = proItems.length > 0 ? proItems : pubItems;
     if (items.length === 0) return null;
     const games = proItems.length > 0 ? r.mid_game_items?.pro_games : r.public_items_in_this_bracket?.public_games;
+    const isDegradedProItems = r.read_from === 'opendota_parsed_only'
+      || (Array.isArray(r.gaps) && r.gaps.some((g: any) => g?.topic === 'player_first_held'));
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
         <div className="pz-glance-row">
@@ -307,10 +313,16 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
           </span>
           {items.map((it: any) => {
             const share = pct(it.share_of_pro_games ?? it.share_of_public_games);
-            const timing = it.player_first_held ?? t(G.never);
+            const held = typeof it?.player_first_held === 'string' && it.player_first_held ? it.player_first_held : null;
+            const degraded = isDegradedProItems || (it != null && typeof it === 'object' && 'player_first_purchased' in it);
+            const purchased = degraded && typeof it?.player_first_purchased === 'string' && it.player_first_purchased
+              ? it.player_first_purchased
+              : null;
+            const timing = held ?? (purchased ? `${t(T.purchased)} ${purchased}` : degraded ? null : t(G.never));
+            const tone = held || purchased ? 'is-good' : degraded ? '' : 'is-warn';
             return (
-              <span key={it.item} className={`pz-glance-chip ${it.player_first_held ? 'is-good' : 'is-warn'}`}>
-                <b>{it.name ?? N(it.item)}</b>{share != null && <> {share}%</>} <em>{timing}</em>
+              <span key={it.item} className={`pz-glance-chip${tone ? ` ${tone}` : ''}`}>
+                <b>{it.name ?? N(it.item)}</b>{share != null && <> {share}%</>}{timing && <> <em>{timing}</em></>}
               </span>
             );
           })}

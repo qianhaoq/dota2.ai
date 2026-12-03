@@ -39,7 +39,7 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{N(r.hero)}</b> · {r.from}–{r.to}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane"><tbody>
             {(r.seconds ?? []).map((s: any) => (
               <tr key={s.clock}><td>{s.clock}</td>

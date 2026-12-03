@@ -150,11 +150,13 @@ describe('EvidenceGlance', () => {
       ref: 'audit:tidehunter:ravage',
       kind: 'audit',
       names: { ravage: '毁灭' },
-      record: { ability: 'ravage', casts_total: 11, deaths_with_it_ready_and_not_cast: 0 },
+      record: { ability: 'ravage', casts_total: 11, deaths_with_it_ready_and_not_cast_total: 2 },
     };
     rerender(<EvidenceGlance data={auditRec} lang="zh" />);
     expect(container.textContent).toContain('毁灭');
     expect(container.textContent).toContain('11');
+    expect(container.textContent).toContain('就绪未交阵亡');
+    expect(container.textContent).toContain('2');
 
     const proItemsRec: EvidenceRecord = {
       status: 'ok',
@@ -174,8 +176,36 @@ describe('EvidenceGlance', () => {
     rerender(<EvidenceGlance data={proItemsRec} lang="zh" />);
     expect(container.textContent).toContain('闪烁匕首');
     expect(container.textContent).toContain('47%');
+    expect(container.textContent).toContain('未出');
     expect(container.textContent).toContain('黑皇杖');
     expect(container.textContent).toContain('53%');
+  });
+
+  it('preserves degraded OpenDota pro_items timings without turning unknown inventory samples into "not built"', () => {
+    const degradedRec: EvidenceRecord = {
+      status: 'ok',
+      ref: 'pro_items:tidehunter',
+      kind: 'pro_items',
+      names: {},
+      record: {
+        read_from: 'opendota_parsed_only',
+        gaps: [{ topic: 'player_first_held', reason: 'no_1hz_inventory_samples_in_opendota_json_null_does_not_mean_never_held' }],
+        mid_game_items: {
+          pro_games: 20,
+          items: [
+            { item: 'blink', name: 'Blink Dagger', share_of_pro_games: 0.85, player_first_held: null, player_first_purchased: '17:20' },
+            { item: 'pipe', name: 'Pipe of Insight', share_of_pro_games: 0.4, player_first_held: null, player_first_purchased: null },
+          ],
+        },
+      },
+    };
+    const { container } = render(<EvidenceGlance data={degradedRec} lang="en" />);
+    expect(container.textContent).toContain('Blink Dagger');
+    expect(container.textContent).toContain('17:20');
+    expect(container.textContent).toContain('Pipe of Insight');
+    expect(container.textContent).not.toContain('not built');
+    expect(container.querySelectorAll('.pz-glance-chip.is-warn').length).toBe(0);
+    expect(container.querySelectorAll('.pz-glance-chip.is-good').length).toBe(1);
   });
 });
 
