@@ -511,4 +511,82 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(queued).toHaveLength(1);
   });
 
+  it('prunes superseded translated peer entries from multi-language bundles on native replacement and preserves running jobs during readyReviewOf', async () => {
+    const dir = mkdtempSync(join(root, 'native-bundle-prune-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version multi-language bundle (native EN + translated ZH).
+    const enReview = storedDoc('Native English review.', {
+      lang: 'en',
+      prompt_version: P,
+      chapters: [
+        { topic: 'midgame', title: 'Midgame', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        { topic: 'skills_and_items', title: 'Skills & items', analysis: 'Keep Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+      ],
+    }).review;
+    const zhTranslated = storedDoc('翻译版旧中文。', {
+      lang: 'zh',
+      prompt_version: P,
+      chapters: [
+        { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+        { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+      ],
+    }).review;
+    await docs.put(`${MATCH}.beastmaster.p${P}.review.json`, {
+      schema: 'dota2.ai/deep-review-bundle@1',
+      primary_lang: 'en',
+      review: enReview,
+      reviews: { en: enReview, zh: zhTranslated },
+      model: 'deepseek-flash',
+      tool_calls: 2,
+      verification: { repaired: false, dropped: 0 },
+    });
+
+    // 1) While a local native replacement is running on svcRun, a concurrent chat() calling readyReviewOf() must NOT overwrite the running job.
+    let releaseModel!: () => void;
+    const modelGate = new Promise<void>((r) => { releaseModel = r; });
+    const m = mockModel('原生全新中文。');
+    let chatSeen = '';
+    const svcRun: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: async (msgs: any[]) => {
+        if (JSON.stringify(msgs).includes('聊天测试')) {
+          chatSeen = JSON.stringify(msgs);
+          return { message: { role: 'assistant', content: '好的。' }, finish_reason: 'stop', usage: { prompt_tokens: 1, completion_tokens: 1 } };
+        }
+        await modelGate;
+        return m.complete(msgs);
+      },
+      model: 'deepseek-flash',
+    });
+
+    const startRes = await svcRun.start(MATCH, 'beastmaster', 'zh', { refresh: true, native: true });
+    expect(startRes.status).toBe('running');
+    await svcRun.chat({ matchId: MATCH, hero: 'beastmaster', lang: 'zh', question: '聊天测试' });
+    expect(chatSeen).toContain('翻译版旧中文。');
+    // Job must still be running (readyReviewOf did not clobber the active job with the stale stored translation).
+    expect((await svcRun.status(MATCH, 'beastmaster', 'zh')).status).toBe('running');
+
+    releaseModel();
+    await new Promise((r) => setTimeout(r, 80));
+    const stZh = await svcRun.status(MATCH, 'beastmaster', 'zh');
+    expect(stZh.status).toBe('ready');
+    expect(stZh.translated_from).toBeUndefined();
+    expect(stZh.review.verdict).toBe('原生全新中文。');
+
+    // 2) On a fresh service instance, opening English no longer returns the superseded translated ZH entry in `reviews`.
+    const fresh: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+    });
+    const stEn = await fresh.status(MATCH, 'beastmaster', 'en');
+    expect(stEn.status).toBe('ready');
+    expect(stEn.review.verdict).toBe('Native English review.');
+    expect(stEn.reviews?.zh).toBeUndefined();
+    const stZhFresh = await fresh.status(MATCH, 'beastmaster', 'zh');
+    expect(stZhFresh.review.verdict).toBe('原生全新中文。');
+  });
+
 });
