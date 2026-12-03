@@ -7,8 +7,8 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--ink, #07090d);
-  color: var(--text, #f1f4f9);
+  background: var(--ink, #ffd4cb);
+  color: var(--text, #2e100b);
 }
 
 .dota2ai-dsh-host > .cx {
@@ -63,30 +63,31 @@
   margin: auto;
   max-width: 440px;
   padding: 28px;
-  border-radius: 14px;
-  background: #0e1219;
-  border: 1px solid rgba(226, 234, 245, 0.14);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-card);
   text-align: center;
 }
 
 .dota2ai-dsh-error h2 {
   margin: 0 0 8px;
   font-size: 18px;
-  color: #f1f4f9;
+  color: var(--text);
 }
 
 .dota2ai-dsh-error p {
   margin: 0 0 18px;
   font-size: 14px;
-  color: #a9b4c4;
+  color: var(--text-2);
 }
 
 .dota2ai-dsh-error button {
   padding: 8px 16px;
   border-radius: 8px;
-  border: 1px solid rgba(229, 174, 78, 0.45);
-  background: rgba(229, 174, 78, 0.14);
-  color: #f2c068;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
   font-weight: 600;
   cursor: pointer;
 }
@@ -95,10 +96,11 @@
 .dota2ai-tool-card {
   margin: 6px 0;
   padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(14, 18, 25, 0.92);
-  border: 1px solid rgba(226, 234, 245, 0.12);
-  color: #f1f4f9;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
   font-size: 13px;
 }
 
@@ -119,56 +121,57 @@
 .dota2ai-tool-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  color: #a9b4c4;
+  color: var(--text-2);
 }
 
 .dota2ai-tool-badge {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(229, 174, 78, 0.14);
-  color: #f2c068;
-  border: 1px solid rgba(229, 174, 78, 0.32);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--line-2);
 }
 
 .dota2ai-tool-badge.is-cached {
-  background: rgba(104, 181, 232, 0.12);
-  color: #8cc9f2;
-  border-color: rgba(104, 181, 232, 0.34);
+  background: var(--panel-2);
+  color: var(--ally);
+  border-color: var(--line-2);
 }
 
 .dota2ai-tool-cache-note {
   margin: 6px 0 2px;
   font-size: 11.5px;
   line-height: 1.45;
-  color: #8794a7;
+  color: var(--text-2);
 }
 
 .dota2ai-tool-open {
   padding: 4px 10px;
-  border-radius: 7px;
-  border: 1px solid rgba(229, 174, 78, 0.42);
-  background: rgba(229, 174, 78, 0.14);
-  color: #f2c068;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .dota2ai-tool-open:hover {
-  background: rgba(229, 174, 78, 0.24);
+  border-color: var(--accent-bright);
+  background: var(--accent-bright);
 }
 
 .dota2ai-tool-verdict {
   margin: 8px 0 4px;
-  color: #e2eaf5;
+  color: var(--text);
   line-height: 1.5;
 }
 
 .dota2ai-tool-preview {
   margin: 8px 0 6px;
   padding-top: 8px;
-  border-top: 1px solid rgba(226, 234, 245, 0.08);
+  border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -192,9 +195,9 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
-  color: #7ae094;
-  background: rgba(82, 201, 114, 0.12);
-  border: 1px solid rgba(82, 201, 114, 0.34);
+  color: var(--good);
+  background: var(--radiant-soft);
+  border: 1px solid var(--line-2);
   white-space: nowrap;
 }
 
@@ -202,7 +205,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #52c972;
+  background: var(--good);
   flex: 0 0 auto;
 }
 
@@ -213,7 +216,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: #c7d2e2;
+  color: var(--text-2);
 }
 
 .dota2ai-tool-chapters {
@@ -232,9 +235,9 @@
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
-  border: 1px solid rgba(226, 234, 245, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cfd8e6;
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--text);
   white-space: nowrap;
 }
 
@@ -242,7 +245,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
   font-weight: 700;
-  color: #f2c068;
+  color: var(--accent-bright);
   flex: 0 0 auto;
 }
 
@@ -250,8 +253,8 @@
   margin: 6px 0 2px;
   padding: 6px 9px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(226, 234, 245, 0.09);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -260,14 +263,14 @@
 .dota2ai-tool-usage-stats {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11.5px;
-  color: #c7d2e2;
+  color: var(--text);
   line-height: 1.45;
   word-break: break-word;
 }
 
 .dota2ai-tool-usage-source {
   font-size: 11px;
-  color: #8794a7;
+  color: var(--text-2);
   line-height: 1.4;
 }
 
@@ -277,7 +280,7 @@
 
 .dota2ai-tool-details summary {
   cursor: pointer;
-  color: #8794a7;
+  color: var(--text-2);
   font-size: 12px;
 }
 
@@ -287,131 +290,10 @@
   max-height: 220px;
   overflow: auto;
   border-radius: 6px;
-  background: #05070a;
-  color: #a9b4c4;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--text);
   font-size: 11.5px;
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-/* ==========================================================================
-   Poster look overrides inside DSH (#633) — only active when the document
-   carries data-dota2ai-look='poster'. Answers every dark-ground literal
-   above with the poster look's light tokens (verified by posterSweep.test.ts).
-   ========================================================================== */
-
-[data-dota2ai-look='poster'] .dota2ai-dsh-error {
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  border-color: var(--line-2);
-  box-shadow: var(--shadow-card);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-dsh-error h2 {
-  color: var(--text);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-dsh-error p {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-dsh-error button {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-bright);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-card {
-  border-radius: var(--radius-md);
-  background: var(--panel);
-  border-color: var(--line-2);
-  box-shadow: var(--shadow-card);
-  color: var(--text);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-id {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-badge {
-  background: var(--accent-soft);
-  border-color: var(--line-2);
-  color: var(--accent-bright);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-badge.is-cached {
-  background: var(--panel-2);
-  border-color: var(--line-2);
-  color: var(--ally);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-cache-note {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-open {
-  border-radius: 999px;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-open:hover {
-  border-color: var(--accent-bright);
-  background: var(--accent-bright);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-verdict {
-  color: var(--text);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-preview {
-  border-top-color: var(--line);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-highlight-badge {
-  color: var(--good);
-  background: var(--radiant-soft);
-  border-color: var(--line-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-highlight-dot {
-  background: var(--good);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-highlight-top {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-chapter {
-  border-color: var(--line-2);
-  background: var(--panel-2);
-  color: var(--text);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-chapter-num {
-  color: var(--accent-bright);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-usage {
-  background: var(--panel-2);
-  border-color: var(--line);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-usage-stats {
-  color: var(--text);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-usage-source {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-details summary {
-  color: var(--text-2);
-}
-
-[data-dota2ai-look='poster'] .dota2ai-tool-details pre {
-  background: var(--inset);
-  color: var(--text);
-  border: 1px solid var(--line);
 }

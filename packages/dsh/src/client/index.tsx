@@ -16,6 +16,7 @@ import { Dota2AiPanel, type PanelNavigationState } from './Dota2AiPanel';
 import { NavIcon, ToolCard } from './ToolCard';
 import { en, ru, zh, type LocaleKey } from './locales';
 import { createDshApiFetch, mountProfileSync, type Dota2AiClientRemote } from './transport';
+import { mountPosterFonts } from './fonts';
 
 export const inject = [
   'slots',
@@ -43,7 +44,12 @@ export async function apply(ctx: any): Promise<void> {
     tag.dataset.plugin = 'dota2ai';
     tag.textContent = COMBINED_CSS;
     document.head.appendChild(tag);
-    return () => tag.remove();
+    const unmountFonts = mountPosterFonts(document);
+
+    return () => {
+      tag.remove();
+      unmountFonts();
+    };
   });
 
   ctx.inject(['remote.dota2ai'], (scope: any) => {

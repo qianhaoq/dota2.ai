@@ -1,21 +1,20 @@
 // @vitest-environment jsdom
 /**
- * The poster look (#633) is a second set of values for the same tokens, on while the document says so. The flag
- * `ui_poster` says so (src/v2/FlagsProvider.tsx); it is off unless a visitor asks for it by URL.
+ * Single-layer poster tokens, synchronous light boot (index.html + src/index.css), and DSH font injection.
  */
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FlagsProvider, LOOK_ATTRIBUTE, POSTER_FONTS_HREF, PREVIEW_STORE_KEY, applyLook, useFlags } from '../v2/FlagsProvider';
 import { contrast, posterPalette, BRAND_HUE } from '../agent/heroHue';
 import hues from '../agent/heroHues.json';
+import { POSTER_FONTS_HREF, mountPosterFonts } from '../../packages/dsh/src/client/fonts';
 
-// Read from the repo root: under jsdom a module's own URL is not a file's.
 const tokens = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const index = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const dshClientEntry = readFileSync(resolve(process.cwd(), 'packages/dsh/src/client/index.tsx'), 'utf8');
 
 /** The declarations of the first rule whose selector list has this text. */
 function block(css: string, selectorPart: string): Record<string, string> {
@@ -26,66 +25,87 @@ function block(css: string, selectorPart: string): Record<string, string> {
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
 }
 
-const base = block(tokens, '.cx,');
-const poster = block(tokens, "[data-dota2ai-look='poster'] .cx,");
-
-const Probe: React.FC = () => <output data-testid="flag">{String(useFlags().ui_poster)}</output>;
-const mount = (url: string) => render(<MemoryRouter initialEntries={[url]}><FlagsProvider><Probe /></FlagsProvider></MemoryRouter>);
+const poster = block(tokens, '.cx,');
 const fontLinks = () => document.head.querySelectorAll('link[data-dota2ai-fonts="poster"]');
 
 afterEach(() => {
   cleanup();
-  window.sessionStorage.removeItem(PREVIEW_STORE_KEY);
-  document.documentElement.removeAttribute(LOOK_ATTRIBUTE);
   fontLinks().forEach((l) => l.remove());
 });
 
-describe('the poster look is switched by the flag', () => {
-  it('on by default: the document says poster and asks for the fonts once', () => {
-    const { getByTestId, unmount } = mount('/');
-    expect(getByTestId('flag').textContent).toBe('true');
-    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
+describe('synchronous light boot and fonts', () => {
+  it('index.html boots straight into light mode with the brand ground and poster font stack', () => {
+    expect(html).toContain('<meta name="color-scheme" content="light" />');
+    expect(html).toContain(`<meta name="theme-color" content="${posterPalette(BRAND_HUE).tint}" />`);
+    expect(html).toContain('Bricolage+Grotesque');
+    expect(html).toContain('Golos+Text');
+    expect(html).toContain('Noto+Sans+SC');
+    expect(html).toContain('JetBrains+Mono');
+    expect(html).not.toContain('Newsreader');
+    expect(html).not.toContain('family=Inter');
+  });
+
+  it('the page outside the app\'s roots takes the light ground and ink at :root with zero dark fallback', () => {
+    const root = block(index, ':root {');
+    expect(root['color-scheme']).toBe('light');
+    const page = block(index, 'html,\nbody,\n#root {');
+    expect(page['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);
+    const body = block(index, 'body {');
+    expect(body.color).toBe(`var(--dota2ai-hero-ink, ${posterPalette(BRAND_HUE).ink})`);
+    expect(body['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);
+    expect(index).not.toContain('#07090d');
+    expect(index).not.toContain('data-dota2ai-look');
+  });
+
+  it('DSH plugin mounts the poster font link in ctx.effect and cleans up without mutating documentElement.dataset', () => {
+    const datasetBefore = { ...document.documentElement.dataset };
+    const unmount = mountPosterFonts(document);
     expect(fontLinks().length).toBe(1);
     expect((fontLinks()[0] as HTMLLinkElement).href).toBe(POSTER_FONTS_HREF);
-    unmount();
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-  });
-
-  it('?ff=-ui_poster: switches it off, the tab keeps the choice, and ?ff=ui_poster restores it', () => {
-    const first = mount('/r/9100904020?ff=-ui_poster&internal=1');
-    expect(first.getByTestId('flag').textContent).toBe('false');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-    expect(fontLinks().length).toBe(0);
-    first.unmount();
-    // Mounted again on a URL that says nothing: stays off for the tab.
-    const second = mount('/');
-    expect(second.getByTestId('flag').textContent).toBe('false');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-    second.unmount();
-    const third = mount('/?ff=ui_poster');
-    expect(third.getByTestId('flag').textContent).toBe('true');
-    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
+    expect({ ...document.documentElement.dataset }).toEqual(datasetBefore);
+    // Idempotent when already mounted.
+    const second = mountPosterFonts(document);
     expect(fontLinks().length).toBe(1);
+    second();
+    expect(fontLinks().length).toBe(1);
+    unmount();
+    expect(fontLinks().length).toBe(0);
+    expect({ ...document.documentElement.dataset }).toEqual(datasetBefore);
+    // Safe with null/undefined document and wired into DSH client entry without dataset mutation.
+    expect(() => mountPosterFonts(null)()).not.toThrow();
+    expect(dshClientEntry).toContain('mountPosterFonts(document)');
+    expect(dshClientEntry).not.toContain('documentElement.dataset');
+    expect(dshClientEntry).not.toContain('data-dota2ai-look');
   });
 
-  it('applyLook does nothing without a document', () => {
-    expect(() => applyLook(null, true)).not.toThrow();
-    expect(() => applyLook(undefined, false)).not.toThrow();
+  it('the DSH panel renders inside .dota2ai-dsh-host without touching documentElement.dataset', async () => {
+    const { Dota2AiPanel } = await import('../../packages/dsh/src/client/Dota2AiPanel');
+    const nav = { path: '/?lang=en', revision: 1 };
+    const datasetBefore = { ...document.documentElement.dataset };
+    const view = render(
+      <Dota2AiPanel
+        t={(k) => (k === 'open' ? 'Open' : k)}
+        useNav={(sel) => sel(nav)}
+      />,
+    );
+    expect(view.getByTestId('dota2ai-dsh-panel').classList.contains('dota2ai-dsh-host')).toBe(true);
+    expect({ ...document.documentElement.dataset }).toEqual(datasetBefore);
+    view.unmount();
+    expect({ ...document.documentElement.dataset }).toEqual(datasetBefore);
   });
 });
 
-describe('the poster look\'s tokens', () => {
-  it('gives every surface, text and accent token a value of its own, under the same names', () => {
-    for (const name of ['--ink', '--panel', '--panel-2', '--panel-3', '--inset', '--edge', '--line', '--line-2', '--line-strong', '--text', '--text-2', '--text-3', '--sans', '--serif', '--accent', '--accent-bright', '--accent-soft', '--accent-ink', '--radiant', '--radiant-soft', '--dire', '--dire-soft', '--good', '--fix', '--ally', '--radius-lg', '--radius-md', '--radius-sm', '--shadow-card', '--shadow-float']) {
-      expect(base[name], `${name} in the base set`).toBeTruthy();
-      expect(poster[name], `${name} in the poster set`).toBeTruthy();
-      expect(poster[name], name).not.toBe(base[name]);
+describe('single-layer poster tokens', () => {
+  it('defines every surface, text, accent and type token on all four app roots with light color-scheme', () => {
+    for (const name of ['--ink', '--panel', '--panel-2', '--panel-3', '--inset', '--edge', '--line', '--line-2', '--line-strong', '--text', '--text-2', '--text-3', '--sans', '--serif', '--mono', '--accent', '--accent-bright', '--accent-soft', '--accent-ink', '--radiant', '--radiant-soft', '--dire', '--dire-soft', '--good', '--fix', '--ally', '--radius-lg', '--radius-md', '--radius-sm', '--shadow-card', '--shadow-float']) {
+      expect(poster[name], `${name} in tokens.css`).toBeTruthy();
     }
-    // Nothing new is named there: a component that reads a token works in both looks.
-    for (const name of Object.keys(poster)) if (name.startsWith('--')) expect(base[name], `${name} has no base value`).toBeTruthy();
     expect(poster['color-scheme']).toBe('light');
-    // The same roots as the base set, so the DSH host page is no more touched than before.
-    for (const root of ['.cx', '.cx-modal-backdrop', '.dota2ai-dsh-host', '.dota2ai-tool-card']) expect(tokens).toContain(`[data-dota2ai-look='poster'] ${root}`);
+    expect(poster['--sans']).toContain("'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC'");
+    for (const root of ['.cx', '.cx-modal-backdrop', '.dota2ai-dsh-host', '.dota2ai-tool-card']) {
+      expect(tokens).toContain(root);
+    }
+    expect(tokens).not.toContain('data-dota2ai-look');
   });
 
   it('its fixed colours read on every hero\'s ground and on a card', () => {
@@ -101,11 +121,10 @@ describe('the poster look\'s tokens', () => {
     expect(poster['--accent-ink']).toBe('#ffffff');
   });
 
-  it('a surface in ink inside the look (the card that says where the game turned) has its own values, readable on every hero\'s ink', () => {
-    const ink = block(tokens, "[data-dota2ai-look='poster'] .cx .pz-ink");
-    // Nothing new is named there either, and both of the app's roots that hold a review are covered.
-    for (const name of Object.keys(ink)) if (name.startsWith('--')) expect(base[name], `${name} has no base value`).toBeTruthy();
-    expect(tokens).toContain("[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-ink");
+  it('a surface in ink (.pz-ink) has its own values, readable on every hero\'s ink', () => {
+    const ink = block(tokens, '.cx .pz-ink');
+    for (const name of Object.keys(ink)) if (name.startsWith('--')) expect(poster[name], `${name} has no base value`).toBeTruthy();
+    expect(tokens).toContain('.dota2ai-dsh-host .pz-ink');
     expect(ink['color-scheme']).toBe('dark');
     expect(ink['--text']).toBe('#ffffff');
     expect(ink['--text-2']).toBe('var(--hero-tint)');
@@ -115,34 +134,9 @@ describe('the poster look\'s tokens', () => {
       expect(ink[name], name).not.toBe(poster[name]);
       for (const g of grounds) expect(contrast(ink[name], g.ink), `${name} on ${g.ink}`).toBeGreaterThanOrEqual(4.5);
     }
-    // White and the hero's tint on the hero's ink: the text of the card.
     for (const g of grounds) {
       expect(contrast('#ffffff', g.ink), `white on ${g.ink}`).toBeGreaterThanOrEqual(7);
       expect(contrast(g.tint, g.ink), `${g.tint} on ${g.ink}`).toBeGreaterThanOrEqual(7);
     }
-  });
-
-  it('the page outside the app\'s roots takes the same ground, with the brand\'s as the fallback', () => {
-    const page = block(index, "html[data-dota2ai-look='poster'] #root");
-    expect(page['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);
-    const body = block(index, "html[data-dota2ai-look='poster'] body {");
-    expect(body.color).toBe(`var(--dota2ai-hero-ink, ${posterPalette(BRAND_HUE).ink})`);
-    // The current look's base rule is untouched.
-    expect(block(index, 'body {')['background-color']).toBe('#07090d');
-  });
-
-  it('the DSH panel toggles the poster look cleanly when navigated with ?ff=ui_poster and clears it on unmount', async () => {
-    const { Dota2AiPanel } = await import('../../packages/dsh/src/client/Dota2AiPanel');
-    const nav = { path: '/?ff=ui_poster&lang=en', revision: 1 };
-    const view = render(
-      <Dota2AiPanel
-        t={(k) => (k === 'open' ? 'Open' : k)}
-        useNav={(sel) => sel(nav)}
-      />,
-    );
-    expect(view.getByTestId('dota2ai-dsh-panel').classList.contains('dota2ai-dsh-host')).toBe(true);
-    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
-    view.unmount();
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
   });
 });

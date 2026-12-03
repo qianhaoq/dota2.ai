@@ -62,7 +62,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
       </ul>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getAllByText(/自动触发/).length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText('未知')).toBeTruthy();
     expect(screen.getByText('流浪剑客')).toBeTruthy();
@@ -92,7 +92,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="zh" item={{ fact: '加点路线', refs: ['skill_build:beastmaster'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText(/6 级加点/)).toBeTruthy());
     expect(screen.getByText(/10 级加点/)).toBeTruthy();
     expect(screen.getByText(/点满顺序/)).toBeTruthy();
@@ -110,7 +110,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="ru" item={{ fact: 'Прокачка', refs: ['skill_build:beastmaster'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Данные' }));
     await waitFor(() => expect(screen.getByText('В этом реплее нет данных об уровнях способностей.')).toBeTruthy());
   });
 
@@ -203,7 +203,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText('Enemies within 2200 at window start')).toBeTruthy());
     // Snapshot shows enemy hp_pct, mana, level.
     expect(screen.getAllByText(/1647 · 99% · 1406 MP · Lv18/).length).toBeGreaterThanOrEqual(2);
@@ -286,7 +286,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText(/5600 : 6300/)).toBeTruthy());
     expect(screen.getByText(/−700/)).toBeTruthy();
     expect(screen.getByText(/59 : 72/)).toBeTruthy();
@@ -354,7 +354,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="dark_willow" lang="en" item={{ fact: 'Skill build and roaming', refs: ['skill_build:dark_willow', 'lane:undying'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText(/Bedlam \/ Terrorize/)).toBeTruthy());
     expect(screen.queryByText(/dark_willow_bedlam/)).toBeNull();
     expect(screen.getByText('Roaming before 10:00 (no single lane)')).toBeTruthy();
@@ -379,7 +379,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="dark_willow" lang="zh" item={{ fact: '加点与游走', refs: ['skill_build:dark_willow', 'lane:undying'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText(/作祟 \/ 恐吓/)).toBeTruthy());
     expect(screen.queryByText(/dark_willow_/)).toBeNull();
     expect(screen.getByText('10 分钟前游走（无单一固定分路）')).toBeTruthy();
@@ -438,7 +438,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="en" item={{ fact: 'Aghs bought early, delivered late', refs: ['item:beastmaster:ultimate_scepter', 'build:beastmaster'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText(/all components bought/)).toBeTruthy());
     expect(screen.getAllByText(/\+180s/).length).toBe(2);
     expect(screen.getByText('Team courier killed during delivery')).toBeTruthy();
@@ -465,7 +465,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="zh" item={{ fact: '神杖提前买齐但延迟送达', refs: ['item:beastmaster:ultimate_scepter', 'build:beastmaster'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText(/散件买齐/)).toBeTruthy());
     expect(screen.getAllByText(/\+180秒/).length).toBe(2);
     expect(screen.getByText('送达期间己方信使阵亡')).toBeTruthy();
@@ -491,7 +491,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="ru" item={{ fact: 'Покупка и доставка', refs: ['item:beastmaster:ultimate_scepter', 'item:beastmaster:blink'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Данные' }));
     await waitFor(() => expect(screen.getByText(/все компоненты куплены/)).toBeTruthy());
     expect(screen.getByText('Курьер команды убит при доставке')).toBeTruthy();
     expect(screen.getByText(/Blink Dagger/)).toBeTruthy();
@@ -534,7 +534,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="sand_king" lang="en" item={{ clock: '28:15', fact: 'Locked to death', refs: ['death:sand_king:4', 'death:sand_king:6'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getAllByText('Control chain')).toHaveLength(2));
     expect(screen.getAllByText(/rooted \(movement\/items only\)/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/taunted/).length).toBeGreaterThanOrEqual(1);
@@ -556,7 +556,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="sand_king" lang="zh" item={{ clock: '28:15', fact: '被控到死', refs: ['death:sand_king:4'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText('控制链')).toBeTruthy());
     expect(screen.getByText(/缠绕 \(不封技能\)/)).toBeTruthy();
     expect(screen.getByText(/嘲讽/)).toBeTruthy();
@@ -586,7 +586,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="sand_king" lang="ru" item={{ clock: '28:15', fact: 'Контроль до смерти', refs: ['death:sand_king:4', 'death:sand_king:5'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Данные' }));
     await waitFor(() => expect(screen.getByText('Цепочка контроля')).toBeTruthy());
     expect(screen.getByText(/оцепенение \(не блокирует заклинания\)/)).toBeTruthy();
     expect(screen.getByText(/провокация/)).toBeTruthy();
@@ -661,7 +661,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText(/薄葬 → 流浪剑客/)).toBeTruthy());
     expect(screen.getByText('处于危险中')).toBeTruthy();
     expect(screen.getByText('640')).toBeTruthy();
@@ -752,7 +752,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
     fireEvent.click(screen.getByRole('button', { name: '在战术地图上查看 18:07 附近轨迹' }));
     expect(onJumpTime).toHaveBeenCalledWith(1087);
 
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText('42%')).toBeTruthy());
     expect(screen.getByText('35%')).toBeTruthy();
     expect(screen.getByText('8524')).toBeTruthy();
@@ -828,7 +828,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getAllByText('先手接触').length).toBe(2));
     expect(screen.getByText(/敌方 · 虚空假面 → 剃刀 \(时间膨胀\)/)).toBeTruthy();
     expect(screen.getByText('未知')).toBeTruthy();
@@ -857,7 +857,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText('First strike')).toBeTruthy());
     expect(screen.getByText(/Your team · Sand King → Faceless Void \(Burrowstrike\)/)).toBeTruthy();
   });
@@ -920,7 +920,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="en" item={{ clock: '36:05', fact: 'Blink jump chain lock', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText('Enemy gap-closers')).toBeTruthy());
     expect(screen.getByText(/Axe · Blink Dagger/)).toBeTruthy();
     expect(screen.getByText(/1051→137/)).toBeTruthy();
@@ -946,7 +946,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="zh" item={{ clock: '36:05', fact: '先手跳吼无缝控死', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText('敌方先手位移')).toBeTruthy());
     expect(screen.getByText(/斧王 · 闪烁匕首/)).toBeTruthy();
     expect(screen.getByText(/米拉娜 · 快速突进/)).toBeTruthy();
@@ -966,7 +966,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9100904020" hero="beastmaster" lang="ru" item={{ clock: '36:05', fact: 'Прыжок и цепочка контроля', refs: ['death:beastmaster:9'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Данные' }));
     await waitFor(() => expect(screen.getByText('Сближение врагов')).toBeTruthy());
     expect(screen.getByText(/Mirana · резкий рывок/)).toBeTruthy();
     expect(screen.getByText('Движение до контакта')).toBeTruthy();
@@ -1032,7 +1032,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9091400302" hero="tidehunter" lang="zh" item={{ fact: '对熊战士可出风杖限制输出并驱散超强力量', refs: ['build:tidehunter'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: '看原始记录' }));
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
     await waitFor(() => expect(screen.getByText(/Eul的神圣法杖 37%/)).toBeTruthy());
     expect(screen.getByText(/2\.5秒 无法行动 · 驱散 超强力量/)).toBeTruthy();
     expect(screen.getByText(/闪烁匕首 81% \(平时 70%\)/)).toBeTruthy();
@@ -1049,7 +1049,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9091400302" hero="tidehunter" lang="en" item={{ fact: "Eul's counters Ursa", refs: ['build:tidehunter'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     await waitFor(() => expect(screen.getByText(/2\.5s stops action · dispels Overpower/)).toBeTruthy());
 
     // Russian
@@ -1064,7 +1064,7 @@ describe('EvidenceCard auto-triggered cast & unknown proximity rendering', () =>
         <EvidenceCard matchId="9091400302" hero="tidehunter" lang="ru" item={{ fact: "Eul's против Ursa", refs: ['build:tidehunter'] }} onAsk={() => {}} />
       </ul>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Показать запись' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Данные' }));
     await waitFor(() => expect(screen.getByText(/2\.5с бездействия · снимает Overpower/)).toBeTruthy());
   });
 });
@@ -1093,7 +1093,6 @@ describe('EvidenceCard poster timeline variant & leading clock deduplication', (
           matchId="9100904020"
           hero="beastmaster"
           lang="zh"
-          variant="poster"
           item={{ clock: '27:27', fact: '27:27 吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。', refs: ['cast:beastmaster:primal_roar:6'] }}
           onAsk={onAsk}
           onJumpTime={onJumpTime}

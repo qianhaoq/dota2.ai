@@ -31,7 +31,6 @@ import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import { MatchHeroBanner } from './MatchHeroBanner';
 import { usePosterHero } from './usePosterHero';
 import { PosterHeader } from './PosterHeader';
-import { useFlags } from '../v2/FlagsProvider';
 import { CoachChatIcon, PanelToggleIcon } from './DotaIcons';
 import { ShareBar } from './ShareBar';
 import { useReadyCallback } from './readyCallback';
@@ -115,9 +114,8 @@ export const AgentMatchPage: React.FC = () => {
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
-  // The poster look (#633) takes its colours from the hero the page is about; a team's page is about none.
+  // Take colours from the hero the page is about; a team's page is about none.
   usePosterHero(isTeamMode ? null : heroKey);
-  const posterLook = useFlags().ui_poster;
   const rawSideParam = search.get('side');
   const teamSide: TeamAuditRequestedSide = rawSideParam === 'radiant' || rawSideParam === 'dire' ? rawSideParam : 'loser';
   const teamTone: TeamAuditTone = search.get('tone') === 'objective' ? 'objective' : 'spicy';
@@ -506,9 +504,7 @@ export const AgentMatchPage: React.FC = () => {
   const reviewReady = state?.status === 'ready';
   useEffect(() => {
     if (!reviewReady || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = posterLook
-      ? ['review-lead', 'review-summary', 'review-fixes', 'review-focus', 'review-team', 'review-whole', 'review-map']
-      : ['review-lead', 'review-summary', 'review-blueprint', 'review-chapters', 'tactical-map', 'review-whole'];
+    const ids = ['review-lead', 'review-summary', 'review-fixes', 'review-focus', 'review-team', 'review-whole', 'review-map'];
     const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
     if (!els.length) return undefined;
     const observer = new IntersectionObserver(
@@ -522,7 +518,7 @@ export const AgentMatchPage: React.FC = () => {
     );
     for (const el of els) observer.observe(el);
     return () => observer.disconnect();
-  }, [reviewReady, matchId, heroKey, lang, posterLook]);
+  }, [reviewReady, matchId, heroKey, lang]);
 
   const callback = useReadyCallback({
     matchId, selection, working: waitShown, step: journeyStep(avail, state), ready: state?.status === 'ready',
@@ -543,7 +539,7 @@ export const AgentMatchPage: React.FC = () => {
 
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
   if (availError && !avail) {
-    const errBoard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={null} replayLeadIs="net_worth" tiles={posterLook} />;
+    const errBoard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={null} replayLeadIs="net_worth" />;
     return (
       <Shell>
         <div className="ag-state">
@@ -589,9 +585,8 @@ export const AgentMatchPage: React.FC = () => {
   );
   const readyWithMap = state?.status === 'ready' && hasTrace && !readyDegraded;
 
-  // The poster look: once the page is about one hero, the poster stands where the banner and the review's lead
-  // stood. A team's page and the hero picker keep the banner until their own turn in the redesign.
-  const posterAbove = posterLook && Boolean(hero) && !isTeamMode;
+  // Once the page is about one hero, PosterHeader stands at the top; a team's page and the hero picker keep MatchHeroBanner.
+  const posterAbove = Boolean(hero) && !isTeamMode;
   // The poster carries the page's heading (the hero, or the verdict), so a state under it is titled one level down.
   const StateTitle: 'h1' | 'h2' = posterAbove ? 'h2' : 'h1';
   const header = posterAbove && hero ? (
@@ -621,7 +616,7 @@ export const AgentMatchPage: React.FC = () => {
       extra={modeSwitchBar}
     />
   );
-  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} tiles={posterLook} />;
+  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
   const handleDemUploaded = async () => {
     const ok = await refreshAvailability();
@@ -790,9 +785,6 @@ export const AgentMatchPage: React.FC = () => {
     const shareDurationSec = typeof board?.match?.duration === 'number' && Number.isFinite(board.match.duration)
       ? board.match.duration
       : null;
-    const hasSummary = (state.review.highlights?.length ?? 0) > 0 || (state.review.findings?.length ?? 0) > 0;
-    const hasBlueprint = Boolean(state.review.draft_blueprint);
-    const hasChapters = (state.review.chapters?.length ?? 0) > 0;
     const heroImgs = Object.fromEntries(
       roster
         .map((h) => {
@@ -801,8 +793,7 @@ export const AgentMatchPage: React.FC = () => {
         })
         .filter((x): x is [string, string] => Boolean(x)),
     );
-    // The poster look's page has its own sections, in its own order (ReviewDoc's poster arrangement).
-    const navItems = posterLook ? [
+    const navItems = [
       { id: 'review-lead', label: t(T.navTop) },
       ...((state.review.highlights?.length ?? 0) > 0 ? [{ id: 'review-summary', label: t(T.navGood) }] : []),
       ...((state.review.findings?.length ?? 0) > 0 ? [{ id: 'review-fixes', label: t(T.navFixes) }] : []),
@@ -810,13 +801,6 @@ export const AgentMatchPage: React.FC = () => {
       ...(scoreboard ? [{ id: 'review-team', label: t(T.navTeam) }] : []),
       { id: 'review-whole', label: t(T.navGame) },
       ...(showTraceVisuals ? [{ id: 'review-map', label: t(T.navPosterMap) }] : []),
-    ] : [
-      { id: 'review-lead', label: t(T.navVerdict) },
-      ...(hasSummary ? [{ id: 'review-summary', label: t(T.navSummary) }] : []),
-      ...(hasBlueprint ? [{ id: 'review-blueprint', label: t(T.navBlueprint) }] : []),
-      ...(hasChapters ? [{ id: 'review-chapters', label: t(T.navChapters) }] : []),
-      ...(showTraceVisuals ? [{ id: 'tactical-map', label: t(T.navMap) }] : []),
-      { id: 'review-whole', label: t(T.navWhole) },
     ];
     return (
       <Shell wide>
@@ -886,7 +870,6 @@ export const AgentMatchPage: React.FC = () => {
               board={scoreboard}
               share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               quick={!slow}
-              poster={posterLook}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,
                 steps: state.steps,
@@ -899,10 +882,9 @@ export const AgentMatchPage: React.FC = () => {
               feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, focusKey: reviewFocusKey, model: writtenBy, version: state.prompt_version as number } : null}
             />
             {(() => {
-              // The poster look does not vouch for itself (#633): the line stays only for what a reader should
-              // know — a review written without the replay, or lines the check removed.
+              // The line stays only for what a reader should know: a review written without the replay, or lines the check removed.
               const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
-              const lead = isDegradedReview ? t(T.degradedChecked) : posterLook ? '' : t(T.checked);
+              const lead = isDegradedReview ? t(T.degradedChecked) : '';
               const text = [lead, droppedNote].filter(Boolean).join(' ');
               return text ? <p className="ag-checked">{text}</p> : null;
             })()}

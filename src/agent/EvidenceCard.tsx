@@ -77,11 +77,10 @@ export const EvidenceCard: React.FC<{
   onAsk: (label: string, refs: string[]) => void;
   onJumpTime?: (sec: number) => void;
   disableMomentReplay?: boolean;
-  variant?: 'default' | 'poster';
-  /** Optional controlled full-width stage (used in poster finding decks so wide data tables never squeeze into the side rail). */
+  /** Optional controlled full-width stage (used in finding decks so wide data tables never squeeze into the side rail). */
   stagedMode?: 'data' | 'replay' | null;
   onToggleStage?: (mode: 'data' | 'replay', item: EvidenceItem, moment: number | null) => void;
-}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, variant = 'default', stagedMode = null, onToggleStage }) => {
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, stagedMode = null, onToggleStage }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
   const controlled = typeof onToggleStage === 'function';
@@ -143,68 +142,15 @@ export const EvidenceCard: React.FC<{
       )
     ));
   };
-  if (variant === 'poster') {
-    const displayFact = stripLeadingClock(item.fact, item.clock);
-    return (
-      <li className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}>
-        <div className="pz-ev-main">
-          {item.clock ? (
-            onJumpTime && clockSec != null ? (
-              <button
-                type="button"
-                className="pz-ev-clock ag-clock-jump"
-                title={jumpTitle(item.clock)}
-                aria-label={jumpTitle(item.clock)}
-                onClick={() => onJumpTime(clockSec)}
-              >
-                {item.clock}
-              </button>
-            ) : (
-              <time className="pz-ev-clock">{item.clock}</time>
-            )
-          ) : (
-            <span className="pz-ev-dot" aria-hidden="true" />
-          )}
-          <div className="pz-ev-body">
-            <p className="ag-ev-fact pz-ev-fact">{renderFact(displayFact)}</p>
-            <div className="pz-ev-tools">
-              <button type="button" className={`pz-ev-act${isDataOpen ? ' is-on' : ''}`} aria-expanded={isDataOpen} onClick={toggleOpen}>
-                {t(isDataOpen ? T.hide : T.dataShow)}
-              </button>
-              {moment != null && (
-                <button
-                  type="button"
-                  className={`pz-ev-act${isReplayOpen ? ' is-on' : ''}`}
-                  aria-expanded={isReplayOpen}
-                  onClick={toggleReplay}
-                >
-                  {t(isReplayOpen ? T.replayHide : T.replayShort)}
-                </button>
-              )}
-              <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>
-                {t(T.askShort)}
-              </button>
-            </div>
-          </div>
-        </div>
-        {!controlled && replay && moment != null && <div className="ag-ev-records pz-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
-        {!controlled && open && (
-          <div className="ag-ev-records pz-ev-records">
-            {!records && <p className="ag-none">{t(T.loading)}</p>}
-            {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
-          </div>
-        )}
-      </li>
-    );
-  }
+  const displayFact = stripLeadingClock(item.fact, item.clock);
   return (
-    <li className={`ag-ev ${open ? 'is-open' : ''}`}>
-      <div className="ag-ev-row">
-        {item.clock && (
+    <li className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}>
+      <div className="pz-ev-main">
+        {item.clock ? (
           onJumpTime && clockSec != null ? (
             <button
               type="button"
-              className="ag-ev-clock ag-clock-jump"
+              className="pz-ev-clock ag-clock-jump"
               title={jumpTitle(item.clock)}
               aria-label={jumpTitle(item.clock)}
               onClick={() => onJumpTime(clockSec)}
@@ -212,19 +158,36 @@ export const EvidenceCard: React.FC<{
               {item.clock}
             </button>
           ) : (
-            <time className="ag-ev-clock">{item.clock}</time>
+            <time className="pz-ev-clock">{item.clock}</time>
           )
+        ) : (
+          <span className="pz-ev-dot" aria-hidden="true" />
         )}
-        <p className="ag-ev-fact">{renderFact(item.fact)}</p>
+        <div className="pz-ev-body">
+          <p className="ag-ev-fact pz-ev-fact">{renderFact(displayFact)}</p>
+          <div className="pz-ev-tools">
+            <button type="button" className={`pz-ev-act${isDataOpen ? ' is-on' : ''}`} aria-expanded={isDataOpen} onClick={toggleOpen}>
+              {t(isDataOpen ? T.hide : T.dataShow)}
+            </button>
+            {moment != null && (
+              <button
+                type="button"
+                className={`pz-ev-act${isReplayOpen ? ' is-on' : ''}`}
+                aria-expanded={isReplayOpen}
+                onClick={toggleReplay}
+              >
+                {t(isReplayOpen ? T.replayHide : T.replayShort)}
+              </button>
+            )}
+            <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>
+              {t(T.askShort)}
+            </button>
+          </div>
+        </div>
       </div>
-      <div className="ag-ev-actions">
-        <button type="button" className="ag-link" aria-expanded={open} onClick={toggleOpen}>{t(open ? T.hide : T.show)}</button>
-        {moment != null && <button type="button" className="ag-link" aria-expanded={replay} onClick={() => { if (!replay) trackEvent('moment_played', { matchId, lang, hero }); setReplay((v) => !v); }}>{t(replay ? T.replayHide : T.replay)}</button>}
-        <button type="button" className="ag-link" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>{t(T.ask)}</button>
-      </div>
-      {replay && moment != null && <div className="ag-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
-      {open && (
-        <div className="ag-ev-records">
+      {!controlled && replay && moment != null && <div className="ag-ev-records pz-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
+      {!controlled && open && (
+        <div className="ag-ev-records pz-ev-records">
           {!records && <p className="ag-none">{t(T.loading)}</p>}
           {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
         </div>

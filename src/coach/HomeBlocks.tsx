@@ -4,26 +4,6 @@ import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_U
 import type { Bi } from './types';
 
 const T = {
-  howTitle: { en: 'What happens next', zh: '接下来会发生什么', ru: 'Что будет дальше' },
-  how: [
-    {
-      t: { en: 'Pick your hero', zh: '选你玩的英雄', ru: 'Выберите своего героя' },
-      d: { en: 'The review is written for that one player.', zh: '复盘只写给这一个人。', ru: 'Разбор пишется для одного игрока.' },
-    },
-    {
-      t: { en: 'The coach reads the replay', zh: '教练看录像', ru: 'Тренер смотрит реплей' },
-      d: { en: 'Deaths, ultimates, the fights that turned the game, your items. Three to four minutes.', zh: '阵亡、大招、转折的团战、你的出装。三到四分钟。', ru: 'Смерти, ульты, переломные драки, ваши предметы. Три–четыре минуты.' },
-    },
-    {
-      t: { en: 'You get the review', zh: '拿到复盘', ru: 'Получаете разбор' },
-      d: { en: 'One verdict, up to three things that decided the game, and what to do differently next time.', zh: '一句结论，最多三个决定胜负的问题，以及下一把该怎么做。', ru: 'Один вердикт, до трёх главных причин исхода и что сделать иначе в следующей игре.' },
-    },
-    {
-      t: { en: 'Ask about any moment', zh: '对任何时刻追问', ru: 'Спросите о любом моменте' },
-      d: { en: '"How should I have played the fight at 30:26?"', zh: '「30:26 那波团我该怎么打？」', ru: '«Как мне стоило сыграть драку на 30:26?»' },
-    },
-  ] as { t: Bi; d: Bi }[],
-  howNote: { en: 'What a replay does not hold — vision, voice chat — the coach says it cannot see.', zh: '录像里没有的（视野、语音），教练会直说看不到。', ru: 'Чего нет в реплее (вижн, голосовой чат), тренер так и скажет.' },
   waysTitle: { en: 'Where to use it', zh: '在哪里用（推荐 DeepSeek Harness 桌面端）', ru: 'Где пользоваться' },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
@@ -64,29 +44,6 @@ const T = {
     ru: 'Нужен Node 24.9+. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
   },
   dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI' },
-};
-
-/**
- * The first screen's second half: what happens after you paste a match, in
- * the same four steps the match page shows while it works. No sample numbers:
- * a review is about one real game, so the page shows the shape, not a fake.
- */
-export const HowItWorks: React.FC = () => {
-  const { L } = useLang();
-  return (
-    <section className="hm-how" aria-labelledby="hm-how-title">
-      <h2 id="hm-how-title">{L(T.howTitle)}</h2>
-      <ol className="hm-how-steps">
-        {T.how.map((step, i) => (
-          <li key={i}>
-            <span className="hm-how-dot" aria-hidden="true" />
-            <div><strong>{L(step.t)}</strong><p>{L(step.d)}</p></div>
-          </li>
-        ))}
-      </ol>
-      <p className="hm-how-note">{L(T.howNote)}</p>
-    </section>
-  );
 };
 
 /** Copy text to the clipboard; resolves false when the browser refuses. */

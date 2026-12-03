@@ -470,7 +470,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
 
     // Public seat account ID is stored when browser has no rememberedAccount yet.
     const r1 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="86745912" onAsk={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0]);
     expect(activeFocus()?.accountId).toBe('86745912');
     r1.unmount();
 
@@ -478,7 +478,7 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     window.localStorage.clear();
     bindAccount('86745912', { setPrimary: true });
     const r2 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="4294967295" onAsk={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0]);
     expect(activeFocus()?.accountId).toBeNull();
     r2.unmount();
   });

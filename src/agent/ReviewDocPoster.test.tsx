@@ -74,7 +74,7 @@ function serve(record: Record<string, unknown> | null) {
 const overview = (extra: Record<string, unknown> = {}) => ({ duration: { t: 2400 }, turning_fight: { ref: 'fight:2' }, fights: [firstFight, turnFight], ...extra });
 
 const show = (r: DeepReview, props: Partial<React.ComponentProps<typeof ReviewDoc>> = {}) =>
-  render(<ReviewDoc matchId="7" review={r} lang="en" onAsk={() => {}} poster {...props} />);
+  render(<ReviewDoc matchId="7" review={r} lang="en" onAsk={() => {}} {...props} />);
 
 beforeEach(() => {
   // A record is kept for the session once read: each test starts with none.
@@ -366,15 +366,6 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     show(review(), { lang: 'ru' });
     await screen.findByRole('heading', { level: 3, name: 'Драка в 30:26: ваша команда потеряла 4, соперник — 1' });
     expect(document.querySelector('.pz-doc')!.getAttribute('data-lang')).toBe('ru');
-  });
-
-  it('without the look the document is the one it was', () => {
-    render(<ReviewDoc matchId="7" review={review()} lang="en" onAsk={() => {}} />);
-    expect(document.querySelector('.pz-doc')).toBeNull();
-    expect(document.querySelector('.pz-card')).toBeNull();
-    expect(document.querySelector('.pz-fig')).toBeNull();
-    expect(document.querySelector('.ag-lead')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'What went well' })).toBeTruthy();
   });
 
   it('opens finding Data in a full-card-width .pz-deck-stage outside .pz-fix-ev and shows zero-click .pz-glance telemetry', async () => {

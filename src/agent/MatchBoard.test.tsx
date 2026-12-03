@@ -37,7 +37,8 @@ describe('MatchBoard', () => {
     // The reader played Ursa: Dire comes first.
     const sides = [...board.querySelectorAll('.ag-side h3')].map((h) => h.textContent);
     expect(sides).toEqual(['Dire · your sidenet worth 58,204', 'Radiantnet worth 28,819']);
-    const rows = board.querySelectorAll('li');
+    const fold = board.querySelector('details.pz-board-full') as HTMLElement;
+    const rows = fold.querySelectorAll('.ag-side > ul > li');
     expect(rows).toHaveLength(4);
     const ursa = rows[0] as HTMLElement;
     expect(ursa.classList.contains('is-me')).toBe(true);
@@ -47,17 +48,17 @@ describe('MatchBoard', () => {
     expect(ursa.textContent).toContain('105 / 5');
     expect(ursa.textContent).toContain('33.9k');
     expect(ursa.textContent).toContain('405');
-    expect(within(ursa).getByRole('img', { name: 'Battle Fury' })).toBeTruthy();
-    expect(board.querySelectorAll('li.is-me')).toHaveLength(1);
+    expect(within(ursa).getByRole('img', { name: 'Battle Fury', hidden: true })).toBeTruthy();
+    expect(fold.querySelectorAll('li.is-me')).toHaveLength(1);
   });
 
   it('an item the replay saw finished carries its time; the gold lead says who led at the end', () => {
     render(<MatchBoard report={report} hero="tidehunter" lang="zh" />);
     const board = screen.getByRole('region', { name: '记分板' });
-    const tide = board.querySelector('li.is-me') as HTMLElement;
+    const tide = board.querySelector('details.pz-board-full li.is-me') as HTMLElement;
     expect(tide.textContent).toContain('潮汐猎人');
-    expect(within(tide).getByRole('img', { name: '闪烁匕首 · 成型 29:31' })).toBeTruthy();
-    expect(within(tide).getByRole('img', { name: '法师克星 · 成型 16:06' })).toBeTruthy();
+    expect(within(tide).getByRole('img', { name: '闪烁匕首 · 成型 29:31', hidden: true })).toBeTruthy();
+    expect(within(tide).getByRole('img', { name: '法师克星 · 成型 16:06', hidden: true })).toBeTruthy();
     // Told from the reader's side (Tidehunter was Radiant): the other side led at the end.
     expect(within(board).getByRole('img', { name: '每分钟经济差: 结束时 对方（夜魇） +43,787' })).toBeTruthy();
     // Radiant (the reader's side) first.
@@ -149,7 +150,8 @@ describe('MatchBoard', () => {
     const bare = { match: { patch: '7.42' }, players: [{ slot: 0, radiant: true, kda: [4, 12, 14], hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null } }] } as unknown as CoachReport;
     render(<MatchBoard report={bare} lang="en" />);
     const board = screen.getByRole('region', { name: 'Scoreboard' });
-    expect(board.querySelectorAll('li')).toHaveLength(1);
+    expect(board.querySelectorAll('ul.pz-five > li')).toHaveLength(1);
+    expect(board.querySelectorAll('details.pz-board-full li')).toHaveLength(1);
     expect(board.textContent).toContain('Axe');
     expect(board.textContent).toContain('4 / 12 / 14');
     expect(board.querySelector('.ag-gold')).toBeNull();
@@ -163,8 +165,8 @@ describe('MatchBoard', () => {
     render(<MatchBoard report={report} hero="ursa" lang="en" />);
     const board = screen.getByRole('region', { name: 'Scoreboard' });
 
-    // Compact mobile stat strip is present with labelled LH/DN, GPM/XPM, DMG.
-    const substats = board.querySelector('li.is-me .ag-row-substats')!;
+    // Compact mobile stat strip is present with labelled LH/DN, GPM/XPM, DMG inside the full-table fold.
+    const substats = board.querySelector('details.pz-board-full li.is-me .ag-row-substats')!;
     expect(substats.textContent).toContain('LH/DN 105/5');
     expect(substats.textContent).toContain('GPM/XPM 405/505');
     expect(substats.textContent).toContain('DMG 20.0k');
@@ -203,12 +205,12 @@ describe('MatchBoard', () => {
  * The poster look's ten players (#633): each side as tiles — the hero's picture over the name, K / D / A and net
  * worth — and the table the tiles stand for, with nothing taken out of it, one fold under them.
  */
-describe('MatchBoard as tiles (the poster look)', () => {
+describe('MatchBoard tiles and full-table fold', () => {
   const tilesOf = (board: HTMLElement) => [...board.querySelectorAll('ul.pz-five')].map((ul) => [...ul.querySelectorAll('li.pz-pl')] as HTMLElement[]);
   const withPlayer = (change: Record<string, unknown>) => ({ ...report, players: [{ ...(report.players[2] as any), ...change }] }) as unknown as CoachReport;
 
   it('a tile a player: the hero, K / D / A and net worth; your side first, your own tile marked', () => {
-    render(<MatchBoard report={report} hero="ursa" lang="en" tiles />);
+    render(<MatchBoard report={report} hero="ursa" lang="en" />);
     const board = screen.getByRole('region', { name: 'Scoreboard' });
     const [mine, theirs] = tilesOf(board);
     expect(mine.map((t) => t.querySelector('b')!.textContent)).toEqual(['Ursa', 'Skywrath Mage']);
@@ -226,7 +228,7 @@ describe('MatchBoard as tiles (the poster look)', () => {
   });
 
   it('the table is all there, one fold under the tiles: every row, the items and their times', () => {
-    render(<MatchBoard report={report} hero="tidehunter" lang="zh" tiles />);
+    render(<MatchBoard report={report} hero="tidehunter" lang="zh" />);
     const board = screen.getByRole('region', { name: '记分板' });
     const fold = board.querySelector('details.pz-board-full') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
@@ -253,7 +255,7 @@ describe('MatchBoard as tiles (the poster look)', () => {
   it('unknown is not a zero: no K / D / A is dashes, no net worth is no line at all', () => {
     for (const kda of [null, undefined]) {
       cleanup();
-      render(<MatchBoard report={withPlayer({ kda, net_worth: null })} hero="ursa" lang="en" tiles />);
+      render(<MatchBoard report={withPlayer({ kda, net_worth: null })} hero="ursa" lang="en" />);
       const tile = document.querySelector('li.pz-pl') as HTMLElement;
       expect(tile.querySelector('.pz-pl-kda')!.textContent).toBe('– / – / –');
       expect(tile.querySelector('.pz-pl-nw')).toBeNull();
@@ -261,31 +263,31 @@ describe('MatchBoard as tiles (the poster look)', () => {
     }
     // One of the three missing: that one is a dash, the others stand.
     cleanup();
-    render(<MatchBoard report={withPlayer({ kda: [3, null, 2], net_worth: undefined })} hero="ursa" lang="en" tiles />);
+    render(<MatchBoard report={withPlayer({ kda: [3, null, 2], net_worth: undefined })} hero="ursa" lang="en" />);
     const tile = document.querySelector('li.pz-pl') as HTMLElement;
     expect(tile.querySelector('.pz-pl-kda')!.textContent).toBe('3 / – / 2');
     expect(tile.querySelector('.pz-pl-nw')).toBeNull();
     // A real zero is a zero.
     cleanup();
-    render(<MatchBoard report={withPlayer({ kda: [0, 0, 0], net_worth: 0 })} hero="ursa" lang="en" tiles />);
+    render(<MatchBoard report={withPlayer({ kda: [0, 0, 0], net_worth: 0 })} hero="ursa" lang="en" />);
     const zero = document.querySelector('li.pz-pl') as HTMLElement;
     expect(zero.querySelector('.pz-pl-kda')!.textContent).toBe('0 / 0 / 0');
     expect(zero.querySelector('.pz-pl-nw')!.textContent).toBe('Net worth 0');
   });
 
   it('the picture is the hero\'s when the record has one, and says nothing twice; without one the tile keeps its shape', () => {
-    render(<MatchBoard report={withPlayer({ hero: { ...(report.players[2] as any).hero, img: 'https://cdn.example/ursa.png' } })} hero="ursa" lang="en" tiles />);
+    render(<MatchBoard report={withPlayer({ hero: { ...(report.players[2] as any).hero, img: 'https://cdn.example/ursa.png' } })} hero="ursa" lang="en" />);
     const img = document.querySelector('li.pz-pl img.pz-pl-img') as HTMLImageElement;
     expect(img.getAttribute('src')).toBe('https://cdn.example/ursa.png');
     expect(img.getAttribute('alt')).toBe('');
     cleanup();
-    render(<MatchBoard report={report} hero="ursa" lang="en" tiles />);
+    render(<MatchBoard report={report} hero="ursa" lang="en" />);
     expect(document.querySelectorAll('li.pz-pl img')).toHaveLength(0);
     expect(document.querySelectorAll('li.pz-pl .pz-pl-img.is-blank')).toHaveLength(4);
   });
 
   it('no player is the reader\'s (a team\'s page): Radiant first, no tile marked', () => {
-    render(<MatchBoard report={report} lang="ru" tiles />);
+    render(<MatchBoard report={report} lang="ru" />);
     const board = screen.getByRole('region', { name: 'Таблица матча' });
     expect(tilesOf(board).map((side) => side.length)).toEqual([2, 2]);
     expect(board.querySelector('.ag-side')!.classList.contains('is-radiant')).toBe(true);
@@ -296,18 +298,9 @@ describe('MatchBoard as tiles (the poster look)', () => {
   });
 
   it('no players in the record: no tiles and no fold to open on nothing', () => {
-    render(<MatchBoard report={{ ...report, players: [] } as unknown as CoachReport} lang="en" tiles />);
+    render(<MatchBoard report={{ ...report, players: [] } as unknown as CoachReport} lang="en" />);
     const board = screen.getByRole('region', { name: 'Scoreboard' });
     expect(board.querySelector('.pz-five')).toBeNull();
     expect(board.querySelector('details.pz-board-full')).toBeNull();
-  });
-
-  it('without `tiles` the board is the table it was: no tile, no fold', () => {
-    render(<MatchBoard report={report} hero="ursa" lang="en" />);
-    const board = screen.getByRole('region', { name: 'Scoreboard' });
-    expect(board.querySelector('.pz-five')).toBeNull();
-    expect(board.querySelector('.pz-pl')).toBeNull();
-    expect(board.querySelector('details')).toBeNull();
-    expect(board.querySelectorAll('.ag-side > ul > li')).toHaveLength(4);
   });
 });

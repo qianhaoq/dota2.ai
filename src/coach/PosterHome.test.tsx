@@ -7,7 +7,6 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { FlagsProvider, LOOK_ATTRIBUTE } from '../v2/FlagsProvider';
 import { posterVars } from '../agent/heroHue';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { SHOWCASE_REVIEWS } from '../../lib/agent/showcase.js';
@@ -50,12 +49,10 @@ function samplesReady() {
 const Where: React.FC = () => { const l = useLocation(); return <div data-testid="where">{l.pathname}{l.search}</div>; };
 const home = (path = '/') => render(
   <MemoryRouter initialEntries={[path]}>
-    <FlagsProvider>
-      <Routes>
-        <Route path="/" element={<CoachHome />} />
-        <Route path="*" element={<Where />} />
-      </Routes>
-    </FlagsProvider>
+    <Routes>
+      <Route path="/" element={<CoachHome />} />
+      <Route path="*" element={<Where />} />
+    </Routes>
   </MemoryRouter>,
 );
 
@@ -71,7 +68,6 @@ afterEach(() => {
   recent.mockClear();
   window.localStorage.clear();
   window.sessionStorage.clear();
-  document.documentElement.removeAttribute(LOOK_ATTRIBUTE);
   window.history.replaceState(null, '', window.location.pathname);
   configureDota2AiRuntime({ surface: 'web' } as any);
   vi.unstubAllGlobals();
@@ -274,25 +270,7 @@ describe('the home page in the poster look: the other places the coach runs', ()
   });
 });
 
-describe('the home page with the look off', () => {
-  it('is the page it was: the map, the steps, the ways as a block — and no posters are asked for', async () => {
-    samplesReady();
-    const { container } = home('/?ff=-ui_poster');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-    expect(container.querySelector('.hm-first .hm-map h1.hm-title')!.textContent).toBe('Paste a match.');
-    expect(container.querySelector('.hm-how')).toBeTruthy();
-    expect(container.querySelector('.om-callout.is-home')).toBeTruthy();
-    expect(container.querySelector('.hm-status-row .hm-sample-link')).toBeTruthy();
-    expect(container.querySelector('.hp-first')).toBeNull();
-    expect(container.querySelector('.hp-ways')).toBeNull();
-    expect(container.querySelector('.cx-main > section.hm-ways#ways')).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 20));
-    expect(scoreboard).not.toHaveBeenCalled();
-    expect(review).not.toHaveBeenCalled();
-  });
-});
-
-describe('the home page in the poster look, for a player it remembers', () => {
+describe('the home page for a player it remembers', () => {
   it('opens on their own games, not on the first screen; the ways are still one line', async () => {
     samplesReady();
     window.localStorage.setItem('dota2ai.coach.account', '86745912');

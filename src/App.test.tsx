@@ -5,7 +5,6 @@ import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/re
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { AppRoutes } from './App';
 import { I18nProvider } from './v2/i18n/I18nProvider';
-import { FlagsProvider } from './v2/FlagsProvider';
 import { configureDota2AiRuntime } from './runtime/dota2aiRuntime';
 
 // Pages fetch on mount; route tests only care where the router lands.
@@ -32,11 +31,9 @@ function renderRoute(entry: string, opts: { withControls?: boolean; dshHost?: bo
   const inner = (
     <MemoryRouter initialEntries={[entry]}>
       <I18nProvider>
-        <FlagsProvider>
-          <Where />
-          {opts.withControls && <NavControls />}
-          <AppRoutes />
-        </FlagsProvider>
+        <Where />
+        {opts.withControls && <NavControls />}
+        <AppRoutes />
       </I18nProvider>
     </MemoryRouter>
   );

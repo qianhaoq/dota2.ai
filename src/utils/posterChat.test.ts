@@ -1,7 +1,6 @@
 /**
- * The coach's chat in the poster look (#633): the same component, restyled by rules in src/agent/poster.css.
- * The rules touch nothing outside the look, name only what the chat renders, and the colours they pair read
- * on every hero's palette.
+ * The coach's chat (src/agent/agent.css Section 13): rules name only what the chat renders, the colours they
+ * pair read on every hero's palette, and the drawer/sheet border-radius holds at responsive breakpoints.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -12,15 +11,13 @@ import hues from '../agent/heroHues.json';
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
 const noComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-const LOOK = "[data-dota2ai-look='poster']";
-const sheet = read('src/agent/poster.css');
-const start = sheet.indexOf("4. The coach's chat");
+const sheet = read('src/agent/agent.css');
+const start = sheet.indexOf('13. Sticky Tactical Coach Studio (.ag-chat)');
 const from = sheet.indexOf('*/', start) + 2;
-// The section ends where the next numbered section's banner begins (or with the file).
 const until = sheet.indexOf('/* ------', from);
 const section = noComments(sheet.slice(from, until === -1 ? undefined : until));
 
-/** Every rule of the section: its selectors and its declarations. A rule inside @media is read like any other. */
+/** Every rule of the chat section: its selectors and its declarations. */
 const rules = [...section.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map((m) => ({
     selectors: m[1].split(',').map((s) => s.trim()).filter(Boolean),
@@ -28,17 +25,17 @@ const rules = [...section.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   }))
   .filter((r) => !r.selectors[0].startsWith('@'));
 
-/** The declarations of the rule with exactly this selector (the first, outside any narrowing by width). */
+/** The cascaded declarations of all rules with exactly this selector. */
 const rule = (selector: string) => {
-  const found = rules.find((r) => r.selectors.includes(`${LOOK} ${selector}`));
-  expect(found, selector).toBeTruthy();
-  return found!.declarations;
+  const matched = rules.filter((r) => r.selectors.includes(selector));
+  expect(matched.length, selector).toBeGreaterThan(0);
+  return Object.assign({}, ...matched.map((r) => r.declarations)) as Record<string, string>;
 };
 
-/** The look's tokens (src/styles/tokens.css), and what each stands for on one hero's palette. */
+/** The single-layer poster tokens (src/styles/tokens.css), and what each stands for on one hero's palette. */
 const tokens = noComments(read('src/styles/tokens.css'));
 const lookTokens = (() => {
-  const at = tokens.indexOf(`${LOOK} .cx,`);
+  const at = tokens.indexOf('.cx,');
   const open = tokens.indexOf('{', at);
   const body = tokens.slice(open + 1, tokens.indexOf('}', open));
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; })) as Record<string, string>;
@@ -59,14 +56,10 @@ function colour(value: string, p: Palette): string {
   throw new Error(`no colour for "${value}"`);
 }
 
-describe('the chat in the poster look', () => {
+describe('the coach chat studio', () => {
   it('has rules to read', () => {
     expect(start).toBeGreaterThan(0);
     expect(rules.length).toBeGreaterThan(20);
-  });
-
-  it('every rule is the look\'s own: with the look off the chat is as it was', () => {
-    for (const r of rules) for (const s of r.selectors) expect(s.startsWith(`${LOOK} `), s).toBe(true);
   });
 
   it('names only what the chat renders — the rail itself, and the page\'s button that opens it', () => {
@@ -75,7 +68,7 @@ describe('the chat in the poster look', () => {
     const named = new Set(rules.flatMap((r) => r.selectors.flatMap((s) => [...s.matchAll(/\.(ag-[\w-]+)/g)].map((m) => m[1]))));
     expect(named.size).toBeGreaterThan(10);
     for (const cls of named) {
-      const where = cls === 'ag-chat-fab' ? page : chat;
+      const where = cls.startsWith('ag-chat-fab') ? page : chat;
       expect(where.includes(cls), `.${cls} is not rendered`).toBe(true);
     }
   });
@@ -107,11 +100,8 @@ describe('the chat in the poster look', () => {
   });
 
   it('the drawer keeps its square edge against the screen, and a phone gets the whole screen', () => {
-    const narrowed = [...section.matchAll(/@media \(max-width: (\d+)px\) \{\s*\[data-dota2ai-look='poster'\] \.ag-chat \{\s*border-radius: ([^;]+);/g)].map((m) => [Number(m[1]), m[2]]);
-    expect(narrowed).toEqual([[1120, '28px 0 0 28px'], [520, '0']]);
-    // The same widths at which the chat itself becomes a drawer and then a full screen (agent.css).
-    const agent = noComments(read('src/agent/agent.css'));
-    expect(agent).toMatch(/@media \(max-width: 1120px\) \{[\s\S]*?\.ag-chat \{\s*position: fixed;/);
+    const agent = noComments(sheet);
+    expect(agent).toMatch(/@media \(max-width: 1120px\) \{[\s\S]*?\.ag-chat \{[^}]*position: fixed;[^}]*border-radius: 28px 0 0 28px;/);
     expect(agent).toMatch(/@media \(max-width: 520px\) \{\s*\.ag-chat \{[^}]*border-radius: 0;/);
   });
 });

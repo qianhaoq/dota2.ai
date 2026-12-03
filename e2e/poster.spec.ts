@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * The poster look (#633), end to end on the fixture server as the global default (no `?ff=` needed):
+ * The poster look (#633), end to end on the fixture server:
  * the same real agent, replay tools and verifier as e2e/agent.spec.ts. Structure, the language,
- * text contrast (axe, WCAG A and AA), rollback via `?ff=-ui_poster`, and a few pictures of the parts
+ * text contrast (axe, WCAG A and AA), and a few pictures of the parts
  * that make the look — the poster, the cards with their figure, the home's first screen.
  *
  * The pictures are taken with the web fonts held back, so they do not depend on a font host answering:
@@ -22,12 +22,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
 });
 
-const onLook = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-dota2ai-look', 'poster');
-
-/** The finished review of the fixture game in the default poster look, started by a click if nobody has yet. */
+/** The finished review of the fixture game, started by a click if nobody has yet. */
 async function review(page: Page, lang: 'zh' | 'en' = 'zh') {
   await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}`);
-  await onLook(page);
   const start = page.getByRole('button', { name: lang === 'zh' ? '开始复盘' : 'Review my game' });
   const doc = page.locator('.pz-doc');
   await expect(start.or(doc).first()).toBeVisible();
@@ -49,7 +46,6 @@ async function passesAxe(page: Page, scope = '.cx') {
 
 test('the home: one big sentence, one box, a real review as a poster, the other ways folded away', async ({ page }) => {
   await page.goto('/?lang=zh');
-  await onLook(page);
   await expect(page.locator('h1.hp-big span')).toHaveText(['这局怎么输的？', '一句话告诉你。']);
   await expect(page.locator('h1')).toHaveCount(1);
   // The old first screen is not under it.
@@ -83,7 +79,6 @@ test('the home: one big sentence, one box, a real review as a poster, the other 
   await page.getByRole('button', { name: '开始复盘' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${MATCH}`));
   await expect(page.getByRole('heading', { name: '你玩的是哪个英雄？' })).toBeVisible();
-  await onLook(page);
   await noSideScroll(page);
   await passesAxe(page);
 });
@@ -240,14 +235,12 @@ test('asking the coach in the look: the lookups, then the answer', async ({ page
 test('the states in the look: picking a hero, a replay that is gone, and from no replay to the review', async ({ page, request }) => {
   // Picking a hero: nothing is about one hero yet, so the page's heading is the question.
   await page.goto(`/r/${MATCH}?lang=zh`);
-  await onLook(page);
   await expect(page.getByRole('heading', { level: 1, name: '你玩的是哪个英雄？' })).toBeVisible();
   await noSideScroll(page);
   await passesAxe(page);
 
   // A replay that is gone: said plainly, nothing to start.
   await page.goto(`/r/${GONE}?hero=beastmaster&lang=zh`);
-  await onLook(page);
   const startGone = page.getByRole('button', { name: '开始复盘' });
   const goneHeading = page.getByRole('heading', { name: '这局的录像已经没有了' });
   await expect(startGone.or(goneHeading).first()).toBeVisible();
@@ -310,7 +303,6 @@ test('a player\'s page in the look: three figures, and what each habit number re
     }),
   }));
   await page.goto(`/p/${ACCOUNT}?lang=zh`);
-  await onLook(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Somnus');
   // Games, win rate, K / D / A: three figures.
   await expect(page.locator('.pl-stat-v')).toHaveCount(3);
@@ -322,9 +314,4 @@ test('a player\'s page in the look: three figures, and what each habit number re
   await expect(trends).not.toContainText(/n=\d/);
   await noSideScroll(page);
   await passesAxe(page);
-
-  // Rollback escape hatch: ?ff=-ui_poster switches back to the dark look cleanly.
-  await page.goto('/?lang=zh&ff=-ui_poster');
-  await expect(page.locator('html')).not.toHaveAttribute('data-dota2ai-look', 'poster');
-  await expect(page.locator('.hm-first')).toBeVisible();
 });

@@ -10,7 +10,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PosterHeader, renderUrl } from './PosterHeader';
 import { verdictLines } from './posterText';
 import { AgentMatchPage } from './AgentMatchPage';
-import { FlagsProvider, LOOK_ATTRIBUTE } from '../v2/FlagsProvider';
 import { posterVars } from './heroHue';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
@@ -34,7 +33,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
   window.localStorage.clear();
-  document.documentElement.removeAttribute(LOOK_ATTRIBUTE);
   for (const n of Object.keys(posterVars(null))) document.documentElement.style.removeProperty(n);
   configureDota2AiRuntime({ surface: 'web' });
 });
@@ -215,12 +213,12 @@ describe('the match page', () => {
     (navigator as any).sendBeacon = () => true;
     return render(
       <MemoryRouter initialEntries={[path]}>
-        <FlagsProvider><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></FlagsProvider>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
       </MemoryRouter>,
     );
   };
 
-  it('with the look on, the poster stands where the banner and the review\'s lead stood, in the hero\'s colours', async () => {
+  it('the poster stands at the top of the match page, in the hero\'s colours', async () => {
     open('/r/9100904020?hero=beastmaster&lang=en');
     const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
     const poster = h1.closest('.pz-poster') as HTMLElement;
@@ -236,7 +234,6 @@ describe('the match page', () => {
     // The rest of the review is there, and what its numbers were read from is still said.
     expect(await screen.findByRole('heading', { name: /Roar on the wrong target/ })).toBeTruthy();
     expect(document.querySelector('.ag-doc .ag-patch')).toBeTruthy();
-    expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
     expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe(posterVars('beastmaster')['--dota2ai-hero']);
     // The replay is parsed, so its map is on the page: the clock in the verdict leads to it.
     expect(within(h1).getByRole('button', { name: 'Show 30:26 on the map' }).textContent).toBe('30:26');
@@ -251,7 +248,7 @@ describe('the match page', () => {
     expect(document.body.textContent).not.toContain('checked against the replay');
   }, 20000);
 
-  it('with the look on, lines the check removed are still said, in a sentence of their own', async () => {
+  it('lines the check removed are still said, in a sentence of their own', async () => {
     const kept = routes['/review?'];
     routes['/review?'] = { ...kept, verification: { repaired: false, dropped: 2 } };
     try {
@@ -280,25 +277,10 @@ describe('the match page', () => {
     }
   }, 20000);
 
-  it('with the look off the page is as it was: the banner, and the verdict leading the document', async () => {
-    open('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
-    const h1 = await screen.findByRole('heading', { level: 1, name: /The roar was never kept/ }, { timeout: 8000 });
-    expect(h1.closest('.ag-lead')).toBeTruthy();
-    expect(document.querySelector('.ag-banner')).toBeTruthy();
-    expect(document.querySelector('.pz-poster')).toBeNull();
-    expect(document.querySelector('.ag-lead .ag-patch')).toBeTruthy();
-    expect(document.querySelector('.pz-doc')).toBeNull();
-    expect(Array.from(document.querySelectorAll('.ag-subnav-link')).map((a) => a.textContent)).toEqual(['Verdict', 'Pros & Cons', 'Tactical Map', 'Whole Game']);
-    expect(document.querySelector('.ag-checked')!.textContent).toBe('Times and numbers in this review were checked against the replay records.');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-    expect(document.documentElement.style.getPropertyValue('--dota2ai-hero')).toBe('');
-  }, 20000);
-
-  it('before a hero is chosen there is no poster: the match\'s strip stands, marked as a surface in ink for the look', async () => {
+  it('before a hero is chosen there is no poster: the match\'s strip stands, marked as a surface in ink', async () => {
     open('/r/9100904020?lang=en');
     expect(await screen.findByRole('button', { name: /Beastmaster/ }, { timeout: 8000 })).toBeTruthy();
     expect(document.querySelector('.pz-poster')).toBeNull();
-    // The look's tokens for a dark surface apply inside .pz-ink (src/styles/tokens.css); with the look off the class says nothing.
     expect(document.querySelector('.ag-banner')!.classList.contains('pz-ink')).toBe(true);
     // The picker's question is the page's one heading.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -322,14 +304,6 @@ describe('the match page', () => {
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(document.querySelector('.ag-state > h1')).toBeNull();
       expect(document.querySelector('.ag-state > h2')!.textContent!.length).toBeGreaterThan(3);
-    }, 20000);
-
-    it.each(cases)('%s, look off: the state\'s title is the heading it was', async (_name, answer) => {
-      routes['/review?'] = answer;
-      open('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
-      await waitFor(() => expect(document.querySelector('.ag-state > h1')).toBeTruthy(), { timeout: 8000 });
-      expect(document.querySelector('.ag-state > h2')).toBeNull();
-      expect(document.querySelector('.pz-poster')).toBeNull();
     }, 20000);
 
     it('while the coach works the same holds: one heading on the page, the poster\'s', async () => {

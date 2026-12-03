@@ -204,14 +204,14 @@ describe('ReviewDoc: each finding is asked about, in its own place', () => {
   const review = (findings = [finding(1), finding(2), finding(3)]): DeepReview => ({ schema: 'dota2.ai/deep-review@1', match_id: 7, hero: 'axe', lang: 'en', verdict: 'V.', highlights: [{ title: 'Great play', detail: 'Nice move.' }], findings, chapters: [], blind_spots: [] });
   const doc = (r: DeepReview, feedback: React.ComponentProps<typeof ReviewDoc>['feedback']) => render(<ReviewDoc matchId="7" review={r} lang="en" onAsk={() => {}} feedback={feedback} />);
 
-  it('one question per finding: lead finding expanded and secondary findings folded under .ag-improvements; each sends its own place', async () => {
+  it('one question per finding: each finding card under #review-fixes gets its own feedback control and sends its index', async () => {
     doc(review(), { plan: null, model: 'deepseek-flash', version: 82 });
-    const groups = screen.getAllByRole('group', { name: 'Was this right?', hidden: true });
+    const groups = screen.getAllByRole('group', { name: 'Was this right?' });
     expect(groups).toHaveLength(3);
-    expect(groups[0].closest('section')!.className).toBe('ag-improvements');
-    expect(groups[0].closest('article')!.className).toContain('ag-finding is-lead');
-    expect(groups.slice(1).map((g) => g.closest('details')!.querySelector('summary')!.textContent)).toEqual(['2Finding 2', '3Finding 3']);
-    fireEvent.click(within(groups[2]).getByRole('button', { name: 'Not useful', hidden: true }));
+    expect(groups[0].closest('section')!.id).toBe('review-fixes');
+    expect(groups[0].closest('article')!.className).toContain('pz-card is-fix');
+    expect(groups.map((g) => g.closest('article')!.querySelector('h3')!.textContent)).toEqual(['Finding 1', 'Finding 2', 'Finding 3']);
+    fireEvent.click(within(groups[2]).getByRole('button', { name: 'Not useful' }));
     await settle();
     expect(sent().map((s) => [s.body.finding, s.body.title, s.body.rating, s.body.version, s.body.model])).toEqual([[2, 'Finding 3', 'useless', 82, 'deepseek-flash']]);
     fireEvent.click(within(groups[0]).getByRole('button', { name: 'Right' }));
@@ -220,9 +220,9 @@ describe('ReviewDoc: each finding is asked about, in its own place', () => {
     expect(events().filter((e) => e.event === 'finding_rated').map((e) => e.props.first)).toEqual([false, true]);
   });
 
-  it('a lead finding without evidence or fix still gets its feedback control inside .ag-finding.is-lead', () => {
+  it('a finding without evidence or fix still gets its feedback control inside .pz-card.is-fix', () => {
     doc(review([finding(1, { evidence: [], fix: '' })]), { version: 82 });
-    expect(screen.getByRole('group', { name: 'Was this right?' }).closest('article')!.className).toContain('ag-finding is-lead');
+    expect(screen.getByRole('group', { name: 'Was this right?' }).closest('article')!.className).toContain('pz-card is-fix');
   });
 
   it('not asked where the page did not say which review this is, nor of a review with no finding', () => {

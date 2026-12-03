@@ -16,10 +16,6 @@ RUN npm ci
 # Copy source files
 COPY . .
 
-# Build-time UI flag (optional rollback override). Unset → DEFAULT_FLAGS.ui_v2 (true).
-ARG VITE_FF_UI_V2
-ENV VITE_FF_UI_V2=$VITE_FF_UI_V2
-
 # Build the frontend
 RUN npm run build
 

@@ -10,7 +10,6 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FlagsProvider, LOOK_ATTRIBUTE, PREVIEW_STORE_KEY } from '../v2/FlagsProvider';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { Shell } from '../coach/CoachApp';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -22,7 +21,7 @@ const mountShell = (url: string) => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{"code":"not_found"}', { status: 404, headers: { 'content-type': 'application/json' } })));
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <I18nProvider><FlagsProvider><Shell><p>page</p></Shell></FlagsProvider></I18nProvider>
+      <I18nProvider><Shell><p>page</p></Shell></I18nProvider>
     </MemoryRouter>,
   );
 };
@@ -30,30 +29,23 @@ const mountShell = (url: string) => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  window.sessionStorage.removeItem(PREVIEW_STORE_KEY);
   window.localStorage.clear();
-  document.documentElement.removeAttribute(LOOK_ATTRIBUTE);
-  document.head.querySelectorAll('link[data-dota2ai-fonts]').forEach((l) => l.remove());
   configureDota2AiRuntime({ surface: 'web' });
 });
 
 describe('the mark in the top bar', () => {
-  it('stands beside the name in both looks; the name is still text', () => {
-    for (const url of ['/p/1', '/p/1?ff=ui_poster']) {
-      const { container } = mountShell(url);
-      const brand = container.querySelector('.cx-brand')!;
-      const mark = brand.querySelector('img.cx-brand-mark')!;
-      expect(mark.getAttribute('src'), url).toBe('/brand/mark.webp');
-      // The room is kept before the picture arrives: the name beside it does not jump.
-      expect([mark.getAttribute('width'), mark.getAttribute('height')]).toEqual(['36', '32']);
-      // Decoration beside the link's own name ("dota2.ai home"): no second name for a screen reader.
-      expect(mark.getAttribute('alt')).toBe('');
-      expect(brand.querySelector('.cx-mark-svg'), url).toBeNull();
-      expect(brand.querySelector('.cx-brand-word')!.textContent).toBe('dota2.ai');
-      expect(brand.getAttribute('aria-label')).toBe('dota2.ai home');
-      cleanup();
-      window.sessionStorage.removeItem(PREVIEW_STORE_KEY);
-    }
+  it('stands beside the name; the name is still text', () => {
+    const { container } = mountShell('/p/1');
+    const brand = container.querySelector('.cx-brand')!;
+    const mark = brand.querySelector('img.cx-brand-mark')!;
+    expect(mark.getAttribute('src')).toBe('/brand/mark.webp');
+    // The room is kept before the picture arrives: the name beside it does not jump.
+    expect([mark.getAttribute('width'), mark.getAttribute('height')]).toEqual(['36', '32']);
+    // Decoration beside the link's own name ("dota2.ai home"): no second name for a screen reader.
+    expect(mark.getAttribute('alt')).toBe('');
+    expect(brand.querySelector('.cx-mark-svg')).toBeNull();
+    expect(brand.querySelector('.cx-brand-word')!.textContent).toBe('dota2.ai');
+    expect(brand.getAttribute('aria-label')).toBe('dota2.ai home');
   });
 
   it('a mark that does not load gives way to the drawn one, not to a broken picture', () => {
@@ -76,11 +68,11 @@ describe('the mark in the top bar', () => {
     // 32 px drawn, 24 px of room: the text line beside it is 24 px high, and the page's sticky bar sits at
     // --ag-subnav-top, measured for a top bar of that height.
     expect(px('height') + 2 * px('margin-block')).toBeLessThanOrEqual(24);
-    // In the poster look the name is a size larger, in a line of the same height: 1.12 em × (1.6 / 1.12).
-    const word = css.slice(css.indexOf("[data-dota2ai-look='poster'] .cx-brand-word {"));
+    // The brand name stays a size larger, in a line of the same height: 1.12 em × (1.6 / 1.12).
+    const word = css.slice(css.indexOf('.cx-brand-word {'));
     expect(word.slice(0, word.indexOf('}'))).toMatch(/font-size:\s*1\.12em;\s*line-height:\s*calc\(1\.6 \/ 1\.12\);/);
-    const brand = css.slice(css.indexOf("[data-dota2ai-look='poster'] .cx-brand {"));
-    expect(brand.slice(0, brand.indexOf('}'))).not.toContain('font-size');
+    const brand = css.slice(css.indexOf('.cx-brand {'));
+    expect(brand.slice(0, brand.indexOf('}'))).toMatch(/font-size:\s*17px;/);
   });
 });
 

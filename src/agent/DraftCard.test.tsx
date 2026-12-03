@@ -8,7 +8,7 @@ import { EvidenceCard } from './EvidenceCard';
 const serve = (record: any, names: Record<string, string> = {}) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', ref: 'draft:beastmaster', kind: 'draft', record, names }), { status: 200, headers: { 'content-type': 'application/json' } })));
 const open = async (id: string, lang: 'en' | 'zh' = 'en') => {
   render(<ul><EvidenceCard matchId={id} hero="beastmaster" lang={lang} item={{ refs: ['draft:beastmaster'], fact: 'f' }} onAsk={() => {}} /></ul>);
-  fireEvent.click(screen.getByRole('button', { name: lang === 'zh' ? '看原始记录' : 'Show the record' }));
+  fireEvent.click(screen.getByRole('button', { name: lang === 'zh' ? '数据明细' : 'Data' }));
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
