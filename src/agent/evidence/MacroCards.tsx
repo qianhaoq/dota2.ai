@@ -205,7 +205,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">{N(r.hero)} · {r.duration.clock}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead><tr>{T.tempoCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>

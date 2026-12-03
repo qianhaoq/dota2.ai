@@ -133,6 +133,34 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
   await expect(evRail).toContainText('满血 2915 被连控致死');
   await expect(fixes.locator('details.pz-more')).toHaveCount(0);
 
+  // Clicking "数据明细" opens a full-card-width stage below the two-column row with zero overflow and zero collision with the Coach rail.
+  const firstFixCard = fixes.locator('.pz-card').nth(0);
+  await firstFixCard.getByRole('button', { name: '数据明细' }).first().click();
+  const stage = firstFixCard.locator('.pz-deck-stage');
+  await expect(stage).toBeVisible();
+  await expect(stage.locator('.ag-rec').first()).toBeVisible({ timeout: 10_000 });
+  const stageMetrics = await page.evaluate(() => {
+    const card = document.querySelector('#review-fixes .pz-card') as HTMLElement | null;
+    const st = card?.querySelector('.pz-deck-stage') as HTMLElement | null;
+    const drawer = document.querySelector('.ag-chat-drawer') as HTMLElement | null;
+    const cardRect = card?.getBoundingClientRect();
+    const stRect = st?.getBoundingClientRect();
+    const drawerRect = drawer?.getBoundingClientRect();
+    return {
+      cardOverflow: card ? card.scrollWidth - card.clientWidth : -1,
+      stageOverflow: st ? st.scrollWidth - st.clientWidth : -1,
+      stageWidthRatio: cardRect && stRect && cardRect.width > 0 ? stRect.width / cardRect.width : 0,
+      collidesDrawer: Boolean(stRect && drawerRect && drawerRect.width > 0 && stRect.right > drawerRect.left + 1),
+    };
+  });
+  expect(stageMetrics.cardOverflow).toBeLessThanOrEqual(1);
+  expect(stageMetrics.stageOverflow).toBeLessThanOrEqual(1);
+  expect(stageMetrics.stageWidthRatio).toBeGreaterThan(0.8);
+  expect(stageMetrics.collidesDrawer).toBe(false);
+  await noSideScroll(page);
+  await stage.getByRole('button', { name: '收起' }).click();
+  await expect(stage).toHaveCount(0);
+
   // The card to take into the next game, and pinning it.
   const ticket = page.locator('#review-focus .pz-ticket');
   await expect(ticket.getByRole('heading', { level: 3 })).toHaveText('咆哮只留给开了黑皇杖的核心');

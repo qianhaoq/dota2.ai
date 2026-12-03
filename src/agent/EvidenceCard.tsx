@@ -78,9 +78,15 @@ export const EvidenceCard: React.FC<{
   onJumpTime?: (sec: number) => void;
   disableMomentReplay?: boolean;
   variant?: 'default' | 'poster';
-}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, variant = 'default' }) => {
+  /** Optional controlled full-width stage (used in poster finding decks so wide data tables never squeeze into the side rail). */
+  stagedMode?: 'data' | 'replay' | null;
+  onToggleStage?: (mode: 'data' | 'replay', item: EvidenceItem, moment: number | null) => void;
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, variant = 'default', stagedMode = null, onToggleStage }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
+  const controlled = typeof onToggleStage === 'function';
+  const isDataOpen = controlled ? stagedMode === 'data' : open;
+  const isReplayOpen = controlled ? stagedMode === 'replay' : replay;
   const moment = disableMomentReplay ? null : momentOf(item);
   const refsKey = item.refs.join('\u0000');
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
@@ -88,17 +94,29 @@ export const EvidenceCard: React.FC<{
     setRecords(null);
   }, [matchId, hero, lang, refsKey]);
   useEffect(() => {
-    if (!open || records) return;
+    if (controlled || !open || records) return;
     let alive = true;
     Promise.all(item.refs.map((ref) => fetchEvidence(matchId, hero, lang, ref).catch(() => null))).then((rs) => { if (alive) setRecords(rs); });
     return () => { alive = false; };
-  }, [open, records, item.refs, refsKey, matchId, hero, lang]);
+  }, [controlled, open, records, item.refs, refsKey, matchId, hero, lang]);
   const toggleOpen = () => {
+    if (controlled) {
+      onToggleStage('data', item, moment);
+      return;
+    }
     setOpen((prev) => {
       const next = !prev;
       if (next && records?.some((rec) => rec === null)) setRecords(null);
       return next;
     });
+  };
+  const toggleReplay = () => {
+    if (!isReplayOpen) trackEvent('moment_played', { matchId, lang, hero });
+    if (controlled) {
+      onToggleStage('replay', item, moment);
+      return;
+    }
+    setReplay((v) => !v);
   };
   const t = (b: Record<Lang, string>) => b[lang];
   const jumpTitle = (ck: string) => t(T.jumpClockTitle).replace('{clock}', ck);
@@ -128,7 +146,7 @@ export const EvidenceCard: React.FC<{
   if (variant === 'poster') {
     const displayFact = stripLeadingClock(item.fact, item.clock);
     return (
-      <li className={`ag-ev pz-ev ${open ? 'is-open' : ''}${replay ? ' is-replay' : ''}`}>
+      <li className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}>
         <div className="pz-ev-main">
           {item.clock ? (
             onJumpTime && clockSec != null ? (
@@ -150,17 +168,17 @@ export const EvidenceCard: React.FC<{
           <div className="pz-ev-body">
             <p className="ag-ev-fact pz-ev-fact">{renderFact(displayFact)}</p>
             <div className="pz-ev-tools">
-              <button type="button" className={`pz-ev-act${open ? ' is-on' : ''}`} aria-expanded={open} onClick={toggleOpen}>
-                {t(open ? T.hide : T.dataShow)}
+              <button type="button" className={`pz-ev-act${isDataOpen ? ' is-on' : ''}`} aria-expanded={isDataOpen} onClick={toggleOpen}>
+                {t(isDataOpen ? T.hide : T.dataShow)}
               </button>
               {moment != null && (
                 <button
                   type="button"
-                  className={`pz-ev-act${replay ? ' is-on' : ''}`}
-                  aria-expanded={replay}
-                  onClick={() => { if (!replay) trackEvent('moment_played', { matchId, lang, hero }); setReplay((v) => !v); }}
+                  className={`pz-ev-act${isReplayOpen ? ' is-on' : ''}`}
+                  aria-expanded={isReplayOpen}
+                  onClick={toggleReplay}
                 >
-                  {t(replay ? T.replayHide : T.replayShort)}
+                  {t(isReplayOpen ? T.replayHide : T.replayShort)}
                 </button>
               )}
               <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>
@@ -169,8 +187,8 @@ export const EvidenceCard: React.FC<{
             </div>
           </div>
         </div>
-        {replay && moment != null && <div className="ag-ev-records pz-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
-        {open && (
+        {!controlled && replay && moment != null && <div className="ag-ev-records pz-ev-records"><MomentReplay matchId={matchId} hero={hero} lang={lang} t={moment} /></div>}
+        {!controlled && open && (
           <div className="ag-ev-records pz-ev-records">
             {!records && <p className="ag-none">{t(T.loading)}</p>}
             {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
