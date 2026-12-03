@@ -426,4 +426,85 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     const solarBrief = paKillerBrief.kit_counter_items.find((x: any) => x.item === 'solar_crest');
     expect(solarBrief?.how).toContain('physical_damage_barrier');
   });
+
+  it('Codex Round 3 regressions: patch-scoped enemy_kit_mechanics & match_kb_interactions (7.41f Undying) and dispel-tier matching in kit_counter_items (Lion vs Skywrath)', () => {
+    // Round 3 P1 #1: Historical 7.41f trace with enemy Undying must NOT emit 7.42a Zombie Bite (`bite(silence,with_shard)`).
+    // Both enemy_kit_mechanics and match_kb_interactions return null with explicit patch-mismatch gaps.
+    const undy741: any = structuredClone(trace);
+    undy741.match_id = 9091400302; // 7.41f
+    const myTeam = undy741.heroes.find((h: any) => h.key === 'beastmaster').team;
+    const enemies741 = undy741.heroes.filter((h: any) => h.team !== myTeam);
+    enemies741[0].key = 'undying';
+    enemies741[0].npc = 'npc_dota_hero_undying';
+
+    const build741: any = buildCheck(undy741, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
+    expect(build741.data_patch).toBe('7.41f');
+    expect(build741.enemy_kit_mechanics).toBeNull();
+    expect(build741.gaps).toContainEqual({
+      topic: 'enemy_kit_mechanics',
+      reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.41f',
+    });
+
+    const draft741: any = draftReport(undy741, { hero: 'beastmaster' }, { lang: 'en' });
+    expect(draft741.match_kb_interactions).toBeNull();
+    expect(draft741.gaps).toContainEqual({
+      topic: 'match_kb_interactions',
+      reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.41f',
+    });
+
+    // Unresolved/unknown game patch also omits KB mechanics maps with explicit gap (Unknown != false).
+    const unkTrace: any = { ...undy741, match_id: undefined };
+    const buildUnk: any = buildCheck(unkTrace, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
+    expect(buildUnk.enemy_kit_mechanics).toBeNull();
+    expect(buildUnk.gaps).toContainEqual({
+      topic: 'enemy_kit_mechanics',
+      reason: 'game_patch_not_established_kb_compiled_for_7.42a',
+    });
+    const draftUnk: any = draftReport(unkTrace, { hero: 'beastmaster' }, { lang: 'en' });
+    expect(draftUnk.match_kb_interactions).toBeNull();
+    expect(draftUnk.gaps).toContainEqual({
+      topic: 'match_kb_interactions',
+      reason: 'game_patch_not_established_kb_compiled_for_7.42a',
+    });
+
+    // Round 3 P1 #2: Match dispel tier before promoting self-dispel items in kit_counter_items.
+    const makeSpellKillerBrief = (killerSlug: string) => {
+      const t: any = structuredClone(trace);
+      const meIdx = t.heroes.findIndex((h: any) => h.key === 'beastmaster');
+      const meNpc = t.names.indexOf(t.heroes[meIdx].npc);
+      const enemyIdx = t.heroes.findIndex((h: any) => h.team !== t.heroes[meIdx].team);
+      const oldNpc = t.heroes[enemyIdx].npc;
+      const newNpc = `npc_dota_hero_${killerSlug}`;
+      t.heroes[enemyIdx].key = killerSlug;
+      t.heroes[enemyIdx].npc = newNpc;
+      const oldNameIx = t.names.indexOf(oldNpc);
+      t.names[oldNameIx] = newNpc;
+      const spellInflIx = t.names.length;
+      t.names.push(`${killerSlug}_spell`);
+      t.deaths = [[600, meNpc, oldNameIx]];
+      t.damage = [[598, oldNameIx, meNpc, spellInflIx, 800], [599, oldNameIx, meNpc, spellInflIx, 800]];
+      const b: any = buildCheck(t, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
+      return b.answers_to_top_killers.find((x: any) => x.killer === killerSlug);
+    };
+
+    // Lion (Earth Spike & Hex are strong-dispel-only): basic-dispel items must NOT be promoted via applies_a_dispel.
+    const lionKiller = makeSpellKillerBrief('lion');
+    const lionCounters = lionKiller?.kit_counter_items ?? [];
+    expect(lionCounters.find((i: any) => i.item === 'guardian_greaves')).toBeUndefined();
+    expect(lionCounters.find((i: any) => i.item === 'manta')).toBeUndefined();
+    const lionLotus = lionCounters.find((i: any) => i.item === 'lotus_orb');
+    expect(lionLotus?.how).toEqual(['reflects_or_blocks_targeted_spells']);
+    // Strong-dispel item (Aeon Disk) DOES match Lion's strong-dispel-only debuffs.
+    const lionAeon = lionCounters.find((i: any) => i.item === 'aeon_disk');
+    expect(lionAeon?.how).toEqual(expect.arrayContaining(['prevents_burst_damage', 'applies_a_dispel']));
+
+    // Skywrath Mage (Ancient Seal & Concussive Shot are basic-dispellable): basic-dispel items ARE promoted cleanly.
+    const skyKiller = makeSpellKillerBrief('skywrath_mage');
+    const skyCounters = skyKiller?.kit_counter_items ?? [];
+    expect(skyCounters.find((i: any) => i.item === 'guardian_greaves')?.how).toContain('applies_a_dispel');
+    expect(skyCounters.find((i: any) => i.item === 'manta')?.how).toContain('applies_a_dispel');
+    expect(skyCounters.find((i: any) => i.item === 'lotus_orb')?.how).toEqual(
+      expect.arrayContaining(['reflects_or_blocks_targeted_spells', 'applies_a_dispel']),
+    );
+  });
 });
