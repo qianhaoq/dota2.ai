@@ -51,6 +51,7 @@
   /* Brand & semantic accents */
   --accent: var(--hero);
   --accent-bright: var(--hero-deep);
+  --accent-text: var(--hero-deep);
   --accent-soft: var(--hero-tint-2);
   --accent-ink: #ffffff;
 
@@ -98,6 +99,7 @@
   --text-3: var(--hero-tint);
 
   --accent-bright: var(--hero-tint);
+  --accent-text: var(--hero-tint);
   --accent-soft: color-mix(in srgb, #ffffff 14%, var(--hero-ink));
 
   --radiant: #7bdc98;
@@ -136,5 +138,6 @@
   --text-3: var(--hero-ink-2);
   --accent: var(--hero);
   --accent-bright: var(--hero-deep);
+  --accent-text: var(--hero-deep);
   --accent-soft: var(--hero-tint-2);
 }

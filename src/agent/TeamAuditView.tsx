@@ -141,12 +141,6 @@ const COPY = {
   },
 } as const;
 
-const PHASE_NUM: Record<TeamAuditPhaseId, string> = {
-  laning: '01',
-  midgame: '02',
-  late_fights: '03',
-};
-
 function parseClockSec(clock: string | undefined): number | null {
   if (!clock) return null;
   const segs = splitClockSegments(clock.trim());
@@ -593,7 +587,6 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
 
             {audit.reversal_arcs.length > 0 && (
               <div className="ag-ta-arcs" aria-label={t(COPY.reversalEyebrow)}>
-                <p className="ag-ta-arcs-eyebrow">{t(COPY.reversalEyebrow)}</p>
                 <div className="ag-ta-arcs-grid">
                   {audit.reversal_arcs.map((arc, idx) => {
                     const img = heroImgOf(arc.hero);
@@ -645,7 +638,6 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
               <article key={phase.phase} className={`ag-ta-phase${phase.status === 'not_reached' ? ' is-unreached' : ''}`}>
                 <header className="ag-ta-phase-head">
                   <div className="ag-ta-phase-id">
-                    <span className="ag-ta-phase-num">{PHASE_NUM[phase.phase] ?? '—'}</span>
                     <div>
                       <h3>{COPY.phaseTitle[phase.phase] ? t(COPY.phaseTitle[phase.phase]) : phase.phase}</h3>
                       {phase.window && <span className="ag-ta-phase-window">{phase.window}</span>}

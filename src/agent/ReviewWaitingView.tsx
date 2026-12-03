@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Shell } from '../coach/CoachApp';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import type { AgentHero, Availability, ReviewState } from './api';
 import { stepLabel } from './ChatRail';
+import { posterVars } from './heroHue';
 import { HeroTrackMap } from './HeroTrackMap';
+import { renderUrl } from './PosterHeader';
 import { WaitDeaths } from './WaitDeaths';
 import { WaitFacts } from './WaitFacts';
 import { journeyStep, MATCH_PAGE_COPY as T, type Bi, type Lang } from './useMatchReviewMachine';
@@ -34,8 +37,12 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
   avail, state, hasTrace, parsing, workTime,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
+  const surface = useDota2AiRuntime().surface;
   const live = journeyStep(avail, state);
   const steps = [T.s1, T.s2, T.s3, T.s4];
+
+  const [renderGone, setRenderGone] = useState(false);
+  useEffect(() => { setRenderGone(false); }, [heroKey]);
 
   // Keyed by match|hero so switching match or hero resets the visible stopwatch cleanly.
   const waitKey = `${matchId}|${heroKey ?? ''}`;
@@ -68,10 +75,16 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
     return null;
   };
 
+  const heroStyle = heroKey ? (posterVars(heroKey) as React.CSSProperties) : undefined;
   return (
     <Shell>
       {header}
-      <div className="ag-state" role="status">
+      <div
+        className={heroKey ? 'ag-state ag-wait-stage pz-own-hero' : 'ag-state'}
+        style={heroStyle}
+        data-hero={heroKey ?? undefined}
+        role="status"
+      >
         <Title>{t(T.working)}</Title>
         <p>{t(T.leave)}</p>
         <div className="ag-wait-meta">
@@ -83,6 +96,15 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
         </div>
         {elapsedSec >= SLOW_WAIT_THRESHOLD_SEC && <p className="ag-wait-slow">{t(T.waitSlow)}</p>}
         {callbackButton}
+        {heroKey && !renderGone && (
+          <img
+            className="ag-wait-stage-render"
+            src={renderUrl(heroKey, surface)}
+            alt=""
+            decoding="async"
+            onError={() => setRenderGone(true)}
+          />
+        )}
         <ol className="ag-journey">
           {steps.map((s, i) => {
             const sub = stepSubcopy(i);

@@ -29,7 +29,7 @@ function renderWait(props: {
         scoreboard={<section data-testid="scoreboard">board</section>}
         callbackButton={null}
         matchId={props.matchId ?? '9100904020'}
-        heroKey={props.heroKey ?? 'beastmaster'}
+        heroKey={'heroKey' in props ? (props.heroKey ?? null) : 'beastmaster'}
         lang={props.lang ?? 'en'}
         roster={roster}
         avail={props.avail ?? { trace: false, model_configured: true, can_parse: true, heroes: [], parse: { status: 'running', stage: 'downloading' } }}
@@ -127,5 +127,20 @@ describe('ReviewWaitingView', () => {
     expect(screen.getByTestId('wait-facts').closest('[role="status"]')).toBeNull();
     expect(screen.getByTestId('track-map').closest('[role="status"]')).toBeNull();
     expect(screen.getByTestId('scoreboard').closest('[role="status"]')).toBeNull();
+  });
+
+  it('styles the waiting header with the selected hero poster hue and render cutout, and falls back cleanly when heroKey is null', () => {
+    const withHero = renderWait({ heroKey: 'beastmaster' });
+    const stage = withHero.container.querySelector('.ag-wait-stage') as HTMLElement;
+    expect(stage).toBeTruthy();
+    expect(stage.getAttribute('data-hero')).toBe('beastmaster');
+    expect(stage.style.getPropertyValue('--dota2ai-hero')).toBeTruthy();
+    const img = stage.querySelector('img.ag-wait-stage-render') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('/renders/beastmaster.webp');
+    withHero.unmount();
+
+    const withoutHero = renderWait({ heroKey: null });
+    expect(withoutHero.container.querySelector('.ag-wait-stage')).toBeNull();
+    expect(withoutHero.container.querySelector('img.ag-wait-stage-render')).toBeNull();
   });
 });

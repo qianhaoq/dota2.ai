@@ -286,4 +286,52 @@ describe('ChatRail PR-E upgrades', () => {
     act(() => { handle!.focus(); });
     expect(document.activeElement).toBe(box);
   });
+
+  it('gives .ag-chat-log role="log" + tabIndex=0, and traps Tab/Shift+Tab + restores opener focus on narrow drawer close', () => {
+    const Harness: React.FC = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>Open coach</button>
+          {open && (
+            <ChatRail
+              matchId="9100904020"
+              hero="beastmaster"
+              lang="en"
+              suggestions={['Why did we lose?']}
+              drawer={true}
+              open={open}
+              onCollapse={() => setOpen(false)}
+            />
+          )}
+        </div>
+      );
+    };
+    const { container } = render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open coach' });
+    opener.focus();
+    expect(document.activeElement).toBe(opener);
+
+    fireEvent.click(opener);
+    const log = screen.getByRole('log', { name: 'Ask the coach' });
+    expect(log.getAttribute('tabindex')).toBe('0');
+    const closeBtn = screen.getByRole('button', { name: 'Close coach drawer' });
+    const textarea = screen.getByRole('textbox', { name: 'Ask the coach' });
+    // Focus moved inside drawer on open.
+    expect(container.querySelector('#coach-rail')?.contains(document.activeElement)).toBe(true);
+
+    // Shift+Tab from first focusable wraps to last focusable (textarea, since Ask button is disabled when draft is empty).
+    closeBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(textarea);
+
+    // Tab from last focusable wraps back to first focusable (close button).
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Escape closes the drawer and restores focus to the opener button.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
 });

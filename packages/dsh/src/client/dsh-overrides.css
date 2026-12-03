@@ -297,3 +297,8 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.dota2ai-tool-details pre:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}

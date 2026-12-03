@@ -417,7 +417,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       {(rawText || head?.argsRaw) && (
         <details className="dota2ai-tool-details">
           <summary>{tr('details')}</summary>
-          <pre>{rawText || String(head?.argsRaw ?? '')}</pre>
+          <pre tabIndex={0}>{rawText || String(head?.argsRaw ?? '')}</pre>
         </details>
       )}
     </div>

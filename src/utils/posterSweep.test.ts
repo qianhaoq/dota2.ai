@@ -101,6 +101,15 @@ describe('single-layer light poster CSS invariants', () => {
     expect(bad).toEqual([]);
   });
 
+  it.each(COMPONENT_SHEETS)('%s never sets text color directly to var(--accent) (use --accent-text for WCAG AA)', (file) => {
+    const rules = rulesOf(read(file));
+    const bad = rules.flatMap((r) => {
+      if (!r.declarations.color || !/\bvar\(--accent\)/.test(r.declarations.color)) return [];
+      return r.selectors.map((s) => `${s} (${r.declarations.color})`);
+    });
+    expect(bad).toEqual([]);
+  });
+
   it('side colours stay semantic tokens: --radiant for Radiant, --dire for Dire', () => {
     for (const file of ['src/agent/agent.css', 'src/agent/poster.css']) {
       for (const r of rulesOf(read(file))) {

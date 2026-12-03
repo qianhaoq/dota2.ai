@@ -397,18 +397,29 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
             ? <SafeImg src={avatarUrl} alt="" className="pl-avatar ck-avatar" />
             : <span className="ck-avatar ck-avatar--blank" aria-hidden="true">{(displayName ?? '#').slice(0, 1).toUpperCase()}</span>}
           <div>
-            <p className="cx-eyebrow pl-eyebrow-row">
-              <span>{L(T.eyebrow)}</span>
-              <span className="pl-owner-pill is-mine">
-                {L(runtime.surface === 'dsh' ? T.dshTag : T.localTag)}
-              </span>
-              {rankLabel && <span className="pl-rank-pill">{rankLabel}</span>}
-            </p>
             <h1 className="ck-title">
               {displayName ?? `#${accountId}`}
               {displayName && <span className="ck-id cx-mono">#{accountId}</span>}
-              {activeAccount?.label && <span className="ac-pill is-label">{activeAccount.label}</span>}
             </h1>
+            <p className="ck-meta-line">
+              <span>{L(T.eyebrow)}</span>
+              <span className="pl-meta-sep" aria-hidden="true">·</span>
+              <span className="pl-meta-owner is-mine">
+                {L(runtime.surface === 'dsh' ? T.dshTag : T.localTag)}
+              </span>
+              {rankLabel && (
+                <>
+                  <span className="pl-meta-sep" aria-hidden="true">·</span>
+                  <span className="pl-meta-rank">{rankLabel}</span>
+                </>
+              )}
+              {activeAccount?.label && (
+                <>
+                  <span className="pl-meta-sep" aria-hidden="true">·</span>
+                  <span>{activeAccount.label}</span>
+                </>
+              )}
+            </p>
           </div>
         </div>
 
@@ -440,7 +451,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       <div className="ck-cards">
         {/* Card 1: Latest game */}
         <article className="ck-card ck-card--latest">
-          <p className="cx-eyebrow">{L(T.latestEyebrow)}</p>
+          <h2 className="ck-card-title">{L(T.latestEyebrow)}</h2>
           {loading ? (
             <p className="ck-muted" role="status">{L(T.loadingRecent)}</p>
           ) : recentErr ? (
@@ -484,7 +495,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                 </div>
               </div>
               <div className="ck-card-actions">
-                <Link to={matchUrl(latest, lang)} className="cx-patch-cta ck-primary-cta">
+                <Link to={matchUrl(latest, lang)} className="ck-primary-cta">
                   {latestReviewed ? L(T.viewReview) : L(T.latestCta)}
                 </Link>
                 {nextUnreviewed && (
@@ -500,7 +511,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
         {/* Card 2: Active next-game focus card */}
         <article className={`ck-card ck-card--focus ${ownedFocus ? 'has-focus' : ''}`}>
           <div className="ck-card-head">
-            <p className="cx-eyebrow">
+            <h2 className="ck-card-title">
               {L(T.focusEyebrow)}
               {ownedFocus && ownedFocus.fromMatch > 0 && (
                 <>
@@ -510,7 +521,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                   </Link>
                 </>
               )}
-            </p>
+            </h2>
             {ownedFocus && (
               <button type="button" className="cx-linkbtn" onClick={() => clearFocusCard(accountId)}>
                 {L(T.clear)}
@@ -599,7 +610,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       {hasAnyDisplayableTrends && activeTrendScope && (
         <section className="pl-trends ck-trends" aria-label={L(T.trendsTitle)}>
           <div className="pl-trends-head">
-            <h2 className="cx-eyebrow">{L(T.trendsTitle)}</h2>
+            <h2 className="ck-sec-title">{L(T.trendsTitle)}</h2>
             <div className="pl-trends-controls">
               {hasRoleBuckets && (
                 <div className="pl-role-pills" role="group" aria-label={L(T.trendsRoleFilter)}>
@@ -669,7 +680,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       {(practiceLog.totalCards > 0 || practiceLog.totalChecks > 0) && (
         <section className="ck-practice" aria-label={L(T.practiceTitle)}>
           <div className="pl-trends-head">
-            <h2 className="cx-eyebrow">{L(T.practiceTitle)}</h2>
+            <h2 className="ck-sec-title">{L(T.practiceTitle)}</h2>
             <span className="pl-practice-meta">
               {practiceLog.totalChecks > 0
                 ? L(T.practiceMeta)
@@ -701,7 +712,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
       {matches.length > 1 && (
         <section className="ck-recent" aria-label={L(T.recentSection)}>
           <div className="ck-recent-top">
-            <h2 className="cx-eyebrow">{L(T.recentSection)}</h2>
+            <h2 className="ck-sec-title">{L(T.recentSection)}</h2>
             <div className="cx-filter-bar" role="group" aria-label={L(T.recentSection)}>
               {([
                 ['all', T.filterAll],

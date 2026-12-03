@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
+import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_RELEASE_URL, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import dshPackage from '../../packages/dsh/package.json';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
@@ -99,7 +99,8 @@ describe('home: where to use it', () => {
     ]);
     expect(DSH_INSTALL).toBe(`dsh plugin --profile web add ${DSH_PACKAGE_NAME}`);
     expect(DSH_TGZ_URL).toContain(`qianhaoq-dsh-dota2ai-${DSH_PLUGIN_VERSION}.tgz`);
-    expect(within(ways).getByRole('link', { name: `dsh-v${DSH_PLUGIN_VERSION}` }).getAttribute('href')).toBe(`https://github.com/qianhaoq/dota2.ai/releases/tag/dsh-v${DSH_PLUGIN_VERSION}`);
+    expect(DSH_RELEASE_URL).toBe('https://github.com/qianhaoq/dota2.ai/releases');
+    expect(within(ways).getByRole('link', { name: /GitHub Releases/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai/releases');
     expect(ways.textContent).toContain('DeepSeek Harness');
     expect(ways.textContent).toContain('your own DeepSeek key');
     // MCP: the hosted endpoint, which tool is the full review, and that it is written within this site's daily limit.
@@ -112,8 +113,12 @@ describe('home: where to use it', () => {
     expect(ways.id).toBe('ways');
     expect(ways.querySelector('#ways-dsh')).not.toBeNull();
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
-    expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter');
-    expect(ways.querySelector('pre')?.textContent).toContain('node packages/cli/bin/dota2ai.js wiki interact');
+    const cliCode = ways.querySelector('pre')?.textContent ?? '';
+    expect(cliCode).toContain('git clone https://github.com/qianhaoq/dota2.ai.git');
+    expect(cliCode).toContain('node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter');
+    expect(cliCode).toContain('node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter');
+    expect(cliCode).toContain('node packages/cli/bin/dota2ai.js wiki interact');
+    expect(cliCode).toContain('node packages/cli/bin/dota2ai.js trace');
     expect(ways.textContent).toContain('--lang en|zh|ru');
     expect(ways.textContent).toContain('Not published on npm yet');
     fireEvent.click(within(ways).getByRole('tab', { name: 'HTTP' }));
@@ -122,18 +127,19 @@ describe('home: where to use it', () => {
     expect(within(ways).getByRole('link', { name: 'llms.txt' }).getAttribute('href')).toBe('/llms.txt');
   });
 
-  it('one line per agent tool: picking one swaps the line, and Copy takes the line shown', async () => {
+  it('one line per agent tool (including Claude Desktop): picking one swaps the line, and Copy takes the line shown', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const { container } = home();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     fireEvent.click(within(ways).getByRole('tab', { name: 'Agent (MCP)' }));
     const picker = within(ways).getByRole('group', { name: 'Your agent' });
-    expect(within(picker).getAllByRole('button').map((b) => b.textContent)).toEqual(['Claude Code', 'Codex', 'Gemini CLI', 'VS Code', 'Cursor', 'Any other']);
+    expect(within(picker).getAllByRole('button').map((b) => b.textContent)).toEqual(['Claude Code', 'Claude Desktop', 'Codex', 'Gemini CLI', 'VS Code', 'Cursor', 'Any other']);
     expect(within(picker).getByRole('button', { name: 'Claude Code' }).getAttribute('aria-pressed')).toBe('true');
     // Every line names the hosted endpoint, and is one line.
     for (const c of AGENT_CLIENTS) { expect(c.line).toContain(MCP_URL); expect(c.line).not.toContain('\n'); }
     const lines: Record<string, string> = {
+      'Claude Desktop': MCP_URL,
       Codex: `codex mcp add dota2ai --url ${MCP_URL}`,
       'Gemini CLI': `gemini mcp add --transport http dota2ai ${MCP_URL}`,
       'VS Code': `code --add-mcp '{"name":"dota2ai","type":"http","url":"${MCP_URL}"}'`,
@@ -146,6 +152,17 @@ describe('home: where to use it', () => {
       // A JSON line that is shown must parse.
       if (line.startsWith('{')) expect(JSON.parse(line).mcpServers.dota2ai.url).toBe(MCP_URL);
     }
+    // Claude Desktop also surfaces a parseable local stdio JSON snippet with its own Copy button.
+    fireEvent.click(within(picker).getByRole('button', { name: 'Claude Desktop' }));
+    const altCode = ways.querySelector('.hm-code-alt pre')?.textContent ?? '';
+    expect(JSON.parse(altCode)).toEqual({
+      mcpServers: {
+        dota2ai: {
+          command: 'node',
+          args: ['/abs/path/to/dota2.ai/packages/mcp/bin/dota2ai-mcp.js'],
+        },
+      },
+    });
     fireEvent.click(within(picker).getByRole('button', { name: 'Codex' }));
     fireEvent.click(within(ways).getAllByRole('button', { name: /^Copy/ })[0]);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(lines.Codex));
@@ -181,15 +198,26 @@ describe('home: where to use it', () => {
   });
 });
 
-describe('home: the same coach on your own model', () => {
-  it('every page opens with the recommendation to run it in DSH; on home it links to the steps here', () => {
+describe('home: clean top bar, search focus shortcut & open ecosystem section', () => {
+  it('opens directly onto the sticky navigation (no un-dismissible banner above header) and exposes DSH directly in #ways', () => {
     const { container } = home();
-    const banner = container.querySelector('.om-banner') as HTMLElement;
-    expect(banner.textContent).toContain('Recommended');
-    expect(banner.textContent).toContain('DeepSeek Harness');
-    expect(within(banner).getByRole('link', { name: /Set up in 3 steps/ }).getAttribute('href')).toBe('#ways-dsh');
-    // First thing on the page, above the header.
-    expect(container.querySelector('.cx')?.firstElementChild).toBe(banner);
+    expect(container.querySelector('.om-banner')).toBeNull();
+    expect(container.querySelector('.cx-brand-sub')).toBeNull();
+    expect(container.querySelector('.cx')?.firstElementChild?.tagName).toBe('HEADER');
+    const ghHeader = container.querySelector('header a.cx-top-gh') as HTMLAnchorElement;
+    expect(ghHeader.getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
+    const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
+    expect(ways).toBeTruthy();
+    expect(ways.textContent).toContain('DeepSeek Harness');
+    expect(ways.querySelector('#ways-dsh')).toBeTruthy();
+  });
+
+  it('does not autoFocus the search box on load, and focuses it when pressing /', () => {
+    const { container } = home();
+    const input = container.querySelector('form.cx-search.hm-ford input') as HTMLInputElement;
+    expect(document.activeElement).not.toBe(input);
+    fireEvent.keyDown(window, { key: '/' });
+    expect(document.activeElement).toBe(input);
   });
 
   it('#ways-dsh opens the DSH tab from another one', async () => {
@@ -208,12 +236,13 @@ describe('home: the same coach on your own model', () => {
       const { container } = home();
       expect(container.querySelector('.om-callout')).toBeNull();
       expect(container.querySelector('.om-banner')).toBeNull();
+      expect(container.querySelector('.cx-top-gh')).toBeNull();
     } finally { restore(); }
   });
 });
 
-describe('home: feedback, GitHub Issues, X, email & message box', () => {
-  it('links to GitHub Issues, X (@kilocean), and author email; opens feedback box on click without adding initial textboxes', async () => {
+describe('home: open-source repo, feedback, GitHub Issues, X, email & message box', () => {
+  it('links to GitHub repo (header, feedback, footer), GitHub Issues, X (@kilocean), and author email; opens feedback box on click without adding initial textboxes', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/site-feedback')) {
@@ -227,9 +256,12 @@ describe('home: feedback, GitHub Issues, X, email & message box', () => {
       // Initial render keeps a single textbox (the hero match/friend-code input).
       expect(screen.getAllByRole('textbox')).toHaveLength(1);
       const fb = container.querySelector('.hm-feedback') as HTMLElement;
+      expect(within(fb).getByRole('link', { name: /qianhaoq\/dota2\.ai/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
       expect(within(fb).getByRole('link', { name: /GitHub Issues/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai/issues');
       expect(within(fb).getByRole('link', { name: /@kilocean/ }).getAttribute('href')).toBe('https://x.com/kilocean');
-      expect(within(fb).getByRole('link', { name: 'qianhao1229@gmail.com' }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
+      expect(within(fb).getByRole('link', { name: /qianhao1229@gmail\.com/ }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
+      const foot = container.querySelector('footer.cx-foot') as HTMLElement;
+      expect(within(foot).getByRole('link', { name: /GitHub repository/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
 
       fireEvent.click(within(fb).getByRole('button', { name: 'Leave a message' }));
       fireEvent.change(within(fb).getByLabelText('Your message'), { target: { value: 'Great Russian translation!' } });

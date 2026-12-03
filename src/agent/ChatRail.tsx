@@ -22,6 +22,15 @@ export interface ChatHandle {
 }
 
 const MAX_WIRE_CHARS = 500;
+const DRAWER_FOCUSABLE = [
+  'button:not([disabled])',
+  'a[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'summary',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 const T = {
   title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера' },
@@ -181,6 +190,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   const reqIdRef = useRef(0);
   const turnIdRef = useRef(0);
   const pendingFocusRef = useRef(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasDrawerOpenRef = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const t = (b: Record<Lang, string>) => b[lang];
@@ -210,15 +222,65 @@ export const ChatRail = forwardRef<ChatHandle, {
     abort.current?.abort();
   }, []);
 
-  // Close narrow drawer on Escape.
+  // Trap Tab/Shift+Tab, close on Escape, and restore opener focus when the narrow coach drawer opens/closes.
   useEffect(() => {
-    if (!drawer || !open || !onCollapse) return undefined;
+    const isDrawerOpen = Boolean(drawer && open);
+    if (!isDrawerOpen) {
+      if (wasDrawerOpenRef.current) {
+        wasDrawerOpenRef.current = false;
+        const prev = previousFocusRef.current;
+        previousFocusRef.current = null;
+        if (prev && prev.isConnected) prev.focus();
+      }
+      return undefined;
+    }
+    if (!wasDrawerOpenRef.current) {
+      const active = document.activeElement;
+      previousFocusRef.current = active instanceof HTMLElement && !asideRef.current?.contains(active) ? active : null;
+      wasDrawerOpenRef.current = true;
+      const box = asideRef.current;
+      if (box && (!active || !box.contains(active))) {
+        (input.current ?? box.querySelector<HTMLElement>(DRAWER_FOCUSABLE))?.focus();
+      }
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCollapse();
+      if (e.key === 'Escape' && onCollapse) {
+        e.preventDefault();
+        onCollapse();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const box = asideRef.current;
+      if (!box) return;
+      const focusables = Array.from(box.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE))
+        .filter((el) => el.tabIndex >= 0 && el.getAttribute('aria-hidden') !== 'true');
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || !box.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !box.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [drawer, open, onCollapse]);
+
+  // Restore opener focus if the drawer unmounts while open.
+  useEffect(() => () => {
+    if (wasDrawerOpenRef.current) {
+      wasDrawerOpenRef.current = false;
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) prev.focus();
+    }
+  }, []);
 
   // Focus composer once drawer opens after an external `ask()` call (e.g. clicking "Ask about this" or FightStrip Enter).
   useEffect(() => {
@@ -412,7 +474,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       {drawer && open && onCollapse && (
         <div className="ag-chat-backdrop" aria-hidden="true" onClick={onCollapse} />
       )}
-      <aside id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
+      <aside ref={asideRef} id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
         <header>
           <div className="ag-chat-head-row">
             <div className="ag-chat-title-wrap">
@@ -447,7 +509,7 @@ export const ChatRail = forwardRef<ChatHandle, {
           </div>
           <p>{t(T.sub)}</p>
         </header>
-        <div ref={logRef} className="ag-chat-log" aria-live="polite">
+        <div ref={logRef} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
           {turns.length === 0 && suggestions.length > 0 && (
             <div className="ag-suggest">
               <p>{t(T.suggest)}</p>
