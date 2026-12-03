@@ -6,7 +6,7 @@
   "major_patch_released_at": "2026-11-18",
   "compiled_at": "2026-12-02",
   "wiki_patch": "7.42a",
-  "content_hash": "1298e39c6fd0acbaef48bd3caef6d06e83106656db5e38a8c214088a5871ea0e",
+  "content_hash": "f94b85cbec9a868c638b68248724710d1cd737cb322cb9c2cca0f938b8eade75",
   "freshness_summary": {
     "fresh": 30,
     "timeless_verified": 38,
@@ -53,7 +53,7 @@
     "hero_abilities": 736,
     "items_active": 423,
     "items_historical": 40,
-    "threat_archetypes": 9,
+    "threat_archetypes": 13,
     "units_neutral_changed": 23,
     "units_summons": 9,
     "macro_fight_measures": 8

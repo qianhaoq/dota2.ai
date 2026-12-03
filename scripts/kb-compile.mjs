@@ -490,11 +490,9 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
       const isOrbOrPassive = behavior.some((b) => /Passive|Attack Modifier/i.test(String(b)))
         || (a.detail_tags ?? []).some((t) => t === '被动' || t === '主动攻击特效' || t === '攻击特效');
       const isChanneled = behavior.some((b) => /\bChanneled\b/i.test(String(b)));
-      const descText = String(cAb?.desc ?? '');
-      const isControl = !/\ballied hero\b/i.test(descText) && (
-        /\b(stun|stuns|stunned|stunning|disabling|disables|hex|taunt|sleep|shackle|sucks in|slams|slamming|grabbing)\b/i.test(descText)
-        || (a.detail_tags ?? []).some((t) => /眩晕|嘲讽|妖术|沉睡|牵引|压制|束缚/.test(t))
-      );
+      const controlTypes = flags.controlTypes ?? [];
+      const saveDefenseTypes = flags.saveDefenseTypes ?? [];
+      const isControl = controlTypes.length > 0;
 
       const qualVal = (base, flag) => (typeof flag === 'string' ? `${base}:${flag}` : base);
       let breakInteraction = null;
@@ -562,7 +560,9 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
         ...(illusionInherits ? { illusion_inherits: illusionInherits } : {}),
         ...(isOrbOrPassive ? { is_orb_or_passive: true } : {}),
         ...(isChanneled ? { is_channeled: true } : {}),
-        ...(isControl ? { is_control: true } : {}),
+        ...(isControl ? { is_control: true, control_types: controlTypes } : {}),
+        ...(saveDefenseTypes.length ? { save_defense_types: saveDefenseTypes } : {}),
+        ...(flags.ignoresStatusResistance ? { ignores_status_resistance: true } : {}),
         ...(edgeCases.length ? { edge_cases: edgeCases } : {}),
       };
       abilitiesOut.push(entry);
@@ -596,6 +596,72 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
     heroes,
     ability_to_hero: abilityToHero,
   };
+}
+
+/** Concise, CJK-free tactical interaction facts verified against 7.42a Valve & Wiki data. */
+const ITEM_ACTIVE_MECHANICS = Object.freeze({
+  blink: '1200 range instant blink; taking player/Roshan damage mutes Blink for 3s (not refreshable); blocked while rooted or leashed.',
+  overwhelming_blink: '1200 range blink with 800 AoE magic damage + slow on landing; 3s player/Roshan damage mute; blocked by root/leash.',
+  swift_blink: '1200 range blink granting phased move speed + Agility on landing; 3s player/Roshan damage mute; blocked by root/leash.',
+  arcane_blink: '1400 range blink restoring HP/mana on landing; 3s player/Roshan damage mute; blocked by root/leash.',
+  nullifier: 'Continuous basic dispel on enemy over 4s (strips Ghost/Glimmer/Eul/Force buffs) and reduces ally-applied forced movement (Force Staff) by 60%.',
+  aeon_disk: 'Auto-triggers below 70% HP from player damage: applies strong dispel + 75% status resistance + 2.5s of 0 incoming and 0 outgoing damage.',
+  sphere: 'Passively blocks one enemy single-target spell every 14s (can transfer to an ally); does not block AoE or ground-targeted spells.',
+  lotus_orb: 'Applies basic dispel on cast and reflects single-target spells for 5s, but the shielded hero still suffers the original spell effect (unlike Linken\'s).',
+  cyclone: '2.5s invulnerability + basic dispel on cast (castable on self or enemies, not allies): offensively strips enemy buffs/interrupts channels, defensively buys 2.5s.',
+  wind_waker: '2.5s invulnerability + basic dispel castable on self, allies, or enemies; self-cast cyclone can move.',
+  black_king_bar: 'Applies basic dispel on cast, grants Debuff Immunity + 60% magic resistance + pure/reflected damage immunity; still affected by BKB-piercing disables.',
+  silver_edge: 'Invisibility + bonus damage attack that applies Break for 5s, disabling breakable passives.',
+  blade_mail: '5.5s active returns +85% incoming damage (100% total with passive) to attacker; BKB blocks returned magical/pure damage.',
+  glimmer_cape: 'Target ally or self: 0.5s fade invisibility + 375 magic damage barrier for 5s; castable while channeling; dispelled by Nullifier/Eul\'s.',
+  pipe: '1200 AoE team 425 magic damage barrier for 8s + 8% magic resistance aura.',
+  crimson_guard: '1200 AoE team/building flat physical attack damage block for 7s (reduced on ranged allies).',
+  manta: '0.1s invulnerable split + basic dispel on self; spawns 2 illusions (35% item potency) and resets enemy targeting.',
+  guardian_greaves: 'AoE heal/mana restore + self-only basic dispel (does not dispel allies).',
+  satanic: 'Applies self basic dispel on cast and boosts lifesteal to 175% during Unholy Rage.',
+  disperser: 'Basic dispel on self + target (ally gains move speed + 40% slow resist; enemy slowed); passive mana burn.',
+  diffusal_blade: 'Passive 40 mana burn per hit + 4s targeted slow.',
+  force_staff: 'Pushes any unit 600 units forward without interrupting actions; does not move units inside Chronosphere/Black Hole/Duel; ally push distance reduced 60% under Nullifier.',
+  hurricane_pike: 'Pushes self/ally 600 units, or pushes self & enemy 425 units apart with 5 unlimited-range attacks.',
+  harpoon: 'Pulls melee caster and enemy target together (gap closer, not a defensive disengage).',
+  heavens_halberd: 'Single-target Disarm (prevents attacks); blocked by Linken\'s, reflected by Lotus.',
+  skypiercer: '3s single-target Disarm + evasion + 125% disarm cooldown acceleration within 500 range of enemy heroes.',
+  ghost: '4s physical damage immunity (ethereal) on self; cannot attack and takes extra magic damage; basic-dispellable by Nullifier/Eul\'s.',
+  ethereal_blade: '4s ethereal form (physical immunity, extra magic damage) castable on ally/self to save vs physical or on enemy to disarm + nuke; basic-dispellable.',
+  orchid: 'Targeted 5s Silence + 30% end-of-duration magic damage amplification; basic-dispellable.',
+  bloodthorn: 'Targeted 5s Silence + True Strike for all attacks against target + 60% end-of-duration magic damage amp; basic-dispellable.',
+  sheepstick: 'Instant 2.8s Hex (silences, mutes, disarms, 140 MS) and destroys illusions; requires strong dispel to remove.',
+  abyssal_blade: 'Active 1.6s stun that pierces Debuff Immunity (BKB-piercing catch/interrupt).',
+  rod_of_atos: 'Targeted Root (blocks Blink and mobility spells); basic-dispellable.',
+  gungir: 'AoE Root (blocks Blink and mobility spells); basic-dispellable.',
+  spirit_vessel: 'Enemy target: 8s current-HP drain + 70% health restoration reduction; basic-dispellable.',
+  skadi: 'Attacks apply 3s move slow, -25 attack speed slow, and 50% health restoration reduction.',
+  shivas_guard: '1200 AoE -40 attack speed aura + 840 radius Arctic Blast (225 magic damage + 30% slow; no heal reduction in 7.42a).',
+  monkey_king_bar: 'Passive 80% Pierce (True Strike + 70 bonus magic damage) to cut through evasion.',
+  mage_slayer: 'Attacks apply 3s debuff reducing enemy outgoing spell damage by 40%.',
+});
+
+function deriveItemDispelTier(key, pItem, wikiItem) {
+  if (key === 'nullifier') return 'continuous';
+  if (key === 'aeon_disk') return 'strong';
+  const patchText = (pItem?.abilities ?? [])
+    .map((a) => `${a?.title ?? ''} ${a?.description ?? ''}`)
+    .join(' ');
+  if (/strong\s+dispel/i.test(patchText)) return 'strong';
+  for (const ab of wikiItem?.abilities ?? []) {
+    const f = classifyAbilityFlags(ab);
+    if (f.appliesStrongDispel === true) return 'strong';
+  }
+  const KNOWN_BASIC_DISPEL = new Set([
+    'manta', 'lotus_orb', 'guardian_greaves', 'black_king_bar', 'satanic',
+    'cyclone', 'wind_waker', 'disperser', 'flicker', 'minotaur_horn', 'book_of_shadows',
+  ]);
+  if (KNOWN_BASIC_DISPEL.has(key) || /basic\s+dispel|dispels?\s+(?:the\s+)?target/i.test(patchText)) return 'basic';
+  for (const ab of wikiItem?.abilities ?? []) {
+    const f = classifyAbilityFlags(ab);
+    if (f.appliesBasicDispel === true || f.appliesBkbDispel === true) return 'basic';
+  }
+  return null;
 }
 
 function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
@@ -645,13 +711,23 @@ function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   }
 
   if (wikiAppliesBreak || /applies?\s+break|disables?\s+(?:their\s+)?passive/i.test(text) || key === 'silver_edge') tags.add('applies_break');
-  if (key === 'heavens_halberd' || key === 'book_of_shadows' || (key !== 'ghost' && /prevents?\s+(?:a\s+|the\s+)?target\s+from\s+attacking|disarms?\s+(?:the\s+)?(?:enemy|target)/i.test(text))) tags.add('disarm');
+  if (key === 'heavens_halberd' || key === 'skypiercer' || key === 'book_of_shadows' || (key !== 'ghost' && /prevents?\s+(?:a\s+|the\s+)?target\s+from\s+attacking|disarms?\s+(?:the\s+)?(?:enemy|target)/i.test(text))) tags.add('disarm');
   if (/ethereal|immune\s+to\s+physical\s+damage/i.test(text) || key === 'ghost' || key === 'ethereal_blade' || key === 'crellas_crozier') tags.add('ethereal');
   if (hasStat('cyclone_duration') || key === 'cyclone' || key === 'wind_waker') {
     tags.add('cyclone');
     tags.add('save_invulnerable');
   }
   if ((hasStat('push_length') && !/pulls?\s+.*closer/i.test(text)) || key === 'force_staff' || key === 'hurricane_pike') tags.add('force_reposition');
+  if (['blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink'].includes(key)) {
+    tags.add('blink_initiation');
+    tags.add('gap_closer');
+  }
+  if (['force_staff', 'hurricane_pike', 'harpoon', 'invis_sword', 'silver_edge', 'disperser'].includes(key)) {
+    tags.add('gap_closer');
+  }
+  if (key === 'blade_mail' || attrib.some((a) => /reflection/.test(a?.key ?? '') && Number(a?.value) > 0)) {
+    tags.add('damage_return');
+  }
   if (key === 'black_king_bar' || /debuff\s+immunity\s+to\s+(?:yourself|you)/i.test(text)) tags.add('debuff_immune');
   if (key === 'sphere' || /blocks?\s+most\s+targeted\s+spells/i.test(text)) tags.add('spell_block');
   if (key === 'lotus_orb' || /re-casts?\s+most\s+targeted\s+spells/i.test(text)) tags.add('spell_reflect');
@@ -660,12 +736,26 @@ function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   }
   if (key === 'aeon_disk' || /combo\s+breaker/i.test(patchAbilityText)) tags.add('save_combo_breaker');
   if (key === 'glimmer_cape') tags.add('invis_save');
-  if (hasStat('restoration_reduction') || /reduces?\s+(?:hp\s+|health\s+)?(?:restoration|regeneration|healing|lifesteal)|生命回复降低/i.test(text) || ['spirit_vessel', 'skadi', 'shivas_guard', 'orb_of_corrosion'].includes(key)) {
+  if (hasStat('restoration_reduction') || hasStat('restoration_reduction_enemy') || hasStat('heal_reduction') || /reduces?\s+(?:hp\s+|health\s+)?(?:restoration|regeneration|healing|lifesteal)|生命回复降低/i.test(patchAbilityText) || ['spirit_vessel', 'skadi', 'orb_of_corrosion'].includes(key)) {
     tags.add('anti_heal');
   }
-  if (/true\s+strike|cannot\s+miss|克敌机先/i.test(text) || ['monkey_king_bar', 'bloodthorn'].includes(key)) tags.add('true_strike');
+  if (hasStat('bonus_evasion') || hasStat('evasion')) tags.add('evasion');
+  if (hasStat('status_resistance')) tags.add('status_resistance');
+  if (attrib.some((a) => /(?:negative_armor|corruption_armor)/.test(a?.key ?? '') && Number(a?.value) < 0)) {
+    tags.add('armor_reduction');
+  }
+  if (attrib.some((a) => (/attack_slow/.test(a?.key ?? '') && Number(a?.value) !== 0) || (/aura_attack_speed|attack_speed/.test(a?.key ?? '') && Number(a?.value) < 0))) {
+    tags.add('attack_speed_slow');
+  }
+  if (['diffusal_blade', 'disperser'].includes(key) || hasStat('damage_per_burn')) tags.add('mana_burn');
+  if (key !== 'revenants_brooch' && (/true\s+strike|cannot\s+miss|克敌机先/i.test(patchAbilityText) || ['monkey_king_bar', 'bloodthorn'].includes(key))) {
+    tags.add('true_strike');
+  }
   if (['ward_sentry', 'dust', 'gem', 'necronomicon_3'].includes(key) || /(?:grants?|provides?)\s+true\s+sight/i.test(text)) tags.add('detection');
   if (/magic(?:al)?\s+damage\s+barrier/i.test(text) || ['pipe', 'glimmer_cape'].includes(key)) tags.add('barrier_magic');
+  if (['pipe', 'glimmer_cape', 'mage_slayer', 'eternal_shroud', 'consecrated_wraps'].includes(key) || hasStat('magic_resistance_aura') || /magic(?:al)?\s+damage\s+barrier/i.test(patchAbilityText)) {
+    tags.add('magic_resist_aura_or_shield');
+  }
   if (/physical\s+damage\s+barrier/i.test(text) || ['crimson_guard', 'pavise', 'solar_crest'].includes(key)) tags.add('barrier_phys');
   if ((wikiPiercesBkb || /pierces?\s+debuff\s+immunity/i.test(text)) && (['abyssal_blade', 'basher', 'nullifier'].includes(key) || /stun|root|bash/i.test(text))) {
     tags.add('catch_pierces_bkb');
@@ -709,6 +799,16 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     if (!w && !p) continue;
     const cost = Number.isFinite(p?.cost) ? p.cost : (Number.isFinite(w?.cost) ? w.cost : null);
     const caps = deriveItemCapabilityTags(key, p, c, w, observed);
+    const dispelTier = deriveItemDispelTier(key, p, w);
+    const activeMechanics = ITEM_ACTIVE_MECHANICS[key] ?? null;
+    const parsedWikiCd = w?.cooldown != null && /^\d+(?:\.\d+)?$/.test(String(w.cooldown).trim()) ? Number(w.cooldown) : null;
+    const parsedWikiMc = w?.mana_cost != null && /^\d+(?:\.\d+)?$/.test(String(w.mana_cost).trim()) ? Number(w.mana_cost) : null;
+    const itemCd = Number.isFinite(parsedWikiCd) && parsedWikiCd > 0
+      ? parsedWikiCd
+      : (typeof c?.cd === 'number' && Number.isFinite(c.cd) && c.cd > 0 ? c.cd : null);
+    const itemMc = Number.isFinite(parsedWikiMc) && parsedWikiMc > 0
+      ? parsedWikiMc
+      : (typeof c?.mc === 'number' && Number.isFinite(c.mc) && c.mc > 0 ? c.mc : null);
     // Treat an explicit `components` property (including `null` for reworked/neutral items like Revenant's Brooch)
     // in the current patch snapshot as authoritative rather than reviving stale wiki shop recipes.
     const rawComponents = p && Object.prototype.hasOwnProperty.call(p, 'components')
@@ -725,11 +825,15 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
       zh: w?.zh || rn?.zh || key,
       ...(cost != null ? { cost } : {}),
       ...(recipeCost != null ? { recipe_cost: recipeCost } : {}),
+      ...(itemCd != null ? { cd: itemCd } : {}),
+      ...(itemMc != null ? { mc: itemMc } : {}),
       ...(w?.cate?.length ? { cate: w.cate } : {}),
       ...(components.length ? { components } : {}),
       ...(typeof w?.tempest_clonable === 'boolean' ? { tempest_clonable: w.tempest_clonable } : {}),
       ...(w?.disassemble ? { disassemble: w.disassemble === '可随时拆分' ? 'always' : 'never' } : {}),
+      ...(dispelTier ? { dispel_tier: dispelTier } : {}),
       ...(caps.length ? { capabilities: caps } : {}),
+      ...(activeMechanics ? { active_mechanics: activeMechanics } : {}),
       ...(w?.removed_in_patch ? { removed_in_patch: w.removed_in_patch } : {}),
     };
     if (w?.removed_in_patch) historicalCount += 1;
@@ -769,19 +873,37 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     historicalCount += 1;
   }
 
-  // Dynamically derive breakable and root-blocked hero lists from heroesMechanics
-  const breakVulnerableHeroes = [];
+  // Dynamically derive root-blocked & channeled-BKB-piercing hero lists from heroesMechanics,
+  // and tighten `break_vulnerable_passive` to real core survival/DPS breakable passives
+  // (excluding break-immune cores like Medusa Mana Shield and minor support/caster innates).
+  const CORE_BREAK_VULNERABLE_CANDIDATES = [
+    'abaddon', 'antimage', 'axe', 'bloodseeker', 'bristleback', 'broodmother',
+    'chaos_knight', 'dragon_knight', 'earthshaker', 'enchantress', 'faceless_void',
+    'huskar', 'juggernaut', 'legion_commander', 'life_stealer', 'mars', 'meepo',
+    'muerta', 'necrolyte', 'phantom_assassin', 'phantom_lancer', 'razor',
+    'shredder', 'skeleton_king', 'slardar', 'slark', 'sniper', 'spectre',
+    'spirit_breaker', 'tidehunter', 'troll_warlord', 'ursa', 'viper', 'visage', 'weaver',
+  ];
+  const breakVulnerableHeroes = CORE_BREAK_VULNERABLE_CANDIDATES.filter((slug) => {
+    const abs = heroesMechanics?.heroes?.[slug]?.abilities ?? [];
+    return abs.some((a) =>
+      (a.break_interaction === 'disabled' && !a.innate)
+      || (slug === 'shredder' && a.key === 'shredder_reactive_armor' && a.break_interaction === 'partial'),
+    );
+  }).sort();
   const rootDependentHeroes = [];
   const bkbPiercingChannelHeroes = [];
   for (const [slug, h] of Object.entries(heroesMechanics?.heroes ?? {})) {
     const abs = h?.abilities ?? [];
-    if (abs.some((a) => a.break_interaction === 'disabled' && a.is_orb_or_passive)) {
-      breakVulnerableHeroes.push(slug);
-    }
-    if (abs.some((a) => a.blocked_by_root === true)) {
+    if (abs.some((a) => a.blocked_by_root === true && !a.granted_by)) {
       rootDependentHeroes.push(slug);
     }
-    if (abs.some((a) => a.pierces_bkb === true && a.is_channeled === true && a.is_control === true)) {
+    if (abs.some((a) =>
+      a.pierces_bkb === true
+      && a.is_channeled === true
+      && a.is_control === true
+      && !(a.save_defense_types ?? []).includes('hidden'),
+    )) {
       bkbPiercingChannelHeroes.push(slug);
     }
   }
@@ -823,12 +945,12 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     },
     {
       id: 'break_vulnerable_passive',
-      heroes: [...new Set(['bristleback', 'spectre', 'phantom_assassin', 'tidehunter', 'huskar', 'dragon_knight', 'shredder', 'enchantress', 'viper', 'abaddon', 'axe', 'medusa', 'slardar', 'troll_warlord', ...breakVulnerableHeroes])].sort(),
+      heroes: breakVulnerableHeroes,
       counter_tags: ['applies_break'],
       recommended_items: pickItemsWithTags(['applies_break'], 6),
       anti_patterns: [],
-      en: 'Heroes whose survivability or core DPS depends on breakable passives; apply Break (e.g. Silver Edge) to shut down mitigation or procs.',
-      zh: '核心坦度或输出依赖可被破坏的被动技能；白银之锋等破坏手段可直接关闭其关键减伤/触发机制。',
+      en: 'Heroes whose core survivability or DPS depends on breakable passives (e.g. Bristleback, Dispersion, Kraken Shell, Coup de Grace/Immaterial, Berserker\'s Blood, Borrowed Time auto-trigger); apply Break (Silver Edge or hero Break) to shut down mitigation or procs.',
+      zh: '核心坦度或输出依赖可被破坏的关键被动（如刚毛后背、折射、海妖外壳、恩赐解脱/魅影无形、狂战士之血、回光返照自动触发）；白银之锋等破坏手段可直接关闭其减伤或爆发触发。',
     },
     {
       id: 'root_dependent_catch',
@@ -854,8 +976,8 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
       counter_tags: ['anti_heal', 'applies_break'],
       recommended_items: pickItemsWithTags(['anti_heal', 'applies_break'], 8),
       anti_patterns: ['unreduced_sustained_brawl'],
-      en: 'High sustain/healing/lifesteal heroes outlast prolonged brawls; reduce restoration with Spirit Vessel, Eye of Skadi, Shiva\'s Guard, or Orb of Corrosion.',
-      zh: '高回复/治疗/吸血核心擅长拉锯战；优先大骨灰、冰眼、冰甲或腐蚀之珠压低生命回复效率。',
+      en: 'High sustain/healing/lifesteal heroes outlast prolonged brawls; reduce restoration with Spirit Vessel, Eye of Skadi, or Orb of Corrosion.',
+      zh: '高回复/治疗/吸血核心擅长拉锯战；优先大骨灰、冰眼或腐蚀之珠压低生命回复效率。',
     },
     {
       id: 'channel_ult_piercing_bkb',
@@ -892,6 +1014,42 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
       anti_patterns: [],
       en: 'Heroes relying on basic-dispellable defensive or steroid buffs (Ghost Shroud, Overpower, Windrun, Flame Guard, Aphotic Shield); Nullifier, Eul\'s, or Disperser strips their timing window.',
       zh: '高度依赖可被弱驱散护盾/虚无/加速 Buff 的英雄（如幽魂护罩、超强力量、风行、烈火罩、无光之盾）；否决坠饰、吹风或散魂剑可直接驱散其关键强势期。',
+    },
+    {
+      id: 'evasion_core',
+      heroes: ['phantom_assassin', 'windrunner', 'brewmaster', 'arc_warden', 'hoodwink', 'riki'],
+      counter_tags: ['true_strike', 'applies_break'],
+      recommended_items: pickItemsWithTags(['true_strike', 'applies_break'], 6),
+      anti_patterns: ['skipping_true_strike_vs_evasion'],
+      en: 'Core evasion or miss-chance threats neutralize physical right-click damage without accuracy; answer with Monkey King Bar, Bloodthorn (True Strike), or Silver Edge (Break where evasion is a breakable passive).',
+      zh: '自带高闪避或致盲的英雄会大幅削弱物理普攻输出；物理核心优先金箍棒、血棘（克敌机先）或针对可破坏被动的白银之锋。',
+    },
+    {
+      id: 'ally_save_support',
+      heroes: ['oracle', 'dazzle', 'abaddon', 'shadow_demon', 'winter_wyvern', 'omniknight', 'ringmaster', 'pugna', 'wisp', 'tusk', 'phoenix'],
+      counter_tags: ['silence', 'hex', 'dispel_enemy', 'blink_initiation', 'anti_heal'],
+      recommended_items: pickItemsWithTags(['blink_initiation', 'silence', 'hex', 'dispel_enemy', 'anti_heal'], 8),
+      anti_patterns: ['tunneling_frontline_while_save_support_lives'],
+      en: 'Ally-save supports (False Promise, Shallow Grave, Disruption, Cold Embrace, Borrowed Time, Escape Act) reset bursts if left free; jump, silence, or hex the save support first, carry Nullifier against dispellable saves, or bait the save before committing core ultimates.',
+      zh: '保人辅助（虚妄之诺、薄葬、崩裂禁锢、极寒之拥、回光返照、逃生技等）存活时会直接化解前排爆发；团战优先跳切、沉默或羊刀控死保人辅助，对可驱散保人配否决，或先逼出保人技能再交核心大招。',
+    },
+    {
+      id: 'ranged_backline_artillery',
+      heroes: ['sniper', 'drow_ranger', 'arc_warden', 'muerta', 'lina', 'clinkz', 'medusa'],
+      counter_tags: ['blink_initiation', 'gap_closer', 'disarm', 'ethereal', 'damage_return'],
+      recommended_items: pickItemsWithTags(['blink_initiation', 'gap_closer', 'damage_return', 'disarm', 'ethereal'], 8),
+      anti_patterns: ['walking_into_backline_fire_without_gap_close'],
+      en: 'Long-range backline carries shred teams that walk through chokes without closing distance; prioritize Blink/gap-closers to jump directly on top of them, or Blade Mail, Disarm, and Ethereal to punish or deny free-hitting.',
+      zh: '长手后排炮台核心极度克制缺乏切入的正面推进；优先跳刀或切入装直接贴脸开团，或配合刃甲、缴械、虚无打断其站桩输出。',
+    },
+    {
+      id: 'mana_shield_or_drain_sensitive',
+      heroes: ['medusa', 'skeleton_king', 'storm_spirit', 'leshrac', 'shredder', 'morphling'],
+      counter_tags: ['mana_burn', 'silence'],
+      recommended_items: pickItemsWithTags(['mana_burn', 'silence'], 6),
+      anti_patterns: [],
+      en: 'Mana-shield or heavy mana-reliant cores (Medusa Mana Shield is Break-immune; Storm/Leshrac/Timbersaw/Morphling collapse at 0 mana); pressure their mana pool with Diffusal Blade, Disperser, or Silence.',
+      zh: '高度依赖魔法护盾或蓝量循环的核心（美杜莎魔法盾免疫破坏，风暴之灵/拉席克/伐木机/变体精灵空蓝即失能）；优先净魂之刃/散魂剑消蓝或沉默限制。',
     },
   ];
 

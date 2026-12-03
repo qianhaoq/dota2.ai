@@ -508,10 +508,18 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     expect(hornGap?.reason).toContain('horn_of_battle_greater');
     expect(hornGap?.reason).not.toBe('kb_compiled_for_7.42a_does_not_match_game_patch_7.42a');
 
-    // 3) Older letter release (7.42 vs 7.42a) and older major (7.41) STILL reject kb_item
-    const item742 = kbLookup(trace, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
-    expect(item742.patch_matched).toBe(false);
-    expect(item742.kb_verified_facts).toBeUndefined();
+    // 3) Same major patch (7.42 vs 7.42a): unchanged item (BKB) stays patch_matched with verified cost/cd/mc,
+    //    while 7.42a-changed item (skadi) and older major (7.41) STILL reject kb_item cleanly.
+    const item742Bkb = kbLookup(trace, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
+    expect(item742Bkb.patch_matched).toBe(true);
+    expect(isKbVerifiedSource(item742Bkb)).toBe(true);
+    expect(item742Bkb.kb_verified_facts?.constants).toEqual(expect.arrayContaining([4050, 50]));
+    expect(item742Bkb.kb_verified_facts?.durations).toContain(95);
+
+    const item742Skadi = kbLookup(trace, { mode: 'item', item: 'skadi' }, { lang: 'en' }) as any;
+    expect(item742Skadi.patch_matched).toBe(false);
+    expect(item742Skadi.kb_verified_facts).toBeUndefined();
+    expect((item742Skadi.gaps ?? []).find((g: any) => g.topic === 'kb_patch')?.reason).toContain('skadi');
 
     const item741 = kbLookup(trace741, { mode: 'item', item: 'black_king_bar' }, { lang: 'en' }) as any;
     expect(item741.patch_matched).toBe(false);

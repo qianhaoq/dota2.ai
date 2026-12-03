@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { AGENT_TOOLS, runAgentLookup } from '../../lib/agent/consolidatedTools.js';
+import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, deepReviewSystem, verifyReview } from '../../lib/agent/deepReview.js';
+import { kbHero, kbItem, kbMatchBrief, loadKb } from '../../lib/data/kb/query.js';
+import { kbLookup } from '../../lib/agent/wikiLookup.js';
+import { buildCheck } from '../../lib/agent/situationTools.js';
+import { draftReport } from '../../lib/agent/draftReport.js';
+import { itemInfo } from '../../lib/agent/referenceTools.js';
+import { heroAbilities } from '../../lib/agent/knowledgeTools.js';
+
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
+const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+const trace742a = { ...trace, match_id: 9106070129 };
+const trace741f = { ...trace, match_id: 9091400302 };
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 5-enemy counters & play-to-win upgrade', () => {
+  it('KB mechanics compiler accurately classifies control_types, save_defense_types, ignores_status_resistance, and fixes false positives/negatives', () => {
+    const ab = (hero: string, key: string) => (kbHero(hero) as any)?.hero?.abilities?.find((a: any) => a.key === key);
+
+    // Fixed false positive: Oracle False Promise is a save/heal, NEVER a control
+    const fp = ab('oracle', 'oracle_false_promise');
+    expect(fp?.is_control).toBeUndefined();
+    expect(fp?.control_types).toBeUndefined();
+    expect(fp?.save_defense_types).toEqual(expect.arrayContaining(['damage_negation', 'heal']));
+
+    // Fixed missing hard controls (taunt, root, silence, leash, stun) vs slow-only Epicenter
+    expect(ab('legion_commander', 'legion_commander_duel')).toMatchObject({ is_control: true, control_types: expect.arrayContaining(['taunt']) });
+    expect(ab('axe', 'axe_berserkers_call')).toMatchObject({ is_control: true, control_types: ['taunt'] });
+    expect(ab('winter_wyvern', 'winter_wyvern_winters_curse')).toMatchObject({
+      is_control: true,
+      control_types: expect.arrayContaining(['taunt']),
+      ignores_status_resistance: true,
+    });
+    expect(ab('crystal_maiden', 'crystal_maiden_frostbite')).toMatchObject({ is_control: true, control_types: expect.arrayContaining(['root']) });
+    expect(ab('disruptor', 'disruptor_static_storm')).toMatchObject({ is_control: true, control_types: expect.arrayContaining(['silence']) });
+    expect(ab('mars', 'mars_arena_of_blood')).toMatchObject({ is_control: true, control_types: expect.arrayContaining(['leash']) });
+    expect(ab('sand_king', 'sandking_burrowstrike')).toMatchObject({ is_control: true, control_types: ['stun'] });
+    expect(ab('sand_king', 'sandking_epicenter')?.is_control).toBeUndefined();
+    expect(ab('sand_king', 'sandking_epicenter')?.control_types).toBeUndefined();
+
+    // Save/defense taxonomy across key defensive & anti-heal spells
+    expect(ab('dazzle', 'dazzle_shallow_grave')?.save_defense_types).toEqual(expect.arrayContaining(['damage_negation']));
+    expect(ab('omniknight', 'omniknight_martyr')?.save_defense_types).toEqual(expect.arrayContaining(['debuff_immunity']));
+    expect(ab('obsidian_destroyer', 'obsidian_destroyer_astral_imprisonment')?.save_defense_types).toEqual(expect.arrayContaining(['hidden']));
+    expect(ab('pugna', 'pugna_decrepify')?.save_defense_types).toEqual(expect.arrayContaining(['ethereal']));
+    expect(ab('abaddon', 'abaddon_aphotic_shield')?.save_defense_types).toEqual(expect.arrayContaining(['damage_shield']));
+    expect(ab('ancient_apparition', 'ancient_apparition_ice_blast')?.save_defense_types).toEqual(expect.arrayContaining(['anti_heal']));
+  });
+
+  it('KB items-and-counters enriches dispel_tier, 7.42a capabilities, CJK-free active_mechanics, tightened Break, and 4 new threat archetypes', () => {
+    const itemOf = (k: string) => (kbItem(k) as any)?.item;
+    expect(itemOf('nullifier')).toMatchObject({
+      dispel_tier: 'continuous',
+      capabilities: expect.arrayContaining(['dispel_enemy']),
+      active_mechanics: expect.stringMatching(/60%/),
+    });
+    expect(itemOf('aeon_disk')).toMatchObject({ dispel_tier: 'strong', capabilities: expect.arrayContaining(['status_resistance']) });
+    expect(itemOf('lotus_orb')).toMatchObject({ dispel_tier: 'basic', capabilities: expect.arrayContaining(['spell_reflect', 'dispel_ally']) });
+    expect(itemOf('black_king_bar')).toMatchObject({ dispel_tier: 'basic', capabilities: expect.arrayContaining(['debuff_immune']) });
+    expect(itemOf('cyclone')).toMatchObject({ dispel_tier: 'basic', capabilities: expect.arrayContaining(['save_invulnerable', 'dispel_enemy']) });
+    expect(itemOf('blink')).toMatchObject({ capabilities: expect.arrayContaining(['blink_initiation', 'gap_closer']), active_mechanics: expect.stringMatching(/3s/) });
+    expect(itemOf('blade_mail')?.capabilities).toContain('damage_return');
+    expect(itemOf('monkey_king_bar')?.capabilities).toContain('true_strike');
+    expect(itemOf('butterfly')?.capabilities).toContain('evasion');
+    expect(itemOf('sange_and_yasha')?.capabilities).toContain('status_resistance');
+    expect(itemOf('skadi')?.capabilities).toContain('anti_heal');
+    expect(itemOf('spirit_vessel')?.capabilities).toContain('anti_heal');
+    // 7.42a factual accuracy: Shiva's Guard does NOT reduce healing in 7.42a
+    expect(itemOf('shivas_guard')?.capabilities ?? []).not.toContain('anti_heal');
+
+    // Threat counter archetypes: tightened break_vulnerable_passive + 4 new archetypes
+    const kb = loadKb();
+    const byId = new Map((kb?.itemsAndCounters?.threat_counter_archetypes ?? []).map((a: any) => [a.id, a]));
+    const brk: any = byId.get('break_vulnerable_passive');
+    expect(brk.heroes).toEqual(expect.arrayContaining(['phantom_assassin', 'bristleback', 'huskar', 'tidehunter', 'spectre', 'shredder']));
+    // Medusa Mana Shield is NOT breakable -> excluded from break_vulnerable_passive
+    expect(brk.heroes).not.toContain('medusa');
+
+    expect((byId.get('evasion_core') as any)?.heroes).toContain('phantom_assassin');
+    expect((byId.get('evasion_core') as any)?.recommended_items).toEqual(expect.arrayContaining(['monkey_king_bar', 'bloodthorn']));
+    expect((byId.get('ally_save_support') as any)?.heroes).toEqual(expect.arrayContaining(['oracle', 'dazzle', 'abaddon', 'shadow_demon', 'winter_wyvern', 'omniknight']));
+    expect((byId.get('ranged_backline_artillery') as any)?.heroes).toEqual(expect.arrayContaining(['sniper', 'drow_ranger', 'arc_warden', 'muerta']));
+    expect((byId.get('mana_shield_or_drain_sensitive') as any)?.heroes).toContain('medusa');
+    expect((byId.get('mana_shield_or_drain_sensitive') as any)?.recommended_items).toEqual(expect.arrayContaining(['diffusal_blade', 'disperser']));
+  });
+
+  it('kbLookup strips all CJK in EN and RU across every mode while keeping ZH intact, and emits patch-matched ability kb_verified_facts only when exact', () => {
+    const queries: any[] = [
+      { mode: 'rule', query: 'dispel' },
+      { mode: 'hero', hero: 'phantom_assassin' },
+      { mode: 'hero', hero: 'oracle', ability: 'oracle_false_promise' },
+      { mode: 'item', item: 'nullifier' },
+      { mode: 'interact', heroes: ['beastmaster', 'phantom_assassin', 'axe', 'oracle'], items: ['black_king_bar', 'nullifier'] },
+      { mode: 'counters', hero: 'phantom_assassin' },
+      { mode: 'macro', role: 'pos3', bracket: 'la' },
+      { mode: 'units', query: 'tormentor' },
+    ];
+    for (const lang of ['en', 'ru'] as const) {
+      for (const q of queries) {
+        const res = kbLookup(trace742a, q, { lang });
+        expect(CJK_RE.test(JSON.stringify(res)), `CJK leaked in lang=${lang} mode=${q.mode}`).toBe(false);
+      }
+    }
+    // ZH preserves localized Chinese strings
+    const zhHero: any = kbLookup(trace742a, { mode: 'hero', hero: 'phantom_assassin' }, { lang: 'zh' });
+    expect(CJK_RE.test(JSON.stringify(zhHero))).toBe(true);
+
+    // Patch-matched kb_ability emits structured kb_verified_facts (cd, mc, vals) on 7.42a, never on 7.41f or unknown patch
+    const ab742a: any = kbLookup(trace742a, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
+    expect(ab742a.patch_matched).toBe(true);
+    expect(ab742a.ability?.cd).toEqual([150, 145, 140]);
+    expect(ab742a.ability?.mc).toEqual([125, 225, 325]);
+    expect(ab742a.kb_verified_facts?.durations).toEqual(expect.arrayContaining([150, 145, 140]));
+    expect(ab742a.kb_verified_facts?.constants).toEqual(expect.arrayContaining([125, 225, 325]));
+
+    const ab741f: any = kbLookup(trace741f, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
+    expect(ab741f.patch_matched).toBe(false);
+    expect(ab741f.kb_verified_facts).toBeUndefined();
+
+    const abUnknown: any = kbLookup({ ...trace, match_id: undefined }, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
+    expect(abUnknown.patch_matched).toBe(false);
+    expect(abUnknown.kb_verified_facts).toBeUndefined();
+  });
+
+  it('item_analysis surfaces 5-enemy enemy_kit_mechanics (even with 0 deaths), keeps break_vulnerable_passive + MKB/Silver Edge, and honors Unknown != false on blanked KB', () => {
+    const briefWrapped: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'en', match });
+    const build = briefWrapped.build;
+
+    // Covers all 5 enemies, not only top-2 killers
+    expect(Array.isArray(build.enemy_kit_mechanics)).toBe(true);
+    expect(build.enemy_kit_mechanics).toHaveLength(5);
+    const paKit = build.enemy_kit_mechanics.find((e: any) => e.enemy === 'phantom_assassin');
+    expect(paKit?.breakable_passives).toEqual(expect.arrayContaining(['immaterial', 'coup_de_grace']));
+    expect(paKit?.counter_archetypes).toEqual(expect.arrayContaining(['root_dependent_catch', 'evasion_core', 'break_vulnerable_passive']));
+
+    // PA in answers_to_top_killers retains break_vulnerable_passive alongside other archetypes and surfaces MKB + Silver Edge in kit_counter_items
+    const paKiller = build.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    expect(paKiller?.counter_mechanics?.map((c: any) => c.id)).toEqual(expect.arrayContaining(['root_dependent_catch', 'evasion_core', 'break_vulnerable_passive']));
+    const paKitCounters = new Set((paKiller?.kit_counter_items ?? []).map((x: any) => x.item));
+    expect(paKitCounters.has('monkey_king_bar')).toBe(true);
+    expect(paKitCounters.has('silver_edge')).toBe(true);
+    expect(paKitCounters.has('aeon_disk')).toBe(true);
+    expect(paKitCounters.has('blade_mail')).toBe(true);
+    // Passive raw stats stay out of kit_counter_items
+    for (const item of paKiller?.kit_counter_items ?? []) {
+      for (const w of item.how ?? []) expect(['armor', 'evasion', 'magic_resistance']).not.toContain(w);
+    }
+
+    // 0-death game: enemy_kit_mechanics STILL populates all 5 enemies for offensive/win-condition itemization
+    const zeroDeathTrace = { ...trace, deaths: [] };
+    const zeroDeathBuild: any = buildCheck(zeroDeathTrace, { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(zeroDeathBuild.answers_to_top_killers).toEqual([]);
+    expect(zeroDeathBuild.enemy_kit_mechanics).toHaveLength(5);
+
+    // Blanked KB source: enemy_kit_mechanics stays null (never []) with explicit gap
+    const blankKbBuild: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match, kbOpts: { dataDir: '/nonexistent/kb-dir' } });
+    expect(blankKbBuild.enemy_kit_mechanics).toBeNull();
+    expect(blankKbBuild.gaps).toContainEqual(expect.objectContaining({ topic: 'enemy_kit_mechanics' }));
+  });
+
+  it('draft_and_timing stays compact (<26 KB), includes Scepter/Shard granted spells, and builds a <1500B side-by-side 5v5 match_kb_interactions map', () => {
+    const res: any = runAgentLookup(trace, 'draft_and_timing', { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(JSON.stringify(res).length).toBeLessThan(26_000);
+
+    const mki = res.draft.match_kb_interactions;
+    expect(mki).toBeTruthy();
+    expect(JSON.stringify(mki).length).toBeLessThan(1500);
+    expect(mki.my_team).toEqual(expect.objectContaining({
+      hard_controls: expect.any(Array),
+      saves_and_immunities: expect.any(Array),
+      bkb_piercing_threats: expect.any(Array),
+      breakable_passives: expect.any(Array),
+      linkens_and_lotus_targets: expect.any(Array),
+    }));
+    expect(mki.enemy).toEqual(expect.objectContaining({
+      hard_controls: expect.any(Array),
+      breakable_passives: expect.arrayContaining([expect.stringMatching(/^phantom_assassin:/)]),
+    }));
+    expect(Array.isArray(mki.dispellable_enemy_buffs)).toBe(true);
+
+    // Lineup with Oracle/Abaddon surfaces basic_and_strong_dispels + saves_and_immunities side-by-side
+    const dispelBrief: any = kbMatchBrief([
+      { key: 'oracle', side: 'my_team' },
+      { key: 'abaddon', side: 'enemy' },
+    ]);
+    expect(dispelBrief.my_team.basic_and_strong_dispels).toEqual(expect.arrayContaining([expect.stringContaining('oracle:fortunes_end')]));
+    expect(dispelBrief.enemy.basic_and_strong_dispels).toEqual(expect.arrayContaining([expect.stringContaining('abaddon:aphotic_shield')]));
+
+    // Scepter/Shard-granted spells are included in signature_abilities tagged with_scepter / with_shard
+    const enchTrace: any = {
+      ...trace742a,
+      heroes: trace.heroes.map((h: any, i: number) => (i === 5 ? { ...h, key: 'enchantress', npc: 'npc_dota_hero_enchantress' } : h)),
+    };
+    const dEnch: any = draftReport(enchTrace, { hero: 'enchantress' }, { lang: 'en' });
+    const ench = dEnch.lineups.my_team.find((x: any) => x.hero === 'enchantress');
+    expect(ench.signature_abilities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ ability: 'enchantress_little_friends', granted_by: 'with_scepter' }),
+      expect.objectContaining({ ability: 'enchantress_bunny_hop', granted_by: 'with_shard' }),
+    ]));
+
+    // Blanked KB source: match_kb_interactions stays null with explicit gap (Unknown != false)
+    const blankDraft: any = draftReport(trace, { hero: 'beastmaster' }, { lang: 'en', kbOpts: { dataDir: '/nonexistent/kb-dir' } });
+    expect(blankDraft.match_kb_interactions).toBeNull();
+    expect(blankDraft.gaps).toContainEqual(expect.objectContaining({ topic: 'match_kb_interactions' }));
+    expect(kbMatchBrief([], { dataDir: '/nonexistent/kb-dir' })).toBeNull();
+  });
+
+  it('reference_lookup surfaces item cooldown/mana_cost/kb_mechanics and ability mana_cost on 7.42/7.42a, and honors Unknown != false on historical 7.41f and blanked sources', () => {
+    // 7.42 live item lookup: cooldown, mana_cost, kb_mechanics present and verified by verifyReview
+    const glimmer: any = itemInfo(trace, { item: 'glimmer_cape' }, { lang: 'en' });
+    expect(glimmer).toMatchObject({
+      patch: '7.42',
+      cooldown: 15,
+      mana_cost: 125,
+      kb_mechanics: {
+        capabilities: expect.arrayContaining(['barrier_magic', 'invis_save']),
+        active_mechanics: expect.stringContaining('375'),
+      },
+      gaps: [],
+    });
+    const check = verifyReview({
+      verdict: 'Glimmer Cape blocks 375 magic damage.',
+      findings: [{
+        title: 'Build Glimmer Cape',
+        claim: 'Glimmer Cape costs 2150 gold.',
+        fix: 'Hold Glimmer Cape for magic burst.',
+        evidence: [{ refs: ['item_info:glimmer_cape'], fact: 'Glimmer Cape has a 15s cooldown and costs 125 mana.' }],
+      }],
+      blind_spots: [],
+    }, [glimmer]);
+    expect(check.problems.filter((p: any) => p.where === 'evidence' || p.where === 'finding')).toEqual([]);
+
+    // 7.42a changed item (skadi) gets kb_mechanics on 7.42a, NOT back-ported onto 7.42
+    expect((itemInfo(trace742a, { item: 'skadi' }, { lang: 'en' }) as any).kb_mechanics?.capabilities).toContain('anti_heal');
+    expect((itemInfo(trace, { item: 'skadi' }, { lang: 'en' }) as any).kb_mechanics).toBeUndefined();
+
+    // 7.42 abilities lookup surfaces mana_cost
+    const tide742: any = heroAbilities(trace, { hero: 'tidehunter' }, { lang: 'en' });
+    expect(tide742.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toEqual([125, 225, 325]);
+
+    // Historical 7.41f: never back-ports 7.42 cd/mc or kb_mechanics; emits explicit gaps
+    const glimmer741: any = itemInfo(trace741f, { item: 'glimmer_cape' }, { lang: 'en' });
+    expect(glimmer741.cooldown).toBeUndefined();
+    expect(glimmer741.mana_cost).toBeUndefined();
+    expect(glimmer741.kb_mechanics).toBeUndefined();
+    expect(glimmer741.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'cooldown_mana_cost_not_in_historical_snapshot_for_7.41f' });
+
+    const tide741: any = heroAbilities(trace741f, { hero: 'tidehunter' }, { lang: 'en' });
+    expect(tide741.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toBeUndefined();
+    expect(tide741.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_historical_snapshot_for_7.41f' });
+
+    // Blanked constants source on 7.42: omits cd/mc (never 0/false) + emits gap
+    const blankConst: any = itemInfo(trace, { item: 'glimmer_cape' }, { lang: 'en', constItems: {} });
+    expect(blankConst.cooldown).toBeUndefined();
+    expect(blankConst.mana_cost).toBeUndefined();
+    expect(blankConst.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'not_in_constants_item_data' });
+
+    // Batch item lookup via `reference_lookup({ kind: 'item', items: [...] })` resolves each item cleanly
+    const batchItems: any = runAgentLookup(trace, 'reference_lookup', { kind: 'item', items: ['blink', 'glimmer_cape'] }, { lang: 'en' });
+    expect(batchItems.items).toHaveLength(2);
+    expect(batchItems.items[0]).toMatchObject({ ref: 'item_info:blink', cooldown: 15 });
+    expect(batchItems.items[1]).toMatchObject({ ref: 'item_info:glimmer_cape', cooldown: 15, mana_cost: 125 });
+  });
+
+  it('Prompt v136 obeys all hard tool/prompt budget caps and guides play-to-win coaching without fixed judgment rules', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(136);
+    expect(AGENT_TOOLS.length).toBe(23);
+    for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
+    expect(AGENT_TOOLS.find((t) => t.name === 'reference_lookup')!.description.length).toBeLessThanOrEqual(300);
+
+    const toolsJson = JSON.stringify(AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema })));
+    const submitJson = JSON.stringify(SUBMIT_REVIEW);
+    const en = deepReviewSystem('en');
+    const zh = deepReviewSystem('zh');
+    expect(Buffer.byteLength(en, 'utf8')).toBeLessThan(10_000);
+    expect(toolsJson.length + en.length + submitJson.length).toBeLessThan(20_000);
+    expect(toolsJson.length + zh.length + submitJson.length).toBeLessThan(20_000);
+
+    expect(en).toContain('Play to win');
+    expect(en).toContain('match_kb_interactions');
+    expect(en).toContain('enemy_kit_mechanics');
+  });
+});
