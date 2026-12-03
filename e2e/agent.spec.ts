@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
  * No outbound requests. Hero art is a flat tile.
  */
 const MATCH = '9100904020';
+const LEGACY = 'ff=-ui_poster';
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGN49PQVEDFAKABLSgrFLKOkOQAAAABJRU5ErkJggg==', 'base64');
 
 test.beforeEach(async ({ page }) => {
@@ -15,9 +16,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://cdn.steamstatic.com/**', (route) => route.fulfill({ contentType: 'image/png', body: TILE }));
 });
 
-/** The finished review of the fixture game, started by a click if nobody has yet. */
+/** The finished review of the fixture game in the legacy dark look (?ff=-ui_poster rollback path), started by a click if nobody has yet. */
 async function review(page: Page, lang: 'zh' | 'en' = 'zh') {
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}&${LEGACY}`);
   const start = page.getByRole('button', { name: lang === 'zh' ? '开始复盘' : 'Review my game' });
   const doc = page.locator('.ag-doc');
   await expect(start.or(doc).first()).toBeVisible();
@@ -32,7 +33,7 @@ async function noSideScroll(page: Page) {
 }
 
 test('home: one input, and the four steps of what happens next', async ({ page }) => {
-  await page.goto('/?lang=zh');
+  await page.goto(`/?lang=zh&${LEGACY}`);
   await expect(page.getByRole('heading', { name: '接下来会发生什么' })).toBeVisible();
   await expect(page.locator('.hm-how-steps strong')).toHaveText(['选你玩的英雄', '教练看录像', '拿到复盘', '对任何时刻追问']);
   await page.getByRole('textbox').first().fill(MATCH);
@@ -51,7 +52,7 @@ test('from no replay to a review in one click: fetch, read, the coach, the revie
     if (!a.trace && a.parse.status === 'none') id = candidate;
   }
   expect(id).not.toBe('');
-  await page.goto(`/r/${id}?lang=zh`);
+  await page.goto(`/r/${id}?lang=zh&${LEGACY}`);
   // The roster comes from the scoreboard: there is no replay yet.
   await page.getByRole('button', { name: /兽王/ }).click();
   await expect(page.getByRole('heading', { name: '复盘这一局' })).toBeVisible();
@@ -397,7 +398,7 @@ test('zero mechanical KPIs: no GoalCard, GoalNavBadge, or legacy goal UI even wi
 });
 
 test('a replay that is gone: said plainly, scoreboard only, nothing to start', async ({ page }) => {
-  await page.goto('/r/8000000001?hero=beastmaster&lang=zh');
+  await page.goto(`/r/8000000001?hero=beastmaster&lang=zh&${LEGACY}`);
   const start = page.getByRole('button', { name: '开始复盘' });
   const gone = page.getByRole('heading', { name: '这局的录像已经没有了' });
   await expect(start.or(gone).first()).toBeVisible();
@@ -447,7 +448,7 @@ test('the waiting screen facts: fight strip and key items fit mobile and desktop
   await page.route(`**/api/agent/${MATCH}/review*`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'running', steps: [{ tool: 'match_overview', args: {} }] }) }),
   );
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&${LEGACY}`);
   await expect(page.locator('.ag-wait-facts h2')).toHaveText('团战走势与你的关键成装');
   await expect(page.locator('.ag-wait-facts .ag-strip-fight')).toHaveCount(16);
   await expect(page.locator('.ag-wait-items li').first()).toBeVisible();
@@ -564,7 +565,7 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
     }
     await route.fallback();
   });
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&${LEGACY}`);
   await expect(page.locator('.ag-wait-stretch')).toContainText('24:00–31:00');
   await expect(page.locator('.ag-wait-presence .ag-presence')).toBeVisible();
   await noSideScroll(page);

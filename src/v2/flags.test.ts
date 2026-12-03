@@ -23,7 +23,7 @@ describe('resolveFlags — env parsing', () => {
       legacy_tabs: true,
       legacy_next_actions: false,
       fakedoor_v2: true,
-      ui_poster: false,
+      ui_poster: true,
     });
   });
 
@@ -123,41 +123,42 @@ describe('resolveFlags — ?ff= override', () => {
   });
 });
 
-describe('preview flags — a look anybody may try by URL', () => {
-  it('the poster look is off by default, everywhere', () => {
-    expect(DEFAULT_FLAGS.ui_poster).toBe(false);
+describe('preview flags — a look anybody may switch by URL', () => {
+  it('the poster look is on by default, everywhere', () => {
+    expect(DEFAULT_FLAGS.ui_poster).toBe(true);
     expect(PREVIEW_FLAGS).toEqual(['ui_poster']);
     for (const pathname of ['/', '/r/9100904020', '/players/1', '/patch', '/new', '/m/1', '/legacy']) {
-      expect(resolveFlags({ env: NO_ENV, pathname, search: '' }).ui_poster).toBe(false);
+      expect(resolveFlags({ env: NO_ENV, pathname, search: '' }).ui_poster).toBe(true);
     }
   });
 
-  it('?ff=ui_poster switches it on any page of a production build, and nothing else with it', () => {
+  it('?ff=-ui_poster switches it off on any page of a production build, and nothing else with it', () => {
     for (const pathname of ['/', '/r/9100904020', '/players/1', '/patch', '/legacy']) {
-      const flags = resolveFlags({ env: NO_ENV, pathname, search: '?ff=ui_poster,-fakedoor_v2,legacy_tabs:0&internal=1' });
-      expect(flags.ui_poster).toBe(true);
+      const flags = resolveFlags({ env: NO_ENV, pathname, search: '?ff=-ui_poster,-fakedoor_v2,legacy_tabs:0&internal=1' });
+      expect(flags.ui_poster).toBe(false);
       // The other names in the same URL stay what the build and the route made them.
-      expect({ ...flags, ui_poster: false }).toEqual(resolveFlags({ env: NO_ENV, pathname, search: '' }));
+      expect({ ...flags, ui_poster: true }).toEqual(resolveFlags({ env: NO_ENV, pathname, search: '' }));
     }
   });
 
   it('what the tab chose earlier holds on a URL that says nothing, and the URL has the last word', () => {
-    const kept = { ui_poster: true };
-    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '', preview: kept }).ui_poster).toBe(true);
-    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '?ff=-ui_poster', preview: kept }).ui_poster).toBe(false);
-    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '?ff=ui_poster:0', preview: kept }).ui_poster).toBe(false);
+    const kept = { ui_poster: false };
+    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '', preview: kept }).ui_poster).toBe(false);
+    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '?ff=ui_poster', preview: kept }).ui_poster).toBe(true);
+    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '?ff=ui_poster:1', preview: kept }).ui_poster).toBe(true);
+    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '?ff=ui_poster:0' }).ui_poster).toBe(false);
     // Only preview flags are taken from what was kept: a stored value cannot switch anything else.
-    const forged = { ui_poster: true, ui_v2: false, fakedoor_v2: false } as any;
-    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '', preview: forged })).toEqual({ ...DEFAULT_FLAGS, ui_poster: true });
-    expect(previewOnly(forged)).toEqual({ ui_poster: true });
+    const forged = { ui_poster: false, ui_v2: false, fakedoor_v2: false } as any;
+    expect(resolveFlags({ env: NO_ENV, pathname: '/', search: '', preview: forged })).toEqual({ ...DEFAULT_FLAGS, ui_poster: false });
+    expect(previewOnly(forged)).toEqual({ ui_poster: false });
     expect(previewOnly({ ui_poster: 'yes' } as any)).toEqual({});
     expect(previewOnly(null)).toEqual({});
   });
 
-  it('the build can make it the default, and a visitor can still switch it off', () => {
-    const env = { VITE_FF_UI_POSTER: '1' };
-    expect(resolveFlags({ env, pathname: '/', search: '' }).ui_poster).toBe(true);
-    expect(resolveFlags({ env, pathname: '/', search: '?ff=-ui_poster' }).ui_poster).toBe(false);
+  it('the build can turn it off (rollback lever), and a visitor can still switch it back on', () => {
+    const env = { VITE_FF_UI_POSTER: '0' };
+    expect(resolveFlags({ env, pathname: '/', search: '' }).ui_poster).toBe(false);
+    expect(resolveFlags({ env, pathname: '/', search: '?ff=ui_poster' }).ui_poster).toBe(true);
   });
 
   it('a tab remembers the choice across links that drop the query', () => {

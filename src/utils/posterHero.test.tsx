@@ -28,26 +28,28 @@ afterEach(() => {
 });
 
 describe('a page about a hero', () => {
-  it('sets nothing while the look is off, with or without a provider', () => {
-    mount('/r/9100904020', 'beastmaster');
-    expect(onDocument()).toEqual(none);
-    cleanup();
-    render(<Page hero="beastmaster" />);
+  it('sets nothing while the look is off via ?ff=-ui_poster', () => {
+    mount('/r/9100904020?ff=-ui_poster', 'beastmaster');
     expect(onDocument()).toEqual(none);
   });
 
-  it('puts the hero\'s colours on the document while it is up, follows a change of hero, and takes them off', () => {
-    const view = mount('/r/9100904020?ff=ui_poster', 'beastmaster');
+  it('puts the hero\'s colours on the document by default, follows a change of hero, and takes them off', () => {
+    const view = mount('/r/9100904020', 'beastmaster');
     expect(onDocument()).toEqual(posterVars('beastmaster'));
-    view.rerender(<MemoryRouter initialEntries={['/r/9100904020?ff=ui_poster']}><FlagsProvider><Page hero="crystal_maiden" /></FlagsProvider></MemoryRouter>);
+    view.rerender(<MemoryRouter initialEntries={['/r/9100904020']}><FlagsProvider><Page hero="crystal_maiden" /></FlagsProvider></MemoryRouter>);
     expect(onDocument()).toEqual(posterVars('crystal_maiden'));
     expect(posterVars('crystal_maiden')).not.toEqual(posterVars('beastmaster'));
     view.unmount();
     expect(onDocument()).toEqual(none);
+    // Without a provider, DEFAULT_FLAGS.ui_poster is also true.
+    const standalone = render(<Page hero="beastmaster" />);
+    expect(onDocument()).toEqual(posterVars('beastmaster'));
+    standalone.unmount();
+    expect(onDocument()).toEqual(none);
   });
 
   it('about no hero: nothing is set, so the look\'s own default shows', () => {
-    mount('/r/9100904020?ff=ui_poster', null);
+    mount('/r/9100904020', null);
     expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
     expect(onDocument()).toEqual(none);
   });

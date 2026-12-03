@@ -791,7 +791,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       // Clicking Back returns to home and hides the Back button again.
       fireEvent.click(backBtn);
       await waitFor(() => {
-        expect(panel.getByRole('heading', { level: 1 }).textContent).toContain('Paste a match.');
+        expect(panel.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
         expect(panel.container.querySelector('.cx-dsh-back')).toBeNull();
       });
       panel.unmount();

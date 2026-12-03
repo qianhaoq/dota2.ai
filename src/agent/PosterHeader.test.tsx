@@ -221,7 +221,7 @@ describe('the match page', () => {
   };
 
   it('with the look on, the poster stands where the banner and the review\'s lead stood, in the hero\'s colours', async () => {
-    open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+    open('/r/9100904020?hero=beastmaster&lang=en');
     const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
     const poster = h1.closest('.pz-poster') as HTMLElement;
     expect(poster).toBeTruthy();
@@ -255,7 +255,7 @@ describe('the match page', () => {
     const kept = routes['/review?'];
     routes['/review?'] = { ...kept, verification: { repaired: false, dropped: 2 } };
     try {
-      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      open('/r/9100904020?hero=beastmaster&lang=en');
       await screen.findByRole('heading', { name: /Roar on the wrong target/ }, { timeout: 8000 });
       expect(document.querySelector('.ag-checked')!.textContent).toBe('2 removed for lack of evidence.');
     } finally {
@@ -267,7 +267,7 @@ describe('the match page', () => {
     const withMap = routes['/review?'];
     routes['/review?'] = { ...withMap, source_mode: 'opendota_parsed_only', review: { ...review, source_mode: 'opendota_parsed_only' } };
     try {
-      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      open('/r/9100904020?hero=beastmaster&lang=en');
       const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
       await waitFor(() => expect(h1.textContent).toBe('The roar was never kept for Phantom Assassin.The 30:26 fight turned it.'), { timeout: 8000 });
       expect(h1.querySelector('button')).toBeNull();
@@ -281,7 +281,7 @@ describe('the match page', () => {
   }, 20000);
 
   it('with the look off the page is as it was: the banner, and the verdict leading the document', async () => {
-    open('/r/9100904020?hero=beastmaster&lang=en');
+    open('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
     const h1 = await screen.findByRole('heading', { level: 1, name: /The roar was never kept/ }, { timeout: 8000 });
     expect(h1.closest('.ag-lead')).toBeTruthy();
     expect(document.querySelector('.ag-banner')).toBeTruthy();
@@ -295,7 +295,7 @@ describe('the match page', () => {
   }, 20000);
 
   it('before a hero is chosen there is no poster: the match\'s strip stands, marked as a surface in ink for the look', async () => {
-    open('/r/9100904020?lang=en&ff=ui_poster');
+    open('/r/9100904020?lang=en');
     expect(await screen.findByRole('button', { name: /Beastmaster/ }, { timeout: 8000 })).toBeTruthy();
     expect(document.querySelector('.pz-poster')).toBeNull();
     // The look's tokens for a dark surface apply inside .pz-ink (src/styles/tokens.css); with the look off the class says nothing.
@@ -315,7 +315,7 @@ describe('the match page', () => {
 
     it.each(cases)('%s: the poster has the page\'s heading, the state is titled one level down', async (_name, answer) => {
       routes['/review?'] = answer;
-      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      open('/r/9100904020?hero=beastmaster&lang=en');
       const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
       expect(h1.closest('.pz-poster')).toBeTruthy();
       await waitFor(() => expect(document.querySelector('.ag-state > h2')).toBeTruthy(), { timeout: 8000 });
@@ -326,7 +326,7 @@ describe('the match page', () => {
 
     it.each(cases)('%s, look off: the state\'s title is the heading it was', async (_name, answer) => {
       routes['/review?'] = answer;
-      open('/r/9100904020?hero=beastmaster&lang=en');
+      open('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
       await waitFor(() => expect(document.querySelector('.ag-state > h1')).toBeTruthy(), { timeout: 8000 });
       expect(document.querySelector('.ag-state > h2')).toBeNull();
       expect(document.querySelector('.pz-poster')).toBeNull();
@@ -334,7 +334,7 @@ describe('the match page', () => {
 
     it('while the coach works the same holds: one heading on the page, the poster\'s', async () => {
       routes['/review?'] = { status: 'running', steps: [] };
-      open('/r/9100904020?hero=beastmaster&lang=en&ff=ui_poster');
+      open('/r/9100904020?hero=beastmaster&lang=en');
       await waitFor(() => expect(document.querySelector('.ag-state > h2')).toBeTruthy(), { timeout: 8000 });
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(screen.getByRole('heading', { level: 1 }).closest('.pz-poster')).toBeTruthy();

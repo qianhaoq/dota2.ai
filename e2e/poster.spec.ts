@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * The poster look (#633), end to end on the fixture server: the same real agent, replay tools and verifier
- * as e2e/agent.spec.ts, with the look switched on the way a reader previews it (`?ff=ui_poster`, kept for
- * the tab). Structure, the language, text contrast (axe, WCAG A and AA) and a few pictures of the parts that
- * make the look — the poster, the cards with their figure, the home's first screen.
+ * The poster look (#633), end to end on the fixture server as the global default (no `?ff=` needed):
+ * the same real agent, replay tools and verifier as e2e/agent.spec.ts. Structure, the language,
+ * text contrast (axe, WCAG A and AA), rollback via `?ff=-ui_poster`, and a few pictures of the parts
+ * that make the look — the poster, the cards with their figure, the home's first screen.
  *
  * The pictures are taken with the web fonts held back, so they do not depend on a font host answering:
  * the look's own fallback faces are what is drawn.
@@ -13,7 +13,6 @@ import AxeBuilder from '@axe-core/playwright';
 const MATCH = '9100904020';
 const GONE = '8000000001';
 const ACCOUNT = '86745912';
-const LOOK = 'ff=ui_poster';
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGN49PQVEDFAKABLSgrFLKOkOQAAAABJRU5ErkJggg==', 'base64');
 
 test.beforeEach(async ({ page }) => {
@@ -25,9 +24,9 @@ test.beforeEach(async ({ page }) => {
 
 const onLook = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-dota2ai-look', 'poster');
 
-/** The finished review of the fixture game in the look, started by a click if nobody has yet. */
+/** The finished review of the fixture game in the default poster look, started by a click if nobody has yet. */
 async function review(page: Page, lang: 'zh' | 'en' = 'zh') {
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}&${LOOK}`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}`);
   await onLook(page);
   const start = page.getByRole('button', { name: lang === 'zh' ? '开始复盘' : 'Review my game' });
   const doc = page.locator('.pz-doc');
@@ -49,7 +48,7 @@ async function passesAxe(page: Page, scope = '.cx') {
 }
 
 test('the home: one big sentence, one box, a real review as a poster, the other ways folded away', async ({ page }) => {
-  await page.goto(`/?lang=zh&${LOOK}`);
+  await page.goto('/?lang=zh');
   await onLook(page);
   await expect(page.locator('h1.hp-big span')).toHaveText(['这局怎么输的？', '一句话告诉你。']);
   await expect(page.locator('h1')).toHaveCount(1);
@@ -240,16 +239,21 @@ test('asking the coach in the look: the lookups, then the answer', async ({ page
 
 test('the states in the look: picking a hero, a replay that is gone, and from no replay to the review', async ({ page, request }) => {
   // Picking a hero: nothing is about one hero yet, so the page's heading is the question.
-  await page.goto(`/r/${MATCH}?lang=zh&${LOOK}`);
+  await page.goto(`/r/${MATCH}?lang=zh`);
   await onLook(page);
   await expect(page.getByRole('heading', { level: 1, name: '你玩的是哪个英雄？' })).toBeVisible();
   await noSideScroll(page);
   await passesAxe(page);
 
   // A replay that is gone: said plainly, nothing to start.
-  await page.goto(`/r/${GONE}?hero=beastmaster&lang=zh&${LOOK}`);
+  await page.goto(`/r/${GONE}?hero=beastmaster&lang=zh`);
   await onLook(page);
-  await expect(page.getByRole('button', { name: '开始复盘' })).toHaveCount(0);
+  const startGone = page.getByRole('button', { name: '开始复盘' });
+  const goneHeading = page.getByRole('heading', { name: '这局的录像已经没有了' });
+  await expect(startGone.or(goneHeading).first()).toBeVisible();
+  if (await startGone.isVisible()) await startGone.click();
+  await expect(goneHeading).toBeVisible();
+  await expect(startGone).toHaveCount(0);
   await expect(page.locator('.pz-doc')).toHaveCount(0);
   await noSideScroll(page);
   await passesAxe(page);
@@ -262,7 +266,7 @@ test('the states in the look: picking a hero, a replay that is gone, and from no
     if (!a.trace && a.parse.status === 'none') id = candidate;
   }
   expect(id).not.toBe('');
-  await page.goto(`/r/${id}?lang=zh&${LOOK}`);
+  await page.goto(`/r/${id}?lang=zh`);
   await page.getByRole('button', { name: /兽王/ }).click();
   // About one hero now: the poster carries the page's heading, the state under it is titled one level down.
   const poster = page.locator('.cx-main .pz-poster').first();
@@ -305,7 +309,7 @@ test('a player\'s page in the look: three figures, and what each habit number re
       buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
     }),
   }));
-  await page.goto(`/p/${ACCOUNT}?lang=zh&${LOOK}`);
+  await page.goto(`/p/${ACCOUNT}?lang=zh`);
   await onLook(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Somnus');
   // Games, win rate, K / D / A: three figures.
@@ -318,4 +322,9 @@ test('a player\'s page in the look: three figures, and what each habit number re
   await expect(trends).not.toContainText(/n=\d/);
   await noSideScroll(page);
   await passesAxe(page);
+
+  // Rollback escape hatch: ?ff=-ui_poster switches back to the dark look cleanly.
+  await page.goto('/?lang=zh&ff=-ui_poster');
+  await expect(page.locator('html')).not.toHaveAttribute('data-dota2ai-look', 'poster');
+  await expect(page.locator('.hm-first')).toBeVisible();
 });

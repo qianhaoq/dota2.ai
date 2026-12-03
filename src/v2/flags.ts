@@ -27,11 +27,14 @@ export type FlagName = (typeof FLAG_NAMES)[number];
 export type Flags = Record<FlagName, boolean>;
 
 /**
- * Product defaults (env unset): the v2 UI owns `/` (cutover done); the legacy
+ * Product defaults (env unset): the v2 UI owns `/` (cutover done) and the
+ * poster look (#633) is the global default (`ui_poster: true`); the legacy
  * app lives under `/legacy`. The v2 fake-door card ships ON for the MVP (the
  * legacy app has its own CTA and is unaffected). Rollback levers: build env
- * VITE_FF_UI_V2=0 puts the legacy app back on `/`; VITE_FF_FAKEDOOR_V2=0 (or
- * `?ff=-fakedoor_v2` on the /new or /m preview) hides the fake-door card.
+ * VITE_FF_UI_V2=0 puts the legacy app back on `/`; VITE_FF_UI_POSTER=0 (or
+ * `?ff=-ui_poster` per-tab preview override) switches back to the dark look;
+ * VITE_FF_FAKEDOOR_V2=0 (or `?ff=-fakedoor_v2` on the /new or /m preview)
+ * hides the fake-door card.
  */
 export const DEFAULT_FLAGS: Flags = {
   ui_v2: true,
@@ -39,13 +42,14 @@ export const DEFAULT_FLAGS: Flags = {
   legacy_tabs: true,
   legacy_next_actions: true,
   fakedoor_v2: true,
-  ui_poster: false,
+  ui_poster: true,
 };
 
 /**
  * Flags anybody may switch for themselves with `?ff=`, wherever they are: a
- * look, with no data or spend behind it. `ui_poster` is the poster redesign
- * (#633) while it is built page by page — off until every page is done.
+ * look, with no data or spend behind it. `ui_poster` is now on by default
+ * (#633) and kept here so visitors or operators can still fall back with
+ * `?ff=-ui_poster` during the cutover window.
  */
 export const PREVIEW_FLAGS: readonly FlagName[] = ['ui_poster'];
 

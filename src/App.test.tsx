@@ -60,7 +60,7 @@ describe('App routes', () => {
 
   it('/ shows the coach home', () => {
     renderRoute('/');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Paste a match.');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
     expect(screen.getByPlaceholderText('Match ID or OpenDota / Dotabuff / STRATZ link')).toBeTruthy();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
@@ -84,7 +84,7 @@ describe('App routes', () => {
 
   it('unknown routes fall back to the coach home', () => {
     renderRoute('/totally/unknown');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Paste a match.');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
     expect(screen.queryByTestId('legacy-shell')).toBeNull();
   });
 
