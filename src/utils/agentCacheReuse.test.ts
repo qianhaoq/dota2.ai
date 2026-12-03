@@ -320,8 +320,11 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
         return { status: 'running' };
       },
     });
-    expect(showcaseOut).toEqual(['started:running', 'ready']);
-    expect(warmed).toEqual([{ id: '9091400302', hero: 'tidehunter', lang: 'en', opts: { refresh: true } }]);
+    expect(showcaseOut).toEqual(['started:running', 'started:running', 'ready', 'ready']);
+    expect(warmed).toEqual([
+      { id: '9091400302', hero: 'tidehunter', lang: 'en', opts: { refresh: true, native: true } },
+      { id: '9091400302', hero: 'tidehunter', lang: 'zh', opts: { refresh: true, native: true } },
+    ]);
   });
 
   it('auto-invalidates malformed v84 cached reviews with 0 chapters (e.g. 9107883117 with 7 findings, 0 chapters) while keeping healthy v84 caches', async () => {
@@ -383,6 +386,207 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(await svcBad.status(MATCH, 'beastmaster', 'zh')).toMatchObject({ status: 'failed', reason: 'unverified' });
     const freshBad: any = createAgentService({ traces: { get: async () => JSON.parse(traceJson) }, docs: docsBad, complete: stubbornModel, model: 'deepseek-flash' });
     expect((await freshBad.status(MATCH, 'beastmaster', 'zh')).status).not.toBe('ready');
+  });
+
+  it('start(..., { native: true }) and queued native tasks bypass cross-language peer translation (showcase warm-up)', async () => {
+    const dir = mkdtempSync(join(root, 'native-showcase-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version English review so a normal zh start would take the translation fast-path.
+    await docs.put(`${MATCH}.beastmaster.en.p${P}.review.json`, storedDoc('English peer review.', {
+      lang: 'en',
+      prompt_version: P,
+      findings: [{ ...finding, title: 'Roar', claim: 'PA used BKB 7 times.', fix: 'Hold it.' }],
+      chapters: [
+        { topic: 'midgame', title: 'Midgame fights', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        { topic: 'skills_and_items', title: 'Item plan', analysis: 'Hold Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+      ],
+    }));
+    const m = mockModel('原生中文示例复盘。');
+    const queued: any[] = [];
+    const svc: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+
+    const res = await svc.start(MATCH, 'beastmaster', 'zh', { native: true });
+    expect(res.status).toBe('running');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh', native: true });
+
+    // Running the queued native task runs the full tool-calling review in zh rather than translating the en peer.
+    const done = await svc.run(queued[0]);
+    expect(done).toMatchObject({ status: 'ready' });
+    // Two model calls: tool lookup + submit_review (translation fast-path would have been a single no-tool JSON call).
+    expect(m.calls).toBe(2);
+    const saved = await docs.get(`${MATCH}.beastmaster.zh.p${P}.review.json`);
+    expect(saved.primary_lang).toBe('zh');
+    expect(saved.translated_from).toBeUndefined();
+    expect(saved.review.verdict).toBe('原生中文示例复盘。');
+  });
+
+  it('warmShowcase replaces an already-stored current-version translated zh cache with a native zh review and deduplicates concurrent startups', async () => {
+    const { warmShowcase } = await import('../../lib/agent/showcase.js');
+    const dir = mkdtempSync(join(root, 'native-replace-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version translated zh review (exact state already cached in production before this change).
+    await docs.put(`${MATCH}.beastmaster.zh.p${P}.review.json`, {
+      ...storedDoc('翻译版中文复盘。', {
+        lang: 'zh',
+        prompt_version: P,
+        chapters: [
+          { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+          { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+        ],
+      }),
+      primary_lang: 'zh',
+      translated_from: 'en',
+    });
+    const m = mockModel('原生重写中文复盘。');
+    const queued: any[] = [];
+    const makeSvc = () => createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+
+    const svcA: any = makeSvc();
+    const stBefore = await svcA.status(MATCH, 'beastmaster', 'zh');
+    expect(stBefore).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    const list = [{ matchId: MATCH, hero: 'beastmaster', lang: 'zh' }];
+    const first = await warmShowcase(svcA, { list });
+    expect(first).toEqual(['started:running']);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh', native: true });
+
+    // A second instance starting while the queued native job is still running does NOT enqueue a duplicate job.
+    const svcB: any = makeSvc();
+    const second = await warmShowcase(svcB, { list });
+    expect(second).toEqual(['started:running']);
+    expect(queued).toHaveLength(1);
+
+    // A visitor hitting svcA while the worker is still running sees the existing translation (and re-caches it in memory).
+    const stDuring = await svcA.status(MATCH, 'beastmaster', 'zh');
+    expect(stDuring).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    // A third instance caches the translated review in memory and will later serve chat() via readyReviewOf() without calling status() again.
+    let seenChatPrompt = '';
+    const svcChat: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: async (msgs: any[]) => {
+        seenChatPrompt = JSON.stringify(msgs);
+        return { message: { role: 'assistant', content: '收到。' }, finish_reason: 'stop', usage: { prompt_tokens: 1, completion_tokens: 1 } };
+      },
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+    expect(await svcChat.status(MATCH, 'beastmaster', 'zh')).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    // A worker instance runs the queued native task and writes the native review to shared storage.
+    const svcWorker: any = makeSvc();
+    const done = await svcWorker.run(queued[0]);
+    expect(done).toMatchObject({ status: 'ready' });
+    expect(m.calls).toBe(2);
+
+    // readyReviewOf() on svcChat revalidates its in-memory translated cache and feeds the native verdict into chat().
+    await svcChat.chat({ matchId: MATCH, hero: 'beastmaster', lang: 'zh', question: '总结一下' });
+    expect(seenChatPrompt).toContain('原生重写中文复盘。');
+    expect(seenChatPrompt).not.toContain('翻译版中文复盘。');
+
+    // Both the dispatching instance (svcA) and the already-running instance (svcB) immediately observe the native replacement,
+    // not their stale in-memory translated review.
+    for (const inst of [svcA, svcB]) {
+      const stAfter = await inst.status(MATCH, 'beastmaster', 'zh');
+      expect(stAfter.status).toBe('ready');
+      expect(stAfter.translated_from).toBeUndefined();
+      expect(stAfter.review.verdict).toBe('原生重写中文复盘。');
+      expect(await warmShowcase(inst, { list })).toEqual(['ready']);
+    }
+    expect(queued).toHaveLength(1);
+  });
+
+  it('prunes superseded translated peer entries from multi-language bundles on native replacement and preserves running jobs during readyReviewOf', async () => {
+    const dir = mkdtempSync(join(root, 'native-bundle-prune-'));
+    const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
+    // Seed a current-version multi-language bundle (native EN + translated ZH).
+    const enReview = storedDoc('Native English review.', {
+      lang: 'en',
+      prompt_version: P,
+      chapters: [
+        { topic: 'midgame', title: 'Midgame', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        { topic: 'skills_and_items', title: 'Skills & items', analysis: 'Keep Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+      ],
+    }).review;
+    const zhTranslated = storedDoc('翻译版旧中文。', {
+      lang: 'zh',
+      prompt_version: P,
+      chapters: [
+        { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+        { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
+      ],
+    }).review;
+    await docs.put(`${MATCH}.beastmaster.p${P}.review.json`, {
+      schema: 'dota2.ai/deep-review-bundle@1',
+      primary_lang: 'en',
+      review: enReview,
+      reviews: { en: enReview, zh: zhTranslated },
+      model: 'deepseek-flash',
+      tool_calls: 2,
+      verification: { repaired: false, dropped: 0 },
+    });
+
+    // 1) While a local native replacement is running on svcRun, a concurrent chat() calling readyReviewOf() must NOT overwrite the running job.
+    let releaseModel!: () => void;
+    const modelGate = new Promise<void>((r) => { releaseModel = r; });
+    const m = mockModel('原生全新中文。');
+    let chatSeen = '';
+    const svcRun: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: async (msgs: any[]) => {
+        if (JSON.stringify(msgs).includes('聊天测试')) {
+          chatSeen = JSON.stringify(msgs);
+          return { message: { role: 'assistant', content: '好的。' }, finish_reason: 'stop', usage: { prompt_tokens: 1, completion_tokens: 1 } };
+        }
+        await modelGate;
+        return m.complete(msgs);
+      },
+      model: 'deepseek-flash',
+    });
+
+    const startRes = await svcRun.start(MATCH, 'beastmaster', 'zh', { refresh: true, native: true });
+    expect(startRes.status).toBe('running');
+    await svcRun.chat({ matchId: MATCH, hero: 'beastmaster', lang: 'zh', question: '聊天测试' });
+    expect(chatSeen).toContain('翻译版旧中文。');
+    // Job must still be running (readyReviewOf did not clobber the active job with the stale stored translation).
+    expect((await svcRun.status(MATCH, 'beastmaster', 'zh')).status).toBe('running');
+
+    releaseModel();
+    await new Promise((r) => setTimeout(r, 80));
+    const stZh = await svcRun.status(MATCH, 'beastmaster', 'zh');
+    expect(stZh.status).toBe('ready');
+    expect(stZh.translated_from).toBeUndefined();
+    expect(stZh.review.verdict).toBe('原生全新中文。');
+
+    // 2) On a fresh service instance, opening English no longer returns the superseded translated ZH entry in `reviews`.
+    const fresh: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: m.complete,
+      model: 'deepseek-flash',
+    });
+    const stEn = await fresh.status(MATCH, 'beastmaster', 'en');
+    expect(stEn.status).toBe('ready');
+    expect(stEn.review.verdict).toBe('Native English review.');
+    expect(stEn.reviews?.zh).toBeUndefined();
+    const stZhFresh = await fresh.status(MATCH, 'beastmaster', 'zh');
+    expect(stZhFresh.review.verdict).toBe('原生全新中文。');
   });
 
 });
