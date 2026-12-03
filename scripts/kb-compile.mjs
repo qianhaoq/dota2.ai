@@ -612,10 +612,10 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   wind_waker: '2.5s invulnerability + basic dispel castable on self, allies, or enemies; self-cast cyclone can move.',
   black_king_bar: 'Applies basic dispel on cast, grants Debuff Immunity + 60% magic resistance + pure/reflected damage immunity; still affected by BKB-piercing disables.',
   silver_edge: 'Invisibility + bonus damage attack that applies Break for 5s, disabling breakable passives.',
-  blade_mail: '5.5s active returns +85% incoming damage (100% total with passive) to attacker; BKB blocks returned magical/pure damage.',
+  blade_mail: '5.5s active returns +85% incoming damage (100% of attacks with passive) to attacker; BKB blocks returned magical/pure damage.',
   glimmer_cape: 'Target ally or self: 0.5s fade invisibility + 375 magic damage barrier for 5s; castable while channeling; dispelled by Nullifier/Eul\'s.',
   pipe: '1200 AoE team 425 magic damage barrier for 8s + 8% magic resistance aura.',
-  crimson_guard: '1200 AoE team/building flat physical attack damage block for 7s (reduced on ranged allies).',
+  crimson_guard: '1200 AoE team/building flat physical attack damage block for 7s (blocks attacks only, not physical spells).',
   manta: '0.1s invulnerable split + basic dispel on self; spawns 2 illusions (35% item potency) and resets enemy targeting.',
   guardian_greaves: 'AoE heal/mana restore + self-only basic dispel (does not dispel allies).',
   satanic: 'Applies self basic dispel on cast and boosts lifesteal to 175% during Unholy Rage.',
@@ -629,7 +629,7 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   ghost: '4s physical damage immunity (ethereal) on self; cannot attack and takes extra magic damage; basic-dispellable by Nullifier/Eul\'s.',
   ethereal_blade: '4s ethereal form (physical immunity, extra magic damage) castable on ally/self to save vs physical or on enemy to disarm + nuke; basic-dispellable.',
   orchid: 'Targeted 5s Silence + 30% end-of-duration magic damage amplification; basic-dispellable.',
-  bloodthorn: 'Targeted 5s Silence + True Strike for all attacks against target + 60% end-of-duration magic damage amp; basic-dispellable.',
+  bloodthorn: 'Targeted 5s Silence + 60% end-of-duration magic damage amp + bonus magic damage on hits (50 hero / 20 creep) + True Strike ONLY for the caster and units they control against the silenced target; basic-dispellable.',
   sheepstick: 'Instant 2.8s Hex (silences, mutes, disarms, 140 MS) and destroys illusions; requires strong dispel to remove.',
   abyssal_blade: 'Active 1.6s stun that pierces Debuff Immunity (BKB-piercing catch/interrupt).',
   rod_of_atos: 'Targeted Root (blocks Blink and mobility spells); basic-dispellable.',
@@ -779,9 +779,11 @@ function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   return [...tags].sort();
 }
 
-function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constItems, refNames, observed, patchesDir, heroesMechanics }) {
+function compileItemsAndCounters({ targetPatch, wikiPatch = null, constPatch = null, itemNotes, latestPatch, constItems, refNames, observed, patchesDir, heroesMechanics }) {
   const historicalMap = loadHistoricalPatchItems({ patchesDir });
   const latestItems = latestPatch?.items ?? {};
+  const wikiMatchesTarget = Boolean(wikiPatch && targetPatch && wikiPatch === targetPatch);
+  const constMatchesTarget = Boolean(constPatch && targetPatch && constPatch === targetPatch);
   const items = {};
   let activeCount = 0;
   let historicalCount = 0;
@@ -801,14 +803,18 @@ function compileItemsAndCounters({ targetPatch, itemNotes, latestPatch, constIte
     const caps = deriveItemCapabilityTags(key, p, c, w, observed);
     const dispelTier = deriveItemDispelTier(key, p, w);
     const activeMechanics = ITEM_ACTIVE_MECHANICS[key] ?? null;
-    const parsedWikiCd = w?.cooldown != null && /^\d+(?:\.\d+)?$/.test(String(w.cooldown).trim()) ? Number(w.cooldown) : null;
-    const parsedWikiMc = w?.mana_cost != null && /^\d+(?:\.\d+)?$/.test(String(w.mana_cost).trim()) ? Number(w.mana_cost) : null;
-    const itemCd = Number.isFinite(parsedWikiCd) && parsedWikiCd > 0
-      ? parsedWikiCd
-      : (typeof c?.cd === 'number' && Number.isFinite(c.cd) && c.cd > 0 ? c.cd : null);
-    const itemMc = Number.isFinite(parsedWikiMc) && parsedWikiMc > 0
-      ? parsedWikiMc
-      : (typeof c?.mc === 'number' && Number.isFinite(c.mc) && c.mc > 0 ? c.mc : null);
+    const parsedWikiCd = wikiMatchesTarget && w?.cooldown != null && /^\d+(?:\.\d+)?$/.test(String(w.cooldown).trim()) ? Number(w.cooldown) : null;
+    const parsedWikiMc = wikiMatchesTarget && w?.mana_cost != null && /^\d+(?:\.\d+)?$/.test(String(w.mana_cost).trim()) ? Number(w.mana_cost) : null;
+    const itemCd = Number.isFinite(p?.cd) && p.cd > 0
+      ? p.cd
+      : Number.isFinite(parsedWikiCd) && parsedWikiCd > 0
+        ? parsedWikiCd
+        : (constMatchesTarget && typeof c?.cd === 'number' && Number.isFinite(c.cd) && c.cd > 0 ? c.cd : null);
+    const itemMc = Number.isFinite(p?.mc) && p.mc > 0
+      ? p.mc
+      : Number.isFinite(parsedWikiMc) && parsedWikiMc > 0
+        ? parsedWikiMc
+        : (constMatchesTarget && typeof c?.mc === 'number' && Number.isFinite(c.mc) && c.mc > 0 ? c.mc : null);
     // Treat an explicit `components` property (including `null` for reworked/neutral items like Revenant's Brooch)
     // in the current patch snapshot as authoritative rather than reviving stale wiki shop recipes.
     const rawComponents = p && Object.prototype.hasOwnProperty.call(p, 'components')
@@ -1287,6 +1293,7 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
 
   const constHeroes = readJson(join(constDir, 'heroes.json'), {});
   const constAbilities = readJson(join(constDir, 'abilities.json'), {});
+  const constMeta = readJson(join(constDir, 'meta.json'), {});
   const constItems = readJson(join(constDir, 'items.json'), {});
   const patchNotes = readJson(join(refDir, 'patch-notes.json'), {});
   const refAbilities = readJson(join(refDir, 'abilities.json'), {});
@@ -1327,6 +1334,8 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
   });
   const itemsAndCounters = compileItemsAndCounters({
     targetPatch,
+    wikiPatch: wikiMeta?.wiki_patch ?? null,
+    constPatch: constMeta?.patch ?? null,
     itemNotes,
     latestPatch,
     constItems,

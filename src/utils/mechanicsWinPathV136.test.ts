@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS, runAgentLookup } from '../../lib/agent/consolidatedTools.js';
-import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, deepReviewSystem, verifyReview } from '../../lib/agent/deepReview.js';
+import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, deepReviewSystem, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
 import { kbHero, kbItem, kbMatchBrief, loadKb } from '../../lib/data/kb/query.js';
 import { kbLookup } from '../../lib/agent/wikiLookup.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
@@ -110,13 +110,20 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     const zhHero: any = kbLookup(trace742a, { mode: 'hero', hero: 'phantom_assassin' }, { lang: 'zh' });
     expect(CJK_RE.test(JSON.stringify(zhHero))).toBe(true);
 
-    // Patch-matched kb_ability emits structured kb_verified_facts (cd, mc, vals) on 7.42a, never on 7.41f or unknown patch
+    // Patch-matched kb_ability emits structured kb_verified_facts (cd, vals; mc ONLY when release-exact), never on 7.41f or unknown patch
+    const ab742: any = kbLookup(trace, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
+    expect(ab742.patch_matched).toBe(true);
+    expect(ab742.ability?.cd).toEqual([150, 145, 140]);
+    expect(ab742.ability?.mc).toEqual([125, 225, 325]);
+    expect(ab742.kb_verified_facts?.durations).toEqual(expect.arrayContaining([150, 145, 140]));
+    expect(ab742.kb_verified_facts?.constants).toEqual(expect.arrayContaining([125, 225, 325]));
+
     const ab742a: any = kbLookup(trace742a, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
     expect(ab742a.patch_matched).toBe(true);
     expect(ab742a.ability?.cd).toEqual([150, 145, 140]);
-    expect(ab742a.ability?.mc).toEqual([125, 225, 325]);
+    expect(ab742a.ability?.mc).toBeUndefined();
     expect(ab742a.kb_verified_facts?.durations).toEqual(expect.arrayContaining([150, 145, 140]));
-    expect(ab742a.kb_verified_facts?.constants).toEqual(expect.arrayContaining([125, 225, 325]));
+    expect(ab742a.gaps).toContainEqual({ topic: 'ability_mana_cost', reason: 'mana_cost_not_in_release_snapshot_for_7.42a' });
 
     const ab741f: any = kbLookup(trace741f, { mode: 'hero', hero: 'tidehunter', ability: 'tidehunter_ravage' }, { lang: 'en' });
     expect(ab741f.patch_matched).toBe(false);
@@ -248,11 +255,11 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(glimmer741.cooldown).toBeUndefined();
     expect(glimmer741.mana_cost).toBeUndefined();
     expect(glimmer741.kb_mechanics).toBeUndefined();
-    expect(glimmer741.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'cooldown_mana_cost_not_in_historical_snapshot_for_7.41f' });
+    expect(glimmer741.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'cooldown_mana_cost_not_in_release_snapshot_for_7.41f' });
 
     const tide741: any = heroAbilities(trace741f, { hero: 'tidehunter' }, { lang: 'en' });
     expect(tide741.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toBeUndefined();
-    expect(tide741.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_historical_snapshot_for_7.41f' });
+    expect(tide741.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_release_snapshot_for_7.41f' });
 
     // Blanked constants source on 7.42: omits cd/mc (never 0/false) + emits gap
     const blankConst: any = itemInfo(trace, { item: 'glimmer_cape' }, { lang: 'en', constItems: {} });
@@ -284,5 +291,51 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(en).toContain('Play to win');
     expect(en).toContain('match_kb_interactions');
     expect(en).toContain('enemy_kit_mechanics');
+  });
+
+  it('Codex P1 regressions: Bloodthorn True Strike scope, ability value unit classification, and exact letter-release mana costs', () => {
+    // P1 #1: Bloodthorn True Strike is restricted to the caster and units they control, never every attacker.
+    const btKb = (kbItem('bloodthorn') as any)?.item;
+    expect(btKb?.active_mechanics).toMatch(/caster and units they control/i);
+    expect(btKb?.active_mechanics).not.toMatch(/True Strike for all attacks/i);
+    const btInfo: any = itemInfo(trace742a, { item: 'bloodthorn' }, { lang: 'en' });
+    expect(btInfo.kb_mechanics?.active_mechanics).toMatch(/caster and units they control/i);
+    expect(btInfo.kb_mechanics?.active_mechanics).not.toMatch(/True Strike for all attacks/i);
+
+    // P1 #2: Preserve numeric units in extractAbilityVerifiedFacts — DPS rates are NOT durations, SLOW DURATION is NOT a percentage.
+    const viperRes: any = kbLookup(trace742a, { mode: 'hero', hero: 'viper', ability: 'viper_viper_strike' }, { lang: 'en' });
+    expect(viperRes.patch_matched).toBe(true);
+    expect(viperRes.kb_verified_facts?.constants).toEqual(expect.arrayContaining([70, 110, 150]));
+    expect(viperRes.kb_verified_facts?.durations).toContain(6);
+    expect(viperRes.kb_verified_facts?.durations).not.toContain(110);
+    expect(verifyText('Viper Strike lasts 110 seconds.', [], [], { lang: 'en', kbSources: [viperRes] }).ok).toBe(false);
+    expect(verifyText('Viper Strike lasts 6 seconds and deals 110 damage per second.', [], [], { lang: 'en', kbSources: [viperRes] }).ok).toBe(true);
+
+    const daggerRes: any = kbLookup(trace742a, { mode: 'hero', hero: 'phantom_assassin', ability: 'phantom_assassin_stifling_dagger' }, { lang: 'en' });
+    expect(daggerRes.patch_matched).toBe(true);
+    expect(daggerRes.kb_verified_facts?.durations).toEqual(expect.arrayContaining([2.1, 2.4, 2.7, 3]));
+    expect(daggerRes.kb_verified_facts?.percentages).toContain(50);
+    expect(daggerRes.kb_verified_facts?.percentages).not.toContain(2.7);
+    expect(verifyText('Stifling Dagger slows for 2.7 seconds.', [], [], { lang: 'en', kbSources: [daggerRes] }).ok).toBe(true);
+
+    // P1 #3: Never copy 7.42 constants mana costs onto a 7.42a match (Snapfire Lil' Shredder changed 70/80/90/100 -> 60/65/70/75 in 7.42a).
+    const snap742a: any = heroAbilities(trace742a, { hero: 'snapfire' }, { lang: 'en' });
+    expect(snap742a.patch).toBe('7.42a');
+    expect(snap742a.abilities.find((a: any) => a.ability === 'snapfire_lil_shredder')?.mana_cost).toBeUndefined();
+    expect(snap742a.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_release_snapshot_for_7.42a' });
+
+    const snapKb742a: any = kbLookup(trace742a, { mode: 'hero', hero: 'snapfire', ability: 'snapfire_lil_shredder' }, { lang: 'en' });
+    expect(snapKb742a.patch_matched).toBe(true);
+    expect(snapKb742a.ability?.mc).toBeUndefined();
+    for (const staleMc of [70, 80, 90, 100]) {
+      expect(snapKb742a.kb_verified_facts?.constants ?? []).not.toContain(staleMc);
+    }
+    expect(snapKb742a.gaps).toContainEqual({ topic: 'ability_mana_cost', reason: 'mana_cost_not_in_release_snapshot_for_7.42a' });
+
+    // On exact 7.42 match (matching constants/meta.json patch === '7.42'), Snapfire Lil' Shredder returns exact 7.42 mana_cost with no mana_cost gap.
+    const snap742: any = heroAbilities(trace, { hero: 'snapfire' }, { lang: 'en' });
+    expect(snap742.patch).toBe('7.42');
+    expect(snap742.abilities.find((a: any) => a.ability === 'snapfire_lil_shredder')?.mana_cost).toEqual([70, 80, 90, 100]);
+    expect((snap742.gaps ?? []).some((g: any) => g.topic === 'ability_mana_cost_for_this_patch')).toBe(false);
   });
 });
