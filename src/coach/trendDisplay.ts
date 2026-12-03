@@ -18,6 +18,22 @@ const FLAT_LABEL: Record<Lang, string> = {
   ru: '→ Ровно',
 };
 
+/**
+ * Plain-language trilingual titles for the player habit cards, shared by the home cockpit and player page (#652).
+ * No shorthand or telemetry jargon ("CS", "Obs", "BB", "w/o", "120s", "中位").
+ */
+export const TREND_CARD_LABELS = {
+  laneCs: { en: 'Last hits by 10:00', zh: '10 分钟补刀', ru: 'Добивания к 10:00' },
+  earlyDeaths: { en: 'Deaths before 10:00', zh: '前 10 分钟阵亡', ru: 'Смерти до 10:00' },
+  idle: { en: 'Idle time, 10–20 min', zh: '10–20 分钟空跑时间', ru: 'Простой на 10–20 мин' },
+  laneShare: { en: 'Lane creep gold after 10:00', zh: '10 分钟后兵线经济占比', ru: 'Золото с линий после 10:00' },
+  fightPart: { en: 'Fights joined', zh: '团战参战率', ru: 'Участие в драках' },
+  postFightObj: { en: 'Tower or Roshan after won fights', zh: '赢团后拿塔或打盾', ru: 'Башня или Рошан после победы' },
+  obsMed: { en: 'How long a ward lasts', zh: '假眼通常能活多久', ru: 'Сколько живёт вард' },
+  bkb: { en: 'BKB bought & usual timing', zh: '黑皇杖出装与常见时间', ru: 'БКБ: как часто и когда' },
+  lateNoBb: { en: 'Deaths after 30:00 without buyback', zh: '30 分钟后没买活阵亡', ru: 'Смерти после 30:00 без байбэка' },
+} as const satisfies Record<string, Record<Lang, string>>;
+
 type Count = number | null | undefined;
 const isCount = (n: Count): n is number => typeof n === 'number' && Number.isFinite(n);
 /** Russian "of N games": игры after 1, 21, 31… (not 11), игр otherwise. */

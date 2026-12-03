@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTrajectoryBadge, heldNote, perGame, sampleNote } from './trendDisplay';
+import { TREND_CARD_LABELS, formatTrajectoryBadge, heldNote, perGame, sampleNote } from './trendDisplay';
 
 describe('what a habit number rests on, in the reader\'s words', () => {
   it('says the games, and what was counted in them, in each language', () => {
@@ -54,5 +54,18 @@ describe('what a habit number rests on, in the reader\'s words', () => {
     expect(formatTrajectoryBadge('late_deaths_no_buyback_rate', { ...entry, direction: 'up', delta: 0.4 }, 'en')?.label).toBe('↗ +0.4 a game');
     // The other keys are as they were.
     expect(formatTrajectoryBadge('lh_10m', { direction: 'up', earlier_avg: 40, recent_avg: 57, delta: 17, sample_games: 6 }, 'en')).toEqual({ direction: 'up', label: '↗ +17', title: '40 → 57' });
+  });
+
+  it('habit card titles speak in plain words across en, zh, and ru (#652)', () => {
+    for (const [key, copy] of Object.entries(TREND_CARD_LABELS)) {
+      for (const lang of ['en', 'zh', 'ru'] as const) {
+        const text = copy[lang];
+        expect(text.length, `${key}.${lang}`).toBeGreaterThan(2);
+        expect(text, `${key}.${lang}`).not.toMatch(/\bCS\b|\bObs\b|\bBB\b|w\/o|120s|中位|场均空转|→/);
+      }
+    }
+    expect(TREND_CARD_LABELS.obsMed.zh).toBe('假眼通常能活多久');
+    expect(TREND_CARD_LABELS.postFightObj.zh).toBe('赢团后拿塔或打盾');
+    expect(TREND_CARD_LABELS.lateNoBb.en).toBe('Deaths after 30:00 without buyback');
   });
 });

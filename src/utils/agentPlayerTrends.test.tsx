@@ -563,22 +563,22 @@ describe('PR4-A: playerTrends mode isolation, role/patch stratification, idempot
       const item = screen.getByText(label).closest('.pl-trend-item')!;
       return item.querySelector('.pl-trend-dir')?.textContent ?? null;
     };
-    expect(cardDir('10:00 avg CS')).toBeNull();
-    expect(cardDir('10–20m avg idle')).toBeNull();
-    expect(cardDir('Fight participation')).toBeNull();
-    expect(cardDir('0–10m avg deaths')).toBe('↓ Lower is better');
-    expect(cardDir('Won fight → objective')).toBe('↑ Higher is better');
-    expect(cardDir('Obs median lifespan')).toBe('↑ Higher is better');
-    expect(cardDir('30m+ deaths w/o BB')).toBe('↓ Lower is better');
+    expect(cardDir('Last hits by 10:00')).toBeNull();
+    expect(cardDir('Idle time, 10–20 min')).toBeNull();
+    expect(cardDir('Fights joined')).toBeNull();
+    expect(cardDir('Deaths before 10:00')).toBe('↓ Lower is better');
+    expect(cardDir('Tower or Roshan after won fights')).toBe('↑ Higher is better');
+    expect(cardDir('How long a ward lasts')).toBe('↑ Higher is better');
+    expect(cardDir('Deaths after 30:00 without buyback')).toBe('↓ Lower is better');
     // The player's page says what each number rests on in the same words as the home.
     const cardNote = (label: string) => screen.getByText(label).closest('.pl-trend-item')!.querySelector('.pl-stat-sub')!.textContent;
-    expect(cardNote('10:00 avg CS')).toBe('5 games');
-    expect(cardNote('Fight participation')).toBe('31 fights · 5 games');
-    expect(cardNote('Won fight → objective')).toBe('16 won fights · 5 games');
-    expect(cardNote('Obs median lifespan')).toBe('19 wards · 5 games');
-    expect(cardNote('BKB hold & median')).toBe('3 of 5 games');
+    expect(cardNote('Last hits by 10:00')).toBe('5 games');
+    expect(cardNote('Fights joined')).toBe('31 fights · 5 games');
+    expect(cardNote('Tower or Roshan after won fights')).toBe('16 won fights · 5 games');
+    expect(cardNote('How long a ward lasts')).toBe('19 wards · 5 games');
+    expect(cardNote('BKB bought & usual timing')).toBe('3 of 5 games');
     expect(screen.getByText('0.2 a game')).toBeTruthy();
-    expect(container.querySelector('.pl-trends')!.textContent).not.toMatch(/n=\d|\d+F\b|\d+W\b|\bobs\b|\/g\b|\d\/\d/);
+    expect(container.querySelector('.pl-trends')!.textContent).not.toMatch(/n=\d|\d+F\b|\d+W\b|\bobs\b|\/g\b|\d\/\d|\bCS\b|\bBB\b|w\/o/i);
 
     // Switch to Core (3): shows core numbers and restores role-dependent direction arrows.
     fireEvent.click(coreBtn);
@@ -586,9 +586,9 @@ describe('PR4-A: playerTrends mode isolation, role/patch stratification, idempot
     expect(screen.getByText('60')).toBeTruthy();
     expect(screen.getByText('52s')).toBeTruthy();
     expect(screen.getByText('65%')).toBeTruthy();
-    expect(cardDir('10:00 avg CS')).toBe('↑ Higher is better');
-    expect(cardDir('10–20m avg idle')).toBe('↓ Lower is better');
-    expect(cardDir('Fight participation')).toBe('↑ Higher is better');
+    expect(cardDir('Last hits by 10:00')).toBe('↑ Higher is better');
+    expect(cardDir('Idle time, 10–20 min')).toBe('↓ Lower is better');
+    expect(cardDir('Fights joined')).toBe('↑ Higher is better');
 
     // Switch to Support (2): shows support numbers and small-sample notice.
     fireEvent.click(supBtn);
@@ -1004,14 +1004,14 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
     expect(screen.getByText('215s')).toBeTruthy();
     expect(screen.getByText('0.5 a game')).toBeTruthy();
     // What each number rests on, in words — not "n=6", "30F", "14 obs" or "4/6".
-    expect(container.querySelector('.ck-trends')!.textContent).not.toMatch(/n=\d|\d+F\b|\d+W\b|\bobs\b|\/g\b|\d\/\d/);
+    expect(container.querySelector('.ck-trends')!.textContent).not.toMatch(/n=\d|\d+F\b|\d+W\b|\bobs\b|\/g\b|\d\/\d|\bCS\b|\bBB\b|w\/o/i);
     const cockpitNote = (label: string) => screen.getByText(label).closest('.pl-trend-item')!.querySelector('.pl-stat-sub')!.textContent;
-    expect(cockpitNote('10:00 avg CS')).toBe('6 games');
-    expect(cockpitNote('Fight participation')).toBe('30 fights · 6 games');
-    expect(cockpitNote('Won fight → objective')).toBe('12 won fights · 6 games');
-    expect(cockpitNote('Obs median lifespan')).toBe('14 wards · 6 games');
-    expect(cockpitNote('BKB hold & median')).toBe('4 of 6 games');
-    expect(cockpitNote('30m+ deaths w/o BB')).toBe('4 games');
+    expect(cockpitNote('Last hits by 10:00')).toBe('6 games');
+    expect(cockpitNote('Fights joined')).toBe('30 fights · 6 games');
+    expect(cockpitNote('Tower or Roshan after won fights')).toBe('12 won fights · 6 games');
+    expect(cockpitNote('How long a ward lasts')).toBe('14 wards · 6 games');
+    expect(cockpitNote('BKB bought & usual timing')).toBe('4 of 6 games');
+    expect(cockpitNote('Deaths after 30:00 without buyback')).toBe('4 games');
     // Neutral directional delta badges rendered cleanly (never Improving/Regressing)!
     expect(screen.getByText('↗ +17')).toBeTruthy();
     expect(screen.getByText('↘ -1.2')).toBeTruthy();
@@ -1023,8 +1023,8 @@ describe('Phase 4.2: Parallel PlayerTrends reads, Core/Support segmentation, tra
     expect(screen.getByText('66.5')).toBeTruthy();
     expect(screen.getByText('71%')).toBeTruthy();
     // The Core bucket holds no fight counts: the note says the games it does hold, never "0 fights".
-    expect(cockpitNote('Fight participation')).toBe('4 games');
-    expect(cockpitNote('Won fight → objective')).toBe('4 games');
+    expect(cockpitNote('Fights joined')).toBe('4 games');
+    expect(cockpitNote('Tower or Roshan after won fights')).toBe('4 games');
 
     // Switching to Support shows Support-only averages (12.5 CS, 265s obs lifespan).
     fireEvent.click(screen.getByRole('button', { name: 'Support (2)' }));
