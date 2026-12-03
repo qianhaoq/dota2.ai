@@ -470,19 +470,44 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(second).toEqual(['started:running']);
     expect(queued).toHaveLength(1);
 
-    // Running the queued native task replaces the translated cache on disk rather than returning early as ready.
-    const done = await svcA.run(queued[0]);
+    // A visitor hitting svcA while the worker is still running sees the existing translation (and re-caches it in memory).
+    const stDuring = await svcA.status(MATCH, 'beastmaster', 'zh');
+    expect(stDuring).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    // A third instance caches the translated review in memory and will later serve chat() via readyReviewOf() without calling status() again.
+    let seenChatPrompt = '';
+    const svcChat: any = createAgentService({
+      traces: { get: async () => JSON.parse(traceJson) },
+      docs,
+      complete: async (msgs: any[]) => {
+        seenChatPrompt = JSON.stringify(msgs);
+        return { message: { role: 'assistant', content: '收到。' }, finish_reason: 'stop', usage: { prompt_tokens: 1, completion_tokens: 1 } };
+      },
+      model: 'deepseek-flash',
+      dispatch: async (task: any) => { queued.push(task); },
+    });
+    expect(await svcChat.status(MATCH, 'beastmaster', 'zh')).toMatchObject({ status: 'ready', translated_from: 'en' });
+
+    // A worker instance runs the queued native task and writes the native review to shared storage.
+    const svcWorker: any = makeSvc();
+    const done = await svcWorker.run(queued[0]);
     expect(done).toMatchObject({ status: 'ready' });
     expect(m.calls).toBe(2);
 
-    const freshSvc: any = makeSvc();
-    const stAfter = await freshSvc.status(MATCH, 'beastmaster', 'zh');
-    expect(stAfter.status).toBe('ready');
-    expect(stAfter.translated_from).toBeUndefined();
-    expect(stAfter.review.verdict).toBe('原生重写中文复盘。');
+    // readyReviewOf() on svcChat revalidates its in-memory translated cache and feeds the native verdict into chat().
+    await svcChat.chat({ matchId: MATCH, hero: 'beastmaster', lang: 'zh', question: '总结一下' });
+    expect(seenChatPrompt).toContain('原生重写中文复盘。');
+    expect(seenChatPrompt).not.toContain('翻译版中文复盘。');
 
-    // Subsequent warmShowcase sees native ready and does nothing.
-    expect(await warmShowcase(freshSvc, { list })).toEqual(['ready']);
+    // Both the dispatching instance (svcA) and the already-running instance (svcB) immediately observe the native replacement,
+    // not their stale in-memory translated review.
+    for (const inst of [svcA, svcB]) {
+      const stAfter = await inst.status(MATCH, 'beastmaster', 'zh');
+      expect(stAfter.status).toBe('ready');
+      expect(stAfter.translated_from).toBeUndefined();
+      expect(stAfter.review.verdict).toBe('原生重写中文复盘。');
+      expect(await warmShowcase(inst, { list })).toEqual(['ready']);
+    }
     expect(queued).toHaveLength(1);
   });
 
