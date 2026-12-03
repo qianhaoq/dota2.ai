@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { FlagsProvider, PREVIEW_STORE_KEY } from '../v2/FlagsProvider';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AgentMatchPage, DOWNLOAD_RETRY, journeyStep, PARSE_STALL_RECOVERY, REPLAY_NOT_READY } from './AgentMatchPage';
 import { stepLabel } from './ChatRail';
@@ -48,11 +49,13 @@ function mockFetch(routes: Record<string, Handler | any>) {
 const sse = (frames: object[]) => new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 const page = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /><Route path="/" element={<p>home</p>} /></Routes>
+    <FlagsProvider>
+      <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /><Route path="/" element={<p>home</p>} /></Routes>
+    </FlagsProvider>
   </MemoryRouter>,
 );
 
-afterEach(() => { ui.lang = 'en'; cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear(); });
+afterEach(() => { ui.lang = 'en'; cleanup(); vi.unstubAllGlobals(); window.sessionStorage.removeItem(PREVIEW_STORE_KEY); window.sessionStorage.clear(); window.localStorage.clear(); });
 
 describe('AgentMatchPage', () => {
   it('no parsed replay yet: the roster comes from the scoreboard, and one click runs replay → parse → review', async () => {
@@ -517,7 +520,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': fight, '/review?': { status: 'ready', review: cites('fights:beastmaster:9'), verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/开打 25:10/)).toBeTruthy();
     expect(chip('斯温 · 夜魇下路14151 码外')).toBeTruthy();
     expect(chip('天怒法师 · 天辉上路1631 码外TP 可用')).toBeTruthy();
@@ -539,7 +542,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': sieges, '/review?': cites('sieges:beastmaster'), '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === '对方推塔 19')).toBeTruthy();
     expect(chip('打塔人数比守方多 2 人及以上 · 被拆 9')).toBeTruthy();
     expect(chip('己方丢塔时你不在附近 14')).toBeTruthy();
@@ -552,7 +555,7 @@ describe('AgentMatchPage', () => {
     } };
     mockFetch({ 'ref=overview': overview, '/evidence?': fights, '/review?': cites('fights:beastmaster'), '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === '团战 16')).toBeTruthy();
     expect(chip('人数不等的团战 · 人多一方少死人 3')).toBeTruthy();
     expect(screen.queryByText(/fights total|lost fewer|took part/)).toBeNull();
@@ -570,7 +573,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': death, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 阵亡。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText('没换到：15 秒内对面没死英雄')).toBeTruthy();
     expect(chip('我方 0')).toBeTruthy();
     expect(chip('敌方 2')).toBeTruthy();
@@ -579,7 +582,7 @@ describe('AgentMatchPage', () => {
     // A buyback is shown without wards too (a trace with buybacks and no ward file; review of #305).
     mockFetch({ 'ref=overview': overview, '/evidence?': { ...death, ref: 'death:beastmaster:10', record: { ...death.record, ref: 'death:beastmaster:10', observers_within_1600: null, bought_back: '36:20' } }, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['death:beastmaster:10'], fact: '36:05 阵亡。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === '买活 36:20')).toBeTruthy();
     expect(screen.queryByText('1600 码内的假眼')).toBeNull();
     // An older record still carries allies_elsewhere: the card no longer shows it (owner, 2026-11-27).
@@ -596,7 +599,7 @@ describe('AgentMatchPage', () => {
     } };
     mockFetch({ 'ref=overview': overview, '/evidence?': totals, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['deaths:beastmaster'], fact: '11 次阵亡。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === '没换到 2')).toBeTruthy();
     expect(chip('换到了（15 秒内对面也死了英雄） 3')).toBeTruthy();
     expect(screen.queryByText(/traded/)).toBeNull();
@@ -616,7 +619,7 @@ describe('AgentMatchPage', () => {
     } };
     mockFetch({ 'ref=overview': overview, 'ref=resurrection': resRec, 'ref=death': wkDeath, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['resurrection:skeleton_king:1', 'death:skeleton_king:2'], fact: '16:55 绝冥再生，10:15 缺蓝阵亡。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === '起身于 16:59')).toBeTruthy();
     expect(chip('随后真死于 17:12+13.8秒')).toBeTruthy();
     expect(chip('缺蓝 (179/220)')).toBeTruthy();
@@ -632,7 +635,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': point, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['decision:spectre:4'], fact: '20:58 赢团。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/我方赢团 · 2 : 4/)).toBeTruthy();
     expect(chip('宙斯31秒')).toBeTruthy();
     expect(chip('随后拆到建筑')).toBeTruthy();
@@ -644,7 +647,7 @@ describe('AgentMatchPage', () => {
     // A fight the enemy won: what the player's team took back is the player's team's (review of #306).
     mockFetch({ 'ref=overview': overview, '/evidence?': { ...point, ref: 'decision:spectre:5', record: { ...point.record, ref: 'decision:spectre:5', won_by: 'enemy', winners_did: 'neither', buildings_winners_took: [], losers_took_back: [{ building: 'badguys_tower2_top', clock: '22:10' }] } }, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['decision:spectre:5'], fact: '20:58 输团。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText('我方反拆')).toBeTruthy();
     expect(screen.queryByText('对方反拆')).toBeNull();
   });
@@ -659,7 +662,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': point, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['decision:spectre:20'], fact: '18:07 掉上路 1 塔。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/对方拆掉 上路 1 塔/)).toBeTruthy();
     expect(chip('随后什么都没拿')).toBeTruthy();
     expect(screen.getByText('同时我方拆掉')).toBeTruthy();
@@ -678,7 +681,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': point, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['decision:spectre:30'], fact: '21:59 团战。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/大件后的团战 · 3 : 1/)).toBeTruthy();
     expect(chip('幻影刺客 · 黑皇杖21:29')).toBeTruthy();
     expect(chip('对方少死')).toBeTruthy();
@@ -695,7 +698,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': take, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['roshan:beastmaster:1'], fact: '32:18 对面打掉肉山。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/对方打掉肉山 · 河道上路野区/)).toBeTruthy();
     expect(chip('不朽盾 幻影刺客 · 用掉36:43')).toBeTruthy();
     expect(chip('你不在场')).toBeTruthy();
@@ -716,7 +719,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': push, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['sieges:beastmaster:5'], fact: '20:02 中路一塔被拆。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText(/中路 1 塔 · 对方推/)).toBeTruthy();
     expect(chip('被拆 20:02')).toBeTruthy();
     expect(chip('你不在附近')).toBeTruthy();
@@ -740,7 +743,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': state, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['state:beastmaster:1510'], fact: '25:10 斯温阵亡。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByRole('row', { name: '兽王 夜魇下路 · 在和敌方英雄交手 16 100% 是 – 否' })).toBeTruthy();
     expect(screen.getByRole('row', { name: '斯温 阵亡 · 复活还要 12秒 16 100% – – –' })).toBeTruthy();
     expect(screen.getByRole('row', { name: '斧王 天辉上路 16 100% 否 · 40秒 是 –' })).toBeTruthy();
@@ -768,7 +771,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': phase, '/review?': { status: 'ready', review: cites('phase:beastmaster:3'), verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText('20:00–30:00')).toBeTruthy();
     // A building is named by its lane and kind, and by whose it was: the one the team took was the other side's.
     expect(chip('20:02 · 己方 中路 1 塔')).toBeTruthy();
@@ -785,7 +788,7 @@ describe('AgentMatchPage', () => {
 
     mockFetch({ 'ref=overview': overview, '/evidence?': tempo, '/review?': { status: 'ready', review: cites('tempo:beastmaster'), verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText('兽王 · 42:31')).toBeTruthy();
     expect(screen.getByRole('row', { name: '10:00–20:00 3 0 7 10' })).toBeTruthy();
     expect(chip('己方 18:07')).toBeTruthy();
@@ -809,7 +812,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': build, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['build:beastmaster'], fact: '洞察烟斗 29:08 才出。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByRole('row', { name: '29:08 洞察烟斗 3725 应对技能伤害 · 魔法抗性' })).toBeTruthy();
     // An item the data does not classify says so; it is not given a purpose.
     expect(screen.getByRole('row', { name: '16:48 阿哈利姆神杖 4200 未分类' })).toBeTruthy();
@@ -861,7 +864,7 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904021': { trace: true, model_configured: true, heroes },
     });
     page('/r/9100904021?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     await waitFor(() => {
       expect(screen.getAllByText(/传奇–万古 · 辅助（4–5 号位） · 200 场路人局/).length).toBe(2);
     });
@@ -882,7 +885,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': spikes, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['spikes:beastmaster'], fact: '幻影刺客 15:47 做出狂战斧。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     // A level not reached, and a matchup the data does not have, are dashes.
     expect(await screen.findByRole('row', { name: '兽王 7:28 18:39 –' })).toBeTruthy();
     expect(screen.getByRole('row', { name: '幻影刺客 6:14 17:18 25:31 7 44% (48%) · 吃亏' })).toBeTruthy();
@@ -906,7 +909,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': timing, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['lineup_timing'], fact: '你方的英雄在短局里赢得更多。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     expect(await screen.findByText('STRATZ · 版本 7.41 · 2026-10-15 – 2026-11-11')).toBeTruthy();
     expect(screen.getByRole('row', { name: '斯温 56.4% 52.4% 47.5% 短局' })).toBeTruthy();
     // A win rate the data does not have is a dash, and so is a lean it cannot call.
@@ -1038,11 +1041,10 @@ describe('AgentMatchPage', () => {
     expect(await screen.findByText('DeepSeek 的结论。')).toBeTruthy();
     const bar = screen.getByRole('radiogroup', { name: '撰写模型' });
     expect(within(bar).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([['DeepSeek 4.1 Flash · 约 2–3 分钟', 'true'], ['Kimi K3.1 Pro · 约 13 分钟', 'false'], ['GLM-5.3 · 约 24 分钟', 'false']]);
-    // It stands after the review, under the line that says the review was checked: nothing sits between the reader and the headline.
+    // It stands after the review, under the poster: nothing sits between the reader and the headline.
     const headline = screen.getByRole('heading', { level: 1 });
     expect(headline.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.ag-checked')!.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.ag-head')!.nextElementSibling!.className).toBe('ag-layout');
+    expect(document.querySelector('.pz-poster')!.compareDocumentPosition(document.querySelector('.ag-layout')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(bar).getByRole('radio', { name: 'Kimi K3.1 Pro · 约 13 分钟' }));
     expect(screen.getByTestId('where').textContent).toContain('model=kimi-k3.1-pro');
     // That model has no review of this game yet: the start is offered with it picked, and nothing has been started.
@@ -1179,14 +1181,15 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=farm%3Abeastmaster%3Ab2': building, 'ref=farm%3Abeastmaster%3Aw2': win, 'ref=overview': overview, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['farm:beastmaster:b2'], fact: 'a' }, { refs: ['farm:beastmaster:w2'], fact: 'b' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    const opens = await screen.findAllByRole('button', { name: '看原始记录' });
-    fireEvent.click(opens[0]); fireEvent.click(opens[1]);
+    const opens = await screen.findAllByRole('button', { name: '数据明细' });
     const chip = (text: string) => screen.getByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === text);
+    fireEvent.click(opens[0]);
     expect(await screen.findByText('· 中路 1 塔', { exact: false })).toBeTruthy();
     expect(chip('对方存活 3')).toBeTruthy();
     expect(chip('没有人')).toBeTruthy();
+    fireEvent.click(opens[1]);
+    expect(await screen.findByText('19:00–29:00')).toBeTruthy();
     expect(screen.getByRole('row', { name: '幻影刺客 7000' }).className).toBe('is-me');
-    expect(screen.getByText('19:00–29:00')).toBeTruthy();
   });
 
   it('what the player\'s items served is a table by plan, with the plan they named first', async () => {
@@ -1202,7 +1205,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     mockFetch({ 'ref=overview': overview, '/evidence?': bp, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['build_plan:beastmaster:push'], fact: '推进装 38:58 才出。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     const chip = (text: string) => screen.getByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === text);
     expect(await screen.findByText('你的思路')).toBeTruthy();
     expect(chip('第一件 强袭胸甲 38:58')).toBeTruthy();
@@ -1225,7 +1228,7 @@ describe('AgentMatchPage', () => {
     });
     ui.lang = 'zh';
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     const chip = (text: string) => screen.getByText((_, el) => el?.className === 'ag-chip' && el.textContent === text);
     expect(await screen.findByText('兽王 · 原始咆哮')).toBeTruthy();
     expect(chip('学会于 7:30')).toBeTruthy();
@@ -1246,7 +1249,7 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     // Another match id: evidence is remembered per match.
     page('/r/8000000021?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '看原始记录' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
     const chip = (text: string) => screen.getByText((_, el) => el?.className === 'ag-chip' && el.textContent === text);
     expect(await screen.findByText((_, el) => el?.className === 'ag-chip' && el.textContent === '团战之外的阵亡 2')).toBeTruthy();
     expect(chip('其中 · 幻影刺客 普通攻击 44%')).toBeTruthy();
@@ -1735,8 +1738,8 @@ describe('AgentMatchPage', () => {
     expect(plan.getByText('The enemy took 3 towers.')).toBeTruthy();
     expect(plan.getByText('20:00')).toBeTruthy();
     // Up-front improvements come first; the game as a whole after them, folded.
-    const improvements = screen.getByRole('heading', { level: 2, name: "What didn't" });
-    const whole = screen.getByRole('heading', { level: 2, name: 'The whole game' });
+    const improvements = screen.getByRole('heading', { level: 2, name: 'What to change' });
+    const whole = screen.getByRole('heading', { level: 2, name: 'The whole game, step by step' });
     expect(improvements.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section.closest('section')!.querySelector('h2')).toBe(whole);
     expect((section as HTMLDetailsElement).open).toBe(false);
@@ -1744,7 +1747,7 @@ describe('AgentMatchPage', () => {
     expect(folds).toEqual(['Whole-game attribution & plan check']);
 
     // A moment is pinned for a typed question; picking a plan does not send it along, and leaves it pinned.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ask about this' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ask coach' })[0]);
     expect(await screen.findByText('About')).toBeTruthy();
     fireEvent.click(plan.getByRole('button', { name: 'Lanes into towers' }));
     await waitFor(() => expect(screen.getByText('Your play fit the plan.')).toBeTruthy());
@@ -1789,7 +1792,7 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904020/scoreboard': board,
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
-    page('/r/9100904020?hero=beastmaster&lang=en');
+    page('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
     const lead = await screen.findByRole('heading', { level: 1, name: review.verdict });
     const findingHead = screen.getByRole('heading', { level: 3, name: review.findings[0].title });
     const scoreboard = await screen.findByRole('region', { name: 'Scoreboard' });
@@ -1835,11 +1838,11 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     page('/r/9100904020?hero=beastmaster&lang=en');
-    // The verdict leads the page; the first finding stands right up front under "What didn't".
+    // The verdict leads the page; the first finding stands right up front under "What to change".
     expect(await screen.findByRole('heading', { level: 1, name: review.verdict })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: 'Roar on the wrong target' })).toBeTruthy();
-    expect(screen.getByText('Three of ten went to Axe.').className).toBe('ag-claim');
-    expect(screen.getByRole('heading', { level: 2, name: "What didn't" }).closest('section')!.textContent).toContain('Keep it for her.');
+    expect(screen.getByText('Three of ten went to Axe.').className).toBe('pz-claim');
+    expect(screen.getByRole('heading', { level: 2, name: 'What to change' }).closest('section')!.textContent).toContain('Keep it for her.');
     expect(screen.getByText(/1 removed for lack of evidence/)).toBeTruthy();
     // The turning fight is marked on the strip once the overview arrives: the one the record names, and no other —
     // the page does not work it out again (the next fight cost more gold, and is not the one the review was sent to).
@@ -1847,12 +1850,12 @@ describe('AgentMatchPage', () => {
     expect(document.querySelectorAll('.ag-strip-fight.is-turn')).toHaveLength(1);
     // The record behind the sentence is fetched only when asked for.
     expect(calls.some((c) => c.url.includes('ref=cast'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     expect(await screen.findByText('spell immune')).toBeTruthy();
     expect(screen.getByText('stunned 3.4s')).toBeTruthy();
     expect(screen.getAllByText('Phantom Assassin').length).toBeGreaterThan(0);
     // Ask about that moment: the ref travels with the question, the reader sees their own words.
-    fireEvent.click(screen.getByRole('button', { name: 'Ask about this' }));
+    fireEvent.click(within(document.querySelector('.pz-ev') as HTMLElement).getByRole('button', { name: 'Ask coach' }));
     const chat = screen.getByRole('complementary', { name: 'Ask the coach' });
     expect(within(chat).getByText('27:27')).toBeTruthy();
     fireEvent.change(within(chat).getByRole('textbox'), { target: { value: 'Was that right?' } });
@@ -1897,8 +1900,8 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
     });
     page('/r/9100904020?hero=beastmaster&lang=en');
-    await waitFor(() => expect(document.querySelector('.ag-highlight h3')?.textContent).toBe('Clutch 27:27 Roar'));
-    expect(document.querySelector('.ag-highlight h3 button.ag-clock-jump')?.textContent).toBe('27:27');
+    await waitFor(() => expect(document.querySelector('#review-summary .pz-card h3')?.textContent).toBe('Clutch 27:27 Roar'));
+    expect(document.querySelector('#review-summary .pz-card h3 button.ag-clock-jump')?.textContent).toBe('27:27');
     expect(screen.getByText('High fight attendance')).toBeTruthy();
     expect(document.querySelector('.ag-opening')).toBeNull();
     expect(document.querySelector('.ag-encouragement')).toBeNull();

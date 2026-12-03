@@ -233,7 +233,7 @@ describe('MyCockpit (bound-user home)', () => {
   it('keeps zero-friction guest landing when no account is bound and offers top-bar Bind account entry', () => {
     const { container } = renderHome();
     expect(container.querySelector('.ck')).toBeNull();
-    expect(container.querySelector('.hm-first')).not.toBeNull();
+    expect(container.querySelector('.hp-first')).not.toBeNull();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getByRole('button', { name: '绑定账号' })).toBeTruthy();
   });

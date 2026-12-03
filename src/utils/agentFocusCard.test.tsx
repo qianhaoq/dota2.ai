@@ -758,9 +758,9 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
         <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
       </MemoryRouter>,
     );
-    const pinBtn = await screen.findByRole('button', { name: 'Pin as next-game focus' });
-    // Wait until scoreboard has loaded (Scoreboard fold appears inside ReviewDoc) before pinning so seat role is present.
-    await screen.findByText('Line-ups and scoreboard');
+    const [pinBtn] = await screen.findAllByRole('button', { name: 'Pin as next-game focus' });
+    // Wait until scoreboard has loaded (Ten players section appears inside ReviewDoc) before pinning so seat role is present.
+    await screen.findByText('The ten players');
     fireEvent.click(pinBtn);
     expect(activeFocus()?.hero).toBe('axe');
     expect(activeFocus()?.role).toBe('pos_3');

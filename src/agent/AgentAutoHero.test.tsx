@@ -91,7 +91,7 @@ describe('AgentMatchPage user identity integration', () => {
     renderMatch('/r/9096792210');
 
     // Automatically resolves to Phantom Assassin (account_id 86745912) with auto-detected pill.
-    await waitFor(() => expect(screen.getByText('已自动定位你的英雄')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('你的英雄')).toBeTruthy());
     expect(screen.getAllByText('幻影刺客').length).toBeGreaterThan(0);
     // Must NEVER auto-start a paid parse or LLM review.
     expect(prepare).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe('AgentMatchPage user identity integration', () => {
     // Clicking "换英雄" returns cleanly to HeroPickerView without immediately bouncing back.
     fireEvent.click(screen.getByRole('button', { name: '换英雄' }));
     await waitFor(() => expect(screen.getByText('你玩的是哪个英雄？')).toBeTruthy());
-    expect(screen.queryByText('已自动定位你的英雄')).toBeNull();
+    expect(screen.queryByText('你的英雄')).toBeNull();
   });
 
   it('does not auto-select on teammate share links (?ref=team)', async () => {
@@ -111,7 +111,7 @@ describe('AgentMatchPage user identity integration', () => {
 
     renderMatch('/r/9096792210?ref=team');
     await waitFor(() => expect(screen.getByText('你玩的是哪个英雄？')).toBeTruthy());
-    expect(screen.queryByText('已自动定位你的英雄')).toBeNull();
+    expect(screen.queryByText('你的英雄')).toBeNull();
   });
 
   it('attributes pinned Focus Card to the matching scoreboard account and avoids attributing a stranger hero to my account', async () => {
@@ -145,16 +145,16 @@ describe('AgentMatchPage user identity integration', () => {
     // 1. Pinning on my linked alt hero (PA, 86745912) attributes Focus Card to 86745912 (not primary 11111111).
     reviewStatus.mockResolvedValue(readyReview('phantom_assassin'));
     const view1 = renderMatch('/r/9096792210?hero=phantom_assassin');
-    await waitFor(() => expect(screen.getByText('控盾前留买活')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /置顶为下局练习课题|设为下局练习课题/ }));
+    await waitFor(() => expect(screen.getAllByText('控盾前留买活').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByRole('button', { name: /置顶为下局练习课题|设为下局练习课题|设为下局目标/ })[0]);
     expect(activeFocus()?.accountId).toBe('86745912');
     view1.unmount();
 
     // 2. Pinning on a stranger's hero (Axe, 55555555) does NOT mis-attribute to my accounts.
     reviewStatus.mockResolvedValue(readyReview('axe'));
     renderMatch('/r/9096792210?hero=axe');
-    await waitFor(() => expect(screen.getByText('控盾前留买活')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /置顶为下局练习课题|设为下局练习课题/ }));
+    await waitFor(() => expect(screen.getAllByText('控盾前留买活').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByRole('button', { name: /置顶为下局练习课题|设为下局练习课题|设为下局目标/ })[0]);
     expect(activeFocus()?.accountId).toBeNull();
   });
 });

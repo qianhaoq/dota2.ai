@@ -41,30 +41,31 @@ afterEach(() => {
 });
 
 describe('the poster look is switched by the flag', () => {
-  it('off by default: the document says nothing and no font is asked for', () => {
-    const { getByTestId } = mount('/');
-    expect(getByTestId('flag').textContent).toBe('false');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
-    expect(fontLinks().length).toBe(0);
-  });
-
-  it('?ff=ui_poster: the document says so, the fonts are asked for once, and the tab keeps the choice', () => {
-    const first = mount('/r/9100904020?ff=ui_poster&internal=1');
-    expect(first.getByTestId('flag').textContent).toBe('true');
+  it('on by default: the document says poster and asks for the fonts once', () => {
+    const { getByTestId, unmount } = mount('/');
+    expect(getByTestId('flag').textContent).toBe('true');
     expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
     expect(fontLinks().length).toBe(1);
     expect((fontLinks()[0] as HTMLLinkElement).href).toBe(POSTER_FONTS_HREF);
-    first.unmount();
-    // Unmounted: the document is as it was. Mounted again on a URL that says nothing: still on, one font sheet.
+    unmount();
     expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
+  });
+
+  it('?ff=-ui_poster: switches it off, the tab keeps the choice, and ?ff=ui_poster restores it', () => {
+    const first = mount('/r/9100904020?ff=-ui_poster&internal=1');
+    expect(first.getByTestId('flag').textContent).toBe('false');
+    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
+    expect(fontLinks().length).toBe(0);
+    first.unmount();
+    // Mounted again on a URL that says nothing: stays off for the tab.
     const second = mount('/');
-    expect(second.getByTestId('flag').textContent).toBe('true');
+    expect(second.getByTestId('flag').textContent).toBe('false');
+    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
+    second.unmount();
+    const third = mount('/?ff=ui_poster');
+    expect(third.getByTestId('flag').textContent).toBe('true');
     expect(document.documentElement.getAttribute(LOOK_ATTRIBUTE)).toBe('poster');
     expect(fontLinks().length).toBe(1);
-    second.unmount();
-    const third = mount('/?ff=-ui_poster');
-    expect(third.getByTestId('flag').textContent).toBe('false');
-    expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
   });
 
   it('applyLook does nothing without a document', () => {

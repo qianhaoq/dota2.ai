@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import dshPackage from '../../packages/dsh/package.json';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { FlagsProvider, PREVIEW_STORE_KEY } from '../v2/FlagsProvider';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'en', setLang: () => {} }) }));
 const scoreboard = vi.fn();
@@ -15,8 +16,8 @@ const recent = vi.fn(async (_id: string) => ({ account_id: 0, empty_hint: null, 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchScoreboard: (...a: unknown[]) => scoreboard(...a), fetchRecentMatches: (id: string) => recent(id) }));
 const { CoachHome } = await import('./CoachApp');
 
-afterEach(() => { cleanup(); scoreboard.mockReset(); recent.mockClear(); window.localStorage.clear(); });
-const home = () => render(<MemoryRouter><CoachHome /></MemoryRouter>);
+afterEach(() => { cleanup(); scoreboard.mockReset(); recent.mockClear(); window.localStorage.clear(); window.sessionStorage.removeItem(PREVIEW_STORE_KEY); });
+const home = (path = '/') => render(<MemoryRouter initialEntries={[path]}><FlagsProvider><CoachHome /></FlagsProvider></MemoryRouter>);
 
 describe('home: coming back after the next game', () => {
   const legacyGoal = (accountId: number | null) => ({
@@ -41,6 +42,7 @@ describe('home: coming back after the next game', () => {
     expect(noGoal.container.querySelector('.cx-goal-nav')).toBeNull();
     expect(screen.queryByRole('button', { name: /Make this my next-game goal|设为下局目标/ })).toBeNull();
     noGoal.unmount();
+    scoreboard.mockClear();
 
     window.localStorage.setItem('dota2ai.coach.account', '86745912');
     window.localStorage.setItem('dota2ai.coach.goal', JSON.stringify(legacyGoal(86745912)));
@@ -73,7 +75,7 @@ describe('home: coming back after the next game', () => {
 
 describe('home: what happens next', () => {
   it('explains the four steps of a review and what the coach cannot see, without sample numbers', () => {
-    const { container } = home();
+    const { container } = home('/?ff=-ui_poster');
     const how = container.querySelector('.hm-how') as HTMLElement;
     expect(within(how).getByRole('heading', { name: 'What happens next' })).toBeTruthy();
     expect([...how.querySelectorAll('.hm-how-steps strong')].map((x) => x.textContent)).toEqual(['Pick your hero', 'The coach reads the replay', 'You get the review', 'Ask about any moment']);
@@ -194,7 +196,7 @@ describe('home: where to use it', () => {
 
 describe('home: the same coach on your own model', () => {
   it('the first screen points at DSH desktop download, 3-step setup, and your own agent', () => {
-    const { container } = home();
+    const { container } = home('/?ff=-ui_poster');
     const note = container.querySelector('.hm-core .om-callout') as HTMLElement;
     expect(note.textContent).toContain('Run it in DeepSeek Harness on your own DeepSeek key');
     expect(note.textContent).toContain('no daily limit');

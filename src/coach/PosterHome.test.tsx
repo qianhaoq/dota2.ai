@@ -48,7 +48,7 @@ function samplesReady() {
 }
 
 const Where: React.FC = () => { const l = useLocation(); return <div data-testid="where">{l.pathname}{l.search}</div>; };
-const home = (path = '/?ff=ui_poster') => render(
+const home = (path = '/') => render(
   <MemoryRouter initialEntries={[path]}>
     <FlagsProvider>
       <Routes>
@@ -277,7 +277,7 @@ describe('the home page in the poster look: the other places the coach runs', ()
 describe('the home page with the look off', () => {
   it('is the page it was: the map, the steps, the ways as a block — and no posters are asked for', async () => {
     samplesReady();
-    const { container } = home('/');
+    const { container } = home('/?ff=-ui_poster');
     expect(document.documentElement.hasAttribute(LOOK_ATTRIBUTE)).toBe(false);
     expect(container.querySelector('.hm-first .hm-map h1.hm-title')!.textContent).toBe('Paste a match.');
     expect(container.querySelector('.hm-how')).toBeTruthy();
