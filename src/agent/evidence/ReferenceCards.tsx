@@ -39,18 +39,20 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{N(r.hero)}</b> · {r.from}–{r.to}</p>
-        <table className="ag-lane"><tbody>
-          {(r.seconds ?? []).map((s: any) => (
-            <tr key={s.clock}><td>{s.clock}</td>
-              {s.known === false ? <td colSpan={4}>–</td> : <>
-                <td>{s.alive ? (s.place ? N(s.place) : '') : t(T.doing.dead)}</td>
-                <td>{s.doing && T.doing[s.doing] ? t(T.doing[s.doing]) : ''}</td>
-                <td>{s.hp_pct != null ? `${s.hp_pct}%` : '–'}</td>
-                <td>{s.mana ?? '–'}</td>
-              </>}
-            </tr>
-          ))}
-        </tbody></table>
+        <div className="ag-lane-scroll" tabIndex={0}>
+          <table className="ag-lane"><tbody>
+            {(r.seconds ?? []).map((s: any) => (
+              <tr key={s.clock}><td>{s.clock}</td>
+                {s.known === false ? <td colSpan={4}>–</td> : <>
+                  <td>{s.alive ? (s.place ? N(s.place) : '') : t(T.doing.dead)}</td>
+                  <td>{s.doing && T.doing[s.doing] ? t(T.doing[s.doing]) : ''}</td>
+                  <td>{s.hp_pct != null ? `${s.hp_pct}%` : '–'}</td>
+                  <td>{s.mana ?? '–'}</td>
+                </>}
+              </tr>
+            ))}
+          </tbody></table>
+        </div>
       </div>
     );
   }

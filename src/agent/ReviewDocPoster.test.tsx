@@ -376,4 +376,53 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     expect(document.querySelector('.ag-lead')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'What went well' })).toBeTruthy();
   });
+
+  it('opens finding Data in a full-card-width .pz-deck-stage outside .pz-fix-ev and shows zero-click .pz-glance telemetry', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('ref=build%3Aaxe')) {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'build:axe',
+          kind: 'build',
+          names: { ursa: 'Ursa' },
+          record: {
+            damage_in_my_deaths: {
+              share_from_enemy_attacks: 0.68,
+              share_from_enemy_abilities_and_items: 0.32,
+              by_enemy: [{ enemy: 'ursa', kills_of_me: 8, share_from_their_attacks: 0.65, share_from_their_abilities_and_items: 0.03 }],
+            },
+            my_big_items_in_order: [{ item: 'blink', name: 'Blink Dagger', first_held: '29:31', cost: 2250, built_for: ['initiation_or_gap_closer'] }],
+            gap_closers: { mine: { item: 'blink', name: 'Blink Dagger', first_held: '29:31' }, enemies: [] },
+            answers_to_top_killers: [],
+          },
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+    }));
+    const r = review({
+      findings: [finding(1, {
+        evidence: [
+          { refs: ['build:axe'], fact: 'Blink at 29:31.' },
+          { refs: ['death:axe:1'], clock: '10:00', fact: 'Died at 10:00.' },
+        ],
+      })],
+    });
+    show(r);
+    const card = document.querySelector('#review-fixes .pz-fix-deck') as HTMLElement;
+    // Zero-click glance strip loads automatically inside the card before any Data click.
+    await waitFor(() => expect(card.querySelector('.pz-glance')).toBeTruthy());
+    expect(card.querySelector('.pz-glance')!.textContent).toContain('Attacks 68%');
+    expect(card.querySelector('.pz-deck-stage')).toBeNull();
+
+    // Clicking "Data" opens the full-width .pz-deck-stage as a direct child of .pz-fix-deck (NOT inside narrow .pz-fix-ev).
+    const dataBtns = within(card).getAllByRole('button', { name: 'Data' });
+    fireEvent.click(dataBtns[0]);
+    await waitFor(() => expect(card.querySelector('.pz-deck-stage .ag-rec')).toBeTruthy());
+    expect(card.querySelector('.pz-fix-ev .pz-ev-records')).toBeNull();
+    expect(card.querySelector('.pz-deck-stage')!.parentElement).toBe(card);
+
+    // Clicking Close hides the stage cleanly.
+    fireEvent.click(within(card.querySelector('.pz-deck-stage') as HTMLElement).getByRole('button', { name: 'Close' }));
+    expect(card.querySelector('.pz-deck-stage')).toBeNull();
+  });
 });

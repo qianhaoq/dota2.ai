@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceRecord, type ReviewRunMeta } from './api';
+import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
 import { clearFocusCard, normalizeFocusRole, normalizePublicAccountId, saveFocusCard, useActiveFocus, type FocusDomain } from '../coach/goalStore';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
-import { EvidenceCard, EvidenceRecordView } from './EvidenceCard';
+import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
+import { EvidenceGlance, primaryGlanceRef } from './evidence/EvidenceGlance';
+import { T as EV_T } from './evidence/shared';
 import { MomentReplay } from './MomentReplay';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
@@ -61,7 +63,137 @@ const P = {
   draft: { en: 'The draft', zh: '阵容分析', ru: 'Драфт' },
   map: { en: 'Map and replay', zh: '地图和回放', ru: 'Карта и повтор' },
   fightsLegend: { en: 'Above: won fights · below: lost · line: gold lead', zh: '上方少死 · 下方多死 · 折线为经济差', ru: 'Выше — удачные драки · ниже — потери · линия золота' },
+  stageData: { en: 'Replay data', zh: '数据明细', ru: 'Данные реплея' },
+  stageReplay: { en: 'Map replay', zh: '地图回放', ru: 'Повтор на карте' },
+  stageClose: { en: 'Close', zh: '收起', ru: 'Скрыть' },
 } as const;
+
+type PosterFindingStage = {
+  index: number;
+  mode: 'data' | 'replay';
+  item: EvidenceItem;
+  moment: number | null;
+};
+
+const PosterFindingCard: React.FC<{
+  matchId: string;
+  hero: string;
+  lang: Lang;
+  finding: DeepReview['findings'][number];
+  figureNode: React.ReactNode;
+  feedbackNode: React.ReactNode;
+  renderText: (text: string) => React.ReactNode;
+  onAsk: (label: string, refs: string[]) => void;
+  onJumpTime?: (sec: number) => void;
+  isDegraded: boolean;
+}> = ({ matchId, hero, lang, finding, figureNode, feedbackNode, renderText, onAsk, onJumpTime, isDegraded }) => {
+  const safeEv = Array.isArray(finding.evidence)
+    ? finding.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object'))
+    : [];
+  const glanceRef = primaryGlanceRef(safeEv);
+  const [glance, setGlance] = useState<EvidenceRecord | null>(null);
+  const [stage, setStage] = useState<PosterFindingStage | null>(null);
+  const [stageRecords, setStageRecords] = useState<(EvidenceRecord | null)[] | null>(null);
+
+  useEffect(() => {
+    setStage(null);
+    setStageRecords(null);
+  }, [matchId, hero, lang, finding.title]);
+
+  useEffect(() => {
+    setGlance(null);
+    if (!glanceRef) return;
+    let alive = true;
+    fetchEvidence(matchId, hero, lang, glanceRef)
+      .then((rec) => { if (alive) setGlance(rec); })
+      .catch(() => { if (alive) setGlance(null); });
+    return () => { alive = false; };
+  }, [matchId, hero, lang, glanceRef]);
+
+  const stageRefsKey = stage?.mode === 'data' ? stage.item.refs.join('\u0000') : '';
+  useEffect(() => {
+    if (!stage || stage.mode !== 'data') {
+      setStageRecords(null);
+      return;
+    }
+    let alive = true;
+    setStageRecords(null);
+    Promise.all(stage.item.refs.map((ref) => fetchEvidence(matchId, hero, lang, ref).catch(() => null)))
+      .then((rs) => { if (alive) setStageRecords(rs); });
+    return () => { alive = false; };
+  }, [stage?.mode, stageRefsKey, matchId, hero, lang]);
+
+  const handleToggleStage = (index: number, mode: 'data' | 'replay', item: EvidenceItem, moment: number | null) => {
+    setStage((prev) => (prev && prev.index === index && prev.mode === mode ? null : { index, mode, item, moment }));
+  };
+
+  const stageTitle = stage
+    ? `${stage.item.clock ? `${stage.item.clock} · ` : ''}${P[stage.mode === 'data' ? 'stageData' : 'stageReplay'][lang]}`
+    : '';
+  const stageCaption = stage ? stripLeadingClock(stage.item.fact, stage.item.clock) : '';
+
+  return (
+    <article className={`pz-card is-fix pz-fix-deck${safeEv.length > 0 ? ' has-ev' : ''}${stage ? ' has-stage' : ''}`}>
+      <div className="pz-fix-lead">
+        {figureNode}
+        <h3>{renderText(finding.title)}</h3>
+        <p className="pz-claim">{renderText(finding.claim)}</p>
+        {finding.fix && <p className="pz-do"><span>{P.doNext[lang]}</span>{renderText(finding.fix)}</p>}
+        {feedbackNode}
+      </div>
+      {safeEv.length > 0 && (
+        <div className="pz-fix-ev">
+          <ul className="ag-evidence pz-ev-list">
+            {safeEv.map((item, j) => (
+              <EvidenceCard
+                key={j}
+                matchId={matchId}
+                hero={hero}
+                lang={lang}
+                item={item}
+                onAsk={onAsk}
+                onJumpTime={onJumpTime}
+                disableMomentReplay={isDegraded}
+                variant="poster"
+                stagedMode={stage && stage.index === j ? stage.mode : null}
+                onToggleStage={(mode, evItem, moment) => handleToggleStage(j, mode, evItem, moment)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+      {glance && <EvidenceGlance data={glance} lang={lang} />}
+      {stage && (
+        <div className="pz-deck-stage" role="region" aria-label={stageTitle}>
+          <div className="pz-deck-stage-head">
+            <div className="pz-deck-stage-meta">
+              <span className="pz-deck-stage-tag">{stageTitle}</span>
+              {stageCaption && <span className="pz-deck-stage-fact">{stageCaption}</span>}
+            </div>
+            <button type="button" className="pz-deck-stage-close" onClick={() => setStage(null)}>
+              {P.stageClose[lang]}
+            </button>
+          </div>
+          {stage.mode === 'replay' && stage.moment != null && (
+            <div className="pz-deck-stage-body">
+              <MomentReplay matchId={matchId} hero={hero} lang={lang} t={stage.moment} />
+            </div>
+          )}
+          {stage.mode === 'data' && (
+            <div className="pz-deck-stage-body">
+              {!stageRecords && <p className="ag-none">{EV_T.loading[lang]}</p>}
+              {stageRecords?.map((rec, idx) => (
+                rec
+                  ? <EvidenceRecordView key={stage.item.refs[idx]} data={rec} lang={lang} />
+                  : <p key={stage.item.refs[idx]} className="ag-none">{EV_T.failed[lang]}</p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+};
 
 /** Canonical chronological progression for walkthrough chapters (ties preserve original order). */
 const CHAPTER_ORDER: Record<ChapterTopic, number> = {
@@ -1005,21 +1137,21 @@ export const ReviewDoc: React.FC<{
           <section id="review-fixes" className="pz-sec">
             <h2>{t(P.fixes)}</h2>
             <div className="pz-deck">
-              {findings.map((f, i) => {
-                const ev = evidenceList(f.evidence ?? []);
-                return (
-                  <article key={i} className={`pz-card is-fix pz-fix-deck${ev ? ' has-ev' : ''}`}>
-                    <div className="pz-fix-lead">
-                      {figure(f.headline)}
-                      <h3>{renderText(f.title)}</h3>
-                      <p className="pz-claim">{renderText(f.claim)}</p>
-                      {f.fix && <p className="pz-do"><span>{t(P.doNext)}</span>{renderText(f.fix)}</p>}
-                      {feedbackOf(f, i)}
-                    </div>
-                    {ev && <div className="pz-fix-ev">{ev}</div>}
-                  </article>
-                );
-              })}
+              {findings.map((f, i) => (
+                <PosterFindingCard
+                  key={i}
+                  matchId={matchId}
+                  hero={review.hero}
+                  lang={lang}
+                  finding={f}
+                  figureNode={figure(f.headline)}
+                  feedbackNode={feedbackOf(f, i)}
+                  renderText={renderText}
+                  onAsk={onAsk}
+                  onJumpTime={onJumpTime}
+                  isDegraded={isDegraded}
+                />
+              ))}
             </div>
           </section>
         )}

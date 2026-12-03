@@ -78,7 +78,7 @@ export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): Rea
             : <p className="ag-rec-note">{t(T.laneNoEconomy)}</p>}
         {r.lane && r.read_from === 'replay' && <p className="ag-rec-note">{t(T.laneFromReplay)}</p>}
         {r.lane && (
-          <div className="ag-lane-scroll">
+          <div className="ag-lane-scroll" tabIndex={0}>
             <table className="ag-lane">
               <thead><tr>{T.laneCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
               <tbody>
@@ -155,7 +155,7 @@ export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): Rea
       <div className="ag-rec">
         <p className="ag-rec-head">{r.bracket_name} · {t(T.timingPublic)}{r.this_game ? <> · {t(T.timingThis)} <b>{r.this_game.length}</b></> : null}</p>
         <p className="ag-rec-sub">{[sourceLabel(r.source, lang, 'timing'), r.patch ? t(T.patchTag).replace('{p}', r.patch) : null, r.weeks?.from && r.weeks?.to ? `${r.weeks.from} – ${r.weeks.to}` : null].filter(Boolean).join(' · ')}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead><tr>{T.timingCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             {sides.map((k) => (
