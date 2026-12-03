@@ -146,4 +146,31 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     expect(html).toContain('unknown');
     expect(html).toContain('Pipe of Insight');
   });
+
+  it('surfaces KB counter_mechanics, reposition_items, and farm_min in brief item_analysis while omitting farm_min when economy is unknown', () => {
+    const briefZh: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'zh', match });
+    const pa = briefZh.build.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    expect(pa).toBeTruthy();
+    expect(Array.isArray(pa.counter_mechanics)).toBe(true);
+    expect(pa.counter_mechanics.length).toBeGreaterThan(0);
+    // Specific archetypes (e.g. root_dependent_catch) are surfaced with localized explanation and item names.
+    expect(pa.counter_mechanics[0].id).toBe('root_dependent_catch');
+    expect(pa.counter_mechanics[0].why).toMatch(/[\u4e00-\u9fff]/);
+    expect(Array.isArray(pa.counter_mechanics[0].recommended_items)).toBe(true);
+    expect(pa.counter_mechanics[0].recommended_items.length).toBeGreaterThan(0);
+    // stop_it_items and reposition_items include farm_min when GPM is known.
+    expect(typeof pa.stop_it_items.items[0].farm_min).toBe('number');
+    expect(Array.isArray(pa.reposition_items)).toBe(true);
+    expect(pa.reposition_items.some((i: any) => i.item === 'force_staff')).toBe(true);
+    expect(typeof pa.reposition_items[0].farm_min).toBe('number');
+
+    // When economy is unknown (no gold log & no scoreboard), farm_min is omitted (unknown != 0).
+    const noEconTrace: any = { ...trace };
+    delete noEconTrace.gold;
+    const noEconBrief: any = runAgentLookup(noEconTrace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'en' });
+    const paNoEcon = noEconBrief.build.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    expect(paNoEcon.counter_mechanics[0].why).toMatch(/[A-Za-z]/);
+    expect(paNoEcon.stop_it_items.items[0].farm_min).toBeUndefined();
+    expect(paNoEcon.reposition_items[0].farm_min).toBeUndefined();
+  });
 });
