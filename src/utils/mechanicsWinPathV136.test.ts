@@ -543,5 +543,28 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(ab('dazzle', 'dazzle_shallow_grave')?.save_defense_types).toEqual(['damage_negation']);
     expect(ab('keeper_of_the_light', 'keeper_of_the_light_illuminate')?.save_defense_types).toBeUndefined();
     expect(ab('queenofpain', 'queenofpain_sonic_wave')?.ignores_status_resistance).toBeUndefined();
+
+    // Round 6 P1: Honor explicit percentage keys (`mana_per_hit_pct`, `percent_damage_per_burn`, `kill_pct`, etc.)
+    // even when Valve supplies a label without `%`, while keeping legacy flat attack-speed keys (`attack_speed_bonus_pct`) in constants.
+    const manaBreakRes: any = kbLookup(trace742a, { mode: 'hero', hero: 'antimage', ability: 'antimage_mana_break' }, { lang: 'en' });
+    expect(manaBreakRes.patch_matched).toBe(true);
+    expect(manaBreakRes.kb_verified_facts?.constants).toEqual([25, 30, 35, 40]);
+    expect(manaBreakRes.kb_verified_facts?.constants).not.toContain(65);
+    expect(manaBreakRes.kb_verified_facts?.constants).not.toContain(4.5);
+    expect(manaBreakRes.kb_verified_facts?.percentages).toEqual(expect.arrayContaining([65, 1.8, 2.7, 3.6, 4.5]));
+    expect(verifyText('Mana Break burns 4.5% of maximum mana per hit.', [], [], { lang: 'en', kbSources: [manaBreakRes] }).ok).toBe(true);
+    expect(verifyText('Mana Break deals 65% of mana burned as damage.', [], [], { lang: 'en', kbSources: [manaBreakRes] }).ok).toBe(true);
+    expect(verifyText('Mana Break deals 4.5 damage.', [], [], { lang: 'en', kbSources: [manaBreakRes] }).ok).toBe(false);
+
+    // Sibling percentage keys without `%` in label (`kill_pct`, `arc_lightning_damage_pct`, `move_slow`) vs legacy flat attack-speed keys (`ursa_overpower`).
+    const iceBlastRes: any = kbLookup(trace742a, { mode: 'hero', hero: 'ancient_apparition', ability: 'ancient_apparition_ice_blast' }, { lang: 'en' });
+    expect(iceBlastRes.kb_verified_facts?.percentages).toEqual(expect.arrayContaining([12, 13, 14]));
+    expect(verifyText('Ice Blast shatters below 14% HP.', [], [], { lang: 'en', kbSources: [iceBlastRes] }).ok).toBe(true);
+
+    const overpowerRes: any = kbLookup(trace742a, { mode: 'hero', hero: 'ursa', ability: 'ursa_overpower' }, { lang: 'en' });
+    expect(overpowerRes.kb_verified_facts?.constants).toContain(400);
+    expect(overpowerRes.kb_verified_facts?.percentages).not.toContain(400);
+    expect(verifyText('Overpower grants 400 attack speed.', [], [], { lang: 'en', kbSources: [overpowerRes] }).ok).toBe(true);
+    expect(verifyText('Overpower grants 400% attack speed.', [], [], { lang: 'en', kbSources: [overpowerRes] }).ok).toBe(false);
   });
 });
