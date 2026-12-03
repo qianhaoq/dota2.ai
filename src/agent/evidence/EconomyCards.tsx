@@ -252,7 +252,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
       <div className="ag-rec">
         <p className="ag-rec-head">{r.clock ? <b>{r.clock}</b> : N(r.hero)}{r.ahead ? ` · ${t(r.ahead === 'my_team' ? T.winOurs : T.winTheirs)}` : ''}{r.money ? ` · ${t(r.money === 'replay_net_worth' ? T.fmNw : T.fmGold)}` : ''}</p>
         {gained && (
-          <div className="ag-lane-scroll">
+          <div className="ag-lane-scroll" tabIndex={0}>
             <table className="ag-lane">
               <thead><tr><th scope="col" />{gained ? <th scope="col">{t(T.fmGained)}</th> : null}{r.last_hits ? <th scope="col">{t(T.fmLh)}</th> : null}</tr></thead>
               <tbody>
@@ -327,7 +327,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
             {sp.share_of_big_item_gold_for_it != null && <span className="ag-chip">{t(T.bpShare)} <em>{Math.round(sp.share_of_big_item_gold_for_it * 100)}%</em></span>}
           </p>
         )}
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <caption className="ag-rec-sub">{t(T.bpGold)}</caption>
             <thead><tr><th scope="col" /> {marks.map((m) => <th key={m} scope="col">{t(T.bpBy)} {m}</th>)}<th scope="col">{t(T.bpAll)}</th><th scope="col">{t(T.bpFirst)}</th></tr></thead>
@@ -397,7 +397,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
           <p className="ag-rec-sub">{t(T.buildDamage)}: {t(T.states.unknown)}</p>
         )}
         {r.my_big_items_in_order.length > 0 && (
-          <div className="ag-lane-scroll">
+          <div className="ag-lane-scroll" tabIndex={0}>
             <table className="ag-lane">
               <caption className="ag-rec-sub">{t(T.buildItems)}</caption>
               <thead><tr>{T.buildCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
@@ -462,7 +462,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     const lv = (x: any, n: number) => x.reached?.[`level_${n}`] ?? '–';
     return (
       <div className="ag-rec">
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead><tr>{T.spikeCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>
