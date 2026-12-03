@@ -507,4 +507,30 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
       expect.arrayContaining(['reflects_or_blocks_targeted_spells', 'applies_a_dispel']),
     );
   });
+
+  it('Codex Round 4 regressions: Scepter-tagged effect variants (Arc Warden Flux) and enemy-debuff fallback (Primal Beast Rock Throw)', () => {
+    const ab = (hero: string, key: string) => (kbHero(hero) as any)?.hero?.abilities?.find((a: any) => a.key === key);
+
+    // Round 4 P1: Arc Warden Flux silence carries Wiki tag `神杖技能` -> never leaks into unconditional base control_types.
+    const flux = ab('arc_warden', 'arc_warden_flux');
+    expect(flux?.is_control).toBeUndefined();
+    expect(flux?.control_types).toBeUndefined();
+    const arcBrief: any = kbMatchBrief([{ key: 'arc_warden', side: 'enemy' }]);
+    expect(arcBrief.enemy.hard_controls ?? []).not.toContain('arc_warden:flux(silence)');
+
+    // Round 4 P2: Primal Beast Rock Throw stun carries `敌方暗红色DEBUFF` without `敌方英雄` -> keeps stun + with_shard.
+    const rockThrow = ab('primal_beast', 'primal_beast_rock_throw');
+    expect(rockThrow).toMatchObject({
+      granted_by: 'shard',
+      is_control: true,
+      control_types: ['stun'],
+    });
+    const pbBrief: any = kbMatchBrief([{ key: 'primal_beast', side: 'enemy' }]);
+    expect(pbBrief.enemy.hard_controls).toContain('primal_beast:rock_throw(stun,with_shard)');
+
+    // Guardrail: self-debuff / dummy-unit `敌方*DEBUFF` effects must NOT leak false enemy controls.
+    expect(ab('monkey_king', 'monkey_king_tree_dance')?.is_control).toBeUndefined();
+    expect(ab('witch_doctor', 'witch_doctor_voodoo_switcheroo')?.is_control).toBeUndefined();
+    expect(ab('batrider', 'batrider_flaming_lasso')?.control_types ?? []).not.toContain('disarm');
+  });
 });
