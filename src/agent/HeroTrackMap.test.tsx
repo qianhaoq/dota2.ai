@@ -136,8 +136,9 @@ describe('HeroTrackMap', () => {
     await screen.findByRole('group', { name: 'Beastmaster Path from 10:00 to 20:00' });
     expect(urls.some((u) => u.includes('hero=beastmaster') && u.includes('from=600') && u.includes('to=1200'))).toBe(true);
 
-    // Switch hero to Phantom Assassin (keeps the active 10–20m stretch and passes viewer=beastmaster).
-    fireEvent.change(screen.getByLabelText('Hero'), { target: { value: 'phantom_assassin' } });
+    // Switch hero to Phantom Assassin via the interactive hero avatar strip (no duplicate <select> dropdown).
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Phantom Assassin (Enemy)' }));
     await screen.findByRole('group', { name: 'Phantom Assassin Path from 10:00 to 20:00' });
     expect(urls.some((u) => u.includes('hero=phantom_assassin') && u.includes('viewer=beastmaster') && u.includes('from=600') && u.includes('to=1200'))).toBe(true);
 
@@ -247,9 +248,9 @@ describe('HeroTrackMap', () => {
     expect(onPlayMoment).toHaveBeenCalledWith(507, 'beastmaster');
     expect(await screen.findByText('Moment replay · 8:27')).toBeTruthy();
 
-    // Switch hero to Phantom Assassin while its request is still pending:
+    // Switch hero to Phantom Assassin via the avatar strip while its request is still pending:
     // Beastmaster's map, death buttons, and open MomentReplay must clear immediately.
-    fireEvent.change(screen.getByLabelText('Hero'), { target: { value: 'phantom_assassin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Phantom Assassin (Enemy)' }));
     expect(screen.getByRole('status').textContent).toContain('Loading movement data');
     expect(screen.queryByRole('button', { name: 'Death at 8:27 — replay on map' })).toBeNull();
     expect(document.querySelector('.ag-track-death')).toBeNull();
@@ -263,10 +264,11 @@ describe('HeroTrackMap', () => {
     expect(document.querySelector('.ag-track-death-btn')).toBeNull();
     expect(onPlayMoment).toHaveBeenCalledTimes(1);
 
-    // All heroes remain selectable in the dropdown even after a failed fetch, and switching to Sven loads cleanly.
-    const select = screen.getByLabelText('Hero') as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.value)).toEqual(['beastmaster', 'sven', 'phantom_assassin']);
-    fireEvent.change(select, { target: { value: 'sven' } });
+    // All heroes remain selectable in the avatar strip even after a failed fetch, and switching to Sven loads cleanly.
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Beastmaster (You)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Phantom Assassin (Enemy)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sven (Ally)' }));
     expect(screen.getByRole('status').textContent).toContain('Loading movement data');
     resolveSven(new Response(JSON.stringify(makeTrack({
       hero: 'sven',
@@ -301,9 +303,25 @@ describe('HeroTrackMap', () => {
     expect(await screen.findByRole('group', { name: 'Beastmaster Heatmap from 0:00 to 10:00' })).toBeTruthy();
     expect(urls.some((u) => u.includes('from=0') && u.includes('to=600'))).toBe(true);
 
-    // Quick-switch avatar bar switches directly to Sven without using the dropdown.
+    // Quick-switch avatar bar switches directly to Sven without a duplicate dropdown.
+    expect(screen.queryByRole('combobox')).toBeNull();
     const avatarGroup = screen.getByRole('group', { name: 'Quick switch hero' });
     fireEvent.click(avatarGroup.querySelector('button[title="Sven (Ally)"]')!);
     expect(await screen.findByRole('group', { name: 'Sven Heatmap from 0:00 to 10:00' })).toBeTruthy();
+  });
+
+  it('auto-opens a collapsed track fold via imperative openMap() (used by subnav Map link)', async () => {
+    const id = freshMatch();
+    stubFetch((u) => (u.includes('/track') ? makeTrack() : null));
+    const ref = React.createRef<HeroTrackMapHandle>();
+    const { container } = render(<HeroTrackMap ref={ref} matchId={id} hero="beastmaster" lang="en" collapsible />);
+    const fold = container.querySelector('details.ag-track-fold') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+
+    React.act(() => {
+      ref.current?.openMap();
+    });
+    expect(fold.open).toBe(true);
+    expect(await screen.findByRole('group', { name: 'Beastmaster Path from 0:00 to 40:00' })).toBeTruthy();
   });
 });

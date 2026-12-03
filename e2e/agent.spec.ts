@@ -424,13 +424,18 @@ test('no serious accessibility violations: the review with a record open, and th
   expect(await scan()).toEqual([]);
 });
 
-test('keyboard: a fight on the strip can be reached and asked about', async ({ page }) => {
+test('keyboard: a fight on the strip selects in-place without hijacking chat, and its Ask button focuses the coach', async ({ page }) => {
   await review(page);
+  const isMobile = test.info().project.name.startsWith('mobile');
+  const chat = page.getByRole('complementary', { name: '问教练' });
   const turn = page.locator('.ag-strip-fight.is-turn');
   await turn.focus();
   await page.keyboard.press('Enter');
+  await expect(page.locator('.ag-strip-tray-meta')).toContainText('30:26');
+  if (isMobile) await expect(chat).toBeHidden();
+  await page.locator('.ag-strip-tray').getByRole('button', { name: '问教练这波怎么打' }).click();
   await expect(page.locator('.ag-context')).toContainText('30:26');
-  await expect(page.getByRole('complementary', { name: '问教练' }).getByRole('textbox')).toBeFocused();
+  await expect(chat.getByRole('textbox')).toBeFocused();
 });
 
 test('the waiting screen facts: fight strip and key items fit mobile and desktop with no axe violations', async ({ page }) => {
@@ -584,7 +589,7 @@ test('PR-G: MatchBoard scrub & mobile substats, QuickJump focus trap, and FightS
   // FightStrip dual-action tray opens inline replay with map landmarks and clickable event seek.
   const tray = page.locator('.ag-strip-tray');
   await expect(tray).toBeVisible();
-  await tray.getByRole('button', { name: '重放团战' }).click();
+  await tray.getByRole('button', { name: '回放这波团' }).click();
   const replay = page.locator('.ag-strip-replay .ag-replay');
   await expect(replay).toBeVisible();
   await expect(replay.locator('.ag-replay-landmarks .ag-replay-pit')).toHaveCount(2);

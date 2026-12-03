@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -324,4 +325,109 @@ test('a player\'s page in the look: three figures, and what each habit number re
   await expect(trends).not.toContainText(/n=\d/);
   await noSideScroll(page);
   await passesAxe(page);
+});
+
+test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place FightStrip, auto-open map, and poster PNG export', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
+  await review(page, 'zh');
+  const isMobile = test.info().project.name.startsWith('mobile');
+
+  // Visual declutter invariants: no decorative AI Q&A badge, no pulsing FAB dot, no rounded pill-chip glance cluster.
+  await expect(page.locator('.ag-chat-badge')).toHaveCount(0);
+  await expect(page.locator('.ag-chat-fab-dot')).toHaveCount(0);
+  await expect(page.locator('.pz-glance-chip')).toHaveCount(0);
+  await expect(page.locator('#review-fixes .pz-glance .pz-glance-line').first()).toBeVisible({ timeout: 10_000 });
+
+  // Clicking a Fix evidence clock opens MomentReplay IN-PLACE inside full-width .pz-deck-stage.
+  const firstFix = page.locator('#review-fixes .pz-card').first();
+  const clockBtn = firstFix.locator('button.pz-ev-clock').first();
+  await clockBtn.click();
+  const stage = firstFix.locator('.pz-deck-stage');
+  await expect(stage).toBeVisible();
+  const replay = stage.locator('.ag-replay');
+  await expect(replay).toBeVisible({ timeout: 10_000 });
+
+  // Verify 2-column side-by-side desktop layout (zero 440px bottleneck) and crisp touch targets (>=36px, >=13px).
+  const layoutMetrics = await page.evaluate(() => {
+    const st = document.querySelector('#review-fixes .pz-deck-stage') as HTMLElement | null;
+    const card = document.querySelector('#review-fixes .pz-card') as HTMLElement | null;
+    const canvas = st?.querySelector('.ag-replay-canvas') as HTMLElement | null;
+    const side = st?.querySelector('.ag-replay-side') as HTMLElement | null;
+    const drawer = document.querySelector('.ag-chat-drawer') as HTMLElement | null;
+    const speedBtn = st?.querySelector('.ag-replay-speed-btn') as HTMLElement | null;
+    const stRect = st?.getBoundingClientRect();
+    const cardRect = card?.getBoundingClientRect();
+    const canvasRect = canvas?.getBoundingClientRect();
+    const sideRect = side?.getBoundingClientRect();
+    const drawerRect = drawer?.getBoundingClientRect();
+    const speedRect = speedBtn?.getBoundingClientRect();
+    const speedFont = speedBtn ? parseFloat(getComputedStyle(speedBtn).fontSize) : 0;
+    return {
+      stageOverflow: st ? st.scrollWidth - st.clientWidth : -1,
+      stageWidthRatio: cardRect && stRect && cardRect.width > 0 ? stRect.width / cardRect.width : 0,
+      collidesDrawer: Boolean(stRect && drawerRect && drawerRect.width > 0 && stRect.right > drawerRect.left + 1),
+      sideBySide: Boolean(canvasRect && sideRect && canvasRect.right <= sideRect.left + 2 && Math.abs(canvasRect.top - sideRect.top) < 40),
+      speedHeight: speedRect?.height ?? 0,
+      speedFont,
+    };
+  });
+  expect(layoutMetrics.stageOverflow).toBeLessThanOrEqual(1);
+  expect(layoutMetrics.stageWidthRatio).toBeGreaterThan(0.8);
+  expect(layoutMetrics.collidesDrawer).toBe(false);
+  expect(layoutMetrics.speedHeight).toBeGreaterThanOrEqual(35);
+  expect(layoutMetrics.speedFont).toBeGreaterThanOrEqual(13);
+  if (!isMobile) {
+    expect(layoutMetrics.sideBySide).toBe(true);
+  }
+  await noSideScroll(page);
+  await passesAxe(page, '#review-fixes .pz-deck-stage');
+
+  // Unified stage header segmented toggle switches seamlessly between Map replay <-> Data.
+  await stage.locator('.pz-stage-seg').getByRole('button', { name: '数据明细' }).click();
+  await expect(stage.locator('.ag-rec').first()).toBeVisible({ timeout: 10_000 });
+  await stage.locator('.pz-stage-seg').getByRole('button', { name: '地图回放' }).click();
+  await expect(stage.locator('.ag-replay')).toBeVisible({ timeout: 10_000 });
+
+  // Stage header "就这一刻问教练" attaches moment context and focuses ChatRail.
+  await stage.getByRole('button', { name: '就这一刻问教练' }).click();
+  const chat = page.getByRole('complementary', { name: '问教练' });
+  await expect(chat).toBeVisible();
+  await expect(chat.getByRole('textbox')).toBeFocused();
+  if (isMobile) {
+    await page.keyboard.press('Escape');
+    await expect(chat).toBeHidden();
+  }
+
+  // FightStrip bar click selects in-place WITHOUT hijacking mobile ChatRail.
+  const firstFightBar = page.locator('#review-turn .ag-strip-fight').first();
+  await firstFightBar.click();
+  await expect(firstFightBar).toHaveClass(/is-selected/);
+  if (isMobile) await expect(chat).toBeHidden();
+  await page.locator('#review-turn .ag-strip-tray').getByRole('button', { name: '回放这波团' }).click();
+  await expect(page.locator('#review-turn .ag-strip-replay .ag-replay')).toBeVisible({ timeout: 10_000 });
+  await noSideScroll(page);
+  await passesAxe(page, '#review-turn');
+
+  // Clicking "地图" in sticky subnav auto-opens #review-map's track fold with NO duplicate <select>.
+  await page.locator('.ag-subnav').getByRole('link', { name: '地图' }).click();
+  await expect(page.locator('#review-map details.ag-track-fold')).toHaveAttribute('open', '');
+  await expect(page.locator('#review-map .ag-track-avatars .ag-track-av')).toHaveCount(10);
+  await expect(page.locator('#review-map select')).toHaveCount(0);
+
+  // Client-side ShareBar "保存海报图" exports a real valid PNG file with zero runtime errors.
+  const share = page.locator('.ag-share');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    share.getByRole('button', { name: '保存海报图' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(`dota2ai-${MATCH}-beastmaster.png`);
+  const dlPath = await download.path();
+  expect(dlPath).toBeTruthy();
+  const bytes = readFileSync(dlPath!);
+  expect(bytes.length).toBeGreaterThan(2000);
+  expect(bytes.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  await expect(share.getByRole('button', { name: '海报图已保存' })).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });

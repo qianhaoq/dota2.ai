@@ -3,8 +3,8 @@ import type { EvidenceItem, EvidenceRecord } from '../api';
 import { pickLang, pretty, T, type Lang, type Tri } from './shared';
 
 /**
- * Compact, zero-click telemetry strip shown inside poster finding cards BEFORE the reader
- * opens full "Data" details. Every figure comes exclusively from the server-recomputed
+ * Compact, zero-click inline typographic telemetry strip shown inside poster finding cards BEFORE
+ * the reader opens full "Data" details. Every figure comes exclusively from the server-recomputed
  * `EvidenceRecord` (never from model prose); unknown/missing fields are omitted.
  */
 
@@ -69,6 +69,21 @@ const pct = (v: unknown): number | null => (
 
 const signed = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v)).toLocaleString()}`;
 
+const GlanceLine: React.FC<{ parts: React.ReactNode[] }> = ({ parts }) => {
+  const valid = parts.filter(Boolean);
+  if (valid.length === 0) return null;
+  return (
+    <p className="pz-glance-line">
+      {valid.map((node, idx) => (
+        <React.Fragment key={idx}>
+          {idx > 0 && <span className="pz-glance-sep" aria-hidden="true">·</span>}
+          {node}
+        </React.Fragment>
+      ))}
+    </p>
+  );
+};
+
 export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({ data, lang }) => {
   const t = (b: Tri) => pickLang(b, lang);
   const r = data.record;
@@ -102,63 +117,80 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
 
     if (atkPct == null && myItems.length === 0 && !topEnemy && !topProItem) return null;
 
+    const topParts: React.ReactNode[] = [];
+    if (atkPct != null && splPct != null) {
+      topParts.push(
+        <span
+          key="split"
+          className="pz-glance-seg pz-glance-split"
+          title={`${t(G.dmgSplit)}: ${t(G.attacks)} ${atkPct}% · ${t(G.spells)} ${splPct}%`}
+        >
+          <span className="pz-glance-k">{t(G.dmgSplit)}</span>
+          <span className="pz-glance-bar" aria-hidden="true">
+            <span className="is-atk" style={{ width: `${atkPct}%` }} />
+            <span className="is-spl" style={{ width: `${splPct}%` }} />
+          </span>
+          <strong>{t(G.attacks)} {atkPct}%</strong>
+          <span>{t(G.spells)} {splPct}%</span>
+        </span>,
+      );
+    }
+    if (topEnemy) {
+      topParts.push(
+        <span key="enemy" className="pz-glance-seg is-enemy">
+          <strong>{N(topEnemy.enemy)}</strong>
+          {topEnemy.kills_of_me != null && <> {topEnemy.kills_of_me} {t(G.kills)}</>}
+          {topAtkPct != null && topSplPct != null && (
+            <em>
+              {' '}({topAtkPct >= topSplPct
+                ? `${t(G.attacks)} ${topAtkPct}%`
+                : `${t(G.spells)} ${topSplPct}%`})
+            </em>
+          )}
+        </span>,
+      );
+    }
+    if (enemyGap) {
+      topParts.push(
+        <span key="gap" className="pz-glance-seg is-warn">
+          <span className="pz-glance-k">{t(G.enemyGap)}</span>{' '}
+          <strong>{N(enemyGap.enemy)}</strong> {enemyGap.name} <em>{enemyGap.first_held}</em>
+        </span>,
+      );
+    }
+
+    const bottomParts: React.ReactNode[] = [];
+    if (myItems.length > 0) {
+      bottomParts.push(
+        <span key="items" className="pz-glance-seg pz-glance-items">
+          <span className="pz-glance-k">{t(G.items)}</span>{' '}
+          {myItems.map((it, idx) => (
+            <React.Fragment key={it.item ?? idx}>
+              {idx > 0 && <span className="pz-glance-arrow" aria-hidden="true"> → </span>}
+              <span className="pz-glance-item">
+                <em>{it.first_held}</em> {it.name ?? N(it.item)}
+              </span>
+            </React.Fragment>
+          ))}
+        </span>,
+      );
+    }
+    if (topProItem && proShare != null) {
+      bottomParts.push(
+        <span key="pro" className="pz-glance-seg is-good">
+          {t(G.proVs)} {N(topKillerPro.killer)}:{' '}
+          <strong>{topProItem.name} {proShare}%</strong>
+          {proBase != null && <> ({t(G.usually)} {proBase}%)</>}
+          {dispelNames.length > 0 && <> · {t(T.buildDispels)} {dispelNames.join('/')}</>}
+          {' '}<em>{topProItem.player_first_held ?? t(G.never)}</em>
+        </span>,
+      );
+    }
+
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          {atkPct != null && splPct != null && (
-            <span className="pz-glance-split" title={`${t(G.dmgSplit)}: ${t(G.attacks)} ${atkPct}% · ${t(G.spells)} ${splPct}%`}>
-              <span className="pz-glance-k">{t(G.dmgSplit)}</span>
-              <span className="pz-glance-bar" aria-hidden="true">
-                <span className="is-atk" style={{ width: `${atkPct}%` }} />
-                <span className="is-spl" style={{ width: `${splPct}%` }} />
-              </span>
-              <em>{t(G.attacks)} {atkPct}% · {t(G.spells)} {splPct}%</em>
-            </span>
-          )}
-          {topEnemy && (
-            <span className="pz-glance-chip is-enemy">
-              <b>{N(topEnemy.enemy)}</b>
-              {topEnemy.kills_of_me != null && <> · {topEnemy.kills_of_me} {t(G.kills)}</>}
-              {topAtkPct != null && topSplPct != null && (
-                <em>
-                  {topAtkPct >= topSplPct
-                    ? `${t(G.attacks)} ${topAtkPct}%`
-                    : `${t(G.spells)} ${topSplPct}%`}
-                </em>
-              )}
-            </span>
-          )}
-          {enemyGap && (
-            <span className="pz-glance-chip is-warn">
-              {t(G.enemyGap)}: <b>{N(enemyGap.enemy)}</b> {enemyGap.name} <em>{enemyGap.first_held}</em>
-            </span>
-          )}
-        </div>
-        {(myItems.length > 0 || topProItem) && (
-          <div className="pz-glance-row">
-            {myItems.length > 0 && (
-              <span className="pz-glance-items">
-                <span className="pz-glance-k">{t(G.items)}</span>
-                {myItems.map((it, idx) => (
-                  <React.Fragment key={it.item ?? idx}>
-                    {idx > 0 && <span className="pz-glance-arrow" aria-hidden="true">→</span>}
-                    <span className="pz-glance-item">
-                      <em>{it.first_held}</em> {it.name ?? N(it.item)}
-                    </span>
-                  </React.Fragment>
-                ))}
-              </span>
-            )}
-            {topProItem && proShare != null && (
-              <span className="pz-glance-chip is-good">
-                {t(G.proVs)} {N(topKillerPro.killer)}: <b>{topProItem.name}</b> {proShare}%
-                {proBase != null && <> ({t(G.usually)} {proBase}%)</>}
-                {dispelNames.length > 0 && <> · {t(T.buildDispels)} {dispelNames.join('/')}</>}
-                <em>{topProItem.player_first_held ?? t(G.never)}</em>
-              </span>
-            )}
-          </div>
-        )}
+        <GlanceLine parts={topParts} />
+        <GlanceLine parts={bottomParts} />
       </div>
     );
   }
@@ -169,32 +201,49 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     const readyUnused: string[] = Array.isArray(r.ready_not_cast) ? r.ready_not_cast.slice(0, 2) : [];
     const disableSec = typeof r.disable_seconds_in_window === 'number' && r.disable_seconds_in_window > 0 ? r.disable_seconds_in_window : null;
     if (!r.killer && !gap && !topDmg && disableSec == null && readyUnused.length === 0) return null;
+
+    const parts: React.ReactNode[] = [];
+    if (r.killer) {
+      parts.push(
+        <span key="killer" className="pz-glance-seg is-enemy">
+          {r.clock && <><strong>{r.clock}</strong>{' '}</>}{t(G.killer)} <strong>{N(r.killer)}</strong>
+        </span>,
+      );
+    }
+    if (gap) {
+      parts.push(
+        <span key="gap" className="pz-glance-seg is-warn">
+          {N(gap.by)} {gap.via === 'distance_jump' ? t(T.distanceJump) : N(gap.via)}
+          {typeof gap.dt === 'number' && <> <em>{gap.dt < 0 ? `−${Math.abs(gap.dt)}` : `+${gap.dt}`}{t(T.sec)}</em></>}
+        </span>,
+      );
+    }
+    if (disableSec != null) {
+      parts.push(
+        <span key="cc" className="pz-glance-seg is-warn">
+          {t(G.controlSec)} <em>{disableSec}{t(T.sec)}</em>
+        </span>,
+      );
+    }
+    if (readyUnused.length > 0) {
+      const colon = lang === 'zh' ? '：' : ': ';
+      const listSep = lang === 'zh' ? '、' : ', ';
+      parts.push(
+        <span key="unused" className="pz-glance-seg is-warn">
+          {t(G.readyUnused)}{colon}<strong>{readyUnused.map((a) => N(a)).join(listSep)}</strong>
+        </span>,
+      );
+    }
+    if (topDmg) {
+      parts.push(
+        <span key="dmg" className="pz-glance-seg">
+          {N(topDmg.from)} {topDmg.by === 'attack' ? t(T.attack) : N(topDmg.by)} <em>{Math.round(topDmg.value)}</em>
+        </span>,
+      );
+    }
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          {r.killer && (
-            <span className="pz-glance-chip is-enemy">
-              {r.clock && <><b>{r.clock}</b> · </>}{t(G.killer)} {N(r.killer)}
-            </span>
-          )}
-          {gap && (
-            <span className="pz-glance-chip is-warn">
-              {N(gap.by)} · {gap.via === 'distance_jump' ? t(T.distanceJump) : N(gap.via)}
-              {typeof gap.dt === 'number' && <em>{gap.dt < 0 ? `−${Math.abs(gap.dt)}` : `+${gap.dt}`}{t(T.sec)}</em>}
-            </span>
-          )}
-          {disableSec != null && (
-            <span className="pz-glance-chip is-warn">{t(G.controlSec)} <em>{disableSec}{t(T.sec)}</em></span>
-          )}
-          {readyUnused.length > 0 && (
-            <span className="pz-glance-chip is-warn">{t(G.readyUnused)}: <b>{readyUnused.map((a) => N(a)).join(' · ')}</b></span>
-          )}
-          {topDmg && (
-            <span className="pz-glance-chip">
-              {N(topDmg.from)} · {topDmg.by === 'attack' ? t(T.attack) : N(topDmg.by)} <em>{Math.round(topDmg.value)}</em>
-            </span>
-          )}
-        </div>
+        <GlanceLine parts={parts} />
       </div>
     );
   }
@@ -210,28 +259,39 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     const absent: any[] = Array.isArray(r.my_team?.not_in_it) ? r.my_team.not_in_it.slice(0, 2) : [];
     const opener = r.opener && r.opener.hero ? r.opener : null;
     if (myDead == null && enDead == null && gold == null && absent.length === 0) return null;
+
+    const parts: React.ReactNode[] = [];
+    if (myDead != null && enDead != null) {
+      parts.push(
+        <span key="score" className={`pz-glance-seg ${myDead > enDead ? 'is-enemy' : enDead > myDead ? 'is-good' : ''}`}>
+          {r.clock && <><strong>{r.clock}</strong>{' '}</>}{t(G.fightScore)} <strong>{t(G.mine)} {myDead} : {t(G.theirs)} {enDead}</strong>
+        </span>,
+      );
+    }
+    if (gold != null) {
+      parts.push(
+        <span key="gold" className="pz-glance-seg">
+          {t(G.goldLead)} <em>{signed(gold)}</em>
+        </span>,
+      );
+    }
+    if (opener) {
+      parts.push(
+        <span key="opener" className={`pz-glance-seg ${opener.side === 'enemy' ? 'is-enemy' : ''}`}>
+          {t(T.fightOpener)}: {N(opener.hero)}{opener.by ? ` (${opener.by === 'attack' ? t(T.attack) : N(opener.by)})` : ''}
+        </span>,
+      );
+    }
+    if (absent.length > 0) {
+      parts.push(
+        <span key="absent" className="pz-glance-seg is-warn">
+          {t(G.notInFight)}: {absent.map((h) => `${N(h.hero)}${h.respawn_in != null ? ` (${t(T.doing.dead)})` : ''}`).join(', ')}
+        </span>,
+      );
+    }
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          {myDead != null && enDead != null && (
-            <span className={`pz-glance-chip ${myDead > enDead ? 'is-enemy' : enDead > myDead ? 'is-good' : ''}`}>
-              {r.clock && <><b>{r.clock}</b> · </>}{t(G.fightScore)} <b>{t(G.mine)} {myDead} : {t(G.theirs)} {enDead}</b>
-            </span>
-          )}
-          {gold != null && (
-            <span className="pz-glance-chip">{t(G.goldLead)} <em>{signed(gold)}</em></span>
-          )}
-          {opener && (
-            <span className={`pz-glance-chip ${opener.side === 'enemy' ? 'is-enemy' : ''}`}>
-              {t(T.fightOpener)}: {N(opener.hero)}{opener.by ? ` · ${opener.by === 'attack' ? t(T.attack) : N(opener.by)}` : ''}
-            </span>
-          )}
-          {absent.length > 0 && (
-            <span className="pz-glance-chip is-warn">
-              {t(G.notInFight)}: {absent.map((h) => `${N(h.hero)}${h.respawn_in != null ? ` (${t(T.doing.dead)})` : ''}`).join(' · ')}
-            </span>
-          )}
-        </div>
+        <GlanceLine parts={parts} />
       </div>
     );
   }
@@ -244,30 +304,41 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
       ? laneGold.my_team - laneGold.enemy
       : null;
     if (!r.lane && gap == null && deaths == null && laneDiff == null) return null;
+
+    const parts: React.ReactNode[] = [];
+    if (r.lane) {
+      parts.push(
+        <span key="lane" className="pz-glance-seg">
+          <strong>{T.lane[r.lane] ? t(T.lane[r.lane]) : r.lane}</strong>
+          {r.lane_result && T.laneResult[r.lane_result] && <> {t(T.laneResult[r.lane_result])}</>}
+          {laneDiff != null && <> <em>{signed(laneDiff)}</em></>}
+        </span>,
+      );
+    }
+    if (gap?.lane_creeps != null) {
+      parts.push(
+        <span key="creeps" className={`pz-glance-seg ${gap.lane_creeps >= 0 ? 'is-good' : 'is-warn'}`}>
+          {t(G.laneCreeps)} <em>{signed(gap.lane_creeps)}</em>
+        </span>,
+      );
+    }
+    if (gap?.hero_kills_and_assists != null) {
+      parts.push(
+        <span key="kills" className={`pz-glance-seg ${gap.hero_kills_and_assists >= 0 ? 'is-good' : 'is-enemy'}`}>
+          {t(G.laneKills)} <em>{signed(gap.hero_kills_and_assists)}</em>
+        </span>,
+      );
+    }
+    if (deaths != null && deaths > 0) {
+      parts.push(
+        <span key="deaths" className="pz-glance-seg is-warn">
+          {t(G.laneDeaths)} <em>{deaths}</em>
+        </span>,
+      );
+    }
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          {r.lane && (
-            <span className="pz-glance-chip">
-              <b>{T.lane[r.lane] ? t(T.lane[r.lane]) : r.lane}</b>
-              {r.lane_result && T.laneResult[r.lane_result] && <> · {t(T.laneResult[r.lane_result])}</>}
-              {laneDiff != null && <em>{signed(laneDiff)}</em>}
-            </span>
-          )}
-          {gap?.lane_creeps != null && (
-            <span className={`pz-glance-chip ${gap.lane_creeps >= 0 ? 'is-good' : 'is-warn'}`}>
-              {t(G.laneCreeps)} <em>{signed(gap.lane_creeps)}</em>
-            </span>
-          )}
-          {gap?.hero_kills_and_assists != null && (
-            <span className={`pz-glance-chip ${gap.hero_kills_and_assists >= 0 ? 'is-good' : 'is-enemy'}`}>
-              {t(G.laneKills)} <em>{signed(gap.hero_kills_and_assists)}</em>
-            </span>
-          )}
-          {deaths != null && deaths > 0 && (
-            <span className="pz-glance-chip is-warn">{t(G.laneDeaths)} <em>{deaths}</em></span>
-          )}
-        </div>
+        <GlanceLine parts={parts} />
       </div>
     );
   }
@@ -280,17 +351,20 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
         ? r.deaths_with_it_ready_and_not_cast.length
         : null;
     if (total == null && readyDeaths == null) return null;
+
+    const parts: React.ReactNode[] = [];
+    if (r.ability) parts.push(<span key="ab" className="pz-glance-seg"><strong>{N(r.ability)}</strong></span>);
+    if (total != null) parts.push(<span key="total" className="pz-glance-seg">{t(G.castsTotal)} <em>{total}</em></span>);
+    if (readyDeaths != null) {
+      parts.push(
+        <span key="ready" className={`pz-glance-seg ${readyDeaths > 0 ? 'is-warn' : 'is-good'}`}>
+          {t(G.diedReady)} <em>{readyDeaths}</em>
+        </span>,
+      );
+    }
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          {r.ability && <span className="pz-glance-chip"><b>{N(r.ability)}</b></span>}
-          {total != null && <span className="pz-glance-chip">{t(G.castsTotal)} <em>{total}</em></span>}
-          {readyDeaths != null && (
-            <span className={`pz-glance-chip ${readyDeaths > 0 ? 'is-warn' : 'is-good'}`}>
-              {t(G.diedReady)} <em>{readyDeaths}</em>
-            </span>
-          )}
-        </div>
+        <GlanceLine parts={parts} />
       </div>
     );
   }
@@ -305,28 +379,31 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     const games = proItems.length > 0 ? r.mid_game_items?.pro_games : r.public_items_in_this_bracket?.public_games;
     const isDegradedProItems = r.read_from === 'opendota_parsed_only'
       || (Array.isArray(r.gaps) && r.gaps.some((g: any) => g?.topic === 'player_first_held'));
+
+    const parts: React.ReactNode[] = [
+      <span key="head" className="pz-glance-k">
+        {proItems.length > 0 ? t(T.proShare) : t(T.pubItemGames)}{games != null ? ` (${games})` : ''}
+      </span>,
+      ...items.map((it: any) => {
+        const share = pct(it.share_of_pro_games ?? it.share_of_public_games);
+        const held = typeof it?.player_first_held === 'string' && it.player_first_held ? it.player_first_held : null;
+        const degraded = isDegradedProItems || (it != null && typeof it === 'object' && 'player_first_purchased' in it);
+        const purchased = degraded && typeof it?.player_first_purchased === 'string' && it.player_first_purchased
+          ? it.player_first_purchased
+          : null;
+        const timing = held ?? (purchased ? `${t(T.purchased)} ${purchased}` : degraded ? null : t(G.never));
+        const tone = held || purchased ? 'is-good' : degraded ? '' : 'is-warn';
+        return (
+          <span key={it.item} className={`pz-glance-seg${tone ? ` ${tone}` : ''}`}>
+            <strong>{it.name ?? N(it.item)}</strong>{share != null && <> {share}%</>}{timing && <> <em>{timing}</em></>}
+          </span>
+        );
+      }),
+    ];
+
     return (
       <div className="pz-glance" role="region" aria-label={t(G.label)}>
-        <div className="pz-glance-row">
-          <span className="pz-glance-k">
-            {proItems.length > 0 ? t(T.proShare) : t(T.pubItemGames)}{games != null ? ` · ${games}` : ''}
-          </span>
-          {items.map((it: any) => {
-            const share = pct(it.share_of_pro_games ?? it.share_of_public_games);
-            const held = typeof it?.player_first_held === 'string' && it.player_first_held ? it.player_first_held : null;
-            const degraded = isDegradedProItems || (it != null && typeof it === 'object' && 'player_first_purchased' in it);
-            const purchased = degraded && typeof it?.player_first_purchased === 'string' && it.player_first_purchased
-              ? it.player_first_purchased
-              : null;
-            const timing = held ?? (purchased ? `${t(T.purchased)} ${purchased}` : degraded ? null : t(G.never));
-            const tone = held || purchased ? 'is-good' : degraded ? '' : 'is-warn';
-            return (
-              <span key={it.item} className={`pz-glance-chip${tone ? ` ${tone}` : ''}`}>
-                <b>{it.name ?? N(it.item)}</b>{share != null && <> {share}%</>}{timing && <> <em>{timing}</em></>}
-              </span>
-            );
-          })}
-        </div>
+        <GlanceLine parts={parts} />
       </div>
     );
   }
