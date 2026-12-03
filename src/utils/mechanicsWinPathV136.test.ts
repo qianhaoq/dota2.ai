@@ -34,6 +34,11 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(ab('winter_wyvern', 'winter_wyvern_winters_curse')).toMatchObject({
       is_control: true,
       control_types: expect.arrayContaining(['taunt']),
+      ignores_status_resistance: 'partial',
+    });
+    expect(ab('necrolyte', 'necrolyte_reapers_scythe')).toMatchObject({
+      is_control: true,
+      control_types: ['stun'],
       ignores_status_resistance: true,
     });
     expect(ab('crystal_maiden', 'crystal_maiden_frostbite')).toMatchObject({ is_control: true, control_types: expect.arrayContaining(['root']) });
@@ -337,5 +342,88 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(snap742.patch).toBe('7.42');
     expect(snap742.abilities.find((a: any) => a.ability === 'snapfire_lil_shredder')?.mana_cost).toEqual([70, 80, 90, 100]);
     expect((snap742.gaps ?? []).some((g: any) => g.topic === 'ability_mana_cost_for_this_patch')).toBe(false);
+  });
+
+  it('Codex Round 2 regressions: upgrade-granted tags in compact maps, Skadi % attack speed, scoped ignores_status_resistance, and physical_damage_barrier vs attacks', () => {
+    // Round 2 P1 #1: Preserve with_shard / with_scepter on upgrade-granted abilities in enemy_kit_mechanics, kbMatchBrief, and brief their_abilities.
+    const traceST: any = structuredClone(trace);
+    const myTeam = traceST.heroes.find((h: any) => h.key === 'beastmaster').team;
+    const enemies = traceST.heroes.filter((h: any) => h.team !== myTeam);
+    enemies[0].key = 'sniper';
+    enemies[1].key = 'tusk';
+    enemies[2].key = 'necrolyte';
+
+    const stBrief: any = buildCheck(traceST, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
+    const sniperKit = stBrief.enemy_kit_mechanics.find((r: any) => r.enemy === 'sniper');
+    const tuskKit = stBrief.enemy_kit_mechanics.find((r: any) => r.enemy === 'tusk');
+    const necroKit = stBrief.enemy_kit_mechanics.find((r: any) => r.enemy === 'necrolyte');
+
+    expect(sniperKit?.hard_controls).toContain('concussive_grenade(disarm/forced_movement/stun,with_shard)');
+    expect(tuskKit?.hard_controls).toContain('walrus_kick(forced_movement/stun,bkb,with_scepter)');
+    expect(tuskKit?.dispellable_buffs).toContain('drinking_buddies(with_shard)');
+    expect(tuskKit?.linkens_lotus_targets).toContain('walrus_kick(with_scepter)');
+    expect(necroKit?.saves_and_defense).toContain('death_seeker(hidden,with_shard)');
+    expect(necroKit?.linkens_lotus_targets).toContain('death_seeker(with_shard)');
+
+    const stMatchBrief: any = kbMatchBrief([
+      { slug: 'beastmaster', side: 'me' },
+      { slug: 'sniper', side: 'enemy' },
+      { slug: 'tusk', side: 'enemy' },
+    ]);
+    expect(stMatchBrief.enemy.hard_controls).toContain('sniper:concussive_grenade(disarm/forced_movement,with_shard)');
+    expect(stMatchBrief.enemy.hard_controls).toContain('tusk:walrus_kick(forced_movement/stun,bkb,with_scepter)');
+    expect(stMatchBrief.enemy.bkb_piercing_threats).toContain('tusk:walrus_kick(with_scepter)');
+    expect(stMatchBrief.enemy.linkens_and_lotus_targets).toContain('tusk:walrus_kick(L/R,with_scepter)');
+    expect(stMatchBrief.dispellable_enemy_buffs).toContain('tusk:drinking_buddies(with_shard)');
+    expect(Buffer.byteLength(JSON.stringify(stMatchBrief), 'utf8')).toBeLessThan(1500);
+
+    // Brief their_abilities also preserves granted_by (e.g. Phantom Assassin Scepter Fan of Knives).
+    const paBriefBuild: any = buildCheck(trace, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en', match });
+    const paKillerBrief = paBriefBuild.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    const fanOfKnives = paKillerBrief?.their_abilities?.find((a: any) => a.ability === 'phantom_assassin_fan_of_knives');
+    expect(fanOfKnives?.granted_by).toBe('scepter');
+
+    // Round 2 P1 #2: Skadi retains percentage-based attack speed reduction (-25%, never flat -25 attack speed).
+    const skadiKb = (kbItem('skadi') as any)?.item;
+    expect(skadiKb?.active_mechanics).toMatch(/-25% attack speed/i);
+    expect(skadiKb?.active_mechanics).not.toMatch(/-25 attack speed/i);
+    const skadiInfo: any = itemInfo(trace742a, { item: 'skadi' }, { lang: 'en' });
+    expect(skadiInfo.kb_mechanics?.active_mechanics).toMatch(/-25% attack speed/i);
+    expect(skadiInfo.kb_mechanics?.active_mechanics).not.toMatch(/-25 attack speed/i);
+
+    // Round 2 P1 #3: Effect-scoped ignores_status_resistance (never unconditional true when control stun is SR-affected).
+    const ab = (hero: string, key: string) => (kbHero(hero) as any)?.hero?.abilities?.find((a: any) => a.key === key);
+    expect(ab('skeleton_king', 'skeleton_king_hellfire_blast')).toMatchObject({
+      control_types: ['stun'],
+      ignores_status_resistance: 'partial',
+    });
+    expect(ab('tusk', 'tusk_snowball')).toMatchObject({
+      control_types: ['stun'],
+      ignores_status_resistance: 'partial',
+    });
+    expect(ab('dark_willow', 'dark_willow_cursed_crown')).toMatchObject({
+      control_types: ['stun'],
+      ignores_status_resistance: 'partial',
+    });
+    expect(ab('puck', 'puck_dream_coil')?.ignores_status_resistance).toBe('partial');
+    expect(ab('faceless_void', 'faceless_void_time_walk')?.ignores_status_resistance).toBe('with_scepter');
+    // Unconditional true stays intact for abilities whose enemy effects all ignore status resistance.
+    expect(ab('necrolyte', 'necrolyte_reapers_scythe')?.ignores_status_resistance).toBe(true);
+    expect(ab('pudge', 'pudge_meat_hook')?.ignores_status_resistance).toBe(true);
+    expect(ab('tiny', 'tiny_toss')?.ignores_status_resistance).toBe(true);
+    expect(ab('viper', 'viper_viper_strike')?.ignores_status_resistance).toBe(true);
+    // Also verify kbLookup surfaces 'partial' (not true) for Wraithfire Blast.
+    const wkKb: any = kbLookup(trace742a, { mode: 'hero', hero: 'skeleton_king', ability: 'skeleton_king_hellfire_blast' }, { lang: 'en' });
+    expect(wkKb.ability?.ignores_status_resistance).toBe('partial');
+
+    // Round 2 P2 #4: Solar Crest surfaces via physical_damage_barrier against attack killer PA (in other_answers & brief kit_counter_items, not stop_it).
+    const paFullBuild: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
+    const paKillerFull = paFullBuild.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+    expect(paKillerFull.items_acting_on_their_damage.against_their).toBe('attacks');
+    expect(paKillerFull.items_acting_on_their_damage.stop_it.map((x: any) => x.item)).not.toContain('solar_crest');
+    const solarFull = paKillerFull.items_acting_on_their_damage.other_answers.find((x: any) => x.item === 'solar_crest');
+    expect(solarFull?.how).toContain('physical_damage_barrier');
+    const solarBrief = paKillerBrief.kit_counter_items.find((x: any) => x.item === 'solar_crest');
+    expect(solarBrief?.how).toContain('physical_damage_barrier');
   });
 });

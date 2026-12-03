@@ -562,7 +562,7 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
         ...(isChanneled ? { is_channeled: true } : {}),
         ...(isControl ? { is_control: true, control_types: controlTypes } : {}),
         ...(saveDefenseTypes.length ? { save_defense_types: saveDefenseTypes } : {}),
-        ...(flags.ignoresStatusResistance ? { ignores_status_resistance: true } : {}),
+        ...(flags.ignoresStatusResistance ? { ignores_status_resistance: flags.ignoresStatusResistance } : {}),
         ...(edgeCases.length ? { edge_cases: edgeCases } : {}),
       };
       abilitiesOut.push(entry);
@@ -604,7 +604,7 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   overwhelming_blink: '1200 range blink with 800 AoE magic damage + slow on landing; 3s player/Roshan damage mute; blocked by root/leash.',
   swift_blink: '1200 range blink granting phased move speed + Agility on landing; 3s player/Roshan damage mute; blocked by root/leash.',
   arcane_blink: '1400 range blink restoring HP/mana on landing; 3s player/Roshan damage mute; blocked by root/leash.',
-  nullifier: 'Continuous basic dispel on enemy over 4s (strips Ghost/Glimmer/Eul/Force buffs) and reduces ally-applied forced movement (Force Staff) by 60%.',
+  nullifier: 'Continuous basic dispel on enemy over 4s (strips Ghost/Glimmer/Eul buffs) and reduces ally-applied forced movement (Force Staff) by 60%.',
   aeon_disk: 'Auto-triggers below 70% HP from player damage: applies strong dispel + 75% status resistance + 2.5s of 0 incoming and 0 outgoing damage.',
   sphere: 'Passively blocks one enemy single-target spell every 14s (can transfer to an ally); does not block AoE or ground-targeted spells.',
   lotus_orb: 'Applies basic dispel on cast and reflects single-target spells for 5s, but the shielded hero still suffers the original spell effect (unlike Linken\'s).',
@@ -612,7 +612,7 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   wind_waker: '2.5s invulnerability + basic dispel castable on self, allies, or enemies; self-cast cyclone can move.',
   black_king_bar: 'Applies basic dispel on cast, grants Debuff Immunity + 60% magic resistance + pure/reflected damage immunity; still affected by BKB-piercing disables.',
   silver_edge: 'Invisibility + bonus damage attack that applies Break for 5s, disabling breakable passives.',
-  blade_mail: '5.5s active returns +85% incoming damage (100% of attacks with passive) to attacker; BKB blocks returned magical/pure damage.',
+  blade_mail: '5.5s active returns 85% of incoming spell damage (10 + 100% of attacks with passive) to attacker; Debuff Immunity (BKB) grants immunity to reflected damage.',
   glimmer_cape: 'Target ally or self: 0.5s fade invisibility + 375 magic damage barrier for 5s; castable while channeling; dispelled by Nullifier/Eul\'s.',
   pipe: '1200 AoE team 425 magic damage barrier for 8s + 8% magic resistance aura.',
   crimson_guard: '1200 AoE team/building flat physical attack damage block for 7s (blocks attacks only, not physical spells).',
@@ -623,7 +623,7 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   diffusal_blade: 'Passive 40 mana burn per hit + 4s targeted slow.',
   force_staff: 'Pushes any unit 600 units forward without interrupting actions; does not move units inside Chronosphere/Black Hole/Duel; ally push distance reduced 60% under Nullifier.',
   hurricane_pike: 'Pushes self/ally 600 units, or pushes self & enemy 425 units apart with 5 unlimited-range attacks.',
-  harpoon: 'Pulls melee caster and enemy target together (gap closer, not a defensive disengage).',
+  harpoon: 'Pulls caster and enemy target together (melee pulled to melee range; gap closer, not a defensive disengage).',
   heavens_halberd: 'Single-target Disarm (prevents attacks); blocked by Linken\'s, reflected by Lotus.',
   skypiercer: '3s single-target Disarm + evasion + 125% disarm cooldown acceleration within 500 range of enemy heroes.',
   ghost: '4s physical damage immunity (ethereal) on self; cannot attack and takes extra magic damage; basic-dispellable by Nullifier/Eul\'s.',
@@ -635,9 +635,9 @@ const ITEM_ACTIVE_MECHANICS = Object.freeze({
   rod_of_atos: 'Targeted Root (blocks Blink and mobility spells); basic-dispellable.',
   gungir: 'AoE Root (blocks Blink and mobility spells); basic-dispellable.',
   spirit_vessel: 'Enemy target: 8s current-HP drain + 70% health restoration reduction; basic-dispellable.',
-  skadi: 'Attacks apply 3s move slow, -25 attack speed slow, and 50% health restoration reduction.',
+  skadi: 'Attacks apply 3s move slow (-20% melee / -40% ranged), -25% attack speed reduction, and 50% health restoration reduction (pierces Debuff Immunity; undispellable).',
   shivas_guard: '1200 AoE -40 attack speed aura + 840 radius Arctic Blast (225 magic damage + 30% slow; no heal reduction in 7.42a).',
-  monkey_king_bar: 'Passive 80% Pierce (True Strike + 70 bonus magic damage) to cut through evasion.',
+  monkey_king_bar: 'Passive 80% Pierce (True Strike + 70 bonus magic damage on heroes, 30 on illusions) to cut through evasion.',
   mage_slayer: 'Attacks apply 3s debuff reducing enemy outgoing spell damage by 40%.',
 });
 

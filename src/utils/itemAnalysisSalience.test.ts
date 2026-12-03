@@ -47,6 +47,7 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     expect(briefKiller.their_abilities.map((a: any) => Object.keys(a).sort())).toEqual(detailKiller.their_abilities.map((a: any) => [
       'ability', 'cast', 'dispelled_by', 'name', 'valve_text',
       ...(a.ultimate ? ['ultimate'] : []),
+      ...(a.granted_by ? ['granted_by'] : []),
       ...(a.damage_type ? ['damage_type'] : []),
       ...(typeof a.goes_through_spell_immunity === 'boolean' ? ['goes_through_spell_immunity'] : []),
       ...(a.control_types ? ['control_types'] : []),

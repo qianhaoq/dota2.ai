@@ -20,10 +20,11 @@ describe('item_analysis brief: each top killer\'s kit and how long each stop_it 
       const d = (detail.build ?? detail).answers_to_top_killers.find((x: any) => x.killer === k.killer);
       // The numbers as one line each: label (or key) and the value, per level joined by "/", alongside structured flags.
       expect(k.their_abilities).toEqual(d.their_abilities == null ? null : d.their_abilities.map(({
-        ability, name, cast, dispelled_by, valve_text, values, ultimate, damage_type, goes_through_spell_immunity, control_types, save_defense_types,
+        ability, name, cast, dispelled_by, valve_text, values, ultimate, granted_by, damage_type, goes_through_spell_immunity, control_types, save_defense_types,
       }: any) => ({
         ability, name, cast, dispelled_by, valve_text,
         ...(ultimate ? { ultimate: true } : {}),
+        ...(granted_by ? { granted_by } : {}),
         ...(damage_type ? { damage_type } : {}),
         ...(typeof goes_through_spell_immunity === 'boolean' ? { goes_through_spell_immunity } : {}),
         ...(control_types ? { control_types } : {}),
