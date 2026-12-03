@@ -208,5 +208,9 @@ describe('recent games: new and reviewed', () => {
     const { container } = at('/p/2');
     await waitFor(() => expect(container.querySelectorAll('.cx-recent-row')).toHaveLength(1));
     expect(container.querySelector('.cx-tag--new')).toBeNull();
+    // Localized W–L tally in Chinese and clean metadata line below h1 (no pre-heading eyebrow pill stack).
+    expect(container.textContent).toContain('0胜 – 1负');
+    expect(container.querySelector('.pl-owner-pill')).toBeNull();
+    expect(container.querySelector('.pl-meta-line')).toBeTruthy();
   });
 });

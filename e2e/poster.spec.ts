@@ -44,10 +44,14 @@ async function passesAxe(page: Page, scope = '.cx') {
   expect(res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 }
 
-test('the home: one big sentence, one box, a real review as a poster, the other ways folded away', async ({ page }) => {
+test('the home: one big sentence, one box, real reviews as posters, open ecosystem and open-source channels', async ({ page }) => {
   await page.goto('/?lang=zh');
   await expect(page.locator('h1.hp-big span')).toHaveText(['这局怎么输的？', '一句话告诉你。']);
   await expect(page.locator('h1')).toHaveCount(1);
+  // No un-dismissible top banner above navigation, no decorative brand subtitle pill.
+  await expect(page.locator('.om-banner')).toHaveCount(0);
+  await expect(page.locator('.cx-brand-sub')).toHaveCount(0);
+  await expect(page.locator('header a.cx-top-gh')).toHaveAttribute('href', 'https://github.com/qianhaoq/dota2.ai');
   // The old first screen is not under it.
   await expect(page.locator('.hm-first')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '接下来会发生什么' })).toHaveCount(0);
@@ -62,12 +66,18 @@ test('the home: one big sentence, one box, a real review as a poster, the other 
   await expect(posters.nth(1).getByRole('link', { name: '打开这份复盘' })).toHaveAttribute('href', '/r/9091400302?hero=tidehunter&lang=zh');
   await expect(posters.nth(0).getByRole('heading', { level: 3 })).toBeVisible();
 
-  // The desktop app, MCP, the command line: one line, opened on request.
-  const ways = page.locator('details.hp-ways');
-  await expect(ways).not.toHaveAttribute('open', '');
-  await ways.locator('> summary').click();
-  await expect(ways).toHaveAttribute('open', '');
-  await ways.locator('> summary').click();
+  // The ecosystem section (DeepSeek Harness / MCP / CLI / HTTP) is open directly — no hidden fold.
+  await expect(page.locator('details.hp-ways')).toHaveCount(0);
+  const ways = page.locator('section.hm-ways#ways');
+  await expect(ways).toBeVisible();
+  await ways.getByRole('tab', { name: 'Agent（MCP）' }).click();
+  await expect(ways.getByRole('button', { name: 'Claude Desktop' })).toBeVisible();
+  await ways.getByRole('tab', { name: 'DeepSeek Harness（推荐）' }).click();
+
+  // Open-source repo & feedback channels in section + footer.
+  const feedback = page.locator('section.hm-feedback');
+  await expect(feedback.locator('a.hm-feedback-repo')).toHaveAttribute('href', 'https://github.com/qianhaoq/dota2.ai');
+  await expect(page.locator('footer.cx-foot a[href="https://github.com/qianhaoq/dota2.ai"]')).toBeVisible();
 
   await noSideScroll(page);
   await passesAxe(page);

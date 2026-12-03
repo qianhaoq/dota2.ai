@@ -97,9 +97,10 @@ describe('synchronous light boot and fonts', () => {
 
 describe('single-layer poster tokens', () => {
   it('defines every surface, text, accent and type token on all four app roots with light color-scheme', () => {
-    for (const name of ['--ink', '--panel', '--panel-2', '--panel-3', '--inset', '--edge', '--line', '--line-2', '--line-strong', '--text', '--text-2', '--text-3', '--sans', '--serif', '--mono', '--accent', '--accent-bright', '--accent-soft', '--accent-ink', '--radiant', '--radiant-soft', '--dire', '--dire-soft', '--good', '--fix', '--ally', '--radius-lg', '--radius-md', '--radius-sm', '--shadow-card', '--shadow-float']) {
+    for (const name of ['--ink', '--panel', '--panel-2', '--panel-3', '--inset', '--edge', '--line', '--line-2', '--line-strong', '--text', '--text-2', '--text-3', '--sans', '--serif', '--mono', '--accent', '--accent-bright', '--accent-text', '--accent-soft', '--accent-ink', '--radiant', '--radiant-soft', '--dire', '--dire-soft', '--good', '--fix', '--ally', '--radius-lg', '--radius-md', '--radius-sm', '--shadow-card', '--shadow-float']) {
       expect(poster[name], `${name} in tokens.css`).toBeTruthy();
     }
+    expect(poster['--accent-text']).toBe('var(--hero-deep)');
     expect(poster['color-scheme']).toBe('light');
     expect(poster['--sans']).toContain("'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC'");
     for (const root of ['.cx', '.cx-modal-backdrop', '.dota2ai-dsh-host', '.dota2ai-tool-card']) {
@@ -108,7 +109,7 @@ describe('single-layer poster tokens', () => {
     expect(tokens).not.toContain('data-dota2ai-look');
   });
 
-  it('its fixed colours read on every hero\'s ground and on a card', () => {
+  it('its fixed colours and --accent-text (--hero-deep) read on every hero\'s ground and on a card', () => {
     const grounds = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
     for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
       expect(poster[name], name).toMatch(/^#[0-9a-f]{6}$/);
@@ -117,6 +118,11 @@ describe('single-layer poster tokens', () => {
         expect(contrast(poster[name], g.tint), `${name} on ${g.tint}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(poster[name], g.tint2), `${name} on ${g.tint2}`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+    for (const g of grounds) {
+      expect(contrast(g.heroDeep, '#ffffff'), `heroDeep ${g.heroDeep} on white`).toBeGreaterThanOrEqual(5.8);
+      expect(contrast(g.heroDeep, g.tint2), `heroDeep ${g.heroDeep} on ${g.tint2}`).toBeGreaterThanOrEqual(5.8);
+      expect(contrast(g.heroDeep, g.tint), `heroDeep ${g.heroDeep} on ${g.tint}`).toBeGreaterThanOrEqual(5.0);
     }
     expect(poster['--accent-ink']).toBe('#ffffff');
   });

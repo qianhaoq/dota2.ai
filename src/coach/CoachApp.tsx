@@ -24,7 +24,7 @@ import { extractVanityName, parseAccountInput, reviewedMatches } from './account
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
 import { AccessModes } from './HomeBlocks';
-import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, HomeFeedback } from './HomeFeedback';
+import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL, HomeFeedback } from './HomeFeedback';
 import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
@@ -43,9 +43,8 @@ import {
 } from './goalStore';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { OwnModelBanner } from './OwnModel';
 import { MyCockpit } from './MyCockpit';
-import { PosterHomeLead, SamplePosters, WaysFold } from './PosterHome';
+import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { AccountMenu } from '../user/AccountMenu';
 import { formatRankTier } from '../user/rankTier';
 import {
@@ -90,7 +89,12 @@ const UI = {
   recentSub: { en: 'Pick a game — the review opens on your hero.', zh: '选一场，复盘会直接打开你的英雄。', ru: 'Выберите игру — разбор откроется сразу для вашего героя.' },
   statGames: { en: 'Matches', zh: '最近场次', ru: 'Матчи' },
   statRecord: { en: 'Win rate', zh: '近期胜率', ru: 'Винрейт' },
+  statWl: { en: '{w}W – {l}L', zh: '{w}胜 – {l}负', ru: '{w}В – {l}П' },
   statKda: { en: 'Avg KDA', zh: '场均 KDA', ru: 'Средний KDA' },
+  brandHome: { en: 'dota2.ai home', zh: 'dota2.ai 首页', ru: 'dota2.ai главная' },
+  githubAria: { en: 'GitHub repository (open source)', zh: 'GitHub 开源仓库', ru: 'Репозиторий GitHub (открытый код)' },
+  langGroup: { en: 'Language', zh: '语言', ru: 'Язык' },
+  footerLinks: { en: 'Links', zh: '链接', ru: 'Ссылки' },
   trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек' },
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} разобранных реплеев' },
   trendsSmallSample: { en: 'Parse 3+ recent matches for stable multi-game patterns.', zh: '再复盘至 3 场以上，跨场趋势会更稳定。', ru: 'Разберите 3+ недавних матча для стабильных трендов.' },
@@ -285,10 +289,16 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
   // The site's mark, cut from the logo (scripts/brand-assets.mjs). Hosted in DSH the file is asked from the
   // public site; where it does not load, the drawn mark stands in.
   const [markGone, setMarkGone] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   return (
     <div className="cx">
-      <OwnModelBanner isHome={isHome} />
-      <header className="cx-top">
+      <header className={scrolled ? 'cx-top is-scrolled' : 'cx-top'}>
         <div className="cx-top-left">
           {inDsh && canGoBack && (
             <button
@@ -303,7 +313,7 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
               </svg>
             </button>
           )}
-          <Link to={`/?lang=${lang}`} className="cx-brand" aria-label="dota2.ai home">
+          <Link to={`/?lang=${lang}`} className="cx-brand" aria-label={L(UI.brandHome)}>
             {!markGone ? (
               <img className="cx-brand-mark" src={`${inDsh ? shareOrigin() : ''}/brand/mark.webp`} width={36} height={32} alt="" decoding="async" onError={() => setMarkGone(true)} />
             ) : (
@@ -313,7 +323,6 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
               </svg>
             )}
             <span className="cx-brand-word">dota2<span className="cx-dot">.ai</span></span>
-            <span className="cx-brand-sub">coach</span>
           </Link>
         </div>
         <div className="cx-top-right">
@@ -321,8 +330,23 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           {known && !hideMyGames && (
             <Link to={`/p/${known}?lang=${lang}`} className="cx-top-link">{L(UI.myGamesShort)}</Link>
           )}
+          {!inDsh && (
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cx-top-gh"
+              aria-label={L(UI.githubAria)}
+              title={L(UI.githubAria)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+              </svg>
+              <span className="cx-top-gh-label">GitHub</span>
+            </a>
+          )}
           <AccountMenu />
-          <div className="cx-lang" role="group" aria-label="Language">
+          <div className="cx-lang" role="group" aria-label={L(UI.langGroup)}>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
             <button type="button" aria-pressed={lang === 'zh'} onClick={() => setLang('zh')}>中文</button>
             <button type="button" aria-pressed={lang === 'ru'} onClick={() => setLang('ru')}>RU</button>
@@ -332,7 +356,8 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
       <main className={wide ? 'cx-main cx-main--wide' : 'cx-main'}>{children}</main>
       <footer className="cx-foot">
         <span className="cx-foot-note">{L(UI.footer)}</span>
-        <nav className="cx-foot-links" aria-label="Links">
+        <nav className="cx-foot-links" aria-label={L(UI.footerLinks)}>
+          <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={L(UI.githubAria)}>GitHub</a>
           <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">GitHub Issues</a>
           <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer">X (@kilocean)</a>
           <a href={`mailto:${AUTHOR_EMAIL}`}>{AUTHOR_EMAIL}</a>
@@ -506,14 +531,22 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           <div className="pl-ident">
             {avatarUrl && <SafeImg src={avatarUrl} alt="" className="pl-avatar" />}
             <div>
-              <p className="cx-eyebrow pl-eyebrow-row">
-                <span>{L(UI.recentTitle)} · <span className="cx-mono">#{accountId}</span></span>
-                <span className={`pl-owner-pill ${isOwner ? 'is-mine' : 'is-public'}`}>
+              <h1 className="cx-h2">{displayName ?? L(UI.recentSub)}</h1>
+              <p className="pl-meta-line">
+                <span>{L(UI.recentTitle)}</span>
+                <span className="pl-meta-sep" aria-hidden="true">·</span>
+                <span className="pl-meta-id">#{accountId}</span>
+                <span className="pl-meta-sep" aria-hidden="true">·</span>
+                <span className={`pl-meta-owner ${isOwner ? 'is-mine' : 'is-public'}`}>
                   {L(isOwner ? (isPrimary ? UI.myPrimaryTag : UI.myAltTag) : UI.publicViewTag)}
                 </span>
-                {rankLabel && <span className="pl-rank-pill">{rankLabel}</span>}
+                {rankLabel && (
+                  <>
+                    <span className="pl-meta-sep" aria-hidden="true">·</span>
+                    <span className="pl-meta-rank">{rankLabel}</span>
+                  </>
+                )}
               </p>
-              <h1 className="cx-h2">{displayName ?? L(UI.recentSub)}</h1>
               {displayName && <p className="pl-sub-note">{L(UI.recentSub)}</p>}
             </div>
           </div>
@@ -551,7 +584,9 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                 <span className="pl-stat-k">{L(UI.statRecord)}</span>
                 <div className="pl-stat-row">
                   <b className="pl-stat-v">{stats.winPct}%</b>
-                  <small className="pl-stat-sub">{stats.wins}W – {stats.losses}L</small>
+                  <small className="pl-stat-sub">
+                    {L(UI.statWl).replace('{w}', String(stats.wins)).replace('{l}', String(stats.losses))}
+                  </small>
                 </div>
                 <div className="pl-wr-bar" aria-hidden="true"><span style={{ width: `${stats.winPct}%` }} /></div>
               </div>
@@ -632,7 +667,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           return (
             <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
               <div className="pl-trends-head">
-                <h2 className="cx-eyebrow">{L(UI.trendsTitle)}</h2>
+                <h2 className="pl-sec-title">{L(UI.trendsTitle)}</h2>
                 <div className="pl-trends-controls">
                   {hasRoleBuckets && (
                     <div className="cx-filter-bar pl-role-pills pl-trends-roles" role="group" aria-label={L(UI.trendsRoleLabel)}>
@@ -702,7 +737,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           <section className="cx-goal pl-focus" aria-label={L(UI.focusCardTitle)}>
             <div className="cx-recent-goal-top">
               <div>
-                <p className="cx-eyebrow">
+                <p className="pl-sec-title">
                   {L(UI.focusCardTitle)} ·{' '}
                   <Link to={`/r/${focusCard.fromMatch}?lang=${lang}`}>
                     {L(UI.focusCardFrom).replace('{id}', String(focusCard.fromMatch))}
@@ -737,7 +772,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         {(practiceLog.totalCards > 0 || practiceLog.totalChecks > 0) && (
           <details className="pl-practice-log">
             <summary className="pl-practice-head">
-              <span className="cx-eyebrow">{L(UI.practiceLogTitle)}</span>
+              <span className="pl-sec-title">{L(UI.practiceLogTitle)}</span>
               <span className="pl-practice-meta">
                 {practiceLog.totalChecks > 0
                   ? L(UI.practiceLogSummary)
@@ -893,7 +928,7 @@ function useLivePatchNews(): PatchNewsData {
 
 /** The patch as one line; new items and what changed for reviews are one click away. */
 const PatchNews: React.FC<{ onCta: () => void }> = ({ onCta }) => {
-  const { lang, L } = useLang();
+  const { L } = useLang();
   const p = useLivePatchNews();
   const v = (b: Bi) => L(b).replace('{v}', p.version);
   return (
@@ -908,7 +943,7 @@ const PatchNews: React.FC<{ onCta: () => void }> = ({ onCta }) => {
         </summary>
         <div className="cx-patch-items">
           {p.newItems.map((it) => {
-            const name = lang === 'zh' ? it.zh : it.en;
+            const name = L(it);
             return (
               <span key={it.key} className="cx-patch-item" title={name}>
                 <SafeImg src={itemIcon(it.key)} alt="" className="cx-patch-icon" />
@@ -953,7 +988,7 @@ export const AgentSnippets: React.FC<{ matchId: string }> = ({ matchId }) => {
           </button>
         ))}
       </div>
-      <pre><code>{cur.lines.join('\n')}</code></pre>
+      <pre tabIndex={0}><code>{cur.lines.join('\n')}</code></pre>
       <p className="cx-muted">{L(cur.note)}</p>
     </details>
   );
@@ -1023,11 +1058,22 @@ export const CoachHome: React.FC = () => {
     setError('invalid');
   };
 
-  const focusInput = () => {
+  const focusInput = useCallback(() => {
     const target = inputRef.current ?? (document.querySelector('.ck-search input') as HTMLInputElement | null);
     target?.focus();
     target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      e.preventDefault();
+      focusInput();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusInput]);
   // The river lights up once the box holds something we can open (the page's one memorable moment).
   const state = detected.kind === 'match' || detected.kind === 'account' ? detected.kind : 'idle';
 
@@ -1068,7 +1114,6 @@ export const CoachHome: React.FC = () => {
           placeholder={L(mode === 'match' ? UI.placeholder : UI.accountPlaceholder)}
           value={value}
           inputMode="text"
-          autoFocus
           onChange={(e) => { setValue(e.target.value); setError(null); }}
         />
         {value.length > 0 && (
@@ -1119,7 +1164,7 @@ export const CoachHome: React.FC = () => {
         </div>
       )}
 
-      {!inDsh && <WaysFold><AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} /></WaysFold>}
+      {!inDsh && <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />}
 
       {/* The patch, one block: Valve's news as its top strip, the advisor under it. */}
       <div className="hm-patch">

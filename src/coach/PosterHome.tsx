@@ -1,8 +1,8 @@
 /**
- * The home page's own parts in the poster look (#633): the sentence over the search box, the posters of real
- * reviews under it, and the other places the coach runs, folded into one line.
+ * The home page's own parts in the poster look (#633): the sentence over the search box and the posters of real
+ * reviews under it.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PosterHeader } from '../agent/PosterHeader';
 import { fetchReview, type AgentHero } from '../agent/api';
@@ -24,13 +24,6 @@ const T = {
   },
   samples: { en: 'What a review looks like', zh: '一份复盘长这样', ru: 'Как выглядит разбор' },
   open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор' },
-  ways: {
-    en: 'Also runs in the DeepSeek Harness desktop app, in your own agent (MCP), on the command line and over HTTP.',
-    zh: '也可以在 DeepSeek Harness 桌面端、你自己的 Agent（MCP）、命令行和 HTTP 接口里用。',
-    ru: 'Также работает в приложении DeepSeek Harness, в вашем агенте (MCP), в командной строке и по HTTP.',
-  },
-  waysShow: { en: 'How to set it up', zh: '看怎么装', ru: 'Как установить' },
-  waysHide: { en: 'Hide', zh: '收起', ru: 'Свернуть' },
 } as const;
 
 /** The sentence over the search box, a line to each part, and what pasting a match gets you. */
@@ -113,36 +106,5 @@ export const SamplePosters: React.FC<{ fallback?: React.ReactNode }> = ({ fallba
           ))}
       </div>
     </section>
-  );
-};
-
-const wantsWays = () => typeof window !== 'undefined' && /^#ways(-dsh)?$/.test(window.location.hash);
-
-/**
- * The other places the coach runs, as one line that opens into the set-up steps. A pointer to them from
- * elsewhere (`#ways`, `#ways-dsh`) opens the line and brings its target into view.
- */
-export const WaysFold: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { L } = useLang();
-  const [open, setOpen] = useState(wantsWays);
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const onHash = () => { if (wantsWays()) setOpen(true); };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  useEffect(() => {
-    if (!open || !wantsWays()) return;
-    const target = ref.current?.querySelector(window.location.hash) ?? ref.current;
-    target?.scrollIntoView?.({ block: 'start' });
-  }, [open]);
-  return (
-    <details ref={ref} className="hp-ways" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>
-        <span className="hp-ways-line">{L(T.ways as Bi)}</span>
-        <span className="hp-ways-toggle">{L((open ? T.waysHide : T.waysShow) as Bi)}</span>
-      </summary>
-      {children}
-    </details>
   );
 };

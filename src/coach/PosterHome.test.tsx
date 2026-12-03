@@ -238,47 +238,48 @@ describe('the home page in the poster look: posters of real reviews', () => {
   });
 });
 
-describe('the home page in the poster look: the other places the coach runs', () => {
-  it('are one line that opens into the set-up steps', async () => {
+describe('the home page in the poster look: the ecosystem section is open directly', () => {
+  it('renders DeepSeek Harness, MCP, CLI, and HTTP directly on the page without a collapsed fold', async () => {
     samplesReady();
     const { container } = home();
-    const fold = container.querySelector('details.hp-ways') as HTMLDetailsElement;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector('summary')!.textContent).toMatch(/^Also runs in the DeepSeek Harness desktop app, in your own agent \(MCP\), on the command line and over HTTP\./);
-    expect(fold.querySelector('.hp-ways-toggle')!.textContent).toBe('How to set it up');
-    // The steps are the same block, inside the line.
-    expect(fold.querySelector('section.hm-ways#ways')).toBeTruthy();
-    expect(fold.querySelector('#ways-dsh')).toBeTruthy();
+    expect(container.querySelector('details.hp-ways')).toBeNull();
+    const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
+    expect(ways).toBeTruthy();
+    expect(ways.querySelector('#ways-dsh')).toBeTruthy();
+    expect(within(ways).getByRole('heading', { level: 2, name: 'Use it anywhere' })).toBeTruthy();
+    expect(within(ways).getByRole('tab', { name: 'DeepSeek Harness' }).getAttribute('aria-selected')).toBe('true');
     await screen.findAllByRole('article');
   });
 
-  it('a pointer to the steps opens the line: on arrival, and from a link on the page', async () => {
+  it('a pointer to #ways-dsh selects the DSH tab on arrival and on hashchange', async () => {
     samplesReady();
     window.history.replaceState(null, '', '#ways-dsh');
     const first = home();
-    expect((first.container.querySelector('details.hp-ways') as HTMLDetailsElement).open).toBe(true);
-    expect(first.container.querySelector('.hp-ways-toggle')!.textContent).toBe('Hide');
+    const firstWays = first.container.querySelector('section.hm-ways#ways') as HTMLElement;
+    expect(within(firstWays).getByRole('tab', { name: 'DeepSeek Harness' }).getAttribute('aria-selected')).toBe('true');
     first.unmount();
 
     window.history.replaceState(null, '', window.location.pathname);
     const { container } = home();
-    const fold = container.querySelector('details.hp-ways') as HTMLDetailsElement;
-    expect(fold.open).toBe(false);
-    window.history.replaceState(null, '', '#ways');
+    const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
+    fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
+    expect(within(ways).getByRole('tab', { name: 'CLI' }).getAttribute('aria-selected')).toBe('true');
+    window.history.replaceState(null, '', '#ways-dsh');
     window.dispatchEvent(new Event('hashchange'));
-    await waitFor(() => expect(fold.open).toBe(true));
+    await waitFor(() => expect(within(ways).getByRole('tab', { name: 'DeepSeek Harness' }).getAttribute('aria-selected')).toBe('true'));
   });
 });
 
 describe('the home page for a player it remembers', () => {
-  it('opens on their own games, not on the first screen; the ways are still one line', async () => {
+  it('opens on their own games, not on the first screen; the ecosystem section stays open below', async () => {
     samplesReady();
     window.localStorage.setItem('dota2ai.coach.account', '86745912');
     const { container } = home();
     await waitFor(() => expect(recent).toHaveBeenCalledWith('86745912'));
     expect(container.querySelector('.hp-first')).toBeNull();
     expect(container.querySelector('.ck')).toBeTruthy();
-    expect(container.querySelector('details.hp-ways')).toBeTruthy();
+    expect(container.querySelector('details.hp-ways')).toBeNull();
+    expect(container.querySelector('section.hm-ways#ways')).toBeTruthy();
     expect(scoreboard).not.toHaveBeenCalled();
   });
 });

@@ -1680,8 +1680,8 @@ describe('AgentMatchPage', () => {
     const note = document.querySelector('.om-callout.is-waiting') as HTMLElement;
     expect(note.textContent).toContain('skip the wait');
     expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/#ways-dsh');
-    // And the page's banner points to the steps on the home page.
-    expect(document.querySelector('.om-banner a')?.getAttribute('href')).toBe('/#ways-dsh');
+    // The top un-dismissible banner was removed in favour of contextual callouts + open Home ecosystem.
+    expect(document.querySelector('.om-banner')).toBeNull();
   });
 
   it('a busy refusal also offers the reader\'s own model', async () => {

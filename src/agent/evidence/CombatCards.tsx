@@ -323,7 +323,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         <MiniMap heroes={pos} N={N as (k: string) => string} label={r.positions_at_first_death ? `${t(T.firstDeath)} · ${r.positions_at_first_death.clock}` : t(T.start)} />
         <div>
           <p className="ag-rec-sub">{t(T.events)} · {r.clock}</p>
-          <ol className="ag-events">
+          <ol className="ag-events" tabIndex={0} aria-label={`${t(T.events)} · ${r.clock}`}>
             {rows.map((e: any, i: number) => (
               <li key={i} className={`is-${e.kind} ${SIDE_CLASS[e.side] ?? ''}`}>
                 <time>{e.clock}</time>

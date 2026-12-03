@@ -107,7 +107,7 @@ export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): Rea
                   <span>{t(T.laneRotations)}</span>
                   {w.my_rotations_before_10_00.trips.map((tr: any, i: number) => (
                     <span key={i} className="ag-chip">
-                      {tr.from}–{tr.to} ({tr.seconds}{t(T.sec)}) · {tr.destination_region ? N(tr.destination_region) : (tr.destination_lane ? t(T.lane[tr.destination_lane] ?? { en: tr.destination_lane, zh: tr.destination_lane }) : '—')}
+                      {tr.from}–{tr.to} ({tr.seconds}{t(T.sec)}) · {tr.destination_region ? N(tr.destination_region) : (tr.destination_lane ? t(T.lane[tr.destination_lane] ?? { en: tr.destination_lane, zh: tr.destination_lane, ru: tr.destination_lane }) : '—')}
                       {Array.isArray(tr.enemy_deaths_i_damaged) && tr.enemy_deaths_i_damaged.length > 0 ? ` · ${t(T.laneVisitDied)} ${tr.enemy_deaths_i_damaged.map((x: any) => N(x.hero)).join(', ')}` : ''}
                       {Array.isArray(tr.lane_partner_deaths_while_away) && tr.lane_partner_deaths_while_away.length > 0 ? ` · ${t(T.lanePartnerDied)} ${tr.lane_partner_deaths_while_away.map((x: any) => N(x.hero)).join(', ')}` : ''}
                     </span>

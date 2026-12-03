@@ -36,6 +36,19 @@ describe('share preview meta', () => {
     expect(meta.url).toBe('https://dota2.ai/r/9091400302?p=4&lang=zh');
   });
 
+  it('uses Russian hero names (with English fallback) in lang=ru share previews', () => {
+    const custom = {
+      ...report,
+      players: report.players.map((p: any, idx: number) => (idx === 4 ? { ...p, hero: { ...p.hero, ru: 'Призрачный Убийца' } } : p)),
+    };
+    const seatMeta = previewMeta(custom, { slot: 4, lang: 'ru', url: shareUrl(report.match.id, { slot: 4, lang: 'ru' }) });
+    expect(seatMeta.title).toContain('Призрачный Убийца');
+    expect(seatMeta.title).toContain('разбор #9091400302');
+    const matchMeta = previewMeta(custom, { lang: 'ru', url: shareUrl(report.match.id, { lang: 'ru' }) });
+    expect(matchMeta.description).toContain('Призрачный Убийца');
+    expect(matchMeta.description).toContain('Силы Света:');
+  });
+
   it('previews the whole match without a seat', () => {
     const meta = previewMeta(report, { lang: 'en', url: shareUrl(report.match.id) });
     expect(meta.title).toMatch(/^#9091400302 Dire victory 34–75/);

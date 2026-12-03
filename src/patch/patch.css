@@ -27,7 +27,7 @@
 .pa-ver {
   font-family: var(--mono);
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   letter-spacing: 0;
 }
 
@@ -40,10 +40,11 @@
 }
 
 .pa-releases a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .pa-releases a:hover {
@@ -70,13 +71,18 @@
 
 .pa-movers {
   min-width: 0;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   padding: 12px 14px;
   position: relative;
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+.pa-movers:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 
 .pa-movers::before {
@@ -136,7 +142,7 @@
 }
 
 .pa-movers tbody tr:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--panel);
 }
 
 .pa-movers thead th {
@@ -180,8 +186,8 @@
 
 .pa-hero:hover,
 .pa-hero:focus-visible {
-  color: var(--accent);
-  text-decoration-color: var(--accent);
+  color: var(--accent-text);
+  text-decoration-color: var(--accent-text);
 }
 
 .pa-delta {
@@ -210,8 +216,8 @@
 }
 
 .pa-muted a:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+  border-bottom-color: var(--accent-text);
 }
 
 .pa-old-numbers {

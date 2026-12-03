@@ -539,7 +539,7 @@
 }
 
 .pz-fig > b {
-  color: var(--accent);
+  color: var(--accent-text);
   font-family: var(--sans);
   font-size: clamp(3.1rem, 5.4vw, 4.6rem);
   font-weight: 800;

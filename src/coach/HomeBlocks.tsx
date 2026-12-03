@@ -1,21 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from './ui';
-import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_PLUGIN_VERSION, DSH_RELEASE_URL, DSH_SETUP, type AccessMode } from './accessSnippets';
-import type { Bi } from './types';
+import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, type AccessMode } from './accessSnippets';
 
 const T = {
-  waysTitle: { en: 'Where to use it', zh: '在哪里用（推荐 DeepSeek Harness 桌面端）', ru: 'Где пользоваться' },
+  waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно' },
+  waysSub: {
+    en: 'Run the full coach on your own DeepSeek key in DeepSeek Harness, connect any MCP agent, or query from the CLI and HTTP API.',
+    zh: '在 DeepSeek Harness 桌面端用自己的 Key 无排队畅用，或直连 MCP Agent、命令行和 HTTP 接口。',
+    ru: 'Запускайте тренера на своём ключе DeepSeek в DeepSeek Harness, подключайте любой MCP-агент или используйте CLI и HTTP API.',
+  },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
   promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту' },
   clients: { en: 'Your agent', zh: '你用的 Agent', ru: 'Ваш агент' },
   oneLine: { en: 'One line connects it:', zh: '一行接入：', ru: 'Подключение одной строкой:' },
   thenSay: { en: 'Then just say:', zh: '然后说一句：', ru: 'Затем просто напишите:' },
-  dshBadge: { en: 'Recommended · Desktop app · No terminal needed', zh: '推荐 · 桌面客户端 · 全程免敲命令行', ru: 'Рекомендуем · Десктопное приложение · Без терминала' },
   dshPitch: {
-    en: 'Run the full dota2.ai coach on your own DeepSeek key — no queue, no daily limit, and your reviews stay private on your computer.',
-    zh: '用你自己的 DeepSeek Key 跑完整的 dota2.ai 教练：不排队、不限次，复盘记录和追问都只保存在你自己电脑上。',
-    ru: 'Запускайте полного тренера dota2.ai на своём ключе DeepSeek — без очереди и дневного лимита, разборы хранятся локально на вашем компьютере.',
+    en: 'Recommended desktop app — run the full dota2.ai coach on your own DeepSeek key with no terminal, no queue, and no daily limit. Reviews stay private on your computer.',
+    zh: '推荐桌面端方案——用你自己的 DeepSeek Key 跑完整 dota2.ai 教练，免敲命令行、不排队、不限次，复盘与追问只保存在你本地电脑上。',
+    ru: 'Рекомендуемое десктопное приложение — полный тренер dota2.ai на вашем ключе DeepSeek без терминала, очереди и дневного лимита. Разборы хранятся локально.',
   },
   dshStep1Title: { en: 'Download & open DeepSeek Harness', zh: '下载并打开 DeepSeek Harness 桌面客户端', ru: 'Скачайте и откройте DeepSeek Harness' },
   dshStep1Body: {
@@ -44,6 +47,8 @@ const T = {
     ru: 'Нужен Node 24.9+. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
   },
   dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI' },
+  dshReleases: { en: 'GitHub Releases', zh: 'GitHub Releases', ru: 'GitHub Releases' },
+  localConfigCopy: { en: 'local stdio config', zh: '本地 stdio 配置', ru: 'локальную stdio-конфигурацию' },
 };
 
 /** Copy text to the clipboard; resolves false when the browser refuses. */
@@ -67,13 +72,21 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
 export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ matchId, onWeb }) => {
   const { lang, L } = useLang();
   const modes = accessSnippets(matchId);
-  // DSH first: it runs on the reader's own model. `#ways-dsh` (the home and match pages' pointers) opens it too.
+  const sectionRef = useRef<HTMLElement>(null);
+  // DSH first: it runs on the reader's own model. `#ways` and `#ways-dsh` bring the section into view.
   const [mode, setMode] = useState<AccessMode>('dsh');
   useEffect(() => {
-    const onHash = () => { if (window.location.hash === '#ways-dsh') setMode('dsh'); };
-    onHash();
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const syncHash = () => {
+      const h = window.location.hash;
+      if (h === '#ways-dsh') setMode('dsh');
+      if (h === '#ways' || h === '#ways-dsh') {
+        const target = h === '#ways-dsh' ? sectionRef.current?.querySelector('#ways-dsh') ?? sectionRef.current : sectionRef.current;
+        target?.scrollIntoView?.({ block: 'start' });
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
   }, []);
   const cur = modes.find((m) => m.mode === mode)!;
   const [clientId, setClientId] = useState(cur.clients?.[0]?.id ?? '');
@@ -81,9 +94,12 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
   const lines = client ? [client.line] : cur.lines;
   const prompt = agentPrompt(lang);
   return (
-    <section className="hm-ways" id="ways" aria-labelledby="hm-ways-title">
+    <section ref={sectionRef} className="hm-ways" id="ways" aria-labelledby="hm-ways-title">
       <span id="ways-dsh" className="hm-anchor" aria-hidden="true" />
-      <h2 id="hm-ways-title">{L(T.waysTitle)}</h2>
+      <div className="hm-ways-head">
+        <h2 id="hm-ways-title">{L(T.waysTitle)}</h2>
+        <p className="hm-ways-sub">{L(T.waysSub)}</p>
+      </div>
       <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)}>
         {modes.map((m) => (
           <button key={m.mode} type="button" role="tab" aria-selected={mode === m.mode} className={mode === m.mode ? 'is-on' : ''}
@@ -95,7 +111,6 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
       <div className="hm-ways-panel" role="tabpanel">
         {mode === 'dsh' ? (
           <div className="hm-dsh-guide">
-            <p className="hm-dsh-badge">{L(T.dshBadge)}</p>
             <p className="hm-dsh-pitch">{L(T.dshPitch)}</p>
             <ol className="hm-dsh-steps">
               <li>
@@ -114,7 +129,7 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
                   <strong>{L(T.dshStep2Title)}</strong>
                   <p>{L(T.dshStep2Body)}</p>
                   <div className="hm-code">
-                    <pre><code>{dshDesktopPrompt(lang)}</code></pre>
+                    <pre tabIndex={0}><code>{dshDesktopPrompt(lang)}</code></pre>
                     <CopyButton text={dshDesktopPrompt(lang)} label={L(T.dshCopyPrompt)} />
                   </div>
                 </div>
@@ -131,30 +146,32 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
             <details className="hm-dsh-cli">
               <summary>{L(T.dshCliToggle)}</summary>
               <div className="hm-code">
-                <pre><code>{DSH_SETUP.join('\n')}</code></pre>
+                <pre tabIndex={0}><code>{DSH_SETUP.join('\n')}</code></pre>
                 <CopyButton text={DSH_SETUP.join('\n')} label={L(T.dshCliCopy)} />
               </div>
               <p className="hm-ways-note">
                 {L(T.dshCliNote)}{' '}
-                <a href={DSH_RELEASE_URL} target="_blank" rel="noopener noreferrer">dsh-v{DSH_PLUGIN_VERSION}</a>
+                <a href={DSH_RELEASE_URL} target="_blank" rel="noopener noreferrer">{L(T.dshReleases)} ↗</a>
               </p>
             </details>
           </div>
         ) : (
           <>
             {cur.clients && (
-              <div className="hm-clients" role="group" aria-label={L(T.clients)}>
+              <div className="hm-clients-wrap">
                 <span className="hm-clients-lead">{L(T.oneLine)}</span>
-                {cur.clients.map((c) => (
-                  <button key={c.id} type="button" aria-pressed={client?.id === c.id} className={client?.id === c.id ? 'is-on' : ''} onClick={() => setClientId(c.id)}>
-                    {L(c.label)}
-                  </button>
-                ))}
+                <div className="hm-clients" role="group" aria-label={L(T.clients)}>
+                  {cur.clients.map((c) => (
+                    <button key={c.id} type="button" aria-pressed={client?.id === c.id} className={client?.id === c.id ? 'is-on' : ''} onClick={() => setClientId(c.id)}>
+                      {L(c.label)}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {lines.length > 0 && (
               <div className="hm-code">
-                <pre><code>{lines.join('\n')}</code></pre>
+                <pre tabIndex={0}><code>{lines.join('\n')}</code></pre>
                 <CopyButton text={lines.join('\n')} label={client ? L(client.label) : L(cur.label)} />
               </div>
             )}
@@ -164,6 +181,15 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
                 {client.install && <a href={client.install.href} target="_blank" rel="noopener noreferrer">{L(client.install.label)}</a>}
               </p>
             )}
+            {client?.extraSnippet && (
+              <div className="hm-code-alt">
+                <p className="hm-code-alt-label">{L(client.extraSnippet.label)}</p>
+                <div className="hm-code">
+                  <pre tabIndex={0}><code>{client.extraSnippet.code}</code></pre>
+                  <CopyButton text={client.extraSnippet.code} label={L(T.localConfigCopy)} />
+                </div>
+              </div>
+            )}
             {client && <p className="hm-say"><span>{L(T.thenSay)}</span> <q>{agentAsk(lang)}</q></p>}
             <p className="hm-ways-note">{L(cur.note)}{cur.links && <> {cur.links.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}</>}</p>
           </>
@@ -172,7 +198,7 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
       <div className="hm-prompt">
         <h3>{L(T.promptTitle)}</h3>
         <div className="hm-code">
-          <pre><code>{prompt}</code></pre>
+          <pre tabIndex={0}><code>{prompt}</code></pre>
           <CopyButton text={prompt} label={L(T.promptTitle)} />
         </div>
       </div>

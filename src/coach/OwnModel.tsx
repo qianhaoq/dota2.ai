@@ -23,35 +23,11 @@ const T = {
   },
   refusedCta: { en: 'Set up DSH', zh: '3 步安装 DSH', ru: 'Установить DSH' },
   thenAsk: { en: 'Then ask it:', zh: '装好后问它：', ru: 'Затем спросите:' },
-  bannerTag: { en: 'Recommended', zh: '推荐', ru: 'Рекомендуем' },
-  bannerText: {
-    en: 'Use dota2.ai in the DeepSeek Harness desktop app on your own DeepSeek key: no terminal, no queue, no daily limit.',
-    zh: '在 DeepSeek Harness 桌面客户端里用你自己的 DeepSeek Key 跑 dota2.ai：免命令行、不排队、不限次。',
-    ru: 'Используйте dota2.ai в десктопном DeepSeek Harness на своём ключе DeepSeek: без терминала, очереди и лимита.',
-  },
-  bannerCta: { en: 'Set up in 3 steps', zh: '3 步装好', ru: 'Установка в 3 шага' },
   waitingBody: {
     en: 'Next time, skip the wait: run the same review in the DeepSeek Harness desktop app on your own DeepSeek key, with no queue and no daily limit.',
     zh: '下次不想排队？下载 DeepSeek Harness 桌面端，用你自己的 DeepSeek Key 跑同样的复盘，不排队、不限次。',
     ru: 'В следующий раз без ожидания: тот же разбор работает в десктопном DeepSeek Harness на вашем ключе DeepSeek, без очереди и лимита.',
   },
-};
-
-/**
- * One line above every page of the site (not inside DSH): the recommended way to use it. `isHome`: the ways block
- * is on this page, so the link stays here.
- */
-export const OwnModelBanner: React.FC<{ isHome?: boolean }> = ({ isHome = false }) => {
-  const { L } = useLang();
-  const runtime = useDota2AiRuntime();
-  if (runtime.surface === 'dsh') return null;
-  return (
-    <div className="om-banner" role="note">
-      <span className="om-tag">{L(T.bannerTag)}</span>
-      <span className="om-banner-text">{L(T.bannerText)}</span>
-      <a href={isHome ? '#ways-dsh' : DSH_ANCHOR} className="om-cta" onClick={() => trackEvent('own_model_cta', { where: 'banner', to: 'dsh' })}>{L(T.bannerCta)} →</a>
-    </div>
-  );
 };
 
 const ASK: Bi = {

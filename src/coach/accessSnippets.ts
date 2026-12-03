@@ -22,9 +22,9 @@ export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';
 export const DSH_DOWNLOAD_URL = 'https://www.deepseek.com/harness/';
 /** Public npm package name for the DSH plugin (published with provenance + npmmirror sync by dsh-release.yml). */
 export const DSH_PACKAGE_NAME = '@qianhaoq/dsh-dota2ai';
-/** The DSH plugin release the home page points to (packages/dsh, released from a dsh-v* tag). */
+/** The DSH plugin release metadata (packages/dsh, released from dsh-v* tags on GitHub Releases). */
 export const DSH_PLUGIN_VERSION = '0.2.3';
-export const DSH_RELEASE_URL = `https://github.com/qianhaoq/dota2.ai/releases/tag/dsh-v${DSH_PLUGIN_VERSION}`;
+export const DSH_RELEASE_URL = 'https://github.com/qianhaoq/dota2.ai/releases';
 export const DSH_INSTALL = `dsh plugin --profile web add ${DSH_PACKAGE_NAME}`;
 /** Concrete DSH release verified by dsh-release.yml (must satisfy packages/dsh/package.json engines.dsh). */
 export const DSH_HOST_VERSION = '0.2.2-rc.5';
@@ -57,6 +57,8 @@ export interface AgentClient {
   label: Bi;
   line: string;
   where?: Bi;
+  /** Optional second copyable snippet (e.g. local stdio JSON config for Claude Desktop). */
+  extraSnippet?: { label: Bi; code: string };
   /** A link that does the same in one click (Cursor's install page). */
   install?: { href: string; label: Bi };
 }
@@ -64,8 +66,39 @@ export interface AgentClient {
 const CURSOR_CONFIG = 'eyJ1cmwiOiJodHRwczovL2RvdGEyLmFpL21jcCJ9'; // base64 of {"url":"https://dota2.ai/mcp"}
 export const CURSOR_INSTALL = `https://cursor.com/en/install-mcp?name=dota2ai&config=${CURSOR_CONFIG}`;
 
+const CLAUDE_DESKTOP_STDIO_JSON = JSON.stringify(
+  {
+    mcpServers: {
+      dota2ai: {
+        command: 'node',
+        args: ['/abs/path/to/dota2.ai/packages/mcp/bin/dota2ai-mcp.js'],
+      },
+    },
+  },
+  null,
+  2,
+);
+
 export const AGENT_CLIENTS: AgentClient[] = [
   { id: 'claude', label: { en: 'Claude Code', zh: 'Claude Code', ru: 'Claude Code' }, line: `claude mcp add --transport http dota2ai ${MCP_URL}` },
+  {
+    id: 'claude-desktop',
+    label: { en: 'Claude Desktop', zh: 'Claude Desktop', ru: 'Claude Desktop' },
+    line: MCP_URL,
+    where: {
+      en: 'In Claude Desktop, open Settings → Connectors → Add custom connector and paste this URL.',
+      zh: '在 Claude Desktop 打开「设置 → Connectors → 添加自定义连接器」，填入上方地址。',
+      ru: 'В Claude Desktop откройте Settings → Connectors → Add custom connector и вставьте этот адрес.',
+    },
+    extraSnippet: {
+      label: {
+        en: 'Or run locally via stdio in claude_desktop_config.json (after cloning the repo):',
+        zh: '或在 claude_desktop_config.json 里以本地 stdio 方式运行（需先 clone 仓库）：',
+        ru: 'Или запустите локально через stdio в claude_desktop_config.json (после клонирования репозитория):',
+      },
+      code: CLAUDE_DESKTOP_STDIO_JSON,
+    },
+  },
   { id: 'codex', label: { en: 'Codex', zh: 'Codex', ru: 'Codex' }, line: `codex mcp add dota2ai --url ${MCP_URL}` },
   { id: 'gemini', label: { en: 'Gemini CLI', zh: 'Gemini CLI', ru: 'Gemini CLI' }, line: `gemini mcp add --transport http dota2ai ${MCP_URL}` },
   { id: 'vscode', label: { en: 'VS Code', zh: 'VS Code', ru: 'VS Code' }, line: `code --add-mcp '{"name":"dota2ai","type":"http","url":"${MCP_URL}"}'` },
@@ -113,7 +146,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       },
       links: [
         { href: DSH_DOWNLOAD_URL, label: 'deepseek.com/harness' },
-        { href: DSH_RELEASE_URL, label: `dsh-v${DSH_PLUGIN_VERSION}` },
+        { href: DSH_RELEASE_URL, label: 'GitHub Releases' },
       ],
     },
     {
@@ -137,15 +170,17 @@ export function accessSnippets(matchId: string, hero = 'tidehunter'): AccessSnip
       mode: 'cli',
       label: { en: 'CLI', zh: 'CLI', ru: 'CLI' },
       lines: [
-        'git clone https://github.com/qianhaoq/dota2.ai && cd dota2.ai && npm ci',
+        'git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci',
         `${CLI} scoreboard ${matchId} --hero ${hero}`,
+        `${CLI} ask ${matchId} --hero ${hero} "Why did we lose the 25:00 fight?"`,
         `${CLI} matchup tidehunter ursa --rank legend`,
         `${CLI} wiki interact axe,bristleback --topics bkb,break`,
+        `${CLI} trace`,
       ],
       note: {
-        en: 'Not published on npm yet: run it from a checkout. Every command takes --json and --lang en|zh|ru.',
-        zh: '还没有发布到 npm：clone 仓库后运行。所有命令都支持 --json 和 --lang en|zh|ru。',
-        ru: 'Пока не опубликован в npm: запускайте из клона репозитория. Команды поддерживают --json и --lang en|zh|ru.',
+        en: 'Not published on npm yet: run it from a checkout. Covers recent, scoreboard, ask, matchup, wiki, prepare, and trace — every command takes --json and --lang en|zh|ru.',
+        zh: '还没有发布到 npm：clone 仓库后运行。包含 recent、scoreboard、ask、matchup、wiki、prepare 和 trace，所有命令都支持 --json 和 --lang en|zh|ru。',
+        ru: 'Пока не опубликован в npm: запускайте из клона репозитория. Доступны recent, scoreboard, ask, matchup, wiki, prepare и trace — все команды поддерживают --json и --lang en|zh|ru.',
       },
     },
     {
