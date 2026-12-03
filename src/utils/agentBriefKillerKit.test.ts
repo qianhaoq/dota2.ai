@@ -18,8 +18,19 @@ describe('item_analysis brief: each top killer\'s kit and how long each stop_it 
     for (const k of killers) {
       const detail: any = (await kit.runTool('item_analysis', { hero: 'beastmaster', mode: 'killer_detail', killer: k.killer }) as any);
       const d = (detail.build ?? detail).answers_to_top_killers.find((x: any) => x.killer === k.killer);
-      // The numbers as one line each: label (or key) and the value, per level joined by "/".
-      expect(k.their_abilities).toEqual(d.their_abilities == null ? null : d.their_abilities.map(({ ability, name, cast, dispelled_by, valve_text, values }: any) => ({ ability, name, cast, dispelled_by, valve_text, ...(values ? { values: values.filter((v: any) => !/roshan|creep/i.test(v.key)).map((v: any) => `${v.label ?? v.key} ${Array.isArray(v.value) ? v.value.join('/') : v.value}`) } : {}) })));
+      // The numbers as one line each: label (or key) and the value, per level joined by "/", alongside structured flags.
+      expect(k.their_abilities).toEqual(d.their_abilities == null ? null : d.their_abilities.map(({
+        ability, name, cast, dispelled_by, valve_text, values, ultimate, granted_by, damage_type, goes_through_spell_immunity, control_types, save_defense_types,
+      }: any) => ({
+        ability, name, cast, dispelled_by, valve_text,
+        ...(ultimate ? { ultimate: true } : {}),
+        ...(granted_by ? { granted_by } : {}),
+        ...(damage_type ? { damage_type } : {}),
+        ...(typeof goes_through_spell_immunity === 'boolean' ? { goes_through_spell_immunity } : {}),
+        ...(control_types ? { control_types } : {}),
+        ...(save_defense_types ? { save_defense_types } : {}),
+        ...(values ? { values: values.filter((v: any) => !/roshan|creep/i.test(v.key)).map((v: any) => `${v.label ?? v.key} ${Array.isArray(v.value) ? v.value.join('/') : v.value}`) } : {}),
+      })));
       // How their kills went, as the detail has it; each second of the run has their attack damage, summing to the run's.
       expect(k.how_they_killed_me).toEqual(d.how_they_killed_me == null ? null : d.how_they_killed_me.map(({ their_casts_in_the_15s_before: _c, ...run }: any) => run));
       for (const run of k.how_they_killed_me ?? []) {

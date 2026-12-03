@@ -323,7 +323,7 @@ describe('draft_report', () => {
     expect(ndRes.gaps).toContainEqual({ topic: 'lane_deaths_before_10_00', reason: 'no_deaths_in_trace' });
   });
 
-  it('signature_abilities carries concise Valve summary, behavior, and release control_values (without back-porting 7.42 prose onto 7.41)', () => {
+  it('signature_abilities carries structured control/save flags, behavior, and release control_values (without verbose English prose or back-porting 7.42 onto 7.41)', () => {
     const skTrace: any = {
       ...trace,
       match_id: 9110803465,
@@ -335,25 +335,29 @@ describe('draft_report', () => {
     const epi = sk.signature_abilities.find((a: any) => a.ability === 'sandking_epicenter');
     expect(burrow).toMatchObject({
       ability: 'sandking_burrowstrike',
+      damage_type: 'magical',
+      control_types: ['stun'],
       behavior: expect.arrayContaining(['Point Target']),
       control_values: expect.arrayContaining([expect.stringMatching(/^STUN DURATION:/)]),
     });
-    expect(burrow.summary).toMatch(/stunning/i);
+    expect(burrow).not.toHaveProperty('summary');
     expect(epi).toMatchObject({
       ability: 'sandking_epicenter',
       ultimate: true,
+      damage_type: 'magical',
       behavior: expect.arrayContaining(['No Target']),
       control_values: expect.arrayContaining([expect.stringMatching(/^MOVEMENT SLOW:/)]),
     });
-    expect(epi.summary).toMatch(/cast point of 2 seconds/i);
-    expect(epi.summary).not.toMatch(/stun/i);
+    expect(epi).not.toHaveProperty('summary');
+    expect(epi).not.toHaveProperty('control_types');
     expect(epi.control_values.some((s: string) => /STUN/i.test(s))).toBe(false);
 
-    // Historical major patch (7.41f): omits 7.42 behavior/summary while retaining release-exact control_values.
+    // Historical major patch (7.41f): omits 7.42 behavior/control_types/summary while retaining release-exact control_values.
     const d741: any = draftReport({ ...skTrace, match_id: 9091400302 }, { hero: 'sand_king' }, { lang: 'zh' });
     const epi741 = d741.lineups.my_team.find((x: any) => x.hero === 'sand_king').signature_abilities.find((a: any) => a.ability === 'sandking_epicenter');
     expect(epi741).not.toHaveProperty('summary');
     expect(epi741).not.toHaveProperty('behavior');
+    expect(epi741).not.toHaveProperty('control_types');
     expect(epi741.control_values).toEqual(expect.arrayContaining([expect.stringMatching(/^MOVEMENT SLOW:/)]));
   });
 });
