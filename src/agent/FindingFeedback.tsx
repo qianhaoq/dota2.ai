@@ -80,9 +80,7 @@ export const FindingFeedback: React.FC<{
   plan?: string | null; model?: string | null; focusFight?: string | null; focusKey?: string | null; version: number;
   /** Which finding, from 0, and its title: the server takes the word only if that finding still stands in that place. */
   index: number; title: string;
-  /** Quiet single-row layout for the poster look (keeps accessible group label, omits repetitive prompt text). */
-  compact?: boolean;
-}> = ({ matchId, hero, lang, plan = null, model = null, focusFight = null, focusKey = null, version, index, title, compact = false }) => {
+}> = ({ matchId, hero, lang, plan = null, model = null, focusFight = null, focusKey = null, version, index, title }) => {
   const t = (k: string) => T[k][lang];
   const slot = `${matchId}.${hero}.${lang}.${plan ?? ''}${focusFight ? `.${focusFight}` : ''}${focusKey ? `.af-${focusKey}` : ''}.${model ?? ''}.p${version}.${index}`;
   const [said, setSaid] = useState<Said | null>(() => { const s = load()[slot]; return s && s.title === title && RATINGS.includes(s.rating) ? s : null; });
@@ -130,9 +128,8 @@ export const FindingFeedback: React.FC<{
   const remaining = MAX_COMMENT - commentDraft.length;
 
   return (
-    <div className={`ag-fb${compact ? ' is-compact' : ''}`}>
+    <div className="ag-fb is-compact">
       <div className="ag-fb-row" role="group" aria-label={t('ask')}>
-        {!compact && <span className="ag-fb-ask">{t('ask')}</span>}
         {RATINGS.map((r) => (
           <button key={r} type="button" className={`ag-chip-btn ${said?.rating === r ? 'is-on' : ''}`} aria-pressed={said?.rating === r} disabled={busy} onClick={() => void say(r, null)}>{t(r)}</button>
         ))}

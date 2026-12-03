@@ -531,10 +531,10 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } })));
 
     render(<ReviewDoc matchId="9201" review={review} lang="en" onAsk={() => {}} />);
-    expect(screen.getByText('Next-game focus card')).toBeTruthy();
-    const pinBtn = screen.getByRole('button', { name: 'Pin as next-game focus' });
+    expect(screen.getByRole('heading', { level: 2, name: 'The card to take into your next game' })).toBeTruthy();
+    const pinBtn = screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0];
     fireEvent.click(pinBtn);
-    expect(screen.getByRole('button', { name: 'Pinned for next game ✓' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Pinned for your next game' }).length).toBeGreaterThanOrEqual(1);
     expect(activeFocus()?.title).toBe('Convert won fights into towers');
     expect(activeFocus()?.accountId).toBe('123456');
     cleanup();
@@ -833,7 +833,7 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
 
     // 1. Pinning from ReviewDoc captures source_role alongside hero.
     render(<ReviewDoc matchId="9401" review={review} lang="en" playerAccountId="123456" playerRole="position_1" onAsk={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pin as next-game focus' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0]);
     expect(activeFocus()?.hero).toBe('phantom_assassin');
     expect(activeFocus()?.source_role).toBe('position_1');
     cleanup();
@@ -911,7 +911,7 @@ describe('PR-13: Focus Card UI loop across ReviewDoc, AgentMatchPage, and CoachP
 
     // Clickable EvidenceCard renders for ref `deaths:axe` and fetches /evidence when expanded.
     expect(screen.getByText('deaths:axe')).toBeTruthy();
-    const showRecordBtn = screen.getByRole('button', { name: /Show the record/i });
+    const showRecordBtn = screen.getByRole('button', { name: /^Data$/i });
     fireEvent.click(showRecordBtn);
     await waitFor(() => expect(evidenceCalls.some((u) => u.includes('ref=deaths%3Aaxe'))).toBe(true));
 

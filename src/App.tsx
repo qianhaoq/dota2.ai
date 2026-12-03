@@ -2,7 +2,6 @@ import React, { Component, Suspense, lazy, useEffect, useRef, type ReactNode } f
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { useVisualViewportHeight } from './app/useVisualViewportHeight';
 import { I18nProvider } from './v2/i18n/I18nProvider';
-import { FlagsProvider } from './v2/FlagsProvider';
 import { CoachHome, CoachPlayerPage } from './coach/CoachApp';
 import { PanelHistoryProvider } from './coach/panelHistory';
 import { useLang } from './coach/ui';
@@ -158,9 +157,7 @@ export const AppRoutes: React.FC = () => {
 const App: React.FC = () => (
   <BrowserRouter>
     <I18nProvider>
-      <FlagsProvider>
-        <AppRoutes />
-      </FlagsProvider>
+      <AppRoutes />
     </I18nProvider>
   </BrowserRouter>
 );

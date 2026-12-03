@@ -301,12 +301,12 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
     );
 
     // First open fails.
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     expect(await screen.findByText('Could not load this record.')).toBeTruthy();
 
     // Close and re-open retries and succeeds.
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     expect(await screen.findByText('21:00')).toBeTruthy();
 
     // Switching language refetches localized record instead of showing stale English record.

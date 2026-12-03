@@ -234,14 +234,13 @@ const Tile: React.FC<{ p: Player; me: boolean; lang: Lang }> = ({ p, me, lang })
 };
 
 /**
- * Both line-ups with what each player ended on — level, K/D/A, last hits, net
- * worth, GPM/XPM, hero damage and items — and the gold lead minute by minute.
+ * Both line-ups with what each player ended on — five tiles per side, with the full table
+ * (level, K/D/A, last hits, net worth, GPM/XPM, hero damage and items) folded underneath —
+ * plus the gold lead minute by minute.
  * All of it is the match record (the coach report), not the review's words.
- * `hero` is the player the review is for: their side comes first and their row is marked.
- * `tiles` (the poster look): each side is five tiles, and the table — last hits, GPM, damage, items — is one fold
- * under them, with nothing taken out of it.
+ * `hero` is the player the review is for: their side comes first and their tile/row is marked.
  */
-export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** The poster look: five tiles a side, the table folded under them. */ tiles?: boolean }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', tiles = false }) => {
+export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth' }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth' }) => {
   const players = Array.isArray(report.players) ? report.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
@@ -294,11 +293,11 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
               {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
-            {tiles ? <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} lang={lang} />)}</ul> : table(radiant)}
+            <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} lang={lang} />)}</ul>
           </div>
         );
       })}
-      {tiles && players.length > 0 && (
+      {players.length > 0 && (
         <details className="pz-board-full">
           <summary>{T.full[lang]}</summary>
           {sides.map((radiant) => (teamOf(radiant).length ? (

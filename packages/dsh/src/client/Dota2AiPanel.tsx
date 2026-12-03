@@ -2,7 +2,6 @@ import React, { Component, useEffect, useRef, type ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { AppRoutes } from '../../../../src/App';
 import { I18nProvider, useI18n } from '../../../../src/v2/i18n/I18nProvider';
-import { FlagsProvider } from '../../../../src/v2/FlagsProvider';
 import type { LocaleKey } from './locales';
 
 export interface PanelNavigationState {
@@ -82,10 +81,8 @@ export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
       <PanelErrorBoundary t={t}>
         <MemoryRouter initialEntries={[initialPath]}>
           <I18nProvider>
-            <FlagsProvider>
-              <NavigationBridge nav={nav} hostLang={hostLang} />
-              <AppRoutes />
-            </FlagsProvider>
+            <NavigationBridge nav={nav} hostLang={hostLang} />
+            <AppRoutes />
           </I18nProvider>
         </MemoryRouter>
       </PanelErrorBoundary>

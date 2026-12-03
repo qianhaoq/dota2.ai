@@ -42,14 +42,6 @@ export const CrossedSwordsIcon: React.FC<IconProps> = ({ size = 14, className })
   </svg>
 );
 
-/** Replay verification shield checkmark. */
-export const VerifiedShieldIcon: React.FC<IconProps> = ({ size = 14, className }) => (
-  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-    <path d="M10 2L16.5 4.8V9.8C16.5 13.9 13.7 16.9 10 18.2C6.3 16.9 3.5 13.9 3.5 9.8V4.8L10 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M7.1 10.1L9.1 12.1L13.2 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 /** Tactical map pin / route icon. */
 export const MapRouteIcon: React.FC<IconProps> = ({ size = 14, className }) => (
   <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">

@@ -23,7 +23,7 @@ import {
 import { extractVanityName, parseAccountInput, reviewedMatches } from './accountInput';
 import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
-import { AccessModes, HowItWorks } from './HomeBlocks';
+import { AccessModes } from './HomeBlocks';
 import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, HomeFeedback } from './HomeFeedback';
 import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
@@ -43,9 +43,8 @@ import {
 } from './goalStore';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { OwnModelBanner, OwnModelCallout } from './OwnModel';
+import { OwnModelBanner } from './OwnModel';
 import { MyCockpit } from './MyCockpit';
-import { useFlags } from '../v2/FlagsProvider';
 import { PosterHomeLead, SamplePosters, WaysFold } from './PosterHome';
 import { AccountMenu } from '../user/AccountMenu';
 import { formatRankTier } from '../user/rankTier';
@@ -71,8 +70,6 @@ const SAMPLE_REPLAY_MATCH = '9100904020';
 export { SafeImg };
 
 const UI = {
-  tagline: { en: 'A Dota 2 coach that watches the replay.', zh: '看录像复盘的 Dota 2 教练。', ru: 'Тренер по Dota 2, который смотрит ваш реплей.' },
-  heroTitle: { en: 'Paste a match.\nGet a coach’s read.', zh: '贴一场比赛，\n得到一份教练复盘。', ru: 'Вставьте матч.\nПолучите разбор тренера.' },
   placeholder: { en: 'Match ID or OpenDota / Dotabuff / STRATZ link', zh: '比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接', ru: 'ID матча или ссылка OpenDota / Dotabuff / STRATZ' },
   review: { en: 'Review', zh: '开始复盘', ru: 'Разобрать' },
   clearInput: { en: 'Clear input', zh: '清空输入', ru: 'Очистить поле' },
@@ -137,9 +134,6 @@ const UI = {
   removeAccount: { en: 'Remove account', zh: '移除此账号', ru: 'Удалить аккаунт' },
   accountLimitHint: { en: 'Up to {max} linked accounts reached', zh: '已达最多 {max} 个关联账号上限', ru: 'Достигнут лимит: {max} аккаунтов' },
   resolvingVanity: { en: 'Looking up Steam URL…', zh: '正在解析 Steam 自定义链接…', ru: 'Поиск ссылки Steam…' },
-  latestTitle: { en: 'Your latest game', zh: '你刚打完的那局', ru: 'Ваша последняя игра' },
-  latestCta: { en: 'Review it', zh: '复盘这局', ru: 'Разобрать' },
-  allRecent: { en: 'All recent games', zh: '全部最近比赛', ru: 'Все недавние игры' },
   reviewedTag: { en: 'Reviewed', zh: '已复盘', ru: 'Разобрано' },
   newTag: { en: 'New', zh: '新', ru: 'Новое' },
   back: { en: 'Back', zh: '返回', ru: 'Назад' },
@@ -344,43 +338,6 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           <a href={`mailto:${AUTHOR_EMAIL}`}>{AUTHOR_EMAIL}</a>
         </nav>
       </footer>
-    </div>
-  );
-};
-
-/* ----------------------------------------------------------------- home */
-
-/** Coming back after a game: the newest one, one tap from its review. */
-const LatestGame: React.FC<{ accountId: string }> = ({ accountId }) => {
-  const { lang, L } = useLang();
-  const [latest, setLatest] = useState<RecentMatch | null>(null);
-  useEffect(() => {
-    setLatest(null);
-    const ac = new AbortController();
-    fetchRecentMatches(accountId, ac.signal)
-      .then((r) => { if (!ac.signal.aborted) setLatest(r.matches[0] ?? null); })
-      .catch(() => {});
-    return () => ac.abort();
-  }, [accountId]);
-  const all = <Link to={`/p/${accountId}?lang=${lang}`} className="cx-account-known">{latest ? L(UI.allRecent) : L(UI.myGames)} →</Link>;
-  if (!latest) return <p className="cx-example">{all}</p>;
-  const reviewed = reviewedMatches().has(String(latest.match_id));
-  return (
-    <div className="cx-latest">
-      <div className="cx-latest-card">
-        <p className="cx-eyebrow">{L(UI.latestTitle)}</p>
-        <div className="cx-latest-row">
-          {latest.hero.icon ? <SafeImg src={latest.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
-          <span className="cx-latest-text">
-            <b>{latest.hero[lang] ?? latest.hero.en}</b>{' '}
-            <span className={latest.won ? 'is-win' : latest.won === false ? 'is-loss' : ''}>{latest.won == null ? '' : L(latest.won ? UI.win : UI.loss)}</span>{' '}
-            <span className="cx-recent-kda">{latest.kda ? latest.kda.join('/') : '—'}</span>
-            {reviewed && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
-          </span>
-          <Link to={`/r/${latest.match_id}?${latest.slot != null ? `p=${latest.slot}&` : ''}lang=${lang}`} className="cx-patch-cta cx-latest-cta">{L(UI.latestCta)}</Link>
-        </div>
-        <p className="cx-example">{all}</p>
-      </div>
     </div>
   );
 };
@@ -1003,12 +960,6 @@ export const AgentSnippets: React.FC<{ matchId: string }> = ({ matchId }) => {
 };
 
 const HOME = {
-  title: { en: 'Paste a match.', zh: '贴一场比赛。', ru: 'Вставьте матч.' },
-  sub: {
-    en: 'A coach that watches your replay: what decided the game, and what to change next time.',
-    zh: '一位看你录像的教练：这局输赢的关键，和下一把该改什么。',
-    ru: 'Тренер, который смотрит ваш реплей: что решило игру и что изменить в следующий раз.',
-  },
   hint: { en: 'Match ID, link, or friend code', zh: '比赛 ID、链接或好友码', ru: 'ID матча, ссылка или код друга' },
   modeLabel: { en: 'What are you pasting?', zh: '你要输入什么？', ru: 'Что вы вставляете?' },
   modeMatch: { en: 'Match', zh: '比赛', ru: 'Матч' },
@@ -1037,8 +988,6 @@ export const CoachHome: React.FC = () => {
     return r.ok ? { kind: 'account' as const, id: r.accountId } : { kind: 'none' as const };
   }, [value, mode]);
   const known = useRememberedAccount();
-  const latestFor = known;
-  const poster = useFlags().ui_poster;
 
   const tryVanity = async (raw: string) => {
     const vanity = extractVanityName(raw);
@@ -1087,9 +1036,8 @@ export const CoachHome: React.FC = () => {
       {L(UI.liveSample)} →
     </Link>
   );
-  // In the poster look the samples are posters under the box; the link stands in the row where there are none
-  // to show (inside DSH, whose reviews are the reader's own).
-  const sampleInRow = !poster || inDsh;
+  // On web, samples appear as posters under the box; inside DSH, the plain link stands in the row.
+  const sampleInRow = inDsh;
   // What you type into, the same in both looks: which kind of thing, the box, and what the box makes of it.
   const entry = (
     <>
@@ -1161,7 +1109,7 @@ export const CoachHome: React.FC = () => {
     <Shell isHome wide>
       {known ? (
         <MyCockpit key={known} accountId={known} />
-      ) : poster ? (
+      ) : (
         <div className="hp-first">
           <section className="hp-top" data-state={state}>
             <PosterHomeLead />
@@ -1169,40 +1117,9 @@ export const CoachHome: React.FC = () => {
           </section>
           {!inDsh && <SamplePosters fallback={sampleLink} />}
         </div>
-      ) : (
-        <div className="hm-first">
-          <div className="hm-left">
-            <section className="cx-hero hm-map" data-state={state}>
-              <svg className="hm-minimap" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                <polygon className="hm-radiant" points="0,100 0,46 54,100" />
-                <polygon className="hm-dire" points="100,0 46,0 100,54" />
-                <path className="hm-grid" d="M25,0 V100 M50,0 V100 M75,0 V100 M0,25 H100 M0,50 H100 M0,75 H100" />
-                <path className="hm-lane" d="M7,93 L7,9 L91,9" />
-                <path className="hm-lane" d="M9,93 L93,93 L93,9" />
-                <path className="hm-lane" d="M10,90 L90,10" />
-                <path className="hm-river" d="M0,26 C 28,38 44,60 76,100" />
-                <circle className="hm-node is-radiant" cx="13" cy="87" r="1.4" />
-                <circle className="hm-node is-dire" cx="87" cy="13" r="1.4" />
-                <circle className="hm-pit" cx="38" cy="44" r="2.2" />
-              </svg>
-              <div className="hm-core">
-                <p className="cx-eyebrow hm-badge"><span className="hm-badge-dot" aria-hidden="true" />{L(UI.tagline)}</p>
-                <h1 className="cx-h1 hm-title">{L(HOME.title)}</h1>
-                <p className="hm-sub">{L(HOME.sub)}</p>
-                {entry}
-                <OwnModelCallout where="home" />
-              </div>
-            </section>
-
-            {latestFor && <div className="hm-latest"><LatestGame accountId={latestFor} /></div>}
-          </div>
-          <HowItWorks />
-        </div>
       )}
 
-      {!inDsh && (poster
-        ? <WaysFold><AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} /></WaysFold>
-        : <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />)}
+      {!inDsh && <WaysFold><AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} /></WaysFold>}
 
       {/* The patch, one block: Valve's news as its top strip, the advisor under it. */}
       <div className="hm-patch">

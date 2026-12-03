@@ -17,7 +17,7 @@ const open = async (ref: string, t: any = trace) => {
   const served = resolveRef(t, ref, { hero: 'beastmaster', lang: 'en' }) as any;
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', ...served }), { status: 200, headers: { 'content-type': 'application/json' } })));
   render(<ul><EvidenceCard matchId="9100904020" hero="beastmaster" lang="en" item={{ refs: [ref], fact: 'f' }} onAsk={() => {}} /></ul>);
-  fireEvent.click(screen.getByRole('button', { name: 'Show the record' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Data' }));
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return document.querySelector('.ag-rec')!.textContent!;
 };

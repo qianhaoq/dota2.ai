@@ -107,7 +107,6 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     loader: { '.css': 'text' },
     define: {
       'import.meta.env.DEV': 'false',
-      'import.meta.env.VITE_ALLOW_FF_OVERRIDE': '"0"',
       'import.meta.env.VITE_LANG_DETECT_BROWSER': '"0"',
       'import.meta.env': '{}',
     },

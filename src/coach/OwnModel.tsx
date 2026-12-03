@@ -12,13 +12,6 @@ import type { Bi } from './types';
  * Inside DSH there is nothing to point at: the reader is there already.
  */
 const T = {
-  homeLead: { en: 'Run it in DeepSeek Harness on your own DeepSeek key', zh: '推荐：在 DeepSeek Harness 桌面端用自己的 Key 跑', ru: 'Запускайте в DeepSeek Harness на своём ключе DeepSeek' },
-  homeBody: {
-    en: 'Download the DeepSeek Harness desktop app and send one install message — no terminal needed, no queue, no daily limit, and your reviews stay on your machine.',
-    zh: '下载 DeepSeek Harness 桌面客户端，发一句话就能自动装好插件——不用敲命令行、不排队、不限次，复盘和追问都保存在你自己电脑上。',
-    ru: 'Скачайте десктопное приложение DeepSeek Harness и отправьте одну фразу для установки — без терминала, очереди и дневного лимита, разборы хранятся у вас.',
-  },
-  homeCta: { en: 'Set up DSH in 3 steps', zh: '3 步极简安装', ru: 'Установка DSH в 3 шага' },
   downloadCta: { en: 'Download DeepSeek Harness', zh: '下载桌面客户端', ru: 'Скачать DeepSeek Harness' },
   agent: { en: 'or connect your own agent (Claude Code, Codex…)', zh: '或接入你自己的 Agent（Claude Code、Codex…）', ru: 'или подключите своего агента (Claude Code, Codex…)' },
   refusedLead: { en: "Don't want to wait?", zh: '不想等？', ru: 'Не хотите ждать?' },
@@ -70,29 +63,15 @@ const ASK: Bi = {
 export const DSH_ANCHOR = '/#ways-dsh';
 
 /**
- * `where`: 'home' — the hero's line under the search box; 'waiting' — under a review this site is writing;
- * 'refused' — this site's model said no for now
+ * `where`: 'waiting' — under a review this site is writing; 'refused' — this site's model said no for now
  * (`daily`: because the day's reviews are used up); 'chat' — a follow-up was refused. `matchId`: the game the
  * reader wanted, said in the prompt to give DSH.
  */
-export const OwnModelCallout: React.FC<{ where: 'home' | 'refused' | 'chat' | 'waiting'; daily?: boolean; matchId?: string }> = ({ where, daily = false, matchId }) => {
+export const OwnModelCallout: React.FC<{ where: 'refused' | 'chat' | 'waiting'; daily?: boolean; matchId?: string }> = ({ where, daily = false, matchId }) => {
   const { L } = useLang();
   const runtime = useDota2AiRuntime();
   if (runtime.surface === 'dsh') return null;
   const click = (to: 'dsh' | 'agent') => trackEvent('own_model_cta', { where, to, ...(daily ? { daily: true } : {}) });
-  if (where === 'home') {
-    return (
-      <div className="om-callout is-home" role="note">
-        <p className="om-lead"><strong>{L(T.homeLead)}</strong> <span className="om-tag">DSH</span></p>
-        <p className="om-body">{L(T.homeBody)}</p>
-        <p className="om-links">
-          <a href="#ways-dsh" className="om-cta" onClick={() => click('dsh')}>{L(T.homeCta)} →</a>
-          <a href={DSH_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="om-dl" onClick={() => click('dsh')}>{L(T.downloadCta)} ↗</a>
-          <a href="#ways" className="om-alt" onClick={() => click('agent')}>{L(T.agent)}</a>
-        </p>
-      </div>
-    );
-  }
   if (where === 'waiting') {
     return (
       <div className="om-callout is-waiting" role="note">

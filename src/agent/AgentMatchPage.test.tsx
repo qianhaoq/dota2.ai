@@ -3,7 +3,6 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { FlagsProvider, PREVIEW_STORE_KEY } from '../v2/FlagsProvider';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AgentMatchPage, DOWNLOAD_RETRY, journeyStep, PARSE_STALL_RECOVERY, REPLAY_NOT_READY } from './AgentMatchPage';
 import { stepLabel } from './ChatRail';
@@ -49,13 +48,11 @@ function mockFetch(routes: Record<string, Handler | any>) {
 const sse = (frames: object[]) => new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 const page = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
-    <FlagsProvider>
-      <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /><Route path="/" element={<p>home</p>} /></Routes>
-    </FlagsProvider>
+    <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /><Route path="/" element={<p>home</p>} /></Routes>
   </MemoryRouter>,
 );
 
-afterEach(() => { ui.lang = 'en'; cleanup(); vi.unstubAllGlobals(); window.sessionStorage.removeItem(PREVIEW_STORE_KEY); window.sessionStorage.clear(); window.localStorage.clear(); });
+afterEach(() => { ui.lang = 'en'; cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear(); });
 
 describe('AgentMatchPage', () => {
   it('no parsed replay yet: the roster comes from the scoreboard, and one click runs replay → parse → review', async () => {
@@ -1785,26 +1782,26 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByText(/发育拖后期再打团/)).toBeNull();
   });
 
-  it('ready: the scoreboard (both line-ups, the reader marked) is part of the whole game, folded, after the up-front findings', async () => {
+  it('ready: the scoreboard (both line-ups, the reader marked) sits in #review-team after the findings, with tiles up front and the full table folded', async () => {
     mockFetch({
       'ref=overview': overview,
       '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
       '/api/agent/9100904020/scoreboard': board,
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
-    page('/r/9100904020?hero=beastmaster&lang=en&ff=-ui_poster');
+    page('/r/9100904020?hero=beastmaster&lang=en');
     const lead = await screen.findByRole('heading', { level: 1, name: review.verdict });
     const findingHead = screen.getByRole('heading', { level: 3, name: review.findings[0].title });
     const scoreboard = await screen.findByRole('region', { name: 'Scoreboard' });
-    expect(scoreboard.querySelectorAll('li')).toHaveLength(board.players.length);
-    expect(scoreboard.querySelector('li.is-me')?.textContent).toContain('Beastmaster');
-    // After the verdict and findings, in its own fold of the whole game, which starts closed.
+    expect(scoreboard.querySelectorAll('ul.pz-five > li.pz-pl')).toHaveLength(board.players.length);
+    expect(scoreboard.querySelector('ul.pz-five > li.pz-pl.is-me')?.textContent).toContain('Beastmaster');
     expect(lead.compareDocumentPosition(scoreboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(findingHead.compareDocumentPosition(scoreboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const fold = scoreboard.closest('details')!;
-    expect(fold.querySelector('summary')!.textContent).toBe('Line-ups and scoreboard');
+    expect(scoreboard.parentElement!.closest('section')!.id).toBe('review-team');
+    const fold = scoreboard.querySelector('details.pz-board-full') as HTMLDetailsElement;
+    expect(fold).toBeTruthy();
     expect(fold.open).toBe(false);
-    expect(fold.closest('section')!.querySelector('h2')!.textContent).toBe('The whole game');
+    expect(fold.querySelectorAll('li')).toHaveLength(board.players.length);
   });
 
   it('the strip marks the fight the record names as the turn — it does not work one out — and none when the record names none', async () => {

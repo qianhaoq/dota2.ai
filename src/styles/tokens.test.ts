@@ -67,7 +67,7 @@ describe('Phase 3 single-layer CSS token system', () => {
   });
 });
 
-describe('a card with its own hero in the poster look (.pz-own-hero)', () => {
+describe('a card with its own hero (.pz-own-hero)', () => {
   const css = readFileSync(resolve(ROOT, 'src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   /** The declarations of the block whose selector list begins with this text. */
   const block = (selector: string): Record<string, string> => {
@@ -77,8 +77,7 @@ describe('a card with its own hero in the poster look (.pz-own-hero)', () => {
     return Object.fromEntries(css.slice(open + 1, css.indexOf('}', open)).split(';').map((d) => d.trim()).filter((d) => d.includes(':')).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
   };
   const base = () => block('.cx,');
-  const look = () => block("[data-dota2ai-look='poster'] .cx,");
-  const own = () => block("[data-dota2ai-look='poster'] .cx .pz-own-hero");
+  const own = () => block('.cx .pz-own-hero');
 
   it('reads the hero\'s colours from the names the card sets on itself', () => {
     const [page, card] = [base(), own()];
@@ -89,9 +88,9 @@ describe('a card with its own hero in the poster look (.pz-own-hero)', () => {
     }
   });
 
-  it('says again every token of the look that stands on the hero\'s colours — or what is inside would read the page\'s', () => {
+  it('says again every token that stands on the hero\'s colours — or what is inside would read the page\'s', () => {
     const card = own();
-    const standing = Object.entries(look()).filter(([, value]) => /var\(--hero/.test(value));
+    const standing = Object.entries(base()).filter(([, value]) => /var\(--hero/.test(value));
     expect(standing.length).toBeGreaterThanOrEqual(8);
     for (const [name, value] of standing) expect(card[name], name).toBe(value);
   });

@@ -322,7 +322,7 @@ describe('which evidence lines can be replayed', () => {
   it('the card offers the replay only for such a line, and opens it in place', async () => {
     serve(moment());
     render(<ul><EvidenceCard matchId="7" hero="axe" lang="en" item={{ refs: ['death:axe:3'], clock: '36:05', fact: 'Died.' }} onAsk={() => {}} /><EvidenceCard matchId="7" hero="axe" lang="en" item={{ refs: ['build:axe'], clock: '16:48', fact: 'Built.' }} onAsk={() => {}} /></ul>);
-    const buttons = screen.getAllByRole('button', { name: 'Replay this moment' });
+    const buttons = screen.getAllByRole('button', { name: 'Replay' });
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
     await flush();

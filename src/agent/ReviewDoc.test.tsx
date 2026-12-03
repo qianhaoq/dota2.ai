@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { FightStrip, ReviewDoc } from './ReviewDoc';
+import { FightPresenceStrip, FightStrip, ReviewDoc } from './ReviewDoc';
 import type { DeepReview } from './api';
 
 /**
@@ -110,9 +110,8 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
       share: <div data-testid="share">share</div>,
     });
 
-    // Direct verdict + attribution pill; zero forced template fluff.
-    expect(document.querySelector('.ag-lead-reason')!.textContent).toBe('Mostly the team, not you');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Strong teamfight presence across the match, with Primal Roar target selection deciding the late game.');
+    // Unified poster document: poster header owns verdict h1; ReviewDoc carries cards & walkthrough.
+    expect(document.querySelector('.ag-lead')).toBeNull();
     expect(document.querySelector('.ag-opening')).toBeNull();
     expect(document.querySelector('.ag-encouragement')).toBeNull();
     expect(document.querySelector('.ag-story')).toBeNull();
@@ -120,41 +119,36 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     expect(document.querySelector('.ag-chapter-badge')).toBeNull();
     expect(document.querySelector('.ag-chapter-takeaway')).toBeNull();
 
-    // Up-front Pros & Cons summary sits right below the verdict and ABOVE chapters.
-    const summary = document.querySelector('.ag-summary')!;
-    expect(summary.classList.contains('has-both')).toBe(true);
-    const highlights = screen.getByRole('heading', { level: 2, name: 'What went well' }).closest('section')!;
-    const improvements = screen.getByRole('heading', { level: 2, name: "What didn't" }).closest('section')!;
-    const chapters = screen.getByRole('heading', { level: 2, name: 'Match walkthrough' }).closest('section')!;
+    // Highlights and findings sit above the walkthrough chapters.
+    const highlights = screen.getByRole('heading', { level: 2, name: 'First, what you did well' }).closest('section')!;
+    const improvements = screen.getByRole('heading', { level: 2, name: 'What to change' }).closest('section')!;
+    const chapters = document.getElementById('review-chapters')!;
     expect(highlights.compareDocumentPosition(improvements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(improvements.compareDocumentPosition(chapters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     expect(highlights.textContent).toContain('Decisive BKB-piercing Roar at 27:27');
-    expect(highlights.querySelector('.ag-ev-clock')!.textContent).toBe('27:27');
+    expect(highlights.querySelector('.pz-ev-clock')!.textContent).toBe('27:27');
 
-    // Findings: lead finding open, secondary findings folded numbered from 2.
-    expect(improvements.querySelector('.ag-finding.is-lead h3')!.textContent).toBe('1Finding 1');
-    expect(improvements.querySelector('.ag-finding.is-lead .ag-fix')!.textContent).toContain('Fix 1.');
-    const folds = Array.from(improvements.querySelectorAll('details.ag-finding')) as HTMLDetailsElement[];
-    expect(folds).toHaveLength(2);
-    expect(folds.map((d) => d.querySelector('summary')!.textContent)).toEqual(['2Finding 2', '3Finding 3']);
-    expect(folds.every((d) => !d.open)).toBe(true);
+    // Findings: all 3 finding cards are expanded directly inside #review-fixes.
+    const fixCards = Array.from(improvements.querySelectorAll('.pz-card.is-fix')) as HTMLElement[];
+    expect(fixCards).toHaveLength(3);
+    expect(fixCards.map((c) => c.querySelector('h3')!.textContent)).toEqual(['Finding 1', 'Finding 2', 'Finding 3']);
+    expect(fixCards[0].querySelector('.pz-do')!.textContent).toContain('Fix 1.');
 
-    // Compact numbered chapter nav strip jumps directly to each chronologically ordered chapter.
+    // Compact chapter nav strip jumps directly to each chronologically ordered chapter.
     const navLinks = Array.from(chapters.querySelectorAll('.ag-chapter-nav a'));
     expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
-      ['#chapter-0', '01Draft & matchups'],
-      ['#chapter-1', '02Recommended game plan'],
-      ['#chapter-2', '03Lanes & laning'],
-      ['#chapter-3', '04Midgame fights & farm'],
-      ['#chapter-4', '05Wards & macro'],
-      ['#chapter-5', '06Skills & items'],
+      ['#chapter-0', 'Draft & matchups'],
+      ['#chapter-1', 'Recommended game plan'],
+      ['#chapter-2', 'Lanes & laning'],
+      ['#chapter-3', 'Midgame fights & farm'],
+      ['#chapter-4', 'Wards & macro'],
+      ['#chapter-5', 'Skills & items'],
     ]);
 
     const cards = chapters.querySelectorAll('.ag-chapter');
     expect(cards).toHaveLength(6);
     expect(Array.from(cards).map((c) => c.id)).toEqual(['chapter-0', 'chapter-1', 'chapter-2', 'chapter-3', 'chapter-4', 'chapter-5']);
-    expect(Array.from(cards).map((c) => c.querySelector('.ag-chapter-step')!.textContent)).toEqual(['01', '02', '03', '04', '05', '06']);
     expect(Array.from(cards).map((c) => c.querySelector('.ag-chapter-topic')!.textContent)).toEqual([
       'Draft & matchups',
       'Recommended game plan',
@@ -163,20 +157,22 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
       'Wards & macro',
       'Skills & items',
     ]);
-    expect(cards[5].querySelector('.ag-chapter-records summary')!.textContent).toBe('Records · 1');
+    expect(cards[5].querySelector('.pz-chapter-ev')).toBeTruthy();
 
-    // Share sits between chapters and whole game; scoreboard is folded inside whole game.
+    // Scoreboard sits in #review-team before #review-whole; share sits after #review-whole.
     const share = screen.getByTestId('share');
-    const whole = screen.getByRole('heading', { level: 2, name: 'The whole game' }).closest('section')!;
-    expect(chapters.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(share.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(whole).getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
+    const team = document.getElementById('review-team')!;
+    const whole = document.getElementById('review-whole')!;
+    expect(within(team).getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
+    expect(team.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(whole.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'What went well',
-      "What didn't",
-      'Match walkthrough',
-      'The whole game',
+    expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2, article.pz-doc > .ag-blind > h2')).map((h) => h.textContent)).toEqual([
+      'First, what you did well',
+      'The fights of this game',
+      'What to change',
+      'The ten players',
+      'The whole game, step by step',
       'What the replay could not show',
     ]);
   });
@@ -191,13 +187,13 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
       { topic: 'skills_and_items', title: 'Skills & Items', analysis: 'Clean build.', evidence: [{ refs: ['skill_build:bm'], fact: 'f' }] },
       { topic: 'other', title: 'Details', analysis: 'Extra note.', evidence: [{ refs: ['overview'], fact: 'f' }] },
     ];
+    const topH2s = () => Array.from(document.querySelectorAll('article.pz-doc > section > h2, article.pz-doc > .ag-blind > h2')).map((h) => h.textContent);
 
-    // 0 findings: omits improvements cleanly without has-both 2-column class.
+    // 0 findings: omits #review-fixes cleanly.
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', findings: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
-    expect(document.querySelector('.ag-improvements')).toBeNull();
-    expect(document.querySelector('.ag-summary')!.classList.contains('has-both')).toBe(false);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      '做得好的', '逐层复盘', '整局数据', '录像看不到的',
+    expect(document.getElementById('review-fixes')).toBeNull();
+    expect(topH2s()).toEqual([
+      '先说做得好的', '这局的团战', '整局过程', '录像看不到的',
     ]);
     expect(Array.from(document.querySelectorAll('.ag-chapter-topic')).map((el) => el.textContent)).toEqual([
       '阵容选择与克制', '本局推荐运营思路', '实际分路与对线', '中期打架与打钱', '视野布置与运营', '技能与出装', '其他细节',
@@ -206,17 +202,16 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
 
     // Both pros and cons in Chinese.
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', chapters: allChapters })} lang="zh" onAsk={() => {}} />);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      '做得好的', '做得不好的', '逐层复盘', '整局数据', '录像看不到的',
+    expect(topH2s()).toEqual([
+      '先说做得好的', '这局的团战', '要改的地方', '整局过程', '录像看不到的',
     ]);
     cleanup();
 
-    // 0 highlights: omits highlights cleanly, renders findings full-width.
+    // 0 highlights: omits #review-summary cleanly.
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', highlights: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
-    expect(document.querySelector('.ag-highlights')).toBeNull();
-    expect(document.querySelector('.ag-summary')!.classList.contains('has-both')).toBe(false);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      '做得不好的', '逐层复盘', '整局数据', '录像看不到的',
+    expect(document.getElementById('review-summary')).toBeNull();
+    expect(topH2s()).toEqual([
+      '这局的团战', '要改的地方', '整局过程', '录像看不到的',
     ]);
     cleanup();
 
@@ -227,9 +222,9 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     ]);
   });
 
-  it('keeps the patch note with the headline and preserves tie order for repeated chapter topics', () => {
+  it('keeps the patch note in the document and preserves tie order for repeated chapter topics', () => {
     show(review({ data_patch: { name: '7.42', exact: true, known_from: 'start_time' } }));
-    expect(document.querySelector('.ag-lead .ag-patch')!.textContent).toContain('7.42');
+    expect(document.querySelector('.pz-doc .ag-patch')!.textContent).toContain('7.42');
     cleanup();
 
     show(review({
@@ -240,7 +235,7 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
         { topic: 'draft', title: 'Draft', analysis: 'D.', evidence: [{ refs: ['draft:x'], fact: 'f' }] },
       ],
     }));
-    expect(within(document.querySelector('.ag-lead') as HTMLElement).getByRole('note').textContent).toContain('could not be told');
+    expect(screen.getByRole('note').textContent).toContain('could not be told');
     expect(Array.from(document.querySelectorAll('.ag-chapter h3')).map((el) => el.textContent)).toEqual([
       'Draft', 'Fight 1', 'Fight 2',
     ]);
@@ -292,7 +287,17 @@ describe('ReviewDoc: fight presence strip (#363)', () => {
     expect(fig.textContent).toContain('缺少采样10%');
     expect(fig.textContent).not.toContain('已阵亡');
     expect(fig.textContent).not.toContain('仅覆盖可算出胜率变化');
-    expect(fig.textContent).toContain('不等同于谁的责任');
+    // Inside ReviewDoc the presence strip is compact; standalone (e.g. WaitFacts) carries the full footnote.
+    cleanup();
+    render(
+      <FightPresenceStrip
+        falls={{ in_it: 0.62, elsewhere: 0.28, dead: 0, not_known: 0.1 }}
+        fightsRead={4}
+        fightsNotRead={0}
+        lang="zh"
+      />,
+    );
+    expect(screen.getByRole('figure', { name: '己方掉势团战里，你当时在哪' }).textContent).toContain('不等同于谁的责任');
   });
 
   it('states coverage when some fights lacked gold-lead minutes, and renders unknown instead of hiding when all fights were unread', async () => {
@@ -465,7 +470,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     mapBtn.click();
     expect(onJumpMap).toHaveBeenCalledWith('0-10', 'path');
 
-    const askBtn = within(laneCard).getByRole('button', { name: 'Ask coach' });
+    const askBtn = within(laneCard.querySelector('.ag-chapter-actions') as HTMLElement).getByRole('button', { name: 'Ask coach' });
     askBtn.click();
     expect(onAsk).toHaveBeenCalledWith('Lanes & laning: Lane control', ['lane:axe']);
 
@@ -474,7 +479,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(onJumpMap).toHaveBeenLastCalledWith('full', 'heat');
   });
 
-  it('places #tactical-map as a sibling before #review-whole, links reasonBadge to open .ag-plan, and linkifies clocks without nesting buttons inside summary', () => {
+  it('places #tactical-map in #review-map after #review-whole, echoes reason badge in .ag-plan summary, and linkifies clocks throughout the review', () => {
     const onJumpTime = vi.fn();
     show(review({
       highlights: [{
@@ -501,27 +506,23 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
       trackMap: <details id="tactical-map" className="ag-track-fold"><summary>Map</summary></details>,
     });
 
-    // #tactical-map must be a sibling BEFORE #review-whole (not nested inside it).
+    // #tactical-map sits inside #review-map AFTER #review-whole (not nested inside #review-whole).
     const mapEl = document.getElementById('tactical-map')!;
     const wholeEl = document.getElementById('review-whole')!;
+    const mapSec = document.getElementById('review-map')!;
     expect(wholeEl.contains(mapEl)).toBe(false);
-    expect(mapEl.compareDocumentPosition(wholeEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mapSec.contains(mapEl)).toBe(true);
+    expect(wholeEl.compareDocumentPosition(mapSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // Clicking .ag-lead-reason opens the initially collapsed .ag-plan and echoes the reason badge in .ag-plan summary.
+    // .ag-plan sits inside #review-whole collapsed by default and echoes the reason badge in its summary.
     const planEl = document.querySelector('details.ag-plan') as HTMLDetailsElement;
     expect(planEl.open).toBe(false);
     expect(planEl.querySelector('.ag-plan-summary-reason')?.textContent).toBe('Mostly the team, not you');
-    (document.querySelector('.ag-lead-reason') as HTMLButtonElement).click();
-    expect(planEl.open).toBe(true);
 
-    // Clocks in h.title, first.title, fix, focus.*, c.title, game_plan.why, blind_spots, and evidence all linkify.
-    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:10', '18:00', '18:30', '18:45', '20:00', '22:00', '29:15']) {
+    // Clocks in highlights, findings, fixes, focus card, chapters, game_plan.why, blind_spots, and evidence all linkify.
+    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '18:00', '18:30', '18:45', '20:00', '22:00', '29:15']) {
       expect(screen.getAllByRole('button', { name: `Jump to ${ck} on tactical map` }).length).toBeGreaterThanOrEqual(1);
     }
-    // Folded finding title inside <summary> MUST NOT contain a nested <button>.
-    const foldedSummary = document.querySelector('details.ag-finding > summary')!;
-    expect(foldedSummary.querySelector('button')).toBeNull();
-    expect(foldedSummary.textContent).toContain('30:40');
   });
 
   it('FightStrip renders full-height transparent hit targets alongside bars, and ReviewDoc offers Replay / Map / Ask dual actions', async () => {
@@ -651,7 +652,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(summary).toBeTruthy();
     expect(bp).toBeTruthy();
     expect(chapters).toBeTruthy();
-    // Strictly positioned right below Pros & Cons and before Walkthrough chapters.
+    // Placed inside #review-whole directly above #review-chapters, after #review-summary.
     expect(Boolean(summary.compareDocumentPosition(bp) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(Boolean(bp.compareDocumentPosition(chapters) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 

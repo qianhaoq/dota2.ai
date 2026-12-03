@@ -1,7 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { isMyAccount, useUserState } from '../user/userStore';
-import { clearFocusCard, normalizeFocusRole, normalizePublicAccountId, saveFocusCard, useActiveFocus, type FocusDomain } from '../coach/goalStore';
+import { clearFocusCard, normalizeFocusRole, normalizePublicAccountId, saveFocusCard, useActiveFocus } from '../coach/goalStore';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
@@ -11,7 +11,7 @@ import { MomentReplay } from './MomentReplay';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
 import { formatUsageSummary } from './usageFormat';
-import { ChapterTopicIcon, CoachChatIcon, CrossedSwordsIcon, MapRouteIcon, VerifiedShieldIcon } from './DotaIcons';
+import { ChapterTopicIcon, CoachChatIcon, CrossedSwordsIcon, MapRouteIcon } from './DotaIcons';
 import { CheckupCard } from './CheckupCard';
 import { trackEvent } from '../services/analytics';
 import type { TrackMode, TrackPresetId } from './HeroTrackMap';
@@ -51,7 +51,6 @@ const P = {
   level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту' },
   fixes: { en: 'What to change', zh: '要改的地方', ru: 'Что изменить' },
   doNext: { en: 'Next time', zh: '下次这样打', ru: 'В следующий раз' },
-  more: { en: 'Details', zh: '细节', ru: 'Подробнее' },
   ticket: { en: 'The card to take into your next game', zh: '带进下一局的卡片', ru: 'Карточка на следующую игру' },
   cue: { en: 'When you see', zh: '当你看到', ru: 'Когда видите' },
   action: { en: 'Do this', zh: '就这样做', ru: 'Сделайте так' },
@@ -154,7 +153,6 @@ const PosterFindingCard: React.FC<{
                 onAsk={onAsk}
                 onJumpTime={onJumpTime}
                 disableMomentReplay={isDegraded}
-                variant="poster"
                 stagedMode={stage && stage.index === j ? stage.mode : null}
                 onToggleStage={(mode, evItem, moment) => handleToggleStage(j, mode, evItem, moment)}
               />
@@ -207,8 +205,6 @@ const CHAPTER_ORDER: Record<ChapterTopic, number> = {
 };
 
 const T = {
-  highlightsTitle: { en: 'What went well', zh: '做得好的', ru: 'Что получилось хорошо' },
-  improvementsTitle: { en: "What didn't", zh: '做得不好的', ru: 'Что не получилось' },
   chaptersTitle: { en: 'Match walkthrough', zh: '逐层复盘', ru: 'Разбор по этапам' },
   chapterNavLabel: { en: 'Review outline', zh: '复盘目录', ru: 'Содержание разбора' },
   chapterTopic: {
@@ -220,8 +216,6 @@ const T = {
     skills_and_items: { en: 'Skills & items', zh: '技能与出装', ru: 'Навыки и предметы' },
     other: { en: 'Key details', zh: '其他细节', ru: 'Ключевые детали' },
   } as Record<ChapterTopic, Record<Lang, string>>,
-  whole: { en: 'The whole game', zh: '整局数据', ru: 'Весь матч' },
-  boardFold: { en: 'Line-ups and scoreboard', zh: '阵容与记分板', ru: 'Пики и таблица матча' },
   patchExact: { en: 'Prices, item effects and cooldowns in this review are those of patch {p}', zh: '本复盘中的价格、装备效果和技能冷却按 {p}', ru: 'Цены, эффекты предметов и перезарядки в разборе соответствуют патчу {p}' },
   patchFrom: {
     match_data: { en: 'from the match record', zh: '依据比赛记录', ru: 'по данным матча' },
@@ -240,7 +234,6 @@ const T = {
     zh: '这局的版本无法确定：价格、装备效果和技能冷却按当前 {p} 版本，可能与当时不同。',
     ru: 'Патч этого матча определить не удалось: цены, эффекты и перезарядки приведены для текущего патча {p} и могут отличаться.',
   },
-  records: { en: 'Records', zh: '依据', ru: 'Записи' },
   fights: { en: 'Fights: bars above the line are fights your team lost fewer heroes in; the line is your team\'s gold lead.', zh: '团战：横线上方是我方少死人的团，下方是多死人的团；折线是我方经济领先。', ru: 'Драки: столбцы выше линии — драки, где ваша команда потеряла меньше героев; кривая — перевес по золоту.' },
   turn: { en: 'the turn', zh: '转折', ru: 'перелом' },
   fightReplay: { en: 'Replay fight', zh: '重放团战', ru: 'Повтор драки' },
@@ -269,11 +262,9 @@ const T = {
     dead: { en: 'Already dead', zh: '已阵亡', ru: 'В таверне' },
     not_known: { en: 'Not sampled', zh: '缺少采样', ru: 'Нет данных' },
   } as Record<'in_it' | 'elsewhere' | 'dead' | 'not_known', Record<Lang, string>>,
-  fix: { en: 'Do instead', zh: '改法', ru: 'Как исправить' },
   blind: { en: 'What the replay could not show', zh: '录像看不到的', ru: 'Чего нет в реплее' },
   askFight: { en: 'the fight at', zh: '这波团战', ru: 'драка на' },
   plan: { en: 'Whole-game attribution & plan check', zh: '整局归因与思路核对', ru: 'Общая оценка и проверка плана' },
-  reasonJumpTitle: { en: 'Jump to whole-game attribution', zh: '查看整局归因说明', ru: 'Перейти к общей оценке' },
   planYours: { en: 'Against your plan', zh: '对照你的思路', ru: 'По вашему плану' },
   planReason: {
     your_play: { en: 'Mostly your own play', zh: '主要在你自己的打法', ru: 'В основном ваша игра' },
@@ -289,8 +280,6 @@ const T = {
   intentAsk: { en: 'What were you going for this game? Tell the coach: it checks your plan against the replay.', zh: '这局你本来想怎么打？告诉教练，它会对照录像回答。', ru: 'Какой план был на эту игру? Скажите тренеру — он сверит его с реплеем.' },
   usageLabel: { en: 'Review token usage', zh: '本次复盘用量', ru: 'Расход токенов на разбор' },
   usageStages: { en: 'Stage breakdown', zh: '分阶段明细', ru: 'По этапам' },
-  verifiedChip: { en: 'Replay verified', zh: '录像已核验', ru: 'Проверено по реплею' },
-  degradedVerifiedChip: { en: 'OpenDota parsed data only', zh: '仅 OpenDota 解析数据', ru: 'Только данные OpenDota' },
   degradedBadge: {
     en: 'OpenDota Parsed Data Only · Replay Expired',
     zh: '仅基于 OpenDota 解析数据 · 录像已过期',
@@ -306,9 +295,6 @@ const T = {
     zh: '由于 Valve 官方录像在约 14 天后失效，本复盘仅基于 OpenDota 解析后的对局数据——不含 1 Hz 英雄站位、走位路线、技能冷却、控制链或 2D 团战回放。通过 DSH 或 CLI 导入本地 .dem 文件可升级为完整录像复盘。',
     ru: 'Поскольку Valve удаляет реплеи примерно через 14 дней, этот разбор основан только на разобранных данных OpenDota — без посекундных позиций, маршрутов, перезарядок, цепочек контроля и 2D-повтора. Импорт локального .dem через DSH или CLI позволит получить полный разбор.',
   },
-  statPros: { en: '{n} highlights', zh: '{n} 亮点', ru: 'Плюсы: {n}' },
-  statCons: { en: '{n} fixes', zh: '{n} 待改进', ru: 'Ошибки: {n}' },
-  statPhases: { en: '{n} phases', zh: '{n} 阶段复盘', ru: 'Этапы: {n}' },
   askChapter: { en: 'Ask coach', zh: '围绕此阶段追问', ru: 'Спросить тренера' },
   mapLaning: { en: '0–10m map', zh: '看 0–10 分轨迹', ru: 'Карта 0–10 м' },
   mapMidgame: { en: '10–20m map', zh: '看中期轨迹', ru: 'Карта мидгейма' },
@@ -317,12 +303,6 @@ const T = {
   proRefSummary: { en: 'Pro & bracket builds on this hero', zh: '看职业与同分段同英雄怎么出装', ru: 'Сборки про-игроков и вашего рейтинга' },
   proRefLoading: { en: 'Loading pro & bracket item builds…', zh: '正在加载职业与分段出装参照…', ru: 'Загрузка ориентиров сборок…' },
   proRefEmpty: { en: 'No pro or bracket item build reference is available for this hero.', zh: '该英雄暂无职业或分段出装参照。', ru: 'Нет данных по сборкам для этого героя.' },
-  focusTitle: { en: 'Next-game focus card', zh: '下局练习课题卡', ru: 'Фокус на следующую игру' },
-  focusCue: { en: 'When you see', zh: '触发信号', ru: 'Сигнал в игре' },
-  focusAction: { en: 'Do this', zh: '执行动作', ru: 'Что делать' },
-  focusWhy: { en: 'Why from this game', zh: '来自本局的原因', ru: 'Почему из этого матча' },
-  focusPin: { en: 'Pin as next-game focus', zh: '设为下局练习课题', ru: 'Закрепить на следующую игру' },
-  focusPinned: { en: 'Pinned for next game ✓', zh: '已设为下局练习课题 ✓', ru: 'Закреплено на след. игру ✓' },
   blueprintEyebrow: { en: 'Post-draft tactical overview', zh: '全篇战术总纲', ru: 'Тактический план после драфта' },
   blueprintTitle: { en: 'Draft matchup & 5v5 win blueprint', zh: '选人博弈与 5v5 赢法分工', ru: 'Разбор драфта и план победы 5v5' },
   blueprintStrengths: { en: 'Our strengths', zh: '我方优势', ru: 'Наши плюсы' },
@@ -333,16 +313,6 @@ const T = {
   blueprintTeamfight: { en: '5v5 teamfight execution order', zh: '5v5 团战打法顺序', ru: 'Порядок действий в драке 5v5' },
   blueprintYou: { en: 'Your job', zh: '你的职责', ru: 'Ваша роль' },
   blueprintAsk: { en: 'Ask about draft & 5v5 plan', zh: '围绕阵容与团战追问', ru: 'Спросить про драфт и план 5v5' },
-  focusDomains: {
-    laning_trading: { en: 'Laning & trading', zh: '对线与换血', ru: 'Лайнинг и размен' },
-    early_rotation: { en: 'Early rotation', zh: '前期支援游走', ru: 'Ранние ротации' },
-    midgame_farm_tempo: { en: 'Midgame farm tempo', zh: '中期发育节奏', ru: 'Темп фарма в мидгейме' },
-    fight_positioning_and_spells: { en: 'Fight positioning & spells', zh: '团战站位与技能', ru: 'Позиция и кнопки в драке' },
-    item_timing_and_answer: { en: 'Item timing & answers', zh: '出装节奏与针对', ru: 'Тайминги и контр-предметы' },
-    warding_and_smokes: { en: 'Warding & smokes', zh: '视野与开雾', ru: 'Варды и смоки' },
-    post_fight_objectives: { en: 'Post-fight objectives', zh: '赢团转目标', ru: 'Объекты после драки' },
-    buyback_discipline: { en: 'Buyback discipline', zh: '买活纪律', ru: 'Дисциплина байбэка' },
-  } as Record<FocusDomain, Record<Lang, string>>,
 } as const;
 
 /** What a player may have been going for (lib/agent/plans.js). */
@@ -490,18 +460,15 @@ export const ReviewDoc: React.FC<{
   board?: React.ReactNode;
   share?: React.ReactNode;
   quick?: boolean;
-  /** The poster look (#633): the page's poster carries the verdict, so the document does not open with it again. */
-  poster?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, poster = false, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const user = useUserState();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
   const [planHeld, setPlanHeld] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
-  const planDetailsRef = useRef<HTMLDetailsElement>(null);
   const [planOpen, setPlanOpen] = useState(() => Boolean(review.game_plan?.against_your_plan));
   useEffect(() => {
     setPlanHeld(false);
@@ -510,13 +477,6 @@ export const ReviewDoc: React.FC<{
   useEffect(() => {
     setPlanOpen(Boolean(review.game_plan?.against_your_plan));
   }, [matchId, review.hero, review.plan, review.game_plan?.against_your_plan]);
-  const jumpToPlan = () => {
-    setPlanOpen(true);
-    const el = planDetailsRef.current;
-    if (!el) return;
-    el.open = true;
-    el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  };
   const [overview, setOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
   const [selectedFight, setSelectedFight] = useState<Fight | null>(null);
   const [replayFightOpen, setReplayFightOpen] = useState(false);
@@ -590,12 +550,11 @@ export const ReviewDoc: React.FC<{
   }, [proRefOpen, matchId, review.hero, lang]);
 
   const findings = Array.isArray(review.findings) ? review.findings.filter((f) => f && typeof f === 'object') : [];
-  const [first, ...rest] = findings;
   type Finding = DeepReview['findings'][number];
-  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} compact={poster} />;
+  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
-    return safe.length > 0 ? <ul className={`ag-evidence${poster ? ' pz-ev-list' : ''}`}>{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} disableMomentReplay={isDegraded} variant={poster ? 'poster' : 'default'} />)}</ul> : null;
+    return safe.length > 0 ? <ul className="ag-evidence pz-ev-list">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={onJumpTime} disableMomentReplay={isDegraded} />)}</ul> : null;
   };
   const patch = review.data_patch && (review.data_patch.exact
     ? <p className="ag-patch">{t(T.patchExact).replace('{p}', patchName(review.data_patch))}{review.data_patch.known_from && T.patchFrom[review.data_patch.known_from] ? (lang === 'zh' ? `（${t(T.patchFrom[review.data_patch.known_from])}）` : ` (${t(T.patchFrom[review.data_patch.known_from])})`) : ''}</p>
@@ -639,19 +598,6 @@ export const ReviewDoc: React.FC<{
       )}
     </footer>
   );
-
-  const reasonBadge = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason]
-    ? (
-      <button
-        type="button"
-        className={`ag-lead-reason is-${review.game_plan.main_reason}`}
-        title={t(T.reasonJumpTitle)}
-        onClick={jumpToPlan}
-      >
-        {t(T.planReason[review.game_plan.main_reason])}
-      </button>
-    )
-    : null;
 
   const chapterMapAction = (topic: ChapterTopic): { preset: TrackPresetId; mode?: TrackMode; label: string } | null => {
     if (!onJumpMap) return null;
@@ -790,42 +736,16 @@ export const ReviewDoc: React.FC<{
           )}
         </section>
       );
-  const focusSection = focus && (
-        <section id="review-focus" className="ag-focus" aria-label={t(T.focusTitle)}>
-          <div className="ag-focus-head">
-            <div className="ag-focus-meta">
-              <span className="ag-focus-eyebrow">{t(T.focusTitle)}</span>
-              <span className="ag-focus-domain">{t(T.focusDomains[focus.check_domain] ?? T.focusDomains.fight_positioning_and_spells)}</span>
-            </div>
-            <button
-              type="button"
-              className={`ag-btn ag-focus-pin ${isFocusPinned ? 'is-pinned' : ''}`}
-              aria-pressed={isFocusPinned}
-              onClick={togglePinFocus}
-            >
-              {t(isFocusPinned ? T.focusPinned : T.focusPin)}
-            </button>
-          </div>
-          <h3>{renderText(focus.title)}</h3>
-          <dl className="ag-focus-dl">
-            <div><dt>{t(T.focusCue)}</dt><dd>{renderText(focus.cue)}</dd></div>
-            <div><dt>{t(T.focusAction)}</dt><dd>{renderText(focus.action)}</dd></div>
-            <div><dt>{t(T.focusWhy)}</dt><dd>{renderText(focus.why)}</dd></div>
-          </dl>
-        </section>
-      );
   const chaptersSection = hasChapters && (
         <section id="review-chapters" className="ag-chapters">
           <h2>{t(T.chaptersTitle)}</h2>
           <nav className="ag-chapter-nav" aria-label={t(T.chapterNavLabel)}>
             <ol>
               {orderedChapters.map(({ chapter: c }, i) => {
-                const num = String(i + 1).padStart(2, '0');
                 const topicLabel = t(T.chapterTopic[c.topic] ?? T.chapterTopic.other);
                 return (
                   <li key={i}>
                     <a href={`#chapter-${i}`} className="ag-chapter-nav-link">
-                      {!poster && <span className="ag-chapter-num">{num}</span>}
                       <ChapterTopicIcon topic={c.topic} size={13} className="ag-chapter-nav-icon" />
                       <span>{topicLabel}</span>
                     </a>
@@ -836,20 +756,16 @@ export const ReviewDoc: React.FC<{
           </nav>
           <div className="ag-chapter-list">
             {orderedChapters.map(({ chapter: c }, i) => {
-              const num = String(i + 1).padStart(2, '0');
               const topicLabel = t(T.chapterTopic[c.topic] ?? T.chapterTopic.other);
               const chapterRefs = Array.isArray(c.evidence)
                 ? [...new Set(c.evidence.flatMap((e) => (Array.isArray(e?.refs) ? e.refs : [])))].slice(0, 4)
-                : [];
-              const previewClocks = Array.isArray(c.evidence)
-                ? [...new Set(c.evidence.map((e) => e?.clock).filter((ck): ck is string => Boolean(ck)))].slice(0, 4)
                 : [];
               const mapAct = chapterMapAction(c.topic);
               const chapterEv = Array.isArray(c.evidence) && c.evidence.length > 0 ? evidenceList(c.evidence) : null;
               return (
                 <article id={`chapter-${i}`} key={i} className={`ag-chapter is-topic-${c.topic}`}>
                   <div className="ag-chapter-node" aria-hidden="true">
-                    {poster ? <span className="pz-chapter-dot" /> : <span className="ag-chapter-step">{num}</span>}
+                    <span className="pz-chapter-dot" />
                   </div>
                   <div className="ag-chapter-body">
                     <div className="ag-chapter-meta">
@@ -857,11 +773,6 @@ export const ReviewDoc: React.FC<{
                         <ChapterTopicIcon topic={c.topic} size={14} />
                       </span>
                       <span className="ag-chapter-topic">{topicLabel}</span>
-                      {!poster && previewClocks.length > 0 && (
-                        <span className="ag-chapter-clocks" aria-hidden="true">
-                          {previewClocks.map((ck) => <time key={ck}>{ck}</time>)}
-                        </span>
-                      )}
                       <div className="ag-chapter-actions">
                         {mapAct && (
                           <button
@@ -887,14 +798,7 @@ export const ReviewDoc: React.FC<{
                     </div>
                     <h3>{renderText(c.title)}</h3>
                     <p className="ag-chapter-analysis">{renderText(c.analysis)}</p>
-                    {chapterEv && (poster ? (
-                      <div className="pz-chapter-ev">{chapterEv}</div>
-                    ) : (
-                      <details className="ag-chapter-records">
-                        <summary>{t(T.records)} · {c.evidence.length}</summary>
-                        {chapterEv}
-                      </details>
-                    ))}
+                    {chapterEv && <div className="pz-chapter-ev">{chapterEv}</div>}
                     {c.topic === 'skills_and_items' && (
                       <details
                         className="ag-chapter-records ag-chapter-proref"
@@ -934,7 +838,7 @@ export const ReviewDoc: React.FC<{
                   turn={turnRef}
                   selectedRef={activeFight?.ref ?? null}
                   lang={lang}
-                  compact={poster}
+                  compact
                   onAsk={onAsk}
                   onSelectFight={(f) => {
                     setSelectedFight(f);
@@ -990,10 +894,9 @@ export const ReviewDoc: React.FC<{
               </div>
             );
           })();
-  const presenceStrip = !isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} compact={poster} />;
+  const presenceStrip = !isDegraded && moments?.read && moments.falls_by_my_part && <FightPresenceStrip falls={moments.falls_by_my_part} fightsRead={moments.fights_read ?? 0} fightsNotRead={moments.fights_not_read ?? 0} lang={lang} compact />;
   const planFold = (review.game_plan || onPlan) && (
           <details
-            ref={planDetailsRef}
             className="ag-fold ag-plan"
             open={planOpen}
             onToggle={(e) => setPlanOpen(e.currentTarget.open)}
@@ -1034,12 +937,6 @@ export const ReviewDoc: React.FC<{
             )}
           </details>
         );
-  const boardFold = board && (
-          <details className="ag-fold">
-            <summary><h3>{t(T.boardFold)}</h3></summary>
-            {board}
-          </details>
-        );
   const blindSection = blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>;
 
   const degradedNote = isDegraded && (
@@ -1053,247 +950,152 @@ export const ReviewDoc: React.FC<{
         </aside>
       );
 
-  if (poster) {
-    // The poster look (#633): the same parts as a few large cards, read one at a time. The page's poster carries
-    // the verdict, so the document starts with what to practise. Every number below is one the overview record or
-    // the review holds; what either lacks is left out.
-    const turnRef = overview?.turning_fight && 'ref' in overview.turning_fight ? overview.turning_fight.ref : null;
-    const turnFight = turnRef && Array.isArray(overview?.fights) ? overview!.fights.find((f) => f.ref === turnRef) ?? null : null;
-    const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-    // The fight is named by the second it began (the record's clock can be a span, "30:26–30:48").
-    const turnHead = turnFight && isNum(turnFight.from) && isNum(turnFight.my_team_deaths) && isNum(turnFight.enemy_deaths)
-      ? P.turnHead[lang].map((part) => part.replace('{c}', clockOf(turnFight.from)).replace('{a}', String(turnFight.my_team_deaths)).replace('{b}', String(turnFight.enemy_deaths)))
-      : null;
-    const lead = (v: number) => (v === 0 ? t(P.level) : t(v > 0 ? P.ahead : P.behind).replace('{n}', String(Math.abs(Math.round(v)))));
-    const turnGold = turnFight && isNum(turnFight.my_team_gold_lead_before) && isNum(turnFight.my_team_gold_lead_2min_after)
-      ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
-      : null;
-    const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
-    const scrollToFocus = () => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    /**
-     * A card's big figure, when the review carries one for it: the number large, and what it is under it.
-     * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
-     */
-    const figure = (headline: DeepReview['findings'][number]['headline']) => {
-      if (!headline?.value || !headline.label) return null;
-      const width = [...headline.value].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
-      return <p className="pz-fig"><b data-size={width <= 5 ? 'l' : width <= 8 ? 'm' : 's'}>{headline.value}</b><span>{renderText(headline.label)}</span></p>;
-    };
-    return (
-      <article className="ag-doc pz-doc" data-lang={lang}>
-        {degradedNote}
-
-        {focus && (
-          <div className="pz-slip">
-            <button type="button" className="pz-slip-main" onClick={scrollToFocus}>
-              <small>{t(P.slipLabel)}</small>
-              <strong>{focus.title}</strong>
-            </button>
-            <div className="pz-slip-acts">
-              <button type="button" className={`pz-slip-pin${isFocusPinned ? ' is-pinned' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
-                {t(isFocusPinned ? P.pinned : P.pin)}
-              </button>
-              <button type="button" className="pz-slip-go" onClick={scrollToFocus}>{t(P.slipGo)}</button>
-            </div>
-          </div>
-        )}
-
-        {hasPros && (
-          <section id="review-summary" className="pz-sec">
-            <h2>{t(P.good)}</h2>
-            <div className="pz-duo">
-              {highlights.map((h, i) => {
-                const ev = evidenceList(h.evidence ?? []);
-                return (
-                  <article key={i} className="pz-card is-good">
-                    {figure(h.headline)}
-                    <h3>{renderText(h.title)}</h3>
-                    <p>{renderText(h.detail)}</p>
-                    {ev && <div className="pz-card-ev">{ev}</div>}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {(fightStrip || reason) && (
-          <section id="review-turn" className="pz-sec">
-            <h2>{t(turnHead ? P.turnTitle : P.fightsTitle)}</h2>
-            <div className="pz-turn pz-ink">
-              {(turnHead || reason) && (
-                <div className="pz-turn-say">
-                  {turnHead && <h3>{turnHead.map((part, i) => <span key={i}>{part}</span>)}</h3>}
-                  {turnHead && turnGold && <p className="pz-turn-gold">{turnGold}</p>}
-                  {reason && <p className="pz-turn-why"><span className="pz-pill">{t(T.planReason[reason.main_reason!])}</span>{renderText(reason.why!)}</p>}
-                </div>
-              )}
-              {(fightStrip || presenceStrip) && <div className="pz-turn-strip">{fightStrip}{presenceStrip}</div>}
-            </div>
-          </section>
-        )}
-
-        {hasCons && (
-          <section id="review-fixes" className="pz-sec">
-            <h2>{t(P.fixes)}</h2>
-            <div className="pz-deck">
-              {findings.map((f, i) => (
-                <PosterFindingCard
-                  key={i}
-                  matchId={matchId}
-                  hero={review.hero}
-                  lang={lang}
-                  finding={f}
-                  figureNode={figure(f.headline)}
-                  feedbackNode={feedbackOf(f, i)}
-                  renderText={renderText}
-                  onAsk={onAsk}
-                  onJumpTime={onJumpTime}
-                  isDegraded={isDegraded}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {focus && (
-          <section id="review-focus" className="pz-sec">
-            <h2>{t(P.ticket)}</h2>
-            <div className="pz-ticket">
-              <h3>{renderText(focus.title)}</h3>
-              <dl>
-                <div><dt>{t(P.cue)}</dt><dd>{renderText(focus.cue)}</dd></div>
-                <div><dt>{t(P.action)}</dt><dd>{renderText(focus.action)}</dd></div>
-                <div><dt>{t(P.why)}</dt><dd>{renderText(focus.why)}</dd></div>
-              </dl>
-              <div className="pz-ticket-act">
-                <button type="button" className={`pz-btn${isFocusPinned ? ' is-light' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
-                  {t(isFocusPinned ? P.pinned : P.pin)}
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {board && (
-          <section id="review-team" className="pz-sec">
-            <h2>{t(P.ten)}</h2>
-            {board}
-          </section>
-        )}
-
-        <section id="review-whole" className="pz-sec">
-          <h2>{t(P.whole)}</h2>
-          {blueprintSection}
-          {chaptersSection}
-          {planFold}
-          {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
-        </section>
-
-        {trackMap && (
-          <section id="review-map" className="pz-sec">
-            <h2>{t(P.map)}</h2>
-            {trackMap}
-          </section>
-        )}
-
-        {blindSection}
-        {share}
-        {patch}
-        {usageFooter}
-      </article>
-    );
-  }
-
+  // The poster layout: a few large cards, read one at a time. The page's poster carries the verdict, so the
+  // document starts with what to practise. Every number below is one the overview record or the review holds;
+  // what either lacks is left out.
+  const turnRef = overview?.turning_fight && 'ref' in overview.turning_fight ? overview.turning_fight.ref : null;
+  const turnFight = turnRef && Array.isArray(overview?.fights) ? overview!.fights.find((f) => f.ref === turnRef) ?? null : null;
+  const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  // The fight is named by the second it began (the record's clock can be a span, "30:26–30:48").
+  const turnHead = turnFight && isNum(turnFight.from) && isNum(turnFight.my_team_deaths) && isNum(turnFight.enemy_deaths)
+    ? P.turnHead[lang].map((part) => part.replace('{c}', clockOf(turnFight.from)).replace('{a}', String(turnFight.my_team_deaths)).replace('{b}', String(turnFight.enemy_deaths)))
+    : null;
+  const lead = (v: number) => (v === 0 ? t(P.level) : t(v > 0 ? P.ahead : P.behind).replace('{n}', String(Math.abs(Math.round(v)))));
+  const turnGold = turnFight && isNum(turnFight.my_team_gold_lead_before) && isNum(turnFight.my_team_gold_lead_2min_after)
+    ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
+    : null;
+  const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
+  const scrollToFocus = () => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  /**
+   * A card's big figure, when the review carries one for it: the number large, and what it is under it.
+   * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
+   */
+  const figure = (headline: DeepReview['findings'][number]['headline']) => {
+    if (!headline?.value || !headline.label) return null;
+    const width = [...headline.value].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+    return <p className="pz-fig"><b data-size={width <= 5 ? 'l' : width <= 8 ? 'm' : 's'}>{headline.value}</b><span>{renderText(headline.label)}</span></p>;
+  };
   return (
-    <article className="ag-doc">
+    <article className="ag-doc pz-doc" data-lang={lang}>
       {degradedNote}
-      {!poster && <section id="review-lead" className="ag-lead">
-        <div className="ag-lead-meta">
-          {reasonBadge}
-          <span className={`ag-lead-verified${isDegraded ? ' is-degraded' : ''}`}>
-            <VerifiedShieldIcon size={13} />
-            {t(isDegraded ? T.degradedVerifiedChip : T.verifiedChip)}
-          </span>
-          {(hasPros || hasCons || hasChapters) && (
-            <span className="ag-lead-counts" aria-hidden="true">
-              {hasPros && <span className="ag-lead-count is-good">{t(T.statPros).replace('{n}', String(highlights.length))}</span>}
-              {hasCons && <span className="ag-lead-count is-warn">{t(T.statCons).replace('{n}', String(findings.length))}</span>}
-              {hasChapters && <span className="ag-lead-count is-phase">{t(T.statPhases).replace('{n}', String(orderedChapters.length))}</span>}
-            </span>
-          )}
-        </div>
-        <h1>{renderText(review.verdict)}</h1>
-        {patch}
-      </section>}
 
-      {(hasPros || hasCons) && (
-        <div id="review-summary" className={`ag-summary ${hasPros && hasCons ? 'has-both' : ''}`}>
-          {hasPros && (
-            <section className="ag-highlights">
-              <h2><span className="ag-sec-dot is-good" aria-hidden="true" />{t(T.highlightsTitle)}</h2>
-              <div className="ag-highlight-list">
-                {highlights.map((h, i) => (
-                  <article key={i} className="ag-highlight">
-                    <h3>{renderText(h.title)}</h3>
-                    <p className="ag-highlight-detail">{renderText(h.detail)}</p>
-                    {Array.isArray(h.evidence) && h.evidence.length > 0 && evidenceList(h.evidence)}
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {hasCons && (
-            <section className="ag-improvements">
-              <h2><span className="ag-sec-dot is-warn" aria-hidden="true" />{t(T.improvementsTitle)}</h2>
-              {first && (
-                <article className="ag-finding is-lead">
-                  <h3><span className="ag-num" aria-hidden="true">1</span>{renderText(first.title)}</h3>
-                  <p className="ag-claim">{renderText(first.claim)}</p>
-                  {Array.isArray(first.evidence) && first.evidence.length > 0 && evidenceList(first.evidence)}
-                  {first.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(first.fix)}</p>}
-                  {feedbackOf(first, 0)}
-                </article>
-              )}
-              {rest.map((f, i) => (
-                <details key={i} className="ag-finding">
-                  <summary><h3><span className="ag-num" aria-hidden="true">{i + 2}</span>{f.title}</h3></summary>
-                  <p className="ag-claim">{renderText(f.claim)}</p>
-                  {Array.isArray(f.evidence) && f.evidence.length > 0 && evidenceList(f.evidence)}
-                  {f.fix && <p className="ag-fix"><span>{t(T.fix)}</span>{renderText(f.fix)}</p>}
-                  {feedbackOf(f, i + 1)}
-                </details>
-              ))}
-            </section>
-          )}
+      {focus && (
+        <div className="pz-slip">
+          <button type="button" className="pz-slip-main" onClick={scrollToFocus}>
+            <small>{t(P.slipLabel)}</small>
+            <strong>{focus.title}</strong>
+          </button>
+          <div className="pz-slip-acts">
+            <button type="button" className={`pz-slip-pin${isFocusPinned ? ' is-pinned' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
+              {t(isFocusPinned ? P.pinned : P.pin)}
+            </button>
+            <button type="button" className="pz-slip-go" onClick={scrollToFocus}>{t(P.slipGo)}</button>
+          </div>
         </div>
       )}
 
-      {blueprintSection}
+      {hasPros && (
+        <section id="review-summary" className="pz-sec">
+          <h2>{t(P.good)}</h2>
+          <div className="pz-duo">
+            {highlights.map((h, i) => {
+              const ev = evidenceList(h.evidence ?? []);
+              return (
+                <article key={i} className="pz-card is-good">
+                  {figure(h.headline)}
+                  <h3>{renderText(h.title)}</h3>
+                  <p>{renderText(h.detail)}</p>
+                  {ev && <div className="pz-card-ev">{ev}</div>}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
-      {focusSection}
+      {(fightStrip || reason) && (
+        <section id="review-turn" className="pz-sec">
+          <h2>{t(turnHead ? P.turnTitle : P.fightsTitle)}</h2>
+          <div className="pz-turn pz-ink">
+            {(turnHead || reason) && (
+              <div className="pz-turn-say">
+                {turnHead && <h3>{turnHead.map((part, i) => <span key={i}>{part}</span>)}</h3>}
+                {turnHead && turnGold && <p className="pz-turn-gold">{turnGold}</p>}
+                {reason && <p className="pz-turn-why"><span className="pz-pill">{t(T.planReason[reason.main_reason!])}</span>{renderText(reason.why!)}</p>}
+              </div>
+            )}
+            {(fightStrip || presenceStrip) && <div className="pz-turn-strip">{fightStrip}{presenceStrip}</div>}
+          </div>
+        </section>
+      )}
 
-      {chaptersSection}
+      {hasCons && (
+        <section id="review-fixes" className="pz-sec">
+          <h2>{t(P.fixes)}</h2>
+          <div className="pz-deck">
+            {findings.map((f, i) => (
+              <PosterFindingCard
+                key={i}
+                matchId={matchId}
+                hero={review.hero}
+                lang={lang}
+                finding={f}
+                figureNode={figure(f.headline)}
+                feedbackNode={feedbackOf(f, i)}
+                renderText={renderText}
+                onAsk={onAsk}
+                onJumpTime={onJumpTime}
+                isDegraded={isDegraded}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
-      {share}
+      {focus && (
+        <section id="review-focus" className="pz-sec">
+          <h2>{t(P.ticket)}</h2>
+          <div className="pz-ticket">
+            <h3>{renderText(focus.title)}</h3>
+            <dl>
+              <div><dt>{t(P.cue)}</dt><dd>{renderText(focus.cue)}</dd></div>
+              <div><dt>{t(P.action)}</dt><dd>{renderText(focus.action)}</dd></div>
+              <div><dt>{t(P.why)}</dt><dd>{renderText(focus.why)}</dd></div>
+            </dl>
+            <div className="pz-ticket-act">
+              <button type="button" className={`pz-btn${isFocusPinned ? ' is-light' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
+                {t(isFocusPinned ? P.pinned : P.pin)}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
-      {trackMap}
+      {board && (
+        <section id="review-team" className="pz-sec">
+          <h2>{t(P.ten)}</h2>
+          {board}
+        </section>
+      )}
 
-      <section id="review-whole" className="ag-whole">
-        <h2>{t(T.whole)}</h2>
-        <div className="ag-workbench-pulse">
-          {fightStrip}
-          {presenceStrip}
-        </div>
-        {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
+      <section id="review-whole" className="pz-sec">
+        <h2>{t(P.whole)}</h2>
+        {blueprintSection}
+        {chaptersSection}
         {planFold}
-        {boardFold}
+        {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
       </section>
 
+      {trackMap && (
+        <section id="review-map" className="pz-sec">
+          <h2>{t(P.map)}</h2>
+          {trackMap}
+        </section>
+      )}
+
       {blindSection}
-      {/* With the verdict on the poster, what the review's item and ability numbers were read from is said here. */}
-      {poster && patch}
+      {share}
+      {patch}
       {usageFooter}
     </article>
   );

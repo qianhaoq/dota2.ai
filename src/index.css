@@ -5,7 +5,7 @@
    ========================================================================== */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 *,
@@ -25,37 +25,17 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
-  background-color: #07090d;
-}
-
-body {
-  background-color: #07090d;
-  color: #f1f4f9;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-/* The poster look (#633; tokens.css). The page outside the app's own roots takes the same ground: the hero's tint
-   where the page set one on the document, the brand's otherwise. */
-html[data-dota2ai-look='poster'] {
-  color-scheme: light;
-}
-
-html[data-dota2ai-look='poster'],
-html[data-dota2ai-look='poster'] body,
-html[data-dota2ai-look='poster'] #root {
   background-color: var(--dota2ai-hero-tint, #ffd4cb);
 }
 
-html[data-dota2ai-look='poster'] body {
+body {
+  background-color: var(--dota2ai-hero-tint, #ffd4cb);
   color: var(--dota2ai-hero-ink, #2e100b);
-  font-family: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  font-feature-settings: normal;
+  font-family: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-size: 16px;
+  line-height: 1.6;
 }
 
 /* Minimal zero-specificity element reset (replaces unused Tailwind Preflight) */
@@ -118,8 +98,8 @@ html[data-dota2ai-look='poster'] body {
 }
 
 ::selection {
-  background: rgba(229, 174, 78, 0.28);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--dota2ai-hero, #d64129) 24%, transparent);
+  color: var(--dota2ai-hero-ink, #2e100b);
 }
 
 /* Subtle refined scrollbars */
@@ -133,12 +113,12 @@ html[data-dota2ai-look='poster'] body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(226, 234, 245, 0.14);
+  background: color-mix(in srgb, var(--dota2ai-hero-ink, #2e100b) 20%, transparent);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(226, 234, 245, 0.28);
+  background: color-mix(in srgb, var(--dota2ai-hero-ink, #2e100b) 34%, transparent);
 }
 
 /* Smooth interactive transitions */
@@ -157,7 +137,7 @@ button {
 }
 
 *:focus-visible {
-  outline: 2px solid #e5ae4e;
+  outline: 2px solid var(--dota2ai-hero-deep, #a8301c);
   outline-offset: 2px;
 }
 

@@ -1,11 +1,10 @@
 /**
- * The old look writes many colours out for a dark ground: light greens, reds and near-whites as text,
- * near-black as a ground. In the poster look the ground is light, so each of those rules needs an answer from
- * the look's tokens — or the text is pale on a pale card, as the scoreboard's score, the hero picker's tiles
- * and the upload box's hints were (#633).
+ * Strict zero-dark-literal guard: the site is now single-layer light poster styling.
  *
- * This reads the stylesheets and fails for an old rule that has no answer, so a rule added to the old look
- * while both exist cannot go missing in the new one.
+ * Legacy dark-mode CSS used literal pale greens/reds/near-whites for text and near-black fills/gradients for
+ * backgrounds. With the dark look deleted, any literal pale text or near-black background outside explicit
+ * ink/poster/ticket surfaces (.pz-ink, .pz-poster, .pz-ticket) would render unreadable on light cards — and
+ * any leftover `[data-dota2ai-look]` attribute selector is dead code.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,14 +12,22 @@ import { resolve } from 'node:path';
 import { contrast } from '../agent/heroHue';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const LOOK = "[data-dota2ai-look='poster']";
 
 type Rule = { selectors: string[]; declarations: Record<string, string> };
 /** Every rule of a stylesheet; a rule inside @media is read like any other. */
 function rulesOf(css: string): Rule[] {
   return [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({
     selectors: m[1].split(',').map((s) => s.trim()).filter(Boolean),
-    declarations: Object.fromEntries(m[2].split(';').map((d) => d.trim()).filter((d) => d.includes(':')).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim().replace(/\s+/g, ' ')]; })),
+    declarations: Object.fromEntries(
+      m[2]
+        .split(';')
+        .map((d) => d.trim())
+        .filter((d) => d.includes(':'))
+        .map((d) => {
+          const i = d.indexOf(':');
+          return [d.slice(0, i).trim(), d.slice(i + 1).trim().replace(/\s+/g, ' ')];
+        }),
+    ),
   }));
 }
 
@@ -51,118 +58,96 @@ function darkGround(value: string): boolean {
   return [...value.matchAll(new RegExp(RGBA, 'g'))].some((m) => darkStop(m[1], m[2], m[3], m[4]));
 }
 
-/**
- * The old look's stylesheets, and where the poster look answers them. A stylesheet of the old look may carry
- * rules of the look too (the top bar's, in coach.css): those are answers, not questions.
- * `pale` / `dark`: at least this many are found; `seen`: ones that were seen unreadable on a page.
- */
-const SETS = [
-  {
-    name: 'the match page',
-    old: ['src/agent/agent.css'],
-    look: ['src/agent/poster.css'],
-    pale: 55,
-    dark: 28,
-    seen: ['.ag-board-head .is-radiant', '.ag-pick-row button', '.ag-dem-upload-sub', '.ag-focus-check'],
-  },
-  {
-    name: 'the home and player pages and the patch advisor',
-    old: ['src/coach/coach.css', 'src/coach/cards.css', 'src/patch/patch.css'],
-    look: ['src/coach/poster.css'],
-    pale: 8,
-    dark: 12,
-    seen: ['.hm-code pre', '.cx-search.hm-ford', '.pa-chat', 'button.pa-own'],
-  },
-  {
-    name: 'the DSH panel and conversation tool card',
-    old: ['packages/dsh/src/client/dsh-overrides.css'],
-    look: [],
-    pale: 10,
-    dark: 3,
-    seen: ['.dota2ai-dsh-error', '.dota2ai-tool-card', '.dota2ai-tool-verdict', '.dota2ai-tool-details pre'],
-  },
+const DARK_SURFACE_SCOPES = /\.(?:pz-ink|pz-poster|pz-ticket)\b/;
+const isDarkSurfaceScoped = (selector: string) => DARK_SURFACE_SCOPES.test(selector);
+
+const COMPONENT_SHEETS = [
+  'src/index.css',
+  'src/coach/coach.css',
+  'src/coach/cards.css',
+  'src/coach/poster.css',
+  'src/agent/agent.css',
+  'src/agent/poster.css',
+  'src/patch/patch.css',
+  'packages/dsh/src/client/dsh-overrides.css',
 ];
 
-const isLook = (r: Rule) => r.selectors.every((s) => s.startsWith(`${LOOK} `));
+const ALL_SHEETS = ['src/styles/tokens.css', ...COMPONENT_SHEETS];
 
-/** What the look's rules say of a property for exactly this selector, last word first. */
-function answerIn(look: Rule[], selector: string, property: 'color' | 'background'): string | null {
-  for (let i = look.length - 1; i >= 0; i -= 1) {
-    if (!look[i].selectors.includes(`${LOOK} ${selector}`)) continue;
-    const d = look[i].declarations;
-    const value = property === 'color' ? d.color : d.background ?? d['background-color'];
-    if (value) return value;
-  }
-  return null;
-}
-
-describe.each(SETS)('colours the old look writes for a dark ground: $name', (set) => {
-  const old = set.old.flatMap((file) => rulesOf(read(file))).filter((r) => !isLook(r));
-  const look = [...set.old, ...set.look].flatMap((file) => rulesOf(read(file))).filter(isLook);
-  const answer = (selector: string, property: 'color' | 'background') => answerIn(look, selector, property);
-
-  const paleRules = old.flatMap((r) => (r.declarations.color && paleText(r.declarations.color) ? r.selectors.map((s) => [s, r.declarations.color] as const) : []));
-  const darkRules = old.flatMap((r) => {
-    const ground = r.declarations.background ?? r.declarations['background-color'];
-    return ground && darkGround(ground) ? r.selectors.map((s) => [s, ground] as const) : [];
-  });
-
-  it('are found: the lists are not empty by a parsing mistake', () => {
-    expect(paleRules.length).toBeGreaterThanOrEqual(set.pale);
-    expect(darkRules.length).toBeGreaterThanOrEqual(set.dark);
-    const found = [...paleRules, ...darkRules].map(([s]) => s);
-    for (const s of set.seen) expect(found, s).toContain(s);
-  });
-
-  it('every pale text colour has an answer in the look, from a token', () => {
-    const open = paleRules.filter(([s]) => !answer(s, 'color')).map(([s, c]) => `${s} (${c})`);
-    expect(open).toEqual([]);
-    for (const [s] of paleRules) expect(answer(s, 'color'), s).toMatch(/^var\(--[\w-]+\)$/);
-  });
-
-  it('every near-black ground has an answer in the look, from a token', () => {
-    const open = darkRules.filter(([s]) => !answer(s, 'background')).map(([s]) => s);
-    expect(open).toEqual([]);
-    for (const [s] of darkRules) expect(answer(s, 'background'), s).toMatch(/^(var\(--[\w-]+\)|color-mix\(in srgb, var\(--[\w-]+\) \d+%, transparent\)|transparent|none)$/);
-  });
-
-  it('a side\'s colour stays that side\'s: green for the Radiant, red for the Dire', () => {
-    for (const [s] of paleRules) {
-      if (/radiant/.test(s) && !/dire/.test(s)) expect(answer(s, 'color'), s).toBe('var(--radiant)');
-      if (/dire/.test(s) && !/radiant/.test(s)) expect(answer(s, 'color'), s).toBe('var(--dire)');
+describe('single-layer light poster CSS invariants', () => {
+  it('contains zero legacy [data-dota2ai-look] attribute selectors anywhere', () => {
+    for (const file of ALL_SHEETS) {
+      expect(read(file), file).not.toContain('data-dota2ai-look');
     }
   });
 
-  it('the look\'s own stylesheet for these pages touches nothing with the look off', () => {
-    for (const file of set.look) {
-      if (file === 'src/agent/poster.css') continue; // its `.pz-*` parts are rendered only in the look
+  it.each(COMPONENT_SHEETS)('%s has zero literal pale text colours outside explicit dark surfaces', (file) => {
+    const rules = rulesOf(read(file));
+    expect(rules.length).toBeGreaterThan(0);
+    const bad = rules.flatMap((r) => {
+      if (!r.declarations.color || !paleText(r.declarations.color)) return [];
+      return r.selectors.filter((s) => !isDarkSurfaceScoped(s)).map((s) => `${s} (${r.declarations.color})`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it.each(COMPONENT_SHEETS)('%s has zero near-black literal backgrounds outside explicit dark surfaces', (file) => {
+    const rules = rulesOf(read(file));
+    const bad = rules.flatMap((r) => {
+      const ground = r.declarations.background ?? r.declarations['background-color'];
+      if (!ground || !darkGround(ground)) return [];
+      return r.selectors.filter((s) => !isDarkSurfaceScoped(s)).map((s) => `${s} (${ground})`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('side colours stay semantic tokens: --radiant for Radiant, --dire for Dire', () => {
+    for (const file of ['src/agent/agent.css', 'src/agent/poster.css']) {
       for (const r of rulesOf(read(file))) {
-        if (/^\s*(from|to|\d+%)\s*$/.test(r.selectors.join(','))) continue;
-        for (const s of r.selectors) expect(s.startsWith(`${LOOK} `), `${file}: ${s}`).toBe(true);
+        if (!r.declarations.color) continue;
+        for (const s of r.selectors) {
+          if (/\.is-radiant(?![\w-])/.test(s) && !/\.is-dire(?![\w-])/.test(s)) {
+            expect(r.declarations.color, `${file}: ${s}`).toBe('var(--radiant)');
+          }
+          if (/\.is-dire(?![\w-])/.test(s) && !/\.is-radiant(?![\w-])/.test(s)) {
+            expect(r.declarations.color, `${file}: ${s}`).toBe('var(--dire)');
+          }
+        }
       }
     }
   });
 });
 
-describe('what the answers stand on', () => {
-  it('the look\'s own tokens for those signals read on a white card and are light again on a surface in ink', () => {
+describe('what the tokens stand on', () => {
+  it('signal tokens read on a white card and are light again on a surface in ink', () => {
     const tokens = read('src/styles/tokens.css');
     const block = (selectorPart: string) => {
       const at = tokens.indexOf(selectorPart);
       expect(at, selectorPart).toBeGreaterThanOrEqual(0);
       const open = tokens.indexOf('{', at);
-      return Object.fromEntries(tokens.slice(open + 1, tokens.indexOf('}', open)).split(';').map((d) => d.trim()).filter((d) => d.includes(':')).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; })) as Record<string, string>;
+      return Object.fromEntries(
+        tokens
+          .slice(open + 1, tokens.indexOf('}', open))
+          .split(';')
+          .map((d) => d.trim())
+          .filter((d) => d.includes(':'))
+          .map((d) => {
+            const i = d.indexOf(':');
+            return [d.slice(0, i).trim(), d.slice(i + 1).trim()];
+          }),
+      ) as Record<string, string>;
     };
-    const card = block(`${LOOK} .cx,`);
-    const ink = block(`${LOOK} .cx .pz-ink`);
+    const card = block('.cx,');
+    const ink = block('.cx .pz-ink');
     for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
       expect(contrast(card[name], WHITE), `${name} on a card`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(ink[name], WHITE), `${name} in ink is a light colour`).toBeLessThan(3);
     }
   });
 
-  it('the match\'s strip is one of the surfaces in ink: its rule and its class go together', () => {
+  it('the match strip is one of the surfaces in ink: its rule and its class go together', () => {
     expect(read('src/agent/MatchHeroBanner.tsx')).toContain('ag-head ag-banner pz-ink');
-    expect(answerIn(rulesOf(read('src/agent/poster.css')), '.ag-head.ag-banner', 'background')).toBe('var(--hero-ink)');
+    const bannerRule = rulesOf(read('src/agent/agent.css')).find((r) => r.selectors.includes('.ag-head.ag-banner'));
+    expect(bannerRule?.declarations.background).toBe('var(--hero-ink)');
   });
 });

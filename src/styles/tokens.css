@@ -1,5 +1,5 @@
 /* ==========================================================================
-   dota2.ai — Obsidian Aegis Single-Layer Design Tokens
+   dota2.ai — Single-Layer Poster Design Tokens
    Shared by standalone Web (src/index.css) and the DSH plugin bundle.
    Scoped strictly to dota2.ai roots (never `:root`) so DSH host pages are
    never polluted when the plugin stylesheet is injected into document.head.
@@ -9,79 +9,16 @@
 .cx-modal-backdrop,
 .dota2ai-dsh-host,
 .dota2ai-tool-card {
-  /* Surfaces */
-  --ink: #07090d;
-  --panel: #0e1219;
-  --panel-2: #141a24;
-  --panel-3: #1b2330;
-  --inset: #05070a;
-
-  /* Borders */
-  --edge: rgba(229, 174, 78, 0.34);
-  --line: rgba(226, 234, 245, 0.08);
-  --line-2: rgba(226, 234, 245, 0.15);
-  --line-strong: rgba(226, 234, 245, 0.25);
-
-  /* Typography & ink */
-  --text: #f1f4f9;
-  --text-2: #a9b4c4;
-  --text-3: #8794a7;
-
-  --fs-display: 28px;
-  --fs-h: 18px;
-  --fs-body: 15px;
-  --fs-meta: 13px;
-
-  --serif: 'Newsreader', 'Iowan Old Style', Georgia, 'Noto Serif SC', 'Songti SC', serif;
-  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Brand & semantic accents */
-  --accent: #e5ae4e;
-  --accent-bright: #f2c068;
-  --accent-soft: rgba(229, 174, 78, 0.12);
-  --accent-ink: #171003;
-
-  --radiant: #52c972;
-  --radiant-soft: rgba(82, 201, 114, 0.12);
-  --dire: #e86452;
-  --dire-soft: rgba(232, 100, 82, 0.12);
-  --good: #52c972;
-  --fix: #e5ae4e;
-  --ally: #68b5e8;
-
-  /* Shape, elevation, motion & layout */
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 36px -10px rgba(0, 0, 0, 0.55);
-  --shadow-float: 0 24px 64px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ag-subnav-top: 57px;
+  color-scheme: light;
 
   /* The colours of the hero a page is about: what the page set on the document (src/agent/usePosterHero.ts),
-     or the brand's for a page about no hero. Read by the poster look below. */
+     or the brand's for a page about no hero. */
   --hero: var(--dota2ai-hero, #d64129);
   --hero-deep: var(--dota2ai-hero-deep, #a8301c);
   --hero-ink: var(--dota2ai-hero-ink, #2e100b);
   --hero-ink-2: var(--dota2ai-hero-ink-2, #69463e);
   --hero-tint: var(--dota2ai-hero-tint, #ffd4cb);
   --hero-tint-2: var(--dota2ai-hero-tint-2, #ffebe7);
-}
-
-/* ==========================================================================
-   The poster look (#633) — on while the document says so (FlagsProvider sets
-   the attribute from the flag `ui_poster`; off by default). The same token
-   names with light values: a ground tinted by the hero's colour, white cards,
-   the hero's colour as the accent, larger corners, one type family.
-   ========================================================================== */
-
-[data-dota2ai-look='poster'] .cx,
-[data-dota2ai-look='poster'] .cx-modal-backdrop,
-[data-dota2ai-look='poster'] .dota2ai-dsh-host,
-[data-dota2ai-look='poster'] .dota2ai-tool-card {
-  color-scheme: light;
 
   /* Surfaces */
   --ink: var(--hero-tint);
@@ -106,9 +43,10 @@
   --fs-body: 16px;
   --fs-meta: 14px;
 
-  /* One family for headings and text; the old serif name now answers with it. */
-  --sans: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  --serif: 'Bricolage Grotesque', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  /* One family for headings and text (with Golos Text for Cyrillic after Bricolage Grotesque); the serif alias answers with it. */
+  --sans: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --serif: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Brand & semantic accents */
   --accent: var(--hero);
@@ -124,21 +62,25 @@
   --fix: #824003;
   --ally: #174f8f;
 
-  /* Shape & elevation */
+  /* Shape, elevation, motion & layout */
   --radius-lg: 28px;
   --radius-md: 18px;
   --radius-sm: 12px;
   --shadow-card: 0 1px 0 rgba(36, 18, 12, 0.04), 0 14px 32px -22px rgba(36, 18, 12, 0.4);
   --shadow-float: 0 28px 64px -24px rgba(36, 18, 12, 0.45), 0 0 0 1px rgba(36, 18, 12, 0.06);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ag-subnav-top: 57px;
 }
 
 /* ==========================================================================
-   A surface in ink inside the poster look (`.pz-ink`: the card that says where the game turned). What sits on
-   it reads the same tokens, so they take the values of a dark ground here: white and the hero's tint for text
-   (the tint on the ink is the ink on the tint, ≥ 7:1), lighter greens and reds for the two sides.
+   A surface in ink (`.pz-ink`: the card that says where the game turned, and
+   the match banner). What sits on it reads the same tokens, so they take the
+   values of a dark ground here: white and the hero's tint for text (≥ 7:1),
+   lighter greens and reds for the two sides.
    ========================================================================== */
-[data-dota2ai-look='poster'] .cx .pz-ink,
-[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-ink {
+.cx .pz-ink,
+.dota2ai-dsh-host .pz-ink {
   color-scheme: dark;
 
   --panel: color-mix(in srgb, #ffffff 9%, var(--hero-ink));
@@ -170,12 +112,14 @@
 }
 
 /* ==========================================================================
-   A card about one hero on a page about none, or about another (`.pz-own-hero`: the sample posters on the home
-   page). The card sets the hero's colours on itself, under the names a page sets on the document, and the tokens
-   that stand on them are said again here so that what is inside the card reads the card's own hero.
+   A card about one hero on a page about none, or about another (`.pz-own-hero`:
+   the sample posters on the home page). The card sets the hero's colours on
+   itself, under the names a page sets on the document, and the tokens that
+   stand on them are said again here so that what is inside reads the card's
+   own hero.
    ========================================================================== */
-[data-dota2ai-look='poster'] .cx .pz-own-hero,
-[data-dota2ai-look='poster'] .dota2ai-dsh-host .pz-own-hero {
+.cx .pz-own-hero,
+.dota2ai-dsh-host .pz-own-hero {
   --hero: var(--dota2ai-hero, #d64129);
   --hero-deep: var(--dota2ai-hero-deep, #a8301c);
   --hero-ink: var(--dota2ai-hero-ink, #2e100b);

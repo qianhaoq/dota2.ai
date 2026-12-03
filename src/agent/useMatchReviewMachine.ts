@@ -150,7 +150,6 @@ export const MATCH_PAGE_COPY = {
   busyWait: { en: 'The coach is at capacity. It tries again on its own in {t}.', zh: '教练现在忙不过来，{t} 后自动再试。', ru: 'Тренер перегружен. Автоповтор через {t}.' },
   unknownHero: { en: 'That hero is not in this game.', zh: '这局里没有这个英雄。', ru: 'Этого героя не было в матче.' },
   scoreboard: { en: 'Scoreboard', zh: '记分板', ru: 'Таблица матча' },
-  checked: { en: 'Times and numbers in this review were checked against the replay records.', zh: '这份复盘里的时间点和数字已经和录像记录核对过。', ru: 'Все тайминги и числа в этом разборе сверены с записями реплея.' },
   dropped: { en: 'removed for lack of evidence', zh: '条因缺少依据被删去', ru: 'удалено из-за нехватки доказательств' },
   cacheStaleBadge: { en: 'Cached · v{v}', zh: '已命中旧版缓存 · v{v}', ru: 'Кэш · v{v}' },
   cacheStaleText: {
@@ -193,8 +192,6 @@ export const MATCH_PAGE_COPY = {
   q1: { en: 'Which of my deaths was the most avoidable?', zh: '我哪一次阵亡最不应该？', ru: 'Какой из моих смертей было проще всего избежать?' },
   qFinding: { en: 'what exactly should I have done instead?', zh: '具体应该怎么打？', ru: 'что именно мне следовало сделать иначе?' },
   navLabel: { en: 'Analysis sections', zh: '复盘分区导航', ru: 'Разделы разбора' },
-  navVerdict: { en: 'Verdict', zh: '核心结论', ru: 'Итог' },
-  // The poster look's bar (#633): the sections of its page, in a player's words.
   navTop: { en: 'Verdict', zh: '结论', ru: 'Итог' },
   navGood: { en: 'Done well', zh: '做得好的', ru: 'Что получилось' },
   navFixes: { en: 'To change', zh: '要改的', ru: 'Что изменить' },
@@ -202,11 +199,6 @@ export const MATCH_PAGE_COPY = {
   navTeam: { en: 'Ten players', zh: '十个人', ru: 'Игроки' },
   navGame: { en: 'Whole game', zh: '整局过程', ru: 'Весь матч' },
   navPosterMap: { en: 'Map', zh: '地图', ru: 'Карта' },
-  navSummary: { en: 'Pros & Cons', zh: '优缺点', ru: 'Плюсы и минусы' },
-  navBlueprint: { en: '5v5 Blueprint', zh: '阵容赢法', ru: 'План 5v5' },
-  navChapters: { en: 'Walkthrough', zh: '逐层复盘', ru: 'По этапам' },
-  navMap: { en: 'Tactical Map', zh: '战术地图', ru: 'Карта' },
-  navWhole: { en: 'Whole Game', zh: '整局数据', ru: 'Весь матч' },
   coachHide: { en: 'Wide mode', zh: '收起教练栏', ru: 'Свернуть чат' },
   coachShow: { en: 'Ask coach', zh: '展开问教练', ru: 'Спросить тренера' },
   coachJump: { en: 'Ask coach', zh: '问教练', ru: 'Тренер' },

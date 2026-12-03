@@ -16,7 +16,7 @@ const open = async (ref: string, lang: 'en' | 'zh' = 'en') => {
   const served = resolveRef(trace, ref, { hero: 'beastmaster', lang }) as any;
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', ...served }), { status: 200, headers: { 'content-type': 'application/json' } })));
   render(<ul><EvidenceCard matchId="9100904020" hero="beastmaster" lang={lang} item={{ refs: [ref], fact: 'f' }} onAsk={() => {}} /></ul>);
-  fireEvent.click(screen.getByRole('button', { name: lang === 'en' ? 'Show the record' : /记录/ }));
+  fireEvent.click(screen.getByRole('button', { name: lang === 'en' ? 'Data' : '数据明细' }));
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return document.querySelector('.ag-rec')!.textContent!;
 };
