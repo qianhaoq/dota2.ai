@@ -12,7 +12,6 @@ const Portrait: React.FC<{ hero: AgentHero; report: CoachReport | null }> = ({ h
 };
 
 const PARTY_CTA = {
-  eyebrow: { en: 'Party Mode · 5-Player Shared Cache', zh: '开黑模式 · 5 人共享 1 次复盘', ru: 'Режим пати · Общий кэш на команду' },
   title: { en: 'Played in a party? Rewatch the match together', zh: '开黑打完聊两句？三阶段录像复盘', ru: 'Играли в пати? Пересмотрите матч вместе' },
   desc: {
     en: 'Recap all 5 teammates across Laning, Midgame & Late Fights with clickable 2D replays and a chat-ready party card.',
@@ -45,7 +44,6 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
       {onOpenTeamAudit && (
         <aside className="ag-pick-party" aria-label={t(PARTY_CTA.title)}>
           <div className="ag-pick-party-copy">
-            <span className="ag-pick-party-eyebrow">{t(PARTY_CTA.eyebrow)}</span>
             <h2>{t(PARTY_CTA.title)}</h2>
             <p>{t(PARTY_CTA.desc)}</p>
           </div>

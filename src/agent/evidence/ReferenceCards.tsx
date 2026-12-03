@@ -160,8 +160,12 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     }
     if (r.at_10_00 && typeof r.at_10_00 === 'object') {
       const a10 = r.at_10_00 as Record<string, unknown>;
-      if (typeof a10.last_hits === 'number') chips.push(['10:00 LH', String(a10.last_hits)]);
-      if (typeof a10.gold === 'number') chips.push(['10:00 Gold', String(a10.gold)]);
+      if (typeof a10.last_hits === 'number') {
+        chips.push([t({ en: '10:00 LH', zh: '10:00 补刀', ru: '10:00 добиваний' }), String(a10.last_hits)]);
+      }
+      if (typeof a10.gold === 'number') {
+        chips.push([t({ en: '10:00 Gold', zh: '10:00 经济', ru: '10:00 золото' }), String(a10.gold)]);
+      }
     }
     if (chips.length > 0) {
       return (

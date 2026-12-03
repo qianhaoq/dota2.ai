@@ -38,12 +38,12 @@ export const CURRENT_PATCH = {
     },
   ] as Bi[],
   newItems: [
-    { key: 'bloodslinger', en: 'Bloodslinger', zh: '血腥投带' },
-    { key: 'caduceus', en: 'Caduceus', zh: '双蛇杖' },
-    { key: 'ristuls_devotion', en: "Ristul's Devotion", zh: '瑞斯图尔的奉献' },
-    { key: 'berserkers_sabatons', en: 'Sabatons of Mordiggian', zh: '莫尔迪基安的护足' },
-    { key: 'skypiercer', en: 'Skypiercer', zh: '破天之矛' },
-    { key: 'starforge', en: 'Starforge', zh: '锻星炉' },
+    { key: 'bloodslinger', en: 'Bloodslinger', zh: '血腥投带', ru: 'Bloodslinger' },
+    { key: 'caduceus', en: 'Caduceus', zh: '双蛇杖', ru: 'Caduceus' },
+    { key: 'ristuls_devotion', en: "Ristul's Devotion", zh: '瑞斯图尔的奉献', ru: "Ristul's Devotion" },
+    { key: 'berserkers_sabatons', en: 'Sabatons of Mordiggian', zh: '莫尔迪基安的护足', ru: 'Sabatons of Mordiggian' },
+    { key: 'skypiercer', en: 'Skypiercer', zh: '破天之矛', ru: 'Skypiercer' },
+    { key: 'starforge', en: 'Starforge', zh: '锻星炉', ru: 'Starforge' },
   ],
   /** What the patch means for the review itself — honest about lagging comparisons. */
   forCoach: {
@@ -60,7 +60,7 @@ export interface PatchNews {
   version: string;
   date: string;
   url: string;
-  newItems: { key: string; en: string; zh: string }[];
+  newItems: { key: string; en: string; zh: string; ru?: string }[];
   highlights: Bi[];
   forCoach: Bi | null;
   update: { version: string; date: string; url: string; changes: { heroes: number; items: number } } | null;
@@ -95,7 +95,9 @@ export function readPatchNews(body: unknown): PatchNews | null {
     version: b.version,
     date: b.date,
     url: b.url,
-    newItems: b.newItems.filter((it: any) => it && /^[a-z0-9_]+$/.test(it.key) && str(it.en)).map((it: any) => ({ key: it.key, en: it.en, zh: str(it.zh) ? it.zh : it.en })),
+    newItems: b.newItems
+      .filter((it: any) => it && /^[a-z0-9_]+$/.test(it.key) && str(it.en))
+      .map((it: any) => ({ key: it.key, en: it.en, zh: str(it.zh) ? it.zh : it.en, ...(str(it.ru) ? { ru: it.ru } : {}) })),
     highlights: highlights.length ? highlights : b.version === SHIPPED_NEWS.version ? SHIPPED_NEWS.highlights : [],
     forCoach: bi(b.forCoach),
     update: u && str(u.version) && DATE.test(u.date) && VALVE.test(u.url) && Number.isInteger(u.changes?.heroes) && Number.isInteger(u.changes?.items)

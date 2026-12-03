@@ -64,9 +64,15 @@ export const AccountMenu: React.FC = () => {
         <button
           type="button"
           className="ac-bind-pill"
+          aria-label={L(T.bindAccount)}
+          title={L(T.bindAccount)}
           onClick={() => setModalOpen(true)}
         >
-          {L(T.bindAccount)}
+          <svg className="ac-bind-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+          <span className="ac-bind-label">{L(T.bindAccount)}</span>
         </button>
       ) : (
         <>
@@ -105,7 +111,7 @@ export const AccountMenu: React.FC = () => {
 
               {user.accounts.length > 1 && (
                 <div className="ac-pop-switch">
-                  <p className="cx-eyebrow">{L(T.switchAccount)}</p>
+                  <p className="ac-pop-sub">{L(T.switchAccount)}</p>
                   <div className="ac-pop-switch-list">
                     {user.accounts.map((acc) => {
                       const active = acc.accountId === primary.accountId;

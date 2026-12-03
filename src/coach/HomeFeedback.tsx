@@ -3,6 +3,7 @@ import type { Bi } from './types';
 import { useLang } from './ui';
 import { internalHeaders } from '../services/analytics';
 
+export const GITHUB_REPO_URL = 'https://github.com/qianhaoq/dota2.ai';
 export const GITHUB_ISSUES_URL = 'https://github.com/qianhaoq/dota2.ai/issues';
 export const AUTHOR_X_URL = 'https://x.com/kilocean';
 export const AUTHOR_EMAIL = 'qianhao1229@gmail.com';
@@ -12,18 +13,31 @@ const CATEGORIES: readonly Category[] = ['suggestion', 'bug', 'other'];
 
 const T = {
   title: {
-    en: 'Feedback & suggestions',
-    zh: '反馈与建议',
-    ru: 'Обратная связь и предложения',
+    en: 'Open source & feedback',
+    zh: '开源与反馈',
+    ru: 'Открытый код и обратная связь',
   },
   sub: {
-    en: 'Missing a feature, found a wrong read, or want to suggest an improvement? Open an issue on GitHub, reach out directly, or leave a note below.',
-    zh: '有功能建议、发现复盘不准，或有任何想法？欢迎去 GitHub Issues 提建议、直接联系我，或在下方留言。',
-    ru: 'Не хватает функции, заметили ошибку в разборе или есть идея? Создайте Issue на GitHub, напишите напрямую или оставьте сообщение ниже.',
+    en: 'The replay parser, coach tools, MCP server, and web app are open source. Star the repo, self-host with your own API key, open an issue, or leave a note directly.',
+    zh: '录像解析器、教练工具、MCP 服务与网页端全部开源。欢迎 Star、读源码或用自己的 Key 自部署，也可以去 GitHub Issues 提建议或直接留言。',
+    ru: 'Парсер реплеев, инструменты тренера, MCP-сервер и веб-приложение открыты. Поставьте звезду, разверните локально со своим ключом, откройте Issue или оставьте заметку.',
   },
-  github: { en: 'GitHub Issues', zh: '去 GitHub Issues 提建议', ru: 'GitHub Issues' },
+  repoCta: {
+    en: 'GitHub · qianhaoq/dota2.ai',
+    zh: 'GitHub 开源仓库 · qianhaoq/dota2.ai',
+    ru: 'GitHub · qianhaoq/dota2.ai',
+  },
+  licenseNote: {
+    en: 'PolyForm-Noncommercial-1.0.0 — read the source, inspect the prompts, or self-host.',
+    zh: 'PolyForm-Noncommercial-1.0.0 协议——可查阅源码、核对提示词或自托管部署。',
+    ru: 'PolyForm-Noncommercial-1.0.0 — изучайте код, проверяйте промпты или запускайте у себя.',
+  },
+  github: { en: 'GitHub Issues', zh: 'GitHub Issues', ru: 'GitHub Issues' },
+  githubMeta: { en: 'Bug reports & feature ideas', zh: '功能建议与问题反馈', ru: 'Баги и идеи функций' },
   x: { en: 'X (@kilocean)', zh: 'X (@kilocean)', ru: 'X (@kilocean)' },
+  xMeta: { en: 'Updates & DMs', zh: '更新动态与私信', ru: 'Обновления и сообщения' },
   email: { en: AUTHOR_EMAIL, zh: AUTHOR_EMAIL, ru: AUTHOR_EMAIL },
+  emailMeta: { en: 'Direct email', zh: '直接发邮件', ru: 'Почта напрямую' },
   openForm: { en: 'Leave a message', zh: '直接留言', ru: 'Оставить сообщение' },
   closeForm: { en: 'Hide form', zh: '收起留言框', ru: 'Скрыть форму' },
   categoryLabel: { en: 'Topic', zh: '类型', ru: 'Тема' },
@@ -102,29 +116,41 @@ export const HomeFeedback: React.FC = () => {
 
   return (
     <section className="hm-feedback" aria-labelledby="hm-feedback-title">
-      <div className="hm-feedback-head">
-        <div>
+      <div className="hm-feedback-grid">
+        <div className="hm-feedback-oss">
           <h2 id="hm-feedback-title">{L(T.title)}</h2>
           <p className="hm-feedback-sub">{L(T.sub)}</p>
+          <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="hm-feedback-repo">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
+            </svg>
+            <span>{L(T.repoCta)} ↗</span>
+          </a>
+          <p className="hm-feedback-license">{L(T.licenseNote)}</p>
         </div>
-        <div className="hm-feedback-links">
-          <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer" className="hm-feedback-link is-primary">
-            {L(T.github)} ↗
+        <div className="hm-feedback-channels">
+          <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer" className="hm-feedback-row">
+            <span>{L(T.github)} ↗</span>
+            <span className="hm-feedback-row-meta">{L(T.githubMeta)}</span>
           </a>
-          <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer" className="hm-feedback-link">
-            {L(T.x)} ↗
+          <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer" className="hm-feedback-row">
+            <span>{L(T.x)} ↗</span>
+            <span className="hm-feedback-row-meta">{L(T.xMeta)}</span>
           </a>
-          <a href={`mailto:${AUTHOR_EMAIL}`} className="hm-feedback-link">
-            {L(T.email)}
+          <a href={`mailto:${AUTHOR_EMAIL}`} className="hm-feedback-row">
+            <span>{L(T.email)}</span>
+            <span className="hm-feedback-row-meta">{L(T.emailMeta)}</span>
           </a>
-          <button
-            type="button"
-            className={`hm-feedback-toggle ${open ? 'is-on' : ''}`}
-            aria-expanded={open}
-            onClick={() => { setOpen((v) => !v); setErrMsg(null); }}
-          >
-            {open ? L(T.closeForm) : L(T.openForm)}
-          </button>
+          <div className="hm-feedback-row-action">
+            <button
+              type="button"
+              className={`hm-feedback-toggle ${open ? 'is-on' : ''}`}
+              aria-expanded={open}
+              onClick={() => { setOpen((v) => !v); setErrMsg(null); }}
+            >
+              {open ? L(T.closeForm) : L(T.openForm)}
+            </button>
+          </div>
         </div>
       </div>
 
