@@ -2117,12 +2117,21 @@ button.ag-ev-clock.ag-clock-jump {
   font-size: var(--fs-meta);
   color: var(--text-2);
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
 }
 
 .ag-rec--split {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   gap: 18px;
+}
+
+@container (max-width: 540px) {
+  .ag-rec--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .ag-rec-head {
@@ -2246,15 +2255,32 @@ button.ag-ev-clock.ag-clock-jump {
 
 .ag-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 1fr 52px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(72px, 1fr) 52px;
   gap: 10px;
   align-items: center;
+  min-width: 0;
 }
 
 .ag-bar-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container (max-width: 500px) {
+  .ag-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+
+  .ag-bar-label {
+    grid-column: 1 / -1;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
 }
 
 .ag-bar-track {
@@ -2324,7 +2350,9 @@ button.ag-ev-clock.ag-clock-jump {
 }
 
 .ag-lane-scroll {
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   margin: 6px 0 8px;
 }
 

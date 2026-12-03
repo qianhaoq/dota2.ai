@@ -55,18 +55,20 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} {N(r.killer)}</p>
-        <table className="ag-snap">
-          <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
-          <tbody>
-            {r.snapshots.map((s: any) => (
-              <tr key={s.dt}>
-                <th>{-s.dt}{t(T.sec)} {t(T.before)}</th>
-                <td>{s.me ? `${s.me.hp}/${s.me.max_hp}` : '—'}</td>
-                <td>{chips(s.enemies)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="ag-lane-scroll" tabIndex={0}>
+          <table className="ag-snap">
+            <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
+            <tbody>
+              {r.snapshots.map((s: any) => (
+                <tr key={s.dt}>
+                  <th>{-s.dt}{t(T.sec)} {t(T.before)}</th>
+                  <td>{s.me ? `${s.me.hp}/${s.me.max_hp}` : '—'}</td>
+                  <td>{chips(s.enemies)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {Array.isArray(r.enemy_context_at_window_start) && r.enemy_context_at_window_start.length > 0 && (
           <div className="ag-rec-block">
             <p className="ag-rec-sub">{t(T.enemyCtxStart)}</p>
@@ -396,7 +398,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
-        <div className="ag-lane-scroll">
+        <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead><tr>{T.stateCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
             <tbody>
