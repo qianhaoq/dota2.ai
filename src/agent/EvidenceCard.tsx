@@ -119,8 +119,10 @@ export const EvidenceCard: React.FC<{
   };
   const t = (b: Record<Lang, string>) => b[lang];
   const jumpTitle = (ck: string) => t(T.jumpClockTitle).replace('{clock}', ck);
+  const replayClockTitle = (ck: string) => t(T.replayClockTitle).replace('{clock}', ck);
   const clockSegs = onJumpTime && item.clock ? splitClockSegments(item.clock) : null;
   const clockSec = clockSegs && clockSegs.length === 1 && clockSegs[0].kind === 'clock' ? clockSegs[0].sec : null;
+  const clockOpensInlineReplay = controlled && moment != null;
   const renderFact = (text: string): React.ReactNode => {
     if (!onJumpTime || !text) return text;
     const parts = splitClockSegments(text);
@@ -147,7 +149,18 @@ export const EvidenceCard: React.FC<{
     <li className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}>
       <div className="pz-ev-main">
         {item.clock ? (
-          onJumpTime && clockSec != null ? (
+          clockOpensInlineReplay ? (
+            <button
+              type="button"
+              className="pz-ev-clock ag-clock-jump"
+              title={replayClockTitle(item.clock)}
+              aria-label={replayClockTitle(item.clock)}
+              aria-expanded={isReplayOpen}
+              onClick={toggleReplay}
+            >
+              {item.clock}
+            </button>
+          ) : onJumpTime && clockSec != null ? (
             <button
               type="button"
               className="pz-ev-clock ag-clock-jump"

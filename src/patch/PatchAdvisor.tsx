@@ -28,7 +28,6 @@ const T = {
   askHero: { en: 'What did {v} change for {h}, and how did its win rate and pick rate move?', zh: '{h}在 {v} 改了什么？胜率和出场率怎么变了？', ru: 'Что изменили у {h} в {v} и как изменились его винрейт и пикрейт?' },
   askAbout: { en: 'Ask about {h}', zh: '问问{h}', ru: 'Спросить про {h}' },
   chat: { en: 'Ask the advisor', zh: '问顾问', ru: 'Спросить советника' },
-  chatBadge: { en: 'AI Q&A', zh: 'AI 问答', ru: 'ИИ-чат' },
   log: { en: 'Conversation with the advisor', zh: '与顾问的对话', ru: 'Диалог с советником' },
   placeholder: { en: 'e.g. Which carries got stronger at my rank (Legend)?', zh: '例如：传奇分段哪些大哥变强了？', ru: 'Напр.: Какие керри стали сильнее на ранге Легенда?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить' }, stop: { en: 'Stop', zh: '停止', ru: 'Стоп' },
@@ -255,7 +254,6 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         <div ref={chatRef} className="pa-chat" role="group" aria-label={t(T.chat)}>
           <div className="pa-chat-head">
             <span className="pa-chat-title">{t(T.chat)}</span>
-            <span className="pa-chat-badge">{t(T.chatBadge)}</span>
           </div>
           {/* It scrolls once the conversation is long: reachable by keyboard, and announced as it grows. */}
           <div ref={logRef} className="pa-log" role="log" aria-label={t(T.log)} tabIndex={0}>

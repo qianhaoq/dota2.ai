@@ -416,4 +416,92 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     fireEvent.click(within(card.querySelector('.pz-deck-stage') as HTMLElement).getByRole('button', { name: 'Close' }));
     expect(card.querySelector('.pz-deck-stage')).toBeNull();
   });
+
+  it('opens in-place Map replay when clicking a Fix evidence clock, switches Data <-> Map replay in the unified stage header, and wires Ask coach + Open in full map', async () => {
+    const onAsk = vi.fn();
+    const onJumpTime = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('/moment?')) {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          t: 600,
+          clock: '10:00',
+          from: 595,
+          to: 605,
+          me: 'axe',
+          heroes: [{ hero: 'axe', side: 'me' }],
+          frames: [{ t: 595, at: [[0, 0, 1]] }, { t: 600, at: [[120, 40, 1]] }, { t: 605, at: [[200, 80, 1]] }],
+          deaths: [],
+          box: { x: -1000, y: -1000, size: 2000 },
+          away: [],
+          not_known: [],
+          place: 'river_mid',
+          place_name: 'river mid',
+          names: { axe: 'Axe' },
+          icons: { axe: 'axe' },
+        }), { status: 200 });
+      }
+      if (u.includes('ref=death%3Aaxe%3A1')) {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'death:axe:1',
+          kind: 'death',
+          names: { axe: 'Axe', ursa: 'Ursa' },
+          record: {
+            t: 600,
+            clock: '10:00',
+            killer: 'ursa',
+            place_name: 'river mid',
+            attackers: [{ hero: 'ursa', dmg: 1200 }],
+            snapshots: [{ dt: -5, me: { hp: 1200, max_hp: 1600 }, enemies: [{ hero: 'ursa', dist: 400 }] }],
+            ready_not_cast: [],
+            controls_on_me: [],
+          },
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+    }));
+
+    const r = review({
+      findings: [finding(1, {
+        evidence: [{ refs: ['death:axe:1'], clock: '10:00', fact: 'Died solo in river mid.' }],
+      })],
+    });
+    show(r, { onAsk, onJumpTime });
+
+    const card = document.querySelector('#review-fixes .pz-fix-deck') as HTMLElement;
+    const clockBtn = card.querySelector('button.pz-ev-clock') as HTMLButtonElement;
+    expect(clockBtn.textContent).toBe('10:00');
+
+    // Clicking the evidence clock opens MomentReplay IN-PLACE inside .pz-deck-stage (without jarring scroll-jump to full map).
+    fireEvent.click(clockBtn);
+    expect(onJumpTime).not.toHaveBeenCalled();
+    const stage = await waitFor(() => {
+      const el = card.querySelector('.pz-deck-stage') as HTMLElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(await within(stage).findByRole('img', { name: 'The map from 9:55 to 10:05' })).toBeTruthy();
+
+    // Stage header shows connected segmented toggle (Data <-> Map replay), Ask coach CTA, Open in full map, and Close.
+    const dataTab = within(stage).getByRole('button', { name: 'Data' });
+    const replayTab = within(stage).getByRole('button', { name: 'Map replay' });
+    expect(replayTab.getAttribute('aria-pressed')).toBe('true');
+    expect(dataTab.getAttribute('aria-pressed')).toBe('false');
+
+    // Open in full map triggers onJumpTime(600) cleanly on explicit user intent.
+    fireEvent.click(within(stage).getByRole('button', { name: 'Open in full map' }));
+    expect(onJumpTime).toHaveBeenCalledWith(600);
+
+    // Ask coach about this moment sends the moment label & refs.
+    fireEvent.click(within(stage).getByRole('button', { name: 'Ask coach about this moment' }));
+    expect(onAsk).toHaveBeenCalledWith('10:00', ['death:axe:1']);
+
+    // Toggling to Data in the stage header switches cleanly without scrolling up.
+    fireEvent.click(dataTab);
+    await waitFor(() => expect(stage.querySelector('.ag-rec')).toBeTruthy());
+    expect(dataTab.getAttribute('aria-pressed')).toBe('true');
+    expect(replayTab.getAttribute('aria-pressed')).toBe('false');
+  });
 });

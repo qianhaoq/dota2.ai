@@ -559,7 +559,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     }));
 
     show(review(), { onAsk, onJumpTime });
-    const tray = await screen.findByText('Replay fight');
+    const tray = await screen.findByText('Replay this fight');
     expect(tray).toBeTruthy();
 
     // Every FightStrip group has a full-height transparent hit rect and a visual bar rect.
@@ -572,16 +572,27 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     // Turning fight (30:26) is active by default in the action tray.
     expect(document.querySelector('.ag-strip-tray-meta')!.textContent).toContain('30:26');
 
+    // Clicking a different fight bar selects & highlights it in-place WITHOUT opening/hijacking Coach chat.
+    fireEvent.click(document.querySelectorAll('.ag-strip-fight')[0]);
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(document.querySelector('.ag-strip-tray-meta')!.textContent).toContain('15:00');
+    expect(document.querySelectorAll('.ag-strip-fight')[0].classList.contains('is-selected')).toBe(true);
+
+    // Select the turning fight back via bar click (still no chat hijack).
+    fireEvent.click(document.querySelectorAll('.ag-strip-fight')[1]);
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(document.querySelector('.ag-strip-tray-meta')!.textContent).toContain('30:26');
+
     // View on map jumps to the active fight timestamp.
     fireEvent.click(screen.getByRole('button', { name: 'View on map' }));
     expect(onJumpTime).toHaveBeenCalledWith(1826);
 
-    // Ask coach sends the fight ref directly.
-    fireEvent.click(document.querySelector('.ag-strip-act.is-ask') as HTMLButtonElement);
+    // Explicit "Ask coach how to play it" sends the fight ref directly.
+    fireEvent.click(screen.getByRole('button', { name: 'Ask coach how to play it' }));
     expect(onAsk).toHaveBeenCalledWith('the fight at 30:26', ['fight:2']);
 
-    // Clicking Replay fight opens inline MomentReplay.
-    fireEvent.click(screen.getByRole('button', { name: 'Replay fight' }));
+    // Clicking Replay this fight opens inline MomentReplay.
+    fireEvent.click(screen.getByRole('button', { name: 'Replay this fight' }));
     expect(await screen.findByRole('img', { name: 'The map from 30:26 to 30:28' })).toBeTruthy();
 
     // Standalone FightStrip bounds hit rects by neighboring midpoints so close fights never cover each other's bars.

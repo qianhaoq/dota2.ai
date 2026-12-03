@@ -134,6 +134,8 @@ export type TrackMode = Mode;
 export type TrackPresetId = PresetId;
 
 export interface HeroTrackMapHandle {
+  /** Open the tactical map disclosure if collapsed. */
+  openMap: () => void;
   /** Open the tactical map, switch to a time preset (and optional path/heat mode), and scroll into view. */
   focusWindow: (preset: PresetId, nextMode?: Mode) => void;
   /** Open the tactical map focused on a ±60s window around a match second and scroll into view. */
@@ -383,6 +385,9 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   const knownMatchDuration = data?.duration ?? knownDuration;
 
   useImperativeHandle(ref, () => ({
+    openMap: () => {
+      setOpen(true);
+    },
     focusWindow: (preset, nextMode) => {
       setOpen(true);
       setRangeError(false);
@@ -435,12 +440,12 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
     setWin({ preset: 'custom', from: clampedFrom, to: clampedTo });
   };
 
-  const heroSelectId = `${uid}-hero`;
   const fromInputId = `${uid}-from`;
   const toInputId = `${uid}-to`;
   const clipEndId = `${uid}-end`;
 
   const sideTag = (side: 'me' | 'ally' | 'enemy') => t(side === 'me' ? T.you : side === 'ally' ? T.ally : T.enemy);
+  const activeOption = heroOptions.find((opt) => opt.key === activeHero) ?? heroOptions[0];
 
   const renderDeathMarker = (d: TrackDeath, i: number, payloadHero: string) => {
     if (d.x == null || d.y == null) return null;
@@ -473,27 +478,10 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   const content = (
     <div className="ag-track-body">
       <div className="ag-track-toolbar">
-        <div className="ag-track-hero-pick">
-          <label htmlFor={heroSelectId}>{t(T.heroLabel)}</label>
-          <select
-            id={heroSelectId}
-            aria-label={t(T.heroLabel)}
-            value={activeHero}
-            onChange={(e) => {
-              const nextHero = e.target.value;
-              setActiveHero(nextHero);
-              if (nextHero !== activeHero) {
-                setData(null);
-                setSelectedMoment(null);
-              }
-            }}
-          >
-            {heroOptions.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label} ({sideTag(opt.side)})
-              </option>
-            ))}
-          </select>
+        <div className="ag-track-active-hero">
+          <span className="ag-track-active-label">{t(T.heroLabel)}</span>
+          <strong>{activeOption.label}</strong>
+          <span className={`ag-track-active-side is-${activeOption.side}`}>{sideTag(activeOption.side)}</span>
         </div>
         <div className="ag-track-modes" role="group" aria-label={t(T.modeGroup)}>
           <button
@@ -526,6 +514,7 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
                 type="button"
                 className={`ag-track-av is-${opt.side}${active ? ' is-on' : ''}`}
                 aria-pressed={active}
+                aria-label={`${opt.label} (${sideTag(opt.side)})`}
                 title={`${opt.label} (${sideTag(opt.side)})`}
                 onClick={() => {
                   if (opt.key === activeHero) return;

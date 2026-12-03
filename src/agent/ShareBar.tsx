@@ -3,19 +3,26 @@ import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { trackEvent } from '../services/analytics';
 import type { DeepReview } from './api';
 import { formatReviewShareCard } from './reviewShareCard';
+import {
+  canCopyPosterImage,
+  copyPosterPng,
+  downloadPosterPng,
+  generatePosterPngBlob,
+  posterFileName,
+} from './posterShareImage';
 
 /**
  * The finished review's ways out: send the game to the team (each teammate picks their own hero, so the
- * link names no one), share this review's link, or copy a paste-ready Markdown battle summary card.
- * `ref` tells the next visit how it arrived.
+ * link names no one), share this review's link, copy a paste-ready Markdown battle summary card,
+ * or export/copy a client-side editorial PNG poster card. `ref` tells the next visit how it arrived.
  *
  * A phone gets the system share sheet for links; elsewhere the link or summary is copied. When the browser
  * refuses the clipboard (WeChat's and other in-app browsers often do), the text is shown selected to copy by
- * hand: a share never fails silently.
+ * hand, and poster image copy degrades cleanly to downloading the PNG: a share never fails silently.
  */
 
 type Lang = 'en' | 'zh' | 'ru';
-type Target = 'team' | 'self' | 'summary';
+type Target = 'team' | 'self' | 'summary' | 'poster_save' | 'poster_copy';
 
 const T = {
   team: { en: 'Send to my team', zh: '发给队友', ru: 'Отправить команде' },
@@ -25,6 +32,21 @@ const T = {
   selfText: { en: 'My review of game #{id}:', zh: '我这局 #{id} 的复盘：', ru: 'Мой разбор матча #{id}:' },
   summary: { en: 'Copy summary', zh: '复制复盘战报', ru: 'Копировать сводку' },
   summaryCopied: { en: 'Summary copied', zh: '战报已复制', ru: 'Сводка скопирована' },
+  posterSave: { en: 'Save poster PNG', zh: '保存海报图', ru: 'Сохранить постер PNG' },
+  posterSaved: { en: 'Poster saved', zh: '海报图已保存', ru: 'Постер сохранён' },
+  posterCopy: { en: 'Copy poster PNG', zh: '复制海报图', ru: 'Копировать постер' },
+  posterCopied: { en: 'Poster copied', zh: '海报图已复制', ru: 'Постер скопирован' },
+  posterBusy: { en: 'Rendering…', zh: '生成海报中…', ru: 'Создаём постер…' },
+  posterCopyFallback: {
+    en: 'Clipboard image copy was unavailable — saved the PNG file instead.',
+    zh: '当前浏览器不支持直接复制图片，已为你保存海报 PNG 文件。',
+    ru: 'Копирование картинки в буфер недоступно — постер сохранён файлом PNG.',
+  },
+  posterError: {
+    en: 'Could not generate the poster image right now. Try copying the text summary instead.',
+    zh: '暂时无法生成海报图，可以先复制文字复盘战报。',
+    ru: 'Не удалось создать постер. Попробуйте скопировать текстовую сводку.',
+  },
   teamCopied: { en: 'Link copied — paste it to your team', zh: '链接已复制，发到队伍群里吧', ru: 'Ссылка скопирована — отправьте её команде' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
   manual: { en: 'Copy this link:', zh: '复制这个链接：', ru: 'Скопируйте эту ссылку:' },
@@ -79,12 +101,16 @@ export const ShareBar: React.FC<{
 }> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null, review = null, heroName = null, won = null, kda = null, durationSec = null }) => {
   const runtime = useDota2AiRuntime();
   const [copied, setCopied] = useState<Target | null>(null);
+  const [posterBusy, setPosterBusy] = useState<'save' | 'copy' | null>(null);
+  const [posterNote, setPosterNote] = useState<{ text: string; tone: 'info' | 'warn' } | null>(null);
   const [manual, setManual] = useState<{ text: string; multiline: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useEffect(() => {
     setManual(null);
     setCopied(null);
+    setPosterBusy(null);
+    setPosterNote(null);
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -94,16 +120,18 @@ export const ShareBar: React.FC<{
   const externalModel = model && model.startsWith('dsh.') ? null : model;
   const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel, focusFight);
   const text = (target: 'team' | 'self') => (target === 'team' ? T.teamText : T.selfText)[lang].replace('{id}', matchId);
+  const showCopyPoster = canCopyPosterImage();
 
-  const markCopied = (target: Target) => {
+  const markDone = (target: Target, analyticsTarget: 'team' | 'self' | 'summary' | 'poster', method: 'copy' | 'download') => {
     setManual(null);
     setCopied(target);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(null), 1800);
-    trackEvent('report_shared', { target, method: 'copy', matchId });
+    timer.current = setTimeout(() => setCopied(null), 2000);
+    trackEvent('report_shared', { target: analyticsTarget, method, matchId });
   };
 
-  const share = async (target: Target) => {
+  const share = async (target: 'team' | 'self' | 'summary') => {
+    setPosterNote(null);
     if (target === 'summary') {
       if (!review) return;
       // Local DSH reviews stay on the user's machine; never attach the public site's review URL as this review.
@@ -117,7 +145,7 @@ export const ShareBar: React.FC<{
         url: runtime.surface === 'dsh' ? null : links.self,
       });
       if (await copyText(card)) {
-        markCopied('summary');
+        markDone('summary', 'summary', 'copy');
         return;
       }
       setManual({ text: card, multiline: true });
@@ -136,10 +164,49 @@ export const ShareBar: React.FC<{
     }
     const body = target === 'team' ? `${text(target)} ${url}` : url;
     if (await copyText(body)) {
-      markCopied(target);
+      markDone(target, target, 'copy');
       return;
     }
     setManual({ text: body, multiline: false });
+  };
+
+  const sharePoster = async (action: 'save' | 'copy') => {
+    if (!review || posterBusy) return;
+    setPosterBusy(action);
+    setPosterNote(null);
+    setManual(null);
+    try {
+      const blob = await generatePosterPngBlob({
+        matchId,
+        hero,
+        heroName,
+        lang,
+        review,
+        won,
+        kda,
+        durationSec,
+        surface: runtime.surface,
+        showUrl: runtime.surface !== 'dsh',
+      });
+      const filename = posterFileName(matchId, hero);
+      if (action === 'copy') {
+        const ok = await copyPosterPng(blob);
+        if (ok) {
+          markDone('poster_copy', 'poster', 'copy');
+          return;
+        }
+        downloadPosterPng(blob, filename);
+        markDone('poster_save', 'poster', 'download');
+        setPosterNote({ text: T.posterCopyFallback[lang], tone: 'info' });
+        return;
+      }
+      downloadPosterPng(blob, filename);
+      markDone('poster_save', 'poster', 'download');
+    } catch {
+      setPosterNote({ text: T.posterError[lang], tone: 'warn' });
+    } finally {
+      setPosterBusy(null);
+    }
   };
 
   return (
@@ -148,9 +215,19 @@ export const ShareBar: React.FC<{
         <button type="button" className="ag-btn is-primary" onClick={() => { void share('team'); }}>{copied === 'team' ? T.teamCopied[lang] : T.team[lang]}</button>
         <button type="button" className="ag-btn" onClick={() => { void share('self'); }}>{copied === 'self' ? T.copied[lang] : T.self[lang]}</button>
         {review && (
-          <button type="button" className="ag-btn" onClick={() => { void share('summary'); }}>
-            {copied === 'summary' ? T.summaryCopied[lang] : T.summary[lang]}
-          </button>
+          <>
+            <button type="button" className="ag-btn" onClick={() => { void share('summary'); }}>
+              {copied === 'summary' ? T.summaryCopied[lang] : T.summary[lang]}
+            </button>
+            <button type="button" className="ag-btn" disabled={posterBusy !== null} onClick={() => { void sharePoster('save'); }}>
+              {posterBusy === 'save' ? T.posterBusy[lang] : copied === 'poster_save' ? T.posterSaved[lang] : T.posterSave[lang]}
+            </button>
+            {showCopyPoster && (
+              <button type="button" className="ag-btn" disabled={posterBusy !== null} onClick={() => { void sharePoster('copy'); }}>
+                {posterBusy === 'copy' ? T.posterBusy[lang] : copied === 'poster_copy' ? T.posterCopied[lang] : T.posterCopy[lang]}
+              </button>
+            )}
+          </>
         )}
         {runtime.onDiscussInHost && (
           <button
@@ -170,6 +247,11 @@ export const ShareBar: React.FC<{
         )}
       </div>
       <p className="ag-share-hint">{T.teamHint[lang]}</p>
+      {posterNote && (
+        <p className={posterNote.tone === 'warn' ? 'ag-warn' : 'ag-share-note'} role="status">
+          {posterNote.text}
+        </p>
+      )}
       {manual && (
         <label className="ag-share-manual">
           <span>{manual.multiline ? T.manualSummary[lang] : T.manual[lang]}</span>

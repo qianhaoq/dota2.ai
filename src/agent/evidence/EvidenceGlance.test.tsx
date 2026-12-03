@@ -204,8 +204,9 @@ describe('EvidenceGlance', () => {
     expect(container.textContent).toContain('17:20');
     expect(container.textContent).toContain('Pipe of Insight');
     expect(container.textContent).not.toContain('not built');
-    expect(container.querySelectorAll('.pz-glance-chip.is-warn').length).toBe(0);
-    expect(container.querySelectorAll('.pz-glance-chip.is-good').length).toBe(1);
+    expect(container.querySelectorAll('.pz-glance-chip').length).toBe(0);
+    expect(container.querySelectorAll('.pz-glance-seg.is-warn').length).toBe(0);
+    expect(container.querySelectorAll('.pz-glance-seg.is-good').length).toBe(1);
   });
 });
 

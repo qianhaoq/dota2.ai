@@ -496,6 +496,7 @@ export const T = {
   } as Record<string, Tri>,
   roshan: { en: 'Roshan', zh: '肉山', ru: 'Рошан' },
   jumpClockTitle: { en: 'Jump to {clock} on tactical map', zh: '在战术地图上查看 {clock} 附近轨迹', ru: 'Показать {clock} на тактической карте' },
+  replayClockTitle: { en: 'Replay {clock} on map', zh: '原地回放 {clock} 地图画面', ru: 'Повтор момента {clock} на карте' },
   runeKind: {
     doubledamage: { en: 'Double Damage', zh: '双倍伤害', ru: 'Двойной урон' },
     amplify_damage: { en: 'Amplify Damage', zh: '伤害加深', ru: 'Усиление урона' },
