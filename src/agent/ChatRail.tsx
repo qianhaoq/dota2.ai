@@ -35,7 +35,6 @@ const DRAWER_FOCUSABLE = [
 
 const T = {
   title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера' },
-  badge: { en: 'AI Q&A', zh: 'AI 追问', ru: 'ИИ-чат' },
   sub: { en: 'Ask about any fight, death, or build in this match — the coach checks the replay before answering.', zh: '本局任意团战、阵亡、出装都能直接问；教练会先查录像再回答，录像看不到的会直说。', ru: 'Спросите о любой драке, смерти или сборке — тренер сначала проверит реплей и ответит по фактам.' },
   placeholder: { en: 'Ask about this match, e.g. How should I have played the fight at 30:26?', zh: '直接问本局任意细节，例如：30:26 那波团我该怎么打？', ru: 'Спросите о матче, напр.: Как мне стоило сыграть драку на 30:26?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить' },
@@ -484,7 +483,6 @@ export const ChatRail = forwardRef<ChatHandle, {
           <div className="ag-chat-head-row">
             <div className="ag-chat-title-wrap">
               <h2>{t(T.title)}</h2>
-              <span className="ag-chat-badge">{t(T.badge)}</span>
             </div>
             <div className="ag-chat-head-tools">
               {heroName && (

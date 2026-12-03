@@ -813,7 +813,10 @@ export const AgentMatchPage: React.FC = () => {
                   key={item.id}
                   href={`#${item.id}`}
                   className={`ag-subnav-link${activeNav === item.id ? ' is-active' : ''}`}
-                  onClick={() => setActiveNav(item.id)}
+                  onClick={() => {
+                    setActiveNav(item.id);
+                    if (item.id === 'review-map') trackMapRef.current?.openMap();
+                  }}
                 >
                   {item.label}
                 </a>
@@ -926,7 +929,6 @@ export const AgentMatchPage: React.FC = () => {
             aria-expanded={false}
             onClick={openCoach}
           >
-            <span className="ag-chat-fab-dot" aria-hidden="true" />
             <CoachChatIcon size={16} />
             <span>{t(T.coachFab)}</span>
           </button>

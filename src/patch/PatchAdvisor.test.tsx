@@ -213,11 +213,12 @@ describe('PatchAdvisor', () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it('shows a prominent AI Q&A header and composer prompt bar without adding an initial textbox', () => {
+  it('shows a clean advisor header without decorative AI Q&A badge and opens textbox from the composer prompt bar', () => {
     mockFetch({ '/api/patch?': overview('zh') });
-    show('zh');
+    const { container } = show('zh');
     expect(screen.getByText('问顾问')).toBeTruthy();
-    expect(screen.getByText('AI 问答')).toBeTruthy();
+    expect(container.querySelector('.pa-chat-badge')).toBeNull();
+    expect(screen.queryByText('AI 问答')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
     const promptBtn = screen.getByRole('button', { name: '自己提问…' });
     fireEvent.click(promptBtn);

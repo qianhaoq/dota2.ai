@@ -267,7 +267,7 @@ describe('ChatRail PR-E upgrades', () => {
     expect(sentBodies[1].question).toBe('Why did we lose this fight?\n(about fight:11)');
   });
 
-  it('shows the AI Q&A header badge and focuses the composer via ChatHandle.focus()', () => {
+  it('omits the decorative AI Q&A header badge and focuses the composer via ChatHandle.focus()', () => {
     let handle: ChatHandle | null = null;
     const Harness: React.FC = () => {
       const ref = useRef<ChatHandle>(null);
@@ -278,9 +278,10 @@ describe('ChatRail PR-E upgrades', () => {
       };
       return <ChatRail ref={ref} matchId="9100904020" hero="beastmaster" lang="zh" suggestions={[]} />;
     };
-    render(<Harness />);
+    const { container } = render(<Harness />);
 
-    expect(screen.getByText('AI 追问')).toBeTruthy();
+    expect(container.querySelector('.ag-chat-badge')).toBeNull();
+    expect(screen.queryByText('AI 追问')).toBeNull();
     const box = screen.getByRole('textbox', { name: '问教练' });
     expect(document.activeElement).not.toBe(box);
     act(() => { handle!.focus(); });
