@@ -24,11 +24,11 @@
 .hp-big {
   margin: 0;
   color: var(--text);
-  font-family: var(--sans);
-  font-size: clamp(2.6rem, 7.6vw, 6.2rem);
-  font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: -0.02em;
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 6.8vw, 5.4rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
 }
 
 .hp-big span {
@@ -39,10 +39,10 @@
 /* Latin and Cyrillic set tighter and a step lighter than Chinese at this size, and run longer. */
 .hp-big[data-lang='en'],
 .hp-big[data-lang='ru'] {
-  font-size: clamp(2.4rem, 6.9vw, 5.6rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.3rem, 6.2vw, 4.9rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
 }
 
 .hp-sub {
@@ -98,8 +98,9 @@
 /* The room a poster takes while it loads. */
 .hp-sample-wait {
   min-height: 340px;
-  border-radius: 28px;
-  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--panel);
 }
 
 .hp-samples-none {

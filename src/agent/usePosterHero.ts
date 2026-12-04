@@ -6,6 +6,8 @@
 import { useEffect } from 'react';
 import { posterVars } from './heroHue';
 
+const activeOwner = new WeakMap<HTMLElement, symbol>();
+
 /**
  * Put a hero's colours on the document; the returned function takes them off again. No hero: nothing is set,
  * and the site's own default (the brand's colours) shows.
@@ -14,9 +16,13 @@ export function applyHeroColours(doc: Document | null | undefined, hero: string 
   const root = doc?.documentElement;
   const vars = hero ? posterVars(hero) : null;
   if (!root || !vars) return () => {};
+  const token = Symbol('posterHero');
+  activeOwner.set(root, token);
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   return () => {
-    // Only what is still ours: a page mounted after this one may have set its own hero already.
+    // Only take off if no later mount has superseded our hero palette on this root.
+    if (activeOwner.get(root) !== token) return;
+    activeOwner.delete(root);
     for (const [name, value] of Object.entries(vars)) if (root.style.getPropertyValue(name) === value) root.style.removeProperty(name);
   };
 }

@@ -1,7 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceRecord, type ReviewRunMeta } from './api';
-import { isMyAccount, useUserState } from '../user/userStore';
-import { clearFocusCard, normalizeFocusRole, normalizePublicAccountId, saveFocusCard, useActiveFocus } from '../coach/goalStore';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
@@ -33,8 +31,6 @@ type Lang = 'en' | 'zh' | 'ru';
  * vouches for the review; what a line rests on is one tap away under "Details".
  */
 const P = {
-  slipLabel: { en: 'One thing to practise next game', zh: '下一局只练这一件事', ru: 'Одно, что стоит отработать в следующей игре' },
-  slipGo: { en: 'See how', zh: '看怎么练', ru: 'Как именно' },
   good: { en: 'First, what you did well', zh: '先说做得好的', ru: 'Сначала — что получилось' },
   turnTitle: { en: 'Where the game turned', zh: '这局是在哪里翻的', ru: 'Где игра переломилась' },
   fightsTitle: { en: 'The fights of this game', zh: '这局的团战', ru: 'Драки этого матча' },
@@ -51,12 +47,6 @@ const P = {
   level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту' },
   fixes: { en: 'What to change', zh: '要改的地方', ru: 'Что изменить' },
   doNext: { en: 'Next time', zh: '下次这样打', ru: 'В следующий раз' },
-  ticket: { en: 'The card to take into your next game', zh: '带进下一局的卡片', ru: 'Карточка на следующую игру' },
-  cue: { en: 'When you see', zh: '当你看到', ru: 'Когда видите' },
-  action: { en: 'Do this', zh: '就这样做', ru: 'Сделайте так' },
-  why: { en: 'Why, from this game', zh: '这一局的依据', ru: 'Почему — из этого матча' },
-  pin: { en: 'Pin as next-game focus', zh: '设为下局目标', ru: 'Закрепить на следующую игру' },
-  pinned: { en: 'Pinned for your next game', zh: '已设为下局目标', ru: 'Закреплено на следующую игру' },
   ten: { en: 'The ten players', zh: '这局的十个人', ru: 'Десять игроков матча' },
   whole: { en: 'The whole game, step by step', zh: '整局过程', ru: 'Весь матч по шагам' },
   draft: { en: 'The draft', zh: '阵容分析', ru: 'Драфт' },
@@ -531,10 +521,9 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, playerAccountId = null, playerRole = null, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, trackMap = null, board = null, feedback = null, share = null, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
-  const user = useUserState();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
   const [planHeld, setPlanHeld] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
@@ -553,50 +542,6 @@ export const ReviewDoc: React.FC<{
   const [moments, setMoments] = useState<{ read?: boolean; falls_by_my_part?: FallsByMyPart | null; fights_read?: number; fights_not_read?: number } | null>(null);
   const [proRefOpen, setProRefOpen] = useState(false);
   const [proRef, setProRef] = useState<EvidenceRecord | 'loading' | 'none' | null>(null);
-  // Attribute the Focus Card to the scoreboard player's account when it matches one of the user's
-  // bound accounts; avoid mis-attributing another player's or an anonymous seat's match to the
-  // user's primary account. When no account is bound yet, fall back to a valid public seat ID.
-  const hasRawSeatAccountId = playerAccountId != null && String(playerAccountId).trim() !== '';
-  const seatAccountId = normalizePublicAccountId(playerAccountId);
-  const isAnonymousSeat = hasRawSeatAccountId && seatAccountId == null;
-  const resolvedAccountId = isAnonymousSeat
-    ? null
-    : seatAccountId && isMyAccount(seatAccountId, user)
-      ? seatAccountId
-      : seatAccountId && user.accounts.length > 0 && !isMyAccount(seatAccountId, user)
-        ? null
-        : user.primaryAccountId ?? seatAccountId;
-  const pinnedFocus = useActiveFocus(resolvedAccountId ?? undefined);
-  const focus = review.next_game_focus ?? null;
-  const focusId = focus ? `${matchId}:${review.hero}:${focus.check_domain}` : null;
-  const isFocusPinned = Boolean(focusId && pinnedFocus?.id === focusId);
-  const togglePinFocus = () => {
-    if (!focus || !focusId) return;
-    if (isFocusPinned) {
-      clearFocusCard(resolvedAccountId ?? undefined);
-    } else {
-      const canonicalRole = normalizeFocusRole(playerRole);
-      const explicitSourceRole = typeof playerRole === 'string' && playerRole.trim()
-        ? playerRole.trim()
-        : canonicalRole;
-      saveFocusCard({
-        id: focusId,
-        title: focus.title,
-        cue: focus.cue,
-        action: focus.action,
-        why: focus.why,
-        check_domain: focus.check_domain,
-        fromMatch: Number(matchId) || review.match_id || 0,
-        hero: review.hero,
-        role: canonicalRole,
-        source_role: explicitSourceRole,
-        lang: review.lang ?? lang,
-        accountId: resolvedAccountId,
-        setAt: Date.now(),
-      }, resolvedAccountId);
-      trackEvent('focus_pinned', { matchId, lang, hero: review.hero, domain: focus.check_domain });
-    }
-  };
   useEffect(() => {
     let alive = true;
     setOverview(null);
@@ -1091,7 +1036,6 @@ export const ReviewDoc: React.FC<{
     ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
     : null;
   const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
-  const scrollToFocus = () => document.getElementById('review-focus')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   /**
    * A card's big figure, when the review carries one for it: the number large, and what it is under it.
    * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
@@ -1104,21 +1048,6 @@ export const ReviewDoc: React.FC<{
   return (
     <article className="ag-doc pz-doc" data-lang={lang}>
       {degradedNote}
-
-      {focus && (
-        <div className="pz-slip">
-          <button type="button" className="pz-slip-main" onClick={scrollToFocus}>
-            <small>{t(P.slipLabel)}</small>
-            <strong>{focus.title}</strong>
-          </button>
-          <div className="pz-slip-acts">
-            <button type="button" className={`pz-slip-pin${isFocusPinned ? ' is-pinned' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
-              {t(isFocusPinned ? P.pinned : P.pin)}
-            </button>
-            <button type="button" className="pz-slip-go" onClick={scrollToFocus}>{t(P.slipGo)}</button>
-          </div>
-        </div>
-      )}
 
       {hasPros && (
         <section id="review-summary" className="pz-sec">
@@ -1174,25 +1103,6 @@ export const ReviewDoc: React.FC<{
                 isDegraded={isDegraded}
               />
             ))}
-          </div>
-        </section>
-      )}
-
-      {focus && (
-        <section id="review-focus" className="pz-sec">
-          <h2>{t(P.ticket)}</h2>
-          <div className="pz-ticket">
-            <h3>{renderText(focus.title)}</h3>
-            <dl>
-              <div><dt>{t(P.cue)}</dt><dd>{renderText(focus.cue)}</dd></div>
-              <div><dt>{t(P.action)}</dt><dd>{renderText(focus.action)}</dd></div>
-              <div><dt>{t(P.why)}</dt><dd>{renderText(focus.why)}</dd></div>
-            </dl>
-            <div className="pz-ticket-act">
-              <button type="button" className={`pz-btn${isFocusPinned ? ' is-light' : ''}`} aria-pressed={isFocusPinned} onClick={togglePinFocus}>
-                {t(isFocusPinned ? P.pinned : P.pin)}
-              </button>
-            </div>
           </div>
         </section>
       )}

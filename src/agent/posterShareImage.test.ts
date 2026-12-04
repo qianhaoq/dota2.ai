@@ -18,6 +18,7 @@ import { ShareBar } from './ShareBar';
 
 interface RecordedCanvas {
   fills: string[];
+  gradientStops: string[];
   texts: string[];
   drawImageCalls: number;
   ctx: CanvasRenderingContext2D;
@@ -25,9 +26,11 @@ interface RecordedCanvas {
 
 function makeFakeContext(opts: { throwOnDrawImage?: boolean } = {}): RecordedCanvas {
   const fills: string[] = [];
+  const gradientStops: string[] = [];
   const texts: string[] = [];
   let drawImageCalls = 0;
   let currentFill = '';
+  const makeGrad = () => ({ addColorStop: vi.fn((_off: number, color: string) => { gradientStops.push(color); }) });
 
   const ctx = {
     font: '16px sans-serif',
@@ -47,7 +50,10 @@ function makeFakeContext(opts: { throwOnDrawImage?: boolean } = {}): RecordedCan
     measureText: vi.fn((text: string) => ({
       width: [...String(text)].reduce((acc, ch) => acc + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 24 : 13), 0),
     })),
-    createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    createRadialGradient: vi.fn(makeGrad),
+    createLinearGradient: vi.fn(makeGrad),
+    strokeStyle: '',
+    lineWidth: 1,
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn(),
@@ -55,6 +61,7 @@ function makeFakeContext(opts: { throwOnDrawImage?: boolean } = {}): RecordedCan
     rect: vi.fn(),
     clip: vi.fn(),
     fill: vi.fn(),
+    stroke: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
     drawImage: vi.fn(() => {
@@ -65,6 +72,7 @@ function makeFakeContext(opts: { throwOnDrawImage?: boolean } = {}): RecordedCan
 
   return {
     fills,
+    gradientStops,
     texts,
     get drawImageCalls() {
       return drawImageCalls;
@@ -210,9 +218,11 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
     expect(canvas.height).toBe(POSTER_HEIGHT);
     expect(loadImage).toHaveBeenCalledWith('/renders/beastmaster.webp');
     expect(fakeCanvas.drawImageCalls).toBe(1);
-    expect(fakeCanvas.fills).toContain(palette.hero);
+    expect(fakeCanvas.fills).toContain('#0b0e14');
+    expect(fakeCanvas.fills).toContain('#131823');
+    expect(fakeCanvas.gradientStops).toContain(palette.heroDeep);
     expect(fakeCanvas.fills).toContain(palette.ink);
-    expect(fakeCanvas.fills).toContain(palette.tint2);
+    expect(fakeCanvas.fills).toContain(palette.heroAccent);
     expect(fakeCanvas.texts).toContain('Defeat');
     expect(fakeCanvas.texts.some((t) => t.includes('Beastmaster') && t.includes('6/9/14') && t.includes('42:21'))).toBe(true);
     expect(fakeCanvas.texts).toContain('What to change');
@@ -221,6 +231,7 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
     expect(fakeCanvas.texts).toContain('dota2.ai');
     expect(fakeCanvas.texts).toContain('dota2.ai/r/9100904020');
     expect(fakeCanvas.texts.some((t) => t.includes('Fourth finding'))).toBe(false);
+    expect(fakeCanvas.texts.some((t) => t.includes('Next-game focus'))).toBe(false);
   });
 
   it('degrades cleanly to a typographic monogram when the hero image fails to load or throws during drawImage', async () => {
@@ -260,7 +271,7 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
     });
     expect(fakeCanvas.texts).toContain('P');
     expect(fakeCanvas.texts).toContain('Победа');
-    expect(fakeCanvas.texts).toContain('Фокус на следующую игру');
+    expect(fakeCanvas.texts.some((t) => t.includes('Фокус на следующую игру'))).toBe(false);
   });
 
   it('encodes a PNG blob and throws clearly when canvas encoding fails', async () => {

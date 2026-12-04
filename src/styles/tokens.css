@@ -1,5 +1,5 @@
 /* ==========================================================================
-   dota2.ai — Single-Layer Poster Design Tokens
+   dota2.ai — Obsidian Forge & 127-Hero Aura Design Tokens
    Shared by standalone Web (src/index.css) and the DSH plugin bundle.
    Scoped strictly to dota2.ai roots (never `:root`) so DSH host pages are
    never polluted when the plugin stylesheet is injected into document.head.
@@ -9,135 +9,147 @@
 .cx-modal-backdrop,
 .dota2ai-dsh-host,
 .dota2ai-tool-card {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* The colours of the hero a page is about: what the page set on the document (src/agent/usePosterHero.ts),
-     or the brand's for a page about no hero. */
-  --hero: var(--dota2ai-hero, #d64129);
-  --hero-deep: var(--dota2ai-hero-deep, #a8301c);
-  --hero-ink: var(--dota2ai-hero-ink, #2e100b);
-  --hero-ink-2: var(--dota2ai-hero-ink-2, #69463e);
-  --hero-tint: var(--dota2ai-hero-tint, #ffd4cb);
-  --hero-tint-2: var(--dota2ai-hero-tint-2, #ffebe7);
+  /* Dynamic 127-hero OKLCH dark aura (set on documentElement by usePosterHero,
+     or default Dota 2 ember crimson / obsidian canvas for pages about no hero). */
+  --hero: var(--dota2ai-hero, #d0373c);
+  --hero-deep: var(--dota2ai-hero-deep, #3e1010);
+  --hero-accent: var(--dota2ai-hero-accent, #fa8882);
+  --hero-ink: var(--dota2ai-hero-ink, #eef2f8);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #b2bfd4);
+  --hero-tint: var(--dota2ai-hero-tint, #0b0e14);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #1a2130);
 
-  /* Surfaces */
-  --ink: var(--hero-tint);
-  --panel: #ffffff;
-  --panel-2: var(--hero-tint-2);
-  --panel-3: var(--hero-tint);
+  /* Obsidian Forge surfaces */
+  --bg: var(--hero-tint);
+  --ink: #070a0f;
+  --ink-2: #111722;
+  --panel: #131823;
+  --panel-2: #1a2130;
+  --panel-3: #222b3e;
   --inset: var(--hero-tint-2);
 
-  /* Borders */
-  --edge: rgba(36, 18, 12, 0.24);
-  --line: rgba(36, 18, 12, 0.1);
-  --line-2: rgba(36, 18, 12, 0.16);
-  --line-strong: rgba(36, 18, 12, 0.3);
+  /* Crisp slate borders */
+  --border: rgba(216, 228, 248, 0.10);
+  --border-strong: rgba(216, 228, 248, 0.20);
+  --edge: rgba(216, 228, 248, 0.22);
+  --line: rgba(216, 228, 248, 0.10);
+  --line-2: rgba(216, 228, 248, 0.16);
+  --line-strong: rgba(216, 228, 248, 0.26);
 
   /* Typography & ink */
   --text: var(--hero-ink);
   --text-2: var(--hero-ink-2);
-  --text-3: var(--hero-ink-2);
+  --text-3: #8495b0;
+  --muted: #8495b0;
 
   --fs-display: 34px;
   --fs-h: 20px;
   --fs-body: 16px;
   --fs-meta: 14px;
 
-  /* One family for headings and text (with Golos Text for Cyrillic after Bricolage Grotesque); the serif alias answers with it. */
-  --sans: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  --serif: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --display: 'Cinzel', 'Noto Sans SC', 'Golos Text', serif;
+  --sans: 'Plus Jakarta Sans', 'Noto Sans SC', 'Golos Text', system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --serif: 'Cinzel', 'Noto Sans SC', 'Golos Text', serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Brand & semantic accents */
+  /* Brand & Dota 2 semantic accents (all WCAG AA verified on #131823 and #1a2130) */
   --accent: var(--hero);
-  --accent-bright: var(--hero-deep);
-  --accent-text: var(--hero-deep);
-  --accent-soft: var(--hero-tint-2);
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+  --accent-soft: color-mix(in srgb, var(--hero) 18%, var(--panel-2));
   --accent-ink: #ffffff;
 
-  --radiant: #14602f;
-  --radiant-soft: rgba(20, 96, 47, 0.12);
-  --dire: #9c2718;
-  --dire-soft: rgba(156, 39, 24, 0.12);
-  --good: #14602f;
-  --fix: #824003;
-  --ally: #174f8f;
+  --gold: #e4b55c;
+  --gold-soft: rgba(228, 181, 92, 0.14);
+  --radiant: #47d176;
+  --radiant-soft: rgba(71, 209, 118, 0.14);
+  --dire: #f06055;
+  --dire-soft: rgba(240, 96, 85, 0.14);
+  --good: #47d176;
+  --bad: #f06055;
+  --warn: #f0b44c;
+  --fix: #f0b44c;
+  --ally: #6db6ff;
 
-  /* Shape, elevation, motion & layout */
-  --radius-lg: 28px;
-  --radius-md: 18px;
-  --radius-sm: 12px;
-  --shadow-card: 0 1px 0 rgba(36, 18, 12, 0.04), 0 14px 32px -22px rgba(36, 18, 12, 0.4);
-  --shadow-float: 0 28px 64px -24px rgba(36, 18, 12, 0.45), 0 0 0 1px rgba(36, 18, 12, 0.06);
+  /* Chiseled Dota 2 radii, elevation, motion & layout */
+  --r-card: 16px;
+  --r-inner: 10px;
+  --r-pill: 8px;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 0 rgba(216, 228, 248, 0.05) inset, 0 12px 28px -18px rgba(0, 0, 0, 0.72);
+  --shadow-float: 0 24px 56px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(216, 228, 248, 0.12);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ag-subnav-top: 57px;
 }
 
 /* ==========================================================================
-   A surface in ink (`.pz-ink`: the card that says where the game turned, and
-   the match banner). What sits on it reads the same tokens, so they take the
-   values of a dark ground here: white and the hero's tint for text (≥ 7:1),
-   lighter greens and reds for the two sides.
+   Forged deep-aura surface (`.pz-ink`: turning-point stage & match banner).
+   Uses the hero's deep volcanic backdrop with luminous semantic signals.
    ========================================================================== */
 .cx .pz-ink,
 .dota2ai-dsh-host .pz-ink {
   color-scheme: dark;
 
-  --panel: color-mix(in srgb, #ffffff 9%, var(--hero-ink));
-  --panel-2: color-mix(in srgb, #ffffff 14%, var(--hero-ink));
-  --panel-3: color-mix(in srgb, #ffffff 20%, var(--hero-ink));
-  --inset: color-mix(in srgb, #000000 22%, var(--hero-ink));
+  --panel: color-mix(in srgb, #eef2f8 6%, var(--hero-deep));
+  --panel-2: color-mix(in srgb, #eef2f8 10%, var(--hero-deep));
+  --panel-3: color-mix(in srgb, #eef2f8 15%, var(--hero-deep));
+  --inset: var(--ink);
 
-  --edge: rgba(255, 255, 255, 0.3);
-  --line: rgba(255, 255, 255, 0.12);
-  --line-2: rgba(255, 255, 255, 0.2);
-  --line-strong: rgba(255, 255, 255, 0.36);
+  --border: rgba(216, 228, 248, 0.14);
+  --border-strong: rgba(216, 228, 248, 0.26);
+  --edge: rgba(216, 228, 248, 0.28);
+  --line: rgba(216, 228, 248, 0.12);
+  --line-2: rgba(216, 228, 248, 0.20);
+  --line-strong: rgba(216, 228, 248, 0.34);
 
-  --text: #ffffff;
-  --text-2: var(--hero-tint);
-  --text-3: var(--hero-tint);
+  --text: #eef2f8;
+  --text-2: #b2bfd4;
+  --text-3: #8c9db8;
+  --muted: #8c9db8;
 
-  --accent-bright: var(--hero-tint);
-  --accent-text: var(--hero-tint);
-  --accent-soft: color-mix(in srgb, #ffffff 14%, var(--hero-ink));
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+  --accent-soft: color-mix(in srgb, var(--hero) 24%, var(--ink-2));
 
-  --radiant: #7bdc98;
-  --radiant-soft: rgba(123, 220, 152, 0.16);
-  --dire: #ff9a8a;
-  --dire-soft: rgba(255, 154, 138, 0.16);
-  --good: #7bdc98;
-  --fix: #ffc98a;
-  --ally: #9cc8ff;
+  --radiant: #5be088;
+  --radiant-soft: rgba(91, 224, 136, 0.16);
+  --dire: #ff7c70;
+  --dire-soft: rgba(255, 124, 112, 0.16);
+  --good: #5be088;
+  --bad: #ff7c70;
+  --warn: #f5c366;
+  --fix: #f5c366;
+  --ally: #8cc9ff;
 
   --shadow-card: none;
 }
 
 /* ==========================================================================
-   A card about one hero on a page about none, or about another (`.pz-own-hero`:
-   the sample posters on the home page). The card sets the hero's colours on
-   itself, under the names a page sets on the document, and the tokens that
-   stand on them are said again here so that what is inside reads the card's
-   own hero.
+   A card about one hero on a page about none (`.pz-own-hero`: sample posters
+   on the home page). Re-declares every hero token and every token standing on
+   it so descendants read the card's own hero rather than the page's.
    ========================================================================== */
 .cx .pz-own-hero,
 .dota2ai-dsh-host .pz-own-hero {
-  --hero: var(--dota2ai-hero, #d64129);
-  --hero-deep: var(--dota2ai-hero-deep, #a8301c);
-  --hero-ink: var(--dota2ai-hero-ink, #2e100b);
-  --hero-ink-2: var(--dota2ai-hero-ink-2, #69463e);
-  --hero-tint: var(--dota2ai-hero-tint, #ffd4cb);
-  --hero-tint-2: var(--dota2ai-hero-tint-2, #ffebe7);
+  --hero: var(--dota2ai-hero, #d0373c);
+  --hero-deep: var(--dota2ai-hero-deep, #3e1010);
+  --hero-accent: var(--dota2ai-hero-accent, #fa8882);
+  --hero-ink: var(--dota2ai-hero-ink, #eef2f8);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #b2bfd4);
+  --hero-tint: var(--dota2ai-hero-tint, #0b0e14);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #1a2130);
 
-  --ink: var(--hero-tint);
-  --panel-2: var(--hero-tint-2);
-  --panel-3: var(--hero-tint);
+  --bg: var(--hero-tint);
   --inset: var(--hero-tint-2);
   --text: var(--hero-ink);
   --text-2: var(--hero-ink-2);
-  --text-3: var(--hero-ink-2);
   --accent: var(--hero);
-  --accent-bright: var(--hero-deep);
-  --accent-text: var(--hero-deep);
-  --accent-soft: var(--hero-tint-2);
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+  --accent-soft: color-mix(in srgb, var(--hero) 18%, var(--panel-2));
 }

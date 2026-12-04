@@ -8,9 +8,9 @@
   gap: 0;
   padding: 3px;
   margin: 0;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--hero-ink) 13%, transparent);
+  background: var(--panel-2);
   backdrop-filter: none;
 }
 
@@ -19,7 +19,7 @@
   min-height: 34px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-2);
   background: none;
   border: 0;
   border-radius: 999px;
@@ -32,7 +32,7 @@
 
 .hm-mode button.is-on {
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
   font-weight: 700;
   box-shadow: none;
 }
@@ -46,15 +46,15 @@
   max-width: 44rem;
   background: var(--panel);
   backdrop-filter: none;
-  border: 2px solid var(--hero-ink);
+  border: 1.5px solid var(--border-strong);
   border-radius: 999px;
   padding: 5px 5px 5px 20px;
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
 }
 
 .cx-search.hm-ford:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: var(--hero-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero) 28%, transparent);
 }
 
 .hm-ford-icon,
@@ -83,7 +83,7 @@
 .hm-submit {
   flex: 0 0 auto;
   min-height: 46px;
-  background: var(--hero-ink);
+  background: var(--hero);
   color: var(--accent-ink);
   border: 0;
   border-radius: 999px;
@@ -95,7 +95,8 @@
 }
 
 .hm-submit:hover {
-  background: var(--accent-bright);
+  background: var(--hero-deep);
+  box-shadow: inset 0 0 0 1px var(--hero-accent);
   filter: none;
   transform: none;
 }
@@ -121,8 +122,8 @@
 }
 
 .hm-example {
-  background: var(--panel);
-  border: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px 12px;
   color: var(--text);
@@ -135,7 +136,8 @@
 
 .hm-example:hover {
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
+  border-color: var(--hero);
 }
 
 .hm-sample-link {
@@ -189,7 +191,7 @@
 
 .hm-patch {
   margin-top: 40px;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel);
   overflow: hidden;
@@ -237,14 +239,14 @@
 .hm-patch .hm-patch-update a {
   color: var(--accent-text);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--hero-deep) 40%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--hero-accent) 45%, transparent);
   text-underline-offset: 3px;
   font-weight: 600;
 }
 
 .hm-patch .hm-patch-update a:hover {
-  color: var(--hero-ink);
-  text-decoration-color: var(--hero-ink);
+  color: var(--text);
+  text-decoration-color: var(--text);
 }
 
 .hm-patch .hm-patchbar .cx-patch-actions {
@@ -355,7 +357,7 @@
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--panel);
-  border-left: 3px solid var(--hero-deep);
+  border-left: 3px solid var(--hero-accent);
   font-size: var(--fs-meta);
   color: var(--text-2);
 }
@@ -367,7 +369,7 @@
 }
 
 .hm-patch .cx-patch-cta {
-  background: var(--hero-ink);
+  background: var(--hero);
   color: var(--accent-ink);
   border: 0;
   border-radius: 999px;
@@ -461,12 +463,12 @@
 
 .hm-ways-tabs button:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--hero-ink) 7%, transparent);
+  background: var(--panel-3);
 }
 
 .hm-ways-tabs button.is-on {
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
   font-weight: 700;
 }
 
@@ -514,12 +516,12 @@
 
 .hm-clients button:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--hero-ink) 7%, transparent);
+  background: var(--panel-3);
 }
 
 .hm-clients button.is-on {
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
   font-weight: 700;
 }
 
@@ -556,7 +558,7 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
   border: 0;
   border-radius: 999px;
   padding: 0 14px;
@@ -590,14 +592,14 @@
   color: var(--accent-text);
   margin-left: 8px;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--hero-deep) 45%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--hero-accent) 45%, transparent);
   text-underline-offset: 3px;
   font-weight: 700;
 }
 
 .hm-ways-note a:hover {
-  color: var(--hero-ink);
-  text-decoration-color: var(--hero-ink);
+  color: var(--text);
+  text-decoration-color: var(--text);
 }
 
 .hm-say {
@@ -605,7 +607,7 @@
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--panel-2);
-  border-left: 3px solid var(--hero-deep);
+  border-left: 3px solid var(--hero-accent);
   font-size: 14px;
   color: var(--text-2);
 }
@@ -679,7 +681,7 @@
   min-height: 40px;
   padding: 0 18px;
   border-radius: 999px;
-  background: var(--hero-ink);
+  background: var(--hero);
   color: var(--accent-ink);
   font-size: 14px;
   font-weight: 700;
@@ -762,9 +764,9 @@
 }
 
 .hm-feedback-toggle.is-on {
-  border-color: var(--hero-ink);
+  border-color: var(--hero);
   color: var(--accent-ink);
-  background: var(--hero-ink);
+  background: var(--hero);
 }
 
 .hm-feedback-form {
@@ -794,7 +796,7 @@
 }
 
 .hm-feedback-cats .cx-filter-pill.is-on {
-  background: var(--hero-ink);
+  background: var(--hero);
   color: var(--accent-ink);
 }
 
@@ -824,8 +826,8 @@
 .hm-feedback-field textarea:focus,
 .hm-feedback-foot input:focus {
   outline: none;
-  border-color: var(--hero-deep);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-deep) 18%, transparent);
+  border-color: var(--hero-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero) 24%, transparent);
 }
 
 .hm-feedback-foot {
@@ -883,7 +885,7 @@
   .cx-search.hm-ford {
     flex-wrap: wrap;
     padding: 5px 5px 5px 16px;
-    border-radius: 28px;
+    border-radius: var(--r-card);
   }
 
   .cx-search.hm-ford input {
@@ -907,7 +909,7 @@
   margin: 14px 0 0;
   padding: 12px 14px;
   border: 1px solid var(--line-2);
-  border-left: 3px solid var(--hero-deep);
+  border-left: 3px solid var(--hero-accent);
   border-radius: var(--radius-sm, 8px);
   background: var(--accent-soft);
   font-size: var(--fs-meta, 0.85rem);
@@ -921,14 +923,14 @@
 .om-callout .om-body { margin-top: 4px; }
 .om-callout .om-tag {
   display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
-  background: var(--hero-ink); color: var(--accent-ink); font-size: 0.75rem; font-weight: 700; vertical-align: 1px;
+  background: var(--hero); color: var(--accent-ink); font-size: 0.75rem; font-weight: 700; vertical-align: 1px;
 }
 .om-callout .om-ask { margin-top: 6px; }
 .om-callout .om-ask q { color: var(--text); font-family: var(--mono, monospace); font-size: 0.84rem; overflow-wrap: anywhere; }
 .om-callout .om-links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
 .om-callout .om-cta { color: var(--accent-text); font-weight: 700; text-decoration: none; }
 .om-callout .om-cta:hover { text-decoration: underline; }
-.om-callout .om-dl { color: var(--text); font-weight: 600; text-decoration: none; border-bottom: 1px dashed var(--hero-deep); }
+.om-callout .om-dl { color: var(--text); font-weight: 600; text-decoration: none; border-bottom: 1px dashed var(--hero-accent); }
 .om-callout .om-dl:hover { color: var(--accent-text); }
 .om-callout .om-alt { color: var(--text-2); text-decoration: none; border-bottom: 1px solid var(--line-2); }
 .om-callout .om-alt:hover { color: var(--text); }
@@ -950,7 +952,7 @@
 }
 .hm-dsh-num {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--hero-ink); color: var(--accent-ink); font-family: var(--sans);
+  background: var(--hero); color: var(--accent-ink); font-family: var(--sans);
   font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none;
 }
 .hm-dsh-step-body { min-width: 0; display: grid; gap: 8px; }

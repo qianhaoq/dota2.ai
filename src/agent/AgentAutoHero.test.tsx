@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { bindAccount } from '../user/userStore';
-import { activeFocus } from '../coach/goalStore';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
 
@@ -114,13 +113,13 @@ describe('AgentMatchPage user identity integration', () => {
     expect(screen.queryByText('你的英雄')).toBeNull();
   });
 
-  it('attributes pinned Focus Card to the matching scoreboard account and avoids attributing a stranger hero to my account', async () => {
-    bindAccount('11111111'); // primary
-    bindAccount('86745912', { setPrimary: false }); // alt account playing PA in BOARD
+  it('renders legacy cached reviews containing next_game_focus cleanly without any focus card or pin UI', async () => {
+    bindAccount('11111111');
+    bindAccount('86745912', { setPrimary: false });
 
     availability.mockResolvedValue({ trace: true, model_configured: true, can_parse: true, heroes: ROSTER, models: ['deepseek'], default_model: 'deepseek' });
     scoreboard.mockResolvedValue(BOARD);
-    const readyReview = (hero: string) => ({
+    reviewStatus.mockResolvedValue({
       status: 'ready',
       prompt_version: 107,
       latest_prompt_version: 107,
@@ -128,7 +127,7 @@ describe('AgentMatchPage user identity integration', () => {
       review: {
         schema: 'dota2.ai/deep-review@1',
         match_id: 9096792210,
-        hero,
+        hero: 'phantom_assassin',
         lang: 'zh',
         verdict: '测试结论',
         findings: [],
@@ -142,19 +141,11 @@ describe('AgentMatchPage user identity integration', () => {
       },
     });
 
-    // 1. Pinning on my linked alt hero (PA, 86745912) attributes Focus Card to 86745912 (not primary 11111111).
-    reviewStatus.mockResolvedValue(readyReview('phantom_assassin'));
-    const view1 = renderMatch('/r/9096792210?hero=phantom_assassin');
-    await waitFor(() => expect(screen.getAllByText('控盾前留买活').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getAllByRole('button', { name: /置顶为下局练习课题|设为下局练习课题|设为下局目标/ })[0]);
-    expect(activeFocus()?.accountId).toBe('86745912');
-    view1.unmount();
-
-    // 2. Pinning on a stranger's hero (Axe, 55555555) does NOT mis-attribute to my accounts.
-    reviewStatus.mockResolvedValue(readyReview('axe'));
-    renderMatch('/r/9096792210?hero=axe');
-    await waitFor(() => expect(screen.getAllByText('控盾前留买活').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getAllByRole('button', { name: /置顶为下局练习课题|设为下局练习课题|设为下局目标/ })[0]);
-    expect(activeFocus()?.accountId).toBeNull();
+    renderMatch('/r/9096792210?hero=phantom_assassin');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('测试结论'));
+    expect(document.querySelector('.pz-slip')).toBeNull();
+    expect(document.getElementById('review-focus')).toBeNull();
+    expect(screen.queryByText('控盾前留买活')).toBeNull();
+    expect(screen.queryByRole('button', { name: /置顶为下局练习课题|设为下局练习课题|设为下局目标/ })).toBeNull();
   });
 });

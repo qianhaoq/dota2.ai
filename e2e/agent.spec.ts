@@ -352,10 +352,13 @@ test('ask the coach: the lookups show, then the answer; "ask about this" carries
   await expect(chat.locator('.ag-turn')).toHaveCount(2);
 });
 
-test('zero mechanical KPIs: no GoalCard, GoalNavBadge, or legacy goal UI even with stale localStorage', async ({ page }) => {
+test('zero mechanical KPIs: no GoalCard, GoalNavBadge, focus card, or legacy goal UI even with stale localStorage', async ({ page }) => {
   await review(page);
   await expect(page.locator('.ag-goal')).toHaveCount(0);
   await expect(page.locator('.ag-rule-check')).toHaveCount(0);
+  await expect(page.locator('.pz-slip')).toHaveCount(0);
+  await expect(page.locator('#review-focus')).toHaveCount(0);
+  await expect(page.locator('.ag-focus-check')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /设为下一局目标|Make this my next-game goal/ })).toHaveCount(0);
 
   // Home page has zero goal creation buttons and no GoalNavBadge.
@@ -461,7 +464,7 @@ test('match page layout: hero poster, sticky sub-nav, desktop wide mode, and cha
 
   const subnav = page.locator('.ag-subnav');
   await expect(subnav).toBeVisible();
-  await expect(subnav.locator('.ag-subnav-link')).toHaveCount(7);
+  await expect(subnav.locator('.ag-subnav-link')).toHaveCount(6);
 
   // Clicking a laning chapter's tactical map button opens HeroTrackMap directly on 0-10m.
   const laningCard = page.locator('.ag-chapter.is-topic-laning');

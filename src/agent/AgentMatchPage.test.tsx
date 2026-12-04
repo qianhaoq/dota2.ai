@@ -2322,38 +2322,36 @@ describe('AgentMatchPage', () => {
       expect(screen.getByRole('button', { name: '再试一次' })).toBeTruthy();
     });
 
-    it('preserves focused review selection across page reloads and threads focus_key to chat and feedback', async () => {
+    it('never sends client active_focus or focus_key on review, reload, or feedback', async () => {
       ui.lang = 'en';
-      const fk = 'a1b2c3d4';
       const reviewUrls: string[] = [];
       const feedbackBodies: any[] = [];
-      const focusedReview = {
+      const canonicalReview = {
         status: 'ready',
-        focus_key: fk,
         prompt_version: 132,
         review: {
           schema: 'dota2.ai/deep-review@2',
           match_id: 9100904020,
           hero: 'beastmaster',
           lang: 'en',
-          verdict: 'Focused verdict for active focus.',
+          verdict: 'Canonical verdict without client focus key.',
           highlights: [],
-          findings: [{ title: 'Focused finding', claim: 'Claim body.', evidence: [], fix: 'Hold roar.' }],
+          findings: [{ title: 'Canonical finding', claim: 'Claim body.', evidence: [], fix: 'Hold roar.' }],
           chapters: [],
           blind_spots: ['No fog of war.'],
         },
       };
-      let startedFocused = false;
+      let started = false;
       mockFetch({
         '/api/agent/9100904020/scoreboard': { match_id: 9100904020, players: [] },
         '/api/agent/9100904020/evidence': { status: 'ok', ref: 'overview', kind: 'overview', record: { fights: [], duration: { t: 2500 } }, names: {} },
         '/api/agent/9100904020/review': (url: string, init?: RequestInit) => {
           if (init?.method === 'POST') {
-            startedFocused = true;
-            return focusedReview;
+            started = true;
+            return canonicalReview;
           }
           reviewUrls.push(url);
-          if (startedFocused && url.includes(`focus_key=${fk}`)) return focusedReview;
+          if (started) return canonicalReview;
           return { status: 'none' };
         },
         '/api/agent/9100904020/feedback': (_url: string, init?: RequestInit) => {
@@ -2370,19 +2368,19 @@ describe('AgentMatchPage', () => {
 
       page('/r/9100904020?hero=beastmaster&lang=en');
       fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-      expect(await screen.findByRole('heading', { name: 'Focused verdict for active focus.' })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Canonical verdict without client focus key.' })).toBeTruthy();
 
-      // Reload (unmount + remount): initial GET must carry persisted focus_key and recover the focused review directly
+      // Reload recovers canonical review without any focus_key query param.
       cleanup();
       reviewUrls.length = 0;
       page('/r/9100904020?hero=beastmaster&lang=en');
-      expect(await screen.findByRole('heading', { name: 'Focused verdict for active focus.' })).toBeTruthy();
-      expect(reviewUrls.some((u) => u.includes(`focus_key=${fk}`))).toBe(true);
+      expect(await screen.findByRole('heading', { name: 'Canonical verdict without client focus key.' })).toBeTruthy();
+      expect(reviewUrls.every((u) => !u.includes('focus_key='))).toBe(true);
 
-      // Rating a finding sends focus_key alongside the feedback payload
+      // Rating a finding omits focus_key.
       fireEvent.click(screen.getByRole('button', { name: 'Right' }));
       await waitFor(() => expect(feedbackBodies.length).toBeGreaterThan(0));
-      expect(feedbackBodies[0].focus_key).toBe(fk);
+      expect(feedbackBodies[0].focus_key).toBeUndefined();
     });
   });
 });

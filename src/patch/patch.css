@@ -370,10 +370,10 @@ button.pa-own:focus-visible {
 .pa-q {
   margin: 0;
   padding: 10px 14px;
-  border-radius: 18px 18px 4px 18px;
-  background: var(--hero-ink);
-  border: 0;
-  color: var(--accent-ink);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--hero-deep);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 26%, transparent);
+  color: var(--text);
   line-height: 1.55;
   font-size: 14px;
 }
@@ -390,7 +390,7 @@ button.pa-own:focus-visible {
 }
 
 .pa-q > span {
-  color: var(--hero-tint);
+  color: var(--hero-accent);
 }
 
 .pa-a {
@@ -502,7 +502,8 @@ button.pa-own:focus-visible {
 }
 
 .pa-btn.is-primary:hover:not(:disabled) {
-  background: var(--hero-ink);
+  background: var(--hero-deep);
+  border-color: var(--hero-accent);
   filter: none;
 }
 

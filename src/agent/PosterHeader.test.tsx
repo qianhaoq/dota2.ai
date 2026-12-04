@@ -186,6 +186,84 @@ describe('the poster', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(within(poster).getByRole('button', { name: '复制这句结论' })).toBeTruthy();
   });
+
+  it('renders the Player Battle HUD Strip with telemetry stats and 6 final item icons + spike timings when present, omitting null fields', () => {
+    const richBoard: any = {
+      ...board,
+      players: [
+        board.players[0],
+        {
+          ...board.players[1],
+          last_hits: 215,
+          denies: 14,
+          net_worth: 21450,
+          gpm: 505,
+          xpm: 620,
+          hero_damage: 28400,
+          items: [
+            { key: 'helm_of_the_overlord', en: 'Helm of the Overlord', zh: '支配头盔', img: null },
+            { key: 'ultimate_scepter', en: "Aghanim's Scepter", zh: '阿哈利姆神杖', img: null },
+            { key: 'blink', en: 'Blink Dagger', zh: '闪烁匕首', img: null },
+          ],
+        },
+      ],
+      spikes: [
+        { slot: 1, items: [{ time: 940, item: { key: 'helm_of_the_overlord', en: 'Helm of the Overlord', zh: '支配头盔' } }] },
+      ],
+    };
+    const { poster } = mount({ board: richBoard, lang: 'en', verdict: 'Hold Roar for PA.' });
+    const hud = poster.querySelector('.pz-hud') as HTMLElement;
+    expect(hud).toBeTruthy();
+    expect(hud.textContent).toContain('9 / 11 / 18');
+    expect(hud.textContent).toContain('215 / 14');
+    expect(hud.textContent).toContain('21.4k');
+    expect(hud.textContent).toContain('505 / 620');
+    expect(hud.textContent).toContain('28.4k');
+    const imgs = hud.querySelectorAll('.pz-hud-item img');
+    expect(imgs).toHaveLength(3);
+    expect(imgs[0].getAttribute('src')).toContain('/items/helm_of_the_overlord.png');
+    expect(hud.querySelector('.pz-hud-item-t')!.textContent).toBe('15:40');
+    cleanup();
+
+    // Missing/null stats stay omitted (never fabricated as 0) and card mode omits the HUD strip.
+    const partialBoard: any = {
+      ...board,
+      players: [
+        board.players[0],
+        {
+          ...board.players[1],
+          last_hits: null,
+          denies: null,
+          net_worth: 12000,
+          gpm: null,
+          xpm: null,
+          hero_damage: null,
+          items: [],
+        },
+      ],
+    };
+    const partial = mount({ board: partialBoard, lang: 'en', verdict: 'Win lanes.' });
+    const partialHud = partial.poster.querySelector('.pz-hud') as HTMLElement;
+    expect(partialHud).toBeTruthy();
+    expect(partialHud.textContent).toContain('12.0k');
+    expect(partialHud.textContent).not.toContain('LH/DN');
+    expect(partialHud.textContent).not.toContain('GPM');
+    expect(partialHud.textContent).not.toContain('Hero DMG');
+    expect(partialHud.querySelector('.pz-hud-items')).toBeNull();
+    cleanup();
+
+    const cardView = render(
+      <PosterHeader
+        matchId="9100904020"
+        lang="en"
+        hero={beast}
+        board={richBoard}
+        verdict="Hold Roar for PA."
+        card={{ heading: 'h3', action: <a href="/r/9100904020?hero=beastmaster">Open</a> }}
+      />,
+    );
+    expect(cardView.container.querySelector('.pz-hud')).toBeNull();
+  });
 });
 
 describe('the match page', () => {

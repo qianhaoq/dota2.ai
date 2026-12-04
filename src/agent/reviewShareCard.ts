@@ -16,7 +16,6 @@ const COPY = {
   highlights: { en: 'What went well', zh: '做得好的', ru: 'Что получилось хорошо' },
   findings: { en: 'Key fixes', zh: '核心改进', ru: 'Ключевые ошибки' },
   fix: { en: 'Do instead', zh: '改法', ru: 'Как исправить' },
-  focus: { en: 'Next-game focus', zh: '下局练习课题', ru: 'Фокус на следующую игру' },
   link: { en: 'Full review', zh: '完整复盘', ru: 'Полный разбор' },
   win: { en: 'Win', zh: '胜利', ru: 'Победа' },
   loss: { en: 'Loss', zh: '失利', ru: 'Поражение' },
@@ -194,15 +193,6 @@ export function formatReviewShareCard(
       lines.push(claim ? `- ${f.title.trim()}${sep}${claim}` : `- ${f.title.trim()}`);
       if (fix) lines.push(`  ${COPY.fix[lang]}${sep}${fix}`);
     }
-  }
-
-  const nf = review.next_game_focus;
-  if (nf && typeof nf.title === 'string' && nf.title.trim()) {
-    const cue = typeof nf.cue === 'string' ? nf.cue.trim() : '';
-    const action = typeof nf.action === 'string' ? nf.action.trim() : '';
-    const detail = cue && action ? ` (${cue} → ${action})` : '';
-    lines.push('');
-    lines.push(`${COPY.focus[lang]}${sep}${nf.title.trim()}${detail}`);
   }
 
   const url = typeof opts.url === 'string' ? opts.url.trim() : '';

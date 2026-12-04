@@ -45,7 +45,15 @@ type Palette = (typeof palettes)[number];
 
 /** A colour as the rule states it (`var(--text)`), resolved on a hero's palette. Unknown stays unknown: it throws. */
 function colour(value: string, p: Palette): string {
-  const own: Record<string, string> = { '--hero': p.hero, '--hero-deep': p.heroDeep, '--hero-ink': p.ink, '--hero-ink-2': p.ink2, '--hero-tint': p.tint, '--hero-tint-2': p.tint2 };
+  const own: Record<string, string> = {
+    '--hero': p.hero,
+    '--hero-deep': p.heroDeep,
+    '--hero-accent': p.heroAccent,
+    '--hero-ink': p.ink,
+    '--hero-ink-2': p.ink2,
+    '--hero-tint': p.tint,
+    '--hero-tint-2': p.tint2,
+  };
   let v = value;
   for (let i = 0; i < 4; i += 1) {
     if (/^#[0-9a-f]{6}$/i.test(v)) return v;
@@ -82,26 +90,26 @@ describe('the coach chat studio', () => {
     const card = rule('.ag-chat');
     const hint = rule('.ag-suggest p');
     for (const p of palettes) {
-      // The reader's own words: the card's white on the ink, their label in the tint.
-      expect(contrast(colour(q.color, p), colour(q.background, p)), `question on ${p.ink}`).toBeGreaterThanOrEqual(7);
-      expect(contrast(colour(rule('.ag-q > span').color, p), colour(q.background, p)), `"you" on ${p.ink}`).toBeGreaterThanOrEqual(7);
-      // The coach's answer keeps the page's text colour, on the lighter tint.
-      expect(contrast(colour('var(--text)', p), colour(a.background, p)), `answer on ${p.tint2}`).toBeGreaterThanOrEqual(7);
-      // Send: white on the hero's colour, and on its ink when pointed at.
-      expect(contrast(colour(send.color, p), colour(send.background, p)), `send on ${p.hero}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colour(send.color, p), colour(sendHover.background, p)), `send, pointed at, on ${p.ink}`).toBeGreaterThanOrEqual(7);
-      // With nothing typed the button is quiet, and still legible.
-      expect(contrast(colour(idle.color, p), colour(idle.background, p)), `idle send on ${p.tint}`).toBeGreaterThanOrEqual(4.5);
-      // The line above the suggestions, on the card.
-      expect(contrast(colour(hint.color, p), colour(card.background, p)), `hint on the card`).toBeGreaterThanOrEqual(4.5);
+      // The reader's own words: crisp light ink on the hero's deep aura, label in luminous hero accent.
+      expect(contrast(colour(q.color, p), colour(q.background, p)), `question on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
+      expect(contrast(colour(rule('.ag-q > span').color, p), colour(q.background, p)), `"you" on ${p.heroDeep}`).toBeGreaterThanOrEqual(5.2);
+      // The coach's answer keeps crisp light ink on elevated slate.
+      expect(contrast(colour('var(--text)', p), colour(a.background, p)), `answer on panel-2`).toBeGreaterThanOrEqual(10);
+      // Send: white on the hero's fill, and on heroDeep when hovered.
+      expect(contrast(colour(send.color, p), colour(send.background, p)), `send on ${p.hero}`).toBeGreaterThanOrEqual(4.8);
+      expect(contrast(colour(send.color, p), colour(sendHover.background, p)), `send, pointed at, on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
+      // With nothing typed the button is quiet on elevated slate, and still legible.
+      expect(contrast(colour(idle.color, p), colour(idle.background, p)), `idle send on panel-2`).toBeGreaterThanOrEqual(7);
+      // The line above the suggestions, on the panel.
+      expect(contrast(colour(hint.color, p), colour(card.background, p)), `hint on the card`).toBeGreaterThanOrEqual(7);
     }
     // A faded button would undo the pairs above.
     expect(idle.opacity).toBe('1');
   });
 
-  it('the drawer keeps its square edge against the screen, and a phone gets the whole screen', () => {
+  it('the drawer keeps its chiseled square edge against the screen, and a phone gets the whole screen', () => {
     const agent = noComments(sheet);
-    expect(agent).toMatch(/@media \(max-width: 1120px\) \{[\s\S]*?\.ag-chat \{[^}]*position: fixed;[^}]*border-radius: 28px 0 0 28px;/);
+    expect(agent).toMatch(/@media \(max-width: 1120px\) \{[\s\S]*?\.ag-chat \{[^}]*position: fixed;[^}]*border-radius: 16px 0 0 16px;/);
     expect(agent).toMatch(/@media \(max-width: 520px\) \{\s*\.ag-chat \{[^}]*border-radius: 0;/);
   });
 });

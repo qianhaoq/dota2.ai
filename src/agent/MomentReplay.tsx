@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { MAP_BOUNDS, ROSHAN_PITS } from '../../lib/agent/mapBounds.js';
 import { fetchMoment, type Moment } from './api';
+import { DotaAbilityIcon, DotaHeroMini } from './DotaAssetIcons';
 
 /**
  * A moment of the game, replayed on the map: where the ten heroes stood in the seconds around a game time the
@@ -240,8 +241,22 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
   // Casts and deaths in one list, in order: what happened, beside where everyone stood.
   const casts = data.casts ?? [];
   const events = [
-    ...casts.map((c) => ({ t: c.t, kind: 'cast' as const, hero: c.hero, text: say(c.target ? T.castOn : T.cast).replace('{h}', N(c.hero)).replace('{a}', N(c.ability)).replace('{t}', c.target ? N(c.target) : ''), ultimate: c.ultimate === true })),
-    ...data.deaths.map((d) => ({ t: d.t, kind: 'death' as const, hero: d.hero, text: say(d.resurrected_by ? T[d.resurrected_by] : T.died).replace('{h}', N(d.hero)), ultimate: false })),
+    ...casts.map((c) => ({
+      t: c.t,
+      kind: 'cast' as const,
+      hero: c.hero,
+      ability: c.ability as string | null,
+      text: say(c.target ? T.castOn : T.cast).replace('{h}', N(c.hero)).replace('{a}', N(c.ability)).replace('{t}', c.target ? N(c.target) : ''),
+      ultimate: c.ultimate === true,
+    })),
+    ...data.deaths.map((d) => ({
+      t: d.t,
+      kind: 'death' as const,
+      hero: d.hero,
+      ability: null as string | null,
+      text: say(d.resurrected_by ? T[d.resurrected_by] : T.died).replace('{h}', N(d.hero)),
+      ultimate: false,
+    })),
   ].sort((a, b) => a.t - b.t);
   // Who is casting in the second shown: their mark pulses once, and targeted spells draw a faint caster -> target line.
   const nowCasts = casts.filter((c) => Math.floor(c.t) === frame.t);
@@ -504,7 +519,12 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
                 return (
                   <li key={`${e.t}${e.hero}${e.kind}${n}`} className={`is-${e.kind}${e.t <= frame.t + 1 ? ' is-past' : ''}${targetSec === frame.t ? ' is-now' : ''}${e.ultimate ? ' is-ultimate' : ''}`}>
                     <button type="button" className="ag-replay-event-btn" onClick={seekToEvent}>
-                      <time>{clockOf(targetSec)}</time> {e.text}{e.ultimate && <span className="ag-replay-ult"> · {say(T.ult)}</span>}
+                      <time>{clockOf(targetSec)}</time>{' '}
+                      <span className="ag-replay-event-icons" aria-hidden="true">
+                        <DotaHeroMini heroKey={e.hero} src={data.icons[e.hero] ? heroIcon(data.icons[e.hero]) : null} size="xs" />
+                        {e.ability && <DotaAbilityIcon abilityKey={e.ability} size="xs" />}
+                      </span>
+                      <span className="ag-replay-event-text">{e.text}{e.ultimate && <span className="ag-replay-ult"> · {say(T.ult)}</span>}</span>
                     </button>
                   </li>
                 );

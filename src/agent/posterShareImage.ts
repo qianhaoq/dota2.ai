@@ -30,14 +30,20 @@ export interface PosterShareOptions {
 export const POSTER_WIDTH = 1200;
 export const POSTER_HEIGHT = 900;
 
-const FONT_STACK = "'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif";
+const FONT_STACK = "'Plus Jakarta Sans', 'Noto Sans SC', 'Golos Text', system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif";
+const DISPLAY_FONT_STACK = "'Cinzel', 'Noto Sans SC', 'Golos Text', serif";
+const OBSIDIAN_BG = '#0b0e14';
+const OBSIDIAN_PANEL = '#131823';
+const OBSIDIAN_PANEL_2 = '#1a2130';
+const AEGIS_GOLD = '#e4b55c';
+const RADIANT_GREEN = '#47d176';
+const DIRE_RED = '#f06055';
 
 const COPY = {
   victory: { en: 'Victory', zh: '胜利', ru: 'Победа' },
   defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение' },
   fixes: { en: 'What to change', zh: '要改的地方', ru: 'Что изменить' },
-  good: { en: 'What went well', zh: '先说做得好的', ru: 'Что получилось' },
-  focus: { en: 'Next-game focus', zh: '下一局只练这一件事', ru: 'Фокус на следующую игру' },
+  good: { en: 'First, what you did well', zh: '先说做得好的', ru: 'Что получилось хорошо' },
   tagline: {
     en: 'AI Dota 2 Replay Coach',
     zh: 'AI 刀塔录像复盘教练',
@@ -264,22 +270,33 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
   const FOOTER_Y = POSTER_HEIGHT - FOOTER_H;
   const PAD_X = 64;
 
-  // 1. Top Hero Poster Band (solid hero OKLCH→sRGB ground + subtle radial depth glow)
-  ctx.fillStyle = palette.hero;
+  // 1. Top Hero Poster Band (Obsidian Forge dark volcanic ground + 127-hero backlit aura)
+  const heroBandGrad = ctx.createLinearGradient(0, 0, POSTER_WIDTH, HERO_BAND_H);
+  heroBandGrad.addColorStop(0, OBSIDIAN_BG);
+  heroBandGrad.addColorStop(0.58, palette.heroDeep);
+  heroBandGrad.addColorStop(1, hexToRgba(palette.hero, 0.42));
+  ctx.fillStyle = OBSIDIAN_BG;
+  ctx.fillRect(0, 0, POSTER_WIDTH, HERO_BAND_H);
+  ctx.fillStyle = heroBandGrad;
   ctx.fillRect(0, 0, POSTER_WIDTH, HERO_BAND_H);
 
   const glow = ctx.createRadialGradient(
-    POSTER_WIDTH * 0.86,
-    HERO_BAND_H * 0.96,
+    POSTER_WIDTH * 0.82,
+    HERO_BAND_H * 0.72,
     24,
-    POSTER_WIDTH * 0.84,
-    HERO_BAND_H * 0.82,
-    560,
+    POSTER_WIDTH * 0.82,
+    HERO_BAND_H * 0.68,
+    520,
   );
-  glow.addColorStop(0, hexToRgba(palette.ink, 0.42));
-  glow.addColorStop(1, hexToRgba(palette.ink, 0));
+  glow.addColorStop(0, hexToRgba(palette.hero, 0.56));
+  glow.addColorStop(0.55, hexToRgba(palette.heroAccent, 0.16));
+  glow.addColorStop(1, hexToRgba(palette.heroDeep, 0));
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, POSTER_WIDTH, HERO_BAND_H);
+
+  // Top 2px forged hero rim-light
+  ctx.fillStyle = palette.heroAccent;
+  ctx.fillRect(0, 0, POSTER_WIDTH, 2);
 
   // 2. Hero Cutout on the right (or crisp typographic monogram fallback)
   let drewHeroImage = false;
@@ -334,10 +351,13 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     const pillPadX = 18;
     const pillH = 38;
     const pillW = Math.ceil(ctx.measureText(resultText).width) + pillPadX * 2;
-    drawRoundedRect(ctx, cursorX, metaY - pillH / 2, pillW, pillH, pillH / 2);
-    ctx.fillStyle = palette.ink;
+    drawRoundedRect(ctx, cursorX, metaY - pillH / 2, pillW, pillH, 8);
+    ctx.fillStyle = hexToRgba(opts.won ? RADIANT_GREEN : DIRE_RED, 0.16);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = hexToRgba(opts.won ? RADIANT_GREEN : DIRE_RED, 0.55);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = opts.won ? RADIANT_GREEN : DIRE_RED;
     ctx.fillText(resultText, cursorX + pillPadX, metaY + 1);
     cursorX += pillW + 16;
   }
@@ -393,9 +413,11 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     ctx.fillText(ln, PAD_X, startY + idx * lineHeight);
   });
 
-  // 5. Lower White Editorial Sheet (up to 3 key findings with optional big metric figures)
-  ctx.fillStyle = '#ffffff';
+  // 5. Lower Obsidian Forge Slate Sheet (up to 3 key fixes with carved metric figures)
+  ctx.fillStyle = OBSIDIAN_PANEL;
   ctx.fillRect(0, HERO_BAND_H, POSTER_WIDTH, FOOTER_Y - HERO_BAND_H);
+  ctx.fillStyle = hexToRgba(AEGIS_GOLD, 0.45);
+  ctx.fillRect(0, HERO_BAND_H, POSTER_WIDTH, 2);
 
   const findings = (Array.isArray(opts.review.findings) ? opts.review.findings : [])
     .filter((f) => f && typeof f.title === 'string' && f.title.trim())
@@ -421,17 +443,13 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     ? COPY.fixes[lang]
     : highlights.length > 0
       ? COPY.good[lang]
-      : opts.review.next_game_focus?.title
-        ? COPY.focus[lang]
-        : '';
+      : '';
 
-  const hasFocusRibbon = cards.length > 0 && Boolean(opts.review.next_game_focus?.title?.trim());
-  const FOCUS_RIBBON_H = hasFocusRibbon ? 72 : 0;
-  const sheetBottom = FOOTER_Y - FOCUS_RIBBON_H;
+  const sheetBottom = FOOTER_Y;
 
   if (sectionLabel) {
     ctx.font = `800 17px ${FONT_STACK}`;
-    ctx.fillStyle = palette.heroDeep;
+    ctx.fillStyle = AEGIS_GOLD;
     ctx.textBaseline = 'top';
     ctx.fillText(sectionLabel, PAD_X, HERO_BAND_H + 26);
   }
@@ -447,7 +465,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     cards.forEach((card, idx) => {
       const colX = PAD_X + idx * (colW + colGap);
       if (idx > 0) {
-        ctx.fillStyle = hexToRgba(palette.ink, 0.12);
+        ctx.fillStyle = 'rgba(216, 228, 248, 0.12)';
         ctx.fillRect(colX - colGap / 2, contentTop + 2, 1, Math.max(40, dividerBottom - contentTop));
       }
 
@@ -455,7 +473,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
       if (card.headline) {
         const val = card.headline.value.trim();
         const figSize = [...val].length <= 6 ? 38 : 28;
-        ctx.font = `800 ${figSize}px ${FONT_STACK}`;
+        ctx.font = `800 ${figSize}px ${DISPLAY_FONT_STACK}`;
         ctx.fillStyle = palette.ink;
         ctx.textBaseline = 'top';
         const valLine = wrapPosterText(val, colW, (s) => ctx.measureText(s).width, 1)[0] ?? val;
@@ -463,7 +481,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
         y += figSize + 6;
 
         ctx.font = `700 15px ${FONT_STACK}`;
-        ctx.fillStyle = palette.heroDeep;
+        ctx.fillStyle = palette.heroAccent;
         const lblLines = wrapPosterText(card.headline.label.trim(), colW, (s) => ctx.measureText(s).width, 1);
         for (const ln of lblLines) {
           ctx.fillText(ln, colX, y);
@@ -482,7 +500,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
           y += 4;
           ctx.font = `500 15.5px ${FONT_STACK}`;
           ctx.fillStyle = palette.ink2;
-          const maxSubLines = Math.min(2, Math.max(1, Math.floor((dividerBottom - y) / 22)));
+          const maxSubLines = Math.min(3, Math.max(1, Math.floor((dividerBottom - y) / 22)));
           const subLines = wrapPosterText(card.sub, colW, (s) => ctx.measureText(s).width, maxSubLines);
           for (const ln of subLines) {
             ctx.fillText(ln, colX, y);
@@ -502,7 +520,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
           y += 8;
           ctx.font = `500 16px ${FONT_STACK}`;
           ctx.fillStyle = palette.ink2;
-          const maxSubLines = Math.min(3, Math.max(1, Math.floor((dividerBottom - y) / 24)));
+          const maxSubLines = Math.min(4, Math.max(1, Math.floor((dividerBottom - y) / 24)));
           const subLines = wrapPosterText(card.sub, colW, (s) => ctx.measureText(s).width, maxSubLines);
           for (const ln of subLines) {
             ctx.fillText(ln, colX, y);
@@ -511,71 +529,18 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
         }
       }
     });
-
-    if (hasFocusRibbon && opts.review.next_game_focus?.title) {
-      const ribbonY = sheetBottom + 6;
-      const ribbonH = FOCUS_RIBBON_H - 18;
-      drawRoundedRect(ctx, PAD_X, ribbonY, contentW, ribbonH, 16);
-      ctx.fillStyle = palette.tint2;
-      ctx.fill();
-
-      // Left accent bar inside the focus ribbon
-      drawRoundedRect(ctx, PAD_X + 12, ribbonY + 12, 4, ribbonH - 24, 2);
-      ctx.fillStyle = palette.hero;
-      ctx.fill();
-
-      const focusCenterY = ribbonY + ribbonH / 2 + 1;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.font = `800 15px ${FONT_STACK}`;
-      ctx.fillStyle = palette.heroDeep;
-      const focusLabel = COPY.focus[lang];
-      ctx.fillText(focusLabel, PAD_X + 28, focusCenterY);
-      const focusLabelW = ctx.measureText(focusLabel).width;
-
-      ctx.font = `800 17.5px ${FONT_STACK}`;
-      ctx.fillStyle = palette.ink;
-      const focusTitleMaxW = contentW - focusLabelW - 64;
-      const focusTitle = wrapPosterText(
-        opts.review.next_game_focus.title.trim(),
-        focusTitleMaxW,
-        (s) => ctx.measureText(s).width,
-        1,
-      )[0] ?? opts.review.next_game_focus.title.trim();
-      ctx.fillText(focusTitle, PAD_X + 28 + focusLabelW + 18, focusCenterY);
-    }
-  } else if (opts.review.next_game_focus?.title) {
-    const nf = opts.review.next_game_focus;
-    ctx.font = `800 28px ${FONT_STACK}`;
-    ctx.fillStyle = palette.ink;
-    ctx.textBaseline = 'top';
-    let y = contentTop;
-    for (const ln of wrapPosterText(nf.title.trim(), contentW, (s) => ctx.measureText(s).width, 2)) {
-      ctx.fillText(ln, PAD_X, y);
-      y += 38;
-    }
-    const detail = [nf.cue, nf.action].filter(Boolean).join(' → ');
-    if (detail) {
-      y += 8;
-      ctx.font = `600 18px ${FONT_STACK}`;
-      ctx.fillStyle = palette.ink2;
-      for (const ln of wrapPosterText(detail, contentW, (s) => ctx.measureText(s).width, 2)) {
-        ctx.fillText(ln, PAD_X, y);
-        y += 28;
-      }
-    }
   }
 
   // 6. Clean Brand Signature Footer
-  ctx.fillStyle = palette.tint2;
+  ctx.fillStyle = OBSIDIAN_PANEL_2;
   ctx.fillRect(0, FOOTER_Y, POSTER_WIDTH, FOOTER_H);
-  ctx.fillStyle = hexToRgba(palette.ink, 0.12);
+  ctx.fillStyle = 'rgba(216, 228, 248, 0.12)';
   ctx.fillRect(0, FOOTER_Y, POSTER_WIDTH, 1);
 
   const footCenterY = FOOTER_Y + FOOTER_H / 2 + 1;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = `900 23px ${FONT_STACK}`;
+  ctx.font = `800 23px ${DISPLAY_FONT_STACK}`;
   ctx.fillStyle = palette.ink;
   ctx.fillText('dota2.ai', PAD_X, footCenterY);
   const brandW = ctx.measureText('dota2.ai').width;
@@ -586,7 +551,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
 
   ctx.textAlign = 'right';
   ctx.font = `700 16px ${FONT_STACK}`;
-  ctx.fillStyle = palette.heroDeep;
+  ctx.fillStyle = palette.heroAccent;
   const rightStamp = opts.showUrl !== false && opts.matchId
     ? `dota2.ai/r/${opts.matchId}`
     : opts.matchId

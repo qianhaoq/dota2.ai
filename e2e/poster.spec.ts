@@ -94,23 +94,23 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await passesAxe(page);
 });
 
-test('the review as a poster: the verdict, one thing to practise, cards with a big figure, ten tiles, the rest folded', async ({ page }) => {
+test('the review as a poster: the verdict, Battle HUD items, cards with a big figure, ten tiles with items, zero focus card', async ({ page }) => {
   await review(page);
 
-  // The poster is the page's heading: the result, the score, the verdict a line to each part.
+  // The poster is the page's heading: the result, the score, the verdict a line to each part, plus Battle HUD Strip.
   const poster = page.locator('.cx-main .pz-poster').first();
   await expect(poster.locator('.pz-result')).toBeVisible();
   await expect(poster.locator('.pz-score')).toBeVisible();
   await expect(poster.getByRole('heading', { level: 1 })).toContainText('你打满了整场团战');
+  await expect(poster.locator('.pz-hud')).toBeVisible();
+  expect(await poster.locator('.pz-hud-item img').count()).toBeGreaterThan(0);
   await expect(page.locator('h1')).toHaveCount(1);
-  // The old banner and the old lead (with its line vouching for itself) are not on the page.
+  // The old banner, the old lead, and the retired Next-Game Focus Card UI are completely absent.
   await expect(page.locator('.ag-lead')).toHaveCount(0);
   await expect(page.locator('.ag-lead-verified')).toHaveCount(0);
-
-  // First under it: the one thing to practise, which leads to its card.
-  const slip = page.locator('.pz-slip');
-  await expect(slip.locator('small')).toHaveText('下一局只练这一件事');
-  await expect(slip.locator('strong')).toHaveText('咆哮只留给开了黑皇杖的核心');
+  await expect(page.locator('.pz-slip')).toHaveCount(0);
+  await expect(page.locator('#review-focus')).toHaveCount(0);
+  await expect(page.locator('.pz-ticket')).toHaveCount(0);
 
   // What went well: a card each, the figure large with what it is under it.
   const good = page.locator('#review-summary');
@@ -166,25 +166,13 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
   await stage.getByRole('button', { name: '收起' }).click();
   await expect(stage).toHaveCount(0);
 
-  // The card to take into the next game, and pinning it.
-  const ticket = page.locator('#review-focus .pz-ticket');
-  await expect(ticket.getByRole('heading', { level: 3 })).toHaveText('咆哮只留给开了黑皇杖的核心');
-  await expect(ticket.locator('dt')).toHaveText(['当你看到', '就这样做', '这一局的依据']);
-  // A clock in its words is a button to the map (and reads on the hero's colour: the axe pass below).
-  await expect(ticket.locator('dd .ag-clock-jump')).toHaveText(['27:27', '27:38']);
-  const pin = ticket.getByRole('button', { name: '设为下局目标' });
-  await expect(pin).toHaveAttribute('aria-pressed', 'false');
-  await pin.click();
-  await expect(ticket.getByRole('button', { name: '已设为下局目标' })).toHaveAttribute('aria-pressed', 'true');
-  await slip.locator('.pz-slip-main').click();
-  await expect(ticket).toBeInViewport();
-
-  // The ten players: a tile each, the reader's own marked; every number of the old table is one fold away.
+  // The ten players: a tile each with visible final item icons, the reader's own marked; full stat table one fold away.
   const ten = page.locator('#review-team');
   // One title for the section: the board's own "Scoreboard" is not a second one under it.
   await expect(ten.getByRole('heading', { level: 2 })).toHaveText('这局的十个人');
   await expect(ten.locator('.pz-pl')).toHaveCount(10);
   await expect(ten.locator('.pz-pl.is-me')).toHaveCount(1);
+  expect(await ten.locator('.pz-pl .pz-pl-items img.pz-pl-item').count()).toBeGreaterThan(0);
   const full = ten.locator('details.pz-board-full');
   await expect(full).not.toHaveAttribute('open', '');
   await full.locator('summary').click();
@@ -202,6 +190,7 @@ test('the review as a poster: the verdict, one thing to practise, cards with a b
 
 test('the pictures of the look: the poster and the cards with their figure', async ({ page }) => {
   await review(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('.cx-main .pz-poster').first()).toHaveScreenshot('match-poster.png');
   await expect(page.locator('#review-summary')).toHaveScreenshot('cards-good.png');
   await expect(page.locator('#review-fixes')).toHaveScreenshot('cards-fixes.png');
@@ -210,13 +199,13 @@ test('the pictures of the look: the poster and the cards with their figure', asy
 test('English: the same poster in the reader\'s language', async ({ page }) => {
   await review(page, 'en');
   await expect(page.locator('.cx-main .pz-poster').first().getByRole('heading', { level: 1 })).toContainText('You showed up to every fight');
-  await expect(page.locator('.pz-slip small')).toHaveText('One thing to practise next game');
+  await expect(page.locator('.pz-slip')).toHaveCount(0);
+  await expect(page.locator('#review-focus')).toHaveCount(0);
   await expect(page.locator('#review-summary').getByRole('heading', { level: 2 })).toHaveText('First, what you did well');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 s');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig span')).toHaveText('stunned through Black King Bar');
   await expect(page.locator('#review-fixes').getByRole('heading', { level: 2 })).toHaveText('What to change');
   await expect(page.locator('#review-fixes .pz-card').nth(0).locator('.pz-fig b')).toHaveText('36:05');
-  await expect(page.locator('#review-focus').getByRole('heading', { level: 2 })).toHaveText('The card to take into your next game');
   await expect(page.locator('#review-team').getByRole('heading', { level: 2 })).toHaveText('The ten players');
   await noSideScroll(page);
   await passesAxe(page);

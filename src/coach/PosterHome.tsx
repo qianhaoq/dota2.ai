@@ -18,9 +18,9 @@ const T = {
     ru: ['Почему вы проиграли?', 'Ответ в одной фразе.'],
   },
   sub: {
-    en: 'Paste a match. The coach watches the replay and gives you one verdict, up to three things to change, and one thing to practise next game.',
-    zh: '粘贴一场比赛。教练看完录像，给你一句结论、最多三个改法，和下一局只练的一件事。',
-    ru: 'Вставьте матч. Тренер смотрит реплей и даёт один вывод, до трёх вещей, которые стоит изменить, и одну — для следующей игры.',
+    en: 'Paste a match. The coach watches the replay and gives you one verdict, the concrete problems that cost the game, and mechanics-grounded fixes.',
+    zh: '粘贴一场比赛。教练看完录像，给你一句核心结论，以及这局具体犯了哪些问题、按 Dota 2 机制怎么改能赢。',
+    ru: 'Вставьте матч. Тренер смотрит реплей и даёт один вывод, конкретные ошибки и решения с опорой на механики Dota 2.',
   },
   samples: { en: 'What a review looks like', zh: '一份复盘长这样', ru: 'Как выглядит разбор' },
   open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор' },

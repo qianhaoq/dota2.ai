@@ -282,8 +282,21 @@ describe('MatchBoard tiles and full-table fold', () => {
     expect(img.getAttribute('alt')).toBe('');
     cleanup();
     render(<MatchBoard report={report} hero="ursa" lang="en" />);
-    expect(document.querySelectorAll('li.pz-pl img')).toHaveLength(0);
+    expect(document.querySelectorAll('li.pz-pl img.pz-pl-img')).toHaveLength(0);
     expect(document.querySelectorAll('li.pz-pl .pz-pl-img.is-blank')).toHaveLength(4);
+  });
+
+  it('shows compact final item icons directly on player tiles with spike timings, omitting the row when items are empty', () => {
+    render(<MatchBoard report={report} hero="tidehunter" lang="zh" />);
+    const tiles = [...document.querySelectorAll('ul.pz-five li.pz-pl')] as HTMLElement[];
+    const tide = tiles.find((t) => t.classList.contains('is-me'))!;
+    const tideIcons = [...tide.querySelectorAll('.pz-pl-items img.pz-pl-item')] as HTMLImageElement[];
+    expect(tideIcons).toHaveLength(2);
+    expect(tideIcons[0].getAttribute('title')).toBe('闪烁匕首 · 成型 29:31');
+    expect(tideIcons[1].getAttribute('title')).toBe('法师克星 · 成型 16:06');
+    // Shadow Shaman has no items -> no empty .pz-pl-items row fabricated.
+    const shaman = tiles.find((t) => t.textContent?.includes('暗影萨满'))!;
+    expect(shaman.querySelector('.pz-pl-items')).toBeNull();
   });
 
   it('no player is the reader\'s (a team\'s page): Radiant first, no tile marked', () => {

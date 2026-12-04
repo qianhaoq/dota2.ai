@@ -29,18 +29,7 @@ import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
 import { PatchAdvisor } from '../patch/PatchAdvisor';
-import {
-  backfillFocusAccount,
-  clearFocusCard,
-  summarizePracticeLog,
-  useActiveFocus,
-  useAllFocusChecks,
-  useFocusArchive,
-  useFocusChecks,
-  verifiedMatchHeroes,
-  type FocusDomain,
-  type FocusVerdict,
-} from './goalStore';
+import { backfillFocusAccount, verifiedMatchHeroes } from './goalStore';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MyCockpit } from './MyCockpit';
@@ -141,33 +130,6 @@ const UI = {
   reviewedTag: { en: 'Reviewed', zh: '已复盘', ru: 'Разобрано' },
   newTag: { en: 'New', zh: '新', ru: 'Новое' },
   back: { en: 'Back', zh: '返回', ru: 'Назад' },
-  goalClear: { en: 'Clear', zh: '取消', ru: 'Сбросить' },
-  focusCardTitle: { en: 'Next-game focus card', zh: '当前下局练习课题', ru: 'Фокус на следующую игру' },
-  focusCardFrom: { en: 'pinned from match #{id}', zh: '来自 #{id} 复盘', ru: 'из разбора #{id}' },
-  focusCardTally: { en: 'Checked {n} follow-up match(es): {ok} practiced', zh: '已检验 {n} 场后续对局：到位 {ok} 场', ru: 'Проверено матчей: {n} (выполнено: {ok})' },
-  focusCardPending: { en: 'Open any newer parsed match to run a quick scenario check.', zh: '打开任意新对局的复盘页，即可一键检验本局是否执行到位。', ru: 'Откройте новый разобранный матч, чтобы проверить фокус.' },
-  practiceLogTitle: { en: 'Practice log', zh: '跨场练习成长日志', ru: 'Дневник практики' },
-  practiceLogSummary: { en: '{cards} focus card(s) · {checks} check(s) · {ok} practiced', zh: '累计 {cards} 个课题 · 检验 {checks} 场 · 到位 {ok} 场', ru: 'Фокусов: {cards} · проверок: {checks} · выполнено: {ok}' },
-  practiceLogSummaryNoChecks: { en: '{cards} focus card(s) saved · check any newer match to track progress', zh: '已沉淀 {cards} 个练习课题 · 打开新对局即可检验执行进度', ru: 'Сохранено фокусов: {cards} · откройте новый матч для проверки' },
-  practiceLogDomains: { en: 'By skill area', zh: '分维度练习统计', ru: 'По направлениям' },
-  practiceLogRecent: { en: 'Recent match checks', zh: '最近对局检验记录', ru: 'Недавние проверки' },
-  practiceLogDomainCounts: { en: '{ok}/{n} practiced', zh: '{ok}/{n} 到位', ru: '{ok}/{n} выполнено' },
-  practiceLogCardOnly: { en: '{cards} card(s) · pending check', zh: '{cards} 个课题 · 待检验', ru: 'Фокусов: {cards} · не проверено' },
-  focusVerdict: {
-    practiced: { en: 'Practiced', zh: '已执行到位', ru: 'Выполнено' },
-    needs_work: { en: 'Needs work', zh: '仍需强化', ru: 'Нужна работа' },
-    not_triggered: { en: 'Not triggered', zh: '未触发', ru: 'Не проявилось' },
-  } as Record<FocusVerdict, Bi>,
-  focusDomains: {
-    laning_trading: { en: 'Laning & trading', zh: '对线与换血', ru: 'Лайнинг и размен' },
-    early_rotation: { en: 'Early rotation', zh: '前期支援游走', ru: 'Ранние ротации' },
-    midgame_farm_tempo: { en: 'Midgame farm tempo', zh: '中期发育节奏', ru: 'Темп фарма в мидгейме' },
-    fight_positioning_and_spells: { en: 'Fight positioning & spells', zh: '团战站位与技能', ru: 'Позиция и кнопки в драке' },
-    item_timing_and_answer: { en: 'Item timing & answers', zh: '出装节奏与针对', ru: 'Тайминги и контр-предметы' },
-    warding_and_smokes: { en: 'Warding & smokes', zh: '视野与开雾', ru: 'Варды и смоки' },
-    post_fight_objectives: { en: 'Post-fight objectives', zh: '赢团转目标', ru: 'Объекты после драки' },
-    buyback_discipline: { en: 'Buyback discipline', zh: '买活纪律', ru: 'Дисциплина байбэка' },
-  } as Record<FocusDomain, Bi>,
   win: { en: 'Win', zh: '胜', ru: 'Победа' },
   loss: { en: 'Loss', zh: '负', ru: 'Поражение' },
   patchEyebrow: { en: 'New patch', zh: '新版本', ru: 'Новый патч' },
@@ -395,12 +357,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
-  const accountFocus = useActiveFocus(accountId);
-  const legacyFocus = useActiveFocus();
-  const focusCard = accountFocus ?? (isPrimary && legacyFocus && legacyFocus.accountId == null ? legacyFocus : null);
-  const focusHistory = useFocusChecks(focusCard?.id ?? null);
-  const focusArchiveList = useFocusArchive();
-  const allFocusChecks = useAllFocusChecks();
   // Read once per visit, before this visit marks the list as seen (strictly for owned accounts).
   const [seen] = useState(() => (isMyAccount(accountId) ? seenUntilForAccount(accountId) : null));
   const [reviewed] = useState(() => reviewedMatches());
@@ -438,25 +394,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     void load(ac.signal);
     return () => ac.abort();
   }, [load]);
-
-  // Private coaching state (Focus Card, Practice Log) never leaks onto another player's profile.
-  // When the user has bound accounts, ownership is strictly gated by `isOwner`.
-  // When no account is bound yet (legacy browser), an explicitly-tagged record still shows only on its exact accountId.
-  const canViewPrivate = isOwner || !hasAnyBound;
-  const isFocusOwner = Boolean(focusCard) && canViewPrivate && (focusCard!.accountId != null
-    ? String(focusCard!.accountId) === accountId
-    : isPrimary);
-
-  const practiceLog = useMemo(
-    () => (canViewPrivate
-      ? summarizePracticeLog(focusArchiveList, allFocusChecks, {
-        accountId,
-        lang,
-        activeCard: focusCard,
-      })
-      : { totalCards: 0, totalChecks: 0, verdicts: { practiced: 0, needs_work: 0, not_triggered: 0 }, byDomain: [], recentChecks: [] }),
-    [canViewPrivate, focusArchiveList, allFocusChecks, accountId, lang, focusCard],
-  );
 
   const topHeroes = useMemo(() => {
     if (!data) return [];
@@ -732,95 +669,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             </section>
           );
         })()}
-
-        {focusCard && isFocusOwner && (
-          <section className="cx-goal pl-focus" aria-label={L(UI.focusCardTitle)}>
-            <div className="cx-recent-goal-top">
-              <div>
-                <p className="pl-sec-title">
-                  {L(UI.focusCardTitle)} ·{' '}
-                  <Link to={`/r/${focusCard.fromMatch}?lang=${lang}`}>
-                    {L(UI.focusCardFrom).replace('{id}', String(focusCard.fromMatch))}
-                  </Link>
-                </p>
-                <p className="cx-goal-label"><b>{focusCard.title}</b></p>
-                <p className="pl-focus-line">{focusCard.cue} → {focusCard.action}</p>
-                {focusHistory.length > 0 ? (() => {
-                  const latestPerMatch = new Map<string, typeof focusHistory[number]>();
-                  for (const entry of focusHistory) {
-                    const k = `${entry.matchId}:${entry.hero}`;
-                    const prev = latestPerMatch.get(k);
-                    if (!prev || entry.checkedAt >= prev.checkedAt) latestPerMatch.set(k, entry);
-                  }
-                  const unique = [...latestPerMatch.values()];
-                  return (
-                    <p className="cx-goal-tally">
-                      {L(UI.focusCardTally)
-                        .replace('{n}', String(unique.length))
-                        .replace('{ok}', String(unique.filter((c) => c.verdict === 'practiced').length))}
-                    </p>
-                  );
-                })() : (
-                  <p className="cx-goal-tally">{L(UI.focusCardPending)}</p>
-                )}
-              </div>
-              <button type="button" className="cx-linkbtn" onClick={() => clearFocusCard(focusCard.accountId != null ? accountId : undefined)}>{L(UI.goalClear)}</button>
-            </div>
-          </section>
-        )}
-
-        {(practiceLog.totalCards > 0 || practiceLog.totalChecks > 0) && (
-          <details className="pl-practice-log">
-            <summary className="pl-practice-head">
-              <span className="pl-sec-title">{L(UI.practiceLogTitle)}</span>
-              <span className="pl-practice-meta">
-                {practiceLog.totalChecks > 0
-                  ? L(UI.practiceLogSummary)
-                    .replace('{cards}', String(practiceLog.totalCards))
-                    .replace('{checks}', String(practiceLog.totalChecks))
-                    .replace('{ok}', String(practiceLog.verdicts.practiced))
-                  : L(UI.practiceLogSummaryNoChecks).replace('{cards}', String(practiceLog.totalCards))}
-              </span>
-            </summary>
-            <div className="pl-practice-body">
-              {practiceLog.byDomain.length > 0 && (
-                <div className="pl-practice-block">
-                  <p className="pl-practice-label">{L(UI.practiceLogDomains)}</p>
-                  <ul className="pl-practice-domains">
-                    {practiceLog.byDomain.map((d) => (
-                      <li key={d.domain} className="pl-practice-domain">
-                        <span className="pl-practice-domain-name">{L(UI.focusDomains[d.domain] ?? UI.focusDomains.fight_positioning_and_spells)}</span>
-                        <small className="pl-stat-sub">
-                          {d.checks > 0
-                            ? L(UI.practiceLogDomainCounts).replace('{ok}', String(d.practiced)).replace('{n}', String(d.checks))
-                            : L(UI.practiceLogCardOnly).replace('{cards}', String(d.cards))}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {practiceLog.recentChecks.length > 0 && (
-                <div className="pl-practice-block">
-                  <p className="pl-practice-label">{L(UI.practiceLogRecent)}</p>
-                  <ul className="pl-practice-checks">
-                    {practiceLog.recentChecks.map((c) => (
-                      <li key={`${c.focusId}:${c.matchId}:${c.hero}`} className="pl-practice-check">
-                        <span className={`pl-practice-verdict is-${c.verdict}`}>{L(UI.focusVerdict[c.verdict])}</span>
-                        <div className="pl-practice-check-copy">
-                          <Link to={`/r/${c.matchId}?hero=${encodeURIComponent(c.hero)}&lang=${lang}`} className="pl-practice-link">
-                            #{c.matchId} · {c.focusTitle || L(UI.focusDomains[c.domain] ?? UI.focusDomains.fight_positioning_and_spells)}
-                          </Link>
-                          {c.commentary && <p className="pl-practice-note">{c.commentary}</p>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </details>
-        )}
 
         {data.matches.length === 0 ? (
           <p className="cx-recent-empty">{L(UI.recentEmpty)}</p>

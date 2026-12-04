@@ -1,5 +1,6 @@
 import React from 'react';
 import type { EvidenceItem, EvidenceRecord } from '../api';
+import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { pickLang, pretty, T, type Lang, type Tri } from './shared';
 
 /**
@@ -138,6 +139,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (topEnemy) {
       topParts.push(
         <span key="enemy" className="pz-glance-seg is-enemy">
+          <DotaHeroMini heroKey={topEnemy.enemy} size="xs" />
           <strong>{N(topEnemy.enemy)}</strong>
           {topEnemy.kills_of_me != null && <> {topEnemy.kills_of_me} {t(G.kills)}</>}
           {topAtkPct != null && topSplPct != null && (
@@ -154,7 +156,10 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
       topParts.push(
         <span key="gap" className="pz-glance-seg is-warn">
           <span className="pz-glance-k">{t(G.enemyGap)}</span>{' '}
-          <strong>{N(enemyGap.enemy)}</strong> {enemyGap.name} <em>{enemyGap.first_held}</em>
+          <DotaHeroMini heroKey={enemyGap.enemy} size="xs" />
+          <strong>{N(enemyGap.enemy)}</strong>{' '}
+          <DotaItemIcon itemKey={enemyGap.item} size="xs" />
+          {enemyGap.name} <em>{enemyGap.first_held}</em>
         </span>,
       );
     }
@@ -168,6 +173,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
             <React.Fragment key={it.item ?? idx}>
               {idx > 0 && <span className="pz-glance-arrow" aria-hidden="true"> → </span>}
               <span className="pz-glance-item">
+                <DotaItemIcon itemKey={it.item} size="xs" />
                 <em>{it.first_held}</em> {it.name ?? N(it.item)}
               </span>
             </React.Fragment>
@@ -178,7 +184,10 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (topProItem && proShare != null) {
       bottomParts.push(
         <span key="pro" className="pz-glance-seg is-good">
-          {t(G.proVs)} {N(topKillerPro.killer)}:{' '}
+          {t(G.proVs)}{' '}
+          <DotaHeroMini heroKey={topKillerPro.killer} size="xs" />
+          {N(topKillerPro.killer)}:{' '}
+          <DotaItemIcon itemKey={topProItem.item} size="xs" />
           <strong>{topProItem.name} {proShare}%</strong>
           {proBase != null && <> ({t(G.usually)} {proBase}%)</>}
           {dispelNames.length > 0 && <> · {t(T.buildDispels)} {dispelNames.join('/')}</>}
@@ -206,14 +215,19 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (r.killer) {
       parts.push(
         <span key="killer" className="pz-glance-seg is-enemy">
-          {r.clock && <><strong>{r.clock}</strong>{' '}</>}{t(G.killer)} <strong>{N(r.killer)}</strong>
+          {r.clock && <><strong>{r.clock}</strong>{' '}</>}{t(G.killer)}{' '}
+          <DotaHeroMini heroKey={r.killer} size="xs" />
+          <strong>{N(r.killer)}</strong>
         </span>,
       );
     }
     if (gap) {
       parts.push(
         <span key="gap" className="pz-glance-seg is-warn">
-          {N(gap.by)} {gap.via === 'distance_jump' ? t(T.distanceJump) : N(gap.via)}
+          <DotaHeroMini heroKey={gap.by} size="xs" />
+          {N(gap.by)}{' '}
+          {gap.via !== 'distance_jump' && <DotaAbilityIcon abilityKey={gap.via} size="xs" />}
+          {gap.via === 'distance_jump' ? t(T.distanceJump) : N(gap.via)}
           {typeof gap.dt === 'number' && <> <em>{gap.dt < 0 ? `−${Math.abs(gap.dt)}` : `+${gap.dt}`}{t(T.sec)}</em></>}
         </span>,
       );
@@ -230,14 +244,28 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
       const listSep = lang === 'zh' ? '、' : ', ';
       parts.push(
         <span key="unused" className="pz-glance-seg is-warn">
-          {t(G.readyUnused)}{colon}<strong>{readyUnused.map((a) => N(a)).join(listSep)}</strong>
+          {t(G.readyUnused)}{colon}
+          <strong>
+            {readyUnused.map((a, idx) => (
+              <React.Fragment key={a}>
+                {idx > 0 && listSep}
+                <span className="pz-glance-inline-token">
+                  <DotaAbilityIcon abilityKey={a} size="xs" />
+                  {N(a)}
+                </span>
+              </React.Fragment>
+            ))}
+          </strong>
         </span>,
       );
     }
     if (topDmg) {
       parts.push(
         <span key="dmg" className="pz-glance-seg">
-          {N(topDmg.from)} {topDmg.by === 'attack' ? t(T.attack) : N(topDmg.by)} <em>{Math.round(topDmg.value)}</em>
+          <DotaHeroMini heroKey={topDmg.from} size="xs" />
+          {N(topDmg.from)}{' '}
+          {topDmg.by !== 'attack' && <DotaAbilityIcon abilityKey={topDmg.by} size="xs" />}
+          {topDmg.by === 'attack' ? t(T.attack) : N(topDmg.by)} <em>{Math.round(topDmg.value)}</em>
         </span>,
       );
     }
@@ -278,14 +306,33 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (opener) {
       parts.push(
         <span key="opener" className={`pz-glance-seg ${opener.side === 'enemy' ? 'is-enemy' : ''}`}>
-          {t(T.fightOpener)}: {N(opener.hero)}{opener.by ? ` (${opener.by === 'attack' ? t(T.attack) : N(opener.by)})` : ''}
+          {t(T.fightOpener)}:{' '}
+          <DotaHeroMini heroKey={opener.hero} size="xs" />
+          {N(opener.hero)}
+          {opener.by ? (
+            <>
+              {' ('}
+              {opener.by !== 'attack' && <DotaAbilityIcon abilityKey={opener.by} size="xs" />}
+              {opener.by === 'attack' ? t(T.attack) : N(opener.by)}
+              {')'}
+            </>
+          ) : ''}
         </span>,
       );
     }
     if (absent.length > 0) {
       parts.push(
         <span key="absent" className="pz-glance-seg is-warn">
-          {t(G.notInFight)}: {absent.map((h) => `${N(h.hero)}${h.respawn_in != null ? ` (${t(T.doing.dead)})` : ''}`).join(', ')}
+          {t(G.notInFight)}:{' '}
+          {absent.map((h, idx) => (
+            <React.Fragment key={h.hero ?? idx}>
+              {idx > 0 && ', '}
+              <span className="pz-glance-inline-token">
+                <DotaHeroMini heroKey={h.hero} size="xs" />
+                {N(h.hero)}{h.respawn_in != null ? ` (${t(T.doing.dead)})` : ''}
+              </span>
+            </React.Fragment>
+          ))}
         </span>,
       );
     }
@@ -353,7 +400,14 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (total == null && readyDeaths == null) return null;
 
     const parts: React.ReactNode[] = [];
-    if (r.ability) parts.push(<span key="ab" className="pz-glance-seg"><strong>{N(r.ability)}</strong></span>);
+    if (r.ability) {
+      parts.push(
+        <span key="ab" className="pz-glance-seg">
+          <DotaAbilityIcon abilityKey={r.ability} size="xs" />
+          <strong>{N(r.ability)}</strong>
+        </span>,
+      );
+    }
     if (total != null) parts.push(<span key="total" className="pz-glance-seg">{t(G.castsTotal)} <em>{total}</em></span>);
     if (readyDeaths != null) {
       parts.push(
@@ -395,6 +449,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
         const tone = held || purchased ? 'is-good' : degraded ? '' : 'is-warn';
         return (
           <span key={it.item} className={`pz-glance-seg${tone ? ` ${tone}` : ''}`}>
+            <DotaItemIcon itemKey={it.item} size="xs" />
             <strong>{it.name ?? N(it.item)}</strong>{share != null && <> {share}%</>}{timing && <> <em>{timing}</em></>}
           </span>
         );

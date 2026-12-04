@@ -25,9 +25,9 @@ const T = {
   close: { en: 'Close', zh: '关闭', ru: 'Закрыть' },
   accountsHead: { en: 'Linked accounts', zh: '已绑定账号', ru: 'Привязанные аккаунты' },
   emptyAccounts: {
-    en: 'Bind your Steam friend code to open your personal cockpit on the home page, track focus cards, and auto-select your hero on match reviews.',
-    zh: '绑定你的 Steam 好友码后，首页将变为个人复盘工作台，并自动为你定位复盘页中的英雄与跨场练习日志。',
-    ru: 'Привяжите код друга Steam, чтобы открыть личный кабинет на главной, отслеживать фокус-карты и автоматически выбирать вашего героя.',
+    en: 'Bind your Steam friend code to open your personal cockpit on the home page, track multi-game habits, and auto-select your hero on match reviews.',
+    zh: '绑定你的 Steam 好友码后，首页将变为个人复盘工作台，自动汇总近期习惯快照，并在打开复盘页时自动定位你的英雄。',
+    ru: 'Привяжите код друга Steam, чтобы открыть личный кабинет на главной, отслеживать игровые привычки и автоматически выбирать вашего героя.',
   },
   primaryTag: { en: 'Primary', zh: '主账号', ru: 'Основной' },
   altTag: { en: 'Linked', zh: '小号', ru: 'Доп.' },
@@ -60,9 +60,9 @@ const T = {
   addedOk: { en: 'Bound account #{id}.', zh: '已绑定账号 #{id}。', ru: 'Аккаунт #{id} привязан.' },
   dataHead: { en: 'Storage & backup', zh: '数据存储与备份', ru: 'Хранение и резервная копия' },
   storageLocal: {
-    en: 'Saved locally in this browser. Export a JSON backup anytime to transfer your accounts, focus cards, and practice log to another device.',
-    zh: '当前保存在本机浏览器中。你可以随时导出 JSON 备份，在其他设备导入合并你的账号、练习课题与成长日志。',
-    ru: 'Данные хранятся локально в этом браузере. Экспортируйте JSON, чтобы перенести аккаунты, фокусы и дневник на другое устройство.',
+    en: 'Saved locally in this browser. Export a JSON backup anytime to transfer your linked accounts and review history to another device.',
+    zh: '当前保存在本机浏览器中。你可以随时导出 JSON 备份，在其他设备导入合并你的绑定账号与复盘记录。',
+    ru: 'Данные хранятся локально в этом браузере. Экспортируйте JSON, чтобы перенести привязанные аккаунты и историю на другое устройство.',
   },
   storageDsh: {
     en: 'Synced locally with DeepSeek Harness ($DSH_HOME/dota2ai/profile.json). You can still export or import a JSON snapshot anytime.',

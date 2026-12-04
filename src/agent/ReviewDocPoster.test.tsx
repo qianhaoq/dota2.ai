@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 describe('ReviewDoc in the poster look: the order of the page', () => {
-  it('reads: what to practise, what went well, where it turned, what to change, the card, the players, the whole game, the map, what the replay cannot show', async () => {
+  it('reads: what went well, where it turned, what to change, the players, the whole game, the map, what the replay cannot show — with zero focus card UI', async () => {
     serve(overview());
     show(review(), { board: <div data-testid="board" />, trackMap: <div data-testid="map" />, share: <div data-testid="share" /> });
     await screen.findByRole('heading', { level: 2, name: 'Where the game turned' });
@@ -105,16 +105,17 @@ describe('ReviewDoc in the poster look: the order of the page', () => {
       'First, what you did well',
       'Where the game turned',
       'What to change',
-      'The card to take into your next game',
       'The ten players',
       'The whole game, step by step',
       'Map and replay',
       'What the replay could not show',
     ]);
-    // The teaser of the card comes before everything else.
-    expect(doc.firstElementChild!.className).toBe('pz-slip');
+    // Next-Game Focus Card UI is completely removed even when a legacy cached review contains next_game_focus.
+    expect(doc.querySelector('.pz-slip')).toBeNull();
+    expect(doc.querySelector('#review-focus')).toBeNull();
+    expect(doc.querySelector('.pz-ticket')).toBeNull();
     // Section ids the page's bar can point at, each once.
-    for (const id of ['review-summary', 'review-turn', 'review-fixes', 'review-focus', 'review-team', 'review-whole', 'review-map']) {
+    for (const id of ['review-summary', 'review-turn', 'review-fixes', 'review-team', 'review-whole', 'review-map']) {
       expect(doc.querySelectorAll(`#${id}`), id).toHaveLength(1);
     }
     // What the page hands in sits where it belongs.
@@ -123,31 +124,25 @@ describe('ReviewDoc in the poster look: the order of the page', () => {
     expect(screen.getByTestId('share').compareDocumentPosition(doc.querySelector('.ag-blind')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
-  it('a section with nothing to say is not there: no highlights, no focus, no board, no map', async () => {
+  it('a section with nothing to say is not there: no highlights, no board, no map', async () => {
     show(review({ highlights: [], next_game_focus: undefined, game_plan: undefined, blind_spots: [] }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to change' })).toBeTruthy());
     const doc = document.querySelector('article.pz-doc')!;
     expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to change', 'The whole game, step by step']);
     expect(doc.querySelector('.pz-slip')).toBeNull();
+    expect(doc.querySelector('#review-focus')).toBeNull();
     expect(doc.querySelector('#review-turn')).toBeNull();
     expect(doc.querySelector('.ag-blind')).toBeNull();
   });
 });
 
 describe('ReviewDoc in the poster look: the cards', () => {
-  it('the teaser names the one thing to practise, jumps to its card, and pins directly from the top', () => {
-    const scrolled = vi.fn();
+  it('never renders legacy next_game_focus slip, ticket, or pin buttons', () => {
     show(review(), { playerAccountId: '12345' });
-    const slip = screen.getByRole('button', { name: /One thing to practise next game/ });
-    expect(slip.textContent).toContain(focus.title);
-    const card = document.getElementById('review-focus')!;
-    card.scrollIntoView = scrolled;
-    fireEvent.click(slip);
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    const topPin = within(document.querySelector('.pz-slip') as HTMLElement).getByRole('button', { name: 'Pin as next-game focus' });
-    expect(topPin.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(topPin);
-    expect(within(document.querySelector('.pz-slip') as HTMLElement).getByRole('button', { name: 'Pinned for your next game' }).getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.pz-slip')).toBeNull();
+    expect(document.getElementById('review-focus')).toBeNull();
+    expect(document.querySelector('.pz-ticket')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pin as next-game focus|One thing to practise/i })).toBeNull();
   });
 
   it('a highlight shows its title, detail, and evidence timeline open by default without redundant leading clocks or self-vouching text', () => {
@@ -231,18 +226,6 @@ describe('ReviewDoc in the poster look: the cards', () => {
     show(review({ findings: [finding(1, { evidence: [] })], highlights: [{ title: 'Good', detail: 'Went well.', evidence: undefined as unknown as [] }] }));
     expect(document.querySelector('#review-fixes .pz-fix-ev')).toBeNull();
     expect(document.querySelector('#review-summary .pz-card-ev')).toBeNull();
-  });
-
-  it('the card to take along: when, what, why, and a pin that says what it did', () => {
-    show(review(), { playerAccountId: '12345' });
-    const ticket = document.querySelector('#review-focus .pz-ticket') as HTMLElement;
-    expect(within(ticket).getByRole('heading', { level: 3 }).textContent).toBe(focus.title);
-    const rows = Array.from(ticket.querySelectorAll('dl > div')).map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
-    expect(rows).toEqual([['When you see', focus.cue], ['Do this', focus.action], ['Why, from this game', focus.why]]);
-    const pin = within(ticket).getByRole('button', { name: 'Pin as next-game focus' });
-    expect(pin.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(pin);
-    expect(within(ticket).getByRole('button', { name: 'Pinned for your next game' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('the whole game renders the walkthrough and chapter details open by default (not folded away)', () => {
@@ -359,7 +342,7 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     await waitFor(() => expect(document.querySelector('.pz-turn h3')?.textContent).toBe('30:26 这波团战，你们死了 4 个，对面死了 1 个'));
     expect(document.querySelector('.pz-turn-gold')!.textContent).toBe('打之前你们经济领先 2500，打完两分钟后落后 1800。');
     expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
-      '先说做得好的', '这局是在哪里翻的', '要改的地方', '带进下一局的卡片', '这局的十个人', '整局过程', '录像看不到的',
+      '先说做得好的', '这局是在哪里翻的', '要改的地方', '这局的十个人', '整局过程', '录像看不到的',
     ]);
     expect(document.querySelector('.pz-do > span')!.textContent).toBe('下次这样打');
     cleanup();

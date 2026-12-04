@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { DotaItemIcon } from './DotaAssetIcons';
 import { posterVars } from './heroHue';
 import { clockOf, verdictLines } from './posterText';
 import { splitClockSegments } from './reviewShareCard';
@@ -38,9 +39,18 @@ const T = {
   change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя' },
   yours: { en: 'Your hero', zh: '你的英雄', ru: 'Ваш герой' },
   jumpClock: { en: 'Show {clock} on the map', zh: '在地图上看 {clock}', ru: 'Показать {clock} на карте' },
+  hudLabel: { en: 'Player endgame stats and items', zh: '本局战绩与终局装备', ru: 'Итоговые показатели и предметы' },
+  hudKda: { en: 'K / D / A', zh: 'K / D / A', ru: 'У / С / П' },
+  hudLhDn: { en: 'LH / DN', zh: '正/反补', ru: 'Д / О' },
+  hudNw: { en: 'Net worth', zh: '经济', ru: 'Нетворс' },
+  hudGpmXpm: { en: 'GPM / XPM', zh: 'GPM / XPM', ru: 'GPM / XPM' },
+  hudDmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон' },
+  hudItems: { en: 'Final items', zh: '终局装备', ru: 'Итоговые предметы' },
+  done: { en: 'finished', zh: '成型', ru: 'собран' },
 } as const;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const fmtK = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 
 export interface PosterHeaderProps {
   matchId: string;
@@ -88,6 +98,23 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
   const theirs = score ? (hero.team === 'radiant' ? score[1] : score[0]) : null;
   const duration = num(m?.duration) ? clockOf(m.duration) : null;
   const kda = Array.isArray(seat?.kda) && seat.kda.length >= 3 && seat.kda.every(num) ? seat.kda : null;
+  const lh = num(seat?.last_hits) ? seat.last_hits : null;
+  const dn = num(seat?.denies) ? seat.denies : null;
+  const nw = num(seat?.net_worth) ? seat.net_worth : null;
+  const gpm = num(seat?.gpm) ? seat.gpm : null;
+  const xpm = num(seat?.xpm) ? seat.xpm : null;
+  const heroDmg = num(seat?.hero_damage) ? seat.hero_damage : null;
+  const hudItems = Array.isArray(seat?.items) ? seat.items.filter((it) => Boolean(it && (it.key || it.img))).slice(0, 6) : [];
+  const spikeTimes = new Map<string, number>();
+  if (seat != null && Array.isArray(board?.spikes)) {
+    const slotSpikes = board.spikes.find((s) => s && s.slot === seat.slot);
+    for (const sp of slotSpikes?.items ?? []) {
+      if (sp?.item?.key && num(sp.time) && !spikeTimes.has(sp.item.key)) {
+        spikeTimes.set(sp.item.key, sp.time);
+      }
+    }
+  }
+  const hasHud = !card && Boolean(seat && (lh != null || nw != null || gpm != null || heroDmg != null || hudItems.length > 0));
   const isTurbo = m?.turbo === true || m?.game_mode === 23;
   const mode = m?.mode?.[lang] ?? m?.mode?.en ?? null;
   const patch = typeof m?.patch === 'string' && m.patch ? m.patch : null;
@@ -149,7 +176,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
       )}
       <div className="pz-text">
         <p className="pz-kick">
-          {won != null && <b className="pz-result">{t(won ? T.victory : T.defeat)}</b>}
+          {won != null && <b className={`pz-result ${won ? 'is-win' : 'is-loss'}`}>{t(won ? T.victory : T.defeat)}</b>}
           {mine != null && theirs != null && (
             <span className="pz-score" aria-label={t(T.scoreLabel).replace('{mine}', side).replace('{a}', String(mine)).replace('{theirs}', otherSide).replace('{b}', String(theirs))}>
               {mine} : {theirs}
@@ -162,7 +189,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           ? <Verdict className="pz-verdict">{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</Verdict>
           : <Verdict className="pz-verdict is-name"><span>{heroName}</span></Verdict>}
         <p className="pz-sub">
-          {kda && (
+          {!hasHud && kda && (
             <>
               <span><b>{kda[0]}</b> {t(T.kills)}</span>
               <span><b>{kda[1]}</b> {t(T.deaths)}</span>
@@ -175,6 +202,57 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
             : mode && <span>{mode}{m?.ranked === true ? ` ${t(T.ranked)}` : ''}</span>}
           <span>{t(T.match).replace('{id}', matchId)}</span>
         </p>
+        {hasHud && (
+          <div className="pz-hud" role="region" aria-label={t(T.hudLabel)}>
+            <div className="pz-hud-stats">
+              {kda && (
+                <div className="pz-hud-stat">
+                  <span>{t(T.hudKda)}</span>
+                  <b>{kda[0]} / {kda[1]} / {kda[2]}</b>
+                </div>
+              )}
+              {lh != null && (
+                <div className="pz-hud-stat">
+                  <span>{t(T.hudLhDn)}</span>
+                  <b>{lh}{dn != null ? ` / ${dn}` : ''}</b>
+                </div>
+              )}
+              {nw != null && (
+                <div className="pz-hud-stat is-gold">
+                  <span>{t(T.hudNw)}</span>
+                  <b>{fmtK(nw)}</b>
+                </div>
+              )}
+              {gpm != null && (
+                <div className="pz-hud-stat">
+                  <span>{t(T.hudGpmXpm)}</span>
+                  <b>{gpm}{xpm != null ? ` / ${xpm}` : ''}</b>
+                </div>
+              )}
+              {heroDmg != null && (
+                <div className="pz-hud-stat">
+                  <span>{t(T.hudDmg)}</span>
+                  <b>{fmtK(heroDmg)}</b>
+                </div>
+              )}
+            </div>
+            {hudItems.length > 0 && (
+              <div className="pz-hud-items" aria-label={t(T.hudItems)}>
+                {hudItems.map((it, idx) => {
+                  const at = spikeTimes.get(it.key);
+                  const name = it[lang] ?? it.en ?? it.key;
+                  const label = at != null ? `${name} · ${t(T.done)} ${clockOf(at)}` : name;
+                  return (
+                    <span key={`${it.key}-${idx}`} className="pz-hud-item" title={label}>
+                      <DotaItemIcon itemKey={it.key} src={it.img} alt={label} title={label} size="hud" />
+                      {at != null && <time className="pz-hud-item-t">{clockOf(at)}</time>}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         <div className="pz-actions">
           {card ? card.action : (
             <>

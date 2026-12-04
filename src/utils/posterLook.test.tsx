@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
- * Single-layer poster tokens, synchronous light boot (index.html + src/index.css), and DSH font injection.
+ * Obsidian Forge dark tokens, synchronous dark Dota 2 boot (index.html + src/index.css),
+ * 127-hero WCAG AA aura contrast, and DSH font injection.
  */
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { contrast, posterPalette, BRAND_HUE } from '../agent/heroHue';
+import { BRAND_HUE, OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2, contrast, posterPalette } from '../agent/heroHue';
 import hues from '../agent/heroHues.json';
 import { POSTER_FONTS_HREF, mountPosterFonts } from '../../packages/dsh/src/client/fonts';
 
@@ -25,7 +26,7 @@ function block(css: string, selectorPart: string): Record<string, string> {
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
 }
 
-const poster = block(tokens, '.cx,');
+const forge = block(tokens, '.cx,');
 const fontLinks = () => document.head.querySelectorAll('link[data-dota2ai-fonts="poster"]');
 
 afterEach(() => {
@@ -33,31 +34,33 @@ afterEach(() => {
   fontLinks().forEach((l) => l.remove());
 });
 
-describe('synchronous light boot and fonts', () => {
-  it('index.html boots straight into light mode with the brand ground and poster font stack', () => {
-    expect(html).toContain('<meta name="color-scheme" content="light" />');
-    expect(html).toContain(`<meta name="theme-color" content="${posterPalette(BRAND_HUE).tint}" />`);
-    expect(html).toContain('Bricolage+Grotesque');
+describe('synchronous dark Dota 2 boot and Obsidian Forge fonts', () => {
+  it('index.html boots straight into dark Obsidian Forge mode with Cinzel, Plus Jakarta Sans, Golos Text, Noto Sans SC, and JetBrains Mono', () => {
+    expect(html).toContain('<meta name="color-scheme" content="dark" />');
+    expect(html).toContain(`<meta name="theme-color" content="${OBSIDIAN_BG}" />`);
+    expect(html).toContain('Cinzel');
+    expect(html).toContain('Plus+Jakarta+Sans');
     expect(html).toContain('Golos+Text');
     expect(html).toContain('Noto+Sans+SC');
     expect(html).toContain('JetBrains+Mono');
+    expect(html).toContain(POSTER_FONTS_HREF);
+    expect(html).not.toContain('Bricolage+Grotesque');
     expect(html).not.toContain('Newsreader');
     expect(html).not.toContain('family=Inter');
   });
 
-  it('the page outside the app\'s roots takes the light ground and ink at :root with zero dark fallback', () => {
+  it('the page outside the app\'s roots boots dark on Obsidian Forge ground and light ink at :root', () => {
     const root = block(index, ':root {');
-    expect(root['color-scheme']).toBe('light');
+    expect(root['color-scheme']).toBe('dark');
     const page = block(index, 'html,\nbody,\n#root {');
-    expect(page['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);
+    expect(page['background-color']).toBe(`var(--dota2ai-hero-tint, ${OBSIDIAN_BG})`);
     const body = block(index, 'body {');
     expect(body.color).toBe(`var(--dota2ai-hero-ink, ${posterPalette(BRAND_HUE).ink})`);
-    expect(body['background-color']).toBe(`var(--dota2ai-hero-tint, ${posterPalette(BRAND_HUE).tint})`);
-    expect(index).not.toContain('#07090d');
+    expect(body['background-color']).toBe(`var(--dota2ai-hero-tint, ${OBSIDIAN_BG})`);
     expect(index).not.toContain('data-dota2ai-look');
   });
 
-  it('DSH plugin mounts the poster font link in ctx.effect and cleans up without mutating documentElement.dataset', () => {
+  it('DSH plugin mounts the Obsidian Forge font link in ctx.effect and cleans up without mutating documentElement.dataset', () => {
     const datasetBefore = { ...document.documentElement.dataset };
     const unmount = mountPosterFonts(document);
     expect(fontLinks().length).toBe(1);
@@ -95,54 +98,71 @@ describe('synchronous light boot and fonts', () => {
   });
 });
 
-describe('single-layer poster tokens', () => {
-  it('defines every surface, text, accent and type token on all four app roots with light color-scheme', () => {
-    for (const name of ['--ink', '--panel', '--panel-2', '--panel-3', '--inset', '--edge', '--line', '--line-2', '--line-strong', '--text', '--text-2', '--text-3', '--sans', '--serif', '--mono', '--accent', '--accent-bright', '--accent-text', '--accent-soft', '--accent-ink', '--radiant', '--radiant-soft', '--dire', '--dire-soft', '--good', '--fix', '--ally', '--radius-lg', '--radius-md', '--radius-sm', '--shadow-card', '--shadow-float']) {
-      expect(poster[name], `${name} in tokens.css`).toBeTruthy();
+describe('Obsidian Forge design tokens', () => {
+  it('defines every dark surface, border, ink, accent, chiseled radius, and font token on all four app roots', () => {
+    for (const name of [
+      '--bg', '--ink', '--ink-2', '--panel', '--panel-2', '--panel-3', '--inset',
+      '--border', '--border-strong', '--edge', '--line', '--line-2', '--line-strong',
+      '--text', '--text-2', '--text-3', '--muted',
+      '--display', '--sans', '--serif', '--mono',
+      '--accent', '--accent-bright', '--accent-text', '--accent-soft', '--accent-ink',
+      '--gold', '--gold-soft', '--radiant', '--radiant-soft', '--dire', '--dire-soft',
+      '--good', '--bad', '--warn', '--fix', '--ally',
+      '--r-card', '--r-inner', '--r-pill', '--radius-lg', '--radius-md', '--radius-sm',
+      '--shadow-card', '--shadow-float',
+    ]) {
+      expect(forge[name], `${name} in tokens.css`).toBeTruthy();
     }
-    expect(poster['--accent-text']).toBe('var(--hero-deep)');
-    expect(poster['color-scheme']).toBe('light');
-    expect(poster['--sans']).toContain("'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC'");
+    expect(forge['color-scheme']).toBe('dark');
+    expect(forge['--panel']).toBe(OBSIDIAN_PANEL);
+    expect(forge['--panel-2']).toBe(OBSIDIAN_PANEL_2);
+    expect(forge['--accent-text']).toBe('var(--hero-accent)');
+    expect(forge['--accent-ink']).toBe('#ffffff');
+    expect(forge['--r-card']).toBe('16px');
+    expect(forge['--r-inner']).toBe('10px');
+    expect(forge['--r-pill']).toBe('8px');
+    expect(forge['--display']).toContain("'Cinzel'");
+    expect(forge['--sans']).toContain("'Plus Jakarta Sans', 'Noto Sans SC', 'Golos Text'");
     for (const root of ['.cx', '.cx-modal-backdrop', '.dota2ai-dsh-host', '.dota2ai-tool-card']) {
       expect(tokens).toContain(root);
     }
     expect(tokens).not.toContain('data-dota2ai-look');
   });
 
-  it('its fixed colours and --accent-text (--hero-deep) read on every hero\'s ground and on a card', () => {
-    const grounds = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
-    for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
-      expect(poster[name], name).toMatch(/^#[0-9a-f]{6}$/);
-      expect(contrast(poster[name], '#ffffff'), `${name} on a card`).toBeGreaterThanOrEqual(4.5);
-      for (const g of grounds) {
-        expect(contrast(poster[name], g.tint), `${name} on ${g.tint}`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(poster[name], g.tint2), `${name} on ${g.tint2}`).toBeGreaterThanOrEqual(4.5);
+  it('fixed semantic colours and --accent-text (--hero-accent) hit WCAG AA on Obsidian surfaces and every hero ground', () => {
+    const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
+    for (const name of ['--gold', '--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally', '--muted']) {
+      expect(forge[name], name).toMatch(/^#[0-9a-f]{6}$/);
+      expect(contrast(forge[name], OBSIDIAN_PANEL), `${name} on --panel`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(forge[name], OBSIDIAN_PANEL_2), `${name} on --panel-2`).toBeGreaterThanOrEqual(4.5);
+      for (const p of palettes) {
+        expect(contrast(forge[name], p.tint), `${name} on ${p.tint}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(forge[name], p.tint2), `${name} on ${p.tint2}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    for (const g of grounds) {
-      expect(contrast(g.heroDeep, '#ffffff'), `heroDeep ${g.heroDeep} on white`).toBeGreaterThanOrEqual(5.8);
-      expect(contrast(g.heroDeep, g.tint2), `heroDeep ${g.heroDeep} on ${g.tint2}`).toBeGreaterThanOrEqual(5.8);
-      expect(contrast(g.heroDeep, g.tint), `heroDeep ${g.heroDeep} on ${g.tint}`).toBeGreaterThanOrEqual(5.0);
+    for (const p of palettes) {
+      expect(contrast(p.heroAccent, OBSIDIAN_PANEL), `heroAccent ${p.heroAccent} on --panel`).toBeGreaterThanOrEqual(5.8);
+      expect(contrast(p.heroAccent, OBSIDIAN_PANEL_2), `heroAccent ${p.heroAccent} on --panel-2`).toBeGreaterThanOrEqual(5.2);
+      expect(contrast(p.heroAccent, p.tint2), `heroAccent ${p.heroAccent} on ${p.tint2}`).toBeGreaterThanOrEqual(5.4);
+      expect(contrast(p.heroAccent, p.heroDeep), `heroAccent ${p.heroAccent} on ${p.heroDeep}`).toBeGreaterThanOrEqual(5.2);
     }
-    expect(poster['--accent-ink']).toBe('#ffffff');
   });
 
-  it('a surface in ink (.pz-ink) has its own values, readable on every hero\'s ink', () => {
+  it('a forged deep-aura surface (.pz-ink) stays high-contrast on every hero\'s deep aura', () => {
     const ink = block(tokens, '.cx .pz-ink');
-    for (const name of Object.keys(ink)) if (name.startsWith('--')) expect(poster[name], `${name} has no base value`).toBeTruthy();
+    for (const name of Object.keys(ink)) if (name.startsWith('--')) expect(forge[name], `${name} has no base value`).toBeTruthy();
     expect(tokens).toContain('.dota2ai-dsh-host .pz-ink');
     expect(ink['color-scheme']).toBe('dark');
-    expect(ink['--text']).toBe('#ffffff');
-    expect(ink['--text-2']).toBe('var(--hero-tint)');
-    const grounds = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
-    for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
+    expect(ink['--text']).toBe('#eef2f8');
+    expect(ink['--text-2']).toBe('#b2bfd4');
+    const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
+    for (const name of ['--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
       expect(ink[name], name).toMatch(/^#[0-9a-f]{6}$/);
-      expect(ink[name], name).not.toBe(poster[name]);
-      for (const g of grounds) expect(contrast(ink[name], g.ink), `${name} on ${g.ink}`).toBeGreaterThanOrEqual(4.5);
+      for (const p of palettes) expect(contrast(ink[name], p.heroDeep), `${name} on ${p.heroDeep}`).toBeGreaterThanOrEqual(4.5);
     }
-    for (const g of grounds) {
-      expect(contrast('#ffffff', g.ink), `white on ${g.ink}`).toBeGreaterThanOrEqual(7);
-      expect(contrast(g.tint, g.ink), `${g.tint} on ${g.ink}`).toBeGreaterThanOrEqual(7);
+    for (const p of palettes) {
+      expect(contrast(ink['--text'], p.heroDeep), `text on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
+      expect(contrast(ink['--text-2'], p.heroDeep), `text-2 on ${p.heroDeep}`).toBeGreaterThanOrEqual(7);
     }
   });
 });
