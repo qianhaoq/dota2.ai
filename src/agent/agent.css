@@ -1439,6 +1439,30 @@
   flex: none;
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.ag-subnav-spectra {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(228, 181, 92, 0.34);
+  background: rgba(228, 181, 92, 0.1);
+  color: #f0cc80;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-subnav-spectra:hover,
+.ag-subnav-spectra:focus-visible {
+  border-color: rgba(228, 181, 92, 0.68);
+  background: rgba(228, 181, 92, 0.2);
+  color: #fff3d1;
 }
 
 .ag-subnav-coach {
@@ -2338,6 +2362,39 @@
   background: var(--hero);
   color: var(--accent-ink);
   font-weight: 700;
+}
+
+.ag-replay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ag-replay-spectra {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 181, 92, 0.36);
+  background: rgba(228, 181, 92, 0.1);
+  color: #f0cc80;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ag-replay-spectra:hover,
+.ag-replay-spectra:focus-visible {
+  border-color: rgba(228, 181, 92, 0.72);
+  background: rgba(228, 181, 92, 0.2);
+  color: #fff3d1;
 }
 
 .ag-replay-jump {
@@ -3393,6 +3450,91 @@
 .ag-share-row .ag-btn { padding: 8px 18px; }
 .ag-share-hint { color: var(--text-2); font-size: var(--fs-meta); margin: 8px 0 0; }
 .ag-share-note { color: var(--text); font-size: var(--fs-meta); font-weight: 600; margin: 10px 0 0; }
+
+.ag-spectra-bar {
+  margin: 18px 0 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(228, 181, 92, 0.28);
+  background:
+    radial-gradient(460px 160px at 96% 20%, rgba(228, 181, 92, 0.12), transparent 70%),
+    linear-gradient(180deg, var(--panel-2), var(--panel));
+  box-shadow: inset 0 1px 0 rgba(228, 181, 92, 0.1);
+}
+
+.ag-share .ag-spectra-bar {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(11, 14, 20, 0.45);
+}
+
+.ag-spectra-bar-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ag-spectra-bar-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(228, 181, 92, 0.14);
+  border: 1px solid rgba(228, 181, 92, 0.34);
+  color: #f0cc80;
+  margin-top: 1px;
+}
+
+.ag-spectra-bar-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ag-spectra-bar-text strong {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.ag-spectra-bar-text span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ag-spectra-bar-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  background: #e4b55c;
+  color: #0b0e14;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease;
+}
+
+.ag-spectra-bar-cta:hover,
+.ag-spectra-bar-cta:focus-visible {
+  background: #f0cc80;
+  color: #0b0e14;
+}
 
 .ag-share-manual {
   display: grid;
@@ -4527,11 +4669,25 @@
     font-size: 12.5px;
     scroll-snap-align: start;
   }
+  .ag-subnav-tools {
+    gap: 5px;
+  }
+  .ag-subnav-spectra {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 12px;
+    gap: 4px;
+  }
   .ag-subnav-coach {
     min-height: 36px;
     padding: 0 10px;
     font-size: 12.5px;
     gap: 4px;
+  }
+  .ag-spectra-bar-cta {
+    max-width: 100%;
+    white-space: normal;
+    padding: 7px 13px;
   }
   .ag-chapter {
     grid-template-columns: minmax(0, 1fr);
@@ -5877,7 +6033,10 @@
   .ag-track-av,
   .ag-chat-fab,
   .ag-subnav-link,
-  .ag-subnav-coach {
+  .ag-subnav-coach,
+  .ag-subnav-spectra,
+  .ag-replay-spectra,
+  .ag-spectra-bar-cta {
     transition: none;
   }
 

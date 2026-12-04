@@ -25,6 +25,7 @@ import type { Bi, Finding, RecentMatch, RecentMatches } from './types';
 import { SafeImg, clock, useLang, type Lang } from './ui';
 import { AccessModes } from './HomeBlocks';
 import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL, HomeFeedback } from './HomeFeedback';
+import { WatchSpectraHomeCard } from './WatchSpectra';
 import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
@@ -1011,6 +1012,8 @@ export const CoachHome: React.FC = () => {
           {!inDsh && <SamplePosters fallback={sampleLink} />}
         </div>
       )}
+
+      {!inDsh && <WatchSpectraHomeCard />}
 
       {!inDsh && <AccessModes matchId={EXAMPLE_MATCH} onWeb={focusInput} />}
 

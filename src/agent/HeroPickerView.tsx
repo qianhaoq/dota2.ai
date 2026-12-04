@@ -1,5 +1,6 @@
 import React from 'react';
 import { Shell } from '../coach/CoachApp';
+import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
 import type { AgentHero } from './api';
@@ -26,6 +27,7 @@ const PARTY_CTA = {
 interface HeroPickerViewProps {
   header: React.ReactNode;
   banner?: React.ReactNode;
+  matchId?: string;
   lang: Lang;
   roster: AgentHero[];
   board: CoachReport | null;
@@ -36,7 +38,7 @@ interface HeroPickerViewProps {
 }
 
 export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
-  header, banner = null, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
+  header, banner = null, matchId, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   return (
@@ -112,6 +114,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
           );
         })}
       </section>
+      {matchId && <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />}
     </Shell>
   );
 };

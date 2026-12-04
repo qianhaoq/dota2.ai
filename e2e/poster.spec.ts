@@ -67,6 +67,12 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await expect(posters.nth(1).getByRole('link', { name: '打开这份复盘' })).toHaveAttribute('href', '/r/9091400302?hero=tidehunter&lang=zh');
   await expect(posters.nth(0).getByRole('heading', { level: 3 })).toBeVisible();
 
+  // WatchSpectra 3D browser replay companion recommendation on Home.
+  const spectra = page.locator('section.hm-spectra');
+  await expect(spectra).toBeVisible();
+  await expect(spectra.locator('a.hm-spectra-cta')).toHaveAttribute('href', 'https://watchspectra.com/#/match/9108581318');
+  await expect(spectra.locator('a.hm-spectra-link')).toHaveAttribute('href', 'https://watchspectra.com');
+
   // The ecosystem section (DeepSeek Harness / MCP / CLI / HTTP) is open directly — no hidden fold.
   await expect(page.locator('details.hp-ways')).toHaveCount(0);
   const ways = page.locator('section.hm-ways#ways');
@@ -90,6 +96,7 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await page.getByRole('button', { name: '开始复盘' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${MATCH}`));
   await expect(page.getByRole('heading', { name: '你玩的是哪个英雄？' })).toBeVisible();
+  await expect(page.locator('.ag-spectra-bar a.ag-spectra-bar-cta')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
   await noSideScroll(page);
   await passesAxe(page);
 });
@@ -357,6 +364,7 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
   await expect(page.locator('.ag-chat-fab-dot')).toHaveCount(0);
   await expect(page.locator('.pz-glance-chip')).toHaveCount(0);
   await expect(page.locator('#review-fixes .pz-glance .pz-glance-line').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.ag-subnav a.ag-subnav-spectra')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
 
   // Clicking a Fix evidence clock opens MomentReplay IN-PLACE inside full-width .pz-deck-stage.
   const firstFix = page.locator('#review-fixes .pz-card').first();
@@ -366,6 +374,7 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
   await expect(stage).toBeVisible();
   const replay = stage.locator('.ag-replay');
   await expect(replay).toBeVisible({ timeout: 10_000 });
+  await expect(replay.locator('a.ag-replay-spectra')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
 
   // Verify 2-column side-by-side desktop layout (zero 440px bottleneck) and crisp touch targets (>=36px, >=13px).
   const layoutMetrics = await page.evaluate(() => {
@@ -437,6 +446,7 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
 
   // Client-side ShareBar "保存海报图" exports a real valid PNG file with zero runtime errors.
   const share = page.locator('.ag-share');
+  await expect(share.locator('.ag-spectra-bar a.ag-spectra-bar-cta')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     share.getByRole('button', { name: '保存海报图' }).click(),
