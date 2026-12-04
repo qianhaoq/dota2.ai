@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   FOCUS_ARCHIVE_CHANGED_EVENT,
@@ -175,43 +175,21 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
     expect(focusArchive().map((x) => x.id)).toEqual(['own:1']);
   });
 
-  it('renders Practice Log on CoachPlayerPage in UI lang, preserves history after clear, and never transfers accountless cards onto another player page', async () => {
+  it('keeps CoachPlayerPage free of retired Practice Log and Focus Card UI even when archived focus cards exist in storage', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/recent')) {
-        // Return a match for /p/999999 so PlayerPage.load() calls rememberAccount('999999')!
-        const isOther = url.includes('999999');
         return new Response(JSON.stringify({
-          account_id: isOther ? 999999 : 123456,
+          account_id: 123456,
           source: 'opendota',
           empty_hint: null,
-          matches: isOther ? [{
-            match_id: 9401,
-            hero: { id: 2, key: 'axe', en: 'Axe', zh: '斧王', icon: '' },
-            won: true,
-            kda: [5, 2, 10],
-            duration: 2100,
-            start_time: 1700000000,
-            ranked: true,
-            slot: 0,
-          }] : [],
+          matches: [],
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // 1. Empty archive -> Practice log hidden cleanly
-    const rEmpty = render(
-      <MemoryRouter initialEntries={['/p/123456?lang=en']}>
-        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
-      </MemoryRouter>,
-    );
-    await screen.findByText(/No public games/);
-    expect(screen.queryByText('Practice log')).toBeNull();
-    rEmpty.unmount();
-
-    // 2. Account 123456 with bilingual checks + cleared active focus + Chinese-pinned card + accountless archived card
     setFocus(card({ id: 'c1', accountId: '123456', lang: 'en', title: 'Push tower after won fights', check_domain: 'post_fight_objectives' }));
     saveFocusCheck({
       focusId: 'c1',
@@ -223,63 +201,17 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
       refs: [],
       checkedAt: 1000,
     });
-    saveFocusCheck({
-      focusId: 'c1',
-      matchId: 9305,
-      hero: 'beastmaster',
-      lang: 'zh',
-      verdict: 'practiced',
-      commentary: '24:10 赢团后第一时间推掉中一塔。',
-      refs: [],
-      checkedAt: 2000,
-    });
-    setFocus(card({ id: 'c2', accountId: '123456', lang: 'zh', title: '三十分钟后留买活', check_domain: 'buyback_discipline' }));
-    saveFocusCheck({
-      focusId: 'c2',
-      matchId: 9306,
-      hero: 'axe',
-      lang: 'zh',
-      verdict: 'practiced',
-      commentary: '留好买活反打。',
-      refs: [],
-      checkedAt: 2500,
-    });
-    setFocus(card({ id: 'anon', accountId: null, title: 'Direct match visit card', check_domain: 'warding_and_smokes' }));
-    setFocus(null);
-    clearFocusCard('123456');
 
-    const rOwn = render(
+    const view = render(
       <MemoryRouter initialEntries={['/p/123456?lang=en']}>
         <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
       </MemoryRouter>,
     );
-    await screen.findByText('Practice log');
-    expect(screen.getByText('2 focus card(s) · 2 check(s) · 2 practiced')).toBeTruthy();
-    expect(screen.getByText('Post-fight objectives')).toBeTruthy();
-    expect(screen.getByText('Buyback discipline')).toBeTruthy();
-    // English page MUST show English commentary & English title, NEVER Chinese title or commentary!
-    expect(screen.getByText('Took mid T1 immediately after 24:10 fight.')).toBeTruthy();
-    expect(screen.queryByText(/24:10 赢团后/)).toBeNull();
-    expect(screen.queryByText(/三十分钟后留买活/)).toBeNull();
-    expect(screen.queryByText(/留好买活反打/)).toBeNull();
-    // Chinese-pinned card falls back to localized English domain label on English UI
-    expect(screen.getByRole('link', { name: '#9306 · Buyback discipline' })).toBeTruthy();
-    // Accountless card stays unassigned
-    expect(screen.queryByText(/Direct match visit card/)).toBeNull();
-    const link = screen.getByRole('link', { name: '#9305 · Push tower after won fights' });
-    expect(link.getAttribute('href')).toBe('/r/9305?hero=beastmaster&lang=en');
-    rOwn.unmount();
-
-    // 3. Another account (/p/999999) WITH public matches (triggering rememberAccount('999999')) MUST NOT inherit 123456's OR accountless cards!
-    render(
-      <MemoryRouter initialEntries={['/p/999999?lang=en']}>
-        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
-      </MemoryRouter>,
-    );
-    await screen.findByText('Axe');
+    await screen.findByText(/No public games/);
+    expect(view.container.querySelector('.pl-focus')).toBeNull();
+    expect(view.container.querySelector('.pl-practice-log')).toBeNull();
     expect(screen.queryByText('Practice log')).toBeNull();
-    expect(screen.queryByText(/Direct match visit card/)).toBeNull();
-    expect(screen.queryByText(/Push tower after won fights/)).toBeNull();
+    expect(screen.queryByText('Push tower after won fights')).toBeNull();
   });
 
   it('persists and hydrates focusArchive as one serialized ordered profile update through DSH bridge', async () => {
@@ -405,49 +337,9 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
       window.removeEventListener(FOCUS_CHANGED_EVENT, onFocus);
       window.removeEventListener(FOCUS_ARCHIVE_CHANGED_EVENT, onArchive);
     }
-
-    // PlayerPage automatically backfills verified (match, hero) cards after fetchRecentMatches succeeds,
-    // while leaving a teammate's/opponent's card from the SAME match unassigned (accountId: null).
-    window.localStorage.clear();
-    setFocus(card({ id: 'direct:verified', accountId: null, fromMatch: 9601, hero: 'axe', title: 'Verified direct card' }));
-    setFocus(card({ id: 'direct:teammate', accountId: null, fromMatch: 9601, hero: 'dazzle', title: 'Teammate card from same match' }));
-    setFocus(card({ id: 'direct:stranger', accountId: null, fromMatch: 9602, hero: 'axe', title: 'Unrelated direct card' }));
-    setFocus(null);
-
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes('/recent')) {
-        return new Response(JSON.stringify({
-          account_id: 555555,
-          source: 'opendota',
-          empty_hint: null,
-          matches: [{
-            match_id: 9601,
-            hero: { id: 2, slug: 'axe', en: 'Axe', zh: '斧王', icon: '' },
-            won: true,
-            kda: [6, 2, 11],
-            duration: 2100,
-            start_time: 1700000000,
-            ranked: true,
-            slot: 0,
-          }],
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
-    }));
-
-    render(
-      <MemoryRouter initialEntries={['/p/555555?lang=en']}>
-        <Routes><Route path="/p/:accountId" element={<CoachPlayerPage />} /></Routes>
-      </MemoryRouter>,
-    );
-    await screen.findByText('Practice log');
-    expect(screen.getByText(/1 focus card\(s\) saved/)).toBeTruthy();
-    expect(focusArchive().find((c) => c.id === 'direct:verified')?.accountId).toBe('555555');
-    expect(focusArchive().find((c) => c.id === 'direct:teammate')?.accountId).toBeNull();
-    expect(focusArchive().find((c) => c.id === 'direct:stranger')?.accountId).toBeNull();
   });
 
-  it('ReviewDoc pins with verified seat playerAccountId when rememberedAccount is null, excluding anonymous sentinel', () => {
+  it('ReviewDoc never renders pin controls even when a legacy cached review includes next_game_focus', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'ok', record: {} }), { status: 200, headers: { 'content-type': 'application/json' } })));
     const review: any = {
       schema: 'dota2.ai/deep-review@1',
@@ -467,20 +359,12 @@ describe('PR-23: Focus Archive persistence & summarizePracticeLog', () => {
         check_domain: 'post_fight_objectives',
       },
     };
-
-    // Public seat account ID is stored when browser has no rememberedAccount yet.
-    const r1 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="86745912" onAsk={() => {}} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0]);
-    expect(activeFocus()?.accountId).toBe('86745912');
-    r1.unmount();
-
-    // Anonymous sentinel 4294967295 is excluded and stored as null — even when the user has a bound primary account.
-    window.localStorage.clear();
     bindAccount('86745912', { setPrimary: true });
-    const r2 = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="4294967295" onAsk={() => {}} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Pin as next-game focus' })[0]);
-    expect(activeFocus()?.accountId).toBeNull();
-    r2.unmount();
+    const r = render(<ReviewDoc matchId="9701" review={review} lang="en" playerAccountId="86745912" onAsk={() => {}} />);
+    expect(r.container.querySelector('.pz-slip')).toBeNull();
+    expect(r.container.querySelector('#review-focus')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pin as next-game focus/i })).toBeNull();
+    r.unmount();
   });
 
   it('isolates active Focus Cards per accountId, migrates legacy dota2ai.coach.focus safely, and roundtrips exportCoachingProfile/importCoachingProfile', () => {

@@ -1,28 +1,30 @@
 /**
- * A colour for every hero (#633, the poster look): the hue is read once from the hero's portrait
- * (scripts/hero-hues.mjs → heroHues.json), and the page's colours are worked out from that hue here, so that
- * every hero gets the same contrast whatever its hue. Pure: no DOM, no network.
+ * A colour for every hero (#633, Obsidian Forge 127-Hero Aura): the hue is read once from the hero's portrait
+ * (scripts/hero-hues.mjs → heroHues.json), and a complete WCAG-AA guaranteed dark-mode aura palette is worked out
+ * from that hue here, so every hero reads crisply on obsidian surfaces whatever its hue. Pure: no DOM, no network.
  *
  * The colours are made in OKLCH (lightness and chroma that look the same across hues) and handed out as sRGB
  * hex, so nothing depends on a browser's own `oklch()`.
  */
 import hues from './heroHues.json';
 
-/** The hue of a page with no hero on it: the red of the dota2.ai mark. */
-export const BRAND_HUE = 32;
+/** The hue of a page with no hero on it: Dota 2 ember crimson. */
+export const BRAND_HUE = 24;
 
 export type PosterPalette = {
-  /** The poster's ground. White text on it reads at 4.5:1 or better. */
+  /** Solid hero fill for buttons & badges. White text (`--accent-ink`) on it reads at 4.8:1 or better. */
   hero: string;
-  /** A darker step of it: pressed states, the poster's shade. */
+  /** Rich atmospheric hero backdrop behind 3D hero cutouts and dark editorial stages (L≈0.25). */
   heroDeep: string;
-  /** Text on the tints and on white. */
+  /** Luminous hero accent text & top rim-light calibrated >= 5.2:1 on both #131823 and #1a2130. */
+  heroAccent: string;
+  /** Primary bright ink on obsidian dark surfaces. */
   ink: string;
-  /** Secondary text on the tints and on white (4.5:1 or better). */
+  /** Secondary crisp ink on obsidian dark surfaces. */
   ink2: string;
-  /** The page's ground. */
+  /** Deep obsidian page ground subtly tinted with the hero's hue. */
   tint: string;
-  /** A lighter tint: insets on white cards. */
+  /** Elevated hero-tinted obsidian slate surface. */
   tint2: string;
 };
 
@@ -86,10 +88,15 @@ export function contrast(a: string, b: string): number {
 }
 
 const WHITE = '#ffffff';
+export const OBSIDIAN_BG = '#0b0e14';
+export const OBSIDIAN_PANEL = '#131823';
+export const OBSIDIAN_PANEL_2 = '#1a2130';
+const INK = '#eef2f8';
+const INK_2 = '#b2bfd4';
 
 /**
- * The hue a hero is shown in. A poster's ground has to be dark enough for white text, and dark yellow is brown,
- * dark yellow-green olive: so a yellow hero is shown golden and a yellow-green one green.
+ * The hue a hero is shown in. Dark yellow drifts muddy-brown and dark yellow-green olive:
+ * nudge yellow heroes toward burnished gold and yellow-green ones toward clean emerald.
  */
 export function shownHue(hueDeg: number): number {
   const h = ((hueDeg % 360) + 360) % 360;
@@ -99,40 +106,65 @@ export function shownHue(hueDeg: number): number {
 }
 
 /**
- * The colours of a page for a hue. The poster's ground is as light as it can be with white text still at 4.5:1
- * on it (a hue's lightness that gives that differs: yellow has to go darker than blue), and as vivid as sRGB has.
+ * The Obsidian Forge dark-mode aura palette for a hue:
+ * - `hero`: solid saturated hero fill calibrated so `#ffffff` text hits >= 4.8:1
+ * - `heroDeep`: rich atmospheric hero aura surface behind 3D cutouts (L=0.25)
+ * - `heroAccent`: luminous hero highlight calibrated >= 5.2:1 on `#131823`, `#1a2130`, `tint2`, and `heroDeep`
+ * - `tint` / `tint2`: subtle hero-infused obsidian ground and elevated slate surfaces
+ * - `ink` / `ink2`: crisp light inks (`#eef2f8` / `#b2bfd4`)
  */
 export function posterPalette(hueDeg: number): PosterPalette {
   const hue = shownHue(hueDeg);
-  let l = 0.62;
+  let l = 0.6;
   let hero = oklchHex(l, 0.19, hue);
-  while (contrast(WHITE, hero) < 4.5 && l > 0.3) {
-    l -= 0.005;
+  while (contrast(WHITE, hero) < 4.8 && l > 0.28) {
+    l -= 0.004;
     hero = oklchHex(l, 0.19, hue);
   }
+  const heroDeep = oklchHex(0.25, 0.072, hue);
+  const tint = oklchHex(0.145, 0.016, hue);
+  const tint2 = oklchHex(0.2, 0.022, hue);
+
+  let al = 0.75;
+  let heroAccent = oklchHex(al, 0.14, hue);
+  while (
+    (contrast(heroAccent, OBSIDIAN_PANEL) < 5.8
+      || contrast(heroAccent, OBSIDIAN_PANEL_2) < 5.2
+      || contrast(heroAccent, tint2) < 5.4
+      || contrast(heroAccent, heroDeep) < 5.2)
+    && al < 0.94
+  ) {
+    al += 0.005;
+    heroAccent = oklchHex(al, 0.14, hue);
+  }
+
   return {
     hero,
-    heroDeep: oklchHex(l - 0.1, 0.16, hue),
-    ink: oklchHex(0.22, 0.05, hue),
-    ink2: oklchHex(0.43, 0.05, hue),
-    tint: oklchHex(0.905, 0.05, hue),
-    tint2: oklchHex(0.955, 0.026, hue),
+    heroDeep,
+    heroAccent,
+    ink: INK,
+    ink2: INK_2,
+    tint,
+    tint2,
   };
 }
 
 /**
  * The palette as the custom properties a page about one hero sets on the document (src/agent/usePosterHero.ts).
- * The look's tokens read them (src/styles/tokens.css: `--hero: var(--dota2ai-hero, <the brand's>)`). The names
- * are the app's own, so on a host's document (the DSH plugin) they collide with nothing.
+ * The look's tokens read them (src/styles/tokens.css: `--hero: var(--dota2ai-hero, <the brand's>)`). When no
+ * hero is active, the canvas stays pure Obsidian Forge (`#0b0e14` / `#1a2130`) with the ember-crimson brand
+ * accent. The names are the app's own, so on a host's document (the DSH plugin) they collide with nothing.
  */
 export function posterVars(hero: string | null | undefined): Record<string, string> {
+  const known = Boolean(hero && typeof HUES[hero] === 'number' && Number.isFinite(HUES[hero]));
   const p = posterPalette(heroHue(hero));
   return {
     '--dota2ai-hero': p.hero,
     '--dota2ai-hero-deep': p.heroDeep,
+    '--dota2ai-hero-accent': p.heroAccent,
     '--dota2ai-hero-ink': p.ink,
     '--dota2ai-hero-ink-2': p.ink2,
-    '--dota2ai-hero-tint': p.tint,
-    '--dota2ai-hero-tint-2': p.tint2,
+    '--dota2ai-hero-tint': known ? p.tint : OBSIDIAN_BG,
+    '--dota2ai-hero-tint-2': known ? p.tint2 : OBSIDIAN_PANEL_2,
   };
 }

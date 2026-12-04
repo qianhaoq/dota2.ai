@@ -5,7 +5,7 @@
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 *,
@@ -25,13 +25,13 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
-  background-color: var(--dota2ai-hero-tint, #ffd4cb);
+  background-color: var(--dota2ai-hero-tint, #0b0e14);
 }
 
 body {
-  background-color: var(--dota2ai-hero-tint, #ffd4cb);
-  color: var(--dota2ai-hero-ink, #2e100b);
-  font-family: 'Bricolage Grotesque', 'Golos Text', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  background-color: var(--dota2ai-hero-tint, #0b0e14);
+  color: var(--dota2ai-hero-ink, #eef2f8);
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'Golos Text', system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-size: 16px;
@@ -98,27 +98,27 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--dota2ai-hero, #d64129) 24%, transparent);
-  color: var(--dota2ai-hero-ink, #2e100b);
+  background: color-mix(in srgb, var(--dota2ai-hero, #d0373c) 36%, transparent);
+  color: #eef2f8;
 }
 
-/* Subtle refined scrollbars */
+/* Crisp dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #070a0f;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--dota2ai-hero-ink, #2e100b) 20%, transparent);
+  background: rgba(216, 228, 248, 0.18);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--dota2ai-hero-ink, #2e100b) 34%, transparent);
+  background: rgba(216, 228, 248, 0.32);
 }
 
 /* Smooth interactive transitions */
@@ -128,7 +128,7 @@ input,
 textarea,
 summary {
   transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   transition-duration: 160ms;
 }
 
@@ -137,7 +137,7 @@ button {
 }
 
 *:focus-visible {
-  outline: 2px solid var(--dota2ai-hero-deep, #a8301c);
+  outline: 2px solid var(--dota2ai-hero-accent, #e4b55c);
   outline-offset: 2px;
 }
 

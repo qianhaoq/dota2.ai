@@ -106,7 +106,7 @@ describe('PR-22: formatReviewShareCard & ShareBar summary copy', () => {
     expect(zhCard).toContain('做得好的：');
     expect(zhCard).toContain('核心改进：');
     expect(zhCard).toContain('改法：看到敌方核心切入先交黑皇杖再吼。');
-    expect(zhCard).toContain('下局练习课题：先开黑皇杖再吼人');
+    expect(zhCard).not.toContain('下局练习课题');
     expect(zhCard).toContain('完整复盘：https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh');
 
     const dshCard = formatReviewShareCard(sampleReview('en'), {

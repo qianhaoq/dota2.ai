@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
-import { normalizeFocusRole, normalizePublicAccountId, useActiveFocus } from '../coach/goalStore';
-import { isMyAccount, markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
+import { normalizePublicAccountId } from '../coach/goalStore';
+import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
 import { parseMatchInput } from '../v2/parseMatchInput';
@@ -12,13 +12,11 @@ import {
   fetchReview,
   prepareMatch,
   startReview,
-  type ActiveFocusPayload,
   type AgentHero,
   type Availability,
   type ParseState,
   type ReviewState,
 } from './api';
-import { activeFocusKey } from '../../lib/agent/activeFocusKey.js';
 import { focusFightKey, planKey } from '../../lib/agent/plans.js';
 import { DEFAULT_AGENT_MODEL, modelId, modelLabel, modelWait, writesSlowly } from '../../lib/agent/models.js';
 
@@ -195,7 +193,6 @@ export const MATCH_PAGE_COPY = {
   navTop: { en: 'Verdict', zh: '结论', ru: 'Итог' },
   navGood: { en: 'Done well', zh: '做得好的', ru: 'Что получилось' },
   navFixes: { en: 'To change', zh: '要改的', ru: 'Что изменить' },
-  navFocus: { en: 'Next game', zh: '下一局', ru: 'Следующая игра' },
   navTeam: { en: 'Ten players', zh: '十个人', ru: 'Игроки' },
   navGame: { en: 'Whole game', zh: '整局过程', ru: 'Весь матч' },
   navPosterMap: { en: 'Map', zh: '地图', ru: 'Карта' },
@@ -233,20 +230,7 @@ export const heroLabel = (hero: AgentHero, lang: Lang) => hero[lang] ?? hero.en;
 
 const intentKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
 const legacyIntentKey = (matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
-const focusKeyStorageKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-focus-key.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
-const readPersistedFocusKey = (matchId: string, hero: string | null, plan: string | null = null, model: string | null = null, focusFight: string | null = null): string | null => {
-  if (!hero) return null;
-  try { return activeFocusKey(session()?.getItem(focusKeyStorageKey(matchId, hero, plan, model, focusFight))); } catch { return null; }
-};
-const writePersistedFocusKey = (matchId: string, hero: string | null, plan: string | null, model: string | null, focusFight: string | null, key: string | null): void => {
-  if (!hero) return;
-  try {
-    const k = focusKeyStorageKey(matchId, hero, plan, model, focusFight);
-    if (key) session()?.setItem(k, key);
-    else session()?.removeItem(k);
-  } catch { /* storage blocked */ }
-};
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [search, setSearch] = useSearchParams();
@@ -448,46 +432,6 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     }
     return role.kind === 'core' || role.kind === 'support' ? role.kind : null;
   }, [selectedPlayer]);
-  const isViewingOthersHero = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && !isMyAccount(selectedPlayerAccountId, user));
-  const isConfirmedMySeat = Boolean(selectedPlayerAccountId && user.accounts.length > 0 && isMyAccount(selectedPlayerAccountId, user));
-  const focusAccountId = isViewingOthersHero
-    ? null
-    : selectedPlayerAccountId && (user.accounts.length === 0 || isMyAccount(selectedPlayerAccountId, user))
-      ? selectedPlayerAccountId
-      : user.primaryAccountId ?? null;
-  const accountFocus = useActiveFocus(focusAccountId ?? undefined);
-  const legacyFocus = useActiveFocus();
-  const pinnedFocus = accountFocus ?? (!isViewingOthersHero && user.accounts.length === 0 && legacyFocus && !legacyFocus.accountId ? legacyFocus : null);
-  const activeFocusForReview: ActiveFocusPayload | null = useMemo(() => {
-    const currentMatchNum = Number(matchId);
-    const fromMatchNum = Number(pinnedFocus?.fromMatch);
-    const isStrictlyNewer = Number.isFinite(currentMatchNum)
-      && currentMatchNum > 0
-      && Number.isFinite(fromMatchNum)
-      && fromMatchNum > 0
-      && currentMatchNum > fromMatchNum;
-    const confirmedOwner = pinnedFocus?.accountId
-      ? Boolean(selectedPlayerAccountId && selectedPlayerAccountId === pinnedFocus.accountId && isConfirmedMySeat)
-      : (user.accounts.length === 0 && !isViewingOthersHero);
-    if (!pinnedFocus || isViewingOthersHero || !isStrictlyNewer || !confirmedOwner) return null;
-    const sourceRole = (typeof pinnedFocus.source_role === 'string' && pinnedFocus.source_role.trim()
-      ? pinnedFocus.source_role.trim()
-      : normalizeFocusRole(pinnedFocus.role)) ?? undefined;
-    return {
-      title: pinnedFocus.title,
-      cue: pinnedFocus.cue,
-      action: pinnedFocus.action,
-      check_domain: pinnedFocus.check_domain,
-      ...(pinnedFocus.hero ? { source_hero: pinnedFocus.hero } : {}),
-      ...(sourceRole ? { source_role: sourceRole } : {}),
-    };
-  }, [pinnedFocus, isViewingOthersHero, isConfirmedMySeat, selectedPlayerAccountId, user.accounts.length, matchId]);
-  const [rejectedFocusKeys, setRejectedFocusKeys] = useState<Record<string, true>>({});
-  const rawDerivedFocusKey = useMemo(() => activeFocusKey(activeFocusForReview), [activeFocusForReview]);
-  const focusRejected = Boolean(rawDerivedFocusKey && rejectedFocusKeys[rawDerivedFocusKey]);
-  const effectiveActiveFocus = focusRejected ? null : activeFocusForReview;
-  const activeFocusRef = useRef<ActiveFocusPayload | null>(effectiveActiveFocus);
-  activeFocusRef.current = effectiveActiveFocus;
 
   // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.
   const plan = planKey(search.get('plan'));
@@ -581,23 +525,10 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
-  const derivedFocusKey = focusRejected ? null : rawDerivedFocusKey;
-  const [persistedFocusEntry, setPersistedFocusEntry] = useState<{ base: string; key: string | null }>(() => ({
-    base: baseSelection,
-    key: readPersistedFocusKey(matchId, heroKey, plan, model, focusFight),
-  }));
-  useEffect(() => {
-    setPersistedFocusEntry({ base: baseSelection, key: readPersistedFocusKey(matchId, heroKey, plan, model, focusFight) });
-  }, [baseSelection, matchId, heroKey, plan, model, focusFight]);
-  const persistedFocusKey = persistedFocusEntry.base === baseSelection
-    ? persistedFocusEntry.key
-    : readPersistedFocusKey(matchId, heroKey, plan, model, focusFight);
-  const desiredFocusKey = derivedFocusKey ?? persistedFocusKey;
-
   const reviewSource = hasTrace ? 'trace' : degradedAvailable ? 'degraded' : 'none';
-  const reviewBaseSelection = `${baseSelection}|${reviewSource}|${desiredFocusKey ?? ''}`;
+  const reviewBaseSelection = `${baseSelection}|${reviewSource}`;
   const selection = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
-  const reviewSelection = `${selection}|${reviewSource}|${desiredFocusKey ?? ''}`;
+  const reviewSelection = `${selection}|${reviewSource}`;
   const selected = useRef(selection);
   selected.current = selection;
   const reviewSelected = useRef(reviewSelection);
@@ -606,24 +537,18 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   /** The refusal's wait, when it was for what is on screen now. */
   const wait = waits[selection] ?? null;
   const [reviewTick, setReviewTick] = useState(0);
-  // Keep track of which (match|hero|plan|focusFight|model|source|focusKey) the current state belongs to, so toggling language
+  // Keep track of which (match|hero|plan|focusFight|model|source) the current state belongs to, so toggling language
   // switches instantaneously from the pre-generated trilingual bundle while upgrading degraded -> full trace refetches.
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
   stateRef.current = state;
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
-    const fk = desiredFocusKey;
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}|${fk ?? ''}`;
-    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}|${fk ?? ''}`;
+    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
+    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, fk);
+      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, null);
       if (reviewSelected.current === asked) {
-        const nextFk = ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) ? activeFocusKey(next.focus_key) : null;
-        if (nextFk && (next.status === 'ready' || next.status === 'running')) {
-          writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, nextFk);
-          setPersistedFocusEntry({ base: baseSelection, key: nextFk });
-        }
         stateBaseRef.current = baseSel;
         setState(next);
       }
@@ -638,7 +563,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource, desiredFocusKey]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource]);
 
   useEffect(() => {
     if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
@@ -724,41 +649,14 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const begin = useCallback(async (refresh = false) => {
     const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
     const askedBase = baseSelection;
-    const askedFocus = activeFocusRef.current;
-    const expectedFk = activeFocusKey(askedFocus) ?? persistedFocusKey;
-    const askedReview = `${asked}|${reviewSource}|${expectedFk ?? ''}`;
+    const askedReview = `${asked}|${reviewSource}`;
     if (!heroKey || beginning.current === asked) return;
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     try {
-      let next: ReviewState;
-      try {
-        next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, askedFocus);
-      } catch (e) {
-        if (askedFocus != null && e instanceof AgentApiError && e.code === 'invalid_active_focus') {
-          // A legacy or malformed focus card from storage must never brick reviews: suppress the rejected focus
-          // for this session, clear persisted focus key, and retry once without active_focus.
-          const rejectedFk = activeFocusKey(askedFocus);
-          if (rejectedFk) {
-            setRejectedFocusKeys((prev) => (prev[rejectedFk] ? prev : { ...prev, [rejectedFk]: true }));
-          }
-          writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, null);
-          setPersistedFocusEntry({ base: askedBase, key: null });
-          next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
-        } else {
-          throw e;
-        }
-      }
-      const nextFk = ('focus_key' in next && typeof next.focus_key === 'string' && next.focus_key) ? activeFocusKey(next.focus_key) : null;
-      if (nextFk) {
-        writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, nextFk);
-        setPersistedFocusEntry({ base: askedBase, key: nextFk });
-      } else if (next.status === 'ready' || next.status === 'running') {
-        writePersistedFocusKey(matchId, heroKey, plan, model, focusFight, null);
-        setPersistedFocusEntry({ base: askedBase, key: null });
-      }
+      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
       if (reviewSelected.current === askedReview || selected.current === asked) {
-        const nextBaseSel = `${askedBase}|${reviewSource}|${nextFk ?? ''}`;
+        const nextBaseSel = `${askedBase}|${reviewSource}`;
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
           if (next.status === 'unavailable') setOwnModel({ sel: asked, kind: 'refused' });
@@ -777,7 +675,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource, persistedFocusKey]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource]);
 
   /** The one click: fetch and parse the replay if needed, then the review follows on its own. */
   const preparing = useRef<string | null>(null);
@@ -932,13 +830,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!canReview || state === null || state.status === 'none'));
   const waitShown = valid && Boolean(avail) && !parseBlocked && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
-  const reviewFocusKey = (state && 'focus_key' in state && typeof state.focus_key === 'string' && state.focus_key)
-    ? activeFocusKey(state.focus_key)
-    : desiredFocusKey;
-
   return {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    selectedPlayerAccountId, selectedPlayerRole, isViewingOthersHero, isConfirmedMySeat, focusAccountId, pinnedFocus, reviewFocusKey,
+    selectedPlayerAccountId, selectedPlayerRole,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing,

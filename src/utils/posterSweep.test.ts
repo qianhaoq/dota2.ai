@@ -1,15 +1,16 @@
 /**
- * Strict zero-dark-literal guard: the site is now single-layer light poster styling.
+ * Strict Obsidian Forge Dark Dota 2 CSS & WCAG AA guard.
  *
- * Legacy dark-mode CSS used literal pale greens/reds/near-whites for text and near-black fills/gradients for
- * backgrounds. With the dark look deleted, any literal pale text or near-black background outside explicit
- * ink/poster/ticket surfaces (.pz-ink, .pz-poster, .pz-ticket) would render unreadable on light cards — and
- * any leftover `[data-dota2ai-look]` attribute selector is dead code.
+ * Ensures zero pastel-peach / white-card light-mode regressions leak back into stylesheets,
+ * zero legacy `[data-dota2ai-look]` selectors remain, zero `transition: all`, zero `--hero-ink`
+ * misused as a background fill (in dark mode `--hero-ink` is bright `#eef2f8` ink), and every
+ * Obsidian Forge semantic token meets WCAG AA contrast (>= 4.5:1) on dark surfaces.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { contrast } from '../agent/heroHue';
+import { BRAND_HUE, OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2, contrast, posterPalette } from '../agent/heroHue';
+import hues from '../agent/heroHues.json';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -31,35 +32,8 @@ function rulesOf(css: string): Rule[] {
   }));
 }
 
-const WHITE = '#ffffff';
-const RGBA = 'rgba?\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)';
-const hexOf = (r: string, g: string, b: string) => `#${[r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
-const alphaOf = (a: string | undefined) => (a === undefined ? 1 : Number(a));
-
-/** A literal text colour that cannot be read on a white card: a pale hex, or a pale rgba that is not nearly clear. */
-function paleText(value: string): boolean {
-  if (/^#[0-9a-f]{6}$/i.test(value)) return contrast(value, WHITE) < 3;
-  const m = value.match(new RegExp(`^${RGBA}$`));
-  return m != null && contrast(hexOf(m[1], m[2], m[3]), WHITE) < 3 && alphaOf(m[4]) >= 0.3;
-}
-
-const darkStop = (r: string, g: string, b: string, a: string | undefined) => Math.max(Number(r), Number(g), Number(b)) < 60 && alphaOf(a) >= 0.35;
-/**
- * A literal ground of near-black: one colour that is dark and mostly opaque, a gradient of dark hex colours,
- * or a gradient with a dark, mostly opaque rgba stop.
- */
-function darkGround(value: string): boolean {
-  const first = value.match(new RegExp(`^${RGBA}`));
-  if (first) return darkStop(first[1], first[2], first[3], first[4]);
-  if (/^#[0-9a-f]{6}\b/i.test(value)) return contrast(value.slice(0, 7), WHITE) > 15;
-  if (!value.includes('gradient')) return false;
-  const hex = value.match(/#[0-9a-f]{6}/gi) ?? [];
-  if (hex.length > 0 && hex.every((c) => contrast(c, WHITE) > 15)) return true;
-  return [...value.matchAll(new RegExp(RGBA, 'g'))].some((m) => darkStop(m[1], m[2], m[3], m[4]));
-}
-
-const DARK_SURFACE_SCOPES = /\.(?:pz-ink|pz-poster|pz-ticket)\b/;
-const isDarkSurfaceScoped = (selector: string) => DARK_SURFACE_SCOPES.test(selector);
+const BANNED_LIGHT_HEX = /#(?:ffd4cb|ffebe7|2e100b|2c1612|5a2a22)\b/i;
+const STARK_WHITE_GROUND = /^(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))$/i;
 
 const COMPONENT_SHEETS = [
   'src/index.css',
@@ -74,31 +48,36 @@ const COMPONENT_SHEETS = [
 
 const ALL_SHEETS = ['src/styles/tokens.css', ...COMPONENT_SHEETS];
 
-describe('single-layer light poster CSS invariants', () => {
+describe('Obsidian Forge dark Dota 2 CSS invariants', () => {
   it('contains zero legacy [data-dota2ai-look] attribute selectors anywhere', () => {
     for (const file of ALL_SHEETS) {
       expect(read(file), file).not.toContain('data-dota2ai-look');
     }
   });
 
-  it.each(COMPONENT_SHEETS)('%s has zero literal pale text colours outside explicit dark surfaces', (file) => {
-    const rules = rulesOf(read(file));
-    expect(rules.length).toBeGreaterThan(0);
-    const bad = rules.flatMap((r) => {
-      if (!r.declarations.color || !paleText(r.declarations.color)) return [];
-      return r.selectors.filter((s) => !isDarkSurfaceScoped(s)).map((s) => `${s} (${r.declarations.color})`);
-    });
-    expect(bad).toEqual([]);
+  it.each(ALL_SHEETS)('%s has zero pastel-peach light-theme hex leaks and zero transition: all', (file) => {
+    const css = read(file);
+    expect(css, file).not.toMatch(BANNED_LIGHT_HEX);
+    expect(css, file).not.toMatch(/transition\s*:[^;]*\ball\b/i);
   });
 
-  it.each(COMPONENT_SHEETS)('%s has zero near-black literal backgrounds outside explicit dark surfaces', (file) => {
+  it.each(COMPONENT_SHEETS)('%s has zero stark white page/card backgrounds and never uses --hero-ink or --text as a background', (file) => {
     const rules = rulesOf(read(file));
-    const bad = rules.flatMap((r) => {
+    expect(rules.length).toBeGreaterThan(0);
+    const whiteGrounds: string[] = [];
+    const inkGrounds: string[] = [];
+    for (const r of rules) {
       const ground = r.declarations.background ?? r.declarations['background-color'];
-      if (!ground || !darkGround(ground)) return [];
-      return r.selectors.filter((s) => !isDarkSurfaceScoped(s)).map((s) => `${s} (${ground})`);
-    });
-    expect(bad).toEqual([]);
+      if (!ground) continue;
+      if (STARK_WHITE_GROUND.test(ground)) {
+        whiteGrounds.push(...r.selectors.map((s) => `${s} (${ground})`));
+      }
+      if (/^var\(--(?:hero-ink|text)\)$/.test(ground)) {
+        inkGrounds.push(...r.selectors.map((s) => `${s} (${ground})`));
+      }
+    }
+    expect(whiteGrounds).toEqual([]);
+    expect(inkGrounds).toEqual([]);
   });
 
   it.each(COMPONENT_SHEETS)('%s never sets text color directly to var(--accent) (use --accent-text for WCAG AA)', (file) => {
@@ -127,8 +106,8 @@ describe('single-layer light poster CSS invariants', () => {
   });
 });
 
-describe('what the tokens stand on', () => {
-  it('signal tokens read on a white card and are light again on a surface in ink', () => {
+describe('what the Obsidian Forge tokens stand on', () => {
+  it('ink, muted, gold, and signal tokens all hit WCAG AA (>= 4.5:1) on Obsidian Forge dark surfaces', () => {
     const tokens = read('src/styles/tokens.css');
     const block = (selectorPart: string) => {
       const at = tokens.indexOf(selectorPart);
@@ -146,17 +125,27 @@ describe('what the tokens stand on', () => {
           }),
       ) as Record<string, string>;
     };
-    const card = block('.cx,');
+    const forge = block('.cx,');
     const ink = block('.cx .pz-ink');
-    for (const name of ['--radiant', '--dire', '--good', '--fix', '--ally']) {
-      expect(contrast(card[name], WHITE), `${name} on a card`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(ink[name], WHITE), `${name} in ink is a light colour`).toBeLessThan(3);
+    const surfaces = [OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2];
+    for (const name of ['--muted', '--text-3', '--gold', '--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
+      expect(forge[name], name).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const bg of surfaces) {
+        expect(contrast(forge[name], bg), `${name} (${forge[name]}) on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
+    for (const name of ['--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
+      expect(ink[name], `.pz-ink ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const p of palettes) {
+        expect(contrast(ink[name], p.heroDeep), `.pz-ink ${name} on ${p.heroDeep}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
-  it('the match strip is one of the surfaces in ink: its rule and its class go together', () => {
+  it('the match strip stands on the hero deep aura surface: its rule and its class go together', () => {
     expect(read('src/agent/MatchHeroBanner.tsx')).toContain('ag-head ag-banner pz-ink');
     const bannerRule = rulesOf(read('src/agent/agent.css')).find((r) => r.selectors.includes('.ag-head.ag-banner'));
-    expect(bannerRule?.declarations.background).toBe('var(--hero-ink)');
+    expect(bannerRule?.declarations.background).toBe('var(--hero-deep)');
   });
 });

@@ -9,7 +9,12 @@ export function SafeImg({ src, alt, className, title }: { src: string; alt: stri
   // Remember which URL failed, not just "failed": a reused instance that gets
   // a new src (e.g. switching players in the deaths list) must try it.
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
-  if (brokenSrc === src) return <span className={`cx-img-missing ${className ?? ''}`} title={title ?? alt} aria-label={alt} role="img" />;
+  if (brokenSrc === src) {
+    if (!alt) {
+      return <span className={`cx-img-missing ${className ?? ''}`} title={title || undefined} aria-hidden="true" />;
+    }
+    return <span className={`cx-img-missing ${className ?? ''}`} title={title ?? alt} aria-label={alt} role="img" />;
+  }
   return <img src={src} alt={alt} title={title} className={className} loading="lazy" onError={() => setBrokenSrc(src)} />;
 }
 

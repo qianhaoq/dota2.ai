@@ -9,7 +9,7 @@ import { cleanup, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { applyHeroColours, usePosterHero } from '../agent/usePosterHero';
-import { BRAND_HUE, posterPalette, posterVars } from '../agent/heroHue';
+import { BRAND_HUE, OBSIDIAN_BG, OBSIDIAN_PANEL_2, posterPalette, posterVars } from '../agent/heroHue';
 
 const NAMES = Object.keys(posterVars(null));
 const onDocument = () => Object.fromEntries(NAMES.map((n) => [n, document.documentElement.style.getPropertyValue(n)]));
@@ -56,14 +56,15 @@ describe('the tokens read what the page set', () => {
   const index = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const brand = posterPalette(BRAND_HUE);
 
-  it('each hero token is the page\'s value, or the brand\'s when the page set none', () => {
+  it('each hero token is the page\'s value, or the Obsidian Forge brand default when the page set none', () => {
     const pairs: Array<[string, string, string]> = [
       ['--hero', '--dota2ai-hero', brand.hero],
       ['--hero-deep', '--dota2ai-hero-deep', brand.heroDeep],
+      ['--hero-accent', '--dota2ai-hero-accent', brand.heroAccent],
       ['--hero-ink', '--dota2ai-hero-ink', brand.ink],
       ['--hero-ink-2', '--dota2ai-hero-ink-2', brand.ink2],
-      ['--hero-tint', '--dota2ai-hero-tint', brand.tint],
-      ['--hero-tint-2', '--dota2ai-hero-tint-2', brand.tint2],
+      ['--hero-tint', '--dota2ai-hero-tint', OBSIDIAN_BG],
+      ['--hero-tint-2', '--dota2ai-hero-tint-2', OBSIDIAN_PANEL_2],
     ];
     expect(pairs.map((p) => p[1])).toEqual(NAMES);
     for (const [token, set, fallback] of pairs) {
@@ -73,8 +74,8 @@ describe('the tokens read what the page set', () => {
     for (const n of NAMES) expect(n.startsWith('--dota2ai-')).toBe(true);
   });
 
-  it('the page outside the app\'s roots takes the same ground and ink', () => {
-    expect(index).toContain(`background-color: var(--dota2ai-hero-tint, ${brand.tint});`);
+  it('the page outside the app\'s roots takes the same obsidian ground and bright ink', () => {
+    expect(index).toContain(`background-color: var(--dota2ai-hero-tint, ${OBSIDIAN_BG});`);
     expect(index).toContain(`color: var(--dota2ai-hero-ink, ${brand.ink});`);
   });
 });

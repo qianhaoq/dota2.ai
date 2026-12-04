@@ -1,4 +1,5 @@
 import React from 'react';
+import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { buildingLabel, pretty, runeLabel, sourceLabel, T, TOTALS, type EvidenceRenderCtx, type Tri } from './shared';
 
 export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
@@ -64,7 +65,7 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     const bonusLabel = (key: string) => (T.itemBonusKey[key] ? t(T.itemBonusKey[key]) : pretty(key));
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.name ?? N(r.item)}</b>{r.cost != null && <> · {r.cost} {t(T.refGold)}</>}{r.patch && <> · {r.patch}</>}</p>
+        <p className="ag-rec-head"><DotaItemIcon itemKey={r.item} size="md" /> <b>{r.name ?? N(r.item)}</b>{r.cost != null && <> · {r.cost} {t(T.refGold)}</>}{r.patch && <> · {r.patch}</>}</p>
         {Array.isArray(r.components) && r.components.length > 0 && <p className="ag-rec-line">{t(T.refRecipe)} {r.components.join(' + ')}</p>}
         {(r.abilities ?? []).map((a: any, i: number) => <p key={i} className="ag-rec-line"><span className="ag-chip">{typeLabel(a.type)}</span> <b>{a.title}</b> {a.text}</p>)}
         {(r.hint ?? []).map((h: string, i: number) => <p key={`h${i}`} className="ag-rec-line">{h}</p>)}
@@ -81,12 +82,13 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     const aghsLines = (list: any[] | null | undefined, label: Tri, prefix: string) => (Array.isArray(list) ? list : []).map((u: any, i: number) => (
       <p key={`${prefix}-${u.ability}-${i}`} className="ag-rec-line">
         <span className="ag-chip">{t(label)}{u.kind === 'granted_ability' ? ` · ${t(T.grantedAbility)}` : ''}</span>
+        <DotaAbilityIcon abilityKey={u.ability} size="xs" />
         <b>{u.name ?? N(u.ability)}</b>{u.description ? ` ${u.description}` : ''}
       </p>
     ));
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.name ?? N(r.hero)}</b>{r.primary_attribute && <> · {attrLabel(r.primary_attribute)}</>}{r.attack_type && <> · {atkLabel(r.attack_type)}</>}{r.data_patch && <> · {r.data_patch}</>}</p>
+        <p className="ag-rec-head"><DotaHeroMini heroKey={r.hero} size="md" /> <b>{r.name ?? N(r.hero)}</b>{r.primary_attribute && <> · {attrLabel(r.primary_attribute)}</>}{r.attack_type && <> · {atkLabel(r.attack_type)}</>}{r.data_patch && <> · {r.data_patch}</>}</p>
         <p className="ag-rec-line">{shown.filter(([, v]) => v != null).map(([k, v]) => <span key={k} className="ag-chip">{statLabel(k)} <em>{String(v)}</em></span>)}</p>
         {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
         {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}
@@ -97,7 +99,7 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     const srcText = sourceLabel(r.source, lang, 'matchup');
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{N(r.hero)}</b> · {t(T.refVs)} <b>{N(r.against)}</b></p>
+        <p className="ag-rec-head"><DotaHeroMini heroKey={r.hero} size="sm" /> <b>{N(r.hero)}</b> · {t(T.refVs)} <DotaHeroMini heroKey={r.against} size="sm" /> <b>{N(r.against)}</b></p>
         {(r.by_bracket ?? []).map((row: any, i: number) => (
           <p key={i} className="ag-rec-line"><span>{row.bracket}</span>
             {row.win ? <span className="ag-chip">{t(T.refWin)} <em>{row.win.win_rate}% / {row.win.own_win_rate}%</em> ({row.win.games})</span> : <span className="ag-chip">{t(T.refFew)}</span>}
@@ -120,13 +122,14 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     const aghsLines = (list: any[] | null | undefined, label: Tri, prefix: string) => (Array.isArray(list) ? list : []).map((u: any, i: number) => (
       <p key={`${prefix}-${u.ability}-${i}`} className="ag-rec-line">
         <span className="ag-chip">{t(label)}{u.kind === 'granted_ability' ? ` · ${t(T.grantedAbility)}` : ''}</span>
+        <DotaAbilityIcon abilityKey={u.ability} size="xs" />
         <b>{u.name ?? N(u.ability)}</b>{u.description ? ` ${u.description}` : ''}
       </p>
     ));
     return (
       <div className="ag-rec">
         <p className="ag-rec-sub">{[sourceLabel(r.source, lang, 'abilities'), r.patch ? t(T.patchTag).replace('{p}', r.patch) : null].filter(Boolean).join(' · ')}</p>
-        <p className="ag-rec-line">{r.abilities.map((a: any) => <span key={a.ability} className="ag-chip">{a.name}{a.ultimate ? ` · ${t(T.ultimate)}` : ''}{a.granted_by === 'scepter' ? ` · ${t(T.scepterGranted)}` : a.granted_by === 'shard' ? ` · ${t(T.shardGranted)}` : ''}{typeof a.goes_through_spell_immunity === 'boolean' ? ` · ${t(a.goes_through_spell_immunity ? T.pierces : T.noPierce)}` : ''}</span>)}</p>
+        <p className="ag-rec-line">{r.abilities.map((a: any) => <span key={a.ability} className="ag-chip"><DotaAbilityIcon abilityKey={a.ability} size="xs" />{a.name}{a.ultimate ? ` · ${t(T.ultimate)}` : ''}{a.granted_by === 'scepter' ? ` · ${t(T.scepterGranted)}` : a.granted_by === 'shard' ? ` · ${t(T.shardGranted)}` : ''}{typeof a.goes_through_spell_immunity === 'boolean' ? ` · ${t(a.goes_through_spell_immunity ? T.pierces : T.noPierce)}` : ''}</span>)}</p>
         {aghsLines(r.aghanims_scepter, T.scepterEffect, 'sc')}
         {aghsLines(r.aghanims_shard, T.shardEffect, 'sh')}
       </div>

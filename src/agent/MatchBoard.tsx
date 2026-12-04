@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { SafeImg } from '../coach/ui';
 import type { CoachReport, Player } from '../coach/types';
+import { itemIconUrl } from './dotaAssets';
 import { CrossedSwordsIcon, FactionCrest } from './DotaIcons';
 
 type Lang = 'en' | 'zh' | 'ru';
@@ -181,7 +182,8 @@ const Items: React.FC<{ p: Player; spikes: Map<string, number>; lang: Lang }> = 
         const at = spikes.get(it.key);
         const name = it[lang] ?? it.en ?? it.key;
         const label = at != null ? `${name} · ${T.done[lang]} ${clock(at)}` : name;
-        return it.img ? <SafeImg key={`${it.key}-${i}`} src={it.img} alt={label} title={label} className="ag-item" /> : <span key={`${it.key}-${i}`} className="ag-item is-text" title={label}>{name}</span>;
+        const img = it.img ?? itemIconUrl(it.key);
+        return img ? <SafeImg key={`${it.key}-${i}`} src={img} alt={label} title={label} className="ag-item" /> : <span key={`${it.key}-${i}`} className="ag-item is-text" title={label}>{name}</span>;
       })}
     </span>
   );
@@ -216,18 +218,33 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
 };
 
 /**
- * One player as a tile (the poster look's ten players): the hero's picture over the name, K / D / A and net worth,
- * and "you" on the reader's own. What the match record does not hold is a dash or is left out — never a 0.
+ * One player as a tile (the ten players): the hero's picture over the name, K / D / A, net worth,
+ * compact 6-item build icons right on the tile, and "you" on the reader's own.
+ * What the match record does not hold is a dash or is left out — never a 0.
  */
-const Tile: React.FC<{ p: Player; me: boolean; lang: Lang }> = ({ p, me, lang }) => {
+const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang: Lang }> = ({ p, me, spikes, lang }) => {
   const [kk, d, a] = Array.isArray(p.kda) ? p.kda : [null, null, null];
   const heroName = p.hero ? (p.hero[lang] ?? p.hero.en) : '';
+  const items = Array.isArray(p.items) ? p.items.filter((it) => Boolean(it && (it.key || it.img))).slice(0, 6) : [];
   return (
     <li className={`pz-pl ${p.radiant ? 'is-radiant' : 'is-dire'}${me ? ' is-me' : ''}`}>
       {p.hero?.img ? <SafeImg src={p.hero.img} alt="" className="pz-pl-img" /> : <span className="pz-pl-img is-blank" aria-hidden="true" />}
       <b>{heroName}</b>
       <span className="pz-pl-kda" title={T.kda[lang]}>{num(kk) ? kk : '–'} / {num(d) ? d : '–'} / {num(a) ? a : '–'}</span>
       {num(p.net_worth) && <span className="pz-pl-nw">{T.worth[lang]} {k(p.net_worth)}</span>}
+      {items.length > 0 && (
+        <span className="pz-pl-items" aria-label={T.items[lang]}>
+          {items.map((it, i) => {
+            const at = spikes.get(it.key);
+            const name = it[lang] ?? it.en ?? it.key;
+            const label = at != null ? `${name} · ${T.done[lang]} ${clock(at)}` : name;
+            const img = it.img ?? itemIconUrl(it.key);
+            return img
+              ? <SafeImg key={`${it.key}-${i}`} src={img} alt={label} title={label} className="pz-pl-item" />
+              : <span key={`${it.key}-${i}`} className="pz-pl-item is-text" title={label}>{name}</span>;
+          })}
+        </span>
+      )}
       {me && <em>{T.you[lang]}</em>}
     </li>
   );
@@ -293,7 +310,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
               {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
-            <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} lang={lang} />)}</ul>
+            <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} />)}</ul>
           </div>
         );
       })}

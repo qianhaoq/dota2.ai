@@ -781,9 +781,9 @@ export const MiniMap: React.FC<{ heroes: { hero: string; side?: string; alive?: 
   );
 };
 
-export const Bar: React.FC<{ label: string; value: number; max: number; suffix?: string }> = ({ label, value, max, suffix = '' }) => (
+export const Bar: React.FC<{ label: string; value: number; max: number; suffix?: string; icon?: React.ReactNode }> = ({ label, value, max, suffix = '', icon = null }) => (
   <li className="ag-bar">
-    <span className="ag-bar-label">{label}</span>
+    <span className="ag-bar-label">{icon}{label}</span>
     <span className="ag-bar-track"><span style={{ width: `${Math.max(3, Math.round((value / Math.max(1, max)) * 100))}%` }} /></span>
     <span className="ag-bar-value">{value}{suffix}</span>
   </li>

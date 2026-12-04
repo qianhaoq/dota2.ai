@@ -1,4 +1,5 @@
 import React from 'react';
+import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { Bar, buildingLabel, MiniMap, pretty, runeLabel, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
 
 export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
@@ -11,7 +12,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
           h.mana != null ? `${h.mana} MP` : null,
           h.level != null ? `Lv${h.level}` : null,
         ].filter(Boolean).join(' · ');
-        return <span key={h.hero} className="ag-chip">{N(h.hero)}{meta && <em>{meta}</em>}</span>;
+        return <span key={h.hero} className="ag-chip"><DotaHeroMini heroKey={h.hero} size="xs" />{N(h.hero)}{meta && <em>{meta}</em>}</span>;
       })
       : <span className="ag-none">{t(T.nobody)}</span>
   );
@@ -54,7 +55,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
       && r.continuous_item_block_to_death_seconds !== r.continuous_spell_block_to_death_seconds;
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} {N(r.killer)}</p>
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} <DotaHeroMini heroKey={r.killer} size="xs" /> {N(r.killer)}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-snap">
             <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
@@ -146,19 +147,20 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             )}
           </p>
         )}
-        {r.ready_not_cast.length > 0 && <p className="ag-rec-line"><span>{t(T.readyUnused)}</span>{r.ready_not_cast.map((a: string) => <span key={a} className="ag-chip is-warn">{N(a)}</span>)}</p>}
+        {r.ready_not_cast.length > 0 && <p className="ag-rec-line"><span>{t(T.readyUnused)}</span>{r.ready_not_cast.map((a: string) => <span key={a} className="ag-chip is-warn"><DotaAbilityIcon abilityKey={a} size="xs" />{N(a)}</span>)}</p>}
         {Array.isArray(r.ready_items_not_used) && r.ready_items_not_used.length > 0 && (
           <p className="ag-rec-line">
             <span>{t(T.readyItemsUnused)}</span>
             {r.ready_items_not_used.map((it: any, i: number) => (
               <span key={`${it.item}-${i}`} className="ag-chip is-warn">
+                <DotaItemIcon itemKey={it.item} size="xs" />
                 {N(it.item)}{it.damage_disabled_possible ? ` (${t(T.blinkDmgDisabled)})` : ''}
               </span>
             ))}
           </p>
         )}
         {Array.isArray(r.auto_triggered) && r.auto_triggered.length > 0 && (
-          <p className="ag-rec-line"><span>{t(T.autoTriggered)}</span>{r.auto_triggered.map((a: any, i: number) => <span key={i} className="ag-chip is-good">{N(a.ability)}{a.clock && <em>{a.clock}</em>}</span>)}</p>
+          <p className="ag-rec-line"><span>{t(T.autoTriggered)}</span>{r.auto_triggered.map((a: any, i: number) => <span key={i} className="ag-chip is-good"><DotaAbilityIcon abilityKey={a.ability} size="xs" />{N(a.ability)}{a.clock && <em>{a.clock}</em>}</span>)}</p>
         )}
         {r.controls_on_me.length > 0 && <p className="ag-rec-line"><span>{t(T.disables)}</span>{r.controls_on_me.map((c: any, i: number) => <span key={i} className="ag-chip">{N(c.modifier)} · {N(c.from)}{c.duration ? ` · ${c.duration}${t(T.sec)}` : ''}</span>)}</p>}
         {r.observers_within_1600 && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.observers_within_1600.my_team}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.observers_within_1600.enemy}</span></p>}
@@ -182,7 +184,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
           </p>
         )}
         {Array.isArray(r.enemy_ultimates_absorbed) && r.enemy_ultimates_absorbed.length > 0 && (
-          <p className="ag-rec-line"><span>{t(T.enemyUltsAbsorbed)}</span>{r.enemy_ultimates_absorbed.map((u: any, i: number) => <span key={i} className="ag-chip is-enemy">{N(u.hero)} · {N(u.ability)}</span>)}</p>
+          <p className="ag-rec-line"><span>{t(T.enemyUltsAbsorbed)}</span>{r.enemy_ultimates_absorbed.map((u: any, i: number) => <span key={i} className="ag-chip is-enemy"><DotaHeroMini heroKey={u.hero} size="xs" />{N(u.hero)} · <DotaAbilityIcon abilityKey={u.ability} size="xs" />{N(u.ability)}</span>)}</p>
         )}
         {typeof r.disable_seconds_in_window === 'number' && r.disable_seconds_in_window > 0 && (
           <p className="ag-rec-line"><span>{t(T.disableTotal)}</span><span className="ag-chip">{r.disable_seconds_in_window}{t(T.sec)}</span></p>
@@ -231,7 +233,22 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         {dmgRows == null ? (
           <p className="ag-none">{t(T.damageUnknown)}</p>
         ) : (
-          <ul className="ag-bars">{dmgRows.slice(0, 5).map((d: any, i: number) => <Bar key={i} label={`${N(d.from)} · ${d.by === 'attack' ? t(T.attack) : N(d.by)}`} value={d.value} max={max} />)}</ul>
+          <ul className="ag-bars">
+            {dmgRows.slice(0, 5).map((d: any, i: number) => (
+              <Bar
+                key={i}
+                icon={(
+                  <span className="ag-bar-icons">
+                    <DotaHeroMini heroKey={d.from} size="xs" />
+                    {d.by !== 'attack' && <DotaAbilityIcon abilityKey={d.by} size="xs" />}
+                  </span>
+                )}
+                label={`${N(d.from)} · ${d.by === 'attack' ? t(T.attack) : N(d.by)}`}
+                value={d.value}
+                max={max}
+              />
+            ))}
+          </ul>
         )}
       </div>
     );
@@ -327,12 +344,12 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             {rows.map((e: any, i: number) => (
               <li key={i} className={`is-${e.kind} ${SIDE_CLASS[e.side] ?? ''}`}>
                 <time>{e.clock}</time>
-                {e.kind === 'death' && <span><b className="ag-x" aria-hidden="true">✕</b> {N(e.hero)} ← {N(e.killer)}</span>}
-                {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
-                {e.kind === 'auto_trigger' && <span>{N(e.hero)} · {N(e.ability)} · {t(T.autoTriggered)}</span>}
-                {e.kind === 'spell_immune' && <span>{N(e.hero)} · {t(T.window)}</span>}
-                {e.kind === 'item' && <span>{N(e.hero)} · {N(e.item)}</span>}
-                {e.kind === 'cast' && <span>{N(e.hero)} · {N(e.ability)} → {N(e.target)}</span>}
+                {e.kind === 'death' && <span><b className="ag-x" aria-hidden="true">✕</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} ← <DotaHeroMini heroKey={e.killer} size="xs" /> {N(e.killer)}</span>}
+                {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
+                {e.kind === 'auto_trigger' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} · {t(T.autoTriggered)}</span>}
+                {e.kind === 'spell_immune' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.window)}</span>}
+                {e.kind === 'item' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaItemIcon itemKey={e.item} size="xs" /> {N(e.item)}</span>}
+                {e.kind === 'cast' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} → <DotaHeroMini heroKey={e.target} size="xs" /> {N(e.target)}</span>}
                 {e.kind === 'building' && <span>{buildingLabel(e.building, lang)}</span>}
               </li>
             ))}
@@ -348,7 +365,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
       <div key={label}>
         <p className="ag-rec-sub">{label} · {t(T.lost)} {s.deaths}</p>
         <p className="ag-rec-line"><span>{t(T.tookPart)} {s.took_part_count}</span>{s.took_part.map((h: string) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>)}</p>
-        {s.ultimates_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.ultsReady)}</span>{s.ultimates_ready.map((u: any) => <span key={u.hero} className="ag-chip is-good">{N(u.hero)} · {N(u.ability)}</span>)}</p>}
+        {s.ultimates_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.ultsReady)}</span>{s.ultimates_ready.map((u: any) => <span key={u.hero} className="ag-chip is-good"><DotaHeroMini heroKey={u.hero} size="xs" />{N(u.hero)} · <DotaAbilityIcon abilityKey={u.ability} size="xs" />{N(u.ability)}</span>)}</p>}
         {s.ultimates_not_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.ultsNot)}</span>{s.ultimates_not_ready.map((u: any) => <span key={u.hero} className="ag-chip is-warn">{N(u.hero)} · {T.why[u.why] ? t(T.why[u.why]) : u.why}{u.seconds_left != null && <em>{u.seconds_left}{t(T.sec)}</em>}</span>)}</p>}
         {typeof s.observers_within_1600_of_the_fight === 'number' && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip">{s.observers_within_1600_of_the_fight}</span></p>}
         {s.black_king_bars_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.bkbReady)}</span>{s.black_king_bars_ready.map((h: string) => <span key={h} className="ag-chip">{N(h)}</span>)}</p>}

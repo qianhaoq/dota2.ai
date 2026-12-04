@@ -71,10 +71,11 @@ const renderHome = () => render(
 );
 
 describe('MyCockpit (bound-user home)', () => {
-  it('replaces guest landing with personal cockpit showing latest game, focus check CTA, habits trends, practice log, and filtered matches', async () => {
+  it('replaces guest landing with personal cockpit showing latest game, habits trends, and filtered matches — with zero focus card or practice log UI', async () => {
     bindAccount('86745912', { label: '大号' });
     markAccountSeen('86745912', 1795500000);
     markMatchReviewed(MATCH_B.match_id, { hero: 'axe', accountId: '86745912' });
+    // Even if legacy focus/check entries exist in localStorage, MyCockpit never renders retired focus UI.
     setFocus({
       id: '9100900000:axe:buyback_discipline',
       title: '35 分钟后留买活再接团',
@@ -123,15 +124,16 @@ describe('MyCockpit (bound-user home)', () => {
     await waitFor(() => expect(screen.getByText('Somnus')).toBeTruthy());
     expect(screen.getByText('冠绝一世')).toBeTruthy();
     expect(screen.getByText('我的复盘工作台')).toBeTruthy();
-    // Latest game + focus card with direct CTA to check latest game.
+    // Latest game card renders cleanly with direct review CTA.
     expect(screen.getByText('复盘这局').closest('a')?.getAttribute('href')).toBe('/r/9101000001?p=0&lang=zh');
-    expect(screen.getByText('35 分钟后留买活再接团')).toBeTruthy();
-    expect(screen.getByText(/用最新一局检验课题/).closest('a')?.getAttribute('href')).toBe('/r/9101000001?p=0&lang=zh');
-    // Habits snapshot + Practice Log rendered on cockpit.
+    // Habits snapshot rendered; legacy focus card & practice log stay completely absent.
     expect(screen.getByText('近期习惯快照')).toBeTruthy();
     expect(screen.getByText('62.5')).toBeTruthy();
-    expect(screen.getByText('跨场练习成长日志')).toBeTruthy();
-    expect(screen.getByText('38 分钟团战保留了买活经济。')).toBeTruthy();
+    expect(container.querySelector('.ck-card--focus')).toBeNull();
+    expect(container.querySelector('.ck-practice')).toBeNull();
+    expect(screen.queryByText('35 分钟后留买活再接团')).toBeNull();
+    expect(screen.queryByText(/用最新一局检验课题/)).toBeNull();
+    expect(screen.queryByText('跨场练习成长日志')).toBeNull();
 
     // Filtering recent preview works (Unreviewed hides MATCH_B).
     expect(container.querySelectorAll('.ck-recent .cx-recent-row')).toHaveLength(2);
@@ -140,94 +142,23 @@ describe('MyCockpit (bound-user home)', () => {
     expect(container.querySelector('.ck-recent .cx-recent-row')?.textContent).toContain('幻影刺客');
   });
 
-  it('switches between linked accounts cleanly and keeps Focus Cards isolated per account', async () => {
+  it('switches between linked accounts cleanly and refreshes recent matches', async () => {
     bindAccount('11111111', { label: '大号' });
     bindAccount('22222222', { setPrimary: false, label: '开黑小号' });
-    setFocus({
-      id: '9100900000:axe:buyback_discipline',
-      title: '大号专属练习课题',
-      cue: '高地前',
-      action: '留买活',
-      why: '掉高地',
-      check_domain: 'buyback_discipline',
-      fromMatch: 9100900000,
-      hero: 'axe',
-      lang: 'zh',
-      accountId: '11111111',
-      setAt: 1795000500,
-    });
     recent.mockImplementation(async (id: string) => ({
       account_id: Number(id),
       empty_hint: null,
       matches: id === '11111111' ? [MATCH_A] : [MATCH_B],
     }));
 
-    renderHome();
+    const { container } = renderHome();
     await waitFor(() => expect(screen.getByText('幻影刺客')).toBeTruthy());
-    expect(screen.getByText('大号专属练习课题')).toBeTruthy();
+    expect(container.querySelector('.ck-card--focus')).toBeNull();
 
     // Switch to alt account right from the cockpit switcher.
     fireEvent.click(screen.getByRole('button', { name: '开黑小号' }));
     await waitFor(() => expect(screen.getByText('斧王')).toBeTruthy());
-    expect(screen.queryByText('大号专属练习课题')).toBeNull();
-    expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
-  });
-
-  it('keeps accountless Focus Cards unassigned even when switching primary accounts', async () => {
-    bindAccount('11111111', { label: '大号' });
-    bindAccount('22222222', { setPrimary: false, label: '小号' });
-    setFocus({
-      id: '9100900000:axe:buyback_discipline',
-      title: '他人对局的未归属课题',
-      cue: '高地前',
-      action: '留买活',
-      why: '掉高地',
-      check_domain: 'buyback_discipline',
-      fromMatch: 9100900000,
-      hero: 'axe',
-      lang: 'zh',
-      accountId: null,
-      setAt: 1795000500,
-    });
-    recent.mockImplementation(async (id: string) => ({
-      account_id: Number(id),
-      empty_hint: null,
-      matches: id === '11111111' ? [MATCH_A] : [MATCH_B],
-    }));
-
-    renderHome();
-    await waitFor(() => expect(screen.getByText('幻影刺客')).toBeTruthy());
-    expect(screen.queryByText('他人对局的未归属课题')).toBeNull();
-    expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: '小号' }));
-    await waitFor(() => expect(screen.getByText('斧王')).toBeTruthy());
-    expect(screen.queryByText('他人对局的未归属课题')).toBeNull();
-    expect(screen.getByText('还没有置顶练习课题')).toBeTruthy();
-  });
-
-  it('does not offer the focus-check CTA when the latest recent match is older than or equal to fromMatch', async () => {
-    bindAccount('86745912', { label: '大号' });
-    setFocus({
-      id: '9101000001:phantom_assassin:buyback_discipline',
-      title: '新对局置顶课题',
-      cue: '二代盾前',
-      action: '保留买活钱',
-      why: '避免无买活掉高地',
-      check_domain: 'buyback_discipline',
-      fromMatch: MATCH_A.match_id, // 9101000001 — newer than MATCH_B (9100900000)
-      hero: 'phantom_assassin',
-      lang: 'zh',
-      accountId: '86745912',
-      setAt: 1796000500,
-    });
-    // Recent match feed is behind fromMatch (only has older MATCH_B).
-    recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [MATCH_B] });
-
-    renderHome();
-    await waitFor(() => expect(screen.getByText('斧王')).toBeTruthy());
-    expect(screen.getByText('新对局置顶课题')).toBeTruthy();
-    expect(screen.queryByText(/用最新一局检验课题/)).toBeNull();
+    expect(container.querySelector('.ck-card--focus')).toBeNull();
   });
 
   it('keeps zero-friction guest landing when no account is bound and offers top-bar Bind account entry', () => {

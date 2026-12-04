@@ -7,8 +7,8 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  background: var(--ink, #ffd4cb);
-  color: var(--text, #2e100b);
+  background: var(--bg, #0b0e14);
+  color: var(--text, #eef2f8);
 }
 
 .dota2ai-dsh-host > .cx {
@@ -84,10 +84,10 @@
 
 .dota2ai-dsh-error button {
   padding: 8px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-bright);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--hero);
+  color: var(--accent-ink);
   font-weight: 600;
   cursor: pointer;
 }
@@ -147,9 +147,9 @@
 }
 
 .dota2ai-tool-open {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 40%, transparent);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 12px;
@@ -158,8 +158,8 @@
 }
 
 .dota2ai-tool-open:hover {
-  border-color: var(--accent-bright);
-  background: var(--accent-bright);
+  border-color: var(--hero-accent);
+  background: var(--hero-deep);
 }
 
 .dota2ai-tool-verdict {

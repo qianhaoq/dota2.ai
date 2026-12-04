@@ -519,8 +519,10 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(planEl.open).toBe(false);
     expect(planEl.querySelector('.ag-plan-summary-reason')?.textContent).toBe('Mostly the team, not you');
 
-    // Clocks in highlights, findings, fixes, focus card, chapters, game_plan.why, blind_spots, and evidence all linkify.
-    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '18:00', '18:30', '18:45', '20:00', '22:00', '29:15']) {
+    // Legacy next_game_focus is not rendered in web UI; clocks in highlights, findings, fixes, chapters, game_plan.why, blind_spots, and evidence all linkify.
+    expect(document.querySelector('.pz-slip')).toBeNull();
+    expect(document.getElementById('review-focus')).toBeNull();
+    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '20:00', '22:00', '29:15']) {
       expect(screen.getAllByRole('button', { name: `Jump to ${ck} on tactical map` }).length).toBeGreaterThanOrEqual(1);
     }
   });

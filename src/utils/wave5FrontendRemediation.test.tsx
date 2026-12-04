@@ -509,18 +509,18 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
     expect(await screen.findByRole('heading', { name: 'Working on your review' })).toBeTruthy();
-    expect(postBodies).toHaveLength(2);
-    expect(postBodies[0].active_focus).toBeTruthy();
-    expect(postBodies[1].active_focus).toBeUndefined();
+    // Web UI no longer attaches client active_focus to POST /review, so canonical review starts cleanly in 1 request.
+    expect(postBodies).toHaveLength(1);
+    expect(postBodies[0].active_focus).toBeUndefined();
 
-    // Advance past the 2.5s running poll interval: poll must query the unfocused review (no focus_key=)
-    // and transition cleanly to ready without re-submitting POST /review.
+    // Advance past the 2.5s running poll interval: poll queries the canonical review (no focus_key=)
+    // and transitions cleanly to ready without re-submitting POST /review.
     await act(async () => { await vi.advanceTimersByTimeAsync(2700); });
     expect(await screen.findByRole('heading', { name: 'Won lane and held tempo.' })).toBeTruthy();
-    const postFallbackPolls = reviewGetUrls.slice(1);
-    expect(postFallbackPolls.length).toBeGreaterThanOrEqual(1);
-    expect(postFallbackPolls.every((u) => !u.includes('focus_key='))).toBe(true);
-    expect(postBodies).toHaveLength(2);
+    const postPolls = reviewGetUrls.slice(1);
+    expect(postPolls.length).toBeGreaterThanOrEqual(1);
+    expect(postPolls.every((u) => !u.includes('focus_key='))).toBe(true);
+    expect(postBodies).toHaveLength(1);
   });
 
   it('P1-24 (Codex regression): parse stall-recovery polls stay alive until they settle instead of self-aborting', async () => {
