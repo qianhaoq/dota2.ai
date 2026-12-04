@@ -133,6 +133,54 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect(kbAb741.kb_verified_facts).toBeUndefined();
   });
 
+  it('Codex P1 regression: applies 7.41f release flag overrides to innate abilities (Grimstroke Ink Trail pierces: false, Spirit Breaker Bull Rush dispel: no)', () => {
+    const grim741: any = structuredClone(trace);
+    grim741.match_id = 9091400302; // 7.41f
+    const myTeam = grim741.heroes.find((h: any) => h.key === 'beastmaster').team;
+    const swapEnemy = (slotIdx: number, newKey: string) => {
+      const oldNpc = grim741.heroes[slotIdx].npc;
+      const newNpc = `npc_dota_hero_${newKey}`;
+      grim741.heroes[slotIdx].key = newKey;
+      grim741.heroes[slotIdx].npc = newNpc;
+      const nameIdx = grim741.names.indexOf(oldNpc);
+      if (nameIdx >= 0) grim741.names[nameIdx] = newNpc;
+    };
+    const enemySlots = grim741.heroes
+      .map((h: any, idx: number) => ({ h, idx }))
+      .filter(({ h }: any) => h.team !== myTeam)
+      .map(({ idx }: any) => idx);
+    swapEnemy(enemySlots[0], 'grimstroke');
+    swapEnemy(enemySlots[1], 'spirit_breaker');
+    swapEnemy(enemySlots[2], 'invoker');
+
+    // buildCheck: Grimstroke innate `ink_trail` has `pierces: false` in 7.41f -> excluded from bkb_piercing and wiki_mechanics.pierces_bkb;
+    // real BKB-piercing ultimate `soul_chain` stays intact.
+    const buildBrief: any = buildCheck(grim741, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
+    const buildGrimFull: any = buildCheck(grim741, { hero: 'beastmaster', killer: 'grimstroke' }, { lang: 'en' });
+    const grimKit = buildBrief.enemy_kit_mechanics.find((x: any) => x.enemy === 'grimstroke');
+    expect(grimKit).toBeTruthy();
+    expect(grimKit.bkb_piercing ?? []).not.toContain('ink_trail');
+    expect(grimKit.hard_controls).toContain('soul_chain(leash,bkb)');
+    const grimKiller = buildGrimFull.answers_to_top_killers.find((k: any) => k.killer === 'grimstroke');
+    expect(grimKiller?.wiki_mechanics?.pierces_bkb?.grimstroke_ink_trail).toBeUndefined();
+    expect(grimKiller?.wiki_mechanics?.pierces_bkb?.grimstroke_soul_chain).toBe(true);
+
+    // Spirit Breaker innate `bull_rush` (`dispel: 'no'` in 7.41f) & Invoker `deafening_blast` (`dispel: 'no'` in 7.41f)
+    // honor release dispel overrides rather than retaining KB dispellable flags.
+    const buildSbFull: any = buildCheck(grim741, { hero: 'beastmaster', killer: 'spirit_breaker' }, { lang: 'en' });
+    const sbKiller = buildSbFull.answers_to_top_killers.find((k: any) => k.killer === 'spirit_breaker');
+    expect(sbKiller?.wiki_mechanics?.dispelled_by?.spirit_breaker_bull_rush).not.toBe('basic');
+    const buildInvFull: any = buildCheck(grim741, { hero: 'beastmaster', killer: 'invoker' }, { lang: 'en' });
+    const invKiller = buildInvFull.answers_to_top_killers.find((k: any) => k.killer === 'invoker');
+    expect(String(invKiller?.wiki_mechanics?.dispelled_by?.invoker_deafening_blast ?? '')).not.toMatch(/basic/);
+
+    // draftReport: match_kb_interactions excludes `grimstroke:ink_trail` from enemy bkb_piercing_threats while keeping `grimstroke:soul_chain`.
+    const draft: any = draftReport(grim741, { hero: 'beastmaster' }, { lang: 'en' });
+    expect(draft.match_kb_interactions).not.toBeNull();
+    expect(draft.match_kb_interactions.enemy?.bkb_piercing_threats ?? []).not.toContain('grimstroke:ink_trail');
+    expect(draft.match_kb_interactions.enemy?.bkb_piercing_threats).toContain('grimstroke:soul_chain');
+  });
+
   it('keeps enemy_kit_mechanics and match_kb_interactions strictly null on unknown, older_than_7.40, and >1-major-old (7.40) patches', () => {
     // Unknown patch (no match_id, no match)
     const unkTrace: any = { ...trace, match_id: undefined };
