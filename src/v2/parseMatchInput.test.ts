@@ -81,4 +81,15 @@ describe('parseMatchInput — match URLs', () => {
     expect(parseMatchInput('https://opendota.com/wrong/1')).toBeNull();
     expect(parseMatchInput('opendota.com/matches/12abc')).toBeNull();
   });
+
+  it('accepts WatchSpectra 3D replay hash & path URLs strictly', () => {
+    expect(parseMatchInput('https://watchspectra.com/#/match/9108581318')).toBe('9108581318');
+    expect(parseMatchInput('watchspectra.com/#/match/9108581318')).toBe('9108581318');
+    expect(parseMatchInput('https://www.watchspectra.com/#/match/9108581318?t=120')).toBe('9108581318');
+    expect(parseMatchInput('https://watchspectra.com/match/9108581318')).toBe('9108581318');
+    expect(parseMatchInput('https://evilwatchspectra.com/#/match/9108581318')).toBeNull();
+    expect(parseMatchInput('https://watchspectra.com.evil.test/#/match/9108581318')).toBeNull();
+    expect(parseMatchInput('https://watchspectra.com/heroes/#/match/9108581318')).toBeNull();
+    expect(parseMatchInput('https://watchspectra.com/#/match/0')).toBeNull();
+  });
 });
