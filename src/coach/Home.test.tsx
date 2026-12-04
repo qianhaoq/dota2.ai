@@ -237,6 +237,7 @@ describe('home: clean top bar, search focus shortcut & open ecosystem section', 
       expect(container.querySelector('.om-callout')).toBeNull();
       expect(container.querySelector('.om-banner')).toBeNull();
       expect(container.querySelector('.cx-top-gh')).toBeNull();
+      expect(container.querySelector('.hm-spectra')).toBeNull();
     } finally { restore(); }
   });
 });
@@ -260,6 +261,10 @@ describe('home: open-source repo, feedback, GitHub Issues, X, email & message bo
       expect(within(fb).getByRole('link', { name: /GitHub Issues/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai/issues');
       expect(within(fb).getByRole('link', { name: /@kilocean/ }).getAttribute('href')).toBe('https://x.com/kilocean');
       expect(within(fb).getByRole('link', { name: /qianhao1229@gmail\.com/ }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
+      const spectra = container.querySelector('.hm-spectra') as HTMLElement;
+      expect(spectra).toBeTruthy();
+      expect(within(spectra).getByRole('link', { name: /9108581318/ }).getAttribute('href')).toBe('https://watchspectra.com/#/match/9108581318');
+      expect(within(spectra).getByRole('link', { name: /watchspectra\.com/i }).getAttribute('href')).toBe('https://watchspectra.com');
       const foot = container.querySelector('footer.cx-foot') as HTMLElement;
       expect(within(foot).getByRole('link', { name: /GitHub repository/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
 

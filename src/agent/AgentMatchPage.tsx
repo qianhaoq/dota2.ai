@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Shell } from '../coach/CoachApp';
 import { useLang } from '../coach/ui';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
 import { MatchBoard, MatchGoldCurve } from './MatchBoard';
@@ -569,6 +570,7 @@ export const AgentMatchPage: React.FC = () => {
           onSwitchSolo={() => exitTeamAudit()}
           onInspectHero={(hk) => exitTeamAudit(hk)}
         />
+        <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
         {scoreboard}
       </Shell>
     );
@@ -579,6 +581,7 @@ export const AgentMatchPage: React.FC = () => {
       <HeroPickerView
         header={header}
         banner={degradedAvailable ? degradedBanner : null}
+        matchId={matchId}
         lang={lang}
         roster={roster}
         board={board}
@@ -691,6 +694,7 @@ export const AgentMatchPage: React.FC = () => {
               ))}
             </div>
             <div className="ag-subnav-tools">
+              <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="subnav" />
               <button
                 type="button"
                 className="ag-subnav-coach"
@@ -898,6 +902,7 @@ export const AgentMatchPage: React.FC = () => {
           </>
         )}
       </div>
+      <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
       {hasTrace && heroKey && state && <HeroTrackMap matchId={matchId} hero={heroKey} lang={lang} heroes={roster} collapsible />}
       {scoreboard}
     </Shell>

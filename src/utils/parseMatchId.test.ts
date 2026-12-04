@@ -81,4 +81,20 @@ describe('parseMatchId — pasted match URLs', () => {
     expect(normalizeMatchId('../1')).toBeNull();
     expect(normalizeMatchId('0')).toBeNull();
   });
+
+  it('parses WatchSpectra 3D replay hash & path URLs strictly', () => {
+    expect(parseMatchId('https://watchspectra.com/#/match/9108581318')).toBe(9108581318);
+    expect(parseMatchId('watchspectra.com/#/match/9108581318')).toBe(9108581318);
+    expect(parseMatchId('https://www.watchspectra.com/#/match/9108581318?t=120')).toBe(9108581318);
+    expect(parseMatchId('https://watchspectra.com/match/9108581318')).toBe(9108581318);
+    expect(normalizeMatchId('https://watchspectra.com/#/match/9108581318')).toBe('9108581318');
+    expect(normalizeMatchId('https://www.watchspectra.com/#/match/9108581318/overview')).toBe('9108581318');
+
+    expect(parseMatchId('https://evilwatchspectra.com/#/match/9108581318')).toBeNull();
+    expect(parseMatchId('https://watchspectra.com.evil.test/#/match/9108581318')).toBeNull();
+    expect(normalizeMatchId('https://watchspectra.com/#/match/0')).toBeNull();
+    expect(normalizeMatchId('https://watchspectra.com/#/heroes/9108581318')).toBeNull();
+    expect(normalizeMatchId('https://watchspectra.com/heroes/#/match/9108581318')).toBeNull();
+    expect(parseMatchId('https://watchspectra.com/heroes/#/match/9108581318')).toBeNull();
+  });
 });

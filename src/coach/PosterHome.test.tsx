@@ -115,6 +115,13 @@ describe('the home page in the poster look: the first screen', () => {
     fireEvent.change(again.container.querySelector('form.hm-ford input') as HTMLInputElement, { target: { value: '86745912' } });
     fireEvent.submit(again.container.querySelector('form.hm-ford')!);
     expect((await screen.findByTestId('where')).textContent).toBe('/p/86745912?lang=en');
+    again.unmount();
+
+    const spectra = home();
+    const spectraInput = spectra.container.querySelector('form.hm-ford input') as HTMLInputElement;
+    fireEvent.change(spectraInput, { target: { value: 'https://watchspectra.com/#/match/9108581318' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect((await screen.findByTestId('where')).textContent).toBe('/r/9108581318?lang=en');
   });
 
   it('what cannot be opened is said under the box', () => {

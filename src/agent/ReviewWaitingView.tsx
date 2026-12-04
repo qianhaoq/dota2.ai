@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Shell } from '../coach/CoachApp';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import type { AgentHero, Availability, ReviewState } from './api';
 import { stepLabel } from './ChatRail';
@@ -125,6 +126,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
           })}
         </ol>
       </div>
+      <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
       {/* The replay is parsed and the review is being written: the reader's own deaths, fights and key items, to watch meanwhile. Outside the status region, so a screen reader is not read the whole list as progress. */}
       {hasTrace && heroKey && !parsing && (
         <>

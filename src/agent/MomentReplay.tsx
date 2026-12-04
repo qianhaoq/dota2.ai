@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { MAP_BOUNDS, ROSHAN_PITS } from '../../lib/agent/mapBounds.js';
 import { fetchMoment, type Moment } from './api';
 import { DotaAbilityIcon, DotaHeroMini } from './DotaAssetIcons';
+import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 
 /**
  * A moment of the game, replayed on the map: where the ten heroes stood in the seconds around a game time the
@@ -496,9 +497,12 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
                   </button>
                 ))}
               </div>
-              <button type="button" className="ag-replay-jump" onClick={() => { void copyJump(); }}>
-                {say(copiedJump ? T.jumpCopied : T.jumpBtn)}
-              </button>
+              <div className="ag-replay-actions">
+                <button type="button" className="ag-replay-jump" onClick={() => { void copyJump(); }}>
+                  {say(copiedJump ? T.jumpCopied : T.jumpBtn)}
+                </button>
+                <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="replay" />
+              </div>
             </div>
           </div>
           {manualJump && (
