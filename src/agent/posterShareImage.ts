@@ -33,8 +33,11 @@ export const POSTER_HEIGHT = 900;
 const FONT_STACK = "'Plus Jakarta Sans', 'Noto Sans SC', 'Golos Text', system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif";
 const DISPLAY_FONT_STACK = "'Cinzel', 'Noto Sans SC', 'Golos Text', serif";
 const OBSIDIAN_BG = '#0b0e14';
+const OBSIDIAN_SHEET = '#111622';
 const OBSIDIAN_PANEL = '#131823';
-const OBSIDIAN_PANEL_2 = '#1a2130';
+const OBSIDIAN_FOOTER = '#0d121c';
+const INK_PRIMARY = '#eef2f8';
+const INK_SECONDARY = '#a9b6cc';
 const AEGIS_GOLD = '#e4b55c';
 const RADIANT_GREEN = '#47d176';
 const DIRE_RED = '#f06055';
@@ -42,8 +45,8 @@ const DIRE_RED = '#f06055';
 const COPY = {
   victory: { en: 'Victory', zh: '胜利', ru: 'Победа' },
   defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение' },
-  fixes: { en: 'What to change', zh: '要改的地方', ru: 'Что изменить' },
-  good: { en: 'First, what you did well', zh: '先说做得好的', ru: 'Что получилось хорошо' },
+  fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить' },
+  good: { en: 'What you did well', zh: '这局打得好的', ru: 'Что получилось хорошо' },
   tagline: {
     en: 'AI Dota 2 Replay Coach',
     zh: 'AI 刀塔录像复盘教练',
@@ -265,16 +268,16 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
   const renderSrc = renderUrl(opts.hero, opts.surface ?? 'web');
   const heroImg = await loader(renderSrc).catch(() => null);
 
-  const HERO_BAND_H = 500;
-  const FOOTER_H = 64;
+  const HERO_BAND_H = 478;
+  const FOOTER_H = 62;
   const FOOTER_Y = POSTER_HEIGHT - FOOTER_H;
-  const PAD_X = 64;
+  const PAD_X = 60;
 
   // 1. Top Hero Poster Band (Obsidian Forge dark volcanic ground + 127-hero backlit aura)
   const heroBandGrad = ctx.createLinearGradient(0, 0, POSTER_WIDTH, HERO_BAND_H);
   heroBandGrad.addColorStop(0, OBSIDIAN_BG);
-  heroBandGrad.addColorStop(0.58, palette.heroDeep);
-  heroBandGrad.addColorStop(1, hexToRgba(palette.hero, 0.42));
+  heroBandGrad.addColorStop(0.56, palette.heroDeep);
+  heroBandGrad.addColorStop(1, hexToRgba(palette.hero, 0.44));
   ctx.fillStyle = OBSIDIAN_BG;
   ctx.fillRect(0, 0, POSTER_WIDTH, HERO_BAND_H);
   ctx.fillStyle = heroBandGrad;
@@ -282,21 +285,43 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
 
   const glow = ctx.createRadialGradient(
     POSTER_WIDTH * 0.82,
-    HERO_BAND_H * 0.72,
+    HERO_BAND_H * 0.68,
     24,
     POSTER_WIDTH * 0.82,
-    HERO_BAND_H * 0.68,
+    HERO_BAND_H * 0.66,
     520,
   );
-  glow.addColorStop(0, hexToRgba(palette.hero, 0.56));
-  glow.addColorStop(0.55, hexToRgba(palette.heroAccent, 0.16));
+  glow.addColorStop(0, hexToRgba(palette.hero, 0.58));
+  glow.addColorStop(0.52, hexToRgba(palette.heroAccent, 0.2));
   glow.addColorStop(1, hexToRgba(palette.heroDeep, 0));
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, POSTER_WIDTH, HERO_BAND_H);
 
-  // Top 2px forged hero rim-light
-  ctx.fillStyle = palette.heroAccent;
-  ctx.fillRect(0, 0, POSTER_WIDTH, 2);
+  // Subtle Dota 2 river diagonal tactical contour lines behind the hero cutout
+  if (typeof ctx.lineTo === 'function') {
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(AEGIS_GOLD, 0.16);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(640, 0);
+    ctx.lineTo(POSTER_WIDTH, HERO_BAND_H);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(216, 228, 248, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(720, 0);
+    ctx.lineTo(POSTER_WIDTH, HERO_BAND_H - 96);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Top 3px forged Aegis-gold -> hero-accent rim light
+  const topRim = ctx.createLinearGradient(0, 0, POSTER_WIDTH, 0);
+  topRim.addColorStop(0, palette.heroAccent);
+  topRim.addColorStop(0.55, AEGIS_GOLD);
+  topRim.addColorStop(1, palette.hero);
+  ctx.fillStyle = topRim;
+  ctx.fillRect(0, 0, POSTER_WIDTH, 3);
 
   // 2. Hero Cutout on the right (or crisp typographic monogram fallback)
   let drewHeroImage = false;
@@ -413,10 +438,16 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     ctx.fillText(ln, PAD_X, startY + idx * lineHeight);
   });
 
-  // 5. Lower Obsidian Forge Slate Sheet (up to 3 key fixes with carved metric figures)
-  ctx.fillStyle = OBSIDIAN_PANEL;
+  // 5. Lower Obsidian Forge Slate Sheet (#111622) with framed #131823 tactical finding columns
+  ctx.fillStyle = OBSIDIAN_SHEET;
   ctx.fillRect(0, HERO_BAND_H, POSTER_WIDTH, FOOTER_Y - HERO_BAND_H);
-  ctx.fillStyle = hexToRgba(AEGIS_GOLD, 0.45);
+
+  // Aegis-gold & hero-accent divider ribbon between hero band and tactical sheet
+  const seamGrad = ctx.createLinearGradient(0, 0, POSTER_WIDTH, 0);
+  seamGrad.addColorStop(0, AEGIS_GOLD);
+  seamGrad.addColorStop(0.5, palette.heroAccent);
+  seamGrad.addColorStop(1, hexToRgba(AEGIS_GOLD, 0.25));
+  ctx.fillStyle = seamGrad;
   ctx.fillRect(0, HERO_BAND_H, POSTER_WIDTH, 2);
 
   const findings = (Array.isArray(opts.review.findings) ? opts.review.findings : [])
@@ -431,11 +462,13 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     ? findings.map((f) => ({
       headline: f.headline?.value && f.headline?.label ? f.headline : null,
       title: f.title.trim(),
+      detail: typeof f.claim === 'string' ? f.claim.trim() : '',
       sub: typeof f.fix === 'string' ? f.fix.trim() : '',
     }))
     : highlights.map((h) => ({
       headline: h.headline?.value && h.headline?.label ? h.headline : null,
       title: h.title.trim(),
+      detail: '',
       sub: typeof h.detail === 'string' ? h.detail.trim() : '',
     }));
 
@@ -445,94 +478,127 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
       ? COPY.good[lang]
       : '';
 
-  const sheetBottom = FOOTER_Y;
+  const sheetBottom = FOOTER_Y - 22;
 
   if (sectionLabel) {
     ctx.font = `800 17px ${FONT_STACK}`;
     ctx.fillStyle = AEGIS_GOLD;
     ctx.textBaseline = 'top';
-    ctx.fillText(sectionLabel, PAD_X, HERO_BAND_H + 26);
+    ctx.fillText(sectionLabel, PAD_X, HERO_BAND_H + 22);
   }
 
-  const contentTop = HERO_BAND_H + 58;
+  const contentTop = HERO_BAND_H + 54;
   const contentW = POSTER_WIDTH - PAD_X * 2;
+  const cardH = Math.max(120, sheetBottom - contentTop);
 
   if (cards.length > 0) {
-    const colGap = 36;
+    const colGap = 20;
     const colW = (contentW - colGap * (cards.length - 1)) / cards.length;
-    const dividerBottom = sheetBottom - 20;
+    const cardPadX = 22;
+    const cardPadTop = 20;
+    const innerW = colW - cardPadX * 2;
+    const cardBottom = contentTop + cardH - 16;
 
     cards.forEach((card, idx) => {
       const colX = PAD_X + idx * (colW + colGap);
-      if (idx > 0) {
-        ctx.fillStyle = 'rgba(216, 228, 248, 0.12)';
-        ctx.fillRect(colX - colGap / 2, contentTop + 2, 1, Math.max(40, dividerBottom - contentTop));
-      }
 
-      let y = contentTop;
+      // Chiseled Obsidian Forge card panel (#131823)
+      drawRoundedRect(ctx, colX, contentTop, colW, cardH, 12);
+      ctx.fillStyle = OBSIDIAN_PANEL;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(216, 228, 248, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Subtle 2px top hero-accent specular hairline on each card
+      ctx.fillStyle = idx === 0 ? AEGIS_GOLD : palette.heroAccent;
+      ctx.fillRect(colX + 14, contentTop, Math.max(36, colW - 28), 2);
+
+      let y = contentTop + cardPadTop;
+      const textX = colX + cardPadX;
+
       if (card.headline) {
         const val = card.headline.value.trim();
-        const figSize = [...val].length <= 6 ? 38 : 28;
+        const figSize = [...val].length <= 6 ? 36 : 27;
         ctx.font = `800 ${figSize}px ${DISPLAY_FONT_STACK}`;
         ctx.fillStyle = palette.ink;
         ctx.textBaseline = 'top';
-        const valLine = wrapPosterText(val, colW, (s) => ctx.measureText(s).width, 1)[0] ?? val;
-        ctx.fillText(valLine, colX, y);
-        y += figSize + 6;
+        const valLine = wrapPosterText(val, innerW, (s) => ctx.measureText(s).width, 1)[0] ?? val;
+        ctx.fillText(valLine, textX, y);
+        y += figSize + 5;
 
-        ctx.font = `700 15px ${FONT_STACK}`;
+        ctx.font = `700 14.5px ${FONT_STACK}`;
         ctx.fillStyle = palette.heroAccent;
-        const lblLines = wrapPosterText(card.headline.label.trim(), colW, (s) => ctx.measureText(s).width, 1);
+        const lblLines = wrapPosterText(card.headline.label.trim(), innerW, (s) => ctx.measureText(s).width, 1);
         for (const ln of lblLines) {
-          ctx.fillText(ln, colX, y);
-          y += 22;
+          ctx.fillText(ln, textX, y);
+          y += 20;
         }
         y += 6;
 
-        ctx.font = `800 20px ${FONT_STACK}`;
-        ctx.fillStyle = palette.ink;
-        const titleLines = wrapPosterText(card.title, colW, (s) => ctx.measureText(s).width, 2);
+        ctx.font = `800 19px ${FONT_STACK}`;
+        ctx.fillStyle = INK_PRIMARY;
+        const titleLines = wrapPosterText(card.title, innerW, (s) => ctx.measureText(s).width, 2);
         for (const ln of titleLines) {
-          ctx.fillText(ln, colX, y);
-          y += 27;
+          ctx.fillText(ln, textX, y);
+          y += 25;
         }
-        if (card.sub && y + 24 < dividerBottom) {
-          y += 4;
+        if (card.sub && y + 24 < cardBottom) {
+          y += 10;
           ctx.font = `500 15.5px ${FONT_STACK}`;
-          ctx.fillStyle = palette.ink2;
-          const maxSubLines = Math.min(3, Math.max(1, Math.floor((dividerBottom - y) / 22)));
-          const subLines = wrapPosterText(card.sub, colW, (s) => ctx.measureText(s).width, maxSubLines);
-          for (const ln of subLines) {
-            ctx.fillText(ln, colX, y);
-            y += 22;
+          const maxSubLines = Math.min(3, Math.max(1, Math.floor((cardBottom - y) / 22)));
+          const subLines = wrapPosterText(card.sub, innerW - 14, (s) => ctx.measureText(s).width, maxSubLines);
+          if (subLines.length > 0) {
+            // Aegis-gold vertical hairline framing the actionable fix excerpt
+            ctx.fillStyle = AEGIS_GOLD;
+            ctx.fillRect(textX, y + 2, 3, subLines.length * 22 - 4);
+            ctx.fillStyle = INK_PRIMARY;
+            for (const ln of subLines) {
+              ctx.fillText(ln, textX + 14, y);
+              y += 22;
+            }
           }
         }
       } else {
         ctx.font = `800 22px ${FONT_STACK}`;
-        ctx.fillStyle = palette.ink;
+        ctx.fillStyle = INK_PRIMARY;
         ctx.textBaseline = 'top';
-        const titleLines = wrapPosterText(card.title, colW, (s) => ctx.measureText(s).width, 3);
+        const titleLines = wrapPosterText(card.title, innerW, (s) => ctx.measureText(s).width, 2);
         for (const ln of titleLines) {
-          ctx.fillText(ln, colX, y);
+          ctx.fillText(ln, textX, y);
           y += 30;
         }
-        if (card.sub && y + 24 < dividerBottom) {
-          y += 8;
-          ctx.font = `500 16px ${FONT_STACK}`;
-          ctx.fillStyle = palette.ink2;
-          const maxSubLines = Math.min(4, Math.max(1, Math.floor((dividerBottom - y) / 24)));
-          const subLines = wrapPosterText(card.sub, colW, (s) => ctx.measureText(s).width, maxSubLines);
-          for (const ln of subLines) {
-            ctx.fillText(ln, colX, y);
-            y += 24;
+        if (card.detail && y + 48 < cardBottom) {
+          y += 6;
+          ctx.font = `500 15px ${FONT_STACK}`;
+          ctx.fillStyle = INK_SECONDARY;
+          const detailLines = wrapPosterText(card.detail, innerW, (s) => ctx.measureText(s).width, 3);
+          for (const ln of detailLines) {
+            ctx.fillText(ln, textX, y);
+            y += 22;
+          }
+        }
+        if (card.sub && y + 24 < cardBottom) {
+          y += 12;
+          ctx.font = `600 15.5px ${FONT_STACK}`;
+          const maxSubLines = Math.min(3, Math.max(1, Math.floor((cardBottom - y) / 22)));
+          const subLines = wrapPosterText(card.sub, innerW - 14, (s) => ctx.measureText(s).width, maxSubLines);
+          if (subLines.length > 0) {
+            ctx.fillStyle = AEGIS_GOLD;
+            ctx.fillRect(textX, y + 2, 3, subLines.length * 22 - 4);
+            ctx.fillStyle = INK_PRIMARY;
+            for (const ln of subLines) {
+              ctx.fillText(ln, textX + 14, y);
+              y += 22;
+            }
           }
         }
       }
     });
   }
 
-  // 6. Clean Brand Signature Footer
-  ctx.fillStyle = OBSIDIAN_PANEL_2;
+  // 6. Refined Brand Signature Footer (#0d121c)
+  ctx.fillStyle = OBSIDIAN_FOOTER;
   ctx.fillRect(0, FOOTER_Y, POSTER_WIDTH, FOOTER_H);
   ctx.fillStyle = 'rgba(216, 228, 248, 0.12)';
   ctx.fillRect(0, FOOTER_Y, POSTER_WIDTH, 1);
@@ -540,14 +606,30 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
   const footCenterY = FOOTER_Y + FOOTER_H / 2 + 1;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = `800 23px ${DISPLAY_FONT_STACK}`;
-  ctx.fillStyle = palette.ink;
-  ctx.fillText('dota2.ai', PAD_X, footCenterY);
+
+  // Crisp Aegis-gold diamond emblem beside dota2.ai wordmark
+  if (typeof ctx.lineTo === 'function') {
+    ctx.save();
+    ctx.fillStyle = AEGIS_GOLD;
+    ctx.beginPath();
+    ctx.moveTo(PAD_X + 7, footCenterY - 7);
+    ctx.lineTo(PAD_X + 14, footCenterY);
+    ctx.lineTo(PAD_X + 7, footCenterY + 7);
+    ctx.lineTo(PAD_X, footCenterY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const brandX = PAD_X + 24;
+  ctx.font = `800 22px ${DISPLAY_FONT_STACK}`;
+  ctx.fillStyle = INK_PRIMARY;
+  ctx.fillText('dota2.ai', brandX, footCenterY);
   const brandW = ctx.measureText('dota2.ai').width;
 
-  ctx.font = `600 16px ${FONT_STACK}`;
-  ctx.fillStyle = palette.ink2;
-  ctx.fillText(`  ·  ${COPY.tagline[lang]}`, PAD_X + brandW + 4, footCenterY);
+  ctx.font = `600 15.5px ${FONT_STACK}`;
+  ctx.fillStyle = INK_SECONDARY;
+  ctx.fillText(`  ·  ${COPY.tagline[lang]}`, brandX + brandW + 4, footCenterY);
 
   ctx.textAlign = 'right';
   ctx.font = `700 16px ${FONT_STACK}`;

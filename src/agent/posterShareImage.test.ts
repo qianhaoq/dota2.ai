@@ -57,6 +57,7 @@ function makeFakeContext(opts: { throwOnDrawImage?: boolean } = {}): RecordedCan
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn(),
+    lineTo: vi.fn(),
     arcTo: vi.fn(),
     rect: vi.fn(),
     clip: vi.fn(),
@@ -219,13 +220,15 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
     expect(loadImage).toHaveBeenCalledWith('/renders/beastmaster.webp');
     expect(fakeCanvas.drawImageCalls).toBe(1);
     expect(fakeCanvas.fills).toContain('#0b0e14');
+    expect(fakeCanvas.fills).toContain('#111622');
     expect(fakeCanvas.fills).toContain('#131823');
+    expect(fakeCanvas.fills).toContain('#e4b55c');
     expect(fakeCanvas.gradientStops).toContain(palette.heroDeep);
     expect(fakeCanvas.fills).toContain(palette.ink);
     expect(fakeCanvas.fills).toContain(palette.heroAccent);
     expect(fakeCanvas.texts).toContain('Defeat');
     expect(fakeCanvas.texts.some((t) => t.includes('Beastmaster') && t.includes('6/9/14') && t.includes('42:21'))).toBe(true);
-    expect(fakeCanvas.texts).toContain('What to change');
+    expect(fakeCanvas.texts).toContain('What to fix');
     expect(fakeCanvas.texts).toContain('24:00');
     expect(fakeCanvas.texts).toContain('BKB timing');
     expect(fakeCanvas.texts).toContain('dota2.ai');
@@ -253,7 +256,7 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
     expect(fakeCanvas.drawImageCalls).toBe(0);
     expect(fakeCanvas.texts).toContain('玛尔');
     expect(fakeCanvas.texts).toContain('胜利');
-    expect(fakeCanvas.texts).toContain('先说做得好的');
+    expect(fakeCanvas.texts).toContain('这局打得好的');
     expect(fakeCanvas.texts).toContain('#100');
     expect(fakeCanvas.texts.some((t) => t.includes('dota2.ai/r/'))).toBe(false);
 

@@ -969,7 +969,9 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     const Where = () => { const l = useLocation(); return <p data-testid="where">{l.search}</p>; };
     render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh']}><Where /><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
-    const section = (await screen.findByRole('heading', { level: 3, name: '整局归因与思路核对' })).closest('details')!;
+    await screen.findByRole('heading', { level: 2, name: '问题与改法' });
+    const section = document.querySelector('details.ag-plan')!;
+    expect(section).toBeTruthy();
     // Nothing is offered until the reader asks about a plan.
     expect(within(section as HTMLElement).queryByRole('button', { name: '重写' })).toBeNull();
     fireEvent.click(within(section as HTMLElement).getByRole('button', { name: '抓人带节奏' }));
@@ -1726,22 +1728,21 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     page('/r/9100904020?hero=beastmaster&lang=en');
-    const section = (await screen.findByRole('heading', { level: 3, name: 'Whole-game attribution & plan check' })).closest('details')!;
+    const turnSec = (await screen.findByRole('heading', { level: 2, name: 'Where the game turned' })).closest('section')!;
+    const section = turnSec.querySelector('details.ag-plan') as HTMLDetailsElement;
     const plan = within(section as HTMLElement);
-    expect(section.querySelector('.ag-plan-why')!.textContent).toBe('Mostly the team, not youThe team did not turn fights into towers.');
-    // Folded, its heading already says what the game is put down to.
-    expect(section.querySelector('summary')!.textContent).toBe('Whole-game attribution & plan checkMostly the team, not you');
-    // Its evidence opens like a finding's.
+    // Unified root-cause readout sits directly in #review-turn (not duplicated in the fold).
+    expect(turnSec.querySelector('.pz-turn-why')!.textContent).toBe('Mostly the team, not youThe team did not turn fights into towers.');
+    expect(section.querySelector('.ag-plan-why')).toBeNull();
+    // Its evidence opens like a finding's inside the secondary disclosure.
     expect(plan.getByText('The enemy took 3 towers.')).toBeTruthy();
     expect(plan.getByText('20:00')).toBeTruthy();
-    // Up-front improvements come first; the game as a whole after them, folded.
-    const improvements = screen.getByRole('heading', { level: 2, name: 'What to change' });
-    const whole = screen.getByRole('heading', { level: 2, name: 'The whole game, step by step' });
-    expect(improvements.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(section.closest('section')!.querySelector('h2')).toBe(whole);
-    expect((section as HTMLDetailsElement).open).toBe(false);
-    const folds = Array.from(section.closest('section')!.querySelectorAll('details > summary h3')).map((h) => h.textContent);
-    expect(folds).toEqual(['Whole-game attribution & plan check']);
+    // Player-first order: improvements come first, followed by turning point and the 4-tab deep workbench.
+    const improvements = screen.getByRole('heading', { level: 2, name: 'What to fix' });
+    const deep = screen.getByRole('heading', { level: 2, name: 'Deep tactical workbench' });
+    expect(improvements.compareDocumentPosition(turnSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(turnSec.compareDocumentPosition(deep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.open).toBe(false);
 
     // A moment is pinned for a typed question; picking a plan does not send it along, and leaves it pinned.
     fireEvent.click(screen.getAllByRole('button', { name: 'Ask coach' })[0]);
@@ -1766,7 +1767,9 @@ describe('AgentMatchPage', () => {
     });
     ui.lang = 'zh';
     page('/r/9100904020?hero=beastmaster&lang=zh');
-    const section = (await screen.findByRole('heading', { level: 3, name: '整局归因与思路核对' })).closest('details')!;
+    await screen.findByRole('heading', { level: 2, name: '问题与改法' });
+    const section = document.querySelector('details.ag-plan')!;
+    expect(section).toBeTruthy();
     const plan = within(section as HTMLElement);
     expect(plan.queryByText('走势')).toBeNull();
     expect(plan.getByText('这局你本来想怎么打？告诉教练，它会对照录像回答。')).toBeTruthy();
@@ -1797,7 +1800,8 @@ describe('AgentMatchPage', () => {
     expect(scoreboard.querySelector('ul.pz-five > li.pz-pl.is-me')?.textContent).toContain('Beastmaster');
     expect(lead.compareDocumentPosition(scoreboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(findingHead.compareDocumentPosition(scoreboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(scoreboard.parentElement!.closest('section')!.id).toBe('review-team');
+    expect(scoreboard.closest('#review-team')).toBeTruthy();
+    expect(scoreboard.closest('#review-deep')).toBeTruthy();
     const fold = scoreboard.querySelector('details.pz-board-full') as HTMLDetailsElement;
     expect(fold).toBeTruthy();
     expect(fold.open).toBe(false);
@@ -1835,11 +1839,11 @@ describe('AgentMatchPage', () => {
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     page('/r/9100904020?hero=beastmaster&lang=en');
-    // The verdict leads the page; the first finding stands right up front under "What to change".
+    // The verdict leads the page; the first finding stands right up front under "What to fix".
     expect(await screen.findByRole('heading', { level: 1, name: review.verdict })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: 'Roar on the wrong target' })).toBeTruthy();
     expect(screen.getByText('Three of ten went to Axe.').className).toBe('pz-claim');
-    expect(screen.getByRole('heading', { level: 2, name: 'What to change' }).closest('section')!.textContent).toContain('Keep it for her.');
+    expect(screen.getByRole('heading', { level: 2, name: 'What to fix' }).closest('section')!.textContent).toContain('Keep it for her.');
     expect(screen.getByText(/1 removed for lack of evidence/)).toBeTruthy();
     // The turning fight is marked on the strip once the overview arrives: the one the record names, and no other —
     // the page does not work it out again (the next fight cost more gold, and is not the one the review was sent to).
@@ -1899,6 +1903,7 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en');
     await waitFor(() => expect(document.querySelector('#review-summary .pz-card h3')?.textContent).toBe('Clutch 27:27 Roar'));
     expect(document.querySelector('#review-summary .pz-card h3 button.ag-clock-jump')?.textContent).toBe('27:27');
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
     expect(screen.getByText('High fight attendance')).toBeTruthy();
     expect(document.querySelector('.ag-opening')).toBeNull();
     expect(document.querySelector('.ag-encouragement')).toBeNull();

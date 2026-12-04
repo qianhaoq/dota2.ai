@@ -5,29 +5,60 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. The first screen: the sentence, the box
+   1. The first screen: Dota 2 Ancient War-Room Command Portal
    -------------------------------------------------------------------------- */
 
 .hp-first {
   display: grid;
   gap: clamp(28px, 4vw, 44px);
-  padding-block: clamp(20px, 4.4vw, 48px) 8px;
+  padding-block: clamp(18px, 3.2vw, 34px) 8px;
 }
 
 .hp-top {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   justify-items: start;
   gap: 18px;
   min-width: 0;
+  padding: clamp(28px, 4.4vw, 52px) clamp(22px, 4vw, 48px);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 26%, var(--border-strong));
+  border-radius: var(--r-card);
+  background: linear-gradient(
+    145deg,
+    var(--panel) 0%,
+    var(--ink-2) 56%,
+    color-mix(in srgb, var(--hero-deep) 52%, var(--ink-2)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 44%, transparent),
+    var(--shadow-float);
+}
+
+.hp-top > :not(.hp-backdrop) {
+  position: relative;
+  z-index: 2;
+}
+
+.hp-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.9;
 }
 
 .hp-big {
   margin: 0;
   color: var(--text);
   font-family: var(--display);
-  font-size: clamp(2.5rem, 6.8vw, 5.4rem);
+  font-size: clamp(2.4rem, 6.2vw, 4.95rem);
   font-weight: 800;
-  line-height: 1.06;
+  line-height: 1.08;
   letter-spacing: -0.015em;
 }
 
@@ -39,23 +70,23 @@
 /* Latin and Cyrillic set tighter and a step lighter than Chinese at this size, and run longer. */
 .hp-big[data-lang='en'],
 .hp-big[data-lang='ru'] {
-  font-size: clamp(2.3rem, 6.2vw, 4.9rem);
+  font-size: clamp(2.2rem, 5.6vw, 4.55rem);
   font-weight: 700;
-  line-height: 1.02;
+  line-height: 1.04;
   letter-spacing: -0.02em;
 }
 
 .hp-sub {
-  max-width: 34em;
-  margin: 0 0 6px;
+  max-width: 38em;
+  margin: 0 0 4px;
   color: var(--text-2);
-  font-size: 17.5px;
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.6;
 }
 
 .hp-top[data-state='match'] .cx-search.hm-ford {
-  border-color: var(--accent);
+  border-color: var(--hero-accent);
 }
 
 .hp-top[data-state='account'] .cx-search.hm-ford {
@@ -67,6 +98,37 @@
   padding-inline: 6px;
   font-size: 15px;
   font-weight: 700;
+}
+
+@keyframes hp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hp-big span {
+    animation: hp-rise 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hp-big span:nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .hp-sub {
+    animation: hp-rise 240ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+  }
+}
+
+@media (max-width: 640px) {
+  .hp-top {
+    padding: 24px 18px 26px;
+  }
+
+  .hp-backdrop {
+    opacity: 0.48;
+  }
 }
 
 /* --------------------------------------------------------------------------

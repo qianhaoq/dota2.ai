@@ -59,7 +59,8 @@ test('from no replay to a review in one click: fetch, read, the coach, the revie
   await expect(page.locator('.ag-wait-facts h2')).toHaveText('团战走势与你的关键成装');
   await expect(page.locator('.ag-wait-facts .ag-strip-fight')).toHaveCount(16);
   await expect(page.locator('.pz-poster h1')).toContainText('你打满了整场团战', { timeout: 30_000 });
-  await expect(page.locator('#review-summary h2')).toHaveText('先说做得好的');
+  await expect(page.locator('#review-fixes h2')).toHaveText('问题与改法');
+  await expect(page.locator('#review-summary h2')).toHaveText('这局打得好的');
   // One click by the reader: one parse, then the review started on its own.
   expect(posts).toEqual([`/api/agent/${id}/prepare`, `/api/agent/${id}/review`]);
   await noSideScroll(page);
@@ -67,18 +68,14 @@ test('from no replay to a review in one click: fetch, read, the coach, the revie
 
 test('the review: verdict, up-front pros & cons, chronological walkthrough chapters, and whole game with the turn marked', async ({ page }) => {
   await review(page);
-  // Direct verdict on poster + fair-attribution summary in .ag-plan, zero template fluff.
+  // Direct verdict on poster + unified root-cause attribution in #review-turn, zero template fluff.
   await expect(page.locator('.pz-poster h1')).toContainText('你打满了整场团战');
-  await expect(page.locator('.ag-plan summary')).toContainText('主要在队伍，不在你');
+  await expect(page.locator('#review-turn .pz-turn-why')).toContainText('主要在队伍，不在你');
   await expect(page.locator('.ag-opening')).toHaveCount(0);
   await expect(page.locator('.ag-encouragement')).toHaveCount(0);
   await expect(page.locator('.ag-chapter-badge')).toHaveCount(0);
-  // Up-front Pros & Cons cards above chapters.
-  await expect(page.locator('#review-summary h2')).toHaveText('先说做得好的');
-  await expect(page.locator('#review-summary .pz-card')).toHaveCount(2);
-  await expect(page.locator('#review-summary .pz-card').first()).toContainText('27:27 果断隔着黑皇杖吼住幻影刺客');
-  await expect(page.locator('#review-fixes h2')).toHaveText('要改的地方');
-  // Key improvements: both finding cards expanded directly inside #review-fixes.
+  // Player-first order: Fixes FIRST directly below verdict, then compact highlights, then turning point, then 4-tab workbench.
+  await expect(page.locator('#review-fixes h2')).toHaveText('问题与改法');
   const lead = page.locator('#review-fixes .pz-card').nth(0);
   await expect(lead.locator('h3')).toHaveText('咆哮给错了人');
   await expect(lead).toContainText('对面核心带黑皇杖时，咆哮只留给她；她开了也照吼。');
@@ -86,17 +83,23 @@ test('the review: verdict, up-front pros & cons, chronological walkthrough chapt
   const second = page.locator('#review-fixes .pz-card').nth(1);
   await expect(second.locator('h3')).toHaveText('没有跳刀也没有黑皇杖');
   await expect(second).toContainText('神杖之后先补闪烁匕首或黑皇杖。');
-  // Chronologically ordered walkthrough chapters with nav strip, positioned below up-front pros & cons.
+  await expect(page.locator('#review-summary h2')).toHaveText('这局打得好的');
+  await expect(page.locator('#review-summary .pz-card')).toHaveCount(2);
+  await expect(page.locator('#review-summary .pz-card').first()).toContainText('27:27 果断隔着黑皇杖吼住幻影刺客');
   const orderOk = await page.evaluate(() => {
-    const h = document.getElementById('review-summary');
     const i = document.getElementById('review-fixes');
-    const c = document.getElementById('review-chapters');
-    return Boolean(h && i && c
-      && (h.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING)
-      && (i.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const h = document.getElementById('review-summary');
+    const t = document.getElementById('review-turn');
+    const d = document.getElementById('review-deep');
+    return Boolean(i && h && t && d
+      && (i.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (h.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (t.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
   expect(orderOk).toBe(true);
-  await expect(page.locator('#review-whole > h2')).toHaveText('整局过程');
+  // Chronologically ordered walkthrough chapters inside Phase Timeline tab of #review-deep.
+  await expect(page.locator('#review-deep > h2')).toHaveText('深度战术工作台');
+  await page.locator('#review-deep').getByRole('tab', { name: '整局时间轴' }).click();
   await expect(page.locator('.ag-chapter-nav a')).toHaveCount(6);
   await expect(page.locator('.ag-chapter-nav a').first()).toHaveAttribute('href', '#chapter-0');
   await expect(page.locator('.ag-chapter')).toHaveCount(6);
@@ -109,7 +112,7 @@ test('the review: verdict, up-front pros & cons, chronological walkthrough chapt
     '技能与出装',
   ]);
   // Turning-point fight strip & presence (no duplicated verdict or legacy story/mainline).
-  await expect(page.locator('#review-whole .ag-verdict')).toHaveCount(0);
+  await expect(page.locator('#review-deep .ag-verdict')).toHaveCount(0);
   await expect(page.locator('.ag-mainline')).toHaveCount(0);
   await expect(page.locator('#review-turn .ag-strip-fight')).toHaveCount(16);
   await expect(page.locator('#review-turn .ag-strip-fight.is-turn text')).toHaveText('▲ 30:26 转折');
@@ -119,16 +122,15 @@ test('the review: verdict, up-front pros & cons, chronological walkthrough chapt
   await noSideScroll(page);
 });
 
-test('the game plan: whole-game attribution, its records, and a plan of the reader\'s own checked by the coach', async ({ page }) => {
+test('the game plan: unified turning-point attribution, tempo records, and a plan of the reader\'s own checked by the coach', async ({ page }) => {
   await review(page);
-  const plan = page.locator('.ag-plan');
-  await expect(plan.getByRole('heading', { name: '整局归因与思路核对' })).toBeVisible();
-  // Folded, it already says what the game is put down to; it opens on a click.
-  await expect(plan.locator('summary')).toContainText('主要在队伍，不在你');
-  await expect(plan.locator('.ag-plan-why')).toBeHidden();
+  const turn = page.locator('#review-turn');
+  // Unified attribution lives directly in #review-turn (zero duplicate prose in the secondary disclosure).
+  await expect(turn.locator('.pz-turn-why')).toContainText('主要在队伍，不在你');
+  await expect(turn.locator('.pz-turn-why')).toContainText('6 波少死人的团只换来 1 次建筑');
+  const plan = turn.locator('details.ag-plan');
+  await expect(plan.locator('.ag-plan-why')).toHaveCount(0);
   await plan.locator('summary').click();
-  await expect(plan.locator('.ag-plan-tag')).toHaveText('主要在队伍，不在你');
-  await expect(plan.locator('.ag-plan-why')).toContainText('6 波少死人的团只换来 1 次建筑');
   // It passed the same check as the findings: all three evidence lines are there, each record with the time it began.
   await expect(plan.locator('.ag-ev')).toHaveCount(3);
   await expect(plan.locator('.pz-ev-clock')).toHaveText(['19:00', '20:00']);
@@ -187,12 +189,12 @@ test('the reader names a plan before the review, and the review reads the game a
   const posted = page.waitForRequest((r) => r.url().endsWith(`/api/agent/${MATCH}/review`) && r.method() === 'POST');
   await page.getByRole('button', { name: '开始复盘' }).click();
   expect((await posted).postDataJSON()).toEqual({ hero: 'beastmaster', lang: 'zh', plan: key });
-  const plan = page.locator('.ag-plan');
-  await expect(plan).toBeVisible({ timeout: 30_000 });
-  const yours = plan.locator('.ag-plan-yours');
+  const turn = page.locator('#review-turn');
+  await expect(turn).toBeVisible({ timeout: 30_000 });
+  const yours = turn.locator('.ag-plan-yours');
   await expect(yours.locator('dt')).toHaveText(`对照你的思路${label}`);
   await expect(yours.locator('dd')).toContainText('断在队伍没有把领先换成塔，不在你');
-  await expect(plan.locator('.ag-plan-parts dt').first()).toHaveText(`对照你的思路${label}`);
+  await expect(turn.locator('.ag-plan-parts dt').first()).toHaveText(`对照你的思路${label}`);
   // The chat is about this review: its questions carry the plan.
   const sent = page.waitForRequest((r) => r.url().endsWith('/chat') && r.method() === 'POST');
   if (test.info().project.name.startsWith('mobile')) {
@@ -403,9 +405,10 @@ test('a replay that is gone: said plainly, scoreboard only, nothing to start', a
 test('English: the same review in the reader\'s language', async ({ page }) => {
   await review(page, 'en');
   await expect(page.locator('.pz-poster h1')).toContainText('sharpening your Primal Roar target choice');
-  await expect(page.locator('#review-summary h2')).toHaveText('First, what you did well');
-  await expect(page.locator('#review-fixes h2')).toHaveText('What to change');
-  await expect(page.locator('#review-whole > h2')).toHaveText('The whole game, step by step');
+  await expect(page.locator('#review-fixes h2')).toHaveText('What to fix');
+  await expect(page.locator('#review-summary h2')).toHaveText('What you did well');
+  await expect(page.locator('#review-deep > h2')).toHaveText('Deep tactical workbench');
+  await page.locator('#review-deep').getByRole('tab', { name: 'Phase Timeline' }).click();
   await expect(page.locator('.ag-chapter-nav a')).toHaveCount(6);
   await expect(page.locator('.ag-encouragement')).toHaveCount(0);
   const firstCard = page.locator('#review-fixes .pz-card').first();
@@ -464,12 +467,14 @@ test('match page layout: hero poster, sticky sub-nav, desktop wide mode, and cha
 
   const subnav = page.locator('.ag-subnav');
   await expect(subnav).toBeVisible();
-  await expect(subnav.locator('.ag-subnav-link')).toHaveCount(6);
+  await expect(subnav.locator('.ag-subnav-link')).toHaveCount(4);
 
-  // Clicking a laning chapter's tactical map button opens HeroTrackMap directly on 0-10m.
+  // Switch to Phase Timeline tab and click a laning chapter's tactical map button -> auto-switches #review-deep to Tactical Map tab (open directly on 0-10m)!
+  await page.locator('#review-deep').getByRole('tab', { name: '整局时间轴' }).click();
   const laningCard = page.locator('.ag-chapter.is-topic-laning');
   await laningCard.getByRole('button', { name: '看 0–10 分轨迹' }).click();
-  await expect(page.locator('.ag-track-fold')).toHaveAttribute('open', '');
+  await expect(page.locator('#review-deep').getByRole('tab', { name: '全局轨迹图' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#review-map .ag-track')).toBeVisible();
   await expect(page.locator('.ag-track-avatars .ag-track-av')).toHaveCount(10);
 
   // On desktop, wide-mode toggle collapses and restores the coach panel cleanly.
@@ -522,6 +527,7 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
   });
 
   await review(page, 'zh');
+  await page.locator('#review-deep').getByRole('tab', { name: '10 人装备与数据' }).click();
   const checkup = page.locator('.ag-checkup');
   await expect(checkup).toBeVisible();
   await expect(checkup.locator('h3')).toHaveText('同英雄同位置体检');
@@ -573,14 +579,18 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
 test('PR-G: MatchBoard scrub & mobile substats, QuickJump focus trap, and FightStrip dual-action replay pass axe with color-contrast', async ({ page }) => {
   await review(page, 'zh');
 
-  // Scoreboard sits directly inside #review-team: interactive gold curve scrub + mobile substat visibility inside full-table fold + axe with color-contrast.
-  const board = page.locator('#review-team .ag-board');
-  await expect(board).toBeVisible();
-  const goldSvg = board.locator('.ag-gold svg');
+  // GoldCurve sits in #review-turn: interactive gold curve scrub + axe with color-contrast.
+  const turn = page.locator('#review-turn');
+  const goldSvg = turn.locator('.ag-gold svg');
   await expect(goldSvg).toBeVisible();
   await goldSvg.focus();
   await page.keyboard.press('End');
-  await expect(board.locator('.ag-gold-tip')).toBeVisible();
+  await expect(turn.locator('.ag-gold-tip')).toBeVisible();
+
+  // Scoreboard sits inside #review-deep Tab "10 人装备与数据" (#review-team): 10 hero tiles + mobile substats inside full-table fold + axe with color-contrast.
+  await page.locator('#review-deep').getByRole('tab', { name: '10 人装备与数据' }).click();
+  const board = page.locator('#review-team .ag-board');
+  await expect(board).toBeVisible();
   if (test.info().project.name.startsWith('mobile')) {
     await board.locator('details.pz-board-full > summary').click();
     await expect(board.locator('details.pz-board-full li.is-me .ag-row-substats')).toBeVisible();

@@ -88,10 +88,24 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('ReviewDoc in the poster look: the order of the page', () => {
-  it('reads: what went well, where it turned, what to change, the players, the whole game, the map, what the replay cannot show — with zero focus card UI', async () => {
+describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench', () => {
+  it('reads player-first: What to fix FIRST, compact What you did well strip, unified Turning point, 4-tab Deep tactical workbench, share, then consolidated spec footer', async () => {
     serve(overview());
-    show(review(), { board: <div data-testid="board" />, trackMap: <div data-testid="map" />, share: <div data-testid="share" /> });
+    show(review({
+      draft_blueprint: {
+        our_strengths: 'Strong pickoff.',
+        our_weaknesses: 'Low BKB timing.',
+        win_condition: 'Lock PA through BKB.',
+        my_team_roles: [{ hero: 'axe', job: 'Frontline blink call.' }],
+        enemy_roles: [{ hero: 'phantom_assassin', job: 'BKB dive.' }],
+        teamfight_plan: 'Hold disable for PA.',
+      },
+    }), {
+      goldCurve: <div data-testid="gold-curve" />,
+      board: <div data-testid="board" />,
+      trackMap: <div data-testid="map" />,
+      share: <div data-testid="share" />,
+    });
     await screen.findByRole('heading', { level: 2, name: 'Where the game turned' });
 
     const doc = document.querySelector('article.pz-doc')!;
@@ -100,39 +114,75 @@ describe('ReviewDoc in the poster look: the order of the page', () => {
     expect(doc.textContent).not.toContain('The roar was never kept for Phantom Assassin.');
     expect(doc.querySelector('h1')).toBeNull();
 
-    const headings = Array.from(doc.querySelectorAll(':scope > section > h2, :scope > .ag-blind > h2')).map((h) => h.textContent);
+    const headings = Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent);
     expect(headings).toEqual([
-      'First, what you did well',
+      'What to fix',
+      'What you did well',
       'Where the game turned',
-      'What to change',
-      'The ten players',
-      'The whole game, step by step',
-      'Map and replay',
-      'What the replay could not show',
+      'Deep tactical workbench',
     ]);
+    // Player-first DOM order: #review-fixes precedes #review-summary, #review-turn, #review-deep.
+    const fixesSec = doc.querySelector('#review-fixes')!;
+    const summarySec = doc.querySelector('#review-summary')!;
+    const turnSec = doc.querySelector('#review-turn')!;
+    const deepSec = doc.querySelector('#review-deep')!;
+    expect(fixesSec.compareDocumentPosition(summarySec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summarySec.compareDocumentPosition(turnSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(turnSec.compareDocumentPosition(deepSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // GoldCurve sits inside #review-turn.
+    expect(within(turnSec as HTMLElement).getByTestId('gold-curve')).toBeTruthy();
+
     // Next-Game Focus Card UI is completely removed even when a legacy cached review contains next_game_focus.
     expect(doc.querySelector('.pz-slip')).toBeNull();
     expect(doc.querySelector('#review-focus')).toBeNull();
     expect(doc.querySelector('.pz-ticket')).toBeNull();
-    // Section ids the page's bar can point at, each once.
-    for (const id of ['review-summary', 'review-turn', 'review-fixes', 'review-team', 'review-whole', 'review-map']) {
-      expect(doc.querySelectorAll(`#${id}`), id).toHaveLength(1);
-    }
-    // What the page hands in sits where it belongs.
+
+    // 4-tab Deep Tactical Workbench with WAI-ARIA tabs + keyboard navigation.
+    const tablist = within(deepSec as HTMLElement).getByRole('tablist', { name: 'Deep dive tabs' });
+    const tabs = within(tablist).getAllByRole('tab');
+    expect(tabs.map((tb) => tb.textContent)).toEqual([
+      '5v5 Blueprint',
+      '10 Players & Benchmarks',
+      'Phase Timeline',
+      'Tactical Map',
+    ]);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(doc.querySelector('#review-blueprint')).toBeTruthy();
+
+    // Keyboard ArrowRight switches to 10 Players & Benchmarks -> mounts #review-team with board.
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     expect(within(doc.querySelector('#review-team') as HTMLElement).getByTestId('board')).toBeTruthy();
+
+    // Keyboard End switches directly to Tactical Map -> mounts #review-map with trackMap.
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(tabs[3].getAttribute('aria-selected')).toBe('true');
     expect(within(doc.querySelector('#review-map') as HTMLElement).getByTestId('map')).toBeTruthy();
-    expect(screen.getByTestId('share').compareDocumentPosition(doc.querySelector('.ag-blind')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+
+    // Keyboard ArrowLeft switches to Phase Timeline -> mounts #review-chapters.
+    fireEvent.keyDown(tabs[3], { key: 'ArrowLeft' });
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(doc.querySelector('#review-chapters')).toBeTruthy();
+
+    // Share sits before the consolidated bottom specification footer (.ag-spec-footer containing .ag-blind).
+    const specFooter = doc.querySelector('.ag-spec-footer')!;
+    expect(specFooter.querySelector('.ag-blind')).toBeTruthy();
+    expect(screen.getByTestId('share').compareDocumentPosition(specFooter) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('a section with nothing to say is not there: no highlights, no board, no map', async () => {
-    show(review({ highlights: [], next_game_focus: undefined, game_plan: undefined, blind_spots: [] }));
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to change' })).toBeTruthy());
+  it('a section or workbench tab with nothing to say is not there: zero dead tabs', async () => {
+    show(review({ highlights: [], next_game_focus: undefined, game_plan: undefined, blind_spots: [] }), { degraded: true });
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to fix' })).toBeTruthy());
     const doc = document.querySelector('article.pz-doc')!;
-    expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to change', 'The whole game, step by step']);
+    expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to fix', 'Deep tactical workbench']);
     expect(doc.querySelector('.pz-slip')).toBeNull();
     expect(doc.querySelector('#review-focus')).toBeNull();
     expect(doc.querySelector('#review-turn')).toBeNull();
     expect(doc.querySelector('.ag-blind')).toBeNull();
+    // Only Phase Timeline tab exists when blueprint, board, checkup (degraded), and map are all absent.
+    const tabs = within(doc.querySelector('#review-deep') as HTMLElement).getAllByRole('tab');
+    expect(tabs.map((tb) => tb.textContent)).toEqual(['Phase Timeline']);
   });
 });
 
@@ -168,10 +218,10 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(within(cards[0]).getByRole('heading', { level: 3 }).textContent).toBe('Finding 1');
     expect(cards[0].textContent).toContain('Claim 1.');
     const fix = cards[0].querySelector('.pz-do')!;
-    expect(fix.textContent).toBe('Next timeFix 1.');
+    expect(fix.textContent).toBe('How to win itFix 1.');
     for (const card of cards.slice(1)) {
       expect(card.querySelector('.pz-do')).toBeNull();
-      expect(card.textContent).not.toContain('Next time');
+      expect(card.textContent).not.toContain('How to win it');
       expect(card.textContent).not.toMatch(/\b0\b|undefined|null/);
     }
     expect(cards[0].querySelector('details.pz-more')).toBeNull();
@@ -228,11 +278,13 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(document.querySelector('#review-summary .pz-card-ev')).toBeNull();
   });
 
-  it('the whole game renders the walkthrough and chapter details open by default (not folded away)', () => {
+  it('the Phase Timeline tab renders the walkthrough and chapter details open by default (not folded away)', () => {
     show(review());
-    const whole = document.querySelector('#review-whole') as HTMLElement;
-    expect(whole.querySelector('details.pz-fold')).toBeNull();
-    const chapters = whole.querySelector('#review-chapters') as HTMLElement;
+    const deep = document.querySelector('#review-deep') as HTMLElement;
+    expect(deep).toBeTruthy();
+    fireEvent.click(within(deep).getByRole('tab', { name: 'Phase Timeline' }));
+    expect(deep.querySelector('details.pz-fold')).toBeNull();
+    const chapters = deep.querySelector('#review-chapters') as HTMLElement;
     expect(chapters).toBeTruthy();
     expect(chapters.textContent).toContain('Your ultimate is the one disable that goes through BKB');
     // Chapter evidence is also open directly (no collapsed "Records · N" wrapper).
@@ -286,7 +338,7 @@ describe('ReviewDoc in the poster look: where the game turned', () => {
       clearAgentCaches();
       serve(overview({ turning_fight }));
       show(review());
-      await screen.findByRole('heading', { level: 2, name: 'The fights of this game' });
+      await screen.findByRole('heading', { level: 2, name: 'Turning point & fights' });
       expect(screen.queryByRole('heading', { level: 2, name: 'Where the game turned' })).toBeNull();
       expect(turn().querySelector('h3')).toBeNull();
       // (The drawing of the fights has its own caption; the card's own words are in .pz-turn-say.)
@@ -323,13 +375,13 @@ describe('ReviewDoc in the poster look: where the game turned', () => {
 
   it('with no overview record the card holds only the review\'s reason; with neither, there is no card', async () => {
     show(review());
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'The fights of this game' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Turning point & fights' })).toBeTruthy());
     expect(turn().querySelector('h3')).toBeNull();
     expect(turn().querySelector('.ag-strip-fight')).toBeNull();
     expect(turn().querySelector('.pz-turn-why')!.textContent).toContain('Won fights did not become towers.');
     cleanup();
     show(review({ game_plan: undefined }));
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to change' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to fix' })).toBeTruthy());
     expect(document.querySelector('#review-turn')).toBeNull();
   });
 });
@@ -342,9 +394,9 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     await waitFor(() => expect(document.querySelector('.pz-turn h3')?.textContent).toBe('30:26 这波团战，你们死了 4 个，对面死了 1 个'));
     expect(document.querySelector('.pz-turn-gold')!.textContent).toBe('打之前你们经济领先 2500，打完两分钟后落后 1800。');
     expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
-      '先说做得好的', '这局是在哪里翻的', '要改的地方', '这局的十个人', '整局过程', '录像看不到的',
+      '问题与改法', '这局打得好的', '这局是在哪里翻的', '深度战术工作台',
     ]);
-    expect(document.querySelector('.pz-do > span')!.textContent).toBe('下次这样打');
+    expect(document.querySelector('.pz-do > span')!.textContent).toBe('怎么改 · 机制与赢法');
     cleanup();
     show(review(), { lang: 'ru' });
     await screen.findByRole('heading', { level: 3, name: 'Драка в 30:26: ваша команда потеряла 4, соперник — 1' });

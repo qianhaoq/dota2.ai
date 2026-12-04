@@ -112,26 +112,53 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await expect(page.locator('#review-focus')).toHaveCount(0);
   await expect(page.locator('.pz-ticket')).toHaveCount(0);
 
-  // What went well: a card each, the figure large with what it is under it.
-  const good = page.locator('#review-summary');
-  await expect(good.getByRole('heading', { level: 2 })).toHaveText('先说做得好的');
-  await expect(good.locator('.pz-card')).toHaveCount(2);
-  await expect(good.locator('.pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 秒');
-  await expect(good.locator('.pz-card').nth(0).locator('.pz-fig span')).toHaveText('隔着黑皇杖晕住她');
-  await expect(good.locator('.pz-card').nth(1).locator('.pz-fig b')).toHaveText('1849');
-
-  // Where the game turned, on the dark band.
-  await expect(page.locator('#review-turn .pz-turn')).toBeVisible();
-
-  // What to change: the figure when the review has one for the card, the card as it is when it has none.
+  // Player-first order: #review-fixes comes FIRST directly under the verdict, BEFORE #review-summary, #review-turn, and #review-deep!
   const fixes = page.locator('#review-fixes');
-  await expect(fixes.getByRole('heading', { level: 2 })).toHaveText('要改的地方');
+  await expect(fixes.getByRole('heading', { level: 2 })).toHaveText('问题与改法');
   await expect(fixes.locator('.pz-card')).toHaveCount(2);
   await expect(fixes.locator('.pz-card').nth(0).locator('.pz-fig b')).toHaveText('36:05');
   await expect(fixes.locator('.pz-card').nth(0).locator('.pz-fig span')).toHaveText('咆哮就绪，人却倒了');
   await expect(fixes.locator('.pz-card').nth(1).locator('.pz-fig')).toHaveCount(0);
   await expect(fixes.locator('.pz-card').nth(1).getByRole('heading', { level: 3 })).toHaveText('没有跳刀也没有黑皇杖');
-  await expect(fixes.locator('.pz-card').nth(0).locator('.pz-do')).toContainText('下次这样打');
+  await expect(fixes.locator('.pz-card').nth(0).locator('.pz-do')).toContainText('怎么改 · 机制与赢法');
+
+  // Compact horizontal strip of what you did well sits right below #review-fixes.
+  const good = page.locator('#review-summary');
+  await expect(good.getByRole('heading', { level: 2 })).toHaveText('这局打得好的');
+  await expect(good.locator('.pz-card')).toHaveCount(2);
+  await expect(good.locator('.pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 秒');
+  await expect(good.locator('.pz-card').nth(0).locator('.pz-fig span')).toHaveText('隔着黑皇杖晕住她');
+  await expect(good.locator('.pz-card').nth(1).locator('.pz-fig b')).toHaveText('1849');
+
+  // Unified Turning Point & Fight War-Room with GoldCurve + FightStrip.
+  await expect(page.locator('#review-turn .pz-turn')).toBeVisible();
+  await expect(page.locator('#review-turn .ag-gold svg')).toBeVisible();
+
+  // Verify exact player-first DOM order: #review-fixes -> #review-summary -> #review-turn -> #review-deep.
+  const orderOk = await page.evaluate(() => {
+    const f = document.getElementById('review-fixes');
+    const s = document.getElementById('review-summary');
+    const t = document.getElementById('review-turn');
+    const d = document.getElementById('review-deep');
+    return Boolean(f && s && t && d
+      && (f.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (s.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (t.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(orderOk).toBe(true);
+
+  // Sticky subnav has 4 crisp anchors and scrolling to #review-fixes never clips the card headline under the sticky bar.
+  const subnav = page.locator('.ag-subnav');
+  await expect(subnav.locator('.ag-subnav-link')).toHaveText(['判词', '问题与改法', '转折点', '深度面板']);
+  await subnav.getByRole('link', { name: '问题与改法' }).click();
+  await page.waitForTimeout(150);
+  const clipCheck = await page.evaluate(() => {
+    const nav = document.querySelector('.ag-subnav')?.getBoundingClientRect();
+    const h2 = document.querySelector('#review-fixes > h2')?.getBoundingClientRect();
+    return { navBottom: nav?.bottom ?? 0, h2Top: h2?.top ?? 0 };
+  });
+  expect(clipCheck.h2Top).toBeGreaterThanOrEqual(clipCheck.navBottom - 2);
+
   // The timeline details are open by default beside the takeaway, with redundant leading clocks removed.
   const evRail = fixes.locator('.pz-card').nth(0).locator('.pz-fix-ev ul.pz-ev-list');
   await expect(evRail).toBeVisible();
@@ -166,10 +193,11 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await stage.getByRole('button', { name: '收起' }).click();
   await expect(stage).toHaveCount(0);
 
-  // The ten players: a tile each with visible final item icons, the reader's own marked; full stat table one fold away.
+  // Deep Tactical Workbench (#review-deep): 10 Players & Benchmarks tab shows 10 hero tiles with visible final item icons; Phase Timeline tab opens chapters.
+  const deep = page.locator('#review-deep');
+  await expect(deep.getByRole('heading', { level: 2 })).toHaveText('深度战术工作台');
+  await deep.getByRole('tab', { name: '10 人装备与数据' }).click();
   const ten = page.locator('#review-team');
-  // One title for the section: the board's own "Scoreboard" is not a second one under it.
-  await expect(ten.getByRole('heading', { level: 2 })).toHaveText('这局的十个人');
   await expect(ten.locator('.pz-pl')).toHaveCount(10);
   await expect(ten.locator('.pz-pl.is-me')).toHaveCount(1);
   expect(await ten.locator('.pz-pl .pz-pl-items img.pz-pl-item').count()).toBeGreaterThan(0);
@@ -178,11 +206,12 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await full.locator('summary').click();
   await expect(full.locator('tbody tr, li')).not.toHaveCount(0);
 
-  // The whole game walkthrough is open by default in the poster design language.
-  const whole = page.locator('#review-whole');
-  await expect(whole.getByRole('heading', { level: 2 })).toHaveText('整局过程');
-  await expect(whole.locator('details.pz-fold')).toHaveCount(0);
-  await expect(whole.locator('#review-chapters')).toBeVisible();
+  // Switch to Phase Timeline tab via keyboard ArrowRight.
+  const scoreTab = deep.getByRole('tab', { name: '10 人装备与数据' });
+  await scoreTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(deep.getByRole('tab', { name: '整局时间轴' })).toHaveAttribute('aria-selected', 'true');
+  await expect(deep.locator('#review-chapters')).toBeVisible();
 
   await noSideScroll(page);
   await passesAxe(page);
@@ -201,12 +230,12 @@ test('English: the same poster in the reader\'s language', async ({ page }) => {
   await expect(page.locator('.cx-main .pz-poster').first().getByRole('heading', { level: 1 })).toContainText('You showed up to every fight');
   await expect(page.locator('.pz-slip')).toHaveCount(0);
   await expect(page.locator('#review-focus')).toHaveCount(0);
-  await expect(page.locator('#review-summary').getByRole('heading', { level: 2 })).toHaveText('First, what you did well');
+  await expect(page.locator('#review-fixes').getByRole('heading', { level: 2 })).toHaveText('What to fix');
+  await expect(page.locator('#review-fixes .pz-card').nth(0).locator('.pz-fig b')).toHaveText('36:05');
+  await expect(page.locator('#review-summary').getByRole('heading', { level: 2 })).toHaveText('What you did well');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 s');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig span')).toHaveText('stunned through Black King Bar');
-  await expect(page.locator('#review-fixes').getByRole('heading', { level: 2 })).toHaveText('What to change');
-  await expect(page.locator('#review-fixes .pz-card').nth(0).locator('.pz-fig b')).toHaveText('36:05');
-  await expect(page.locator('#review-team').getByRole('heading', { level: 2 })).toHaveText('The ten players');
+  await expect(page.locator('#review-deep').getByRole('heading', { level: 2 })).toHaveText('Deep tactical workbench');
   await noSideScroll(page);
   await passesAxe(page);
 });
@@ -399,9 +428,10 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
   await noSideScroll(page);
   await passesAxe(page, '#review-turn');
 
-  // Clicking "地图" in sticky subnav auto-opens #review-map's track fold with NO duplicate <select>.
-  await page.locator('.ag-subnav').getByRole('link', { name: '地图' }).click();
-  await expect(page.locator('#review-map details.ag-track-fold')).toHaveAttribute('open', '');
+  // Selecting the "全局轨迹图" tab in #review-deep renders HeroTrackMap automatically open (zero double-click fold, zero duplicate <select>).
+  await page.locator('#review-deep').getByRole('tab', { name: '全局轨迹图' }).click();
+  await expect(page.locator('#review-map .ag-track')).toBeVisible();
+  await expect(page.locator('#review-map details.ag-track-fold')).toHaveCount(0);
   await expect(page.locator('#review-map .ag-track-avatars .ag-track-av')).toHaveCount(10);
   await expect(page.locator('#review-map select')).toHaveCount(0);
 

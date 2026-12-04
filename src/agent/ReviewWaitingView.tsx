@@ -96,6 +96,10 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
         </div>
         {elapsedSec >= SLOW_WAIT_THRESHOLD_SEC && <p className="ag-wait-slow">{t(T.waitSlow)}</p>}
         {callbackButton}
+        <div className="ag-wait-forge-track" aria-hidden="true">
+          <span className="ag-wait-forge-fill" style={{ width: `${Math.min(100, Math.round(((live + 1) / steps.length) * 100))}%` }} />
+        </div>
+        {heroKey && <div className="ag-wait-stage-glow" aria-hidden="true" />}
         {heroKey && !renderGone && (
           <img
             className="ag-wait-stage-render"

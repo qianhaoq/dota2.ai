@@ -4,6 +4,8 @@ import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
 import type { AgentHero } from './api';
 import { FactionCrest } from './DotaIcons';
+import { itemIconUrl } from './dotaAssets';
+import { posterVars } from './heroHue';
 import { heroLabel, MATCH_PAGE_COPY as T, type Bi, type Lang } from './useMatchReviewMachine';
 
 const Portrait: React.FC<{ hero: AgentHero; report: CoachReport | null }> = ({ hero, report }) => {
@@ -75,9 +77,15 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
                   const nw = typeof pl?.net_worth === 'number' && Number.isFinite(pl.net_worth)
                     ? (pl.net_worth >= 1000 ? `${(pl.net_worth / 1000).toFixed(1)}k` : String(Math.round(pl.net_worth)))
                     : null;
-                  const miniItems = Array.isArray(pl?.items) ? pl.items.filter((it) => Boolean(it?.img)).slice(0, 6) : [];
+                  const miniItems = Array.isArray(pl?.items) ? pl.items.filter((it) => Boolean(it && (it.img || it.key))).slice(0, 6) : [];
                   return (
-                    <button key={h.hero} type="button" onClick={() => onPickHero(h.hero)}>
+                    <button
+                      key={h.hero}
+                      type="button"
+                      className="pz-own-hero"
+                      style={posterVars(h.hero) as React.CSSProperties}
+                      onClick={() => onPickHero(h.hero)}
+                    >
                       <Portrait hero={h} report={board} />
                       <span className="ag-pick-meta">
                         <span className="ag-pick-name">{heroLabel(h, lang)}</span>
@@ -89,7 +97,10 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
                         )}
                         {miniItems.length > 0 && (
                           <span className="ag-pick-items" aria-hidden="true">
-                            {miniItems.map((it, idx) => <SafeImg key={`${it.key}-${idx}`} src={it.img!} alt="" className="ag-pick-item" />)}
+                            {miniItems.map((it, idx) => {
+                              const src = it.img ?? itemIconUrl(it.key);
+                              return src ? <SafeImg key={`${it.key}-${idx}`} src={src} alt="" className="ag-pick-item" /> : null;
+                            })}
                           </span>
                         )}
                       </span>
