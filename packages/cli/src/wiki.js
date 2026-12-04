@@ -1,14 +1,14 @@
 /**
  * Local-first, progressive Dota 2 Wiki CLI (`dota2ai wiki ...`) & offline MCP dispatcher:
  *
- *   dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
- *   dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
- *   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
- *   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
- *   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
- *   dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
- *   dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru] [--json]
- *   dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru] [--json]
+ *   dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki item     <item>              [--live] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru|es] [--json]
+ *   dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru|es] [--json]
  *
  * Reads the newest valid local snapshot (`~/.dota2ai/wiki-cache/` or bundled `data/wiki/`)
  * offline in <5 ms with zero network calls. Pass `--live` for a single-entry real-time fetch
@@ -27,14 +27,14 @@ const VALID_LIST_SCOPES = Object.freeze(['categories', 'mechanisms', 'heroes', '
 
 export const WIKI_HELP = `dota2ai wiki — offline-first Dota 2 Wiki (wiki.dota2.com.cn) progressive lookup
 
-  dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
-  dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
-  dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]
-  dota2ai wiki item     <item>              [--live] [--lang en|zh|ru] [--json]
-  dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
-  dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]
-  dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru] [--json]
-  dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru] [--json]
+  dota2ai wiki search   <query>             [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki mechanic <name|id>           [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki hero     <hero>              [--ability <name>] [--full] [--live] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki item     <item>              [--live] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki table    <tableId>           [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki interact <hero1,hero2,...>   [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru|es] [--json]
+  dota2ai wiki sync                         [--out <dir>] [--force] [--lang en|zh|ru|es] [--json]
 
 Reads bundled/cached snapshot offline (<5ms). Use --live for real-time lookup or \`sync\` to refresh cache.`;
 
@@ -204,6 +204,61 @@ const COPY = {
     tableNotFound: (id) => `Таблица не найдена: ${id}`,
     tryHint: 'попробуйте',
   },
+  es: {
+    searchHead: (q, patch, n, src) => `Búsqueda en Dota 2 Wiki «${q}» (parche ${patch}, ${n} resultados, fuente: ${src}):`,
+    noMatches: '  (sin resultados)',
+    redirected: (from) => ` (redirigido desde ${from})`,
+    section: 'Sección',
+    selectedSection: 'Subsección seleccionada',
+    tocHead: (n) => `Índice (${n}):`,
+    charsUnit: 'caract.',
+    sectionNotFound: (name, sec) => `Subsección no encontrada en ${name}: ${sec}`,
+    availableSections: 'Subsecciones disponibles',
+    patch: 'Parche',
+    source: 'Fuente',
+    updated: 'Actualizado',
+    category: 'Categoría',
+    relatedLinks: (n) => `Artículos relacionados (${n}):`,
+    embeddedTables: (n) => `Tablas integradas (${n}):`,
+    upstreamEmptyTag: 'tabla de origen vacía',
+    rowsTag: (n) => `${n} filas`,
+    liveFallback: (err) => `[nota] falló --live (${err}); se usó la copia local.`,
+    scepter: 'Cetro',
+    shard: 'Fragmento',
+    tags: 'Etiquetas',
+    effects: 'Efectos:',
+    mechanisms: 'Mecánicas:',
+    notes: (n) => `Notas (${n}):`,
+    facets: 'Facetas:',
+    abilities: (n) => `Habilidades (${n}):`,
+    stats: 'Estadísticas',
+    components: 'Componentes',
+    recipe: (g) => `(+receta ${g}g)`,
+    buildsInto: 'Se mejora en',
+    itemNotes: 'Notas del objeto:',
+    extra: 'Extra',
+    abilityHead: 'Habilidad',
+    tableHead: (id, name, n) => `## Tabla #${id}: ${name} (${n} filas)`,
+    tableUpstreamEmpty: '  (tabla de origen vacía — desconocido, no significa «ninguno»)',
+    tableIncomplete: '  [nota] la tabla de origen está incompleta (solo habilidades de héroes); usa `dota2ai wiki interact`.',
+    tableMore: (rem, next) => `  … (${rem} filas más; pasa --offset ${next})`,
+    interactHead: (patch, src) => `Matriz de interacciones de Dota 2 Wiki (parche ${patch}, fuente: ${src})`,
+    heroesLabel: 'Héroes',
+    itemsLabel: 'Objetos',
+    unresolvedHeroes: 'Héroes no reconocidos',
+    unresolvedItems: 'Objetos no reconocidos',
+    noInteractions: '  (sin interacciones coincidentes)',
+    listHead: (scope, patch) => `Catálogo de Dota 2 Wiki (${scope}, parche ${patch})`,
+    totalLabel: 'Total',
+    synced: (changed, patch, dir) => `Caché de wiki sincronizada (${changed ? 'actualizada' : 'al día'}, parche ${patch}) -> ${dir}`,
+    mechNotFound: (name) => `Mecánica no encontrada: ${name}`,
+    heroNotFound: (hero) => `Héroe no encontrado: ${hero}`,
+    abilityNotFound: (hero, ability) => `Habilidad no encontrada en ${hero}: ${ability}`,
+    availableAbilities: 'Habilidades disponibles',
+    itemNotFound: (item) => `Objeto no encontrado: ${item}`,
+    tableNotFound: (id) => `Tabla no encontrada: ${id}`,
+    tryHint: 'prueba',
+  },
 };
 
 const copyOf = (lang) => COPY[lang] ?? COPY.en;
@@ -241,7 +296,7 @@ function selectGlossary(payload, glossary) {
 function decorateForLang(payload, lang, queryMod, opts = {}) {
   if (!payload || typeof payload !== 'object' || payload.error) return payload;
   const normLang = typeof lang === 'string' ? lang.trim().toLowerCase() : '';
-  if (normLang !== 'en' && normLang !== 'ru') return payload;
+  if (normLang !== 'en' && normLang !== 'ru' && normLang !== 'es') return payload;
 
   const out = { ...payload };
   if (typeof out.body === 'string') out.body = stripWikiLinkMarkup(out.body);
@@ -249,6 +304,10 @@ function decorateForLang(payload, lang, queryMod, opts = {}) {
   if (normLang === 'ru' && typeof queryMod.wikiRuGlossary === 'function') {
     const ruGlossary = selectGlossary(out, queryMod.wikiRuGlossary());
     if (ruGlossary) out.ru_glossary = ruGlossary;
+  }
+  if (normLang === 'es' && typeof queryMod.wikiEsGlossary === 'function') {
+    const esGlossary = selectGlossary(out, queryMod.wikiEsGlossary());
+    if (esGlossary) out.es_glossary = esGlossary;
   }
   if (typeof queryMod.wikiGlossary === 'function') {
     const enGlossary = selectGlossary(out, queryMod.wikiGlossary(opts));
@@ -423,7 +482,7 @@ export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
 
   const finalize = (res) => {
     if (!res || res.error) return res;
-    if (lang === 'en' || lang === 'ru') return decorateForLang(res, lang, queryMod, opts);
+    if (lang === 'en' || lang === 'ru' || lang === 'es') return decorateForLang(res, lang, queryMod, opts);
     return res;
   };
 
@@ -807,7 +866,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     if (sub === 'search') {
       const { pos, flags } = parseFlags(args.slice(2), { values: ['--type', '--limit', '--lang'], booleans: ['--json'] });
       const q = pos.join(' ').trim();
-      if (!q) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki search <query> [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]');
+      if (!q) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki search <query> [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru|es] [--json]');
       const type = parseSearchType(flags.type);
       const limit = parseLimit(flags.limit, 10);
       const uiLang = flags.lang ?? 'en';
@@ -822,7 +881,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     if (sub === 'mechanic') {
       const { pos, flags } = parseFlags(args.slice(2), { values: ['--lang', '--offset', '--section'], booleans: ['--json', '--tables', '--links', '--live'] });
       const name = pos.join(' ').trim();
-      if (!name) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki mechanic <name|id> [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]');
+      if (!name) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki mechanic <name|id> [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru|es] [--json]');
       const offset = parseOffset(flags.offset, 0);
       const section = typeof flags.section === 'string' ? flags.section.trim() : '';
       const uiLang = flags.lang ?? 'en';
@@ -862,7 +921,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     if (sub === 'hero') {
       const { pos, flags } = parseFlags(args.slice(2), { values: ['--ability', '--lang'], booleans: ['--json', '--full', '--live'] });
       const hero = pos.join(' ').trim();
-      if (!hero) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki hero <hero> [--ability <name>] [--full] [--live] [--lang en|zh|ru] [--json]');
+      if (!hero) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki hero <hero> [--ability <name>] [--full] [--live] [--lang en|zh|ru|es] [--json]');
       const uiLang = flags.lang ?? 'en';
       const detail = flags.full ? 'full' : null;
       let rawRes;
@@ -902,7 +961,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     if (sub === 'item') {
       const { pos, flags } = parseFlags(args.slice(2), { values: ['--lang'], booleans: ['--json', '--live'] });
       const item = pos.join(' ').trim();
-      if (!item) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki item <item> [--live] [--lang en|zh|ru] [--json]');
+      if (!item) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki item <item> [--live] [--lang en|zh|ru|es] [--json]');
       const uiLang = flags.lang ?? 'en';
       let rawRes;
       if (flags.live) {
@@ -931,7 +990,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
     if (sub === 'table') {
       const { pos, flags } = parseFlags(args.slice(2), { values: ['--hero', '--heroes', '--ability', '--offset', '--limit', '--lang'], booleans: ['--json'] });
       const id = pos[0];
-      if (!id) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki table <tableId> [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru] [--json]');
+      if (!id) throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki table <tableId> [--hero <hero>] [--heroes a,b] [--ability <name>] [--offset N] [--limit N] [--lang en|zh|ru|es] [--json]');
       const offset = parseOffset(flags.offset, 0);
       const limit = parseLimit(flags.limit, 60);
       const heroes = parseStrList(flags.heroes);
@@ -965,7 +1024,7 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
       const items = parseStrList(flags.items);
       const topics = parseStrList(flags.topics);
       if (!heroes && !items && !topics) {
-        throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki interact <hero1,hero2,...> [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru] [--json]');
+        throw apiError('INVALID_INPUT', 'Usage: dota2ai wiki interact <hero1,hero2,...> [--items i1,i2] [--include-items] [--topics bkb,break,dispel,...] [--lang en|zh|ru|es] [--json]');
       }
       const uiLang = flags.lang ?? 'en';
       const rawRes = queryMod.wikiInteract({

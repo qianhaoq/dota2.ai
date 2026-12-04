@@ -82,7 +82,7 @@ describe('home: where to use it', () => {
     expect(DSH_DOWNLOAD_URL).toBe('https://www.deepseek.com/harness/');
     expect(within(ways).getByRole('link', { name: /Download DeepSeek Harness/ }).getAttribute('href')).toBe(DSH_DOWNLOAD_URL);
     expect(ways.querySelector('.hm-dsh-steps pre')?.textContent).toBe(dshDesktopPrompt('en'));
-    for (const lang of ['en', 'zh', 'ru'] as const) expect(dshDesktopPrompt(lang)).toContain(DSH_PACKAGE_NAME);
+    for (const lang of ['en', 'zh', 'ru', 'es'] as const) expect(dshDesktopPrompt(lang)).toContain(DSH_PACKAGE_NAME);
     expect(ways.querySelector('.hm-dsh-cli pre')?.textContent).toBe(DSH_SETUP.join('\n'));
     // The page names the plugin release that is packed from packages/dsh, and a concrete verified DSH
     // release (aligned with dsh-release.yml DSH_VERSION) inside packages/dsh/package.json engines.dsh:
@@ -119,7 +119,7 @@ describe('home: where to use it', () => {
     expect(cliCode).toContain('node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter');
     expect(cliCode).toContain('node packages/cli/bin/dota2ai.js wiki interact');
     expect(cliCode).toContain('node packages/cli/bin/dota2ai.js trace');
-    expect(ways.textContent).toContain('--lang en|zh|ru');
+    expect(ways.textContent).toContain('--lang en|zh|ru|es');
     expect(ways.textContent).toContain('Not published on npm yet');
     fireEvent.click(within(ways).getByRole('tab', { name: 'HTTP' }));
     expect(ways.querySelector('pre')?.textContent).toContain('curl https://dota2.ai/api/agent/9091400302/scoreboard');

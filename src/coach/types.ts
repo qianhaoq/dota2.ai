@@ -1,8 +1,8 @@
 /** Client mirror of `dota2.ai/coach-report@1` (lib/coach/analyze.js). */
-export interface Bi { en: string; zh: string; ru?: string }
+export interface Bi { en: string; zh: string; ru?: string; es?: string }
 
-export interface HeroRef { id: number; en: string; zh: string; ru?: string; slug: string; img: string | null; icon: string | null; roles: string[] }
-export interface ItemRef { key: string; en: string; zh: string; ru?: string; cost: number; img: string | null }
+export interface HeroRef { id: number; en: string; zh: string; ru?: string; es?: string; slug: string; img: string | null; icon: string | null; roles: string[] }
+export interface ItemRef { key: string; en: string; zh: string; ru?: string; es?: string; cost: number; img: string | null }
 
 export interface Evidence { k: Bi; v?: string; sub?: Bi; items?: string[]; heroes?: number[] }
 
@@ -210,7 +210,7 @@ export interface RecentMatch {
   match_id: number;
   start_time: number | null;
   duration: number | null;
-  hero: { id: number; en: string; zh: string; ru?: string; slug?: string; icon: string | null };
+  hero: { id: number; en: string; zh: string; ru?: string; es?: string; slug?: string; icon: string | null };
   /** Seat 0-9; null when the source does not say (Steam GC history). */
   slot: number | null;
   radiant: boolean | null;

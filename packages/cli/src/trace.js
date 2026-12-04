@@ -14,7 +14,7 @@ import { gunzipSync } from 'node:zlib';
 import { TRACE_TOOLS, runTraceTool, linkHeroNames } from '@dota2ai/review-engine';
 
 const MAX_TRACE_JSON_BYTES = 32 * 1024 * 1024;
-const VALID_LANGS = new Set(['en', 'zh', 'ru']);
+const VALID_LANGS = new Set(['en', 'zh', 'ru', 'es']);
 const invalid = (message) => Object.assign(new Error(message), { exit: 2 });
 
 export function readTraceFile(path, read = readFileSync) {
@@ -44,7 +44,7 @@ export function parseTraceArgs(tool, argv) {
     if (value == null || /^--[a-z]/.test(value)) throw invalid(`Missing value: ${flag}`);
     if (name === 'trace') { file = value; continue; }
     if (name === 'lang') {
-      if (!VALID_LANGS.has(value)) throw invalid('Language must be en, zh or ru');
+      if (!VALID_LANGS.has(value)) throw invalid('Language must be en, zh, ru or es');
       lang = value;
       continue;
     }

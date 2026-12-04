@@ -120,6 +120,9 @@ describe('wiki_lookup (offline-first stdio)', () => {
     const mechRu = await call(client, 'wiki_lookup', { mode: 'mechanic', query: 'strong dispel', lang: 'ru' });
     expect(mechRu.ru_glossary).toBeTruthy();
 
+    const mechEs = await call(client, 'wiki_lookup', { mode: 'mechanic', query: 'strong dispel', lang: 'es' });
+    expect(mechEs.es_glossary).toBeTruthy();
+
     const inter = await call(client, 'wiki_lookup', {
       mode: 'interact',
       heroes: ['axe', 'bristleback'],

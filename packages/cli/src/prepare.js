@@ -1,5 +1,5 @@
 /**
- * `dota2ai prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>] [--lang en|zh|ru] [--json]`
+ * `dota2ai prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>] [--lang en|zh|ru|es] [--json]`
  *
  * Parse a local Dota 2 `.dem` / `.dem.bz2` / `.dem.zst` replay file into a verified
  * `<matchId>.trace.json.gz` using `parseLocalDemFile`.
@@ -15,7 +15,7 @@ import { normalizeMatchId } from '@dota2ai/review-engine';
 import { parseFlags } from './agent.js';
 import { EXIT, apiError } from './coachApi.js';
 
-export const PREPARE_USAGE = 'Usage: dota2ai prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>] [--lang en|zh|ru] [--json]';
+export const PREPARE_USAGE = 'Usage: dota2ai prepare <matchId> --dem <path> [--out <traceDir>] [--extract <bin>] [--lang en|zh|ru|es] [--json]';
 
 const INPUT_REASONS = new Set(['no_match', 'wrong_match', 'invalid_replay', 'too_large']);
 const NOT_FOUND_REASONS = new Set(['file_not_found', 'no_extractor']);
@@ -23,19 +23,20 @@ const NOT_FOUND_REASONS = new Set(['file_not_found', 'no_extractor']);
 function messageForReason(reason, lang, matchId) {
   const zh = lang === 'zh';
   const ru = lang === 'ru';
+  const es = lang === 'es';
   switch (reason) {
     case 'file_not_found':
-      return zh ? '找不到指定的 .dem 录像文件。' : ru ? 'Указанный .dem файл не найден.' : 'Replay .dem file not found.';
+      return zh ? '找不到指定的 .dem 录像文件。' : ru ? 'Указанный .dem файл не найден.' : es ? 'No se encontró el archivo de repetición .dem.' : 'Replay .dem file not found.';
     case 'invalid_replay':
-      return zh ? '文件不是有效的 Dota 2 录像（需要 PBDEMS2 / bzip2 / zstd 格式且 >= 1 KB）。' : ru ? 'Файл не является корректным реплеем Dota 2 (ожидается PBDEMS2 / bzip2 / zstd, >= 1 КБ).' : 'Not a valid Dota 2 replay file (expected PBDEMS2, bzip2, or zstd, >= 1 KB).';
+      return zh ? '文件不是有效的 Dota 2 录像（需要 PBDEMS2 / bzip2 / zstd 格式且 >= 1 KB）。' : ru ? 'Файл не является корректным реплеем Dota 2 (ожидается PBDEMS2 / bzip2 / zstd, >= 1 КБ).' : es ? 'No es un archivo de repetición válido de Dota 2 (se espera PBDEMS2, bzip2 o zstd, >= 1 KB).' : 'Not a valid Dota 2 replay file (expected PBDEMS2, bzip2, or zstd, >= 1 KB).';
     case 'too_large':
-      return zh ? '录像文件超过大小限制。' : ru ? 'Файл реплея превышает допустимый размер.' : 'Replay file exceeds maximum allowed size.';
+      return zh ? '录像文件超过大小限制。' : ru ? 'Файл реплея превышает допустимый размер.' : es ? 'El archivo de repetición supera el tamaño máximo permitido.' : 'Replay file exceeds maximum allowed size.';
     case 'wrong_match':
-      return zh ? `该录像文件不属于比赛 ${matchId}（match_id 不一致）。` : ru ? `Этот реплей не принадлежит матчу ${matchId} (несовпадение match_id).` : `Replay file does not belong to match ${matchId} (match_id mismatch).`;
+      return zh ? `该录像文件不属于比赛 ${matchId}（match_id 不一致）。` : ru ? `Этот реплей не принадлежит матчу ${matchId} (несовпадение match_id).` : es ? `El archivo de repetición no pertenece a la partida ${matchId} (match_id no coincide).` : `Replay file does not belong to match ${matchId} (match_id mismatch).`;
     case 'no_extractor':
-      return zh ? '缺少 dota-extract 可执行文件：请传 --extract <路径> 或设置 DOTA_EXTRACT_BIN。' : ru ? 'Не указан бинарник dota-extract: передайте --extract <путь> или задайте DOTA_EXTRACT_BIN.' : 'Missing dota-extract binary: pass --extract <bin> or set DOTA_EXTRACT_BIN.';
+      return zh ? '缺少 dota-extract 可执行文件：请传 --extract <路径> 或设置 DOTA_EXTRACT_BIN。' : ru ? 'Не указан бинарник dota-extract: передайте --extract <путь> или задайте DOTA_EXTRACT_BIN.' : es ? 'Falta el binario dota-extract: pasa --extract <bin> o define DOTA_EXTRACT_BIN.' : 'Missing dota-extract binary: pass --extract <bin> or set DOTA_EXTRACT_BIN.';
     default:
-      return zh ? `本地录像解析失败（${reason ?? 'error'}）。` : ru ? `Не удалось разобрать локальный реплей (${reason ?? 'error'}).` : `Failed to parse local replay (${reason ?? 'error'}).`;
+      return zh ? `本地录像解析失败（${reason ?? 'error'}）。` : ru ? `Не удалось разобрать локальный реплей (${reason ?? 'error'}).` : es ? `Error al procesar la repetición local (${reason ?? 'error'}).` : `Failed to parse local replay (${reason ?? 'error'}).`;
   }
 }
 
@@ -155,12 +156,15 @@ export async function runPrepare(args, {
   } else {
     const zh = opts.lang === 'zh';
     const ru = opts.lang === 'ru';
+    const es = opts.lang === 'es';
     stdout.write(
       zh
         ? `已生成轨迹：${tracePath}（${res.bytes ?? 0} 字节，耗时 ${res.ms ?? 0} ms）\n查询示例：dota2ai trace match_overview --trace ${tracePath}\n`
         : ru
           ? `Трасса готова: ${tracePath} (${res.bytes ?? 0} Б, ${res.ms ?? 0} мс)\nПример запроса: dota2ai trace match_overview --trace ${tracePath}\n`
-          : `Trace ready: ${tracePath} (${res.bytes ?? 0} bytes, ${res.ms ?? 0} ms)\nQuery it with: dota2ai trace match_overview --trace ${tracePath}\n`,
+          : es
+            ? `Traza lista: ${tracePath} (${res.bytes ?? 0} bytes, ${res.ms ?? 0} ms)\nConsúltala con: dota2ai trace match_overview --trace ${tracePath}\n`
+            : `Trace ready: ${tracePath} (${res.bytes ?? 0} bytes, ${res.ms ?? 0} ms)\nQuery it with: dota2ai trace match_overview --trace ${tracePath}\n`,
     );
   }
   return 0;

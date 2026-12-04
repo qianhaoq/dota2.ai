@@ -1,7 +1,7 @@
 import React from 'react';
 import { splitClockSegments } from '../agent/reviewShareCard';
 
-export type ProseLang = 'en' | 'zh' | 'ru';
+export type ProseLang = 'en' | 'zh' | 'ru' | 'es';
 
 export interface InlineProseOptions {
   onJumpTime?: (sec: number) => void;
@@ -13,6 +13,7 @@ const DEFAULT_JUMP_TITLE: Record<ProseLang, string> = {
   en: 'Jump to {clock} on tactical map',
   zh: '在战术地图上查看 {clock} 附近轨迹',
   ru: 'Показать {clock} на тактической карте',
+  es: 'Ir a {clock} en el mapa táctico',
 };
 
 // Matches either inline code (`...`) or bold (**...**) without crossing newlines.
@@ -22,7 +23,7 @@ function renderClockText(text: string, opts: InlineProseOptions, keyPrefix: stri
   if (!text || !opts.onJumpTime) return text;
   const parts = splitClockSegments(text);
   if (parts.length <= 1 && parts[0]?.kind !== 'clock') return text;
-  const lang: ProseLang = opts.lang === 'zh' || opts.lang === 'ru' ? opts.lang : 'en';
+  const lang: ProseLang = opts.lang === 'zh' || opts.lang === 'ru' || opts.lang === 'es' ? opts.lang : 'en';
   const titleFor = opts.jumpTitle ?? ((clock: string) => DEFAULT_JUMP_TITLE[lang].replace('{clock}', clock));
   const onJump = opts.onJumpTime;
   return parts.map((seg, idx) => (

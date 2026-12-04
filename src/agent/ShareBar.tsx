@@ -22,41 +22,44 @@ import {
  * hand, and poster image copy degrades cleanly to downloading the PNG: a share never fails silently.
  */
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 type Target = 'team' | 'self' | 'summary' | 'poster_save' | 'poster_copy';
 
 const T = {
-  team: { en: 'Send to my team', zh: '发给队友', ru: 'Отправить команде' },
-  teamHint: { en: 'Each teammate picks their own hero and gets their own review.', zh: '每个队友选自己玩的英雄，拿到自己的复盘。', ru: 'Каждый тиммейт выберет своего героя и получит личный разбор.' },
-  teamText: { en: 'I had our game #{id} reviewed — pick the hero you played and see what you could change:', zh: '我把咱们这局 #{id} 复盘了，选你玩的英雄，看看你这局能改什么：', ru: 'Я разобрал наш матч #{id} — выбери своего героя и посмотри, что можно улучшить:' },
-  self: { en: 'Copy my link', zh: '复制我的链接', ru: 'Копировать ссылку' },
-  selfText: { en: 'My review of game #{id}:', zh: '我这局 #{id} 的复盘：', ru: 'Мой разбор матча #{id}:' },
-  summary: { en: 'Copy summary', zh: '复制复盘战报', ru: 'Копировать сводку' },
-  summaryCopied: { en: 'Summary copied', zh: '战报已复制', ru: 'Сводка скопирована' },
-  posterSave: { en: 'Save poster PNG', zh: '保存海报图', ru: 'Сохранить постер PNG' },
-  posterSaved: { en: 'Poster saved', zh: '海报图已保存', ru: 'Постер сохранён' },
-  posterCopy: { en: 'Copy poster PNG', zh: '复制海报图', ru: 'Копировать постер' },
-  posterCopied: { en: 'Poster copied', zh: '海报图已复制', ru: 'Постер скопирован' },
-  posterBusy: { en: 'Rendering…', zh: '生成海报中…', ru: 'Создаём постер…' },
+  team: { en: 'Send to my team', zh: '发给队友', ru: 'Отправить команде', es: 'Enviar a mi equipo' },
+  teamHint: { en: 'Each teammate picks their own hero and gets their own review.', zh: '每个队友选自己玩的英雄，拿到自己的复盘。', ru: 'Каждый тиммейт выберет своего героя и получит личный разбор.', es: 'Cada compañero elige su propio héroe y recibe su análisis personal.' },
+  teamText: { en: 'I had our game #{id} reviewed — pick the hero you played and see what you could change:', zh: '我把咱们这局 #{id} 复盘了，选你玩的英雄，看看你这局能改什么：', ru: 'Я разобрал наш матч #{id} — выбери своего героя и посмотри, что можно улучшить:', es: 'Analicé nuestra partida #{id}: elige el héroe que jugaste y mira qué puedes mejorar:' },
+  self: { en: 'Copy my link', zh: '复制我的链接', ru: 'Копировать ссылку', es: 'Copiar mi enlace' },
+  selfText: { en: 'My review of game #{id}:', zh: '我这局 #{id} 的复盘：', ru: 'Мой разбор матча #{id}:', es: 'Mi análisis de la partida #{id}:' },
+  summary: { en: 'Copy summary', zh: '复制复盘战报', ru: 'Копировать сводку', es: 'Copiar resumen' },
+  summaryCopied: { en: 'Summary copied', zh: '战报已复制', ru: 'Сводка скопирована', es: 'Resumen copiado' },
+  posterSave: { en: 'Save poster PNG', zh: '保存海报图', ru: 'Сохранить постер PNG', es: 'Guardar póster PNG' },
+  posterSaved: { en: 'Poster saved', zh: '海报图已保存', ru: 'Постер сохранён', es: 'Póster guardado' },
+  posterCopy: { en: 'Copy poster PNG', zh: '复制海报图', ru: 'Копировать постер', es: 'Copiar póster PNG' },
+  posterCopied: { en: 'Poster copied', zh: '海报图已复制', ru: 'Постер скопирован', es: 'Póster copiado' },
+  posterBusy: { en: 'Rendering…', zh: '生成海报中…', ru: 'Создаём постер…', es: 'Generando…' },
   posterCopyFallback: {
     en: 'Clipboard image copy was unavailable — saved the PNG file instead.',
     zh: '当前浏览器不支持直接复制图片，已为你保存海报 PNG 文件。',
     ru: 'Копирование картинки в буфер недоступно — постер сохранён файлом PNG.',
+    es: 'No se pudo copiar la imagen al portapapeles; se guardó el archivo PNG en su lugar.',
   },
   posterError: {
     en: 'Could not generate the poster image right now. Try copying the text summary instead.',
     zh: '暂时无法生成海报图，可以先复制文字复盘战报。',
     ru: 'Не удалось создать постер. Попробуйте скопировать текстовую сводку.',
+    es: 'No se pudo generar la imagen del póster ahora mismo. Prueba a copiar el resumen en texto.',
   },
-  teamCopied: { en: 'Link copied — paste it to your team', zh: '链接已复制，发到队伍群里吧', ru: 'Ссылка скопирована — отправьте её команде' },
-  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
-  manual: { en: 'Copy this link:', zh: '复制这个链接：', ru: 'Скопируйте эту ссылку:' },
-  manualSummary: { en: 'Copy this summary:', zh: '复制这份复盘战报：', ru: 'Скопируйте эту сводку:' },
-  discuss: { en: 'Discuss in DSH chat', zh: '发送到 DSH 会话', ru: 'Обсудить в чате DSH' },
+  teamCopied: { en: 'Link copied — paste it to your team', zh: '链接已复制，发到队伍群里吧', ru: 'Ссылка скопирована — отправьте её команде', es: 'Enlace copiado — compártelo con tu equipo' },
+  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
+  manual: { en: 'Copy this link:', zh: '复制这个链接：', ru: 'Скопируйте эту ссылку:', es: 'Copia este enlace:' },
+  manualSummary: { en: 'Copy this summary:', zh: '复制这份复盘战报：', ru: 'Скопируйте эту сводку:', es: 'Copia este resumen:' },
+  discuss: { en: 'Discuss in DSH chat', zh: '发送到 DSH 会话', ru: 'Обсудить в чате DSH', es: 'Comentar en el chat de DSH' },
   discussPrompt: {
     en: 'Let us discuss my Dota 2 match #{id} ({hero}) review.',
     zh: '围绕我这局 Dota 2 比赛 #{id}（{hero}）的复盘继续聊聊。',
     ru: 'Давай обсудим разбор моего матча Dota 2 #{id} ({hero}).',
+    es: 'Hablemos del análisis de mi partida de Dota 2 #{id} ({hero}).',
   },
 } as const;
 
@@ -66,7 +69,7 @@ const T = {
  * language and asks for a review that may not exist. So is the model that wrote it, by its id, wherever the
  * server offers more than it can tell apart without one: the review another model wrote is another review,
  * and which model is the default can change after the link is sent. The team link leaves the language to each teammate,
- * except Chinese, which the sender's team chat is in.
+ * except non-English links (zh, ru, es), which the sender's team chat is in.
  */
 export function shareLinks(origin: string, matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) {
   const team = new URLSearchParams({ ref: 'team' });
@@ -77,7 +80,7 @@ export function shareLinks(origin: string, matchId: string, hero: string, lang: 
   if (model && !model.startsWith('dsh.')) self.set('model', model);
   self.set('ref', 'share');
   self.set('lang', lang);
-  if (lang === 'zh' || lang === 'ru') team.set('lang', lang);
+  if (lang === 'zh' || lang === 'ru' || lang === 'es') team.set('lang', lang);
   return { team: `${origin}/r/${matchId}?${team}`, self: `${origin}/r/${matchId}?${self}` };
 }
 

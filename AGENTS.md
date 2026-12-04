@@ -24,7 +24,7 @@ Env: copy `.env.example` → `.env`. Required: `DEEPSEEK_API_KEY` (the review ag
 - Keep PRs small; one issue → one focused PR.
 - Reuse what is there: the match page is `src/agent`, the home and player pages `src/coach`, the review agent `lib/agent`, the replay trace and its query tools `packages/review-engine/src/trace`. How a match ID becomes a review: `docs/AGENT_PIPELINE.md`; what the coach understands and how that is measured: `docs/GAME_UNDERSTANDING.md`.
 - Keep `packages/dsh` (skill, panel, tools, tests) in sync with bundled code: merges to `main` touching plugin-bundled paths (`packages/dsh/**`, `packages/review-engine/src/**`, `packages/review-engine/data/**`, `packages/cli/src/**`, `lib/agent/**`, `lib/patch/**`, `lib/data/**`, `lib/matchReview/**`, `lib/aiLanguage.js`, `lib/analyticsEvents.js`, `lib/llmErrors.js`, `lib/rateLimiter.js`, `src/**`, `package.json`, `package-lock.json`, `LICENSE`; verified against the bundle in `src/utils/dshReleaseMeta.test.ts`) automatically test, smoke-check, tag, create a GitHub Release, and publish `@qianhaoq/dsh-dota2ai` to npm + npmmirror via `.github/workflows/dsh-release.yml`.
-- Respect trilingual UI: English default, Chinese (`zh`) and Russian (`ru`) via toggle; DeepSeek/API output must follow UI lang.
+- Respect 4-language UI: English default, Chinese (`zh`), Russian (`ru`), and Spanish (`es`) via toggle; DeepSeek/API output must follow UI lang.
 - Fill the PR template; call out streaming / API / deploy risk.
 - Prefer **ready-for-review** (not forever-draft) when CI should auto-merge.
 
@@ -48,7 +48,7 @@ The match page is a review written by a tool-calling agent over a parsed replay 
 - **A number we quote is measured.** A corpus number given to the model (in a tool's answer) or written in `docs/GAME_UNDERSTANDING.md` comes from `scripts/calibrate.mjs` or the data it was read from, with its sample — not from intuition.
 - **Read a stored trace through `linkHeroNames`** (`packages/review-engine/src/trace`): without it some heroes lose their casts, deaths and damage.
 - **Tools speak from the player's side** (`me`, `ally`, `enemy`); nothing downstream translates to Radiant / Dire.
-- **Output language follows the UI `lang`** (zh → 简体中文, en → English; `lib/aiLanguage.js`). UI copy is bilingual; English is the default.
+- **Output language follows the UI `lang`** (en → English, zh → 简体中文, ru → Русский, es → Español; `lib/aiLanguage.js`). UI copy supports all 4 languages; English is the default.
 - **A replay is fetched only from a Valve or Perfect World replay host, for that match, without following redirects**, and the worker that parses it is never public (`lib/matchReview/replayIngest/discovery.js`, `lib/agent/tracePipeline.js`).
 - **A bulk model run can draw on the account production uses.** Before probes, batch reviews or any run of more than a few dozen calls: query the provider's balance, state the expected spend, and stop well above zero.
 - **Mark your own runs on the live site.** The funnel (`scripts/funnel.mjs`) and the logs are how we know whether a visitor who asked for a review got one, and our own checks used to be counted as visitors. A browser of ours: open any page once with `?internal=1` (it sticks in that browser's storage; `?internal=0` clears it) — a Playwright check opens its first page that way. A script or `curl` that starts a parse or a review on production: send `X-Dota2ai-Internal: 1`. The mark only labels: nothing is served differently.

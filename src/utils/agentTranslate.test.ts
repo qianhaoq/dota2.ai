@@ -106,7 +106,38 @@ const ruPayload = {
   },
 };
 
-describe('review trilingual translation', () => {
+const esPayload = {
+  verdict: 'No guardaste Primal Roar para Phantom Assassin.',
+  highlights: [
+    {
+      title: 'Primal Roar a través de BKB al 27:27',
+      detail: 'Al 27:27 aturdiste a Phantom Assassin durante 3.4 s.',
+      evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
+    },
+  ],
+  findings: [
+    {
+      title: 'Primal Roar sobre el objetivo equivocado',
+      claim: 'Phantom Assassin usó BKB 7 veces y solo al 27:27 la detuviste.',
+      evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
+      fix: 'Guarda Primal Roar para ella.',
+    },
+  ],
+  chapters: [
+    {
+      title: 'Juego medio: alta presencia en peleas',
+      analysis: 'Participaste en 15 peleas y al 27:27 la detuviste durante 3.4 s.',
+      evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
+    },
+  ],
+  blind_spots: ['El replay no registra datos de visión.'],
+  game_plan: {
+    why: 'Después del 29:00 las peleas en equipo colapsaron.',
+    evidence: ['La ventaja alcanzó su pico al 25:00.'],
+  },
+};
+
+describe('review multilingual translation', () => {
   it('extracts only translatable prose and preserves all structural fields on applyTranslation', () => {
     const extracted = extractTranslatable(baseReview);
     expect(extracted.highlights).toEqual([{ title: 'Roar through BKB at 27:27', detail: 'You stunned Phantom Assassin for 3.4 s at 27:27.', evidence: ['27:27 roared into BKB; stunned 3.4 s.'] }]);
@@ -126,6 +157,11 @@ describe('review trilingual translation', () => {
     const ru = applyTranslation(baseReview, ruPayload, 'ru')!;
     expect(ru.lang).toBe('ru');
     expect(ru.chapters[0].topic).toBe('midgame');
+
+    const es = applyTranslation(baseReview, esPayload, 'es')!;
+    expect(es.lang).toBe('es');
+    expect(es.verdict).toBe(esPayload.verdict);
+    expect(es.chapters[0].topic).toBe('midgame');
   });
 
   it('rejects malformed translations, invented clock times, altered numbers/counts/durations/percentages, and invented vision claims', () => {
@@ -133,8 +169,11 @@ describe('review trilingual translation', () => {
     expect(applyTranslation(baseReview, { ...ruPayload, findings: [] }, 'ru')).toBeNull();
     // Fabricated clock time 19:19 not present in baseReview
     expect(applyTranslation(baseReview, { ...ruPayload, verdict: 'На 19:19 вы проиграли.' }, 'ru')).toBeNull();
-    // Vision claim introduced in Russian
+    // Vision claim introduced in Russian or Spanish
     expect(applyTranslation(baseReview, { ...ruPayload, verdict: 'Враг видел вас на линии.' }, 'ru')).toBeNull();
+    expect(applyTranslation(baseReview, { ...esPayload, verdict: 'El enemigo te vio en la línea.' }, 'es')).toBeNull();
+    // Fabricated clock time in Spanish
+    expect(applyTranslation(baseReview, { ...esPayload, verdict: 'Al 19:19 perdiste la pelea.' }, 'es')).toBeNull();
     // Altered count in claim (7 -> 9)
     expect(applyTranslation(baseReview, { ...ruPayload, findings: [{ ...ruPayload.findings[0], claim: 'Phantom Assassin нажала BKB 9 раз на 27:27.' }] }, 'ru')).toBeNull();
     // Altered duration in evidence (3.4 -> 9.4)
@@ -162,18 +201,18 @@ describe('review trilingual translation', () => {
     expect(parseTranslationJson('not json at all')).toBeNull();
   });
 
-  it('translateReview translates into both remaining languages in one call, retries once if one language is missing, and never throws', async () => {
+  it('translateReview translates into all remaining languages in one call, retries once if any language is missing, and never throws', async () => {
     let calls = 0;
     const out = await translateReview({
       review: baseReview,
       sourceLang: 'en',
       complete: async () => {
         calls += 1;
-        return { text: JSON.stringify({ zh: zhPayload, ru: ruPayload }), usage: { input: 500, output: 400 } };
+        return { text: JSON.stringify({ zh: zhPayload, ru: ruPayload, es: esPayload }), usage: { input: 500, output: 400 } };
       },
     });
     expect(calls).toBe(1);
-    expect(Object.keys(out.reviews).sort()).toEqual(['ru', 'zh']);
+    expect(Object.keys(out.reviews).sort()).toEqual(['es', 'ru', 'zh']);
     expect(out.usage).toEqual({
       input: 500,
       output: 400,
@@ -192,11 +231,11 @@ describe('review trilingual translation', () => {
         asked.push(Object.keys(req.target_languages));
         return asked.length === 1
           ? { text: JSON.stringify({ zh: zhPayload }), usage: { input: 200, output: 150 } }
-          : { text: JSON.stringify({ ru: ruPayload }), usage: { input: 150, output: 120 } };
+          : { text: JSON.stringify({ ru: ruPayload, es: esPayload }), usage: { input: 150, output: 120 } };
       },
     });
-    expect(asked).toEqual([['zh', 'ru'], ['ru']]);
-    expect(Object.keys(partial.reviews).sort()).toEqual(['ru', 'zh']);
+    expect(asked).toEqual([['zh', 'ru', 'es'], ['ru', 'es']]);
+    expect(Object.keys(partial.reviews).sort()).toEqual(['es', 'ru', 'zh']);
     expect(partial.usage).toEqual({
       input: 350,
       output: 270,

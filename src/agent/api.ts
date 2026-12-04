@@ -2,7 +2,7 @@
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { internalHeaders } from '../services/analytics';
 
-export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string }
+export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string; es?: string }
 /**
  * Where the replay parse stands when there is no trace yet. `final`: trying again will not help (the replay is gone).
  * `retry_in_sec` (a failure that is not final): how long until asking again starts a new parse — sooner, the same
@@ -100,7 +100,7 @@ export interface FocusCheckResponse {
   schema: string;
   match_id: number | null;
   hero: string;
-  lang: 'en' | 'zh' | 'ru';
+  lang: 'en' | 'zh' | 'ru' | 'es';
   check_domain: FocusDomain;
   verdict: FocusVerdict;
   commentary: string;
@@ -161,6 +161,7 @@ export interface TeamAuditHeroMeta {
   en: string;
   zh: string;
   ru: string;
+  es?: string;
 }
 
 export interface TeamAuditReport {
@@ -171,7 +172,7 @@ export interface TeamAuditReport {
   won: boolean | null;
   duration_sec: number | null;
   duration_clock: string | null;
-  lang: 'en' | 'zh' | 'ru';
+  lang: 'en' | 'zh' | 'ru' | 'es';
   tone: TeamAuditTone;
   headline: string;
   phases: TeamAuditPhase[];
@@ -184,7 +185,7 @@ export interface TeamAuditReport {
 
 export type TeamAuditResponse =
   | { status: 'no_trace' | 'winner_unknown' }
-  | { status: 'none' | 'running'; side: TeamAuditSide; won: boolean | null; tone: TeamAuditTone; lang: 'en' | 'zh' | 'ru' }
+  | { status: 'none' | 'running'; side: TeamAuditSide; won: boolean | null; tone: TeamAuditTone; lang: 'en' | 'zh' | 'ru' | 'es' }
   | {
       status: 'ready';
       cached?: boolean;
@@ -205,7 +206,7 @@ export interface DeepReview {
   focus_fight?: string;
   /** Set to `'opendota_parsed_only'` when Valve's `.dem` expired and review used OpenDota parsed match JSON only. */
   source_mode?: 'replay' | 'opendota_parsed_only';
-  schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru';
+  schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru' | 'es';
   verdict: string;
   /** Up front — concrete, replay-backed positives from this match. */
   highlights: ReviewHighlight[];
@@ -265,7 +266,7 @@ export type ReviewState =
       focus_key?: string;
       review: DeepReview;
       /** All pre-generated language variants when stored as a trilingual bundle. */
-      reviews?: Partial<Record<'en' | 'zh' | 'ru', DeepReview>>;
+      reviews?: Partial<Record<'en' | 'zh' | 'ru' | 'es', DeepReview>>;
       verification: { repaired: boolean; dropped: number };
       model: string | null;
       tool_calls: number;

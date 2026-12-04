@@ -34,10 +34,10 @@ describe('PR-04: chat prompt alignment and ChatRail tool labels', () => {
     expect(en).toContain('ward_report');
   });
 
-  it('provides localized en/zh/ru labels in ChatRail for every AGENT_TOOLS entry', () => {
+  it('provides localized en/zh/ru/es labels in ChatRail for every AGENT_TOOLS entry', () => {
     for (const tool of AGENT_TOOLS) {
       expect(TOOLS[tool.name], `missing TOOLS label for ${tool.name}`).toBeTruthy();
-      for (const lang of ['en', 'zh', 'ru'] as const) {
+      for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
         const label = stepLabel({ tool: tool.name, args: {} }, lang);
         expect(label).not.toBe(tool.name);
         expect(label.trim().length).toBeGreaterThan(2);

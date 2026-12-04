@@ -25,7 +25,7 @@ import { clockOf } from './posterText';
  * 5. Share bar & consolidated technical specification footer
  */
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 
 export type DeepTabId = 'blueprint' | 'scoreboard' | 'chapters' | 'map';
 
@@ -34,40 +34,41 @@ export type DeepTabId = 'blueprint' | 'scoreboard' | 'chapters' | 'map';
  * vouches for the review; what a line rests on is one tap away under "Data" / "Map replay".
  */
 const P = {
-  good: { en: 'What you did well', zh: '这局打得好的', ru: 'Что получилось хорошо' },
-  turnTitle: { en: 'Where the game turned', zh: '这局是在哪里翻的', ru: 'Где игра переломилась' },
-  fightsTitle: { en: 'Turning point & fights', zh: '转折点与团战走势', ru: 'Перелом и драки матча' },
+  good: { en: 'What you did well', zh: '这局打得好的', ru: 'Что получилось хорошо', es: 'Lo que hiciste bien' },
+  turnTitle: { en: 'Where the game turned', zh: '这局是在哪里翻的', ru: 'Где игра переломилась', es: 'Dónde cambió la partida' },
+  fightsTitle: { en: 'Turning point & fights', zh: '转折点与团战走势', ru: 'Перелом и драки матча', es: 'Punto de inflexión y peleas' },
   // One sentence in three parts, so a large line breaks between them and not inside one.
   turnHead: {
     en: ['The {c} fight: ', 'your team lost {a}, ', 'theirs lost {b}'],
     zh: ['{c} 这波团战，', '你们死了 {a} 个，', '对面死了 {b} 个'],
     ru: ['Драка в {c}: ', 'ваша команда потеряла {a}, ', 'соперник — {b}'],
+    es: ['La pelea del {c}: ', 'tu equipo perdió {a}, ', 'el suyo perdió {b}'],
   },
   // The record reads the second lead two minutes after the fight's last second (overview: `to + 120`), not after its first.
-  turnGold: { en: 'Going in, your team was {x}. Two minutes after it ended, {y}.', zh: '打之前你们经济{x}，打完两分钟后{y}。', ru: 'Перед ней ваша команда была {x}. Через две минуты после её конца — {y}.' },
-  ahead: { en: '{n} gold ahead', zh: '领先 {n}', ru: 'впереди на {n} золота' },
-  behind: { en: '{n} gold behind', zh: '落后 {n}', ru: 'позади на {n} золота' },
-  level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту' },
-  fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить' },
-  doNext: { en: 'How to win it', zh: '怎么改 · 机制与赢法', ru: 'Как сыграть на победу' },
-  deepTitle: { en: 'Deep tactical workbench', zh: '深度战术工作台', ru: 'Тактический разбор' },
-  deepTablist: { en: 'Deep dive tabs', zh: '深度面板切换', ru: 'Вкладки разбора' },
-  tabBlueprint: { en: '5v5 Blueprint', zh: '5v5 阵容与团战蓝图', ru: 'План 5 на 5' },
-  tabScoreboard: { en: '10 Players & Benchmarks', zh: '10 人装备与数据', ru: '10 игроков' },
-  tabBenchmarks: { en: 'Benchmarks', zh: '同分段基准', ru: 'Сравнение' },
-  tabChapters: { en: 'Phase Timeline', zh: '整局时间轴', ru: 'Ход игры' },
-  tabMap: { en: 'Tactical Map', zh: '全局轨迹图', ru: 'Карта' },
-  planToggleBoth: { en: 'Check against your game plan & tempo records', zh: '按你的思路核对 · 查看节奏记录', ru: 'Проверить свой план и записи темпа' },
-  planToggleEvidence: { en: 'Tempo & turning window records', zh: '查看经济节奏与关键窗口记录', ru: 'Записи темпа и ключевых окон' },
-  planToggleAsk: { en: 'Check against your game plan', zh: '按你的本局思路核对与重写', ru: 'Сверить игру со своим планом' },
-  specFooter: { en: 'Review specifications and boundaries', zh: '复盘说明与录像边界', ru: 'Параметры и ограничения разбора' },
-  fightsLegend: { en: 'Above: won fights · below: lost · line: gold lead', zh: '上方少死 · 下方多死 · 折线为经济差', ru: 'Выше — удачные драки · ниже — потери · линия золота' },
-  stageData: { en: 'Data', zh: '数据明细', ru: 'Данные' },
-  stageReplay: { en: 'Map replay', zh: '地图回放', ru: 'Повтор на карте' },
-  stageViewGroup: { en: 'Stage view', zh: '切换明细与地图回放', ru: 'Режим просмотра' },
-  stageAsk: { en: 'Ask coach about this moment', zh: '就这一刻问教练', ru: 'Спросить об этом моменте' },
-  stageFullMap: { en: 'Open in full map', zh: '在全局轨迹图查看', ru: 'На общей карте' },
-  stageClose: { en: 'Close', zh: '收起', ru: 'Скрыть' },
+  turnGold: { en: 'Going in, your team was {x}. Two minutes after it ended, {y}.', zh: '打之前你们经济{x}，打完两分钟后{y}。', ru: 'Перед ней ваша команда была {x}. Через две минуты после её конца — {y}.', es: 'Al entrar, tu equipo iba {x}. Dos minutos después de terminar, {y}.' },
+  ahead: { en: '{n} gold ahead', zh: '领先 {n}', ru: 'впереди на {n} золота', es: '{n} de oro arriba' },
+  behind: { en: '{n} gold behind', zh: '落后 {n}', ru: 'позади на {n} золота', es: '{n} de oro abajo' },
+  level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту', es: 'empatado en oro' },
+  fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить', es: 'Qué corregir' },
+  doNext: { en: 'How to win it', zh: '怎么改 · 机制与赢法', ru: 'Как сыграть на победу', es: 'Cómo ganarla' },
+  deepTitle: { en: 'Deep tactical workbench', zh: '深度战术工作台', ru: 'Тактический разбор', es: 'Panel táctico avanzado' },
+  deepTablist: { en: 'Deep dive tabs', zh: '深度面板切换', ru: 'Вкладки разбора', es: 'Pestañas de análisis avanzado' },
+  tabBlueprint: { en: '5v5 Blueprint', zh: '5v5 阵容与团战蓝图', ru: 'План 5 на 5', es: 'Plan 5v5' },
+  tabScoreboard: { en: '10 Players & Benchmarks', zh: '10 人装备与数据', ru: '10 игроков', es: '10 jugadores y referencias' },
+  tabBenchmarks: { en: 'Benchmarks', zh: '同分段基准', ru: 'Сравнение', es: 'Referencias' },
+  tabChapters: { en: 'Phase Timeline', zh: '整局时间轴', ru: 'Ход игры', es: 'Cronología por fases' },
+  tabMap: { en: 'Tactical Map', zh: '全局轨迹图', ru: 'Карта', es: 'Mapa táctico' },
+  planToggleBoth: { en: 'Check against your game plan & tempo records', zh: '按你的思路核对 · 查看节奏记录', ru: 'Проверить свой план и записи темпа', es: 'Contrastarlo con tu plan y registros de ritmo' },
+  planToggleEvidence: { en: 'Tempo & turning window records', zh: '查看经济节奏与关键窗口记录', ru: 'Записи темпа и ключевых окон', es: 'Registros de ritmo y ventana clave' },
+  planToggleAsk: { en: 'Check against your game plan', zh: '按你的本局思路核对与重写', ru: 'Сверить игру со своим планом', es: 'Contrastarlo con tu plan de partida' },
+  specFooter: { en: 'Review specifications and boundaries', zh: '复盘说明与录像边界', ru: 'Параметры и ограничения разбора', es: 'Especificaciones y límites del análisis' },
+  fightsLegend: { en: 'Above: won fights · below: lost · line: gold lead', zh: '上方少死 · 下方多死 · 折线为经济差', ru: 'Выше — удачные драки · ниже — потери · линия золота', es: 'Arriba: peleas ganadas · abajo: perdidas · línea: ventaja de oro' },
+  stageData: { en: 'Data', zh: '数据明细', ru: 'Данные', es: 'Datos' },
+  stageReplay: { en: 'Map replay', zh: '地图回放', ru: 'Повтор на карте', es: 'Repetición en mapa' },
+  stageViewGroup: { en: 'Stage view', zh: '切换明细与地图回放', ru: 'Режим просмотра', es: 'Vista del escenario' },
+  stageAsk: { en: 'Ask coach about this moment', zh: '就这一刻问教练', ru: 'Спросить об этом моменте', es: 'Preguntar al entrenador sobre este momento' },
+  stageFullMap: { en: 'Open in full map', zh: '在全局轨迹图查看', ru: 'На общей карте', es: 'Abrir en mapa completo' },
+  stageClose: { en: 'Close', zh: '收起', ru: 'Скрыть', es: 'Cerrar' },
 } as const;
 
 type PosterFindingStage = {
@@ -268,120 +269,128 @@ const CHAPTER_ORDER: Record<ChapterTopic, number> = {
 };
 
 const T = {
-  chaptersTitle: { en: 'Match walkthrough', zh: '逐层复盘', ru: 'Разбор по этапам' },
-  chapterNavLabel: { en: 'Review outline', zh: '复盘目录', ru: 'Содержание разбора' },
+  chaptersTitle: { en: 'Match walkthrough', zh: '逐层复盘', ru: 'Разбор по этапам', es: 'Recorrido de la partida' },
+  chapterNavLabel: { en: 'Review outline', zh: '复盘目录', ru: 'Содержание разбора', es: 'Índice del análisis' },
   chapterTopic: {
-    draft: { en: 'Draft & matchups', zh: '阵容选择与克制', ru: 'Драфт и матчапы' },
-    game_plan: { en: 'Recommended game plan', zh: '本局推荐运营思路', ru: 'Рекомендуемый план' },
-    laning: { en: 'Lanes & laning', zh: '实际分路与对线', ru: 'Линии и лайнинг' },
-    midgame: { en: 'Midgame fights & farm', zh: '中期打架与打钱', ru: 'Мидгейм: драки и фарм' },
-    vision_and_macro: { en: 'Wards & macro', zh: '视野布置与运营', ru: 'Варды и макро' },
-    skills_and_items: { en: 'Skills & items', zh: '技能与出装', ru: 'Навыки и предметы' },
-    other: { en: 'Key details', zh: '其他细节', ru: 'Ключевые детали' },
+    draft: { en: 'Draft & matchups', zh: '阵容选择与克制', ru: 'Драфт и матчапы', es: 'Draft y enfrentamientos' },
+    game_plan: { en: 'Recommended game plan', zh: '本局推荐运营思路', ru: 'Рекомендуемый план', es: 'Plan de juego recomendado' },
+    laning: { en: 'Lanes & laning', zh: '实际分路与对线', ru: 'Линии и лайнинг', es: 'Líneas y fase de líneas' },
+    midgame: { en: 'Midgame fights & farm', zh: '中期打架与打钱', ru: 'Мидгейм: драки и фарм', es: 'Juego medio: peleas y farmeo' },
+    vision_and_macro: { en: 'Wards & macro', zh: '视野布置与运营', ru: 'Варды и макро', es: 'Wards y macro' },
+    skills_and_items: { en: 'Skills & items', zh: '技能与出装', ru: 'Навыки и предметы', es: 'Habilidades y objetos' },
+    other: { en: 'Key details', zh: '其他细节', ru: 'Ключевые детали', es: 'Detalles clave' },
   } as Record<ChapterTopic, Record<Lang, string>>,
-  patchExact: { en: 'Prices, item effects and cooldowns in this review are those of patch {p}', zh: '本复盘中的价格、装备效果和技能冷却按 {p}', ru: 'Цены, эффекты предметов и перезарядки в разборе соответствуют патчу {p}' },
+  patchExact: { en: 'Prices, item effects and cooldowns in this review are those of patch {p}', zh: '本复盘中的价格、装备效果和技能冷却按 {p}', ru: 'Цены, эффекты предметов и перезарядки в разборе соответствуют патчу {p}', es: 'Los precios, efectos de objetos y tiempos de recarga de este análisis corresponden al parche {p}' },
   patchFrom: {
-    match_data: { en: 'from the match record', zh: '依据比赛记录', ru: 'по данным матча' },
-    start_time: { en: 'from when the game was played', zh: '依据比赛开始时间', ru: 'по времени начала матча' },
-    match_id: { en: 'from the match id', zh: '依据比赛 ID', ru: 'по ID матча' },
+    match_data: { en: 'from the match record', zh: '依据比赛记录', ru: 'по данным матча', es: 'según el registro de la partida' },
+    start_time: { en: 'from when the game was played', zh: '依据比赛开始时间', ru: 'по времени начала матча', es: 'según la hora en que se jugó' },
+    match_id: { en: 'from the match id', zh: '依据比赛 ID', ru: 'по ID матча', es: 'según el ID de partida' },
   } as Record<string, Record<Lang, string>>,
-  patchPlain: { en: '{p}', zh: '{p} 版本', ru: '{p}' },
-  patchHotfix: { en: '{p} after its hotfix of {d}', zh: '{p} 版本 {d} 热修复后的数值', ru: '{p} после хотфикса от {d}' },
+  patchPlain: { en: '{p}', zh: '{p} 版本', ru: '{p}', es: '{p}' },
+  patchHotfix: { en: '{p} after its hotfix of {d}', zh: '{p} 版本 {d} 热修复后的数值', ru: '{p} после хотфикса от {d}', es: '{p} tras el hotfix del {d}' },
   patchHotfixUnsure: {
     en: 'Prices, item effects and cooldowns in this review are those of patch {p}; a hotfix of that patch came out around when this game was played, so some numbers may be from just before or after it.',
     zh: '本复盘中的价格、装备效果和技能冷却按 {p} 版本；这局前后该版本正好有一次热修复，个别数值可能是热修复前或后的。',
     ru: 'Цены, эффекты предметов и перезарядки указаны для патча {p}; примерно в это время вышел хотфикс, поэтому отдельные значения могли слегка отличаться.',
+    es: 'Los precios, efectos de objetos y tiempos de recarga de este análisis corresponden al parche {p}; salió un hotfix alrededor de cuando se jugó esta partida, así que algunos valores podrían ser de justo antes o después.',
   },
   patchUnknown: {
     en: 'The patch of this game could not be told: prices, item effects and cooldowns are those of the current patch {p} and may differ from what they were then.',
     zh: '这局的版本无法确定：价格、装备效果和技能冷却按当前 {p} 版本，可能与当时不同。',
     ru: 'Патч этого матча определить не удалось: цены, эффекты и перезарядки приведены для текущего патча {p} и могут отличаться.',
+    es: 'No se pudo determinar el parche de esta partida: los precios, efectos de objetos y tiempos de recarga corresponden al parche actual {p} y pueden diferir de los de entonces.',
   },
-  fights: { en: 'Fights: bars above the line are fights your team lost fewer heroes in; the line is your team\'s gold lead.', zh: '团战：横线上方是我方少死人的团，下方是多死人的团；折线是我方经济领先。', ru: 'Драки: столбцы выше линии — драки, где ваша команда потеряла меньше героев; кривая — перевес по золоту.' },
-  turn: { en: 'the turn', zh: '转折', ru: 'перелом' },
-  fightSelect: { en: 'Select fight', zh: '查看团战', ru: 'Выбрать драку' },
-  fightReplay: { en: 'Replay this fight', zh: '回放这波团', ru: 'Повтор этой драки' },
-  fightReplayHide: { en: 'Close replay', zh: '收起回放', ru: 'Скрыть повтор' },
-  fightJumpMap: { en: 'View on map', zh: '战术地图查看', ru: 'На карте' },
-  fightAskCoach: { en: 'Ask coach how to play it', zh: '问教练这波怎么打', ru: 'Спросить, как сыграть' },
-  fightDeaths: { en: 'Deaths', zh: '阵亡', ru: 'Смерти' },
-  fightGold: { en: 'Gold', zh: '经济', ru: 'Золото' },
-  fightHeadcount: { en: 'In fight', zh: '参战', ru: 'В драке' },
-  fightFirstStrike: { en: 'First strike', zh: '先手', ru: 'Первый контакт' },
-  fightAttacks: { en: 'attacks', zh: '普攻', ru: 'атаки' },
-  presenceTitle: { en: 'Where you were when your team lost ground in fights', zh: '己方掉势团战里，你当时在哪', ru: 'Где вы были в проигранных драках' },
+  fights: { en: 'Fights: bars above the line are fights your team lost fewer heroes in; the line is your team\'s gold lead.', zh: '团战：横线上方是我方少死人的团，下方是多死人的团；折线是我方经济领先。', ru: 'Драки: столбцы выше линии — драки, где ваша команда потеряла меньше героев; кривая — перевес по золоту.', es: 'Peleas: las barras sobre la línea son peleas donde tu equipo perdió menos héroes; la curva muestra la ventaja de oro de tu equipo.' },
+  turn: { en: 'the turn', zh: '转折', ru: 'перелом', es: 'el giro' },
+  fightSelect: { en: 'Select fight', zh: '查看团战', ru: 'Выбрать драку', es: 'Seleccionar pelea' },
+  fightReplay: { en: 'Replay this fight', zh: '回放这波团', ru: 'Повтор этой драки', es: 'Repetir esta pelea' },
+  fightReplayHide: { en: 'Close replay', zh: '收起回放', ru: 'Скрыть повтор', es: 'Ocultar repetición' },
+  fightJumpMap: { en: 'View on map', zh: '战术地图查看', ru: 'На карте', es: 'Ver en el mapa' },
+  fightAskCoach: { en: 'Ask coach how to play it', zh: '问教练这波怎么打', ru: 'Спросить, как сыграть', es: 'Preguntar cómo jugarla' },
+  fightDeaths: { en: 'Deaths', zh: '阵亡', ru: 'Смерти', es: 'Muertes' },
+  fightGold: { en: 'Gold', zh: '经济', ru: 'Золото', es: 'Oro' },
+  fightHeadcount: { en: 'In fight', zh: '参战', ru: 'В драке', es: 'En pelea' },
+  fightFirstStrike: { en: 'First strike', zh: '先手', ru: 'Первый контакт', es: 'Iniciación' },
+  fightAttacks: { en: 'attacks', zh: '普攻', ru: 'атаки', es: 'ataques' },
+  presenceTitle: { en: 'Where you were when your team lost ground in fights', zh: '己方掉势团战里，你当时在哪', ru: 'Где вы были в проигранных драках', es: 'Dónde estabas cuando tu equipo cedió terreno en peleas' },
   presenceNote: {
     en: 'Share of your team’s fight win-chance drops by your state — where you stood, not whose fault a fight was.',
     zh: '按己方掉势团战统计你当时的状态占比——只陈述在不在场，不等同于谁的责任。',
     ru: 'Доля потерь шанса на победу в драках по вашему состоянию — факт позиции, а не оценка вины.',
+    es: 'Proporción de caídas de probabilidad de victoria en peleas según tu estado — dónde estabas, no de quién fue la culpa.',
   },
   presenceCoverage: {
     en: 'Covers the {r} of {total} fights with readable gold-lead minutes ({u} fight(s) lacked gold-lead minutes and are not in these shares).',
     zh: '仅覆盖可算出胜率变化的 {r}/{total} 波团战（另有 {u} 波团缺少对应分钟经济差，未计入占比）。',
     ru: 'Учтены {r} из {total} драк с данными по перевесу золота (ещё {u} без данных за минуту не входят в доли).',
+    es: 'Cubre {r} de {total} peleas con minutos de ventaja de oro legibles ({u} pelea(s) no tenían datos de ventaja de oro por minuto y quedan fuera de estos porcentajes).',
   },
   presenceUnknown: {
     en: 'Not known — {u} fight(s) could not be read for win-chance change (missing gold-lead minutes).',
     zh: '不确定——有 {u} 波团战缺少对应分钟经济差，读不出胜率变化。',
     ru: 'Неизвестно — для {u} драк нельзя прочитать изменение шанса (нет данных по золоту за минуту).',
+    es: 'Desconocido — no se pudo leer el cambio de probabilidad de victoria en {u} pelea(s) (faltan minutos de ventaja de oro).',
   },
   presencePart: {
-    in_it: { en: 'In the fight', zh: '在团里', ru: 'В драке' },
-    elsewhere: { en: 'Elsewhere', zh: '在别处', ru: 'В другом месте' },
-    dead: { en: 'Already dead', zh: '已阵亡', ru: 'В таверне' },
-    not_known: { en: 'Not sampled', zh: '缺少采样', ru: 'Нет данных' },
+    in_it: { en: 'In the fight', zh: '在团里', ru: 'В драке', es: 'En la pelea' },
+    elsewhere: { en: 'Elsewhere', zh: '在别处', ru: 'В другом месте', es: 'En otro lado' },
+    dead: { en: 'Already dead', zh: '已阵亡', ru: 'В таверне', es: 'Ya muerto' },
+    not_known: { en: 'Not sampled', zh: '缺少采样', ru: 'Нет данных', es: 'Sin datos' },
   } as Record<'in_it' | 'elsewhere' | 'dead' | 'not_known', Record<Lang, string>>,
-  blind: { en: 'What the replay could not show', zh: '录像看不到的', ru: 'Чего нет в реплее' },
-  askFight: { en: 'the fight at', zh: '这波团战', ru: 'драка на' },
-  plan: { en: 'Whole-game attribution & plan check', zh: '整局归因与思路核对', ru: 'Общая оценка и проверка плана' },
-  planYours: { en: 'Against your plan', zh: '对照你的思路', ru: 'По вашему плану' },
+  blind: { en: 'What the replay could not show', zh: '录像看不到的', ru: 'Чего нет в реплее', es: 'Lo que la repetición no pudo mostrar' },
+  askFight: { en: 'the fight at', zh: '这波团战', ru: 'драка на', es: 'la pelea del' },
+  plan: { en: 'Whole-game attribution & plan check', zh: '整局归因与思路核对', ru: 'Общая оценка и проверка плана', es: 'Atribución general y revisión del plan' },
+  planYours: { en: 'Against your plan', zh: '对照你的思路', ru: 'По вашему плану', es: 'Frente a tu plan' },
   planReason: {
-    your_play: { en: 'Mostly your own play', zh: '主要在你自己的打法', ru: 'В основном ваша игра' },
-    team_play: { en: 'Mostly the team, not you', zh: '主要在队伍，不在你', ru: 'В основном команда, не вы' },
-    enemy_play: { en: 'Mostly what the enemy did', zh: '主要是对面做对了', ru: 'В основном действия врага' },
-    line_ups: { en: 'Mostly the line-ups', zh: '主要在阵容', ru: 'В основном драфты' },
-    unclear: { en: 'The data does not settle it', zh: '数据定不了', ru: 'По данным однозначно не сказать' },
+    your_play: { en: 'Mostly your own play', zh: '主要在你自己的打法', ru: 'В основном ваша игра', es: 'Principalmente tu propio juego' },
+    team_play: { en: 'Mostly the team, not you', zh: '主要在队伍，不在你', ru: 'В основном команда, не вы', es: 'Principalmente el equipo, no tú' },
+    enemy_play: { en: 'Mostly what the enemy did', zh: '主要是对面做对了', ru: 'В основном действия врага', es: 'Principalmente mérito del enemigo' },
+    line_ups: { en: 'Mostly the line-ups', zh: '主要在阵容', ru: 'В основном драфты', es: 'Principalmente los drafts' },
+    unclear: { en: 'The data does not settle it', zh: '数据定不了', ru: 'По данным однозначно не сказать', es: 'Los datos no lo deciden' },
   } as Record<string, Record<Lang, string>>,
-  replan: { en: 'You can also have the whole review rewritten against “{p}”{t}.', zh: '也可以按「{p}」重写整份复盘{t}。', ru: 'Можно также переписать весь разбор под план «{p}»{t}.' },
-  replanTime: { en: ' (about two to three minutes)', zh: '（约 2–3 分钟）', ru: ' (около 2–3 минут)' },
-  replanGo: { en: 'Rewrite it', zh: '重写', ru: 'Переписать' },
-  intentBusy: { en: 'The coach is still answering your last question. Pick again when it is done.', zh: '教练还在回答上一个问题，等它答完再选。', ru: 'Тренер ещё отвечает на прошлый вопрос. Повторите чуть позже.' },
-  intentAsk: { en: 'What were you going for this game? Tell the coach: it checks your plan against the replay.', zh: '这局你本来想怎么打？告诉教练，它会对照录像回答。', ru: 'Какой план был на эту игру? Скажите тренеру — он сверит его с реплеем.' },
-  usageLabel: { en: 'Review token usage', zh: '本次复盘用量', ru: 'Расход токенов на разбор' },
-  usageStages: { en: 'Stage breakdown', zh: '分阶段明细', ru: 'По этапам' },
+  replan: { en: 'You can also have the whole review rewritten against “{p}”{t}.', zh: '也可以按「{p}」重写整份复盘{t}。', ru: 'Можно также переписать весь разбор под план «{p}»{t}.', es: 'También puedes reescribir todo el análisis según «{p}»{t}.' },
+  replanTime: { en: ' (about two to three minutes)', zh: '（约 2–3 分钟）', ru: ' (около 2–3 минут)', es: ' (unos dos o tres minutos)' },
+  replanGo: { en: 'Rewrite it', zh: '重写', ru: 'Переписать', es: 'Reescribirlo' },
+  intentBusy: { en: 'The coach is still answering your last question. Pick again when it is done.', zh: '教练还在回答上一个问题，等它答完再选。', ru: 'Тренер ещё отвечает на прошлый вопрос. Повторите чуть позже.', es: 'El entrenador aún está respondiendo a tu pregunta anterior. Elige de nuevo cuando termine.' },
+  intentAsk: { en: 'What were you going for this game? Tell the coach: it checks your plan against the replay.', zh: '这局你本来想怎么打？告诉教练，它会对照录像回答。', ru: 'Какой план был на эту игру? Скажите тренеру — он сверит его с реплеем.', es: '¿Cuál era tu plan para esta partida? Cuéntaselo al entrenador: lo contrastará con la repetición.' },
+  usageLabel: { en: 'Review token usage', zh: '本次复盘用量', ru: 'Расход токенов на разбор', es: 'Uso de tokens del análisis' },
+  usageStages: { en: 'Stage breakdown', zh: '分阶段明细', ru: 'По этапам', es: 'Desglose por etapa' },
   degradedBadge: {
     en: 'OpenDota Parsed Data Only · Replay Expired',
     zh: '仅基于 OpenDota 解析数据 · 录像已过期',
     ru: 'Только данные OpenDota · Реплей истёк',
+    es: 'Solo datos analizados de OpenDota · Repetición caducada',
   },
   degradedTitle: {
     en: 'Valve .dem replay expired — OpenDota parsed match analysis only',
     zh: 'Valve 官方 .dem 录像已过期——本复盘仅基于 OpenDota 解析数据',
     ru: 'Реплей Valve (.dem) истёк — разбор только по данным OpenDota',
+    es: 'Repetición .dem de Valve caducada — análisis solo con datos de OpenDota',
   },
   degradedBody: {
     en: 'Because Valve removes replays after ~14 days, this review uses OpenDota\'s parsed match data only — no 1 Hz hero positioning, movement paths, spell cooldowns, control chains, or 2D moment replay. Import a local .dem file via DSH or the CLI to upgrade to a full replay review.',
     zh: '由于 Valve 官方录像在约 14 天后失效，本复盘仅基于 OpenDota 解析后的对局数据——不含 1 Hz 英雄站位、走位路线、技能冷却、控制链或 2D 团战回放。通过 DSH 或 CLI 导入本地 .dem 文件可升级为完整录像复盘。',
     ru: 'Поскольку Valve удаляет реплеи примерно через 14 дней, этот разбор основан только на разобранных данных OpenDota — без посекундных позиций, маршрутов, перезарядок, цепочек контроля и 2D-повтора. Импорт локального .dem через DSH или CLI позволит получить полный разбор.',
+    es: 'Como Valve elimina las repeticiones tras ~14 días, este análisis usa solo los datos procesados de OpenDota — sin posiciones de héroes a 1 Hz, rutas de movimiento, tiempos de recarga, cadenas de control ni repetición 2D. Importa un archivo .dem local mediante DSH o el CLI para obtener un análisis completo.',
   },
-  askChapter: { en: 'Ask coach', zh: '围绕此阶段追问', ru: 'Спросить тренера' },
-  mapLaning: { en: '0–10m map', zh: '看 0–10 分轨迹', ru: 'Карта 0–10 м' },
-  mapMidgame: { en: '10–20m map', zh: '看中期轨迹', ru: 'Карта мидгейма' },
-  mapMacro: { en: 'Activity heatmap', zh: '看全图热区', ru: 'Тепловая карта' },
-  jumpClockTitle: { en: 'Jump to {clock} on tactical map', zh: '在战术地图上查看 {clock} 附近轨迹', ru: 'Показать {clock} на тактической карте' },
-  proRefSummary: { en: 'Pro & bracket builds on this hero', zh: '看职业与同分段同英雄怎么出装', ru: 'Сборки про-игроков и вашего рейтинга' },
-  proRefLoading: { en: 'Loading pro & bracket item builds…', zh: '正在加载职业与分段出装参照…', ru: 'Загрузка ориентиров сборок…' },
-  proRefEmpty: { en: 'No pro or bracket item build reference is available for this hero.', zh: '该英雄暂无职业或分段出装参照。', ru: 'Нет данных по сборкам для этого героя.' },
-  blueprintEyebrow: { en: 'Post-draft tactical overview', zh: '全篇战术总纲', ru: 'Тактический план после драфта' },
-  blueprintTitle: { en: 'Draft matchup & 5v5 win blueprint', zh: '选人博弈与 5v5 赢法分工', ru: 'Разбор драфта и план победы 5v5' },
-  blueprintStrengths: { en: 'Our strengths', zh: '我方优势', ru: 'Наши плюсы' },
-  blueprintWeaknesses: { en: 'Our weaknesses', zh: '我方短板', ru: 'Наши слабые места' },
-  blueprintWinCond: { en: 'Win condition', zh: '本局赢法', ru: 'Условие победы' },
-  blueprintOurRoles: { en: 'Our 5 hero jobs', zh: '我方 5 人职责', ru: 'Задачи наших 5 героев' },
-  blueprintEnemyRoles: { en: 'Enemy 5 threats & counters', zh: '敌方 5 人威胁与针对', ru: 'Угрозы и контригра против 5 врагов' },
-  blueprintTeamfight: { en: '5v5 teamfight execution order', zh: '5v5 团战打法顺序', ru: 'Порядок действий в драке 5v5' },
-  blueprintYou: { en: 'Your job', zh: '你的职责', ru: 'Ваша роль' },
-  blueprintAsk: { en: 'Ask about draft & 5v5 plan', zh: '围绕阵容与团战追问', ru: 'Спросить про драфт и план 5v5' },
+  askChapter: { en: 'Ask coach', zh: '围绕此阶段追问', ru: 'Спросить тренера', es: 'Preguntar al entrenador' },
+  mapLaning: { en: '0–10m map', zh: '看 0–10 分轨迹', ru: 'Карта 0–10 м', es: 'Mapa 0–10m' },
+  mapMidgame: { en: '10–20m map', zh: '看中期轨迹', ru: 'Карта мидгейма', es: 'Mapa 10–20m' },
+  mapMacro: { en: 'Activity heatmap', zh: '看全图热区', ru: 'Тепловая карта', es: 'Mapa de calor' },
+  jumpClockTitle: { en: 'Jump to {clock} on tactical map', zh: '在战术地图上查看 {clock} 附近轨迹', ru: 'Показать {clock} на тактической карте', es: 'Ver {clock} en el mapa táctico' },
+  proRefSummary: { en: 'Pro & bracket builds on this hero', zh: '看职业与同分段同英雄怎么出装', ru: 'Сборки про-игроков и вашего рейтинга', es: 'Builds profesionales y de tu medalla con este héroe' },
+  proRefLoading: { en: 'Loading pro & bracket item builds…', zh: '正在加载职业与分段出装参照…', ru: 'Загрузка ориентиров сборок…', es: 'Cargando referencias de builds profesionales y de tu medalla…' },
+  proRefEmpty: { en: 'No pro or bracket item build reference is available for this hero.', zh: '该英雄暂无职业或分段出装参照。', ru: 'Нет данных по сборкам для этого героя.', es: 'No hay referencias de builds profesionales ni de medalla para este héroe.' },
+  blueprintEyebrow: { en: 'Post-draft tactical overview', zh: '全篇战术总纲', ru: 'Тактический план после драфта', es: 'Resumen táctico tras el draft' },
+  blueprintTitle: { en: 'Draft matchup & 5v5 win blueprint', zh: '选人博弈与 5v5 赢法分工', ru: 'Разбор драфта и план победы 5v5', es: 'Enfrentamiento de draft y plan de victoria 5v5' },
+  blueprintStrengths: { en: 'Our strengths', zh: '我方优势', ru: 'Наши плюсы', es: 'Nuestras fortalezas' },
+  blueprintWeaknesses: { en: 'Our weaknesses', zh: '我方短板', ru: 'Наши слабые места', es: 'Nuestras debilidades' },
+  blueprintWinCond: { en: 'Win condition', zh: '本局赢法', ru: 'Условие победы', es: 'Condición de victoria' },
+  blueprintOurRoles: { en: 'Our 5 hero jobs', zh: '我方 5 人职责', ru: 'Задачи наших 5 героев', es: 'Rol de nuestros 5 héroes' },
+  blueprintEnemyRoles: { en: 'Enemy 5 threats & counters', zh: '敌方 5 人威胁与针对', ru: 'Угрозы и контригра против 5 врагов', es: '5 amenazas enemigas y cómo responder' },
+  blueprintTeamfight: { en: '5v5 teamfight execution order', zh: '5v5 团战打法顺序', ru: 'Порядок действий в драке 5v5', es: 'Orden de ejecución en peleas 5v5' },
+  blueprintYou: { en: 'Your job', zh: '你的职责', ru: 'Ваша роль', es: 'Tu rol' },
+  blueprintAsk: { en: 'Ask about draft & 5v5 plan', zh: '围绕阵容与团战追问', ru: 'Спросить про драфт и план 5v5', es: 'Preguntar sobre el draft y el plan 5v5' },
 } as const;
 
 /** What a player may have been going for (lib/agent/plans.js). */
@@ -395,6 +404,9 @@ export const planQuestion = (key: string, lang: Lang): string | null => {
   }
   if (lang === 'ru') {
     return `Мой план на эту игру был: ${said}. Соответствовала ли моя игра этому плану? Подходил ли он против их драфта? И где он сломался — из-за моей игры, плана или действий соперника?`;
+  }
+  if (lang === 'es') {
+    return `Mi plan en esta partida era ${said}. ¿Mi juego encajó con ese plan? ¿Tenía sentido contra su composición? Y donde falló, ¿fue por mi ejecución, por el plan o por lo que hizo el enemigo?`;
   }
   return `My plan this game was to ${said}. Did my play fit it? Was it sound against their line-up? And where it failed, was that my play, the plan, or what the enemy did?`;
 };
@@ -752,10 +764,11 @@ export const ReviewDoc: React.FC<{
   const heroDisplayName = (key: string): string => {
     const fromRoster = heroes.find((h) => h.hero === key);
     if (fromRoster) return fromRoster[lang] ?? fromRoster.en ?? key;
-    const info = heroByKey(key) as { nameEn?: string; nameZh?: string; nameRu?: string } | null;
+    const info = heroByKey(key) as { nameEn?: string; nameZh?: string; nameRu?: string; nameEs?: string } | null;
     if (info) {
       if (lang === 'zh') return info.nameZh ?? info.nameEn ?? key;
       if (lang === 'ru') return info.nameRu ?? info.nameEn ?? key;
+      if (lang === 'es') return info.nameEs ?? info.nameEn ?? key;
       return info.nameEn ?? key;
     }
     return key;

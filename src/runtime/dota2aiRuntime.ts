@@ -5,7 +5,7 @@ export type Dota2AiSurface = 'web' | 'dsh';
 export interface DiscussInHostPayload {
   matchId: string;
   hero: string;
-  lang: 'en' | 'zh' | 'ru';
+  lang: 'en' | 'zh' | 'ru' | 'es';
   text: string;
 }
 

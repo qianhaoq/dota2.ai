@@ -2,7 +2,7 @@ import React from 'react';
 import { normalizeMatchId } from '../../../../packages/review-engine/src/parseMatchId.js';
 import { formatUsageSummary, parseReviewRunMeta } from '../../../../src/agent/usageFormat';
 import type { ChapterTopic, ReviewRunMeta } from '../../../../src/agent/api';
-import { en, ru, zh, type LocaleKey } from './locales';
+import { en, es, ru, zh, type LocaleKey } from './locales';
 
 export function NavIcon({ size = 18 }: { size?: number }) {
   return (
@@ -79,28 +79,30 @@ const TOPIC_KEYS: Record<ChapterTopic, LocaleKey> = {
   other: 'topicOther',
 };
 
-const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string }> = {
-  dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘', ru: 'dota2.ai · Разбор реплея' },
-  dota2ai_recent_matches: { en: 'dota2.ai · Recent Games', zh: 'dota2.ai · 最近比赛', ru: 'dota2.ai · Недавние матчи' },
-  dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板', ru: 'dota2.ai · Таблица матча' },
-  dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру' },
-  dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев' },
-  dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики' },
-  dota2ai_focus_check: { en: 'dota2.ai · Focus Check', zh: 'dota2.ai · 练习课题检验', ru: 'dota2.ai · Проверка фокуса' },
-  dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока' },
-  dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу' },
+const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: string }> = {
+  dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘', ru: 'dota2.ai · Разбор реплея', es: 'dota2.ai · Análisis de repetición' },
+  dota2ai_recent_matches: { en: 'dota2.ai · Recent Games', zh: 'dota2.ai · 最近比赛', ru: 'dota2.ai · Недавние матчи', es: 'dota2.ai · Partidas recientes' },
+  dota2ai_match_scoreboard: { en: 'dota2.ai · Scoreboard', zh: 'dota2.ai · 比赛记分板', ru: 'dota2.ai · Таблица матча', es: 'dota2.ai · Marcador' },
+  dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру', es: 'dota2.ai · Preguntar al entrenador' },
+  dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев', es: 'dota2.ai · Enfrentamiento' },
+  dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики', es: 'dota2.ai · Wiki de Dota 2' },
+  dota2ai_focus_check: { en: 'dota2.ai · Focus Check', zh: 'dota2.ai · 练习课题检验', ru: 'dota2.ai · Проверка фокуса', es: 'dota2.ai · Revisión de objetivo' },
+  dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока', es: 'dota2.ai · Tendencias del jugador' },
+  dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу', es: 'dota2.ai · Asesor de parche' },
 };
 
 const normHero = (raw: string) => raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
 
 export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath }) => {
   const openLabel = typeof t === 'function' ? t('open') : '';
-  const uiLang: 'en' | 'zh' | 'ru' = typeof openLabel === 'string' && openLabel.includes('打开')
+  const uiLang: 'en' | 'zh' | 'ru' | 'es' = typeof openLabel === 'string' && openLabel.includes('打开')
     ? 'zh'
     : typeof openLabel === 'string' && openLabel.includes('Открыть')
       ? 'ru'
-      : 'en';
-  const fallbackDict = uiLang === 'zh' ? zh : uiLang === 'ru' ? ru : en;
+      : typeof openLabel === 'string' && openLabel.includes('Abrir')
+        ? 'es'
+        : 'en';
+  const fallbackDict = uiLang === 'zh' ? zh : uiLang === 'ru' ? ru : uiLang === 'es' ? es : en;
   const tr = (key: LocaleKey): string => {
     const value = typeof t === 'function' ? t(key) : '';
     return typeof value === 'string' && value ? value : fallbackDict[key];
@@ -126,7 +128,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       if (typeof rawArgs.account === 'string' && /^\d{1,10}$/.test(rawArgs.account.trim())) {
         account = rawArgs.account.trim();
       }
-      if (rawArgs.lang === 'zh' || rawArgs.lang === 'en' || rawArgs.lang === 'ru') {
+      if (rawArgs.lang === 'zh' || rawArgs.lang === 'en' || rawArgs.lang === 'ru' || rawArgs.lang === 'es') {
         lang = rawArgs.lang;
       }
     }
@@ -217,7 +219,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           if (typeof parsed.hero === 'string' && parsed.hero.trim()) {
             hero = normHero(parsed.hero);
           }
-          if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru') {
+          if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru' || parsed.lang === 'es') {
             lang = parsed.lang;
           }
           if (toolName === 'dota2ai_focus_check') {

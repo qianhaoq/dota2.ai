@@ -17,56 +17,67 @@ const T = {
     en: '3D Replay Companion',
     zh: '推荐配合工具',
     ru: '3D-компаньон для реплеев',
+    es: 'Complemento de replay 3D',
   },
   homeTitle: {
     en: 'WatchSpectra — Browser 3D Dota 2 Replay Viewer',
     zh: 'WatchSpectra — 浏览器里的 3D Dota 2 回放查看器',
     ru: 'WatchSpectra — 3D-просмотрщик реплеев Dota 2 в браузере',
+    es: 'WatchSpectra — Visor 3D de replays de Dota 2 en el navegador',
   },
   homeDesc: {
     en: 'Watch full 3D Dota 2 replays right in your browser without launching the client — pairs naturally with dota2.ai’s replay breakdown.',
     zh: '无需打开游戏客户端，直接在浏览器里以 3D 视角观看完整 Dota 2 录像——配合 dota2.ai 的逐秒机制复盘一起看，体验非常棒。',
     ru: 'Смотрите полные 3D-реплеи Dota 2 прямо в браузере без запуска клиента — отличная пара к разбору матчей на dota2.ai.',
+    es: 'Mira replays completos de Dota 2 en 3D directo en tu navegador sin abrir el cliente — el complemento ideal del análisis de dota2.ai.',
   },
   homeDemoCta: {
     en: 'Try 3D replay demo (#9108581318)',
     zh: '体验 3D 录像示例（#9108581318）',
     ru: 'Открыть 3D-демо (#9108581318)',
+    es: 'Probar demo 3D (#9108581318)',
   },
   homeSiteCta: {
     en: 'watchspectra.com',
     zh: '访问 watchspectra.com',
     ru: 'Открыть watchspectra.com',
+    es: 'Visitar watchspectra.com',
   },
   subnavLabel: {
     en: '3D Replay',
     zh: '3D 回放',
     ru: '3D-повтор',
+    es: 'Replay 3D',
   },
   subnavAria: {
     en: 'Watch match #{id} in 3D in your browser on WatchSpectra',
     zh: '在 WatchSpectra 浏览器中以 3D 视角观看本局录像 #{id}',
     ru: 'Открыть 3D-реплей матча #{id} в браузере на WatchSpectra',
+    es: 'Ver la partida #{id} en 3D en tu navegador en WatchSpectra',
   },
   replayLabel: {
     en: '3D Replay (WatchSpectra)',
     zh: '浏览器 3D 回放 (WatchSpectra)',
     ru: '3D-реплей (WatchSpectra)',
+    es: 'Replay 3D (WatchSpectra)',
   },
   bannerTitle: {
     en: 'Want to watch match #{id} in 3D in your browser?',
     zh: '想在浏览器里直接看本局 #{id} 的 3D 录像？',
     ru: 'Хотите посмотреть матч #{id} в 3D прямо в браузере?',
+    es: '¿Quieres ver la partida #{id} en 3D en tu navegador?',
   },
   bannerSub: {
     en: 'WatchSpectra plays full 3D Dota 2 replays in your browser — no game client needed.',
     zh: '推荐 WatchSpectra：基于浏览器的 3D Dota 2 回放查看器，免启动客户端即可回看视角与团战。',
     ru: 'WatchSpectra запускает полноценный 3D-реплей Dota 2 прямо в браузере без клиента игры.',
+    es: 'WatchSpectra reproduce replays completos de Dota 2 en 3D en tu navegador — sin abrir el cliente del juego.',
   },
   bannerCta: {
     en: 'Open 3D replay on WatchSpectra',
     zh: '在 WatchSpectra 观看 3D 回放',
     ru: 'Открыть 3D-реплей в WatchSpectra',
+    es: 'Abrir replay 3D en WatchSpectra',
   },
 } as const satisfies Record<string, Bi>;
 

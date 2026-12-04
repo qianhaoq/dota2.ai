@@ -4,33 +4,34 @@ import type { CoachReport, Player } from '../coach/types';
 import type { AgentHero } from './api';
 import { AegisEmblem, CrossedSwordsIcon, FactionCrest } from './DotaIcons';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 
 const T = {
-  match: { en: 'Match', zh: '比赛', ru: 'Матч' },
-  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
-  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы' },
-  victory: { en: 'Victory', zh: '胜利', ru: 'Победа' },
-  defeat: { en: 'Defeat', zh: '失利', ru: 'Поражение' },
-  radiantWin: { en: 'Radiant Victory', zh: '天辉胜利', ru: 'Победа Сил Света' },
-  direWin: { en: 'Dire Victory', zh: '夜魇胜利', ru: 'Победа Сил Тьмы' },
-  change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя' },
-  autoMine: { en: 'Auto-detected: You', zh: '已自动定位你的英雄', ru: 'Определено: вы' },
-  kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П' },
-  lhdn: { en: 'LH / DN', zh: '正 / 反补', ru: 'Д / О' },
-  nw: { en: 'Net worth', zh: '总经济', ru: 'Нетворс' },
-  gpm: { en: 'GPM / XPM', zh: 'GPM / XPM', ru: 'GPM / XPM' },
-  dmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон' },
-  items: { en: 'Final items', zh: '终局出装', ru: 'Итоговые предметы' },
-  done: { en: 'finished', zh: '成型', ru: 'собран' },
-  level: { en: 'Lv', zh: 'Lv', ru: 'Ур.' },
-  rosterNav: { en: 'Switch hero perspective', zh: '切换英雄复盘视角', ru: 'Сменить героя для разбора' },
-  switchTo: { en: 'Review {h}', zh: '切换查看 {h}', ru: 'Открыть разбор: {h}' },
-  turboBadge: { en: 'Turbo · no standard baselines', zh: '加速模式 · 不套用天梯标尺', ru: 'Турбо · без стандартных ориентиров' },
+  match: { en: 'Match', zh: '比赛', ru: 'Матч', es: 'Partida' },
+  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
+  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
+  victory: { en: 'Victory', zh: '胜利', ru: 'Победа', es: 'Victoria' },
+  defeat: { en: 'Defeat', zh: '失利', ru: 'Поражение', es: 'Derrota' },
+  radiantWin: { en: 'Radiant Victory', zh: '天辉胜利', ru: 'Победа Сил Света', es: 'Victoria de Radiant' },
+  direWin: { en: 'Dire Victory', zh: '夜魇胜利', ru: 'Победа Сил Тьмы', es: 'Victoria de Dire' },
+  change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя', es: 'Cambiar héroe' },
+  autoMine: { en: 'Auto-detected: You', zh: '已自动定位你的英雄', ru: 'Определено: вы', es: 'Detectado automáticamente: Tú' },
+  kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П', es: 'K / D / A' },
+  lhdn: { en: 'LH / DN', zh: '正 / 反补', ru: 'Д / О', es: 'UG / DN' },
+  nw: { en: 'Net worth', zh: '总经济', ru: 'Нетворс', es: 'Valor neto' },
+  gpm: { en: 'GPM / XPM', zh: 'GPM / XPM', ru: 'GPM / XPM', es: 'GPM / XPM' },
+  dmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон', es: 'Daño a héroes' },
+  items: { en: 'Final items', zh: '终局出装', ru: 'Итоговые предметы', es: 'Objetos finales' },
+  done: { en: 'finished', zh: '成型', ru: 'собран', es: 'completado' },
+  level: { en: 'Lv', zh: 'Lv', ru: 'Ур.', es: 'Nv.' },
+  rosterNav: { en: 'Switch hero perspective', zh: '切换英雄复盘视角', ru: 'Сменить героя для разбора', es: 'Cambiar perspectiva de héroe' },
+  switchTo: { en: 'Review {h}', zh: '切换查看 {h}', ru: 'Открыть разбор: {h}', es: 'Analizar a {h}' },
+  turboBadge: { en: 'Turbo · no standard baselines', zh: '加速模式 · 不套用天梯标尺', ru: 'Турбо · без стандартных ориентиров', es: 'Turbo · sin referencias estándar' },
   turboHint: {
     en: 'Turbo mode: accelerated gold, XP, couriers, and towers — standard ranked timing baselines are disabled.',
     zh: '加速模式：经济、经验、信使与防御塔均已加速，不套用标准天梯分位与时间标尺。',
     ru: 'Режим Турбо: ускоренные золото, опыт, курьеры и башни — стандартные рейтинговые ориентиры отключены.',
+    es: 'Modo Turbo: oro, EXP, mensajeros y torres acelerados; las referencias de tiempos estándar de clasificatoria están desactivadas.',
   },
 } as const;
 

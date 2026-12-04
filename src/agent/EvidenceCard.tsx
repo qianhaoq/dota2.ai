@@ -65,7 +65,7 @@ export function stripLeadingClock(fact: string, clock?: string | null): string {
   if (!m) return fact;
   const rest = fact.slice(m[0].length);
   if (!rest.trim()) return fact;
-  if (/^(?:到|至|to|[-–—~])\s*-?\d{1,3}:[0-5]\d\b/i.test(rest)) return fact;
+  if (/^(?:到|至|to|a|hasta|[-–—~])\s*-?\d{1,3}:[0-5]\d\b/i.test(rest)) return fact;
   return rest;
 }
 
@@ -117,7 +117,7 @@ export const EvidenceCard: React.FC<{
     }
     setReplay((v) => !v);
   };
-  const t = (b: Record<Lang, string>) => b[lang];
+  const t = (b: Tri) => pickLang(b, lang);
   const jumpTitle = (ck: string) => t(T.jumpClockTitle).replace('{clock}', ck);
   const replayClockTitle = (ck: string) => t(T.replayClockTitle).replace('{clock}', ck);
   const clockSegs = onJumpTime && item.clock ? splitClockSegments(item.clock) : null;

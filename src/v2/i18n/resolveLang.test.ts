@@ -32,21 +32,27 @@ describe('resolveLang', () => {
     expect(resolveLang({ urlLang: null, storedLang: null, browserLanguages: null, detectBrowser: true })).toBe('en');
   });
 
-  it('maps zh-CN/zh-TW and ru-RU browser languages when detection is enabled', () => {
+  it('maps zh-CN/zh-TW, ru-RU, and es-ES/es-419 browser languages when detection is enabled', () => {
     expect(resolveLang({ browserLanguages: ['zh-CN', 'en'], detectBrowser: true })).toBe('zh');
     expect(resolveLang({ browserLanguages: ['zh-TW'], detectBrowser: true })).toBe('zh');
     expect(resolveLang({ browserLanguages: ['en-GB', 'zh-Hans'], detectBrowser: true })).toBe('zh');
     expect(resolveLang({ browserLanguages: ['ru-RU', 'en'], detectBrowser: true })).toBe('ru');
     expect(resolveLang({ browserLanguages: ['ru'], detectBrowser: true })).toBe('ru');
     expect(resolveLang({ urlLang: 'ru', storedLang: 'en' })).toBe('ru');
+    expect(resolveLang({ browserLanguages: ['es-ES', 'en'], detectBrowser: true })).toBe('es');
+    expect(resolveLang({ browserLanguages: ['es-419'], detectBrowser: true })).toBe('es');
+    expect(resolveLang({ browserLanguages: ['es'], detectBrowser: true })).toBe('es');
+    expect(resolveLang({ urlLang: 'es', storedLang: 'en' })).toBe('es');
   });
 
-  it('normalizeLang accepts only exact en/zh/ru', () => {
+  it('normalizeLang accepts only exact en/zh/ru/es', () => {
     expect(normalizeLang('en')).toBe('en');
     expect(normalizeLang('zh')).toBe('zh');
     expect(normalizeLang('ru')).toBe('ru');
+    expect(normalizeLang('es')).toBe('es');
     expect(normalizeLang('zh-CN')).toBeNull();
     expect(normalizeLang('ru-RU')).toBeNull();
+    expect(normalizeLang('es-ES')).toBeNull();
     expect(normalizeLang(undefined)).toBeNull();
     expect(normalizeLang(42)).toBeNull();
   });
@@ -64,6 +70,8 @@ describe('persistence + document lang', () => {
     expect(readStoredLang()).toBe('zh');
     persistLang('ru');
     expect(readStoredLang()).toBe('ru');
+    persistLang('es');
+    expect(readStoredLang()).toBe('es');
     persistLang('en');
     expect(readStoredLang()).toBe('en');
   });
@@ -77,11 +85,13 @@ describe('persistence + document lang', () => {
     spy.mockRestore();
   });
 
-  it('sets documentElement.lang to en, zh-CN, or ru', () => {
+  it('sets documentElement.lang to en, zh-CN, ru, or es', () => {
     applyDocumentLang('zh');
     expect(document.documentElement.lang).toBe('zh-CN');
     applyDocumentLang('ru');
     expect(document.documentElement.lang).toBe('ru');
+    applyDocumentLang('es');
+    expect(document.documentElement.lang).toBe('es');
     applyDocumentLang('en');
     expect(document.documentElement.lang).toBe('en');
   });

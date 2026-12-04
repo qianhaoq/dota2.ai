@@ -5,7 +5,7 @@ import { PREFIX, TOOL_NAMES } from './toolNames.js';
 export { PREFIX, TOOL_NAMES };
 
 const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'integer' }], ...(description ? { description } : {}) });
-const LANG = { type: 'string', enum: ['en', 'zh', 'ru'], description: 'Answer language; follow the user (en | zh | ru)' };
+const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 const FOCUS_DOMAINS = [
   'laning_trading',
@@ -110,7 +110,7 @@ const OUTPUT = {
 export class ToolFailure extends Error {}
 
 /**
- * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' | 'ru' }} deps
+ * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' | 'ru' | 'es' }} deps
  * @returns {Array<object>} options for dsh-tools `defineTool`
  */
 export function toolOptions({ coach, replay, lang = 'en' }) {

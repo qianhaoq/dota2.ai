@@ -113,9 +113,12 @@ describe('who could see whom is never in the replay data', () => {
     expect(sightClaims('Axe was in your vision the whole time.')).toEqual(['in your vision']);
     expect(sightClaims('对方看到了你进野区。')).toEqual(['看到了你']);
     expect(sightClaims('They could see you coming.')).toEqual(['could see']);
+    expect(sightClaims('Axe estuvo en tu visión todo el tiempo.')).toEqual(['en tu visión']);
+    expect(sightClaims('El enemigo te vio entrar a la jungla.')).toEqual(['te vio']);
     // The honest version, and plain distances, pass.
     expect(sightClaims('录像数据里没有视野，无法判断对方是否看得见你。')).toEqual([]);
     expect(sightClaims('The replay has no vision data, so we cannot tell whether they could see you.')).toEqual([]);
+    expect(sightClaims('El replay no tiene datos de visión, así que no se puede saber si te vieron.')).toEqual([]);
     expect(sightClaims('斧王在 137 码内。他跳了进来。')).toEqual([]);
     expect(sightClaims(undefined as any)).toEqual([]);
   });
@@ -134,6 +137,8 @@ describe('places are named in the reader\'s language', () => {
     for (const side of ['radiant', 'dire', 'river']) for (const area of ['mid', 'top_lane', 'top_jungle', 'bot_lane', 'bot_jungle']) { expect(zh[`${side}_${area}`]).toMatch(/^[\u4e00-\u9fff]+$/); expect(en[`${side}_${area}`]).toMatch(/^[A-Za-z ]+$/); }
     expect(zh).toMatchObject({ dire_top_lane: '夜魇上路', radiant_bot_jungle: '天辉下路野区', river_mid: '河道中路', dire_base: '夜魇基地', dire: '夜魇', Dire: '夜魇' });
     expect(en).toMatchObject({ dire_top_lane: 'Dire top lane', radiant_base: 'Radiant base' });
+    const es: Record<string, string> = placeNames('es');
+    expect(es).toMatchObject({ dire_top_lane: 'línea superior de Dire', radiant_bot_jungle: 'jungla inferior de Radiant', river_mid: 'medio (río)', dire_base: 'base de Dire', radiant_base: 'base de Radiant' });
     // In English the bare word is left alone ("a dire mistake").
     expect('dire' in en).toBe(false);
   });

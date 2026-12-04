@@ -1,10 +1,11 @@
-export type Language = 'en' | 'zh' | 'ru';
+export type Language = 'en' | 'zh' | 'ru' | 'es';
 
 /**
  * Pure language resolution for the d2ai shell. Priority:
- *   URL ?lang= (en|zh|ru) > localStorage `d2ai.lang` > browser language > 'en'
+ *   URL ?lang= (en|zh|ru|es) > localStorage `d2ai.lang` > browser language > 'en'
  * Invalid values are ignored at every step. Browser languages starting with
- * "zh" (zh-CN, zh-TW, …) map to zh, and "ru" (ru, ru-RU, …) map to ru.
+ * "zh" (zh-CN, zh-TW, …) map to zh, "ru" (ru, ru-RU, …) map to ru, and "es"
+ * (es, es-ES, es-419, …) map to es.
  *
  * The browser step is opt-in (`detectBrowser: true`, wired to the build-time
  * VITE_LANG_DETECT_BROWSER=1 flag in I18nProvider); by default a first-time
@@ -17,7 +18,7 @@ export type Language = 'en' | 'zh' | 'ru';
 export const LANG_STORAGE_KEY = 'd2ai.lang';
 
 export function normalizeLang(value: unknown): Language | null {
-  if (value === 'en' || value === 'zh' || value === 'ru') return value;
+  if (value === 'en' || value === 'zh' || value === 'ru' || value === 'es') return value;
   return null;
 }
 
@@ -43,6 +44,7 @@ export function resolveLang({ urlLang, storedLang, browserLanguages, detectBrows
       const lower = tag.toLowerCase();
       if (lower.startsWith('zh')) return 'zh';
       if (lower.startsWith('ru')) return 'ru';
+      if (lower.startsWith('es')) return 'es';
     }
   }
   return 'en';
@@ -76,10 +78,10 @@ export function browserLanguageTags(): readonly string[] {
   }
 }
 
-/** `<html lang>`: 'en', 'zh-CN' (never bare 'zh'), or 'ru'. */
+/** `<html lang>`: 'en', 'zh-CN' (never bare 'zh'), 'ru', or 'es'. */
 export function applyDocumentLang(lang: Language): void {
   try {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru' : 'en';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru' : lang === 'es' ? 'es' : 'en';
   } catch {
     /* no document (tests/SSR): skip */
   }

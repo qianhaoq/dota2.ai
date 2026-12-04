@@ -22,122 +22,139 @@ import { splitClockSegments } from './reviewShareCard';
 import { formatTeamAuditShareCard, teamAuditShareUrl } from './teamAuditShare';
 import type { Lang } from './useMatchReviewMachine';
 
-type Tri = { en: string; zh: string; ru: string };
+type Tri = Record<Lang, string>;
 
 const COPY = {
   title: {
     en: 'Party Match Recap',
     zh: '开黑复盘局',
     ru: 'Командный разбор',
+    es: 'Resumen de equipo',
   },
   subtitle: {
     en: '3-Phase Replay Desk: Laning / Midgame / Late Fights',
     zh: '对线 / 中期 / 关键团 · 三幕名场面复盘',
     ru: 'Разбор по реплею: лайнинг / мидгейм / поздние драки',
+    es: 'Mesa de análisis en 3 fases: Líneas / Juego medio / Peleas tardías',
   },
-  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
-  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы' },
-  win: { en: 'Win', zh: '胜方', ru: 'Победа' },
-  loss: { en: 'Loss', zh: '败方', ru: 'Поражение' },
-  sideLabel: { en: 'Team side', zh: '复盘阵营', ru: 'Сторона разбора' },
-  toneLabel: { en: 'Desk style', zh: '解说画风', ru: 'Стиль подачи' },
-  toneSpicy: { en: 'Banter Desk', zh: '段子解说版', ru: 'С юмором' },
-  toneObjective: { en: 'Analyst Desk', zh: '冷静复盘版', ru: 'Спокойный' },
-  soloSwitch: { en: 'Solo Hero Review', zh: '切回单人复盘', ru: 'Личный разбор' },
-  copyCard: { en: 'Copy Party Card', zh: '复制群聊花絮卡', ru: 'Копировать отчёт' },
-  copiedCard: { en: 'Copied for chat!', zh: '已复制，快发群里', ru: 'Скопировано!' },
+  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
+  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
+  win: { en: 'Win', zh: '胜方', ru: 'Победа', es: 'Victoria' },
+  loss: { en: 'Loss', zh: '败方', ru: 'Поражение', es: 'Derrota' },
+  sideLabel: { en: 'Team side', zh: '复盘阵营', ru: 'Сторона разбора', es: 'Bando del equipo' },
+  toneLabel: { en: 'Desk style', zh: '解说画风', ru: 'Стиль подачи', es: 'Estilo de análisis' },
+  toneSpicy: { en: 'Banter Desk', zh: '段子解说版', ru: 'С юмором', es: 'Con humor' },
+  toneObjective: { en: 'Analyst Desk', zh: '冷静复盘版', ru: 'Спокойный', es: 'Analítico' },
+  soloSwitch: { en: 'Solo Hero Review', zh: '切回单人复盘', ru: 'Личный разбор', es: 'Análisis individual' },
+  copyCard: { en: 'Copy Party Card', zh: '复制群聊花絮卡', ru: 'Копировать отчёт', es: 'Copiar tarjeta de grupo' },
+  copiedCard: { en: 'Copied for chat!', zh: '已复制，快发群里', ru: 'Скопировано!', es: '¡Copiada para el chat!' },
   manualShare: {
     en: 'Clipboard unavailable — copy this party recap card:',
     zh: '剪贴板不可用，请手动复制这份群聊花絮卡：',
     ru: 'Буфер обмена недоступен — скопируйте этот отчёт:',
+    es: 'Portapapeles no disponible — copia esta tarjeta de resumen:',
   },
-  generateCta: { en: 'Run 3-Phase Party Recap', zh: '开启三阶段开黑复盘', ru: 'Запустить командный разбор' },
-  retryCta: { en: 'Try Again', zh: '重新复盘', ru: 'Повторить' },
+  generateCta: { en: 'Run 3-Phase Party Recap', zh: '开启三阶段开黑复盘', ru: 'Запустить командный разбор', es: 'Ejecutar resumen en 3 fases' },
+  retryCta: { en: 'Try Again', zh: '重新复盘', ru: 'Повторить', es: 'Intentar de nuevo' },
   generating: {
     en: 'Reviewing all 5 heroes across Laning, Midgame & Late Fights…',
     zh: '正在翻看 5 人三阶段录像整理名场面…',
     ru: 'Изучаем реплей всех 5 героев по трём этапам…',
+    es: 'Revisando a los 5 héroes en líneas, juego medio y peleas tardías…',
   },
   cacheHint: {
     en: '5 teammates share 1 cached recap (~15s). Every number and clock is verified against the replay.',
     zh: '5 名开黑队友共享 1 份缓存复盘（约 15 秒），所有时间点与数据均经录像强校验。',
     ru: 'Вся команда делит 1 кэшированный разбор (~15 сек). Все тайминги и числа сверены с реплеем.',
+    es: 'Los 5 compañeros comparten 1 resumen en caché (~15 s). Cada dato y minuto está verificado en la repetición.',
   },
   cachedBadge: {
     en: 'Shared team cache',
     zh: '全队共享缓存',
     ru: 'Общий кэш команды',
+    es: 'Caché compartida del equipo',
   },
   winnerUnknown: {
     en: 'The replay did not record which Ancient fell. Pick Radiant or Dire above to run the recap.',
     zh: '这份录像未记录哪方遗迹倒塌，请在上方手动选择天辉或夜魇开始复盘。',
     ru: 'В реплее не записано, чей Трон упал. Выберите Силы Света или Силы Тьмы выше.',
+    es: 'La repetición no registró qué Ancestro cayó. Elige Radiant o Dire arriba para ejecutar el resumen.',
   },
   noModel: {
     en: 'The review model is not configured right now.',
     zh: '当前未配置复盘模型，暂时无法生成复盘。',
     ru: 'Модель разбора сейчас не настроена.',
+    es: 'El modelo de análisis no está configurado ahora mismo.',
   },
   failedMsg: {
     en: 'Could not complete the party recap right now. Please try again.',
     zh: '本次开黑复盘未能完成，请稍后重试。',
     ru: 'Не удалось завершить командный разбор. Попробуйте ещё раз.',
+    es: 'No se pudo completar el resumen de equipo ahora mismo. Inténtalo de nuevo.',
   },
   unavailableMsg: {
     en: 'Party recap service is temporarily unavailable right now. Please try again shortly.',
     zh: '开黑复盘服务暂时不可用，请稍后重试。',
     ru: 'Сервис командного разбора временно недоступен. Попробуйте чуть позже.',
+    es: 'El servicio de resumen de equipo no está disponible temporalmente. Inténtalo de nuevo en un momento.',
   },
   reversalEyebrow: {
     en: 'Match Turning Arcs',
     zh: '全局反差剧情',
     ru: 'Повороты матча',
+    es: 'Giros de la partida',
   },
   phaseTitle: {
-    laning: { en: 'Laning', zh: '对线期', ru: 'Лайнинг' },
-    midgame: { en: 'Midgame Macro', zh: '中期运营', ru: 'Мидгейм' },
-    late_fights: { en: 'Late Key Fights', zh: '后期关键团', ru: 'Поздние драки' },
+    laning: { en: 'Laning', zh: '对线期', ru: 'Лайнинг', es: 'Fase de líneas' },
+    midgame: { en: 'Midgame Macro', zh: '中期运营', ru: 'Мидгейм', es: 'Macro de juego medio' },
+    late_fights: { en: 'Late Key Fights', zh: '后期关键团', ru: 'Поздние драки', es: 'Peleas clave tardías' },
   } as Record<TeamAuditPhaseId, Tri>,
   teamShared: {
     en: 'Team Rhythm / Draft',
     zh: '团队配合 / 阵容节奏',
     ru: 'Командный ритм / драфт',
+    es: 'Ritmo de equipo / Draft',
   },
   notReached: {
     en: 'Game ended before this phase',
     zh: '未进入该阶段',
     ru: 'Этап не достигнут',
+    es: 'La partida terminó antes de esta fase',
   },
   redeemedTitle: {
     en: 'Stage Standouts',
     zh: '本段稳健大腿',
     ru: 'Лучшие на этом этапе',
+    es: 'Destacados de la fase',
   },
   noCulprit: {
     en: 'No single standout misstep in this phase.',
     zh: '本段整体平稳，没有明显单点名场面。',
     ru: 'На этом этапе явных провалов у отдельных героев не выделено.',
+    es: 'Sin un fallo individual destacado en esta fase.',
   },
-  posPrefix: { en: 'Pos', zh: '', ru: 'Поз.' },
-  posSuffix: { en: '', zh: '号位', ru: '' },
-  inspectHero: { en: 'Solo review →', zh: '看个人复盘 →', ru: 'Личный разбор →' },
-  evidenceOpen: { en: 'View replay log', zh: '看录像记录', ru: 'Открыть запись' },
-  evidenceHide: { en: 'Hide log', zh: '收起记录', ru: 'Скрыть' },
-  evidenceLoading: { en: 'Loading replay record…', zh: '正在调取录像原始记录…', ru: 'Загрузка записи…' },
-  evidenceFailed: { en: 'Could not load this replay record.', zh: '未能加载该录像记录。', ru: 'Не удалось загрузить запись.' },
-  jumpReplay: { en: 'Replay 2D map at {clock}', zh: '在 2D 沙盘回放 {clock}', ru: '2D-повтор на {clock}' },
-  replayDrawerTitle: { en: '2D Replay · {clock}', zh: '2D 沙盘回放 · {clock}', ru: '2D-повтор · {clock}' },
-  close: { en: 'Close', zh: '关闭', ru: 'Закрыть' },
-  blindSpots: { en: 'What replays cannot see', zh: '录像盲区（诚实边界）', ru: 'Что реплей не показывает' },
+  posPrefix: { en: 'Pos', zh: '', ru: 'Поз.', es: 'Pos.' },
+  posSuffix: { en: '', zh: '号位', ru: '', es: '' },
+  inspectHero: { en: 'Solo review →', zh: '看个人复盘 →', ru: 'Личный разбор →', es: 'Análisis individual →' },
+  evidenceOpen: { en: 'View replay log', zh: '看录像记录', ru: 'Открыть запись', es: 'Ver registro' },
+  evidenceHide: { en: 'Hide log', zh: '收起记录', ru: 'Скрыть', es: 'Ocultar registro' },
+  evidenceLoading: { en: 'Loading replay record…', zh: '正在调取录像原始记录…', ru: 'Загрузка записи…', es: 'Cargando registro de repetición…' },
+  evidenceFailed: { en: 'Could not load this replay record.', zh: '未能加载该录像记录。', ru: 'Не удалось загрузить запись.', es: 'No se pudo cargar este registro de repetición.' },
+  jumpReplay: { en: 'Replay 2D map at {clock}', zh: '在 2D 沙盘回放 {clock}', ru: '2D-повтор на {clock}', es: 'Repetir mapa 2D en {clock}' },
+  replayDrawerTitle: { en: '2D Replay · {clock}', zh: '2D 沙盘回放 · {clock}', ru: '2D-повтор · {clock}', es: 'Repetición 2D · {clock}' },
+  close: { en: 'Close', zh: '关闭', ru: 'Закрыть', es: 'Cerrar' },
+  blindSpots: { en: 'What replays cannot see', zh: '录像盲区（诚实边界）', ru: 'Что реплей не показывает', es: 'Lo que las repeticiones no pueden ver' },
   checkedNote: {
     en: 'Every clock and number was checked against the parsed replay trace.',
     zh: '所有时间点与数据均已对照本局录像逐条核验。',
     ru: 'Все тайминги и числа проверены по разобранному реплею.',
+    es: 'Cada minuto y cifra se comprobó contra la repetición analizada.',
   },
   droppedNote: {
     en: '{n} unsupported claim(s) removed.',
     zh: '已自动剔除 {n} 条缺乏录像依据的表述。',
     ru: 'Удалено неподтверждённых утверждений: {n}.',
+    es: 'Se eliminaron {n} afirmación(es) sin respaldo.',
   },
 } as const;
 
@@ -150,16 +167,16 @@ function parseClockSec(clock: string | undefined): number | null {
 
 function refBadgeLabel(ref: string, lang: Lang): string {
   const [kind, , third] = ref.split(':');
-  if (kind === 'death') return lang === 'zh' ? `阵亡 #${third ?? ''}` : lang === 'ru' ? `Смерть #${third ?? ''}` : `Death #${third ?? ''}`;
-  if (kind === 'fight' || kind === 'fights') return lang === 'zh' ? `团战 #${third ?? ref.split(':')[1] ?? ''}` : lang === 'ru' ? `Драка #${third ?? ref.split(':')[1] ?? ''}` : `Fight #${third ?? ref.split(':')[1] ?? ''}`;
-  if (kind === 'lane') return lang === 'zh' ? '对线数据' : lang === 'ru' ? 'Лайн' : 'Lane';
-  if (kind === 'farm') return lang === 'zh' ? '刷钱/空转' : lang === 'ru' ? 'Фарм' : 'Farm';
-  if (kind === 'item') return lang === 'zh' ? '装备时间' : lang === 'ru' ? 'Предмет' : 'Item';
-  if (kind === 'macro') return lang === 'zh' ? '买活/宏观' : lang === 'ru' ? 'Макро' : 'Macro';
-  if (kind === 'wards') return lang === 'zh' ? '眼位' : lang === 'ru' ? 'Варды' : 'Wards';
-  if (kind === 'decision') return lang === 'zh' ? '团后决策' : lang === 'ru' ? 'Решение' : 'Decision';
-  if (kind === 'sieges') return lang === 'zh' ? '推塔记录' : lang === 'ru' ? 'Осада' : 'Siege';
-  if (kind === 'roshan') return lang === 'zh' ? '肉山记录' : lang === 'ru' ? 'Рошан' : 'Roshan';
+  if (kind === 'death') return lang === 'zh' ? `阵亡 #${third ?? ''}` : lang === 'ru' ? `Смерть #${third ?? ''}` : lang === 'es' ? `Muerte #${third ?? ''}` : `Death #${third ?? ''}`;
+  if (kind === 'fight' || kind === 'fights') return lang === 'zh' ? `团战 #${third ?? ref.split(':')[1] ?? ''}` : lang === 'ru' ? `Драка #${third ?? ref.split(':')[1] ?? ''}` : lang === 'es' ? `Pelea #${third ?? ref.split(':')[1] ?? ''}` : `Fight #${third ?? ref.split(':')[1] ?? ''}`;
+  if (kind === 'lane') return lang === 'zh' ? '对线数据' : lang === 'ru' ? 'Лайн' : lang === 'es' ? 'Línea' : 'Lane';
+  if (kind === 'farm') return lang === 'zh' ? '刷钱/空转' : lang === 'ru' ? 'Фарм' : lang === 'es' ? 'Farmeo' : 'Farm';
+  if (kind === 'item') return lang === 'zh' ? '装备时间' : lang === 'ru' ? 'Предмет' : lang === 'es' ? 'Objeto' : 'Item';
+  if (kind === 'macro') return lang === 'zh' ? '买活/宏观' : lang === 'ru' ? 'Макро' : lang === 'es' ? 'Macro' : 'Macro';
+  if (kind === 'wards') return lang === 'zh' ? '眼位' : lang === 'ru' ? 'Варды' : lang === 'es' ? 'Wards' : 'Wards';
+  if (kind === 'decision') return lang === 'zh' ? '团后决策' : lang === 'ru' ? 'Решение' : lang === 'es' ? 'Decisión' : 'Decision';
+  if (kind === 'sieges') return lang === 'zh' ? '推塔记录' : lang === 'ru' ? 'Осада' : lang === 'es' ? 'Asedio' : 'Siege';
+  if (kind === 'roshan') return lang === 'zh' ? '肉山记录' : lang === 'ru' ? 'Рошан' : lang === 'es' ? 'Roshan' : 'Roshan';
   return ref;
 }
 

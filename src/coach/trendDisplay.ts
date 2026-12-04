@@ -16,22 +16,23 @@ const FLAT_LABEL: Record<Lang, string> = {
   en: '→ Flat',
   zh: '→ 持平',
   ru: '→ Ровно',
+  es: '→ Estable',
 };
 
 /**
- * Plain-language trilingual titles for the player habit cards, shared by the home cockpit and player page (#652).
+ * Plain-language localized titles for the player habit cards, shared by the home cockpit and player page (#652).
  * No shorthand or telemetry jargon ("CS", "Obs", "BB", "w/o", "120s", "中位").
  */
 export const TREND_CARD_LABELS = {
-  laneCs: { en: 'Last hits by 10:00', zh: '10 分钟补刀', ru: 'Добивания к 10:00' },
-  earlyDeaths: { en: 'Deaths before 10:00', zh: '前 10 分钟阵亡', ru: 'Смерти до 10:00' },
-  idle: { en: 'Idle time, 10–20 min', zh: '10–20 分钟空跑时间', ru: 'Простой на 10–20 мин' },
-  laneShare: { en: 'Lane creep gold after 10:00', zh: '10 分钟后兵线经济占比', ru: 'Золото с линий после 10:00' },
-  fightPart: { en: 'Fights joined', zh: '团战参战率', ru: 'Участие в драках' },
-  postFightObj: { en: 'Tower or Roshan after won fights', zh: '赢团后拿塔或打盾', ru: 'Башня или Рошан после победы' },
-  obsMed: { en: 'How long a ward lasts', zh: '假眼通常能活多久', ru: 'Сколько живёт вард' },
-  bkb: { en: 'BKB bought & usual timing', zh: '黑皇杖出装与常见时间', ru: 'БКБ: как часто и когда' },
-  lateNoBb: { en: 'Deaths after 30:00 without buyback', zh: '30 分钟后没买活阵亡', ru: 'Смерти после 30:00 без байбэка' },
+  laneCs: { en: 'Last hits by 10:00', zh: '10 分钟补刀', ru: 'Добивания к 10:00', es: 'Últimos golpes al 10:00' },
+  earlyDeaths: { en: 'Deaths before 10:00', zh: '前 10 分钟阵亡', ru: 'Смерти до 10:00', es: 'Muertes antes del 10:00' },
+  idle: { en: 'Idle time, 10–20 min', zh: '10–20 分钟空跑时间', ru: 'Простой на 10–20 мин', es: 'Tiempo inactivo, 10–20 min' },
+  laneShare: { en: 'Lane creep gold after 10:00', zh: '10 分钟后兵线经济占比', ru: 'Золото с линий после 10:00', es: 'Oro de creeps de línea tras 10:00' },
+  fightPart: { en: 'Fights joined', zh: '团战参战率', ru: 'Участие в драках', es: 'Participación en peleas' },
+  postFightObj: { en: 'Tower or Roshan after won fights', zh: '赢团后拿塔或打盾', ru: 'Башня или Рошан после победы', es: 'Torre o Roshan tras peleas ganadas' },
+  obsMed: { en: 'How long a ward lasts', zh: '假眼通常能活多久', ru: 'Сколько живёт вард', es: 'Duración habitual de un ward' },
+  bkb: { en: 'BKB bought & usual timing', zh: '黑皇杖出装与常见时间', ru: 'БКБ: как часто и когда', es: 'BKB comprada y tiempo habitual' },
+  lateNoBb: { en: 'Deaths after 30:00 without buyback', zh: '30 分钟后没买活阵亡', ru: 'Смерти после 30:00 без байбэка', es: 'Muertes tras 30:00 sin buyback' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 type Count = number | null | undefined;
@@ -43,11 +44,12 @@ const GAMES: Record<Lang, (n: number) => string> = {
   en: (n) => `${n} ${n === 1 ? 'game' : 'games'}`,
   zh: (n) => `${n} 场`,
   ru: (n) => `игр: ${n}`,
+  es: (n) => `${n} ${n === 1 ? 'partida' : 'partidas'}`,
 };
 const COUNTED = {
-  fights: { en: (n: number) => `${n} ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `${n} 次团战`, ru: (n: number) => `драк: ${n}` },
-  won_fights: { en: (n: number) => `${n} won ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `赢了 ${n} 次团战`, ru: (n: number) => `выигранных драк: ${n}` },
-  observers: { en: (n: number) => `${n} ${n === 1 ? 'ward' : 'wards'}`, zh: (n: number) => `${n} 个假眼`, ru: (n: number) => `вардов: ${n}` },
+  fights: { en: (n: number) => `${n} ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `${n} 次团战`, ru: (n: number) => `драк: ${n}`, es: (n: number) => `${n} ${n === 1 ? 'pelea' : 'peleas'}` },
+  won_fights: { en: (n: number) => `${n} won ${n === 1 ? 'fight' : 'fights'}`, zh: (n: number) => `赢了 ${n} 次团战`, ru: (n: number) => `выигранных драк: ${n}`, es: (n: number) => `${n} ${n === 1 ? 'pelea ganada' : 'peleas ganadas'}` },
+  observers: { en: (n: number) => `${n} ${n === 1 ? 'ward' : 'wards'}`, zh: (n: number) => `${n} 个假眼`, ru: (n: number) => `вардов: ${n}`, es: (n: number) => `${n} ${n === 1 ? 'ward' : 'wards'}` },
 } satisfies Record<string, Record<Lang, (n: number) => string>>;
 
 /**
@@ -65,6 +67,7 @@ export function sampleNote(lang: Lang, games: Count, counted?: { what: keyof typ
 export function heldNote(lang: Lang, held: number, games: number): string {
   if (lang === 'zh') return `${games} 场里 ${held} 场`;
   if (lang === 'ru') return `${held} из ${games} ${ruOfGames(games)}`;
+  if (lang === 'es') return `${held} de ${games} ${games === 1 ? 'partida' : 'partidas'}`;
   return `${held} of ${games} ${games === 1 ? 'game' : 'games'}`;
 }
 
@@ -72,6 +75,7 @@ export function heldNote(lang: Lang, held: number, games: number): string {
 export function perGame(lang: Lang, value: number | string): string {
   if (lang === 'zh') return `每场 ${value}`;
   if (lang === 'ru') return `${value} за игру`;
+  if (lang === 'es') return `${value} por partida`;
   return `${value} a game`;
 }
 

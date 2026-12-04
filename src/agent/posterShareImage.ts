@@ -8,7 +8,7 @@ import type { DeepReview } from './api';
 import { heroHue, posterPalette } from './heroHue';
 import { renderUrl } from './PosterHeader';
 
-export type PosterLang = 'en' | 'zh' | 'ru';
+export type PosterLang = 'en' | 'zh' | 'ru' | 'es';
 
 export interface PosterShareOptions {
   matchId: string;
@@ -43,19 +43,20 @@ const RADIANT_GREEN = '#47d176';
 const DIRE_RED = '#f06055';
 
 const COPY = {
-  victory: { en: 'Victory', zh: '胜利', ru: 'Победа' },
-  defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение' },
-  fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить' },
-  good: { en: 'What you did well', zh: '这局打得好的', ru: 'Что получилось хорошо' },
+  victory: { en: 'Victory', zh: '胜利', ru: 'Победа', es: 'Victoria' },
+  defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение', es: 'Derrota' },
+  fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить', es: 'Qué corregir' },
+  good: { en: 'What you did well', zh: '这局打得好的', ru: 'Что получилось хорошо', es: 'Lo que hiciste bien' },
   tagline: {
     en: 'AI Dota 2 Replay Coach',
     zh: 'AI 刀塔录像复盘教练',
     ru: 'ИИ-тренер по реплеям Dota 2',
+    es: 'Entrenador IA de repeticiones de Dota 2',
   },
 } as const;
 
 const CJK_CHAR_RE = /[\u2e80-\u9fff\u3040-\u30ff\uac00-\ud7af\uff00-\uffef]/;
-const NO_LINE_START_PUNCT_RE = /^[，。！？：；、）》」』】.,!?;:)\]}%]/;
+const NO_LINE_START_PUNCT_RE = /^[，。！？：；、）》」』】.,!?;:)\]}%»]/;
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
@@ -181,7 +182,7 @@ export function wrapPosterText(
 
   if (maxLines && maxLines > 0 && lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
-    let last = kept[maxLines - 1].replace(/[，。！？：；、.,;:!?\s]+$/u, '');
+    let last = kept[maxLines - 1].replace(/[，。！？：；、.,;:!?¿¡\s]+$/u, '');
     while (last.length > 1 && measure(`${last}…`) > maxWidth) {
       last = [...last].slice(0, -1).join('').trimEnd();
     }
@@ -261,7 +262,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
     ]);
   } catch { /* ignore font readiness errors */ }
 
-  const lang: PosterLang = opts.lang === 'zh' || opts.lang === 'ru' ? opts.lang : 'en';
+  const lang: PosterLang = opts.lang === 'zh' || opts.lang === 'ru' || opts.lang === 'es' ? opts.lang : 'en';
   const palette = posterPalette(heroHue(opts.hero));
   const heroName = (opts.heroName ?? '').trim() || (opts.review.hero ?? opts.hero).replace(/_/g, ' ');
   const loader = opts.loadImage ?? defaultLoadImage;

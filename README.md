@@ -11,13 +11,13 @@
 [![DeepSeek Harness Plugin](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
 
-[**What It Does**](#what-dota2ai-shows-you) · [**Real Match Demo (`#9100904020`)**](#one-real-match-from-dem-to-verdict) · [**4 Ways to Use**](#four-ways-to-use-dota2ai) · [**How It Works**](#how-it-works--engineering-invariants) · [**Self-Host & Dev**](#self-hosting--development) · [**Feedback & Contact**](#open-source-feedback--contact) · [**简体中文**](README.zh-CN.md) · [**Русский**](README.ru.md)
+[**What It Does**](#what-dota2ai-shows-you) · [**Real Match Demo (`#9100904020`)**](#one-real-match-from-dem-to-verdict) · [**4 Ways to Use**](#four-ways-to-use-dota2ai) · [**How It Works**](#how-it-works--engineering-invariants) · [**Self-Host & Dev**](#self-hosting--development) · [**Feedback & Contact**](#open-source-feedback--contact) · [**简体中文**](README.zh-CN.md) · [**Русский**](README.ru.md) · [**Español**](README.es.md)
 
 </div>
 
 ---
 
-**dota2.ai** is an AI-native Dota 2 replay coach (`v137`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, and Русский**.
+**dota2.ai** is an AI-native Dota 2 replay coach (`v138`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
 
 ---
 
@@ -105,7 +105,7 @@ Everything below comes straight from a real match bundled in this repo — **[Ma
 
 ## Four Ways to Use dota2.ai
 
-One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`), and Русский (`ru`)**:
+One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`), Русский (`ru`), and Español (`es`)**:
 
 | Surface | Best for | Setup | API Key | Limits |
 | --- | --- | --- | --- | --- |
@@ -179,7 +179,7 @@ No MCP client? Point any web-capable agent at **[`https://dota2.ai/llms.txt`](ht
 
 ### 4. CLI (`packages/cli`) & HTTP API
 
-The CLI runs directly from a checkout (not published on npm yet) and supports `--lang en|zh|ru` and `--json` across every command, including a **`<5 ms` offline Chinese/English Dota 2 Wiki**:
+The CLI runs directly from a checkout (not published on npm yet) and supports `--lang en|zh|ru|es` and `--json` across every command, including a **`<5 ms` offline Chinese/English Dota 2 Wiki**:
 
 ```bash
 git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci

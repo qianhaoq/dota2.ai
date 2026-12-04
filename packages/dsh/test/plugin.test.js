@@ -24,7 +24,7 @@ import { gzipSync } from 'node:zlib';
 import { buildPlugin } from '../scripts/build.mjs';
 import { releaseManifest } from '../scripts/pack.mjs';
 import { ToolCard } from '../src/client/ToolCard.tsx';
-import { en as dshEn, ru as dshRu, zh as dshZh } from '../src/client/locales.ts';
+import { en as dshEn, es as dshEs, ru as dshRu, zh as dshZh } from '../src/client/locales.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
 const board = buildScoreboard(fixture);
@@ -154,15 +154,20 @@ describe('DSH tool definitions', () => {
     await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?' });
     await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'why?', lang: 'en' });
     await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: 'почему?', lang: 'ru' });
-    expect(seen).toEqual(['zh', 'en', 'ru']);
+    await tools.dota2ai_replay_ask.execute({ match_id: 1, hero: 'ursa', question: '¿por qué?', lang: 'es' });
+    expect(seen).toEqual(['zh', 'en', 'ru', 'es']);
   });
 
-  it('ships complete en, zh, and ru client locales with identical keys', async () => {
-    const { en, zh, ru } = await import('../src/client/locales.ts');
+  it('ships complete en, zh, ru, and es client locales with identical keys', async () => {
+    const { en, zh, ru, es } = await import('../src/client/locales.ts');
     const keys = Object.keys(en).sort();
     expect(Object.keys(zh).sort()).toEqual(keys);
     expect(Object.keys(ru).sort()).toEqual(keys);
-    for (const k of keys) expect(ru[k].trim(), `ru.${k}`).not.toBe('');
+    expect(Object.keys(es).sort()).toEqual(keys);
+    for (const k of keys) {
+      expect(ru[k].trim(), `ru.${k}`).not.toBe('');
+      expect(es[k].trim(), `es.${k}`).not.toBe('');
+    }
   });
 
   it('returns what the shared handlers return (the MCP shapes)', async () => {
@@ -1290,6 +1295,9 @@ describe('DSH local service end-to-end (service.js)', () => {
       const mechRu = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'strong dispel', lang: 'ru' });
       expect(mechRu.ru_glossary).toBeTruthy();
 
+      const mechEs = await svc.coach.wiki_lookup({ mode: 'mechanic', query: 'strong dispel', lang: 'es' });
+      expect(mechEs.es_glossary).toBeTruthy();
+
       const inter = await svc.coach.wiki_lookup({ mode: 'interact', heroes: ['axe', 'bristleback'], topics: ['bkb', 'break'], lang: 'en' });
       expect(inter.kind).toBe('interact');
       expect(inter.interactions.breakable.some((e) => e.hero === 'bristleback')).toBe(true);
@@ -1396,6 +1404,19 @@ describe('DSH local service end-to-end (service.js)', () => {
     expect(ruInteractHtml).not.toContain('href=');
     expect(ruInteractHtml).not.toContain('<a ');
     expect(ruInteractHtml).not.toContain('Открыть кабинет dota2.ai');
+
+    const esInteractHtml = renderCard({
+      kind: 'interact',
+      wiki_patch: '7.42a',
+      heroes: ['axe', 'bristleback'],
+      interactions: {
+        pierces_bkb: [{ hero: 'axe', ability: 'axe_berserkers_call' }],
+        breakable: [{ hero: 'bristleback', ability: 'bristleback_bristleback' }],
+      },
+    }, dshEs);
+    expect(esInteractHtml).toContain('dota2.ai · Wiki de Dota 2');
+    expect(esInteractHtml).toContain('2 interacciones');
+    expect(esInteractHtml).not.toContain('Abrir panel de dota2.ai');
   });
 
   it('falls back to OpenDota for scoreboards on dota2.ai 5xx/network failure, preserves 404/422/429 without fallback, and normalizes chat tool error codes (#593)', async () => {
@@ -1803,6 +1824,9 @@ describe('DSH local service end-to-end (service.js)', () => {
       const paHtml = renderNewCard('dota2ai_patch_advisor', { question: '7.42?' }, pa, dshRu);
       expect(paHtml).toContain('dota2.ai · Советник по патчу');
       expect(paHtml).toContain('Patch notes show');
+
+      const paEsHtml = renderNewCard('dota2ai_patch_advisor', { question: '7.42?' }, pa, dshEs);
+      expect(paEsHtml).toContain('dota2.ai · Asesor de parche');
 
       await dsh.shutdown();
     } finally {

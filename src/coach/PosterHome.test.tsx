@@ -11,7 +11,7 @@ import { posterVars } from '../agent/heroHue';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { SHOWCASE_REVIEWS } from '../../lib/agent/showcase.js';
 
-let uiLang: 'en' | 'zh' | 'ru' = 'en';
+let uiLang: 'en' | 'zh' | 'ru' | 'es' = 'en';
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: uiLang, setLang: () => {} }) }));
 const scoreboard = vi.fn();
 const recent = vi.fn(async (_id: string) => ({ account_id: 0, empty_hint: null, matches: [] as unknown[] }));
@@ -95,10 +95,17 @@ describe('the home page in the poster look: the first screen', () => {
   it('the sentence is said in the reader\'s language', () => {
     samplesReady();
     uiLang = 'zh';
-    home();
+    const zhView = home();
     const h1 = screen.getByRole('heading', { level: 1 });
     expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['这局怎么输的？', '一句话告诉你。']);
     expect(h1.getAttribute('data-lang')).toBe('zh');
+    zhView.unmount();
+
+    uiLang = 'es';
+    home();
+    const h1Es = screen.getByRole('heading', { level: 1 });
+    expect([...h1Es.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['¿Cómo se te escapó', 'esa partida?']);
+    expect(h1Es.getAttribute('data-lang')).toBe('es');
   });
 
   it('a pasted match opens its page; a friend code opens the player\'s', async () => {

@@ -7,12 +7,12 @@ import { formatRankTier } from './rankTier';
 import { switchPrimaryAccount, useUserState } from './userStore';
 
 const T = {
-  bindAccount: { en: 'Bind account', zh: '绑定账号', ru: 'Привязать аккаунт' },
-  menuLabel: { en: 'My account menu', zh: '我的账号菜单', ru: 'Меню аккаунта' },
-  openCockpit: { en: 'My cockpit', zh: '我的工作台', ru: 'Мой кабинет' },
-  allMyGames: { en: 'All my games', zh: '我的全部比赛', ru: 'Все мои матчи' },
-  switchAccount: { en: 'Switch account', zh: '切换账号', ru: 'Сменить аккаунт' },
-  manageData: { en: 'Accounts & data…', zh: '管理账号与数据…', ru: 'Аккаунты и данные…' },
+  bindAccount: { en: 'Bind account', zh: '绑定账号', ru: 'Привязать аккаунт', es: 'Vincular cuenta' },
+  menuLabel: { en: 'My account menu', zh: '我的账号菜单', ru: 'Меню аккаунта', es: 'Menú de mi cuenta' },
+  openCockpit: { en: 'My cockpit', zh: '我的工作台', ru: 'Мой кабинет', es: 'Mi panel' },
+  allMyGames: { en: 'All my games', zh: '我的全部比赛', ru: 'Все мои матчи', es: 'Todas mis partidas' },
+  switchAccount: { en: 'Switch account', zh: '切换账号', ru: 'Сменить аккаунт', es: 'Cambiar cuenta' },
+  manageData: { en: 'Accounts & data…', zh: '管理账号与数据…', ru: 'Аккаунты и данные…', es: 'Cuentas y datos…' },
 } satisfies Record<string, Bi>;
 
 /**

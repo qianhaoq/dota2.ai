@@ -4,6 +4,7 @@ import type { Language } from './resolveLang';
 import { en, type DictKey } from './en';
 import { zh } from './zh';
 import { ru } from './ru';
+import { es } from './es';
 import {
   applyDocumentLang,
   browserLanguageTags,
@@ -19,7 +20,7 @@ export interface I18nContextValue {
   t: (key: DictKey) => string;
 }
 
-const DICTS = { en, zh, ru } as const;
+const DICTS = { en, zh, ru, es } as const;
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 

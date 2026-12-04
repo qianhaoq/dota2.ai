@@ -1,6 +1,6 @@
 import type { ReviewRunMeta, StageUsageBreakdown, TokenUsageBreakdown } from './api';
 
-export type UsageLang = 'en' | 'zh' | 'ru';
+export type UsageLang = 'en' | 'zh' | 'ru' | 'es';
 
 const nonNegNum = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
@@ -101,15 +101,15 @@ function formatInputBreakdown(u: TokenUsageBreakdown, lang: UsageLang): string {
   const details: string[] = [];
   if (typeof u.cache_read === 'number') {
     const c = formatTokenCount(u.cache_read);
-    details.push(lang === 'zh' ? `缓存命中 ${c}` : lang === 'ru' ? `${c} кэш` : `${c} cached`);
+    details.push(lang === 'zh' ? `缓存命中 ${c}` : lang === 'ru' ? `${c} кэш` : lang === 'es' ? `${c} en caché` : `${c} cached`);
   }
   if (typeof u.cache_write === 'number' && (u.cache_write > 0 || u.cache_read == null)) {
     const w = formatTokenCount(u.cache_write);
-    details.push(lang === 'zh' ? `缓存写入 ${w}` : lang === 'ru' ? `${w} запись кэша` : `${w} cache write`);
+    details.push(lang === 'zh' ? `缓存写入 ${w}` : lang === 'ru' ? `${w} запись кэша` : lang === 'es' ? `${w} escritura en caché` : `${w} cache write`);
   }
   if (typeof u.input_uncached === 'number') {
     const uc = formatTokenCount(u.input_uncached);
-    details.push(lang === 'zh' ? `未命中 ${uc}` : lang === 'ru' ? `${uc} без кэша` : `${uc} uncached`);
+    details.push(lang === 'zh' ? `未命中 ${uc}` : lang === 'ru' ? `${uc} без кэша` : lang === 'es' ? `${uc} sin caché` : `${uc} uncached`);
   }
   const totalIn = formatTokenCount(u.input);
   const totalOut = formatTokenCount(u.output);
@@ -118,6 +118,9 @@ function formatInputBreakdown(u: TokenUsageBreakdown, lang: UsageLang): string {
   }
   if (lang === 'ru') {
     return `${totalIn} вход${details.length ? ` (${details.join(', ')})` : ''} · ${totalOut} выход`;
+  }
+  if (lang === 'es') {
+    return `${totalIn} entrada${details.length ? ` (${details.join(', ')})` : ''} · ${totalOut} salida`;
   }
   return `${totalIn} in${details.length ? ` (${details.join(', ')})` : ''} · ${totalOut} out`;
 }
@@ -128,24 +131,24 @@ function countParts(
 ): string[] {
   const out: string[] = [];
   if (typeof steps === 'number' && Number.isInteger(steps) && steps >= 0) {
-    out.push(lang === 'zh' ? `${steps} 轮` : lang === 'ru' ? `${steps} шаг.` : `${steps} ${steps === 1 ? 'step' : 'steps'}`);
+    out.push(lang === 'zh' ? `${steps} 轮` : lang === 'ru' ? `${steps} шаг.` : lang === 'es' ? `${steps} ${steps === 1 ? 'paso' : 'pasos'}` : `${steps} ${steps === 1 ? 'step' : 'steps'}`);
   }
   if (typeof toolCalls === 'number' && Number.isInteger(toolCalls) && toolCalls >= 0) {
-    out.push(lang === 'zh' ? `${toolCalls} 次工具` : lang === 'ru' ? `${toolCalls} инстр.` : `${toolCalls} ${toolCalls === 1 ? 'tool' : 'tools'}`);
+    out.push(lang === 'zh' ? `${toolCalls} 次工具` : lang === 'ru' ? `${toolCalls} инстр.` : lang === 'es' ? `${toolCalls} ${toolCalls === 1 ? 'herramienta' : 'herramientas'}` : `${toolCalls} ${toolCalls === 1 ? 'tool' : 'tools'}`);
   }
   if (typeof repairRounds === 'number' && Number.isInteger(repairRounds) && repairRounds > 0) {
-    out.push(lang === 'zh' ? `${repairRounds} 次修订` : lang === 'ru' ? `${repairRounds} правк.` : `${repairRounds} ${repairRounds === 1 ? 'repair' : 'repairs'}`);
+    out.push(lang === 'zh' ? `${repairRounds} 次修订` : lang === 'ru' ? `${repairRounds} правк.` : lang === 'es' ? `${repairRounds} ${repairRounds === 1 ? 'corrección' : 'correcciones'}` : `${repairRounds} ${repairRounds === 1 ? 'repair' : 'repairs'}`);
   }
   if (typeof truncationRetries === 'number' && Number.isInteger(truncationRetries) && truncationRetries > 0) {
-    out.push(lang === 'zh' ? `${truncationRetries} 次截断重试` : lang === 'ru' ? `${truncationRetries} повтор.` : `${truncationRetries} ${truncationRetries === 1 ? 'retry' : 'retries'}`);
+    out.push(lang === 'zh' ? `${truncationRetries} 次截断重试` : lang === 'ru' ? `${truncationRetries} повтор.` : lang === 'es' ? `${truncationRetries} ${truncationRetries === 1 ? 'reintento' : 'reintentos'}` : `${truncationRetries} ${truncationRetries === 1 ? 'retry' : 'retries'}`);
   }
   return out;
 }
 
 const STAGE_LABELS: Record<'first' | 'repair' | 'translate', Record<UsageLang, string>> = {
-  first: { en: 'First pass', zh: '首次生成', ru: 'Основной проход' },
-  repair: { en: 'Fact repair', zh: '事实修订', ru: 'Проверка и правка' },
-  translate: { en: 'Translation', zh: '多语翻译', ru: 'Перевод' },
+  first: { en: 'First pass', zh: '首次生成', ru: 'Основной проход', es: 'Primer pase' },
+  repair: { en: 'Fact repair', zh: '事实修订', ru: 'Проверка и правка', es: 'Verificación y corrección' },
+  translate: { en: 'Translation', zh: '多语翻译', ru: 'Перевод', es: 'Traducción' },
 };
 
 export interface FormattedUsage {
@@ -182,7 +185,9 @@ export function formatUsageSummary(meta: ReviewRunMeta | null | undefined, lang:
         ? '未返回 token 用量'
         : lang === 'ru'
           ? 'Токены не переданы провайдером'
-          : 'Token usage unavailable',
+          : lang === 'es'
+            ? 'Uso de tokens no disponible'
+            : 'Token usage unavailable',
     );
   }
 
@@ -202,12 +207,16 @@ export function formatUsageSummary(meta: ReviewRunMeta | null | undefined, lang:
       ? '来源：模型接口统计（仅展示真实 token，不估算费用）'
       : lang === 'ru'
         ? 'Источник: данные провайдера (только токены, без оценки цены)'
-        : 'Source: provider usage (tokens only, no price estimate)')
+        : lang === 'es'
+          ? 'Fuente: uso reportado por el proveedor (solo tokens, sin estimación de precio)'
+          : 'Source: provider usage (tokens only, no price estimate)')
     : (lang === 'zh'
       ? '来源：模型接口未返回用量'
       : lang === 'ru'
         ? 'Источник: провайдер не передал данные'
-        : 'Source: not reported by provider');
+        : lang === 'es'
+          ? 'Fuente: no reportado por el proveedor'
+          : 'Source: not reported by provider');
 
   const stages: FormattedUsage['stages'] = [];
   if (usage?.stages) {
@@ -218,7 +227,7 @@ export function formatUsageSummary(meta: ReviewRunMeta | null | undefined, lang:
       const stParts = [
         stSource
           ? formatInputBreakdown(st, lang)
-          : (lang === 'zh' ? '未返回 token 用量' : lang === 'ru' ? 'Нет данных о токенах' : 'Token usage unavailable'),
+          : (lang === 'zh' ? '未返回 token 用量' : lang === 'ru' ? 'Нет данных о токенах' : lang === 'es' ? 'Uso de tokens no disponible' : 'Token usage unavailable'),
         ...countParts({
           steps: st.steps,
           toolCalls: key === 'translate' ? undefined : st.tool_calls,

@@ -2,7 +2,7 @@
 /**
  * Run the deep-review agent on a match trace and print the verified review.
  *
- *   node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh]
+ *   node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh|ru|es]
  *                                [--provider deepseek|glm|openai] [--match <match.json>]
  *                                [--out <file.json>] [--steps]
  *
@@ -32,7 +32,7 @@ import { completeFor } from '../lib/agent/openaiResponses.js';
 import { runDeepReview } from '../lib/agent/deepReview.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh] [--provider deepseek|glm|openai] [--match <match.json>] [--out <file.json>] [--steps]';
+const USAGE = 'Usage: node scripts/deep-review.mjs <trace.json.gz> --hero <hero> [--lang en|zh|ru|es] [--provider deepseek|glm|openai] [--match <match.json>] [--out <file.json>] [--steps]';
 
 export function parseArgs(argv) {
   const o = { hero: null, lang: 'en', provider: 'deepseek', match: null, out: null, steps: false }; const rest = [];
@@ -42,7 +42,7 @@ export function parseArgs(argv) {
     else if (['--hero', '--lang', '--provider', '--match', '--out'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
-  if (rest.length !== 1 || !o.hero || !['en', 'zh'].includes(o.lang) || ![...EVAL_PROVIDERS, 'openai'].includes(o.provider)) return null;
+  if (rest.length !== 1 || !o.hero || !['en', 'zh', 'ru', 'es'].includes(o.lang) || ![...EVAL_PROVIDERS, 'openai'].includes(o.provider)) return null;
   return { ...o, trace: rest[0] };
 }
 

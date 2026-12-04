@@ -5,30 +5,31 @@ import type {
   TeamAuditTone,
 } from './api';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 
 const COPY = {
   banner: {
     en: '[Party Recap] Match #{id} · {side}',
     zh: '【开黑复盘局】比赛 #{id} · {side}',
     ru: '[Командный разбор] Матч #{id} · {side}',
+    es: '[Resumen de equipo] Partida #{id} · {side}',
   },
   side: {
-    radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
-    dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы' },
+    radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
+    dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
   },
-  win: { en: 'Win', zh: '胜利', ru: 'Победа' },
-  loss: { en: 'Loss', zh: '失利', ru: 'Поражение' },
+  win: { en: 'Win', zh: '胜利', ru: 'Победа', es: 'Victoria' },
+  loss: { en: 'Loss', zh: '失利', ru: 'Поражение', es: 'Derrota' },
   phase: {
-    laning: { en: 'Laning', zh: '对线期', ru: 'Лайнинг' },
-    midgame: { en: 'Midgame', zh: '中期运营', ru: 'Мидгейм' },
-    late_fights: { en: 'Late Fights', zh: '后期关键团', ru: 'Поздние драки' },
+    laning: { en: 'Laning', zh: '对线期', ru: 'Лайнинг', es: 'Líneas' },
+    midgame: { en: 'Midgame', zh: '中期运营', ru: 'Мидгейм', es: 'Juego medio' },
+    late_fights: { en: 'Late Fights', zh: '后期关键团', ru: 'Поздние драки', es: 'Peleas tardías' },
   } as Record<TeamAuditPhaseId, Record<Lang, string>>,
-  teamShared: { en: 'Team Rhythm / Draft', zh: '全队配合节奏', ru: 'Командный ритм' },
-  notReached: { en: 'Not reached', zh: '未进入该阶段', ru: 'Этап не достигнут' },
-  redeemed: { en: 'Stage MVP', zh: '本段大腿', ru: 'Лучший на этапе' },
-  arc: { en: 'Plot twist', zh: '反差剧情', ru: 'Поворот матча' },
-  link: { en: 'Open replay recap', zh: '看录像回放', ru: 'Открыть разбор с повторами' },
+  teamShared: { en: 'Team Rhythm / Draft', zh: '全队配合节奏', ru: 'Командный ритм', es: 'Ritmo de equipo / Draft' },
+  notReached: { en: 'Not reached', zh: '未进入该阶段', ru: 'Этап не достигнут', es: 'No alcanzada' },
+  redeemed: { en: 'Stage MVP', zh: '本段大腿', ru: 'Лучший на этапе', es: 'Destacado de la fase' },
+  arc: { en: 'Plot twist', zh: '反差剧情', ru: 'Поворот матча', es: 'Giro de la partida' },
+  link: { en: 'Open replay recap', zh: '看录像回放', ru: 'Открыть разбор с повторами', es: 'Abrir resumen con repeticiones' },
 } as const;
 
 export function teamAuditShareUrl(
@@ -62,9 +63,9 @@ export function formatTeamAuditShareCard(
   audit: TeamAuditReport,
   opts: { matchId: string; lang?: Lang; url?: string | null; model?: string | null; origin?: string },
 ): string {
-  const lang: Lang = opts.lang === 'en' || opts.lang === 'zh' || opts.lang === 'ru'
+  const lang: Lang = opts.lang === 'en' || opts.lang === 'zh' || opts.lang === 'ru' || opts.lang === 'es'
     ? opts.lang
-    : audit.lang === 'zh' || audit.lang === 'ru'
+    : audit.lang === 'zh' || audit.lang === 'ru' || audit.lang === 'es'
       ? audit.lang
       : 'en';
   const matchId = String(opts.matchId || audit.match_id || '');

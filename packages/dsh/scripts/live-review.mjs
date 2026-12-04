@@ -26,7 +26,7 @@ const lang = opt('--lang', 'zh');
 const shots = opt('--browser', null);
 const keptHome = opt('--home', null);
 if (!archive.endsWith('.tgz') || !cli || !process.env.DEEPSEEK_API_KEY) {
-  console.error('usage: DEEPSEEK_API_KEY=… live-review.mjs <archive.tgz> --dsh <dsh bin.js> [--match id] [--hero key] [--lang zh|en] [--browser dir]');
+  console.error('usage: DEEPSEEK_API_KEY=… live-review.mjs <archive.tgz> --dsh <dsh bin.js> [--match id] [--hero key] [--lang zh|en|ru|es] [--browser dir]');
   process.exit(2);
 }
 
@@ -135,7 +135,7 @@ try {
       await page.waitForTimeout(2000);
       await page.screenshot({ path: join(shots, 'dsh-panel-home.png') });
       // The panel's own language toggle, then the match, then the hero: what a reader does.
-      await page.getByRole('button', { name: lang === 'zh' ? '中文' : lang === 'ru' ? 'RU' : 'EN', exact: true }).first().click();
+      await page.getByRole('button', { name: lang === 'zh' ? '中文' : lang === 'ru' ? 'RU' : lang === 'es' ? 'ES' : 'EN', exact: true }).first().click();
       const box = page.locator('.hm-ford input').first();
       await box.fill(matchId);
       await box.press('Enter');

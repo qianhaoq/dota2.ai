@@ -6,9 +6,11 @@ describe('what a habit number rests on, in the reader\'s words', () => {
     expect(sampleNote('en', 8)).toBe('8 games');
     expect(sampleNote('zh', 8)).toBe('8 场');
     expect(sampleNote('ru', 8)).toBe('игр: 8');
+    expect(sampleNote('es', 8)).toBe('8 partidas');
     expect(sampleNote('en', 8, { what: 'fights', count: 48 })).toBe('48 fights · 8 games');
     expect(sampleNote('zh', 8, { what: 'fights', count: 48 })).toBe('48 次团战 · 8 场');
     expect(sampleNote('ru', 8, { what: 'fights', count: 48 })).toBe('драк: 48 · игр: 8');
+    expect(sampleNote('es', 8, { what: 'fights', count: 48 })).toBe('48 peleas · 8 partidas');
     expect(sampleNote('en', 8, { what: 'won_fights', count: 24 })).toBe('24 won fights · 8 games');
     expect(sampleNote('zh', 8, { what: 'won_fights', count: 24 })).toBe('赢了 24 次团战 · 8 场');
     expect(sampleNote('en', 8, { what: 'observers', count: 14 })).toBe('14 wards · 8 games');
@@ -29,7 +31,7 @@ describe('what a habit number rests on, in the reader\'s words', () => {
     expect(sampleNote('en', 8, { what: 'fights', count: 0 })).toBe('0 fights · 8 games');
     expect(sampleNote('en', 0)).toBe('0 games');
     // Never the shorthand it replaces.
-    for (const lang of ['en', 'zh', 'ru'] as const) {
+    for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
       expect(sampleNote(lang, 8, { what: 'observers', count: 14 })).not.toMatch(/n=|obs\b|\dF\b|\dW\b/);
     }
   });
@@ -42,9 +44,12 @@ describe('what a habit number rests on, in the reader\'s words', () => {
     expect(heldNote('ru', 1, 1)).toBe('1 из 1 игры');
     expect(heldNote('ru', 4, 11)).toBe('4 из 11 игр');
     expect(heldNote('ru', 9, 21)).toBe('9 из 21 игры');
+    expect(heldNote('es', 3, 5)).toBe('3 de 5 partidas');
+    expect(heldNote('es', 1, 1)).toBe('1 de 1 partida');
     expect(perGame('en', 1.4)).toBe('1.4 a game');
     expect(perGame('zh', 1.4)).toBe('每场 1.4');
     expect(perGame('ru', 1.4)).toBe('1.4 за игру');
+    expect(perGame('es', 1.4)).toBe('1.4 por partida');
   });
 
   it('a change in a per-game number is said the same way', () => {
@@ -56,9 +61,9 @@ describe('what a habit number rests on, in the reader\'s words', () => {
     expect(formatTrajectoryBadge('lh_10m', { direction: 'up', earlier_avg: 40, recent_avg: 57, delta: 17, sample_games: 6 }, 'en')).toEqual({ direction: 'up', label: '↗ +17', title: '40 → 57' });
   });
 
-  it('habit card titles speak in plain words across en, zh, and ru (#652)', () => {
+  it('habit card titles speak in plain words across en, zh, ru, and es (#652)', () => {
     for (const [key, copy] of Object.entries(TREND_CARD_LABELS)) {
-      for (const lang of ['en', 'zh', 'ru'] as const) {
+      for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
         const text = copy[lang];
         expect(text.length, `${key}.${lang}`).toBeGreaterThan(2);
         expect(text, `${key}.${lang}`).not.toMatch(/\bCS\b|\bObs\b|\bBB\b|w\/o|120s|中位|场均空转|→/);

@@ -210,6 +210,12 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(ru.background_only).toBe(true);
     expect(ru.en_glossary).toBeTruthy();
     expect(ru.note).toContain('естественный русский язык');
+
+    const es = wikiLookup(trace, { query: 'disipación fuerte' }, { lang: 'es' });
+    expect(es.background_only).toBe(true);
+    expect(es.es_glossary).toBeTruthy();
+    expect(es.en_glossary).toBeTruthy();
+    expect(es.note).toContain('español natural');
   });
 
   it('exposes and forwards table pagination offset in review reference_lookup (e.g. table 86)', () => {

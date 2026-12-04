@@ -20,7 +20,7 @@ export function createMcpServer(options = {}) {
       inputSchema: {
         match_id: matchIdSchema,
         hero: heroSchema.optional().describe(TOOL_DOCS.replay_review.params.hero),
-        lang: z.enum(['en', 'zh', 'ru']).optional(),
+        lang: z.enum(['en', 'zh', 'ru', 'es']).optional(),
         retry: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.retry),
         refresh: z.boolean().optional().describe(TOOL_DOCS.replay_review.params.refresh),
       },
@@ -56,7 +56,7 @@ export function createMcpServer(options = {}) {
       }
     };
     const hero = heroSchema;
-    const base = { match_id: matchIdSchema, lang: z.enum(['en', 'zh', 'ru']).optional() };
+    const base = { match_id: matchIdSchema, lang: z.enum(['en', 'zh', 'ru', 'es']).optional() };
     server.registerTool('recent_matches', {
       description: TOOL_DOCS.recent_matches.description,
       inputSchema: { account: z.string().min(1).max(256) },
@@ -93,7 +93,7 @@ export function createMcpServer(options = {}) {
         tables: z.boolean().optional().describe(TOOL_DOCS.wiki_lookup.params.tables),
         limit: z.number().int().min(1).max(200).optional().describe(TOOL_DOCS.wiki_lookup.params.limit),
         offset: z.number().int().min(0).optional().describe(TOOL_DOCS.wiki_lookup.params.offset),
-        lang: z.enum(['en', 'zh', 'ru']).optional().describe(TOOL_DOCS.wiki_lookup.params.lang),
+        lang: z.enum(['en', 'zh', 'ru', 'es']).optional().describe(TOOL_DOCS.wiki_lookup.params.lang),
       },
     }, call('wiki_lookup'));
   }

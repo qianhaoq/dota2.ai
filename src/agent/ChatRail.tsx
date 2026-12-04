@@ -11,7 +11,7 @@ import { PanelToggleIcon } from './DotaIcons';
  * things up in the replay before answering; the lookups show as they happen.
  */
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 export interface ChatContext { label: string; refs: string[] }
 export interface ChatHandle {
   ask: (label: string, refs: string[]) => void;
@@ -34,68 +34,69 @@ const DRAWER_FOCUSABLE = [
 ].join(', ');
 
 const T = {
-  title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера' },
-  sub: { en: 'Ask about any fight, death, or build in this match — the coach checks the replay before answering.', zh: '本局任意团战、阵亡、出装都能直接问；教练会先查录像再回答，录像看不到的会直说。', ru: 'Спросите о любой драке, смерти или сборке — тренер сначала проверит реплей и ответит по фактам.' },
-  placeholder: { en: 'Ask about this match, e.g. How should I have played the fight at 30:26?', zh: '直接问本局任意细节，例如：30:26 那波团我该怎么打？', ru: 'Спросите о матче, напр.: Как мне стоило сыграть драку на 30:26?' },
-  send: { en: 'Ask', zh: '提问', ru: 'Спросить' },
-  stop: { en: 'Stop', zh: '停止', ru: 'Стоп' },
-  retry: { en: 'Retry', zh: '重试', ru: 'Повторить' },
-  you: { en: 'You', zh: '你', ru: 'Вы' },
-  coach: { en: 'Coach', zh: '教练', ru: 'Тренер' },
-  thinking: { en: 'Thinking…', zh: '思考中…', ru: 'Думаю…' },
-  about: { en: 'About', zh: '围绕', ru: 'О моменте' },
-  clear: { en: 'Clear', zh: '清除', ru: 'Очистить' },
-  tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.' },
-  tooLongWithRef: { en: 'With this moment attached, keep the question under {n} characters.', zh: '附带该时刻引用时，问题请控制在 {n} 字以内。', ru: 'С прикреплённым моментом сократите вопрос до {n} символов.' },
-  charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}' },
-  charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}' },
-  rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.' },
-  busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.' },
-  failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.' },
-  unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:' },
-  suggest: { en: 'Try asking', zh: '可以这样问', ru: 'Попробуйте спросить' },
-  collapse: { en: 'Collapse coach panel', zh: '收起教练栏', ru: 'Свернуть панель тренера' },
-  closeDrawer: { en: 'Close coach drawer', zh: '关闭教练抽屉', ru: 'Закрыть панель тренера' },
+  title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера', es: 'Pregunta al entrenador' },
+  sub: { en: 'Ask about any fight, death, or build in this match — the coach checks the replay before answering.', zh: '本局任意团战、阵亡、出装都能直接问；教练会先查录像再回答，录像看不到的会直说。', ru: 'Спросите о любой драке, смерти или сборке — тренер сначала проверит реплей и ответит по фактам.', es: 'Pregunta por cualquier pelea, muerte o compra de esta partida: el entrenador consulta la repetición antes de responder.' },
+  placeholder: { en: 'Ask about this match, e.g. How should I have played the fight at 30:26?', zh: '直接问本局任意细节，例如：30:26 那波团我该怎么打？', ru: 'Спросите о матче, напр.: Как мне стоило сыграть драку на 30:26?', es: 'Pregunta sobre esta partida, p. ej.: ¿Cómo debí jugar la pelea del 30:26?' },
+  send: { en: 'Ask', zh: '提问', ru: 'Спросить', es: 'Preguntar' },
+  stop: { en: 'Stop', zh: '停止', ru: 'Стоп', es: 'Detener' },
+  retry: { en: 'Retry', zh: '重试', ru: 'Повторить', es: 'Reintentar' },
+  you: { en: 'You', zh: '你', ru: 'Вы', es: 'Tú' },
+  coach: { en: 'Coach', zh: '教练', ru: 'Тренер', es: 'Entrenador' },
+  thinking: { en: 'Thinking…', zh: '思考中…', ru: 'Думаю…', es: 'Pensando…' },
+  about: { en: 'About', zh: '围绕', ru: 'О моменте', es: 'Sobre' },
+  clear: { en: 'Clear', zh: '清除', ru: 'Очистить', es: 'Quitar' },
+  tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.', es: 'Mantén la pregunta por debajo de 500 caracteres.' },
+  tooLongWithRef: { en: 'With this moment attached, keep the question under {n} characters.', zh: '附带该时刻引用时，问题请控制在 {n} 字以内。', ru: 'С прикреплённым моментом сократите вопрос до {n} символов.', es: 'Con este momento adjunto, mantén la pregunta por debajo de {n} caracteres.' },
+  charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}', es: 'Quedan {n}' },
+  charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}', es: 'Te pasas por {n}' },
+  rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas; espera un minuto e inténtalo de nuevo.' },
+  busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.', es: 'El entrenador está saturado ahora mismo. Inténtalo en unos minutos.' },
+  failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó ninguna respuesta. Inténtalo de nuevo.' },
+  unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:', es: 'No encontrado en los datos de la repetición; tómalo con cautela:' },
+  suggest: { en: 'Try asking', zh: '可以这样问', ru: 'Попробуйте спросить', es: 'Prueba a preguntar' },
+  collapse: { en: 'Collapse coach panel', zh: '收起教练栏', ru: 'Свернуть панель тренера', es: 'Contraer panel del entrenador' },
+  closeDrawer: { en: 'Close coach drawer', zh: '关闭教练抽屉', ru: 'Закрыть панель тренера', es: 'Cerrar panel del entrenador' },
 } as const;
 
 export const TOOLS: Record<string, Record<Lang, string>> = {
-  match_overview: { en: 'Reading the whole game', zh: '看整局概况', ru: 'Изучаю общую картину матча' },
-  key_moments: { en: 'Finding key turning moments', zh: '找关键转折团战', ru: 'Ищу ключевые переломные моменты' },
-  death_context: { en: 'Looking at a death', zh: '查阵亡前的情况', ru: 'Разбираю обстоятельства смерти' },
-  ability_audit: { en: 'Checking every cast', zh: '查技能施放记录', ru: 'Проверяю применения способностей' },
-  skill_build: { en: 'Checking skill build and timings', zh: '查加点顺序与关键级数', ru: 'Проверяю порядок прокачки умений' },
-  immunity_windows: { en: 'Checking spell-immunity windows', zh: '查技能免疫窗口', ru: 'Проверяю окна невосприимчивости к магии' },
-  fight_report: { en: 'Checking teamfight setup & presence', zh: '看每波团战人数与状态', ru: 'Анализирую подготовку и участие в драках' },
-  fight_timeline: { en: 'Replaying a fight', zh: '回放团战', ru: 'Восстанавливаю ход драки' },
-  game_state: { en: 'Checking 10-hero map state', zh: '查该秒全场十人状态', ru: 'Проверяю состояние всех героев на карте' },
-  item_timeline: { en: 'Checking item timings', zh: '查出装时间', ru: 'Проверяю тайминги предметов' },
-  hero_abilities: { en: 'Looking up ability data', zh: '查技能数据', ru: 'Проверяю параметры способностей' },
-  pro_item_choices: { en: 'Comparing with pro builds', zh: '对照职业出装', ru: 'Сравниваю со сборками про-игроков' },
-  lane_report: { en: 'Reading the lane', zh: '看对线期', ru: 'Анализирую линию' },
-  tempo_report: { en: 'Reading who took the map, and when', zh: '看各阶段的推进和节奏', ru: 'Изучаю темп и контроль карты' },
-  lineup_timing: { en: 'Checking which heroes win short or long games', zh: '查双方英雄在长局、短局的胜率', ru: 'Проверяю пики силы героев по длительности' },
-  build_check: { en: 'Checking the build against what killed you', zh: '核对出装和致死伤害', ru: 'Сверяю сборку с полученным уроном' },
-  power_spikes: { en: 'Reading when each side became strong', zh: '看双方的强势期', ru: 'Ищу пики силы сторон' },
-  window_report: { en: 'Reading when each side was ahead, and what it took', zh: '看双方的窗口期', ru: 'Смотрю окна преимущества команд' },
-  build_for_plan: { en: 'Checking what your items served', zh: '看出装是否服务于思路', ru: 'Проверяю соответствие предметов плану' },
-  farm_report: { en: 'Checking what the other side was doing', zh: '看对面同期在做什么', ru: 'Проверяю фарм и действия соперников' },
-  roshan_report: { en: 'Checking Roshan & Tormentor timings', zh: '查肉山与痛苦魔方记录', ru: 'Проверяю Рошана и Терзателей' },
-  siege_report: { en: 'Checking tower & highground pushes', zh: '查推塔与高地攻防', ru: 'Анализирую осады вышек и хайграунда' },
-  decision_points: { en: 'Checking post-fight & tower decisions', zh: '看赢团与拔塔后的决策转化', ru: 'Проверяю решения после драк и сноса вышек' },
-  ward_report: { en: 'Checking ward placements & dewards', zh: '查插眼与反眼记录', ru: 'Проверяю установку и снятие вардов' },
-  macro_report: { en: 'Checking smokes, runes & buybacks', zh: '查开雾、神符与买活记录', ru: 'Проверяю смоки, руны и байбэки' },
-  save_report: { en: 'Checking ally saves & defensive casts', zh: '查救人技能与防御道具使用', ru: 'Проверяю спасения союзников' },
-  draft_and_timing: { en: 'Reading draft, lanes & scaling', zh: '看阵容分路与时长曲线', ru: 'Анализирую драфт и пики силы' },
-  economy_and_tempo: { en: 'Reading economy, windows & map tempo', zh: '看经济窗口与全场节奏', ru: 'Изучаю экономику, окна и темп карты' },
-  item_analysis: { en: 'Checking build, timings & item benchmarks', zh: '核对出装时机与分段参照', ru: 'Сверяю сборку, тайминги и ориентиры' },
-  replay_query: { en: 'Inspecting raw replay events', zh: '查录像原始日志与轨迹', ru: 'Проверяю детальные события реплея' },
-  reference_lookup: { en: 'Looking up patch & hero/item reference', zh: '查版本技能、物品与对位数据', ru: 'Сверяю справочник патча и героев' },
-  web_search: { en: 'Searching the web', zh: '搜索网页资料', ru: 'Ищу в интернете' },
+  match_overview: { en: 'Reading the whole game', zh: '看整局概况', ru: 'Изучаю общую картину матча', es: 'Leyendo el resumen de la partida' },
+  key_moments: { en: 'Finding key turning moments', zh: '找关键转折团战', ru: 'Ищу ключевые переломные моменты', es: 'Buscando momentos clave de inflexión' },
+  death_context: { en: 'Looking at a death', zh: '查阵亡前的情况', ru: 'Разбираю обстоятельства смерти', es: 'Revisando una muerte' },
+  ability_audit: { en: 'Checking every cast', zh: '查技能施放记录', ru: 'Проверяю применения способностей', es: 'Revisando cada lanzamiento' },
+  skill_build: { en: 'Checking skill build and timings', zh: '查加点顺序与关键级数', ru: 'Проверяю порядок прокачки умений', es: 'Revisando el orden de habilidades y tiempos' },
+  immunity_windows: { en: 'Checking spell-immunity windows', zh: '查技能免疫窗口', ru: 'Проверяю окна невосприимчивости к магии', es: 'Revisando ventanas de inmunidad a hechizos' },
+  fight_report: { en: 'Checking teamfight setup & presence', zh: '看每波团战人数与状态', ru: 'Анализирую подготовку и участие в драках', es: 'Revisando presencia y estado en las peleas' },
+  fight_timeline: { en: 'Replaying a fight', zh: '回放团战', ru: 'Восстанавливаю ход драки', es: 'Reconstruyendo una pelea' },
+  game_state: { en: 'Checking 10-hero map state', zh: '查该秒全场十人状态', ru: 'Проверяю состояние всех героев на карте', es: 'Revisando el estado de los 10 héroes en el mapa' },
+  item_timeline: { en: 'Checking item timings', zh: '查出装时间', ru: 'Проверяю тайминги предметов', es: 'Revisando tiempos de objetos' },
+  hero_abilities: { en: 'Looking up ability data', zh: '查技能数据', ru: 'Проверяю параметры способностей', es: 'Consultando datos de habilidades' },
+  pro_item_choices: { en: 'Comparing with pro builds', zh: '对照职业出装', ru: 'Сравниваю со сборками про-игроков', es: 'Comparando con compras profesionales' },
+  lane_report: { en: 'Reading the lane', zh: '看对线期', ru: 'Анализирую линию', es: 'Analizando la fase de líneas' },
+  tempo_report: { en: 'Reading who took the map, and when', zh: '看各阶段的推进和节奏', ru: 'Изучаю темп и контроль карты', es: 'Revisando el ritmo y control del mapa' },
+  lineup_timing: { en: 'Checking which heroes win short or long games', zh: '查双方英雄在长局、短局的胜率', ru: 'Проверяю пики силы героев по длительности', es: 'Revisando el escalado por duración de partida' },
+  build_check: { en: 'Checking the build against what killed you', zh: '核对出装和致死伤害', ru: 'Сверяю сборку с полученным уроном', es: 'Contrastando tus objetos con el daño recibido' },
+  power_spikes: { en: 'Reading when each side became strong', zh: '看双方的强势期', ru: 'Ищу пики силы сторон', es: 'Revisando los picos de poder de cada bando' },
+  window_report: { en: 'Reading when each side was ahead, and what it took', zh: '看双方的窗口期', ru: 'Смотрю окна преимущества команд', es: 'Revisando las ventanas de ventaja y objetivos' },
+  build_for_plan: { en: 'Checking what your items served', zh: '看出装是否服务于思路', ru: 'Проверяю соответствие предметов плану', es: 'Comprobando si tus objetos apoyaron el plan' },
+  farm_report: { en: 'Checking what the other side was doing', zh: '看对面同期在做什么', ru: 'Проверяю фарм и действия соперников', es: 'Revisando el farmeo y qué hacía el rival' },
+  roshan_report: { en: 'Checking Roshan & Tormentor timings', zh: '查肉山与痛苦魔方记录', ru: 'Проверяю Рошана и Терзателей', es: 'Revisando tiempos de Roshan y Tormentor' },
+  siege_report: { en: 'Checking tower & highground pushes', zh: '查推塔与高地攻防', ru: 'Анализирую осады вышек и хайграунда', es: 'Revisando empujes a torres y terreno elevado' },
+  decision_points: { en: 'Checking post-fight & tower decisions', zh: '看赢团与拔塔后的决策转化', ru: 'Проверяю решения после драк и сноса вышек', es: 'Revisando decisiones tras peleas y torres' },
+  ward_report: { en: 'Checking ward placements & dewards', zh: '查插眼与反眼记录', ru: 'Проверяю установку и снятие вардов', es: 'Revisando colocación y destrucción de wards' },
+  macro_report: { en: 'Checking smokes, runes & buybacks', zh: '查开雾、神符与买活记录', ru: 'Проверяю смоки, руны и байбэки', es: 'Revisando Smokes, runas y buybacks' },
+  save_report: { en: 'Checking ally saves & defensive casts', zh: '查救人技能与防御道具使用', ru: 'Проверяю спасения союзников', es: 'Revisando salvamentos y usos defensivos' },
+  draft_and_timing: { en: 'Reading draft, lanes & scaling', zh: '看阵容分路与时长曲线', ru: 'Анализирую драфт и пики силы', es: 'Analizando el draft, las líneas y el escalado' },
+  economy_and_tempo: { en: 'Reading economy, windows & map tempo', zh: '看经济窗口与全场节奏', ru: 'Изучаю экономику, окна и темп карты', es: 'Analizando economía, ventanas y ritmo del mapa' },
+  item_analysis: { en: 'Checking build, timings & item benchmarks', zh: '核对出装时机与分段参照', ru: 'Сверяю сборку, тайминги и ориентиры', es: 'Revisando objetos, tiempos y referencias' },
+  replay_query: { en: 'Inspecting raw replay events', zh: '查录像原始日志与轨迹', ru: 'Проверяю детальные события реплея', es: 'Inspeccionando eventos detallados de la repetición' },
+  reference_lookup: { en: 'Looking up patch & hero/item reference', zh: '查版本技能、物品与对位数据', ru: 'Сверяю справочник патча и героев', es: 'Consultando datos del parche, héroes y objetos' },
+  web_search: { en: 'Searching the web', zh: '搜索网页资料', ru: 'Ищу в интернете', es: 'Buscando en la web' },
 };
 const WIKI_STEP_LABEL: Record<Lang, string> = {
   en: 'Checking Dota 2 Wiki mechanics',
   zh: '查阅刀塔百科机制',
   ru: 'Проверяю механики Dota 2 Wiki',
+  es: 'Consultando mecánicas en Dota 2 Wiki',
 };
 const clockOf = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}` : String(v); };
 export function stepLabel(step: ToolStep, lang: Lang): string {
@@ -119,7 +120,7 @@ export function stepLabel(step: ToolStep, lang: Lang): string {
     const hero = prettyKey(a.hero);
     const item = prettyKey(a.item);
     if (mode === 'interact') {
-      const suffix = q || (lang === 'zh' ? '对局交互' : lang === 'ru' ? 'взаимодействия' : 'interactions');
+      const suffix = q || (lang === 'zh' ? '对局交互' : lang === 'ru' ? 'взаимодействия' : lang === 'es' ? 'interacciones' : 'interactions');
       return `${wikiBase}${sep}${suffix}`;
     }
     if (tbl) return `${wikiBase}${sep}#${tbl}`;
