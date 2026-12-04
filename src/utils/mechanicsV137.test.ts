@@ -250,7 +250,7 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
   });
 
   it('Prompt v137 removes next_game_focus from SUBMIT_REVIEW and system prompt, stays within all hard caps, and keeps verifyReview backwards-compatible with v<=136', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(137);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(138);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
