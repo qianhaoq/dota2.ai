@@ -623,9 +623,11 @@ export const AgentMatchPage: React.FC = () => {
         })
         .filter((x): x is [string, string] => Boolean(x)),
     );
+    const hasCheckup = Boolean(matchId && state.review.hero && !isDegradedReview);
     const hasDeepSection = Boolean(
       state.review.draft_blueprint
       || board
+      || hasCheckup
       || (state.review.chapters?.length ?? 0) > 0
       || showTraceVisuals,
     );

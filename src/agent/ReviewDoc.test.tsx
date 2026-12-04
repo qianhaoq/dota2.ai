@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FightPresenceStrip, FightStrip, ReviewDoc } from './ReviewDoc';
+import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import type { DeepReview } from './api';
 
 /**
@@ -690,5 +691,160 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     show(review());
     expect(document.getElementById('review-blueprint')).toBeNull();
     expect(screen.queryByRole('tab', { name: '5v5 Blueprint' })).toBeNull();
+  });
+});
+
+describe('ReviewDoc: Codex P2 regressions (checkup without board & real cross-tab map jump)', () => {
+  it('keeps replay-backed CheckupCard accessible in a Benchmarks tab when scoreboard board is null', async () => {
+    const requestedRefs: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      const ref = url.searchParams.get('ref') ?? '';
+      requestedRefs.push(ref);
+      if (ref === 'benchmark:axe') {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'benchmark:axe',
+          kind: 'benchmark',
+          names: { axe: 'Axe' },
+          record: {
+            ref: 'benchmark:axe',
+            hero: 'axe',
+            position: 3,
+            role_kind: 'offlane',
+            cohort_scope: 'hero_position',
+            cohort_found: true,
+            compared_metrics: 1,
+            benchmark_source: {
+              patch: '7.42',
+              bracket: 'from_40_to_59',
+              min_sample: 30,
+              games_scanned: 420,
+              generated: '2026-12-01',
+            },
+            metrics: [
+              {
+                key: 'lh_10m',
+                value: 52,
+                direction: 'higher',
+                benchmark: { n: 85, p25: 40, p50: 48, p75: 56 },
+                band: 'p50_to_p75',
+              },
+            ],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(<ReviewDoc matchId="999021" review={review()} lang="en" onAsk={() => {}} board={null} />);
+
+    const deep = document.getElementById('review-deep') as HTMLElement;
+    expect(deep).toBeTruthy();
+    const tabs = within(deep).getAllByRole('tab');
+    // Phase Timeline stays first when board is null; Benchmarks fallback tab stays accessible after it.
+    expect(tabs.map((tb) => tb.textContent)).toEqual(['Phase Timeline', 'Benchmarks']);
+
+    fireEvent.click(within(deep).getByRole('tab', { name: 'Benchmarks' }));
+    await waitFor(() => expect(requestedRefs).toContain('benchmark:axe'));
+    expect(await within(deep).findByText('Hero & role checkup')).toBeTruthy();
+    expect(within(deep).getByText('10:00 last hits')).toBeTruthy();
+
+    // When degraded (no replay trace), board=null must not show an empty Benchmarks tab.
+    cleanup();
+    render(<ReviewDoc matchId="999021" review={review()} lang="en" onAsk={() => {}} board={null} degraded />);
+    const degradedDeep = document.getElementById('review-deep') as HTMLElement;
+    expect(within(degradedDeep).queryByRole('tab', { name: 'Benchmarks' })).toBeNull();
+  });
+
+  it('preserves focused clock window across cross-tab mount and subsequent jumps with real HeroTrackMap', async () => {
+    const trackRequests: { from: string | null; to: string | null }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/track')) {
+        const fromParam = url.searchParams.get('from');
+        const toParam = url.searchParams.get('to');
+        trackRequests.push({ from: fromParam, to: toParam });
+        const fromNum = fromParam != null ? Number(fromParam) : 0;
+        const toNum = toParam != null ? Number(toParam) : 2400;
+        return new Response(JSON.stringify({
+          status: 'ok',
+          hero: 'axe',
+          hero_name: 'Axe',
+          side: 'me',
+          from: fromNum,
+          to: toNum,
+          trace_start: 0,
+          duration: 2400,
+          heroes: [{ hero: 'axe', hero_name: 'Axe', side: 'me' }],
+          segments: [{ from: fromNum, to: toNum, points: [[fromNum, 0, 0], [toNum, 1000, 1000]] }],
+          breaks: [],
+          heat: {
+            grid_size: 20,
+            bounds: { min_x: -8600, max_x: 8600, min_y: -8600, max_y: 8600, size: 17200 },
+            max_seconds: 10,
+            cells: [],
+          },
+          deaths: [],
+          stats: {
+            total_seconds: Math.max(1, toNum - fromNum),
+            alive_sampled_seconds: Math.max(1, toNum - fromNum),
+            dead_seconds: 0,
+            missing_seconds: 0,
+          },
+          names: { axe: 'Axe' },
+          icons: { axe: 'axe' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    const Harness: React.FC = () => {
+      const mapRef = React.useRef<HeroTrackMapHandle>(null);
+      return (
+        <ReviewDoc
+          matchId="999022"
+          review={review({
+            highlights: [{ title: 'Key play at 20:00', detail: 'Turned the fight at 20:00.' }],
+            chapters: [
+              { topic: 'laning', title: 'Early lane', analysis: 'Good lane.', evidence: [] },
+            ],
+          })}
+          lang="en"
+          onAsk={() => {}}
+          onJumpTime={(sec) => mapRef.current?.focusSecond(sec)}
+          onJumpMap={(preset, mode) => mapRef.current?.focusWindow(preset, mode)}
+          trackMap={<HeroTrackMap ref={mapRef} matchId="999022" hero="axe" lang="en" />}
+        />
+      );
+    };
+
+    render(<Harness />);
+    // Map tab is initially inactive (Phase Timeline is Tab 1); zero track fetches yet.
+    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+    expect(trackRequests).toHaveLength(0);
+
+    // Click inline 20:00 clock link -> switches to Tactical Map and focuses 19:00–21:00 (1140..1260), NOT full game 0:00–40:00.
+    const clockBtn = screen.getAllByRole('button', { name: /Jump to 20:00 on tactical map/ })[0];
+    fireEvent.click(clockBtn);
+
+    await waitFor(() => expect(trackRequests.at(-1)).toEqual({ from: '1140', to: '1260' }));
+    expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('19:00–21:00')).toBeTruthy();
+    expect(screen.queryByText('0:00–40:00')).toBeNull();
+
+    // Switch back to Phase Timeline (unmounting HeroTrackMap) and trigger a second cross-tab jump (0–10m map).
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
+    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+
+    const beforeSecondJump = trackRequests.length;
+    fireEvent.click(screen.getByRole('button', { name: '0–10m map' }));
+    await waitFor(() => {
+      expect(trackRequests.length).toBeGreaterThan(beforeSecondJump);
+      expect(trackRequests.at(-1)).toEqual({ from: '0', to: '600' });
+    });
+    expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('0:00–10:00')).toBeTruthy();
+    expect(screen.queryByText('0:00–40:00')).toBeNull();
   });
 });

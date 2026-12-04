@@ -54,6 +54,7 @@ const P = {
   deepTablist: { en: 'Deep dive tabs', zh: '深度面板切换', ru: 'Вкладки разбора' },
   tabBlueprint: { en: '5v5 Blueprint', zh: '5v5 阵容与团战蓝图', ru: 'План 5 на 5' },
   tabScoreboard: { en: '10 Players & Benchmarks', zh: '10 人装备与数据', ru: '10 игроков' },
+  tabBenchmarks: { en: 'Benchmarks', zh: '同分段基准', ru: 'Сравнение' },
   tabChapters: { en: 'Phase Timeline', zh: '整局时间轴', ru: 'Ход игры' },
   tabMap: { en: 'Tactical Map', zh: '全局轨迹图', ru: 'Карта' },
   planToggleBoth: { en: 'Check against your game plan & tempo records', zh: '按你的思路核对 · 查看节奏记录', ru: 'Проверить свой план и записи темпа' },
@@ -620,17 +621,19 @@ export const ReviewDoc: React.FC<{
   const blindSpots = Array.isArray(review.blind_spots) ? review.blind_spots.filter((line): line is string => typeof line === 'string') : [];
   const hasPros = highlights.length > 0;
   const hasChapters = orderedChapters.length > 0;
-  const hasScoreboardTab = Boolean(board);
+  const hasBoard = Boolean(board);
+  const hasCheckup = Boolean(matchId && review.hero && !isDegraded);
   const hasMapTab = Boolean(trackMap);
 
   const deepTabs = useMemo(() => {
     const list: { id: DeepTabId; label: string }[] = [];
     if (blueprint) list.push({ id: 'blueprint', label: t(P.tabBlueprint) });
-    if (hasScoreboardTab) list.push({ id: 'scoreboard', label: t(P.tabScoreboard) });
+    if (hasBoard) list.push({ id: 'scoreboard', label: t(P.tabScoreboard) });
     if (hasChapters) list.push({ id: 'chapters', label: t(P.tabChapters) });
+    if (!hasBoard && hasCheckup) list.push({ id: 'scoreboard', label: t(P.tabBenchmarks) });
     if (hasMapTab) list.push({ id: 'map', label: t(P.tabMap) });
     return list;
-  }, [blueprint, hasScoreboardTab, hasChapters, hasMapTab, lang]);
+  }, [blueprint, hasBoard, hasCheckup, hasChapters, hasMapTab, lang]);
 
   const requestedDeepTab = deepTab ?? internalDeepTab;
   const activeDeepTab: DeepTabId | null = useMemo(() => {
@@ -1239,7 +1242,7 @@ export const ReviewDoc: React.FC<{
             {activeDeepTab === 'scoreboard' && (
               <div id="review-team" className="pz-deep-scoreboard">
                 {board}
-                {!isDegraded && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
+                {hasCheckup && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
               </div>
             )}
             {activeDeepTab === 'chapters' && chaptersSection}
