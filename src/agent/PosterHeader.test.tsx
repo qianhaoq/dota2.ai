@@ -319,7 +319,7 @@ describe('the match page', () => {
     expect(document.querySelector('article.pz-doc')).toBeTruthy();
     expect(await screen.findByRole('heading', { level: 3, name: 'The 30:26 fight: your team lost 5, theirs lost 3' })).toBeTruthy();
     const links = Array.from(document.querySelectorAll('.ag-subnav-link')) as HTMLAnchorElement[];
-    expect(links.map((a) => a.textContent)).toEqual(['Verdict', 'To change', 'Ten players', 'Whole game', 'Map']);
+    expect(links.map((a) => a.textContent)).toEqual(['Top', 'What to fix', 'Turning point', 'Deep dive']);
     for (const a of links) expect(document.getElementById(a.getAttribute('href')!.slice(1)), a.getAttribute('href')!).toBeTruthy();
     // The page does not vouch for itself: with nothing removed and the replay read, there is no line to add.
     expect(document.querySelector('.ag-checked')).toBeNull();

@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Shell } from '../coach/CoachApp';
 import { useLang } from '../coach/ui';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
-import { MatchBoard } from './MatchBoard';
-import { FightStrip, PLAN_INTENTS, ReviewDoc, type Fight } from './ReviewDoc';
+import { MatchBoard, MatchGoldCurve } from './MatchBoard';
+import { FightStrip, PLAN_INTENTS, ReviewDoc, type DeepTabId, type Fight } from './ReviewDoc';
 import {
   AgentApiError,
   fetchEvidence,
@@ -262,6 +262,8 @@ export const AgentMatchPage: React.FC = () => {
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
+  const pendingMapSecondRef = useRef<number | null>(null);
+  const [deepTab, setDeepTab] = useState<DeepTabId | null>(null);
   const [isNarrow, setIsNarrow] = useState(() => (
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 1120px)').matches
@@ -269,6 +271,28 @@ export const AgentMatchPage: React.FC = () => {
   ));
   const [chatOpen, setChatOpen] = useState(() => !isNarrow);
   const [activeNav, setActiveNav] = useState<string>('review-lead');
+
+  useEffect(() => {
+    setDeepTab(null);
+    pendingMapSecondRef.current = null;
+  }, [matchId, heroKey]);
+
+  useLayoutEffect(() => {
+    if (deepTab !== 'map') return;
+    const sec = pendingMapSecondRef.current;
+    if (sec == null) return;
+    pendingMapSecondRef.current = null;
+    trackMapRef.current?.focusSecond(sec);
+  }, [deepTab]);
+
+  const jumpToMapSecond = (sec: number) => {
+    if (deepTab !== 'map') {
+      pendingMapSecondRef.current = sec;
+      setDeepTab('map');
+      return;
+    }
+    trackMapRef.current?.focusSecond(sec);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
@@ -304,7 +328,7 @@ export const AgentMatchPage: React.FC = () => {
   const reviewReady = state?.status === 'ready';
   useEffect(() => {
     if (!reviewReady || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = ['review-lead', 'review-summary', 'review-fixes', 'review-team', 'review-whole', 'review-map'];
+    const ids = ['review-lead', 'review-fixes', 'review-turn', 'review-deep'];
     const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
     if (!els.length) return undefined;
     const observer = new IntersectionObserver(
@@ -314,7 +338,7 @@ export const AgentMatchPage: React.FC = () => {
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]?.target?.id) setActiveNav(visible[0].target.id);
       },
-      { rootMargin: '-110px 0px -55% 0px', threshold: 0 },
+      { rootMargin: '-128px 0px -55% 0px', threshold: 0 },
     );
     for (const el of els) observer.observe(el);
     return () => observer.disconnect();
@@ -399,7 +423,7 @@ export const AgentMatchPage: React.FC = () => {
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
       extra={modeSwitchBar}
-      onJumpTime={readyWithMap ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
+      onJumpTime={readyWithMap ? jumpToMapSecond : undefined}
     />
   ) : (
     <MatchHeroBanner
@@ -416,7 +440,13 @@ export const AgentMatchPage: React.FC = () => {
       extra={modeSwitchBar}
     />
   );
-  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null} replayLeadIs={avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth'} />;
+  const replayLead = avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null;
+  const replayLeadIs: 'gold' | 'net_worth' = avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth';
+  const hasGoldCurve = Boolean(
+    (Array.isArray(board?.timeline?.radiant_gold_adv) && board!.timeline!.radiant_gold_adv.filter((v) => typeof v === 'number' && Number.isFinite(v)).length > 2)
+    || (Array.isArray(replayLead) && replayLead.filter((v) => typeof v === 'number' && Number.isFinite(v)).length > 2),
+  );
+  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={replayLead} replayLeadIs={replayLeadIs} />;
   const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
   const handleDemUploaded = async () => {
     const ok = await refreshAvailability();
@@ -593,14 +623,54 @@ export const AgentMatchPage: React.FC = () => {
         })
         .filter((x): x is [string, string] => Boolean(x)),
     );
+    const hasCheckup = Boolean(matchId && state.review.hero && !isDegradedReview);
+    const hasDeepSection = Boolean(
+      state.review.draft_blueprint
+      || board
+      || hasCheckup
+      || (state.review.chapters?.length ?? 0) > 0
+      || showTraceVisuals,
+    );
     const navItems = [
       { id: 'review-lead', label: t(T.navTop) },
-      ...((state.review.highlights?.length ?? 0) > 0 ? [{ id: 'review-summary', label: t(T.navGood) }] : []),
       ...((state.review.findings?.length ?? 0) > 0 ? [{ id: 'review-fixes', label: t(T.navFixes) }] : []),
-      ...(scoreboard ? [{ id: 'review-team', label: t(T.navTeam) }] : []),
-      { id: 'review-whole', label: t(T.navGame) },
-      ...(showTraceVisuals ? [{ id: 'review-map', label: t(T.navPosterMap) }] : []),
+      { id: 'review-turn', label: t(T.navTurn) },
+      ...(hasDeepSection ? [{ id: 'review-deep', label: t(T.navDeep) }] : []),
     ];
+    const reviewScoreboard = board && (
+      <MatchBoard
+        report={board}
+        hero={heroKey}
+        lang={lang}
+        replayLead={replayLead}
+        replayLeadIs={replayLeadIs}
+        showGoldCurve={!hasGoldCurve}
+      />
+    );
+    const turnGoldCurve = hasGoldCurve ? (
+      <MatchGoldCurve
+        report={board}
+        hero={heroKey}
+        lang={lang}
+        replayLead={replayLead}
+        replayLeadIs={replayLeadIs}
+      />
+    ) : null;
+    const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
+    const degradedLead = isDegradedReview ? t(T.degradedChecked) : '';
+    const checkedText = [degradedLead, droppedNote].filter(Boolean).join(' ');
+    const reviewMetaExtra = (
+      <>
+        {checkedText && <p className="ag-checked">{checkedText}</p>}
+        {offered.length > 1 && (
+          <div className="ag-modelbar is-after">
+            <span>{t(T.modelBy)}</span>
+            {modelPick(t(T.modelBy))}
+          </div>
+        )}
+        <p className="ag-cache-boundary">{t(inDsh ? T.cacheDsh : T.cacheWeb)}</p>
+      </>
+    );
     return (
       <Shell wide>
         {header}
@@ -614,7 +684,6 @@ export const AgentMatchPage: React.FC = () => {
                   className={`ag-subnav-link${activeNav === item.id ? ' is-active' : ''}`}
                   onClick={() => {
                     setActiveNav(item.id);
-                    if (item.id === 'review-map') trackMapRef.current?.openMap();
                   }}
                 >
                   {item.label}
@@ -667,9 +736,13 @@ export const AgentMatchPage: React.FC = () => {
               onReplan={(k) => pickPlan(k)}
               onJumpMap={showTraceVisuals ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
               onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
-              trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} collapsible /> : null}
-              board={scoreboard}
+              goldCurve={turnGoldCurve}
+              trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} /> : null}
+              board={reviewScoreboard}
               share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
+              metaExtra={reviewMetaExtra}
+              deepTab={deepTab}
+              onDeepTabChange={setDeepTab}
               quick={!slow}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,
@@ -682,21 +755,6 @@ export const AgentMatchPage: React.FC = () => {
               } : null}
               feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, focusKey: null, model: writtenBy, version: state.prompt_version as number } : null}
             />
-            {(() => {
-              // The line stays only for what a reader should know: a review written without the replay, or lines the check removed.
-              const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
-              const lead = isDegradedReview ? t(T.degradedChecked) : '';
-              const text = [lead, droppedNote].filter(Boolean).join(' ');
-              return text ? <p className="ag-checked">{text}</p> : null;
-            })()}
-            {/* Which model wrote it, and the choice of another: after the review, not between the reader and its first line. */}
-            {offered.length > 1 && (
-              <div className="ag-modelbar is-after">
-                <span>{t(T.modelBy)}</span>
-                {modelPick(t(T.modelBy))}
-              </div>
-            )}
-            <p className="ag-cache-boundary">{t(inDsh ? T.cacheDsh : T.cacheWeb)}</p>
           </div>
           <ChatRail
             ref={chat}
@@ -715,7 +773,7 @@ export const AgentMatchPage: React.FC = () => {
             onCollapse={() => setChatOpen(false)}
             onJumpTime={showTraceVisuals ? (sec) => {
               if (isNarrow) setChatOpen(false);
-              trackMapRef.current?.focusSecond(sec);
+              jumpToMapSecond(sec);
             } : undefined}
           />
         </div>

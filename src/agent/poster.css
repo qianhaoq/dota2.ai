@@ -60,16 +60,18 @@
   overflow: hidden;
   margin: 18px 0 16px;
   padding: clamp(24px, 3.2vw, 44px);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 28%, var(--border-strong));
+  scroll-margin-top: calc(var(--ag-subnav-top, 57px) + 72px);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 30%, var(--border-strong));
   border-radius: var(--r-card);
   background: linear-gradient(
     135deg,
     var(--ink-2) 0%,
-    var(--hero-deep) 60%,
-    color-mix(in srgb, var(--hero) 30%, var(--ink-2)) 100%
+    var(--hero-deep) 58%,
+    color-mix(in srgb, var(--hero) 32%, var(--ink-2)) 100%
   );
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 44%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 52%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--hero) 12%, transparent),
     var(--shadow-float);
   color: var(--text);
   font-family: var(--sans);
@@ -496,16 +498,20 @@
    summary) come later in the bundle: these name the look's document too, and so outrank them. */
 .pz-doc .pz-sec {
   margin: 0;
-  padding-top: clamp(36px, 5vw, 56px);
-  scroll-margin-top: 96px;
+  padding-top: clamp(28px, 4vw, 44px);
+  scroll-margin-top: calc(var(--ag-subnav-top, 57px) + 72px);
+}
+
+.pz-doc .pz-sec:first-of-type {
+  padding-top: 14px;
 }
 
 .pz-doc .pz-sec > h2,
 .pz-doc .ag-blind > h2 {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   color: var(--text);
   font-family: var(--sans);
-  font-size: clamp(1.5rem, 2.5vw, 1.95rem);
+  font-size: clamp(1.4rem, 2.3vw, 1.82rem);
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: -0.015em;
@@ -514,20 +520,64 @@
 
 .pz-doc .ag-blind {
   margin: 0;
-  padding-top: clamp(36px, 5vw, 56px);
+  padding-top: 0;
 }
 
-/* Highlights: spacious two-column cards instead of cramped three-column walls. */
+/* Highlights: sleek compact multi-column horizontal strip right below #review-fixes. */
 .pz-duo {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+  gap: 14px;
+}
+
+.pz-duo .pz-card.is-good {
+  gap: 7px;
+  padding: 16px 20px;
+  border-top-color: color-mix(in srgb, var(--radiant) 42%, var(--border));
+}
+
+.pz-duo .pz-card.is-good .pz-fig {
+  gap: 3px;
+  margin: 0 0 2px;
+  font-size: 13px;
+}
+
+.pz-duo .pz-card.is-good .pz-fig > b {
+  font-size: clamp(1.75rem, 2.8vw, 2.35rem);
+  color: var(--radiant);
+}
+
+.pz-duo .pz-card.is-good .pz-fig > b[data-size='m'] {
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+}
+
+.pz-duo .pz-card.is-good .pz-fig > b[data-size='s'] {
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+}
+
+.pz-duo .pz-card.is-good h3 {
+  font-size: 17.5px;
+  line-height: 1.32;
+}
+
+.pz-duo .pz-card.is-good > p {
+  font-size: 14px;
+  line-height: 1.54;
+}
+
+.pz-duo .pz-card.is-good .pz-card-ev {
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+.pz-duo .pz-card.is-good li.pz-ev {
+  padding: 8px 0;
 }
 
 /* Findings: full-width asymmetric tactical deck — takeaway on the left, open timeline details on the right. */
 .pz-deck {
   display: grid;
-  gap: 20px;
+  gap: 18px;
 }
 
 .pz-card {
@@ -536,13 +586,18 @@
   gap: 10px;
   min-width: 0;
   overflow: clip;
-  padding: clamp(22px, 2.6vw, 32px);
+  padding: clamp(20px, 2.4vw, 30px);
   border: 1px solid var(--border);
-  border-top: 1px solid color-mix(in srgb, var(--hero-accent) 28%, var(--border));
+  border-top: 1px solid color-mix(in srgb, var(--hero-accent) 34%, var(--border));
   border-radius: var(--r-card);
   background: var(--panel);
   box-shadow: var(--shadow-card);
   color: var(--text);
+  transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pz-card:hover {
+  border-color: color-mix(in srgb, var(--hero-accent) 26%, var(--border-strong));
 }
 
 .pz-fix-deck.has-ev {
@@ -637,15 +692,20 @@
   font-size: clamp(1.85rem, 2.6vw, 2.3rem);
 }
 
-/* What to do next time: the actionable core of each finding card. */
+/* How to win it: elevated Aegis-gold framed tactical action block on each finding card. */
 .pz-card .pz-do {
   position: relative;
   max-width: none;
-  margin-top: 2px;
-  padding: 14px 18px 14px 20px;
-  border: 1px solid var(--border);
+  margin-top: 4px;
+  padding: 14px 18px 14px 22px;
+  border: 1px solid color-mix(in srgb, var(--gold) 36%, var(--border));
   border-radius: var(--r-inner);
-  background: var(--panel-2);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--gold) 8%, var(--panel-2)) 0%,
+    var(--panel-2) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 24%, transparent);
   color: var(--text);
   font-size: 15px;
   font-weight: 700;
@@ -655,9 +715,9 @@
 .pz-card .pz-do::before {
   content: '';
   position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: 8px;
+  top: 12px;
+  bottom: 12px;
+  left: 9px;
   width: 3px;
   border-radius: 999px;
   background: var(--gold);
@@ -665,10 +725,11 @@
 
 .pz-do > span {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
   color: var(--gold);
   font-size: 13px;
   font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
 /* Always-open evidence timeline inside poster cards and chapters: clean rows, zero button walls. */
@@ -1164,21 +1225,224 @@
   font-weight: 800;
 }
 
-/* Where the game turned: forged dark-aura editorial stage. */
+/* Where the game turned: forged dark-aura editorial stage with GoldCurve + FightStrip + root cause. */
 .pz-turn {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
-  align-items: center;
-  gap: 24px 44px;
-  padding: clamp(24px, 3.2vw, 40px);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 24%, var(--border));
+  grid-template-columns: minmax(0, 5.5fr) minmax(0, 7.5fr);
+  align-items: start;
+  gap: 22px 36px;
+  padding: clamp(22px, 3vw, 36px);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 26%, var(--border));
   border-radius: var(--r-card);
   background: linear-gradient(155deg, var(--hero-deep), var(--ink-2));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 34%, transparent), var(--shadow-card);
   color: var(--text);
 }
 
 .pz-turn > :only-child {
   grid-column: 1 / -1;
+}
+
+.pz-turn-yours {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.pz-turn-curve .ag-gold {
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pz-turn-curve .ag-gold figcaption {
+  margin-bottom: 8px;
+}
+
+.pz-turn .ag-fold.pz-turn-plan {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pz-turn .ag-fold.pz-turn-plan > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pz-turn .ag-fold.pz-turn-plan > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pz-turn .ag-fold.pz-turn-plan > summary::after {
+  content: '▾';
+  font-size: 12px;
+  opacity: 0.78;
+}
+
+.pz-turn .ag-fold.pz-turn-plan[open] > summary::after {
+  content: '▴';
+}
+
+.pz-turn .ag-fold.pz-turn-plan > summary:hover,
+.pz-turn .ag-fold.pz-turn-plan > summary:focus-visible {
+  color: var(--text);
+}
+
+.pz-turn .ag-fold.pz-turn-plan .ag-intent {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.pz-turn .ag-fold.pz-turn-plan .ag-intent .ag-btn {
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  color: var(--text);
+}
+
+.pz-turn .ag-fold.pz-turn-plan .ag-intent .ag-btn:hover {
+  background: var(--hero);
+  border-color: var(--hero-accent);
+  color: var(--accent-ink);
+}
+
+/* --------------------------------------------------------------------------
+   4-Tab Deep Tactical Workbench (#review-deep)
+   -------------------------------------------------------------------------- */
+
+.pz-deep-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-inner);
+  background: var(--panel-2);
+}
+
+.pz-deep-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pz-deep-tab:hover {
+  color: var(--text);
+  background: var(--panel-3);
+}
+
+.pz-deep-tab.is-active {
+  background: var(--hero);
+  border-color: color-mix(in srgb, var(--hero-accent) 44%, transparent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.pz-deep-tab:focus-visible {
+  outline: 2px solid var(--hero-accent);
+  outline-offset: 2px;
+}
+
+.pz-deep-panel {
+  min-width: 0;
+}
+
+.pz-deep-scoreboard {
+  display: grid;
+  gap: 20px;
+}
+
+.pz-deep-scoreboard > .ag-board > h2,
+.pz-deep-scoreboard > .ag-board > h3 {
+  display: none;
+}
+
+.pz-deep-panel .ag-blueprint,
+.pz-deep-panel .ag-chapters,
+.pz-deep-panel .ag-track {
+  margin-top: 0;
+}
+
+/* Consolidated technical specification bar below ShareBar */
+.ag-spec-footer {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+
+.ag-spec-footer .ag-blind > h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ag-spec-meta {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ag-spec-meta:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ag-spec-meta .ag-patch,
+.ag-spec-meta .ag-usage,
+.ag-spec-meta .ag-checked,
+.ag-spec-meta .ag-modelbar.is-after,
+.ag-spec-meta .ag-cache-boundary {
+  margin: 0;
+}
+
+.ag-spec-meta .ag-checked {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pz-deep-panel {
+    animation: pz-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 .pz-turn h3 {
@@ -1321,6 +1585,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pz-btn,
+  .pz-card,
+  .pz-deep-tab,
+  .pz-poster.is-card,
   .pz-ev-act,
   .pz-stage-seg-btn,
   .pz-stage-ask,
@@ -1328,11 +1595,13 @@
   .pz-deck-stage-close,
   .pz-doc .pz-ev-clock,
   .pz-turn .ag-strip-fight .ag-strip-bar,
-  .pz-doc .pz-turn .ag-strip-act {
+  .pz-doc .pz-turn .ag-strip-act,
+  .pz-turn .ag-fold.pz-turn-plan > summary {
     transition: none;
   }
 
   .pz-btn:hover,
+  .pz-poster.is-card:hover,
   .pz-stage-ask:hover,
   .pz-stage-ask:focus-visible,
   .pz-turn .ag-strip-fight:hover .ag-strip-bar,
@@ -1541,6 +1810,16 @@
   margin: 0;
   padding: clamp(22px, 2.4vw, 30px);
   border-radius: var(--r-card);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pz-poster.is-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--hero-accent) 60%, var(--border-strong));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 72%, transparent),
+    0 24px 48px -18px rgba(0, 0, 0, 0.85),
+    0 0 0 1px color-mix(in srgb, var(--hero-accent) 22%, transparent);
 }
 
 .pz-poster.is-card .pz-text {

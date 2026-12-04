@@ -26,12 +26,59 @@ const T = {
   open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор' },
 } as const;
 
+/** Subtle pure-vector Dota 2 river & Ancient tactical contour backdrop behind the command portal. */
+const WarRoomBackdrop: React.FC = () => (
+  <svg
+    className="hp-backdrop"
+    viewBox="0 0 960 440"
+    preserveAspectRatio="xMaxYMid slice"
+    fill="none"
+    aria-hidden="true"
+  >
+    <defs>
+      <radialGradient id="hp-ember-glow" cx="84%" cy="22%" r="58%">
+        <stop offset="0%" stopColor="#d0373c" stopOpacity="0.28" />
+        <stop offset="48%" stopColor="#e4b55c" stopOpacity="0.09" />
+        <stop offset="100%" stopColor="#0b0e14" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id="hp-river-line" x1="22%" y1="6%" x2="96%" y2="94%">
+        <stop offset="0%" stopColor="#e4b55c" stopOpacity="0.04" />
+        <stop offset="45%" stopColor="#e4b55c" stopOpacity="0.34" />
+        <stop offset="100%" stopColor="#d0373c" stopOpacity="0.08" />
+      </linearGradient>
+    </defs>
+    <rect width="960" height="440" fill="url(#hp-ember-glow)" />
+    {/* Subtle tactical grid lines */}
+    <g stroke="#d8e4f8" strokeOpacity="0.055" strokeWidth="1">
+      <path d="M560 0V440 M660 0V440 M760 0V440 M860 0V440" />
+      <path d="M480 90H960 M480 190H960 M480 290H960 M480 390H960" />
+    </g>
+    {/* Dota 2 river diagonal contour & lane vectors */}
+    <path d="M520 -20 C620 80 700 185 785 265 C840 318 895 370 965 445" stroke="url(#hp-river-line)" strokeWidth="2.2" />
+    <path d="M560 -20 C655 75 735 170 818 248 C870 298 920 345 975 405" stroke="#e4b55c" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="5 7" />
+    {/* Dire & Radiant geometric Ancient crests */}
+    <g transform="translate(848 92)" stroke="#f06055" strokeOpacity="0.36" strokeWidth="1.25">
+      <polygon points="0,-34 34,0 0,34 -34,0" fill="#f06055" fillOpacity="0.06" />
+      <polygon points="0,-18 18,0 0,18 -18,0" strokeOpacity="0.58" />
+      <circle r="3.5" fill="#f06055" fillOpacity="0.72" stroke="none" />
+    </g>
+    <g transform="translate(650 344)" stroke="#47d176" strokeOpacity="0.28" strokeWidth="1.15">
+      <polygon points="0,-24 24,0 0,24 -24,0" fill="#47d176" fillOpacity="0.05" />
+      <polygon points="0,-11 11,0 0,11 -11,0" strokeOpacity="0.48" />
+    </g>
+    {/* Roshan pit contour ring */}
+    <circle cx="760" cy="218" r="46" stroke="#e4b55c" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="3 6" />
+    <circle cx="760" cy="218" r="22" stroke="#e4b55c" strokeOpacity="0.24" strokeWidth="1" />
+  </svg>
+);
+
 /** The sentence over the search box, a line to each part, and what pasting a match gets you. */
 export const PosterHomeLead: React.FC = () => {
   const { lang, L } = useLang();
   const lines = T.big[lang] ?? T.big.en;
   return (
     <>
+      <WarRoomBackdrop />
       <h1 className="hp-big" data-lang={lang}>{lines.map((text, i) => <span key={i}>{text}</span>)}</h1>
       <p className="hp-sub">{L(T.sub as Bi)}</p>
     </>

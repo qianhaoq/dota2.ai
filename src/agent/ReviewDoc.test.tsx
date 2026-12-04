@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FightPresenceStrip, FightStrip, ReviewDoc } from './ReviewDoc';
+import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import type { DeepReview } from './api';
 
 /**
@@ -119,12 +120,12 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     expect(document.querySelector('.ag-chapter-badge')).toBeNull();
     expect(document.querySelector('.ag-chapter-takeaway')).toBeNull();
 
-    // Highlights and findings sit above the walkthrough chapters.
-    const highlights = screen.getByRole('heading', { level: 2, name: 'First, what you did well' }).closest('section')!;
-    const improvements = screen.getByRole('heading', { level: 2, name: 'What to change' }).closest('section')!;
-    const chapters = document.getElementById('review-chapters')!;
-    expect(highlights.compareDocumentPosition(improvements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(improvements.compareDocumentPosition(chapters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Findings sit FIRST above highlights, and both sit above the 4-tab deep workbench.
+    const improvements = screen.getByRole('heading', { level: 2, name: 'What to fix' }).closest('section')!;
+    const highlights = screen.getByRole('heading', { level: 2, name: 'What you did well' }).closest('section')!;
+    const deep = document.getElementById('review-deep')!;
+    expect(improvements.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(highlights.compareDocumentPosition(deep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     expect(highlights.textContent).toContain('Decisive BKB-piercing Roar at 27:27');
     expect(highlights.querySelector('.pz-ev-clock')!.textContent).toBe('27:27');
@@ -135,7 +136,15 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     expect(fixCards.map((c) => c.querySelector('h3')!.textContent)).toEqual(['Finding 1', 'Finding 2', 'Finding 3']);
     expect(fixCards[0].querySelector('.pz-do')!.textContent).toContain('Fix 1.');
 
-    // Compact chapter nav strip jumps directly to each chronologically ordered chapter.
+    // Scoreboard sits in Tab "10 Players & Benchmarks" (#review-team) inside #review-deep; share sits after #review-deep.
+    const share = screen.getByTestId('share');
+    const team = document.getElementById('review-team')!;
+    expect(within(team).getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
+    expect(deep.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Switch to Phase Timeline tab to inspect chronologically ordered chapters & jump nav.
+    fireEvent.click(within(deep).getByRole('tab', { name: 'Phase Timeline' }));
+    const chapters = document.getElementById('review-chapters')!;
     const navLinks = Array.from(chapters.querySelectorAll('.ag-chapter-nav a'));
     expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
       ['#chapter-0', 'Draft & matchups'],
@@ -159,22 +168,13 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     ]);
     expect(cards[5].querySelector('.pz-chapter-ev')).toBeTruthy();
 
-    // Scoreboard sits in #review-team before #review-whole; share sits after #review-whole.
-    const share = screen.getByTestId('share');
-    const team = document.getElementById('review-team')!;
-    const whole = document.getElementById('review-whole')!;
-    expect(within(team).getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
-    expect(team.compareDocumentPosition(whole) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(whole.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2, article.pz-doc > .ag-blind > h2')).map((h) => h.textContent)).toEqual([
-      'First, what you did well',
-      'The fights of this game',
-      'What to change',
-      'The ten players',
-      'The whole game, step by step',
-      'What the replay could not show',
+    expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
+      'What to fix',
+      'What you did well',
+      'Turning point & fights',
+      'Deep tactical workbench',
     ]);
+    expect(document.querySelector('.ag-spec-footer .ag-blind h2')!.textContent).toBe('What the replay could not show');
   });
 
   it('handles 0 findings or 0 highlights cleanly and renders localized labels in zh & ru', () => {
@@ -187,23 +187,24 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
       { topic: 'skills_and_items', title: 'Skills & Items', analysis: 'Clean build.', evidence: [{ refs: ['skill_build:bm'], fact: 'f' }] },
       { topic: 'other', title: 'Details', analysis: 'Extra note.', evidence: [{ refs: ['overview'], fact: 'f' }] },
     ];
-    const topH2s = () => Array.from(document.querySelectorAll('article.pz-doc > section > h2, article.pz-doc > .ag-blind > h2')).map((h) => h.textContent);
+    const topH2s = () => Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent);
 
     // 0 findings: omits #review-fixes cleanly.
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', findings: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
     expect(document.getElementById('review-fixes')).toBeNull();
     expect(topH2s()).toEqual([
-      '先说做得好的', '这局的团战', '整局过程', '录像看不到的',
+      '这局打得好的', '转折点与团战走势', '深度战术工作台',
     ]);
+    fireEvent.click(screen.getByRole('tab', { name: '整局时间轴' }));
     expect(Array.from(document.querySelectorAll('.ag-chapter-topic')).map((el) => el.textContent)).toEqual([
       '阵容选择与克制', '本局推荐运营思路', '实际分路与对线', '中期打架与打钱', '视野布置与运营', '技能与出装', '其他细节',
     ]);
     cleanup();
 
-    // Both pros and cons in Chinese.
+    // Both pros and cons in Chinese: fixes FIRST, then highlights, then turning point, then deep workbench.
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', chapters: allChapters })} lang="zh" onAsk={() => {}} />);
     expect(topH2s()).toEqual([
-      '先说做得好的', '这局的团战', '要改的地方', '整局过程', '录像看不到的',
+      '问题与改法', '这局打得好的', '转折点与团战走势', '深度战术工作台',
     ]);
     cleanup();
 
@@ -211,12 +212,13 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     render(<ReviewDoc matchId="7" review={review({ lang: 'zh', highlights: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
     expect(document.getElementById('review-summary')).toBeNull();
     expect(topH2s()).toEqual([
-      '这局的团战', '要改的地方', '整局过程', '录像看不到的',
+      '问题与改法', '转折点与团战走势', '深度战术工作台',
     ]);
     cleanup();
 
     // Russian labels.
     render(<ReviewDoc matchId="7" review={review({ lang: 'ru', findings: [], chapters: allChapters })} lang="ru" onAsk={() => {}} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Ход игры' }));
     expect(Array.from(document.querySelectorAll('.ag-chapter-topic')).map((el) => el.textContent)).toEqual([
       'Драфт и матчапы', 'Рекомендуемый план', 'Линии и лайнинг', 'Мидгейм: драки и фарм', 'Варды и макро', 'Навыки и предметы', 'Ключевые детали',
     ]);
@@ -236,6 +238,7 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
       ],
     }));
     expect(screen.getByRole('note').textContent).toContain('could not be told');
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
     expect(Array.from(document.querySelectorAll('.ag-chapter h3')).map((el) => el.textContent)).toEqual([
       'Draft', 'Fight 1', 'Fight 2',
     ]);
@@ -465,6 +468,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
       ],
     }), { onAsk, onJumpMap });
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
     const laneCard = document.getElementById('chapter-0')!;
     const mapBtn = within(laneCard).getByRole('button', { name: '0–10m map' });
     mapBtn.click();
@@ -479,7 +483,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(onJumpMap).toHaveBeenLastCalledWith('full', 'heat');
   });
 
-  it('places #tactical-map in #review-map after #review-whole, echoes reason badge in .ag-plan summary, and linkifies clocks throughout the review', () => {
+  it('auto-switches to the Tactical Map tab (#review-map) on clock jump, keeps game_plan unified in #review-turn, and linkifies clocks throughout the review', () => {
     const onJumpTime = vi.fn();
     show(review({
       highlights: [{
@@ -503,28 +507,30 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
       blind_spots: ['Vision at 29:15 was not sampled.'],
     }), {
       onJumpTime,
-      trackMap: <details id="tactical-map" className="ag-track-fold"><summary>Map</summary></details>,
+      trackMap: <section id="tactical-map" className="ag-track">Map</section>,
     });
 
-    // #tactical-map sits inside #review-map AFTER #review-whole (not nested inside #review-whole).
-    const mapEl = document.getElementById('tactical-map')!;
-    const wholeEl = document.getElementById('review-whole')!;
-    const mapSec = document.getElementById('review-map')!;
-    expect(wholeEl.contains(mapEl)).toBe(false);
-    expect(mapSec.contains(mapEl)).toBe(true);
-    expect(wholeEl.compareDocumentPosition(mapSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Unified game_plan root cause lives in #review-turn (no duplicated prose fold).
+    expect(document.querySelector('#review-turn .pz-turn-why')!.textContent).toContain('Mostly the team, not you');
+    expect(document.querySelector('#review-turn .pz-turn-why')!.textContent).toContain('Team stalled after 22:00 win.');
 
-    // .ag-plan sits inside #review-whole collapsed by default and echoes the reason badge in its summary.
-    const planEl = document.querySelector('details.ag-plan') as HTMLDetailsElement;
-    expect(planEl.open).toBe(false);
-    expect(planEl.querySelector('.ag-plan-summary-reason')?.textContent).toBe('Mostly the team, not you');
-
-    // Legacy next_game_focus is not rendered in web UI; clocks in highlights, findings, fixes, chapters, game_plan.why, blind_spots, and evidence all linkify.
+    // Legacy next_game_focus is not rendered in web UI; clocks in findings, fixes, highlights, game_plan.why, and blind_spots linkify.
     expect(document.querySelector('.pz-slip')).toBeNull();
     expect(document.getElementById('review-focus')).toBeNull();
-    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '20:00', '22:00', '29:15']) {
+    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '22:00', '29:15']) {
       expect(screen.getAllByRole('button', { name: `Jump to ${ck} on tactical map` }).length).toBeGreaterThanOrEqual(1);
     }
+
+    // Chapters clock linkifies inside Phase Timeline tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
+    expect(screen.getByRole('button', { name: 'Jump to 20:00 on tactical map' })).toBeTruthy();
+
+    // Clicking a clock automatically switches #review-deep to the Tactical Map tab (#review-map) and calls onJumpTime!
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to 20:00 on tactical map' }));
+    expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
+    const mapSec = document.getElementById('review-map')!;
+    expect(mapSec.contains(document.getElementById('tactical-map')!)).toBe(true);
+    expect(onJumpTime).toHaveBeenCalledWith(1200);
   });
 
   it('FightStrip renders full-height transparent hit targets alongside bars, and ReviewDoc offers Replay / Map / Ask dual actions', async () => {
@@ -623,7 +629,7 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('renders DraftBlueprintCard directly below Pros & Cons and above Walkthrough chapters, highlighting the player first with all 5v5 roles', () => {
+  it('renders DraftBlueprintCard as the default first tab in #review-deep, highlighting the player first with all 5v5 roles', () => {
     const onAsk = vi.fn();
     const bpReview = review({
       hero: 'razor',
@@ -661,13 +667,11 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
 
     const summary = document.getElementById('review-summary')!;
     const bp = document.getElementById('review-blueprint')!;
-    const chapters = document.getElementById('review-chapters')!;
     expect(summary).toBeTruthy();
     expect(bp).toBeTruthy();
-    expect(chapters).toBeTruthy();
-    // Placed inside #review-whole directly above #review-chapters, after #review-summary.
+    // Placed inside #review-deep (Tab 1: 5v5 Blueprint) after #review-summary.
     expect(Boolean(summary.compareDocumentPosition(bp) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(Boolean(bp.compareDocumentPosition(chapters) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.getByRole('tab', { name: '5v5 阵容与团战蓝图' }).getAttribute('aria-selected')).toBe('true');
 
     // Player's hero (razor) is sorted first in my_team_roles and marked with .is-me + "你的职责".
     const allyItems = bp.querySelectorAll('.ag-bp-side.is-ally .ag-bp-role');
@@ -682,9 +686,165 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     fireEvent.click(within(bp).getByRole('button', { name: '围绕阵容与团战追问' }));
     expect(onAsk).toHaveBeenCalledWith('围绕阵容与团战追问', ['draft:razor']);
 
-    // Reviews without draft_blueprint (e.g. cached v112/v113) render cleanly without #review-blueprint.
+    // Reviews without draft_blueprint (e.g. cached v112/v113) omit the blueprint tab cleanly.
     cleanup();
     show(review());
     expect(document.getElementById('review-blueprint')).toBeNull();
+    expect(screen.queryByRole('tab', { name: '5v5 Blueprint' })).toBeNull();
+  });
+});
+
+describe('ReviewDoc: Codex P2 regressions (checkup without board & real cross-tab map jump)', () => {
+  it('keeps replay-backed CheckupCard accessible in a Benchmarks tab when scoreboard board is null', async () => {
+    const requestedRefs: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      const ref = url.searchParams.get('ref') ?? '';
+      requestedRefs.push(ref);
+      if (ref === 'benchmark:axe') {
+        return new Response(JSON.stringify({
+          status: 'ok',
+          ref: 'benchmark:axe',
+          kind: 'benchmark',
+          names: { axe: 'Axe' },
+          record: {
+            ref: 'benchmark:axe',
+            hero: 'axe',
+            position: 3,
+            role_kind: 'offlane',
+            cohort_scope: 'hero_position',
+            cohort_found: true,
+            compared_metrics: 1,
+            benchmark_source: {
+              patch: '7.42',
+              bracket: 'from_40_to_59',
+              min_sample: 30,
+              games_scanned: 420,
+              generated: '2026-12-01',
+            },
+            metrics: [
+              {
+                key: 'lh_10m',
+                value: 52,
+                direction: 'higher',
+                benchmark: { n: 85, p25: 40, p50: 48, p75: 56 },
+                band: 'p50_to_p75',
+              },
+            ],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(<ReviewDoc matchId="999021" review={review()} lang="en" onAsk={() => {}} board={null} />);
+
+    const deep = document.getElementById('review-deep') as HTMLElement;
+    expect(deep).toBeTruthy();
+    const tabs = within(deep).getAllByRole('tab');
+    // Phase Timeline stays first when board is null; Benchmarks fallback tab stays accessible after it.
+    expect(tabs.map((tb) => tb.textContent)).toEqual(['Phase Timeline', 'Benchmarks']);
+
+    fireEvent.click(within(deep).getByRole('tab', { name: 'Benchmarks' }));
+    await waitFor(() => expect(requestedRefs).toContain('benchmark:axe'));
+    expect(await within(deep).findByText('Hero & role checkup')).toBeTruthy();
+    expect(within(deep).getByText('10:00 last hits')).toBeTruthy();
+
+    // When degraded (no replay trace), board=null must not show an empty Benchmarks tab.
+    cleanup();
+    render(<ReviewDoc matchId="999021" review={review()} lang="en" onAsk={() => {}} board={null} degraded />);
+    const degradedDeep = document.getElementById('review-deep') as HTMLElement;
+    expect(within(degradedDeep).queryByRole('tab', { name: 'Benchmarks' })).toBeNull();
+  });
+
+  it('preserves focused clock window across cross-tab mount and subsequent jumps with real HeroTrackMap', async () => {
+    const trackRequests: { from: string | null; to: string | null }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/track')) {
+        const fromParam = url.searchParams.get('from');
+        const toParam = url.searchParams.get('to');
+        trackRequests.push({ from: fromParam, to: toParam });
+        const fromNum = fromParam != null ? Number(fromParam) : 0;
+        const toNum = toParam != null ? Number(toParam) : 2400;
+        return new Response(JSON.stringify({
+          status: 'ok',
+          hero: 'axe',
+          hero_name: 'Axe',
+          side: 'me',
+          from: fromNum,
+          to: toNum,
+          trace_start: 0,
+          duration: 2400,
+          heroes: [{ hero: 'axe', hero_name: 'Axe', side: 'me' }],
+          segments: [{ from: fromNum, to: toNum, points: [[fromNum, 0, 0], [toNum, 1000, 1000]] }],
+          breaks: [],
+          heat: {
+            grid_size: 20,
+            bounds: { min_x: -8600, max_x: 8600, min_y: -8600, max_y: 8600, size: 17200 },
+            max_seconds: 10,
+            cells: [],
+          },
+          deaths: [],
+          stats: {
+            total_seconds: Math.max(1, toNum - fromNum),
+            alive_sampled_seconds: Math.max(1, toNum - fromNum),
+            dead_seconds: 0,
+            missing_seconds: 0,
+          },
+          names: { axe: 'Axe' },
+          icons: { axe: 'axe' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    }));
+
+    const Harness: React.FC = () => {
+      const mapRef = React.useRef<HeroTrackMapHandle>(null);
+      return (
+        <ReviewDoc
+          matchId="999022"
+          review={review({
+            highlights: [{ title: 'Key play at 20:00', detail: 'Turned the fight at 20:00.' }],
+            chapters: [
+              { topic: 'laning', title: 'Early lane', analysis: 'Good lane.', evidence: [] },
+            ],
+          })}
+          lang="en"
+          onAsk={() => {}}
+          onJumpTime={(sec) => mapRef.current?.focusSecond(sec)}
+          onJumpMap={(preset, mode) => mapRef.current?.focusWindow(preset, mode)}
+          trackMap={<HeroTrackMap ref={mapRef} matchId="999022" hero="axe" lang="en" />}
+        />
+      );
+    };
+
+    render(<Harness />);
+    // Map tab is initially inactive (Phase Timeline is Tab 1); zero track fetches yet.
+    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+    expect(trackRequests).toHaveLength(0);
+
+    // Click inline 20:00 clock link -> switches to Tactical Map and focuses 19:00–21:00 (1140..1260), NOT full game 0:00–40:00.
+    const clockBtn = screen.getAllByRole('button', { name: /Jump to 20:00 on tactical map/ })[0];
+    fireEvent.click(clockBtn);
+
+    await waitFor(() => expect(trackRequests.at(-1)).toEqual({ from: '1140', to: '1260' }));
+    expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('19:00–21:00')).toBeTruthy();
+    expect(screen.queryByText('0:00–40:00')).toBeNull();
+
+    // Switch back to Phase Timeline (unmounting HeroTrackMap) and trigger a second cross-tab jump (0–10m map).
+    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
+    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+
+    const beforeSecondJump = trackRequests.length;
+    fireEvent.click(screen.getByRole('button', { name: '0–10m map' }));
+    await waitFor(() => {
+      expect(trackRequests.length).toBeGreaterThan(beforeSecondJump);
+      expect(trackRequests.at(-1)).toEqual({ from: '0', to: '600' });
+    });
+    expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('0:00–10:00')).toBeTruthy();
+    expect(screen.queryByText('0:00–40:00')).toBeNull();
   });
 });

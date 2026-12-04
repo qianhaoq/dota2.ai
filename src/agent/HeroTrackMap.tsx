@@ -203,8 +203,15 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   const [knownHeroes, setKnownHeroes] = useState<HeroTrack['heroes'] | null>(null);
   const [selectedMoment, setSelectedMoment] = useState<{ hero: string; t: number; clock: string } | null>(null);
 
-  // Sync when the reviewed match/hero changes.
+  const mountedKeyRef = useRef(`${matchId}:${hero}`);
+
+  // Sync when the reviewed match/hero changes after initial mount.
+  // Skipping initial mount prevents wiping out a programmatic focusSecond/focusWindow
+  // applied synchronously by a parent tab switch before passive effects run.
   useEffect(() => {
+    const nextKey = `${matchId}:${hero}`;
+    if (mountedKeyRef.current === nextKey) return;
+    mountedKeyRef.current = nextKey;
     setActiveHero(hero);
     setSelectedMoment(null);
     setWin({ preset: 'full', from: null, to: null });

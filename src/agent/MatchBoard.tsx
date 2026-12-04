@@ -55,7 +55,7 @@ const k = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : St
  * "your side ahead", below is "their side ahead", whichever team they were on. The colours stay the teams' own
  * (the same as the scoreboard under it), not "good / bad". With no player it reads Radiant above, Dire below.
  */
-const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radiant' | 'dire' | null }> = ({ adv: radiantAdv, lang, title = T.gold, mine = null }) => {
+export const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radiant' | 'dire' | null }> = ({ adv: radiantAdv, lang, title = T.gold, mine = null }) => {
   const uid = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -250,6 +250,30 @@ const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang
   );
 };
 
+/** Resolve and render a match's minute-by-minute gold lead curve (from OpenDota or replay trace), or null if unavailable. */
+export const MatchGoldCurve: React.FC<{
+  report: CoachReport | null;
+  hero?: string | null;
+  lang: Lang;
+  replayLead?: number[] | null;
+  replayLeadIs?: 'gold' | 'net_worth';
+}> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth' }) => {
+  const players = Array.isArray(report?.players) ? report!.players : [];
+  const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
+  const recorded = Array.isArray(report?.timeline?.radiant_gold_adv) ? report!.timeline!.radiant_gold_adv.filter(num) : [];
+  const adv = recorded.length > 2 ? recorded : Array.isArray(replayLead) ? replayLead.filter(num) : [];
+  if (adv.length <= 2) return null;
+  const fromReplay = recorded.length <= 2;
+  return (
+    <GoldCurve
+      adv={adv}
+      lang={lang}
+      mine={me ? (me.radiant ? 'radiant' : 'dire') : null}
+      title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold}
+    />
+  );
+};
+
 /**
  * Both line-ups with what each player ended on — five tiles per side, with the full table
  * (level, K/D/A, last hits, net worth, GPM/XPM, hero damage and items) folded underneath —
@@ -257,7 +281,7 @@ const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang
  * All of it is the match record (the coach report), not the review's words.
  * `hero` is the player the review is for: their side comes first and their tile/row is marked.
  */
-export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth' }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth' }) => {
+export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** Render the gold lead curve above the line-ups (set false when already displayed in #review-turn). */ showGoldCurve?: boolean }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', showGoldCurve = true }) => {
   const players = Array.isArray(report.players) ? report.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
@@ -299,7 +323,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
           {(m.mode?.[lang] ?? m.mode?.en) && <span className="ag-board-pill">{m.mode?.[lang] ?? m.mode?.en}</span>}
         </p>
       )}
-      {adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>}
+      {showGoldCurve && (adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>)}
       {sides.map((radiant) => {
         const team = teamOf(radiant);
         if (!team.length) return null;
