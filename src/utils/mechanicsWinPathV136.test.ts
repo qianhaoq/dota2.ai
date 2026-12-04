@@ -279,8 +279,8 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(batchItems.items[1]).toMatchObject({ ref: 'item_info:glimmer_cape', cooldown: 15, mana_cost: 125 });
   });
 
-  it('Prompt v136 obeys all hard tool/prompt budget caps and guides play-to-win coaching without fixed judgment rules', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(136);
+  it('Prompt v136+ obeys all hard tool/prompt budget caps and guides play-to-win coaching without fixed judgment rules', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(136);
     expect(AGENT_TOOLS.length).toBe(23);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
     expect(AGENT_TOOLS.find((t) => t.name === 'reference_lookup')!.description.length).toBeLessThanOrEqual(300);
@@ -428,8 +428,8 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
   });
 
   it('Codex Round 3 regressions: patch-scoped enemy_kit_mechanics & match_kb_interactions (7.41f Undying) and dispel-tier matching in kit_counter_items (Lion vs Skywrath)', () => {
-    // Round 3 P1 #1: Historical 7.41f trace with enemy Undying must NOT emit 7.42a Zombie Bite (`bite(silence,with_shard)`).
-    // Both enemy_kit_mechanics and match_kb_interactions return null with explicit patch-mismatch gaps.
+    // Round 3 P1 #1 (updated in v137): Historical 7.41f trace with enemy Undying must STILL NEVER emit
+    // 7.42a Zombie Bite (`bite(silence,with_shard)`), while retaining filtered 7.41f KB mechanics + explicit gap.
     const undy741: any = structuredClone(trace);
     undy741.match_id = 9091400302; // 7.41f
     const myTeam = undy741.heroes.find((h: any) => h.key === 'beastmaster').team;
@@ -439,17 +439,21 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
 
     const build741: any = buildCheck(undy741, { hero: 'beastmaster', detail: 'brief' }, { lang: 'en' });
     expect(build741.data_patch).toBe('7.41f');
-    expect(build741.enemy_kit_mechanics).toBeNull();
+    expect(Array.isArray(build741.enemy_kit_mechanics)).toBe(true);
+    const undyKit741 = build741.enemy_kit_mechanics.find((e: any) => e.enemy === 'undying');
+    expect(undyKit741).toBeTruthy();
+    expect(JSON.stringify(undyKit741)).not.toMatch(/bite/i);
     expect(build741.gaps).toContainEqual({
       topic: 'enemy_kit_mechanics',
-      reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.41f',
+      reason: 'kb_compiled_for_7.42a_filtered_to_7.41f',
     });
 
     const draft741: any = draftReport(undy741, { hero: 'beastmaster' }, { lang: 'en' });
-    expect(draft741.match_kb_interactions).toBeNull();
+    expect(draft741.match_kb_interactions).not.toBeNull();
+    expect(JSON.stringify(draft741.match_kb_interactions)).not.toMatch(/undying:bite/i);
     expect(draft741.gaps).toContainEqual({
       topic: 'match_kb_interactions',
-      reason: 'kb_compiled_for_7.42a_differs_from_game_patch_7.41f',
+      reason: 'kb_compiled_for_7.42a_filtered_to_7.41f',
     });
 
     // Unresolved/unknown game patch also omits KB mechanics maps with explicit gap (Unknown != false).
