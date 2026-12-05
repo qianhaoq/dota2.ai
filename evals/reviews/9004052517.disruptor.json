@@ -71,7 +71,8 @@
     ]
   },
   "facts_exposed": [
-    {"tool":"match_overview","args":{},"has":["fights[ref=fight:1].clock","lanes.lost_from_the_lanes","lanes.my_team_gold_lead_at_10"]},
+    {"tool":"match_brief","args":{},"has":["lanes_lost_indicator.lost_from_the_lanes","lanes_lost_indicator.my_team_gold_lead_at_10"]},
+    {"tool":"fight_report","args":{"hero":"disruptor"},"has":["fights[ref=fights:disruptor:1].clock"]},
     {"tool":"death_context","args":{"hero":"disruptor"},"has":["deaths_total","deaths[ref=death:disruptor:1].killer","deaths[ref=death:disruptor:3].clock"]},
     {"tool":"death_context","args":{"hero":"disruptor","index":3},"has":["deaths[ref=death:disruptor:3].ready_not_cast"]},
     {"tool":"ability_audit","args":{"hero":"disruptor","ability":"static_storm"},"has":["casts_total","deaths_with_it_ready_and_not_cast_total","deaths_with_it_ready_and_not_cast"]}

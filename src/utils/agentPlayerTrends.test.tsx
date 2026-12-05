@@ -215,7 +215,7 @@ describe('PR-12: service.playerTrends (zero downloads), runDeepReview trends inj
     const complete = async ({ messages }: { messages: any[] }) => {
       if (!seenOpening) seenOpening = messages.find((m) => m.role === 'user')?.content ?? '';
       step += 1;
-      if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'match_overview', args: {} }], usage: { input: 50, output: 10 } };
+      if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'fight_report', args: { hero: 'axe' } }], usage: { input: 50, output: 10 } };
       return {
         text: '',
         toolCalls: [{

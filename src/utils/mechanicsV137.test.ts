@@ -249,8 +249,8 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect((kbItem('ghost') as any).item.active_mechanics).not.toMatch(/40%/);
   });
 
-  it('Prompt v144 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt, stays within all hard caps, and cleanly ignores deprecated next_game_focus in verifyReview', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(144);
+  it('Prompt v145 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt, stays within all hard caps, and cleanly ignores deprecated next_game_focus in verifyReview', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(145);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);

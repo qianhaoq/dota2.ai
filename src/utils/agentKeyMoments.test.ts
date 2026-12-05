@@ -112,8 +112,8 @@ describe('key_moments reaches the model and the reader', () => {
     expect(ev.record).not.toHaveProperty('largest_changes');
     expect(resolveRef(trace, 'moments:beastmaster:1', { hero: 'beastmaster', lang: 'zh', match })).toBeNull();
     const s = deepReviewSystem('zh');
-    expect(s).toContain('key_moments');
-    expect(s).toContain('never quote `key_moments` win-chance percentages (they only rank moments, never assign fault)');
+    expect(s).toContain('match_brief.top_fights');
+    expect(s).toContain('rank turning moments without assigning fault');
     expect(s).not.toContain('the lost chance is not about where the player was');
   });
 });

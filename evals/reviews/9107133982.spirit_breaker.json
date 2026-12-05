@@ -40,7 +40,7 @@
   ],
   "main_reason": ["your_play", "team_play"],
   "facts_exposed": [
-    {"tool":"match_overview","args":{},"has":["result","duration"]},
+    {"tool":"match_brief","args":{},"has":["result","duration"]},
     {"tool":"death_context","args":{"hero":"spirit_breaker"},"has":["deaths_total","deaths[ref=death:spirit_breaker:1].clock"]},
     {"tool":"ability_audit","args":{"hero":"spirit_breaker","ability":"nether_strike"},"has":["casts_total"]},
     {"tool":"lane_report","args":{"hero":"spirit_breaker"},"has":["lane","how_the_lane_went"]}

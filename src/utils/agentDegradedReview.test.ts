@@ -61,7 +61,7 @@ function makeDegradedComplete(heroKey: string, mode: 'review' | 'chat' = 'review
       return {
         text: '',
         toolCalls: [
-          { id: 'c1', name: 'match_overview', args: {} },
+          { id: 'c1', name: 'draft_and_timing', args: { hero: heroKey } },
           { id: 'c2', name: 'lane_report', args: { hero: heroKey } },
           { id: 'c3', name: 'economy_and_tempo', args: { hero: heroKey } },
         ],

@@ -155,9 +155,9 @@ describe('Progressive wiki query engine (L1 search -> L2 entry -> L3 table)', ()
 });
 
 describe('Review agent integration & verifyReview isolation', () => {
-  it('exposes wiki inside mechanics_lookup (keeping 25 tools) and strips wiki:mechanic: markup', () => {
+  it('exposes wiki inside mechanics_lookup (keeping 23 tools) and strips wiki:mechanic: markup', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    expect(kit.tools).toHaveLength(25);
+    expect(kit.tools).toHaveLength(23);
     const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
     expect(mechTool.input_schema.properties.source.enum).toContain('wiki');
 
