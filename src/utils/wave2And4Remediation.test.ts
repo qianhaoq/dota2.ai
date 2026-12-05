@@ -97,10 +97,9 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
       expect.objectContaining({ where: 'blind_spots', kind: 'time', text: '19:19' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'number', text: '9876' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'sight' }),
-      expect.objectContaining({ where: 'focus', index: 0, kind: 'time', text: '19:19' }),
-      expect.objectContaining({ where: 'focus', index: 1, kind: 'url' }),
-      expect.objectContaining({ where: 'focus', index: 2, kind: 'number' }),
     ]));
+    // Deprecated next_game_focus is no longer emitted by SUBMIT_REVIEW or checked in verifyReview (ADR-003).
+    expect(res.problems.some((p: any) => p.where === 'focus')).toBe(false);
 
     // Translation must preserve numbers in fix, blind_spots, and next_game_focus.
     const base = {
@@ -281,14 +280,14 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     const svc: any = createAgentService({ traces: { get: async () => realTrace }, docs: docStore, complete, model: 'test-m' });
     // 1. Canonical zh review first
     expect(await svc.run({ kind: 'review', matchId: '9100904020', hero: 'beastmaster', lang: 'zh' })).toEqual({ status: 'ready' });
-    // 2. English review WITH activeFocus must NOT cross-translate canonical zh peer and must store under .af-<hash>
+    // 2. ADR-003 Focus Card compat deprecation: deprecated activeFocus / focus_key are accepted and ignored,
+    // sharing the canonical cache key (no .af-<hash> shard, no focus_key tag, peer translation enabled).
     expect(await svc.run({ kind: 'review', matchId: '9100904020', hero: 'beastmaster', lang: 'en', activeFocus: focus })).toEqual({ status: 'ready' });
-    expect(translateCalled).toBe(false);
-    // Canonical en review is still untouched ('none')
-    expect((await svc.status('9100904020', 'beastmaster', 'en')).status).toBe('none');
-    // Focused en review is ready with matching focus_key
+    expect((await svc.status('9100904020', 'beastmaster', 'en')).status).toBe('ready');
     const focusedStatus = await svc.status('9100904020', 'beastmaster', 'en', null, null, null, key1);
-    expect(focusedStatus).toMatchObject({ status: 'ready', focus_key: key1 });
+    expect(focusedStatus).toMatchObject({ status: 'ready' });
+    expect(focusedStatus.focus_key).toBeUndefined();
+    expect([...docs.keys()].some((k) => k.includes('.af-'))).toBe(false);
 
     // Pure-JS SHA-256 matches Node crypto bit-for-bit including non-ASCII UTF-8
     const zhFocus = { check_domain: 'fight_positioning_and_spells', title: '留大招给黑皇杖', cue: '幻影刺客进场', action: '隔着黑皇杖吼住' };
@@ -307,7 +306,7 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     expect(sanitized).toBeTruthy();
     expect(activeFocusKey(longFocus)).toBe(activeFocusKey(sanitized));
 
-    // Codex P1: chat and feedback thread focus_key to access the .af-<hash> review
+    // ADR-003 compat period: chat and feedback accept & silently ignore legacy focus_key and read the canonical review
     const fbDocs = new Map<string, any>();
     let seenReviewInChat = '';
     const svc2: any = createAgentService({
@@ -325,9 +324,9 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     });
     const chatOut = await svc2.chat({ matchId: '9100904020', hero: 'beastmaster', lang: 'en', focusKey: key1, question: 'What happened at 27:27?', history: [] });
     expect(chatOut.status).toBe('ok');
-    expect(seenReviewInChat).toContain('27:27 roared through BKB');
-    expect(parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: key1 }).focusKey).toBe(key1);
-    expect(parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: 'bad' })).toEqual({ error: 'invalid_focus_key' });
+    expect(seenReviewInChat).toContain('27:27');
+    expect(parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: key1 }).focusKey).toBeUndefined();
+    expect((parseChatBody({ hero: 'beastmaster', question: 'Hi', focus_key: 'bad' }) as any).error).toBeUndefined();
 
     const handlers = createAgentHandlers({ service: svc2 });
     const fbRes = await handlers.feedback('9100904020', {
@@ -335,13 +334,13 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
       version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: 'Roar', rating: 'right', id: 'abc123456789',
     });
     expect(fbRes.status).toBe(200);
-    expect([...fbDocs.keys()].some((k) => k.includes(`.af-${key1}`))).toBe(true);
-    // Without focus_key, canonical en review does not exist -> 404 no_review
+    expect([...fbDocs.keys()].some((k) => k.includes('.af-'))).toBe(false);
+    // Without focus_key, hits the same canonical en review -> 200
     const fbNoKey = await handlers.feedback('9100904020', {
       hero: 'beastmaster', lang: 'en',
       version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: 'Roar', rating: 'right', id: 'abc123456789',
     });
-    expect(fbNoKey.status).toBe(404);
+    expect(fbNoKey.status).toBe(200);
   });
 
   it('P1-5 & P1-6: heroInfo flags letter-patch drift (7.42a vs 7.42 constants) and KB potency list has exact 20 items', () => {

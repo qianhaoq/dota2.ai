@@ -537,7 +537,7 @@ async function complete({ system, messages, tools }) {
     if (last.role === 'user') {
       return { toolCalls: [
         call('match_overview', {}, 'a'),
-        call('draft_report', { hero: 'beastmaster' }, 'j'),
+        call('draft_and_timing', { hero: 'beastmaster' }, 'j'),
         call('lane_report', { hero: 'beastmaster' }, 'k'),
         call('skill_build', { hero: 'beastmaster' }, 'l'),
         call('fight_report', { hero: 'beastmaster' }, 'm'),
@@ -547,10 +547,10 @@ async function complete({ system, messages, tools }) {
         call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'c'),
         call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'd'),
         call('fight_timeline', { from: 1805, to: 1860 }, 'e'),
-        call('pro_item_choices', { hero: 'beastmaster' }, 'f'),
-        call('tempo_report', { hero: 'beastmaster' }, 'g'),
-        call('lineup_timing', {}, 'h'),
-        call('window_report', { hero: 'beastmaster' }, 'i'),
+        call('item_analysis', { hero: 'beastmaster', mode: 'pro_items' }, 'f'),
+        call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo', 'windows'] }, 'g'),
+        call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'g3'),
+        call('economy_and_tempo', { hero: 'beastmaster', ref: 'window:beastmaster:2' }, 'w2'),
       ] };
     }
     // A review for a plan the player named reads the game against it.
@@ -562,7 +562,7 @@ async function complete({ system, messages, tools }) {
   const asked = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const plan = /思路|my plan|мой план/i.test(asked);
   if (last.role === 'tool') return { text: (plan ? MOCK_PLAN_ANSWER : MOCK_ANSWER)[lang] };
-  if (plan) return { toolCalls: [call('tempo_report', { hero: 'beastmaster' }, 'p'), call('lineup_timing', {}, 'r')] };
+  if (plan) return { toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p'), call('draft_and_timing', { hero: 'beastmaster' }, 'r')] };
   return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'q')] };
 }
 

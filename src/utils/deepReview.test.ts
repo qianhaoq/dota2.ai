@@ -728,7 +728,7 @@ describe('runDeepReview', () => {
     expect(s).toContain('first_purchased');
     expect(s).toContain('my_team_courier_deaths_during_delivery');
     expect(s).toContain('controls_on_me');
-    expect(s).toContain('hero_abilities');
+    expect(s).toContain('reference_lookup');
     expect(s).toContain('ward_report');
     expect(s).toContain('show placement, never who saw whom');
     expect(s).toContain('highlights');
@@ -838,7 +838,8 @@ describe('runDeepReview', () => {
       { toolCalls: [
         call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
         call('fight_report', { hero: 'beastmaster' }, 'f'),
-        call('tempo_report', { hero: 'beastmaster' }, 't'),
+        call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 't'),
+        call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:5' }, 't5'),
       ] },
       { toolCalls: [call('submit_review', firstSubmit, 's1')] },
       { toolCalls: [call('submit_review', repairedSubmit, 's2')] },
@@ -1342,10 +1343,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       'finding:0',
       'fix:0',
       'blind_spots:2',
-      'focus:0',
-      'focus:1',
-      'focus:2',
-      'focus:3',
     ]));
     expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 1 && p.kind === 'sight' && !p.soft)).toBe(true);
     expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 0 && !p.soft)).toBe(false);

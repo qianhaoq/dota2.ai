@@ -95,3 +95,13 @@ after your diff.
 
 - A bulk model run (probes, batch reviews, anything over a few dozen calls) can draw on the account
   production uses. Query the provider's balance first, state the expected spend, stop well above zero.
+
+## G. Zero server-side account PII persistence (ADR-003) — CRITICAL
+
+- The web server, GCS buckets, and cloud queues MUST NEVER persist personal account PII, Steam
+  account history, per-user cross-match memory, or user-supplied API keys.
+- Web BYOK keys remain browser-local (`sessionStorage` default, opt-in `localStorage`), travel only
+  via HTTPS request header (`X-DeepSeek-Api-Key`) for stateless streaming, and MUST NEVER enter
+  server caches, cloud queues, logs, error payloads, or LLM context.
+- Personal cross-match memory belongs exclusively on local-first DSH disk or browser storage
+  (`dota2ai.user.v1`).

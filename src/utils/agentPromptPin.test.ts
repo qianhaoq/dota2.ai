@@ -1,28 +1,52 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ACTIVE_FOCUS_PROMPT_NOTE, DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
+import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
 import { TOOL_MARKUP_RETRY_INSTRUCTION, TRUNCATION_RETRY_INSTRUCTION } from '../../lib/agent/loop.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/matchJsonAdapter.js';
 import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
+import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
+import { chatSystem } from '../../lib/agent/chat.js';
+import { advisorSystem } from '../../lib/patch/advisor.js';
+import { PATCH_TOOLS } from '../../lib/patch/tools.js';
+import { teamAuditSystem } from '../../lib/agent/teamAudit.js';
+import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
+import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
+
+const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const stripTool = ({ name, description, input_schema }: { name: string; description: string; input_schema: unknown }) => ({
+  name,
+  description,
+  input_schema,
+});
 
 /**
- * What the model is told: the system prompt in all languages, the degraded OpenDota system addendum
- * and tool definitions, the translation prompt, the review it must hand in, opening coaching context
- * contracts (`active_focus` & role-segmented `recent_player_trends`), and every lookup tool's name,
- * description and arguments. A stored review is kept under the prompt version
- * (`<match>.<hero>.p<version>`), so text that changes without the version changing leaves reviews
- * written to the old text standing as if they were current.
+ * Layer 1 — Cached Deep Review Prompt Pin (coupled to `DEEP_REVIEW_PROMPT_VERSION`).
  *
- * Changing any of it: raise DEEP_REVIEW_PROMPT_VERSION and put the new version and hash here. Two branches
- * that both do so meet on this one line when they merge, instead of both shipping as the same version.
+ * Covers everything that changes what the cached deep review agent is told:
+ * system prompt in all 4 languages, degraded OpenDota addendum & tools, translation prompt,
+ * `submit_review` schema, retry instructions, `REPAIR_HELP`, role-segmented `recent_player_trends`
+ * prompt contracts, `WEB_SEARCH_TOOL`, and every lookup tool's name, description and arguments.
+ *
+ * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 140, hash: 'e393b684227ef1cd18b818b6eb1c7ad773a6cbc4041097aebd8f15006497cf33' };
+const PIN = { version: 141, hash: 'cdfd0bfb46c6018b284488f82fdcb3d0a97edac3cd2471899d4458c527b1d02d' };
+
+/**
+ * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
+ *
+ * Editing Chat, Patch Advisor, Team Audit, or external MCP/DSH tool docs updates only that
+ * surface's pin below — never invalidating stored Deep Review caches under `DEEP_REVIEW_PROMPT_VERSION`.
+ */
+const SURFACE_PINS = {
+  chat: '9506978522233a555d28aafdf24ebbb13287d3fe5e19482b2240034c788e7d77',
+  advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
+  teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
+  externalToolDocs: '8ee377f9e24a7bbbcd3e939d91908ad7586fe1d80585bbc4a29d8093c7f8d582',
+};
 
 function promptHash() {
-  const tools = AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-  const degradedTools = DEGRADED_TOOL_SPECS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-  return createHash('sha256').update(JSON.stringify({
+  return sha256({
     en: deepReviewSystem('en'),
     zh: deepReviewSystem('zh'),
     ru: deepReviewSystem('ru'),
@@ -35,15 +59,51 @@ function promptHash() {
     submit: SUBMIT_REVIEW,
     truncationRetry: TRUNCATION_RETRY_INSTRUCTION,
     toolMarkupRetry: TOOL_MARKUP_RETRY_INSTRUCTION,
-    activeFocusNote: ACTIVE_FOCUS_PROMPT_NOTE,
     trendsNotes: {
       general: trendsPromptNote(null),
       core: trendsPromptNote('core'),
       support: trendsPromptNote('support'),
     },
-    tools,
-    degradedTools,
-  })).digest('hex');
+    tools: AGENT_TOOLS.map(stripTool),
+    degradedTools: DEGRADED_TOOL_SPECS.map(stripTool),
+    webSearchTool: stripTool(WEB_SEARCH_TOOL),
+    repairHelp: REPAIR_HELP,
+  });
+}
+
+function chatHash() {
+  return sha256({
+    en: chatSystem('en'),
+    zh: chatSystem('zh'),
+    ru: chatSystem('ru'),
+    es: chatSystem('es'),
+  });
+}
+
+function advisorHash() {
+  return sha256({
+    en: advisorSystem('en'),
+    zh: advisorSystem('zh'),
+    ru: advisorSystem('ru'),
+    es: advisorSystem('es'),
+    tools: PATCH_TOOLS.map(stripTool),
+  });
+}
+
+function teamAuditHash() {
+  const prompts: Record<string, string> = {};
+  for (const lang of ['en', 'zh', 'ru', 'es']) {
+    for (const tone of ['spicy', 'objective']) {
+      for (const side of ['radiant', 'dire']) {
+        prompts[`${lang}:${tone}:${side}`] = teamAuditSystem(lang, tone, side);
+      }
+    }
+  }
+  return sha256(prompts);
+}
+
+function externalToolDocsHash() {
+  return sha256({ UNTRUSTED_DATA_HINT, TOOL_DOCS, DSH_TOOL_DOCS });
 }
 
 describe('deep review prompt pin', () => {
@@ -51,8 +111,26 @@ describe('deep review prompt pin', () => {
     expect(DEEP_REVIEW_PROMPT_VERSION).toBe(PIN.version);
   });
 
-  it('the prompt, the review schema and the tool definitions are what that version was pinned to', () => {
-    // A failure here means the model is now told something else: raise DEEP_REVIEW_PROMPT_VERSION and update PIN.
+  it('the prompt, the review schema, repair instructions and the tool definitions are what that version was pinned to', () => {
+    // A failure here means the Deep Review model is now told something else: raise DEEP_REVIEW_PROMPT_VERSION and update PIN.
     expect(promptHash()).toBe(PIN.hash);
+  });
+});
+
+describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_PROMPT_VERSION)', () => {
+  it('pins chatSystem across all 4 languages', () => {
+    expect(chatHash()).toBe(SURFACE_PINS.chat);
+  });
+
+  it('pins advisorSystem across all 4 languages and PATCH_TOOLS schemas', () => {
+    expect(advisorHash()).toBe(SURFACE_PINS.advisor);
+  });
+
+  it('pins teamAuditSystem across all languages, tones, and sides', () => {
+    expect(teamAuditHash()).toBe(SURFACE_PINS.teamAudit);
+  });
+
+  it('pins external MCP/DSH static tool descriptions (TOOL_DOCS, DSH_TOOL_DOCS, UNTRUSTED_DATA_HINT)', () => {
+    expect(externalToolDocsHash()).toBe(SURFACE_PINS.externalToolDocs);
   });
 });

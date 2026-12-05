@@ -326,23 +326,26 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     );
     expect(adviceOk.hardOk).toBe(true);
 
-    // Past fog claim in next_game_focus.why or verdict or draft_blueprint.our_weaknesses is STILL blocked!
-    const badWhy = verifyReview(
+    // Past fog claim in verdict or draft_blueprint.our_weaknesses is STILL blocked!
+    const badDescriptive = verifyReview(
       mkReview({
-        next_game_focus: {
-          title: '站位',
-          cue: '推进前',
-          action: '先布假眼建立视野',
-          why: '10:00 在敌方视野里阵亡。',
-          check_domain: 'warding_and_smokes',
+        verdict: '10:00 在敌方视野里阵亡。',
+        draft_blueprint: {
+          our_strengths: '兽王控制足。',
+          our_weaknesses: '10:00 对方看到了你进野区。',
+          win_condition: '围绕肉山推进。',
+          my_team_roles: [{ hero: 'beastmaster', job: '先手控制。' }],
+          enemy_roles: [{ hero: 'phantom_assassin', job: '核心输出。' }],
+          teamfight_plan: '先在肉山坑外做好视野再开雾先手。',
         },
       }),
-      baseSources,
+      [...baseSources, { hero_names: { beastmaster: '兽王', phantom_assassin: '幻影刺客' } }],
       [],
       { lang: 'zh' },
     );
-    expect(badWhy.hardOk).toBe(false);
-    expect(badWhy.problems).toContainEqual(expect.objectContaining({ where: 'focus', index: 3, kind: 'sight' }));
+    expect(badDescriptive.hardOk).toBe(false);
+    expect(badDescriptive.problems).toContainEqual(expect.objectContaining({ where: 'verdict', index: 0, kind: 'sight' }));
+    expect(badDescriptive.problems).toContainEqual(expect.objectContaining({ where: 'blueprint', index: 1, kind: 'sight' }));
 
     // Forward-looking vision advice survives applyTranslation!
     const baseRev = mkReview({

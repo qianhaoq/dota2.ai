@@ -22,7 +22,7 @@ export const DSH_EXTRA_TOOLS = ['focus_check', 'player_trends', 'patch_advisor']
 
 export const DSH_TOOL_DOCS = {
   focus_check: {
-    description: `Evaluate a pinned next-game Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).${UNTRUSTED_DATA_HINT}`,
+    description: `[DEPRECATED — Focus Card checks are deprecated and will be removed in a future release; prefer dota2ai_replay_review and dota2ai_player_trends] Evaluate a legacy Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).${UNTRUSTED_DATA_HINT}`,
   },
   player_trends: {
     description: `Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.${UNTRUSTED_DATA_HINT}`,

@@ -199,7 +199,7 @@ describe('runChat', () => {
   it('the repair round runs on what is left of the turn\'s budget', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
     let lookups = 0; let turn = 0;
-    const batch = Array.from({ length: CHAT_BUDGET.maxToolCalls }, (_, i) => call('hero_abilities', { hero: 'beastmaster' }, `h${i}`));
+    const batch = Array.from({ length: CHAT_BUDGET.maxToolCalls }, (_, i) => call('reference_lookup', { kind: 'abilities', hero: 'beastmaster' }, `h${i}`));
     const offered: number[] = [];
     const complete = async (o: any) => { turn += 1; offered.push(o.tools.length); const last = o.messages.at(-1); if (last.role === 'user' && String(last.content).startsWith('These are not in')) return { text: 'ok.', toolCalls: batch }; if (last.role === 'tool') return { text: 'You died at 19:19.' }; return { toolCalls: batch }; };
     const r = await runChat({ complete, trace, hero: 'beastmaster', question: 'q', onEvent: (e: any) => { if (e.type === 'tool_start') lookups += 1; } });
