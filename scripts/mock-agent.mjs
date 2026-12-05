@@ -484,10 +484,10 @@ export const MOCK_REVIEW = {
 };
 /** The scripted reading against a named plan: every time and number is in window_report or tempo_report. */
 export const MOCK_AGAINST = {
-  zh: '你的打法贴合这个思路：16 波团战你到场 15 波，18:45 和 19:46 两座外塔你都打了。但窗口只开了 19:00 到 29:00，这段时间你们拆了 2 座建筑、对面拆了 3 座；幻影刺客 21:29 出了黑皇杖，就在这段领先之内。断在队伍没有把领先换成塔，不在你。',
-  en: 'Your play fit the plan: you were at 15 of the 16 fights and hit both outer towers that fell at 18:45 and 19:46. But the window ran only from 19:00 to 29:00, and in it your team took 2 buildings and the enemy 3; Phantom Assassin finished Black King Bar at 21:29, inside that lead. It broke on the team not turning the lead into towers, not on you.',
-  ru: 'Ваша игра соответствовала плану: вы были в 15 из 16 драк и били обе внешние башни, павшие на 18:45 и 19:46. Но окно длилось лишь с 19:00 по 29:00, за него вы снесли 2 постройки, а враги 3; Phantom Assassin собрала Black King Bar на 21:29 внутри этого преимущества. План сломался на реализации командного преимущества в башни, не на вас.',
-  es: 'Tu juego encajó con el plan: estuviste en 15 de las 16 peleas y golpeaste ambas torres exteriores que cayeron al 18:45 y 19:46. Pero la ventana solo duró del 19:00 al 29:00, donde tu equipo tiró 2 estructuras y el enemigo 3; Phantom Assassin terminó Black King Bar al 21:29 dentro de esa ventaja. Se rompió en no convertir la ventaja en torres como equipo, no en ti.',
+  zh: '你的打法贴合这个思路：16 波团战你到场 16 波，18:45 和 19:46 两座外塔你都打了。但窗口只开了 19:00 到 29:00，这段时间你们拆了 2 座建筑、对面拆了 3 座；幻影刺客 21:29 出了黑皇杖，就在这段领先之内。断在队伍没有把领先换成塔，不在你。',
+  en: 'Your play fit the plan: you were at 16 of the 16 fights and hit both outer towers that fell at 18:45 and 19:46. But the window ran only from 19:00 to 29:00, and in it your team took 2 buildings and the enemy 3; Phantom Assassin finished Black King Bar at 21:29, inside that lead. It broke on the team not turning the lead into towers, not on you.',
+  ru: 'Ваша игра соответствовала плану: вы были в 16 из 16 драк и били обе внешние башни, павшие на 18:45 и 19:46. Но окно длилось лишь с 19:00 по 29:00, за него вы снесли 2 постройки, а враги 3; Phantom Assassin собрала Black King Bar на 21:29 внутри этого преимущества. План сломался на реализации командного преимущества в башни, не на вас.',
+  es: 'Tu juego encajó con el plan: estuviste en 16 de las 16 peleas y golpeaste ambas torres exteriores que cayeron al 18:45 y 19:46. Pero la ventana solo duró del 19:00 al 29:00, donde tu equipo tiró 2 estructuras y el enemigo 3; Phantom Assassin terminó Black King Bar al 21:29 dentro de esa ventaja. Se rompió en no convertir la ventaja en torres como equipo, no en ti.',
 };
 export const MOCK_ANSWER = {
   zh: '36:05 那次最不应该：你满血 2915，咆哮就绪，被先手后一个技能都没按出来。\n\n下次看到斧王靠近，先把咆哮交给离你最近的威胁。',
@@ -497,10 +497,10 @@ export const MOCK_ANSWER = {
 };
 /** The answer to "my plan was …": every number is in tempo_report for the player. */
 export const MOCK_PLAN_ANSWER = {
-  zh: '打法和思路大体一致：16 波团战你到场 15 波，你们在 18:07 到 19:46 拆了 3 座外塔。\n\n没打成主要不在你：你们少死人的 6 波团里，只有 22:57 那一波之后拆到了建筑。',
-  en: 'Your play mostly fit the plan: you were at 15 of the 16 fights, and your team took 3 outer towers from 18:07 to 19:46.\n\nWhere it failed was mostly not you: of the 6 fights your team came out ahead in, a building followed only the one at 22:57.',
-  ru: 'Ваша игра в целом соответствовала плану: вы были в 15 из 16 драк, а команда снесла 3 внешние башни с 18:07 по 19:46.\n\nПровал был в основном не на вас: из 6 выигранных драк постройка пала только после драки на 22:57.',
-  es: 'Tu juego encajó en general con el plan: estuviste en 15 de las 16 peleas y tu equipo tiró 3 torres exteriores del 18:07 al 19:46.\n\nDonde falló casi no fue tu culpa: de las 6 peleas en las que tu equipo salió por delante, solo cayó una estructura tras la del 22:57.',
+  zh: '打法和思路大体一致：16 波团战你到场 16 波，你们在 18:07 到 19:46 拆了 3 座外塔。\n\n没打成主要不在你：你们少死人的 6 波团里，只有 22:57 那一波之后拆到了建筑。',
+  en: 'Your play mostly fit the plan: you were at 16 of the 16 fights, and your team took 3 outer towers from 18:07 to 19:46.\n\nWhere it failed was mostly not you: of the 6 fights your team came out ahead in, a building followed only the one at 22:57.',
+  ru: 'Ваша игра в целом соответствовала плану: вы были в 16 из 16 драк, а команда снесла 3 внешние башни с 18:07 по 19:46.\n\nПровал был в основном не на вас: из 6 выигранных драк постройка пала только после драки на 22:57.',
+  es: 'Tu juego encajó en general con el plan: estuviste en 16 de las 16 peleas y tu equipo tiró 3 torres exteriores del 18:07 al 19:46.\n\nDonde falló casi no fue tu culpa: de las 6 peleas en las que tu equipo salió por delante, solo cayó una estructura tras la del 22:57.',
 };
 
 /** A "model" that asks for the same lookups every time, then submits the canned review / answers the question. */

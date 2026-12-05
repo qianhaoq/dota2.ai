@@ -15,7 +15,7 @@
  * Finished items only (built from a recipe and 2000+ gold, or a listed key
  * item such as Blink), so components never count as a choice. Available
  * items only: an item must have been bought in a pro match of the current
- * patch (same rule as coach-hero-items.mjs), so an item a patch removed —
+ * patch (same rule as coach-pro-items-by-release.mjs), so an item a patch removed —
  * still in names.json and in older games — is never suggested.
  *
  * About 130 queries. The coach engine is pure and never fetches; run this
