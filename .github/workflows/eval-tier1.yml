@@ -38,9 +38,9 @@ on:
         type: string
         default: '1'
       budget:
-        description: 'Hard spend cap in provider currency (max 5)'
+        description: 'Hard total spend cap across reviews + judge + probes in provider currency (max 5)'
         type: string
-        default: '3'
+        default: '5'
       lang:
         description: 'Review language (zh or en)'
         type: choice
@@ -80,7 +80,7 @@ jobs:
       PROVIDER: ${{ inputs.provider || 'deepseek' }}
       GAMES: ${{ inputs.games || '' }}
       RUNS: ${{ inputs.runs || '1' }}
-      BUDGET: ${{ inputs.budget || '3' }}
+      BUDGET: ${{ inputs.budget || '5' }}
       LANG_CODE: ${{ inputs.lang || 'zh' }}
       WITH_JUDGE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.with_judge) || 'true' }}
       RUN_PROBES: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.run_probes) || 'true' }}
@@ -94,7 +94,6 @@ jobs:
         id: guard
         run: |
           node -e '
-            const fs = require("fs");
             const budget = Number(process.env.BUDGET);
             if (!Number.isFinite(budget) || budget <= 0 || budget > 5) {
               console.error(`Refused: Tier-1 total budget must be within (0, 5], got "${process.env.BUDGET}".`);
@@ -105,14 +104,6 @@ jobs:
               console.error(`Refused: runs must be integer 1..3, got "${process.env.RUNS}".`);
               process.exit(2);
             }
-            const withJudge = process.env.WITH_JUDGE === "true";
-            const judgeBudget = withJudge ? Math.min(1, Math.round(budget * 0.25 * 100) / 100) : 0;
-            const reviewBudget = Math.round((budget - judgeBudget) * 100) / 100;
-            if (!(reviewBudget > 0)) {
-              console.error(`Refused: review budget must be > 0 after reserving judge budget.`);
-              process.exit(2);
-            }
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `review_budget=${reviewBudget}\njudge_budget=${judgeBudget}\n`);
           '
           if [ "$PROVIDER" = "openai" ]; then
             HAS_KEY=$([ -n "$EVAL_OPENAI_API_KEY" ] && echo "true" || echo "false")
@@ -152,10 +143,12 @@ jobs:
         if: steps.gcs_auth.outcome == 'success'
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Fetch golden traces (falls back to committed fixture when GCS key is unset)
+      - name: Fetch golden traces & plan exact budget split (review + judge + probes <= total)
+        id: plan
         if: steps.guard.outputs.has_key == 'true'
         run: |
           mkdir -p /tmp/eval-traces
+          FALLBACK_MODE=false
           if command -v gcloud >/dev/null 2>&1 && [ "${{ steps.gcs_auth.outcome }}" = "success" ]; then
             node -e '
               const fs = require("fs");
@@ -165,9 +158,63 @@ jobs:
               execFileSync("gcloud", ["storage", "cp", ...urls, "/tmp/eval-traces/"], { stdio: "inherit" });
             '
           else
+            FALLBACK_MODE=true
             cp packages/review-engine/test/fixtures/trace-9100904020.json.gz /tmp/eval-traces/9100904020.trace.json.gz
           fi
           ls -la /tmp/eval-traces
+          FALLBACK_MODE="$FALLBACK_MODE" node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
+            import { JUDGE_COST_ESTIMATE } from "./lib/agent/evalJudge.js";
+            import { reviewCostEstimate } from "./lib/agent/evalRun.js";
+            import { PROBE_COST_ESTIMATE } from "./scripts/probe-chat.mjs";
+
+            const fallback = process.env.FALLBACK_MODE === "true";
+            const rawGames = (process.env.GAMES || "").trim();
+            const runs = Number(process.env.RUNS);
+            const totalBudget = Number(process.env.BUDGET);
+            const withJudge = process.env.WITH_JUDGE === "true";
+            const runProbes = process.env.RUN_PROBES === "true" && Boolean(process.env.EVAL_DEEPSEEK_API_KEY);
+            const lang = process.env.LANG_CODE || "zh";
+
+            // Restrict default game selection to the committed fixture when GCS creds are absent so eval-run never fails on 14 missing traces.
+            const effectiveGames = rawGames || (fallback ? "9100904020.beastmaster" : "");
+            const rubricFiles = readdirSync("evals/reviews").filter((f) => f.endsWith(".json"));
+            const selected = effectiveGames
+              ? effectiveGames.split(",").map((s) => s.trim()).filter(Boolean)
+              : rubricFiles.map((f) => { const r = JSON.parse(readFileSync(`evals/reviews/${f}`, "utf8")); return `${r.match_id}.${r.hero}`; });
+            for (const g of selected) {
+              const matchId = g.split(".")[0];
+              if (!existsSync(`/tmp/eval-traces/${matchId}.trace.json.gz`)) {
+                console.error(`Missing trace for requested game "${g}" in /tmp/eval-traces (fallback=${fallback}). Aborting before paid calls.`);
+                process.exit(2);
+              }
+            }
+
+            const probePlayers = fallback ? "9100904020.beastmaster" : "9091400302.tidehunter,9100904020.beastmaster,9110803465.razor";
+            let probeBudget = 0;
+            if (runProbes) {
+              const dryOut = execFileSync("node", ["scripts/probe-chat.mjs", "/tmp/eval-traces", "--lang", lang, "--players", probePlayers, "--dry"], { encoding: "utf8" });
+              const probeCount = JSON.parse(dryOut).length;
+              probeBudget = Math.ceil((probeCount * PROBE_COST_ESTIMATE + 0.02) * 100) / 100;
+            }
+            const plannedReviews = selected.length * runs;
+            const judgeBudget = withJudge ? Math.min(1, Math.ceil((plannedReviews * JUDGE_COST_ESTIMATE + 0.1) * 100) / 100) : 0;
+            const reviewBudget = Math.round((totalBudget - judgeBudget - probeBudget) * 100) / 100;
+            const minReviewNeed = Math.round(plannedReviews * reviewCostEstimate(process.env.PROVIDER || "deepseek", process.env.OPENAI_MODEL || null) * 100) / 100;
+            console.log(`Budget plan (total=${totalBudget}): reviews=${reviewBudget} (need ~${minReviewNeed} for ${plannedReviews} review(s)), judge=${judgeBudget}, probes=${probeBudget}`);
+            if (!(reviewBudget > 0) || reviewBudget + 1e-9 < minReviewNeed) {
+              console.error(`Refused: total budget ${totalBudget} leaves ${reviewBudget} for reviews after judge (${judgeBudget}) + probes (${probeBudget}), below estimate ${minReviewNeed}. Narrow --games or adjust budget within 5.`);
+              process.exit(2);
+            }
+            appendFileSync(process.env.GITHUB_OUTPUT, [
+              `effective_games=${effectiveGames}`,
+              `probe_players=${probePlayers}`,
+              `review_budget=${reviewBudget}`,
+              `judge_budget=${judgeBudget}`,
+              `probe_budget=${probeBudget}`,
+            ].join("\n") + "\n");
+          '
 
       - name: Free Tier-0 pre-flight (eval-facts + KB lint)
         if: steps.guard.outputs.has_key == 'true'
@@ -180,8 +227,8 @@ jobs:
         run: |
           mkdir -p /tmp/eval-out
           EXTRA_ARGS=()
-          if [ -n "$GAMES" ]; then
-            EXTRA_ARGS+=(--games "$GAMES")
+          if [ -n "${{ steps.plan.outputs.effective_games }}" ]; then
+            EXTRA_ARGS+=(--games "${{ steps.plan.outputs.effective_games }}")
           fi
           node scripts/eval-run.mjs \
             --traces /tmp/eval-traces \
@@ -189,7 +236,7 @@ jobs:
             --runs "$RUNS" \
             --lang "$LANG_CODE" \
             --provider "$PROVIDER" \
-            --budget "${{ steps.guard.outputs.review_budget }}" \
+            --budget "${{ steps.plan.outputs.review_budget }}" \
             --floor 5 \
             "${EXTRA_ARGS[@]}"
 
@@ -209,7 +256,7 @@ jobs:
               echo "::error::with_judge=true requires EVAL_DEEPSEEK_API_KEY."
               exit 2
             fi
-            EVAL_ARGS+=(--judge --budget "${{ steps.guard.outputs.judge_budget }}" --floor 5 --judge-max-must-not 0 --judge-min-hit-rate 0.7 --judge-min-clarity 3.5)
+            EVAL_ARGS+=(--judge --budget "${{ steps.plan.outputs.judge_budget }}" --floor 5 --judge-max-must-not 0 --judge-min-hit-rate 0.7 --judge-min-clarity 3.5)
           fi
           node scripts/eval-review.mjs "${EVAL_ARGS[@]}"
           # Fail closed if any approved rubric hard violation occurred even without --baseline
@@ -223,15 +270,16 @@ jobs:
             }
           '
 
-      - name: Run chat/surface probe gate (--min-pass-rate 0.9)
+      - name: Run chat/surface probe gate (--min-pass-rate 0.9, budget-capped)
         if: steps.guard.outputs.has_key == 'true' && env.RUN_PROBES == 'true' && env.EVAL_DEEPSEEK_API_KEY != ''
         env:
           DEEPSEEK_API_KEY: ${{ secrets.EVAL_DEEPSEEK_API_KEY }}
         run: |
           node scripts/probe-chat.mjs /tmp/eval-traces \
             --lang "$LANG_CODE" \
-            --players 9091400302.tidehunter,9100904020.beastmaster,9110803465.razor \
+            --players "${{ steps.plan.outputs.probe_players }}" \
             --min-balance 5 \
+            --budget "${{ steps.plan.outputs.probe_budget }}" \
             --min-pass-rate 0.9 \
             --out /tmp/probe-report.json
 

@@ -5,7 +5,7 @@
  *   node scripts/probe-chat.mjs <dir with *.trace.json.gz> [--lang en|zh] [--provider deepseek]
  *                               [--games N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry]
  *                               [--regrade <earlier --out file>] [--only <probe id,…>]
- *                               [--min-balance <amount>] [--no-balance-check] [--min-pass-rate <0..1>]
+ *                               [--min-balance <amount>] [--budget <amount>] [--no-balance-check] [--min-pass-rate <0..1>]
  *
  * The player of each game is the hero in the seat given by the match id's last digit, so a run is repeatable and
  * covers both sides. No review goes in: the chat must look things up. --dry prints the probes and their expected
@@ -34,18 +34,21 @@ import { runProbes } from '../lib/agent/probeRun.js';
 import { readBalance, balanceVerdict, DEFAULT_BALANCE_FLOOR } from '../lib/agent/modelBalance.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--players <match>.<hero>,…] [--repeat N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--no-balance-check] [--min-pass-rate <0..1>]';
+const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--players <match>.<hero>,…] [--repeat N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--budget <amount>] [--no-balance-check] [--min-pass-rate <0..1>]';
+/** Conservative per-probe spend estimate in provider currency for `--budget` pre-flight & runtime guards. */
+export const PROBE_COST_ESTIMATE = 0.015;
 
 export function parseArgs(argv) {
-  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, players: null, repeat: 1, 'min-balance': DEFAULT_BALANCE_FLOOR, minBalance: DEFAULT_BALANCE_FLOOR, balanceCheck: true, 'min-pass-rate': null, minPassRate: /** @type {number | null} */ (null) }; const rest = [];
+  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, players: null, repeat: 1, 'min-balance': DEFAULT_BALANCE_FLOOR, minBalance: DEFAULT_BALANCE_FLOOR, budget: /** @type {number | null} */ (null), balanceCheck: true, 'min-pass-rate': null, minPassRate: /** @type {number | null} */ (null) }; const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry') o.dry = true;
     else if (a === '--no-balance-check') o.balanceCheck = false;
-    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance', '--min-pass-rate', '--players', '--repeat'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
+    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance', '--budget', '--min-pass-rate', '--players', '--repeat'].includes(a)) { const v = argv[i += 1]; if (!v || v.trim() === '' || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
   o.games = Number(o.games); o.concurrency = Number(o.concurrency); o.minBalance = Number(o['min-balance']);
+  o.budget = o.budget == null ? null : Number(o.budget);
   o.minPassRate = o['min-pass-rate'] == null ? null : Number(o['min-pass-rate']);
   if (typeof o.kinds === 'string') o.kinds = o.kinds.split(',');
   // --players 9091400302.tidehunter,…: the player of those games (others keep the seat of the id's last digit).
@@ -53,8 +56,33 @@ export function parseArgs(argv) {
   // --repeat N: each probe asked N times (a cheap sample: one question, not a whole review).
   o.repeat = Number(o.repeat);
   if (typeof o.only === 'string') o.only = new Set(o.only.split(','));
-  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || (o.minPassRate != null && (!Number.isFinite(o.minPassRate) || o.minPassRate < 0 || o.minPassRate > 1)) || o.kinds.some((k) => !ALL_PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
+  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || (o.budget != null && (!Number.isFinite(o.budget) || o.budget <= 0)) || (o.minPassRate != null && (!Number.isFinite(o.minPassRate) || o.minPassRate < 0 || o.minPassRate > 1)) || o.kinds.some((k) => !ALL_PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
   return { ...o, dir: rest[0] };
+}
+
+/**
+ * Evaluate whether a probe run may proceed within an explicit `--budget` cap, using the larger of
+ * measured provider balance drop and conservative per-probe estimated spend.
+ * @param {{ budget: number | null, before?: any, current?: any, attempted?: number, planned?: number, remaining?: number | null, estimate?: number }} o
+ */
+export function probeBudgetVerdict({ budget, before = null, current = null, attempted = 0, planned = 0, remaining = null, estimate = PROBE_COST_ESTIMATE }) {
+  if (budget == null) return { go: true, reason: 'no budget cap' };
+  if (!Number.isFinite(budget) || budget <= 0) return { go: false, reason: `invalid probe budget (${budget})` };
+  if (planned > 0 && attempted === 0) {
+    const expected = Math.round(planned * estimate * 1000) / 1000;
+    if (expected > budget + 1e-9) return { go: false, reason: `expected probe spend ${expected.toFixed(3)} exceeds --budget ${budget}` };
+  }
+  const realSpent = before?.known && current?.known && before.currency === current.currency
+    ? Math.max(0, before.total - current.total)
+    : 0;
+  const estSpent = attempted * estimate;
+  const spent = Math.max(realSpent, estSpent);
+  // If every planned probe has already been asked, do not reserve another call or falsely mark the finished run stopped.
+  if (remaining != null && remaining <= 0) return { go: true, reason: `finished (${spent.toFixed(3)} / ${budget})` };
+  if (spent + estimate > budget + 1e-9) {
+    return { go: false, reason: `probe spend ${spent.toFixed(3)} would exceed --budget ${budget}` };
+  }
+  return { go: true, reason: `spent ${spent.toFixed(3)} / ${budget}` };
 }
 
 export function probeExitCode({ stopped, summary, minPassRate }) {
@@ -103,27 +131,49 @@ async function main(argv) {
     }
   }
   if (o.dry) { console.log(JSON.stringify(jobs.map((j) => j.probe), null, 2)); return 0; }
+  const asked = earlier ? jobs.filter((j) => earlier.get(j.probe.id)?.question === j.probe.question) : jobs;
   // The balance of the account this run spends from: read before the first question and as the run goes.
   const live = !earlier;
   const balance = () => readBalance({ provider: cfg.provider, apiKey: cfg.apiKey });
-  const guard = live && o.balanceCheck ? async () => balanceVerdict(await balance(), o.minBalance) : null;
-  const before = live ? await balance() : null;
-  if (guard) {
+  const before = live && (o.balanceCheck || o.budget != null) ? await balance() : null;
+  if (live && o.balanceCheck) {
     const v = balanceVerdict(before, o.minBalance);
     console.error(`Balance: ${v.reason}.`);
     if (!v.go) { console.error('Not started: this account is the one the site runs on. Top it up, lower --min-balance, or pass --no-balance-check for an account nothing else depends on.'); return 4; }
   } else if (live) console.error('Balance check is off (--no-balance-check).');
+  if (live && o.budget != null) {
+    const pre = probeBudgetVerdict({ budget: o.budget, before, current: before, attempted: 0, planned: asked.length });
+    console.error(`Probe budget: ${pre.reason}.`);
+    if (!pre.go) { console.error(`Not started: ${pre.reason}.`); return 4; }
+  }
+  let attemptedCount = 0;
+  const guard = live && (o.balanceCheck || o.budget != null)
+    ? async () => {
+        const cur = await balance();
+        if (o.balanceCheck) {
+          const bv = balanceVerdict(cur, o.minBalance);
+          if (!bv.go) return bv;
+        }
+        if (o.budget != null) {
+          return probeBudgetVerdict({ budget: o.budget, before, current: cur, attempted: attemptedCount, remaining: asked.length - attemptedCount });
+        }
+        return { go: true, reason: 'ok' };
+      }
+    : null;
   const started = Date.now();
-  const asked = earlier ? jobs.filter((j) => earlier.get(j.probe.id)?.question === j.probe.question) : jobs;
   const { rows: results, stopped } = await runProbes({
     jobs: asked,
-    concurrency: o.concurrency,
+    concurrency: o.budget != null ? 1 : o.concurrency,
+    every: o.budget != null ? 1 : undefined,
     guard,
     live,
     // A re-grade answers from the earlier run's file; a row it did not get an answer for stays without one.
     ask: earlier
       ? async ({ probe }) => { const was = earlier.get(probe.id); return { status: was.status, error: was.error, text: was.answer, tool_calls: (was.tool_calls ?? []).map((name) => ({ name })), unverified: { length: was.unverified ?? 0 }, usage: was.usage }; }
-      : ({ trace, hero, probe }) => runChat({ complete, trace, hero, lang: o.lang, question: probe.question }),
+      : async ({ trace, hero, probe }) => {
+          attemptedCount += 1;
+          return runChat({ complete, trace, hero, lang: o.lang, question: probe.question });
+        },
     grade: ({ probe, names }, answer) => gradeProbe(probe, answer, names),
     onRow: (row) => console.error(row.pass == null ? `SKIP ${row.id} ${row.status}${row.error ? ` (${row.error})` : ''}` : `${row.pass ? 'PASS' : 'FAIL'} ${row.id}${row.pass ? '' : ` missing=${row.missing.join('|')} wrong=${row.wrong.join('|')}`}`),
   });

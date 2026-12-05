@@ -16,6 +16,7 @@ import {
 } from '../../lib/agent/evalReview.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { main as runEvalReviewCli, parseArgs as parseEvalReviewArgs } from '../../scripts/eval-review.mjs';
+import { PROBE_COST_ESTIMATE, parseArgs as parseProbeArgs, probeBudgetVerdict } from '../../scripts/probe-chat.mjs';
 
 const VALID_MAIN_REASONS = new Set(['your_play', 'team_play', 'enemy_play', 'line_ups']);
 const VALID_TOOLS = new Set(AGENT_TOOLS.map((t: any) => t.name));
@@ -156,6 +157,62 @@ describe('PR-A1: --judge gates in compareSummaries and eval-review CLI', () => {
       { hit: 0.9, clarity: 4, insight: 4, mustNot: 0 },
     ]);
     expect(compareSummaries({}, {}, { beforeJudge: rateA, afterJudge: rateB }).worse).toEqual([]);
+
+    // Per-review normalization MUST ALSO apply when spread() is unavailable (n=1 or saved summaries without `results`):
+    // 3 reviews with 3 violations (1.0/review) -> 1 review with 2 violations (2.0/review) MUST be WORSE, never better!
+    const threeWithOneEach = mkJudgeBatch([
+      { hit: 0.9, clarity: 4, insight: 4, mustNot: 1 },
+      { hit: 0.9, clarity: 4, insight: 4, mustNot: 1 },
+      { hit: 0.9, clarity: 4, insight: 4, mustNot: 1 },
+    ]);
+    const oneWithTwo = mkJudgeBatch([{ hit: 0.9, clarity: 4, insight: 4, mustNot: 2 }]);
+    const cmpSingle = compareSummaries({}, {}, { beforeJudge: threeWithOneEach, afterJudge: oneWithTwo });
+    expect(cmpSingle.worse).toContainEqual({ key: 'judge.must_not_violations_total', before: 3, after: 2 });
+    expect(cmpSingle.better.map((b) => b.key)).not.toContain('judge.must_not_violations_total');
+
+    // Saved judge summaries with no `results` array also normalize by `judged`.
+    const cmpSummaryOnly = compareSummaries({}, {}, {
+      beforeJudge: { summary: { judged: 3, must_not_violations_total: 3 } },
+      afterJudge: { summary: { judged: 1, must_not_violations_total: 2 } },
+    });
+    expect(cmpSummaryOnly.worse).toContainEqual({ key: 'judge.must_not_violations_total', before: 3, after: 2 });
+  });
+
+  it('parses and enforces --budget in scripts/probe-chat.mjs', () => {
+    expect(parseProbeArgs(['traces', '--budget', '0.5'])?.budget).toBe(0.5);
+    expect(parseProbeArgs(['traces', '--budget', ''])).toBeNull();
+    expect(parseProbeArgs(['traces', '--budget', '   '])).toBeNull();
+    expect(parseProbeArgs(['traces', '--budget', '0'])).toBeNull();
+    expect(parseProbeArgs(['traces', '--budget', '-1'])).toBeNull();
+
+    // Pre-flight rejects planned probe count exceeding budget before any call is made.
+    expect(probeBudgetVerdict({ budget: 0.2, attempted: 0, planned: 32, estimate: PROBE_COST_ESTIMATE }).go).toBe(false);
+    expect(probeBudgetVerdict({ budget: 0.5, attempted: 0, planned: 32, estimate: PROBE_COST_ESTIMATE }).go).toBe(true);
+    // Runtime check stops on either real balance drop or conservative per-probe estimate reaching budget.
+    expect(probeBudgetVerdict({
+      budget: 0.5,
+      before: { known: true, currency: 'CNY', total: 100 },
+      current: { known: true, currency: 'CNY', total: 99.51 },
+      attempted: 5,
+      estimate: PROBE_COST_ESTIMATE,
+    }).go).toBe(false);
+    expect(probeBudgetVerdict({
+      budget: 0.5,
+      before: { known: true, currency: 'CNY', total: 100 },
+      current: { known: true, currency: 'CNY', total: 99.95 },
+      attempted: 33,
+      remaining: 1,
+      estimate: PROBE_COST_ESTIMATE,
+    }).go).toBe(false);
+    // Exact-budget final probe completion (remaining=0) does not spuriously mark the run stopped.
+    expect(probeBudgetVerdict({
+      budget: 0.48,
+      before: { known: true, currency: 'CNY', total: 100 },
+      current: { known: true, currency: 'CNY', total: 99.6 },
+      attempted: 32,
+      remaining: 0,
+      estimate: PROBE_COST_ESTIMATE,
+    }).go).toBe(true);
   });
 
   it('enforces absolute judgeFloors (unknown/missing judge never silently passes) and deduplicates within_noise', () => {

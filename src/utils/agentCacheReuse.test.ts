@@ -568,8 +568,11 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect((await svcRun.status(MATCH, 'beastmaster', 'zh')).status).toBe('running');
 
     releaseModel();
-    await new Promise((r) => setTimeout(r, 80));
-    const stZh = await svcRun.status(MATCH, 'beastmaster', 'zh');
+    let stZh = await svcRun.status(MATCH, 'beastmaster', 'zh');
+    for (let i = 0; i < 50 && stZh.status === 'running'; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      stZh = await svcRun.status(MATCH, 'beastmaster', 'zh');
+    }
     expect(stZh.status).toBe('ready');
     expect(stZh.translated_from).toBeUndefined();
     expect(stZh.review.verdict).toBe('原生全新中文。');
