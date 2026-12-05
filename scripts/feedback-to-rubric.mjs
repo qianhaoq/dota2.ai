@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Convert stored high-signal negative `dota2.ai/finding-feedback@1` JSON records into
- * `status: "draft"` `dota2.ai/review-rubric@1` skeletons for human review (PR-14).
+ * Backward-compatible wrapper around `scripts/feedback-flywheel.mjs` (consolidated in Phase C / PR-C4).
+ *
+ * Prefer running `node scripts/feedback-flywheel.mjs` directly for full review-enrichment,
+ * live-flagged review triage, and Markdown/JSON reporting.
  *
  *   node scripts/feedback-to-rubric.mjs <feedback-dir> [--out evals/reviews]
  *                                       [--min-count 1] [--reasons wrong:fact,wrong:judgment,wrong:not_mine,useless:minor]
@@ -10,11 +12,10 @@
  * Safety invariant: NEVER overwrites an existing rubric with `status === "approved"`,
  * even when `--overwrite-drafts` is passed.
  */
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_NEGATIVE_REASONS, buildDraftRubricsFromFeedback } from '../lib/agent/feedbackRubric.js';
+import { DEFAULT_NEGATIVE_REASONS } from '../lib/agent/feedbackRubric.js';
+import { runFeedbackFlywheel } from './feedback-flywheel.mjs';
 
 const USAGE = 'Usage: node scripts/feedback-to-rubric.mjs <feedback-dir> [--out <dir>] [--min-count <n>] [--reasons <csv>] [--include-internal] [--overwrite-drafts] [--dry-run]';
 
@@ -54,16 +55,9 @@ export function parseFeedbackRubricArgs(argv) {
   return { ...o, dir: rest[0] };
 }
 
-async function readJsonSafe(file) {
-  try {
-    return JSON.parse(await readFile(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Load feedback files from `dir`, group into draft rubrics, and write safe skeletons to `out`.
+ * Delegates all scanning, grouping, and approved-rubric protection to `runFeedbackFlywheel`.
  * @param {{ dir: string, out?: string, minCount?: number, reasons?: string[], includeInternal?: boolean, overwriteDrafts?: boolean, dryRun?: boolean, today?: string }} o
  */
 export async function runFeedbackToRubric({
@@ -76,51 +70,27 @@ export async function runFeedbackToRubric({
   dryRun = false,
   today = undefined,
 }) {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const records = [];
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isFile() || entry.name.startsWith('.')) continue;
-    const parsed = await readJsonSafe(join(dir, entry.name));
-    if (parsed) records.push(parsed);
-  }
-  const built = buildDraftRubricsFromFeedback(records, { minCount, includeReasons: reasons, includeInternal, today });
-  const written = [];
-  const skippedApproved = [];
-  const skippedExisting = [];
-
-  if (!dryRun && built.drafts.length > 0) {
-    await mkdir(out, { recursive: true });
-  }
-
-  for (const item of built.drafts) {
-    const target = join(out, item.file);
-    if (existsSync(target)) {
-      const existing = await readJsonSafe(target);
-      if (existing?.status === 'approved') {
-        skippedApproved.push(item.file);
-        continue;
-      }
-      if (!existing || !overwriteDrafts) {
-        skippedExisting.push(item.file);
-        continue;
-      }
-    }
-    if (!dryRun) {
-      await writeFile(target, `${JSON.stringify(item.rubric, null, 2)}\n`, 'utf8');
-    }
-    written.push(item.file);
-  }
-
+  const res = await runFeedbackFlywheel({
+    dir,
+    out,
+    minVotes: minCount,
+    minFactVotes: null,
+    reasons,
+    includeInternal,
+    overwriteDrafts,
+    dryRun,
+    today,
+  });
   return {
-    scanned: built.scanned,
-    skipped: built.skipped,
-    internal_excluded: built.internal_excluded,
-    matched: built.matched,
-    drafts: built.drafts.length,
-    written,
-    skipped_approved: skippedApproved,
-    skipped_existing: skippedExisting,
-    dry_run: dryRun,
+    scanned: res.scanned,
+    skipped: res.skipped,
+    internal_excluded: res.internal_excluded,
+    matched: res.matched,
+    drafts: res.drafts,
+    written: res.written,
+    skipped_approved: res.skipped_approved,
+    skipped_existing: res.skipped_existing,
+    dry_run: res.dry_run,
   };
 }
 
