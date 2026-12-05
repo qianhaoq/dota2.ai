@@ -479,12 +479,16 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     }
     if (!tookPart) {
       // fightParticipation inspects engagement/casts across [from - ENGAGE_LEAD, to] and treats
-      // unsampled seconds as not-near. Any missing sample for hero h in that window keeps `there`
-      // null (unknown, not absent).
-      const winFrom = Math.max(trace.t0, Math.floor(f.from - ENGAGE_LEAD));
-      const winTo = Math.min(trace.t0 + trace.n - 1, Math.ceil(f.to));
-      for (let sec = winFrom; sec <= winTo; sec += 1) {
-        if (!stateAt(trace, h, sec)) { missing += 1; break; }
+      // unsampled seconds as not-near. Missing samples on hero h, on any fight death spot, or on
+      // another hero that dropped a candidate link to h keep `there` null (unknown, not absent).
+      if (fp.has_missing_spots || fp.uncertain?.has(h)) {
+        missing += 1;
+      } else {
+        const winFrom = Math.max(trace.t0, Math.floor(f.from - ENGAGE_LEAD));
+        const winTo = Math.min(trace.t0 + trace.n - 1, Math.ceil(f.to));
+        for (let sec = winFrom; sec <= winTo; sec += 1) {
+          if (!stateAt(trace, h, sec)) { missing += 1; break; }
+        }
       }
     }
     const fewer = lost[team] === lost[other] ? 'even' : lost[team] < lost[other] ? 'team' : 'opponents';

@@ -230,6 +230,129 @@ describe('Phase 0 factual and verifier hemostasis', () => {
     const engTempo: any = runTraceTool(engBlank, 'tempo_report', { hero: 'axe' });
     expect(engTempo.fights_where.hero_was_not_there).toEqual(['2:35', '4:43', '6:08', '22:57']);
     expect(engTempo.fights_where.hero_presence_not_known).toEqual(['37:46']);
+
+    // Cross-hero missing-sample propagation: Axe damages Sven at 0:20 before a fight spanning 0:30–0:34,
+    // Dazzle casts Shallow Grave on Axe at 0:18 (inside [engaged_at - 3, fight.to] = [17, 34]), and Lion
+    // sits far away at (6000, 6000) with no fight interactions. Blanking ONLY Sven's positions 0:17–0:23
+    // (keeping Axe, Dazzle, Lion, and all death-time positions intact) must move Axe and Dazzle to
+    // hero_presence_not_known (there: null), never hero_was_not_there, while Lion stays hero_was_not_there.
+    const mkState = (x: number, y: number, n = 60) => ({
+      x: new Array(n).fill(x),
+      y: new Array(n).fill(y),
+      hp: new Array(n).fill(1000),
+      max_hp: new Array(n).fill(1000),
+      mana: new Array(n).fill(500),
+      level: new Array(n).fill(6),
+      alive: new Array(n).fill(1),
+    });
+    const baseFightTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 456,
+      t0: 0,
+      n: 60,
+      names: [
+        'npc_dota_hero_axe',             // 0 (team 2)
+        'npc_dota_hero_dazzle',          // 1 (team 2)
+        'npc_dota_hero_lion',            // 2 (team 2, unrelated far away)
+        'npc_dota_hero_sven',            // 3 (team 3, dies at 0:30)
+        'npc_dota_hero_lina',            // 4 (team 3, dies at 0:32)
+        'npc_dota_hero_crystal_maiden',  // 5 (team 3, dies at 0:34)
+        'dazzle_shallow_grave',          // 6
+      ],
+      heroes: [
+        { key: 'axe', npc: 'npc_dota_hero_axe', team: 2, slot: 0 },
+        { key: 'dazzle', npc: 'npc_dota_hero_dazzle', team: 2, slot: 1 },
+        { key: 'lion', npc: 'npc_dota_hero_lion', team: 2, slot: 2 },
+        { key: 'sven', npc: 'npc_dota_hero_sven', team: 3, slot: 128 },
+        { key: 'lina', npc: 'npc_dota_hero_lina', team: 3, slot: 129 },
+        { key: 'crystal_maiden', npc: 'npc_dota_hero_crystal_maiden', team: 3, slot: 130 },
+      ],
+      states: [
+        mkState(100, 0),    // axe near fight
+        mkState(150, 0),    // dazzle near fight
+        mkState(6000, 6000),// lion far away
+        mkState(0, 0),      // sven at fight
+        mkState(50, 0),     // lina at fight
+        mkState(80, 0),     // cm at fight
+      ],
+      deaths: [
+        [30, 3, 0, 10], // sven dies at 0:30
+        [32, 4, 0, 11], // lina dies at 0:32
+        [34, 5, 0, 12], // cm dies at 0:34
+      ],
+      buildings: [],
+      damage: [
+        [20, 0, 3, -1, 150], // axe damages sven at 0:20
+      ],
+      casts: [
+        [18, 1, 6, 0, 9], // dazzle casts shallow grave on axe at 0:18
+      ],
+      item_uses: [],
+      modifiers: [],
+      items: [{}, {}, {}, {}, {}, {}],
+      abilities: [{}, {}, {}, {}, {}, {}],
+    };
+
+    // Baseline with complete samples: Axe and Dazzle participated; Lion did not.
+    expect((runTraceTool(baseFightTrace, 'tempo_report', { hero: 'axe' }) as any).fights_where).toMatchObject({
+      hero_was_there: ['0:30'],
+      hero_was_not_there: [],
+      hero_presence_not_known: [],
+    });
+    expect((runTraceTool(baseFightTrace, 'tempo_report', { hero: 'dazzle' }) as any).fights_where).toMatchObject({
+      hero_was_there: ['0:30'],
+      hero_was_not_there: [],
+      hero_presence_not_known: [],
+    });
+    expect((runTraceTool(baseFightTrace, 'tempo_report', { hero: 'lion' }) as any).fights_where).toMatchObject({
+      hero_was_there: [],
+      hero_was_not_there: ['0:30'],
+      hero_presence_not_known: [],
+    });
+
+    // Blank ONLY Sven's positions 0:17–0:23 (keeping Axe/Dazzle/Lion and all death-time positions 0:29–0:34 intact).
+    const svenBlanked = {
+      ...baseFightTrace,
+      states: baseFightTrace.states.map((s, idx) => (idx === 3
+        ? {
+            ...s,
+            x: s.x.map((v, sec) => (sec >= 17 && sec <= 23 ? null : v)),
+            y: s.y.map((v, sec) => (sec >= 17 && sec <= 23 ? null : v)),
+          }
+        : s)),
+    };
+    expect((runTraceTool(svenBlanked, 'tempo_report', { hero: 'axe' }) as any).fights_where).toMatchObject({
+      hero_was_there: [],
+      hero_was_not_there: [],
+      hero_presence_not_known: ['0:30'],
+    });
+    expect((runTraceTool(svenBlanked, 'tempo_report', { hero: 'dazzle' }) as any).fights_where).toMatchObject({
+      hero_was_there: [],
+      hero_was_not_there: [],
+      hero_presence_not_known: ['0:30'],
+    });
+    expect((runTraceTool(svenBlanked, 'tempo_report', { hero: 'lion' }) as any).fights_where).toMatchObject({
+      hero_was_there: [],
+      hero_was_not_there: ['0:30'],
+      hero_presence_not_known: [],
+    });
+
+    // Missing death spot at d[0] - 1 (blank Sven 0:27–0:31 so stateAt(sven, 30) finds 0:32, while stateAt(sven, 29) is null).
+    const spotBlanked = {
+      ...baseFightTrace,
+      states: baseFightTrace.states.map((s, idx) => (idx === 3
+        ? {
+            ...s,
+            x: s.x.map((v, sec) => (sec >= 27 && sec <= 31 ? null : v)),
+            y: s.y.map((v, sec) => (sec >= 27 && sec <= 31 ? null : v)),
+          }
+        : s)),
+    };
+    expect((runTraceTool(spotBlanked, 'tempo_report', { hero: 'lion' }) as any).fights_where).toMatchObject({
+      hero_was_there: [],
+      hero_was_not_there: [],
+      hero_presence_not_known: ['0:30'],
+    });
   });
 
   it('only emits net_worth_over_time gap in powerSpikes when trace.net_worth is absent or incomplete', () => {
