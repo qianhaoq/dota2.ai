@@ -25,10 +25,11 @@ describe('PR-15 (#512): item_analysis progressive disclosure without losing obse
     expect(fullDetail.ref).toBe('build:beastmaster');
     expect(fullDetail.detail).toBeUndefined();
 
-    // Default build_check payload in item_analysis must be dramatically smaller than full detail (>50% reduction)
+    // Default build_check payload in item_analysis stays far smaller than full detail even after PR-B1 slimmed the 5.1 KB full note (< 1 KB)
+    expect(fullDetail.note.length).toBeLessThan(1000);
     const briefBytes = JSON.stringify(briefWrapped.build).length;
     const fullBytes = JSON.stringify(fullDetail).length;
-    expect(briefBytes).toBeLessThan(fullBytes * 0.5);
+    expect(briefBytes).toBeLessThan(fullBytes * 0.6);
 
     // Brief mode keeps core build facts, economy, timings, and compact stop_it counter summaries
     expect(briefWrapped.build.my_big_items_in_order.length).toBe(directBuild.my_big_items_in_order.length);

@@ -64,11 +64,17 @@ describe('fact collection', () => {
   });
   it('passes what the tools said and names what they did not', () => {
     const sources = [{ deaths_total: 11, killed_by: { phantom_assassin: 7 }, gold: 4298, deaths: [{ ref: 'death:x:6', t: 1647.4, hp: 2915, deaths_within_12s: [{ t: 1658.2, dt: 10.8 }] }, { ref: 'death:x:4', t: 1321, hp: 1476 }] }];
-    const fine = { title: 't', claim: '27:25 时 2915 血，领先 4.3k', evidence: [{ refs: ['death:x:6'], fact: '27:27 之后 11 秒（27:38）阵亡，剩 2915 血' }], fix: '站到 700 码外，留 25 秒' };
+    const fine = { title: 't', claim: '27:25 时 2915 血，领先 4.3k', evidence: [{ refs: ['death:x:6'], fact: '27:27 之后 11 秒（27:38）阵亡，剩 2915 血' }], fix: '站到队友身后，等技能就绪再上' };
     const passed = verifyReview(review([fine], { verdict: '11 次阵亡里 7 次死于幻影刺客', mainline: [] }), sources);
     // Every fact in it is the tools': nothing is unsupported, and nothing would be dropped.
     expect(passed.problems.filter((p: any) => !p.soft)).toEqual([]);
     expect(passed.unsupported.findings.size).toBe(0);
+    // Verification v2 (ADR-004): unbacked balance/range/cooldown numbers in `fix` are now caught.
+    const unbackedFix = verifyReview(review([{ ...fine, fix: '站到 700 码外，留 25 秒' }], { verdict: '11 次阵亡里 7 次死于幻影刺客', mainline: [] }), sources);
+    expect(unbackedFix.problems.filter((p: any) => p.where === 'fix' && !p.soft)).toEqual([
+      { where: 'fix', index: 0, kind: 'number', text: '700' },
+      { where: 'fix', index: 0, kind: 'count', text: '25' },
+    ]);
     // How many numbers a sentence carries is the model's to judge (#405): nothing is asked about it.
     expect(passed.problems).toEqual([]);
     // With the claim cut to two, there is nothing to say at all.
@@ -409,7 +415,7 @@ describe('runDeepReview', () => {
     };
     const sent = fullReview([worded], {
       chapters: [
-        { topic: 'midgame', title: '中期团战', analysis: '30:25 的咆哮给了瘟疫法师，见 cast:beastmaster:primal_roar:6 那次。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住她' }] },
+        { topic: 'midgame', title: '中期团战', analysis: '27:27 的咆哮吼中了幻影刺客，见 cast:beastmaster:primal_roar:6 那次。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住她' }] },
         defaultChapters[1],
       ],
     });
@@ -431,7 +437,7 @@ describe('runDeepReview', () => {
     const withHard = fullReview([worded], {
       verdict: '19:44 团战失利。',
       chapters: [
-        { topic: 'midgame', title: '中期团战', analysis: '30:25 的咆哮给了瘟疫法师，见 cast:beastmaster:primal_roar:6 那次。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住她' }] },
+        { topic: 'midgame', title: '中期团战', analysis: '27:27 的咆哮吼中了幻影刺客，见 cast:beastmaster:primal_roar:6 那次。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住她' }] },
         defaultChapters[1],
       ],
     });
@@ -777,6 +783,8 @@ describe('runDeepReview', () => {
     expect(strictCheck.problems).toEqual([
       { where: 'highlight_evidence', index: 0, item: 0, kind: 'moment', text: '27:27 (not in audit:beastmaster:primal_roar)' },
       { where: 'highlight_evidence', index: 0, item: 0, kind: 'moment', text: '3.4 (not in audit:beastmaster:primal_roar)' },
+      { where: 'highlight', index: 0, kind: 'moment', text: '27:27 (not in audit:beastmaster:primal_roar)' },
+      { where: 'highlight', index: 0, kind: 'moment', text: '3.4 (not in audit:beastmaster:primal_roar)' },
     ]);
 
     // 2. suggestChildRefs points strictly to matching child refs within THAT summary's own tool result.
