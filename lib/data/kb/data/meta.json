@@ -4,9 +4,9 @@
   "target_hotfix": "2026-12-03T00:40:35.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
-  "compiled_at": "2026-12-02",
+  "compiled_at": "2026-12-05",
   "wiki_patch": "7.42a",
-  "content_hash": "da74bf3f95c2fa237c59c6d54a82294d3750fee54249be5b4c13cbb8db6891f9",
+  "content_hash": "e0eeb3708e230e015815c694227f85f1ec62ff4d42d0369fb79bf19bb913be8d",
   "freshness_summary": {
     "fresh": 30,
     "timeless_verified": 38,
