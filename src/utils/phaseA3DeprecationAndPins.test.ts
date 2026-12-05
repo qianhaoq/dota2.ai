@@ -5,6 +5,7 @@ import { openAiCompatible } from '../../lib/agent/loop.js';
 import { openAiResponses } from '../../lib/agent/openaiResponses.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
+import { reviewToolkit } from '../../lib/agent/review/toolkit.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { parseChatBody, runChat } from '../../lib/agent/chat.js';
 import { createAgentService } from '../../lib/agent/service.js';
@@ -265,5 +266,18 @@ describe('PR-A3: Focus Card compat deprecation, single-source SKILL metadata & W
     const cursorRules = readFileSync(new URL('../../.cursor/rules/dota2-coach-invariants.mdc', import.meta.url), 'utf8');
     expect(agentsMd).toMatch(/Zero server-side account PII persistence/i);
     expect(cursorRules).toMatch(/Zero server-side account PII persistence/i);
+  });
+
+  it('supports item_analysis mode="pro_items" to return full pro_items:<hero> without bloating mode="full"', async () => {
+    const kit = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' })!;
+    const proOnly: any = await kit.runTool('item_analysis', { hero: 'beastmaster', mode: 'pro_items' });
+    expect(proOnly.ref).toBe('pro_items:beastmaster');
+    expect(proOnly.mid_game_items).toBeTruthy();
+    expect(proOnly.mid_game_items.pro_games).toBeGreaterThan(0);
+
+    const full: any = await kit.runTool('item_analysis', { hero: 'beastmaster' });
+    expect(full.pro_items.ref).toBe('pro_items:beastmaster');
+    expect(full.pro_items).not.toHaveProperty('mid_game_items');
+    expect(full.build.most_built_by_pros_on_this_hero).toBeTruthy();
   });
 });

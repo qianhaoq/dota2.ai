@@ -159,7 +159,7 @@ test('the game plan: unified turning-point attribution, tempo records, and a pla
   const sent = page.waitForRequest((r) => r.url().endsWith('/chat') && r.method() === 'POST');
   await plan.getByRole('button', { name: '线优转推进' }).click();
   expect((await sent).postDataJSON()).toMatchObject({ hero: 'beastmaster', lang: 'zh', question: '我这局的思路是「线优转推进」。我的打法和这个思路一致吗？面对对面的阵容，这个思路站得住吗？没打成的话，是我没做好、思路不对，还是被对面针对了？' });
-  await expect(chat.locator('.ag-steps li')).toHaveText(['看各阶段的推进和节奏', '查双方英雄在长局、短局的胜率']);
+  await expect(chat.locator('.ag-steps li')).toHaveText(['看经济窗口与全场节奏', '看阵容分路与时长曲线']);
   await expect(chat.locator('.ag-answer')).toContainText('没打成主要不在你');
   await expect(chat.locator('.ag-warn')).toHaveCount(0);
   await noSideScroll(page);
