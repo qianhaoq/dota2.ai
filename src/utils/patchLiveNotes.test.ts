@@ -189,6 +189,28 @@ describe('the advisor on the live notes', () => {
     expect(applied).toEqual([]);
     expect(PATCH.version).toBe(SNAPSHOT.version);
   });
+
+  it('useLiveNotes updates heroNotes/itemNotes immediately even after an earlier lazy snapshot read', async () => {
+    const { heroNotes } = await import('../../lib/patch/data.js');
+    const before = heroNotes('lion');
+    const replaced = {
+      ...SNAPSHOT,
+      version: '7.42z',
+      major: '7.42',
+      heroes: {
+        ...SNAPSHOT.heroes,
+        lion: { name: { en: 'Lion', zh: '莱恩' }, notes: { en: ['Sentinel live patch note'], zh: ['实时更新哨兵条目'] } },
+      },
+    };
+    try {
+      useLiveNotes(replaced);
+      expect(PATCH.version).toBe('7.42z');
+      expect(heroNotes('lion')).toEqual(replaced.heroes.lion);
+      expect(heroNotes('lion')).not.toEqual(before);
+    } finally {
+      useLiveNotes(SNAPSHOT);
+    }
+  });
 });
 
 describe('createValveFetch', () => {
