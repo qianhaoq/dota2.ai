@@ -155,7 +155,10 @@ export const EvidenceCard: React.FC<{
   };
   const displayFact = stripLeadingClock(item.fact, item.clock);
   return (
-    <li className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}>
+    <li
+      className={`ag-ev pz-ev ${isDataOpen ? 'is-open' : ''}${isReplayOpen ? ' is-replay' : ''}`}
+      data-rendered-slots={item.rendered_slots?.length || undefined}
+    >
       <div className="pz-ev-main">
         {item.clock ? (
           clockOpensInlineReplay ? (

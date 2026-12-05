@@ -1147,7 +1147,16 @@ export const ReviewDoc: React.FC<{
   const figure = (headline: DeepReview['findings'][number]['headline']) => {
     if (!headline?.value || !headline.label) return null;
     const width = [...headline.value].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
-    return <p className="pz-fig"><b data-size={width <= 5 ? 'l' : width <= 8 ? 'm' : 's'}>{headline.value}</b><span>{renderText(headline.label)}</span></p>;
+    return (
+      <p
+        className="pz-fig"
+        data-slot-ref={headline.slot?.ref}
+        data-slot-path={headline.slot?.path}
+      >
+        <b data-size={width <= 5 ? 'l' : width <= 8 ? 'm' : 's'}>{headline.value}</b>
+        <span>{renderText(headline.label)}</span>
+      </p>
+    );
   };
 
   const onDeepTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
