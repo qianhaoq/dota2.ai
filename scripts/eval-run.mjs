@@ -50,7 +50,7 @@ import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 import { loadRubrics } from './eval-review.mjs';
 
-const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm|openai] [--budget N] [--floor N] [--dry-run]';
+const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm|openai] [--budget N] [--floor N] [--compact-repair] [--dry-run]';
 const readJson = async (file) => { const b = await readFile(file); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')); };
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 /** The code a run was made with: the commit, and whether the checkout had changes on top of it. Null when that cannot be told (no git). */
@@ -123,6 +123,7 @@ async function main(argv) {
       provider: cfg.provider,
       model: cfg.model,
       thinking: cfg.thinking,
+      compact_repair: o.compactRepair === true,
       web_search: searching,
       match_record: job.match_record,
       trace_sha256: traceHash.get(job.match_id),
@@ -139,7 +140,7 @@ async function main(argv) {
     // The search is DeepSeek's and bills the DeepSeek account: a run on another provider's account does not use it.
     let r;
     try {
-      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
+      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, compactRepair: o.compactRepair === true, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
     } finally { meter?.charge(cost); }
     return { ...r, seconds: Math.round((Date.now() - started) / 1000) };
   };
