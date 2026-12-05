@@ -235,12 +235,27 @@ describe('Phase B / PR-B3b: modularized barrels, single ref registry, report mem
     expect(pro.read_from).toBe(DEGRADED_SOURCE_MODE);
     expect(pro.gaps.some((g: any) => g.topic === 'player_first_held')).toBe(true);
 
-    // Enriched degraded brief carries od:overview ref, levels, buildings_lost, peak_lead
+    // Enriched degraded brief carries od:overview ref, levels, buildings_lost, peak_lead, and full fight index
     const dBrief: any = buildDegradedMatchBrief(parsedMatch, sampleDegradedHero, 'en');
     expect(dBrief.ref).toBe('od:overview');
     expect(dBrief.ref_scope).toBe('summary');
     expect(dBrief.lineups.my_team.every((h: any) => typeof h.level === 'number')).toBe(true);
+    expect(Array.isArray(dBrief.fights) && dBrief.fights.length === parsedMatch.teamfights.length).toBe(true);
+    expect(dBrief.fights[0].ref).toBe('od:fight:1');
     expect(resolveDegradedRef(parsedMatch, 'od:overview', { hero: sampleDegradedHero, lang: 'en' })?.ref).toBe('od:overview');
+
+    // Bounded degraded fight & building record drill-down via economy_and_tempo { hero, ref }
+    const fight1: any = kit.runTool('economy_and_tempo', { hero: sampleDegradedHero, ref: 'od:fight:1' });
+    expect(fight1.ref).toBe('od:fight:1');
+    expect(fight1.source_mode).toBe(DEGRADED_SOURCE_MODE);
+    expect(Array.isArray(fight1.gaps) && fight1.gaps.length > 0).toBe(true);
+    expect(fight1).toHaveProperty('clock');
+    expect(fight1).toHaveProperty('observed_participants');
+    const bld1: any = kit.runTool('economy_and_tempo', { hero: sampleDegradedHero, ref: 'od:building:1' });
+    expect(bld1.ref).toBe('od:building:1');
+    expect(bld1.source_mode).toBe(DEGRADED_SOURCE_MODE);
+    const badRef: any = kit.runTool('economy_and_tempo', { hero: sampleDegradedHero, ref: 'death:axe:1' });
+    expect(badRef.error).toBe('unknown_ref');
   });
 
   it('injects match_brief into runChat opening context and verification sources (full replay and degraded mode)', async () => {
