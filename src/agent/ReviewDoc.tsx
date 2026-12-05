@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceRecord, type ReviewRunMeta } from './api';
+import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type ReviewRunMeta } from './api';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
@@ -89,7 +89,8 @@ const PosterFindingCard: React.FC<{
   onAsk: (label: string, refs: string[]) => void;
   onJumpTime?: (sec: number) => void;
   isDegraded: boolean;
-}> = ({ matchId, hero, lang, finding, figureNode, feedbackNode, renderText, onAsk, onJumpTime, isDegraded }) => {
+  evidenceContext?: EvidenceQueryContext;
+}> = ({ matchId, hero, lang, finding, figureNode, feedbackNode, renderText, onAsk, onJumpTime, isDegraded, evidenceContext }) => {
   const safeEv = Array.isArray(finding.evidence)
     ? finding.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object'))
     : [];
@@ -103,15 +104,20 @@ const PosterFindingCard: React.FC<{
     setStageRecords(null);
   }, [matchId, hero, lang, finding.title]);
 
+  const ctxKey = evidenceContext
+    ? `${evidenceContext.plan ?? ''}|${evidenceContext.focusFight ?? ''}|${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}`
+    : '';
   useEffect(() => {
     setGlance(null);
     if (!glanceRef) return;
     let alive = true;
-    fetchEvidence(matchId, hero, lang, glanceRef)
+    (evidenceContext
+      ? fetchEvidence(matchId, hero, lang, glanceRef, evidenceContext)
+      : fetchEvidence(matchId, hero, lang, glanceRef))
       .then((rec) => { if (alive) setGlance(rec); })
       .catch(() => { if (alive) setGlance(null); });
     return () => { alive = false; };
-  }, [matchId, hero, lang, glanceRef]);
+  }, [matchId, hero, lang, glanceRef, ctxKey]);
 
   const stageRefsKey = stage?.mode === 'data' ? stage.item.refs.join('\u0000') : '';
   useEffect(() => {
@@ -121,10 +127,14 @@ const PosterFindingCard: React.FC<{
     }
     let alive = true;
     setStageRecords(null);
-    Promise.all(stage.item.refs.map((ref) => fetchEvidence(matchId, hero, lang, ref).catch(() => null)))
+    Promise.all(stage.item.refs.map((ref) => (
+      evidenceContext
+        ? fetchEvidence(matchId, hero, lang, ref, evidenceContext)
+        : fetchEvidence(matchId, hero, lang, ref)
+    ).catch(() => null)))
       .then((rs) => { if (alive) setStageRecords(rs); });
     return () => { alive = false; };
-  }, [stage?.mode, stageRefsKey, matchId, hero, lang]);
+  }, [stage?.mode, stageRefsKey, matchId, hero, lang, ctxKey]);
 
   const handleToggleStage = (index: number, mode: 'data' | 'replay', item: EvidenceItem, moment: number | null) => {
     setStage((prev) => (prev && prev.index === index && prev.mode === mode ? null : { index, mode, item, moment }));
@@ -610,15 +620,24 @@ export const ReviewDoc: React.FC<{
       .catch(() => { if (alive) setSelectedFightRec(null); });
     return () => { alive = false; };
   }, [isDegraded, activeFightRefKey, activeStripFight?.ref, matchId, review.hero, lang]);
+  const evidenceContext: EvidenceQueryContext | undefined = (() => {
+    const plan = feedback?.plan ?? review.plan ?? null;
+    const focusFight = feedback?.focusFight ?? review.focus_fight ?? null;
+    const model = feedback?.model ?? null;
+    const version = feedback?.version ?? null;
+    return plan || focusFight || model || version ? { plan, focusFight, model, version } : undefined;
+  })();
   useEffect(() => {
     if (!proRefOpen) { setProRef(null); return undefined; }
     let alive = true;
     setProRef('loading');
-    fetchEvidence(matchId, review.hero, lang, `pro_items:${review.hero}`)
+    (evidenceContext
+      ? fetchEvidence(matchId, review.hero, lang, `pro_items:${review.hero}`, evidenceContext)
+      : fetchEvidence(matchId, review.hero, lang, `pro_items:${review.hero}`))
       .then((rec) => { if (alive) setProRef(rec); })
       .catch(() => { if (alive) setProRef('none'); });
     return () => { alive = false; };
-  }, [proRefOpen, matchId, review.hero, lang]);
+  }, [proRefOpen, matchId, review.hero, lang, evidenceContext?.plan, evidenceContext?.focusFight, evidenceContext?.model, evidenceContext?.version]);
 
   const blueprint = review.draft_blueprint && typeof review.draft_blueprint === 'object' ? review.draft_blueprint : null;
   const highlights = Array.isArray(review.highlights) ? review.highlights.filter((h) => h && typeof h === 'object') : [];
@@ -698,7 +717,7 @@ export const ReviewDoc: React.FC<{
   const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
-    return safe.length > 0 ? <ul className="ag-evidence pz-ev-list">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={handleJumpTime} disableMomentReplay={isDegraded} />)}</ul> : null;
+    return safe.length > 0 ? <ul className="ag-evidence pz-ev-list">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={handleJumpTime} disableMomentReplay={isDegraded} evidenceContext={evidenceContext} />)}</ul> : null;
   };
   const patch = review.data_patch && (review.data_patch.exact
     ? <p className="ag-patch">{t(T.patchExact).replace('{p}', patchName(review.data_patch))}{review.data_patch.known_from && T.patchFrom[review.data_patch.known_from] ? (lang === 'zh' ? `（${t(T.patchFrom[review.data_patch.known_from])}）` : ` (${t(T.patchFrom[review.data_patch.known_from])})`) : ''}</p>
@@ -1163,6 +1182,7 @@ export const ReviewDoc: React.FC<{
                 onAsk={onAsk}
                 onJumpTime={handleJumpTime}
                 isDegraded={isDegraded}
+                evidenceContext={evidenceContext}
               />
             ))}
           </div>

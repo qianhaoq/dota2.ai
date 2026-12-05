@@ -645,12 +645,30 @@ export function clearAgentCaches(): void {
   trackCache.clear();
   evidenceCache.clear();
 }
-/** The tool record behind a ref. Records are pure functions of the replay, so they are cached for the session. */
-export function fetchEvidence(matchId: string, hero: string, lang: string, ref: string): Promise<EvidenceRecord> {
-  const key = `${matchId}|${hero}|${lang}|${ref}`;
+export interface EvidenceQueryContext {
+  plan?: string | null;
+  focusFight?: string | null;
+  model?: string | null;
+  version?: number | null;
+}
+
+/** The tool record behind a ref. Records are pure functions of the replay (or persisted baseline snapshot), so they are cached for the session. */
+export function fetchEvidence(
+  matchId: string,
+  hero: string,
+  lang: string,
+  ref: string,
+  ctx?: EvidenceQueryContext,
+): Promise<EvidenceRecord> {
+  const params = new URLSearchParams({ hero, lang, ref });
+  if (ctx?.plan) params.set('plan', ctx.plan);
+  if (ctx?.focusFight) params.set('focus_fight', ctx.focusFight);
+  if (ctx?.model) params.set('model', ctx.model);
+  if (ctx?.version != null && Number.isInteger(ctx.version) && ctx.version > 0) params.set('version', String(ctx.version));
+  const key = `${matchId}|${params.toString()}`;
   let p = evidenceCache.get(key);
   if (!p) {
-    p = runtimeFetch(`/api/agent/${enc(matchId)}/evidence?hero=${enc(hero)}&lang=${lang}&ref=${enc(ref)}`).then(async (r) => {
+    p = runtimeFetch(`/api/agent/${enc(matchId)}/evidence?${params.toString()}`).then(async (r) => {
       const out = await json<EvidenceRecord>(r);
       if (!out || typeof out !== 'object' || !('record' in out) || !out.record) throw new AgentApiError('invalid_evidence', r.status);
       return out;

@@ -5,7 +5,9 @@ import {
   BASELINE_SNAPSHOT_SCHEMA,
   baselineSnapshotStatus,
   extractBaselineSnapshot,
+  isBaselineRef,
 } from '../../lib/agent/review/baselineSnapshot.js';
+import { createAgentHandlers } from '../../lib/agent/httpContract.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
 import { CHAT_PROMPT_VERSION, runChat } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, runAdvisor } from '../../lib/patch/advisor.js';
@@ -62,9 +64,20 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
     expect(snap.sources.matchups_rank).toMatchObject({ patch: '7.42', source: 'STRATZ' });
     expect(snap.sources.matchups_pro).toMatchObject({ since: '2026-06-01', games: 1200 });
     expect(snap.sources.lineup_timing).toMatchObject({ patch: '7.42', source: 'STRATZ' });
-    // Only cited baseline refs are persisted in cited_records
+    // Only cited baseline refs are persisted in cited_records (preserving full record shape)
     expect(Object.keys(snap.cited_records)).toEqual(['matchup:beastmaster:phantom_assassin']);
-    expect(snap.cited_records['matchup:beastmaster:phantom_assassin']).toMatchObject({ in_public_games: { win_rate: 0.51 } });
+    expect(snap.cited_records['matchup:beastmaster:phantom_assassin']).toMatchObject({
+      kind: 'matchup',
+      record: { ref: 'matchup:beastmaster:phantom_assassin', in_public_games: { win_rate: 0.51 } },
+    });
+
+    expect(isBaselineRef('pro_items:beastmaster')).toBe(true);
+    expect(isBaselineRef('build:beastmaster:phantom_assassin')).toBe(true);
+    expect(isBaselineRef('draft:beastmaster')).toBe(true);
+    expect(isBaselineRef('lane:beastmaster')).toBe(true);
+    expect(isBaselineRef('spikes:beastmaster')).toBe(true);
+    expect(isBaselineRef('od:lane:beastmaster')).toBe(true);
+    expect(isBaselineRef('death:beastmaster:1')).toBe(false);
 
     expect(baselineSnapshotStatus({ baseline_snapshot: snap })).toBe('recorded');
     expect(baselineSnapshotStatus({})).toBe('not_recorded');
@@ -111,7 +124,12 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
     const direct: any = await runDeepReview({ complete, trace, match, hero: 'beastmaster', lang: 'en' });
     expect(direct.status).toBe('ok');
     expect(direct.baseline_snapshot?.schema).toBe(BASELINE_SNAPSHOT_SCHEMA);
-    expect(direct.baseline_snapshot?.cited_records?.['pro_items:beastmaster']).toBeTruthy();
+    const proEntry = direct.baseline_snapshot?.cited_records?.['pro_items:beastmaster'];
+    expect(proEntry?.kind).toBe('pro_items');
+    // Codex P1 regression guard: counter-item table & provenance are preserved losslessly (never truncated by an allowlist).
+    expect(Array.isArray(proEntry?.record?.built_more_against_these_enemies)).toBe(true);
+    expect(proEntry.record.built_more_against_these_enemies.length).toBeGreaterThan(0);
+    expect(proEntry?.record?.against_source).toBeTruthy();
 
     // Service persists baseline_snapshot and reports baseline_snapshot_recorded: true
     step = 0;
@@ -133,6 +151,46 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
     }
     const storedKey = [...blobs.keys()].find((k) => k.endsWith('.review.json'))!;
     expect(blobs.get(storedKey).baseline_snapshot?.schema).toBe(BASELINE_SNAPSHOT_SCHEMA);
+
+    // Codex P1 regression guard: service.evidence() serves persisted baseline_snapshot.cited_records[ref]
+    // instead of recomputing from newly deployed rolling baseline files.
+    const storedWithSentinel = structuredClone(blobs.get(storedKey));
+    storedWithSentinel.baseline_snapshot.cited_records['pro_items:beastmaster'].record.against_source = {
+      ...storedWithSentinel.baseline_snapshot.cited_records['pro_items:beastmaster'].record.against_source,
+      sentinel_snapshot_stamp: '2026-11-01-archived',
+    };
+    blobs.set(storedKey, storedWithSentinel);
+
+    const ev: any = await svc.evidence(9100904020, 'beastmaster', 'en', 'pro_items:beastmaster');
+    expect(ev.status).toBe('ok');
+    expect(ev.baseline_snapshot).toBe(true);
+    expect(ev.kind).toBe('pro_items');
+    expect(ev.record.against_source?.sentinel_snapshot_stamp).toBe('2026-11-01-archived');
+    expect(Array.isArray(ev.record.built_more_against_these_enemies)).toBe(true);
+    expect(ev.names?.beastmaster).toBe('Beastmaster');
+
+    // Translated review in the same bundle also serves persisted baseline_snapshot with target-language names
+    const zhBundle = structuredClone(storedWithSentinel);
+    zhBundle.review = { ...zhBundle.review, lang: 'zh' };
+    zhBundle.reviews = { ...zhBundle.reviews, zh: zhBundle.review };
+    blobs.set(storedKey.replace('.en.', '.zh.'), zhBundle);
+    const evZh: any = await svc.evidence(9100904020, 'beastmaster', 'zh', 'pro_items:beastmaster');
+    expect(evZh.status).toBe('ok');
+    expect(evZh.baseline_snapshot).toBe(true);
+    expect(evZh.record.against_source?.sentinel_snapshot_stamp).toBe('2026-11-01-archived');
+    expect(evZh.names?.beastmaster).toBe('兽王');
+
+    // HTTP contract forwards optional version/plan/focus_fight cleanly to service.evidence
+    const handlers = createAgentHandlers({ service: svc });
+    const httpEv: any = await handlers.evidence('9100904020', {
+      hero: 'beastmaster',
+      lang: 'en',
+      ref: 'pro_items:beastmaster',
+      version: String(DEEP_REVIEW_PROMPT_VERSION),
+    });
+    expect(httpEv.status).toBe(200);
+    expect(httpEv.body.baseline_snapshot).toBe(true);
+    expect(httpEv.body.record.against_source?.sentinel_snapshot_stamp).toBe('2026-11-01-archived');
 
     // Legacy stored bundle without baseline_snapshot explicitly reports baseline_snapshot_recorded: false (unknown != today's numbers)
     const legacy = { ...blobs.get(storedKey) };
@@ -176,10 +234,11 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
     expect(advRes.prompt_version).toBe(ADVISOR_PROMPT_VERSION);
   });
 
-  it('verifies data-refresh settle() does NOT auto-bump DEEP_REVIEW_PROMPT_VERSION in source', () => {
+  it('verifies data-refresh settle() bumps only on PATCH_CONTRACT_DATA, never on ROLLING_BASELINE_DATA', () => {
     const script = readFileSync(new URL('../../.github/scripts/data-refresh.cjs', import.meta.url), 'utf8');
     const settleBlock = script.slice(script.indexOf('function settle('), script.indexOf('function body('));
-    expect(settleBlock).not.toContain('bumpReviewVersion(');
-    expect(settleBlock).toContain('data_snapshots_changed');
+    expect(settleBlock).toContain('baseline_snapshots_changed');
+    expect(settleBlock).toContain('patch_contract_changed');
+    expect(settleBlock).toContain('if (report.patch_contract_changed.length) report.review_version = bumpReviewVersion();');
   });
 });

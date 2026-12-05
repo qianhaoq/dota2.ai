@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchEvidence, type EvidenceItem, type EvidenceRecord } from './api';
+import { fetchEvidence, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from './api';
 import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 import { splitClockSegments } from './reviewShareCard';
@@ -80,7 +80,9 @@ export const EvidenceCard: React.FC<{
   /** Optional controlled full-width stage (used in finding decks so wide data tables never squeeze into the side rail). */
   stagedMode?: 'data' | 'replay' | null;
   onToggleStage?: (mode: 'data' | 'replay', item: EvidenceItem, moment: number | null) => void;
-}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, stagedMode = null, onToggleStage }) => {
+  /** Optional review context so baseline refs resolve against the exact stored review's baseline_snapshot. */
+  evidenceContext?: EvidenceQueryContext;
+}> = ({ matchId, hero, lang, item, onAsk, onJumpTime, disableMomentReplay = false, stagedMode = null, onToggleStage, evidenceContext }) => {
   const [open, setOpen] = useState(false);
   const [replay, setReplay] = useState(false);
   const controlled = typeof onToggleStage === 'function';
@@ -89,15 +91,22 @@ export const EvidenceCard: React.FC<{
   const moment = disableMomentReplay ? null : momentOf(item);
   const refsKey = item.refs.join('\u0000');
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
+  const ctxKey = evidenceContext
+    ? `${evidenceContext.plan ?? ''}|${evidenceContext.focusFight ?? ''}|${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}`
+    : '';
   useEffect(() => {
     setRecords(null);
-  }, [matchId, hero, lang, refsKey]);
+  }, [matchId, hero, lang, refsKey, ctxKey]);
   useEffect(() => {
     if (controlled || !open || records) return;
     let alive = true;
-    Promise.all(item.refs.map((ref) => fetchEvidence(matchId, hero, lang, ref).catch(() => null))).then((rs) => { if (alive) setRecords(rs); });
+    Promise.all(item.refs.map((ref) => (
+      evidenceContext
+        ? fetchEvidence(matchId, hero, lang, ref, evidenceContext)
+        : fetchEvidence(matchId, hero, lang, ref)
+    ).catch(() => null))).then((rs) => { if (alive) setRecords(rs); });
     return () => { alive = false; };
-  }, [controlled, open, records, item.refs, refsKey, matchId, hero, lang]);
+  }, [controlled, open, records, item.refs, refsKey, matchId, hero, lang, ctxKey]);
   const toggleOpen = () => {
     if (controlled) {
       onToggleStage('data', item, moment);

@@ -12,6 +12,8 @@ const {
   onlyDateChanged,
   latestCompletedStratzWeekEnd,
   weeklySnapshotFresh,
+  isRollingBaselineData,
+  isPatchContractData,
   isReviewToolData,
   body,
   bumpReviewVersion,
@@ -162,18 +164,41 @@ describe('data refresh: new data raises the review version', () => {
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
   });
 
-  it('uses an explicit snapshot allowlist (rejecting lib/ source files and PatchAdvisor-only patch-meta.json)', () => {
+  it('splits explicit snapshot allowlists into ROLLING_BASELINE_DATA (no bump) vs PATCH_CONTRACT_DATA (bump)', () => {
+    // Non-review / source files are excluded from both allowlists.
     expect(isReviewToolData('lib/data/reference/data/patch-meta.json')).toBe(false);
     expect(isReviewToolData('lib/agent/chat.js')).toBe(false);
-    expect(isReviewToolData('lib/data/wiki/data/mechanisms.json')).toBe(true);
-    expect(isReviewToolData('lib/data/wiki/data/meta.json')).toBe(true);
-    expect(isReviewToolData('lib/data/kb/data/meta.json')).toBe(true);
-    expect(isReviewToolData('lib/data/reference/data/patch-notes.json')).toBe(true);
-    expect(isReviewToolData('lib/data/reference/data/matchups-rank.json')).toBe(true);
-    expect(isReviewToolData('lib/data/reference/data/benchmarks.json')).toBe(true);
-    expect(isReviewToolData('lib/data/constants/items.json')).toBe(true);
-    expect(isReviewToolData('lib/data/constants/patches/7.42a.json')).toBe(true);
     expect(isReviewToolData('README.md')).toBe(false);
+
+    // Rolling baseline snapshots (persisted & served via baseline_snapshot) -> no version bump.
+    for (const f of [
+      'lib/data/reference/data/matchups-rank.json',
+      'lib/data/reference/data/matchups.json',
+      'lib/data/reference/data/hero-timing.json',
+      'lib/data/reference/data/item-vs.json',
+      'lib/data/reference/data/pro-items-by-release.json',
+      'lib/data/reference/data/bracket-items.json',
+      'lib/data/reference/data/benchmarks.json',
+    ]) {
+      expect(isRollingBaselineData(f)).toBe(true);
+      expect(isPatchContractData(f)).toBe(false);
+      expect(isReviewToolData(f)).toBe(true);
+    }
+
+    // Patch/constants/wiki/KB contract files -> DO bump DEEP_REVIEW_PROMPT_VERSION.
+    for (const f of [
+      'lib/data/wiki/data/mechanisms.json',
+      'lib/data/wiki/data/meta.json',
+      'lib/data/kb/data/meta.json',
+      'lib/data/reference/data/patch-notes.json',
+      'lib/data/reference/data/observed-effects.json',
+      'lib/data/constants/items.json',
+      'lib/data/constants/patches/7.42a.json',
+    ]) {
+      expect(isPatchContractData(f)).toBe(true);
+      expect(isRollingBaselineData(f)).toBe(false);
+      expect(isReviewToolData(f)).toBe(true);
+    }
   });
 });
 
