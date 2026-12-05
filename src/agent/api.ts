@@ -31,12 +31,28 @@ export interface Availability {
   radiant_gold_lead?: number[];
 }
 
-export interface EvidenceItem { refs: string[]; clock?: string; fact: string }
+export interface RenderedSlot {
+  key: string;
+  ref: string;
+  path: string;
+  format?: string;
+  value: string;
+}
+export interface EvidenceItem {
+  refs: string[];
+  clock?: string;
+  fact: string;
+  rendered_slots?: RenderedSlot[];
+}
 /**
  * A card's one big figure: a number or a clock from the card's own evidence, and what it is in a few words.
  * There only when the review's check found it in those records; a card without one is shown without.
  */
-export interface ReviewHeadline { value: string; label: string }
+export interface ReviewHeadline {
+  value: string;
+  label: string;
+  slot?: { ref: string; path: string; format?: string };
+}
 /** One evidence-backed positive from the game. */
 export interface ReviewHighlight { title: string; detail: string; headline?: ReviewHeadline; evidence?: EvidenceItem[] }
 export type ChapterTopic =
