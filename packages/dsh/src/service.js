@@ -575,7 +575,19 @@ export function createDshService({
       if (!models.isConfigured()) {
         throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
       }
-      const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: [], signal });
+      const safeHistory = Array.isArray(args?.history)
+        ? args.history
+          .filter((h) => h && typeof h.q === 'string' && typeof h.a === 'string')
+          .slice(-6)
+          .map((h) => ({
+            q: h.q.trim().slice(0, 500),
+            a: h.a.trim().slice(0, 1500),
+            clean: false,
+            ...(typeof h.turn_manifest === 'string' && h.turn_manifest.trim() ? { turn_manifest: h.turn_manifest.trim().slice(0, 4096) } : {}),
+          }))
+          .filter((h) => h.q && h.a)
+        : [];
+      const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: safeHistory, signal });
       if (out.status !== 'ok') throw Object.assign(new Error('Could not answer from the replay right now'), { code: 'UPSTREAM' });
       const isDegraded = Boolean(!avail.trace && avail.degraded_available) || out.source_mode === 'opendota_parsed_only';
       return {
@@ -587,6 +599,7 @@ export function createDshService({
         ...(isDegraded ? { source_mode: 'opendota_parsed_only' } : {}),
         surface: 'native_dsh',
         unverified: out.unverified,
+        ...(out.turn_manifest ? { turn_manifest: out.turn_manifest } : {}),
         ...(out.usage ? { usage: out.usage } : {}),
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
       };
@@ -1036,10 +1049,12 @@ export function createDshService({
           yield frame;
         }
         if (out?.status === 'ok') {
+          const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
           if (sentDelta) {
-            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
+            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
+            else if (out.turn_manifest) yield manifestField;
           } else {
-            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
+            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
           }
         } else {
           if (sentDelta) yield { replace_text: '' };

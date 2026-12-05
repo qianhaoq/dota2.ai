@@ -19,6 +19,7 @@ function stubChatFetch(onChat: (url: string, init?: RequestInit) => Response | P
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -394,5 +395,64 @@ describe('ChatRail PR-E upgrades', () => {
     expect(document.activeElement).toBe(closeDrawerBtn);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
+  });
+
+  it('persists verified turns + server-signed turn_manifest in sessionStorage across remount and echoes them on follow-up', async () => {
+    const sentBodies: any[] = [];
+    let call = 0;
+    stubChatFetch((_url, init) => {
+      call += 1;
+      sentBodies.push(JSON.parse(String(init?.body ?? '{}')));
+      if (call === 1) {
+        return sse([
+          { text: 'At 36:05 you had 2915 HP.', unverified: [], turn_manifest: 'v1.turn1.sig1' },
+          { done: true },
+        ]);
+      }
+      return sse([
+        { text: 'Yes, 2915 HP before Axe jumped.', unverified: [], turn_manifest: 'v1.turn2.sig2' },
+        { done: true },
+      ]);
+    });
+
+    const { unmount } = render(
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['How did I die?']} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'How did I die?' }));
+    await screen.findByText('At 36:05 you had 2915 HP.');
+    unmount();
+
+    // Remounting restores prior turn from sessionStorage and echoes turn_manifest on Turn 2
+    render(
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['What was my HP?']} />,
+    );
+    expect(screen.getByText('At 36:05 you had 2915 HP.')).toBeTruthy();
+    const box = screen.getByRole('textbox', { name: 'Ask the coach' }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'Confirm my HP at 36:05?' } });
+    fireEvent.submit(box.closest('form')!);
+    await screen.findByText('Yes, 2915 HP before Axe jumped.');
+    expect(sentBodies[1].history).toEqual([
+      { q: 'How did I die?', a: 'At 36:05 you had 2915 HP.', clean: true, turn_manifest: 'v1.turn1.sig1' },
+    ]);
+  });
+
+  it('isolates sessionStorage when switching matchId without leaking match A turns into match B', async () => {
+    stubChatFetch(() => sse([
+      { text: 'Match A answer.', unverified: [], turn_manifest: 'v1.matchA.sigA' },
+      { done: true },
+    ]));
+    const { rerender } = render(
+      <ChatRail matchId="1111111111" hero="beastmaster" lang="en" suggestions={['Q in A']} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Q in A' }));
+    await screen.findByText('Match A answer.');
+
+    // Switching to match B must show clean empty history and must NOT write match A's turns under match B's key.
+    rerender(
+      <ChatRail matchId="2222222222" hero="beastmaster" lang="en" suggestions={['Q in B']} />,
+    );
+    expect(screen.queryByText('Match A answer.')).toBeNull();
+    expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en||||')).toBeNull();
+    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en||||')).toContain('v1.matchA.sigA');
   });
 });

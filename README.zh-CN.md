@@ -186,7 +186,7 @@ git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
 
 node packages/cli/bin/dota2ai.js recent <好友码或主页链接> --lang zh
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang zh
-node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "25:00 那波团为什么输了？" --lang zh
+node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "25:00 那波团为什么输了？" --lang zh [--history <json>] [--json]
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang zh
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh --json

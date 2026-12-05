@@ -51,6 +51,7 @@ import { createByokConcurrencyGuard, createByokFactory } from './lib/agent/byok.
 import { createSharedCallerDailyCap, createSharedDailyCap } from './lib/agent/sharedDailyCap.js';
 import { createSlots } from './lib/agent/slots.js';
 import { createAgentService, SLOW_REVIEW_MAX_MS } from './lib/agent/service.js';
+import { resolveChatManifestSecret } from './lib/agent/chatManifest.js';
 import { createArchiveScheduler, DEFAULT_PREARCHIVE_DAILY_MAX } from './lib/agent/archiveScheduler.js';
 import { createBalanceMonitor } from './lib/agent/modelBalance.js';
 import { warmShowcase } from './lib/agent/showcase.js';
@@ -922,6 +923,7 @@ const agentService = createAgentService({
   docs: agentBlobs ? createJsonStore(agentBlobs) : (process.env.AGENT_REVIEW_DIR ? createJsonStore(createFileStore(process.env.AGENT_REVIEW_DIR)) : null),
   feedback: agentFeedbackBlobs ? createJsonStore(agentFeedbackBlobs) : null,
   feedbackLog: (record) => console.log(JSON.stringify({ type: 'finding_feedback', ...record })),
+  manifestSecret: resolveChatManifestSecret(process.env) ?? undefined,
   getMatchDetail,
   recent: recentService,
   log: (msg) => console.warn(`[agent] ${msg}`),

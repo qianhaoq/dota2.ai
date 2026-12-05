@@ -29,7 +29,9 @@ export const TOOL_DOCS = {
   replay_ask: {
     description: `A follow-up question about one player's game, answered from the parsed Valve replay trace with tool lookups and fact verification against the replay. Requires the match's replay trace to be parsed first (call replay_review if missing).${UNTRUSTED_DATA_HINT}`,
     dsh: `A follow-up question about one player's game, answered on the user's own DSH model from the parsed Valve replay trace with tool lookups and fact verification against the replay. Requires the match's replay trace to be parsed first (call dota2ai_replay_review if missing).${UNTRUSTED_DATA_HINT}`,
-    params: {},
+    params: {
+      history: 'Optional prior turns ({ q, a, turn_manifest? }) from earlier replay_ask calls for deterministic multi-turn verification',
+    },
   },
   hero_matchup: {
     description: `Hero vs hero from professional games, no match needed: pro win rate and lane gold at 10:00 (verdict only when the gap is real, always with the sample size), the finished items pros on each side build clearly more often against the other, and Valve data on the other hero's abilities (damage type, goes through spell immunity). \`by_rank\`: the same pair in public games per rank bracket (hg Herald–Guardian, ca Crusader–Archon, la Legend–Ancient, di Divine–Immortal) from STRATZ: win rate and same-lane won/even/lost; credit STRATZ (\`rank_source.attribution\`) when you quote it. \`lines\` has the same in plain English, Chinese, Russian and Spanish (rank lines only for the \`rank\` asked). hero / vs: id, slug, English or Chinese name.${UNTRUSTED_DATA_HINT}`,

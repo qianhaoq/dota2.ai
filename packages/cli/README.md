@@ -29,7 +29,7 @@ Packing bundles the workspace review engine, the offline Dota 2 Wiki snapshot
 node packages/cli/bin/dota2ai.js help
 node packages/cli/bin/dota2ai.js recent     <friend code | profile link>           [--lang en|zh|ru|es] [--json]
 node packages/cli/bin/dota2ai.js scoreboard <matchId> [--hero <hero>]              [--lang en|zh|ru|es] [--json]
-node packages/cli/bin/dota2ai.js ask        <matchId> --hero <hero> "question"     [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js ask        <matchId> --hero <hero> "question"     [--lang en|zh|ru|es] [--history <json>] [--json]
 node packages/cli/bin/dota2ai.js matchup    <hero> <vs> [--rank hg|ca|la|di|medal] [--lang en|zh|ru|es] [--json]
 node packages/cli/bin/dota2ai.js prepare    <matchId> --dem <path> [--out <dir>] [--extract <bin>] [--lang en|zh|ru|es] [--json]
 node packages/cli/bin/dota2ai.js wiki       <search|mechanic|hero|item|table|interact|list|sync> ... [--lang en|zh|ru|es] [--json]

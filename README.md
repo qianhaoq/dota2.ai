@@ -186,7 +186,7 @@ git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
 
 node packages/cli/bin/dota2ai.js recent <friend-code-or-profile-url> --lang en
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang en
-node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "Why did we lose the 25:00 fight?"
+node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "Why did we lose the 25:00 fight?" [--history <json>] [--json]
 node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --json

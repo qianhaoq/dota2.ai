@@ -48,7 +48,7 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  externalToolDocs: '5191fdd3e92ee22fc5aab88407024bac1a622d081be905ed772e596adffc2d28',
+  externalToolDocs: '65eecf732975cfbfbabe425cd474ab8be796d94ffe049ee6ba0394d05301437f',
 };
 
 function promptHash() {

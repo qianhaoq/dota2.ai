@@ -708,13 +708,14 @@ export function fetchEvidence(
   return p;
 }
 
-/** `clean`: the answer came back with nothing unsupported; only such answers back a later one (lib/agent/chat.js). */
-export interface ChatTurn { q: string; a: string; clean: boolean }
+/** `clean`: the answer came back with nothing unsupported; `turn_manifest`: server-signed HMAC token of prior deterministic tool calls for multi-turn replay verification (lib/agent/chatManifest.js). */
+export interface ChatTurn { q: string; a: string; clean: boolean; turn_manifest?: string }
 export interface ChatEvents {
   onStep: (step: ToolStep) => void;
   onText: (text: string, unverified: { kind: string; text: string }[]) => void;
   onDelta?: (delta: string) => void;
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onManifest?: (manifest: string) => void;
   onDone?: () => void;
   onError: (code: string) => void;
 }
@@ -737,6 +738,9 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       if (!frame.startsWith('data: ')) continue;
       let msg: any;
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) {
+        ev.onManifest?.(msg.turn_manifest);
+      }
       if (msg.step) ev.onStep(msg.step);
       else if (typeof msg.delta === 'string') {
         streamed += msg.delta;

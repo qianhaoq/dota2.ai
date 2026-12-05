@@ -65,9 +65,19 @@ export function createMcpServer(options = {}) {
       description: TOOL_DOCS.match_scoreboard.description,
       inputSchema: { match_id: matchIdSchema, hero: hero.optional().describe(TOOL_DOCS.match_scoreboard.params.hero) },
     }, call('match_scoreboard'));
+    const chatHistoryTurnSchema = z.object({
+      q: z.string().min(1),
+      a: z.string().min(1),
+      turn_manifest: z.string().max(4096).optional(),
+    });
     server.registerTool('replay_ask', {
       description: TOOL_DOCS.replay_ask.description,
-      inputSchema: { ...base, hero, question: z.string().min(1).max(500) },
+      inputSchema: {
+        ...base,
+        hero,
+        question: z.string().min(1).max(500),
+        history: z.array(chatHistoryTurnSchema).max(6).optional().describe(TOOL_DOCS.replay_ask.params.history),
+      },
     }, call('replay_ask'));
     server.registerTool('hero_matchup', {
       description: TOOL_DOCS.hero_matchup.description,

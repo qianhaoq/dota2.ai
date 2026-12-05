@@ -601,7 +601,12 @@ describe('agent API', () => {
   it('chat: streams the tool steps, then the checked answer', async () => {
     const r = await post(`/api/agent/${MATCH}/chat`, { hero: 'beastmaster', lang: 'zh', question: '36 分钟那次我怎么死的？' });
     expect(r.status).toBe(200);
-    expect(frames(r.body as string)).toEqual([{ step: { tool: 'death_context', args: { hero: 'beastmaster', index: 9 } } }, { text: '36:05 你满血 2915，被 斧王 先手。' }, { done: true }]);
+    const chatFrames = frames(r.body as string);
+    expect(chatFrames).toEqual([
+      { step: { tool: 'death_context', args: { hero: 'beastmaster', index: 9 } } },
+      { text: '36:05 你满血 2915，被 斧王 先手。', turn_manifest: expect.stringMatching(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/) },
+      { done: true },
+    ]);
     // The finished review travels with the question.
     expect(m.seen.at(-2).messages[0].content).toContain('"verdict":"咆哮没有留给幻影刺客。"');
     const flagged = frames((await post(`/api/agent/${MATCH}/chat`, { hero: 'beastmaster', lang: 'zh', question: '编一个' })).body as string);

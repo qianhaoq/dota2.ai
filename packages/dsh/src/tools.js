@@ -53,6 +53,18 @@ export const PARAMETERS = {
     hero: { ...idOrName(), required: true },
     lang: LANG,
     question: { type: 'string', required: true, description: 'The follow-up question (at most 500 characters)' },
+    history: {
+      type: 'array',
+      description: TOOL_DOCS.replay_ask.params.history,
+      items: {
+        type: 'object',
+        properties: {
+          q: { type: 'string' },
+          a: { type: 'string' },
+          turn_manifest: { type: 'string' },
+        },
+      },
+    },
   },
   hero_matchup: {
     hero: { ...idOrName(), required: true },

@@ -146,6 +146,7 @@ describe('PR-04: SSE chat streaming + post-stream verifyText repair', () => {
       { step: { tool: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } } },
       { delta: '27:27 你对幻影刺客放了咆哮，' },
       { delta: '定住 3.4 秒。' },
+      { turn_manifest: expect.stringMatching(/^v1\./) },
       { done: true },
     ]);
 

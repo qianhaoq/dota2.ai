@@ -850,6 +850,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(chatFrames).toEqual([
         { step: { tool: 'death_context', args: { hero: 'beastmaster', index: 9 } } },
         { delta: '36:05 你满血 2915，被 斧王 先手。' },
+        { turn_manifest: expect.stringMatching(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/) },
         { done: true },
       ]);
 
