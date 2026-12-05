@@ -62,8 +62,8 @@ describe('knowledge tools', () => {
     const trace742a = { ...trace, match_id: 9106070129 };
     const enZh: any = heroAbilities(trace742a, { hero: 'enchantress' }, { lang: 'zh' });
     expect(enZh.patch).toBe('7.42a');
-    // 7.42a snapshot carries release-exact Scepter/Shard and cooldowns, while mana costs are absent from the 7.42a snapshot (honest gap, never stale 7.42 constants).
-    expect(enZh.gaps).toEqual([{ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_release_snapshot_for_7.42a' }]);
+    // 7.42a snapshot now carries release-exact Scepter/Shard, cooldowns, and mana costs (no mana_cost gap).
+    expect(enZh.gaps).toBeUndefined();
     const littleFriendsZh = enZh.abilities.find((a: any) => a.ability === 'enchantress_little_friends');
     expect(littleFriendsZh).toMatchObject({
       ability: 'enchantress_little_friends',
@@ -72,6 +72,7 @@ describe('knowledge tools', () => {
       goes_through_spell_immunity: false,
       dispelled_by: 'no',
       cooldown: [20],
+      mana_cost: [75],
     });
     expect(littleFriendsZh.description).toContain('缠绕');
     expect(littleFriendsZh.description).not.toMatch(/%[a-z_]+%|<[^>]+>/i);

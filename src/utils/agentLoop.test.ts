@@ -309,14 +309,15 @@ describe('openAiCompatible', () => {
   it('sends tools as functions and reads tool calls back', async () => {
     const create = vi.fn(async () => ({ choices: [{ message: { content: null, tool_calls: [{ id: 't1', function: { name: 'lookup', arguments: '{"q":2}' } }, { id: 't2', function: { name: 'lookup', arguments: '{bad' } }, { id: 't3', function: { name: 'lookup', arguments: '[1]' } }] } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }));
     const complete = openAiCompatible({ client: { chat: { completions: { create } } }, model: 'deepseek-flash', extraBody: { thinking: { type: 'disabled' } } });
-    const signal = new AbortController().signal;
+    const ctrl = new AbortController();
+    const signal = ctrl.signal;
     const out = await complete({ system: 'sys', messages: [{ role: 'user', content: 'u' }], tools, signal });
     expect(create).toHaveBeenCalledWith({
       model: 'deepseek-flash',
       messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'u' }],
       tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
       thinking: { type: 'disabled' },
-    }, { signal });
+    }, { signal: expect.any(AbortSignal) });
     expect(out).toEqual({
       text: '',
       toolCalls: [{ id: 't1', name: 'lookup', args: { q: 2 } }, { id: 't2', name: 'lookup', args: {}, argsError: true }, { id: 't3', name: 'lookup', args: {}, argsError: true }],

@@ -279,7 +279,7 @@ describe('OpenAI\'s Responses API as an engine', () => {
       reasoning: { effort: 'low' },
       store: false,
       include: ['reasoning.encrypted_content'],
-    }, { signal });
+    }, { signal: expect.any(AbortSignal) });
     // An answer in text: nothing to carry on from, so no replay state.
     expect(reply).toEqual({ text: 'Hello.', toolCalls: [], usage: { input: 1000, output: 50, input_uncached: 400, cache_read: 600, cache_write: null, source: 'provider_usage' } });
     // No effort named, no limit, no tools: none of the three is sent (the model's own defaults stand).

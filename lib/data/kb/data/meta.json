@@ -1,12 +1,12 @@
 {
   "schema": "dota2.ai/kb@1",
   "target_patch": "7.42a",
-  "target_hotfix": "2026-11-26T02:20:21.000Z",
+  "target_hotfix": "2026-12-03T00:40:35.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
   "compiled_at": "2026-12-02",
   "wiki_patch": "7.42a",
-  "content_hash": "8ff094683d8a9597987a1607be22bf6fbf84a52239d128ca4fa1c8316a08d94b",
+  "content_hash": "da74bf3f95c2fa237c59c6d54a82294d3750fee54249be5b4c13cbb8db6891f9",
   "freshness_summary": {
     "fresh": 30,
     "timeless_verified": 38,

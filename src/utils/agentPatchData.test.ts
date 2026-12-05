@@ -353,10 +353,13 @@ describe('a hotfix within a release has numbers of its own', () => {
     const checked = { match_id: before, started: new Date(Date.parse(h.rollout_from) - 60_000).toISOString() };
     const o = { releases, checked };
     expect(Date.parse(checked.started)).toBeLessThan(Date.parse(h.rollout_from));
-    // At or below the newest match the search looked at: started before the hotfix, so on 7.42a as it rolled out.
+    const prior: any = real.hotfixes.length > 1 ? real.hotfixes.at(-2) : null;
+    // At or below the newest match the search looked at: started before the unindexed hotfix, so placed exactly on
+    // the release as it rolled out (at first_match_id_after) or the prior indexed hotfix (at checked.match_id).
     expect(gamePatch(real.first_match_id_after, null, o)).toEqual({ release: '7.42a', id: 61, how: 'match_id', exact: true });
-    expect(gamePatch(checked.match_id, null, o)).toMatchObject({ release: '7.42a', exact: true });
-    expect(gamePatch(checked.match_id, null, o)).not.toHaveProperty('hotfix');
+    expect(gamePatch(checked.match_id, null, o)).toMatchObject({ release: '7.42a', exact: true, ...(prior ? { hotfix: prior.rollout_by } : {}) });
+    if (!prior) expect(gamePatch(checked.match_id, null, o)).not.toHaveProperty('hotfix');
+    else expect((gamePatch(checked.match_id, null, o) as any).hotfix).not.toBe(h.rollout_by);
     // Past it: maybe after the hotfix, not called exact.
     expect(gamePatch(checked.match_id + 1, null, o)).toMatchObject({ release: '7.42a', exact: false, reason: `may_be_after_the_${h.rollout_by.slice(0, 16)}_hotfix_whose_match_ids_are_not_indexed` });
     // Without that record nothing is assumed.
