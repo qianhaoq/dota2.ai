@@ -192,8 +192,14 @@ describe('review multilingual translation', () => {
     expect(applyTranslation(pctBase, { ...ruPayload, verdict: '71% игр.' }, 'ru')).not.toBeNull();
     expect(applyTranslation(pctBase, { ...ruPayload, verdict: '72% игр.' }, 'ru')).toBeNull();
     expect(applyTranslation(pctBase, { ...ruPayload, verdict: '71 игр.' }, 'ru')).toBeNull();
-    // When sources are provided, verifyReview also enforces ref/moment checks.
+    // When sources are provided, verifyReview also enforces ref/moment checks and target-language CJK leak guards.
     expect(applyTranslation(baseReview, ruPayload, 'ru', { sources: [] })).toBeNull();
+    const validSources = [
+      { ref: 'cast:beastmaster:primal_roar:6', t: 1647, clock: '27:27', target_stunned_seconds: 3.4 },
+      { ref: 'window:beastmaster:2', from: 1140, to: 1740, clocks: ['19:00', '25:00', '29:00'], count: 7, fights: 15 },
+    ];
+    expect(applyTranslation(baseReview, { ...esPayload, verdict: '原始咆哮没有留给 Phantom Assassin。' }, 'es', { sources: validSources })).toBeNull();
+    expect(applyTranslation(baseReview, { ...esPayload, blind_spots: ['录像里没有视野数据。'] }, 'es', { sources: validSources })).toBeNull();
   });
 
   it('parses fenced and slightly broken JSON via jsonrepair', () => {

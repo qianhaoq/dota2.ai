@@ -163,6 +163,27 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
       expect.objectContaining({ where: 'fix', kind: 'quota' }),
     ]));
 
+    const esQuotaSignAndLeak = verifyReview({
+      verdict: 'Al 12:58 tu equipo iba adelante por 4500 de oro.',
+      highlights: [],
+      findings: [{
+        title: 'Muertes',
+        claim: 'Al 12:58 ibas atrás por 4500 de oro.',
+        evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }],
+        fix: 'Mantén menos de 3 muertes por partida.',
+      }],
+      chapters: [
+        { topic: 'midgame', title: 'Juego medio', analysis: 'Al 12:58 desventaja de 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
+        { topic: 'skills_and_items', title: 'Objetos', analysis: 'Juega seguro.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
+      ],
+      blind_spots: ['没有视野数据'],
+    }, sources, [], { lang: 'es' });
+    expect(esQuotaSignAndLeak.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'verdict', kind: 'number' }),
+      expect.objectContaining({ where: 'fix', kind: 'quota' }),
+      expect.objectContaining({ where: 'blind_spots', kind: 'language' }),
+    ]));
+
     expect(deepseekLanguageLock('ru')).not.toMatch(/Write in English/i);
     expect(getReviewSystemPrompt('ru')).toContain('Russian');
     expect(getReviewSystemPrompt('ru')).not.toMatch(/in English/i);

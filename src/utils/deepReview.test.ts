@@ -1043,6 +1043,44 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(rZh.problems.some((p: any) => p.where === 'verdict' && p.kind === 'language')).toBe(true);
     expect(rZh.problems.some((p: any) => p.where === 'finding' && p.kind === 'language')).toBe(true);
     expect(rZh.problems.some((p: any) => p.where === 'fix' && p.kind === 'language')).toBe(true);
+
+    // Spanish explicit-language guard rejects leaked Chinese characters and punctuation across verdict, findings, and blind_spots.
+    const esWithChineseLeak = {
+      verdict: '12:58 那波团战决定了局势。',
+      highlights: [],
+      findings: [{
+        title: 'Ritmo de pelea',
+        claim: 'Entraste tarde al 12:58，sin respaldo.',
+        evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }],
+        fix: 'Espera a tu iniciador.',
+      }],
+      chapters: [
+        { topic: 'laning', title: 'Fase de líneas', analysis: 'La línea fue estable.', evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }] },
+        { topic: 'midgame', title: 'Juego medio', analysis: 'La pelea del 12:58 cambió el ritmo.', evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }] },
+      ],
+      blind_spots: ['录像不包含战争迷雾数据。'],
+    };
+    const rEsLeak = verifyReview(esWithChineseLeak, sources, [], { lang: 'es', requireStructure: true });
+    expect(rEsLeak.ok).toBe(false);
+    expect(rEsLeak.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'verdict', kind: 'language' }),
+      expect.objectContaining({ where: 'finding', kind: 'language' }),
+      expect.objectContaining({ where: 'blind_spots', kind: 'language' }),
+    ]));
+    expect(rEsLeak.problems.filter((p: any) => p.where === 'chapter' || p.where === 'fix')).toEqual([]);
+
+    const esClean = {
+      ...esWithChineseLeak,
+      verdict: 'Tu equipo perdió la pelea del 12:58.',
+      findings: [{ ...esWithChineseLeak.findings[0], claim: 'Entraste tarde al 12:58, sin respaldo.' }],
+      blind_spots: ['El replay no registra la niebla de guerra.'],
+    };
+    expect(verifyReview(esClean, sources, [], { lang: 'es', requireStructure: true })).toMatchObject({ ok: true, problems: [] });
+    expect(verifyText('En la pelea del 12:58 faltó 强驱散。', sources, [], { lang: 'es' })).toEqual({
+      ok: false,
+      problems: [expect.objectContaining({ kind: 'language' })],
+    });
+    expect(verifyText('En la pelea del 12:58 faltó disipación fuerte.', sources, [], { lang: 'es' })).toEqual({ ok: true, problems: [] });
   });
 
   it('closes sightClaims bypasses (无法/replay escape hatch, fog/unseen phrasings) while preserving honest disclaimers and BKB wording', () => {
