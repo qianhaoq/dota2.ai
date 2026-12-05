@@ -1,5 +1,6 @@
 /** Client for the patch advisor (lib/patch/router.js). */
 import { readChatStream, type ChatEvents, type ChatTurn } from '../agent/api';
+import { byokHeaders } from '../agent/byokStore';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { internalHeaders } from '../services/analytics';
 
@@ -21,6 +22,8 @@ export interface PatchOverview {
   win_rate_rose_most: MoverRow[]; win_rate_fell_most: MoverRow[]; pick_rate_rose_most: MoverRow[]; pick_rate_fell_most: MoverRow[];
   /** Whether the server has a model to answer questions with. */
   advisor: boolean;
+  /** Whether the server accepts Web BYOK DeepSeek keys via X-DeepSeek-Api-Key. */
+  byok_supported?: boolean;
 }
 
 export const fetchPatchOverview = async (lang: string, signal?: AbortSignal): Promise<PatchOverview> => {
@@ -29,8 +32,30 @@ export const fetchPatchOverview = async (lang: string, signal?: AbortSignal): Pr
   return res.json();
 };
 
-/** One question to the advisor over SSE. */
-export async function askAdvisor(body: { lang: string; question: string; history: ChatTurn[] }, ev: ChatEvents, signal?: AbortSignal): Promise<void> {
-  const res = await runtimeFetch('/api/patch/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body), signal });
+/** One question to the advisor over SSE. Falls back without BYOK header if server returns 501 byok_not_enabled. */
+export async function askAdvisor(
+  body: { lang: string; question: string; history: ChatTurn[] },
+  ev: ChatEvents,
+  signal?: AbortSignal,
+  opts?: { allowByok?: boolean },
+): Promise<void> {
+  const extra = opts?.allowByok === false ? {} : byokHeaders();
+  let res = await runtimeFetch('/api/patch/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (res.status === 501 && Object.keys(extra).length > 0) {
+    const errBody = await res.clone().json().catch(() => ({}));
+    if (errBody?.code === 'byok_not_enabled') {
+      res = await runtimeFetch('/api/patch/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+        body: JSON.stringify(body),
+        signal,
+      });
+    }
+  }
   return readChatStream(res, ev);
 }

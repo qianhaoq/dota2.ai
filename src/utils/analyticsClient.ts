@@ -34,7 +34,9 @@ export type AnalyticsEventName =
   | 'pro_items_opened'
   | 'team_audit_requested'
   | 'team_audit_ready'
-  | 'team_audit_shared';
+  | 'team_audit_shared'
+  | 'byok_key_saved'
+  | 'byok_key_cleared';
 
 export type AnalyticsProps = Record<string, string | number | boolean>;
 

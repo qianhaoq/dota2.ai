@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AgentApiError, type ChatTurn, type ToolStep } from '../agent/api';
 import { CoachProse } from '../coach/CoachProse';
+import { OwnModelCallout } from '../coach/OwnModel';
 import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } from './api';
 import './patch.css';
 
@@ -37,6 +38,11 @@ const T = {
   own: { en: 'Ask your own question…', zh: '自己提问…', ru: 'Задать свой вопрос…', es: 'Haz tu propia pregunta…' },
   tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.', es: 'Mantén la pregunta por debajo de 500 caracteres.' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas — espera un minuto e inténtalo de nuevo.' },
+  callerDaily: { en: "You've reached today's free question limit. Paste your own DeepSeek API key below to keep asking.", zh: '你今天的免费提问额度已用完。在下方填入你自己的 DeepSeek API Key 即可继续提问。', ru: 'Ваш бесплатный лимит вопросов на сегодня исчерпан. Вставьте свой ключ DeepSeek API ниже, чтобы продолжить.', es: 'Alcanzaste el límite gratuito de preguntas de hoy. Pega tu propia clave de DeepSeek API abajo para seguir preguntando.' },
+  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
+  byokInsufficientBalance: { en: 'Your DeepSeek balance is insufficient (402). Top up or change your key below.', zh: '你的 DeepSeek 余额不足（402），请充值或更换下方的 Key。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ ниже.', es: 'Tu saldo de DeepSeek es insuficiente (402). Recarga tu cuenta o cambia la clave abajo.' },
+  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
+  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The advisor is at capacity right now. Try again in a few minutes.', zh: '顾问现在忙不过来，过几分钟再试。', ru: 'Советник сейчас перегружен. Попробуйте через пару минут.', es: 'El asesor está al límite ahora mismo. Inténtalo en unos minutos.' },
   off: { en: 'The advisor cannot answer right now. The numbers on the left are still current.', zh: '顾问暂时无法回答。左侧的数字仍然是最新的。', ru: 'Советник сейчас недоступен. Статистика слева по-прежнему актуальна.', es: 'El asesor no puede responder ahora mismo. Los datos de la izquierda siguen actualizados.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó respuesta. Inténtalo de nuevo.' },
@@ -93,12 +99,13 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
   </div>
 );
 
-interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; error?: string; unverified?: string[] }
+interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; error?: string; unverified?: string[]; refused?: 'refused' | 'daily' | 'caller_daily' }
 
 export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string }> = ({ lang, version: shipped, notesUrl: shippedNotes }) => {
   const [data, setData] = useState<PatchOverview | null | 'failed'>(null);
   // The server's notes follow Valve's newest release (7.42a); the version this build shipped with until it answers.
   const overview = data && data !== 'failed' ? data : null;
+  const byokSupported = overview ? overview.byok_supported === true : true;
   const version = overview?.patch ?? shipped;
   const notesUrl = overview?.notes ?? shippedNotes;
   const releases = overview?.releases ?? [];
@@ -145,6 +152,18 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
 
   const patch = (fn: (last: Turn) => Turn) => setTurns((prev) => prev.map((x, i) => (i === prev.length - 1 ? fn(x) : x)));
 
+  const errorCopy = (code?: string, status?: number) => {
+    if (code === 'caller_daily_cap') return T.callerDaily;
+    if (code === 'byok_invalid_key') return T.byokInvalidKey;
+    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
+    if (code === 'byok_rate_limited') return T.byokRateLimited;
+    if (code === 'byok_unavailable') return T.byokUnavailable;
+    if (code === 'unavailable') return T.off;
+    if (status === 429) return T.rate;
+    if (status === 503) return T.busy;
+    return T.failed;
+  };
+
   async function send(text: string) {
     const question = text.trim();
     if (!question || busy) return;
@@ -165,8 +184,18 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         onReplace: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
         onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
         onDone: () => { sawDone = true; },
-        onError: () => { sawError = true; if (reqIdRef.current === myReqId) patch((x) => ({ ...x, error: t(T.failed) })); },
-      }, ac.signal);
+        onError: (errCode) => {
+          sawError = true;
+          const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
+          if (reqIdRef.current === myReqId) {
+            patch((x) => ({
+              ...x,
+              error: t(errorCopy(errCode)),
+              ...(isByokErr ? { refused: 'refused' as const } : {}),
+            }));
+          }
+        },
+      }, ac.signal, { allowByok: byokSupported });
       if (reqIdRef.current !== myReqId) return;
       if (!sawDone && !sawError) {
         // Stream terminated before `{done}`: never persist an unverified half-streamed draft as a final answer.
@@ -190,8 +219,14 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         }
         return;
       }
-      const code = e instanceof AgentApiError ? (e.status === 429 ? T.rate : e.code === 'unavailable' ? T.off : e.status === 503 ? T.busy : T.failed) : T.failed;
-      patch((x) => ({ ...x, pending: false, error: t(code) }));
+      const errCode = e instanceof AgentApiError ? e.code : undefined;
+      const errStatus = e instanceof AgentApiError ? e.status : undefined;
+      const copy = errorCopy(errCode, errStatus);
+      const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
+      const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
+        ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
+        : undefined;
+      patch((x) => ({ ...x, pending: false, error: t(copy), refused }));
     }
   }
   const stop = () => {
@@ -277,6 +312,15 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                   )}
                   {turn.unverified && turn.unverified.length > 0 && <p className="pa-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
                   {turn.error && <p className="pa-warn" role="alert">{turn.error}</p>}
+                  {turn.refused && (
+                    <OwnModelCallout
+                      where="chat"
+                      daily={turn.refused === 'daily'}
+                      callerDaily={turn.refused === 'caller_daily'}
+                      byokSupported={byokSupported}
+                      onByokReady={() => void send(turn.q)}
+                    />
+                  )}
                 </div>
               </div>
             ))}

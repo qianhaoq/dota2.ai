@@ -50,6 +50,11 @@ const T = {
   charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}', es: 'Quedan {n}' },
   charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}', es: 'Te pasas por {n}' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas; espera un minuto e inténtalo de nuevo.' },
+  callerDaily: { en: "You've reached today's free question limit. Paste your own DeepSeek API key below to keep asking.", zh: '你今天的免费提问额度已用完。在下方填入你自己的 DeepSeek API Key 即可继续提问。', ru: 'Ваш бесплатный лимит вопросов на сегодня исчерпан. Вставьте свой ключ DeepSeek API ниже, чтобы продолжить.', es: 'Alcanzaste el límite gratuito de preguntas de hoy. Pega tu propia clave de DeepSeek API abajo para seguir preguntando.' },
+  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
+  byokInsufficientBalance: { en: 'Your DeepSeek balance is insufficient (402). Top up or change your key below.', zh: '你的 DeepSeek 余额不足（402），请充值或更换下方的 Key。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ ниже.', es: 'Tu saldo de DeepSeek es insuficiente (402). Recarga tu cuenta o cambia la clave abajo.' },
+  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
+  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.', es: 'El entrenador está saturado ahora mismo. Inténtalo en unos minutos.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó ninguna respuesta. Inténtalo de nuevo.' },
   unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:', es: 'No encontrado en los datos de la repetición; tómalo con cautela:' },
@@ -145,7 +150,7 @@ interface Turn {
   verified?: boolean;
   error?: string;
   unverified?: string[];
-  refused?: 'refused' | 'daily';
+  refused?: 'refused' | 'daily' | 'caller_daily';
   context?: ChatContext | null;
   about?: boolean;
 }
@@ -160,6 +165,8 @@ export const ChatRail = forwardRef<ChatHandle, {
   focusKey?: string | null;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
+  /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
+  byokSupported?: boolean;
   heroName?: string | null;
   heroImg?: string | null;
   open?: boolean;
@@ -175,6 +182,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   focusFight = null,
   focusKey = null,
   model = null,
+  byokSupported = true,
   heroName = null,
   heroImg = null,
   open = true,
@@ -328,6 +336,17 @@ export const ChatRail = forwardRef<ChatHandle, {
     setTurns((prev) => prev.map((x) => (x.id === turnId ? fn(x) : x)));
   };
 
+  const errorCopy = (code?: string, status?: number) => {
+    if (code === 'caller_daily_cap') return T.callerDaily;
+    if (code === 'byok_invalid_key') return T.byokInvalidKey;
+    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
+    if (code === 'byok_rate_limited') return T.byokRateLimited;
+    if (code === 'byok_unavailable') return T.byokUnavailable;
+    if (status === 429) return T.rate;
+    if (status === 503) return T.busy;
+    return T.failed;
+  };
+
   /** Execute one chat turn (new or in-place retry of a failed turn). */
   async function runTurn(opts: {
     text: string;
@@ -414,12 +433,17 @@ export const ChatRail = forwardRef<ChatHandle, {
           if (reqIdRef.current !== myReqId) return;
           sawDone = true;
         },
-        onError: () => {
+        onError: (errCode) => {
           if (reqIdRef.current !== myReqId) return;
           sawError = true;
-          patchTurn(turnId, (x) => ({ ...x, error: t(T.failed) }));
+          const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
+          patchTurn(turnId, (x) => ({
+            ...x,
+            error: t(errorCopy(errCode)),
+            ...(isByokErr ? { refused: 'refused' as const } : {}),
+          }));
         },
-      }, ac.signal);
+      }, ac.signal, { allowByok: byokSupported });
       if (reqIdRef.current !== myReqId) return;
       if (ac.signal.aborted && abortReason.current === 'stop') {
         abortReason.current = null;
@@ -452,10 +476,15 @@ export const ChatRail = forwardRef<ChatHandle, {
         }
         return;
       }
-      const code = e instanceof AgentApiError ? (e.status === 429 ? T.rate : e.status === 503 ? T.busy : T.failed) : T.failed;
-      // Refused by this site's limits: the same coach answers on the reader's own model (the DSH plugin).
-      const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503) ? (e.code === 'daily_cap' ? 'daily' as const : 'refused' as const) : undefined;
-      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(code), refused }));
+      const errCode = e instanceof AgentApiError ? e.code : undefined;
+      const errStatus = e instanceof AgentApiError ? e.status : undefined;
+      const copy = errorCopy(errCode, errStatus);
+      const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
+      // Refused by this site's limits (or user's BYOK key failed): offer inline DeepSeek BYOK / DSH.
+      const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
+        ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
+        : undefined;
+      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(copy), refused }));
     }
   }
 
@@ -546,7 +575,16 @@ export const ChatRail = forwardRef<ChatHandle, {
                     </button>
                   </div>
                 )}
-                {turn.refused && <OwnModelCallout where="chat" daily={turn.refused === 'daily'} matchId={matchId} />}
+                {turn.refused && (
+                  <OwnModelCallout
+                    where="chat"
+                    daily={turn.refused === 'daily'}
+                    callerDaily={turn.refused === 'caller_daily'}
+                    byokSupported={byokSupported}
+                    matchId={matchId}
+                    onByokReady={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
+                  />
+                )}
               </div>
             </div>
           ))}

@@ -47,7 +47,8 @@ import { createSlidingWindowLimiter } from './lib/rateLimiter.js';
 import { heroInfo } from './lib/agent/scoreboard.js';
 import { replayReview } from './lib/agent/replayTool.js';
 import { createAgentRouter } from './lib/agent/router.js';
-import { createSharedDailyCap } from './lib/agent/sharedDailyCap.js';
+import { createByokConcurrencyGuard, createByokFactory } from './lib/agent/byok.js';
+import { createSharedCallerDailyCap, createSharedDailyCap } from './lib/agent/sharedDailyCap.js';
 import { createSlots } from './lib/agent/slots.js';
 import { createAgentService, SLOW_REVIEW_MAX_MS } from './lib/agent/service.js';
 import { createArchiveScheduler, DEFAULT_PREARCHIVE_DAILY_MAX } from './lib/agent/archiveScheduler.js';
@@ -804,6 +805,9 @@ const agentBlobs = (() => {
 const agentDailyCap = (name, limit) => (agentBlobs
   ? createSharedDailyCap({ blobs: agentBlobs, name, limit, log: (msg) => console.warn(`[agent] ${msg}`) })
   : createSlots({ limit, windowMs: 86_400_000 }));
+const agentCallerDailyCap = (name, limit) => (agentBlobs
+  ? createSharedCallerDailyCap({ blobs: agentBlobs, name, limit, salt: process.env.AGENT_DAILY_CAP_SALT || process.env.AGENT_BUCKET || 'dota2ai', log: (msg) => console.warn(`[agent] ${msg}`) })
+  : createSlots({ limit, windowMs: 86_400_000 }));
 // A day's short answers on this site's model (the review chat and the patch advisor), one
 // count shared across instances via GCS when AGENT_BUCKET is set (fail-closed on store errors; #453).
 const answersDaily = agentDailyCap('chat', envPositiveInt('AGENT_CHAT_DAILY_MAX', 2000, 100000));
@@ -964,6 +968,22 @@ process.once('SIGTERM', () => {
 });
 const parseDailyMax = Number(process.env.AGENT_PARSE_DAILY_MAX) > 0 ? Number(process.env.AGENT_PARSE_DAILY_MAX) : 300;
 const reviewDailyMax = envPositiveInt('AGENT_REVIEW_DAILY_MAX', 0, 100000);
+const reviewCallerDailyMax = process.env.AGENT_REVIEW_CALLER_DAILY_MAX === '0'
+  ? 0
+  : envPositiveInt('AGENT_REVIEW_CALLER_DAILY_MAX', 2, 10000);
+const chatCallerDailyMax = envPositiveInt('AGENT_CHAT_CALLER_DAILY_MAX', 0, 10000);
+const reviewCallerDaily = reviewCallerDailyMax > 0 ? agentCallerDailyCap('caller-review', reviewCallerDailyMax) : null;
+const chatCallerDaily = chatCallerDailyMax > 0 ? agentCallerDailyCap('caller-chat', chatCallerDailyMax) : null;
+const byokFactory = process.env.AGENT_BYOK_ENABLED === '0'
+  ? null
+  : createByokFactory({
+    clientFor: ({ baseURL, apiKey }) => new OpenAI({ baseURL, apiKey }),
+    env: process.env,
+    maxTokens: 32_768,
+  });
+const byokReviewGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax: 2, globalMax: 20 }) : null;
+const byokChatGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax: 4, globalMax: 40 }) : null;
+const byokAuthFailLimiter = byokFactory ? createSlots({ limit: 5, windowMs: 600_000 }) : null;
 const agentRouter = createAgentRouter({
   service: agentService,
   getMatchDetail,
@@ -983,8 +1003,15 @@ const agentRouter = createAgentRouter({
   // refusal points at the DSH plugin and agents, which run on the reader's own model.
   reviewDailyMax: reviewDailyMax || undefined,
   reviewDaily: reviewDailyMax > 0 ? agentDailyCap('review', reviewDailyMax) : null,
+  reviewCallerDailyMax: reviewCallerDailyMax || undefined,
+  reviewCallerDaily,
   reviewHourlyMax: envPositiveInt('AGENT_REVIEW_HOURLY_MAX', 60, 10000),
+  chatCallerDaily,
   chatDaily: answersDaily,
+  byok: byokFactory,
+  byokReviewGuard,
+  byokChatGuard,
+  byokAuthFailLimiter,
   modelHourlyMax: Number(process.env.AGENT_MODEL_HOURLY_MAX) > 0 ? Number(process.env.AGENT_MODEL_HOURLY_MAX) : undefined,
   guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
   log: (msg) => console.warn(`[agent] ${msg}`),
@@ -1011,6 +1038,10 @@ app.use(createPatchRouter({
   }),
   resolveClientIp,
   llm: answersLlmLimit,
+  chatCallerDaily,
+  byok: byokFactory,
+  byokGuard: byokChatGuard,
+  byokAuthFailLimiter,
   guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
   log: (msg) => console.warn(`[patch] ${msg}`),
   chatLog: chatLogger.record,
