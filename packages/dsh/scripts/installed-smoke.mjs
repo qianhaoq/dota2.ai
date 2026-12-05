@@ -284,7 +284,7 @@ try {
     'hero_matchup',
     'wiki_lookup',
     'mechanics_lookup',
-    'focus_check',
+    'player_history',
     'player_trends',
     'patch_advisor',
   ].map((n) => `dota2ai_${n}`);
@@ -377,7 +377,7 @@ try {
       method: 'dota2ai/getProfile',
       rpcArgs: {},
     });
-    for (const key of ['accountId', 'reviewed', 'seenUntil', 'goal', 'goalChecks']) {
+    for (const key of ['accountId', 'reviewed', 'seenUntil']) {
       assert.ok(Object.hasOwn(initialProfile, key), `dota2ai/getProfile includes "${key}"`);
     }
 

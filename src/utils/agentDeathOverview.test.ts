@@ -4,7 +4,6 @@ import { gunzipSync } from 'node:zlib';
 import { reviewToolkit } from '../../lib/agent/deepReview.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { attachDeathCastConstraints, deathOverview, deathRow } from '../../lib/agent/deathOverview.js';
-import { extractFocusContext } from '../../lib/agent/focusCheck.js';
 import { buildTeamPhaseDossier } from '../../lib/agent/teamAudit.js';
 import { AGENT_DEFAULTS } from '../../lib/agent/loop.js';
 import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
@@ -95,7 +94,7 @@ describe('death_context for the review model: progressive', () => {
     expect(uiCard).not.toHaveProperty('gaps');
   });
 
-  it('forwards gamePatch to deathOverview / attachDeathCastConstraints / focusCheck / teamAudit and flags wiki_patch mismatch honestly', async () => {
+  it('forwards gamePatch to deathOverview / attachDeathCastConstraints / teamAudit and flags wiki_patch mismatch honestly', async () => {
     const sampleDeath = { ref: 'death:antimage:1', n: 1, t: 600, clock: '10:00', ready_not_cast: ['antimage_blink'] };
 
     // Backward-compatible without gamePatch (and when gamePatch matches wiki_patch 7.42a): no mismatch fields
@@ -136,9 +135,7 @@ describe('death_context for the review model: progressive', () => {
       expect(built.dossier.ability_mechanics.wiki_patch_mismatch).toBe(true);
     }
 
-    // focusCheck & reviewToolkit death_context both pass gamePatch cleanly
-    const focusCtx: any = extractFocusContext(trace, 'beastmaster', 'fight_positioning_and_spells', { match, lang: 'en' });
-    expect(focusCtx?.tools?.death_context?.deaths?.length).toBeGreaterThan(0);
+    // reviewToolkit death_context passes gamePatch cleanly
     const kitSingle: any = await kit.runTool('death_context', { hero: 'beastmaster', index: 1 });
     expect(kitSingle.deaths).toHaveLength(1);
   });

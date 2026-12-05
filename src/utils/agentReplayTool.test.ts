@@ -200,8 +200,8 @@ describe('replay_review: one call at a time, never blocking', () => {
     expect(shaped.game_plan).toEqual({ main_reason: 'team_play', why: '队伍未转化推塔', evidence: [{ clock: '20:00', fact: '6 波赢团 1 座塔' }] });
     expect(shaped.note).toContain('mechanical next-game numeric quotas');
 
-    // Preserves draft_blueprint and next_game_focus when present on the stored review.
-    const withBlueprintAndFocus: any = shapeReview(MATCH, 'beastmaster', 'en', {
+    // Preserves draft_blueprint when present on the stored review and never emits retired next_game_focus.
+    const withBlueprint: any = shapeReview(MATCH, 'beastmaster', 'en', {
       review: {
         verdict: 'Tight midgame.',
         highlights: [],
@@ -225,7 +225,7 @@ describe('replay_review: one call at a time, never blocking', () => {
         blind_spots: [],
       },
     });
-    expect(withBlueprintAndFocus.draft_blueprint).toEqual({
+    expect(withBlueprint.draft_blueprint).toEqual({
       our_strengths: 'Strong BKB-piercing lockdown.',
       our_weaknesses: 'Low high-ground siege.',
       win_condition: 'Control midgame Roshan.',
@@ -233,13 +233,7 @@ describe('replay_review: one call at a time, never blocking', () => {
       enemy_roles: [{ hero: 'phantom_assassin', job: 'Burst backline during BKB.' }],
       teamfight_plan: 'Wait for BKB before committing Roar.',
     });
-    expect(withBlueprintAndFocus.next_game_focus).toEqual({
-      title: 'Hold Roar for BKB',
-      cue: 'Enemy carry pops BKB in a 5v5 fight',
-      action: 'Commit Primal Roar onto the BKB carry immediately',
-      why: 'Only 1 of 7 BKB windows was stopped.',
-      check_domain: 'fight_positioning_and_spells',
-    });
+    expect(withBlueprint.next_game_focus).toBeUndefined();
   });
 
   it('a non-final parse failure (e.g. Steam GC 429 / no_replay_url) is reported as failed instead of looping as parsing', async () => {

@@ -9,9 +9,11 @@ dota2.ai reviews one player's public Dota 2 game from its Valve replay and backs
 every point with numbers from that replay. Inside DSH:
 
 - `dota2ai_replay_review`, `dota2ai_replay_ask`, and `dota2ai_patch_advisor`
-  (plus deprecated `dota2ai_focus_check`) run locally using **DSH's own
+  run locally using **DSH's own
   configured model** (no separate `dota2.ai` API key needed), checking replay
   claims against the parsed replay trace cached under `$DSH_HOME/dota2ai`.
+  Structured numeric match metrics (never prior LLM prose) are stored locally in
+  `$DSH_HOME/dota2ai/player-history.json` for `dota2ai_player_history`.
 - Public match scoreboards and ~250 KB parsed replay traces are fetched from
   `dota2.ai` (or parsed offline when `extractorBin` is configured).
 - Users can also open the **dota2.ai** panel in DSH's left sidebar (or click
@@ -35,7 +37,7 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`,
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
 | Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, section?, hero?, heroes?, ability?, item?, items?, include_items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
 | Compiled patch-verified Dota 2 Mechanics KB & Wiki lookup (surfaces pre-patch Wiki/KB conflicts explicitly) | `dota2ai_mechanics_lookup({source?, mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, role?, bracket?, section?, table?, type?, scope?, detail?, tables?, include_items?, limit?, offset?, lang?})` |
-| *(Deprecated)* Evaluate a legacy Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
+| Local-first structured cross-match replay metrics (`$DSH_HOME/dota2ai/player-history.json`, zero LLM prose, role-segmented `core` vs `support`, `history:<matchId>:<metric>` refs) | `dota2ai_player_history({account?, role_group?, hero?, limit?, lang?})` |
 | Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
 
@@ -130,11 +132,11 @@ resolved, so ask for the friend code.
     consistency** — pass `lang: "en" | "zh" | "ru" | "es"`; when answering in English,
     Russian, or Spanish, translate Chinese wiki prose using `en_glossary` / `ru_glossary` / `es_glossary`
     and never leave raw Chinese characters in English, Russian, or Spanish replies.
-- `dota2ai_focus_check` *(deprecated — will be removed in a future release; prefer `dota2ai_replay_review` and `dota2ai_player_trends`)*: evaluates a legacy Focus Card (`title`, `cue`,
-  `action`, `check_domain`, plus optional `source_hero` / `source_role` so cross-hero
-  or cross-role shifts are graded fairly) against a parsed match. Quote the
-  returned `verdict` (`practiced` / `needs_work` / `not_triggered`), verified
-  `commentary`, and `refs`.
+- `dota2ai_player_history`: reads local-first structured numeric replay metrics
+  stored on disk under `$DSH_HOME/dota2ai/player-history.json` (zero server-side
+  PII, zero prior LLM prose). Every entry is role-segmented (`core` vs `support`)
+  and carries `history:<matchId>:<metric>` refs strictly isolated from current-match
+  evidence verification. Note `gaps` whenever fewer than 3 standard matches are recorded.
 - `dota2ai_player_trends`: aggregates cross-match habits from already-cached
   replays without triggering downloads. Prefer `by_role_group.core` vs
   `by_role_group.support` instead of mixing Pos 1–3 with Pos 4–5, report

@@ -30,7 +30,6 @@ import { accessSnippets } from './accessSnippets';
 import { QuickJump, detectSmartInput } from './QuickJump';
 import { CURRENT_PATCH, SHIPPED_NEWS, itemIcon, readPatchNews, type PatchNews as PatchNewsData } from './patch';
 import { PatchAdvisor } from '../patch/PatchAdvisor';
-import { backfillFocusAccount, verifiedMatchHeroes } from './goalStore';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MyCockpit } from './MyCockpit';
@@ -386,9 +385,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         if (mine) {
           markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
         }
-        if (mine || curUser.accounts.length === 0) {
-          backfillFocusAccount(accountId, verifiedMatchHeroes(r.matches));
-        }
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -458,7 +454,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     }
     if (data.matches.length) {
       markAccountSeen(accountId, Math.max(...data.matches.map((x) => x.start_time ?? 0)));
-      backfillFocusAccount(accountId, verifiedMatchHeroes(data.matches));
     }
   };
 

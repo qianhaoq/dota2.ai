@@ -126,12 +126,7 @@ const profileSchema = () => (profileSchemaVal ??= z.object({
   accountId: z.union([z.string(), z.null()]),
   reviewed: z.array(z.string()),
   seenUntil: z.union([z.number(), z.null()]),
-  goal: z.union([z.record(z.string(), z.unknown()), z.null()]),
-  goalChecks: z.array(z.record(z.string(), z.unknown())),
-  focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
-  focusByAccount: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
-  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
-  focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
+  userState: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
 }));
 
 let profilePatchSchemaVal;
@@ -139,12 +134,7 @@ const profilePatchSchema = () => (profilePatchSchemaVal ??= z.object({
   accountId: z.union([z.string(), z.null()]).optional(),
   reviewed: z.array(z.string()).optional(),
   seenUntil: z.union([z.number(), z.null()]).optional(),
-  goal: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
-  goalChecks: z.array(z.record(z.string(), z.unknown())).optional(),
-  focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
-  focusByAccount: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
-  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
-  focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
+  userState: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
 }));
 
 let profilePatchStrictSchemaVal;
@@ -152,12 +142,7 @@ const profilePatchStrictSchema = () => (profilePatchStrictSchemaVal ??= z.strict
   accountId: z.union([z.string(), z.null()]).optional(),
   reviewed: z.array(z.string()).optional(),
   seenUntil: z.union([z.number(), z.null()]).optional(),
-  goal: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
-  goalChecks: z.array(z.record(z.string(), z.unknown())).optional(),
-  focusCard: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
-  focusByAccount: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
-  focusArchive: z.array(z.record(z.string(), z.unknown())).optional(),
-  focusChecks: z.array(z.record(z.string(), z.unknown())).optional(),
+  userState: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
 }));
 
 const profileJsonSchema = {
@@ -166,12 +151,7 @@ const profileJsonSchema = {
     accountId: { oneOf: [{ type: 'string' }, { type: 'null' }] },
     reviewed: { type: 'array', items: { type: 'string' } },
     seenUntil: { oneOf: [{ type: 'number' }, { type: 'null' }] },
-    goal: { oneOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
-    goalChecks: { type: 'array', items: { type: 'object', additionalProperties: true } },
-    focusCard: { oneOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
-    focusByAccount: { type: 'object', additionalProperties: { type: 'object', additionalProperties: true } },
-    focusArchive: { type: 'array', items: { type: 'object', additionalProperties: true } },
-    focusChecks: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    userState: { oneOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }] },
   },
   required: [],
   additionalProperties: false,

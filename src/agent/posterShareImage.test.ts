@@ -119,13 +119,6 @@ function sampleReview(overrides: Partial<DeepReview> = {}): DeepReview {
     highlights: [],
     chapters: [],
     blind_spots: [],
-    next_game_focus: {
-      title: 'Finish BKB before contesting the second Roshan',
-      cue: 'When Roshan timer reaches 22:00',
-      action: 'Queue BKB ahead of Aghanim',
-      why: 'BKB lets you survive chain disables and guarantee Roar.',
-      check_domain: 'item_timing_and_answer',
-    },
     ...overrides,
   };
 }

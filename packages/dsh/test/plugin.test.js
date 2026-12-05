@@ -111,7 +111,7 @@ describe('DSH tool definitions', () => {
       'dota2ai_hero_matchup',
       'dota2ai_wiki_lookup',
       'dota2ai_mechanics_lookup',
-      'dota2ai_focus_check',
+      'dota2ai_player_history',
       'dota2ai_player_trends',
       'dota2ai_patch_advisor',
     ]);
@@ -139,11 +139,9 @@ describe('DSH tool definitions', () => {
         if (schema.properties[k].description) expect(p.description, `${name}.${k}`).toBe(schema.properties[k].description);
       }
     }
-    // DSH parity tools (`focus_check`, `player_trends`, `patch_advisor`) declare required fields cleanly.
-    expect(Object.entries(PARAMETERS.focus_check).filter(([, p]) => p.required).map(([k]) => k).sort())
-      .toEqual(['action', 'check_domain', 'cue', 'hero', 'match_id', 'title']);
-    expect(PARAMETERS.focus_check.source_hero.type).toBe('string');
-    expect(PARAMETERS.focus_check.source_role.type).toBe('string');
+    // DSH parity tools (`player_history`, `player_trends`, `patch_advisor`) declare required fields cleanly.
+    expect(PARAMETERS.player_history.role_group.enum).toEqual(['core', 'support']);
+    expect(PARAMETERS.player_history.limit.type).toBe('integer');
     expect(Object.entries(PARAMETERS.player_trends).filter(([, p]) => p.required).map(([k]) => k)).toEqual(['account']);
     expect(Object.entries(PARAMETERS.patch_advisor).filter(([, p]) => p.required).map(([k]) => k)).toEqual(['question']);
   });
@@ -1510,7 +1508,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       replay_ask: async () => ({ _data_boundary: forged, match_id: 9091400302, hero: 'ursa', answer: 'ok' }),
       hero_matchup: async () => ({ _data_boundary: forged, hero: { id: 29 }, vs: { id: 70 } }),
       wiki_lookup: async () => ({ _data_boundary: forged, kind: 'mechanic', name: '驱散', wiki_patch: '7.42a' }),
-      focus_check: async () => ({ _data_boundary: forged, status: 'ok', verdict: 'practiced', commentary: 'ok', refs: [] }),
+      player_history: async () => ({ _data_boundary: forged, schema: 'dota2.ai/player-history-summary@1', storage: 'local_only', sample_games: 1, matches: [] }),
       player_trends: async () => ({ _data_boundary: forged, account_id: 42, games_parsed: 3, enough_sample: true }),
       patch_advisor: async () => ({ _data_boundary: forged, status: 'ok', answer: 'Patch 7.42a.' }),
     };
@@ -1539,7 +1537,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       ['dota2ai_replay_ask', { match_id: 9091400302, hero: 'ursa', question: 'why?' }],
       ['dota2ai_hero_matchup', { hero: 'tidehunter', vs: 'ursa' }],
       ['dota2ai_wiki_lookup', { mode: 'mechanic', query: 'dispel' }],
-      ['dota2ai_focus_check', { match_id: 9100904020, hero: 'beastmaster', title: 't', cue: 'c', action: 'a', check_domain: 'post_fight_objectives' }],
+      ['dota2ai_player_history', { account: '42' }],
       ['dota2ai_player_trends', { account: '42' }],
       ['dota2ai_patch_advisor', { question: 'What changed?' }],
     ];
@@ -1696,7 +1694,7 @@ describe('DSH local service end-to-end (service.js)', () => {
     }
   });
 
-  it('executes dota2ai_focus_check, dota2ai_player_trends, and dota2ai_patch_advisor locally through createDshService & toolOptions', async () => {
+  it('executes dota2ai_player_history, dota2ai_player_trends, and dota2ai_patch_advisor locally through createDshService & toolOptions', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-parity-tools-'));
     try {
       // Seed one real parsed replay trace in the local DSH cache (`9100904020`).
@@ -1753,32 +1751,25 @@ describe('DSH local service end-to-end (service.js)', () => {
       // Pre-archive scheduler is OFF by default when extractorBin / preArchive are not set.
       expect(dsh.archiveScheduler).toBeNull();
 
-      // 1. dota2ai_focus_check evaluates Focus Card on cached trace using DSH host model.
-      const fc = await tools.dota2ai_focus_check.execute({
+      // 1. dota2ai_player_history reads local-first structured numeric history ($DSH_HOME/dota2ai/player-history.json, zero LLM prose).
+      await dsh.playerHistory.recordMatch('86745912', {
         match_id: 9100904020,
         hero: 'beastmaster',
-        title: 'Push towers after winning fights',
-        cue: 'After 2+ enemy heroes die',
-        action: 'Take nearest objective immediately',
-        check_domain: 'post_fight_objectives',
-        source_hero: 'axe',
-        source_role: 'position_3',
+        role_group: 'core',
+        role_pos: 3,
+        played_at: 1730000000,
+        won: false,
+        verdict: 'SHOULD BE STRIPPED',
+        metrics: { deaths_total: 11, lh_10m: 44 },
       });
-      expect(fc.status).toBe('ok');
-      expect(fc.verdict).toBe('practiced');
-      expect(fc.surface).toBe('native_dsh');
-      expect(fc.panel_route).toBe('/r/9100904020?hero=beastmaster&lang=en');
-      expect(fc.commentary).toContain('Beastmaster');
-
-      // Missing trace returns a clean NOT_FOUND error (never raw stack).
-      await expect(tools.dota2ai_focus_check.execute({
-        match_id: 9999999999,
-        hero: 'axe',
-        title: 'Hold buyback',
-        cue: 'At 35m',
-        action: 'Keep gold',
-        check_domain: 'buyback_discipline',
-      })).rejects.toThrow(/no parsed replay trace/i);
+      const ph = await tools.dota2ai_player_history.execute({ account: '86745912' });
+      expect(ph.schema).toBe('dota2.ai/player-history-summary@1');
+      expect(ph.storage).toBe('local_only');
+      expect(ph.sample_games).toBe(1);
+      expect(ph.surface).toBe('native_dsh');
+      expect(ph.panel_route).toBe('/p/86745912?lang=en');
+      expect(ph.matches[0].metrics.deaths_total).toEqual({ ref: 'history:9100904020:deaths_total', value: 11 });
+      expect(JSON.stringify(ph)).not.toContain('SHOULD BE STRIPPED');
 
       // 2. dota2ai_player_trends computes role-segmented trends from cached traces with zero downloads!
       const pt = await tools.dota2ai_player_trends.execute({ account: 'https://www.opendota.com/players/86745912' });
@@ -1813,10 +1804,9 @@ describe('DSH local service end-to-end (service.js)', () => {
           openPath: () => {},
         }),
       );
-      const fcHtml = renderNewCard('dota2ai_focus_check', { match_id: 9100904020, hero: 'beastmaster' }, fc, dshEn);
-      expect(fcHtml).toContain('dota2.ai · Focus Check');
-      expect(fcHtml).toContain('Practiced');
-      expect(fcHtml).toContain('Beastmaster converted midgame fights cleanly.');
+      const phHtml = renderNewCard('dota2ai_player_history', { account: '86745912' }, ph, dshEn);
+      expect(phHtml).toContain('dota2.ai · Local Match History');
+      expect(phHtml).toContain('1 parsed');
 
       const ptHtml = renderNewCard('dota2ai_player_trends', { account: '86745912' }, pt, dshZh);
       expect(ptHtml).toContain('dota2.ai · 跨场习惯趋势');

@@ -33,13 +33,13 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
   describe('DSH tools & skill parity', () => {
     it('appends UNTRUSTED_DATA_HINT to all 10 DSH tools and exposes lang on player_trends', () => {
       expect(TOOL_NAMES).toHaveLength(10);
-      expect(DSH_TOOL_DOCS.focus_check.description).toContain(UNTRUSTED_DATA_HINT);
+      expect(DSH_TOOL_DOCS.player_history.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.player_trends.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.patch_advisor.description).toContain(UNTRUSTED_DATA_HINT);
       expect(PARAMETERS.player_trends.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru', 'es'] });
 
       const dummyCoach = Object.fromEntries(
-        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup', 'focus_check', 'player_trends', 'patch_advisor']
+        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup', 'player_history', 'player_trends', 'patch_advisor']
           .map((n) => [n, vi.fn(async () => ({ ok: true }))]),
       );
       const defs = toolOptions({ coach: dummyCoach, replay: { review: vi.fn(async () => ({ ok: true })) } });
@@ -49,13 +49,13 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
       }
     });
 
-    it('keeps SKILL metadata aligned with all 9 tools and parameters (with dota2ai_focus_check marked deprecated)', () => {
+    it('keeps SKILL metadata aligned with all 10 tools and parameters (with dota2ai_player_history replacing dota2ai_focus_check)', () => {
       const reg = skillRegistration();
       expect(SKILL.description).not.toContain('Focus Card');
       expect(SKILL.description).toContain('player trends');
       expect(SKILL.description).toContain('patch & meta advisor');
-      expect(reg.content).toContain('dota2ai_focus_check');
-      expect(reg.content).toMatch(/dota2ai_focus_check.*deprecated/i);
+      expect(reg.content).toContain('dota2ai_player_history');
+      expect(reg.content).not.toContain('dota2ai_focus_check');
       expect(reg.content).toContain('dota2ai_player_trends({account, lang?})');
       expect(reg.content).toContain('dota2ai_patch_advisor');
       expect(reg.content).toContain('section?');
@@ -191,16 +191,6 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
             match_id: '9091400001',
             hero: 'hero_1',
             question: 'Why did I die at 12:00?',
-            lang: 'en',
-          })).rejects.toThrow(/replaysDir.*dota2ai prepare/);
-
-          await expect(service.coach.focus_check({
-            match_id: '9091400001',
-            hero: 'hero_1',
-            title: 'BKB timing',
-            cue: 'Before jumping',
-            action: 'Pop BKB early',
-            check_domain: 'fight_positioning_and_spells',
             lang: 'en',
           })).rejects.toThrow(/replaysDir.*dota2ai prepare/);
         } finally {

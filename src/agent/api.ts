@@ -90,43 +90,6 @@ export interface GamePlan {
   why?: string;
   evidence: EvidenceItem[];
 }
-import type { FocusDomain, FocusVerdict } from '../coach/goalStore';
-
-export interface NextGameFocus {
-  title: string;
-  cue: string;
-  action: string;
-  why: string;
-  check_domain: FocusDomain;
-}
-
-export interface ActiveFocusPayload {
-  title: string;
-  cue: string;
-  action: string;
-  check_domain: FocusDomain;
-  source_hero?: string | null;
-  source_role?: string | null;
-}
-
-export interface FocusCheckInput extends NextGameFocus {
-  source_hero?: string | null;
-  source_role?: string | null;
-}
-
-export interface FocusCheckResponse {
-  status: 'ok';
-  schema: string;
-  match_id: number | null;
-  hero: string;
-  lang: 'en' | 'zh' | 'ru' | 'es';
-  check_domain: FocusDomain;
-  verdict: FocusVerdict;
-  commentary: string;
-  refs: string[];
-  repaired?: boolean;
-  unverified?: { kind: string; text: string }[];
-}
 
 export type TeamAuditPhaseId = 'laning' | 'midgame' | 'late_fights';
 export type TeamAuditTone = 'spicy' | 'objective';
@@ -233,8 +196,6 @@ export interface DeepReview {
   findings: ReviewFinding[];
   /** Optional post-draft 5v5 matchup blueprint (pros/cons, 10 hero jobs, teamfight order). */
   draft_blueprint?: DraftBlueprint;
-  /** Optional non-mechanical Focus Card for the next game (PR-13). */
-  next_game_focus?: NextGameFocus;
   /** Chronological Dota 2 coaching walkthrough chapters. */
   chapters: ReviewChapter[];
   blind_spots: string[];
@@ -277,12 +238,11 @@ export interface ReviewRunMeta {
   usage_source?: 'provider_usage' | null;
 }
 export type ReviewState =
-  | { status: 'none' | 'no_trace' | 'unknown_hero'; source_mode?: 'replay' | 'opendota_parsed_only'; focus_key?: string }
-  | { status: 'running'; steps: ToolStep[]; source_mode?: 'replay' | 'opendota_parsed_only'; focus_key?: string }
+  | { status: 'none' | 'no_trace' | 'unknown_hero'; source_mode?: 'replay' | 'opendota_parsed_only' }
+  | { status: 'running'; steps: ToolStep[]; source_mode?: 'replay' | 'opendota_parsed_only' }
   | {
       status: 'ready';
       source_mode?: 'replay' | 'opendota_parsed_only';
-      focus_key?: string;
       review: DeepReview;
       /** All pre-generated language variants when stored as a trilingual bundle. */
       reviews?: Partial<Record<'en' | 'zh' | 'ru' | 'es', DeepReview>>;
@@ -311,7 +271,7 @@ export type ReviewState =
       /** Set when a recent refresh attempt failed while the older compatible review stays accessible. */
       refresh_failed?: { reason: string | null };
     }
-  | { status: 'failed'; reason?: string; focus_key?: string }
+  | { status: 'failed'; reason?: string }
   /** `retry_in_sec`: the model account refused a review a moment ago (out of credit, key refused) and none is started until then; it can be tried again. */
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
@@ -438,8 +398,8 @@ export function putDemWithProgress(
  * `plan`: the plan the reader named, if any — a review made for it is its own review.
  * `model`: the model the reader chose, when it is not the default — a review written by it is its own review too.
  */
-export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null, focusKey?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${focusKey ? `&focus_key=${enc(focusKey)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
+export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
 
 export const startReview = (
   matchId: string,
@@ -449,7 +409,6 @@ export const startReview = (
   model?: string | null,
   refresh = false,
   focusFight?: string | null,
-  activeFocus?: ActiveFocusPayload | null,
 ) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/review`, {
     method: 'POST',
@@ -461,26 +420,8 @@ export const startReview = (
       ...(focusFight ? { focus_fight: focusFight } : {}),
       ...(model ? { model } : {}),
       ...(refresh ? { refresh: true } : {}),
-      ...(activeFocus ? { active_focus: activeFocus } : {}),
     }),
   }).then((r) => json<ReviewState>(r));
-
-export const runFocusCheckApi = (
-  matchId: string,
-  payload: { hero: string; lang: string; model?: string | null; focus: FocusCheckInput },
-  signal?: AbortSignal,
-) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/focus-check`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-    body: JSON.stringify({
-      hero: payload.hero,
-      lang: payload.lang,
-      ...(payload.model ? { model: payload.model } : {}),
-      focus: payload.focus,
-    }),
-    signal,
-  }).then((r) => json<FocusCheckResponse>(r));
 
 export const fetchTeamAudit = (
   matchId: string,
@@ -648,7 +589,7 @@ export type FindingReason = 'fact' | 'judgment' | 'not_mine' | 'knew' | 'vague' 
  * The reader's word on one finding of the review on screen. `id` is made up by the page for this finding: the
  * same id again replaces what was said. True when the server kept it.
  */
-export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; comment?: string | null; id: string; plan?: string; focus_fight?: string; focus_key?: string; model?: string }): Promise<boolean> {
+export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; comment?: string | null; id: string; plan?: string; focus_fight?: string; model?: string }): Promise<boolean> {
   try {
     const res = await runtimeFetch(`/api/agent/${enc(matchId)}/feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body) });
     return res.ok;
@@ -823,7 +764,7 @@ export async function startReviewByok(
 /** One chat turn about a match. Automatically falls back without BYOK header if server returns 501 byok_not_enabled. */
 export async function askAgent(
   matchId: string,
-  body: { hero: string; lang: string; question: string; history: ChatTurn[]; plan?: string; focus_fight?: string; focus_key?: string; model?: string },
+  body: { hero: string; lang: string; question: string; history: ChatTurn[]; plan?: string; focus_fight?: string; model?: string },
   ev: ChatEvents,
   signal?: AbortSignal,
   opts?: { allowByok?: boolean },

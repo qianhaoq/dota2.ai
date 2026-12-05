@@ -8,6 +8,7 @@ import { TOOL_MARKUP_RETRY_INSTRUCTION, TRUNCATION_RETRY_INSTRUCTION } from '../
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/matchJsonAdapter.js';
 import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
+import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
@@ -33,7 +34,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 146, hash: '60eafd246a5e17ff64248ba8e58ce61994a8d287dc0698ca3349e2718d110218' };
+const PIN = { version: 147, hash: 'b283e339d5be3e13a1ca5af947cef87f751cb10633f70644f3046adb8991cdfc' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -48,7 +49,7 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  externalToolDocs: '65eecf732975cfbfbabe425cd474ab8be796d94ffe049ee6ba0394d05301437f',
+  externalToolDocs: 'f810fb8e855b6f174e05712ba09a949ea0ad4d4fac85737985920eafabfdbedb',
 };
 
 function promptHash() {
@@ -73,6 +74,7 @@ function promptHash() {
       core: trendsPromptNote('core'),
       support: trendsPromptNote('support'),
     },
+    playerHistoryNote: playerHistoryPromptNote(),
     tools: AGENT_TOOLS.map(stripTool),
     degradedTools: DEGRADED_TOOL_SPECS.map(stripTool),
     webSearchTool: stripTool(WEB_SEARCH_TOOL),

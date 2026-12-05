@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS, runAgentLookup } from '../../lib/agent/consolidatedTools.js';
-import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, deepReviewSystem, focusOf, verifyReview } from '../../lib/agent/deepReview.js';
+import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, deepReviewSystem, verifyReview } from '../../lib/agent/deepReview.js';
 import { kbItem, kbPatchCompatibility } from '../../lib/data/kb/query.js';
 import { kbLookup } from '../../lib/agent/wikiLookup.js';
 import { patchForGame } from '../../lib/agent/patchData.js';
@@ -249,8 +249,8 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect((kbItem('ghost') as any).item.active_mechanics).not.toMatch(/40%/);
   });
 
-  it('Prompt v145 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt, stays within all hard caps, and cleanly ignores deprecated next_game_focus in verifyReview', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(146);
+  it('Prompt v147 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt and stays within all hard caps', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(147);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
@@ -304,7 +304,6 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     }];
     const check = verifyReview(legacy, sources, [], { requireStructure: true });
     expect(check.ok).toBe(true);
-    expect(focusOf(legacy.next_game_focus, check.problems)).toEqual(legacy.next_game_focus);
 
     // Real brief item_analysis stays far smaller than full detail even after PR-B1 slimmed the 5.1 KB full note (< 1 KB)
     const briefWrapped: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'zh', match });

@@ -172,7 +172,7 @@ describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench
   });
 
   it('a section or workbench tab with nothing to say is not there: zero dead tabs', async () => {
-    show(review({ highlights: [], next_game_focus: undefined, game_plan: undefined, blind_spots: [] }), { degraded: true });
+    show(review({ highlights: [], game_plan: undefined, blind_spots: [] }), { degraded: true });
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to fix' })).toBeTruthy());
     const doc = document.querySelector('article.pz-doc')!;
     expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to fix', 'Deep tactical workbench']);

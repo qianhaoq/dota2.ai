@@ -1,13 +1,5 @@
 import { ACCOUNT_STORAGE_KEY, PROFILE_CHANGED_EVENT, REVIEWED_STORAGE_KEY, SEEN_STORAGE_KEY } from '../../../../src/coach/accountInput';
-import {
-  FOCUS_ARCHIVE_CHANGED_EVENT,
-  FOCUS_ARCHIVE_STORAGE_KEY,
-  FOCUS_BY_ACCOUNT_STORAGE_KEY,
-  FOCUS_CHANGED_EVENT,
-  FOCUS_CHECKS_CHANGED_EVENT,
-  FOCUS_CHECKS_STORAGE_KEY,
-  FOCUS_STORAGE_KEY,
-} from '../../../../src/coach/goalStore';
+import { USER_STATE_CHANGED_EVENT, USER_STATE_STORAGE_KEY } from '../../../../src/user/userStore';
 
 export interface DshRemoteRequest {
   method?: string;
@@ -25,12 +17,8 @@ export interface DshUserProfile {
   accountId: string | null;
   reviewed: string[];
   seenUntil: number | null;
-  goal: Record<string, unknown> | null;
-  goalChecks: Record<string, unknown>[];
-  focusCard?: Record<string, unknown> | null;
-  focusByAccount?: Record<string, Record<string, unknown>>;
-  focusArchive?: Record<string, unknown>[];
-  focusChecks?: Record<string, unknown>[];
+  /** Unified `dota2ai.user.v1` snapshot shared between Web browser storage and DSH disk. */
+  userState?: Record<string, unknown> | null;
 }
 
 export interface DshImportLocalDemRequest {
@@ -137,16 +125,14 @@ export function createDshApiFetch(remote: Dota2AiClientRemote): (input: string, 
 }
 
 /**
- * Hydrate browser `localStorage` from `$DSH_HOME/dota2ai/profile.json` and mirror
- * subsequent changes back so Steam account, reviewed matches, and focus cards
- * survive `dsh web` random port changes.
+ * Hydrate browser `localStorage` (`dota2ai.user.v1` + legacy account/reviewed keys) from
+ * `$DSH_HOME/dota2ai/profile.json` and mirror subsequent changes back so Steam accounts,
+ * reviewed matches, and seen timestamps survive `dsh web` random port changes.
  */
 export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() => void> {
   let hydratedProfile = false;
-  let hydratedFocus = false;
-  let hydratedFocusArchive = false;
-  let hydratedFocusChecks = false;
-  let trackFocus = false;
+  let hydratedUserState = false;
+  let migrateUserStateToHost = false;
   try {
     const res = await remote.getProfile();
     if (res.ok && typeof window !== 'undefined' && window.localStorage) {
@@ -160,34 +146,50 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         return true;
       };
 
-      const nextAccount = p.accountId && String(p.accountId).trim() ? String(p.accountId).trim() : null;
+      const existingBrowserUserStateRaw = s.getItem(USER_STATE_STORAGE_KEY);
+      let existingBrowserUserState: Record<string, unknown> | null = null;
+      if (existingBrowserUserStateRaw) {
+        try {
+          const parsed = JSON.parse(existingBrowserUserStateRaw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            existingBrowserUserState = parsed as Record<string, unknown>;
+          }
+        } catch {
+          existingBrowserUserState = null;
+        }
+      }
+
+      const statePrimary = p.userState && typeof p.userState === 'object' && !Array.isArray(p.userState) && typeof (p.userState as any).primaryAccountId === 'string' && (p.userState as any).primaryAccountId.trim()
+        ? String((p.userState as any).primaryAccountId).trim()
+        : null;
+      const nextAccount = p.accountId && String(p.accountId).trim() ? String(p.accountId).trim() : statePrimary;
       const nextReviewed = Array.isArray(p.reviewed) && p.reviewed.length > 0 ? JSON.stringify(p.reviewed) : null;
       const nextSeen = typeof p.seenUntil === 'number' && p.seenUntil > 0 ? String(p.seenUntil) : null;
+      const hasDiskLegacyFields = Boolean(nextAccount || nextReviewed || nextSeen);
+      const isDiskUnmigrated = p.userState === undefined || (p.userState === null && hasDiskLegacyFields);
 
-      if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
-      if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
-      if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
-      if (p.focusCard !== undefined) {
-        trackFocus = true;
-        const nextFocus = p.focusCard ? JSON.stringify(p.focusCard) : null;
-        if (syncKey(FOCUS_STORAGE_KEY, nextFocus)) hydratedFocus = true;
-      }
-      if (p.focusByAccount !== undefined) {
-        trackFocus = true;
-        const nextByAcc = p.focusByAccount && typeof p.focusByAccount === 'object' && Object.keys(p.focusByAccount).length > 0
-          ? JSON.stringify(p.focusByAccount)
-          : null;
-        if (syncKey(FOCUS_BY_ACCOUNT_STORAGE_KEY, nextByAcc)) hydratedFocus = true;
-      }
-      if (p.focusArchive !== undefined) {
-        trackFocus = true;
-        const nextFocusArchive = Array.isArray(p.focusArchive) && p.focusArchive.length > 0 ? JSON.stringify(p.focusArchive) : null;
-        if (syncKey(FOCUS_ARCHIVE_STORAGE_KEY, nextFocusArchive)) hydratedFocusArchive = true;
-      }
-      if (p.focusChecks !== undefined) {
-        trackFocus = true;
-        const nextFocusChecks = Array.isArray(p.focusChecks) && p.focusChecks.length > 0 ? JSON.stringify(p.focusChecks) : null;
-        if (syncKey(FOCUS_CHECKS_STORAGE_KEY, nextFocusChecks)) hydratedFocusChecks = true;
+      if (p.userState && typeof p.userState === 'object' && !Array.isArray(p.userState)) {
+        if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+        if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+        if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
+        if (syncKey(USER_STATE_STORAGE_KEY, JSON.stringify(p.userState))) hydratedUserState = true;
+      } else if (isDiskUnmigrated && existingBrowserUserState) {
+        // Legacy disk `profile.json` without `userState` (or unmigrated empty disk): preserve
+        // browser `dota2ai.user.v1` (linked alt accounts, labels, per-account seen timestamps,
+        // reviewed metadata) and upload it to disk instead of treating missing `userState` as reset.
+        if (hasDiskLegacyFields) {
+          if (nextAccount && syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+          if (nextReviewed && syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+          if (nextSeen && syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
+        }
+        migrateUserStateToHost = true;
+      } else {
+        if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+        if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+        if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
+        if (p.userState === null && !hasDiskLegacyFields) {
+          if (syncKey(USER_STATE_STORAGE_KEY, null)) hydratedUserState = true;
+        }
       }
     }
   } catch {
@@ -196,13 +198,11 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
 
   if (typeof window === 'undefined') return () => {};
 
-  // Notify any already-mounted UI components (`CoachHome`, `Shell`, `useActiveFocus`, `useFocusArchive`) BEFORE
-  // attaching outbound listeners so hydration updates live state without echoing `saveProfile`.
+  // Notify already-mounted UI components BEFORE attaching outbound listeners so hydration updates live state
+  // without echoing `saveProfile`.
   if (typeof window.dispatchEvent === 'function') {
     if (hydratedProfile) window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
-    if (hydratedFocus) window.dispatchEvent(new Event(FOCUS_CHANGED_EVENT));
-    if (hydratedFocusArchive) window.dispatchEvent(new Event(FOCUS_ARCHIVE_CHANGED_EVENT));
-    if (hydratedFocusChecks) window.dispatchEvent(new Event(FOCUS_CHECKS_CHANGED_EVENT));
+    if (hydratedUserState || hydratedProfile) window.dispatchEvent(new Event(USER_STATE_CHANGED_EVENT));
   }
 
   const buildSnapshot = (): Partial<DshUserProfile> | null => {
@@ -212,34 +212,16 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       const reviewed = JSON.parse(s.getItem(REVIEWED_STORAGE_KEY) || '[]');
       const seenRaw = Number(s.getItem(SEEN_STORAGE_KEY));
       const seenUntil = Number.isFinite(seenRaw) && seenRaw > 0 ? seenRaw : null;
-      const focusRaw = s.getItem(FOCUS_STORAGE_KEY);
-      const focusCard = focusRaw ? JSON.parse(focusRaw) : null;
-      const focusByAccRaw = s.getItem(FOCUS_BY_ACCOUNT_STORAGE_KEY);
-      const focusByAccountParsed = focusByAccRaw ? JSON.parse(focusByAccRaw) : {};
-      const focusByAccount = focusByAccountParsed && typeof focusByAccountParsed === 'object' && !Array.isArray(focusByAccountParsed)
-        ? focusByAccountParsed
-        : {};
-      const focusArchiveRaw = s.getItem(FOCUS_ARCHIVE_STORAGE_KEY);
-      const focusArchive = focusArchiveRaw ? JSON.parse(focusArchiveRaw) : [];
-      const focusChecksRaw = s.getItem(FOCUS_CHECKS_STORAGE_KEY);
-      const focusChecks = focusChecksRaw ? JSON.parse(focusChecksRaw) : [];
-      const includeFocus = trackFocus
-        || focusCard != null
-        || Object.keys(focusByAccount).length > 0
-        || (Array.isArray(focusArchive) && focusArchive.length > 0)
-        || (Array.isArray(focusChecks) && focusChecks.length > 0);
+      const userStateRaw = s.getItem(USER_STATE_STORAGE_KEY);
+      const parsedUserState = userStateRaw ? JSON.parse(userStateRaw) : null;
+      const userState = parsedUserState && typeof parsedUserState === 'object' && !Array.isArray(parsedUserState)
+        ? parsedUserState
+        : null;
       return {
         accountId,
         reviewed: Array.isArray(reviewed) ? reviewed : [],
         seenUntil,
-        ...(includeFocus
-          ? {
-            focusCard,
-            focusByAccount,
-            focusArchive: Array.isArray(focusArchive) ? focusArchive : [],
-            focusChecks: Array.isArray(focusChecks) ? focusChecks : [],
-          }
-          : {}),
+        userState,
       };
     } catch {
       // Ignore storage serialization errors.
@@ -248,8 +230,7 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
   };
 
   // Serialize outbound `saveProfile()` calls and deduplicate identical consecutive snapshots so
-  // multi-event mutations (e.g. `setFocus` updating both archive & active slot) send one ordered
-  // RPC and an older in-flight snapshot can never overwrite a newer one.
+  // an older in-flight snapshot can never overwrite a newer one.
   let saving: Promise<void> | null = null;
   let pendingSave = false;
   let lastSentJson: string | null = null;
@@ -282,20 +263,18 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
       });
   };
 
-  const pushSnapshot = (ev?: Event) => {
-    if (ev && (ev.type === FOCUS_CHANGED_EVENT || ev.type === FOCUS_ARCHIVE_CHANGED_EVENT || ev.type === FOCUS_CHECKS_CHANGED_EVENT)) {
-      trackFocus = true;
-    }
+  const pushSnapshot = () => {
     flushSnapshot();
   };
 
   const events = [
     PROFILE_CHANGED_EVENT,
-    FOCUS_CHANGED_EVENT,
-    FOCUS_ARCHIVE_CHANGED_EVENT,
-    FOCUS_CHECKS_CHANGED_EVENT,
+    USER_STATE_CHANGED_EVENT,
   ];
   for (const ev of events) window.addEventListener(ev, pushSnapshot);
+  if (migrateUserStateToHost) {
+    flushSnapshot();
+  }
   return () => {
     for (const ev of events) window.removeEventListener(ev, pushSnapshot);
   };

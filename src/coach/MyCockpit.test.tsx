@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { bindAccount, markAccountSeen, markMatchReviewed } from '../user/userStore';
-import { saveFocusCheck, setFocus } from './goalStore';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
 
@@ -76,29 +75,7 @@ describe('MyCockpit (bound-user home)', () => {
     markAccountSeen('86745912', 1795500000);
     markMatchReviewed(MATCH_B.match_id, { hero: 'axe', accountId: '86745912' });
     // Even if legacy focus/check entries exist in localStorage, MyCockpit never renders retired focus UI.
-    setFocus({
-      id: '9100900000:axe:buyback_discipline',
-      title: '35 分钟后留买活再接团',
-      cue: '二代盾或高地团前',
-      action: '保留买活钱不强行补小件',
-      why: '无买活阵亡丢高地',
-      check_domain: 'buyback_discipline',
-      fromMatch: MATCH_B.match_id,
-      hero: 'axe',
-      lang: 'zh',
-      accountId: '86745912',
-      setAt: 1795000500,
-    });
-    saveFocusCheck({
-      focusId: '9100900000:axe:buyback_discipline',
-      matchId: 9100950000,
-      hero: 'axe',
-      lang: 'zh',
-      verdict: 'practiced',
-      commentary: '38 分钟团战保留了买活经济。',
-      refs: [],
-      checkedAt: 1795200000,
-    });
+    window.localStorage.setItem('dota2ai.coach.focus', JSON.stringify({ id: '9100900000:axe:buyback_discipline', title: 'legacy' }));
 
     recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [MATCH_A, MATCH_B] });
     profile.mockResolvedValue({ account_id: 86745912, name: 'Somnus', avatar: 'https://avatars.steamstatic.com/s.jpg', rank_tier: 80, source: 'opendota' });

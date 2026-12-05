@@ -19,13 +19,6 @@ import {
   reviewedMatches,
 } from '../coach/accountInput';
 import {
-  activeFocus,
-  focusArchive,
-  importCoachingProfile,
-  loadAllFocusChecks,
-  loadFocusByAccount,
-} from '../coach/goalStore';
-import {
   MAX_LINKED_ACCOUNTS,
   type BindAccountResult,
   type ExportedUserData,
@@ -66,6 +59,13 @@ export function normalizeAccountId(raw: unknown): string | null {
       : '';
   if (!/^[1-9]\d{0,9}$/.test(s)) return null;
   return Number(s) <= MAX_ACCOUNT_ID ? s : null;
+}
+
+/** Normalize a public 32-bit Steam account ID, strictly rejecting Valve's anonymous sentinel (`4294967295`). */
+export function normalizePublicAccountId(raw: string | number | null | undefined): string | null {
+  const id = normalizeAccountId(raw);
+  if (!id || Number(id) >= MAX_ACCOUNT_ID) return null;
+  return id;
 }
 
 function cleanShortString(v: unknown, maxLen: number): string | null {
@@ -519,10 +519,9 @@ export function clearLocalIdentity(): UserState {
   });
 }
 
-/** Snapshot all local user & coaching state into a portable JSON structure. */
+/** Snapshot all local user identity & reviewed-match metadata into a portable JSON structure. */
 export function exportUserData(now = Date.now()): ExportedUserData {
   const state = getUserState();
-  const checks = loadAllFocusChecks();
   return {
     schema: 'dota2.ai/user-export@1',
     exportedAt: Math.floor(now),
@@ -531,10 +530,6 @@ export function exportUserData(now = Date.now()): ExportedUserData {
     seenUntilByAccount: state.seenUntilByAccount,
     reviewed: [...reviewedMatches()],
     reviewedMeta: state.reviewedMeta,
-    focusCard: activeFocus(),
-    focusByAccount: loadFocusByAccount(),
-    focusArchive: focusArchive(),
-    focusChecks: checks,
   };
 }
 
@@ -586,13 +581,6 @@ export function importUserData(raw: unknown): { ok: true; state: UserState } | {
     for (const id of payload.reviewed) {
       if (typeof id === 'string' && /^\d{1,20}$/.test(id)) markLegacyReviewed(id);
     }
-  }
-
-  // Merge Focus Archive + Per-Account Focus Cards + Active Focus Card + Focus Checks without overwriting newer local cards.
-  try {
-    importCoachingProfile(payload);
-  } catch {
-    // Ignore storage issues on focus merge.
   }
 
   const next = persistUserState({

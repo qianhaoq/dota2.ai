@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
-import { normalizePublicAccountId } from '../coach/goalStore';
+import { normalizePublicAccountId } from '../user/userStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
 import { trackEvent, trackOnce, trackReviewViewed, trafficSource } from '../services/analytics';
@@ -607,7 +607,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
     const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, null);
+      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight);
       if (reviewSelected.current === asked) {
         const local = !inDsh && (!model || model === DEFAULT_AGENT_MODEL)
           ? loadLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource })
@@ -828,7 +828,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (!fallbackToSite) return;
     }
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
+      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight);
       if (reviewSelected.current === askedReview || selected.current === asked) {
         const nextBaseSel = `${askedBase}|${reviewSource}`;
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {

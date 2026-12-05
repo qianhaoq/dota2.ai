@@ -16,14 +16,6 @@ import { MatchBoard } from '../agent/MatchBoard';
 import { ShareBar } from '../agent/ShareBar';
 import { clearAgentCaches, fetchMoment } from '../agent/api';
 import { PatchAdvisor } from '../patch/PatchAdvisor';
-import {
-  activeFocus,
-  clearFocusCard,
-  FOCUS_STORAGE_KEY,
-  saveFocusCard,
-  saveFocusCheck,
-  useFocusChecks,
-} from '../coach/goalStore';
 import { bindAccount, clearLocalIdentity, getUserState } from '../user/userStore';
 import { AccountSettingsModal } from '../user/AccountSettingsModal';
 
@@ -441,37 +433,11 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
     }
   });
 
-  it('P1-27: goalStore rejects blank cue/action FocusCard, and useMatchReviewMachine auto-retries without active_focus on 400 invalid_active_focus', async () => {
-    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify({
-      id: 'bad-card',
-      title: 'Old card',
-      cue: '   ',
-      action: '',
-      why: 'old',
-      check_domain: 'laning_trading',
-      fromMatch: 9000000001,
-      hero: 'beastmaster',
-      createdAt: 1,
-    }));
-    expect(activeFocus()).toBeNull();
-
-    // Now store a valid card, and simulate server returning 400 invalid_active_focus on first POST /review.
-    saveFocusCard({
-      id: 'focus-bkb-1',
-      title: 'Hold BKB',
-      cue: 'Enemy initiates',
-      action: 'Pop BKB first',
-      why: 'Survived bursts',
-      check_domain: 'fight_positioning_and_spells',
-      fromMatch: 9000000001,
-      hero: 'beastmaster',
-      setAt: Date.now(),
-    });
-
+  it('P1-27: useMatchReviewMachine starts and polls canonical reviews cleanly without legacy focus_key/active_focus', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const postBodies: any[] = [];
     const reviewGetUrls: string[] = [];
-    let fallbackStarted = false;
+    let started = false;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('/scoreboard')) return jsonResp(BOARD);
@@ -479,15 +445,12 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
       if (url.includes('/review') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
         postBodies.push(body);
-        if (body.active_focus) {
-          return jsonResp({ code: 'invalid_active_focus', error: 'bad active_focus' }, 400);
-        }
-        fallbackStarted = true;
+        started = true;
         return jsonResp({ status: 'running', steps: [] });
       }
       if (url.includes('/review?')) {
         reviewGetUrls.push(url);
-        if (fallbackStarted && !url.includes('focus_key=')) {
+        if (started && !url.includes('focus_key=')) {
           return jsonResp({
             status: 'ready',
             review: { ...SAMPLE_REVIEW, source_mode: undefined },
@@ -509,12 +472,9 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
     expect(await screen.findByRole('heading', { name: 'Working on your review' })).toBeTruthy();
-    // Web UI no longer attaches client active_focus to POST /review, so canonical review starts cleanly in 1 request.
     expect(postBodies).toHaveLength(1);
     expect(postBodies[0].active_focus).toBeUndefined();
 
-    // Advance past the 2.5s running poll interval: poll queries the canonical review (no focus_key=)
-    // and transitions cleanly to ready without re-submitting POST /review.
     await act(async () => { await vi.advanceTimersByTimeAsync(2700); });
     expect(await screen.findByRole('heading', { name: 'Won lane and held tempo.' })).toBeTruthy();
     const postPolls = reviewGetUrls.slice(1);
@@ -602,7 +562,7 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
     expect(screen.queryByText(/Half-streamed unverified draft/)).toBeNull();
   });
 
-  it('P2: private-mode localStorage fallback works in goalStore & userStore, and useFocusChecks is memoized', () => {
+  it('P2: private-mode localStorage fallback works in userStore', () => {
     const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
     const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
     const remSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
@@ -610,46 +570,11 @@ describe('Wave 5 frontend remediation (P1-23..P1-27 & P2s)', () => {
       const bound = bindAccount('12345678', { setPrimary: true });
       expect(bound.ok).toBe(true);
       expect(getUserState().primaryAccountId).toBe('12345678');
-
-      const card = {
-        id: 'private-focus-1',
-        title: 'Private mode card',
-        cue: 'Midgame push',
-        action: 'Keep TP ready',
-        why: 'Avoid split deaths',
-        check_domain: 'midgame_farm_tempo' as const,
-        fromMatch: 9100904020,
-        hero: 'beastmaster',
-        setAt: Date.now(),
-      };
-      saveFocusCard(card);
-      expect(activeFocus()?.id).toBe(card.id);
-      saveFocusCheck({
-        focusId: card.id,
-        matchId: 9100904021,
-        hero: 'beastmaster',
-        lang: 'en',
-        verdict: 'practiced',
-        commentary: 'Good TP.',
-        refs: [],
-        checkedAt: 100,
-      });
-
-      const snapshots: unknown[] = [];
-      const Probe = ({ n }: { n: number }) => {
-        const list = useFocusChecks(card.id);
-        snapshots.push(list);
-        return <span>{n}:{list.length}</span>;
-      };
-      const { rerender } = render(<Probe n={1} />);
-      rerender(<Probe n={2} />);
-      expect(snapshots[0]).toBe(snapshots[1]);
     } finally {
       getSpy.mockRestore();
       setSpy.mockRestore();
       remSpy.mockRestore();
       clearLocalIdentity();
-      clearFocusCard();
     }
   });
 
