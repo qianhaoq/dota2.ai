@@ -107,7 +107,7 @@ describe('PR-13: next_game_focus verification, quota rejection, and translation 
     expect(isMechanicalQuota('Convert won midgame fights into tower pressure')).toBe(false);
   });
 
-  it('keeps valid non-mechanical next_game_focus and drops quota/vision/invalid-domain cards cleanly', () => {
+  it('ignores deprecated next_game_focus in verifyReview while focusOf still rejects quota/invalid-domain payloads', () => {
     const good = {
       ...baseReview,
       next_game_focus: {
@@ -122,41 +122,9 @@ describe('PR-13: next_game_focus verification, quota rejection, and translation 
     expect(okCheck.ok).toBe(true);
     expect(focusOf(good.next_game_focus, okCheck.problems)).toEqual(good.next_game_focus);
 
-    // Mechanical quota is rejected and dropped without breaking the review
-    const quotaReview = {
-      ...baseReview,
-      next_game_focus: {
-        ...good.next_game_focus,
-        action: 'Keep deaths under 3 deaths and hit 60+ CS',
-      },
-    };
-    const qCheck = verifyReview(quotaReview, sampleSources, [], { requireStructure: true });
-    expect(qCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'quota')).toBe(true);
-    expect(focusOf(quotaReview.next_game_focus, qCheck.problems)).toBeNull();
-
-    // Vision claim is rejected
-    const sightReview = {
-      ...baseReview,
-      next_game_focus: {
-        ...good.next_game_focus,
-        cue: 'When enemies have no vision of your team in the river',
-      },
-    };
-    const sCheck = verifyReview(sightReview, sampleSources, [], { requireStructure: true });
-    expect(sCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'sight')).toBe(true);
-    expect(focusOf(sightReview.next_game_focus, sCheck.problems)).toBeNull();
-
-    // Unbacked clock in why is rejected
-    const badClock = {
-      ...baseReview,
-      next_game_focus: {
-        ...good.next_game_focus,
-        why: 'You backed off after the 27:40 fight instead of pushing.',
-      },
-    };
-    const cCheck = verifyReview(badClock, sampleSources, [], { requireStructure: true });
-    expect(cCheck.problems.some((p: any) => p.where === 'focus' && p.kind === 'time')).toBe(true);
-    expect(focusOf(badClock.next_game_focus, cCheck.problems)).toBeNull();
+    // focusOf itself still rejects mechanical quotas and invalid domains
+    expect(focusOf({ ...good.next_game_focus, action: 'Keep deaths under 3 deaths and hit 60+ CS' }, [])).toBeNull();
+    expect(focusOf({ ...good.next_game_focus, check_domain: 'bogus_domain' }, [])).toBeNull();
   });
 
   it('extracts and translates next_game_focus while preserving check_domain and facts', () => {
@@ -219,7 +187,7 @@ describe('PR-13: next_game_focus verification, quota rejection, and translation 
     expect(badTr).toBeNull();
   });
 
-  it('attaches verified next_game_focus inside runDeepReview', async () => {
+  it('drops deprecated next_game_focus from runDeepReview output even if a model emits it', async () => {
     const trace = buildSampleTrace(9201);
     let step = 0;
     const complete = async () => {
@@ -253,8 +221,7 @@ describe('PR-13: next_game_focus verification, quota rejection, and translation 
     };
     const res: any = await runDeepReview({ complete, trace, hero: 'axe', lang: 'en' });
     expect(res.status).toBe('ok');
-    expect(res.review.next_game_focus?.check_domain).toBe('post_fight_objectives');
-    expect(res.review.next_game_focus?.title).toBe('Convert won fights into towers');
+    expect(res.review.next_game_focus).toBeUndefined();
   });
 });
 
@@ -642,7 +609,7 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
     expect(screen.queryByText('Convert won fights into towers')).toBeNull();
   });
 
-  it('injects active_focus into runDeepReview opening payload without trusting it as a verifyReview fact source', async () => {
+  it('accepts and silently ignores deprecated activeFocus in runDeepReview without injecting it into the opening payload', async () => {
     const trace = buildSampleTrace(9405);
     let seenOpening = '';
     let step = 0;
@@ -658,11 +625,10 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
           id: 'c2',
           name: 'submit_review',
           args: {
-            // Cites a fabricated clock `49:59` that ONLY appears in active_focus — verifyReview MUST NOT trust active_focus!
             verdict: 'Axe won the midgame fight.',
             highlights: [],
             findings: [{
-              title: 'Unbacked claim from active focus',
+              title: 'Unbacked claim',
               claim: 'Died at 49:59 with 9999 gold unspent.',
               evidence: [{ refs: ['overview'], clock: '49:59', fact: 'Died at 49:59.' }],
               fix: 'Wait for spells.',
@@ -692,20 +658,13 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
       },
     });
 
-    expect(seenOpening).toContain('active_focus');
     const openingObj = JSON.parse(seenOpening.slice(seenOpening.indexOf('{')));
-    expect(openingObj.active_focus).toMatchObject({
-      title: 'Remember 49:59 with 9999 gold',
-      check_domain: 'buyback_discipline',
-      source_hero: 'sven',
-      source_role: 'position_1',
-    });
-    // verifyReview drops the fabricated `49:59` / `9999` finding because active_focus is NEVER added to sources()!
+    expect(openingObj.active_focus).toBeUndefined();
     expect(res.status).toBe('ok');
     expect(res.review.findings).toEqual([]);
   });
 
-  it('accepts verified forward-looking vision advice in parseActiveFocus, parseFocusCheckBody, and activeFocusPromptContext while rejecting historical vision claims', async () => {
+  it('keeps forward-looking vision rules in parseActiveFocus & parseFocusCheckBody while parseReviewPostBody and runDeepReview accept and ignore deprecated active_focus', async () => {
     const forwardFocus = {
       title: 'Place ward before pushing',
       cue: 'When enemy supports are off the map near Roshan',
@@ -717,7 +676,7 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
     };
     const svc = createAgentService({ traces: { get: async () => null } });
 
-    // parseActiveFocus & parseReviewPostBody accept forward-looking vision advice
+    // parseActiveFocus still validates standalone inputs; parseReviewPostBody accepts & silently ignores active_focus (ADR-003)
     expect(parseActiveFocus(forwardFocus)).toMatchObject({
       title: forwardFocus.title,
       action: forwardFocus.action,
@@ -725,14 +684,14 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
     });
     const postOk = parseReviewPostBody(svc, { hero: 'axe', lang: 'en', active_focus: forwardFocus });
     expect((postOk as any).error).toBeUndefined();
-    expect((postOk as any).activeFocus?.action).toBe(forwardFocus.action);
+    expect((postOk as any).activeFocus).toBeUndefined();
 
-    // parseFocusCheckBody accepts forward-looking advice in title/cue/action
+    // parseFocusCheckBody (used by deprecated DSH tool during transition) still accepts forward-looking advice
     const checkOk = parseFocusCheckBody({ hero: 'axe', lang: 'en', focus: forwardFocus });
     expect((checkOk as any).error).toBeUndefined();
     expect((checkOk as any).focus?.action).toBe(forwardFocus.action);
 
-    // Historical replay vision claims are still rejected everywhere (and `why` keeps strict sightClaims)
+    // Historical replay vision claims are still rejected by parseActiveFocus & parseFocusCheckBody
     const pastClaimFocus = { ...forwardFocus, action: 'Enemy had vision under their observer ward' };
     expect(parseActiveFocus(pastClaimFocus)).toBe(false);
     expect((parseFocusCheckBody({ hero: 'axe', lang: 'en', focus: pastClaimFocus }) as any).error).toBe('invalid_focus');
@@ -742,7 +701,7 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
       focus: { ...forwardFocus, why: 'Died while walking blind into unwarded jungle at 18:00.' },
     }) as any).error).toBe('invalid_focus');
 
-    // runDeepReview forwards verified forward-looking active_focus into the opening payload
+    // runDeepReview ignores deprecated activeFocus and never injects active_focus into the opening payload
     const trace = buildSampleTrace(9309);
     let seenOpening = '';
     const complete = async (req: any) => {
@@ -765,6 +724,6 @@ describe('PR-13: Web UI removal of Next-Game Focus Card & focus-check banner (wh
     };
     await runDeepReview({ complete, trace, hero: 'axe', lang: 'en', activeFocus: forwardFocus });
     const openingObj = JSON.parse(seenOpening.slice(seenOpening.indexOf('{')));
-    expect(openingObj.active_focus?.action).toBe(forwardFocus.action);
+    expect(openingObj.active_focus).toBeUndefined();
   });
 });

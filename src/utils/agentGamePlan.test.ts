@@ -13,8 +13,9 @@ const call = (name: string, args: any, id: string) => ({ id, name, args });
 
 const investigate = { toolCalls: [
   call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'),
-  call('tempo_report', { hero: 'beastmaster' }, 'b'),
-  call('lineup_timing', {}, 'c'),
+  call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo', 'windows'] }, 'b'),
+  call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'b3'),
+  call('draft_and_timing', { hero: 'beastmaster' }, 'c'),
 ] };
 const finding = { title: '咆哮没有留给幻影刺客的 BKB', claim: '10 次咆哮里只有 4 次给了幻影刺客。', evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: '10 次咆哮里 4 次的目标是幻影刺客。' }], fix: '咆哮留给她。' };
 const plan = {
@@ -181,7 +182,7 @@ describe('the game plan of a review', () => {
 
   it('the scripted review of the fixture server passes the same check, in all three languages', async () => {
     for (const lang of ['zh', 'en', 'ru'] as const) {
-      const m = scripted([{ toolCalls: [...investigate.toolCalls, call('window_report', { hero: 'beastmaster' }, 'w')] }, submit((MOCK_REVIEW as any)[lang])]);
+      const m = scripted([{ toolCalls: [...investigate.toolCalls] }, submit((MOCK_REVIEW as any)[lang])]);
       const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang, match: SCOREBOARD });
       expect(r.verification.problems.filter((p: any) => p.where.startsWith('plan'))).toEqual([]);
     }
@@ -191,7 +192,7 @@ describe('the game plan of a review', () => {
 describe('the prompts know the game plan', () => {
   it('the review prompt asks for it from the two tools, and says what it must not claim', () => {
     const s = deepReviewSystem('en');
-    expect(s).toContain('tempo_report');
+    expect(s).toContain('economy_and_tempo');
     expect(s).toContain('lineup_timing');
     expect(s).toContain('never motives ("intended"');
     expect(s).toContain('Say a hero was "farming" only when a tool reports `doing: "farming"`');
@@ -206,8 +207,8 @@ describe('the prompts know the game plan', () => {
   it('the chat is told how to answer a stated plan, and may lean on the checked parts of the review', () => {
     const s = chatSystem('en');
     expect(s).toContain('take that as their plan');
-    expect(s).toContain('window_report for the player first');
-    expect(s).toContain('then tempo_report');
+    expect(s).toContain('economy_and_tempo (sections ["windows", "tempo", "farm"]');
+    expect(s).toContain('draft_and_timing (draft + lineup_timing)');
     expect(s).toContain('not that it closed the window');
     expect(s).toContain('Never tell the player what they "intended"');
     const part: any = checkedPart({
@@ -232,11 +233,11 @@ describe('the prompts know the game plan', () => {
       expect(q).toContain(p.said[lang]);
     }
     expect(planQuestion('nope', 'zh')).toBeNull();
-    const m = scripted([{ toolCalls: [call('tempo_report', { hero: 'beastmaster' }, 'p'), call('lineup_timing', {}, 'r')] }, { text: MOCK_PLAN_ANSWER.zh }]);
+    const m = scripted([{ toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p'), call('draft_and_timing', { hero: 'beastmaster' }, 'r')] }, { text: MOCK_PLAN_ANSWER.zh }]);
     const out: any = await runChat({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh', question: planQuestion('push', 'zh')! });
     expect(out).toMatchObject({ status: 'ok', unverified: [] });
-    expect(out.tool_calls.map((c: any) => c.name)).toEqual(['tempo_report', 'lineup_timing']);
-    const bad = scripted([{ toolCalls: [call('tempo_report', { hero: 'beastmaster' }, 'p')] }, { text: '你到场了 14 波团战。' }, { text: '你到场了 14 波团战。' }]);
+    expect(out.tool_calls.map((c: any) => c.name)).toEqual(['economy_and_tempo', 'draft_and_timing']);
+    const bad = scripted([{ toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p')] }, { text: '你到场了 14 波团战。' }, { text: '你到场了 14 波团战。' }]);
     const marked: any = await runChat({ complete: bad.complete, trace, hero: 'beastmaster', lang: 'zh', question: planQuestion('push', 'zh')! });
     expect(marked.unverified).toEqual([{ kind: 'count', text: '14' }]);
   });

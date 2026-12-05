@@ -217,7 +217,7 @@ describe('the review agent has both tools, and their records can be cited and sh
     expect(kit.runTool('build_check', { hero: 'beastmaster' })).toMatchObject({ tool: 'build_check', ref: 'build:beastmaster' });
     expect(kit.runTool('power_spikes', { hero: 'beastmaster' })).toMatchObject({ tool: 'power_spikes', ref: 'spikes:beastmaster' });
     const system = deepReviewSystem('zh');
-    for (const word of ['build_check', 'power_spikes', 'Read choices, not minds', 'most_built_by_pros_on_this_hero']) expect(system).toContain(word);
+    for (const word of ['item_analysis', 'power_spikes', 'Read choices, not minds', 'most_built_by_pros_on_this_hero']) expect(system).toContain(word);
     expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(18);
   });
 

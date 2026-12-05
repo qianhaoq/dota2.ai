@@ -8,7 +8,7 @@ const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-
 describe('the review does not emit mechanical next-game goals', () => {
   const call = (name: string, args: any, id: string) => ({ id, name, args });
   const finding = (title: string) => ({ title, claim: 'c', evidence: [{ refs: ['pro_items:beastmaster'], fact: 'x' }], fix: 'f' });
-  const model = (submit: any) => { let i = 0; const replies = [{ toolCalls: [call('pro_item_choices', { hero: 'beastmaster' }, 'p')] }, { toolCalls: [call('submit_review', submit, 's')] }]; return async () => replies[Math.min(i++, 1)]; };
+  const model = (submit: any) => { let i = 0; const replies = [{ toolCalls: [call('item_analysis', { hero: 'beastmaster' }, 'p')] }, { toolCalls: [call('submit_review', submit, 's')] }]; return async () => replies[Math.min(i++, 1)]; };
   const base = {
     verdict: '出装思路。',
     chapters: [

@@ -49,12 +49,13 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
       }
     });
 
-    it('keeps SKILL metadata aligned with all 9 tools and parameters', () => {
+    it('keeps SKILL metadata aligned with all 9 tools and parameters (with dota2ai_focus_check marked deprecated)', () => {
       const reg = skillRegistration();
-      expect(SKILL.description).toContain('Focus Card');
+      expect(SKILL.description).not.toContain('Focus Card');
       expect(SKILL.description).toContain('player trends');
       expect(SKILL.description).toContain('patch & meta advisor');
       expect(reg.content).toContain('dota2ai_focus_check');
+      expect(reg.content).toMatch(/dota2ai_focus_check.*deprecated/i);
       expect(reg.content).toContain('dota2ai_player_trends({account, lang?})');
       expect(reg.content).toContain('dota2ai_patch_advisor');
       expect(reg.content).toContain('section?');

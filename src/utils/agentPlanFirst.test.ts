@@ -28,7 +28,7 @@ function model() {
   const m = { openings: [] as string[], complete: async (o: any) => {
     if (o.messages.length === 1) m.openings.push(o.messages[0].content);
     return o.messages.at(-1).role === 'user'
-      ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b'), call('window_report', { hero: 'beastmaster' }, 'w')] }
+      ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b'), call('economy_and_tempo', { hero: 'beastmaster', sections: ['windows'] }, 'w')] }
       : { toolCalls: [call('submit_review', submit, 's')] };
   } };
   return m;

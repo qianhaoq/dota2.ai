@@ -1,6 +1,6 @@
 ---
 name: dota2ai
-description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, Focus Card follow-up checks, role-segmented player trends, live patch & meta advice, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, check their practice focus, inspect multi-game trends, ask about the current patch/meta, why they lost, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
+description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, role-segmented cross-match player trends, live patch & meta advisor, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, inspect multi-game trends, ask about the current patch/meta, why they lost, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
 ---
 
 # dota2.ai coach (DSH plugin)
@@ -8,19 +8,18 @@ description: Review a player's own public Dota 2 games with dota2.ai inside DSH 
 dota2.ai reviews one player's public Dota 2 game from its Valve replay and backs
 every point with numbers from that replay. Inside DSH:
 
-- `dota2ai_replay_review`, `dota2ai_replay_ask`, `dota2ai_focus_check`, and
-  `dota2ai_patch_advisor` run locally using **DSH's own configured model** (no
-  separate `dota2.ai` API key needed), checking replay claims against the parsed
-  replay trace cached under `$DSH_HOME/dota2ai`.
+- `dota2ai_replay_review`, `dota2ai_replay_ask`, and `dota2ai_patch_advisor`
+  (plus deprecated `dota2ai_focus_check`) run locally using **DSH's own
+  configured model** (no separate `dota2.ai` API key needed), checking replay
+  claims against the parsed replay trace cached under `$DSH_HOME/dota2ai`.
 - Public match scoreboards and ~250 KB parsed replay traces are fetched from
   `dota2.ai` (or parsed offline when `extractorBin` is configured).
 - Users can also open the **dota2.ai** panel in DSH's left sidebar (or click
   **Open in dota2.ai panel** on any tool card in chat) for the full interactive
   page: minimap moment replay with clickable timestamps in the review,
   percentile checkup benchmarks, checked evidence drawers, copyable battle
-  summary (without public links), model switcher, follow-up coach Q&A, pinned
-  practice focus check-ins, and the player page's cross-match habits snapshot
-  and local practice log.
+  summary (without public links), model switcher, follow-up coach Q&A, and the
+  player page's cross-match habits snapshot.
 
 You relay and organise what the tools return; you do not add Dota knowledge of
 your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`, or `es`).
@@ -35,7 +34,7 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`,
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
 | Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, section?, hero?, heroes?, ability?, item?, items?, include_items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
-| Evaluate a pinned Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
+| *(Deprecated)* Evaluate a legacy Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
 | Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
 
@@ -57,11 +56,13 @@ resolved, so ask for the friend code.
   never guess.
 - `ready`: `verdict`, `highlights` (up-front evidence-backed positives),
   `findings` (up-front 0–3 highest-leverage player-controlled improvements, each
-  with `evidence` clocks/numbers and `fix`), `chapters` (chronological Dota 2
-  walkthrough: `draft` → `game_plan` → `laning` → `midgame` →
-  `vision_and_macro` → `skills_and_items` → `other`, each with `title`,
-  `analysis`, and `evidence`), slim `game_plan` (`main_reason`, `why`, optional
-  `against_your_plan`/`evidence`), `blind_spots`, and `panel_route`.
+  with `evidence` clocks/numbers and `fix`), `draft_blueprint` (matchup
+  strengths/weaknesses, win condition, teamfight plan, and per-hero roles),
+  `chapters` (chronological Dota 2 walkthrough: `draft` → `game_plan` →
+  `laning` → `midgame` → `vision_and_macro` → `skills_and_items` → `other`, each
+  with `title`, `analysis`, and `evidence`), slim `game_plan` (`main_reason`,
+  `why`, optional `against_your_plan`/`evidence`), `blind_spots`, and
+  `panel_route`.
   Present directly and logically with zero template fluff or mechanical
   next-game numeric quotas: lead with `verdict`, immediately give **what went
   well** (`highlights`) and **what didn't** (`findings`) up front, then walk
@@ -128,7 +129,7 @@ resolved, so ask for the friend code.
     consistency** — pass `lang: "en" | "zh" | "ru" | "es"`; when answering in English,
     Russian, or Spanish, translate Chinese wiki prose using `en_glossary` / `ru_glossary` / `es_glossary`
     and never leave raw Chinese characters in English, Russian, or Spanish replies.
-- `dota2ai_focus_check`: evaluates a non-mechanical Focus Card (`title`, `cue`,
+- `dota2ai_focus_check` *(deprecated — will be removed in a future release; prefer `dota2ai_replay_review` and `dota2ai_player_trends`)*: evaluates a legacy Focus Card (`title`, `cue`,
   `action`, `check_domain`, plus optional `source_hero` / `source_role` so cross-hero
   or cross-role shifts are graded fairly) against a parsed match. Quote the
   returned `verdict` (`practiced` / `needs_work` / `not_triggered`), verified
