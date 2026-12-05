@@ -113,9 +113,12 @@ describe('who could see whom is never in the replay data', () => {
     expect(sightClaims('Axe was in your vision the whole time.')).toEqual(['in your vision']);
     expect(sightClaims('对方看到了你进野区。')).toEqual(['看到了你']);
     expect(sightClaims('They could see you coming.')).toEqual(['could see']);
+    expect(sightClaims('Axe estuvo en tu visión todo el tiempo.')).toEqual(['en tu visión']);
+    expect(sightClaims('El enemigo te vio entrar a la jungla.')).toEqual(['te vio']);
     // The honest version, and plain distances, pass.
     expect(sightClaims('录像数据里没有视野，无法判断对方是否看得见你。')).toEqual([]);
     expect(sightClaims('The replay has no vision data, so we cannot tell whether they could see you.')).toEqual([]);
+    expect(sightClaims('El replay no tiene datos de visión, así que no se puede saber si te vieron.')).toEqual([]);
     expect(sightClaims('斧王在 137 码内。他跳了进来。')).toEqual([]);
     expect(sightClaims(undefined as any)).toEqual([]);
   });
@@ -134,6 +137,8 @@ describe('places are named in the reader\'s language', () => {
     for (const side of ['radiant', 'dire', 'river']) for (const area of ['mid', 'top_lane', 'top_jungle', 'bot_lane', 'bot_jungle']) { expect(zh[`${side}_${area}`]).toMatch(/^[\u4e00-\u9fff]+$/); expect(en[`${side}_${area}`]).toMatch(/^[A-Za-z ]+$/); }
     expect(zh).toMatchObject({ dire_top_lane: '夜魇上路', radiant_bot_jungle: '天辉下路野区', river_mid: '河道中路', dire_base: '夜魇基地', dire: '夜魇', Dire: '夜魇' });
     expect(en).toMatchObject({ dire_top_lane: 'Dire top lane', radiant_base: 'Radiant base' });
+    const es: Record<string, string> = placeNames('es');
+    expect(es).toMatchObject({ dire_top_lane: 'línea superior de Dire', radiant_bot_jungle: 'jungla inferior de Radiant', river_mid: 'medio (río)', dire_base: 'base de Dire', radiant_base: 'base de Radiant' });
     // In English the bare word is left alone ("a dire mistake").
     expect('dire' in en).toBe(false);
   });
@@ -1038,6 +1043,44 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(rZh.problems.some((p: any) => p.where === 'verdict' && p.kind === 'language')).toBe(true);
     expect(rZh.problems.some((p: any) => p.where === 'finding' && p.kind === 'language')).toBe(true);
     expect(rZh.problems.some((p: any) => p.where === 'fix' && p.kind === 'language')).toBe(true);
+
+    // Spanish explicit-language guard rejects leaked Chinese characters and punctuation across verdict, findings, and blind_spots.
+    const esWithChineseLeak = {
+      verdict: '12:58 那波团战决定了局势。',
+      highlights: [],
+      findings: [{
+        title: 'Ritmo de pelea',
+        claim: 'Entraste tarde al 12:58，sin respaldo.',
+        evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }],
+        fix: 'Espera a tu iniciador.',
+      }],
+      chapters: [
+        { topic: 'laning', title: 'Fase de líneas', analysis: 'La línea fue estable.', evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }] },
+        { topic: 'midgame', title: 'Juego medio', analysis: 'La pelea del 12:58 cambió el ritmo.', evidence: [{ refs: ['fights:x:1'], fact: 'Pelea al 12:58.' }] },
+      ],
+      blind_spots: ['录像不包含战争迷雾数据。'],
+    };
+    const rEsLeak = verifyReview(esWithChineseLeak, sources, [], { lang: 'es', requireStructure: true });
+    expect(rEsLeak.ok).toBe(false);
+    expect(rEsLeak.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'verdict', kind: 'language' }),
+      expect.objectContaining({ where: 'finding', kind: 'language' }),
+      expect.objectContaining({ where: 'blind_spots', kind: 'language' }),
+    ]));
+    expect(rEsLeak.problems.filter((p: any) => p.where === 'chapter' || p.where === 'fix')).toEqual([]);
+
+    const esClean = {
+      ...esWithChineseLeak,
+      verdict: 'Tu equipo perdió la pelea del 12:58.',
+      findings: [{ ...esWithChineseLeak.findings[0], claim: 'Entraste tarde al 12:58, sin respaldo.' }],
+      blind_spots: ['El replay no registra la niebla de guerra.'],
+    };
+    expect(verifyReview(esClean, sources, [], { lang: 'es', requireStructure: true })).toMatchObject({ ok: true, problems: [] });
+    expect(verifyText('En la pelea del 12:58 faltó 强驱散。', sources, [], { lang: 'es' })).toEqual({
+      ok: false,
+      problems: [expect.objectContaining({ kind: 'language' })],
+    });
+    expect(verifyText('En la pelea del 12:58 faltó disipación fuerte.', sources, [], { lang: 'es' })).toEqual({ ok: true, problems: [] });
   });
 
   it('closes sightClaims bypasses (无法/replay escape hatch, fog/unseen phrasings) while preserving honest disclaimers and BKB wording', () => {

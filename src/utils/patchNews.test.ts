@@ -105,6 +105,30 @@ describe('patch news candidates', () => {
     expect(ruCands.find((x: any) => x.id === 'h0.0')?.ru).toBe('Axe: Базовая броня увеличена на 1');
   });
 
+  it('includes Spanish Valve patch lines when a translated Spanish feed is supplied', () => {
+    const esDoc = {
+      patch_name: '7.42',
+      general_notes: [{
+        title: 'Mecánicas globales',
+        generic: [
+          { indent_level: 1, hide_dot: true, note: '<span class="Subtitle">Oro y experiencia</span>' },
+          { indent_level: 1, note: 'El oro pasivo por minuto ya no escala con el tiempo de partida' },
+          { indent_level: 2, note: 'Detalle' },
+          { indent_level: 1, hide_dot: true, note: '<br>' },
+          { indent_level: 1, note: 'Smoke now makes neutrals flee' },
+        ],
+      }],
+      items: [{ ability_id: 1, ability_notes: [{ indent_level: 1, note: 'Enfriamiento reducido de 15 s a 14 s' }] }],
+      neutral_items: [],
+      heroes: [{ hero_id: 2, hero_notes: [{ indent_level: 1, note: 'Armadura base aumentada en 1' }] }],
+    };
+    const esCands = candidates(notes742(false), notes742(true), names, null, esDoc);
+    expect(esCands.find((x: any) => x.id === 'g0.1')?.es).toBe('Oro y experiencia: El oro pasivo por minuto ya no escala con el tiempo de partida');
+    expect(esCands.find((x: any) => x.id === 'g0.4')?.es).toBeNull();
+    expect(esCands.find((x: any) => x.id === 'i0.0')?.es).toBe('Blink Dagger: Enfriamiento reducido de 15 s a 14 s');
+    expect(esCands.find((x: any) => x.id === 'h0.0')?.es).toBe('Axe: Armadura base aumentada en 1');
+  });
+
   it('the model\'s ids are kept only when they are candidates, once, at most five', () => {
     expect(validPicks(['h0.0', 'made.up', 'h0.0', 'g0.1', 7], c)).toEqual(['h0.0', 'g0.1']);
     expect(parsePicks('Sure! {"ids": ["g0.1"]}')).toEqual(['g0.1']);

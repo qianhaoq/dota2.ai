@@ -36,7 +36,7 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
       expect(DSH_TOOL_DOCS.focus_check.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.player_trends.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.patch_advisor.description).toContain(UNTRUSTED_DATA_HINT);
-      expect(PARAMETERS.player_trends.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru'] });
+      expect(PARAMETERS.player_trends.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru', 'es'] });
 
       const dummyCoach = Object.fromEntries(
         ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'focus_check', 'player_trends', 'patch_advisor']
@@ -327,7 +327,12 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
         args: {},
         lang: 'zh',
       });
-      expect(() => parseTraceArgs(tool, ['--trace', 'f.json', '--lang', 'fr'])).toThrow(/en, zh or ru/);
+      expect(parseTraceArgs(tool, ['--trace', 'f.json', '--lang', 'es'])).toEqual({
+        file: 'f.json',
+        args: {},
+        lang: 'es',
+      });
+      expect(() => parseTraceArgs(tool, ['--trace', 'f.json', '--lang', 'fr'])).toThrow(/en, zh, ru or es/);
 
       // Gzip bomb (> 32 MB of zeros compresses to ~35 KB) must be rejected with exit code 3
       const bomb = gzipSync(Buffer.alloc(34 * 1024 * 1024, 0x20));

@@ -12,21 +12,23 @@ import type { Bi } from './types';
  * Inside DSH there is nothing to point at: the reader is there already.
  */
 const T = {
-  downloadCta: { en: 'Download DeepSeek Harness', zh: '下载桌面客户端', ru: 'Скачать DeepSeek Harness' },
-  agent: { en: 'or connect your own agent (Claude Code, Codex…)', zh: '或接入你自己的 Agent（Claude Code、Codex…）', ru: 'или подключите своего агента (Claude Code, Codex…)' },
-  refusedLead: { en: "Don't want to wait?", zh: '不想等？', ru: 'Не хотите ждать?' },
-  dailyLead: { en: "Today's free reviews on dota2.ai are used up.", zh: '今天 dota2.ai 的免费复盘名额用完了。', ru: 'Бесплатные разборы на dota2.ai на сегодня закончились.' },
+  downloadCta: { en: 'Download DeepSeek Harness', zh: '下载桌面客户端', ru: 'Скачать DeepSeek Harness', es: 'Descargar DeepSeek Harness' },
+  agent: { en: 'or connect your own agent (Claude Code, Codex…)', zh: '或接入你自己的 Agent（Claude Code、Codex…）', ru: 'или подключите своего агента (Claude Code, Codex…)', es: 'o conecta tu propio agente (Claude Code, Codex…)' },
+  refusedLead: { en: "Don't want to wait?", zh: '不想等？', ru: 'Не хотите ждать?', es: '¿No quieres esperar?' },
+  dailyLead: { en: "Today's free reviews on dota2.ai are used up.", zh: '今天 dota2.ai 的免费复盘名额用完了。', ru: 'Бесплатные разборы на dota2.ai на сегодня закончились.', es: 'Se agotaron los análisis gratuitos de hoy en dota2.ai.' },
   refusedBody: {
     en: 'Review this game now in the DeepSeek Harness desktop app on your own DeepSeek key — no terminal needed, no queue, no daily limit.',
     zh: '下载 DeepSeek Harness 桌面端并用你自己的 DeepSeek Key，现在就能复盘这一局：不用敲命令行、不排队、不限次。',
     ru: 'Разберите эту игру прямо сейчас в десктопном DeepSeek Harness на своём ключе DeepSeek — без терминала, очереди и лимита.',
+    es: 'Analiza esta partida ahora en la app de escritorio DeepSeek Harness con tu propia clave de DeepSeek — sin terminal, sin colas y sin límite diario.',
   },
-  refusedCta: { en: 'Set up DSH', zh: '3 步安装 DSH', ru: 'Установить DSH' },
-  thenAsk: { en: 'Then ask it:', zh: '装好后问它：', ru: 'Затем спросите:' },
+  refusedCta: { en: 'Set up DSH', zh: '3 步安装 DSH', ru: 'Установить DSH', es: 'Instalar DSH' },
+  thenAsk: { en: 'Then ask it:', zh: '装好后问它：', ru: 'Затем спросите:', es: 'Luego pregúntale:' },
   waitingBody: {
     en: 'Next time, skip the wait: run the same review in the DeepSeek Harness desktop app on your own DeepSeek key, with no queue and no daily limit.',
     zh: '下次不想排队？下载 DeepSeek Harness 桌面端，用你自己的 DeepSeek Key 跑同样的复盘，不排队、不限次。',
     ru: 'В следующий раз без ожидания: тот же разбор работает в десктопном DeepSeek Harness на вашем ключе DeepSeek, без очереди и лимита.',
+    es: 'La próxima vez, evita la espera: ejecuta el mismo análisis en la app de escritorio DeepSeek Harness con tu propia clave de DeepSeek, sin colas y sin límite diario.',
   },
 };
 
@@ -34,6 +36,7 @@ const ASK: Bi = {
   en: 'Review my Dota 2 match {id}',
   zh: '复盘我的 Dota 2 比赛 {id}',
   ru: 'Разбери мой матч Dota 2 {id}',
+  es: 'Analiza mi partida de Dota 2 {id}',
 };
 
 export const DSH_ANCHOR = '/#ways-dsh';

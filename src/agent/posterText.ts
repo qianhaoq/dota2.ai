@@ -14,7 +14,7 @@ export function verdictLines(verdict: string | null | undefined, max: number = V
   const text = typeof verdict === 'string' ? verdict.replace(/\s+/g, ' ').trim() : '';
   if (!text) return [];
   const parts = text
-    .split(/(?<=[。！？!?][”’」』）)"']*)(?![”’」』）)"'。！？!?.])\s*(?=\S)|(?<=\.[”’)"']*)\s+(?=\S)/u)
+    .split(/(?<=[。！？!?][”’」』）)"'»]*)(?![”’」』）)"'»。！？!?.])\s*(?=\S)|(?<=\.[”’)"'»]*)\s+(?=\S)/u)
     .map((s) => s.trim())
     .filter(Boolean);
   if (parts.length <= max) return parts;

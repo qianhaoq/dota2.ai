@@ -69,7 +69,8 @@
 
 /* Latin and Cyrillic set tighter and a step lighter than Chinese at this size, and run longer. */
 .hp-big[data-lang='en'],
-.hp-big[data-lang='ru'] {
+.hp-big[data-lang='ru'],
+.hp-big[data-lang='es'] {
   font-size: clamp(2.2rem, 5.6vw, 4.55rem);
   font-weight: 700;
   line-height: 1.04;

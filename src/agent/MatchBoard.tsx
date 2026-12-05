@@ -4,41 +4,41 @@ import type { CoachReport, Player } from '../coach/types';
 import { itemIconUrl } from './dotaAssets';
 import { CrossedSwordsIcon, FactionCrest } from './DotaIcons';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 type Bi = Record<Lang, string>;
 
 const T = {
-  scoreboard: { en: 'Scoreboard', zh: '记分板', ru: 'Таблица матча' },
-  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света' },
-  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы' },
-  won: { en: 'victory', zh: '胜利', ru: 'победа' },
-  you: { en: 'you', zh: '你', ru: 'вы' },
-  yourSide: { en: 'your side', zh: '你方', ru: 'ваша команда' },
-  teamWorth: { en: 'net worth', zh: '总经济', ru: 'ценность' },
-  gold: { en: 'Gold lead by minute', zh: '每分钟经济差', ru: 'Перевес по золоту по минутам' },
-  goldUp: { en: 'Radiant ahead', zh: '天辉领先', ru: 'Впереди Силы Света' },
-  goldMine: { en: 'Your side ahead', zh: '你方领先', ru: 'Ваша команда впереди' },
-  goldTheirs: { en: 'Their side ahead', zh: '对方领先', ru: 'Соперники впереди' },
-  theirSide: { en: 'their side', zh: '对方', ru: 'соперники' },
-  goldDown: { en: 'Dire ahead', zh: '夜魇领先', ru: 'Впереди Силы Тьмы' },
-  goldEven: { en: 'Even', zh: '持平', ru: 'Ровно' },
-  goldEnd: { en: 'at the end', zh: '结束时', ru: 'в конце' },
-  goldReplay: { en: 'Net worth lead by minute (from the replay)', zh: '每分钟净值差（来自录像）', ru: 'Перевес по нетворсу (из реплея)' },
-  goldReplayEarned: { en: 'Gold lead by minute (from the replay)', zh: '每分钟经济差（来自录像）', ru: 'Перевес по золоту (из реплея)' },
-  goldNone: { en: 'No minute-by-minute gold for this game yet: it comes with the replay review or with OpenDota\'s parse of the match.', zh: '这局还没有每分钟经济：录像复盘或 OpenDota 解析之后才有。', ru: 'Поминутного графика золота пока нет — он появится после разбора реплея или парсинга OpenDota.' },
-  hero: { en: 'Hero', zh: '英雄', ru: 'Герой' },
-  level: { en: 'Lvl', zh: '等级', ru: 'Ур.' },
-  kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П' },
-  lhdn: { en: 'LH / DN', zh: '正补 / 反补', ru: 'Д / О' },
-  lhdnShort: { en: 'LH/DN', zh: '补刀', ru: 'Д/О' },
-  worth: { en: 'Net worth', zh: '经济', ru: 'Нетворс' },
-  gpm: { en: 'GPM', zh: 'GPM', ru: 'GPM' },
-  gpmXpm: { en: 'GPM/XPM', zh: 'GPM/XPM', ru: 'GPM/XPM' },
-  dmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон' },
-  dmgShort: { en: 'DMG', zh: '伤害', ru: 'Урон' },
-  items: { en: 'Items', zh: '出装', ru: 'Предметы' },
-  done: { en: 'finished', zh: '成型', ru: 'собран' },
-  full: { en: 'Items and every number', zh: '出装和详细数据', ru: 'Предметы и все цифры' },
+  scoreboard: { en: 'Scoreboard', zh: '记分板', ru: 'Таблица матча', es: 'Marcador' },
+  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
+  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
+  won: { en: 'victory', zh: '胜利', ru: 'победа', es: 'Victoria' },
+  you: { en: 'you', zh: '你', ru: 'вы', es: 'tú' },
+  yourSide: { en: 'your side', zh: '你方', ru: 'ваша команда', es: 'tu equipo' },
+  teamWorth: { en: 'net worth', zh: '总经济', ru: 'ценность', es: 'valor neto' },
+  gold: { en: 'Gold lead by minute', zh: '每分钟经济差', ru: 'Перевес по золоту по минутам', es: 'Ventaja de oro por minuto' },
+  goldUp: { en: 'Radiant ahead', zh: '天辉领先', ru: 'Впереди Силы Света', es: 'Radiant por delante' },
+  goldMine: { en: 'Your side ahead', zh: '你方领先', ru: 'Ваша команда впереди', es: 'Tu equipo por delante' },
+  goldTheirs: { en: 'Their side ahead', zh: '对方领先', ru: 'Соперники впереди', es: 'Equipo rival por delante' },
+  theirSide: { en: 'their side', zh: '对方', ru: 'соперники', es: 'equipo rival' },
+  goldDown: { en: 'Dire ahead', zh: '夜魇领先', ru: 'Впереди Силы Тьмы', es: 'Dire por delante' },
+  goldEven: { en: 'Even', zh: '持平', ru: 'Ровно', es: 'Empatados' },
+  goldEnd: { en: 'at the end', zh: '结束时', ru: 'в конце', es: 'al final' },
+  goldReplay: { en: 'Net worth lead by minute (from the replay)', zh: '每分钟净值差（来自录像）', ru: 'Перевес по нетворсу (из реплея)', es: 'Ventaja de valor neto por minuto (de la repetición)' },
+  goldReplayEarned: { en: 'Gold lead by minute (from the replay)', zh: '每分钟经济差（来自录像）', ru: 'Перевес по золоту (из реплея)', es: 'Ventaja de oro por minuto (de la repetición)' },
+  goldNone: { en: 'No minute-by-minute gold for this game yet: it comes with the replay review or with OpenDota\'s parse of the match.', zh: '这局还没有每分钟经济：录像复盘或 OpenDota 解析之后才有。', ru: 'Поминутного графика золота пока нет — он появится после разбора реплея или парсинга OpenDota.', es: 'Aún no hay oro minuto a minuto para esta partida: aparece tras el análisis de la repetición o el procesamiento de OpenDota.' },
+  hero: { en: 'Hero', zh: '英雄', ru: 'Герой', es: 'Héroe' },
+  level: { en: 'Lvl', zh: '等级', ru: 'Ур.', es: 'Nv.' },
+  kda: { en: 'K / D / A', zh: '杀 / 死 / 助', ru: 'У / С / П', es: 'K / D / A' },
+  lhdn: { en: 'LH / DN', zh: '正补 / 反补', ru: 'Д / О', es: 'UG / DN' },
+  lhdnShort: { en: 'LH/DN', zh: '补刀', ru: 'Д/О', es: 'UG/DN' },
+  worth: { en: 'Net worth', zh: '经济', ru: 'Нетворс', es: 'Valor neto' },
+  gpm: { en: 'GPM', zh: 'GPM', ru: 'GPM', es: 'GPM' },
+  gpmXpm: { en: 'GPM/XPM', zh: 'GPM/XPM', ru: 'GPM/XPM', es: 'GPM/XPM' },
+  dmg: { en: 'Hero dmg', zh: '英雄伤害', ru: 'Урон', es: 'Daño a héroes' },
+  dmgShort: { en: 'DMG', zh: '伤害', ru: 'Урон', es: 'Daño' },
+  items: { en: 'Items', zh: '出装', ru: 'Предметы', es: 'Objetos' },
+  done: { en: 'finished', zh: '成型', ru: 'собран', es: 'completado' },
+  full: { en: 'Items and every number', zh: '出装和详细数据', ru: 'Предметы и все цифры', es: 'Objetos y todas las cifras' },
 } satisfies Record<string, Bi>;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -317,7 +317,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
       <h2>{T.scoreboard[lang]}</h2>
       {(winner != null || score || num(m.duration)) && (
         <p className="ag-board-head">
-          {winner != null && <b className={winner ? 'is-radiant' : 'is-dire'}><FactionCrest side={winner ? 'radiant' : 'dire'} size={15} /> {winner ? T.radiant[lang] : T.dire[lang]} {T.won[lang]}</b>}
+          {winner != null && <b className={winner ? 'is-radiant' : 'is-dire'}><FactionCrest side={winner ? 'radiant' : 'dire'} size={15} /> {lang === 'es' ? `${T.won[lang]} de ${winner ? T.radiant[lang] : T.dire[lang]}` : `${winner ? T.radiant[lang] : T.dire[lang]} ${T.won[lang]}`}</b>}
           {score && <span className="ag-board-score"><span className="is-radiant">{score[0]}</span> <CrossedSwordsIcon size={12} /> <span className="is-dire">{score[1]}</span></span>}
           {num(m.duration) && <span className="ag-board-pill">{clock(m.duration)}</span>}
           {(m.mode?.[lang] ?? m.mode?.en) && <span className="ag-board-pill">{m.mode?.[lang] ?? m.mode?.en}</span>}

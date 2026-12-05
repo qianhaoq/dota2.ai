@@ -40,7 +40,7 @@ class PanelErrorBoundary extends Component<
 }
 
 /** Sync external navigation requests (e.g. clicking a `ToolCard` in DSH chat) into `MemoryRouter`. */
-const NavigationBridge: React.FC<{ nav: PanelNavigationState; hostLang: 'en' | 'zh' | 'ru' }> = ({ nav, hostLang }) => {
+const NavigationBridge: React.FC<{ nav: PanelNavigationState; hostLang: 'en' | 'zh' | 'ru' | 'es' }> = ({ nav, hostLang }) => {
   const navigate = useNavigate();
   const { lang, setLang } = useI18n();
   const lastRev = useRef(nav.revision);
@@ -73,7 +73,13 @@ export interface Dota2AiPanelProps {
 export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
   const nav = useNav((s) => s);
   const openLabel = t('open');
-  const hostLang: 'en' | 'zh' | 'ru' = openLabel.includes('打开') ? 'zh' : openLabel.includes('Открыть') ? 'ru' : 'en';
+  const hostLang: 'en' | 'zh' | 'ru' | 'es' = openLabel.includes('打开')
+    ? 'zh'
+    : openLabel.includes('Открыть')
+      ? 'ru'
+      : openLabel.includes('Abrir')
+        ? 'es'
+        : 'en';
   const initialPath = nav.path || `/?lang=${hostLang}`;
 
   return (

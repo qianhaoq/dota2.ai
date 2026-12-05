@@ -34,7 +34,7 @@ import { openAiCompatible } from '../lib/agent/loop.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 
 const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--judge-provider deepseek|glm] [--budget <n>] [--floor <n>] [--dry-run]';
-const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+?)?(?:\.r([1-9]\d?))?\.review\.json$/;
+const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru|es))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+?)?(?:\.r([1-9]\d?))?\.review\.json$/;
 
 export function parseArgs(argv) {
   const o = { dir: null, rubrics: 'evals/reviews', allVersions: false, json: null, baseline: null };

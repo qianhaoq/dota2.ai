@@ -1,5 +1,5 @@
 /**
- * `dota2ai scoreboard <matchId> [--hero h] [--lang en|zh|ru] [--json]`
+ * `dota2ai scoreboard <matchId> [--hero h] [--lang en|zh|ru|es] [--json]`
  * The factual 10-player match scoreboard (GET /api/agent/:id/scoreboard) for a terminal or agent.
  *
  * Exit codes: 0 ok, 2 invalid input, 3 match missing / no data, 4 upstream.
@@ -8,7 +8,7 @@ import { normalizeMatchId } from '@dota2ai/review-engine';
 import { parseFlags } from './agent.js';
 import { createCoachApi, findSeat, EXIT } from './coachApi.js';
 
-const USAGE = 'Usage: dota2ai scoreboard <matchId> [--hero slug|name|id] [--lang en|zh|ru] [--json]';
+const USAGE = 'Usage: dota2ai scoreboard <matchId> [--hero slug|name|id] [--lang en|zh|ru|es] [--json]';
 
 export function parseScoreboardArgs(args) {
   const { pos, flags } = parseFlags(args.slice(1), { values: ['--hero', '--lang'], booleans: ['--json'] });
@@ -34,12 +34,13 @@ function header(board, lang) {
   const m = board.match;
   const zh = lang === 'zh';
   const ru = lang === 'ru';
+  const es = lang === 'es';
   const winner = m.radiant_win
-    ? (zh ? '天辉胜利' : ru ? 'Победа Сил Света' : 'Radiant victory')
-    : (zh ? '夜魇胜利' : ru ? 'Победа Сил Тьмы' : 'Dire victory');
+    ? (zh ? '天辉胜利' : ru ? 'Победа Сил Света' : es ? 'Victoria de Radiant' : 'Radiant victory')
+    : (zh ? '夜魇胜利' : ru ? 'Победа Сил Тьмы' : es ? 'Victoria de Dire' : 'Dire victory');
   const parsedLabel = m.parsed
-    ? (zh ? '已解析' : ru ? 'разобран' : 'parsed')
-    : (zh ? '未解析' : ru ? 'не разобран' : 'not parsed');
+    ? (zh ? '已解析' : ru ? 'разобран' : es ? 'analizada' : 'parsed')
+    : (zh ? '未解析' : ru ? 'не разобран' : es ? 'sin analizar' : 'not parsed');
   return `#${m.id} · ${winner} ${m.score[0]}–${m.score[1]} · ${clock(m.duration)}${m.patch ? ` · ${m.patch}` : ''} · ${parsedLabel}`;
 }
 
@@ -47,7 +48,8 @@ export function renderScoreboard(board, slot, lang) {
   const L = tr(lang);
   const zh = lang === 'zh';
   const ru = lang === 'ru';
-  const langQuery = zh ? 'lang=zh' : ru ? 'lang=ru' : '';
+  const es = lang === 'es';
+  const langQuery = zh ? 'lang=zh' : ru ? 'lang=ru' : es ? 'lang=es' : '';
   const lines = [header(board, lang)];
   if (slot == null) {
     lines.push('');
@@ -60,17 +62,17 @@ export function renderScoreboard(board, slot, lang) {
   const p = board.players[slot];
   const won = Boolean(p.radiant) === Boolean(board.match.radiant_win);
   const roleLabel = p.role?.label ? ` · ${L(p.role.label)}` : '';
-  lines.push(`${L(p.hero)}${roleLabel} · ${p.kda.join('/')} · ${won ? (zh ? '胜' : ru ? 'победа' : 'win') : (zh ? '负' : ru ? 'поражение' : 'loss')}`);
+  lines.push(`${L(p.hero)}${roleLabel} · ${p.kda.join('/')} · ${won ? (zh ? '胜' : ru ? 'победа' : es ? 'victoria' : 'win') : (zh ? '负' : ru ? 'поражение' : es ? 'derrota' : 'loss')}`);
   lines.push(`LH/DN: ${p.last_hits}/${p.denies} · NW: ${p.net_worth} · GPM/XPM: ${p.gpm}/${p.xpm} · Hero dmg: ${p.hero_damage} · Tower dmg: ${p.tower_damage}`);
   if (p.items?.length) {
-    lines.push(`${zh ? '终局装备' : ru ? 'Итоговые предметы' : 'Final items'}: ${p.items.map((it) => L(it)).join(zh ? '、' : ', ')}`);
+    lines.push(`${zh ? '终局装备' : ru ? 'Итоговые предметы' : es ? 'Objetos finales' : 'Final items'}: ${p.items.map((it) => L(it)).join(zh ? '、' : ', ')}`);
   }
   const spikes = board.spikes?.[slot]?.items ?? [];
   if (spikes.length) {
-    lines.push(`${zh ? '关键装备成型' : ru ? 'Тайминги ключевых предметов' : 'Key item timings'}: ${spikes.map((x) => `${L(x.item)} (${clock(x.time)})`).join(zh ? '、' : ', ')}`);
+    lines.push(`${zh ? '关键装备成型' : ru ? 'Тайминги ключевых предметов' : es ? 'Tiempos de objetos clave' : 'Key item timings'}: ${spikes.map((x) => `${L(x.item)} (${clock(x.time)})`).join(zh ? '、' : ', ')}`);
   }
   if (board.data_gaps?.length) {
-    lines.push('', zh ? '数据缺口：' : ru ? 'Пробелы в данных:' : 'Data gaps:');
+    lines.push('', zh ? '数据缺口：' : ru ? 'Пробелы в данных:' : es ? 'Vacíos de datos:' : 'Data gaps:');
     for (const g of board.data_gaps) lines.push(`  - ${L(g)}`);
   }
   lines.push('', `https://dota2.ai/r/${board.match.id}?hero=${encodeURIComponent(p.hero.slug)}${langQuery ? `&${langQuery}` : ''}`);

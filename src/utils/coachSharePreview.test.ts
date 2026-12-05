@@ -49,6 +49,20 @@ describe('share preview meta', () => {
     expect(matchMeta.description).toContain('Силы Света:');
   });
 
+  it('uses Spanish copy and hero names (with English fallback) in lang=es share previews', () => {
+    const custom = {
+      ...report,
+      players: report.players.map((p: any, idx: number) => (idx === 4 ? { ...p, hero: { ...p.hero, es: 'Phantom Assassin' } } : p)),
+    };
+    const seatMeta = previewMeta(custom, { slot: 4, lang: 'es', url: shareUrl(report.match.id, { slot: 4, lang: 'es' }) });
+    expect(seatMeta.title).toContain('Phantom Assassin');
+    expect(seatMeta.title).toContain('análisis #9091400302');
+    expect(seatMeta.url).toBe('https://dota2.ai/r/9091400302?p=4&lang=es');
+    const matchMeta = previewMeta(custom, { lang: 'es', url: shareUrl(report.match.id, { lang: 'es' }) });
+    expect(matchMeta.title).toContain('Victoria de Dire');
+    expect(matchMeta.description).toContain('Elige tu héroe');
+  });
+
   it('previews the whole match without a seat', () => {
     const meta = previewMeta(report, { lang: 'en', url: shareUrl(report.match.id) });
     expect(meta.title).toMatch(/^#9091400302 Dire victory 34–75/);

@@ -23,7 +23,7 @@ export const inject = ['tools'];
 
 export const Config = Schema.object({
   enabled: Schema.boolean().default(true).description('Enable the dota2.ai plugin'),
-  lang: Schema.union(['en', 'zh', 'ru']).default('en').description('Default answer language when a tool call names none'),
+  lang: Schema.union(['en', 'zh', 'ru', 'es']).default('en').description('Default answer language when a tool call names none'),
   apiBase: Schema.string().default('https://dota2.ai').description('dota2.ai origin for match data and parsed replay traces'),
   skillEnabled: Schema.boolean().default(true).description('Register the dota2ai skill'),
   homeDir: Schema.string().default('').description('Custom local data directory (defaults to $DSH_HOME/dota2ai)'),

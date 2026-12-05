@@ -309,7 +309,7 @@ describe('agent API', () => {
   it('says whether a replay trace exists and for which heroes', async () => {
     const a = await get(`/api/agent/${MATCH}`);
     expect(a.body).toMatchObject({ trace: true, model_configured: true, can_parse: false });
-    expect(a.body.heroes).toContainEqual({ hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王', ru: 'Beastmaster' });
+    expect(a.body.heroes).toContainEqual({ hero: 'beastmaster', team: 'dire', hero_id: 38, en: 'Beastmaster', zh: '兽王', ru: 'Beastmaster', es: 'Beastmaster' });
     expect((await get('/api/agent/999')).body).toEqual({ trace: false, degraded_available: false, model_configured: true, can_parse: false, heroes: [], parse: { status: 'none' } });
     // Without a pipeline nothing can be parsed, and the answer says so.
     expect(await post('/api/agent/999/prepare', {})).toMatchObject({ status: 503, body: { status: 'unavailable' } });
@@ -330,9 +330,10 @@ describe('agent API', () => {
     const calls = m.seen.length;
     budget = { ok: false, reason: 'client', retryAfterSec: 9 };
     expect(await post(`/api/agent/${MATCH}/review`, { hero: 'beastmaster', lang: 'zh' })).toMatchObject({ status: 200, body: { status: 'ready' } });
-    // A review is written in the language it was asked in: English and Russian are not there, and asking spent nothing.
+    // A review is written in the language it was asked in: English, Russian, and Spanish are not there, and asking spent nothing.
     expect((await get(`/api/agent/${MATCH}/review?hero=beastmaster&lang=en`)).body).toEqual({ status: 'none' });
     expect((await get(`/api/agent/${MATCH}/review?hero=beastmaster&lang=ru`)).body).toEqual({ status: 'none' });
+    expect((await get(`/api/agent/${MATCH}/review?hero=beastmaster&lang=es`)).body).toEqual({ status: 'none' });
     // Starting one in another language is a new review, so it is charged like one (here the model budget says no).
     expect(await post(`/api/agent/${MATCH}/review`, { hero: 'beastmaster', lang: 'en' })).toMatchObject({ status: 429 });
     budget = { ok: true };

@@ -534,7 +534,7 @@ describe('Discovery Drift & Wiki Snapshot Integrity Gates', () => {
     }
     expect(LLMS_TXT).toContain('GET  /api/agent/wiki');
     expect(LLMS_TXT).toContain('dota2ai.js wiki');
-    expect(LLMS_TXT).toContain('--lang en|zh|ru');
+    expect(LLMS_TXT).toContain('--lang en|zh|ru|es');
 
     const modes = accessSnippets('9100904020', 'beastmaster');
     const mcpMode = modes.find((m) => m.mode === 'mcp');
@@ -543,6 +543,7 @@ describe('Discovery Drift & Wiki Snapshot Integrity Gates', () => {
     expect(mcpMode?.note.en).toContain('wiki_lookup');
     expect(mcpMode?.note.zh).toContain('wiki_lookup');
     expect(mcpMode?.note.ru).toContain('wiki_lookup');
+    expect(mcpMode?.note.es).toContain('wiki_lookup');
     expect(cliMode?.lines.join('\n')).toContain('wiki');
     expect(httpMode?.lines.join('\n')).toContain('/api/agent/wiki');
   });

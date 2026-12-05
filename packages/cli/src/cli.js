@@ -14,7 +14,7 @@ export const HELP = `dota2ai — the dota2.ai replay coach in your terminal (and
   dota2ai prepare    <matchId> --dem <path> [--out dir] parse a local .dem replay into a match trace
   dota2ai trace      [<tool> --trace file …]            query a parsed replay trace (JSON; no tool = list them)
 
-Every command takes --lang en|zh|ru and --json (stable machine output).
+Every command takes --lang en|zh|ru|es and --json (stable machine output).
 Exit codes: 0 ok · 2 invalid input · 3 not found / no data yet · 4 upstream.
 Origin: DOTA2AI_API_BASE (default https://dota2.ai). No keys needed.`;
 

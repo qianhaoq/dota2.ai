@@ -85,7 +85,7 @@ describe('dota2ai wiki CLI', () => {
     expect(badHero.err).toContain('antimage');
   });
 
-  it('supports interact subcommand, --heroes on table, --links --json without body, and --lang en|zh|ru', async () => {
+  it('supports interact subcommand, --heroes on table, --links --json without body, and --lang en|zh|ru|es', async () => {
     const inter = await invoke(['wiki', 'interact', 'axe,bristleback', '--items', 'bkb', '--topics', 'bkb,break', '--lang', 'en', '--json']);
     expect(inter.code).toBe(0);
     const interJson = JSON.parse(inter.out);
@@ -102,6 +102,10 @@ describe('dota2ai wiki CLI', () => {
     const interTextRu = await invoke(['wiki', 'interact', 'axe,bristleback', '--topics', 'bkb,break', '--lang', 'ru']);
     expect(interTextRu.code).toBe(0);
     expect(interTextRu.out).toContain('Матрица взаимодействий Dota 2 Вики');
+
+    const interTextEs = await invoke(['wiki', 'interact', 'axe,bristleback', '--topics', 'bkb,break', '--lang', 'es']);
+    expect(interTextEs.code).toBe(0);
+    expect(interTextEs.out).toContain('Matriz de interacciones de Dota 2 Wiki');
 
     const tblMulti = await invoke(['wiki', 'table', '1', '--heroes', 'hoodwink,axe', '--json']);
     expect(tblMulti.code).toBe(0);
@@ -129,11 +133,20 @@ describe('dota2ai wiki CLI', () => {
     expect(ruJson.ru_glossary).toBeTruthy();
     expect(ruJson.en_glossary).toBeTruthy();
 
+    const esMech = await invoke(['wiki', 'mechanic', 'disipación fuerte', '--lang', 'es', '--json']);
+    expect(esMech.code).toBe(0);
+    const esJson = JSON.parse(esMech.out);
+    expect(esJson.body).not.toContain('wiki:mechanic:');
+    expect(esJson.es_glossary).toBeTruthy();
+    expect(esJson.en_glossary).toBeTruthy();
+    expect(esJson.ru_glossary).toBeUndefined();
+
     const zhMech = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'zh', '--json']);
     expect(zhMech.code).toBe(0);
     const zhJson = JSON.parse(zhMech.out);
     expect(zhJson.en_glossary).toBeUndefined();
     expect(zhJson.ru_glossary).toBeUndefined();
+    expect(zhJson.es_glossary).toBeUndefined();
   });
 
   it('renders readable plain-text output across search, mechanic, hero, item, table, and list', async () => {
@@ -145,6 +158,11 @@ describe('dota2ai wiki CLI', () => {
     expect(mRu.code).toBe(0);
     expect(mRu.out).toContain('перенаправлено с');
     expect(mRu.out).not.toContain('wiki:mechanic:');
+
+    const mEs = await invoke(['wiki', 'mechanic', 'strong dispel', '--lang', 'es']);
+    expect(mEs.code).toBe(0);
+    expect(mEs.out).toContain('redirigido desde');
+    expect(mEs.out).not.toContain('wiki:mechanic:');
 
     const hEn = await invoke(['wiki', 'hero', 'antimage', '--ability', '闪烁', '--lang', 'en']);
     expect(hEn.code).toBe(0);

@@ -89,7 +89,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 | `dota2ai_match_scoreboard` | Factual 10-player scoreboard, roles, final items, key item timings, and data gaps (`hero` optional) |
 | `dota2ai_replay_ask` | A follow-up question answered locally by your DSH model using replay lookup tools |
 | `dota2ai_hero_matchup` | Hero vs hero from pro games; `by_rank` from STRATZ (credit STRATZ when quoting it) |
-| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices (`mode: "interact"`, `lang`: `en` / `zh` / `ru`; see also `packages/cli/skills/dota2-wiki/SKILL.md`) |
+| `dota2ai_wiki_lookup` | Offline-first Dota 2 Wiki mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices (`mode: "interact"`, `lang`: `en` / `zh` / `ru` / `es`; see also `packages/cli/skills/dota2-wiki/SKILL.md`) |
 | `dota2ai_focus_check` | Evaluate a pinned next-game Focus Card against a parsed match using your DSH model and replay evidence (`practiced` / `needs_work` / `not_triggered` + refs) |
 | `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`by_role_group.core` vs `support`, `up` / `down` / `flat` deltas) from already-cached replays |
 | `dota2ai_patch_advisor` | Live patch & meta advisor powered by your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data |
@@ -101,7 +101,7 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 | Field | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Enable the UI panel and register the tools |
-| `lang` | `en` | Default answer language when a tool call names none (`en`, `zh`, or `ru`) |
+| `lang` | `en` | Default answer language when a tool call names none (`en`, `zh`, `ru`, or `es`) |
 | `apiBase` | `https://dota2.ai` | dota2.ai origin for match data and parsed replay traces |
 | `proxy` | `""` | Optional HTTP/HTTPS proxy URL (e.g. `http://127.0.0.1:7890`); when empty, honors `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` |
 | `skillEnabled` | `true` | Register the `dota2ai` skill |
@@ -177,7 +177,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 - **左侧栏没有 dota2.ai、会话里没有工具**：profile 的 `package.json` 需要同时在 `dependencies` 和 `dsh.profile.bundles` 里列出本插件，`dsh --profile web --dump-config` 里应能看到 `dota2ai`。
 - **搜索比赛或示例对局提示“暂时连不上比赛数据服务”**：插件需要通过 HTTPS 访问 `apiBase`（默认 `https://dota2.ai`，记分板不可达时会自动兜底尝试 OpenDota）。如果你在代理环境下使用（如 Clash / v2ray / 公司代理），请设置环境变量 `HTTPS_PROXY` / `HTTP_PROXY`（如 `http://127.0.0.1:7890`），或在 `cordis.patch.yml` 的 `dota2ai` 下配置 `proxy`（支持 `NO_PROXY`；仅原生支持 `http://` 和 `https://` 代理）。
 
-同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`（`en`/`zh`/`ru`）、`apiBase`、`proxy`、`skillEnabled`、`homeDir`、`extractorBin`、`replaysDir`、`replayArchiveMaxGb`、`enableWebSearch`（默认未设置/关闭，设为 `true` 或在未显式设为 `false` 时通过环境变量 `DOTA2AI_DSH_WEB_SEARCH=1` 才允许本机复盘与追问通过 `DEEPSEEK_API_KEY` 调用 DeepSeek Search `web_search`，受 `AGENT_WEB_SEARCH=0` 禁用）、`preArchive`（默认 `false`，配置 `extractorBin` 后可按需开启低优先级后台预归档）。
+同一个包适用于 Linux、macOS 和 Windows（无原生编译二进制）。配置项（`cordis.patch.yml` 下 `dota2ai`）：`enabled`、`lang`（`en`/`zh`/`ru`/`es`）、`apiBase`、`proxy`、`skillEnabled`、`homeDir`、`extractorBin`、`replaysDir`、`replayArchiveMaxGb`、`enableWebSearch`（默认未设置/关闭，设为 `true` 或在未显式设为 `false` 时通过环境变量 `DOTA2AI_DSH_WEB_SEARCH=1` 才允许本机复盘与追问通过 `DEEPSEEK_API_KEY` 调用 DeepSeek Search `web_search`，受 `AGENT_WEB_SEARCH=0` 禁用）、`preArchive`（默认 `false`，配置 `extractorBin` 后可按需开启低优先级后台预归档）。
 
 ---
 
@@ -187,7 +187,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 
 - **Отдельная страница `dota2.ai` в боковой панели DSH**: главная страница, профиль игрока (недавние матчи, сводка привычек и локальный журнал тренировок), советник по патчу, командный разбор пати по 3 этапам и полная страница разбора реплея (таблица 10 игроков, раскрываемые карточки доказательств, 2D-повтор 10 героев на миникарте, потоковый чат с тренером и закреплённые карточки фокуса).
 - **Работает на ваших моделях DSH (`ctx.llm`)**: глубокий разбор реплея (`runDeepReview` + `verifyReview`), вопросы по реплею (`runChat` + `verifyText`) и советник по патчу выполняются локально через ваши ключи API — без очередей и суточных лимитов.
-- **9 сессионных инструментов `dota2ai_*` и навык `dota2ai`**: используют общий локальный кэш `$DSH_HOME/dota2ai` (языки ответов: `en`, `zh`, `ru`), включая проверку фокус-карты, тренды игрока по ролям и советник по патчу; карточки в чате открывают нужный матч или профиль в один клик.
+- **9 сессионных инструментов `dota2ai_*` и навык `dota2ai`**: используют общий локальный кэш `$DSH_HOME/dota2ai` (языки ответов: `en`, `zh`, `ru`, `es`), включая проверку фокус-карты, тренды игрока по ролям и советник по патчу; карточки в чате открывают нужный матч или профиль в один клик.
 
 **Установка в десктопном приложении (рекомендуется, без терминала)**:
 
@@ -198,4 +198,4 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
 ```
 
-3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`), `apiBase`, `proxy` (необязательный HTTP/HTTPS-прокси; по умолчанию используются `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`), `skillEnabled`, `homeDir`, `extractorBin`, `replaysDir`, `replayArchiveMaxGb`, `enableWebSearch` (по умолчанию не задано/выключено; `true` или `DOTA2AI_DSH_WEB_SEARCH=1` при незаданном параметре включает вызовы DeepSeek Search `web_search` через `DEEPSEEK_API_KEY` в локальных разборах и чате, явное `false` или `AGENT_WEB_SEARCH=0` отключают), `preArchive` (по умолчанию `false`, фоновое предварительное архивирование реплеев при заданном `extractorBin`).
+3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`/`es`), `apiBase`, `proxy` (необязательный HTTP/HTTPS-прокси; по умолчанию используются `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`), `skillEnabled`, `homeDir`, `extractorBin`, `replaysDir`, `replayArchiveMaxGb`, `enableWebSearch` (по умолчанию не задано/выключено; `true` или `DOTA2AI_DSH_WEB_SEARCH=1` при незаданном параметре включает вызовы DeepSeek Search `web_search` через `DEEPSEEK_API_KEY` в локальных разборах и чате, явное `false` или `AGENT_WEB_SEARCH=0` отключают), `preArchive` (по умолчанию `false`, фоновое предварительное архивирование реплеев при заданном `extractorBin`).

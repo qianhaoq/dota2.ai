@@ -16,14 +16,16 @@ const T = {
     en: ['How did that game', 'get away from you?'],
     zh: ['这局怎么输的？', '一句话告诉你。'],
     ru: ['Почему вы проиграли?', 'Ответ в одной фразе.'],
+    es: ['¿Cómo se te escapó', 'esa partida?'],
   },
   sub: {
     en: 'Paste a match. The coach watches the replay and gives you one verdict, the concrete problems that cost the game, and mechanics-grounded fixes.',
     zh: '粘贴一场比赛。教练看完录像，给你一句核心结论，以及这局具体犯了哪些问题、按 Dota 2 机制怎么改能赢。',
     ru: 'Вставьте матч. Тренер смотрит реплей и даёт один вывод, конкретные ошибки и решения с опорой на механики Dota 2.',
+    es: 'Pega una partida. El entrenador mira la repetición y te da un veredicto, los problemas concretos que costaron la partida y ajustes respaldados por las mecánicas de Dota 2.',
   },
-  samples: { en: 'What a review looks like', zh: '一份复盘长这样', ru: 'Как выглядит разбор' },
-  open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор' },
+  samples: { en: 'What a review looks like', zh: '一份复盘长这样', ru: 'Как выглядит разбор', es: 'Cómo se ve un análisis' },
+  open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор', es: 'Abrir este análisis' },
 } as const;
 
 /** Subtle pure-vector Dota 2 river & Ancient tactical contour backdrop behind the command portal. */
@@ -104,7 +106,7 @@ async function loadSample(matchId: string, heroKey: string, lang: string, signal
   const board = await fetchScoreboard(matchId, { signal });
   const seat = Array.isArray(board?.players) ? board.players.find((p) => p.hero?.slug === heroKey) : null;
   if (!seat) return null;
-  const hero: AgentHero = { hero: seat.hero.slug, hero_id: seat.hero.id ?? null, team: seat.radiant ? 'radiant' : 'dire', en: seat.hero.en, zh: seat.hero.zh, ru: seat.hero.ru };
+  const hero: AgentHero = { hero: seat.hero.slug, hero_id: seat.hero.id ?? null, team: seat.radiant ? 'radiant' : 'dire', en: seat.hero.en, zh: seat.hero.zh, ru: seat.hero.ru, es: seat.hero.es };
   let verdict: string | null = null;
   try {
     const state = await fetchReview(matchId, heroKey, lang, signal);

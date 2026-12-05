@@ -15,13 +15,14 @@ const Portrait: React.FC<{ hero: AgentHero; report: CoachReport | null }> = ({ h
 };
 
 const PARTY_CTA = {
-  title: { en: 'Played in a party? Rewatch the match together', zh: '开黑打完聊两句？三阶段录像复盘', ru: 'Играли в пати? Пересмотрите матч вместе' },
+  title: { en: 'Played in a party? Rewatch the match together', zh: '开黑打完聊两句？三阶段录像复盘', ru: 'Играли в пати? Пересмотрите матч вместе', es: '¿Jugasteis en grupo? Repasad la partida juntos' },
   desc: {
     en: 'Recap all 5 teammates across Laning, Midgame & Late Fights with clickable 2D replays and a chat-ready party card.',
     zh: '按对线 / 中期 / 关键团三幕梳理名场面，自带 2D 沙盘回放与群聊花絮卡。',
     ru: 'Разбор всех 5 героев по лайнингу, мидгейму и поздним дракам с 2D-повторами и карточкой для чата.',
+    es: 'Repasa a los 5 compañeros en Líneas, Juego medio y Peleas tardías con repeticiones 2D interactivas y tarjeta lista para compartir.',
   },
-  btn: { en: 'Party Match Recap →', zh: '开黑复盘局 →', ru: 'Командный разбор →' },
+  btn: { en: 'Party Match Recap →', zh: '开黑复盘局 →', ru: 'Командный разбор →', es: 'Resumen en grupo →' },
 } as const;
 
 interface HeroPickerViewProps {

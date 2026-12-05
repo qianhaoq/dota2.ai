@@ -57,19 +57,20 @@ export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
  */
 
 const TEAM_MODE_COPY = {
-  modeNav: { en: 'Review mode', zh: '复盘模式', ru: 'Режим разбора' },
-  soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор' },
-  teamTab: { en: 'Party Match Recap', zh: '开黑复盘局', ru: 'Командный разбор' },
-  parseTitle: { en: 'Parse replay for Party Match Recap', zh: '先解析录像，再开启开黑复盘局', ru: 'Разбор реплея для командного отчёта' },
+  modeNav: { en: 'Review mode', zh: '复盘模式', ru: 'Режим разбора', es: 'Modo de análisis' },
+  soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор', es: 'Análisis individual' },
+  teamTab: { en: 'Party Match Recap', zh: '开黑复盘局', ru: 'Командный разбор', es: 'Resumen en grupo' },
+  parseTitle: { en: 'Parse replay for Party Match Recap', zh: '先解析录像，再开启开黑复盘局', ru: 'Разбор реплея для командного отчёта', es: 'Procesa la repetición para el resumen en grupo' },
   parseBody: {
     en: 'This match replay has not been parsed yet. Fetching and extracting the Valve replay takes ~1–2 minutes; once ready, the 3-phase party recap runs automatically and is shared across all 5 teammates.',
     zh: '本局录像尚未解析。向 Valve 拉取并解析录像大约需要 1–2 分钟；解析完成后会自动开启三阶段开黑复盘，5 名队友共享 1 份结果。',
     ru: 'Реплей этого матча ещё не разобран. Загрузка и разбор займут 1–2 минуты, после чего автоматически запустится командный разбор по трём этапам.',
+    es: 'La repetición de esta partida aún no se ha procesado. Descargar y analizar el archivo de Valve tarda unos 1–2 minutos; en cuanto esté listo, el resumen de grupo en 3 fases se generará automáticamente y se compartirá con los 5 compañeros.',
   },
-  parseBtn: { en: 'Parse Replay & Start Party Recap', zh: '解析录像并开启开黑复盘', ru: 'Разобрать реплей и начать' },
-  rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.' },
-  busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.' },
-  failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.' },
+  parseBtn: { en: 'Parse Replay & Start Party Recap', zh: '解析录像并开启开黑复盘', ru: 'Разобрать реплей и начать', es: 'Procesar repetición e iniciar resumen' },
+  rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.', es: 'Demasiadas solicitudes en este momento. Inténtalo de nuevo en un minuto.' },
+  busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.', es: 'El servicio de resumen está saturado. Inténtalo en breve.' },
+  failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.', es: 'No se pudo generar el resumen en grupo ahora mismo. Inténtalo de nuevo.' },
 };
 
 export const AgentMatchPage: React.FC = () => {
@@ -322,7 +323,12 @@ export const AgentMatchPage: React.FC = () => {
   const suggestions = useMemo(() => {
     if (state?.status !== 'ready') return [];
     const first = state.review.findings[0]?.title;
-    return [...(first ? [lang === 'zh' ? `「${first}」——${T.qFinding.zh}` : lang === 'ru' ? `«${first}» — ${T.qFinding.ru}` : `"${first}" — ${T.qFinding.en}`] : []), T.q1[lang]];
+    const qFinding = T.qFinding[lang] ?? T.qFinding.en;
+    const q1 = T.q1[lang] ?? T.q1.en;
+    return [
+      ...(first ? [lang === 'zh' ? `「${first}」——${qFinding}` : (lang === 'ru' || lang === 'es') ? `«${first}» — ${qFinding}` : `"${first}" — ${qFinding}`] : []),
+      q1,
+    ];
   }, [state, lang]);
 
   // Track which major section of the review is currently in view for the sticky tactical navigation strip.
@@ -861,7 +867,7 @@ export const AgentMatchPage: React.FC = () => {
                       pickPlan(next);
                     }}
                   >
-                    {p.label[lang]}
+                    {p.label[lang] ?? p.label.en}
                   </button>
                 ))}
               </div>

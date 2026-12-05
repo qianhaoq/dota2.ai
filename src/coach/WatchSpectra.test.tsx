@@ -39,13 +39,16 @@ describe('watchSpectraMatchUrl', () => {
 });
 
 describe('WatchSpectraHomeCard', () => {
-  it.each<Lang>(['en', 'zh', 'ru'])('renders trilingual (%s) links to WatchSpectra home and demo replay', (lang) => {
+  it.each<Lang>(['en', 'zh', 'ru', 'es'])('renders multilingual (%s) links to WatchSpectra home and demo replay', (lang) => {
     activeLang = lang;
     render(<WatchSpectraHomeCard />);
     const links = screen.getAllByRole('link');
     const hrefs = links.map((a) => a.getAttribute('href'));
     expect(hrefs).toContain(`${WATCH_SPECTRA_HOME_URL}/#/match/${WATCH_SPECTRA_DEMO_MATCH_ID}`);
     expect(hrefs).toContain(WATCH_SPECTRA_HOME_URL);
+    if (lang === 'es') {
+      expect(screen.getByText(/Visor 3D de replays de Dota 2 en el navegador/)).toBeTruthy();
+    }
     for (const a of links) {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
@@ -57,7 +60,7 @@ describe('WatchSpectraMatchLink', () => {
   it.each<'subnav' | 'replay' | 'banner'>(['subnav', 'replay', 'banner'])(
     'links directly to the current match on WatchSpectra (%s variant)',
     (variant) => {
-      render(<WatchSpectraMatchLink matchId="9108581318" lang="zh" variant={variant} />);
+      render(<WatchSpectraMatchLink matchId="9108581318" lang="es" variant={variant} />);
       const link = screen.getByRole('link');
       expect(link.getAttribute('href')).toBe('https://watchspectra.com/#/match/9108581318');
       expect(link.getAttribute('target')).toBe('_blank');

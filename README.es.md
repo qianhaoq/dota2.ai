@@ -1,0 +1,253 @@
+<div align="center">
+
+<a href="https://dota2.ai/r/9100904020?lang=es&hero=beastmaster">
+  <img src="docs/assets/hero-banner.es.svg" alt="dota2.ai — Ve tu replay .dem. Demuestra cada palabra." width="100%">
+</a>
+
+<br>
+
+[![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
+[![Dota 2 Parche 7.42 / 7.42a](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
+[![Plugin DeepSeek Harness](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
+[![Licencia: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+
+[**Qué muestra**](#qué-te-muestra-dota2ai) · [**Partida real (`#9100904020`)**](#una-partida-real-de-dem-al-veredicto) · [**4 formas de usarlo**](#cuatro-formas-de-usar-dota2ai) · [**Cómo funciona**](#cómo-funciona-y-garantías-de-ingeniería) · [**Desarrollo local**](#autoalojamiento-y-desarrollo) · [**Contacto**](#código-abierto-comentarios-y-contacto) · [**English**](README.md) · [**简体中文**](README.zh-CN.md) · [**Русский**](README.ru.md)
+
+</div>
+
+---
+
+**dota2.ai** es un coach de replays de Dota 2 nativo de IA (`v138`). En lugar de adivinar a partir del KDA final, descarga y analiza tu archivo **`.dem`** real de Valve / Perfect World, consulta **23 herramientas de consulta** junto con mecánicas exactas de habilidades y objetos del parche y **verifica en código cada marca de tiempo, número y referencia** antes de mostrarte **qué salió mal en ESTA partida y exactamente cómo jugar y armarte para ganar** — en **Español, English, 简体中文 y Русский**.
+
+---
+
+## Qué te muestra dota2.ai
+
+Diseñado para cómo los jugadores de Dota 2 revisan de verdad una derrota o una partida cerrada — interfaz táctica **Obsidian Forge** de alto contraste con **iluminación OKLCH para los 127 héroes** e íconos reales de héroes, objetos y habilidades de Valve en toda la página:
+
+- **Veredicto del héroe y HUD de batalla**: conclusión principal en una línea con saltos clicables al minuto exacto, recorte 3D del héroe, K/D/A, LH/DN, valor neto, GPM/XPM, daño a héroes y tus 6 objetos finales con minuto de compra.
+- **Errores y soluciones basadas en mecánicas primero**: justo debajo del veredicto — cifras clave destacadas, desglose causal, bloque dorado Aegis **«Cómo ganarla»** con contrajuego y compras reales (basado en mecánicas duales de objetos, disipaciones/BKB y datos de partidas profesionales), telemetría con íconos en línea y un **escenario de 2 columnas con Replay 2D de 10 héroes / Datos**.
+- **Sala táctica de punto de inflexión y peleas**: **curva de ventaja de oro** minuto a minuto + **barra interactiva de peleas** + causa raíz unificada del plan de juego + bandeja de detalle en el lugar (`[Reproducir esta pelea]` / `[Preguntar al coach]`) y presencia en peleas perdidas.
+- **Panel táctico profundo en 4 pestañas**:
+  1. **Plan 5v5** — fortalezas y debilidades tras el draft, condición de victoria, rol de los 10 héroes y orden de ejecución en peleas 5v5.
+  2. **10 jugadores y referencias** — los 10 héroes con sus 6 íconos de objetos, tabla completa desplegable y percentiles de tu mismo rango.
+  3. **Línea de tiempo por fases** — recorrido cronológico desde el draft y líneas hasta el juego medio, macro y builds de pros y de tu rango.
+  4. **Mapa táctico** — rutas reales a 1 Hz, mapa de calor de actividad, aviso honesto de teletransportes/muestras faltantes y replays clicables de muertes.
+- **Chat con el coach, resumen en grupo y póster PNG**: haz preguntas de seguimiento sobre la traza analizada, ejecuta **Resúmenes de partida en grupo** de 3 fases para equipos de 5, sigue hábitos entre partidas con hasta 5 cuentas de Steam vinculadas, consulta el **Asesor de parche en vivo** y exporta en el navegador un **póster de batalla PNG oscuro de `1200×900`**.
+
+---
+
+## Una partida real: de `.dem` al veredicto
+
+Todo lo siguiente sale directamente de una partida real incluida en este repositorio — **[Partida `#9100904020` (Beastmaster · Parche 7.42 · 42:31)](https://dota2.ai/r/9100904020?lang=es&hero=beastmaster)** — calculado directamente desde su traza `.dem`:
+
+- **Lo que el KDA oculta**: **16 de 16 peleas en equipo asistidas**, ventaja de **+3,565 de oro al 25:00**, un Primal Roar decisivo a través de BKB sobre Phantom Assassin al **27:27** (`3.4 s` de aturdimiento → baja al **27:38**) y una pelea limpia de **1 por 3 al 33:23**. Aun así, Dire perdió al **42:31**.
+- **Lo que demostraron las herramientas del replay** (`immunity_windows` en la pelea clave de `30:26–30:48`):
+
+```json
+{
+  "ref": "immune:phantom_assassin:3:beastmaster-primal_roar",
+  "hero": "phantom_assassin",
+  "modifier": "black_king_bar_immune",
+  "clock": "30:34",
+  "seconds": 7,
+  "watched": {
+    "state": "on_cooldown",
+    "cooldown_left": 66,
+    "last_cast": { "clock": "30:25", "target": "necrolyte", "seconds_before": 9.1 },
+    "distance": 914
+  }
+}
+```
+
+- **Al `30:34`**, PA activó una **Black King Bar de 7 segundos** a `914` unidades e infligió **8,524 de daño a héroes** mientras el único aturdimiento de Dire que atraviesa BKB tenía **66 s** de enfriamiento (gastado en Necrophos `9.1 s` antes, al `30:25`).
+- **Al `36:05`** (`death:beastmaster:9`), Beastmaster murió con **2,915 HP** y Primal Roar listo sin usar (3 muertes en total con Roar disponible; solo **4 de 10** Roars impactaron a PA).
+- **De `19:00–29:00`** (`window:beastmaster:2`), Dire convirtió solo **1 de 6** peleas ganadas (`22:57`) en una estructura dentro de los 120 segundos y terminó sin Blink Dagger ni Black King Bar.
+
+> [!TIP]
+> **Prueba esta misma demo en local en 10 segundos — sin claves API y sin red:**
+> ```bash
+> git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai
+> npm ci && npm run build && npm run preview:mock
+> # Abre http://localhost:4180/r/9100904020?lang=es&hero=beastmaster
+> ```
+> O ábrela en vivo en **[dota2.ai/r/9100904020?lang=es&hero=beastmaster](https://dota2.ai/r/9100904020?lang=es&hero=beastmaster)** (y compara **[Partida `#9091400302` Tidehunter](https://dota2.ai/r/9091400302?lang=es&hero=tidehunter)**).
+
+---
+
+## Cómo funciona y garantías de ingeniería
+
+<img src="docs/assets/architecture.es.svg" alt="Arquitectura de dota2.ai: el replay .dem de Valve/Perfect World se destila en una traza de ~250 KB, es investigado por 23 herramientas de consulta, validado por verifyReview en código y mostrado con pruebas recalculadas desde la traza" width="100%">
+
+1. **Traza del replay (`packages/review-engine/src/trace`)**: los replays `.dem` de Source 2 desde Valve o Perfect World se extraen en una traza columnar compacta (posiciones de héroes a 1 Hz, lanzamientos, registro de combate, muertes, peleas, objetivos, wards y tiempos de objetos) y siempre se leen mediante `linkHeroNames`.
+2. **23 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas). El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas sin alucinar habilidades de parches nuevos.
+3. **Verificación garantizada en código (`lib/agent/review/verify.js`)**: cada marca de tiempo, estadística, porcentaje de objetos y `ref` se verifica contra las salidas reales de herramientas de esa ejecución. Las frases sin respaldo tienen 1 ronda de reparación y luego se descartan. **Lo desconocido nunca es `false`** (los datos faltantes quedan en `null` + `gaps`), **se rechazan afirmaciones sobre visión / niebla de guerra**, y **todas las tarjetas de prueba y replays 2D se recalculan desde la traza** (`lib/agent/evidence.js`), nunca se confían al texto del modelo.
+4. **Base compilada de mecánicas de Dota 2 y evaluación Golden Rubric**: las mecánicas activas de habilidades/objetos se compilan y validan con `node scripts/kb-compile.mjs --check`, y la calidad de coaching se evalúa con `scripts/eval-run.mjs` y `scripts/eval-review.mjs`.
+
+<details>
+<summary><b>Ver las 23 herramientas de consulta</b></summary>
+
+| Dominio | Herramientas |
+| --- | --- |
+| Partida completa y macro | `match_overview`, `key_moments`, `decision_points`, `economy_and_tempo`, `siege_report`, `roshan_report`, `macro_report` |
+| Peleas, muertes y wards | `fight_report`, `fight_timeline`, `game_state`, `death_context`, `save_report`, `ward_report` |
+| Habilidades y objetos | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
+| Draft y fase de líneas | `draft_and_timing`, `lane_report` |
+| Detalle de registros completos | `replay_query` |
+| Parches, referencias y wiki | `reference_lookup` |
+| Web (solo lectura, nunca citada) | `web_search` |
+
+</details>
+
+> **¿Cuánto tarda una revisión?** Normalmente **~2 minutos** (~45–60 s para analizar el replay, ~60–90 s para investigar y redactar). Cuando ya existe una revisión verificada de la versión actual en otro idioma, cambiar de idioma usa una ruta rápida de traducción + reverificación estricta.
+
+---
+
+## Cuatro formas de usar dota2.ai
+
+Un único motor de revisión impulsa cuatro superficies en **Español (`es`), English (`en`), 简体中文 (`zh`) y Русский (`ru`)**:
+
+| Superficie | Ideal para | Configuración | Clave API | Límites |
+| --- | --- | --- | --- | --- |
+| **[1. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna | Cuota diaria compartida |
+| **[2. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recomendado)* | Revisiones privadas ilimitadas con UI integrada | Descargar app de escritorio + pegar 1 frase | Tu clave (en DSH) | **Sin límites** — local y privado |
+| **[3. Servidor MCP (`dota2.ai/mcp`)](#3-servidor-mcp-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Asistentes de IA e IDEs | 1 comando o instalación en 1 clic | Ninguna | Misma cuota diaria alojada |
+| **[4. CLI (`packages/cli`) y HTTP API](#4-cli-packagescli-y-http-api)** | Scripts, pipelines y Wiki offline de Dota 2 (`<5 ms`) | Clonar repo + `npm ci` | Ninguna | Límite por cliente |
+
+### 1. Web (`https://dota2.ai`)
+
+Abre **[https://dota2.ai/?lang=es](https://dota2.ai/?lang=es)** y pega cualquier ID de partida de Dota 2, enlace de OpenDota / Dotabuff / STRATZ o código de amigo de Steam. Elige tu héroe, ejecuta la revisión del replay, explora el panel táctico de 4 pestañas, chatea con el coach o guarda un póster de batalla PNG oscuro de `1200×900`.
+
+### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
+
+Ejecuta la interfaz completa integrada de `dota2.ai` y **9 herramientas locales de DSH** dentro de **[DeepSeek Harness](https://www.deepseek.com/harness/)** usando tu propia clave de API de DeepSeek — **sin terminal, sin colas, sin límite diario y con caché local privado (`$DSH_HOME/dota2ai`)**:
+
+1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
+2. **Pega este mensaje** en cualquier chat (instala automáticamente `@qianhaoq/dsh-dota2ai` desde npm / npmmirror):
+   ```text
+   Instala el plugin de coach de replays de Dota 2 @qianhaoq/dsh-dota2ai de dota2.ai en mi perfil activo de escritorio y luego dime cómo abrir dota2.ai en la barra lateral izquierda.
+   ```
+3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»*
+
+<details>
+<summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 9 herramientas locales de DSH</b></summary>
+
+Requiere **Node 24.9+** y DSH `0.2.x`:
+
+```sh
+npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+DEEPSEEK_API_KEY=sk-... dsh web
+```
+
+Caché local compartida `$DSH_HOME/dota2ai` con 9 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_focus_check`, `dota2ai_player_trends` y `dota2ai_patch_advisor`.
+
+</details>
+
+### 3. Servidor MCP (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
+
+Endpoint Streamable HTTP alojado en **`https://dota2.ai/mcp`** con **6 herramientas** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`):
+
+| Cliente | Configuración |
+| --- | --- |
+| **Claude Code** | `claude mcp add --transport http dota2ai https://dota2.ai/mcp` |
+| **Claude Desktop (Custom Connector)** | Abre **Settings → Connectors → Add custom connector** y pega `https://dota2.ai/mcp` |
+| **Codex** | `codex mcp add dota2ai --url https://dota2.ai/mcp` |
+| **Gemini CLI** | `gemini mcp add --transport http dota2ai https://dota2.ai/mcp` |
+| **Cursor** | [Instalar en Cursor en 1 clic](https://cursor.com/en/install-mcp?name=dota2ai&config=eyJ1cmwiOiJodHRwczovL2RvdGEyLmFpL21jcCJ9) o añade `{"mcpServers":{"dota2ai":{"url":"https://dota2.ai/mcp"}}}` a `~/.cursor/mcp.json` |
+| **VS Code** | `code --add-mcp '{"name":"dota2ai","type":"http","url":"https://dota2.ai/mcp"}'` |
+
+<details>
+<summary><b>Configuración local stdio para Claude Desktop (<code>packages/mcp</code>)</b></summary>
+
+Tras clonar el repositorio y ejecutar `npm ci`, añade a `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "dota2ai": {
+      "command": "node",
+      "args": ["/abs/path/to/dota2.ai/packages/mcp/bin/dota2ai-mcp.js"]
+    }
+  }
+}
+```
+
+</details>
+
+¿No usas un cliente MCP? Apunta cualquier agente con acceso web a **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
+
+### 4. CLI (`packages/cli`) y HTTP API
+
+La CLI se ejecuta directamente desde una copia del repositorio (aún no publicada en npm) y soporta `--lang en|zh|ru|es` y `--json` en todos los comandos, incluida una **Wiki offline de Dota 2 en `<5 ms`**:
+
+```bash
+git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
+
+node packages/cli/bin/dota2ai.js recent <codigo-de-amigo-o-url> --lang es
+node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang es
+node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "¿Por qué perdimos la pelea del 25:00?" --lang es
+node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang es
+node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem
+node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang es --json
+node packages/cli/bin/dota2ai.js trace
+```
+
+Consulta [`packages/cli`](packages/cli/README.md) para ver todas las opciones (`recent`, `scoreboard`, `ask`, `matchup`, `prepare`, `wiki`, `trace`) y [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt) para los endpoints públicos HTTP JSON.
+
+---
+
+## Autoalojamiento y desarrollo
+
+Requiere **Node 20.10+**.
+
+```bash
+npm ci
+cp .env.example .env                     # Exporta las variables en tu shell; server.js no carga .env
+npm run start:dev                        # Vite (:5173) + Express (:8080)
+npm test                                 # Suite completa de Vitest
+npm run build                            # Compilación de producción
+```
+
+```text
+lib/agent/                        Agente de revisión: ciclo, 23 herramientas, verifyReview, pruebas, resumen grupal, chat
+lib/data/                         Constantes por parche 7.40–7.42a, base de mecánicas KB, Wiki offline de Dota 2
+lib/upstream/                     Clientes multifuente (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
+packages/review-engine/src/trace  Constructor de traza columnar y primitivas de consulta
+src/agent/, src/coach/, src/user/ Interfaz Obsidian Forge, panel táctico 4 pestañas, póster PNG, multicuenta
+packages/dsh/, packages/mcp/      Plugin DeepSeek Harness y servidor MCP (Streamable HTTP / stdio)
+packages/cli/                     CLI online/offline, consulta de wiki e inspector de trazas
+server.js                         Servidor Express
+```
+
+Verificación previa a PR:
+
+```bash
+npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && node --check server.js && node scripts/kb-compile.mjs --check && npm run build && npm test
+```
+
+Documentación detallada: [`docs/AGENT_PIPELINE.md`](docs/AGENT_PIPELINE.md), [`docs/GAME_UNDERSTANDING.md`](docs/GAME_UNDERSTANDING.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md).
+
+---
+
+## Agradecimientos
+
+Nuestro agradecimiento sincero al ecosistema de datos abiertos y código abierto de Dota 2 que hace posible **dota2.ai**:
+
+- **[OpenDota](https://www.opendota.com/)** (`odota/dotaconstants`, `odota/parser`) — metadatos de partidas, descubrimiento de replays, constantes y estadísticas profesionales.
+- **[STRATZ](https://stratz.com/)** — enfrentamientos por rango, tiempos de objetos por posición y variaciones del meta entre parches.
+- **[DOTA2 刀塔百科 (`wiki.dota2.com.cn`)](https://wiki.dota2.com.cn/)** — referencia autorizada de mecánicas e interacciones de Dota 2.
+- **[Valve Corporation](https://www.dota2.com/) y [Perfect World](https://www.dota2.com.cn/)** — notas oficiales de parches, servidores `.dem` de replays y recursos CDN de Steam.
+- **[Dotabuff Open Source](https://github.com/dotabuff)** (`manta`, `d2vpkr`) y **[SteamDatabase](https://steamdb.info/)** — análisis de archivos `.dem` de Source 2 y snapshots de scripts por parche.
+
+---
+
+## Código abierto, comentarios y contacto
+
+- **Repositorio GitHub**: [https://github.com/qianhaoq/dota2.ai](https://github.com/qianhaoq/dota2.ai)
+- **Errores y sugerencias**: [https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
+- **X (novedades y mensajes)**: [https://x.com/kilocean](https://x.com/kilocean)
+- **Correo**: [qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
+- **Licencia**: [PolyForm-Noncommercial-1.0.0](LICENSE) — gratis para revisión personal, estudio, investigación y herramientas sin fines de lucro. El alojamiento comercial o los productos de pago requieren licencia comercial.
+
+<sub>Proyecto hecho por fans, no afiliado ni respaldado por Valve Corporation ni Perfect World. Dota, Dota 2 y Steam son marcas registradas de Valve Corporation.</sub>

@@ -236,6 +236,15 @@ describe('dota2ai matchup', () => {
     expect(out.text).toContain('физический урон, пробивает невосприимчивость к магии');
   });
 
+  it('prints the pro matchup brief in Spanish when --lang es is passed', async () => {
+    const out = sink(); const err = sink();
+    const code = await run(['matchup', 'tidehunter', 'ursa', '--rank', 'di', '--lang', 'es'], { stdout: out, stderr: err, env });
+    expect(code).toBe(0);
+    expect(out.text).toContain('Tidehunter vs Ursa (partidas profesionales desde 7.41)');
+    expect(out.text).toMatch(/Partidas públicas de Divino–Inmortal \(7\.\d+, \d+ sem\. hasta \d{4}-\d\d-\d\d, datos: STRATZ\)/);
+    expect(out.text).toContain('daño físico, atraviesa inmunidad a hechizos');
+  });
+
   it('--json returns the structured brief', async () => {
     const out = sink();
     expect(await run(['matchup', '29', 'ursa', '--json'], { stdout: out, stderr: sink(), env })).toBe(0);

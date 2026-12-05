@@ -14,7 +14,7 @@ import { FightPresenceStrip, FightStrip, type FallsByMyPart, type Fight } from '
 import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 
 interface BigItem {
   item: string;
@@ -56,17 +56,17 @@ interface MomentsSnapshot {
 }
 
 const LANE_LABEL: Record<string, Record<Lang, string>> = {
-  top: { en: 'Top lane', zh: '上路', ru: 'Топ' },
-  mid: { en: 'Mid lane', zh: '中路', ru: 'Мид' },
-  bot: { en: 'Bot lane', zh: '下路', ru: 'Бот' },
+  top: { en: 'Top lane', zh: '上路', ru: 'Топ', es: 'Top' },
+  mid: { en: 'Mid lane', zh: '中路', ru: 'Мид', es: 'Mid' },
+  bot: { en: 'Bot lane', zh: '下路', ru: 'Бот', es: 'Bot' },
 };
 
 const OUTCOME_LABEL: Record<string, Record<Lang, string>> = {
-  'won big': { en: 'won big', zh: '大优', ru: 'уверенно выиграна' },
-  won: { en: 'won', zh: '优势', ru: 'выиграна' },
-  even: { en: 'even', zh: '均势', ru: 'ровно' },
-  lost: { en: 'lost', zh: '劣势', ru: 'проиграна' },
-  'lost badly': { en: 'lost badly', zh: '大劣', ru: 'сильно проиграна' },
+  'won big': { en: 'won big', zh: '大优', ru: 'уверенно выиграна', es: 'muy ganada' },
+  won: { en: 'won', zh: '优势', ru: 'выиграна', es: 'ganada' },
+  even: { en: 'even', zh: '均势', ru: 'ровно', es: 'pareja' },
+  lost: { en: 'lost', zh: '劣势', ru: 'проиграна', es: 'perdida' },
+  'lost badly': { en: 'lost badly', zh: '大劣', ru: 'сильно проиграна', es: 'muy perdida' },
 };
 
 const T: Record<string, Record<Lang, string>> = {
@@ -74,76 +74,91 @@ const T: Record<string, Record<Lang, string>> = {
     en: 'Fights and your key items',
     zh: '团战走势与你的关键成装',
     ru: 'Драки матча и ваши ключевые предметы',
+    es: 'Peleas y tus objetos clave',
   },
   laneAt10: {
     en: '10:00 lane',
     zh: '10:00 对线',
     ru: 'Линия к 10:00',
+    es: 'Línea al 10:00',
   },
   csLabel: {
     en: 'CS',
     zh: '补刀',
     ru: 'Крипы',
+    es: 'ÚG',
   },
   goldLabel: {
     en: 'g',
     zh: '金',
     ru: 'з.',
+    es: ' oro',
   },
   idleLabel: {
     en: 'Post-10m idle',
     zh: '10:00 后空转',
     ru: 'Простой после 10:00',
+    es: 'Inactivo tras 10:00',
   },
   idleStretches: {
     en: '{n} stretches',
     zh: '{n} 段',
     ru: 'эпизодов: {n}',
+    es: '{n} tramos',
   },
   wardMine: {
     en: 'Your obs median',
     zh: '你的假眼中位存活',
     ru: 'Медиана ваших обсов',
+    es: 'Mediana de tus Obs',
   },
   wardTeam: {
     en: 'Team obs median',
     zh: '全队假眼中位存活',
     ru: 'Медиана обсов команды',
+    es: 'Mediana de Obs del equipo',
   },
   shortLived: {
     en: '{n} <90s',
     zh: '{n} 颗 <90秒',
     ru: '{n} <90с',
+    es: '{n} <90s',
   },
   secUnit: {
     en: 's',
     zh: '秒',
     ru: 'с',
+    es: 's',
   },
   playFight: {
     en: 'Replay the fight at',
     zh: '重放这波团战',
     ru: 'Показать драку на',
+    es: 'Repetir la pelea del',
   },
   fightHint: {
     en: 'Select any fight bar above to replay it on the map.',
     zh: '点上方任意一波团战柱，可在地图上重放。',
     ru: 'Нажмите на любой столбец драки выше, чтобы воспроизвести её на карте.',
+    es: 'Selecciona cualquier barra de pelea arriba para repetirla en el mapa.',
   },
   closeFight: {
     en: 'Close fight replay',
     zh: '收起团战回放',
     ru: 'Скрыть повтор драки',
+    es: 'Cerrar repetición de pelea',
   },
   itemsTitle: {
     en: 'Your key items, when first held',
     zh: '你的关键装备到手时间',
     ru: 'Ваши ключевые предметы по времени покупки',
+    es: 'Tus objetos clave, por orden de compra',
   },
   stretchLabel: {
     en: 'Largest losing stretch',
     zh: '最大掉势时间段',
     ru: 'Крупнейший отрезок спада',
+    es: 'Mayor tramo en caída',
   },
 };
 

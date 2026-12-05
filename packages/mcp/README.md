@@ -22,14 +22,14 @@ Stdout is reserved for MCP protocol messages.
 
 ### Tools (6 on hosted `/mcp`, 5 on local stdio)
 
-- `replay_review({match_id, hero?, lang?, retry?, refresh?})` *(hosted `/mcp` only; `lang`: `en` | `zh` | `ru`)*:
+- `replay_review({match_id, hero?, lang?, retry?, refresh?})` *(hosted `/mcp` only; `lang`: `en` | `zh` | `ru` | `es`)*:
   Full Valve replay review verified against the parsed trace. Never blocks:
   `parsing` / `reviewing` (call again after `poll_after_sec`), `pick_hero`, `ready`, `failed`, or `replay_unavailable`.
 - `recent_matches({account})`: a player's recent public games (`account`: Steam friend code or profile link).
 - `match_scoreboard({match_id, hero?})`: factual 10-player scoreboard, roles, items, key item timings, and data gaps.
-- `replay_ask({match_id, hero, question, lang?})`: replay-backed follow-up Q&A for a match with a parsed trace (`lang`: `en` | `zh` | `ru`).
+- `replay_ask({match_id, hero, question, lang?})`: replay-backed follow-up Q&A for a match with a parsed trace (`lang`: `en` | `zh` | `ru` | `es`).
 - `hero_matchup({hero, vs, rank?})`: hero vs hero from pro games + STRATZ public ranked games (`hg`, `ca`, `la`, `di`) + Valve ability facts. Credit STRATZ (`rank_source.attribution`) when quoting rank stats.
-- `wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices via `mode: "interact"`, `lang`: `en` | `zh` | `ru`). Local stdio runs offline in <5 ms from the bundled/cached snapshot before falling back to `/api/agent/wiki`.
+- `wiki_lookup({mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, hero/item edge cases, embedded interaction tables, and cross-hero/item interaction matrices via `mode: "interact"`, `lang`: `en` | `zh` | `ru` | `es`). Local stdio runs offline in <5 ms from the bundled/cached snapshot before falling back to `/api/agent/wiki`.
 
 `createMcpServer(options)` creates the SDK server. `attachMcp(expressApp, options)`
 mounts stateless Streamable HTTP at `/mcp` (override with `path`). Mount `express.json()` first.

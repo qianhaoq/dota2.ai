@@ -18,6 +18,7 @@ describe('dota2ai scoreboard', () => {
   it('parses arguments strictly', () => {
     expect(parseScoreboardArgs(['scoreboard', '9091400302', '--hero', 'spectre', '--lang', 'zh', '--json'])).toEqual({ matchId: '9091400302', hero: 'spectre', lang: 'zh', json: true });
     expect(parseScoreboardArgs(['scoreboard', '9091400302', '--hero', 'spectre', '--lang', 'ru'])).toEqual({ matchId: '9091400302', hero: 'spectre', lang: 'ru', json: false });
+    expect(parseScoreboardArgs(['scoreboard', '9091400302', '--hero', 'spectre', '--lang', 'es'])).toEqual({ matchId: '9091400302', hero: 'spectre', lang: 'es', json: false });
     expect(() => parseScoreboardArgs(['scoreboard', '1', '--unknown', 'x'])).toThrow(/Unknown option/);
     expect(() => parseScoreboardArgs(['scoreboard', 'x'])).toThrow(/Usage/);
     expect(() => parseScoreboardArgs(['scoreboard', '1', '--lang', 'fr'])).toThrow(/Language/);
@@ -31,7 +32,7 @@ describe('dota2ai scoreboard', () => {
     expect(() => findSlot(board, 'axe')).toThrow(/not in this match/);
   });
 
-  it('renders the scoreboard with stats, items, and data gaps in en and ru', () => {
+  it('renders the scoreboard with stats, items, and data gaps in en, ru, and es', () => {
     const text = renderScoreboard(board, findSlot(board, 'spectre'), 'en');
     expect(text).toContain('Dire victory 34–75');
     expect(text).toContain('Spectre');
@@ -42,6 +43,11 @@ describe('dota2ai scoreboard', () => {
     expect(ruText).toContain('Победа Сил Тьмы 34–75');
     expect(ruText).toContain('Пробелы в данных:');
     expect(ruText).toContain('https://dota2.ai/r/9091400302?hero=spectre&lang=ru');
+
+    const esText = renderScoreboard(board, findSlot(board, 'spectre'), 'es');
+    expect(esText).toContain('Victoria de Dire 34–75');
+    expect(esText).toContain('Vacíos de datos:');
+    expect(esText).toContain('https://dota2.ai/r/9091400302?hero=spectre&lang=es');
   });
 
   it('maps HTTP outcomes to exit codes', async () => {

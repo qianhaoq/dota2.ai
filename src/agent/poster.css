@@ -196,7 +196,8 @@
 
 /* Latin sets tighter and a step lighter than Chinese at this size. */
 .pz-poster[data-lang='en'] .pz-verdict,
-.pz-poster[data-lang='ru'] .pz-verdict {
+.pz-poster[data-lang='ru'] .pz-verdict,
+.pz-poster[data-lang='es'] .pz-verdict {
   font-size: clamp(1.65rem, 3vw, 2.65rem);
   font-weight: 800;
   line-height: 1.14;
@@ -1462,7 +1463,8 @@
 }
 
 .pz-doc[data-lang='en'] .pz-turn h3 > span:not(:last-child),
-.pz-doc[data-lang='ru'] .pz-turn h3 > span:not(:last-child) {
+.pz-doc[data-lang='ru'] .pz-turn h3 > span:not(:last-child),
+.pz-doc[data-lang='es'] .pz-turn h3 > span:not(:last-child) {
   margin-right: 0.26em;
 }
 
@@ -1578,7 +1580,10 @@
 .pz-doc[data-lang='en'] .pz-turn h3,
 .pz-doc[data-lang='ru'] .pz-card h3,
 .pz-doc[data-lang='ru'] .pz-sec > h2,
-.pz-doc[data-lang='ru'] .pz-turn h3 {
+.pz-doc[data-lang='ru'] .pz-turn h3,
+.pz-doc[data-lang='es'] .pz-card h3,
+.pz-doc[data-lang='es'] .pz-sec > h2,
+.pz-doc[data-lang='es'] .pz-turn h3 {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -1849,7 +1854,8 @@
 
 .pz-poster.is-card .pz-verdict,
 .pz-poster.is-card[data-lang='en'] .pz-verdict,
-.pz-poster.is-card[data-lang='ru'] .pz-verdict {
+.pz-poster.is-card[data-lang='ru'] .pz-verdict,
+.pz-poster.is-card[data-lang='es'] .pz-verdict {
   margin-top: 16px;
   font-size: clamp(1.3rem, 1.9vw, 1.7rem);
   line-height: 1.28;

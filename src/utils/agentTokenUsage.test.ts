@@ -86,6 +86,16 @@ describe('token usage accounting across review stages, persistence, and deduplic
               ],
               blind_spots: ['Обзор'],
             },
+            es: {
+              verdict: 'No guardaste Roar para PA.',
+              highlights: [],
+              findings: [{ title: 'Roar', claim: 'PA usó BKB 7 veces.', evidence: ['27:27 aturdimiento 3.4 s'], fix: 'Guárdalo.' }],
+              chapters: [
+                { title: 'Peleas del juego medio y definitiva', analysis: 'Al 27:27 lanzaste Roar sobre BKB por 3.4 s.', evidence: ['27:27 aturdimiento 3.4 s'] },
+                { title: 'Prioridad de objetivo', analysis: 'PA usó BKB 7 veces, así que guarda Roar para ella.', evidence: ['27:27 aturdimiento 3.4 s'] },
+              ],
+              blind_spots: ['Visión'],
+            },
           }),
           usage: { input: 2000, output: 700, input_uncached: 2000, cache_read: 0, cache_write: null, source: 'provider_usage' },
         };

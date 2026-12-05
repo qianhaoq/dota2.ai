@@ -27,12 +27,12 @@ Packing bundles the workspace review engine, the offline Dota 2 Wiki snapshot
 
 ```sh
 node packages/cli/bin/dota2ai.js help
-node packages/cli/bin/dota2ai.js recent     <friend code | profile link>           [--lang en|zh|ru] [--json]
-node packages/cli/bin/dota2ai.js scoreboard <matchId> [--hero <hero>]              [--lang en|zh|ru] [--json]
-node packages/cli/bin/dota2ai.js ask        <matchId> --hero <hero> "question"     [--lang en|zh|ru] [--json]
-node packages/cli/bin/dota2ai.js matchup    <hero> <vs> [--rank hg|ca|la|di|medal] [--lang en|zh|ru] [--json]
-node packages/cli/bin/dota2ai.js prepare    <matchId> --dem <path> [--out <dir>] [--extract <bin>] [--lang en|zh|ru] [--json]
-node packages/cli/bin/dota2ai.js wiki       <search|mechanic|hero|item|table|interact|list|sync> ... [--lang en|zh|ru] [--json]
+node packages/cli/bin/dota2ai.js recent     <friend code | profile link>           [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js scoreboard <matchId> [--hero <hero>]              [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js ask        <matchId> --hero <hero> "question"     [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js matchup    <hero> <vs> [--rank hg|ca|la|di|medal] [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js prepare    <matchId> --dem <path> [--out <dir>] [--extract <bin>] [--lang en|zh|ru|es] [--json]
+node packages/cli/bin/dota2ai.js wiki       <search|mechanic|hero|item|table|interact|list|sync> ... [--lang en|zh|ru|es] [--json]
 node packages/cli/bin/dota2ai.js trace      [<tool> --trace <file> ...]
 ```
 
@@ -44,25 +44,25 @@ node packages/cli/bin/dota2ai.js trace      [<tool> --trace <file> ...]
 - `wiki <subcommand>`: offline-first progressive lookup over the bundled/cached **DOTA2 刀塔百科** (`wiki.dota2.com.cn`) snapshot (<5 ms, zero network by default).
 - `trace`: offline query tools over a parsed `.trace.json.gz` replay file (always JSON).
 
-Every command takes `--lang en|zh|ru` (English default) and `--json` (stable machine output).
+Every command takes `--lang en|zh|ru|es` (English default) and `--json` (stable machine output).
 Set `DOTA2AI_API_BASE` to override the API origin (default `https://dota2.ai`).
 
 ### Dota 2 Wiki (`dota2ai wiki`)
 
 ```sh
-dota2ai wiki search   "damage order"       [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru] [--json]
-dota2ai wiki mechanic "strong dispel"      [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru] [--json]
-dota2ai wiki hero     antimage             [--ability 闪烁] [--full] [--live] [--lang en|zh|ru] [--json]
-dota2ai wiki item     bkb                  [--live] [--lang en|zh|ru] [--json]
-dota2ai wiki table    1                    [--hero hoodwink] [--heroes axe,hoodwink] [--ability ...] [--offset N] [--limit N] [--lang en|zh|ru] [--json]
-dota2ai wiki interact axe,bristleback      [--items bkb,lotus] [--topics bkb,break,dispel] [--lang en|zh|ru] [--json]
-dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru] [--json]
-dota2ai wiki sync                          [--out <dir>] [--force] [--lang en|zh|ru] [--json]
+dota2ai wiki search   "damage order"       [--type all|mechanic|hero|item|table|formula] [--limit N] [--lang en|zh|ru|es] [--json]
+dota2ai wiki mechanic "strong dispel"      [--section <heading>] [--tables] [--links] [--offset N] [--live] [--lang en|zh|ru|es] [--json]
+dota2ai wiki hero     antimage             [--ability 闪烁] [--full] [--live] [--lang en|zh|ru|es] [--json]
+dota2ai wiki item     bkb                  [--live] [--lang en|zh|ru|es] [--json]
+dota2ai wiki table    1                    [--hero hoodwink] [--heroes axe,hoodwink] [--ability ...] [--offset N] [--limit N] [--lang en|zh|ru|es] [--json]
+dota2ai wiki interact axe,bristleback      [--items bkb,lotus] [--topics bkb,break,dispel] [--lang en|zh|ru|es] [--json]
+dota2ai wiki list     [categories|mechanisms|heroes|items] [--lang en|zh|ru|es] [--json]
+dota2ai wiki sync                          [--out <dir>] [--force] [--lang en|zh|ru|es] [--json]
 ```
 
 - Reads the newer of `~/.dota2ai/wiki-cache/` (or `DOTA2AI_WIKI_CACHE_DIR`) and the bundled snapshot offline in <5 ms.
 - Use `interact` for complete cross-hero + cross-item BKB, Break, Dispel, Linken's, Lotus, Illusion, Root, and Stun matrices (compiled from structured ability tags, replacing incomplete upstream tables).
-- Pass `--lang en` or `--lang ru` to strip internal `[label](wiki:...)` markup and attach selective `en_glossary` / `ru_glossary` translation entries.
+- Pass `--lang en`, `--lang ru`, or `--lang es` to strip internal `[label](wiki:...)` markup and attach selective `en_glossary` / `ru_glossary` / `es_glossary` translation entries.
 - Pass `--live` on `mechanic`, `hero`, or `item` for a single-entry real-time fetch with automatic fallback to the local snapshot, or run `dota2ai wiki sync` to refresh the local cache.
 
 ### Use it from your agent

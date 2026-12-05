@@ -186,6 +186,8 @@ describe('v2 analytics props', () => {
     for (const surface of ['web', 'api', 'cli', 'mcp', 'discord']) expect(sanitizeAnalyticsProps({ surface }, 'review_viewed')).toEqual({ surface });
     for (const state of ['parsed', 'unparsed', 'insufficient', 'needs_hero']) expect(sanitizeAnalyticsProps({ state }, 'review_viewed')).toEqual({ state });
     expect(sanitizeAnalyticsProps({ ui: 'v1', lang: 'zh', phrasing: 'llm' }, 'review_viewed')).toEqual({ ui: 'v1', lang: 'zh', phrasing: 'llm' });
+    expect(sanitizeAnalyticsProps({ ui: 'agent', lang: 'es' }, 'review_viewed')).toEqual({ ui: 'agent', lang: 'es' });
+    expect(sanitizeAnalyticsProps({ matchId: '9100904020', lang: 'es' }, 'match_opened')).toEqual({ matchId: '9100904020', lang: 'es' });
     expect(sanitizeAnalyticsProps({ ui: 'v3', state: 'bad', surface: 'email', lang: 'fr', phrasing: 'guess' }, 'review_viewed')).toEqual({});
   });
   it('accepts followup identifiers and booleans, never free text', () => {

@@ -50,7 +50,7 @@ export interface FocusCard {
   role?: string | null;
   /** Role label forwarded as source_role to focus-check / active_focus ('pos_1'..'pos_5', 'position_1'..'position_5', 'core', 'support'). */
   source_role?: string | null;
-  lang?: 'en' | 'zh' | 'ru';
+  lang?: 'en' | 'zh' | 'ru' | 'es';
   accountId?: string | null;
   setAt: number;
 }
@@ -93,7 +93,7 @@ export interface FocusCheckEntry {
   focusId: string;
   matchId: number;
   hero: string;
-  lang: 'en' | 'zh' | 'ru';
+  lang: 'en' | 'zh' | 'ru' | 'es';
   verdict: FocusVerdict;
   commentary: string;
   refs: string[];
@@ -116,7 +116,7 @@ export interface PracticeLogCheckItem {
   domain: FocusDomain;
   matchId: number;
   hero: string;
-  lang: 'en' | 'zh' | 'ru';
+  lang: 'en' | 'zh' | 'ru' | 'es';
   verdict: FocusVerdict;
   commentary: string;
   checkedAt: number;
@@ -594,7 +594,7 @@ export function importCoachingProfile(
         focusId: chk.focusId,
         matchId: chk.matchId,
         hero: chk.hero,
-        lang: chk.lang === 'zh' || chk.lang === 'ru' ? chk.lang : 'en',
+        lang: chk.lang === 'zh' || chk.lang === 'ru' || chk.lang === 'es' ? chk.lang : 'en',
         verdict: chk.verdict,
         commentary: typeof chk.commentary === 'string' ? chk.commentary : '',
         refs: Array.isArray(chk.refs) ? chk.refs.filter((r): r is string => typeof r === 'string') : [],
@@ -730,7 +730,7 @@ export function focusCardBelongsToAccount(
 export function summarizePracticeLog(
   archive: readonly FocusCard[],
   checks: readonly FocusCheckEntry[],
-  opts: { accountId: string; lang?: 'en' | 'zh' | 'ru'; activeCard?: FocusCard | null },
+  opts: { accountId: string; lang?: 'en' | 'zh' | 'ru' | 'es'; activeCard?: FocusCard | null },
 ): PracticeLogSummary {
   const cardsById = new Map<string, FocusCard>();
   for (const item of Array.isArray(archive) ? archive : []) {
@@ -816,7 +816,7 @@ export function summarizePracticeLog(
       domain: card.check_domain,
       matchId: entry.matchId,
       hero: entry.hero,
-      lang: entry.lang === 'zh' || entry.lang === 'ru' ? entry.lang : 'en',
+      lang: entry.lang === 'zh' || entry.lang === 'ru' || entry.lang === 'es' ? entry.lang : 'en',
       verdict: entry.verdict,
       commentary,
       checkedAt: Number.isFinite(entry.checkedAt) ? entry.checkedAt : 0,

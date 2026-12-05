@@ -1,6 +1,6 @@
 import type { DeepReview } from './api';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 
 export type ClockSegment =
   | { kind: 'text'; text: string }
@@ -11,14 +11,15 @@ const COPY = {
     en: 'Dota 2 Review · {hero} (#{id})',
     zh: 'Dota 2 复盘战报 · {hero}（#{id}）',
     ru: 'Разбор Dota 2 · {hero} (#{id})',
+    es: 'Análisis de Dota 2 · {hero} (#{id})',
   },
-  verdict: { en: 'Verdict', zh: '核心结论', ru: 'Главный вывод' },
-  highlights: { en: 'What went well', zh: '做得好的', ru: 'Что получилось хорошо' },
-  findings: { en: 'Key fixes', zh: '核心改进', ru: 'Ключевые ошибки' },
-  fix: { en: 'Do instead', zh: '改法', ru: 'Как исправить' },
-  link: { en: 'Full review', zh: '完整复盘', ru: 'Полный разбор' },
-  win: { en: 'Win', zh: '胜利', ru: 'Победа' },
-  loss: { en: 'Loss', zh: '失利', ru: 'Поражение' },
+  verdict: { en: 'Verdict', zh: '核心结论', ru: 'Главный вывод', es: 'Veredicto' },
+  highlights: { en: 'What went well', zh: '做得好的', ru: 'Что получилось хорошо', es: 'Lo que hiciste bien' },
+  findings: { en: 'Key fixes', zh: '核心改进', ru: 'Ключевые ошибки', es: 'Correcciones clave' },
+  fix: { en: 'Do instead', zh: '改法', ru: 'Как исправить', es: 'Qué hacer en su lugar' },
+  link: { en: 'Full review', zh: '完整复盘', ru: 'Полный разбор', es: 'Análisis completo' },
+  win: { en: 'Win', zh: '胜利', ru: 'Победа', es: 'Victoria' },
+  loss: { en: 'Loss', zh: '失利', ru: 'Поражение', es: 'Derrota' },
 } as const;
 
 const MIN_PREHORN_SEC = -90;
@@ -142,7 +143,7 @@ export function formatReviewShareCard(
     durationSec?: number | null;
   },
 ): string {
-  const lang: Lang = opts.lang === 'zh' || opts.lang === 'ru' ? opts.lang : 'en';
+  const lang: Lang = opts.lang === 'zh' || opts.lang === 'ru' || opts.lang === 'es' ? opts.lang : 'en';
   const hero = (opts.heroName ?? '').trim() || (review.hero ?? '').trim() || 'Hero';
   const sep = lang === 'zh' ? '：' : ': ';
   const lines: string[] = [];

@@ -11,13 +11,13 @@
 [![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
 [![许可: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
 
-[**核心体验**](#玩家打开复盘能看到什么) · [**真实对局 Demo（`#9100904020`）**](#一场真实对局从-dem-到复盘判词) · [**4 种使用方式**](#4-种使用方式) · [**工作原理与工程铁律**](#工作原理与工程铁律) · [**自托管与开发**](#自托管与本地开发) · [**开源与反馈**](#开源反馈与联系) · [**English**](README.md) · [**Русский**](README.ru.md)
+[**核心体验**](#玩家打开复盘能看到什么) · [**真实对局 Demo（`#9100904020`）**](#一场真实对局从-dem-到复盘判词) · [**4 种使用方式**](#4-种使用方式) · [**工作原理与工程铁律**](#工作原理与工程铁律) · [**自托管与开发**](#自托管与本地开发) · [**开源与反馈**](#开源反馈与联系) · [**English**](README.md) · [**Русский**](README.ru.md) · [**Español**](README.es.md)
 
 </div>
 
 ---
 
-**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v137`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский**。
+**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v138`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский、Español**。
 
 ---
 
@@ -105,7 +105,7 @@
 
 ## 4 种使用方式
 
-同一套纯函数复盘引擎覆盖 4 种端侧，全面支持 **简体中文（`zh`）、English（`en`）、Русский（`ru`）**：
+同一套纯函数复盘引擎覆盖 4 种端侧，全面支持 **简体中文（`zh`）、English（`en`）、Русский（`ru`）、Español（`es`）**：
 
 | 使用方式 | 适用场景 | 接入方式 | API Key | 限制 |
 | --- | --- | --- | --- | --- |
@@ -179,7 +179,7 @@ Clone 仓库并执行 `npm ci` 后，写入 `claude_desktop_config.json`：
 
 ### 4. CLI（`packages/cli`）与 HTTP API
 
-CLI 目前直接从仓库运行（尚未发布 npm），所有命令均支持 `--lang en|zh|ru` 与 `--json`，并内置 **`<5 ms` 离线中英文刀塔百科**：
+CLI 目前直接从仓库运行（尚未发布 npm），所有命令均支持 `--lang en|zh|ru|es` 与 `--json`，并内置 **`<5 ms` 离线中英文刀塔百科**：
 
 ```bash
 git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci

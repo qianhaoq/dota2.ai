@@ -16,21 +16,25 @@ const ROUTE_COPY = {
     en: 'Loading review…',
     zh: '正在加载复盘页…',
     ru: 'Загружаем разбор…',
+    es: 'Cargando análisis…',
   },
   loadFailedTitle: {
     en: 'Could not load the review page',
     zh: '无法加载复盘页面',
     ru: 'Не удалось загрузить страницу разбора',
+    es: 'No se pudo cargar la página de análisis',
   },
   loadFailedBody: {
     en: 'Reload the page to fetch the latest version.',
     zh: '请刷新页面以加载最新版本。',
     ru: 'Обновите страницу, чтобы загрузить актуальную версию.',
+    es: 'Recarga la página para obtener la última versión.',
   },
   reload: {
     en: 'Reload',
     zh: '刷新页面',
     ru: 'Обновить',
+    es: 'Recargar',
   },
 };
 
@@ -103,7 +107,7 @@ const LazyMatchRoute: React.FC = () => {
 /** Any path that is not a page goes home, keeping the language choice. */
 const ToHome: React.FC = () => {
   const lang = new URLSearchParams(useLocation().search).get('lang');
-  return <Navigate to={lang === 'en' || lang === 'zh' || lang === 'ru' ? `/?lang=${lang}` : '/'} replace />;
+  return <Navigate to={lang === 'en' || lang === 'zh' || lang === 'ru' || lang === 'es' ? `/?lang=${lang}` : '/'} replace />;
 };
 
 /**

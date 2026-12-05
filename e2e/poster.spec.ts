@@ -24,9 +24,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** The finished review of the fixture game, started by a click if nobody has yet. */
-async function review(page: Page, lang: 'zh' | 'en' = 'zh') {
+async function review(page: Page, lang: 'zh' | 'en' | 'es' = 'zh') {
   await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}`);
-  const start = page.getByRole('button', { name: lang === 'zh' ? '开始复盘' : 'Review my game' });
+  const startLabel = lang === 'zh' ? '开始复盘' : lang === 'es' ? 'Analizar mi partida' : 'Review my game';
+  const start = page.getByRole('button', { name: startLabel });
   const doc = page.locator('.pz-doc');
   await expect(start.or(doc).first()).toBeVisible();
   if (await start.isVisible()) await start.click();
@@ -243,6 +244,18 @@ test('English: the same poster in the reader\'s language', async ({ page }) => {
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 s');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig span')).toHaveText('stunned through Black King Bar');
   await expect(page.locator('#review-deep').getByRole('heading', { level: 2 })).toHaveText('Deep tactical workbench');
+  await noSideScroll(page);
+  await passesAxe(page);
+});
+
+test('Spanish: the same poster in the reader\'s language', async ({ page }) => {
+  await review(page, 'es');
+  await expect(page.locator('.cx-main .pz-poster').first().getByRole('heading', { level: 1 })).toContainText('Estuviste en todas las peleas');
+  await expect(page.locator('.pz-slip')).toHaveCount(0);
+  await expect(page.locator('#review-focus')).toHaveCount(0);
+  await expect(page.locator('#review-fixes .pz-card').nth(0).locator('.pz-fig b')).toHaveText('36:05');
+  await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 s');
+  await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig span')).toHaveText('aturdimiento a través de Black King Bar');
   await noSideScroll(page);
   await passesAxe(page);
 });

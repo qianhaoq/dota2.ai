@@ -145,7 +145,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     async ask(matchId, hero, question, { lang = 'en', onText = () => {}, onReplace = () => {} } = {}) {
       const id = parseMatchId(matchId);
       const heroKey = normalizeHeroKey(hero);
-      const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : 'en';
+      const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : lang === 'es' ? 'es' : 'en';
       const res = await request(`/api/agent/${id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', Accept: 'text/event-stream' },

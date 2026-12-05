@@ -11,39 +11,41 @@ import React, { useState } from 'react';
 import { sendFindingFeedback, type FindingRating, type FindingReason } from './api';
 import { trackEvent } from '../services/analytics';
 
-type Lang = 'en' | 'zh' | 'ru';
+type Lang = 'en' | 'zh' | 'ru' | 'es';
 const MAX_COMMENT = 500;
 const T: Record<string, Record<Lang, string>> = {
-  ask: { en: 'Was this right?', zh: '这条说得对吗？', ru: 'Это верный вывод?' },
-  right: { en: 'Right', zh: '说得对', ru: 'Верно' },
-  wrong: { en: 'Wrong', zh: '不对', ru: 'Ошибка' },
-  useless: { en: 'Not useful', zh: '没用', ru: 'Бесполезно' },
-  whyWrong: { en: 'What is wrong with it?', zh: '哪里不对？', ru: 'Что именно не так?' },
-  whyUseless: { en: 'Why not?', zh: '为什么没用？', ru: 'Почему?' },
-  fact: { en: 'A fact is wrong', zh: '事实不对', ru: 'Факт неверный' },
-  judgment: { en: 'Facts right, conclusion wrong', zh: '事实对，结论不对', ru: 'Факты верны, вывод нет' },
-  not_mine: { en: 'It was not mine to change', zh: '这不是我能改的', ru: 'Это не зависело от меня' },
-  knew: { en: 'I knew this already', zh: '我早就知道', ru: 'Я это и так знал' },
-  vague: { en: 'Too vague to act on', zh: '太笼统，不知道怎么做', ru: 'Слишком общо' },
-  minor: { en: 'Not what decided the game', zh: '不是这局的关键', ru: 'Не это решило игру' },
-  commentLabelWrong: { en: 'Tell us what was wrong (optional)', zh: '补充说明哪里不对（选填）', ru: 'Уточните, что не так (необязательно)' },
-  commentLabelUseless: { en: 'Tell us why it was not useful (optional)', zh: '补充说明哪里没用（选填）', ru: 'Уточните, почему бесполезно (необязательно)' },
+  ask: { en: 'Was this right?', zh: '这条说得对吗？', ru: 'Это верный вывод?', es: '¿Es correcto este punto?' },
+  right: { en: 'Right', zh: '说得对', ru: 'Верно', es: 'Correcto' },
+  wrong: { en: 'Wrong', zh: '不对', ru: 'Ошибка', es: 'Incorrecto' },
+  useless: { en: 'Not useful', zh: '没用', ru: 'Бесполезно', es: 'Poco útil' },
+  whyWrong: { en: 'What is wrong with it?', zh: '哪里不对？', ru: 'Что именно не так?', es: '¿Qué está mal?' },
+  whyUseless: { en: 'Why not?', zh: '为什么没用？', ru: 'Почему?', es: '¿Por qué no ayuda?' },
+  fact: { en: 'A fact is wrong', zh: '事实不对', ru: 'Факт неверный', es: 'Hay un dato erróneo' },
+  judgment: { en: 'Facts right, conclusion wrong', zh: '事实对，结论不对', ru: 'Факты верны, вывод нет', es: 'Datos bien, conclusión mal' },
+  not_mine: { en: 'It was not mine to change', zh: '这不是我能改的', ru: 'Это не зависело от меня', es: 'No dependía de mí' },
+  knew: { en: 'I knew this already', zh: '我早就知道', ru: 'Я это и так знал', es: 'Ya lo sabía' },
+  vague: { en: 'Too vague to act on', zh: '太笼统，不知道怎么做', ru: 'Слишком общо', es: 'Demasiado vago' },
+  minor: { en: 'Not what decided the game', zh: '不是这局的关键', ru: 'Не это решило игру', es: 'No decidió la partida' },
+  commentLabelWrong: { en: 'Tell us what was wrong (optional)', zh: '补充说明哪里不对（选填）', ru: 'Уточните, что не так (необязательно)', es: 'Cuéntanos qué estuvo mal (opcional)' },
+  commentLabelUseless: { en: 'Tell us why it was not useful (optional)', zh: '补充说明哪里没用（选填）', ru: 'Уточните, почему бесполезно (необязательно)', es: 'Cuéntanos por qué no fue útil (opcional)' },
   commentPhWrong: {
     en: 'Optional: what was wrong? e.g. I did press BKB, I was silenced, or the fight went differently…',
     zh: '选填：哪里不对？例如：当时其实按了 BKB、被沉默没按出来，或这波团不是这样…',
     ru: 'Необязательно: что именно не так? Напр.: я нажал BKB, был в безмолвии или драка шла иначе…',
+    es: 'Opcional: ¿qué estuvo mal? P. ej.: sí activé BKB, estaba silenciado o la pelea fue distinta…',
   },
   commentPhUseless: {
     en: 'Optional: what would have been more helpful here?',
     zh: '选填：这里更希望看到什么分析？',
     ru: 'Необязательно: что здесь было бы полезнее увидеть?',
+    es: 'Opcional: ¿qué habría sido más útil ver aquí?',
   },
-  sendNote: { en: 'Send note', zh: '提交说明', ru: 'Отправить' },
-  updateNote: { en: 'Update note', zh: '更新说明', ru: 'Обновить' },
-  sendingNote: { en: 'Saving…', zh: '提交中…', ru: 'Сохранение…' },
-  saved: { en: 'Noted. Thank you.', zh: '记下了，谢谢。', ru: 'Учтено. Спасибо!' },
-  noteSaved: { en: 'Note saved. Thank you.', zh: '说明已记下，谢谢！', ru: 'Комментарий сохранён. Спасибо!' },
-  failed: { en: 'That could not be saved. Try again in a moment.', zh: '没能记下，稍后再试。', ru: 'Не удалось сохранить. Попробуйте чуть позже.' },
+  sendNote: { en: 'Send note', zh: '提交说明', ru: 'Отправить', es: 'Enviar nota' },
+  updateNote: { en: 'Update note', zh: '更新说明', ru: 'Обновить', es: 'Actualizar nota' },
+  sendingNote: { en: 'Saving…', zh: '提交中…', ru: 'Сохранение…', es: 'Guardando…' },
+  saved: { en: 'Noted. Thank you.', zh: '记下了，谢谢。', ru: 'Учтено. Спасибо!', es: 'Anotado. ¡Gracias!' },
+  noteSaved: { en: 'Note saved. Thank you.', zh: '说明已记下，谢谢！', ru: 'Комментарий сохранён. Спасибо!', es: 'Nota guardada. ¡Gracias!' },
+  failed: { en: 'That could not be saved. Try again in a moment.', zh: '没能记下，稍后再试。', ru: 'Не удалось сохранить. Попробуйте чуть позже.', es: 'No se pudo guardar. Inténtalo de nuevo en un momento.' },
 };
 const RATINGS: FindingRating[] = ['right', 'wrong', 'useless'];
 const REASONS: Record<Exclude<FindingRating, 'right'>, FindingReason[]> = { wrong: ['fact', 'judgment', 'not_mine'], useless: ['knew', 'vague', 'minor'] };

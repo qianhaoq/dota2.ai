@@ -3,52 +3,58 @@ import { useLang } from './ui';
 import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, type AccessMode } from './accessSnippets';
 
 const T = {
-  waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно' },
+  waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
     en: 'Run the full coach on your own DeepSeek key in DeepSeek Harness, connect any MCP agent, or query from the CLI and HTTP API.',
     zh: '在 DeepSeek Harness 桌面端用自己的 Key 无排队畅用，或直连 MCP Agent、命令行和 HTTP 接口。',
     ru: 'Запускайте тренера на своём ключе DeepSeek в DeepSeek Harness, подключайте любой MCP-агент или используйте CLI и HTTP API.',
+    es: 'Ejecuta el entrenador completo con tu propia clave de DeepSeek en DeepSeek Harness, conecta cualquier agente MCP o consulta desde CLI y API HTTP.',
   },
-  copy: { en: 'Copy', zh: '复制', ru: 'Копировать' },
-  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано' },
-  promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту' },
-  clients: { en: 'Your agent', zh: '你用的 Agent', ru: 'Ваш агент' },
-  oneLine: { en: 'One line connects it:', zh: '一行接入：', ru: 'Подключение одной строкой:' },
-  thenSay: { en: 'Then just say:', zh: '然后说一句：', ru: 'Затем просто напишите:' },
+  copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
+  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
+  promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту', es: 'O envía esto a cualquier agente de IA' },
+  clients: { en: 'Your agent', zh: '你用的 Agent', ru: 'Ваш агент', es: 'Tu agente' },
+  oneLine: { en: 'One line connects it:', zh: '一行接入：', ru: 'Подключение одной строкой:', es: 'Una línea lo conecta:' },
+  thenSay: { en: 'Then just say:', zh: '然后说一句：', ru: 'Затем просто напишите:', es: 'Luego solo di:' },
   dshPitch: {
     en: 'Recommended desktop app — run the full dota2.ai coach on your own DeepSeek key with no terminal, no queue, and no daily limit. Reviews stay private on your computer.',
     zh: '推荐桌面端方案——用你自己的 DeepSeek Key 跑完整 dota2.ai 教练，免敲命令行、不排队、不限次，复盘与追问只保存在你本地电脑上。',
     ru: 'Рекомендуемое десктопное приложение — полный тренер dota2.ai на вашем ключе DeepSeek без терминала, очереди и дневного лимита. Разборы хранятся локально.',
+    es: 'App de escritorio recomendada: ejecuta el entrenador completo de dota2.ai con tu propia clave de DeepSeek sin terminal, sin colas y sin límite diario. Los análisis quedan en privado en tu equipo.',
   },
-  dshStep1Title: { en: 'Download & open DeepSeek Harness', zh: '下载并打开 DeepSeek Harness 桌面客户端', ru: 'Скачайте и откройте DeepSeek Harness' },
+  dshStep1Title: { en: 'Download & open DeepSeek Harness', zh: '下载并打开 DeepSeek Harness 桌面客户端', ru: 'Скачайте и откройте DeepSeek Harness', es: 'Descarga y abre DeepSeek Harness' },
   dshStep1Body: {
     en: 'Install the official desktop app (macOS / Windows — no Node.js or terminal setup). Open it and sign in or enter your DeepSeek API Key.',
     zh: '前往官网下载安装包（支持 macOS / Windows，像普通软件一样安装，无需配置 Node.js）。打开后登录或填入你的 DeepSeek API Key。',
     ru: 'Установите официальное десктопное приложение (macOS / Windows — Node.js не требуется). Откройте его и введите свой DeepSeek API Key.',
+    es: 'Instala la app de escritorio oficial (macOS / Windows — sin Node.js ni configuración en terminal). Ábrela e inicia sesión o introduce tu clave API de DeepSeek.',
   },
-  dshStep1Btn: { en: 'Download DeepSeek Harness', zh: '前往官网下载 DeepSeek Harness', ru: 'Скачать DeepSeek Harness' },
-  dshStep2Title: { en: 'Send this one install message in DeepSeek Harness', zh: '复制下面这句话，直接发给客户端聊天框', ru: 'Отправьте эту фразу в чат DeepSeek Harness' },
+  dshStep1Btn: { en: 'Download DeepSeek Harness', zh: '前往官网下载 DeepSeek Harness', ru: 'Скачать DeepSeek Harness', es: 'Descargar DeepSeek Harness' },
+  dshStep2Title: { en: 'Send this one install message in DeepSeek Harness', zh: '复制下面这句话，直接发给客户端聊天框', ru: 'Отправьте эту фразу в чат DeepSeek Harness', es: 'Envía este mensaje de instalación en DeepSeek Harness' },
   dshStep2Body: {
     en: 'Paste into the chat box and press Enter — DeepSeek Harness downloads and installs the dota2.ai plugin automatically.',
     zh: '粘贴到 DeepSeek Harness 对话框里回车发送，客户端会自动帮你下载并装好插件。',
     ru: 'Вставьте сообщение в чат и нажмите Enter — DeepSeek Harness сам скачает и установит плагин dota2.ai.',
+    es: 'Pégalo en el chat y pulsa Enter: DeepSeek Harness descargará e instalará el plugin de dota2.ai automáticamente.',
   },
-  dshCopyPrompt: { en: 'install message', zh: '安装指令', ru: 'команду установки' },
-  dshStep3Title: { en: 'Open dota2.ai in the sidebar & start reviewing', zh: '在左侧栏打开 dota2.ai，开始复盘', ru: 'Откройте dota2.ai в боковой панели' },
+  dshCopyPrompt: { en: 'install message', zh: '安装指令', ru: 'команду установки', es: 'mensaje de instalación' },
+  dshStep3Title: { en: 'Open dota2.ai in the sidebar & start reviewing', zh: '在左侧栏打开 dota2.ai，开始复盘', ru: 'Откройте dota2.ai в боковой панели', es: 'Abre dota2.ai en la barra lateral y empieza a analizar' },
   dshStep3Body: {
     en: 'Reload if prompted, then click dota2.ai in the left sidebar for the full match review page (scoreboard, minimap replay, evidence cards, coach chat) — or just ask in chat:',
     zh: '按提示刷新或重启后，点左侧栏的 dota2.ai 就能进入完整复盘页（记分板、小地图走位回放、录像证据卡、追问教练），也可以直接在聊天框说：',
     ru: 'При необходимости перезагрузите окно и нажмите dota2.ai в левой панели для полной страницы разбора — или просто напишите в чат:',
+    es: 'Recarga si te lo pide y haz clic en dota2.ai en la barra lateral izquierda para abrir la página completa de análisis (marcador, repetición en minimapa, tarjetas de pruebas, chat con el entrenador) — o pregunta directo en el chat:',
   },
-  dshCliToggle: { en: 'Linux or prefer terminal (dsh web CLI)?', zh: 'Linux 或习惯用命令行安装（dsh web）？', ru: 'Linux или предпочитаете терминал (dsh web CLI)?' },
+  dshCliToggle: { en: 'Linux or prefer terminal (dsh web CLI)?', zh: 'Linux 或习惯用命令行安装（dsh web）？', ru: 'Linux или предпочитаете терминал (dsh web CLI)?', es: '¿Usas Linux o prefieres terminal (dsh web CLI)?' },
   dshCliNote: {
     en: 'Needs Node 24.9+. After dsh web starts, enter your DeepSeek key in DSH and open dota2.ai in the sidebar.',
     zh: '需要 Node 24.9+。启动 dsh web 后在 DSH 中填入 DeepSeek Key，再从左侧栏打开 dota2.ai。',
     ru: 'Нужен Node 24.9+. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
+    es: 'Requiere Node 24.9+. Tras iniciar dsh web, introduce tu clave de DeepSeek en DSH y abre dota2.ai en la barra lateral.',
   },
-  dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI' },
-  dshReleases: { en: 'GitHub Releases', zh: 'GitHub Releases', ru: 'GitHub Releases' },
-  localConfigCopy: { en: 'local stdio config', zh: '本地 stdio 配置', ru: 'локальную stdio-конфигурацию' },
+  dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI', es: 'comandos DSH CLI' },
+  dshReleases: { en: 'GitHub Releases', zh: 'GitHub Releases', ru: 'GitHub Releases', es: 'GitHub Releases' },
+  localConfigCopy: { en: 'local stdio config', zh: '本地 stdio 配置', ru: 'локальную stdio-конфигурацию', es: 'configuración local stdio' },
 };
 
 /** Copy text to the clipboard; resolves false when the browser refuses. */
@@ -71,7 +77,7 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
 /** Web / DSH plugin / Agent (MCP) / CLI / HTTP, each with commands that work as written, plus a prompt for any agent. */
 export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ matchId, onWeb }) => {
   const { lang, L } = useLang();
-  const modes = accessSnippets(matchId);
+  const modes = accessSnippets(matchId, undefined, lang);
   const sectionRef = useRef<HTMLElement>(null);
   // DSH first: it runs on the reader's own model. `#ways` and `#ways-dsh` bring the section into view.
   const [mode, setMode] = useState<AccessMode>('dsh');

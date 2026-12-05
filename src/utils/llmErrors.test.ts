@@ -85,7 +85,7 @@ describe('sanitizeLlmErrorForClient', () => {
     });
   });
 
-  it('localizes the message for zh and ru', () => {
+  it('localizes the message for zh, ru, and es', () => {
     const zh = sanitizeLlmErrorForClient('zh');
     expect(zh.error).toBe('ai_unavailable');
     expect(zh.message).toContain('AI');
@@ -93,6 +93,9 @@ describe('sanitizeLlmErrorForClient', () => {
     const ru = sanitizeLlmErrorForClient('ru');
     expect(ru.error).toBe('ai_unavailable');
     expect(ru.message).toMatch(/[А-Яа-яЁё]/);
+    const es = sanitizeLlmErrorForClient('es');
+    expect(es.error).toBe('ai_unavailable');
+    expect(es.message).toContain('IA');
   });
 
   it('never carries provider text, regardless of the triggering error', () => {
@@ -100,7 +103,7 @@ describe('sanitizeLlmErrorForClient', () => {
     // has nowhere to put it, but pin the invariant for future field additions.
     const err = new AuthenticationError(`401 Incorrect API key provided: ${MOCK_SK_KEY}.`);
     (err as unknown as { status: number }).status = 401;
-    for (const lang of ['en', 'zh', 'ru']) {
+    for (const lang of ['en', 'zh', 'ru', 'es']) {
       const payload = JSON.stringify(sanitizeLlmErrorForClient(lang));
       expect(payload).not.toContain('sk-');
       expect(payload).not.toContain('Incorrect');
@@ -170,6 +173,7 @@ describe('internalErrorForClient + server.js fallthrough guard', () => {
     const { internalErrorForClient } = await import('../../lib/llmErrors.js');
     expect(internalErrorForClient('en')).toEqual({ error: 'internal_error', message: 'Internal Server Error' });
     expect(internalErrorForClient('zh').error).toBe('internal_error');
+    expect(internalErrorForClient('es')).toEqual({ error: 'internal_error', message: 'Error interno del servidor, inténtalo más tarde' });
   });
 
   it('server.js never echoes error.message / streamErr.message to clients', async () => {
