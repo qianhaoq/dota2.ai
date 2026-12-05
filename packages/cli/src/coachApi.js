@@ -156,14 +156,24 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     /**
      * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */
-    async ask(matchId, hero, question, { lang = 'en', onText = () => {}, onReplace = () => {} } = {}) {
+    async ask(matchId, hero, question, { lang = 'en', history = [], onText = () => {}, onReplace = () => {} } = {}) {
       const id = parseMatchId(matchId);
       const heroKey = normalizeHeroKey(hero);
       const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : lang === 'es' ? 'es' : 'en';
+      const safeHistory = Array.isArray(history)
+        ? history
+          .filter((h) => h && typeof h.q === 'string' && typeof h.a === 'string')
+          .slice(-6)
+          .map((h) => ({
+            q: h.q,
+            a: h.a,
+            ...(typeof h.turn_manifest === 'string' && h.turn_manifest ? { turn_manifest: h.turn_manifest } : {}),
+          }))
+        : [];
       const res = await request(`/api/agent/${id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: reqLang, history: [] }),
+        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: reqLang, history: safeHistory }),
       }, askTimeoutMs);
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -175,6 +185,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       }
       let answer = '';
       let unverified = [];
+      let turnManifest = null;
       let done = false;
       let buf = '';
       const decoder = new TextDecoder();
@@ -188,6 +199,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
           if (typeof msg.delta === 'string') { answer += msg.delta; onText(msg.delta); }
           if (typeof msg.replace_text === 'string') { answer = msg.replace_text; onReplace(msg.replace_text); }
           if (typeof msg.text === 'string') { answer += msg.text; onText(msg.text); }
+          if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) turnManifest = msg.turn_manifest;
           if (Array.isArray(msg.unverified)) unverified = msg.unverified;
           if (msg.done) done = true;
           if (msg.error) {
@@ -205,7 +217,15 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       buf = (buf + decoder.decode()).replace(/\r\n/g, '\n');
       if (buf.trim()) take(buf);
       if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: answer });
-      return { match_id: Number(id), hero: heroKey, lang: reqLang, answer, source: 'replay', unverified };
+      return {
+        match_id: Number(id),
+        hero: heroKey,
+        lang: reqLang,
+        answer,
+        source: 'replay',
+        unverified,
+        ...(turnManifest ? { turn_manifest: turnManifest } : {}),
+      };
     },
   };
 }

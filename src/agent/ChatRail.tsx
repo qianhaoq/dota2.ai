@@ -152,11 +152,66 @@ interface Turn {
   steps: ToolStep[];
   pending: boolean;
   verified?: boolean;
+  turn_manifest?: string;
   error?: string;
   unverified?: string[];
   refused?: 'refused' | 'daily' | 'caller_daily';
   context?: ChatContext | null;
   about?: boolean;
+}
+
+const SESSION_CHAT_PREFIX = 'dota2ai.chat.v1:';
+const MAX_PERSISTED_TURNS = 6;
+
+function loadSessionTurns(key: string): Turn[] {
+  try {
+    if (typeof sessionStorage === 'undefined') return [];
+    const raw = sessionStorage.getItem(`${SESSION_CHAT_PREFIX}${key}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string' && x.q && x.a && x.verified === true)
+      .slice(-MAX_PERSISTED_TURNS)
+      .map((x, idx) => ({
+        id: Number.isInteger(x.id) && x.id > 0 ? x.id : idx + 1,
+        q: x.q,
+        a: x.a,
+        steps: [],
+        pending: false,
+        verified: true,
+        ...(typeof x.turn_manifest === 'string' && x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
+        ...(Array.isArray(x.unverified) && x.unverified.length ? { unverified: x.unverified.filter((u: unknown) => typeof u === 'string') } : {}),
+        ...(x.context && typeof x.context.label === 'string' && Array.isArray(x.context.refs) ? { context: x.context } : {}),
+        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function saveSessionTurns(key: string, turns: Turn[]): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    const completed = turns
+      .filter((x) => x.a && !x.error && !x.pending && x.verified === true)
+      .slice(-MAX_PERSISTED_TURNS)
+      .map((x) => ({
+        id: x.id,
+        q: x.q,
+        a: x.a,
+        verified: true,
+        ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
+        ...(x.unverified?.length ? { unverified: x.unverified } : {}),
+        ...(x.context ? { context: x.context } : {}),
+        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
+      }));
+    const fullKey = `${SESSION_CHAT_PREFIX}${key}`;
+    if (completed.length === 0) sessionStorage.removeItem(fullKey);
+    else sessionStorage.setItem(fullKey, JSON.stringify(completed));
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
 }
 
 export const ChatRail = forwardRef<ChatHandle, {
@@ -194,14 +249,26 @@ export const ChatRail = forwardRef<ChatHandle, {
   onCollapse,
   onJumpTime,
 }, ref) => {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${focusKey ?? ''}|${model ?? ''}`;
+  const [sessionTurns, setSessionTurns] = useState<{ key: string; items: Turn[] }>(() => ({
+    key: sessionKey,
+    items: loadSessionTurns(sessionKey),
+  }));
+  const turns = sessionTurns.key === sessionKey ? sessionTurns.items : [];
+  const setTurns = (updater: Turn[] | ((prev: Turn[]) => Turn[])) => {
+    setSessionTurns((prev) => {
+      const base = prev.key === sessionKey ? prev.items : loadSessionTurns(sessionKey);
+      const next = typeof updater === 'function' ? updater(base) : updater;
+      return { key: sessionKey, items: next };
+    });
+  };
   const [draft, setDraft] = useState('');
   const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const abortReason = useRef<'stop' | 'reset' | null>(null);
   const reqIdRef = useRef(0);
-  const turnIdRef = useRef(0);
+  const turnIdRef = useRef(turns.reduce((max, x) => Math.max(max, x.id), 0));
   const pendingFocusRef = useRef(false);
   const asideRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -211,11 +278,10 @@ export const ChatRail = forwardRef<ChatHandle, {
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
 
-  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${focusKey ?? ''}|${model ?? ''}`;
   const prevSessionRef = useRef(sessionKey);
 
   // Isolate chat session across match, hero, language, plan, focusFight, and model changes:
-  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and reset state.
+  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and restore sessionStorage state.
   useEffect(() => {
     if (prevSessionRef.current === sessionKey) return;
     prevSessionRef.current = sessionKey;
@@ -223,10 +289,18 @@ export const ChatRail = forwardRef<ChatHandle, {
     abortReason.current = 'reset';
     abort.current?.abort();
     abort.current = null;
-    setTurns([]);
+    const restored = loadSessionTurns(sessionKey);
+    turnIdRef.current = restored.reduce((max, x) => Math.max(max, x.id), turnIdRef.current);
+    setSessionTurns({ key: sessionKey, items: restored });
     setContext(null);
     setNote(null);
   }, [sessionKey]);
+
+  // Persist completed verified turns (with server-signed turn_manifest tokens, zero PII/keys) in tab-scoped sessionStorage.
+  useEffect(() => {
+    if (sessionTurns.key !== sessionKey) return;
+    saveSessionTurns(sessionKey, sessionTurns.items);
+  }, [sessionKey, sessionTurns]);
 
   // Leaving the page cancels any answer being worked on so the server stops lookups & model calls.
   useEffect(() => () => {
@@ -382,7 +456,12 @@ export const ChatRail = forwardRef<ChatHandle, {
     const history: ChatTurn[] = historyPool
       .filter((x) => x.a && !x.error && x.verified === true)
       .slice(-6)
-      .map((x) => ({ q: x.q, a: x.a, clean: x.verified === true && (x.unverified ?? []).length === 0 }));
+      .map((x) => ({
+        q: x.q,
+        a: x.a,
+        clean: x.verified === true && (x.unverified ?? []).length === 0,
+        ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
+      }));
 
     let turnId: number;
     if (opts.replaceTurnId != null) {
@@ -432,6 +511,10 @@ export const ChatRail = forwardRef<ChatHandle, {
         onText: (a, unverified) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, a, unverified: unverified.map((u) => u.text) }));
+        },
+        onManifest: (manifest) => {
+          if (reqIdRef.current !== myReqId) return;
+          patchTurn(turnId, (x) => ({ ...x, turn_manifest: manifest }));
         },
         onDone: () => {
           if (reqIdRef.current !== myReqId) return;

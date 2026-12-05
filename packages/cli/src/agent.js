@@ -61,13 +61,23 @@ async function runRecent(args, io) {
 }
 
 async function runAsk(args, io) {
-  const { pos, flags } = parseFlags(args.slice(1), { values: ['--hero', '--lang'] });
+  const { pos, flags } = parseFlags(args.slice(1), { values: ['--hero', '--lang', '--history'] });
   const [matchId, ...words] = pos;
   const question = words.join(' ').trim();
   if (!matchId || !flags.hero || !question) {
-    throw apiError('INVALID_INPUT', 'Usage: dota2ai ask <matchId> --hero h "question" [--lang en|zh|ru|es] [--json]');
+    throw apiError('INVALID_INPUT', 'Usage: dota2ai ask <matchId> --hero h "question" [--lang en|zh|ru|es] [--history <json>] [--json]');
   }
-  const out = await io.api.ask(matchId, flags.hero, question, { lang: flags.lang });
+  let history;
+  if (flags.history) {
+    try {
+      const parsed = JSON.parse(flags.history);
+      if (!Array.isArray(parsed)) throw new Error('not array');
+      history = parsed;
+    } catch {
+      throw apiError('INVALID_INPUT', '--history must be a JSON array of { q, a, turn_manifest? } turns');
+    }
+  }
+  const out = await io.api.ask(matchId, flags.hero, question, { lang: flags.lang, ...(history ? { history } : {}) });
   if (flags.json) return io.out({ question, ...out });
   io.say(out.answer);
 }
