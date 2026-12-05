@@ -4,7 +4,7 @@
 //   node packages/dsh/scripts/pack.mjs [--out <dir>] [--version <semver>]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +68,21 @@ function parsePackArgs(argv) {
   return { out: resolve(out), versionOverride };
 }
 
+/**
+ * Select only `index.json` and current-major patch snapshots (e.g. `7.42*.json`) for DSH packaging (ADR-005).
+ * Older major-patch matches cleanly degrade to `exact: false, reason: 'no_data_kept_for_this_release'` via `patchData.js`.
+ * @param {string[]} filenames
+ * @param {string} currentMajor e.g. `'7.42'`
+ */
+export function selectDshPatchSnapshots(filenames, currentMajor) {
+  const escaped = String(currentMajor ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const majorRe = escaped ? new RegExp(`^${escaped}(?:[a-z])?(?:\\.|\\.json$)`) : null;
+  return filenames.filter((name) => (
+    name === 'index.json'
+    || (name.endsWith('.json') && majorRe != null && majorRe.test(name))
+  ));
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { out, versionOverride } = parsePackArgs(process.argv.slice(2));
   const stage = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-'));
@@ -75,15 +90,24 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const source = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     const manifest = releaseManifest(source, versionOverride);
     await buildPlugin({ outdir: join(stage, 'lib') });
-    // Per-release & hotfix Valve snapshots read lazily by `patchData.js` via `new URL('../data/constants/patches/…', import.meta.url)`.
-    cpSync(join(repo, 'lib/data/constants/patches'), join(stage, 'data/constants/patches'), { recursive: true });
+    // Core OpenDota constants loaded lazily by `lib/data/jsonLoader.js` (`data/constants/*.json`).
+    mkdirSync(join(stage, 'data/constants/patches'), { recursive: true });
+    for (const file of ['abilities.json', 'heroes.json', 'items.json', 'meta.json']) {
+      cpSync(join(repo, 'lib/data/constants', file), join(stage, 'data/constants', file));
+    }
+    // Current-major release & hotfix Valve snapshots read lazily by `patchData.js` (ADR-005: omit older majors).
+    const patchesSrc = join(repo, 'lib/data/constants/patches');
+    const patchIndex = JSON.parse(readFileSync(join(patchesSrc, 'index.json'), 'utf8'));
+    const currentMajor = patchIndex.releases?.at(-1)?.major ?? '';
+    for (const file of selectDshPatchSnapshots(readdirSync(patchesSrc), currentMajor)) {
+      cpSync(join(patchesSrc, file), join(stage, 'data/constants/patches', file));
+    }
     // Lossless Dota 2 Wiki snapshots read lazily by `lib/data/wiki/query.js` via `new URL('../data/wiki/…', import.meta.url)`.
     cpSync(join(repo, 'lib/data/wiki/data'), join(stage, 'data/wiki'), { recursive: true });
     // Compiled 2-layer structured Dota 2 Knowledge Base read lazily by `lib/data/kb/query.js` via `new URL('../data/kb/…', import.meta.url)`.
     cpSync(join(repo, 'lib/data/kb/data'), join(stage, 'data/kb'), { recursive: true });
-    // Compiled hero×position & role×bracket benchmark snapshot read lazily by `lib/agent/benchmarks.js`.
-    mkdirSync(join(stage, 'data/reference/data'), { recursive: true });
-    cpSync(join(repo, 'lib/data/reference/data/benchmarks.json'), join(stage, 'data/reference/data/benchmarks.json'));
+    // Reference & baseline snapshots read lazily by `lib/data/jsonLoader.js` & `lib/agent/benchmarks.js`.
+    cpSync(join(repo, 'lib/data/reference/data'), join(stage, 'data/reference/data'), { recursive: true });
     for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }
