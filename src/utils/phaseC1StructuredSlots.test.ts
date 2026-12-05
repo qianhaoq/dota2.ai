@@ -45,8 +45,14 @@ describe('Phase C / PR-C1: structured slot rendering pilot', () => {
     expect(formatSlotValue(1826, 'clock', 'en')).toEqual({ ok: true, text: '30:26' });
     expect(formatSlotValue('16:56', 'clock', 'zh')).toEqual({ ok: true, text: '16:56' });
     expect(formatSlotValue(-4500, 'gold', 'en')).toEqual({ ok: true, text: '-4,500' });
-    expect(formatSlotValue(0.514, 'percent', 'en')).toEqual({ ok: true, text: '51.4%' });
-    expect(formatSlotValue(0.5, 'percent', 'ru')).toEqual({ ok: true, text: '50%' });
+    // Explicit scale separation: `percent` is percentage points (1 -> "1%", NEVER "100%"); `share` is 0..1 fraction.
+    expect(formatSlotValue(1, 'percent', 'en')).toEqual({ ok: true, text: '1%' });
+    expect(formatSlotValue(51.4, 'percent', 'en')).toEqual({ ok: true, text: '51.4%' });
+    expect(formatSlotValue(0.514, 'share', 'en')).toEqual({ ok: true, text: '51.4%' });
+    expect(formatSlotValue(0.5, 'share', 'ru')).toEqual({ ok: true, text: '50%' });
+    expect(formatSlotValue(1, 'share', 'en')).toEqual({ ok: true, text: '100%' });
+    expect(formatSlotValue(1.5, 'share', 'en')).toEqual({ ok: false, reason: 'out_of_range' });
+    expect(formatSlotValue(-0.1, 'share', 'en')).toEqual({ ok: false, reason: 'out_of_range' });
     expect(formatSlotValue(11, 'count', 'es')).toEqual({ ok: true, text: '11' });
     expect(formatSlotValue(true, 'raw', 'zh')).toEqual({ ok: true, text: '是' });
     expect(formatSlotValue(false, 'raw', 'ru')).toEqual({ ok: true, text: 'нет' });
@@ -261,5 +267,68 @@ describe('Phase C / PR-C1: structured slot rendering pilot', () => {
     const m = materializeReviewSlots(plain, [{ ref: 'overview', deaths: 11 }]);
     expect(m.review).toBe(plain);
     expect(m.problems).toEqual([]);
+  });
+
+  it('resolves slot paths across all returned projections sharing a ref regardless of tool-call order', () => {
+    const windowProjection = { ref: 'item:beastmaster:pipe', clock: '29:08' };
+    const timelineProjection = { ref: 'item:beastmaster:pipe', first_held: { clock: '29:08', sec: 1748 } };
+    const review = {
+      verdict: 'Pipe finished at 29:08.',
+      findings: [{
+        title: 'Pipe timing',
+        claim: 'Pipe completed at 29:08.',
+        headline: { ref: 'item:beastmaster:pipe', path: 'first_held.clock', format: 'clock', label: 'Pipe timing' },
+        evidence: [{
+          refs: ['item:beastmaster:pipe'],
+          fact: 'Pipe completed at {{t}}.',
+          slots: [{ key: 't', ref: 'item:beastmaster:pipe', path: 'first_held.clock', format: 'clock' }],
+        }],
+        fix: 'Prioritize Pipe earlier against magic burst.',
+      }],
+    };
+    const m1 = materializeReviewSlots(review, [windowProjection, timelineProjection], { lang: 'en' });
+    expect(m1.problems).toEqual([]);
+    expect(m1.review.findings[0].evidence[0].fact).toBe('Pipe completed at 29:08.');
+    expect(m1.review.findings[0].headline.value).toBe('29:08');
+
+    const m2 = materializeReviewSlots(review, [timelineProjection, windowProjection], { lang: 'en' });
+    expect(m2.problems).toEqual([]);
+    expect(m2.review.findings[0].evidence[0].fact).toBe('Pipe completed at 29:08.');
+  });
+
+  it('excludes slot-invalid highlight evidence from heldRefs so headline cannot lean on dropped evidence', () => {
+    const sources = [
+      { ref: 'a', damage: 1234, missing_stat: null },
+      { ref: 'b', hp_pct: 1 },
+    ];
+    const review = {
+      verdict: 'Survived at 1% HP.',
+      highlights: [{
+        title: 'Clutch survival',
+        detail: 'Held at 1% HP.',
+        headline: { value: '1234', label: 'damage' },
+        evidence: [
+          {
+            refs: ['a'],
+            fact: 'Bad slot {{bad}} with 1234 damage.',
+            slots: [{ key: 'bad', ref: 'a', path: 'missing_stat', format: 'count' }],
+          },
+          {
+            refs: ['b'],
+            fact: 'Survived at {{hp}} HP.',
+            slots: [{ key: 'hp', ref: 'b', path: 'hp_pct', format: 'percent' }],
+          },
+        ],
+      }],
+      findings: [],
+    };
+    const checked: any = verifyReview(review, sources, [], { requireStructure: false, lang: 'en' });
+    expect(checked.materializedReview.highlights[0].evidence[1].fact).toBe('Survived at 1% HP.');
+    // Slot-invalid item `a` must NOT enter heldRefs -> headline `1234` backed only by `a` is rejected!
+    expect(checked.headlines.highlights.has(0)).toBe(false);
+    expect(checked.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'highlight_evidence', index: 0, item: 0, kind: 'slot' }),
+      expect.objectContaining({ where: 'highlight_headline', index: 0, soft: true }),
+    ]));
   });
 });

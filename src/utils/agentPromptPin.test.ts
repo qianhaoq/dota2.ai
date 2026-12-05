@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
+import { SUBMIT_REVIEW_WITH_SLOTS } from '../../lib/agent/review/schema.js';
+import { STRUCTURED_SLOT_PROMPT_ADDENDUM } from '../../lib/agent/review/slotRender.js';
 import { COMPACT_REPAIR_INSTRUCTION } from '../../lib/agent/review/compactRepair.js';
 import { TOOL_MARKUP_RETRY_INSTRUCTION, TRUNCATION_RETRY_INSTRUCTION } from '../../lib/agent/loop.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
@@ -31,7 +33,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 146, hash: 'fd4cb95d7655b7c5111e4e08c65d8c09fe0bed1017756a8a8906b50dad675fc9' };
+const PIN = { version: 146, hash: '60eafd246a5e17ff64248ba8e58ce61994a8d287dc0698ca3349e2718d110218' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -61,6 +63,8 @@ function promptHash() {
     degradedEs: degradedSystemAddendum('es'),
     translate: TRANSLATE_SYSTEM,
     submit: SUBMIT_REVIEW,
+    submitWithSlots: SUBMIT_REVIEW_WITH_SLOTS,
+    structuredSlotAddendum: STRUCTURED_SLOT_PROMPT_ADDENDUM,
     truncationRetry: TRUNCATION_RETRY_INSTRUCTION,
     toolMarkupRetry: TOOL_MARKUP_RETRY_INSTRUCTION,
     compactRepairInstruction: COMPACT_REPAIR_INSTRUCTION,
