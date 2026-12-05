@@ -181,15 +181,40 @@ function refresh(reportPath, env = process.env, deps = {}) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
 
 /**
- * Data files under lib/ read by review tools: a refresh that changes one changes what the tools answer.
- * Stored reviews are kept per review version (AGENTS.md, "What the model is told is pinned"): the version goes up
- * with the data, or reviews written against the old numbers would stay current while their evidence is recomputed
- * from the new ones. Files read only by PatchAdvisor (not any review tool) are excluded so daily patch-meta updates
- * do not invalidate cached match reviews unnecessarily.
+ * Explicit allowlist of data snapshots read by review tools (replaces broad `/^lib\//` glob, ADR-005).
+ *
+ * Stored reviews now persist their own cited `baseline_snapshot` (`lib/agent/review/baselineSnapshot.js`),
+ * so routine daily/weekly data refreshes do NOT auto-bump `DEEP_REVIEW_PROMPT_VERSION` or invalidate
+ * existing review caches. Only explicit prompt/schema/tool contract PRs raise `DEEP_REVIEW_PROMPT_VERSION`.
  */
-const TOOL_DATA = /^lib\//;
-const NON_REVIEW_TOOL_DATA = new Set(['lib/data/reference/data/patch-meta.json']);
-const isReviewToolData = (filePath) => TOOL_DATA.test(filePath) && !NON_REVIEW_TOOL_DATA.has(filePath);
+const EXPLICIT_REVIEW_TOOL_DATA = new Set([
+  'lib/data/reference/data/abilities.json',
+  'lib/data/reference/data/benchmarks.json',
+  'lib/data/reference/data/bracket-items.json',
+  'lib/data/reference/data/hero-timing.json',
+  'lib/data/reference/data/item-vs.json',
+  'lib/data/reference/data/matchups-rank.json',
+  'lib/data/reference/data/matchups.json',
+  'lib/data/reference/data/names.json',
+  'lib/data/reference/data/patch-notes.json',
+  'lib/data/reference/data/pro-items.json',
+  'lib/data/constants/abilities.json',
+  'lib/data/constants/heroes.json',
+  'lib/data/constants/items.json',
+  'lib/data/constants/meta.json',
+]);
+const EXPLICIT_REVIEW_TOOL_DATA_PREFIXES = [
+  'lib/data/constants/patches/',
+  'lib/data/wiki/data/',
+  'lib/data/kb/data/',
+];
+const isReviewToolData = (filePath) => (
+  typeof filePath === 'string'
+  && (
+    EXPLICIT_REVIEW_TOOL_DATA.has(filePath)
+    || EXPLICIT_REVIEW_TOOL_DATA_PREFIXES.some((prefix) => filePath.startsWith(prefix) && filePath.endsWith('.json'))
+  )
+);
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
 
@@ -227,7 +252,9 @@ function settle(reportPath) {
   }
   report.changed = [...kept, ...added];
   report.date_only = undone;
-  if (report.changed.some((f) => isReviewToolData(f))) report.review_version = bumpReviewVersion();
+  // ADR-005: routine data snapshot refreshes never auto-bump DEEP_REVIEW_PROMPT_VERSION.
+  // Stored reviews persist their own `baseline_snapshot` so caches remain valid across baseline updates.
+  report.data_snapshots_changed = report.changed.filter((f) => isReviewToolData(f));
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
   return report;
 }
@@ -247,6 +274,7 @@ function body(report, tests) {
     '',
   ];
   if (report.review_version) lines.push(`Review version raised from ${report.review_version.from} to ${report.review_version.to} (\`${VERSION_FILE}\` and its pin): the tools now answer from the new data, so stored reviews are written again on their next request.`, '');
+  else if (report.data_snapshots_changed?.length) lines.push('Data snapshots updated without bumping `DEEP_REVIEW_PROMPT_VERSION` (ADR-005): stored reviews keep their persisted `baseline_snapshot` so caches are not invalidated by routine baseline refreshes.', '');
   if (report.game_patch && report.game_patch !== report.version) {
     lines.push(`> **A new game patch: ${report.game_patch}.** The site still presents ${report.version} (\`src/coach/patch.ts\`), and the patch notes and their win rates follow it. Write ${report.game_patch}'s highlights and new items there; the next refresh then fetches its notes and numbers.`, '');
   }
@@ -285,6 +313,8 @@ module.exports = {
   onlyDateChanged,
   latestCompletedStratzWeekEnd,
   weeklySnapshotFresh,
+  EXPLICIT_REVIEW_TOOL_DATA,
+  EXPLICIT_REVIEW_TOOL_DATA_PREFIXES,
   isReviewToolData,
   refresh,
   settle,

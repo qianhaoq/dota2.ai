@@ -7,10 +7,10 @@ import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/matchJsonAdapter.js';
 import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
-import { chatSystem } from '../../lib/agent/chat.js';
-import { advisorSystem } from '../../lib/patch/advisor.js';
+import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
+import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
-import { teamAuditSystem } from '../../lib/agent/teamAudit.js';
+import { TEAM_AUDIT_PROMPT_VERSION, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
 import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
 
@@ -40,8 +40,11 @@ const PIN = { version: 145, hash: '470b5a4f3f5b18fe5f0d447c1f0cca47552ad10256f85
  * surface's pin below — never invalidating stored Deep Review caches under `DEEP_REVIEW_PROMPT_VERSION`.
  */
 const SURFACE_PINS = {
+  chatVersion: 1,
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
+  advisorVersion: 1,
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
+  teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
   externalToolDocs: '5191fdd3e92ee22fc5aab88407024bac1a622d081be905ed772e596adffc2d28',
 };
@@ -120,15 +123,18 @@ describe('deep review prompt pin', () => {
 });
 
 describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_PROMPT_VERSION)', () => {
-  it('pins chatSystem across all 4 languages', () => {
+  it('pins chatSystem across all 4 languages with its own CHAT_PROMPT_VERSION', () => {
+    expect(CHAT_PROMPT_VERSION).toBe(SURFACE_PINS.chatVersion);
     expect(chatHash()).toBe(SURFACE_PINS.chat);
   });
 
-  it('pins advisorSystem across all 4 languages and PATCH_TOOLS schemas', () => {
+  it('pins advisorSystem across all 4 languages and PATCH_TOOLS schemas with its own ADVISOR_PROMPT_VERSION', () => {
+    expect(ADVISOR_PROMPT_VERSION).toBe(SURFACE_PINS.advisorVersion);
     expect(advisorHash()).toBe(SURFACE_PINS.advisor);
   });
 
-  it('pins teamAuditSystem across all languages, tones, and sides', () => {
+  it('pins teamAuditSystem across all languages, tones, and sides with its own TEAM_AUDIT_PROMPT_VERSION', () => {
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(SURFACE_PINS.teamAuditVersion);
     expect(teamAuditHash()).toBe(SURFACE_PINS.teamAudit);
   });
 

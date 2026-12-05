@@ -152,20 +152,27 @@ describe('data refresh: new data raises the review version', () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
-  it('the pull request says so', () => {
+  it('the pull request documents decoupled data snapshot refreshes without bumping DEEP_REVIEW_PROMPT_VERSION', () => {
+    const decoupled = body({ version: '7.42', steps: [], changed: ['lib/data/reference/data/item-vs.json'], data_snapshots_changed: ['lib/data/reference/data/item-vs.json'] }, 'ok');
+    expect(decoupled).toContain('without bumping `DEEP_REVIEW_PROMPT_VERSION`');
+    expect(decoupled).toContain('baseline_snapshot');
+    expect(decoupled).not.toContain('Review version raised');
     const text = body({ version: '7.42', steps: [], changed: ['lib/data/reference/data/item-vs.json'], review_version: { from: 35, to: 36 } }, 'ok');
     expect(text).toContain('Review version raised from 35 to 36');
     expect(body({ version: '7.42', steps: [], changed: [] }, 'ok')).not.toContain('Review version');
   });
 
-  it('excludes PatchAdvisor-only patch-meta.json from review-version bumps while keeping review-tool data (including wiki snapshots) included', () => {
+  it('uses an explicit snapshot allowlist (rejecting lib/ source files and PatchAdvisor-only patch-meta.json)', () => {
     expect(isReviewToolData('lib/data/reference/data/patch-meta.json')).toBe(false);
+    expect(isReviewToolData('lib/agent/chat.js')).toBe(false);
     expect(isReviewToolData('lib/data/wiki/data/mechanisms.json')).toBe(true);
     expect(isReviewToolData('lib/data/wiki/data/meta.json')).toBe(true);
+    expect(isReviewToolData('lib/data/kb/data/meta.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/patch-notes.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/matchups-rank.json')).toBe(true);
     expect(isReviewToolData('lib/data/reference/data/benchmarks.json')).toBe(true);
     expect(isReviewToolData('lib/data/constants/items.json')).toBe(true);
+    expect(isReviewToolData('lib/data/constants/patches/7.42a.json')).toBe(true);
     expect(isReviewToolData('README.md')).toBe(false);
   });
 });

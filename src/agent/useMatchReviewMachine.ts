@@ -207,6 +207,12 @@ export const MATCH_PAGE_COPY = {
     ru: 'Не удалось обновить разбор до новой версии; показываем сохранённый вариант. Можно попробовать снова.',
     es: 'No se completó la actualización a la última versión del entrenador; se sigue mostrando el análisis guardado. Puedes intentarlo de nuevo.',
   },
+  baselineSnapshotNotRecorded: {
+    en: 'Baseline snapshot not recorded for this archived review — current public/pro baselines may differ from when it was written.',
+    zh: '该历史缓存复盘未记录当时的基准快照——当前的段位/职业数据基准可能与生成时不同。',
+    ru: 'Снимок базовых ориентиров для этого сохранённого разбора не записан — текущие публичные/про-метрики могут отличаться от момента генерации.',
+    es: 'No se registró una instantánea de referencias para este análisis archivado; los datos públicos/pro actuales pueden diferir del momento en que se generó.',
+  },
   cacheWeb: {
     en: 'Web cloud cache: saved on dota2.ai per hero, language, plan, and model — reopening the same selection loads directly from cache without re-running. Changing language, plan, or model creates its own review. DSH desktop reviews stay local and private on your machine and are separate from this web cache (only parsed replay traces can be reused).',
     zh: '网页云端缓存：按英雄、语言、思路与模型保存在 dota2.ai；再次打开同一选择会直接命中缓存，不重复解析或重跑模型。切换语言、思路或模型会分别保存；DSH 桌面端的复盘仅保存在你本机，与网页缓存互相独立（仅解析后的录像数据可复用）。',

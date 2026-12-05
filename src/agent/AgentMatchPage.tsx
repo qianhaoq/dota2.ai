@@ -756,6 +756,11 @@ export const AgentMatchPage: React.FC = () => {
                 {ownModelNote}
               </aside>
             )}
+            {state.baseline_snapshot_recorded === false && (
+              <aside className="ag-cache-banner ag-baseline-unrecorded" role="note">
+                <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
+              </aside>
+            )}
             <ReviewDoc
               matchId={matchId}
               review={state.review}

@@ -284,6 +284,10 @@ export type ReviewState =
       latest_prompt_version?: number;
       /** True when a compatible cached review from an earlier prompt version is shown instead of regenerating. */
       stale_version?: boolean;
+      /** False when an archived review predates baseline snapshot persistence (ADR-005: unknown != today's numbers). */
+      baseline_snapshot_recorded?: boolean;
+      /** Persisted baseline metadata & cited baseline records captured when the review was generated. */
+      baseline_snapshot?: Record<string, unknown> | null;
       /** True when served directly from cache across prompt versions. */
       cached?: boolean;
       /** True when generated with the reader's own DeepSeek API key and cached strictly in browser storage. */
