@@ -536,7 +536,6 @@ async function complete({ system, messages, tools }) {
   if (tools.some((t) => t.name === 'submit_review')) {
     if (last.role === 'user') {
       return { toolCalls: [
-        call('match_overview', {}, 'a'),
         call('draft_and_timing', { hero: 'beastmaster' }, 'j'),
         call('lane_report', { hero: 'beastmaster' }, 'k'),
         call('skill_build', { hero: 'beastmaster' }, 'l'),

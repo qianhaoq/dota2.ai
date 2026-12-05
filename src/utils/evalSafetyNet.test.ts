@@ -19,7 +19,7 @@ import { main as runEvalReviewCli, parseArgs as parseEvalReviewArgs } from '../.
 import { PROBE_COST_ESTIMATE, parseArgs as parseProbeArgs, probeBudgetVerdict } from '../../scripts/probe-chat.mjs';
 
 const VALID_MAIN_REASONS = new Set(['your_play', 'team_play', 'enemy_play', 'line_ups']);
-const VALID_TOOLS = new Set(AGENT_TOOLS.map((t: any) => t.name));
+const VALID_TOOLS = new Set([...AGENT_TOOLS.map((t: any) => t.name), 'match_brief']);
 const PATH_SEG = /^([^[\]]+)?(?:\[([^=\]]+)=([^\]]+)\])?$/;
 
 const trace9100 = linkHeroNames(JSON.parse(

@@ -78,7 +78,7 @@
     "checked": "2026-11-27, against reviewToolkit match_overview and key_moments on the live GCS trace"
   },
   "facts_exposed": [
-    {"tool":"match_overview","args":{},"has":["lanes.lost_from_the_lanes","lanes.my_team_gold_lead_at_10"]},
+    {"tool":"match_brief","args":{},"has":["lanes_lost_indicator.lost_from_the_lanes","lanes_lost_indicator.my_team_gold_lead_at_10"]},
     {"tool":"lane_report","args":{"hero":"phantom_assassin"},"has":["my_deaths_before_10_00_total","my_deaths_before_10_00"]},
     {"tool":"death_context","args":{"hero":"phantom_assassin"},"has":["deaths_total","deaths_where.outside_fights","deaths_where.not_traded_within_15s","deaths_where.farming_at_window_start","killed_by.sand_king"]},
     {"tool":"item_analysis","args":{"hero":"phantom_assassin"},"has":["build.my_big_items_in_order[item=bfury].first_held","build.damage_in_my_deaths.share_from_enemy_abilities_and_items"],"lacks":["build.my_big_items_in_order[item=black_king_bar].item"]}

@@ -292,7 +292,7 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
 
   it('Prompt v136+ obeys all hard tool/prompt budget caps and guides play-to-win coaching without fixed judgment rules', () => {
     expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(136);
-    expect(AGENT_TOOLS.length).toBe(25);
+    expect(AGENT_TOOLS.length).toBe(23);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
     expect(AGENT_TOOLS.find((t) => t.name === 'mechanics_lookup')!.description.length).toBeLessThanOrEqual(300);
 

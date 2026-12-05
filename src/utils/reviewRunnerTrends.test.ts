@@ -106,7 +106,7 @@ function scriptedReviewModel(opts: { verdict?: string; hangAfterFirstTool?: bool
     if (last?.role === 'user') {
       return {
         text: '',
-        toolCalls: [{ id: 'c1', name: 'match_overview', args: {} }],
+        toolCalls: [{ id: 'c1', name: 'fight_report', args: { hero: 'axe' } }],
         usage: { input: 100, output: 20 },
       };
     }
@@ -525,7 +525,7 @@ describe('#568 reviewRunner + service playerTrends wiring', () => {
           }
           const last = opts.messages.at(-1);
           const tc = last?.role === 'user'
-            ? { id: 'c1', name: 'match_overview', args: {} }
+            ? { id: 'c1', name: 'fight_report', args: { hero: 'axe' } }
             : {
                 id: 'c2',
                 name: 'submit_review',

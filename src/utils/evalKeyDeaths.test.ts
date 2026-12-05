@@ -381,7 +381,7 @@ describe('PR-21b: persistence, cut answers, repair rounds, Kleene 3-valued logic
       if (step === 1) {
         return {
           text: '',
-          toolCalls: [{ id: 'c1', name: 'match_overview', args: {} }],
+          toolCalls: [{ id: 'c1', name: 'fight_report', args: { hero: 'beastmaster' } }],
         };
       }
       if (step === 2) {

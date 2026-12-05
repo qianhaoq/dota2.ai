@@ -577,7 +577,7 @@ describe('parse jobs in the service', () => {
     const traces = { get: async () => trace };
     // One lookup, then plain text instead of a submitted review: the job fails with no_review.
     let i = 0;
-    const complete = async () => (i++ === 0 ? { toolCalls: [{ id: 'a', name: 'match_overview', args: {} }] } : { text: 'no review' });
+    const complete = async () => (i++ === 0 ? { toolCalls: [{ id: 'a', name: 'fight_report', args: { hero: 'beastmaster' } }] } : { text: 'no review' });
     const a: any = createAgentService({ traces, complete, docs });
     const b: any = createAgentService({ traces, complete: null, docs });
     await a.start(ID, 'beastmaster', 'en');

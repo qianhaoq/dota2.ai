@@ -37,7 +37,7 @@ describe('runDeepReview: tool_stats counts both rounds, whether or not the repai
       { toolCalls: [call('lane_report', { hero: 'beastmaster' }, 'a')] },
       { toolCalls: [call('submit_review', review, 's1')] },
       // Repair: one more lookup, then plain text (no review handed in).
-      { toolCalls: [call('match_overview', {}, 'b')] },
+      { toolCalls: [call('fight_report', { hero: 'beastmaster' }, 'b')] },
       { text: 'done' },
     ];
     let i = 0;

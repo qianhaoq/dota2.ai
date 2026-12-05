@@ -80,16 +80,16 @@
 <img src="docs/assets/architecture.zh.svg" alt="dota2.ai 架构图：Valve/完美世界 .dem 录像提取为 ~250 KB 轨迹，由 23 个查询工具排查，经 verifyReview 纯代码门禁校验后呈现为录像直算证据卡" width="100%">
 
 1. **列式录像轨迹（`packages/review-engine/src/trace`）**：从 Valve 或完美世界拉取 `.dem` 并提取为紧凑轨迹（1 Hz 英雄坐标、技能施放、战斗日志、阵亡、团战、建筑、眼位、出装时间），始终经 `linkHeroNames` 关联读取。
-2. **25 个事实与机制查询工具（`lib/agent`）**：工具只提供事实、机制参考与 `gaps`，由模型自主判断主因与解法（绝不写死固定出装或分锅公式）。`v137` 引入按英雄技能与物品快照逐项过滤的跨补丁机制恢复，让旧版本对局（如 `7.41f`）保留有效 Dota 2 克制机制且零新版本技能幻觉。
+2. **23 个事实与机制查询工具（`lib/agent`）**：工具只提供事实、机制参考与 `gaps`，由模型自主判断主因与解法（绝不写死固定出装或分锅公式）。整局概况（胜负、时长、阵容、关键团战、转折点、对线失利指标、防御塔损失与溃败区间）在首轮经 `match_brief` 预注入。`v137` 引入按英雄技能与物品快照逐项过滤的跨补丁机制恢复，让旧版本对局（如 `7.41f`）保留有效 Dota 2 克制机制且零新版本技能幻觉。
 3. **纯代码事实验证门禁（`lib/agent/review/verify.js`）**：逐条核对每个时间戳、数字、出装占比与 `ref`；无依据内容最多修复 1 轮后直接剔除。严守 **未知绝不等于 `false`**（缺失保持 `null` + `gaps`）、**自动驳回战争迷雾/视野臆测**、**所有证据卡与 2D 回放均从录像轨迹重算**（`lib/agent/evidence.js`）。
 4. **编译版 Dota 2 机制知识库与 Golden Rubric 评测**：技能与装备攻防主动机制经 `node scripts/kb-compile.mjs --check` 编译校验，全部 15 份 approved rubric 的工具事实暴露可离线零成本验证（`node scripts/eval-facts.mjs --traces <dir>`），复盘与对话质量由 `scripts/eval-run.mjs`、`scripts/eval-review.mjs` 与 `scripts/probe-chat.mjs` 持续回归验证。其中 `scripts/eval-run.mjs` 支持 `--compact-repair`（亦可通过环境变量 `AGENT_COMPACT_REPAIR=1` 开启，默认关闭）用于与完整上下文修复轮做 A/B 对照实验，`scripts/eval-review.mjs` 支持 fail-closed 语义评测门禁参数（`--judge-min-hit-rate <0..1>`、`--judge-min-clarity <1..5>`、`--judge-min-insight <1..5>`、`--judge-min-depth <1..5>`、`--judge-max-must-not <n>`，缺失或未评出指标一律按失败处理），`scripts/probe-chat.mjs` 支持 `--budget <amount>` 预算封顶与 `--min-pass-rate <0..1>` 通过率门禁。
 
 <details>
-<summary><b>展开查看全部 25 个查询工具</b></summary>
+<summary><b>展开查看全部 23 个查询工具</b></summary>
 
 | 分组 | 工具 |
 | --- | --- |
-| 全场与宏观节奏 | `match_overview`、`key_moments`、`decision_points`、`economy_and_tempo`、`siege_report`、`roshan_report`、`macro_report` |
+| 全场与宏观节奏 | `decision_points`、`economy_and_tempo`、`siege_report`、`roshan_report`、`macro_report` |
 | 团战、阵亡与视野 | `fight_report`、`fight_timeline`、`game_state`、`death_context`、`save_report`、`ward_report` |
 | 技能与出装 | `ability_audit`、`skill_build`、`immunity_windows`、`item_analysis`、`power_spikes` |
 | 阵容与对线 | `draft_and_timing`、`lane_report` |
