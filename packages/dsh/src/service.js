@@ -12,7 +12,12 @@ import {
   createAgentHandlers,
   parseChatRequest,
 } from '../../../lib/agent/httpContract.js';
-import { parseFocusCheckBody } from '../../../lib/agent/focusCheck.js';
+import { publicAccountIdForHero } from '../../../lib/agent/service/reviewRunner.js';
+import {
+  createPlayerHistoryStore,
+  extractMatchHistoryRecord,
+  normalizeHistoryAccountId,
+} from '../../../lib/agent/playerHistory.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
@@ -445,6 +450,50 @@ export function createDshService({
     fetchImpl: webSearchFetchImpl,
   });
 
+  // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
+  const playerHistory = createPlayerHistoryStore(rootDocs, 'player-history.json');
+
+  // Unified `dota2ai.user.v1` profile persistence across random `dsh web` ports and DSH chat tools.
+  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, userState: null };
+  async function getProfile() {
+    const stored = await rootDocs.get('profile.json');
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return { ...EMPTY_PROFILE };
+    const userState = stored.userState && typeof stored.userState === 'object' && !Array.isArray(stored.userState)
+      ? stored.userState
+      : null;
+    const accountId = stored.accountId != null
+      ? String(stored.accountId)
+      : (userState?.primaryAccountId != null ? String(userState.primaryAccountId) : null);
+    return {
+      accountId,
+      reviewed: Array.isArray(stored.reviewed) ? stored.reviewed : [],
+      seenUntil: typeof stored.seenUntil === 'number' && Number.isFinite(stored.seenUntil) ? stored.seenUntil : null,
+      userState,
+    };
+  }
+  async function saveProfile(patch = {}) {
+    const cur = await getProfile();
+    const nextUserState = patch.userState !== undefined
+      ? (patch.userState && typeof patch.userState === 'object' && !Array.isArray(patch.userState) ? patch.userState : null)
+      : cur.userState;
+    const nextAccountId = patch.accountId !== undefined
+      ? patch.accountId
+      : (nextUserState?.primaryAccountId != null ? String(nextUserState.primaryAccountId) : cur.accountId);
+    const next = {
+      accountId: nextAccountId,
+      reviewed: Array.isArray(patch.reviewed) ? patch.reviewed.slice(-200) : cur.reviewed,
+      seenUntil: patch.seenUntil !== undefined ? patch.seenUntil : cur.seenUntil,
+      userState: nextUserState,
+    };
+    await rootDocs.put('profile.json', next);
+    return next;
+  }
+
+  const resolveMatchSeatAccountId = ({ match, trace, hero }) => {
+    const fromMatch = publicAccountIdForHero(match, trace, hero);
+    return fromMatch != null ? String(fromMatch) : null;
+  };
+
   const agent = createAgentService({
     traces,
     docs: reviewDocs,
@@ -456,6 +505,20 @@ export function createDshService({
     recent,
     resolveModels: () => models.catalog(),
     resolveWebSearch,
+    resolvePlayerHistory: async ({ match, trace, hero, matchId }) => {
+      // Strictly bind to the seat's verified public account_id from this match (never guess or
+      // fall back to local profile when reviewing an anonymous or another player's replay).
+      const accountId = resolveMatchSeatAccountId({ match, trace, hero });
+      if (!accountId) return null;
+      const summary = await playerHistory.summarize(accountId, { excludeMatchId: matchId });
+      return summary.sample_games > 0 ? summary : null;
+    },
+    onReviewTraceReady: async ({ trace, match, hero, matchId }) => {
+      const accountId = resolveMatchSeatAccountId({ match, trace, hero });
+      if (!accountId) return;
+      const rec = extractMatchHistoryRecord({ trace, match, hero, matchId, accountId });
+      if (rec) await playerHistory.recordMatch(accountId, rec);
+    },
     now,
     log,
   });
@@ -477,32 +540,6 @@ export function createDshService({
       log,
     })
     : null;
-
-  // Profile persistence across random `dsh web` ports and DSH chat tools.
-  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [], focusCard: null, focusByAccount: {}, focusArchive: [], focusChecks: [] };
-  async function getProfile() {
-    const stored = await rootDocs.get('profile.json');
-    return stored && typeof stored === 'object' ? { ...EMPTY_PROFILE, ...stored } : { ...EMPTY_PROFILE };
-  }
-  async function saveProfile(patch = {}) {
-    const cur = await getProfile();
-    const nextFocusByAccount = patch.focusByAccount !== undefined && patch.focusByAccount && typeof patch.focusByAccount === 'object' && !Array.isArray(patch.focusByAccount)
-      ? Object.fromEntries(Object.entries(patch.focusByAccount).slice(0, 20))
-      : cur.focusByAccount;
-    const next = {
-      accountId: patch.accountId !== undefined ? patch.accountId : cur.accountId,
-      reviewed: Array.isArray(patch.reviewed) ? patch.reviewed.slice(-200) : cur.reviewed,
-      seenUntil: patch.seenUntil !== undefined ? patch.seenUntil : cur.seenUntil,
-      goal: patch.goal !== undefined ? patch.goal : cur.goal,
-      goalChecks: Array.isArray(patch.goalChecks) ? patch.goalChecks.slice(-60) : cur.goalChecks,
-      focusCard: patch.focusCard !== undefined ? patch.focusCard : cur.focusCard,
-      focusByAccount: nextFocusByAccount,
-      focusArchive: Array.isArray(patch.focusArchive) ? patch.focusArchive.slice(-20) : cur.focusArchive,
-      focusChecks: Array.isArray(patch.focusChecks) ? patch.focusChecks.slice(-60) : cur.focusChecks,
-    };
-    await rootDocs.put('profile.json', next);
-    return next;
-  }
 
   // Base handlers (`recent_matches`, `match_scoreboard`, `hero_matchup`, `replay_ask`) with local DSH overrides.
   const baseCoach = createCoachHandlers({
@@ -604,67 +641,27 @@ export function createDshService({
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
       };
     },
-    focus_check: async (args, signal) => {
+    player_history: async (args) => {
       const lang = normalizeUiLang(args?.lang);
-      const matchId = normalizeMatchId(args?.match_id);
-      if (!matchId) throw Object.assign(new Error(`Not a match id: ${String(args?.match_id ?? '').trim() || '(empty)'}`), { code: 'INVALID_INPUT' });
-      await models.refresh();
-      const avail = await agent.availability(matchId);
-      if (!avail.trace && !avail.degraded_available) {
-        if (avail.parse?.status === 'failed' && avail.parse.reason === 'replay_gone') {
-          throw Object.assign(
-            new Error('Valve\'s replay for this match has expired (>14 days) and OpenDota has no parsed match data for it. Use dota2ai_match_scoreboard, import a local .dem in the DSH dota2.ai panel or Steam replaysDir (with extractorBin configured), or run `dota2ai prepare <matchId> --dem <path>` via CLI.'),
-            { code: 'NOT_FOUND', reason: 'replay_gone' },
-          );
-        }
-        throw Object.assign(
-          new Error('This match has no parsed replay trace yet. Call dota2ai_replay_review first to parse the Valve replay.'),
-          { code: 'NOT_FOUND', reason: 'no_trace' },
-        );
+      let accountId = null;
+      if (args?.account != null && String(args.account).trim()) {
+        accountId = parseAccount(args.account);
+      } else {
+        const prof = await getProfile().catch(() => null);
+        accountId = normalizeHistoryAccountId(prof?.userState?.primaryAccountId ?? prof?.accountId);
       }
-      const resolvedHero = resolveHero(avail.heroes, args?.hero);
-      if (!resolvedHero) throw Object.assign(new Error(`Hero not in this match: ${args?.hero}`), { code: 'INVALID_INPUT' });
-      const parsedFocus = parseFocusCheckBody({
-        hero: resolvedHero.hero,
-        lang,
-        focus: {
-          title: args?.title,
-          cue: args?.cue,
-          action: args?.action,
-          why: args?.why,
-          check_domain: args?.check_domain,
-          ...(args?.source_hero ? { source_hero: args.source_hero } : {}),
-          ...(args?.source_role ? { source_role: args.source_role } : {}),
-        },
+      const roleGroup = args?.role_group === 'core' || args?.role_group === 'support' ? args.role_group : null;
+      const heroFilter = typeof args?.hero === 'string' && args.hero.trim() ? args.hero.trim().toLowerCase() : null;
+      const limit = Number.isInteger(args?.limit) && args.limit > 0 ? Math.min(args.limit, 50) : 10;
+      const summary = await playerHistory.summarize(accountId, {
+        roleGroup,
+        hero: heroFilter,
+        limit,
       });
-      if (parsedFocus.error) {
-        throw Object.assign(new Error(`Invalid focus card parameters (${parsedFocus.error})`), { code: 'INVALID_INPUT' });
-      }
-      if (!models.isConfigured()) {
-        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
-      }
-      const out = await agent.focusCheck({
-        matchId,
-        hero: resolvedHero.hero,
-        lang,
-        focus: parsedFocus.focus,
-        signal,
-      });
-      if (out.status !== 'ok') {
-        const msg = out.status === 'no_trace'
-          ? 'This match has no parsed replay trace yet.'
-          : out.status === 'unknown_hero'
-            ? `Hero not in this match: ${args?.hero}`
-            : 'Could not evaluate focus card right now';
-        throw Object.assign(new Error(msg), { code: out.status === 'no_trace' ? 'NOT_FOUND' : out.status === 'unknown_hero' ? 'INVALID_INPUT' : 'UPSTREAM' });
-      }
       return {
-        ...out,
-        match_id: Number(matchId),
-        hero: resolvedHero.hero,
-        lang,
+        ...summary,
         surface: 'native_dsh',
-        panel_route: `/r/${matchId}?hero=${encodeURIComponent(resolvedHero.hero)}&lang=${lang}`,
+        ...(accountId ? { panel_route: `/p/${accountId}?lang=${lang}` } : {}),
       };
     },
     player_trends: async (args, signal) => {
@@ -921,11 +918,6 @@ export function createDshService({
       if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/feedback$/))) {
         return reply(await agentHandlers.feedback(decodeURIComponent(match[1]), parseBody()));
       }
-      if (m === 'POST' && (match = path.match(/^\/api\/agent\/([^/]+)\/focus-check$/))) {
-        const id = decodeURIComponent(match[1]);
-        if (MATCH_ID.test(id)) await models.refresh();
-        return reply(await agentHandlers.focusCheck(id, parseBody(), { signal }));
-      }
       if ((match = path.match(/^\/api\/agent\/([^/]+)\/team-audit$/))) {
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
@@ -1035,7 +1027,6 @@ export function createDshService({
             plan: body.plan,
             model,
             focusFight: body.focusFight ?? null,
-            focusKey: body.focusKey ?? null,
             question: body.question,
             history: body.history,
             signal,
@@ -1121,6 +1112,7 @@ export function createDshService({
     models,
     agent,
     coach,
+    playerHistory,
     replay,
     replayArchive,
     archiveScheduler,

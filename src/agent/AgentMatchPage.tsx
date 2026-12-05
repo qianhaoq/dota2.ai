@@ -793,7 +793,7 @@ export const AgentMatchPage: React.FC = () => {
                 usage: state.usage ?? null,
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { plan, focusFight, focusKey: null, model: writtenBy, version: state.prompt_version as number } : null}
+              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { plan, focusFight, model: writtenBy, version: state.prompt_version as number } : null}
               evidenceContext={state.byok
                 ? {
                     snapshot: 'live',
@@ -815,7 +815,6 @@ export const AgentMatchPage: React.FC = () => {
             suggestions={suggestions}
             plan={plan}
             focusFight={focusFight}
-            focusKey={null}
             model={model}
             byokSupported={byokAvailable}
             heroName={heroLabel(hero, lang)}

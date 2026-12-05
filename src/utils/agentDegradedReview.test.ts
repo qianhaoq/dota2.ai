@@ -17,11 +17,6 @@ import {
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { runDeepReview } from '../../lib/agent/review/run.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
-import {
-  DEGRADED_SUPPORTED_FOCUS_DOMAINS,
-  DEGRADED_UNSUPPORTED_FOCUS_DOMAINS,
-  runFocusCheck,
-} from '../../lib/agent/focusCheck.js';
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
 import { createFileStore, createJsonStore } from '../../lib/agent/stores.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
@@ -234,7 +229,7 @@ describe('runDeepReview in degraded mode preserves verifyReview & mandatory blin
   });
 });
 
-describe('Agent service, focusCheck, replayTool & router in degraded mode', () => {
+describe('Agent service, replayTool & router in degraded mode', () => {
   function makeDegradedService({ match, traceDir, docDir, complete }: any) {
     const traces = createFileTraceStore(traceDir);
     const docs = createJsonStore(createFileStore(docDir));
@@ -348,58 +343,6 @@ describe('Agent service, focusCheck, replayTool & router in degraded mode', () =
       question: 'Why did I lose?',
       history: [],
     })).toEqual({ status: 'no_trace' });
-  });
-
-  it('focusCheck runs on OpenDota-supported domains and returns 0-LLM not_triggered for 1Hz micro domains', async () => {
-    const llmCalls = vi.fn(async () => ({
-      text: JSON.stringify({
-        verdict: 'practiced',
-        commentary: 'Lane metrics from OpenDota look solid for this game.',
-        refs: [`od:lane:${SAMPLE_HERO}`],
-      }),
-      toolCalls: [],
-      usage: { input: 50, output: 30 },
-    }));
-
-    // 1Hz domains return honest not_triggered with 0 LLM calls
-    for (const domain of DEGRADED_UNSUPPORTED_FOCUS_DOMAINS) {
-      const res: any = await runFocusCheck({
-        degradedMatch: parsedMatch,
-        hero: SAMPLE_HERO,
-        focus: {
-          title: 'Hold disable',
-          cue: 'Enemy core activates BKB',
-          action: 'Hold stun for key target',
-          check_domain: domain,
-        },
-        lang: 'en',
-        complete: llmCalls,
-      });
-      expect(res.status).toBe('ok');
-      expect(res.verdict).toBe('not_triggered');
-      expect(res.source_mode).toBe(DEGRADED_SOURCE_MODE);
-      expect(res.commentary).toMatch(/replay|14 days|OpenDota/i);
-    }
-    expect(llmCalls).not.toHaveBeenCalled();
-
-    // OpenDota-supported domain executes with OpenDota facts
-    expect(DEGRADED_SUPPORTED_FOCUS_DOMAINS.has('laning_trading')).toBe(true);
-    const sup: any = await runFocusCheck({
-      degradedMatch: parsedMatch,
-      hero: SAMPLE_HERO,
-      focus: {
-        title: 'Lane farm',
-        cue: 'During the first ten minutes',
-        action: 'Prioritize contested lane creeps',
-        check_domain: 'laning_trading',
-      },
-      lang: 'en',
-      complete: llmCalls,
-    });
-    expect(sup.status).toBe('ok');
-    expect(sup.verdict).toBe('practiced');
-    expect(sup.source_mode).toBe(DEGRADED_SOURCE_MODE);
-    expect(llmCalls).toHaveBeenCalledTimes(1);
   });
 
   it('replayReview & router.forRequest.ask surface source_mode and distinguish replay_gone vs no_trace', async () => {

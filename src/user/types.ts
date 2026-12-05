@@ -1,8 +1,7 @@
 /**
- * Unified client-side user identity & coaching state contract (PR 1).
- * Designed to scale seamlessly from Tier 0/1 local storage to PR 3 cloud sync.
+ * Unified client-side user identity & coaching state contract (dota2ai.user.v1).
+ * Shared between Web browser storage and DSH local disk (`$DSH_HOME/dota2ai/profile.json`).
  */
-import type { FocusCard, FocusCheckEntry } from '../coach/goalStore';
 
 export const MAX_LINKED_ACCOUNTS = 5;
 
@@ -61,8 +60,4 @@ export interface ExportedUserData {
   seenUntilByAccount: Record<string, number>;
   reviewed: string[];
   reviewedMeta: Record<string, ReviewedMatchMeta>;
-  focusCard: FocusCard | null;
-  focusByAccount?: Record<string, FocusCard>;
-  focusArchive: FocusCard[];
-  focusChecks: FocusCheckEntry[];
 }

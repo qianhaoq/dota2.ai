@@ -452,7 +452,7 @@ describe('ChatRail PR-E upgrades', () => {
       <ChatRail matchId="2222222222" hero="beastmaster" lang="en" suggestions={['Q in B']} />,
     );
     expect(screen.queryByText('Match A answer.')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en||||')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en||||')).toContain('v1.matchA.sigA');
+    expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en|||')).toBeNull();
+    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|||')).toContain('v1.matchA.sigA');
   });
 });

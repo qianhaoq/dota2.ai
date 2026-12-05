@@ -35,13 +35,6 @@ const sampleReview = (lang: 'en' | 'zh' | 'ru' = 'zh'): DeepReview => ({
       evidence: [],
     },
   ],
-  next_game_focus: {
-    title: lang === 'zh' ? '先开黑皇杖再吼人' : 'BKB before Roar',
-    cue: lang === 'zh' ? '敌方核心进场瞬间' : 'When enemy core jumps in',
-    action: lang === 'zh' ? '立刻先按黑皇杖' : 'Activate BKB first',
-    why: lang === 'zh' ? '避免被反手秒杀' : 'Prevents getting burst before stun',
-    check_domain: 'fight_positioning_and_spells',
-  },
   chapters: [
     {
       topic: 'midgame',

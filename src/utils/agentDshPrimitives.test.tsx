@@ -269,8 +269,8 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         yield { text: 'Checked answer.' };
         yield { done: true };
       },
-      getProfile: async () => ({ ok: true, value: { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] } }),
-      saveProfile: async (p) => ({ ok: true, value: { accountId: p.accountId ?? null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] } }),
+      getProfile: async () => ({ ok: true, value: { accountId: null, reviewed: [], seenUntil: null, userState: null } }),
+      saveProfile: async (p) => ({ ok: true, value: { accountId: p.accountId ?? null, reviewed: [], seenUntil: null, userState: p.userState ?? null } }),
     });
 
     const jsonRes = await apiFetch('/api/agent/9100904020');
@@ -695,7 +695,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         getProfile: () => deferredProfile,
         saveProfile: async (patch) => {
           saveCalls.push(patch);
-          return { ok: true, value: { accountId: patch.accountId ?? null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] } };
+          return { ok: true, value: { accountId: patch.accountId ?? null, reviewed: [], seenUntil: null, userState: patch.userState ?? null } };
         },
       });
 
@@ -718,8 +718,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
           accountId: '86745912',
           reviewed: ['9100904020'],
           seenUntil: 1700000000,
-          goal: null,
-          goalChecks: [],
+          userState: null,
         },
       });
       disposeSync = await syncPromise;
@@ -747,17 +746,17 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       stream: async function* () {},
       getProfile: async () => ({
         ok: true,
-        value: { accountId: null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] },
+        value: { accountId: null, reviewed: [], seenUntil: null, userState: null },
       }),
       saveProfile: async (patch) => {
         clearedSaves.push(patch);
-        return { ok: true, value: { accountId: patch.accountId ?? null, reviewed: [], seenUntil: null, goal: null, goalChecks: [] } };
+        return { ok: true, value: { accountId: patch.accountId ?? null, reviewed: [], seenUntil: null, userState: patch.userState ?? null } };
       },
     });
     try {
       expect(window.localStorage.getItem('dota2ai.coach.account')).toBeNull();
       window.dispatchEvent(new Event('dota2ai:profile'));
-      expect(clearedSaves).toEqual([{ accountId: null, reviewed: [], seenUntil: null }]);
+      expect(clearedSaves).toEqual([{ accountId: null, reviewed: [], seenUntil: null, userState: null }]);
     } finally {
       disposeCleared();
       window.localStorage.clear();

@@ -7,7 +7,6 @@ import {
   RUBRIC_SCHEMA,
   draftBlueprintOf,
   efficiencyOf,
-  focusCardOf,
   rubricOf,
   scoreReview,
   summarize,
@@ -45,13 +44,6 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
       ],
       blind_spots: [],
       game_plan: { main_reason: 'your_play', why: 'Strong initiations.', evidence: [] },
-      next_game_focus: {
-        title: 'Convert won fights into towers',
-        cue: 'Right after winning a midgame fight',
-        action: 'Push the closest lane wave into a tower before resetting',
-        why: 'Taking mid tower opened map control.',
-        check_domain: 'post_fight_objectives',
-      },
     },
     verification: { repaired: false, dropped: 0, first_pass_problems: 0 },
     usage: { input: 12000, output: 1500 },
@@ -179,48 +171,10 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
     expect(unknownRepairStage.repair_tokens).toBeNull();
     expect(unknownRepairStage.repair_token_share).toBeNull();
 
-    expect(focusCardOf(baseStored)).toEqual({
-      valid: true,
-      valid_domain: true,
-      complete: true,
-      no_quota: true,
-      no_sight: true,
-      check_domain: 'post_fight_objectives',
-    });
-
-    // Omitted focus card stays null (not invalid)
-    const omitted = { ...baseStored, review: { ...baseStored.review, next_game_focus: undefined } };
-    expect(focusCardOf(omitted)).toBeNull();
-
-    // Mechanical quota & vision leaks mark focus_card invalid
-    const badQuota = {
-      ...baseStored,
-      review: {
-        ...baseStored.review,
-        next_game_focus: { ...baseStored.review.next_game_focus, action: 'Keep <= 3 deaths next game' },
-      },
-    };
-    expect(focusCardOf(badQuota)?.valid).toBe(false);
-    expect(focusCardOf(badQuota)?.no_quota).toBe(false);
-
-    const badSight = {
-      ...baseStored,
-      review: {
-        ...baseStored.review,
-        next_game_focus: { ...baseStored.review.next_game_focus, cue: 'When enemies have no vision of you' },
-      },
-    };
-    expect(focusCardOf(badSight)?.valid).toBe(false);
-    expect(focusCardOf(badSight)?.no_sight).toBe(false);
-
     const s1 = scoreReview(baseStored);
-    const s2 = scoreReview(badQuota);
-    const s3 = scoreReview(omitted);
-    const sum = summarize([s1, s2, s3]);
+    const sum = summarize([s1]);
     expect(sum.tokens_per_review).toBe(13500);
     expect(sum.latency_ms_mean).toBe(42350);
-    expect(sum.focus_card_rate).toBe(0.67);
-    expect(sum.focus_card_valid_rate).toBe(0.5);
     expect(BETTER).not.toHaveProperty('focus_card_valid_rate');
     expect(BETTER.blueprint_valid_rate).toBe(1);
 
@@ -242,11 +196,10 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
       duplicate_tool_calls: null,
     });
 
-    // When no reviews carry measured usage/latency/focus_card, summary values stay null (never 0)
-    const emptySum = summarize([scoreReview({ review: omitted.review, usage: emptyUsage(), usage_source: null })]);
+    // When no reviews carry measured usage/latency, summary values stay null (never 0)
+    const emptySum = summarize([scoreReview({ review: baseStored.review, usage: emptyUsage(), usage_source: null })]);
     expect(emptySum.tokens_per_review).toBeNull();
     expect(emptySum.latency_ms_mean).toBeNull();
-    expect(emptySum.focus_card_valid_rate).toBeNull();
   });
 
   it('persists latency_ms on stored review bundles produced by reviewRunner', async () => {

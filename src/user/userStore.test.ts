@@ -7,7 +7,6 @@ import {
   extractVanityName,
   reviewedMatches,
 } from '../coach/accountInput';
-import { FOCUS_STORAGE_KEY, setFocus, type FocusCard } from '../coach/goalStore';
 import { MAX_LINKED_ACCOUNTS } from './types';
 import {
   USER_STATE_STORAGE_KEY,
@@ -135,36 +134,20 @@ describe('userStore', () => {
     expect(reviewedMatches().has('9096792210')).toBe(true);
     expect(JSON.parse(window.localStorage.getItem(REVIEWED_STORAGE_KEY) || '[]')).toContain('9096792210');
 
-    const card: FocusCard = {
-      id: '9096792210:phantom_assassin:buyback_discipline',
-      title: 'Hold buyback gold past 35:00',
-      cue: 'When T3 is threatened',
-      action: 'Keep 2k liquid gold',
-      why: 'Died without buyback',
-      check_domain: 'buyback_discipline',
-      fromMatch: 9096792210,
-      hero: 'phantom_assassin',
-      lang: 'en',
-      accountId: '86745912',
-      setAt: 1795000600,
-    };
-    setFocus(card);
-
     const exported = exportUserData(1795001000);
     expect(exported.schema).toBe('dota2.ai/user-export@1');
     expect(exported.accounts).toHaveLength(1);
-    expect(exported.focusCard?.id).toBe(card.id);
+    expect(exported).not.toHaveProperty('focusCard');
 
-    // Wipe storage and restore via importUserData.
+    // Wipe storage and restore via importUserData (also ignores legacy focusCard fields gracefully).
     window.localStorage.clear();
     expect(getUserState().tier).toBe('guest');
     expect(importUserData({ schema: 'wrong' })).toEqual({ ok: false, reason: 'invalid_payload' });
 
-    const imported = importUserData(exported);
+    const imported = importUserData({ ...exported, focusCard: { id: 'legacy-ignored' } });
     expect(imported.ok).toBe(true);
     expect(getUserState().primaryAccountId).toBe('86745912');
     expect(seenUntilForAccount('86745912')).toBe(1795000000);
     expect(reviewedMatches().has('9096792210')).toBe(true);
-    expect(JSON.parse(window.localStorage.getItem(FOCUS_STORAGE_KEY) || 'null')?.id).toBe(card.id);
   });
 });

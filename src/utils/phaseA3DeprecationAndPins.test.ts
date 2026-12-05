@@ -234,11 +234,12 @@ describe('PR-A3: Focus Card compat deprecation, single-source SKILL metadata & W
       focus_key: 'legacy-key',
     });
     expect(fb.error).toBeUndefined();
-    expect(fb.focusKey).toBeNull();
+    expect(fb.focusKey).toBeUndefined();
   });
 
-  it('marks DSH dota2ai_focus_check deprecated, derives SKILL metadata from SKILL.md, and keeps Wiki SKILL counts aligned with meta.json', () => {
-    expect(DSH_TOOL_DOCS.focus_check.description).toMatch(/\[DEPRECATED/i);
+  it('replaces deprecated DSH dota2ai_focus_check with dota2ai_player_history, derives SKILL metadata from SKILL.md, and keeps Wiki SKILL counts aligned with meta.json', () => {
+    expect((DSH_TOOL_DOCS as any).focus_check).toBeUndefined();
+    expect(DSH_TOOL_DOCS.player_history.description).toContain('player-history.json');
     const dshSkillMd = readFileSync(new URL('../../packages/dsh/skills/dota2ai/SKILL.md', import.meta.url), 'utf8');
     const fm: Record<string, string> = parseSkillFrontmatter(dshSkillMd);
     const reg = skillRegistration();
@@ -246,10 +247,12 @@ describe('PR-A3: Focus Card compat deprecation, single-source SKILL metadata & W
     expect(SKILL.description).toBe(fm.description);
     expect(reg.description).toBe(fm.description);
     expect(reg.content).toContain('draft_blueprint');
-    expect(dshSkillMd).toMatch(/dota2ai_focus_check.*deprecated/i);
+    expect(dshSkillMd).toContain('dota2ai_player_history');
+    expect(dshSkillMd).not.toContain('dota2ai_focus_check');
 
     const dshReadme = readFileSync(new URL('../../packages/dsh/README.md', import.meta.url), 'utf8');
-    expect(dshReadme).toMatch(/`dota2ai_focus_check` \| \*\(Deprecated/i);
+    expect(dshReadme).toContain('`dota2ai_player_history`');
+    expect(dshReadme).not.toContain('`dota2ai_focus_check`');
 
     const wikiMeta = JSON.parse(readFileSync(new URL('../../lib/data/wiki/data/meta.json', import.meta.url), 'utf8'));
     const wikiSkillMd = readFileSync(new URL('../../packages/cli/skills/dota2-wiki/SKILL.md', import.meta.url), 'utf8');

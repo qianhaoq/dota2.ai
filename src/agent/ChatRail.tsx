@@ -221,7 +221,6 @@ export const ChatRail = forwardRef<ChatHandle, {
   suggestions: string[];
   plan?: string | null;
   focusFight?: string | null;
-  focusKey?: string | null;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
@@ -239,7 +238,6 @@ export const ChatRail = forwardRef<ChatHandle, {
   suggestions,
   plan = null,
   focusFight = null,
-  focusKey = null,
   model = null,
   byokSupported = true,
   heroName = null,
@@ -249,7 +247,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   onCollapse,
   onJumpTime,
 }, ref) => {
-  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${focusKey ?? ''}|${model ?? ''}`;
+  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
   const [sessionTurns, setSessionTurns] = useState<{ key: string; items: Turn[] }>(() => ({
     key: sessionKey,
     items: loadSessionTurns(sessionKey),
@@ -495,7 +493,7 @@ export const ChatRail = forwardRef<ChatHandle, {
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(focusKey ? { focus_key: focusKey } : {}), ...(model ? { model } : {}) }, {
+      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
         onStep: (step) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, steps: [...x.steps, step] }));

@@ -7,22 +7,12 @@ export { PREFIX, TOOL_NAMES };
 const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'integer' }], ...(description ? { description } : {}) });
 const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
-const FOCUS_DOMAINS = [
-  'laning_trading',
-  'early_rotation',
-  'midgame_farm_tempo',
-  'fight_positioning_and_spells',
-  'item_timing_and_answer',
-  'warding_and_smokes',
-  'post_fight_objectives',
-  'buyback_discipline',
-];
 
-export const DSH_EXTRA_TOOLS = ['focus_check', 'player_trends', 'patch_advisor'];
+export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'patch_advisor'];
 
 export const DSH_TOOL_DOCS = {
-  focus_check: {
-    description: `[DEPRECATED — Focus Card checks are deprecated and will be removed in a future release; prefer dota2ai_replay_review and dota2ai_player_trends] Evaluate a legacy Focus Card against a parsed Dota 2 match using your DSH model and replay evidence (returns verdict: practiced | needs_work | not_triggered, verified commentary, and evidence refs).${UNTRUSTED_DATA_HINT}`,
+  player_history: {
+    description: `Read local-first structured cross-match replay metrics recorded on this machine ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, role-segmented core vs support, matchId-namespaced history:<matchId>:<metric> refs).${UNTRUSTED_DATA_HINT}`,
   },
   player_trends: {
     description: `Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.${UNTRUSTED_DATA_HINT}`,
@@ -114,16 +104,11 @@ export const PARAMETERS = {
     offset: { type: 'integer', description: TOOL_DOCS.mechanics_lookup.params.offset },
     lang: { ...LANG, description: TOOL_DOCS.mechanics_lookup.params.lang },
   },
-  focus_check: {
-    match_id: MATCH,
-    hero: { ...idOrName('Hero played in this match (key, name, or id)'), required: true },
-    title: { type: 'string', required: true, description: 'Short Focus Card title to evaluate' },
-    cue: { type: 'string', required: true, description: 'In-game trigger cue ("When you see...")' },
-    action: { type: 'string', required: true, description: 'Intended decision or action ("Do this...")' },
-    check_domain: { type: 'string', enum: FOCUS_DOMAINS, required: true, description: 'Focus Card skill domain to inspect in the replay' },
-    why: { type: 'string', description: 'Optional reason the Focus Card was created' },
-    source_hero: { type: 'string', description: 'Optional hero from the match where the Focus Card was pinned' },
-    source_role: { type: 'string', description: 'Optional role from the source match (e.g. position_1..position_5, core, support)' },
+  player_history: {
+    account: { type: 'string', description: 'Optional Steam friend code or profile link (defaults to the active local DSH profile account)' },
+    role_group: { type: 'string', enum: ['core', 'support'], description: 'Optional role bucket filter (core = Pos 1-3, support = Pos 4-5)' },
+    hero: { type: 'string', description: 'Optional hero key filter (e.g. beastmaster)' },
+    limit: { type: 'integer', description: 'Maximum prior matches to return (1-50, default 10)' },
     lang: LANG,
   },
   player_trends: {
@@ -157,7 +142,7 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
       description: doc.dsh ?? doc.description,
       parameters: PARAMETERS[name],
       output: OUTPUT,
-      timeoutMs: name === 'replay_ask' ? 200_000 : name === 'focus_check' || name === 'patch_advisor' ? 120_000 : 60_000,
+      timeoutMs: name === 'replay_ask' ? 200_000 : name === 'patch_advisor' ? 120_000 : 60_000,
       async execute(args, exec) {
         try {
           return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));

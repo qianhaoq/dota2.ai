@@ -495,13 +495,6 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
         finding(1, { title: 'Missed window at 19:00', fix: 'Group at 19:30 instead.' }),
         finding(2, { title: 'Caught at 30:40', fix: 'Back off at 30:10.' }),
       ],
-      next_game_focus: {
-        title: 'Prepare at 18:00',
-        cue: 'Around 18:30 smoke',
-        action: 'Ward by 18:45',
-        why: 'Avoid 19:00 pickoff',
-        check_domain: 'warding_and_smokes',
-      },
       chapters: [{ topic: 'midgame', title: 'Midgame 20:00 turn', analysis: 'Lost fight at 25:00.', evidence: [] }],
       game_plan: { main_reason: 'team_play', why: 'Team stalled after 22:00 win.', evidence: [] },
       blind_spots: ['Vision at 29:15 was not sampled.'],

@@ -556,7 +556,7 @@ export const ReviewDoc: React.FC<{
   onDeepTabChange?: (tab: DeepTabId) => void;
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
-  feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
+  feedback?: { plan?: string | null; focusFight?: string | null; model?: string | null; version: number } | null;
   /** Optional evidence-resolution context (BYOK local snapshot isolation + stale-version lookup). */
   evidenceContext?: EvidenceQueryContext;
 }> = ({ matchId, review, lang, heroes = [], heroImgs = {}, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, goldCurve = null, trackMap = null, board = null, feedback = null, evidenceContext: explicitEvidenceContext = undefined, share = null, metaExtra = null, deepTab = null, onDeepTabChange, quick = true, runMeta = null }) => {
@@ -717,7 +717,7 @@ export const ReviewDoc: React.FC<{
 
   const findings = Array.isArray(review.findings) ? review.findings.filter((f) => f && typeof f === 'object') : [];
   type Finding = DeepReview['findings'][number];
-  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}:${feedback.focusKey ?? ''}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} focusKey={feedback.focusKey} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
+  const feedbackOf = (f: Finding, i: number) => feedback && <FindingFeedback key={`${i}:${f.title}`} matchId={matchId} hero={review.hero} lang={lang} plan={feedback.plan} focusFight={feedback.focusFight} model={feedback.model} version={feedback.version} index={i} title={f.title} />;
   const evidenceList = (items: DeepReview['findings'][number]['evidence']) => {
     const safe = Array.isArray(items) ? items.filter((e) => e && typeof e === 'object') : [];
     return safe.length > 0 ? <ul className="ag-evidence pz-ev-list">{safe.map((e, j) => <EvidenceCard key={j} matchId={matchId} hero={review.hero} lang={lang} item={e} onAsk={onAsk} onJumpTime={handleJumpTime} disableMomentReplay={isDegraded} evidenceContext={evidenceContext} />)}</ul> : null;

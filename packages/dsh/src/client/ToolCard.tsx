@@ -87,7 +87,7 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: stri
   dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев', es: 'dota2.ai · Enfrentamiento' },
   dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики', es: 'dota2.ai · Wiki de Dota 2' },
   dota2ai_mechanics_lookup: { en: 'dota2.ai · Mechanics KB', zh: 'dota2.ai · 机制知识库', ru: 'dota2.ai · База механик', es: 'dota2.ai · Base de mecánicas' },
-  dota2ai_focus_check: { en: 'dota2.ai · Focus Check', zh: 'dota2.ai · 练习课题检验', ru: 'dota2.ai · Проверка фокуса', es: 'dota2.ai · Revisión de objetivo' },
+  dota2ai_player_history: { en: 'dota2.ai · Local Match History', zh: 'dota2.ai · 本地历史记录', ru: 'dota2.ai · Локальная история', es: 'dota2.ai · Historial local' },
   dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока', es: 'dota2.ai · Tendencias del jugador' },
   dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу', es: 'dota2.ai · Asesor de parche' },
 };
@@ -223,11 +223,10 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           if (parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru' || parsed.lang === 'es') {
             lang = parsed.lang;
           }
-          if (toolName === 'dota2ai_focus_check') {
-            if (parsed.verdict === 'practiced') statusBadge = tr('focusPracticed');
-            else if (parsed.verdict === 'needs_work') statusBadge = tr('focusNeedsWork');
-            else if (parsed.verdict === 'not_triggered') statusBadge = tr('focusNotTriggered');
-            if (typeof parsed.commentary === 'string' && parsed.commentary.trim()) verdict = parsed.commentary.trim();
+          if (toolName === 'dota2ai_player_history') {
+            if (typeof parsed.sample_games === 'number' && Number.isFinite(parsed.sample_games)) {
+              statusBadge = tr('trendsGames').replace('{n}', String(parsed.sample_games));
+            }
           } else if (toolName === 'dota2ai_player_trends') {
             if (typeof parsed.games_parsed === 'number' && Number.isFinite(parsed.games_parsed)) {
               statusBadge = tr('trendsGames').replace('{n}', String(parsed.games_parsed));

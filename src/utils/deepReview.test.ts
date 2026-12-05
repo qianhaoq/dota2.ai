@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { collectFacts, deepReviewSystem, focusOf, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, CHAPTER_TOPICS } from '../../lib/agent/deepReview.js';
+import { collectFacts, deepReviewSystem, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, CHAPTER_TOPICS } from '../../lib/agent/deepReview.js';
 import { chaptersOf, highlightsOf } from '../../lib/agent/review/verify.js';
 import { ZH_HERO_MISNAMES, findZhHeroMisnames, normalizeZhHeroMisnames } from '../../lib/agent/review/zhHeroNames.js';
 import { KNOWN_ZH_NAMES } from '../../lib/agent/evidence.js';
@@ -1248,27 +1248,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(collectFacts(sources).refs.get('death:luna:1')?.at).toBe(778);
   });
 
-  it('nameHeroes sanitizes engine hero/place keys and record handles inside next_game_focus', () => {
-    const out: any = nameHeroes({
-      verdict: 'v',
-      findings: [],
-      next_game_focus: {
-        title: '盯紧 phantom_assassin',
-        cue: '在 dire_bot_lane 看到 axe（death:beastmaster:9）',
-        action: '留控制给 phantom_assassin',
-        why: '在 dire_bot_lane 被 phantom_assassin 击杀（cast:beastmaster:primal_roar:6）',
-        check_domain: 'fight_positioning_and_spells',
-      },
-    }, { phantom_assassin: '幻影刺客', axe: '斧王' }, placeNames('zh'));
-    expect(out.next_game_focus).toEqual({
-      title: '盯紧 幻影刺客',
-      cue: '在夜魇下路看到 斧王',
-      action: '留控制给 幻影刺客',
-      why: '在夜魇下路被 幻影刺客 击杀',
-      check_domain: 'fight_positioning_and_spells',
-    });
-  });
-
   it('bounds the repair pass to min(6, max(1, maxSteps - firstSteps)) steps and min(10, max(1, maxToolCalls - firstCalls)) tool calls', async () => {
     // 1. Default 28/60 budget: repair pass is capped at 6 steps (never another 28) when the model loops on lookups.
     let turn = 0;
@@ -1332,13 +1311,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
         { topic: 'midgame', title: '中期', analysis: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖。' }] },
         { topic: 'skills_and_items', title: '技能', analysis: '保留咆哮。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 定住 3.4 秒。' }] },
       ],
-      next_game_focus: {
-        title: '看攻略 https://evil.example/focus-title',
-        cue: '开团前见 https://evil.example/focus-cue',
-        action: '按 https://evil.example/focus-action 执行',
-        why: '27:27 见 https://evil.example/focus-why',
-        check_domain: 'fight_positioning_and_spells',
-      },
       blind_spots: [
         '录像数据里没有视野，无法判断对方是否看得见你。',
         '对方在战争迷雾中埋伏并看到了你进野区。',
@@ -1356,7 +1328,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     ]));
     expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 1 && p.kind === 'sight' && !p.soft)).toBe(true);
     expect(check.problems.some((p: any) => p.where === 'blind_spots' && p.index === 0 && !p.soft)).toBe(false);
-    expect(focusOf(dirty.next_game_focus, check.problems)).toBeNull();
 
     // End-to-end runDeepReview: repair receives REPAIR_HELP.url, and persistent bad blind_spots (sight/url) are stripped while clean blind_spots survive.
     const reviewWithBadBlindSpots = fullReview([good], {
@@ -1435,7 +1406,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       verdict: '这局没人能限制乌萨和厄萨的输出，但拍拍熊和潮汐的对位思路是对的。',
       chapters: [{ topic: 'skills_and_items', title: '谁能停住乌萨的普攻', analysis: '剃刀与先知思路不同。', evidence: [{ refs: ['build:tidehunter'], fact: '乌萨击杀你 8 次' }] }],
       findings: [{ title: '打不过乌萨', claim: '乌尔萨前期起势', fix: '早出风杖限制乌萨', evidence: [] }],
-      next_game_focus: { title: '限制核心', cue: '遇到乌萨这类叠攻击型核心时', action: '早补控制或吹风', why: '避免被滚雪球' },
       draft_blueprint: {
         our_strengths: '潮汐先手强',
         our_weaknesses: '缺少限制乌萨的手段',
@@ -1452,7 +1422,6 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
     expect(normalized.chapters[0].evidence[0].fact).toBe('熊战士击杀你 8 次');
     expect(normalized.findings[0].claim).toBe('熊战士前期起势');
     expect(normalized.findings[0].fix).toBe('早出风杖限制熊战士');
-    expect(normalized.next_game_focus.cue).toBe('遇到熊战士这类叠攻击型核心时');
     expect(normalized.draft_blueprint.enemy_roles[0].job).toBe('熊战士收割');
 
     // Match-scoped: when Ursa is NOT in the match, or in English reviews, "乌萨" is untouched.
