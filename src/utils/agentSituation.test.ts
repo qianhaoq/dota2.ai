@@ -227,8 +227,8 @@ describe('the review agent has both tools, and their records can be cited and sh
     const facts = collectFacts([build, spikes]);
     expect([...facts.refs.keys()]).toEqual(expect.arrayContaining(['build:beastmaster', 'spikes:beastmaster']));
     const review = { verdict: 'v', mainline: [], blind_spots: [], findings: [{
-      title: '烟斗 29:08 才出', claim: '你阵亡前的伤害里 48% 是普攻。', fix: 'f',
-      evidence: [{ refs: ['build:beastmaster'], fact: '洞察烟斗 29:08 才拿到，花了 3725 金币；阵亡伤害里 48% 来自敌方英雄的普攻。' }, { refs: ['spikes:beastmaster'], fact: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次，之前 2 次。' }],
+      title: '烟斗 29:08 才出', claim: '你阵亡前的伤害里 51% 是普攻。', fix: 'f',
+      evidence: [{ refs: ['build:beastmaster'], fact: '洞察烟斗 29:08 才拿到，花了 3725 金币；阵亡伤害里 51% 来自敌方英雄的普攻。' }, { refs: ['spikes:beastmaster'], fact: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次，之前 2 次。' }],
       rule: { when: 'w', do: 'd', this_game: '幻影刺客杀了你 7 次。' },
     }] };
     expect(verifyReview(review, [build, spikes]).problems).toEqual([]);

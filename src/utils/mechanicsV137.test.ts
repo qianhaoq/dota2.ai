@@ -249,8 +249,8 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect((kbItem('ghost') as any).item.active_mechanics).not.toMatch(/40%/);
   });
 
-  it('Prompt v141 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt, stays within all hard caps, and cleanly ignores deprecated next_game_focus in verifyReview', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(141);
+  it('Prompt v142 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt, stays within all hard caps, and cleanly ignores deprecated next_game_focus in verifyReview', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(142);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
@@ -306,9 +306,10 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect(check.ok).toBe(true);
     expect(focusOf(legacy.next_game_focus, check.problems)).toEqual(legacy.next_game_focus);
 
-    // Real brief item_analysis ratio still obeys < 50% of full detail
+    // Real brief item_analysis stays far smaller than full detail even after PR-B1 slimmed the 5.1 KB full note (< 1 KB)
     const briefWrapped: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster' }, { lang: 'zh', match });
     const fullDetail: any = runAgentLookup(trace, 'item_analysis', { hero: 'beastmaster', mode: 'killer_detail' }, { lang: 'zh', match });
-    expect(JSON.stringify(briefWrapped.build).length).toBeLessThan(JSON.stringify(fullDetail).length * 0.5);
+    expect(fullDetail.note.length).toBeLessThan(1000);
+    expect(JSON.stringify(briefWrapped.build).length).toBeLessThan(JSON.stringify(fullDetail).length * 0.6);
   });
 });
