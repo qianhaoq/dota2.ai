@@ -2,9 +2,9 @@
  * Fight timelines (`fight_timeline`), item purchase/delivery timelines (`item_timeline`),
  * and 10-minute tempo stretches (`tempo_report`).
  */
-import { classifyDeath, realDeaths } from '../state.js';
+import { ENGAGE_LEAD, ENGAGE_RADIUS, classifyDeath, fightParticipation, realDeaths } from '../state.js';
 import {
-  abilityLevel, clock, dist, heroOfName, immunityIntervals, nameId, nameOf, region, seconds, stateAt, unit,
+  abilityLevel, clock, dist, heroOfName, immunityIntervals, nameId, nameOf, ownerHeroOfName, region, seconds, stateAt, unit,
 } from '../query.js';
 import {
   TEAM, OBJECTIVE, NOISE_ITEMS, MAX_TIMELINE_ROWS, MAX_FIGHT_WINDOW, AUTO_TRIGGERED_ACTIVE_ABILITIES,
@@ -438,12 +438,13 @@ export function tempoReport(trace, args = {}, ctx = {}) {
   const objectives = trace.buildings.filter((b) => OBJECTIVE.test(trace.names[b[1]]) && b[0] <= end + 1)
     .map((b) => ({ t: b[0], id: b[1], name: unit(trace.names[b[1]]), owner: buildingTeam(trace.names[b[1]]), by: b[2] }))
     .filter((b) => b.owner && b.by !== b.owner);
-  // Damage heroes themselves dealt to the other side's buildings: [second, hero index, building name id, value].
+  // Damage heroes (and deterministic hero-owned summons) dealt to the other side's buildings: [second, hero index, building name id, value].
   const hits = [];
   for (const [sec, a, target, , value] of trace.damage) {
     const name = trace.names[target];
     if (!name || !OBJECTIVE.test(name)) continue;
-    const ah = heroOfName(trace, a);
+    const owner = ownerHeroOfName(trace, a);
+    const ah = owner ? owner.hero : -1;
     // Up to the second the Ancient fell, like the buildings themselves: the whole game's sums and the stretches' are over the same rows.
     if (ah >= 0 && trace.heroes[ah].team !== buildingTeam(name) && sec <= end + 1) hits.push([sec, ah, target, value]);
   }
@@ -464,25 +465,41 @@ export function tempoReport(trace, args = {}, ctx = {}) {
 
   const all = fights(trace).map((f, fi) => {
     const lost = { 2: 0, 3: 0 };
-    let died = false; let near = false; let compared = 0; let missing = 0;
+    const fp = fightParticipation(trace, f);
+    const tookPart = fp.took_part.has(h);
+    let compared = 0; let missing = 0;
     for (const d of f.deaths) {
       const v = heroOfName(trace, d[1]);
       if (v < 0) { missing += 1; continue; }
       lost[trace.heroes[v].team] += 1;
-      if (v === h) { died = true; continue; }
+      if (v === h) continue;
       const at = stateAt(trace, v, d[0]); const me = stateAt(trace, h, d[0]);
       if (!at || !me) { missing += 1; continue; }
       compared += 1;
-      if (me.alive && dist(at, me) <= NEAR) near = true;
+    }
+    if (!tookPart) {
+      // fightParticipation inspects engagement/casts across [from - ENGAGE_LEAD, to] and treats
+      // unsampled seconds as not-near. Missing samples on hero h, on any fight death spot, or on
+      // another hero that dropped a candidate link to h keep `there` null (unknown, not absent).
+      if (fp.has_missing_spots || fp.uncertain?.has(h)) {
+        missing += 1;
+      } else {
+        const winFrom = Math.max(trace.t0, Math.floor(f.from - ENGAGE_LEAD));
+        const winTo = Math.min(trace.t0 + trace.n - 1, Math.ceil(f.to));
+        for (let sec = winFrom; sec <= winTo; sec += 1) {
+          if (!stateAt(trace, h, sec)) { missing += 1; break; }
+        }
+      }
     }
     const fewer = lost[team] === lost[other] ? 'even' : lost[team] < lost[other] ? 'team' : 'opponents';
     const followed = (side) => objectives.some((b) => b.owner !== side && b.t >= f.from && b.t <= f.to + FOLLOW_UP_SECONDS);
     return {
       ref: `fight:${fi + 1}`, from: f.from, to: f.to, clock: clock(f.from), fewer,
       team_deaths: lost[team], opponents_deaths: lost[other],
-      // "Not there" needs every death of the fight compared: with a position missing at any of them the hero
-      // may have been at that one. Null then: unknown, not absent.
-      there: died || near ? true : compared > 0 && missing === 0 ? false : null,
+      // Unified with fight_report (`fightParticipation`): died, traded damage (including deterministic summons/illusions),
+      // or cast ally/control abilities/combat items on fight participants. "Not there" still requires every death of the
+      // fight to have position samples for victim and hero — missing samples stay null (unknown, not absent).
+      there: tookPart ? true : compared > 0 && missing === 0 ? false : null,
       team_took_a_building: followed(team), opponents_took_a_building: followed(other),
     };
   });
@@ -580,7 +597,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
       // A position was not sampled at one of the fight's deaths, and nothing else places the hero there: in neither list above.
       hero_presence_not_known: clocks(all.filter((f) => f.there === null)),
     },
-    fights_where_rule: 'a fight is three or more hero deaths within 15 seconds of each other; "there" means the hero died in it or was alive within 2200 units of a hero who died, at that moment; a building counts when it fell during the fight or within 120 seconds after it',
+    fights_where_rule: `a fight is three or more hero deaths within 15 seconds of each other; "there" matches fight_report participation (died in it, traded hero/summon damage with fight participants within ${ENGAGE_RADIUS} units starting up to ${ENGAGE_LEAD}s before the first death, or cast abilities/combat items/controls on participants; null when position samples are missing in the fight window); a building counts when it fell during the fight or within 120 seconds after it`,
     buildings_team_took_where: {
       hero_damaged_it: mine.filter((b) => damagedBy(b)?.includes(h)).map((b) => clock(b.t)),
       hero_did_not_damage_it: mine.filter((b) => damagedBy(b)?.includes(h) === false).map((b) => clock(b.t)),
@@ -589,10 +606,10 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     },
     team_heroes_damage_to_buildings: byHero,
     phases,
-    note: 'Buildings are towers, barracks and the Ancient. Shares are of the seconds the hero was alive in that stretch; a share is null when it could not be told for all of them (hero_seconds_not_sampled counts the seconds with no sample of the hero). What happened before 0:00 is counted in the first stretch. Where a hero stood says nothing about creep waves: time in a lane is not time spent pushing it.',
+    note: 'Buildings are towers, barracks and the Ancient; hero building damage includes deterministic hero-owned summons (such as Lone Druid Spirit Bear) when attribution is unambiguous. Shares are of the seconds the hero was alive in that stretch; a share is null when it could not be told for all of them (hero_seconds_not_sampled counts the seconds with no sample of the hero). What happened before 0:00 is counted in the first stretch. Where a hero stood says nothing about creep waves: time in a lane is not time spent pushing it.',
     gaps: [
       ...gapsFor(trace, ['creeps', 'roshan', 'vision']),
-      { topic: 'building_damage_by_summoned_units_and_illusions', reason: 'only_damage_dealt_by_heroes_themselves_is_counted' },
+      { topic: 'building_damage_by_summoned_units_and_illusions', reason: 'only_damage_dealt_by_heroes_and_deterministic_hero_summons_is_counted' },
       ...(adv ? [] : [{ topic: 'gold_advantage', reason: 'not_in_trace' }]),
     ],
   };

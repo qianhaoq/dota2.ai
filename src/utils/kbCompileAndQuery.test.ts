@@ -193,9 +193,10 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     expect(refTool.description.length).toBeLessThanOrEqual(300);
     expect(refTool.input_schema.additionalProperties).toBe(false);
     expect(refTool.input_schema.properties.kind.enum).toContain('kb');
-    for (const prop of ['heroes', 'items', 'topics', 'includeItems', 'type', 'scope', 'role', 'bracket', 'detail', 'tables', 'limit']) {
+    for (const prop of ['heroes', 'items', 'topics', 'include_items', 'type', 'scope', 'role', 'bracket', 'detail', 'tables', 'limit']) {
       expect(refTool.input_schema.properties[prop]).toBeDefined();
     }
+    expect(refTool.input_schema.properties.includeItems).toBeUndefined();
 
     const macroViaTool = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', mode: 'macro', role: 'pos1', bracket: 'di' }, { lang: 'en' }) as any;
     expect(macroViaTool.error).toBeUndefined();

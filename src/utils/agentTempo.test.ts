@@ -40,7 +40,7 @@ describe('tempo_report as evidence', () => {
     expect(verifyReview(review({ verdict: '你们赢了 8 波团。' }), [tempo]).problems.filter((x: any) => x.where !== 'finding')).toEqual([expect.objectContaining({ where: 'verdict', kind: 'count', text: '8' })]);
     const ok = (refs: string[], fact: string) => verifyReview(evidence(refs, fact), [tempo]).problems;
     expect(ok(['phase:beastmaster:3'], '20:00–30:00 你 32% 的存活时间在天辉上路，这 10 分钟对面拆了 3 座塔（20:02、24:28、25:59），你们只在 25:05 拆了 1 座。')).toEqual([]);
-    expect(ok(['tempo:beastmaster'], '16 波团战里你到场 15 波；你们拆掉的 4 座建筑里 18:07 那座你没有打到。')).toEqual([]);
+    expect(ok(['tempo:beastmaster'], '16 波团战里你到场 16 波；你们拆掉的 4 座建筑里 18:07 那座你没有打到。')).toEqual([]);
     // 12 buildings fell in the last stretch, not in this one; and the summary does not hold a stretch's shares.
     expect(ok(['phase:beastmaster:3'], '20:00–30:00 对面拆了 12 座建筑。')).toEqual([expect.objectContaining({ kind: 'moment' })]);
     expect(ok(['tempo:beastmaster'], '你 32% 的存活时间在天辉上路。')).toEqual([expect.objectContaining({ kind: 'moment' })]);

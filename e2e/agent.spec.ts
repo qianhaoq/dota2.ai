@@ -139,7 +139,7 @@ test('the game plan: unified turning-point attribution, tempo records, and a pla
   const tempo = plan.locator('.ag-ev').nth(0).locator('.ag-rec');
   await expect(tempo.getByRole('row')).toHaveCount(6);
   await expect(tempo.getByRole('row', { name: '10:00–20:00 3 0 7 10' })).toBeVisible();
-  await expect(tempo.getByText('15 / 16')).toBeVisible();
+  await expect(tempo.getByText('16 / 16')).toBeVisible();
   // One stretch: what fell, and where the player was.
   await plan.locator('.ag-ev').nth(2).getByRole('button', { name: '数据明细' }).click();
   const stretch = plan.locator('.ag-ev').nth(2).locator('.ag-rec');

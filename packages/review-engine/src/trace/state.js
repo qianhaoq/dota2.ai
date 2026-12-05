@@ -322,17 +322,40 @@ const NON_COMBAT_ITEM = /^item_(?:tango|clarity|flask|faerie_fire|branches|ward_
  */
 export function fightParticipation(trace, fight) {
   const ix = index(trace);
-  const victims = fight.deaths.map((d) => heroOfName(trace, d[1])).filter((v) => v >= 0);
-  const spots = fight.deaths.map((d) => { const v = heroOfName(trace, d[1]); return v >= 0 ? stateAt(trace, v, d[0] - 1) : null; }).filter(Boolean);
+  const victims = [];
+  const spots = [];
+  let hasMissingSpots = false;
+  for (const d of fight.deaths) {
+    const v = heroOfName(trace, d[1]);
+    if (v < 0) { hasMissingSpots = true; continue; }
+    victims.push(v);
+    const p = stateAt(trace, v, d[0] - 1);
+    if (p) spots.push(p);
+    else hasMissingSpots = true;
+  }
   const near = (h, sec) => { const s = stateAt(trace, h, sec); return !!s && spots.some((p) => dist(s, p) <= ENGAGE_RADIUS); };
+  const maybeNear = (h, sec) => {
+    if (hasMissingSpots) return true;
+    const s = stateAt(trace, h, sec);
+    return !s || spots.some((p) => dist(s, p) <= ENGAGE_RADIUS);
+  };
   const edges = [];
+  const optimisticEdges = [];
+  let hasUncertainEdge = false;
   for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= Math.ceil(fight.to); sec += 1) {
     for (const [a, b, aKind] of ix.heroes.get(sec) ?? []) {
-      if (aKind === 'hero') {
-        if (near(a, sec) && near(b, sec)) edges.push([sec, a, b, 'damage']);
-      } else if (near(b, sec) && (near(a, sec) || !stateAt(trace, a, sec))) {
+      const kind = aKind === 'hero' ? 'damage' : 'summon_or_illusion';
+      const exact = aKind === 'hero'
+        ? (near(a, sec) && near(b, sec))
         // Summons/illusions: target must be at the fight, and owner either within ENGAGE_RADIUS or hidden/unsampled (e.g. Primal Split).
-        edges.push([sec, a, b, 'summon_or_illusion']);
+        : (near(b, sec) && (near(a, sec) || !stateAt(trace, a, sec)));
+      if (exact) {
+        const edge = [sec, a, b, kind];
+        edges.push(edge);
+        optimisticEdges.push(edge);
+      } else if (maybeNear(a, sec) && maybeNear(b, sec)) {
+        optimisticEdges.push([sec, a, b, kind]);
+        hasUncertainEdge = true;
       }
     }
   }
@@ -364,34 +387,66 @@ export function fightParticipation(trace, fight) {
     : engagedAt;
   // Backline supports and zero-damage controllers: casts/combat items on fight participants or debuffs on enemy participants.
   const supportFrom = Math.max(fight.from - ENGAGE_LEAD, (earliestExchange ?? Math.floor(fight.from)) - 3);
+  // Optimistic first closure when missing position samples dropped candidate damage edges: finds the earliest
+  // possible `supportFrom` so downstream casts/items/control debuffs whose window depended on those edges are kept.
+  let optTook = null;
+  let optSupportFrom = supportFrom;
+  if (hasUncertainEdge) {
+    optTook = new Set(victims);
+    let optEarliest = null;
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [sec, a, b] of optimisticEdges) {
+        if (!optTook.has(a) && !optTook.has(b)) continue;
+        if (optEarliest == null || sec < optEarliest) optEarliest = sec;
+        for (const x of [a, b]) {
+          if (!optTook.has(x)) { optTook.add(x); grew = true; }
+        }
+      }
+    }
+    const candidateSupportFrom = Math.max(fight.from - ENGAGE_LEAD, (optEarliest ?? Math.floor(fight.from)) - 3);
+    optSupportFrom = Math.min(supportFrom, candidateSupportFrom);
+  }
   const supportLinks = [];
+  const optimisticSupportLinks = [];
+  let hasUncertainSupport = false;
+  const recordSupport = (t, actor, target, linkVia) => {
+    if (t >= supportFrom && near(actor, t)) {
+      const link = { actor, target, via: linkVia };
+      supportLinks.push(link);
+      optimisticSupportLinks.push(link);
+    } else if (t >= optSupportFrom && maybeNear(actor, t)) {
+      optimisticSupportLinks.push({ actor, target, via: linkVia });
+      hasUncertainSupport = true;
+    }
+  };
   for (const c of trace.casts ?? []) {
     const ct = c[0];
-    if (ct < supportFrom || ct > fight.to) continue;
+    if (ct < optSupportFrom || ct > fight.to) continue;
     const ch = heroOfName(trace, c[1]);
     const th = heroOfName(trace, c[3]);
-    if (ch < 0 || th < 0 || ch === th || !near(ch, ct)) continue;
+    if (ch < 0 || th < 0 || ch === th) continue;
     const sameTeam = trace.heroes[ch].team === trace.heroes[th].team;
-    supportLinks.push({ actor: ch, target: th, via: sameTeam ? 'ally_cast_or_item' : 'enemy_control' });
+    recordSupport(ct, ch, th, sameTeam ? 'ally_cast_or_item' : 'enemy_control');
   }
   for (const u of trace.item_uses ?? []) {
     const ut = u[0];
-    if (ut < supportFrom || ut > fight.to || u[4] == null) continue;
+    if (ut < optSupportFrom || ut > fight.to || u[4] == null) continue;
     const itemName = trace.names?.[u[2]];
     if (typeof itemName === 'string' && NON_COMBAT_ITEM.test(itemName)) continue;
     const uh = heroOfName(trace, u[1]);
     const th = heroOfName(trace, u[4]);
-    if (uh < 0 || th < 0 || uh === th || !near(uh, ut)) continue;
+    if (uh < 0 || th < 0 || uh === th) continue;
     const sameTeam = trace.heroes[uh].team === trace.heroes[th].team;
-    supportLinks.push({ actor: uh, target: th, via: sameTeam ? 'ally_cast_or_item' : 'enemy_control' });
+    recordSupport(ut, uh, th, sameTeam ? 'ally_cast_or_item' : 'enemy_control');
   }
   for (const m of trace.modifiers ?? []) {
     const mt = m[0];
-    if (m[4] !== 1 || !(m[6] === 't' || m[6] === 'r' || m[6] === 's') || mt < supportFrom || mt > fight.to) continue;
+    if (m[4] !== 1 || !(m[6] === 't' || m[6] === 'r' || m[6] === 's') || mt < optSupportFrom || mt > fight.to) continue;
     const th = heroOfName(trace, m[1]);
     const ch = heroOfName(trace, m[3]);
-    if (ch < 0 || th < 0 || ch === th || trace.heroes[ch].team === trace.heroes[th].team || !near(ch, mt)) continue;
-    supportLinks.push({ actor: ch, target: th, via: 'enemy_control' });
+    if (ch < 0 || th < 0 || ch === th || trace.heroes[ch].team === trace.heroes[th].team) continue;
+    recordSupport(mt, ch, th, 'enemy_control');
   }
   for (let grew = true; grew;) {
     grew = false;
@@ -413,9 +468,39 @@ export function fightParticipation(trace, fight) {
       }
     }
   }
+  const uncertain = new Set();
+  if (hasUncertainEdge || hasUncertainSupport) {
+    if (!optTook) optTook = new Set(took);
+    for (const x of took) optTook.add(x);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const link of optimisticSupportLinks) {
+        if (optTook.has(link.target) && !optTook.has(link.actor)) {
+          optTook.add(link.actor);
+          grew = true;
+        }
+      }
+      for (const [, a, b] of optimisticEdges) {
+        if (!optTook.has(a) && !optTook.has(b)) continue;
+        for (const x of [a, b]) {
+          if (!optTook.has(x)) { optTook.add(x); grew = true; }
+        }
+      }
+    }
+    for (const x of optTook) if (!took.has(x)) uncertain.add(x);
+  }
   const at = spots.length ? { x: Math.round(spots.reduce((n, p) => n + p.x, 0) / spots.length), y: Math.round(spots.reduce((n, p) => n + p.y, 0) / spots.length) } : null;
   const participation_via = Object.fromEntries([...via.entries()].map(([hi, v]) => [trace.heroes[hi].key, v]));
-  return { took_part: took, engaged_at: engagedAt ?? Math.floor(fight.from), at, victims, spots, participation_via };
+  return {
+    took_part: took,
+    engaged_at: engagedAt ?? Math.floor(fight.from),
+    at,
+    victims,
+    spots,
+    participation_via,
+    uncertain,
+    has_missing_spots: hasMissingSpots,
+  };
 }
 
 /** Observer wards this close count as "near" a spot (an observer's day vision is 1600: near is a distance, not a claim of sight). */
