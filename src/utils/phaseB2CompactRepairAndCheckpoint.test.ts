@@ -112,6 +112,36 @@ describe('PR-B2: Compact repair-round context experiment + provider_state / chec
     expect(parsedCompact.cited_ref_records).not.toHaveProperty('build:beastmaster');
     expect(parsedCompact.submitted_draft.findings).toHaveLength(2);
     expect(parsedCompact.problems.some((p: any) => p.text === '8877')).toBe(true);
+
+    // Codex P2 regression: when rejoinSplitFindings merges a standalone `{ fix }` entry before a broken finding,
+    // compact repair addresses the rejoined finding index (`finding 2`, matching `submitted_draft.findings[1]`), NOT `finding 3`.
+    const splitDraft = {
+      ...cleanReview,
+      findings: [
+        { title: cleanReview.findings[0].title, claim: cleanReview.findings[0].claim, evidence: cleanReview.findings[0].evidence },
+        { fix: cleanReview.findings[0].fix },
+        brokenDraft.findings[1],
+      ],
+    };
+    const splitSeen: any[] = [];
+    let splitTurn = 0;
+    const splitRes: any = await runDeepReview({
+      complete: async (req: any) => {
+        splitSeen.push(JSON.parse(JSON.stringify(req)));
+        splitTurn += 1;
+        if (splitTurn === 1) return { ...investigate, usage: { input: 500, output: 60 } };
+        if (splitTurn === 2) return { toolCalls: [call('submit_review', splitDraft, 'sp1')], usage: { input: 900, output: 120 } };
+        return { toolCalls: [call('submit_review', cleanReview, 'sp2')], usage: { input: 600, output: 100 } };
+      },
+      trace,
+      hero: 'beastmaster',
+      lang: 'zh',
+      compactRepair: true,
+    });
+    expect(splitRes.status).toBe('ok');
+    const splitCompact = JSON.parse(splitSeen[2].messages[0].content);
+    expect(splitCompact.submitted_draft.findings).toHaveLength(2);
+    expect(splitCompact.problems.find((p: any) => p.text === '8877')?.in).toBe('finding 2');
   });
 
   it('extracts failed-card refs and prefers full ref records over summary stubs', () => {

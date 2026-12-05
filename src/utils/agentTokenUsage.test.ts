@@ -167,6 +167,7 @@ describe('token usage accounting across review stages, persistence, and deduplic
           steps: 1,
           tool_calls: 0,
           truncation_retries: 0,
+          repair_mode: 'full',
         },
         translate: {
           input: 2000,
