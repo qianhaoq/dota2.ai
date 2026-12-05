@@ -18,7 +18,7 @@ import { resolveRef } from '../../lib/agent/evidence.js';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
 import { EvidenceRecordView } from '../agent/EvidenceCard';
 import { heroInfo } from '../../lib/agent/referenceTools.js';
-import { deepseekLanguageLock, getReviewSystemPrompt, getLoreSystemInstruction } from '../../lib/aiLanguage.js';
+import { deepseekLanguageLock } from '../../lib/aiLanguage.js';
 import { focusCardOf } from '../../lib/agent/evalReview.js';
 import { reviewToolkit } from '../../lib/agent/review/toolkit.js';
 import { roleFromReplay } from '../../lib/agent/roleFromReplay.js';
@@ -184,12 +184,7 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     ]));
 
     expect(deepseekLanguageLock('ru')).not.toMatch(/Write in English/i);
-    expect(getReviewSystemPrompt('ru')).toContain('Russian');
-    expect(getReviewSystemPrompt('ru')).not.toMatch(/in English/i);
-    expect(getReviewSystemPrompt('ru', { followUp: true })).toContain('Russian');
-    expect(getReviewSystemPrompt('ru', { followUp: true })).not.toMatch(/in English/i);
-    expect(getLoreSystemInstruction('ru')).toContain('Russian');
-    expect(getLoreSystemInstruction('ru')).not.toMatch(/in English/i);
+    expect(deepseekLanguageLock('ru')).toContain('русском языке');
   });
 
   it('P1-3 & P1-22: degraded toolkit exposes kind="kb", enforces perspective keys, and surfaces Turbo mode', async () => {

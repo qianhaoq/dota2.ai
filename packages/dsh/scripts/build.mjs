@@ -4,47 +4,12 @@
 //   - lib/typert.remote-client.js Client Typert Remote Info artifact
 //   - lib/client.js              Browser CJS factory for DSH's `window.__ModuleLoader__.load`
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(root, '../..');
-
-/**
- * Rewrite `createRequire(import.meta.url)('...json')` and `const require = createRequire(import.meta.url); require('...json')`
- * inside `lib/` into static ESM JSON imports so esbuild deduplicates every snapshot JSON directly into the host bundle,
- * independent of the bundled output directory's relative depth.
- */
-const inlineLibJsonRequires = {
-  name: 'inline-lib-json-requires',
-  setup(b) {
-    const libDir = join(repoRoot, 'lib') + '/';
-    b.onLoad({ filter: /\.js$/ }, (args) => {
-      if (!args.path.startsWith(libDir)) return undefined;
-      let contents = readFileSync(args.path, 'utf8');
-      if (!contents.includes('.json')) return undefined;
-      const imports = [];
-      let idx = 0;
-      const replaceReq = (_match, relPath) => {
-        const abs = resolve(dirname(args.path), relPath);
-        const ident = `__dshJson_${idx += 1}`;
-        imports.push(`import ${ident} from ${JSON.stringify(abs)};`);
-        return ident;
-      };
-      contents = contents.replace(/createRequire\(import\.meta\.url\)\(\s*['"]([^'"]+\.json)['"]\s*\)/g, replaceReq);
-      if (/const\s+require\s*=\s*createRequire\(import\.meta\.url\)/.test(contents)) {
-        contents = contents.replace(/\brequire\(\s*['"]([^'"]+\.json)['"]\s*\)/g, replaceReq);
-      }
-      if (!imports.length) return undefined;
-      return {
-        contents: `${imports.join('\n')}\n${contents}`,
-        loader: 'js',
-        resolveDir: dirname(args.path),
-      };
-    });
-  },
-};
 
 /** Ensure workspace imports resolve to this checkout even when node_modules is symlinked to another worktree. */
 const workspaceAliases = {
@@ -63,7 +28,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
   const hostOut = outfile ?? join(targetDir, 'index.js');
   mkdirSync(targetDir, { recursive: true });
 
-  // 1. Host entry (`lib/index.js`)
+  // 1. Host entry (`lib/index.js`) — JSON snapshots load lazily via `lib/data/jsonLoader.js` (never inlined, ADR-005).
   await build({
     entryPoints: [join(root, 'src/index.js')],
     outfile: hostOut,
@@ -73,7 +38,6 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     target: 'node24',
     external: ['@deepseek-ai/*'],
     alias: workspaceAliases,
-    plugins: [inlineLibJsonRequires],
     legalComments: 'linked',
     logLevel: 'warning',
   });

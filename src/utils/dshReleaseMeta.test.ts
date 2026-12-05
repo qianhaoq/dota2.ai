@@ -595,31 +595,6 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     expect(pathGlobs.length).toBeGreaterThan(0);
 
     const dshRoot = join(repoRoot, 'packages/dsh');
-    const inlineLibJsonRequires = {
-      name: 'inline-lib-json-requires',
-      setup(b: import('esbuild').PluginBuild) {
-        const libDir = `${join(repoRoot, 'lib')}/`;
-        b.onLoad({ filter: /\.js$/ }, (args) => {
-          if (!args.path.startsWith(libDir)) return undefined;
-          let contents = readFileSync(args.path, 'utf8');
-          if (!contents.includes('.json')) return undefined;
-          const imports: string[] = [];
-          let idx = 0;
-          const replaceReq = (_m: string, relPath: string) => {
-            const abs = resolve(dirname(args.path), relPath);
-            const ident = `__dshJson_${idx += 1}`;
-            imports.push(`import ${ident} from ${JSON.stringify(abs)};`);
-            return ident;
-          };
-          contents = contents.replace(/createRequire\(import\.meta\.url\)\(\s*['"]([^'"]+\.json)['"]\s*\)/g, replaceReq);
-          if (/const\s+require\s*=\s*createRequire\(import\.meta\.url\)/.test(contents)) {
-            contents = contents.replace(/\brequire\(\s*['"]([^'"]+\.json)['"]\s*\)/g, replaceReq);
-          }
-          if (!imports.length) return undefined;
-          return { contents: `${imports.join('\n')}\n${contents}`, loader: 'js' as const, resolveDir: dirname(args.path) };
-        });
-      },
-    };
     const workspaceAliases = {
       '@dota2ai/review-engine': join(repoRoot, 'packages/review-engine/src/index.js'),
       'dota2ai/client': join(repoRoot, 'packages/cli/src/client.js'),
@@ -628,6 +603,7 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
       'dota2ai/render': join(repoRoot, 'packages/cli/src/coach.js'),
       'dota2ai/handlers': join(repoRoot, 'packages/cli/src/handlers.js'),
       'dota2ai/tools': join(repoRoot, 'packages/cli/src/toolDocs.js'),
+      'dota2ai/wiki': join(repoRoot, 'packages/cli/src/wiki.js'),
     };
 
     const [hostRes, typertRes, clientRes] = await Promise.all([
@@ -641,7 +617,6 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
         target: 'node24',
         external: ['@deepseek-ai/*'],
         alias: workspaceAliases,
-        plugins: [inlineLibJsonRequires],
       }),
       build({
         entryPoints: [join(dshRoot, 'src/typert.js')],
@@ -675,8 +650,11 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     ]);
 
     const bundledRepoFiles = new Set<string>([
+      'lib/data/constants/items.json',
       'lib/data/constants/patches/index.json',
       'lib/data/wiki/data/index.json',
+      'lib/data/kb/data/meta.json',
+      'lib/data/reference/data/names.json',
       'lib/data/reference/data/benchmarks.json',
       'LICENSE',
       'packages/dsh/package.json',
@@ -684,6 +662,10 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
       'packages/dsh/icon.svg',
       'packages/dsh/README.md',
     ]);
+    // ADR-005 guard: host bundle must NOT inline megabytes of JSON snapshots.
+    const hostBytes = hostRes.outputFiles?.[0]?.contents?.byteLength ?? 0;
+    expect(hostBytes).toBeGreaterThan(100_000);
+    expect(hostBytes).toBeLessThan(2_500_000);
     for (const res of [hostRes, typertRes, clientRes]) {
       for (const input of Object.keys(res.metafile?.inputs ?? {})) {
         if (input.startsWith('node_modules/') || input.startsWith('<')) continue;

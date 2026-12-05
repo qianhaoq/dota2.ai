@@ -22,7 +22,7 @@ import { createFileStore, createTraceStore } from '../../../lib/agent/stores.js'
 import { createAgentService } from '../../../lib/agent/service.js';
 import { gzipSync } from 'node:zlib';
 import { buildPlugin } from '../scripts/build.mjs';
-import { releaseManifest } from '../scripts/pack.mjs';
+import { releaseManifest, selectDshPatchSnapshots } from '../scripts/pack.mjs';
 import { ToolCard } from '../src/client/ToolCard.tsx';
 import { en as dshEn, es as dshEs, ru as dshRu, zh as dshZh } from '../src/client/locales.ts';
 
@@ -2073,6 +2073,12 @@ describe('bundle', () => {
       ]);
       expect(code).not.toMatch(/from "dota2ai\//);
       expect(code).not.toMatch(/createRequire\(import\.meta\.url\)\(['"][^'"]+\.json['"]\)/);
+      // ADR-005 lazy-loading slimming guard: JSON snapshots stay on disk, never inlined into lib/index.js.
+      expect(Buffer.byteLength(code, 'utf8')).toBeLessThan(2_500_000);
+      expect(selectDshPatchSnapshots(
+        ['index.json', '7.40.json', '7.41f.json', '7.42.json', '7.42.2026-11-18T2200.json', '7.42a.json', '7.42a.2026-12-03T0040.json'],
+        '7.42',
+      )).toEqual(['index.json', '7.42.json', '7.42.2026-11-18T2200.json', '7.42a.json', '7.42a.2026-12-03T0040.json']);
       // Host entry delegates manifest registration to `@deepseek-ai/dsh-typert-loader` via `./typert` (never manual `typert.register`).
       expect(code).not.toMatch(/\.typert\.register\s*\(/);
       // Host entry exposes optional `enableWebSearch` (no `.default(false)` so env opt-in works) and passes header-free proxy transport to webSearchFetchImpl.
