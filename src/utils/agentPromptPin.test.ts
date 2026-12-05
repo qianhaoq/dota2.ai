@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
+import { COMPACT_REPAIR_INSTRUCTION } from '../../lib/agent/review/compactRepair.js';
 import { TOOL_MARKUP_RETRY_INSTRUCTION, TRUNCATION_RETRY_INSTRUCTION } from '../../lib/agent/loop.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/matchJsonAdapter.js';
@@ -30,7 +31,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 142, hash: 'cdfd0bfb46c6018b284488f82fdcb3d0a97edac3cd2471899d4458c527b1d02d' };
+const PIN = { version: 143, hash: '0a133d9e31138ff78526f3b76832d579518700f6be11668f9bed9c37f255a1c3' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -59,6 +60,7 @@ function promptHash() {
     submit: SUBMIT_REVIEW,
     truncationRetry: TRUNCATION_RETRY_INSTRUCTION,
     toolMarkupRetry: TOOL_MARKUP_RETRY_INSTRUCTION,
+    compactRepairInstruction: COMPACT_REPAIR_INSTRUCTION,
     trendsNotes: {
       general: trendsPromptNote(null),
       core: trendsPromptNote('core'),
