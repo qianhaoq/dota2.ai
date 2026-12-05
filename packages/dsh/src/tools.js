@@ -48,6 +48,7 @@ export const PARAMETERS = {
       description: TOOL_DOCS.replay_ask.params.history,
       items: {
         type: 'object',
+        additionalProperties: false,
         properties: {
           q: { type: 'string' },
           a: { type: 'string' },
