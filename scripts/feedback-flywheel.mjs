@@ -25,10 +25,10 @@ import {
   buildFeedbackTriageReport,
   formatFeedbackTriageMarkdown,
 } from '../lib/agent/feedbackRubric.js';
-import { FEEDBACK_SCHEMA } from '../lib/agent/feedback.js';
+import { FEEDBACK_SCHEMA, REVIEW_FLAG_SCHEMA } from '../lib/agent/feedback.js';
 import { reviewOf } from '../lib/agent/evalReview.js';
 
-const USAGE = 'Usage: node scripts/feedback-flywheel.mjs <feedback-dir> [--reviews <dir>] [--out <dir>] [--min-votes <n>] [--min-fact-votes <n>] [--reasons <csv>] [--overwrite-drafts] [--dry-run] [--report-md <file>] [--report-json <file>] [--json]';
+const USAGE = 'Usage: node scripts/feedback-flywheel.mjs <feedback-dir> [--reviews <dir>] [--out <dir>] [--min-votes <n>] [--min-fact-votes <n>] [--reasons <csv>] [--include-internal] [--overwrite-drafts] [--dry-run] [--report-md <file>] [--report-json <file>] [--json]';
 
 export function parseFlywheelArgs(argv) {
   const o = {
@@ -38,6 +38,7 @@ export function parseFlywheelArgs(argv) {
     minVotes: 2,
     minFactVotes: 1,
     reasons: DEFAULT_NEGATIVE_REASONS,
+    includeInternal: false,
     overwriteDrafts: false,
     dryRun: false,
     reportMd: null,
@@ -48,6 +49,7 @@ export function parseFlywheelArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--overwrite-drafts') o.overwriteDrafts = true;
+    else if (a === '--include-internal') o.includeInternal = true;
     else if (a === '--dry-run') o.dryRun = true;
     else if (a === '--json') o.jsonStdout = true;
     else if (a === '--reviews') {
@@ -152,6 +154,7 @@ export async function runFeedbackFlywheel({
   minVotes = 2,
   minFactVotes = 1,
   reasons = DEFAULT_NEGATIVE_REASONS,
+  includeInternal = false,
   overwriteDrafts = false,
   dryRun = false,
   reportMd = null,
@@ -160,11 +163,13 @@ export async function runFeedbackFlywheel({
   generatedAt = undefined,
 }) {
   const feedbackRecords = [];
+  const reviewFlags = [];
   const reviewsByKey = new Map();
 
   const rootDocs = await scanDirectoryJson(dir);
   for (const { doc } of rootDocs) {
     if (doc?.schema === FEEDBACK_SCHEMA) feedbackRecords.push(doc);
+    else if (doc?.schema === REVIEW_FLAG_SCHEMA) reviewFlags.push(doc);
     else if (reviewOf(doc)?.schema === 'dota2.ai/deep-review@1') indexReviewRecord(reviewsByKey, doc);
     else feedbackRecords.push(doc);
   }
@@ -174,19 +179,26 @@ export async function runFeedbackFlywheel({
   if (existsSync(nestedFb)) {
     try {
       const subDocs = await scanDirectoryJson(nestedFb);
-      for (const { doc } of subDocs) feedbackRecords.push(doc);
+      for (const { doc } of subDocs) {
+        if (doc?.schema === REVIEW_FLAG_SCHEMA) reviewFlags.push(doc);
+        else feedbackRecords.push(doc);
+      }
     } catch { /* ignore non-directory */ }
   }
 
   if (reviewsDir) {
     const revDocs = await scanDirectoryJson(reviewsDir);
-    for (const { doc } of revDocs) indexReviewRecord(reviewsByKey, doc);
+    for (const { doc } of revDocs) {
+      if (doc?.schema === REVIEW_FLAG_SCHEMA) reviewFlags.push(doc);
+      else indexReviewRecord(reviewsByKey, doc);
+    }
   }
 
   const built = buildDraftRubricsFromFeedback(feedbackRecords, {
     minCount: minVotes,
     minFactVotes,
     includeReasons: reasons,
+    includeInternal,
     reviewsByKey,
     today,
   });
@@ -221,10 +233,12 @@ export async function runFeedbackFlywheel({
   const outcome = {
     scanned: built.scanned,
     skipped: built.skipped,
+    internal_excluded: built.internal_excluded,
     matched: built.matched,
     below_threshold: built.below_threshold,
     drafts: built.drafts.length,
     reviews_indexed: reviewsByKey.size,
+    flagged_reviews: reviewFlags.filter((f) => f.needs_recheck === true && f.wrong_fact_count > 0).length,
     written,
     skipped_approved: skippedApproved,
     skipped_existing: skippedExisting,
@@ -235,6 +249,7 @@ export async function runFeedbackFlywheel({
     ...(generatedAt ? { generatedAt } : {}),
     minVotes,
     minFactVotes,
+    reviewFlags,
   });
   const markdown = formatFeedbackTriageMarkdown(report);
 

@@ -44,7 +44,7 @@ import OpenAI from 'openai';
 import { evalProvider } from '../lib/agent/evalProviders.js';
 import { completeFor } from '../lib/agent/openaiResponses.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
-import { evalOpenAiProvider, failedFileName, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
+import { evalOpenAiProvider, failedFileName, parseRunArgs, planRuns, resolveEvalExperimentFlags, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
@@ -112,6 +112,7 @@ async function main(argv) {
   const code = codeState();
   const traceHash = new Map();
   const searching = o.provider === 'deepseek' && env.AGENT_WEB_SEARCH !== '0' && Boolean(env.DEEPSEEK_API_KEY);
+  const experiments = resolveEvalExperimentFlags(o, env);
   const provenanceOf = async (job) => {
     if (!traceHash.has(job.match_id)) traceHash.set(job.match_id, sha256(await readFile(traceOf(job.match_id))));
     const rubric = rubrics.get(`${job.match_id}.${job.hero}`) ?? null;
@@ -123,8 +124,8 @@ async function main(argv) {
       provider: cfg.provider,
       model: cfg.model,
       thinking: cfg.thinking,
-      compact_repair: o.compactRepair === true,
-      structured_slots: o.structuredSlots === true,
+      compact_repair: experiments.compactRepair,
+      structured_slots: experiments.structuredSlots,
       web_search: searching,
       match_record: job.match_record,
       trace_sha256: traceHash.get(job.match_id),
@@ -141,7 +142,7 @@ async function main(argv) {
     // The search is DeepSeek's and bills the DeepSeek account: a run on another provider's account does not use it.
     let r;
     try {
-      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, compactRepair: o.compactRepair === true, structuredSlots: o.structuredSlots === true, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
+      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, compactRepair: experiments.compactRepair, structuredSlots: experiments.structuredSlots, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
     } finally { meter?.charge(cost); }
     return { ...r, seconds: Math.round((Date.now() - started) / 1000) };
   };

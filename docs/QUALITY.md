@@ -1,167 +1,116 @@
-# 质量门禁指南 | Quality Gates Guide
+# 质量与评测体系指南 | Quality & Evaluation Guide
 
-本文档说明如何配置和使用本仓库的 CI 质量门禁和 AI 代码审查功能。
+本文档说明本仓库的合入门禁、Tier-0 / Tier-1 分层评测体系、全表面确定性验证与线上反馈飞轮闭环。
+
+> 合并策略与分支保护细则以 [`docs/MERGE_GATES.md`](MERGE_GATES.md) 为准。
 
 ---
 
-## 📋 概览 | Overview
+## 1. 合并门禁 | Merge Gates
 
 | 检查 | 类型 | 合并要求 | 说明 |
 |------|------|---------|------|
-| **ci / Build & Test** | CI | ✅ 必需 | TypeScript、构建、测试 |
-| **copilot-pull-request-reviewer** | AI check | ❌ 非 required（Auto Merge 只要求任一提交上有过 Copilot review） | 只覆盖 Copilot，**不覆盖 Codex**。head 上的该 check 不参与合并判断（缺失、运行中、失败都不阻断）。Copilot **review** 可以是 `COMMENTED`，不要求 `APPROVED` |
-| **codex / Codex Review Gate** | AI check | ✅ 必需 | **job 名**必须是 `codex / Codex Review Gate`（不要只认 workflow 展示名） |
-| **会话已解决** | 讨论 | ✅ 必需 | 未解决的 Copilot / Codex / 人类行内线程挡住合并 |
-| **Custom LLM Review** | AI | ⏭️ 可选 | DeepSeek/OpenAI/xAI（需 API 密钥）；不阻塞合并 |
+| **`ci / Build & Test`** | CI (Tier-0) | ✅ 必需 | Python 身份测试、双 `tsc`、语法、`kb-compile`、15 份 rubric `eval-facts`、CLI 打包校验、Vite 构建、`npm test` |
+| **`ci / Secret Scan`** | CI | ✅ 必需 | Gitleaks 密钥扫描 |
+| **`e2e`** | E2E | ✅ 必需 | Playwright 视觉基准 + axe 无障碍检查（`.github/workflows/e2e.yml`） |
+| **`codex / Codex Review Gate`** | AI Gate | ✅ 必需 | 阻断未解决的 Codex **P0/P1**（及未标注严重度线程）；纯 P2 不阻断（可留 open 或回复 `P2: defer — <reason>` 后 Resolve） |
+| **`External PR Guard`** | Auto-merge Gate | ✅ Auto-merge 必需 | 非仓库所有者或 fork PR 自动打 `no-auto-merge` 并 fail-closed |
+| **Custom LLM Review** | AI | ⏭️ 可选 | 可选附加审查；不阻塞合并 |
 
-合并策略详见 [`docs/MERGE_GATES.md`](MERGE_GATES.md)。
-
----
-
-## 🤖 AI 代码审查 | AI Code Review
-
-### 主要方案：GitHub Copilot（推荐）
-
-**无需 API 密钥** — 直接使用你的 GitHub Copilot 订阅。
-
-#### 启用自动审查
-
-1. 进入仓库 **Settings → Copilot → Code review**
-2. 在 Branch rules 下，勾选 **Automatically request Copilot review**
-3. 选择审查深度：
-   - **Lite**: 标准审查
-   - **Balanced**: 深度分析（复杂逻辑、安全敏感代码）
-
-#### 工作流行为
-
-- 每个 PR 自动请求 `copilot-pull-request-reviewer` 审查
-- 若要禁用，设置变量 `DISABLE_COPILOT_REVIEW=true`
-
-#### 相关文档
-
-- [GitHub Copilot Code Review](https://docs.github.com/en/copilot/concepts/agents/code-review)
-- [配置自动审查](https://docs.github.com/en/copilot/how-tos/copilot-on-github/set-up-copilot/configure-automatic-review)
+- **GitHub Copilot 已退出合入门槛**：仓库变量 `DISABLE_COPILOT_REVIEW=true`，`require_copilot: false`，不再要求或自动邀请 Copilot review。独立审查由 Codex / Claude / 人类承担。
+- **不要求人类 approve 才能自动合入**：上述必选检查全绿且无未解决 P0/P1 / 非 Codex 线程后，`.github/workflows/auto-merge.yml` 按 head SHA 自动 squash 进 `main`。
 
 ---
 
-### 可选方案：自定义 LLM 审查
+## 2. Tier-0 离线零成本门禁 | Tier-0 Deterministic CI ($0 LLM Cost)
 
-如果希望在 Copilot 之外增加额外的 LLM 审查，可配置 API 密钥。
+每次 PR 推送都会在 `.github/workflows/ci.yml` 中自动执行完整 Tier-0 检查（零大模型 API 费用）：
 
-**这是可选的，不影响合并。**
-
-#### 支持的提供商
-
-| 提供商 | Secret 名称 | 默认模型 |
-|--------|-------------|----------|
-| DeepSeek | `DEEPSEEK_API_KEY` | deepseek-flash（可用仓库变量 `AI_REVIEW_MODEL` 覆盖） |
-| OpenAI | `OPENAI_API_KEY` | gpt-4o-mini |
-| xAI (Grok) | `XAI_API_KEY` | grok-2-latest |
-
-#### 配置步骤
-
-1. **Settings → Secrets and variables → Actions → New repository secret**
-2. 添加对应的 API 密钥
-3. （可选）设置变量 `AI_REVIEW_PROVIDER` = `openai` | `deepseek` | `xai`
-4. （可选）设置变量 `AI_REVIEW_MODEL` 自定义模型
-
-#### 未配置时的行为
-
-- 工作流正常完成（SUCCESS）
-- Job Summary 显示跳过说明
-- 不发布审查评论
-- **不阻塞 CI 或合并**
-
----
-
-## 🔒 必需检查：Build & Test
-
-CI 作业名是 **ci / Build & Test**。个人私有仓库请用**经典 branch protection**（Ruleset 可能显示 Active 但不 enforce），并要求 `ci / Build & Test` + `ci / Secret Scan` + `codex / Codex Review Gate` + `e2e` + 会话已解决（**不要**要求 `copilot-pull-request-reviewer`）。见 [`MERGE_GATES.md`](MERGE_GATES.md)。
-
-| 步骤 | 命令 | 说明 |
-|------|------|------|
-| TypeScript | `npx tsc --noEmit` | 类型安全检查 |
-| Server Syntax | `node --check server.js` | 服务器语法验证 |
-| Build | `npm run build` | Vite 生产构建 |
-| Test | `npm test` | Vitest 单元测试 |
-
----
-
-## 🛡️ 推荐分支保护配置
-
-### 基础配置（推荐）
-
-**Settings → Branches → Add rule**
-
-```
-Branch name pattern: main
-
-✅ Require a pull request before merging
-✅ Require status checks to pass before merging
-   ✅ Require branches to be up to date
-   Required checks:
-     - ci / Build & Test
-     - ci / Secret Scan
-     - e2e
-     - codex / Codex Review Gate
-✅ Require conversation resolution before merging
+```bash
+python3 -m unittest discover -s tests/identity -v
+npx tsc --noEmit
+npx tsc -p packages/review-engine/tsconfig.json --noEmit
+node --check server.js
+node scripts/kb-compile.mjs --check
+node scripts/eval-facts.mjs --traces packages/review-engine/test/fixtures
+node packages/cli/scripts/verify-packed.js
+npm run build
+npm test
 ```
 
-个人私有仓库：**Ruleset 不 enforce**，用上面的经典 Branch protection。同一组 check 也写进 Ruleset，升 Team / Organization 后才会真正生效。完整清单见 [`MERGE_GATES.md`](MERGE_GATES.md)。
+Tier-0 测试覆盖的关键不变量：
 
-### 说明
-
-- `ci / Build & Test`、`ci / Secret Scan`、`codex / Codex Review Gate`、`e2e` 设为必需 check（`copilot-pull-request-reviewer` 不设为必需）
-- Copilot check **不覆盖** Codex；Codex 靠 `codex-gate.yml` + conversation resolution
-- Custom LLM Review 与 `ai-review.yml` 的 “Copilot Review”（只负责请求审查）不要设为必需
-- auto-merge：**不要求** Copilot 原生 `APPROVED`。PR 上（任一提交）必须有过 Copilot review 且最新一条不是 `CHANGES_REQUESTED`（`APPROVED`/`COMMENTED` 均可），线程必须全部 resolve，且必须有成功的 **ci / Build & Test check run**（没有 check run 不合）。
+1. **三层解耦版本与双层 Pin 校验（`src/utils/agentPromptPin.test.ts`）**：
+   - Layer 1 锁定 `deepReviewSystem`、`submit_review`（含 structured slots schema & addendum）、`playerHistoryPromptNote()`、`chatSystem`、`advisorSystem`、`teamAudit` prompt 与所有工具定义；改动需提升对应版本并更新 pin。
+   - Layer 2 锁定外部面（MCP / DSH）工具文档；`src/utils/readmeFacts.test.ts` 校验四语 README 的工具表、工具数与 CLI `--lang`。
+2. **15/15 黄金 Rubric 事实暴露检查（`scripts/eval-facts.mjs`）**：
+   - 在不调用模型的前提下验证回放工具是否完整暴露全部 15 份已批准 rubric（`evals/reviews/*.json`）的 `facts_exposed`。
+3. **知识库编译与冲突检查（`scripts/kb-compile.mjs --check`）**：
+   - 验证声明式规则源 `lib/data/kb/rules-source.json` 与编译产物一致，并检查 KB/Wiki 规则冲突。
+4. **Verifier 变异测试套件（`src/utils/phaseA1EvalAndMutation.test.ts`）**：
+   - 对时间篡改、数字篡改、未引用 ref、视野/战争迷雾编造、外链 URL、机械量化配额（quota）、`finding.fix` 数值越界与双语泄露做定向变异攻击，确保 `verifyReview` / `verifyText` 100% 拦截。
+5. **全表面确定性离线评测（`src/utils/phaseC4FullSurfaceEval.test.ts`）**：
+   - 零外部网络、零 LLM 费用端到端覆盖全部 7 个产品面：`patch/advisor`、`teamAudit`（开黑复盘）、`translateReview`（跨语保真）、OpenDota 降级模式（`opendota_parsed_only`）、多轮 Chat HMAC 确定性回放验证、`ru` 俄语输出校验，以及 `playerTrends` + 本地 `player_history` 跨局上下文三道隔离墙。
+6. **DSH 插件与打包一致性（`src/utils/dshReleaseMeta.test.ts`、`packages/dsh/test/plugin.test.js`）**：
+   - 保护 `@qianhaoq/dsh-dota2ai` 的延迟加载体积、工具注册与自动发布链路（`.github/workflows/dsh-release.yml`）。
 
 ---
 
-## 🚀 本地开发检查
+## 3. Tier-1 付费模型回归门禁 | Tier-1 LLM Regression Gate
+
+`.github/workflows/eval-tier1.yml` 负责真实模型质量回归评测，严守**账户隔离与预算封顶**：
+
+- **触发方式**：
+  - 同仓 PR 打上 `run-eval` 标签（fork PR 永不接触 secrets）；
+  - 手动 `workflow_dispatch`（可配置 `provider`、`games`、`runs`、`budget <= 5`、`lang`、`with_judge`、`run_probes`、`baseline_path`）；
+  - 每周一 04:00 UTC 定时巡检（未配置隔离 Eval Key 时安全跳过）。
+- **凭证隔离与预算硬顶**：
+  - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY` 或 `EVAL_OPENAI_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`）。
+  - 单次总预算硬顶 `<= 5`（按提供商币种计，涵盖 review + judge + probes），且先跑免费 Tier-0 `eval-facts.mjs`，未通过直接中止、一分钱不花。
+- **核心脚本与实验开关**：
+  - 批量重跑复盘：`node scripts/eval-run.mjs --traces <dir> --out <dir> [--budget 5] [--floor 10] [--compact-repair] [--structured-slots] [--dry-run]`（未显式传 CLI 开关时自动遵循 `AGENT_COMPACT_REPAIR=1` 与 `AGENT_STRUCTURED_SLOTS=1`，并在每条输出的 `provenance` 中落盘记录）。
+  - 离线评分与语义 Judge：`node scripts/eval-review.mjs <out-dir> [--baseline before.json] [--judge --judge-max-must-not 0 --judge-min-hit-rate ... --judge-min-clarity ...]`。
+  - Chat / Wiki / KB 探针：`node scripts/probe-chat.mjs --budget <n> --min-pass-rate 0.9`。
+
+---
+
+## 4. 线上反馈飞轮与事实错误复核标记 | Feedback Flywheel & Live Flagging
+
+读者在复盘页对单条发现点击 `right` / `wrong` / `useless` 时，链路形成完整闭环且严格遵守 **ADR-003 零服务端账号 PII 持久化**：
+
+1. **反馈持久化与实时标旗（`POST /api/agent/:matchId/feedback` → `lib/agent/service.js`）**：
+   - 每条反馈以 `dota2.ai/finding-feedback@1` 写入 `agent/feedback/`（无 IP、无账号、无浏览器 ID）。
+   - 当真实读者（`internal !== true`）提交 `wrong:fact` 时，服务通过无 PII 归约器 `mergeReviewFlag` 原子更新对应已存 review 旁的 `<reviewKey>.flagged.json`（`dota2.ai/review-flag@1`）：同 reader token 幂等去重，改选非 `wrong:fact` 时自动撤销；并在 `service.status()` 就绪响应上暴露只读字段 `factual_error_flagged: true` 与 `factual_error_flags_count`，便于运维与飞轮脚本优先复核或重跑。
+2. **统一飞轮脚本（`scripts/feedback-flywheel.mjs`）**：
+   - 将下载的反馈目录、可选已存 review 目录以及 `*.flagged.json` 标旗聚合生成 `status: "draft"` rubric 骨架与 Markdown/JSON 分诊报告：
+     ```bash
+     node scripts/feedback-flywheel.mjs <feedback-dir> \
+       [--reviews <reviews-dir>] [--out evals/reviews] \
+       [--min-votes 2] [--min-fact-votes 1] [--include-internal] \
+       [--report-md triage.md] [--report-json triage.json]
+     ```
+   - `scripts/feedback-to-rubric.mjs` 保留为兼容薄封装，内部直接委托 `runFeedbackFlywheel`。
+   - **安全红线**：无论是否传入 `--overwrite-drafts`，绝不覆盖任何 `status: "approved"` 的已批准 rubric。
+
+---
+
+## 5. 本地开发与多会话提示 | Local Verification
 
 提交 PR 前建议运行：
 
 ```bash
-# TypeScript 检查
 npx tsc --noEmit
-
-# 服务器语法
+npx tsc -p packages/review-engine/tsconfig.json --noEmit
 node --check server.js
-
-# 构建
+node scripts/kb-compile.mjs --check
 npm run build
-
-# 测试
 npm test
 ```
 
----
+> 多会话共享工作站运行全量 `npm test` 时，请按 `AGENTS.md` 说明使用 `/run/user/1000/dota2ai-vitest.lock` 串行化，迭代期优先使用 `npx vitest run <file>`。
 
-## 🔧 故障排查
+### 相关文档
 
-### Copilot 审查不工作
-
-1. 确认已启用 Copilot 订阅（Pro/Pro+/Business/Enterprise）
-2. 进入 **Settings → Copilot → Code review** 检查配置
-3. 确认 `copilot-pull-request-reviewer` 已启用为协作者
-
-### Custom LLM 审查不工作
-
-1. 检查 Secret 是否正确配置
-2. 验证 API 密钥是否有效
-3. 查看 Job Summary 中的错误信息
-
-### CI 失败
-
-1. 查看 Actions 页面的具体错误
-2. 本地复现：运行上述检查命令
-3. 常见问题：TypeScript 类型错误、测试失败
-
----
-
-## 📚 相关链接
-
-- [GitHub Actions](https://docs.github.com/en/actions)
-- [GitHub Copilot Code Review](https://docs.github.com/en/copilot/concepts/agents/code-review)
-- [Branch Protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches)
+- [`docs/MERGE_GATES.md`](MERGE_GATES.md) — 分支保护、Codex Review Gate 与 Auto Merge 规则
+- [`docs/AGENT_PIPELINE.md`](AGENT_PIPELINE.md) — 比赛 ID 到已验证复盘的完整管线
+- [`docs/GAME_UNDERSTANDING.md`](GAME_UNDERSTANDING.md) — 教练理解能力与校准语料指标
