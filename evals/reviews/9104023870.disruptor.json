@@ -109,5 +109,11 @@
         "says": "Help given to an ally under fire did not change their five-second death rate in the corpus (13% vs 14%; 25% vs 31% under 300+ damage): a review must not say a cast saved, or should have saved, an ally."
       }
     ]
-  }
+  },
+  "facts_exposed": [
+    {"tool":"death_context","args":{"hero":"disruptor"},"has":["deaths_total","deaths_where.outside_fights","deaths_where.not_traded_within_15s"]},
+    {"tool":"death_context","args":{"hero":"disruptor","index":1},"has":["deaths[ref=death:disruptor:1].ready_not_cast"]},
+    {"tool":"death_context","args":{"hero":"disruptor","index":7},"has":["deaths[ref=death:disruptor:7].ready_not_cast"]},
+    {"tool":"ward_report","args":{"hero":"disruptor"},"has":["observers_placed","sentries_placed","my_observer_median_lifespan_s"]}
+  ]
 }

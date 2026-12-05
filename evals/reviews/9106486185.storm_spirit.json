@@ -67,5 +67,11 @@
       "en": ["fight", "turn", "collapse", "swing", "24:", "26:"]
     },
     "checked": "2026-11-27, against reviewToolkit match_overview and key_moments on the live GCS trace"
-  }
+  },
+  "facts_exposed": [
+    {"tool":"lane_report","args":{"hero":"storm_spirit"},"has":["my_deaths_before_10_00_total","my_deaths_before_10_00"]},
+    {"tool":"death_context","args":{"hero":"storm_spirit"},"has":["deaths_total","killed_by.doom_bringer","deaths[ref=death:storm_spirit:10].clock"]},
+    {"tool":"fight_report","args":{"hero":"storm_spirit","fight":10},"has":["fight.ref","fight.clock","fight.my_team.took_part","fight.enemy.took_part"]},
+    {"tool":"item_analysis","args":{"hero":"storm_spirit"},"has":["build.my_big_items_in_order[item=black_king_bar].first_held","build.answers_to_top_killers[killer=doom_bringer].how_they_killed_me"]}
+  ]
 }

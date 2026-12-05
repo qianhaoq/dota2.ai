@@ -17,6 +17,14 @@ import { loadRubrics } from './eval-review.mjs';
 
 const arg = (name, dflt = null) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 
+const traceFileFor = (tracesDir, matchId) => {
+  for (const name of [`${matchId}.trace.json.gz`, `trace-${matchId}.json.gz`]) {
+    const file = join(tracesDir, name);
+    if (existsSync(file)) return file;
+  }
+  return null;
+};
+
 async function main() {
   const traces = arg('traces');
   if (!traces) { console.error('usage: node scripts/eval-facts.mjs --traces <dir> [--rubrics evals/reviews] [--lang zh]'); return 2; }
@@ -25,8 +33,8 @@ async function main() {
   let ran = 0; let bad = 0;
   for (const [key, rubric] of rubrics) {
     if (!Array.isArray(rubric.facts_exposed) || !rubric.facts_exposed.length) continue;
-    const file = join(traces, `${rubric.match_id}.trace.json.gz`);
-    if (!existsSync(file)) { console.log(`${key}: no trace in ${traces}`); continue; }
+    const file = traceFileFor(traces, rubric.match_id);
+    if (!file) { console.log(`${key}: no trace in ${traces}`); continue; }
     const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(file)).toString()));
     const kit = reviewToolkit({ trace, hero: rubric.hero, lang, webSearch: null });
     const { checked, failed } = await checkFactsExposed(rubric, kit);

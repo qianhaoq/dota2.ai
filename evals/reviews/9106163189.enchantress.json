@@ -64,5 +64,12 @@
         "says": "Enchantress placed 10 observers and 24 sentries (most on Radiant: Spirit Breaker 7, cores 0) and dewarded 3 observers / 9 sentries. A review must not say she placed too few wards."
       }
     ]
-  }
+  },
+  "facts_exposed": [
+    {"tool":"match_overview","args":{},"has":["result","duration"]},
+    {"tool":"death_context","args":{"hero":"enchantress"},"has":["deaths_total","deaths_where.not_traded_within_15s","deaths[ref=death:enchantress:2].clock","deaths[ref=death:enchantress:5].clock"]},
+    {"tool":"ability_audit","args":{"hero":"enchantress","ability":"impetus"},"has":["damage_to_enemy_heroes_total","damage_to_enemy_heroes_seconds","gaps[topic=ability_casts].reason"]},
+    {"tool":"item_analysis","args":{"hero":"enchantress"},"has":["build.my_big_items_in_order[item=force_staff].first_held","build.my_big_items_in_order[item=ultimate_scepter].first_held"]},
+    {"tool":"ward_report","args":{"hero":"enchantress"},"has":["observers_placed","sentries_placed"]}
+  ]
 }

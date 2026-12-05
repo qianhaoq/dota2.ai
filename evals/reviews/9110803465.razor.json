@@ -68,11 +68,21 @@
     },
     {
       "tool": "fight_report",
-      "args": { "hero": "razor", "fight": 13 },
+      "args": { "hero": "razor", "fight": 7 },
       "has": [
         "fight.opener.side",
         "fight.opener.hero",
-        "fight.my_team.initiation_gap.opened_fight",
+        "fight.opener.by",
+        "fight.my_team.initiation_gap.opened_fight"
+      ]
+    },
+    {
+      "tool": "fight_report",
+      "args": { "hero": "razor", "fight": 13 },
+      "has": [
+        "fight.opener.at",
+        "fight.opener.kind",
+        "fight.my_team.initiation_gap.first_action_by",
         "fight.my_team.initiation_gap.initiator_hit_by_enemy_before",
         "fight.my_team.initiation_gap.initiator_hp_pct",
         "fight.my_team.initiation_gap.allies_at_initiation[hero=sand_king].dist"
@@ -83,10 +93,14 @@
       "args": { "hero": "razor" },
       "has": [
         "draft.lineups.enemy[hero=sniper].attack_range",
-        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_burrowstrike].summary",
-        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_epicenter].summary",
+        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_burrowstrike].control_types",
+        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_burrowstrike].control_values",
+        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_epicenter].control_values",
         "draft.team_structure.my_team.attack_range_profile",
         "draft.team_structure.enemy.attack_range_profile"
+      ],
+      "lacks": [
+        "draft.lineups.my_team[hero=sand_king].signature_abilities[ability=sandking_epicenter].control_types"
       ]
     },
     {
