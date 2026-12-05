@@ -714,12 +714,163 @@ describe('Phase C / PR-C4: Deferred Codex P2 fixes, Unified Feedback Flywheel, a
       expect(resDefault.markdown).toContain('Live Flagged Stored Reviews Needing Recheck');
       expect(resDefault.markdown).toContain('9602.lina');
 
-      // With --include-internal, thin wrapper feedback-to-rubric delegates cleanly to flywheel.
+    // With --include-internal, thin wrapper feedback-to-rubric delegates cleanly to flywheel.
       const resCompat = await runFeedbackToRubric({ dir: fbDir, out: outDir, includeInternal: true, dryRun: true });
       expect(resCompat.internal_excluded).toBe(0);
       expect(resCompat.written).toEqual(['9601.axe.json']);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('Preserves unresolved overflow reports past 50 entries (Unknown != false) and prevents stale cross-instance wrong:fact from overriding a newer retraction', async () => {
+    // 1. 51 distinct wrong:fact reports, then retract the newest 50 -> oldest overflow report stays active!
+    let flag: any = null;
+    for (let i = 1; i <= 51; i += 1) {
+      const id = `reporttok${String(i).padStart(4, '0')}`;
+      flag = mergeReviewFlag(flag, {
+        schema: FEEDBACK_SCHEMA,
+        at: new Date(Date.UTC(2026, 11, 5, 10, 0, i)).toISOString(),
+        match_id: 9100904020,
+        hero: 'beastmaster',
+        lang: 'zh',
+        prompt_version: DEEP_REVIEW_PROMPT_VERSION,
+        internal: false,
+        finding: { index: 0, of: 1, title: 'Finding 0', refs: ['fight:11'] },
+        rating: 'wrong',
+        reason: 'fact',
+      }, id);
+    }
+    expect(flag.wrong_fact_count).toBe(51);
+    expect(flag.overflow_count).toBe(1);
+    expect(flag.overflow_truncated).toBe(true);
+    expect(flag.needs_recheck).toBe(true);
+
+    // Retract the newest 50 retained reports (2..51): report #1 is still unresolved in overflow!
+    for (let i = 2; i <= 51; i += 1) {
+      const id = `reporttok${String(i).padStart(4, '0')}`;
+      flag = mergeReviewFlag(flag, {
+        schema: FEEDBACK_SCHEMA,
+        at: new Date(Date.UTC(2026, 11, 5, 11, 0, i)).toISOString(),
+        match_id: 9100904020,
+        hero: 'beastmaster',
+        lang: 'zh',
+        prompt_version: DEEP_REVIEW_PROMPT_VERSION,
+        internal: false,
+        finding: { index: 0, of: 1, title: 'Finding 0', refs: ['fight:11'] },
+        rating: 'right',
+        reason: null,
+      }, id);
+    }
+    expect(Object.keys(flag.reports)).toHaveLength(0);
+    expect(flag.overflow_count).toBe(1);
+    expect(flag.wrong_fact_count).toBe(1);
+    expect(flag.needs_recheck).toBe(true);
+
+    // 2. Cross-instance race: Instance A saves wrong:fact (T1) and pauses before sidecar write;
+    //    Instance B saves right (T2 > T1) and sees no sidecar; then Instance A resumes.
+    //    Store-load barrier reconciles against persisted feedback -> needs_recheck MUST be false!
+    const sharedDocs = new Map<string, { value: any; gen: number }>();
+    const sharedFb = new Map<string, any>();
+    const reviewKey = `9100904020.beastmaster.zh.p${DEEP_REVIEW_PROMPT_VERSION}`;
+    sharedDocs.set(`${reviewKey}.review.json`, {
+      value: {
+        review: {
+          schema: 'dota2.ai/deep-review@1',
+          match_id: 9100904020,
+          hero: 'beastmaster',
+          lang: 'zh',
+          verdict: '测试。',
+          findings: [{ title: '咆哮时机', claim: '27:27', evidence: [{ refs: ['fight:11'], fact: '27:27' }], fix: '留大' }],
+          chapters: [],
+          blind_spots: [],
+        },
+        verification: { repaired: false, dropped: 0 },
+        model: 'mock',
+      },
+      gen: 1,
+    });
+
+    let releasePauseA!: () => void;
+    const pausedAtSidecarWriteA = new Promise<void>((r) => { releasePauseA = r; });
+    let hitPauseA!: () => void;
+    const reachedSidecarWriteA = new Promise<void>((r) => { hitPauseA = r; });
+    let pausedOnce = false;
+
+    const makeSharedDocs = (pauseFirstFlagPut: boolean) => ({
+      get: async (k: string) => {
+        const e = sharedDocs.get(k);
+        return e ? JSON.parse(JSON.stringify(e.value)) : null;
+      },
+      put: async (k: string, v: any) => {
+        const cur = sharedDocs.get(k);
+        sharedDocs.set(k, { value: JSON.parse(JSON.stringify(v)), gen: (cur?.gen ?? 0) + 1 });
+      },
+      getWithMeta: async (k: string) => {
+        const e = sharedDocs.get(k);
+        return e ? { exists: true, value: JSON.parse(JSON.stringify(e.value)), generation: String(e.gen) } : { exists: false, value: null, generation: '0' };
+      },
+      putIfMatch: async (k: string, v: any, expectedGen: string) => {
+        if (pauseFirstFlagPut && !pausedOnce && k.endsWith('.flagged.json')) {
+          pausedOnce = true;
+          hitPauseA();
+          await pausedAtSidecarWriteA;
+        }
+        const cur = sharedDocs.get(k);
+        const curGen = cur ? String(cur.gen) : '0';
+        if (curGen !== String(expectedGen)) return { ok: false, generation: curGen };
+        const nextGen = (cur?.gen ?? 0) + 1;
+        sharedDocs.set(k, { value: JSON.parse(JSON.stringify(v)), gen: nextGen });
+        return { ok: true, generation: String(nextGen) };
+      },
+    });
+    const sharedFbStore = {
+      get: async (k: string) => {
+        const v = sharedFb.get(k);
+        return v ? JSON.parse(JSON.stringify(v)) : null;
+      },
+      put: async (k: string, v: any) => {
+        sharedFb.set(k, JSON.parse(JSON.stringify(v)));
+      },
+    };
+
+    const instanceA = createAgentService({
+      traces: { get: async () => ({ heroes: [{ key: 'beastmaster' }] }) },
+      complete: async () => ({}),
+      model: 'mock',
+      docs: makeSharedDocs(true),
+      feedback: sharedFbStore,
+      now: () => Date.UTC(2026, 11, 5, 20, 0, 1),
+    });
+    const instanceB = createAgentService({
+      traces: { get: async () => ({ heroes: [{ key: 'beastmaster' }] }) },
+      complete: async () => ({}),
+      model: 'mock',
+      docs: makeSharedDocs(false),
+      feedback: sharedFbStore,
+      now: () => Date.UTC(2026, 11, 5, 20, 0, 5),
+    });
+
+    const token = 'racechecktoken01';
+    const reqWrongA = instanceA.feedback('9100904020', 'beastmaster', 'zh', {
+      value: parseFeedback({ version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: '咆哮时机', rating: 'wrong', reason: 'fact', id: token })!,
+    });
+    await reachedSidecarWriteA;
+
+    // While Instance A is paused right before its CAS putIfMatch, Instance B writes `right` (T2 > T1) and finishes.
+    const resB = await instanceB.feedback('9100904020', 'beastmaster', 'zh', {
+      value: parseFeedback({ version: DEEP_REVIEW_PROMPT_VERSION, finding: 0, title: '咆哮时机', rating: 'right', reason: null, id: token })!,
+    });
+    expect(resB).toEqual({ status: 'ok' });
+
+    // Now Instance A resumes and completes its sidecar update + post-write barrier reconciliation.
+    releasePauseA();
+    expect(await reqWrongA).toEqual({ status: 'ok' });
+
+    const finalFlag: any = await instanceB.reviewFlag('9100904020', 'beastmaster', 'zh');
+    expect(finalFlag?.needs_recheck ?? false).toBe(false);
+    expect(finalFlag?.wrong_fact_count ?? 0).toBe(0);
+    const finalStatus: any = await instanceB.status('9100904020', 'beastmaster', 'zh');
+    expect(finalStatus.factual_error_flagged).toBeUndefined();
   });
 });
