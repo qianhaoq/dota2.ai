@@ -18,7 +18,7 @@ vi.mock('./EvidenceCard', () => ({
   ),
 }));
 
-const fetchEvidenceMock = vi.fn(async (_matchId: string, _hero: string, _lang: string, ref: string) => ({
+const fetchEvidenceMock = vi.fn(async (_matchId: string, _hero: string, _lang: string, ref: string, _ctx?: unknown) => ({
   status: 'ok' as const,
   ref,
   kind: 'death',

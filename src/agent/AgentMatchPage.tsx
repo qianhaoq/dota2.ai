@@ -756,6 +756,11 @@ export const AgentMatchPage: React.FC = () => {
                 {ownModelNote}
               </aside>
             )}
+            {state.baseline_snapshot_recorded === false && (
+              <aside className="ag-cache-banner ag-baseline-unrecorded" role="note">
+                <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
+              </aside>
+            )}
             <ReviewDoc
               matchId={matchId}
               review={state.review}
@@ -789,6 +794,17 @@ export const AgentMatchPage: React.FC = () => {
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
               feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { plan, focusFight, focusKey: null, model: writtenBy, version: state.prompt_version as number } : null}
+              evidenceContext={state.byok
+                ? {
+                    snapshot: 'live',
+                    localSnapshot: (state.baseline_snapshot as any) ?? null,
+                  }
+                : {
+                    plan,
+                    focusFight,
+                    model: writtenBy,
+                    version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
+                  }}
             />
           </div>
           <ChatRail

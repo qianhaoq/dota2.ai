@@ -181,15 +181,52 @@ function refresh(reportPath, env = process.env, deps = {}) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
 
 /**
- * Data files under lib/ read by review tools: a refresh that changes one changes what the tools answer.
- * Stored reviews are kept per review version (AGENTS.md, "What the model is told is pinned"): the version goes up
- * with the data, or reviews written against the old numbers would stay current while their evidence is recomputed
- * from the new ones. Files read only by PatchAdvisor (not any review tool) are excluded so daily patch-meta updates
- * do not invalidate cached match reviews unnecessarily.
+ * Explicit allowlists of data snapshots read by review tools (replaces broad `/^lib\//` glob, ADR-005).
+ *
+ * Split into two contracts:
+ * 1. `ROLLING_BASELINE_DATA`: public win rates, pro item frequencies, and rank lane benchmarks.
+ *    Stored reviews persist lossless `baseline_snapshot.cited_records[ref]` and `service.evidence()`
+ *    serves those persisted records directly, so refreshing these files does NOT bump
+ *    `DEEP_REVIEW_PROMPT_VERSION` or invalidate cached reviews.
+ * 2. `PATCH_CONTRACT_DATA`: game constants, per-patch snapshots, patch notes, wiki, and compiled KB.
+ *    These change patch/mechanics answers rather than rolling baselines, so refreshing them DOES
+ *    bump `DEEP_REVIEW_PROMPT_VERSION` per AGENTS.md ("a tool whose answer changes needs the bump too").
  */
-const TOOL_DATA = /^lib\//;
-const NON_REVIEW_TOOL_DATA = new Set(['lib/data/reference/data/patch-meta.json']);
-const isReviewToolData = (filePath) => TOOL_DATA.test(filePath) && !NON_REVIEW_TOOL_DATA.has(filePath);
+const ROLLING_BASELINE_DATA = new Set([
+  'lib/data/reference/data/benchmarks.json',
+  'lib/data/reference/data/bracket-items.json',
+  'lib/data/reference/data/hero-timing.json',
+  'lib/data/reference/data/item-vs.json',
+  'lib/data/reference/data/matchups-rank.json',
+  'lib/data/reference/data/matchups.json',
+  'lib/data/reference/data/pro-items-by-release.json',
+]);
+const PATCH_CONTRACT_DATA = new Set([
+  'lib/data/reference/data/abilities.json',
+  'lib/data/reference/data/names.json',
+  'lib/data/reference/data/observed-effects.json',
+  'lib/data/reference/data/patch-notes.json',
+  'lib/data/constants/abilities.json',
+  'lib/data/constants/heroes.json',
+  'lib/data/constants/items.json',
+  'lib/data/constants/meta.json',
+]);
+const PATCH_CONTRACT_DATA_PREFIXES = [
+  'lib/data/constants/patches/',
+  'lib/data/wiki/data/',
+  'lib/data/kb/data/',
+];
+const EXPLICIT_REVIEW_TOOL_DATA = new Set([...ROLLING_BASELINE_DATA, ...PATCH_CONTRACT_DATA]);
+const EXPLICIT_REVIEW_TOOL_DATA_PREFIXES = PATCH_CONTRACT_DATA_PREFIXES;
+const isRollingBaselineData = (filePath) => typeof filePath === 'string' && ROLLING_BASELINE_DATA.has(filePath);
+const isPatchContractData = (filePath) => (
+  typeof filePath === 'string'
+  && (
+    PATCH_CONTRACT_DATA.has(filePath)
+    || PATCH_CONTRACT_DATA_PREFIXES.some((prefix) => filePath.startsWith(prefix) && filePath.endsWith('.json'))
+  )
+);
+const isReviewToolData = (filePath) => isRollingBaselineData(filePath) || isPatchContractData(filePath);
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
 
@@ -227,7 +264,13 @@ function settle(reportPath) {
   }
   report.changed = [...kept, ...added];
   report.date_only = undone;
-  if (report.changed.some((f) => isReviewToolData(f))) report.review_version = bumpReviewVersion();
+  report.baseline_snapshots_changed = report.changed.filter((f) => isRollingBaselineData(f));
+  report.patch_contract_changed = report.changed.filter((f) => isPatchContractData(f));
+  report.data_snapshots_changed = report.changed.filter((f) => isReviewToolData(f));
+  // ADR-005 + AGENTS.md: rolling baseline refreshes do NOT bump DEEP_REVIEW_PROMPT_VERSION
+  // (stored reviews persist & serve their cited `baseline_snapshot`), whereas patch/constants/wiki/KB
+  // contract changes DO raise DEEP_REVIEW_PROMPT_VERSION so tools reflect new game/patch facts.
+  if (report.patch_contract_changed.length) report.review_version = bumpReviewVersion();
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
   return report;
 }
@@ -247,6 +290,7 @@ function body(report, tests) {
     '',
   ];
   if (report.review_version) lines.push(`Review version raised from ${report.review_version.from} to ${report.review_version.to} (\`${VERSION_FILE}\` and its pin): the tools now answer from the new data, so stored reviews are written again on their next request.`, '');
+  else if (report.data_snapshots_changed?.length) lines.push('Data snapshots updated without bumping `DEEP_REVIEW_PROMPT_VERSION` (ADR-005): stored reviews keep their persisted `baseline_snapshot` so caches are not invalidated by routine baseline refreshes.', '');
   if (report.game_patch && report.game_patch !== report.version) {
     lines.push(`> **A new game patch: ${report.game_patch}.** The site still presents ${report.version} (\`src/coach/patch.ts\`), and the patch notes and their win rates follow it. Write ${report.game_patch}'s highlights and new items there; the next refresh then fetches its notes and numbers.`, '');
   }
@@ -285,6 +329,13 @@ module.exports = {
   onlyDateChanged,
   latestCompletedStratzWeekEnd,
   weeklySnapshotFresh,
+  ROLLING_BASELINE_DATA,
+  PATCH_CONTRACT_DATA,
+  PATCH_CONTRACT_DATA_PREFIXES,
+  EXPLICIT_REVIEW_TOOL_DATA,
+  EXPLICIT_REVIEW_TOOL_DATA_PREFIXES,
+  isRollingBaselineData,
+  isPatchContractData,
   isReviewToolData,
   refresh,
   settle,
