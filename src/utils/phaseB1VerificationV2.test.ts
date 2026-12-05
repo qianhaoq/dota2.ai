@@ -47,6 +47,54 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
     const env = buildFactEnvelope([smallProj.value]);
     expect(env.durations.has(42)).toBe(true);
     expect(env.shares.has(0.35)).toBe(true);
+
+    // Codex P1 regression: truncated array's retained length must NEVER enter summary/count pools (use original total).
+    const trimmedSummary = {
+      ref: 'deaths:bm',
+      ref_scope: 'summary',
+      deaths_total: 42,
+      deaths: Array.from({ length: 42 }, (_, i) => ({
+        ref: `death:bm:${i + 1}`,
+        clock: `${Math.floor((i + 1) / 2)}:${String(((i + 1) % 2) * 30).padStart(2, '0')}`,
+        detail: 'x'.repeat(1100),
+      })),
+    };
+    const trimProj = truncateToolResult(trimmedSummary, 40_000);
+    expect(trimProj.truncated).toBe(true);
+    const keptLen = trimProj.value.truncated_list.kept;
+    expect(keptLen).toBeGreaterThan(10);
+    expect(keptLen).toBeLessThan(42);
+    const trimmedEnv = buildFactEnvelope([trimmedSummary]);
+    expect(trimmedEnv.summary.has(42)).toBe(true);
+    expect(trimmedEnv.summary.has(keptLen)).toBe(false);
+    expect(trimmedEnv.refs.get('deaths:bm')?.numbers.has(42)).toBe(true);
+    expect(trimmedEnv.refs.get('deaths:bm')?.numbers.has(keptLen)).toBe(false);
+
+    const bogusCountCheck = verifyReview({
+      verdict: `You died ${keptLen} times.`,
+      findings: [{
+        title: 'Deaths',
+        claim: `You died ${keptLen} times.`,
+        evidence: [{ refs: ['deaths:bm'], fact: `${keptLen} deaths recorded.` }],
+        fix: 'Play safer.',
+      }],
+    }, [trimmedSummary], [], { lang: 'en' });
+    expect(bogusCountCheck.hardOk).toBe(false);
+    expect(bogusCountCheck.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'verdict', kind: 'count', text: String(keptLen) }),
+      expect.objectContaining({ where: 'finding', kind: 'moment', text: `${keptLen} (not in deaths:bm)` }),
+    ]));
+
+    const trueCountCheck = verifyReview({
+      verdict: 'You died 42 times.',
+      findings: [{
+        title: 'Deaths',
+        claim: 'You died 42 times.',
+        evidence: [{ refs: ['deaths:bm'], fact: '42 deaths recorded.' }],
+        fix: 'Play safer.',
+      }],
+    }, [trimmedSummary], [], { lang: 'en' });
+    expect(trueCountCheck.hardOk).toBe(true);
   });
 
   it('supports explicit attachFactEnvelope (non-enumerable, zero LLM token cost) and slimmed buildCheck note', () => {
