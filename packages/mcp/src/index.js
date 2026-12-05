@@ -66,8 +66,8 @@ export function createMcpServer(options = {}) {
       inputSchema: { match_id: matchIdSchema, hero: hero.optional().describe(TOOL_DOCS.match_scoreboard.params.hero) },
     }, call('match_scoreboard'));
     const chatHistoryTurnSchema = z.object({
-      q: z.string().min(1).max(500),
-      a: z.string().min(1).max(1500),
+      q: z.string().min(1),
+      a: z.string().min(1),
       turn_manifest: z.string().max(4096).optional(),
     });
     server.registerTool('replay_ask', {

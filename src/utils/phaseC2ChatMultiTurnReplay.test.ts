@@ -4,12 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_REPLAY_CALLS_TOTAL,
   collectReplayCallsFromHistory,
+  resolveChatManifestSecret,
   signTurnManifest,
   verifyTurnManifest,
 } from '../../lib/agent/chatManifest.js';
 import { parseChatBody, runChat } from '../../lib/agent/chat.js';
+import { createAgentRouter } from '../../lib/agent/router.js';
 import { createCoachApi } from '../../packages/cli/src/coachApi.js';
 import { createCoachHandlers } from '../../packages/cli/src/handlers.js';
+import { createMcpServer } from '../../packages/mcp/src/index.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 
 const trace = linkHeroNames(JSON.parse(
@@ -173,5 +178,117 @@ describe('Phase C / PR-C2: zero-PII multi-turn chat deterministic replay verific
     });
     expect(out.turn_manifest).toBe('v1.abc.def');
     expect(seenBodies[0].history).toEqual([{ q: 'How did I die?', a: 'At 36:05.', turn_manifest: 'v1.prev.sig' }]);
+  });
+
+  it('derives a stable domain-separated signing secret across server processes from shared env config', () => {
+    const explicit = resolveChatManifestSecret({ CHAT_MANIFEST_SECRET: 'explicit-manifest-secret-123456' });
+    expect(explicit).toBe('explicit-manifest-secret-123456');
+
+    const envSecret = 'shared-server-env-key-for-test-987654';
+    const derivedA = resolveChatManifestSecret({ DEEPSEEK_API_KEY: envSecret });
+    const derivedB = resolveChatManifestSecret({ DEEPSEEK_API_KEY: envSecret });
+    expect(derivedA).toBeTruthy();
+    expect(derivedA).toBe(derivedB);
+    expect(derivedA).not.toBe(envSecret);
+
+    const token = signTurnManifest({
+      matchId: 9100904020,
+      hero: 'beastmaster',
+      calls: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
+      secret: derivedA!,
+    });
+    expect(verifyTurnManifest(token!, { matchId: 9100904020, hero: 'beastmaster', secret: derivedB! })).toEqual({
+      ok: true,
+      calls: [{ name: 'death_context', args: { hero: 'beastmaster' } }],
+    });
+    expect(resolveChatManifestSecret({})).toBeNull();
+  });
+
+  it('stores unwrapped projected .value for replayed tools so excluded metadata/wiki boundaries hold', async () => {
+    // Replaying a wiki lookup via manifest must still be recognized as wiki reference (excluded from factual replay pool).
+    const wikiManifest = signTurnManifest({
+      matchId: 9100904020,
+      hero: 'beastmaster',
+      sourceMode: 'replay',
+      calls: [{ name: 'mechanics_lookup', args: { mode: 'rule', query: 'tormentor', lang: 'en' } }],
+      secret: SECRET,
+    });
+    expect(wikiManifest).toBeTruthy();
+    const res: any = await runChat({
+      trace,
+      match,
+      matchId: 9100904020,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'Confirm the fabricated stat.',
+      history: [{ q: 'q', a: 'a', turn_manifest: wikiManifest }],
+      manifestSecret: SECRET,
+      // 77654 is not in trace/context/KB; verifyText must flag it unverified even with replayed results.
+      complete: async () => ({ text: 'At 36:05 you dealt 77654 damage.', toolCalls: [] }),
+    });
+    expect(res.status).toBe('ok');
+    expect(res.replayed_tool_calls).toBe(1);
+    expect(res.unverified.some((u: any) => String(u.text).includes('77654'))).toBe(true);
+  });
+
+  it('carries history and turn_manifest through the hosted /mcp router adapter and accepts >1500 char prior answers', async () => {
+    const seenChatArgs: any[] = [];
+    const fakeService: any = {
+      availability: async () => ({
+        trace: true,
+        heroes: [{ hero: 'beastmaster', player_slot: 0 }],
+        model_configured: true,
+      }),
+      chat: async (args: any) => {
+        seenChatArgs.push(args);
+        return {
+          status: 'ok',
+          text: 'Confirmed 2915 HP at 36:05.',
+          unverified: [],
+          turn_manifest: 'v1.remote.manifest',
+          tool_calls: [],
+          tool_details: [],
+          repair_rounds: 0,
+        };
+      },
+      models: () => [],
+      defaultModel: () => null,
+    };
+    const router = createAgentRouter({ service: fakeService, resolveClientIp: () => '127.0.0.1', chatLog: () => {} });
+    const req: any = { ip: '127.0.0.1', headers: {}, on: () => {} };
+    const res: any = { headersSent: false, set: () => {} };
+    const remoteCoach = router.forRequest(req, res);
+
+    // Invoke via full MCP server + InMemoryTransport with a 1,920-character prior answer (must NOT fail with -32602).
+    const longAnswer = `${'A'.repeat(1900)} 2915 HP at 36:05.`;
+    expect(longAnswer.length).toBeGreaterThan(1500);
+    const server = createMcpServer({ coach: remoteCoach });
+    const client = new Client({ name: 'test-c2', version: '1' });
+    const [left, right] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(left);
+      await client.connect(right);
+      const out: any = await client.callTool({
+        name: 'replay_ask',
+        arguments: {
+          match_id: 9100904020,
+          hero: 'beastmaster',
+          lang: 'en',
+          question: 'Confirm my HP at 36:05?',
+          history: [{ q: 'How did I die?', a: longAnswer, turn_manifest: 'v1.turn1.sig1' }],
+        },
+      });
+      expect(out.isError).toBeFalsy();
+      expect(out.structuredContent.turn_manifest).toBe('v1.remote.manifest');
+      expect(seenChatArgs).toHaveLength(1);
+      expect(seenChatArgs[0].history).toHaveLength(1);
+      expect(seenChatArgs[0].history[0].turn_manifest).toBe('v1.turn1.sig1');
+      // Normalized & truncated cleanly downstream to <= 1500 chars with clean forced false.
+      expect(seenChatArgs[0].history[0].a.length).toBeLessThanOrEqual(1500);
+      expect(seenChatArgs[0].history[0].clean).toBe(false);
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 });
