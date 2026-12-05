@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from './ui';
-import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, type AccessMode } from './accessSnippets';
+import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, GROK_BOT_URL, type AccessMode } from './accessSnippets';
 
 const T = {
   waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
-    en: 'Run the full coach on your own DeepSeek key in DeepSeek Harness, connect any MCP agent, or query from the CLI and HTTP API.',
-    zh: '在 DeepSeek Harness 桌面端用自己的 Key 无排队畅用，或直连 MCP Agent、命令行和 HTTP 接口。',
-    ru: 'Запускайте тренера на своём ключе DeepSeek в DeepSeek Harness, подключайте любой MCP-агент или используйте CLI и HTTP API.',
-    es: 'Ejecuta el entrenador completo con tu propia clave de DeepSeek en DeepSeek Harness, conecta cualquier agente MCP o consulta desde CLI y API HTTP.',
+    en: 'Web includes 2 free reviews/day — past that, paste your own DeepSeek API key, run in DeepSeek Harness, use Grok Bot, or connect via CLI / MCP.',
+    zh: '网页版每人每日免费 2 次复盘；超出后可填入自己的 DeepSeek Key、下载 DeepSeek Harness、使用 Grok Bot，或通过 CLI / MCP 接入。',
+    ru: 'В вебе доступно 2 бесплатных разбора в день — далее используйте свой ключ DeepSeek, DeepSeek Harness, Grok Bot или CLI / MCP.',
+    es: 'La web incluye 2 análisis gratuitos al día; después pega tu propia clave de DeepSeek, usa DeepSeek Harness, Grok Bot o conéctate por CLI / MCP.',
   },
+  grokInline: { en: 'Open Grok Bot', zh: '打开 Grok Bot', ru: 'Открыть Grok Bot', es: 'Abrir Grok Bot' },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
   promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту', es: 'O envía esto a cualquier agente de IA' },
@@ -104,7 +105,10 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
       <span id="ways-dsh" className="hm-anchor" aria-hidden="true" />
       <div className="hm-ways-head">
         <h2 id="hm-ways-title">{L(T.waysTitle)}</h2>
-        <p className="hm-ways-sub">{L(T.waysSub)}</p>
+        <p className="hm-ways-sub">
+          {L(T.waysSub)}{' '}
+          <a href={GROK_BOT_URL} target="_blank" rel="noopener noreferrer">{L(T.grokInline)} ↗</a>
+        </p>
       </div>
       <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)}>
         {modes.map((m) => (

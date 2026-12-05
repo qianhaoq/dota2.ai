@@ -1,6 +1,7 @@
 /** Client for the review agent (lib/agent/router.js). */
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { internalHeaders } from '../services/analytics';
+import { BYOK_HEADER, byokHeaders } from './byokStore';
 
 export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string; es?: string }
 /**
@@ -18,6 +19,8 @@ export interface Availability {
   can_upload_dem?: boolean;
   /** True when the DSH host has `extractorBin` configured for local `.dem` file import via Typert RPC. */
   can_import_local_dem?: boolean;
+  /** True when the server accepts Web BYOK DeepSeek API keys via X-DeepSeek-Api-Key. */
+  byok_supported?: boolean;
   /** The models a review can be asked from here (ids of lib/agent/models.js, or host-supplied ids), the default first; absent where there is no choice. */
   models?: string[]; default_model?: string | null;
   /** Display labels and optional measured wait spans for host-supplied models (such as DSH's configured models). */
@@ -283,6 +286,8 @@ export type ReviewState =
       stale_version?: boolean;
       /** True when served directly from cache across prompt versions. */
       cached?: boolean;
+      /** True when generated with the reader's own DeepSeek API key and cached strictly in browser storage. */
+      byok?: boolean;
       /** Set when a recent refresh attempt failed while the older compatible review stays accessible. */
       refresh_failed?: { reason: string | null };
     }
@@ -705,8 +710,86 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
   }
 }
 
-/** One chat turn about a match. */
-export async function askAgent(matchId: string, body: { hero: string; lang: string; question: string; history: ChatTurn[]; plan?: string; focus_fight?: string; focus_key?: string; model?: string }, ev: ChatEvents, signal?: AbortSignal): Promise<void> {
-  const res = await runtimeFetch(`/api/agent/${enc(matchId)}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body), signal });
+export interface ByokReviewEvents {
+  onStep: (step: ToolStep) => void;
+  onReady: (state: Extract<ReviewState, { status: 'ready' }>) => void;
+  onError: (code: string) => void;
+  onDone?: () => void;
+}
+
+/**
+ * Run a stateless deep review over SSE using the user's own DeepSeek API key (`X-DeepSeek-Api-Key`).
+ * The result stays strictly in the user's browser and is never written to server storage.
+ */
+export async function startReviewByok(
+  matchId: string,
+  body: { hero: string; lang: string; plan?: string | null; focus_fight?: string | null },
+  apiKey: string,
+  ev: ByokReviewEvents,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await runtimeFetch(`/api/agent/${enc(matchId)}/review/byok`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), [BYOK_HEADER]: apiKey },
+    body: JSON.stringify({
+      hero: body.hero,
+      lang: body.lang,
+      ...(body.plan ? { plan: body.plan } : {}),
+      ...(body.focus_fight ? { focus_fight: body.focus_fight } : {}),
+    }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const b = await res.json().catch(() => ({}));
+    throw new AgentApiError(b.code ?? 'failed', res.status, b.retryAfterSec);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      if (!frame.startsWith('data: ')) continue;
+      let msg: any;
+      try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (msg.step) ev.onStep(msg.step);
+      else if (msg.status === 'ready' && msg.review) ev.onReady({ ...msg, byok: true });
+      else if (msg.error) ev.onError(String(msg.error));
+      else if (msg.done) ev.onDone?.();
+    }
+  }
+}
+
+/** One chat turn about a match. Automatically falls back without BYOK header if server returns 501 byok_not_enabled. */
+export async function askAgent(
+  matchId: string,
+  body: { hero: string; lang: string; question: string; history: ChatTurn[]; plan?: string; focus_fight?: string; focus_key?: string; model?: string },
+  ev: ChatEvents,
+  signal?: AbortSignal,
+  opts?: { allowByok?: boolean },
+): Promise<void> {
+  const extra = opts?.allowByok === false ? {} : byokHeaders();
+  let res = await runtimeFetch(`/api/agent/${enc(matchId)}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (res.status === 501 && Object.keys(extra).length > 0) {
+    const errBody = await res.clone().json().catch(() => ({}));
+    if (errBody?.code === 'byok_not_enabled') {
+      res = await runtimeFetch(`/api/agent/${enc(matchId)}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+        body: JSON.stringify(body),
+        signal,
+      });
+    }
+  }
   return readChatStream(res, ev);
 }

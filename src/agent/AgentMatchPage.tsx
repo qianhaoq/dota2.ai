@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, useParams } from 'react-router-dom';
 import { Shell } from '../coach/CoachApp';
 import { useLang } from '../coach/ui';
-import { OwnModelCallout } from '../coach/OwnModel';
+import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
@@ -69,6 +69,7 @@ const TEAM_MODE_COPY = {
   },
   parseBtn: { en: 'Parse Replay & Start Party Recap', zh: '解析录像并开启开黑复盘', ru: 'Разобрать реплей и начать', es: 'Procesar repetición e iniciar resumen' },
   rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.', es: 'Demasiadas solicitudes en este momento. Inténtalo de nuevo en un minuto.' },
+  callerDailyErr: { en: "You've reached today's free quota for this feature. Come back tomorrow.", zh: '你今天的免费额度已用完，明天再来试试。', ru: 'Ваш бесплатный лимит на сегодня исчерпан. Попробуйте завтра.', es: 'Has alcanzado el límite gratuito de hoy para esta función. Vuelve mañana.' },
   busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.', es: 'El servicio de resumen está saturado. Inténtalo en breve.' },
   failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.', es: 'No se pudo generar el resumen en grupo ahora mismo. Inténtalo de nuevo.' },
 };
@@ -86,9 +87,9 @@ export const AgentMatchPage: React.FC = () => {
     selectedPlayerAccountId, selectedPlayerRole,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
-    state, notice, wait, waitNotice, ownModel, refreshing,
+    state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, prepareReplay, refreshAvailability,
+    pickHero, go, again, retryOpen, clearLocalByok, prepareReplay, refreshAvailability,
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
@@ -182,7 +183,8 @@ export const AgentMatchPage: React.FC = () => {
     } catch (e) {
       if ((e as Error)?.name === 'AbortError' || teamReqSeq.current !== seq || ac.signal.aborted) return;
       if (e instanceof AgentApiError) {
-        if (e.status === 429) setTeamError(t(TEAM_MODE_COPY.rateErr));
+        if (e.code === 'caller_daily_cap') setTeamError(t(TEAM_MODE_COPY.callerDailyErr));
+        else if (e.status === 429) setTeamError(t(TEAM_MODE_COPY.rateErr));
         else if (e.status === 503) setTeamError(t(TEAM_MODE_COPY.busyErr));
         else setTeamError(t(TEAM_MODE_COPY.failErr));
       } else {
@@ -454,7 +456,17 @@ export const AgentMatchPage: React.FC = () => {
     || (Array.isArray(replayLead) && replayLead.filter((v) => typeof v === 'number' && Number.isFinite(v)).length > 2),
   );
   const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={replayLead} replayLeadIs={replayLeadIs} />;
-  const ownModelNote = ownModel && <OwnModelCallout where="refused" daily={ownModel === 'daily'} matchId={matchId} />;
+  const byokAvailable = !inDsh && avail.byok_supported === true;
+  const ownModelNote = ownModel && (
+    <OwnModelCallout
+      where="refused"
+      daily={ownModel === 'daily'}
+      callerDaily={ownModel === 'caller_daily'}
+      byokSupported={byokAvailable}
+      matchId={matchId}
+      onByokReady={() => void go()}
+    />
+  );
   const handleDemUploaded = async () => {
     const ok = await refreshAvailability();
     if (!ok) throw new Error('refresh_failed');
@@ -468,7 +480,7 @@ export const AgentMatchPage: React.FC = () => {
     <DemUploadCard key={matchId} matchId={matchId} lang={lang} mode={demCardMode} compact onUploaded={handleDemUploaded} />
   ) : null;
   const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
-    <Shell>{header}<div className="ag-state"><StateTitle>{t(title)}</StateTitle><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" matchId={matchId} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
+    <Shell>{header}<div className="ag-state"><StateTitle>{t(title)}</StateTitle><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" byokSupported={byokAvailable} matchId={matchId} onByokReady={() => void go()} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
   );
 
   const degradedBanner = (
@@ -671,13 +683,13 @@ export const AgentMatchPage: React.FC = () => {
     const reviewMetaExtra = (
       <>
         {checkedText && <p className="ag-checked">{checkedText}</p>}
-        {offered.length > 1 && (
+        {offered.length > 1 && !state.byok && (
           <div className="ag-modelbar is-after">
             <span>{t(T.modelBy)}</span>
             {modelPick(t(T.modelBy))}
           </div>
         )}
-        <p className="ag-cache-boundary">{t(inDsh ? T.cacheDsh : T.cacheWeb)}</p>
+        <p className="ag-cache-boundary">{t(inDsh ? T.cacheDsh : state.byok ? T.cacheLocalByok : T.cacheWeb)}</p>
       </>
     );
     return (
@@ -714,6 +726,19 @@ export const AgentMatchPage: React.FC = () => {
           </nav>
 
           <div className="ag-stage-main">
+            {state.byok === true && (
+              <aside className="ag-cache-banner" role="note">
+                <div className="ag-cache-banner-row">
+                  <div className="ag-cache-banner-copy">
+                    <span className="ag-cache-badge">{t(T.byokLocalBadge)}</span>
+                    <p className="ag-cache-text">{t(T.byokLocalText)}</p>
+                  </div>
+                  <button type="button" className="ag-btn ag-cache-regen" onClick={clearLocalByok}>
+                    {t(T.byokLocalClear)}
+                  </button>
+                </div>
+              </aside>
+            )}
             {staleVersion && staleText && (
               <aside className="ag-cache-banner" role="note">
                 <div className="ag-cache-banner-row">
@@ -721,7 +746,7 @@ export const AgentMatchPage: React.FC = () => {
                     <span className="ag-cache-badge">{t(T.cacheStaleBadge).replace('{v}', String(state.prompt_version))}</span>
                     <p className="ag-cache-text">{staleText}</p>
                   </div>
-                  {avail.model_configured && (
+                  {(avail.model_configured || (byokAvailable && byokKey)) && (
                     <button type="button" className="ag-btn ag-cache-regen" onClick={go} disabled={Boolean(wait) || refreshing}>
                       {regenLabel}
                     </button>
@@ -749,7 +774,7 @@ export const AgentMatchPage: React.FC = () => {
               goldCurve={turnGoldCurve}
               trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} /> : null}
               board={reviewScoreboard}
-              share={<ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
+              share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               metaExtra={reviewMetaExtra}
               deepTab={deepTab}
               onDeepTabChange={setDeepTab}
@@ -763,7 +788,7 @@ export const AgentMatchPage: React.FC = () => {
                 usage: state.usage ?? null,
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version ? { plan, focusFight, focusKey: null, model: writtenBy, version: state.prompt_version as number } : null}
+              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { plan, focusFight, focusKey: null, model: writtenBy, version: state.prompt_version as number } : null}
             />
           </div>
           <ChatRail
@@ -776,6 +801,7 @@ export const AgentMatchPage: React.FC = () => {
             focusFight={focusFight}
             focusKey={null}
             model={model}
+            byokSupported={byokAvailable}
             heroName={heroLabel(hero, lang)}
             heroImg={heroPortraitUrl}
             open={chatOpen}
@@ -813,7 +839,7 @@ export const AgentMatchPage: React.FC = () => {
   if (!canReview && !avail.can_parse) return dead(T.offTitle, T.offBody);
   if (state?.status === 'failed') return dead(T.failedTitle, T.failedBody, true);
   if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
-  if (state?.status === 'unavailable' || (canReview && !avail.model_configured)) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
+  if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
 
   if (working) {
     return (
@@ -849,7 +875,8 @@ export const AgentMatchPage: React.FC = () => {
               {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
               {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
               {ownModelNote}
-              <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : T.cacheStartWeb)}</p>
+              {byokAvailable && !ownModel && <ByokKeyBar onSaved={() => void go()} />}
+              <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : (byokAvailable && byokKey ? T.cacheLocalByok : T.cacheStartWeb))}</p>
             </div>
             <fieldset className="ag-planpick ag-recall">
               <legend>{t(T.recallPlanTitle)}</legend>

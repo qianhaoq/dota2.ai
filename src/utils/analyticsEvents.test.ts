@@ -38,6 +38,8 @@ describe('validateAnalyticsEvent', () => {
       ['team_audit_requested', { matchId: '9100904020', lang: 'zh', side: 'loser', tone: 'spicy', player: 'free text' }, { matchId: '9100904020', lang: 'zh', side: 'loser', tone: 'spicy' }],
       ['team_audit_ready', { matchId: '9100904020', lang: 'en', side: 'dire', tone: 'objective', cached: true, roast: 'free text' }, { matchId: '9100904020', lang: 'en', side: 'dire', tone: 'objective', cached: true }],
       ['team_audit_shared', { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy', url: '/r/x' }, { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy' }],
+      ['byok_key_saved', { persist: false, key: ['sk', 'drop', '0'.repeat(12)].join('-') }, { persist: false }],
+      ['byok_key_cleared', { key: ['sk', 'drop', '0'.repeat(12)].join('-') }, {}],
     ];
     expect(cases.map((c) => c[0]).sort()).toEqual([...ANALYTICS_EVENTS].sort());
     // review_failed's reason is a word the server made, never text: anything else is dropped.
@@ -46,6 +48,7 @@ describe('validateAnalyticsEvent', () => {
     // A rating is one of the three; anything else is dropped, not counted.
     expect(validateAnalyticsEvent({ event: 'finding_rated', props: { matchId: '9100904020', rating: 'excellent' } })).toMatchObject({ ok: true, props: { matchId: '9100904020' } });
     // Share target accepts team / self / summary / poster only; arbitrary text is dropped.
+    expect(validateAnalyticsEvent({ event: 'own_model_cta', props: { where: 'refused', to: 'grok', daily: true } })).toMatchObject({ ok: true, props: { where: 'refused', to: 'grok', daily: true } });
     expect(validateAnalyticsEvent({ event: 'report_shared', props: { target: 'summary', method: 'copy', matchId: '9100904020' } })).toMatchObject({ ok: true, props: { target: 'summary', method: 'copy', matchId: '9100904020' } });
     expect(validateAnalyticsEvent({ event: 'report_shared', props: { target: 'poster', method: 'download', matchId: '9100904020' } })).toMatchObject({ ok: true, props: { target: 'poster', method: 'download', matchId: '9100904020' } });
     expect(validateAnalyticsEvent({ event: 'report_shared', props: { target: 'custom text', method: 'copy', matchId: '9100904020' } })).toMatchObject({ ok: true, props: { method: 'copy', matchId: '9100904020' } });

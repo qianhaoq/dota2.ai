@@ -12,11 +12,20 @@ import {
   fetchReview,
   prepareMatch,
   startReview,
+  startReviewByok,
   type AgentHero,
   type Availability,
   type ParseState,
   type ReviewState,
 } from './api';
+import {
+  deleteLocalByokReview,
+  getByokKey,
+  loadLocalByokReview,
+  saveLocalByokReview,
+  useByokKey,
+} from './byokStore';
+import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { focusFightKey, planKey } from '../../lib/agent/plans.js';
 import { DEFAULT_AGENT_MODEL, modelId, modelLabel, modelWait, writesSlowly } from '../../lib/agent/models.js';
 
@@ -153,6 +162,25 @@ export const MATCH_PAGE_COPY = {
   rate: { en: 'Too many reviews started from here. Try again in a few minutes.', zh: '从这里发起的复盘太多了，过几分钟再试。', ru: 'Слишком много разборов с вашего адреса. Попробуйте через несколько минут.', es: 'Se iniciaron demasiados análisis desde aquí. Inténtalo de nuevo en unos minutos.' },
   busy: { en: 'The coach is at capacity. Try again later.', zh: '教练现在忙不过来，稍后再试。', ru: 'Тренер сейчас перегружен. Попробуйте позже.', es: 'El entrenador está al límite de capacidad. Inténtalo de nuevo más tarde.' },
   daily: { en: "Today's reviews on dota2.ai's own model are used up; they come back tomorrow.", zh: '今天 dota2.ai 自带模型的复盘名额用完了，明天恢复。', ru: 'Разборы на модели dota2.ai на сегодня закончились; завтра снова будут.', es: 'Se agotaron los análisis de hoy con el modelo propio de dota2.ai; vuelven mañana.' },
+  callerDaily: { en: "You've used today's 2 free reviews. Paste your own DeepSeek API key below, or continue with DeepSeek Harness, Grok Bot, or CLI / MCP.", zh: '你今日的 2 次免费复盘额度已用完。在下方填入自己的 DeepSeek API Key，或使用 DeepSeek Harness、Grok Bot、CLI / MCP 继续。', ru: 'Вы использовали 2 бесплатных разбора на сегодня. Вставьте свой ключ DeepSeek API ниже или продолжите через DeepSeek Harness, Grok Bot либо CLI / MCP.', es: 'Ya usaste tus 2 análisis gratuitos de hoy. Pega tu propia clave de DeepSeek API abajo o continúa con DeepSeek Harness, Grok Bot o CLI / MCP.' },
+  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace the key below and try again.', zh: 'DeepSeek 拒绝了你的 API Key（401/403）。请核对或更换下方的 Key 后重试。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените ключ ниже и попробуйте снова.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo e inténtalo de nuevo.' },
+  byokInsufficientBalance: { en: 'Your DeepSeek account balance is insufficient (402). Top up your DeepSeek balance or change key and retry.', zh: '你的 DeepSeek 账户余额不足（402）。请充值或更换 Key 后重试。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ и повторите.', es: 'El saldo de tu cuenta de DeepSeek es insuficiente (402). Recarga tu saldo o cambia la clave y vuelve a intentarlo.' },
+  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and try again.', zh: '你的 DeepSeek API Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Подождите немного и попробуйте снова.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
+  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again in a moment.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en un momento.' },
+  byokLocalBadge: { en: 'Local BYOK · Your DeepSeek Key', zh: '本地私有复盘 · 自有 DeepSeek Key', ru: 'Локальный разбор · Ваш ключ DeepSeek', es: 'BYOK local · Tu clave de DeepSeek' },
+  byokLocalText: {
+    en: 'Generated with your own DeepSeek API key and saved only in this browser — never uploaded to dota2.ai server cache.',
+    zh: '由你自己的 DeepSeek API Key 生成，仅保存在当前浏览器本地，绝不写入 dota2.ai 服务器公共缓存。',
+    ru: 'Создано с помощью вашего ключа DeepSeek API и сохранено только в этом браузере — никогда не загружается в кэш сервера dota2.ai.',
+    es: 'Generado con tu propia clave de DeepSeek API y guardado solo en este navegador; nunca se sube a la caché del servidor de dota2.ai.',
+  },
+  byokLocalClear: { en: 'Delete local review', zh: '删除本地复盘', ru: 'Удалить локальный разбор', es: 'Eliminar análisis local' },
+  cacheLocalByok: {
+    en: 'Browser-local BYOK cache: saved only in this browser (not on dota2.ai servers). Your DeepSeek API key stays strictly in your browser and is never exposed to the model.',
+    zh: '浏览器本地私有缓存：仅保存在本机浏览器（不写入 dota2.ai 服务器）。你的 DeepSeek API Key 仅留在浏览器本地，绝不暴露给大模型。',
+    ru: 'Локальный кэш браузера (BYOK): хранится только в этом браузере (не на сервере dota2.ai). Ваш ключ DeepSeek остаётся в браузере и не передаётся модели.',
+    es: 'Caché local BYOK del navegador: guardada solo en este navegador (no en los servidores de dota2.ai). Tu clave de DeepSeek permanece estrictamente en tu navegador y nunca se expone al modelo.',
+  },
   rateWait: { en: 'Too many reviews started from here. It starts on its own in {t}.', zh: '从这里发起的复盘太多了，{t} 后自动开始。', ru: 'Слишком много запросов. Автозапуск через {t}.', es: 'Se iniciaron demasiados análisis desde aquí. Comenzará solo en {t}.' },
   busyWait: { en: 'The coach is at capacity. It tries again on its own in {t}.', zh: '教练现在忙不过来，{t} 后自动再试。', ru: 'Тренер перегружен. Автоповтор через {t}.', es: 'El entrenador está al límite de capacidad. Volverá a intentarlo solo en {t}.' },
   unknownHero: { en: 'That hero is not in this game.', zh: '这局里没有这个英雄。', ru: 'Этого героя не было в матче.', es: 'Ese héroe no estuvo en esta partida.' },
@@ -249,6 +277,9 @@ const session = () => { try { return window.sessionStorage; } catch { return nul
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [search, setSearch] = useSearchParams();
   const user = useUserState();
+  const runtime = useDota2AiRuntime();
+  const inDsh = runtime.surface === 'dsh';
+  const { key: byokKey } = useByokKey();
   // How this visit arrived: a teammate's "send to my team" link, or someone's own review shared.
   const refParam = search.get('ref');
   const arrivedBy: 'team' | 'share' | null = refParam === 'team' || refParam === 'share' ? refParam : null;
@@ -264,13 +295,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   // which the selection changes cannot carry one selection's go over to the next.
   const [intentOf, setIntentOf] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // This site's model said no for now (a full day, at capacity, the caller's limit): the page also says where the
-  // same review runs on the reader's own model. 'daily': the day's reviews are used up.
-  // Kept per selection: another hero or language is another request.
-  const [ownModelFor, setOwnModel] = useState<null | { sel: string; kind: 'refused' | 'daily' }>(null);
+  // This site's model said no for now (a full day, caller daily cap, at capacity, the caller's limit): the page
+  // also offers inline DeepSeek BYOK and DSH. Kept per selection: another hero or language is another request.
+  const [ownModelFor, setOwnModel] = useState<null | { sel: string; kind: 'refused' | 'daily' | 'caller_daily' }>(null);
   // Each selection (match|hero|lang|plan) waits out its own refusal: a later one for another selection does not
   // replace it. A parse is the match's, so a refused one is waited out by every selection that joined it.
-  const [waits, setWaits] = useState<Record<string, { until: number; kind: 'rate' | 'busy' }>>({});
+  const [waits, setWaits] = useState<Record<string, { until: number; kind: 'rate' | 'busy'; source: 'site' | 'byok' }>>({});
   const [, setClock] = useState(0);
   // Counts finished availability requests, successful or not, so the poll below always gets its next turn.
   const [availTick, setAvailTick] = useState(0);
@@ -557,6 +587,15 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
   stateRef.current = state;
+  const byokRunningRef = useRef<string | null>(null);
+  const byokRunningBaseRef = useRef<string | null>(null);
+  const byokAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    byokAbortRef.current?.abort();
+    byokAbortRef.current = null;
+    byokRunningRef.current = null;
+    byokRunningBaseRef.current = null;
+  }, []);
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
     const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
@@ -564,8 +603,18 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     try {
       const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight, null);
       if (reviewSelected.current === asked) {
+        const local = !inDsh && (!model || model === DEFAULT_AGENT_MODEL)
+          ? loadLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource })
+          : null;
+        const useLocal = Boolean(local) && (
+          next.status === 'none'
+          || next.status === 'failed'
+          || next.status === 'unavailable'
+          || (next.status === 'ready' && next.stale_version === true && (local!.prompt_version ?? 0) > (next.prompt_version ?? 0))
+        );
+        const resolved = useLocal ? local! : next;
         stateBaseRef.current = baseSel;
-        setState(next);
+        setState(resolved);
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
@@ -578,15 +627,23 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource, inDsh]);
 
   useEffect(() => {
+    // Only abort an in-flight BYOK review if the user switched match/hero/plan/focusFight/source;
+    // toggling UI language alone lets the paid BYOK run finish in the background and save locally under its requested lang.
+    if (byokRunningBaseRef.current && byokRunningBaseRef.current !== reviewBaseSelection) {
+      byokAbortRef.current?.abort();
+      byokAbortRef.current = null;
+      byokRunningRef.current = null;
+      byokRunningBaseRef.current = null;
+    }
     if (!heroKey || !canReview) { setState(null); stateBaseRef.current = null; return undefined; }
     // Instant zero-network switch when switching language within the same current-version trilingual review bundle,
     // or preserve an already-matching running/ready review for the same selection & focus key.
     const cur = stateRef.current;
     if (stateBaseRef.current === reviewBaseSelection && cur) {
-      if (cur.status === 'running') return undefined;
+      if (cur.status === 'running' && (byokRunningRef.current === null || byokRunningRef.current === reviewSelection)) return undefined;
       if (cur.status === 'ready' && !cur.stale_version && cur.reviews?.[lang]) {
         setState({ ...cur, review: cur.reviews[lang]! });
         return undefined;
@@ -597,7 +654,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const ac = new AbortController();
     void loadReview(ac.signal);
     return () => ac.abort();
-  }, [heroKey, canReview, reviewBaseSelection, lang, loadReview]);
+  }, [heroKey, canReview, reviewBaseSelection, reviewSelection, lang, loadReview]);
 
   // While something is being worked on, ask how far it is every couple of seconds.
   const parsing = parse?.status === 'running';
@@ -610,10 +667,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, [parsing, expectTrace, hasTrace, availTick, loadAvail]);
   useEffect(() => {
     if (state?.status !== 'running') return undefined;
+    // Inline BYOK reviews stream steps over SSE; do not poll server GET /review which would overwrite running state.
+    if (byokRunningRef.current === reviewSelection) return undefined;
     const ac = new AbortController();
     const timer = setTimeout(() => { void loadReview(ac.signal); }, 2500);
     return () => { clearTimeout(timer); ac.abort(); };
-  }, [state, reviewTick, loadReview]);
+  }, [state, reviewTick, loadReview, reviewSelection]);
 
   /** What prepare answered is the parse state now: a refresh that fails right after must not lose it. */
   const applyParse = (p: ParseState) => {
@@ -636,24 +695,42 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   };
 
   /** `askedFor`: the selection(s) the refused request was sent for, which the reader may since have left. */
-  const refuse = (e: unknown, askedFor: string | string[] = selected.current) => {
+  const refuse = (e: unknown, askedFor: string | string[] = selected.current, source: 'site' | 'byok' = 'site') => {
     const asked = Array.isArray(askedFor) ? askedFor : [askedFor];
     const status = e instanceof AgentApiError ? e.status : 0;
+    const errCode = e instanceof AgentApiError ? e.code : '';
     const after = e instanceof AgentApiError ? e.retryAfterSec ?? 0 : 0;
-    const daily = e instanceof AgentApiError && e.code === 'daily_cap';
+    const daily = errCode === 'daily_cap';
+    const callerDaily = errCode === 'caller_daily_cap';
     const here = asked.includes(selected.current);
-    const autoWaits = !daily && (status === 429 || status === 503) && after > 0 && after <= MAX_AUTO_WAIT_SEC;
-    trackEvent('review_refused', { matchId, reason: daily ? 'daily_cap' : status === 429 ? 'rate' : status === 503 ? 'busy' : 'unavailable', waits: autoWaits });
-    if (here && (status === 429 || status === 503)) setOwnModel({ sel: selected.current, kind: daily ? 'daily' : 'refused' });
+    const autoWaits = !daily && !callerDaily && (status === 429 || status === 503) && after > 0 && after <= MAX_AUTO_WAIT_SEC;
+    trackEvent('review_refused', {
+      matchId,
+      reason: callerDaily ? 'caller_daily_cap' : daily ? 'daily_cap' : status === 429 ? 'rate' : status === 503 ? 'busy' : 'unavailable',
+      waits: autoWaits,
+    });
+    if (here && (status === 429 || status === 503)) {
+      setOwnModel({ sel: selected.current, kind: callerDaily ? 'caller_daily' : daily ? 'daily' : 'refused' });
+    }
     if (autoWaits) {
       if (here) setNotice(null);
-      const next = { until: Date.now() + after * 1000, kind: status === 429 ? 'rate' as const : 'busy' as const };
+      const next = { until: Date.now() + after * 1000, kind: status === 429 ? 'rate' as const : 'busy' as const, source };
       setWaits((prev) => ({ ...prev, ...Object.fromEntries(asked.map((k) => [k, next])) }));
       return;
     }
     if (!here) return;
-    setNotice(t(daily ? T.daily : status === 429 ? T.rate : status === 503 ? T.busy : T.unavailable));
+    setNotice(t(callerDaily ? T.callerDaily : daily ? T.daily : status === 429 ? T.rate : status === 503 ? T.busy : T.unavailable));
     want(false);
+  };
+
+  const byokErrorNotice = (code: string | null | undefined): Bi => {
+    if (code === 'byok_invalid_key') return T.byokInvalidKey;
+    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
+    if (code === 'byok_rate_limited') return T.byokRateLimited;
+    if (code === 'byok_unavailable') return T.byokUnavailable;
+    if (code === 'rate_limited') return T.rate;
+    if (code === 'busy') return T.busy;
+    return T.failedBody;
   };
 
   // One start per click: the request is marked in flight before it leaves, so the effect that carries on
@@ -668,6 +745,82 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (!heroKey || beginning.current === asked) return;
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
+    const localKey = !inDsh && avail?.byok_supported === true ? getByokKey() : null;
+    if (localKey) {
+      // Never persist sessionStorage review-intent for paid BYOK runs: reloads or language switches
+      // must never auto-restart and burn the user's DeepSeek balance without an explicit click.
+      want(false);
+      const prevReady = refresh && stateRef.current?.status === 'ready' ? stateRef.current : null;
+      const nextBaseSel = `${askedBase}|${reviewSource}`;
+      byokAbortRef.current?.abort();
+      const ac = new AbortController();
+      byokAbortRef.current = ac;
+      byokRunningRef.current = askedReview;
+      byokRunningBaseRef.current = nextBaseSel;
+      stateBaseRef.current = nextBaseSel;
+      setState({ status: 'running', steps: [] });
+      let gotReady = false;
+      let streamErrCode: string | null = null;
+      let fallbackToSite = false;
+      try {
+        await startReviewByok(
+          matchId,
+          { hero: heroKey, lang, plan, focus_fight: focusFight },
+          localKey,
+          {
+            onStep: (step) => {
+              if (reviewSelected.current !== askedReview) return;
+              setState((prev) => (prev?.status === 'running' ? { ...prev, steps: [...prev.steps, step] } : prev));
+            },
+            onReady: (payload) => {
+              gotReady = true;
+              const localPayload = { ...payload, byok: true };
+              saveLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource, promptVersion: localPayload.prompt_version ?? null }, localPayload);
+              if (reviewSelected.current === askedReview) {
+                stateBaseRef.current = nextBaseSel;
+                setState(localPayload);
+              }
+            },
+            onError: (code) => {
+              streamErrCode = code;
+            },
+          },
+          ac.signal,
+        );
+        if (ac.signal.aborted) return;
+        if (!gotReady && reviewSelected.current === askedReview) {
+          setState(prevReady ?? { status: 'none' });
+          setNotice(t(byokErrorNotice(streamErrCode)));
+          setOwnModel({ sel: asked, kind: 'refused' });
+          want(false);
+        }
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError' || ac.signal.aborted) return;
+        if (e instanceof AgentApiError && e.code === 'byok_not_enabled') {
+          setAvail((prev) => (prev ? { ...prev, byok_supported: false } : prev));
+          fallbackToSite = true;
+        } else if (reviewSelected.current === askedReview) {
+          setState(prevReady ?? { status: 'none' });
+          if (e instanceof AgentApiError && (e.code === 'rate_limited' || e.code === 'busy')) {
+            refuse(e, asked, 'byok');
+          } else {
+            const code = e instanceof AgentApiError ? e.code : null;
+            setNotice(t(byokErrorNotice(code)));
+            setOwnModel({ sel: asked, kind: 'refused' });
+            want(false);
+          }
+        }
+      } finally {
+        if (byokAbortRef.current === ac) byokAbortRef.current = null;
+        if (byokRunningRef.current === askedReview) byokRunningRef.current = null;
+        if (byokRunningBaseRef.current === nextBaseSel) byokRunningBaseRef.current = null;
+        if (!fallbackToSite) {
+          if (beginning.current === asked) beginning.current = null;
+          if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
+        }
+      }
+      if (!fallbackToSite) return;
+    }
     try {
       const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight, null);
       if (reviewSelected.current === askedReview || selected.current === asked) {
@@ -690,7 +843,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource]);
+  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource, inDsh, avail?.byok_supported]);
+
+  const clearLocalByok = useCallback(() => {
+    if (!heroKey) return;
+    deleteLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource });
+    setState({ status: 'none' });
+  }, [matchId, heroKey, lang, plan, focusFight, reviewSource]);
 
   /** The one click: fetch and parse the replay if needed, then the review follows on its own. */
   const preparing = useRef<string | null>(null);
@@ -698,10 +857,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   /** The selections waiting on the parse request that is out now. */
   const joined = useRef<Set<string>>(new Set());
   async function go() {
-    if (wait) return;
+    const willUseByokNow = canReview && !inDsh && avail?.byok_supported === true && Boolean(getByokKey());
+    if (wait && !(willUseByokNow && wait.source === 'site')) return;
+    if (wait && willUseByokNow && wait.source === 'site') {
+      setWaits((prev) => { const { [selection]: _cleared, ...rest } = prev; return rest; });
+    }
     const isStaleRefresh = stateRef.current?.status === 'ready' && stateRef.current.stale_version === true;
     trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: canReview ? 'review' : 'parse', plan: Boolean(plan), ...(writtenBy ? { model: writtenBy } : {}) });
-    setNotice(null); setOwnModel(null); want(true); resumed.current = true;
+    setNotice(null); setOwnModel(null);
+    if (!willUseByokNow) want(true);
+    resumed.current = true;
     if (canReview) { await begin(isStaleRefresh); return; }
     await sendPrepare();
   }
@@ -850,8 +1015,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     selectedPlayerAccountId, selectedPlayerRole,
     plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
-    state, intent, notice, wait, waitNotice, ownModel, refreshing,
+    state, intent, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
+    pickHero, go, again, retryOpen, clearLocalByok, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
   };
 }

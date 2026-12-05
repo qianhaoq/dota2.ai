@@ -942,6 +942,81 @@
 .om-callout .om-alt:hover { color: var(--text); }
 .ag-chat .om-callout { margin-top: 8px; padding: 10px 12px; }
 .om-callout.is-waiting { margin: 16px 0; }
+.om-byok {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--panel-2);
+  display: grid;
+  gap: 8px;
+}
+.om-byok.is-compact { padding: 8px 10px; gap: 6px; }
+.om-byok-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+  color: var(--text);
+  font-size: 0.86rem;
+}
+.om-byok-get { color: var(--accent-text); text-decoration: none; font-size: 0.8rem; }
+.om-byok-get:hover { text-decoration: underline; }
+.om-byok-input-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.om-byok-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ink-2);
+  color: var(--text);
+  font-family: var(--mono, monospace);
+  font-size: 0.84rem;
+}
+.om-byok-btn {
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.om-byok-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.om-byok-btn.is-danger { color: var(--bad); border-color: var(--line-2); }
+.om-byok-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; }
+.om-byok-status { color: var(--text); font-size: 0.83rem; }
+.om-byok-mask { font-family: var(--mono, monospace); color: var(--accent-text); margin-left: 4px; }
+.om-byok-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.om-byok-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.om-byok-privacy { margin: 0; font-size: 0.77rem; line-height: 1.45; color: var(--text-2); }
+.om-byok-err { margin: 0; font-size: 0.8rem; color: var(--bad); }
+.om-byok-bar { margin-top: 8px; max-width: 560px; }
+.om-byok-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.om-byok-link:hover { color: var(--accent-text); }
 .hm-anchor { display: block; position: relative; top: -72px; visibility: hidden; height: 0; }
 
 /* Clean 3-step DeepSeek Harness desktop install guide inside #ways-dsh (1px divided rows, no nested cards) */
