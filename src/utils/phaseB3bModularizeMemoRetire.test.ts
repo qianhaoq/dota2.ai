@@ -25,6 +25,7 @@ import { memoStats, memoizeReport } from '../../lib/agent/reportMemo.js';
 import { buildMatchBrief } from '../../lib/agent/matchBrief.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { runDeepReview } from '../../lib/agent/review/run.js';
+import { runChat } from '../../lib/agent/chat.js';
 import {
   DEGRADED_SOURCE_MODE,
   DEGRADED_TOOL_NAMES,
@@ -240,5 +241,43 @@ describe('Phase B / PR-B3b: modularized barrels, single ref registry, report mem
     expect(dBrief.ref_scope).toBe('summary');
     expect(dBrief.lineups.my_team.every((h: any) => typeof h.level === 'number')).toBe(true);
     expect(resolveDegradedRef(parsedMatch, 'od:overview', { hero: sampleDegradedHero, lang: 'en' })?.ref).toBe('od:overview');
+  });
+
+  it('injects match_brief into runChat opening context and verification sources (full replay and degraded mode)', async () => {
+    const seenReplay: any[] = [];
+    const resReplay: any = await runChat({
+      trace,
+      match,
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'Was the game lost from the lanes or a turning fight, and how many times did I die?',
+      complete: async (o: any) => {
+        seenReplay.push(JSON.parse(JSON.stringify(o)));
+        return { text: 'You had 11 deaths total (7 to Phantom Assassin), and the game was lost with 16 teamfights.', toolCalls: [] };
+      },
+    });
+    expect(resReplay.status).toBe('ok');
+    expect(resReplay.unverified).toEqual([]);
+    expect(seenReplay[0].messages[0].content).toContain('"match_brief"');
+    expect(seenReplay[0].messages[0].content).toContain('"turning_fight"');
+    expect(seenReplay[0].messages[0].content).toContain('"lanes_lost_indicator"');
+    expect(seenReplay[0].tools.map((t: any) => t.name)).not.toContain('match_overview');
+    expect(seenReplay[0].tools.map((t: any) => t.name)).not.toContain('key_moments');
+
+    const seenDegraded: any[] = [];
+    const resDegraded: any = await runChat({
+      degradedMatch: parsedMatch,
+      hero: sampleDegradedHero,
+      lang: 'en',
+      question: 'Give me the match overview.',
+      complete: async (o: any) => {
+        seenDegraded.push(JSON.parse(JSON.stringify(o)));
+        return { text: 'This match used OpenDota parsed match summary data.', toolCalls: [] };
+      },
+    });
+    expect(resDegraded.status).toBe('ok');
+    expect(resDegraded.unverified).toEqual([]);
+    expect(seenDegraded[0].messages[0].content).toContain('"match_brief"');
+    expect(seenDegraded[0].messages[0].content).toContain('"od:overview"');
   });
 });

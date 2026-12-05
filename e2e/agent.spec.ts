@@ -52,7 +52,7 @@ test('from no replay to a review in one click: fetch, read, the coach, the revie
   await expect(live).toHaveText('取录像');
   await expect(live).toHaveText('解析录像', { timeout: 10_000 });
   await expect(live).toHaveText('教练看录像', { timeout: 15_000 });
-  await expect(page.locator('.ag-journey .ag-steps li').first()).toHaveText('看整局概况', { timeout: 10_000 });
+  await expect(page.locator('.ag-journey .ag-steps li').first()).toHaveText('看阵容分路与时长曲线', { timeout: 10_000 });
   // While the review is written: the player's deaths, fights and key items from the parsed replay, to look at meanwhile.
   await expect(page.locator('.ag-wait h2')).toHaveText('教练看录像的这几分钟，先看你的 11 次阵亡');
   await expect(page.locator('.ag-wait-list > li')).toHaveCount(11);
