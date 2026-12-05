@@ -110,7 +110,7 @@ describe('decision_points: what each side did with the fights it won', () => {
     expect(KNOWLEDGE_TOOLS).toContain(DECISION_TOOL);
     expect(deepReviewSystem('zh')).toContain('decision_points');
     expect(deepReviewSystem('zh')).toContain('"neither" means the team did not take a building/Roshan (not that it "did nothing")');
-    expect(chatSystem('zh')).toContain('decision_points for the player');
+    expect(chatSystem('zh')).not.toContain('Asked about ');
   });
 
   it('the calibration script reports what winners did, by losers still dead', () => {
@@ -174,7 +174,7 @@ describe('decision_points: after a tier 1–3 tower fell', () => {
     expect(DECISION_TOOL.description).toContain('after_a_tower_fell');
     expect(DECISION_TOOL.description).toContain('elsewhere');
     expect(deepReviewSystem('zh')).toContain('decision_points');
-    expect(chatSystem('zh')).toContain('after_a_tower_fell');
+    expect(chatSystem('zh')).toContain('Use whichever replay tools best answer the player\'s question');
   });
 
   it('the calibration script reports what followed a tower, by tier and whether a won fight came first', () => {
@@ -226,7 +226,7 @@ describe('decision_points: fights begun soon after a big item', () => {
     expect(one.names[p.items[0].item]).toBeTruthy();
     expect(DECISION_TOOL.description).toContain('fight_after_a_big_item');
     expect(deepReviewSystem('zh')).toContain('decision_points');
-    expect(chatSystem('zh')).toContain('fight_after_a_big_item');
+    expect(chatSystem('zh')).toContain('Use whichever replay tools best answer the player\'s question');
   });
 
   it('the calibration script splits these fights by the item side\'s gold lead, beside the gold-ahead side\'s rate otherwise', () => {
@@ -308,7 +308,7 @@ describe('decision_points: whether the losers\' richest hero was still dead afte
     expect(richestOf(tied, money, 3, 10)).toBeNull();
     expect(richestOf(tied, null, 3, 10)).toBeNull();
     expect(deepReviewSystem('zh')).toContain('decision_points');
-    expect(chatSystem('zh')).toContain('whether their richest hero was one of them');
+    expect(chatSystem('zh')).not.toContain('Asked about ');
   });
 
   it('the calibration script splits wins with three or more still dead by the losers\' richest', () => {

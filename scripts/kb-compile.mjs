@@ -38,6 +38,7 @@ import { KB_TIMELESS_MECHANISMS } from '../lib/data/kb/query.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
 const DEFAULT_OUT_DIR = join(REPO_ROOT, 'lib/data/kb/data');
+const DEFAULT_RULES_SOURCE_PATH = join(REPO_ROOT, 'lib/data/kb/rules-source.json');
 
 const KB_SCHEMA = 'dota2.ai/kb@1';
 const ATTR_NAME = { str: 'strength', agi: 'agility', int: 'intelligence', all: 'universal' };
@@ -49,6 +50,18 @@ export const TIMELESS_VERIFIED_MECHANISMS = KB_TIMELESS_MECHANISMS;
 function readJson(absPath, fallback = null) {
   if (!existsSync(absPath)) return fallback;
   return JSON.parse(readFileSync(absPath, 'utf8'));
+}
+
+/** Load the declarative KB rules & conflict-override source file (`lib/data/kb/rules-source.json`). */
+export function loadRulesSource(repoRoot = REPO_ROOT) {
+  const sourcePath = repoRoot === REPO_ROOT
+    ? DEFAULT_RULES_SOURCE_PATH
+    : join(repoRoot, 'lib/data/kb/rules-source.json');
+  const src = readJson(sourcePath, null);
+  if (!src || !Array.isArray(src.rules)) {
+    throw new Error(`Invalid or missing KB rules source at ${sourcePath}`);
+  }
+  return src;
 }
 
 function writeAtomic(filePath, content) {
@@ -63,67 +76,47 @@ function writeAtomic(filePath, content) {
 }
 
 /**
- * Scan raw wiki `mechanisms.json` for known pre-7.42 contradictions so stale wiki text
- * never leaks into Layer 1 rules and every override is explicitly logged in `meta.json`.
+ * Scan raw wiki `mechanisms.json` for known pre-7.42 contradictions declared in
+ * `lib/data/kb/rules-source.json` so stale wiki text never leaks into Layer 1 rules
+ * and every override is explicitly logged in `meta.json`.
  */
-export function detectWikiConflicts(mechanisms = {}, targetPatch = '7.42a') {
-  const conflicts = [];
-  const check = (mechName, regex, staleClaim, overrideValue, ruleId) => {
-    const m = mechanisms[mechName];
-    if (!m || typeof m.body !== 'string') return;
-    if (regex.test(m.body)) {
-      conflicts.push({
-        mechanism: mechName,
-        updated: m.updated ?? null,
-        stale_claim: staleClaim,
-        override_value: overrideValue,
-        rule_id: ruleId,
-        target_patch: targetPatch,
-      });
-    }
-  };
+export function detectWikiConflicts(mechanisms = {}, targetPatch = '7.42a', rulesSource = null) {
+  const src = rulesSource ?? loadRulesSource();
+  const detectors = Array.isArray(src?.wiki_conflict_detectors) ? src.wiki_conflict_detectors : [];
+  const allScope = detectors.filter((d) => d?.scope === 'all' && d?.pattern).map((d) => ({ ...d, re: new RegExp(d.pattern) }));
+  const mechScope = detectors.filter((d) => d?.scope === 'mechanism' && d?.mechanism && d?.pattern).map((d) => ({ ...d, re: new RegExp(d.pattern) }));
 
+  const conflicts = [];
   for (const [name, m] of Object.entries(mechanisms)) {
     const body = String(m?.body ?? '');
-    if (/每[一]?点力量增加\s*22\s*点?(?:最大)?生命/.test(body)) {
-      conflicts.push({
-        mechanism: name,
-        updated: m.updated ?? null,
-        stale_claim: '22 HP per Strength (pre-7.42)',
-        override_value: '20 HP per Strength (7.42a Valve-verified)',
-        rule_id: 'attributes_and_ehp',
-        target_patch: targetPatch,
-      });
+    for (const d of allScope) {
+      if (d.re.test(body)) {
+        conflicts.push({
+          mechanism: name,
+          updated: m?.updated ?? null,
+          stale_claim: d.stale_claim,
+          override_value: d.override_value,
+          rule_id: d.rule_id,
+          target_patch: targetPatch,
+        });
+      }
     }
-    if (/(?:全才|任意属性)[^。\n]{0,30}0\.7\s*点?攻击力|以及\s*0\.7\s*点?攻击力/.test(body)) {
+  }
+
+  for (const d of mechScope) {
+    const m = mechanisms[d.mechanism];
+    if (!m || typeof m.body !== 'string') continue;
+    if (d.re.test(m.body)) {
       conflicts.push({
-        mechanism: name,
+        mechanism: d.mechanism,
         updated: m.updated ?? null,
-        stale_claim: '0.7 attack damage per attribute for Universal heroes (pre-7.42)',
-        override_value: '0.45 attack damage per attribute for Universal heroes (7.42a Valve-verified)',
-        rule_id: 'attributes_and_ehp',
-        target_patch: targetPatch,
-      });
-    }
-    if (/每(?:拥有)?[1一]?点智力[^。\n]{0,20}0\.1%\s*(?:基础)?魔法抗性/.test(body)) {
-      conflicts.push({
-        mechanism: name,
-        updated: m.updated ?? null,
-        stale_claim: '0.1% base magic resistance per Intelligence (pre-7.42)',
-        override_value: '0.125% base magic resistance per Intelligence (7.42a Valve-verified)',
-        rule_id: 'attributes_and_ehp',
+        stale_claim: d.stale_claim,
+        override_value: d.override_value,
+        rule_id: d.rule_id,
         target_patch: targetPatch,
       });
     }
   }
-
-  check(
-    '痛苦魔方',
-    /会在游戏\s*20\s*分钟时刷新/,
-    'Tormentor spawns at 20:00 with 3000 barrier and 175g (pre-7.42)',
-    'Tormentor spawns at 15:00 in 7.42+ with 4000 base barrier, 15%–30% reflect, 125+50/death gold, and drops Greater Horn of Battle',
-    'map_timings_and_vision',
-  );
 
   return conflicts;
 }
@@ -150,218 +143,42 @@ function extractAssistGoldFormula(formulas) {
     || 'AssistGold = floor(round(15 + (50 + victimNW * 0.037) / assistCount) * (victimTeamNW / killerTeamNW))';
 }
 
-function compileRulesAndFormulas({ targetPatch, formulas }) {
+function compileRulesAndFormulas({ targetPatch, formulas, rulesSource }) {
   const potencyItems = extractPotencyItems(formulas);
+  const potencyCount = String(potencyItems.length || 20);
   const assistFormula = extractAssistGoldFormula(formulas);
+  const sub = (text) => (typeof text === 'string'
+    ? text.replaceAll('{{ASSIST_FORMULA}}', assistFormula).replaceAll('{{POTENCY_COUNT}}', potencyCount)
+    : text);
 
-  const rules = [
-    // --- Domain 1: attributes_and_ehp ---
-    {
-      id: 'attributes_scaling',
-      domain: 'attributes_and_ehp',
+  const rules = (rulesSource.rules ?? []).map((raw) => {
+    const out = {
+      id: raw.id,
+      domain: raw.domain,
       verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'BaseHP = 200; +20 HP & +0.1 HP regen / STR; +1 AS & +1/6 armor / AGI; +12 Mana, +0.05 Mana regen & +0.125% Base MR / INT; +1 dmg / primary attr (STR/AGI/INT); +0.45 dmg / any attr (Universal)',
-      constants: [200, 20, 0.1, 1, 6, 0.167, 12, 0.05, 0.45],
-      percentages: [0.125, 25],
-      durations: [],
-      map_clocks: [],
-      en: 'In 7.42a, every hero starts with 200 base HP and 25% base magic resistance. Strength grants 20 HP and 0.1 HP regen per point; Agility grants 1 attack speed and 1/6 armor (0.167) per point; Intelligence grants 12 mana, 0.05 mana regen, and 0.125% base magic resistance per point. Universal heroes gain 0.45 attack damage per point of any attribute.',
-      zh: '7.42a 版本中，英雄基础生命值为 200，固有魔抗为 25%。每点力量提供 20 点生命值与 0.1 生命恢复；每点敏捷提供 1 攻速与 1/6 点护甲；每点智力提供 12 点魔法、0.05 魔法恢复与 0.125% 基础魔抗；全才英雄每点任意属性提供 0.45 点攻击力。',
-      ru: 'В патче 7.42a базовое здоровье героев — 200, базовое сопротивление магии — 25%. Сила даёт 20 HP и 0.1 регена; Ловкость — 1 скорости атаки и 1/6 брони; Интеллект — 12 маны, 0.05 регена и 0.125% сопротивления магии; универсальные герои получают 0.45 урона за единицу любого атрибута.',
-      es: 'En 7.42a, cada héroe empieza con 200 de vida base y 25% de resistencia mágica base. Fuerza otorga 20 de vida y 0.1 de regeneración por punto; Agilidad otorga 1 de velocidad de ataque y 1/6 de armadura (0.167); Inteligencia otorga 12 de maná, 0.05 de regeneración y 0.125% de resistencia mágica base. Los héroes universales obtienen 0.45 de daño de ataque por cada punto de cualquier atributo.',
-      source: 'Valve 7.42/7.42a patch notes & wiki 力量/敏捷/智力 (overriding stale 2024 全才/魔法抗性 articles)',
-    },
-    {
-      id: 'armor_and_physical_ehp',
-      domain: 'attributes_and_ehp',
-      verified_patch: targetPatch,
-      freshness: 'timeless_verified',
-      formula: 'PhysicalResist = (0.06 * Armor) / (1 + 0.06 * |Armor|); Positive Armor grants +6% physical EHP per point',
-      constants: [0.06, 6],
-      percentages: [6],
-      durations: [],
-      map_clocks: [],
-      en: 'Physical resistance equals 0.06 * Armor / (1 + 0.06 * |Armor|). Each positive point of armor adds 6% of base HP as physical effective HP (EHP) linearly, while armor reduction hurts most near 0 armor.',
-      zh: '物理抗性公式为 0.06 × 护甲 / (1 + 0.06 × |护甲|)。每增加 1 点正护甲线性提升 6% 基础血量的物理等效生命值（EHP），而减甲在目标护甲接近 0 时收益最高。',
-      ru: 'Физическое сопротивление = 0.06 × Броня / (1 + 0.06 × |Броня|). Каждая единица положительной брони линейно добавляет 6% физического EHP.',
-      es: 'La resistencia física es 0.06 × Armadura / (1 + 0.06 × |Armadura|). Cada punto de armadura positiva suma linealmente un 6% de vida efectiva física (EHP), mientras que la reducción de armadura impacta más cerca de 0.',
-      source: 'wiki 护甲 & formulas.json',
-    },
-    {
-      id: 'magic_resistance_stacking',
-      domain: 'attributes_and_ehp',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'TotalMR = 1 - (1 - BaseMR) * (1 - Ethereal_min) * Π(1 - BonusMR_i); BaseMR = 25% + 0.125% * INT',
-      constants: [1, 25, 0.125],
-      percentages: [25, 0.125],
-      durations: [],
-      map_clocks: [],
-      en: 'Magic resistance stacks multiplicatively: TotalMR = 1 - Π(1 - r_i). Heroes have 25% inherent magic resistance plus 0.125% per Intelligence in 7.42a.',
-      zh: '魔法抗性按乘法叠加：总魔抗 = 1 - Π(1 - r_i)。7.42a 英雄固有魔抗 25%，每点智力额外提供 0.125% 基础魔抗。',
-      ru: 'Сопротивление магии складывается мультипликативно: 1 - Π(1 - r_i). Базовое значение — 25% плюс 0.125% за единицу интеллекта в 7.42a.',
-      es: 'La resistencia mágica se acumula de forma multiplicativa: 1 - Π(1 - r_i). Los héroes tienen 25% de resistencia mágica base más 0.125% por punto de Inteligencia en 7.42a.',
-      source: 'Valve 7.42 patch notes & wiki 魔法抗性/智力',
-    },
-    {
-      id: 'status_and_slow_resistance',
-      domain: 'attributes_and_ehp',
-      verified_patch: targetPatch,
-      freshness: 'timeless_verified',
-      formula: 'TotalSR = 1 - Π(1 - SR_i); DebuffDuration = BaseDuration * (1 + DebuffAmp) * (1 - TotalSR); EffectiveSlow = BaseSlow * (1 - TotalSlowResist)',
-      constants: [1],
-      percentages: [],
-      durations: [],
-      map_clocks: [],
-      en: 'Both Status Resistance and Slow Resistance stack multiplicatively: 1 - Π(1 - r_i). Status Resistance scales debuff durations (excluding auras and some fixed-duration controls) by (1 - TotalSR); Slow Resistance reduces movement slow strength by (1 - TotalSlowResist).',
-      zh: '状态抗性与减速抗性均按乘法叠加 1 - Π(1 - r_i)。状态抗性缩短负面状态持续时间（光环与部分特例除外），减速抗性按比例削减移速减缓幅度。',
-      ru: 'Сопротивление эффектам и замедлению складываются мультипликативно: 1 - Π(1 - r_i).',
-      es: 'Tanto la resistencia de estado como la resistencia a ralentización se acumulan de forma multiplicativa: 1 - Π(1 - r_i).',
-      source: 'wiki 状态抗性 & 减速抗性 & formulas.json',
-    },
-    {
-      id: 'damage_resolution_order',
-      domain: 'attributes_and_ehp',
-      verified_patch: targetPatch,
-      freshness: 'timeless_verified',
-      formula: '8-step order: 1.Source/SpellAmp -> 2.PreArmorBlock(ManaShield) -> 3.FlatDamageBlock(Vanguard/Crimson) -> 4.Negation -> 5.Armor/MagicResist -> 6.DamageBarriers(Pipe/Aphotic) -> 7.IncomingReduction/PostReductionAvoid -> 8.FinalHP/LethalCheck',
-      constants: [8],
-      percentages: [],
-      durations: [],
-      map_clocks: [],
-      en: 'Dota 2 resolves damage in 8 ordered steps: (1) outgoing/spell amp, (2) pre-armor unavoidable block (Medusa Mana Shield absorbs damage BEFORE armor and magic resistance), (3) flat physical damage block (Crimson/Vanguard before armor), (4) damage negation, (5) armor or magic resistance, (6) damage barriers (Pipe/Aphotic Shield absorb post-resistance damage), (7) incoming damage manipulation & post-reduction avoidance (Dispersion/Bristleback/Borrowed Time), (8) final HP change & lethal prevention (False Promise/Shallow Grave).',
-      zh: '伤害按 8 步顺序结算：1.来源增伤/技能增强 → 2.首端伤害格挡（美杜莎魔法盾在护甲与魔抗减伤之前先吸收伤害）→ 3.定值伤害格挡（先锋盾/赤红甲在护甲前生效）→ 4.伤害无效化 → 5.护甲/魔抗减伤 → 6.伤害护盾（烟斗/无光之盾吸收减伤后伤害）→ 7.承受方减伤与尾端伤害无效化（折射/刚毛后背/回光返照）→ 8.最终扣血与致死判定（薄葬/虚妄之诺）。',
-      ru: 'Урон рассчитывается в 8 шагов: 1.усиление источника → 2.блок до брони (Mana Shield Медузы срабатывает ДО брони и магрезиста) → 3.плоский блок (Vanguard/Crimson до брони) → 4.обнуление → 5.броня/магрезист → 6.барьеры (Pipe/Aphotic) → 7.снижение входящего урона и пост-редукция (Dispersion/Borrowed Time) → 8.итоговое изменение HP.',
-      es: 'El daño se resuelve en 8 pasos: 1. amplificación del emisor → 2. bloqueo previo a armadura (Mana Shield de Medusa absorbe ANTES de armadura y resistencia mágica) → 3. bloqueo físico plano (Vanguard/Crimson antes de armadura) → 4. negación → 5. armadura/resistencia mágica → 6. barreras de daño (Pipe/Aphotic Shield) → 7. reducción entrante y evasión posterior (Dispersion/Borrowed Time) → 8. cambio final de HP y prevención letal.',
-      source: 'wiki 伤害结算流程 & tables.json #244',
-    },
-
-    // --- Domain 2: economy_and_bounty ---
-    {
-      id: 'buyback_and_death_gold',
-      domain: 'economy_and_bounty',
-      verified_patch: targetPatch,
-      freshness: 'timeless_verified',
-      formula: 'BuybackCost = 200 + floor(NetWorth / 13); BuybackCD = 480s; NextRespawnPenalty = +25s; DeathUnreliableLoss = NetWorth / 40',
-      constants: [200, 13, 40, 25],
-      percentages: [],
-      durations: [480, 25],
-      map_clocks: [],
-      en: 'Buyback costs 200 + floor(NetWorth / 13), has a 480s (8-minute) cooldown, adds 25s to the next death timer, and spends reliable gold first. Dying loses NetWorth / 40 of unreliable gold only (reliable gold is never lost on death).',
-      zh: '买活费用 = 200 + floor(财产总和 / 13)，冷却时间 480 秒（8 分钟），并使下次复活时间增加 25 秒，优先消耗可靠金钱。阵亡仅损失 财产总和 / 40 的不可靠金钱（可靠金钱不因阵亡损失）。',
-      ru: 'Стоимость выкупа = 200 + floor(NetWorth / 13), перезарядка 480с (8 мин), штраф +25с к следующему возрождению. При смерти теряется только ненадёжное золото: NetWorth / 40.',
-      es: 'El costo de buyback es 200 + floor(NetWorth / 13), con 480s (8 min) de enfriamiento y +25s a la siguiente reaparición. Al morir solo se pierde oro no fiable: NetWorth / 40.',
-      source: 'wiki 金钱',
-    },
-    {
-      id: 'assist_gold_and_bounties',
-      domain: 'economy_and_bounty',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: assistFormula,
-      constants: [15, 50, 0.037, 90, 50, 100, 75, 125, 150, 175],
-      percentages: [30, 15],
-      durations: [450],
-      map_clocks: [],
-      en: 'Assist gold scales with victim net worth (0.037 factor) and team net worth ratio, split across assisting heroes. Passive income is 90 reliable gold/min and 50 XP/min (7.42). Neutral stackers receive a 30% bonus of base camp bounty when allies clear the stack (stacked camp base gold is reduced by 15%); neutral bounties gain +1 gold every 450s. Tower team bounties in 7.42: T1 75g (+100 LH), T2 100g (+125 LH), T3 150 LH, T4 150g (+175 LH).',
-      zh: '助攻金钱与被击杀者财产总和（0.037 系数）及双方团队经济比成正比并按助攻人数均摊。被动收入为每分钟 90 可靠金钱与 50 经验（7.42）。拉野叠堆的队友清野时，堆叠者获得原始赏金 30% 奖励（叠堆野怪自身金额降 15%）；中立生物每 450 秒赏金 +1。7.42 防御塔团队赏金：一塔 75（补刀 100）、二塔 100（补刀 125）、三塔补刀 150、四塔 150（补刀 175）。',
-      ru: 'Золото за ассист масштабируется от ценности жертвы (коэффициент 0.037) и соотношения ценности команд. Пассивный доход — 90 золота/мин и 50 опыта/мин (7.42). За стак союзнику начисляется 30% бонуса.',
-      es: 'El oro de asistencia escala con el valor neto de la víctima (factor 0.037) y la relación de valor neto entre equipos. El ingreso pasivo es 90 oro/min y 50 XP/min (7.42). Quien acumula un campamento recibe 30% de bonificación cuando un aliado lo limpia.',
-      source: 'wiki 金钱, formulas.json & Valve 7.42 patch notes',
-    },
-    {
-      id: 'creep_waves_and_siege',
-      domain: 'economy_and_bounty',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'Wave every 30s; Siege every 5:00 (0:00-29:59, 1 siege), every 2:30 (30:00-59:59, 1 siege; 60:00+, 2 siege); Flagbearer every wave at 30:00+; +1 Ranged creep at 35:00',
-      constants: [30, 5, 2.5, 1, 2],
-      percentages: [],
-      durations: [30, 150, 300],
-      map_clocks: ['0:00', '5:00', '10:00', '15:00', '20:00', '25:00', '30:00', '35:00', '60:00'],
-      en: 'Lane creep waves spawn every 30s. Siege creeps spawn every 5:00 from 0:00–29:59 (1 per wave), then every 2:30 from 30:00–59:59 (1 per wave) and 2 per wave from 60:00+ in 7.42. Flagbearer creeps spawn every wave starting at 30:00, and an extra Ranged creep joins at 35:00.',
-      zh: '兵线每 30 秒刷新一波。7.42 攻城车规律：0:00–29:59 每 5 分钟 1 辆，30:00–59:59 每 2.5 分钟 1 辆，60:00 起每 2.5 分钟 2 辆；30:00 起每波自带旗手兵，35:00 增加 1 名远程兵。',
-      ru: 'Волны крипов выходят каждые 30с. Осадные крипы в 7.42: раз в 5 мин до 30:00, затем раз в 2.5 мин; знаменосец в каждой волне с 30:00; дополнительный маг с 35:00.',
-      es: 'Las oleadas de creeps aparecen cada 30s. Creeps de asedio en 7.42: cada 5 min hasta 30:00 y luego cada 2.5 min (2 por oleada desde 60:00); abanderado en cada oleada desde 30:00; creep a distancia extra desde 35:00.',
-      source: 'Valve 7.42 patch notes',
-    },
-
-    // --- Domain 3: map_timings_and_vision ---
-    {
-      id: 'runes_lotus_and_wisdom',
-      domain: 'map_timings_and_vision',
-      verified_patch: targetPatch,
-      freshness: 'timeless_verified',
-      formula: 'Bounty: 0:00 & every 3:00; Water: 2:00 & 4:00; Lotus: every 3:00; Power Rune: 6:00 & every 2:00; Wisdom Shrine: 7:00 & every 7:00',
-      constants: [40, 36, 9, 150],
-      percentages: [],
-      durations: [120, 180, 420, 90],
-      map_clocks: ['0:00', '2:00', '3:00', '4:00', '6:00', '7:00', '8:00', '9:00', '10:00', '12:00', '14:00', '21:00'],
-      en: 'Bounty runes spawn at 0:00 and every 3:00 (40g in 0–5m, then 36 + 9 per 5m). Water runes spawn at 2:00 and 4:00. Healing Lotuses spawn every 3:00 (3:00, 6:00, ...). Power runes spawn at 6:00 and every 2:00 (bottled runes expire after 90s). Wisdom Shrines activate at 7:00 and every 7:00 (7:00, 14:00, 21:00, ...).',
-      zh: '赏金神符 0:00 及之后每 3 分钟刷新（0–5 分钟固定 40 金，之后每 5 分钟增加 9 金）；圣水神符 2:00 与 4:00 刷新；疗伤莲花每 3 分钟刷新；强化神符 6:00 起每 2 分钟刷新（魔瓶最长存 90 秒）；智慧神龛 7:00 起每 7 分钟激活（7:00、14:00、21:00）。',
-      ru: 'Руны богатства: 0:00 и каждые 3 мин; воды: 2:00 и 4:00; лотос: каждые 3 мин; руны усиления: с 6:00 каждые 2 мин; святыня мудрости: с 7:00 каждые 7 мин.',
-      es: 'Runas de recompensa: 0:00 y cada 3 min; agua: 2:00 y 4:00; loto: cada 3 min; runas de poder: desde 6:00 cada 2 min; santuario de sabiduría: desde 7:00 cada 7 min.',
-      source: 'wiki 神符 & 金钱',
-    },
-    {
-      id: 'shard_tormentor_and_roshan',
-      domain: 'map_timings_and_vision',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'Shard: 15:00 (1400g); Tormentor: 15:00 in 7.42+ (was 20:00 pre-7.42), 10m (600s) respawn, 4000 base barrier, 15%+5%/death reflect (max 30%), 125+50/death gold, Greater Horn always, Shard from 2nd death; Roshan: base respawn max(5, 8 - (deaths - 1)) min (+0-3m window: 8-11m after 1st kill down to 5-8m at 4th+), 300s Aegis, 200-290 LH + 125 team gold',
-      constants: [1400, 4000, 125, 50, 200, 290, 8, 11, 5, 1, 10, 2],
-      percentages: [15, 5, 30],
-      durations: [600, 480, 660, 300],
-      map_clocks: ['15:00', '25:00'],
-      en: 'Aghanim\'s Shard unlocks at 15:00 (1400g). In 7.42+, Tormentor first spawns at 15:00 (reduced from 20:00 pre-7.42), respawns every 10 min (600s), starts with a 4000 barrier and 15% + 5%/death damage reflect (up to 30%), awards 125 + 50/death gold per player, always drops Greater Horn of Battle, and starts dropping Aghanim\'s Shard from the 2nd Tormentor death onward (1st kill does not drop a Shard). In 7.42+, Roshan\'s base respawn timer starts at 8 min (8–11 min / 480–660s window) and decreases by 1 min each time Roshan is defeated, down to a minimum base respawn of 5 min (5–8 min / 300–480s window). Aegis lasts 300s (5 min), and killing Roshan gives 200–290 killer gold + 125 team gold.',
-      zh: '阿哈利姆魔晶 15:00 解锁购买（1400 金）。7.42 起痛苦魔方首次刷新提前至 15:00（7.42 前为 20:00），击杀后 10 分钟（600 秒）重生，初始护盾 4000、反弹 15%+5%×阵亡次数（最高 30%）、全队每人 125+50×阵亡次数金钱；每次必定掉落大战斗号角，阿哈利姆魔晶仅从第 2 次击杀起掉落（首杀不掉魔晶）。7.42 起肉山基础复活时间从 8 分钟起步（首杀 8–11 分钟 / 480–660 秒），每次被击杀后基础复活时间减少 1 分钟、最低 5 分钟（最低 5–8 分钟 / 300–480 秒）；不朽之守护持续 300 秒（5 分钟），7.42 团队赏金每人 125 金（击杀者 200–290 金）。',
-      ru: 'Aghanim\'s Shard доступен с 15:00 (1400 золота). Терзатель в 7.42+ появляется в 15:00 (ранее 20:00), респавн 10 мин (600с), барьер 4000, отражение 15%–30%; всегда роняет Greater Horn of Battle, а Shard — только начиная со 2-й смерти. В 7.42+ базовый таймер возрождения Рошана (с 8 мин, окно 8–11 мин) сокращается на 1 мин после каждой смерти вплоть до минимума 5 мин (окно 5–8 мин); Аегис длится 300с.',
-      es: 'Aghanim\'s Shard se desbloquea a las 15:00 (1400 oro). En 7.42+, Tormentor aparece a las 15:00 (antes 20:00), reaparece cada 10 min (600s), tiene barrera de 4000 y reflejo de 15%–30%; siempre suelta Greater Horn of Battle y suelta Aghanim\'s Shard solo a partir de la 2.ª muerte. En 7.42+, el tiempo base de reaparición de Roshan empieza en 8 min (ventana 8–11 min) y baja 1 min por muerte hasta un mínimo de 5 min (ventana 5–8 min); Aegis dura 300s.',
-      source: 'Valve 7.42 patch notes & wiki 肉山/痛苦魔方',
-    },
-    {
-      id: 'vision_smoke_blink_glyph',
-      domain: 'map_timings_and_vision',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'Observer: 1600 vision / 360s (deward 100 + floor(sec/15)g); Sentry: 1050 true sight / 420s; Smoke: 1025 break / 45s; Blink: 1200 range / 3s damage mute; Glyph: 2 charges / 360s replenish / 7s CD (7.42; 300s pre-7.42)',
-      constants: [1600, 1050, 1025, 1200, 100, 15, 2],
-      percentages: [],
-      durations: [360, 420, 45, 3, 7, 300],
-      map_clocks: [],
-      en: 'Observer Wards grant 1600 vision for 360s (6 min) and yield 100 + floor(gameSec/15) gold when dewarded. Sentry Wards provide 1050 True Sight for 420s (7 min). Smoke of Deceit breaks at 1025 hero/tower range and lasts 45s. Blink Dagger jumps up to 1200 units and has a 3s damage mute. In 7.42, Glyph of Fortification holds 2 charges with a 360s (6 min) replenish time and 7s cooldown between uses (pre-7.42: 300s cooldown with tower resets).',
-      zh: '侦察守卫（假眼）提供 1600 视野、持续 360 秒（反眼赏金 100 + floor(秒/15)）；岗哨守卫（真眼）提供 1050 真实视域、持续 420 秒；诡计之雾破雾半径 1025、持续 45 秒；闪烁匕首最远 1200 码、受英雄伤害禁用 3 秒；7.42 防御符文改为 2 层充能、360 秒充能时间、使用间隔 7 秒（7.42 前为 300 秒冷却）。',
-      ru: 'Observer Ward: обзор 1600, 360с; Sentry Ward: 1050 истинного зрения, 420с; Smoke of Deceit: радиус раскрытия 1025, 45с; Blink Dagger: дальность 1200, 3с блокировки от урона; Glyph (7.42): 2 заряда, восстановление 360с, кд 7с.',
-      es: 'Observer Ward: 1600 de visión, 360s; Sentry Ward: 1050 de visión verdadera, 420s; Smoke of Deceit: radio de ruptura 1025, 45s; Blink Dagger: alcance 1200, 3s de bloqueo al recibir daño; Glyph (7.42): 2 cargas, recarga 360s, enfriamiento 7s.',
-      source: 'Valve 7.42 patch notes & wiki 视野/金钱 & 7.42a.json',
-    },
-
-    // --- Domain 4: item_potency_and_illusions ---
-    {
-      id: 'item_potency_and_illusions',
-      domain: 'item_potency_and_illusions',
-      verified_patch: targetPatch,
-      freshness: 'fresh',
-      formula: 'EffectiveItemValue = BaseValue * TotalItemPotency; Hero default = 100%; Manta illusion = 35%; Illusion Rune = 40%; Generic illusion = 20%; Shadow Prism = 100%; Evolved = +20%; Swashbuckle = 60%',
-      constants: [20, 100, 35, 40, 60],
-      percentages: [100, 35, 40, 20, 60],
-      durations: [],
-      map_clocks: [],
-      affected_item_abilities_count: potencyItems.length || 20,
-      affected_item_abilities: potencyItems,
-      en: `Introduced in 7.42/7.42a: Item Potency scales ${potencyItems.length || 20} on-hit item abilities (e.g. Skadi, Desolator, Diffusal/Disperser, Mage Slayer, Maelstrom/Mjollnir, Basher/Abyssal, MKB, Silver Edge, Parasma). Default hero attacks have 100% potency; generic illusions inherit 20%, Manta Style illusions 35%, Illusion Rune 40%, Shadow Prism 100%, Evolved neutral enchantment +20%, and Pangolier Swashbuckle 60%.`,
-      zh: `7.42/7.42a 新增「物品威力」机制，影响 ${potencyItems.length || 20} 个攻击特效类物品技能（如冰眼、黯灭、散失/散魂剑、法师克星、电锤/大雷锤、碎颅锤/大晕锤、金箍棒、白银之锋、圣斧等）。英雄普攻默认 100% 威力；普通幻象继承 20%、分身斧幻象 35%、幻象神符 40%、影墟棱晶 100%、进化附魔 +20%、甲壳刺击 60%。`,
-      ru: `В 7.42/7.42a добавлена сила предметов (Item Potency), влияющая на ${potencyItems.length || 20} способностей предметов: герой 100%, обычные иллюзии 20%, Manta Style 35%, руна иллюзий 40%, Evolved +20%.`,
-      es: `Introducido en 7.42/7.42a: Item Potency escala ${potencyItems.length || 20} habilidades de objetos al golpear: héroe 100%, ilusiones normales 20%, Manta Style 35%, runa de ilusiones 40%, Evolved +20%.`,
-      source: 'Valve 7.42 patch notes & wiki 物品威力 & formulas.json',
-    },
-  ];
+      freshness: raw.freshness,
+      formula: sub(raw.formula),
+      constants: raw.constants ?? [],
+      percentages: raw.percentages ?? [],
+      durations: raw.durations ?? [],
+      map_clocks: raw.map_clocks ?? [],
+    };
+    if (raw.include_potency_items) {
+      out.affected_item_abilities_count = potencyItems.length || 20;
+      out.affected_item_abilities = potencyItems;
+    }
+    out.en = sub(raw.en);
+    out.zh = sub(raw.zh);
+    out.ru = sub(raw.ru);
+    out.es = sub(raw.es);
+    out.source = sub(raw.source);
+    return out;
+  });
 
   return {
     schema: KB_SCHEMA,
     target_patch: targetPatch,
-    domains: ['attributes_and_ehp', 'economy_and_bounty', 'map_timings_and_vision', 'item_potency_and_illusions'],
+    domains: rulesSource.domains ?? ['attributes_and_ehp', 'economy_and_bounty', 'map_timings_and_vision', 'item_potency_and_illusions'],
     rules,
   };
 }
@@ -551,49 +368,6 @@ function compileHeroesMechanics({ targetPatch, heroNotes, constHeroes, constAbil
   };
 }
 
-/** Concise, CJK-free tactical interaction facts verified against 7.42a Valve & Wiki data. */
-const ITEM_ACTIVE_MECHANICS = Object.freeze({
-  blink: '1200 range instant blink; taking player/Roshan damage mutes Blink for 3s (not refreshable); blocked while rooted or leashed.',
-  overwhelming_blink: '1200 range blink with 800 AoE magic damage + slow on landing; 3s player/Roshan damage mute; blocked by root/leash.',
-  swift_blink: '1200 range blink granting phased move speed + Agility on landing; 3s player/Roshan damage mute; blocked by root/leash.',
-  arcane_blink: '1400 range blink restoring HP/mana on landing; 3s player/Roshan damage mute; blocked by root/leash.',
-  nullifier: 'Continuous basic dispel on enemy over 4s (strips Ghost/Glimmer/Eul buffs) and reduces ally-applied forced movement (Force Staff) by 60%.',
-  aeon_disk: 'Auto-triggers below 70% HP from player damage: applies strong dispel + 75% status resistance + 2.5s of 0 incoming and 0 outgoing damage.',
-  sphere: 'Passively blocks one enemy single-target spell every 14s (can transfer to an ally); does not block AoE or ground-targeted spells.',
-  lotus_orb: 'Basic dispel on cast (self/ally) + reflects single-target spells for 5s, but shielded unit still suffers original spell effect; undispellable stacks remain.',
-  cyclone: 'Dual-mode 2.5s invulnerable cyclone + basic dispel (enemy or self, not allies): on enemy, strips dispellable buffs (e.g. Overpower/Ghost Shroud) & stalls burst/ult (blocked by Debuff Immunity/Linken\'s); on self, dispels silences/roots/slows, dodges burst & helps wait out Blink\'s 3s damage mute.',
-  wind_waker: 'Dual-mode 2.5s invulnerable cyclone + basic dispel (self, ally, or enemy): on enemy, strips buffs & stalls burst/ult (blocked by Debuff Immunity/Linken\'s); on self/ally, dispels silences/roots & saves (self moves at 300 speed).',
-  black_king_bar: 'Applies basic dispel on cast, grants Debuff Immunity + 60% magic resistance + pure/reflected damage immunity; still affected by BKB-piercing disables.',
-  silver_edge: 'Invisibility + bonus damage attack that applies Break for 5s, disabling breakable passives.',
-  blade_mail: '5.5s active returns 85% of incoming spell damage (10 + 100% of attacks with passive) to attacker; Debuff Immunity (BKB) grants immunity to reflected damage.',
-  glimmer_cape: 'Target ally or self: 0.5s fade invisibility + 375 magic damage barrier for 5s; castable while channeling; dispelled by Nullifier/Eul\'s.',
-  pipe: '1200 AoE team 425 magic damage barrier for 8s + 8% magic resistance aura.',
-  crimson_guard: '1200 AoE team/building flat physical attack damage block for 7s (blocks attacks only, not physical spells).',
-  manta: '0.1s invulnerable split + basic dispel on self; spawns 2 illusions (35% item potency) and resets enemy targeting.',
-  guardian_greaves: 'AoE heal/mana restore + self-only basic dispel (does not dispel allies).',
-  satanic: 'Applies self basic dispel on cast and boosts lifesteal to 175% during Unholy Rage.',
-  disperser: 'Basic dispel on self + target (ally gains move speed + 40% slow resist; enemy slowed); passive mana burn.',
-  diffusal_blade: 'Passive 40 mana burn per hit + 4s targeted slow.',
-  force_staff: 'Pushes any unit 600 units forward without interrupting actions; usable after hero damage; no dispel; fails inside Chronosphere/Black Hole/Duel.',
-  hurricane_pike: 'Pushes self/ally 600 units, or pushes self & enemy 425 units apart with 5 unlimited-range attacks.',
-  harpoon: 'Pulls caster and enemy target together (melee pulled to melee range; gap closer, not a defensive disengage).',
-  heavens_halberd: 'Single-target Disarm preventing attacks (strong-dispellable only; blocked by Debuff Immunity/Linken\'s, reflected by Lotus).',
-  skypiercer: '3s single-target Disarm + evasion + 125% disarm cooldown acceleration within 500 range of enemy heroes.',
-  ghost: '4s ethereal (physical immunity) on self: cannot attack, takes 30% extra magic damage (risky vs magic burst); canceled by Debuff Immunity; basic-dispellable.',
-  ethereal_blade: '4s ethereal form (physical immunity, extra magic damage) castable on ally/self to save vs physical or on enemy to disarm + nuke; basic-dispellable.',
-  orchid: 'Targeted 5s Silence + 30% end-of-duration magic damage amplification; basic-dispellable.',
-  bloodthorn: 'Targeted 5s Silence + 60% end-of-duration magic damage amp + bonus magic damage on hits (50 hero / 20 creep) + True Strike ONLY for the caster and units they control against the silenced target; basic-dispellable.',
-  sheepstick: 'Instant 2.8s Hex (silences, mutes, disarms, 140 MS) and destroys illusions; requires strong dispel to remove.',
-  abyssal_blade: 'Active 1.6s stun that pierces Debuff Immunity (BKB-piercing catch/interrupt).',
-  rod_of_atos: 'Targeted Root (blocks Blink and mobility spells); basic-dispellable.',
-  gungir: 'AoE Root (blocks Blink and mobility spells); basic-dispellable.',
-  spirit_vessel: 'Enemy target: 8s current-HP drain + 70% health restoration reduction; basic-dispellable.',
-  skadi: 'Attacks apply 3s move slow (-20% melee / -40% ranged), -25% attack speed reduction, and 50% health restoration reduction (pierces Debuff Immunity; undispellable).',
-  shivas_guard: '1200 AoE -40 attack speed aura + 840 radius Arctic Blast (225 magic damage + 30% slow; no heal reduction in 7.42a).',
-  monkey_king_bar: 'Passive 80% Pierce (True Strike + 70 bonus magic damage on heroes, 30 on illusions) to cut through evasion.',
-  mage_slayer: 'Attacks apply 3s debuff reducing enemy outgoing spell damage by 40%.',
-});
-
 function deriveItemDispelTier(key, pItem, wikiItem) {
   if (key === 'nullifier') return 'continuous';
   if (key === 'aeon_disk') return 'strong';
@@ -732,7 +506,8 @@ function deriveItemCapabilityTags(key, pItem, cItem, wikiItem, observed) {
   return [...tags].sort();
 }
 
-function compileItemsAndCounters({ targetPatch, wikiPatch = null, constPatch = null, itemNotes, latestPatch, constItems, refNames, observed, patchesDir, heroesMechanics }) {
+function compileItemsAndCounters({ targetPatch, wikiPatch = null, constPatch = null, itemNotes, latestPatch, constItems, refNames, observed, patchesDir, heroesMechanics, rulesSource }) {
+  const itemActiveMechanics = rulesSource?.item_active_mechanics ?? {};
   const historicalMap = loadHistoricalPatchItems({ patchesDir });
   const latestItems = latestPatch?.items ?? {};
   const wikiMatchesTarget = Boolean(wikiPatch && targetPatch && wikiPatch === targetPatch);
@@ -755,7 +530,7 @@ function compileItemsAndCounters({ targetPatch, wikiPatch = null, constPatch = n
     const cost = Number.isFinite(p?.cost) ? p.cost : (Number.isFinite(w?.cost) ? w.cost : null);
     const caps = deriveItemCapabilityTags(key, p, c, w, observed);
     const dispelTier = deriveItemDispelTier(key, p, w);
-    const activeMechanics = ITEM_ACTIVE_MECHANICS[key] ?? null;
+    const activeMechanics = itemActiveMechanics[key] ?? null;
     const parsedWikiCd = wikiMatchesTarget && w?.cooldown != null && /^\d+(?:\.\d+)?$/.test(String(w.cooldown).trim()) ? Number(w.cooldown) : null;
     const parsedWikiMc = wikiMatchesTarget && w?.mana_cost != null && /^\d+(?:\.\d+)?$/.test(String(w.mana_cost).trim()) ? Number(w.mana_cost) : null;
     const itemCd = Number.isFinite(p?.cd) && p.cd > 0
@@ -1022,7 +797,7 @@ function compileItemsAndCounters({ targetPatch, wikiPatch = null, constPatch = n
   };
 }
 
-function compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities }) {
+function compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities, rulesSource }) {
   const neutralCreeps = [];
   const seenNeutrals = new Set();
 
@@ -1041,19 +816,7 @@ function compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities })
   }
 
   // Canonical high-impact neutral creep abilities verified from constants/abilities.json
-  const keyNeutralAbilities = [
-    ['kobold_tunneler_prospecting', 'Kobold Foreman / Soldier', '狗头人', 'Gold aura / 7.42 Steal Weapon line Break (3/3.5/4/4.5s, 9s CD)'],
-    ['forest_troll_high_priest_heal', 'Hill Troll Priest', '丘陵巨魔牧师', 'Low-CD single-target heal & Mana Aura'],
-    ['satyr_trickster_purge', 'Satyr Banisher', '萨特放逐者', 'Basic dispel + heavy slow on target'],
-    ['dark_troll_warlord_ensnare', 'Dark Troll Summoner', '黑暗巨魔召唤法师', 'Root (blocks Blink/mobility spells) & Raise Dead skeletons'],
-    ['centaur_khan_war_stomp', 'Centaur Conqueror', '半人马征服者', 'AoE stun around caster (War Stomp)'],
-    ['polar_furbolg_ursa_warrior_thunder_clap', 'Hellbear Smasher', '地狱熊怪粉碎者', 'AoE magical damage + slow + attack speed aura'],
-    ['mud_golem_hurl_boulder', 'Mud Golem', '泥土傀儡', 'Ranged target stun; splits into two Shard Golems on death'],
-    ['enraged_wildkin_hurricane', 'Wildwing Ripper', '枭兽撕裂者', 'Forced movement push (Hurricane) + armor aura'],
-    ['black_dragon_fireball', 'Ancient Black Dragon', '远古黑龙', 'Splash attack, AoE Fireball DoT, and Dragonhide Armor aura'],
-    ['granite_golem_hp_aura', 'Ancient Granite Golem', '远古花岗岩傀儡', 'Percentage max-HP aura (+15%)'],
-    ['big_thunder_lizard_frenzy', 'Ancient Thunderhide', '远古雷肤兽', 'Attack speed + accuracy buff (Frenzy) and Slam'],
-  ].map(([abilityKey, unitEn, unitZh, fallbackSummary]) => {
+  const keyNeutralAbilities = (rulesSource?.key_neutral_abilities ?? []).map(([abilityKey, unitEn, unitZh, fallbackSummary]) => {
     const ab = constAbilities?.[abilityKey] ?? null;
     return {
       ability: abilityKey,
@@ -1065,17 +828,7 @@ function compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities })
     };
   });
 
-  const heroSummons = [
-    { hero: 'lone_druid', unit_en: 'Spirit Bear', unit_zh: '熊灵', unit_type: 'creep_hero', key_rules: 'Creep-hero companion that equips items; Lone Druid takes 20% max-HP backlash on bear death; Entangling Claws root blocks mobility spells.' },
-    { hero: 'visage', unit_en: 'Familiars', unit_zh: '佣兽', unit_type: 'creep_hero', key_rules: 'Stone Form grants AoE landing stun + invulnerability and rapid HP regen; high kill bounty; alt-cast recalls Familiars after 4s.' },
-    { hero: 'beastmaster', unit_en: 'Boar & Hawk', unit_zh: '豪猪与战鹰', unit_type: 'summon', key_rules: 'Boar Poison slows attack/move speed (basic dispellable); Hawk provides scouting & Dive Bomb root.' },
-    { hero: 'lycan', unit_en: 'Lycan Wolves', unit_zh: '召狼', unit_type: 'summon', key_rules: 'Gain Permanent Invisibility at level 3 and Cripple at level 4 (20% chance for DoT + -60 attack speed for 4s); fast split-push & scouting.' },
-    { hero: 'enigma', unit_en: 'Eidolons', unit_zh: '虚灵', unit_type: 'summon', key_rules: 'Demonic Summoning spawns 3 Eidolons at a target point at the cost of Enigma\'s health (cannot convert/deny lane creeps); Eidolons split and restore health on the 7th attack.' },
-    { hero: 'brewmaster', unit_en: 'Primal Split Brewlings', unit_zh: '元素战士', unit_type: 'creep_hero', key_rules: 'Splits into elemental warriors inheriting Drunken Brawler stances (Earth boulder stun, Storm Cyclone + Dispel Magic AoE basic dispel + Wind Walk, Fire immolation, Void Astral Pull); Brewmaster is reborn if any survives.' },
-    { hero: 'warlock', unit_en: 'Chaotic Offering Golem', unit_zh: '地狱火', unit_type: 'creep_hero', key_rules: 'AoE BKB-piercing 0.8s stun on summon; lasts 60s with reduced spell damage, Slow Resistance, Permanent Immolation & Flaming Fists.' },
-    { hero: 'undying', unit_en: 'Tombstone', unit_zh: '墓碑', unit_type: 'hit_count_ward', key_rules: 'Hit-count pip health unit (hero attacks deal 1 pip; illusions/creeps 1/4 pip in 7.42); spawns Zombies with Deathlust slow.' },
-    { hero: 'phoenix', unit_en: 'Supernova Sun', unit_zh: '超新星', unit_type: 'hit_count_ward', key_rules: 'Hit-count pip health unit (creeps/illusions deal 25% damage); strong dispel on cast; after 6s explodes with BKB-piercing stun while burn damage is blocked by BKB.' },
-  ];
+  const heroSummons = rulesSource?.hero_summons ?? [];
 
   return {
     schema: KB_SCHEMA,
@@ -1086,7 +839,7 @@ function compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities })
   };
 }
 
-function compileMacroEconomyBenchmarks({ targetPatch, calibration, bracketItems }) {
+function compileMacroEconomyBenchmarks({ targetPatch, calibration, bracketItems, rulesSource }) {
   const cal = calibration ?? {};
   const fightMeasures = (cal.measures ?? []).map((m) => ({
     measure: m.measure,
@@ -1178,17 +931,7 @@ function compileMacroEconomyBenchmarks({ targetPatch, calibration, bracketItems 
     bracketRoleTimings[bracket] = posStats;
   }
 
-  const empiricalGoldSources = {
-    passive_gold_per_min: 90,
-    passive_xp_per_min: 50,
-    tower_team_gold_742: { t1: 75, t2: 100, t4: 150 },
-    tower_lasthit_gold_742: { t1: 100, t2: 125, t3: 150, t4: 175 },
-    roshan_team_gold_742: 125,
-    tormentor_base_team_gold_742: 125,
-    stacker_bonus_pct: 30,
-    deward_observer_base_gold: 100,
-    source: 'Valve 7.42 patch notes & wiki 金钱',
-  };
+  const empiricalGoldSources = rulesSource?.empirical_gold_sources ?? {};
 
   return {
     schema: KB_SCHEMA,
@@ -1255,7 +998,8 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
   const refNames = readJson(join(refDir, 'names.json'), {});
   const calibration = readJson(join(repoRoot, 'data/calibration.v1.json'), {});
 
-  const conflictsOverridden = detectWikiConflicts(mechanisms, targetPatch);
+  const rulesSource = loadRulesSource(repoRoot);
+  const conflictsOverridden = detectWikiConflicts(mechanisms, targetPatch, rulesSource);
   const conflictMechNames = new Set(conflictsOverridden.map((c) => c.mechanism));
   const untranscribedHits = findUntranscribedFormulaImages(mechanisms);
   const untranscribedCount = untranscribedHits.reduce((s, h) => s + (h.count ?? 1), 0);
@@ -1276,7 +1020,7 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
     }
   }
 
-  const rulesAndFormulas = compileRulesAndFormulas({ targetPatch, formulas });
+  const rulesAndFormulas = compileRulesAndFormulas({ targetPatch, formulas, rulesSource });
   const heroesMechanics = compileHeroesMechanics({
     targetPatch,
     heroNotes,
@@ -1296,9 +1040,10 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
     observed,
     patchesDir,
     heroesMechanics,
+    rulesSource,
   });
-  const unitsNeutralSummons = compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities });
-  const macroEconomyBenchmarks = compileMacroEconomyBenchmarks({ targetPatch, calibration, bracketItems });
+  const unitsNeutralSummons = compileUnitsNeutralSummons({ targetPatch, patchNotes, constAbilities, rulesSource });
+  const macroEconomyBenchmarks = compileMacroEconomyBenchmarks({ targetPatch, calibration, bracketItems, rulesSource });
 
   const files = {
     'rules-and-formulas.json': `${JSON.stringify(rulesAndFormulas, null, 2)}\n`,

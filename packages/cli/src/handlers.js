@@ -1,7 +1,7 @@
 import { invalid } from './client.js';
 import { apiError, createCoachApi, findSeat } from './coachApi.js';
 import { seatScoreboardJson, stripPlayerName } from './coach.js';
-import { dispatchLocalWiki } from './wiki.js';
+import { dispatchLocalMechanics, dispatchLocalWiki } from './wiki.js';
 
 /**
  * Explicit untrusted-data boundary prepended to MCP and DSH tool outputs so host agents
@@ -31,6 +31,7 @@ export function createCoachHandlers(options = {}) {
   const customApi = options.coach ?? options.api ?? null;
   const api = customApi ?? createCoachApi(options);
   const explicitWiki = typeof customApi?.wiki === 'function' ? customApi.wiki.bind(customApi) : null;
+  const explicitMechanics = typeof customApi?.mechanics === 'function' ? customApi.mechanics.bind(customApi) : null;
   const surface = options.surface ?? null;
   const toolPrefix = typeof options.toolPrefix === 'string' ? options.toolPrefix : '';
   const replayTool = `${toolPrefix}replay_review`;
@@ -93,6 +94,20 @@ export function createCoachHandlers(options = {}) {
       }
       if (typeof api.wiki === 'function') return api.wiki(args ?? {});
       throw apiError('UPSTREAM', 'wiki_lookup unavailable');
+    },
+    async mechanics_lookup(args) {
+      if (explicitMechanics) return explicitMechanics(args ?? {});
+      const local = await dispatchLocalMechanics(args ?? {}, { env: options.env });
+      if (local && !local.error) return local;
+      if (local?.error && /missing/.test(local.error)) {
+        if (typeof api.mechanics === 'function') return api.mechanics(args ?? {});
+        throw apiError('UPSTREAM', local.error);
+      }
+      if (local?.error) {
+        throw apiError(/not_found/.test(local.error) ? 'NOT_FOUND' : 'INVALID_INPUT', local.error);
+      }
+      if (typeof api.mechanics === 'function') return api.mechanics(args ?? {});
+      throw apiError('UPSTREAM', 'mechanics_lookup unavailable');
     },
   };
 }

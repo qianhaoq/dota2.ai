@@ -9,7 +9,7 @@ This skill gives review and Q&A agents fast (<5 ms), offline-first access to **D
 
 ## When to Use
 
-Call this skill (via CLI `dota2ai wiki`, MCP `wiki_lookup`, DSH `dota2ai_wiki_lookup`, or inside `dota2.ai`'s review agent via `reference_lookup({ kind: "wiki", ... })`) **before asserting any non-obvious Dota 2 rule**, especially:
+Call this skill (via CLI `dota2ai wiki`, MCP `wiki_lookup` / `mechanics_lookup`, DSH `dota2ai_wiki_lookup` / `dota2ai_mechanics_lookup`, or inside `dota2.ai`'s review agent via `mechanics_lookup({ source: "wiki", ... })`) **before asserting any non-obvious Dota 2 rule**, especially:
 
 - **Damage settlement & negation**: armor/MR math, barriers vs lifesteal/Blink cancellation, Blade Mail pre-mitigation reflection, Mana Shield pre-armor order, HP Removal / No-Reflection flags.
 - **Debuff Immunity & Dispels**: BKB vs pure/reflected damage, Basic vs Strong vs Death vs Debuff-Immunity dispels, which disables pierce BKB vs persist after BKB.
@@ -34,7 +34,7 @@ Or via MCP / DSH / Review Agent tools:
 - MCP: `wiki_lookup({ mode: "search", query: "break", type: "mechanic", lang: "en" })`
 - MCP `interact`: `wiki_lookup({ mode: "interact", heroes: ["axe", "bristleback"], items: ["bkb", "lotus"], topics: ["bkb", "break", "dispel"], lang: "en" })`
 - DSH: `dota2ai_wiki_lookup({ mode: "interact", heroes: ["axe", "bristleback"], topics: ["bkb", "break"], lang: "zh" })`
-- Review agent: `reference_lookup({ kind: "wiki", mode: "interact", topics: ["bkb", "break", "dispel"] })` (auto-scopes to the 10 heroes in the match with `me` / `ally` / `enemy` sides!)
+- Review agent: `mechanics_lookup({ source: "wiki", mode: "interact", topics: ["bkb", "break", "dispel"] })` (auto-scopes to the 10 heroes in the match with `me` / `ally` / `enemy` sides!)
 
 Use `interact` whenever checking **which heroes or items** pierce BKB, apply/suffer Break, apply/suffer Basic/Strong Dispel, trigger Linken's/Lotus/Soulbind, inherit on illusions, or are blocked by Root / castable while Stunned — it compiles structured tags across all 127 heroes and 279 items, replacing severely under-populated upstream tables (`#146`, `#147`, `#156`, `#182`, `#188`).
 

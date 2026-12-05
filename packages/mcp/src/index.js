@@ -96,6 +96,32 @@ export function createMcpServer(options = {}) {
         lang: z.enum(['en', 'zh', 'ru', 'es']).optional().describe(TOOL_DOCS.wiki_lookup.params.lang),
       },
     }, call('wiki_lookup'));
+    server.registerTool('mechanics_lookup', {
+      description: TOOL_DOCS.mechanics_lookup.description,
+      inputSchema: {
+        source: z.enum(['kb', 'wiki']).optional().describe(TOOL_DOCS.mechanics_lookup.params.source),
+        mode: z.enum(['rule', 'hero', 'item', 'interact', 'counters', 'macro', 'units', 'search', 'mechanic', 'table', 'list']).optional().describe(TOOL_DOCS.mechanics_lookup.params.mode),
+        query: z.string().max(120).optional().describe(TOOL_DOCS.mechanics_lookup.params.query),
+        hero: hero.optional().describe(TOOL_DOCS.mechanics_lookup.params.hero),
+        heroes: z.array(z.string().max(60)).max(12).optional().describe(TOOL_DOCS.mechanics_lookup.params.heroes),
+        ability: z.string().max(80).optional().describe(TOOL_DOCS.mechanics_lookup.params.ability),
+        item: z.string().max(80).optional().describe(TOOL_DOCS.mechanics_lookup.params.item),
+        items: z.array(z.string().max(60)).max(20).optional().describe(TOOL_DOCS.mechanics_lookup.params.items),
+        topics: z.array(z.string().max(60)).max(15).optional().describe(TOOL_DOCS.mechanics_lookup.params.topics),
+        role: z.string().max(30).optional().describe(TOOL_DOCS.mechanics_lookup.params.role),
+        bracket: z.string().max(30).optional().describe(TOOL_DOCS.mechanics_lookup.params.bracket),
+        section: z.string().max(120).optional().describe(TOOL_DOCS.mechanics_lookup.params.section),
+        table: z.string().max(20).optional().describe(TOOL_DOCS.mechanics_lookup.params.table),
+        type: z.enum(['all', 'mechanic', 'hero', 'item', 'table', 'formula']).optional().describe(TOOL_DOCS.mechanics_lookup.params.type),
+        scope: z.enum(['categories', 'mechanisms', 'heroes', 'items']).optional().describe(TOOL_DOCS.mechanics_lookup.params.scope),
+        detail: z.enum(['brief', 'full']).optional().describe(TOOL_DOCS.mechanics_lookup.params.detail),
+        tables: z.boolean().optional().describe(TOOL_DOCS.mechanics_lookup.params.tables),
+        include_items: z.boolean().optional().describe(TOOL_DOCS.mechanics_lookup.params.include_items),
+        limit: z.number().int().min(1).max(200).optional().describe(TOOL_DOCS.mechanics_lookup.params.limit),
+        offset: z.number().int().min(0).optional().describe(TOOL_DOCS.mechanics_lookup.params.offset),
+        lang: z.enum(['en', 'zh', 'ru', 'es']).optional().describe(TOOL_DOCS.mechanics_lookup.params.lang),
+      },
+    }, call('mechanics_lookup'));
   }
   return server;
 }

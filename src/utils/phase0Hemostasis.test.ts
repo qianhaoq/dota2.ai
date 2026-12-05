@@ -380,11 +380,11 @@ describe('Phase 0 factual and verifier hemostasis', () => {
     const kit: any = createDegradedToolkit(parsedMatch, 'faceless_void', { lang: 'zh' });
     expect(kit).toBeTruthy();
 
-    const batch: any = kit.runTool('reference_lookup', { kind: 'item', items: ['black_king_bar', 'blink'] });
+    const batch: any = kit.runTool('match_patch_data', { kind: 'item', items: ['black_king_bar', 'blink'] });
     expect(batch.items).toHaveLength(2);
     expect(batch.items.map((x: any) => x.item)).toEqual(['black_king_bar', 'blink']);
 
-    const ab: any = kit.runTool('reference_lookup', { kind: 'abilities', hero: 'faceless_void' });
+    const ab: any = kit.runTool('match_patch_data', { kind: 'abilities', hero: 'faceless_void' });
     expect(ab.ability_names).toBeTruthy();
     expect(ab.zh_terms).toBeTruthy();
 
@@ -392,10 +392,10 @@ describe('Phase 0 factual and verifier hemostasis', () => {
     expect(overview.hero_names).toBeTruthy();
 
     // No duplicate camelCase includeItems in any tool schema; canonical include_items remains.
-    const refFull: any = AGENT_TOOLS.find((t: any) => t.name === 'reference_lookup');
-    const refDeg: any = DEGRADED_TOOL_SPECS.find((t: any) => t.name === 'reference_lookup');
+    const mechFull: any = AGENT_TOOLS.find((t: any) => t.name === 'mechanics_lookup');
+    const mechDeg: any = DEGRADED_TOOL_SPECS.find((t: any) => t.name === 'mechanics_lookup');
     const patchWiki: any = PATCH_TOOLS.find((t: any) => t.name === 'wiki_lookup');
-    for (const tool of [refFull, refDeg, patchWiki]) {
+    for (const tool of [mechFull, mechDeg, patchWiki]) {
       expect(tool.input_schema.properties.include_items).toEqual(expect.objectContaining({ type: 'boolean' }));
       expect(tool.input_schema.properties.includeItems).toBeUndefined();
     }

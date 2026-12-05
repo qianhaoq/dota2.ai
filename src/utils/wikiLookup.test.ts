@@ -155,13 +155,13 @@ describe('Progressive wiki query engine (L1 search -> L2 entry -> L3 table)', ()
 });
 
 describe('Review agent integration & verifyReview isolation', () => {
-  it('exposes wiki inside consolidated reference_lookup (keeping 23 tools) and strips wiki:mechanic: markup', () => {
+  it('exposes wiki inside mechanics_lookup (keeping 25 tools) and strips wiki:mechanic: markup', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    expect(kit.tools).toHaveLength(23);
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.kind.enum).toContain('wiki');
+    expect(kit.tools).toHaveLength(25);
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.source.enum).toContain('wiki');
 
-    const ans = kit.runTool('reference_lookup', { kind: 'wiki', query: '驱散' });
+    const ans = kit.runTool('mechanics_lookup', { source: 'wiki', query: '驱散' });
     expect(ans.background_only).toBe(true);
     expect(isWikiReferenceResult(ans)).toBe(true);
     expect(ans.ref).toBeUndefined();
@@ -218,17 +218,17 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(es.note).toContain('español natural');
   });
 
-  it('exposes and forwards table pagination offset in review reference_lookup (e.g. table 86)', () => {
+  it('exposes and forwards table pagination offset in review mechanics_lookup (e.g. table 86)', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.offset).toEqual({ type: 'integer' });
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.offset).toEqual({ type: 'integer' });
 
-    const page1: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '86', hero: 'all' });
+    const page1: any = kit.runTool('mechanics_lookup', { source: 'wiki', table: '86', hero: 'all' });
     expect(page1.total_rows).toBeGreaterThan(60);
     expect(page1.next_offset).toBe(60);
     expect(page1.rows).toHaveLength(60);
 
-    const page2: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '86', hero: 'all', offset: 60 });
+    const page2: any = kit.runTool('mechanics_lookup', { source: 'wiki', table: '86', hero: 'all', offset: 60 });
     expect(page2.offset).toBe(60);
     expect(page2.rows.length).toBeGreaterThan(0);
     expect(page2.rows[0]).not.toEqual(page1.rows[0]);
@@ -363,7 +363,7 @@ describe('Review agent integration & verifyReview isolation', () => {
 
   it('returns complete damage order without truncation and supports offset continuation for >22k-char articles', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const dmgOrder: any = kit.runTool('reference_lookup', { kind: 'wiki', query: 'damage order' });
+    const dmgOrder: any = kit.runTool('mechanics_lookup', { source: 'wiki', query: 'damage order' });
     expect(dmgOrder.name).toBe('伤害结算流程');
     expect(dmgOrder.truncated).toBeUndefined();
     expect(dmgOrder.body.length).toBeGreaterThan(16_000);
@@ -371,12 +371,12 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(dmgOrder.body).toContain('斩杀');
 
     // Very long article (>22,000 chars) exposes next_offset and continues cleanly via offset
-    const page1: any = kit.runTool('reference_lookup', { kind: 'wiki', query: '常用测试指令' });
+    const page1: any = kit.runTool('mechanics_lookup', { source: 'wiki', query: '常用测试指令' });
     expect(page1.truncated).toBe(true);
     expect(page1.next_offset).toBe(22_000);
     expect(page1.total_chars).toBeGreaterThan(22_000);
 
-    const page2: any = kit.runTool('reference_lookup', { kind: 'wiki', query: '常用测试指令', offset: page1.next_offset });
+    const page2: any = kit.runTool('mechanics_lookup', { source: 'wiki', query: '常用测试指令', offset: page1.next_offset });
     expect(page2.offset).toBe(22_000);
     expect(page2.truncated).toBeUndefined();
     expect(page2.body.length).toBeGreaterThan(100);
@@ -563,9 +563,9 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(autoMiss.error).toBe('section_not_found');
 
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.section).toEqual({ type: 'string' });
-    const refSec: any = kit.runTool('reference_lookup', { kind: 'wiki', query: 'damage order', section: '概要' });
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.section).toEqual({ type: 'string' });
+    const refSec: any = kit.runTool('mechanics_lookup', { source: 'wiki', query: 'damage order', section: '概要' });
     expect(refSec.kind).toBe('mechanic');
     expect(refSec.selected_section).toBe('概要');
     expect(refSec.toc.length).toBeGreaterThan(5);
@@ -611,17 +611,17 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(liveSec.toc).toHaveLength(2);
   });
 
-  it('exposes include_items on reference_lookup/HTTP and returns item interactions when following incomplete-table next_lookup', () => {
+  it('exposes include_items on mechanics_lookup/HTTP and returns item interactions when following incomplete-table next_lookup', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.include_items).toEqual({ type: 'boolean' });
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.include_items).toEqual({ type: 'boolean' });
 
     // Open incomplete table 146 (Linken's) in a match review and execute the exact suggested next_lookup.
-    const t146: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '146' });
+    const t146: any = kit.runTool('mechanics_lookup', { source: 'wiki', table: '146' });
     expect(t146.incomplete_upstream).toBe(true);
     expect(t146.next_lookup).toEqual({
-      tool: 'reference_lookup',
-      args: { kind: 'wiki', mode: 'interact', query: 'linkens', include_items: true },
+      tool: 'mechanics_lookup',
+      args: { source: 'wiki', mode: 'interact', query: 'linkens', include_items: true },
       topics: ['linkens'],
     });
     expect(t146.hint).toContain('include_items: true');
@@ -635,14 +635,14 @@ describe('Review agent integration & verifyReview isolation', () => {
     expect(linkensItems.length).toBeGreaterThan(0);
 
     // Same for table 182 (Break): following next_lookup includes Silver Edge alongside match heroes.
-    const t182: any = kit.runTool('reference_lookup', { kind: 'wiki', table: '182' });
+    const t182: any = kit.runTool('mechanics_lookup', { source: 'wiki', table: '182' });
     const followed182: any = kit.runTool(t182.next_lookup.tool, t182.next_lookup.args);
     expect(followed182.match_scoped).toBe(true);
     const breakItems = Object.values<any[]>(followed182.interactions ?? {}).flat().filter((e) => e && e.item);
     expect(breakItems.some((e) => e.item === 'silver_edge')).toBe(true);
 
     // Without include_items, match-scoped interact omits items by default.
-    const heroesOnly: any = kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact', query: 'linkens' });
+    const heroesOnly: any = kit.runTool('mechanics_lookup', { source: 'wiki', mode: 'interact', query: 'linkens' });
     const heroesOnlyItems = (heroesOnly.interactions?.blocked_by_linkens ?? []).filter((e: any) => e && e.item);
     expect(heroesOnlyItems).toHaveLength(0);
 

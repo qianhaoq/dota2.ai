@@ -34,6 +34,7 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`,
 | A follow-up question from the replay | `dota2ai_replay_ask({match_id, hero, question, lang})` |
 | Hero vs hero, no match needed | `dota2ai_hero_matchup({hero, vs, rank?})` |
 | Dota 2 Wiki mechanics, formulas, hero/item edge cases & `interact` matrix | `dota2ai_wiki_lookup({mode?, query?, section?, hero?, heroes?, ability?, item?, items?, include_items?, topics?, table?, type?, scope?, detail?, tables?, limit?, offset?, lang?})` |
+| Compiled patch-verified Dota 2 Mechanics KB & Wiki lookup (surfaces pre-patch Wiki/KB conflicts explicitly) | `dota2ai_mechanics_lookup({source?, mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, role?, bracket?, section?, table?, type?, scope?, detail?, tables?, include_items?, limit?, offset?, lang?})` |
 | *(Deprecated)* Evaluate a legacy Focus Card against a parsed match | `dota2ai_focus_check({match_id, hero, title, cue, action, check_domain, why?, source_hero?, source_role?, lang?})` |
 | Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |

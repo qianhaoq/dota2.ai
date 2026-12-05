@@ -271,50 +271,16 @@ async function loadWikiModule(file) {
   return null;
 }
 
+async function loadKbModule(file) {
+  for (const rel of [`./vendor/kb/${file}`, `../../../lib/data/kb/${file}`]) {
+    const url = new URL(rel, import.meta.url);
+    if (existsSync(url)) return import(url.href);
+  }
+  return null;
+}
+
 const stripWikiLinkMarkup = (s) =>
   typeof s === 'string' ? s.replace(/\[([^\]]+)\]\(wiki:[a-z]+:[^)]+\)/g, '$1') : s;
-
-function selectGlossary(payload, glossary) {
-  if (!glossary || typeof glossary !== 'object') return null;
-  let remaining = typeof payload === 'string' ? payload : JSON.stringify(payload);
-  if (!remaining) return null;
-  const entries = Object.entries(glossary)
-    .filter(([zh]) => typeof zh === 'string' && zh.length > 0)
-    .sort((a, b) => b[0].length - a[0].length);
-  const picked = {};
-  let count = 0;
-  for (const [zh, trans] of entries) {
-    if (remaining.includes(zh)) {
-      picked[zh] = trans;
-      count += 1;
-      remaining = remaining.split(zh).join('\0');
-    }
-  }
-  return count ? picked : null;
-}
-
-function decorateForLang(payload, lang, queryMod, opts = {}) {
-  if (!payload || typeof payload !== 'object' || payload.error) return payload;
-  const normLang = typeof lang === 'string' ? lang.trim().toLowerCase() : '';
-  if (normLang !== 'en' && normLang !== 'ru' && normLang !== 'es') return payload;
-
-  const out = { ...payload };
-  if (typeof out.body === 'string') out.body = stripWikiLinkMarkup(out.body);
-
-  if (normLang === 'ru' && typeof queryMod.wikiRuGlossary === 'function') {
-    const ruGlossary = selectGlossary(out, queryMod.wikiRuGlossary());
-    if (ruGlossary) out.ru_glossary = ruGlossary;
-  }
-  if (normLang === 'es' && typeof queryMod.wikiEsGlossary === 'function') {
-    const esGlossary = selectGlossary(out, queryMod.wikiEsGlossary());
-    if (esGlossary) out.es_glossary = esGlossary;
-  }
-  if (typeof queryMod.wikiGlossary === 'function') {
-    const enGlossary = selectGlossary(out, queryMod.wikiGlossary(opts));
-    if (enGlossary) out.en_glossary = enGlossary;
-  }
-  return out;
-}
 
 function parseStrList(v) {
   if (Array.isArray(v)) {
@@ -332,10 +298,6 @@ function parseStrList(v) {
     return out.length ? out : null;
   }
   return null;
-}
-
-function parseBoolFlag(v) {
-  return v === true || v === 'true' || v === '1' || v === 1;
 }
 
 function parseLimit(raw, defaultVal) {
@@ -369,248 +331,26 @@ function parseSearchType(raw) {
   return s;
 }
 
-function filterHeroByMechanicLocal(queryMod, heroSlug, query, opts) {
-  const heroFull = queryMod.wikiHero({ hero: heroSlug, detail: 'full' }, opts);
-  if (!heroFull || heroFull.error) return null;
-
-  const interact = typeof queryMod.wikiInteract === 'function'
-    ? queryMod.wikiInteract({ heroes: [heroFull.hero], topics: query }, opts)
-    : null;
-  const hasInteract = Boolean(interact && !interact.error);
-  const mech = typeof queryMod.wikiMechanic === 'function'
-    ? queryMod.wikiMechanic({ name: query, maxChars: 1200 }, opts)
-    : null;
-  const hasMech = Boolean(mech && !mech.error);
-
-  const needles = new Set([query.trim().toLowerCase()]);
-  if (hasMech && mech.name) needles.add(mech.name.toLowerCase());
-  if (hasMech && mech.redirected_from) needles.add(mech.redirected_from.toLowerCase());
-
-  const interactAbilityKeys = new Set();
-  if (hasInteract) {
-    for (const entries of Object.values(interact.interactions ?? {})) {
-      for (const e of entries) {
-        if (e?.ability) interactAbilityKeys.add(e.ability);
-      }
-    }
-  }
-
-  const matchingAbilities = [];
-  for (const a of heroFull.abilities ?? []) {
-    const textBlob = JSON.stringify({
-      detail_tags: a.detail_tags,
-      mechanisms: a.mechanisms,
-      effects: a.effects,
-      notes: a.notes,
-    }).toLowerCase();
-    const matched = interactAbilityKeys.has(a.key)
-      || [...needles].some((n) => n.length >= 2 && textBlob.includes(n));
-    if (matched) {
-      matchingAbilities.push({
-        key: a.key,
-        zh: a.zh,
-        ...(a.en ? { en: a.en } : {}),
-        ...(a.detail_tags?.length ? { detail_tags: a.detail_tags } : {}),
-        ...(a.mechanisms?.length ? { mechanisms: a.mechanisms } : {}),
-        ...(a.notes?.length ? { notes_preview: a.notes.slice(0, 3) } : {}),
-      });
-    }
-  }
-
-  if (!hasInteract && !hasMech && !matchingAbilities.length) return null;
-
-  return {
-    kind: 'hero_mechanic_filter',
-    hero: heroFull.hero,
-    zh: heroFull.zh,
-    en: heroFull.en,
-    url: heroFull.url,
-    wiki_patch: heroFull.wiki_patch,
-    source_origin: heroFull.source_origin,
-    query,
-    ...(hasMech
-      ? {
-          mechanic_summary: {
-            name: mech.name,
-            ...(mech.redirected_from ? { redirected_from: mech.redirected_from } : {}),
-            section: mech.section,
-            ...(mech.desc ? { desc: mech.desc } : {}),
-            body_preview: (mech.body ?? '').slice(0, 600),
-          },
-        }
-      : {}),
-    matching_abilities: matchingAbilities,
-    ...(hasInteract ? { interact: interact.interactions } : {}),
-  };
+/**
+ * Offline-first local wiki dispatcher for stdio MCP (`packages/cli/src/handlers.js`).
+ * Delegates directly to the shared canonical `dispatchWikiQuery` in `lib/data/wiki/dispatch.js`
+ * (or vendored `./vendor/wiki/dispatch.js` inside packed CLI tarballs).
+ */
+export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
+  const dispatchMod = await loadWikiModule('dispatch.js');
+  if (!dispatchMod?.dispatchWikiQuery) return { error: 'wiki_module_missing' };
+  return dispatchMod.dispatchWikiQuery(args ?? {}, { env });
 }
 
 /**
- * Offline-first local wiki dispatcher for stdio MCP (`packages/cli/src/handlers.js`).
- * Works both inside repository checkouts and inside packed CLI tarballs without
- * importing `lib/agent/*`.
+ * Offline-first local mechanics (KB + Wiki) dispatcher for stdio MCP (`packages/cli/src/handlers.js`).
+ * Delegates directly to the shared canonical `dispatchMechanicsQuery` in `lib/data/kb/dispatch.js`
+ * (or vendored `./vendor/kb/dispatch.js` inside packed CLI tarballs).
  */
-export async function dispatchLocalWiki(args = {}, { env = process.env } = {}) {
-  const queryMod = await loadWikiModule('query.js');
-  if (!queryMod) return { error: 'wiki_module_missing' };
-  const opts = { env };
-
-  const rawMode = args.mode != null ? String(args.mode).trim() : '';
-  const mode = rawMode.toLowerCase();
-  if (mode && !VALID_MODES.includes(mode)) {
-    return { error: 'invalid_mode', mode: rawMode, valid_modes: [...VALID_MODES] };
-  }
-
-  const query = typeof args.query === 'string' ? args.query.trim() : typeof args.q === 'string' ? args.q.trim() : '';
-  const hero = args.hero != null && String(args.hero).trim() ? String(args.hero).trim() : null;
-  const heroes = parseStrList(args.heroes);
-  const ability = args.ability != null && String(args.ability).trim() ? String(args.ability).trim() : null;
-  const item = args.item != null && String(args.item).trim() ? String(args.item).trim() : null;
-  const items = parseStrList(args.items);
-  const topics = args.topics != null && (Array.isArray(args.topics) ? args.topics.length : String(args.topics).trim())
-    ? args.topics
-    : null;
-  const table = args.table != null && String(args.table).trim()
-    ? String(args.table).trim()
-    : args.id != null && String(args.id).trim() && mode === 'table' ? String(args.id).trim() : null;
-  const limit = args.limit != null ? Number(args.limit) : undefined;
-  const offset = args.offset != null ? Number(args.offset) : undefined;
-  const type = typeof args.type === 'string' && VALID_SEARCH_TYPES.includes(args.type) ? args.type : 'all';
-  const includeTables = parseBoolFlag(args.tables);
-  const includeItems = parseBoolFlag(args.includeItems ?? args.include_items);
-  const section = typeof args.section === 'string' && args.section.trim() ? args.section.trim() : '';
-  const lang = typeof args.lang === 'string' ? args.lang.trim().toLowerCase() : null;
-
-  const finalize = (res) => {
-    if (!res || res.error) return res;
-    if (lang === 'en' || lang === 'ru' || lang === 'es') return decorateForLang(res, lang, queryMod, opts);
-    return res;
-  };
-
-  if (mode === 'list') {
-    const scope = typeof args.scope === 'string' && VALID_LIST_SCOPES.includes(args.scope) ? args.scope : 'categories';
-    return finalize(queryMod.wikiList({ scope }, opts));
-  }
-
-  if (mode === 'interact') {
-    const targetHeroes = heroes ?? (hero && hero.toLowerCase() !== 'all' ? [hero] : null);
-    const targetItems = items ?? (item ? [item] : null);
-    const targetTopics = topics ?? (query && query.toLowerCase() !== 'match_interactions' ? query : null);
-    return finalize(queryMod.wikiInteract({ heroes: targetHeroes, items: targetItems, topics: targetTopics, includeItems }, opts));
-  }
-
-  if (mode === 'table' || (!mode && table)) {
-    return finalize(queryMod.wikiTable({
-      id: table,
-      hero: hero && hero.toLowerCase() !== 'all' ? hero : null,
-      heroes,
-      ability: ability ?? (query || null),
-      offset,
-      limit,
-    }, opts));
-  }
-
-  if (mode === 'hero') {
-    if (!hero) return { error: 'hero_required' };
-    return finalize(queryMod.wikiHero({ hero, ability, detail: args.detail === 'full' ? 'full' : null }, opts));
-  }
-
-  if (mode === 'item') {
-    if (!item) return { error: 'item_required' };
-    return finalize(queryMod.wikiItem({ item }, opts));
-  }
-
-  if (mode === 'mechanic' || (!mode && section && !hero && !item && !table)) {
-    const targetName = query || (typeof args.name === 'string' ? args.name.trim() : '');
-    if (!targetName) return { error: 'query_required' };
-    return finalize(queryMod.wikiMechanic({
-      name: targetName,
-      includeTables,
-      maxChars: args.maxChars,
-      offset,
-      ...(section ? { section } : {}),
-    }, opts));
-  }
-
-  if (mode === 'search') {
-    return finalize(queryMod.wikiSearch({ query, type, limit }, opts));
-  }
-
-  // Auto-dispatch when `mode` is omitted
-  if (hero && ability) {
-    return finalize(queryMod.wikiHero({ hero, ability, detail: args.detail === 'full' ? 'full' : null }, opts));
-  }
-
-  if (hero && query && !ability && !item) {
-    const abRes = queryMod.wikiHero({ hero, ability: query }, opts);
-    if (!abRes.error) return finalize(abRes);
-    if (abRes.error === 'ability_not_found') {
-      const filtered = filterHeroByMechanicLocal(queryMod, abRes.hero, query, opts);
-      if (filtered) return finalize(filtered);
-    }
-    return abRes;
-  }
-
-  if (hero && item && !query) {
-    const itemRes = queryMod.wikiItem({ item }, opts);
-    if (itemRes.error) return itemRes;
-    const heroRes = queryMod.wikiHero({ hero }, opts);
-    if (!heroRes || heroRes.error) return finalize(itemRes);
-    const heroContext = {
-      hero: heroRes.hero,
-      zh: heroRes.zh,
-      en: heroRes.en,
-      ...(heroRes.hero === 'arc_warden' && typeof itemRes.tempest_clonable === 'boolean'
-        ? { tempest_clonable: itemRes.tempest_clonable }
-        : {}),
-    };
-    const hi = typeof queryMod.wikiInteract === 'function'
-      ? queryMod.wikiInteract({ heroes: [heroRes.hero], items: [itemRes.key] }, opts)
-      : null;
-    const hasHi = Boolean(hi && !hi.error && Object.keys(hi.interactions ?? {}).length);
-    return finalize({
-      ...itemRes,
-      hero_context: heroContext,
-      ...(hasHi ? { hero_interact: hi.interactions } : {}),
-    });
-  }
-
-  if (item && query) {
-    const itemRes = queryMod.wikiItem({ item }, opts);
-    if (itemRes.error) return itemRes;
-    const mech = queryMod.wikiMechanic({ name: query, maxChars: 1200 }, opts);
-    if (mech && !mech.error) {
-      return finalize({
-        ...itemRes,
-        related_mechanic: {
-          name: mech.name,
-          ...(mech.redirected_from ? { redirected_from: mech.redirected_from } : {}),
-          section: mech.section,
-          ...(mech.desc ? { desc: mech.desc } : {}),
-          body_preview: (mech.body ?? '').slice(0, 800),
-        },
-      });
-    }
-    return finalize(itemRes);
-  }
-
-  if (hero && !query && !item) {
-    return finalize(queryMod.wikiHero({ hero, ability, detail: args.detail === 'full' ? 'full' : null }, opts));
-  }
-
-  if (item && !query) {
-    return finalize(queryMod.wikiItem({ item }, opts));
-  }
-
-  if (query) {
-    if (query.toLowerCase() === 'match_interactions' && typeof queryMod.wikiInteract === 'function') {
-      return finalize(queryMod.wikiInteract({ heroes, items, topics, includeItems }, opts));
-    }
-    const mech = queryMod.wikiMechanic({ name: query, includeTables, maxChars: args.maxChars ?? 22000, offset }, opts);
-    if (!mech.error) return finalize(mech);
-    return finalize(queryMod.wikiSearch({ query, type, limit: limit ?? 10 }, opts));
-  }
-
-  return finalize(queryMod.wikiList({ scope: 'categories' }, opts));
+export async function dispatchLocalMechanics(args = {}, { env = process.env } = {}) {
+  const dispatchMod = await loadKbModule('dispatch.js');
+  if (!dispatchMod?.dispatchMechanicsQuery) return { error: 'kb_module_missing' };
+  return dispatchMod.dispatchMechanicsQuery(args ?? {}, { env });
 }
 
 function renderSearch(res, lang = 'en') {
@@ -843,8 +583,10 @@ export async function runWiki(args, { stdout = process.stdout, stderr = process.
   }
 
   try {
-    const queryMod = await loadWikiModule('query.js');
+    const [queryMod, dispatchMod] = await Promise.all([loadWikiModule('query.js'), loadWikiModule('dispatch.js')]);
     if (!queryMod) throw apiError('UPSTREAM', 'Local wiki query module is not installed.');
+    const decorateForLang = (payload, lang, _qm, o) =>
+      (dispatchMod?.decorateWikiForLang ? dispatchMod.decorateWikiForLang(payload, lang, o) : payload);
     const opts = { env };
 
     if (sub === 'sync') {

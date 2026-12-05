@@ -33,6 +33,7 @@ For full Valve replay reviews (timestamps, skill/item audits, fights, deaths, de
 - `replay_ask`: ask a replay-backed follow-up question for a match that already has a parsed trace (`lang`: `en` | `zh` | `ru` | `es`).
 - `hero_matchup`: hero-vs-hero pro and rank-bracket (STRATZ) baselines plus Valve ability facts.
 - `wiki_lookup`: offline-first progressive Dota 2 Wiki lookup (mechanics, transcribed formulas, dispel/BKB/Break/illusion/item edge cases, embedded interaction tables, and cross-hero/item matrices via `mode: "interact"`, `lang`: `en` | `zh` | `ru` | `es`).
+- `mechanics_lookup`: offline-first compiled Dota 2 Mechanics KB (`source: "kb"` default: patch-verified rules, formulas, dispel/BKB/Break interactions, counters, macro benchmarks, neutral/summon units, with explicit Wiki/KB conflict propagation) or Dota 2 Wiki (`source: "wiki"`).
 
 ## Never
 

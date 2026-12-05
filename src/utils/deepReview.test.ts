@@ -275,7 +275,7 @@ describe('runDeepReview', () => {
     expect(m.seen[0].system).toContain('简体中文');
     expect(m.seen[0].messages[0].content).toContain('"player_hero":"beastmaster"');
     expect(m.seen[0].messages[0].content).toContain('"necrolyte":"瘟疫法师"');
-    expect(m.seen[0].tools.map((t: any) => t.name)).toEqual(['match_overview', 'key_moments', 'draft_and_timing', 'lane_report', 'economy_and_tempo', 'item_analysis', 'power_spikes', 'fight_report', 'fight_timeline', 'game_state', 'death_context', 'ability_audit', 'skill_build', 'immunity_windows', 'roshan_report', 'siege_report', 'decision_points', 'ward_report', 'macro_report', 'save_report', 'replay_query', 'reference_lookup', 'web_search', 'submit_review']);
+    expect(m.seen[0].tools.map((t: any) => t.name)).toEqual(['match_overview', 'key_moments', 'draft_and_timing', 'lane_report', 'economy_and_tempo', 'item_analysis', 'power_spikes', 'fight_report', 'fight_timeline', 'game_state', 'death_context', 'ability_audit', 'skill_build', 'immunity_windows', 'roshan_report', 'siege_report', 'decision_points', 'ward_report', 'macro_report', 'save_report', 'replay_query', 'match_patch_data', 'mechanics_lookup', 'match_baselines', 'web_search', 'submit_review']);
     // The tool results the model read are the real ones, told from the player's side.
     expect(JSON.parse(m.seen[1].messages.find((x: any) => x.tool_call_id === 'a').content).casts_total).toBe(10);
   });
@@ -734,7 +734,9 @@ describe('runDeepReview', () => {
     expect(s).toContain('first_purchased');
     expect(s).toContain('my_team_courier_deaths_during_delivery');
     expect(s).toContain('controls_on_me');
-    expect(s).toContain('reference_lookup');
+    expect(s).toContain('match_patch_data');
+    expect(s).toContain('mechanics_lookup');
+    expect(s).toContain('match_baselines');
     expect(s).toContain('ward_report');
     expect(s).toContain('show placement, never who saw whom');
     expect(s).toContain('highlights');

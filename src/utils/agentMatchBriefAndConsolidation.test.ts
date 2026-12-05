@@ -129,15 +129,15 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
     const trackRes: any = kit.runTool('replay_query', { mode: 'track', from: '16:40', to: '16:50', hero: 'beastmaster' });
     expect(trackRes.ref).toBe('track:beastmaster:1000:1010');
 
-    const refAb: any = kit.runTool('reference_lookup', { kind: 'abilities', hero: 'beastmaster' });
+    const refAb: any = kit.runTool('match_patch_data', { kind: 'abilities', hero: 'beastmaster' });
     expect(refAb.ref).toBe('abilities:beastmaster');
-    const refItem: any = kit.runTool('reference_lookup', { kind: 'item', item: 'glimmer_cape' });
+    const refItem: any = kit.runTool('match_patch_data', { kind: 'item', item: 'glimmer_cape' });
     expect(refItem.ref).toBe('item_info:glimmer_cape');
-    const refHero: any = kit.runTool('reference_lookup', { kind: 'hero', hero: 'sven' });
+    const refHero: any = kit.runTool('match_patch_data', { kind: 'hero', hero: 'sven' });
     expect(refHero.ref).toBe('hero_info:sven');
-    const refMu: any = kit.runTool('reference_lookup', { kind: 'matchup', hero: 'beastmaster', against: 'phantom_assassin' });
+    const refMu: any = kit.runTool('match_baselines', { kind: 'matchup', hero: 'beastmaster', against: 'phantom_assassin' });
     expect(refMu.ref).toBe('matchup:beastmaster:phantom_assassin');
-    const refPatch: any = kit.runTool('reference_lookup', { kind: 'patch', hero: 'beastmaster' });
+    const refPatch: any = kit.runTool('match_patch_data', { kind: 'patch', hero: 'beastmaster' });
     expect(refPatch.ref).toBe('patch_notes:beastmaster');
 
     // verifyReview validates citations and nested summary counts against consolidated tool outputs identically.
@@ -217,7 +217,7 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
   it('keeps total per-step prompt + tool schemas + submit_review strictly under 20,000 chars', () => {
     const toolsJson = JSON.stringify(AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema })));
     const submitJson = JSON.stringify(SUBMIT_REVIEW);
-    expect(AGENT_TOOLS.length).toBeLessThanOrEqual(23);
+    expect(AGENT_TOOLS.length).toBeLessThanOrEqual(25);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
     expect(toolsJson.length + deepReviewSystem('zh').length + submitJson.length).toBeLessThan(20_000);
     expect(toolsJson.length + deepReviewSystem('en').length + submitJson.length).toBeLessThan(20_000);

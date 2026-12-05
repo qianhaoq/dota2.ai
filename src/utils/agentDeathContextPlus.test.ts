@@ -686,8 +686,9 @@ describe('death_context PR 2 bilateral enemy kill-threat context & judgment-free
 
     const chat = chatSystem('en');
     expect(chat).not.toContain('answer with the first entry of "most_left_unused"');
-    expect(chat).toContain('enemy_context_at_window_start');
-    expect(chat).toContain('skill_build');
+    expect(chat).not.toContain('Asked about ');
+    expect(chat).toContain('off_cooldown_without_the_mana');
+    expect(chat).toContain('check enemy kill threat, control chains');
   });
 });
 

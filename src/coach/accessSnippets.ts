@@ -14,7 +14,7 @@ export const MCP_URL = 'https://dota2.ai/mcp';
 /** The tools `tools/list` returns on the hosted /mcp, in that order. */
 export const MCP_TOOLS = [
   'replay_review', 'recent_matches', 'match_scoreboard',
-  'replay_ask', 'hero_matchup', 'wiki_lookup',
+  'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup',
 ] as const;
 
 export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';
@@ -174,10 +174,10 @@ export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang 
       lines: [AGENT_CLIENTS[0].line],
       clients: AGENT_CLIENTS,
       note: {
-        en: `Hosted, no install, no key. replay_review and replay_ask run on the match's parsed Valve replay within a daily limit; match_scoreboard, recent_matches, hero_matchup and wiki_lookup answer at once.`,
-        zh: `线上直连，不用安装，不要 Key。replay_review 与 replay_ask 基于录像跑完整复盘与追问（每天有名额上限）；match_scoreboard、recent_matches、hero_matchup 和 wiki_lookup 即时返回。`,
-        ru: `Работает онлайн, без установки и ключа. replay_review и replay_ask работают по реплею с дневным лимитом; match_scoreboard, recent_matches, hero_matchup и wiki_lookup отвечают сразу.`,
-        es: `Alojado en línea, sin instalación ni clave. replay_review y replay_ask analizan la repetición de Valve dentro de un límite diario (usa lang: 'es' para respuestas en español); match_scoreboard, recent_matches, hero_matchup y wiki_lookup responden al instante.`,
+        en: `Hosted, no install, no key. replay_review and replay_ask run on the match's parsed Valve replay within a daily limit; match_scoreboard, recent_matches, hero_matchup, wiki_lookup and mechanics_lookup answer at once.`,
+        zh: `线上直连，不用安装，不要 Key。replay_review 与 replay_ask 基于录像跑完整复盘与追问（每天有名额上限）；match_scoreboard、recent_matches、hero_matchup、wiki_lookup 和 mechanics_lookup 即时返回。`,
+        ru: `Работает онлайн, без установки и ключа. replay_review и replay_ask работают по реплею с дневным лимитом; match_scoreboard, recent_matches, hero_matchup, wiki_lookup и mechanics_lookup отвечают сразу.`,
+        es: `Alojado en línea, sin instalación ni clave. replay_review y replay_ask analizan la repetición de Valve dentro de un límite diario (usa lang: 'es' para respuestas en español); match_scoreboard, recent_matches, hero_matchup, wiki_lookup y mechanics_lookup responden al instante.`,
       },
     },
     {

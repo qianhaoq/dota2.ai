@@ -31,7 +31,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 143, hash: '0a133d9e31138ff78526f3b76832d579518700f6be11668f9bed9c37f255a1c3' };
+const PIN = { version: 144, hash: 'be9452402699d6d7df7b504c5fefa4a2497013c7c3fbba4d3a99e93d64864412' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -40,10 +40,10 @@ const PIN = { version: 143, hash: '0a133d9e31138ff78526f3b76832d579518700f6be116
  * surface's pin below — never invalidating stored Deep Review caches under `DEEP_REVIEW_PROMPT_VERSION`.
  */
 const SURFACE_PINS = {
-  chat: '9506978522233a555d28aafdf24ebbb13287d3fe5e19482b2240034c788e7d77',
+  chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  externalToolDocs: '8ee377f9e24a7bbbcd3e939d91908ad7586fe1d80585bbc4a29d8093c7f8d582',
+  externalToolDocs: '5191fdd3e92ee22fc5aab88407024bac1a622d081be905ed772e596adffc2d28',
 };
 
 function promptHash() {

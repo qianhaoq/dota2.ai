@@ -188,21 +188,21 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     ]));
   });
 
-  it('exposes kind:"kb" and all previously missing schema properties (including role and bracket) in reference_lookup, blocks hero:"all" on match interact, and returns Layer 2 macro benchmarks + Ursa counter archetypes', () => {
-    const refTool = AGENT_TOOLS.find((t: any) => t.name === 'reference_lookup') as any;
-    expect(refTool.description.length).toBeLessThanOrEqual(300);
-    expect(refTool.input_schema.additionalProperties).toBe(false);
-    expect(refTool.input_schema.properties.kind.enum).toContain('kb');
+  it('exposes source:"kb" and all previously missing schema properties (including role and bracket) in mechanics_lookup, blocks hero:"all" on match interact, and returns Layer 2 macro benchmarks + Ursa counter archetypes', () => {
+    const mechTool = AGENT_TOOLS.find((t: any) => t.name === 'mechanics_lookup') as any;
+    expect(mechTool.description.length).toBeLessThanOrEqual(300);
+    expect(mechTool.input_schema.additionalProperties).toBe(false);
+    expect(mechTool.input_schema.properties.source.enum).toContain('kb');
     for (const prop of ['heroes', 'items', 'topics', 'include_items', 'type', 'scope', 'role', 'bracket', 'detail', 'tables', 'limit']) {
-      expect(refTool.input_schema.properties[prop]).toBeDefined();
+      expect(mechTool.input_schema.properties[prop]).toBeDefined();
     }
-    expect(refTool.input_schema.properties.includeItems).toBeUndefined();
+    expect(mechTool.input_schema.properties.includeItems).toBeUndefined();
 
-    const macroViaTool = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', mode: 'macro', role: 'pos1', bracket: 'di' }, { lang: 'en' }) as any;
+    const macroViaTool = runAgentLookup(trace, 'mechanics_lookup', { source: 'kb', mode: 'macro', role: 'pos1', bracket: 'di' }, { lang: 'en' }) as any;
     expect(macroViaTool.error).toBeUndefined();
     expect(macroViaTool.stratz_bracket_timings?.by_bracket_and_role?.di?.pos_1?.sample_n).toBeGreaterThan(0);
 
-    const blocked = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', mode: 'interact', hero: 'all' }, { perspective: 'beastmaster' }) as any;
+    const blocked = runAgentLookup(trace, 'mechanics_lookup', { source: 'kb', mode: 'interact', hero: 'all' }, { perspective: 'beastmaster' }) as any;
     expect(blocked.error).toBe('hero_all_disallowed_in_match_context');
 
     const ursaCounters = kbCountersForHero('ursa') as any;
@@ -362,7 +362,7 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
 
     // Hero-scoped ability display-name lookup resolves ambiguous names (e.g. 'Hex') within the requested hero first,
     // while retaining cross-hero resolution for explicit stolen-ability keys
-    const lionHex = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', hero: 'lion', ability: 'Hex' }, { lang: 'en' }) as any;
+    const lionHex = runAgentLookup(trace, 'mechanics_lookup', { source: 'kb', hero: 'lion', ability: 'Hex' }, { lang: 'en' }) as any;
     expect(lionHex.hero).toBe('lion');
     expect(lionHex.ability.key).toBe('lion_voodoo');
     expect(lionHex.ability.applies_break).toBeUndefined();
@@ -379,9 +379,9 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     expect(enigmaUnits.hero_summons[0].key_rules).toContain('7th attack');
     expect(enigmaUnits.hero_summons[0].key_rules).toContain('cannot convert/deny');
 
-    // Empty `heroes: []` on auto-dispatched kind:"kb" falls back cleanly to match roster without throwing
-    const emptyHeroesRes = runAgentLookup(trace, 'reference_lookup', { kind: 'kb', heroes: [] }, { perspective: 'beastmaster', lang: 'en' }) as any;
-    const defaultKbRes = runAgentLookup(trace, 'reference_lookup', { kind: 'kb' }, { perspective: 'beastmaster', lang: 'en' }) as any;
+    // Empty `heroes: []` on auto-dispatched source:"kb" falls back cleanly to match roster without throwing
+    const emptyHeroesRes = runAgentLookup(trace, 'mechanics_lookup', { source: 'kb', heroes: [] }, { perspective: 'beastmaster', lang: 'en' }) as any;
+    const defaultKbRes = runAgentLookup(trace, 'mechanics_lookup', { source: 'kb' }, { perspective: 'beastmaster', lang: 'en' }) as any;
     expect(emptyHeroesRes.error).toBeUndefined();
     expect(emptyHeroesRes).toEqual(defaultKbRes);
   });

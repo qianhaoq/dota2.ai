@@ -283,6 +283,7 @@ try {
     'replay_ask',
     'hero_matchup',
     'wiki_lookup',
+    'mechanics_lookup',
     'focus_check',
     'player_trends',
     'patch_advisor',
@@ -317,6 +318,11 @@ try {
   assert.equal(localWikiInteract.isError, false, JSON.stringify(localWikiInteract));
   assert.equal(localWikiInteract.value.kind, 'interact');
   assert.ok(localWikiInteract.value.interactions?.breakable?.some((e) => e.hero === 'bristleback'), 'offline wiki_lookup interact matrix works from packed data/wiki');
+
+  const localMechanics = await call('dota2ai_mechanics_lookup', { mode: 'rule', query: 'tormentor', lang: 'en' });
+  assert.equal(localMechanics.isError, false, JSON.stringify(localMechanics));
+  assert.equal(localMechanics.value.kind, 'kb_rule');
+  assert.ok(Array.isArray(localMechanics.value.wiki_conflicts_overridden) && localMechanics.value.wiki_conflicts_overridden.length > 0, 'offline mechanics_lookup surfaces wiki_conflicts_overridden from packed data/kb');
 
   const remoteSvc = ctx.get('dota2ai');
   assert.ok(remoteSvc, 'Dota2AiRemote mounted on Cordis context');

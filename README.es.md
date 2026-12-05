@@ -80,12 +80,12 @@ Todo lo siguiente sale directamente de una partida real incluida en este reposit
 <img src="docs/assets/architecture.es.svg" alt="Arquitectura de dota2.ai: el replay .dem de Valve/Perfect World se destila en una traza de ~250 KB, es investigado por 23 herramientas de consulta, validado por verifyReview en código y mostrado con pruebas recalculadas desde la traza" width="100%">
 
 1. **Traza del replay (`packages/review-engine/src/trace`)**: los replays `.dem` de Source 2 desde Valve o Perfect World se extraen en una traza columnar compacta (posiciones de héroes a 1 Hz, lanzamientos, registro de combate, muertes, peleas, objetivos, wards y tiempos de objetos) y siempre se leen mediante `linkHeroNames`.
-2. **23 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas). El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas sin alucinar habilidades de parches nuevos.
+2. **25 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas). El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas sin alucinar habilidades de parches nuevos.
 3. **Verificación garantizada en código (`lib/agent/review/verify.js`)**: cada marca de tiempo, estadística, porcentaje de objetos y `ref` se verifica contra las salidas reales de herramientas de esa ejecución. Las frases sin respaldo tienen 1 ronda de reparación y luego se descartan. **Lo desconocido nunca es `false`** (los datos faltantes quedan en `null` + `gaps`), **se rechazan afirmaciones sobre visión / niebla de guerra**, y **todas las tarjetas de prueba y replays 2D se recalculan desde la traza** (`lib/agent/evidence.js`), nunca se confían al texto del modelo.
 4. **Base compilada de mecánicas de Dota 2 y evaluación Golden Rubric**: las mecánicas activas de habilidades/objetos se compilan y validan con `node scripts/kb-compile.mjs --check`, y la calidad de coaching se evalúa con `scripts/eval-run.mjs` y `scripts/eval-review.mjs`.
 
 <details>
-<summary><b>Ver las 23 herramientas de consulta</b></summary>
+<summary><b>Ver las 25 herramientas de consulta</b></summary>
 
 | Dominio | Herramientas |
 | --- | --- |
@@ -94,7 +94,7 @@ Todo lo siguiente sale directamente de una partida real incluida en este reposit
 | Habilidades y objetos | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
 | Draft y fase de líneas | `draft_and_timing`, `lane_report` |
 | Detalle de registros completos | `replay_query` |
-| Parches, referencias y wiki | `reference_lookup` |
+| Datos del parche, mecánicas y referencias | `match_patch_data`, `mechanics_lookup`, `match_baselines` |
 | Web (solo lectura, nunca citada) | `web_search` |
 
 </details>

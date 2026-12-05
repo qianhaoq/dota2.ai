@@ -18,7 +18,7 @@ import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
-import { dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
+import { dispatchMechanicsQuery, dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
 import { runPatchTool } from '../../../lib/patch/tools.js';
 import { parseAccount } from 'dota2ai/coach';
@@ -538,6 +538,18 @@ export function createDshService({
       }
       return out;
     },
+    mechanics_lookup: async (args) => {
+      const out = dispatchMechanicsQuery(args ?? {}, { env });
+      if (out?.error) {
+        const code = /missing/.test(out.error)
+          ? 'UPSTREAM'
+          : /not_found/.test(out.error)
+            ? 'NOT_FOUND'
+            : 'INVALID_INPUT';
+        throw Object.assign(new Error(out.error), { code });
+      }
+      return out;
+    },
     replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);
       const question = String(args?.question ?? '').trim();
@@ -814,6 +826,9 @@ export function createDshService({
       }
       if (m === 'GET' && path === '/api/agent/wiki') {
         return reply(agentHandlers.wiki(queryObj(), { env }));
+      }
+      if (m === 'GET' && path === '/api/agent/mechanics') {
+        return reply(agentHandlers.mechanics(queryObj(), { env }));
       }
       if (m === 'GET' && path === '/api/agent/players/resolve') {
         const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal: boundedSignal() });

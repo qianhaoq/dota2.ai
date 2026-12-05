@@ -128,7 +128,7 @@ describe('what the tools say with them, and without', () => {
   it('the review and the chat are told what a ward near a spot does and does not show', () => {
     expect(deepReviewSystem('en')).toContain('observers_within_1600');
     expect(deepReviewSystem('en')).toContain('show placement, never who saw whom');
-    expect(chatSystem('en')).toContain('Asked about wards or vision');
+    expect(chatSystem('en')).toContain('Never state that a hero was or was not in anyone\'s vision');
   });
 
   it('the calibration script splits deaths and moments by observers near, only from traces with a ward list', () => {

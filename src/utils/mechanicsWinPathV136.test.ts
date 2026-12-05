@@ -283,8 +283,8 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(blankConst.mana_cost).toBeUndefined();
     expect(blankConst.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'not_in_constants_item_data' });
 
-    // Batch item lookup via `reference_lookup({ kind: 'item', items: [...] })` resolves each item cleanly
-    const batchItems: any = runAgentLookup(trace, 'reference_lookup', { kind: 'item', items: ['blink', 'glimmer_cape'] }, { lang: 'en' });
+    // Batch item lookup via `match_patch_data({ kind: 'item', items: [...] })` resolves each item cleanly
+    const batchItems: any = runAgentLookup(trace, 'match_patch_data', { kind: 'item', items: ['blink', 'glimmer_cape'] }, { lang: 'en' });
     expect(batchItems.items).toHaveLength(2);
     expect(batchItems.items[0]).toMatchObject({ ref: 'item_info:blink', cooldown: 15 });
     expect(batchItems.items[1]).toMatchObject({ ref: 'item_info:glimmer_cape', cooldown: 15, mana_cost: 125 });
@@ -292,9 +292,9 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
 
   it('Prompt v136+ obeys all hard tool/prompt budget caps and guides play-to-win coaching without fixed judgment rules', () => {
     expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(136);
-    expect(AGENT_TOOLS.length).toBe(23);
+    expect(AGENT_TOOLS.length).toBe(25);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
-    expect(AGENT_TOOLS.find((t) => t.name === 'reference_lookup')!.description.length).toBeLessThanOrEqual(300);
+    expect(AGENT_TOOLS.find((t) => t.name === 'mechanics_lookup')!.description.length).toBeLessThanOrEqual(300);
 
     const toolsJson = JSON.stringify(AGENT_TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema })));
     const submitJson = JSON.stringify(SUBMIT_REVIEW);
