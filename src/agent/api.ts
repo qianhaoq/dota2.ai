@@ -650,6 +650,9 @@ export interface EvidenceQueryContext {
   focusFight?: string | null;
   model?: string | null;
   version?: number | null;
+  snapshot?: 'live' | 'stored' | null;
+  /** Browser-local baseline snapshot returned with BYOK reviews so evidence never reads older cloud bundles. */
+  localSnapshot?: { cited_records?: Record<string, { kind?: string; record?: Record<string, any>; gaps?: any[]; names?: Record<string, string> }> } | null;
 }
 
 /** The tool record behind a ref. Records are pure functions of the replay (or persisted baseline snapshot), so they are cached for the session. */
@@ -660,11 +663,21 @@ export function fetchEvidence(
   ref: string,
   ctx?: EvidenceQueryContext,
 ): Promise<EvidenceRecord> {
+  const localEntry = ctx?.localSnapshot?.cited_records?.[ref];
+  if (localEntry && localEntry.record && typeof localEntry.record === 'object') {
+    return Promise.resolve({
+      ref,
+      kind: localEntry.kind ?? (ref.startsWith('od:') ? `od_${ref.split(':')[1]}` : ref.split(':')[0]),
+      record: localEntry.record,
+      names: localEntry.names ?? {},
+    } as EvidenceRecord);
+  }
   const params = new URLSearchParams({ hero, lang, ref });
   if (ctx?.plan) params.set('plan', ctx.plan);
   if (ctx?.focusFight) params.set('focus_fight', ctx.focusFight);
   if (ctx?.model) params.set('model', ctx.model);
   if (ctx?.version != null && Number.isInteger(ctx.version) && ctx.version > 0) params.set('version', String(ctx.version));
+  if (ctx?.snapshot) params.set('snapshot', ctx.snapshot);
   const key = `${matchId}|${params.toString()}`;
   let p = evidenceCache.get(key);
   if (!p) {

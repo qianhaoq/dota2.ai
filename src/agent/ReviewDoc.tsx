@@ -105,7 +105,7 @@ const PosterFindingCard: React.FC<{
   }, [matchId, hero, lang, finding.title]);
 
   const ctxKey = evidenceContext
-    ? `${evidenceContext.plan ?? ''}|${evidenceContext.focusFight ?? ''}|${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}`
+    ? `${evidenceContext.plan ?? ''}|${evidenceContext.focusFight ?? ''}|${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}|${evidenceContext.snapshot ?? ''}|${evidenceContext.localSnapshot ? '1' : '0'}`
     : '';
   useEffect(() => {
     setGlance(null);
@@ -557,7 +557,9 @@ export const ReviewDoc: React.FC<{
   quick?: boolean;
   runMeta?: ReviewRunMeta | null;
   feedback?: { plan?: string | null; focusFight?: string | null; focusKey?: string | null; model?: string | null; version: number } | null;
-}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, goldCurve = null, trackMap = null, board = null, feedback = null, share = null, metaExtra = null, deepTab = null, onDeepTabChange, quick = true, runMeta = null }) => {
+  /** Optional evidence-resolution context (BYOK local snapshot isolation + stale-version lookup). */
+  evidenceContext?: EvidenceQueryContext;
+}> = ({ matchId, review, lang, heroes = [], heroImgs = {}, degraded = false, degradedExtra = null, onAsk, onPlan, onReplan, onJumpMap, onJumpTime, goldCurve = null, trackMap = null, board = null, feedback = null, evidenceContext: explicitEvidenceContext = undefined, share = null, metaExtra = null, deepTab = null, onDeepTabChange, quick = true, runMeta = null }) => {
   const isDegraded = Boolean(degraded || review.source_mode === 'opendota_parsed_only');
   const t = (b: Record<Lang, string>) => b[lang];
   const deepUid = useId();
@@ -621,6 +623,7 @@ export const ReviewDoc: React.FC<{
     return () => { alive = false; };
   }, [isDegraded, activeFightRefKey, activeStripFight?.ref, matchId, review.hero, lang]);
   const evidenceContext: EvidenceQueryContext | undefined = (() => {
+    if (explicitEvidenceContext) return explicitEvidenceContext;
     const plan = feedback?.plan ?? review.plan ?? null;
     const focusFight = feedback?.focusFight ?? review.focus_fight ?? null;
     const model = feedback?.model ?? null;
@@ -637,7 +640,7 @@ export const ReviewDoc: React.FC<{
       .then((rec) => { if (alive) setProRef(rec); })
       .catch(() => { if (alive) setProRef('none'); });
     return () => { alive = false; };
-  }, [proRefOpen, matchId, review.hero, lang, evidenceContext?.plan, evidenceContext?.focusFight, evidenceContext?.model, evidenceContext?.version]);
+  }, [proRefOpen, matchId, review.hero, lang, evidenceContext?.plan, evidenceContext?.focusFight, evidenceContext?.model, evidenceContext?.version, evidenceContext?.snapshot, evidenceContext?.localSnapshot]);
 
   const blueprint = review.draft_blueprint && typeof review.draft_blueprint === 'object' ? review.draft_blueprint : null;
   const highlights = Array.isArray(review.highlights) ? review.highlights.filter((h) => h && typeof h === 'object') : [];

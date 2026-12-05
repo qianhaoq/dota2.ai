@@ -6,8 +6,10 @@ import {
   baselineSnapshotStatus,
   extractBaselineSnapshot,
   isBaselineRef,
+  localizeBaselineRecord,
 } from '../../lib/agent/review/baselineSnapshot.js';
 import { createAgentHandlers } from '../../lib/agent/httpContract.js';
+import { fetchEvidence } from '../agent/api';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
 import { CHAT_PROMPT_VERSION, runChat } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, runAdvisor } from '../../lib/patch/advisor.js';
@@ -169,19 +171,80 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
     expect(Array.isArray(ev.record.built_more_against_these_enemies)).toBe(true);
     expect(ev.names?.beastmaster).toBe('Beastmaster');
 
-    // Translated review in the same bundle also serves persisted baseline_snapshot with target-language names
+    // Translated review in the same bundle also serves persisted baseline_snapshot with target-language names & localized labels
     const zhBundle = structuredClone(storedWithSentinel);
     zhBundle.review = { ...zhBundle.review, lang: 'zh' };
     zhBundle.reviews = { ...zhBundle.reviews, zh: zhBundle.review };
+    zhBundle.baseline_snapshot.cited_records['pro_items:beastmaster'].record.public_items_in_this_bracket = {
+      bracket: 'la',
+      bracket_name: 'Legend–Ancient',
+      role_group: 'position_3',
+      role_name: 'Pos 3 (offlane)',
+      games: 1234,
+    };
     blobs.set(storedKey.replace('.en.', '.zh.'), zhBundle);
     const evZh: any = await svc.evidence(9100904020, 'beastmaster', 'zh', 'pro_items:beastmaster');
     expect(evZh.status).toBe('ok');
     expect(evZh.baseline_snapshot).toBe(true);
     expect(evZh.record.against_source?.sentinel_snapshot_stamp).toBe('2026-11-01-archived');
     expect(evZh.names?.beastmaster).toBe('兽王');
+    // Codex P2 regression guard: display labels re-localize to target language while numbers stay archived.
+    expect(evZh.record.public_items_in_this_bracket.bracket_name).toBe('传奇–万古');
+    expect(evZh.record.public_items_in_this_bracket.role_name).toBe('3 号位（劣势路）');
+    expect(evZh.record.public_items_in_this_bracket.games).toBe(1234);
+
+    // Direct localizeBaselineRecord check for Chinese -> English lineup_timing & draft labels
+    const enLocalized: any = localizeBaselineRecord(
+      {
+        bracket: 'all',
+        bracket_name: '全部分段',
+        nested: { bracket: '传奇–万古', role_group: 'position_1', role_name: '1 号位（一号位核心）', wr: 0.54 },
+      },
+      'en',
+    );
+    expect(enLocalized.bracket_name).toBe('all brackets');
+    expect(enLocalized.nested.bracket).toBe('Legend–Ancient');
+    expect(enLocalized.nested.role_name).toBe('Pos 1 (carry)');
+    expect(enLocalized.nested.wr).toBe(0.54);
+
+    // Codex P1 regression guard: BYOK review returns browser-local baseline_snapshot with names,
+    // and snapshot='live' bypasses stored cloud bundles so BYOK evidence never leaks older cloud baselines.
+    step = 0;
+    const byokOut: any = await svc.reviewByok({
+      matchId: 9100904020,
+      hero: 'beastmaster',
+      lang: 'en',
+      complete,
+    });
+    expect(byokOut.status).toBe('ready');
+    expect(byokOut.byok).toBe(true);
+    expect(byokOut.baseline_snapshot_recorded).toBe(true);
+    expect(byokOut.baseline_snapshot?.cited_records?.['pro_items:beastmaster']?.record?.built_more_against_these_enemies?.length).toBeGreaterThan(0);
+    expect(byokOut.baseline_snapshot?.cited_records?.['pro_items:beastmaster']?.names?.beastmaster).toBe('Beastmaster');
+
+    // `snapshot=live` bypasses the mutated stored cloud sentinel completely
+    const handlers = createAgentHandlers({ service: svc });
+    const liveHttpEv: any = await handlers.evidence('9100904020', {
+      hero: 'beastmaster',
+      lang: 'en',
+      ref: 'pro_items:beastmaster',
+      snapshot: 'live',
+    });
+    expect(liveHttpEv.status).toBe(200);
+    expect(liveHttpEv.body.baseline_snapshot).toBeUndefined();
+    expect(liveHttpEv.body.record.against_source?.sentinel_snapshot_stamp).toBeUndefined();
+
+    // Browser-local BYOK fetchEvidence resolves cited baseline refs directly from localSnapshot (zero cloud leakage)
+    const localEv = await fetchEvidence('9100904020', 'beastmaster', 'en', 'pro_items:beastmaster', {
+      snapshot: 'live',
+      localSnapshot: byokOut.baseline_snapshot,
+    });
+    expect(localEv.ref).toBe('pro_items:beastmaster');
+    expect(localEv.record?.against_source?.sentinel_snapshot_stamp).toBeUndefined();
+    expect(Array.isArray(localEv.record?.built_more_against_these_enemies)).toBe(true);
+    expect(localEv.names?.beastmaster).toBe('Beastmaster');
 
     // HTTP contract forwards optional version/plan/focus_fight cleanly to service.evidence
-    const handlers = createAgentHandlers({ service: svc });
     const httpEv: any = await handlers.evidence('9100904020', {
       hero: 'beastmaster',
       lang: 'en',
