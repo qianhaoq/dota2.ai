@@ -142,7 +142,7 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
 
     // verifyReview validates citations and nested summary counts against consolidated tool outputs identically.
     const check = verifyReview({
-      verdict: '16 波团战里你参加了 15 波。',
+      verdict: '16 波团战里你参加了 16 波。',
       findings: [{
         title: '中期节奏',
         claim: '洞察烟斗 29:08 到手。',
