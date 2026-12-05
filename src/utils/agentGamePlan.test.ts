@@ -207,10 +207,10 @@ describe('the prompts know the game plan', () => {
   it('the chat is told how to answer a stated plan, and may lean on the checked parts of the review', () => {
     const s = chatSystem('en');
     expect(s).toContain('take that as their plan');
-    expect(s).toContain('economy_and_tempo (sections ["windows", "tempo", "farm"]');
-    expect(s).toContain('draft_and_timing (draft + lineup_timing)');
-    expect(s).toContain('not that it closed the window');
-    expect(s).toContain('Never tell the player what they "intended"');
+    expect(s).toContain('lineup_timing and match_baselines');
+    expect(s).toContain('not proven to have ended it');
+    expect(s).toContain('never infer motives or unstated intent');
+    expect(s).not.toContain('Asked about ');
     const part: any = checkedPart({
       verdict: 'v',
       highlights: [{ title: 'Roar at 27:27', detail: 'Stunned PA through BKB.', evidence: [{ refs: ['cast:x:1'], clock: '27:27', fact: '3.4 s stun.' }] }],

@@ -100,7 +100,7 @@ function scriptedDshLlm(turnHandler, { providers = [{ id: 'deepseek', name: 'Dee
 }
 
 describe('DSH tool definitions', () => {
-  it('offers the nine prefixed tools so the plugin has full web-coaching parity cleanly', () => {
+  it('offers the ten prefixed tools so the plugin has full web-coaching parity cleanly', () => {
     const tools = toolOptions({ coach: {}, replay: unusedReplay });
     expect(tools.map((t) => t.name)).toEqual(TOOL_NAMES);
     expect(TOOL_NAMES).toEqual([
@@ -110,6 +110,7 @@ describe('DSH tool definitions', () => {
       'dota2ai_replay_ask',
       'dota2ai_hero_matchup',
       'dota2ai_wiki_lookup',
+      'dota2ai_mechanics_lookup',
       'dota2ai_focus_check',
       'dota2ai_player_trends',
       'dota2ai_patch_advisor',

@@ -399,7 +399,7 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
     const chatNoAns: any = await runChat({
       complete: async () => {
         chatCalls += 1;
-        if (chatCalls === 1) return { toolCalls: [{ id: 'c1', name: 'reference_lookup', args: { kind: 'item', item: 'black_king_bar' } }] };
+        if (chatCalls === 1) return { toolCalls: [{ id: 'c1', name: 'match_patch_data', args: { kind: 'item', item: 'black_king_bar' } }] };
         return { text: '   ' };
       },
       trace,
@@ -409,8 +409,8 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
     });
     expect(chatNoAns.status).toBe('no_answer');
     expect(chatNoAns.repair_rounds).toBe(0);
-    expect(chatNoAns.tool_calls).toEqual([{ name: 'reference_lookup', args: { kind: 'item', item: 'black_king_bar' } }]);
-    expect(chatNoAns.tool_details).toEqual([{ name: 'reference_lookup', kind: 'item', ok: true, had_gaps: expect.any(Boolean) }]);
+    expect(chatNoAns.tool_calls).toEqual([{ name: 'match_patch_data', args: { kind: 'item', item: 'black_king_bar' } }]);
+    expect(chatNoAns.tool_details).toEqual([{ name: 'match_patch_data', kind: 'item', ok: true, had_gaps: expect.any(Boolean) }]);
 
     // runAdvisor no_answer after a failing tool call
     let advCalls = 0;

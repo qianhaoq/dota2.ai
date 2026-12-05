@@ -14,13 +14,28 @@ if (existsSync(wikiSrcRoot)) {
   const wikiVendor = new URL('../src/vendor/wiki/', import.meta.url);
   rmSync(wikiVendor, { recursive: true, force: true });
   mkdirSync(wikiVendor, { recursive: true });
-  for (const file of ['query.js', 'sync.js', 'live.js']) {
+  for (const file of ['query.js', 'sync.js', 'live.js', 'dispatch.js']) {
     cpSync(new URL(file, wikiSrcRoot), new URL(file, wikiVendor));
   }
   const wikiData = new URL('../data/wiki/', import.meta.url);
   rmSync(wikiData, { recursive: true, force: true });
   mkdirSync(wikiData, { recursive: true });
   cpSync(new URL('data/', wikiSrcRoot), wikiData, { recursive: true });
+
+  // Also vendor the compiled 2-layer Dota 2 Knowledge Base for offline `mechanics_lookup`.
+  const kbSrcRoot = new URL('../../../lib/data/kb/', import.meta.url);
+  if (existsSync(kbSrcRoot)) {
+    const kbVendor = new URL('../src/vendor/kb/', import.meta.url);
+    rmSync(kbVendor, { recursive: true, force: true });
+    mkdirSync(kbVendor, { recursive: true });
+    for (const file of ['query.js', 'dispatch.js']) {
+      cpSync(new URL(file, kbSrcRoot), new URL(file, kbVendor));
+    }
+    const kbData = new URL('../data/kb/', import.meta.url);
+    rmSync(kbData, { recursive: true, force: true });
+    mkdirSync(kbData, { recursive: true });
+    cpSync(new URL('data/', kbSrcRoot), kbData, { recursive: true });
+  }
 
   // Bundle compact Valve English ability display names so `dota2ai wiki sync`
   // from a packaged CLI preserves canonical `en` ability names without repo files.

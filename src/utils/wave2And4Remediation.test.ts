@@ -201,11 +201,11 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
       duration: 1500,
     };
     const kit: any = createDegradedToolkit(turboMatch, 'beastmaster', { lang: 'en' });
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.kind.enum).toContain('kb');
-    expect(refTool.input_schema.properties.mode.enum).toContain('units');
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.source.enum).toContain('kb');
+    expect(mechTool.input_schema.properties.mode.enum).toContain('units');
 
-    const kbRes = await kit.runTool('reference_lookup', { kind: 'kb', mode: 'rule', query: 'buyback' });
+    const kbRes = await kit.runTool('mechanics_lookup', { source: 'kb', mode: 'rule', query: 'buyback' });
     expect(kbRes.error).toBeUndefined();
     expect(kbRes.background_only).toBe(true);
     expect(kbRes.ref).toBeUndefined();
@@ -469,8 +469,8 @@ describe('Wave 4 remediation (P1-16..P1-22 & P2s)', () => {
     expect(Array.isArray(tr.scans)).toBe(true);
 
     const kit: any = reviewToolkit({ trace: tr, hero: 'axe', lang: 'en' });
-    const refTool = kit.tools.find((t: any) => t.name === 'reference_lookup');
-    expect(refTool.input_schema.properties.mode.enum).toContain('units');
+    const mechTool = kit.tools.find((t: any) => t.name === 'mechanics_lookup');
+    expect(mechTool.input_schema.properties.mode.enum).toContain('units');
     const glyphRes = await kit.runTool('replay_query', { mode: 'ref', ref: 'macro:axe:glyph:1' });
     expect(glyphRes.error).toBeUndefined();
     expect(glyphRes.ref).toBe('macro:axe:glyph:1');

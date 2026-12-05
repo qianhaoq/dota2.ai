@@ -31,19 +31,19 @@ const fakeCtx = { get: () => null };
 
 describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
   describe('DSH tools & skill parity', () => {
-    it('appends UNTRUSTED_DATA_HINT to all 9 DSH tools and exposes lang on player_trends', () => {
-      expect(TOOL_NAMES).toHaveLength(9);
+    it('appends UNTRUSTED_DATA_HINT to all 10 DSH tools and exposes lang on player_trends', () => {
+      expect(TOOL_NAMES).toHaveLength(10);
       expect(DSH_TOOL_DOCS.focus_check.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.player_trends.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.patch_advisor.description).toContain(UNTRUSTED_DATA_HINT);
       expect(PARAMETERS.player_trends.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru', 'es'] });
 
       const dummyCoach = Object.fromEntries(
-        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'focus_check', 'player_trends', 'patch_advisor']
+        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup', 'focus_check', 'player_trends', 'patch_advisor']
           .map((n) => [n, vi.fn(async () => ({ ok: true }))]),
       );
       const defs = toolOptions({ coach: dummyCoach, replay: { review: vi.fn(async () => ({ ok: true })) } });
-      expect(defs).toHaveLength(9);
+      expect(defs).toHaveLength(10);
       for (const def of defs as Array<{ description: string }>) {
         expect(def.description).toContain(UNTRUSTED_DATA_HINT);
       }

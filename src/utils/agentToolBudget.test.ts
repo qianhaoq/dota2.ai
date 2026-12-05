@@ -411,7 +411,7 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
     // 1. Standard 10-hero match (no Rubick / Grimstroke / Arc Warden): omits hero-conditional buckets,
     //    strips redundant hero_zh/ability_zh/ability_en, and stays strictly under 24,000 chars.
     const kit = reviewToolkit({ trace, hero: H, lang: 'en', match })!;
-    const matchInteract: any = await kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact' });
+    const matchInteract: any = await kit.runTool('mechanics_lookup', { source: 'wiki', mode: 'interact' });
     expect(JSON.stringify(matchInteract).length).toBeLessThanOrEqual(INTERACT_MAX_CHARS);
     expect(matchInteract.truncated).toBeUndefined();
     expect(matchInteract.omitted_buckets).toEqual(

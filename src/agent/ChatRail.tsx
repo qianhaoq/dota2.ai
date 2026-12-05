@@ -94,6 +94,9 @@ export const TOOLS: Record<string, Record<Lang, string>> = {
   economy_and_tempo: { en: 'Reading economy, windows & map tempo', zh: '看经济窗口与全场节奏', ru: 'Изучаю экономику, окна и темп карты', es: 'Analizando economía, ventanas y ritmo del mapa' },
   item_analysis: { en: 'Checking build, timings & item benchmarks', zh: '核对出装时机与分段参照', ru: 'Сверяю сборку, тайминги и ориентиры', es: 'Revisando objetos, tiempos y referencias' },
   replay_query: { en: 'Inspecting raw replay events', zh: '查录像原始日志与轨迹', ru: 'Проверяю детальные события реплея', es: 'Inspeccionando eventos detallados de la repetición' },
+  match_patch_data: { en: 'Checking patch-exact hero, ability & item data', zh: '查当前版本英雄、技能与物品数据', ru: 'Проверяю точные данные патча', es: 'Consultando datos exactos del parche' },
+  mechanics_lookup: { en: 'Checking Dota 2 mechanics & interactions', zh: '查阅 Dota 2 机制与技能交互', ru: 'Проверяю механики и взаимодействия Dota 2', es: 'Consultando mecánicas e interacciones de Dota 2' },
+  match_baselines: { en: 'Checking public rank & pro baselines', zh: '查公开对局与职业对位参照', ru: 'Сверяю статистику матчапов и про-сборок', es: 'Consultando referencias de enfrentamientos y profesionales' },
   reference_lookup: { en: 'Looking up patch & hero/item reference', zh: '查版本技能、物品与对位数据', ru: 'Сверяю справочник патча и героев', es: 'Consultando datos del parche, héroes y objetos' },
   web_search: { en: 'Searching the web', zh: '搜索网页资料', ru: 'Ищу в интернете', es: 'Buscando en la web' },
 };
@@ -110,8 +113,9 @@ export function stepLabel(step: ToolStep, lang: Lang): string {
   if (step.tool === 'fight_timeline' && a.from != null && a.to != null) return `${base} ${clockOf(a.from)}–${clockOf(a.to)}`;
   if (step.tool === 'death_context' && a.index != null) return `${base} #${a.index}`;
   if (step.tool === 'web_search' && typeof a.query === 'string' && a.query.trim()) return `${base}: ${a.query.trim().slice(0, 60)}`;
-  if (step.tool === 'reference_lookup' && a.kind === 'wiki') {
-    const wikiBase = WIKI_STEP_LABEL[lang];
+  if ((step.tool === 'reference_lookup' && a.kind === 'wiki') || step.tool === 'mechanics_lookup') {
+    const isWikiStep = (step.tool === 'reference_lookup' && a.kind === 'wiki') || a.source === 'wiki' || ['search', 'mechanic', 'table', 'list'].includes(String(a.mode ?? '').toLowerCase()) || a.table != null || a.section != null;
+    const wikiBase = isWikiStep ? WIKI_STEP_LABEL[lang] : base;
     const sep = lang === 'zh' ? '：' : ': ';
     const mode = typeof a.mode === 'string' ? a.mode.trim().toLowerCase() : '';
     const cleanText = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : '');

@@ -60,7 +60,33 @@ export const TOOL_DOCS = {
       lang: 'Answer language; follow the user (en | zh | ru | es)',
     },
   },
+  mechanics_lookup: {
+    description: `Offline-first Dota 2 Mechanics KB & Wiki lookup (source: "kb" default for patch-verified rules, formulas, dispel/BKB/Break/illusion/damage-order rules, hero/item interactions, counters, macro benchmarks, and neutral/summon unit stats; or source: "wiki" for deeper Dota 2 Wiki articles & tables). Explicitly surfaces any pre-patch Wiki/KB conflicts instead of swallowing them. Supports lang: en | zh | ru | es.${UNTRUSTED_DATA_HINT}`,
+    params: {
+      source: 'Knowledge source: kb (default, patch-verified compiled KB) | wiki (full Dota 2 Wiki)',
+      mode: 'KB modes: rule | hero | item | interact | counters | macro | units; Wiki modes: search | mechanic | hero | item | table | list | interact',
+      query: 'Rule/formula/mechanic keyword or unit query (EN/ZH/RU/ES)',
+      hero: 'Hero key, EN/ZH/RU name, nickname, or hero id',
+      heroes: 'Hero list (up to 12) for mode="interact" or table filtering',
+      ability: 'Optional ability key or name to look up one ability',
+      item: 'Item key, EN/ZH/RU name, or nickname (e.g. "black_king_bar", "bkb")',
+      items: 'Item list (up to 20) for mode="interact"',
+      topics: 'Interaction topic filters (up to 15) for mode="interact"',
+      role: 'Optional role filter for mode="macro" (pos_1..pos_5 / core / support)',
+      bracket: 'Optional rank bracket filter for mode="macro" (hg | ca | la | di)',
+      section: 'Optional wiki section heading when source="wiki"',
+      table: 'Optional wiki table ID when source="wiki"',
+      type: 'Optional search type filter when source="wiki" mode="search"',
+      scope: 'Optional catalog scope when source="wiki" mode="list"',
+      detail: 'Detail level: brief | full',
+      tables: 'Include expanded embedded tables when source="wiki" mode="mechanic"',
+      include_items: 'Include item interactions alongside hero filters in mode="interact"',
+      limit: 'Optional max rows/results (1–200)',
+      offset: 'Optional pagination offset',
+      lang: 'Answer language; follow the user (en | zh | ru | es)',
+    },
+  },
 };
 
 /** The non-review tools in the order they are offered alongside replay_review. */
-export const COACH_TOOLS = ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup'];
+export const COACH_TOOLS = ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup'];

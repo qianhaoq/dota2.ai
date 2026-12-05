@@ -139,6 +139,20 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       }
       return getJson(`/api/agent/wiki${sp.size ? `?${sp.toString()}` : ''}`);
     },
+    /** Compiled Dota 2 Mechanics KB + Wiki lookup with explicit conflict propagation. */
+    mechanics: (params = {}) => {
+      const sp = new URLSearchParams();
+      for (const [k, v] of Object.entries(params ?? {})) {
+        if (v === undefined || v === null || v === '') continue;
+        if (Array.isArray(v)) {
+          const joined = v.map((x) => String(x ?? '').trim()).filter(Boolean).join(',');
+          if (joined) sp.set(k, joined);
+        } else {
+          sp.set(k, String(v));
+        }
+      }
+      return getJson(`/api/agent/mechanics${sp.size ? `?${sp.toString()}` : ''}`);
+    },
     /**
      * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */

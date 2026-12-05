@@ -86,6 +86,7 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: stri
   dota2ai_replay_ask: { en: 'dota2.ai · Replay Q&A', zh: 'dota2.ai · 追问教练', ru: 'dota2.ai · Вопрос тренеру', es: 'dota2.ai · Preguntar al entrenador' },
   dota2ai_hero_matchup: { en: 'dota2.ai · Hero Matchup', zh: 'dota2.ai · 英雄对位', ru: 'dota2.ai · Матчап героев', es: 'dota2.ai · Enfrentamiento' },
   dota2ai_wiki_lookup: { en: 'dota2.ai · Dota 2 Wiki', zh: 'dota2.ai · 刀塔百科', ru: 'dota2.ai · Dota 2 Вики', es: 'dota2.ai · Wiki de Dota 2' },
+  dota2ai_mechanics_lookup: { en: 'dota2.ai · Mechanics KB', zh: 'dota2.ai · 机制知识库', ru: 'dota2.ai · База механик', es: 'dota2.ai · Base de mecánicas' },
   dota2ai_focus_check: { en: 'dota2.ai · Focus Check', zh: 'dota2.ai · 练习课题检验', ru: 'dota2.ai · Проверка фокуса', es: 'dota2.ai · Revisión de objetivo' },
   dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока', es: 'dota2.ai · Tendencias del jugador' },
   dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу', es: 'dota2.ai · Asesor de parche' },
@@ -142,7 +143,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       ? block.result.content
       : [];
   const rawText = content.map((c: any) => (c?.type === 'text' && typeof c.text === 'string' ? c.text : '')).join('\n');
-  const isWikiTool = toolName === 'dota2ai_wiki_lookup';
+  const isWikiTool = toolName === 'dota2ai_wiki_lookup' || toolName === 'dota2ai_mechanics_lookup';
   let verdict: string | null = null;
   let statusBadge: string | null = null;
   let cachedBadge: string | null = null;

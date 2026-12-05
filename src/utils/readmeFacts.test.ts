@@ -13,10 +13,18 @@ const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../pa
 const tools: string[] = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' })!.tools.map((t: any) => t.name ?? t.function?.name).sort();
 const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 
+const ruToolWord = (n: number) => {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod10 === 1 && mod100 !== 11) return 'инструмент поиска';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'инструмента поиска';
+  return 'инструментов поиска';
+};
+
 const EXPECTED_COUNT_TEXT: Record<string, string> = {
   'README.md': `${tools.length} lookup tools`,
   'README.zh-CN.md': `${tools.length} 个查询工具`,
-  'README.ru.md': `${tools.length} инструмента поиска`,
+  'README.ru.md': `${tools.length} ${ruToolWord(tools.length)}`,
   'README.es.md': `${tools.length} herramientas de consulta`,
 };
 

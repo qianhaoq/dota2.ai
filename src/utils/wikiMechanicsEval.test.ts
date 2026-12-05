@@ -156,7 +156,7 @@ describe('Golden Dota 2 Mechanics Benchmark (zero-LLM-cost)', () => {
 
     // Match-scoped 10-hero interact via reviewToolkit partitions player-relative sides (me/ally/enemy)
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const matchMatrix: any = kit.runTool('reference_lookup', { kind: 'wiki', mode: 'interact' });
+    const matchMatrix: any = kit.runTool('mechanics_lookup', { source: 'wiki', mode: 'interact' });
     expect(matchMatrix.kind).toBe('interact');
     expect(matchMatrix.background_only).toBe(true);
     expect(matchMatrix.teams?.my_team).toContain('beastmaster');
@@ -398,8 +398,8 @@ describe('P0 Glossary Non-Inversion, Honesty & Security Guards', () => {
       expect(incompleteTbl.scope, tid).toBe('hero_abilities_only');
       expect(incompleteTbl.gaps?.some((g: any) => g.topic === 'wiki_table'), tid).toBe(true);
       expect(incompleteTbl.next_lookup, tid).toEqual({
-        tool: 'reference_lookup',
-        args: { kind: 'wiki', mode: 'interact', query: expectedTopics.join(','), include_items: true },
+        tool: 'mechanics_lookup',
+        args: { source: 'wiki', mode: 'interact', query: expectedTopics.join(','), include_items: true },
         topics: [...expectedTopics],
       });
       expect(incompleteTbl.hint, tid).toContain('mode: "interact"');
@@ -478,7 +478,7 @@ describe('End-to-End Review Isolation, Digit-Free Bridges & Language Guards', ()
       if (calls === 1) {
         return {
           toolCalls: [
-            { id: 't1', name: 'reference_lookup', args: { kind: 'wiki', query: 'damage order' } },
+            { id: 't1', name: 'mechanics_lookup', args: { source: 'wiki', query: 'damage order' } },
             { id: 't2', name: 'ability_audit', args: { hero: 'beastmaster', ability: 'primal_roar' } },
           ],
         };
@@ -492,8 +492,8 @@ describe('End-to-End Review Isolation, Digit-Free Bridges & Language Guards', ()
     const res: any = await runDeepReview({ complete, trace, hero: 'beastmaster', lang: 'en' });
     expect(res.verification.repaired).toBe(true);
     expect(res.review.verdict).toBe(submitGood.verdict);
-    // Telemetry logged reference_lookup wiki sub-kind
-    const wikiLog = res.tool_call_log.find((e: any) => (e.name ?? e.tool) === 'reference_lookup' && e.args_kind === 'wiki');
+    // Telemetry logged mechanics_lookup wiki sub-kind
+    const wikiLog = res.tool_call_log.find((e: any) => (e.name ?? e.tool) === 'mechanics_lookup' && e.args_kind === 'wiki');
     expect(wikiLog).toBeTruthy();
     expect(wikiLog.wiki_truncated).toBe(false);
   });
@@ -508,8 +508,8 @@ describe('End-to-End Review Isolation, Digit-Free Bridges & Language Guards', ()
 
     // Bridge outputs (abilities, item, build_check, death_context, teamAudit) never smuggle wiki_patch numbers into collectFacts
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
-    const ab = kit.runTool('reference_lookup', { kind: 'abilities', hero: 'beastmaster' });
-    const it = kit.runTool('reference_lookup', { kind: 'item', item: 'black_king_bar' });
+    const ab = kit.runTool('match_patch_data', { kind: 'abilities', hero: 'beastmaster' });
+    const it = kit.runTool('match_patch_data', { kind: 'item', item: 'black_king_bar' });
     expect(ab.wiki_mechanics?.wiki_patch).toBeTruthy();
     expect(it.wiki_meta?.wiki_patch).toBeTruthy();
 

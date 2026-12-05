@@ -337,7 +337,7 @@ describe('roshan_report on a real game', () => {
     expect(KNOWLEDGE_TOOLS).toContain(ROSHAN_TOOL);
     expect(deepReviewSystem('zh')).toContain('roshan_report');
     expect(deepReviewSystem('zh')).toContain('`aegis_pickups_only` never proves a side took no Roshan');
-    expect(chatSystem('zh')).toContain('roshan_report for the player');
+    expect(chatSystem('zh')).toContain('aegis_pickups_only never proves no Roshan died');
   });
 
   it('the other tools\' Roshan gap points at roshan_report, and the prompt no longer forbids Roshan timings (a real review put a known Roshan among its blind spots)', () => {
@@ -349,7 +349,7 @@ describe('roshan_report on a real game', () => {
     expect(system).toContain('roshan_report');
     expect(system).toContain('Roshan is not a blind spot when roshan_report lists a take');
     expect(system).not.toMatch(/Roshan timings/);
-    expect(chatSystem('zh')).toContain('Roshan is known from roshan_report');
+    expect(chatSystem('zh')).toContain('aegis_pickups_only never proves no Roshan died');
   });
 
   it('the calibration script counts the Roshans and what followed', () => {

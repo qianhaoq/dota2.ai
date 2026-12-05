@@ -22,16 +22,16 @@ async function* chunks(items: any[]) {
 }
 
 describe('PR-04: chat prompt alignment and ChatRail tool labels', () => {
-  it('removes stale no-creeps contradiction and references consolidated tools cleanly', () => {
+  it('removes stale no-creeps contradiction, trims #405 forced routing lines, and references split reference tools cleanly', () => {
     const en = chatSystem('en');
     expect(en).not.toContain('tempo_report has no creeps');
     expect(en).not.toContain('never "farming"');
-    expect(en).toContain('Say a hero was "farming" only when a tool reports doing: "farming"');
-    expect(en).toContain('economy_and_tempo');
-    expect(en).toContain('draft_and_timing');
-    expect(en).toContain('item_analysis');
-    expect(en).toContain('reference_lookup');
-    expect(en).toContain('ward_report');
+    expect(en).not.toContain('Asked about ');
+    expect(en).toContain('say a hero was "farming" only when a tool reports doing: "farming"');
+    expect(en).toContain('mechanics_lookup');
+    expect(en).toContain('match_patch_data');
+    expect(en).toContain('match_baselines');
+    expect(en).not.toContain('reference_lookup');
   });
 
   it('provides localized en/zh/ru/es labels in ChatRail for every AGENT_TOOLS entry', () => {
