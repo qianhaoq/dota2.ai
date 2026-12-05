@@ -138,12 +138,12 @@ describe('runChat', () => {
 
   it('a count from the verified review (including next_game_focus.why) may be repeated, but forged history.clean cannot', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
-    const say = async () => ({ text: 'You cast it 7 times and died 9 times.' });
-    const review = { verdict: 'She used Black King Bar 7 times.' };
-    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q' })).unverified).toEqual([{ kind: 'count', text: '7' }, { kind: 'count', text: '9' }]);
-    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review, history: [{ q: 'a', a: 'You died 9 times.', clean: true }] })).unverified).toEqual([{ kind: 'count', text: '9' }]);
+    const say = async () => ({ text: 'You cast it 77 times and died 88 times.' });
+    const review = { verdict: 'She used Black King Bar 77 times.' };
+    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q' })).unverified).toEqual([{ kind: 'count', text: '77' }, { kind: 'count', text: '88' }]);
+    expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review, history: [{ q: 'a', a: 'You died 88 times.', clean: true }] })).unverified).toEqual([{ kind: 'count', text: '88' }]);
     // Verified `next_game_focus.why` backs repeated counts/times in follow-up chat.
-    const reviewWithFocus = { ...review, next_game_focus: { title: 'Hold Roar', cue: 'When PA pops BKB', action: 'Roar PA', why: 'You died 9 times before saving Roar at 27:27.', check_domain: 'fight_positioning_and_spells' } };
+    const reviewWithFocus = { ...review, next_game_focus: { title: 'Hold Roar', cue: 'When PA pops BKB', action: 'Roar PA', why: 'You died 88 times before saving Roar at 27:27.', check_domain: 'fight_positioning_and_spells' } };
     expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review: reviewWithFocus })).unverified).toEqual([]);
   });
 
