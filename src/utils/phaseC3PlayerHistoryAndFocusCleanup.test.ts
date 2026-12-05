@@ -323,4 +323,145 @@ describe('Phase C / PR-C3: local-first player_history memory, unified user.v1 sy
       else (globalThis as any).window = origWindow;
     }
   });
+
+  it('preserves browser dota2ai.user.v1 and uploads it when migrating a legacy DSH profile without userState', async () => {
+    const savedPatches: any[] = [];
+    const storageMap = new Map<string, string>();
+    const listeners = new Map<string, Set<() => void>>();
+    const origWindow = (globalThis as any).window;
+    const browserUserState = {
+      schema: 1,
+      tier: 'local',
+      authEnabled: false,
+      uid: null,
+      primaryAccountId: '86745912',
+      accounts: [
+        { accountId: '86745912', verified: false, label: 'Main', personaName: null, avatarUrl: null, rankTier: null, addedAt: 1 },
+        { accountId: '22222222', verified: false, label: 'Smurf', personaName: null, avatarUrl: null, rankTier: null, addedAt: 2 },
+      ],
+      seenUntilByAccount: { '86745912': 1700001234, '22222222': 1700005678 },
+      reviewedMeta: { '9100904020': { hero: 'beastmaster', at: 1700001234 } },
+    };
+    storageMap.set(USER_STATE_STORAGE_KEY, JSON.stringify(browserUserState));
+    (globalThis as any).window = {
+      localStorage: {
+        getItem: (k: string) => storageMap.get(k) ?? null,
+        setItem: (k: string, v: string) => { storageMap.set(k, v); },
+        removeItem: (k: string) => { storageMap.delete(k); },
+      },
+      addEventListener: (ev: string, fn: () => void) => {
+        if (!listeners.has(ev)) listeners.set(ev, new Set());
+        listeners.get(ev)!.add(fn);
+      },
+      removeEventListener: (ev: string, fn: () => void) => { listeners.get(ev)?.delete(fn); },
+      dispatchEvent: (ev: Event) => {
+        for (const fn of listeners.get(ev.type) ?? []) fn();
+        return true;
+      },
+    };
+    try {
+      // Legacy profile.json had no `userState` field at all (or returned userState: null with legacy fields).
+      const remote: any = {
+        request: vi.fn(),
+        stream: vi.fn(),
+        getProfile: vi.fn(async () => ({
+          ok: true,
+          value: {
+            accountId: '86745912',
+            reviewed: ['9100904020'],
+            seenUntil: 1700001234,
+          },
+        })),
+        saveProfile: vi.fn(async (patch: any) => {
+          savedPatches.push(patch);
+          return { ok: true, value: patch };
+        }),
+      };
+
+      const unmount = await mountProfileSync(remote);
+      await new Promise((r) => setTimeout(r, 10));
+
+      // Browser snapshot is preserved intact and uploaded to disk!
+      expect(JSON.parse(storageMap.get(USER_STATE_STORAGE_KEY)!)).toEqual(browserUserState);
+      expect(savedPatches).toHaveLength(1);
+      expect(savedPatches[0].userState).toEqual(browserUserState);
+      unmount();
+    } finally {
+      if (origWindow === undefined) delete (globalThis as any).window;
+      else (globalThis as any).window = origWindow;
+    }
+  });
+
+  it('serializes concurrent recordMatch() RMW calls across accounts, retains mode_unknown gaps, resolves numeric trace teams, and filters role before limiting', async () => {
+    // 1. Concurrent Promise.all recordMatch on an initially empty async store loses zero writes.
+    const backing = new Map<string, any>();
+    const delayedStore = {
+      get: async (k: string) => {
+        await new Promise((r) => setTimeout(r, 5));
+        const v = backing.get(k);
+        return v ? JSON.parse(JSON.stringify(v)) : null;
+      },
+      put: async (k: string, v: any) => {
+        await new Promise((r) => setTimeout(r, 5));
+        backing.set(k, JSON.parse(JSON.stringify(v)));
+      },
+    };
+    const store = createPlayerHistoryStore(delayedStore);
+    await Promise.all([
+      store.recordMatch('1001', { match_id: 9001, hero: 'axe', role_group: 'core', played_at: 100, metrics: { deaths_total: 4 } }),
+      store.recordMatch('2002', { match_id: 9002, hero: 'lion', role_group: 'support', played_at: 200, metrics: { deaths_total: 6 } }),
+      store.recordMatch('1001', { match_id: 9003, hero: 'mars', role_group: 'core', played_at: 300, metrics: { deaths_total: 2 } }),
+    ]);
+    expect((await store.list('1001')).map((m: any) => m.match_id)).toEqual([9003, 9001]);
+    expect((await store.list('2002')).map((m: any) => m.match_id)).toEqual([9002]);
+
+    // 2. Numeric trace team IDs (2=Radiant, 3=Dire) resolve won: true/false accurately.
+    const bmHero = trace.heroes.find((h: any) => h.key === 'beastmaster');
+    expect([2, 3]).toContain(bmHero.team);
+    const bmWinRec = extractMatchHistoryRecord({
+      trace,
+      match: { radiant_win: true, game_mode: 22, lobby_type: 7 },
+      hero: 'beastmaster',
+      accountId: '55555',
+    });
+    expect(bmWinRec?.won).toBe(bmHero.team === 2);
+    const bmLossRec = extractMatchHistoryRecord({
+      trace,
+      match: { radiant_win: false, game_mode: 22, lobby_type: 7 },
+      hero: 'beastmaster',
+      accountId: '55555',
+    });
+    expect(bmLossRec?.won).toBe(bmHero.team === 3);
+
+    // 3. Unknown-mode metadata survives summarize -> sanitizePlayerHistoryContext -> playerHistoryPromptBlock!
+    const unknownModeRec = extractMatchHistoryRecord({
+      trace,
+      match: null,
+      hero: 'beastmaster',
+      accountId: '55555',
+    });
+    expect(unknownModeRec?.mode_unknown).toBe(true);
+    const rawSummary = summarizePlayerHistory([unknownModeRec!], { accountId: '55555' });
+    expect(rawSummary.gaps).toContain('mode_unknown_for_some_matches');
+    expect(rawSummary.matches[0].mode_unknown).toBe(true);
+    const sanitized = sanitizePlayerHistoryContext(rawSummary, { currentMatchId: 9999999999 });
+    expect(sanitized?.gaps).toContain('mode_unknown_for_some_matches');
+    expect(playerHistoryPromptBlock(rawSummary, { currentMatchId: 9999999999 })).toContain('mode_unknown_for_some_matches');
+
+    // 4. Role-switcher: 10 older core games + 10 newer support games -> core review still receives all 10 core games!
+    const mixedRecords: any[] = [];
+    for (let i = 1; i <= 10; i += 1) {
+      mixedRecords.push({ match_id: 8000 + i, hero: 'axe', role_group: 'core', played_at: 1000 + i, metrics: { deaths_total: 3 } });
+    }
+    for (let i = 1; i <= 10; i += 1) {
+      mixedRecords.push({ match_id: 8100 + i, hero: 'lion', role_group: 'support', played_at: 2000 + i, metrics: { deaths_total: 7 } });
+    }
+    const coreSummary = summarizePlayerHistory(mixedRecords, { roleGroup: 'core' });
+    expect(coreSummary.sample_games).toBe(10);
+    expect(coreSummary.matches.every((m: any) => m.role_group === 'core')).toBe(true);
+    const fullCapSummary = summarizePlayerHistory(mixedRecords, { limit: 50 });
+    const corePrompt = playerHistoryPromptBlock(fullCapSummary, { currentRoleGroup: 'core' });
+    expect(corePrompt).toContain('"sample_games":10');
+    expect(corePrompt).toContain('"role_filter":"core"');
+  });
 });

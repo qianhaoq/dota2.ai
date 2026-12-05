@@ -14,6 +14,7 @@ import {
 } from '../../../lib/agent/httpContract.js';
 import { publicAccountIdForHero } from '../../../lib/agent/service/reviewRunner.js';
 import {
+  MAX_HISTORY_RECORDS_PER_ACCOUNT,
   createPlayerHistoryStore,
   extractMatchHistoryRecord,
   normalizeHistoryAccountId,
@@ -454,11 +455,15 @@ export function createDshService({
   const playerHistory = createPlayerHistoryStore(rootDocs, 'player-history.json');
 
   // Unified `dota2ai.user.v1` profile persistence across random `dsh web` ports and DSH chat tools.
-  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null, userState: null };
+  // Omit `userState` when `profile.json` does not yet carry it (legacy or unmigrated disk profile)
+  // so `mountProfileSync()` preserves and uploads any existing browser `dota2ai.user.v1` snapshot
+  // instead of treating an absent field as an explicit reset.
+  const EMPTY_PROFILE = { accountId: null, reviewed: [], seenUntil: null };
   async function getProfile() {
     const stored = await rootDocs.get('profile.json');
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return { ...EMPTY_PROFILE };
-    const userState = stored.userState && typeof stored.userState === 'object' && !Array.isArray(stored.userState)
+    const hasUserState = Object.hasOwn(stored, 'userState');
+    const userState = hasUserState && stored.userState && typeof stored.userState === 'object' && !Array.isArray(stored.userState)
       ? stored.userState
       : null;
     const accountId = stored.accountId != null
@@ -468,14 +473,16 @@ export function createDshService({
       accountId,
       reviewed: Array.isArray(stored.reviewed) ? stored.reviewed : [],
       seenUntil: typeof stored.seenUntil === 'number' && Number.isFinite(stored.seenUntil) ? stored.seenUntil : null,
-      userState,
+      ...(hasUserState ? { userState } : {}),
     };
   }
   async function saveProfile(patch = {}) {
     const cur = await getProfile();
+    const curHasUserState = Object.hasOwn(cur, 'userState');
+    const nextHasUserState = patch.userState !== undefined || curHasUserState;
     const nextUserState = patch.userState !== undefined
       ? (patch.userState && typeof patch.userState === 'object' && !Array.isArray(patch.userState) ? patch.userState : null)
-      : cur.userState;
+      : (curHasUserState ? cur.userState : null);
     const nextAccountId = patch.accountId !== undefined
       ? patch.accountId
       : (nextUserState?.primaryAccountId != null ? String(nextUserState.primaryAccountId) : cur.accountId);
@@ -483,7 +490,7 @@ export function createDshService({
       accountId: nextAccountId,
       reviewed: Array.isArray(patch.reviewed) ? patch.reviewed.slice(-200) : cur.reviewed,
       seenUntil: patch.seenUntil !== undefined ? patch.seenUntil : cur.seenUntil,
-      userState: nextUserState,
+      ...(nextHasUserState ? { userState: nextUserState } : {}),
     };
     await rootDocs.put('profile.json', next);
     return next;
@@ -505,12 +512,17 @@ export function createDshService({
     recent,
     resolveModels: () => models.catalog(),
     resolveWebSearch,
-    resolvePlayerHistory: async ({ match, trace, hero, matchId }) => {
+    resolvePlayerHistory: async ({ match, trace, hero, matchId, roleGroup = null }) => {
       // Strictly bind to the seat's verified public account_id from this match (never guess or
       // fall back to local profile when reviewing an anonymous or another player's replay).
       const accountId = resolveMatchSeatAccountId({ match, trace, hero });
       if (!accountId) return null;
-      const summary = await playerHistory.summarize(accountId, { excludeMatchId: matchId });
+      // Filter by current role BEFORE applying the 10-match prompt limit (or return up to the
+      // full retained cap when roleGroup is unknown) so cross-role games never crowd out same-role history.
+      const summary = await playerHistory.summarize(accountId, {
+        excludeMatchId: matchId,
+        ...(roleGroup ? { roleGroup } : { limit: MAX_HISTORY_RECORDS_PER_ACCOUNT }),
+      });
       return summary.sample_games > 0 ? summary : null;
     },
     onReviewTraceReady: async ({ trace, match, hero, matchId }) => {

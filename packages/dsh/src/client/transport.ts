@@ -132,6 +132,7 @@ export function createDshApiFetch(remote: Dota2AiClientRemote): (input: string, 
 export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() => void> {
   let hydratedProfile = false;
   let hydratedUserState = false;
+  let migrateUserStateToHost = false;
   try {
     const res = await remote.getProfile();
     if (res.ok && typeof window !== 'undefined' && window.localStorage) {
@@ -145,20 +146,50 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
         return true;
       };
 
+      const existingBrowserUserStateRaw = s.getItem(USER_STATE_STORAGE_KEY);
+      let existingBrowserUserState: Record<string, unknown> | null = null;
+      if (existingBrowserUserStateRaw) {
+        try {
+          const parsed = JSON.parse(existingBrowserUserStateRaw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            existingBrowserUserState = parsed as Record<string, unknown>;
+          }
+        } catch {
+          existingBrowserUserState = null;
+        }
+      }
+
       const statePrimary = p.userState && typeof p.userState === 'object' && !Array.isArray(p.userState) && typeof (p.userState as any).primaryAccountId === 'string' && (p.userState as any).primaryAccountId.trim()
         ? String((p.userState as any).primaryAccountId).trim()
         : null;
       const nextAccount = p.accountId && String(p.accountId).trim() ? String(p.accountId).trim() : statePrimary;
       const nextReviewed = Array.isArray(p.reviewed) && p.reviewed.length > 0 ? JSON.stringify(p.reviewed) : null;
       const nextSeen = typeof p.seenUntil === 'number' && p.seenUntil > 0 ? String(p.seenUntil) : null;
+      const hasDiskLegacyFields = Boolean(nextAccount || nextReviewed || nextSeen);
+      const isDiskUnmigrated = p.userState === undefined || (p.userState === null && hasDiskLegacyFields);
 
-      if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
-      if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
-      if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
       if (p.userState && typeof p.userState === 'object' && !Array.isArray(p.userState)) {
+        if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+        if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+        if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
         if (syncKey(USER_STATE_STORAGE_KEY, JSON.stringify(p.userState))) hydratedUserState = true;
-      } else if (p.userState === null) {
-        if (syncKey(USER_STATE_STORAGE_KEY, null)) hydratedUserState = true;
+      } else if (isDiskUnmigrated && existingBrowserUserState) {
+        // Legacy disk `profile.json` without `userState` (or unmigrated empty disk): preserve
+        // browser `dota2ai.user.v1` (linked alt accounts, labels, per-account seen timestamps,
+        // reviewed metadata) and upload it to disk instead of treating missing `userState` as reset.
+        if (hasDiskLegacyFields) {
+          if (nextAccount && syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+          if (nextReviewed && syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+          if (nextSeen && syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
+        }
+        migrateUserStateToHost = true;
+      } else {
+        if (syncKey(ACCOUNT_STORAGE_KEY, nextAccount)) hydratedProfile = true;
+        if (syncKey(REVIEWED_STORAGE_KEY, nextReviewed)) hydratedProfile = true;
+        if (syncKey(SEEN_STORAGE_KEY, nextSeen)) hydratedProfile = true;
+        if (p.userState === null && !hasDiskLegacyFields) {
+          if (syncKey(USER_STATE_STORAGE_KEY, null)) hydratedUserState = true;
+        }
       }
     }
   } catch {
@@ -241,6 +272,9 @@ export async function mountProfileSync(remote: Dota2AiClientRemote): Promise<() 
     USER_STATE_CHANGED_EVENT,
   ];
   for (const ev of events) window.addEventListener(ev, pushSnapshot);
+  if (migrateUserStateToHost) {
+    flushSnapshot();
+  }
   return () => {
     for (const ev of events) window.removeEventListener(ev, pushSnapshot);
   };
