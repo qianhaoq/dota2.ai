@@ -99,5 +99,9 @@
   "main_reason": [
     "your_play",
     "team_play"
+  ],
+  "facts_exposed": [
+    {"tool":"death_context","args":{"hero":"ursa"},"has":["deaths_total","deaths_where.three_or_more_enemy_heroes_dealing_damage"]},
+    {"tool":"item_analysis","args":{"hero":"ursa"},"has":["build.damage_in_my_deaths.share_from_enemy_abilities_and_items","pro_items.built_more_against_these_enemies"],"lacks":["build.my_big_items_in_order[item=black_king_bar].first_held"]}
   ]
 }

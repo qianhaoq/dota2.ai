@@ -777,12 +777,18 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     expect(cmp.worse.map((x) => x.key)).not.toContain('without_game_plan');
     expect(cmp.within_noise?.map((x) => x.key)).toContain('without_game_plan');
   });
-  it('a rule share\'s spread is over reviews, not rules (#556 review)', () => {
+  it('retired finding.rule fields stay readable in noise/summarize but no longer gate compareSummaries; active pooled rates (highlights_with_evidence_rate) are tested over reviews (#556 review)', () => {
     const rules = (thinPerReview: number[]) => summarize(thinPerReview.map((k) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [0, 1, 2].map((i) => ({ has_rule: true, thin: i < k, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
-    const before = rules([0, 0, 0]); const after = rules([3, 0, 0]);
-    expect(after.noise.thin_rules.n).toBe(3);
-    const cmp = compareSummaries(before, after);
-    expect(cmp.worse.map((x) => x.key)).not.toContain('thin_rules');
+    const beforeRules = rules([0, 0, 0]); const afterRules = rules([3, 3, 3]);
+    expect(afterRules.noise.thin_rules.n).toBe(3);
+    expect(BETTER).not.toHaveProperty('thin_rules');
+    expect(BETTER).not.toHaveProperty('rules_that_say_only_once');
+    expect(compareSummaries(beforeRules, afterRules).worse.map((x) => x.key)).not.toContain('thin_rules');
+
+    // Active pooled share: highlights_with_evidence_rate spread is over reviews, not highlights.
+    const hl = (groups: [number, number][]) => summarize(groups.map(([withEv, total]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, coach: { highlights_count: total, highlights_with_evidence: withEv }, has_game_plan: true, rubric: null })) as any);
+    expect(hl([[3, 3], [0, 3], [3, 3]]).noise.highlights_with_evidence_rate.n).toBe(3);
+    expect(compareSummaries(hl([[3, 3], [3, 3], [3, 3]]), hl([[0, 3], [3, 3], [3, 3]])).worse.map((x) => x.key)).not.toContain('highlights_with_evidence_rate');
   });
   it('a pooled share is tested as pooled (#556 review): dense sentences 0.05 → 0.83 over enough reviews is worse', () => {
     const dense = (pairs: [number, number][]) => summarize(pairs.map(([d, n]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: d, sentences: n, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
@@ -791,12 +797,12 @@ describe('compareSummaries: a change inside the per-review spread is noise', () 
     expect(before.noise.top_dense_sentences.mean).toBeCloseTo(before.top_dense_sentences ?? NaN, 2);
     expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('top_dense_sentences');
   });
-  it('rule rates are tested as pooled over reviews (#556 review)', () => {
-    const rules = (groups: [number, number][]) => summarize(groups.map(([t, n]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: Array.from({ length: n }, (_, i) => ({ has_rule: true, thin: i < t, says_only_once: false })), matchup_both_ways: false }, has_game_plan: true, rubric: null })) as any);
+  it('active pooled highlight evidence rates are tested as pooled over reviews (#556 review)', () => {
+    const hl = (groups: [number, number][]) => summarize(groups.map(([withEv, total]) => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, coach: { highlights_count: total, highlights_with_evidence: withEv }, has_game_plan: true, rubric: null })) as any);
     const rep = (p: [number, number][], k: number) => Array.from({ length: k }, () => p).flat() as [number, number][];
-    const before = rules(rep([[1, 1], [0, 3], [0, 3]], 30)); const after = rules(rep([[3, 3], [0, 1], [0, 1]], 30));
-    expect(before.noise.thin_rules.mean).toBeCloseTo(before.thin_rules ?? NaN, 2);
-    expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('thin_rules');
+    const before = hl(rep([[0, 1], [3, 3], [3, 3]], 30)); const after = hl(rep([[0, 3], [1, 1], [1, 1]], 30));
+    expect(before.noise.highlights_with_evidence_rate.mean).toBeCloseTo(before.highlights_with_evidence_rate ?? NaN, 2);
+    expect(compareSummaries(before, after).worse.map((x) => x.key)).toContain('highlights_with_evidence_rate');
   });
   it('a total compares as its per-review rate when the runs differ in size (#556 review)', () => {
     const runOf = (n: number) => summarize(Array.from({ length: n }, () => ({ style: { english: null, verdict_chars: 1, chars: 1, top: { dense: 0, sentences: 1, mean: 0 } }, logic: { findings: 1, rules: [], matchup_both_ways: false }, has_game_plan: true, rubric: { status: 'approved', hit_rate: 1, must_not: [{ id: 'x', text: 't' }], lead_ok: null, main_reason_ok: null, story_ok: null, cause_named: null, turning_fight_covered: null } })) as any);

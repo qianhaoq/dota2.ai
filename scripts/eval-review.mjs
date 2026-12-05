@@ -27,19 +27,21 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import OpenAI from 'openai';
-import { RUBRIC_SCHEMA, compareSummaries, scoreReview, stabilityOf, summarize } from '../lib/agent/evalReview.js';
+import { RUBRIC_SCHEMA, checkJudgeFloors, compareSummaries, scoreReview, stabilityOf, summarize } from '../lib/agent/evalReview.js';
 import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, JUDGE_COST_ESTIMATE, runJudgeBatch } from '../lib/agent/evalJudge.js';
 import { EVAL_PROVIDERS, evalProvider } from '../lib/agent/evalProviders.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
 
-const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--judge-provider deepseek|glm] [--budget <n>] [--floor <n>] [--dry-run]';
+const USAGE = 'Usage: node scripts/eval-review.mjs <dir of *.review.json> [--rubrics <dir>] [--all-versions] [--json <file>] [--baseline <file>] [--judge] [--judge-all] [--judge-provider deepseek|glm] [--budget <n>] [--floor <n>] [--judge-min-hit-rate <0..1>] [--judge-min-clarity <1..5>] [--judge-min-insight <1..5>] [--judge-min-depth <1..5>] [--judge-max-must-not <n>] [--dry-run]';
 const NAME = /^(\d+)\.([a-z_]+)(?:\.(en|zh|ru|es))?\.p(\d+)(?:\.plan-([a-z_-]+))?(?:\.m-[a-z0-9._-]+?)?(?:\.r([1-9]\d?))?\.review\.json$/;
 
 export function parseArgs(argv) {
   const o = { dir: null, rubrics: 'evals/reviews', allVersions: false, json: null, baseline: null };
   let hasJudgeOpts = false;
   const j = { judge: false, judgeAll: false, judgeProvider: 'deepseek', budget: DEFAULT_JUDGE_BUDGET, floor: DEFAULT_JUDGE_FLOOR, dryRun: false };
+  const judgeFloors = {};
+  let hasJudgeFloors = false;
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -63,11 +65,30 @@ export function parseArgs(argv) {
       if (!Number.isFinite(v) || v < 0) return null;
       hasJudgeOpts = true;
       j[a.slice(2)] = v;
+    } else if (a === '--judge-min-hit-rate') {
+      const raw = argv[i += 1];
+      const v = raw != null && raw.trim() !== '' && !raw.startsWith('--') ? Number(raw) : NaN;
+      if (!Number.isFinite(v) || v < 0 || v > 1) return null;
+      hasJudgeOpts = true; j.judge = true; hasJudgeFloors = true;
+      judgeFloors.minHitRate = v;
+    } else if (a === '--judge-min-clarity' || a === '--judge-min-insight' || a === '--judge-min-depth') {
+      const raw = argv[i += 1];
+      const v = raw != null && raw.trim() !== '' && !raw.startsWith('--') ? Number(raw) : NaN;
+      if (!Number.isFinite(v) || v < 1 || v > 5) return null;
+      hasJudgeOpts = true; j.judge = true; hasJudgeFloors = true;
+      const key = a === '--judge-min-clarity' ? 'minClarity' : a === '--judge-min-insight' ? 'minInsight' : 'minDepth';
+      judgeFloors[key] = v;
+    } else if (a === '--judge-max-must-not') {
+      const raw = argv[i += 1];
+      const v = raw != null && raw.trim() !== '' && !raw.startsWith('--') ? Number(raw) : NaN;
+      if (!Number.isInteger(v) || v < 0) return null;
+      hasJudgeOpts = true; j.judge = true; hasJudgeFloors = true;
+      judgeFloors.maxMustNot = v;
     } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
   if (rest.length !== 1) return null;
-  return { ...o, dir: rest[0], ...(hasJudgeOpts ? j : {}) };
+  return { ...o, dir: rest[0], ...(hasJudgeOpts ? j : {}), ...(hasJudgeFloors ? { judgeFloors } : {}) };
 }
 
 /** Which game, hero, language, prompt version and plan a stored review's file name says it is; null for another file. */
@@ -312,7 +333,13 @@ export async function main(argv, deps = {}) {
   if (o.baseline) {
     const base = await readJson(o.baseline);
     if (!base?.latest) { console.error(`Cannot read the baseline ${o.baseline}`); return 3; }
-    const { worse, better, within_noise: noise = [] } = compareSummaries(base.latest, out.latest);
+    const activeJudge = judgeOut && judgeOut.reason !== 'dry_run' ? judgeOut : null;
+    const activeFloors = !o.dryRun && o.judgeFloors ? o.judgeFloors : null;
+    const { worse, better, within_noise: noise = [] } = compareSummaries(base.latest, out.latest, {
+      beforeJudge: base.judge ?? null,
+      afterJudge: activeJudge,
+      judgeFloors: activeFloors,
+    });
     console.log(`\nAgainst ${o.baseline}: ${worse.length} worse, ${better.length} better${noise.length ? `, ${noise.length} within noise` : ''}`);
     for (const w of worse) console.log(`  WORSE  ${w.key}: ${w.before} → ${w.after}`);
     for (const b of better) console.log(`  better ${b.key}: ${b.before} → ${b.after}`);
@@ -325,6 +352,13 @@ export async function main(argv, deps = {}) {
     if (worse.length) return 1;
     // A drop the sample cannot tell from noise is not a pass: it needs a judgment, or more runs of the games it is in.
     if (noise.some((n) => n.direction === 'down')) { console.log('  → drops the sample cannot tell: judge them (read the reviews) or run those games again.'); return 4; }
+  } else if (!o.dryRun && o.judgeFloors) {
+    const floorFails = checkJudgeFloors(judgeOut, o.judgeFloors);
+    if (floorFails.length) {
+      console.log(`\nJudge floor check: ${floorFails.length} failed`);
+      for (const f of floorFails) console.log(`  FAIL  ${f.key}: required ${f.before}, got ${fmt(f.after)}`);
+      return 1;
+    }
   }
   return 0;
 }

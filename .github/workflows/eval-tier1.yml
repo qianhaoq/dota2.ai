@@ -1,0 +1,246 @@
+# Tier-1 LLM Regression Gate (ADR-006, PR-A1).
+#
+# Runs paid model evaluation ONLY with explicitly isolated evaluation credentials
+# (`EVAL_DEEPSEEK_API_KEY` or `EVAL_OPENAI_API_KEY` — NEVER production `DEEPSEEK_API_KEY`
+# or `OPENAI_API_KEY`), capped at <= $5 per run, after passing free Tier-0 `eval-facts.mjs`.
+#
+# Triggers:
+#   - `pull_request` labeled `run-eval` (same-repo PRs only; fork PRs never receive secrets)
+#   - `workflow_dispatch` (manual run with configurable games, provider, budget <= 5, judge/probes)
+#   - Weekly schedule (Mondays 04:00 UTC; skips cleanly when isolated Eval Key / GCS creds are unset)
+#
+# Hard-blocking failures:
+#   - Tier-0 `eval-facts.mjs` failure (stops before spending $0.01)
+#   - Rubric `hard_violations > 0` or baseline regression in `scripts/eval-review.mjs`
+#   - `--judge` floor breach (`--judge-max-must-not 0`, `--judge-min-hit-rate`, `--judge-min-clarity`)
+#   - Chat/surface probe pass rate below `--min-pass-rate 0.9`
+
+name: Eval Tier-1 Regression Gate
+
+on:
+  pull_request:
+    types: [labeled]
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'Eval model provider (isolated eval key only)'
+        type: choice
+        options: [deepseek, openai]
+        default: deepseek
+      games:
+        description: 'Comma-separated <match>.<hero> subset (blank = all 15 approved rubrics)'
+        type: string
+        default: ''
+      runs:
+        description: 'Reviews per game (1-3)'
+        type: string
+        default: '1'
+      budget:
+        description: 'Hard spend cap in provider currency (max 5)'
+        type: string
+        default: '3'
+      lang:
+        description: 'Review language (zh or en)'
+        type: choice
+        options: [zh, en]
+        default: zh
+      with_judge:
+        description: 'Run semantic --judge and enforce floors'
+        type: boolean
+        default: true
+      run_probes:
+        description: 'Run scripts/probe-chat.mjs --min-pass-rate 0.9'
+        type: boolean
+        default: true
+      baseline_path:
+        description: 'Optional repo-relative baseline JSON for --baseline comparison'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-tier1-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tier1-eval:
+    # Security: fork PRs must never run with secrets; on PR trigger, run only for label `run-eval`.
+    if: >-
+      github.event_name != 'pull_request' || (
+        github.event.label.name == 'run-eval' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PROVIDER: ${{ inputs.provider || 'deepseek' }}
+      GAMES: ${{ inputs.games || '' }}
+      RUNS: ${{ inputs.runs || '1' }}
+      BUDGET: ${{ inputs.budget || '3' }}
+      LANG_CODE: ${{ inputs.lang || 'zh' }}
+      WITH_JUDGE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.with_judge) || 'true' }}
+      RUN_PROBES: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.run_probes) || 'true' }}
+      BASELINE_PATH: ${{ inputs.baseline_path || '' }}
+      EVAL_DEEPSEEK_API_KEY: ${{ secrets.EVAL_DEEPSEEK_API_KEY }}
+      EVAL_OPENAI_API_KEY: ${{ secrets.EVAL_OPENAI_API_KEY }}
+      OPENAI_MODEL: ${{ vars.EVAL_OPENAI_MODEL || '' }}
+      EVAL_TRACES_BUCKET: ${{ vars.EVAL_TRACES_BUCKET || 'gs://aegis-assistant-488913-replay-facts-t348u/agent' }}
+    steps:
+      - name: Guard isolated eval key & spend ceiling (<= 5 total)
+        id: guard
+        run: |
+          node -e '
+            const fs = require("fs");
+            const budget = Number(process.env.BUDGET);
+            if (!Number.isFinite(budget) || budget <= 0 || budget > 5) {
+              console.error(`Refused: Tier-1 total budget must be within (0, 5], got "${process.env.BUDGET}".`);
+              process.exit(2);
+            }
+            const runs = Number(process.env.RUNS);
+            if (!Number.isInteger(runs) || runs < 1 || runs > 3) {
+              console.error(`Refused: runs must be integer 1..3, got "${process.env.RUNS}".`);
+              process.exit(2);
+            }
+            const withJudge = process.env.WITH_JUDGE === "true";
+            const judgeBudget = withJudge ? Math.min(1, Math.round(budget * 0.25 * 100) / 100) : 0;
+            const reviewBudget = Math.round((budget - judgeBudget) * 100) / 100;
+            if (!(reviewBudget > 0)) {
+              console.error(`Refused: review budget must be > 0 after reserving judge budget.`);
+              process.exit(2);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `review_budget=${reviewBudget}\njudge_budget=${judgeBudget}\n`);
+          '
+          if [ "$PROVIDER" = "openai" ]; then
+            HAS_KEY=$([ -n "$EVAL_OPENAI_API_KEY" ] && echo "true" || echo "false")
+          else
+            HAS_KEY=$([ -n "$EVAL_DEEPSEEK_API_KEY" ] && echo "true" || echo "false")
+          fi
+          echo "has_key=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "Isolated eval key for provider=$PROVIDER is not configured; skipping paid Tier-1 eval safely."
+            if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Set EVAL_DEEPSEEK_API_KEY (or EVAL_OPENAI_API_KEY for openai) to run Tier-1 eval."
+              exit 1
+            fi
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.has_key == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.has_key == 'true'
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.guard.outputs.has_key == 'true'
+        run: npm ci
+
+      - name: Authenticate GCS (optional for full 15-rubric trace set)
+        id: gcs_auth
+        if: steps.guard.outputs.has_key == 'true' && secrets.GCP_EVAL_SA_KEY != ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_EVAL_SA_KEY }}
+
+      - name: Setup gcloud SDK
+        if: steps.gcs_auth.outcome == 'success'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Fetch golden traces (falls back to committed fixture when GCS key is unset)
+        if: steps.guard.outputs.has_key == 'true'
+        run: |
+          mkdir -p /tmp/eval-traces
+          if command -v gcloud >/dev/null 2>&1 && [ "${{ steps.gcs_auth.outcome }}" = "success" ]; then
+            node -e '
+              const fs = require("fs");
+              const { execFileSync } = require("child_process");
+              const ids = [...new Set(fs.readdirSync("evals/reviews").filter(f => f.endsWith(".json")).map(f => JSON.parse(fs.readFileSync("evals/reviews/" + f, "utf8")).match_id))];
+              const urls = ids.map(id => `${process.env.EVAL_TRACES_BUCKET}/${id}.trace.json.gz`);
+              execFileSync("gcloud", ["storage", "cp", ...urls, "/tmp/eval-traces/"], { stdio: "inherit" });
+            '
+          else
+            cp packages/review-engine/test/fixtures/trace-9100904020.json.gz /tmp/eval-traces/9100904020.trace.json.gz
+          fi
+          ls -la /tmp/eval-traces
+
+      - name: Free Tier-0 pre-flight (eval-facts + KB lint)
+        if: steps.guard.outputs.has_key == 'true'
+        run: |
+          node scripts/kb-compile.mjs --check
+          node scripts/eval-facts.mjs --traces /tmp/eval-traces --lang "$LANG_CODE"
+
+      - name: Run Tier-1 review generation
+        if: steps.guard.outputs.has_key == 'true'
+        run: |
+          mkdir -p /tmp/eval-out
+          EXTRA_ARGS=()
+          if [ -n "$GAMES" ]; then
+            EXTRA_ARGS+=(--games "$GAMES")
+          fi
+          node scripts/eval-run.mjs \
+            --traces /tmp/eval-traces \
+            --out /tmp/eval-out \
+            --runs "$RUNS" \
+            --lang "$LANG_CODE" \
+            --provider "$PROVIDER" \
+            --budget "${{ steps.guard.outputs.review_budget }}" \
+            --floor 5 \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Score reviews & enforce hard violations + judge floors
+        if: steps.guard.outputs.has_key == 'true'
+        run: |
+          EVAL_ARGS=(/tmp/eval-out --rubrics evals/reviews --json /tmp/eval-report.json)
+          if [ -n "$BASELINE_PATH" ]; then
+            if [ ! -f "$BASELINE_PATH" ]; then
+              echo "::error::Requested baseline_path does not exist: $BASELINE_PATH"
+              exit 2
+            fi
+            EVAL_ARGS+=(--baseline "$BASELINE_PATH")
+          fi
+          if [ "$WITH_JUDGE" = "true" ]; then
+            if [ -z "$EVAL_DEEPSEEK_API_KEY" ]; then
+              echo "::error::with_judge=true requires EVAL_DEEPSEEK_API_KEY."
+              exit 2
+            fi
+            EVAL_ARGS+=(--judge --budget "${{ steps.guard.outputs.judge_budget }}" --floor 5 --judge-max-must-not 0 --judge-min-hit-rate 0.7 --judge-min-clarity 3.5)
+          fi
+          node scripts/eval-review.mjs "${EVAL_ARGS[@]}"
+          # Fail closed if any approved rubric hard violation occurred even without --baseline
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("/tmp/eval-report.json", "utf8"));
+            const hard = r?.latest?.rubric_approved?.hard_violations ?? 0;
+            if (hard > 0) {
+              console.error(`HARD BLOCK: rubric_approved.hard_violations = ${hard}`);
+              process.exit(1);
+            }
+          '
+
+      - name: Run chat/surface probe gate (--min-pass-rate 0.9)
+        if: steps.guard.outputs.has_key == 'true' && env.RUN_PROBES == 'true' && env.EVAL_DEEPSEEK_API_KEY != ''
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.EVAL_DEEPSEEK_API_KEY }}
+        run: |
+          node scripts/probe-chat.mjs /tmp/eval-traces \
+            --lang "$LANG_CODE" \
+            --players 9091400302.tidehunter,9100904020.beastmaster,9110803465.razor \
+            --min-balance 5 \
+            --min-pass-rate 0.9 \
+            --out /tmp/probe-report.json
+
+      - name: Upload Tier-1 eval reports
+        if: always() && steps.guard.outputs.has_key == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-tier1-reports
+          path: |
+            /tmp/eval-report.json
+            /tmp/probe-report.json
+          if-no-files-found: ignore

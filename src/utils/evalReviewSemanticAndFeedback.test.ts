@@ -221,7 +221,8 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
     expect(sum.latency_ms_mean).toBe(42350);
     expect(sum.focus_card_rate).toBe(0.67);
     expect(sum.focus_card_valid_rate).toBe(0.5);
-    expect(BETTER.focus_card_valid_rate).toBe(1);
+    expect(BETTER).not.toHaveProperty('focus_card_valid_rate');
+    expect(BETTER.blueprint_valid_rate).toBe(1);
 
     // Explicit unknown usage provenance (usage_source: null / emptyUsage()) must stay null, never 0
     expect(efficiencyOf({ usage: emptyUsage(), usage_source: null, review: baseStored.review })).toEqual({

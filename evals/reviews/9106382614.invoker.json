@@ -64,5 +64,11 @@
       "en": ["fight", "turn", "swing", "ended", "21:", "39:"]
     },
     "checked": "2026-11-27, against reviewToolkit match_overview and key_moments on the live GCS trace"
-  }
+  },
+  "facts_exposed": [
+    {"tool":"lane_report","args":{"hero":"invoker"},"has":["my_deaths_before_10_00_total","my_deaths_before_10_00"]},
+    {"tool":"item_analysis","args":{"hero":"invoker"},"has":["build.damage_in_my_deaths.share_from_enemy_abilities_and_items","pro_items.built_more_against_these_enemies[item=black_king_bar].share_of_pro_games_against_this_enemy"],"lacks":["build.my_big_items_in_order[item=black_king_bar].item"]},
+    {"tool":"fight_report","args":{"hero":"invoker","fight":17},"has":["fight.ref","fight.clock","fight.my_team.took_part","fight.enemy.took_part"]},
+    {"tool":"death_context","args":{"hero":"invoker"},"has":["deaths[ref=death:invoker:1].clock","deaths[ref=death:invoker:2].clock","deaths[ref=death:invoker:8].clock"]}
+  ]
 }

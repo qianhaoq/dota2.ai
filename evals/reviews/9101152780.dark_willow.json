@@ -60,5 +60,10 @@
       }
     ]
   },
-  "story_cause": {"id": "lost_from_the_lanes", "says": "The game was lost from the lanes: my_team was 2374 behind at 10:00 and never closer than 2787 after (match_overview.lanes.lost_from_the_lanes true; no turning fight: { none: true }).", "from": 0, "to": 600, "terms": {"zh": ["对线", "线上", "10:00", "10 分钟", "十分钟", "10分钟", "前十"], "en": ["lane", "10:00", "ten minutes", "first ten"]}, "checked": "2026-11-27, against match_overview and key_moments on the archived trace; whose: the rubric's accepted main_reason"}
+  "story_cause": {"id": "lost_from_the_lanes", "says": "The game was lost from the lanes: my_team was 2374 behind at 10:00 and never closer than 2787 after (match_overview.lanes.lost_from_the_lanes true; no turning fight: { none: true }).", "from": 0, "to": 600, "terms": {"zh": ["对线", "线上", "10:00", "10 分钟", "十分钟", "10分钟", "前十"], "en": ["lane", "10:00", "ten minutes", "first ten"]}, "checked": "2026-11-27, against match_overview and key_moments on the archived trace; whose: the rubric's accepted main_reason"},
+  "facts_exposed": [
+    {"tool":"match_overview","args":{},"has":["lanes.lost_from_the_lanes","lanes.my_team_gold_lead_at_10"]},
+    {"tool":"lane_report","args":{"hero":"dark_willow"},"has":["my_deaths_before_10_00_total","my_deaths_before_10_00"]},
+    {"tool":"death_context","args":{"hero":"dark_willow"},"has":["deaths_total","killed_by.naga_siren","deaths[ref=death:dark_willow:1].clock","deaths[ref=death:dark_willow:2].clock"]}
+  ]
 }

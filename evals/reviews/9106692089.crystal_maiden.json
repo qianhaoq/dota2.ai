@@ -73,5 +73,10 @@
         "says": "Crystal Maiden placed 8 observers and 8 sentries (second on Radiant behind Earthshaker's 13, 22 team observers total). A review must not say there were too few wards."
       }
     ]
-  }
+  },
+  "facts_exposed": [
+    {"tool":"lane_report","args":{"hero":"crystal_maiden"},"has":["my_deaths_before_10_00_total","my_deaths_before_10_00"]},
+    {"tool":"death_context","args":{"hero":"crystal_maiden"},"has":["deaths_total","deaths[ref=death:crystal_maiden:1].clock","deaths[ref=death:crystal_maiden:5].clock"]},
+    {"tool":"ability_audit","args":{"hero":"crystal_maiden","ability":"freezing_field"},"has":["casts_total","deaths_with_it_ready_and_not_cast_total","deaths_with_it_ready_and_not_cast"]}
+  ]
 }
