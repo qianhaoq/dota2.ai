@@ -73,7 +73,7 @@ export const MOCK_REVIEW = {
       {
         title: '没有跳刀也没有黑皇杖',
         claim: '职业比赛里兽王最常出的两件装备，你这局一件都没有。',
-        evidence: [{ refs: ['pro_items:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` }],
+        evidence: [{ refs: ['build:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` }],
         fix: '神杖之后先补闪烁匕首或黑皇杖。',
       },
     ],
@@ -126,7 +126,7 @@ export const MOCK_REVIEW = {
         analysis: '你在 7:28 到 6 级点出原始咆哮，14:53 到 10 级拉满野性之斧和召唤野猪，大招在 18:42 和 30:27 准时升级。出装上这局没有补出闪烁匕首或黑皇杖，缺少位移与魔免让你后期更难抢先按住幻影刺客。',
         evidence: [
           { refs: ['skill_build:beastmaster'], fact: '7:28 到 6 级点出原始咆哮，14:53 到 10 级拉满野性之斧和召唤野猪，18:42、30:27 升级大招。' },
-          { refs: ['pro_items:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` },
+          { refs: ['build:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` },
         ],
       },
     ],
@@ -184,7 +184,7 @@ export const MOCK_REVIEW = {
       {
         title: 'No Blink Dagger, no Black King Bar',
         claim: 'The two items professionals build most on Beastmaster: you held neither.',
-        evidence: [{ refs: ['pro_items:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` }],
+        evidence: [{ refs: ['build:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` }],
         fix: 'After Aghanim\'s, Blink Dagger or Black King Bar comes first.',
       },
     ],
@@ -237,7 +237,7 @@ export const MOCK_REVIEW = {
         analysis: 'You learned Primal Roar at 7:28 (level 6), maxed Wild Axes and Summon Razorback by 14:53 (level 10), and upgraded Roar at 18:42 and 30:27. On items, skipping both Blink Dagger and Black King Bar left you without instant reach or stun protection in late teamfights.',
         evidence: [
           { refs: ['skill_build:beastmaster'], fact: 'Learned Primal Roar at 7:28 (level 6), maxed Wild Axes and Summon Razorback by 14:53 (level 10), and upgraded Roar at 18:42 and 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` },
+          { refs: ['build:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` },
         ],
       },
     ],
@@ -295,7 +295,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Нет ни Blink Dagger, ни Black King Bar',
         claim: 'Два самых популярных предмета про-игроков на Beastmaster: вы не купили ни один из них.',
-        evidence: [{ refs: ['pro_items:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` }],
+        evidence: [{ refs: ['build:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` }],
         fix: 'Сразу после Aghanim\'s Scepter покупайте Blink Dagger или Black King Bar.',
       },
     ],
@@ -348,7 +348,7 @@ export const MOCK_REVIEW = {
         analysis: 'На 7:28 вы выучили Primal Roar, к 14:53 довели Wild Axes и Summon Razorback до максимума, а ульт улучшали вовремя на 18:42 и 30:27. По предметам не хватило Blink Dagger или Black King Bar для надёжной инициации и защиты.',
         evidence: [
           { refs: ['skill_build:beastmaster'], fact: 'Primal Roar на 7:28, максимум Wild Axes и Summon Razorback к 14:53, улучшения ульта на 18:42 и 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` },
+          { refs: ['build:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` },
         ],
       },
     ],
@@ -406,7 +406,7 @@ export const MOCK_REVIEW = {
       {
         title: 'Sin Blink Dagger ni Black King Bar',
         claim: 'Son los dos objetos más armados por profesionales en Beastmaster y no compraste ninguno.',
-        evidence: [{ refs: ['pro_items:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` }],
+        evidence: [{ refs: ['build:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` }],
         fix: 'Inmediatamente después de Aghanim\'s Scepter, compra Blink Dagger o Black King Bar.',
       },
     ],
@@ -459,7 +459,7 @@ export const MOCK_REVIEW = {
         analysis: 'Subiste Primal Roar al 7:28, maximizaste Wild Axes y Summon Razorback para el 14:53 y mejoraste la definitiva a tiempo al 18:42 y 30:27. En objetos faltó Blink Dagger o Black King Bar para iniciar y sobrevivir.',
         evidence: [
           { refs: ['skill_build:beastmaster'], fact: 'Primal Roar al 7:28, Wild Axes y Summon Razorback al máximo para el 14:53 y mejoras de definitiva al 18:42 y 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` },
+          { refs: ['build:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` },
         ],
       },
     ],
@@ -537,7 +537,7 @@ async function complete({ system, messages, tools }) {
     if (last.role === 'user') {
       return { toolCalls: [
         call('match_overview', {}, 'a'),
-        call('draft_report', { hero: 'beastmaster' }, 'j'),
+        call('draft_and_timing', { hero: 'beastmaster' }, 'j'),
         call('lane_report', { hero: 'beastmaster' }, 'k'),
         call('skill_build', { hero: 'beastmaster' }, 'l'),
         call('fight_report', { hero: 'beastmaster' }, 'm'),
@@ -547,10 +547,10 @@ async function complete({ system, messages, tools }) {
         call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'c'),
         call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'd'),
         call('fight_timeline', { from: 1805, to: 1860 }, 'e'),
-        call('pro_item_choices', { hero: 'beastmaster' }, 'f'),
-        call('tempo_report', { hero: 'beastmaster' }, 'g'),
-        call('lineup_timing', {}, 'h'),
-        call('window_report', { hero: 'beastmaster' }, 'i'),
+        call('item_analysis', { hero: 'beastmaster' }, 'f'),
+        call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo', 'windows'] }, 'g'),
+        call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'g3'),
+        call('economy_and_tempo', { hero: 'beastmaster', ref: 'window:beastmaster:2' }, 'w2'),
       ] };
     }
     // A review for a plan the player named reads the game against it.
@@ -562,7 +562,7 @@ async function complete({ system, messages, tools }) {
   const asked = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const plan = /思路|my plan|мой план/i.test(asked);
   if (last.role === 'tool') return { text: (plan ? MOCK_PLAN_ANSWER : MOCK_ANSWER)[lang] };
-  if (plan) return { toolCalls: [call('tempo_report', { hero: 'beastmaster' }, 'p'), call('lineup_timing', {}, 'r')] };
+  if (plan) return { toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p'), call('draft_and_timing', { hero: 'beastmaster' }, 'r')] };
   return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'q')] };
 }
 
