@@ -1063,8 +1063,8 @@ describe('trace tools on a real game', () => {
     // One of the six became a building within two minutes; five of the enemy's nine did.
     expect(r.fights_where.team_lost_fewer_heroes_and_took_a_building_within_120s).toEqual(['22:57']);
     expect(r.fights_where.opponents_lost_fewer_heroes_and_took_a_building_within_120s).toEqual(['25:25', '30:26', '35:40', '39:16', '41:57']);
-    expect(r.fights_where.hero_was_not_there).toEqual(['37:46']);
-    expect(r.fights_where.hero_was_there).toHaveLength(15);
+    expect(r.fights_where.hero_was_not_there).toEqual([]);
+    expect(r.fights_where.hero_was_there).toHaveLength(16);
     expect(r.fights_where.hero_presence_not_known).toEqual([]);
     expect(r.buildings_team_took_where).toEqual({ hero_damaged_it: ['18:45', '19:46', '25:05'], hero_did_not_damage_it: ['18:07'], not_known: [] });
     expect(r.team_heroes_damage_to_buildings).toEqual({ skywrath_mage: 512, undying: 137, dark_willow: 242, sven: 480, beastmaster: 540 });
@@ -1152,14 +1152,15 @@ describe('trace tools on a real game', () => {
     const oneGone = { ...trace, states: trace.states.map((s, i) => (i === sven ? { ...s, x: s.x.map(() => null), y: s.y.map(() => null) } : s)) };
     const partial = runTraceTool(oneGone, 'tempo_report', { hero: 'beastmaster' }).phases[2].hero_share_of_alive_time;
     expect(partial).toMatchObject({ with_three_or_more_opponents_within_2200: 0.19 });
-    // Sampled far from the first death of a fight and not at all at the later ones: he may have been at those. Unknown, not absent.
-    expect(runTraceTool(trace, 'tempo_report', { hero: 'beastmaster' }).fights_where.hero_was_not_there).toEqual(['37:46']);
+    // Sampled far from the first death of an absent fight and not at all at the later ones: the hero may have been at those. Unknown, not absent.
+    const axeIdx = trace.heroes.findIndex((x) => x.key === 'axe');
+    expect(runTraceTool(trace, 'tempo_report', { hero: 'axe' }).fights_where.hero_was_not_there).toEqual(['2:35', '4:43', '6:08', '22:57', '37:46']);
     const i0 = 2270 - trace.t0; const i1 = 2280 - trace.t0;
-    const partly = { ...trace, states: trace.states.map((s, i) => (i === h ? { ...s, x: s.x.map((v, j) => (j >= i0 && j <= i1 ? null : v)) } : s)) };
-    const half = runTraceTool(partly, 'tempo_report', { hero: 'beastmaster' }).fights_where;
-    expect(half.hero_was_not_there).toEqual([]);
+    const partly = { ...trace, states: trace.states.map((s, i) => (i === axeIdx ? { ...s, x: s.x.map((v, j) => (j >= i0 && j <= i1 ? null : v)) } : s)) };
+    const half = runTraceTool(partly, 'tempo_report', { hero: 'axe' }).fights_where;
+    expect(half.hero_was_not_there).toEqual(['2:35', '4:43', '6:08', '22:57']);
     expect(half.hero_presence_not_known).toEqual(['37:46']);
-    expect(half.hero_was_there).toHaveLength(15);
+    expect(half.hero_was_there).toHaveLength(11);
     // One tower beside the Ancient left in the log (the other never fell): damage to either is under the one name, so who hit this one is still not known.
     const t4 = trace.buildings.findIndex((b) => /badguys_tower4$/.test(trace.names[b[1]]));
     const single = { ...trace, buildings: trace.buildings.filter((_, i) => i !== t4) };

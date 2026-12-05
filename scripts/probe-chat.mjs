@@ -5,7 +5,7 @@
  *   node scripts/probe-chat.mjs <dir with *.trace.json.gz> [--lang en|zh] [--provider deepseek]
  *                               [--games N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry]
  *                               [--regrade <earlier --out file>] [--only <probe id,…>]
- *                               [--min-balance <amount>] [--no-balance-check]
+ *                               [--min-balance <amount>] [--no-balance-check] [--min-pass-rate <0..1>]
  *
  * The player of each game is the hero in the seat given by the match id's last digit, so a run is repeatable and
  * covers both sides. No review goes in: the chat must look things up. --dry prints the probes and their expected
@@ -18,7 +18,7 @@
  * does not start, or stops, when it is under --min-balance (default 10, in the account's currency) or cannot be
  * read. Probes it did not reach are written as not_asked and are not scored. --no-balance-check turns this off:
  * only for an account nothing else depends on.
- * Exit status: 0 done · 2 usage · 3 no API key or no traces · 4 not started, or stopped early, for the balance.
+ * Exit status: 0 done · 1 below --min-pass-rate threshold · 2 usage · 3 no API key or no traces · 4 not started, or stopped early, for the balance.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -34,26 +34,38 @@ import { runProbes } from '../lib/agent/probeRun.js';
 import { readBalance, balanceVerdict, DEFAULT_BALANCE_FLOOR } from '../lib/agent/modelBalance.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 
-const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--players <match>.<hero>,…] [--repeat N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--no-balance-check]';
+const USAGE = 'Usage: node scripts/probe-chat.mjs <dir> [--lang en|zh] [--provider deepseek] [--games N] [--players <match>.<hero>,…] [--repeat N] [--kinds a,b] [--concurrency N] [--out <file.json>] [--dry] [--regrade <file.json>] [--only <id,…>] [--min-balance <amount>] [--no-balance-check] [--min-pass-rate <0..1>]';
 
-function parseArgs(argv) {
-  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, players: null, repeat: 1, 'min-balance': DEFAULT_BALANCE_FLOOR, balanceCheck: true }; const rest = [];
+export function parseArgs(argv) {
+  const o = { lang: 'en', provider: 'deepseek', games: Infinity, kinds: PROBE_KINDS, concurrency: 3, out: null, dry: false, regrade: null, only: null, players: null, repeat: 1, 'min-balance': DEFAULT_BALANCE_FLOOR, minBalance: DEFAULT_BALANCE_FLOOR, balanceCheck: true, 'min-pass-rate': null, minPassRate: /** @type {number | null} */ (null) }; const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry') o.dry = true;
     else if (a === '--no-balance-check') o.balanceCheck = false;
-    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance', '--players', '--repeat'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
+    else if (['--lang', '--provider', '--games', '--kinds', '--concurrency', '--out', '--regrade', '--only', '--min-balance', '--min-pass-rate', '--players', '--repeat'].includes(a)) { const v = argv[i += 1]; if (!v || v.startsWith('--')) return null; o[a.slice(2)] = v; } else if (a.startsWith('--')) return null;
     else rest.push(a);
   }
   o.games = Number(o.games); o.concurrency = Number(o.concurrency); o.minBalance = Number(o['min-balance']);
+  o.minPassRate = o['min-pass-rate'] == null ? null : Number(o['min-pass-rate']);
   if (typeof o.kinds === 'string') o.kinds = o.kinds.split(',');
   // --players 9091400302.tidehunter,…: the player of those games (others keep the seat of the id's last digit).
   if (typeof o.players === 'string') o.players = new Map(o.players.split(',').map((x) => x.split('.')).filter((x) => x.length === 2).map(([m, h]) => [m, h]));
   // --repeat N: each probe asked N times (a cheap sample: one question, not a whole review).
   o.repeat = Number(o.repeat);
   if (typeof o.only === 'string') o.only = new Set(o.only.split(','));
-  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || o.kinds.some((k) => !ALL_PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
+  if (rest.length !== 1 || !['en', 'zh'].includes(o.lang) || !DEEP_REVIEW_PROVIDERS.includes(o.provider) || !(o.games > 0) || !(o.concurrency >= 1) || !(o.minBalance >= 0) || (o.minPassRate != null && (!Number.isFinite(o.minPassRate) || o.minPassRate < 0 || o.minPassRate > 1)) || o.kinds.some((k) => !ALL_PROBE_KINDS.includes(k)) || !(Number.isInteger(o.repeat) && o.repeat >= 1)) return null;
   return { ...o, dir: rest[0] };
+}
+
+export function probeExitCode({ stopped, summary, minPassRate }) {
+  if (stopped) return 4;
+  if (minPassRate != null) {
+    const rate = typeof summary?.pass_rate === 'number'
+      ? summary.pass_rate
+      : (summary?.probes > 0 ? summary.passed / summary.probes : null);
+    if (rate == null || rate < minPassRate) return 1;
+  }
+  return 0;
 }
 
 async function main(argv) {
@@ -119,8 +131,11 @@ async function main(argv) {
   const spent = before?.known && after?.known && before.currency === after.currency ? Math.round((before.total - after.total) * 100) / 100 : null;
   const usage = results.reduce((a, r) => ({ input: a.input + (r.usage?.input ?? 0), output: a.output + (r.usage?.output ?? 0) }), { input: 0, output: 0 });
   const count = (status) => results.filter((r) => r.status === status).length;
+  const scored = scoreProbes(results);
+  const passRate = scored.probes > 0 ? Math.round((scored.passed / scored.probes) * 1000) / 1000 : null;
   const summary = {
-    ...scoreProbes(results), errors: count('error'), not_asked: count('not_asked'), stopped,
+    ...scored, pass_rate: passRate, errors: count('error'), not_asked: count('not_asked'), stopped,
+    ...(o.minPassRate != null ? { min_pass_rate: o.minPassRate } : {}),
     asked_source_tool: results.filter((r) => r.asked_source_tool).length, with_unverified: results.filter((r) => r.unverified > 0).length,
     // Reported, not graded: how often each tracked point was said (e.g. Eul's named against the top killer).
     ...(results.some((r) => r.tracked) ? { tracked: Object.fromEntries([...new Set(results.flatMap((r) => Object.keys(r.tracked ?? {})))].map((k) => [k, `${results.filter((r) => r.tracked?.[k] === true).length}/${results.filter((r) => r.tracked && k in r.tracked).length}`])) } : {}),
@@ -131,7 +146,9 @@ async function main(argv) {
   const body = JSON.stringify({ summary, results }, null, 2);
   if (o.out) writeFileSync(o.out, `${body}\n`);
   console.log(JSON.stringify(summary, null, 2));
-  return stopped ? 4 : 0;
+  const code = probeExitCode({ stopped, summary, minPassRate: o.minPassRate });
+  if (code === 1) console.error(`Failed pass-rate gate: pass_rate=${summary.pass_rate ?? 'n/a'} < --min-pass-rate=${o.minPassRate}`);
+  return code;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2));

@@ -33,6 +33,7 @@ import {
   findUntranscribedFormulaImages,
   loadHistoricalPatchItems,
 } from '../lib/data/wiki/sync.js';
+import { KB_TIMELESS_MECHANISMS } from '../lib/data/kb/query.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
@@ -42,68 +43,8 @@ const KB_SCHEMA = 'dota2.ai/kb@1';
 const ATTR_NAME = { str: 'strength', agi: 'agility', int: 'intelligence', all: 'universal' };
 const DMG_WORD = { P: 'physical', M: 'magical', U: 'pure' };
 
-/** Engine-invariant wiki articles audited unchanged for the current major release. */
-export const TIMELESS_VERIFIED_MECHANISMS = new Set([
-  '护甲',
-  '伤害结算流程',
-  '伤害类型',
-  '伤害标记',
-  '伤害格挡',
-  '伤害护盾',
-  '伤害无效化',
-  '状态抗性',
-  '减速抗性',
-  '驱散',
-  '强驱散',
-  '弱驱散',
-  '减益免疫',
-  '破坏',
-  '技能抵挡',
-  '技能反弹',
-  '技能共享',
-  '技能窃取',
-  '幻象',
-  '克隆体',
-  '缠绕',
-  '束缚',
-  '眩晕',
-  '沉默',
-  '锁闭',
-  '缴械',
-  '妖术',
-  '恐惧',
-  '嘲讽',
-  '虚无',
-  '无敌',
-  '隐藏',
-  '隐身',
-  '真实视域',
-  '躲避',
-  '持续施法',
-  '仇恨',
-  '反补',
-  '攻击速度',
-  '移动速度',
-  '施法动作',
-  '攻击动作',
-  '攻击特效',
-  '攻击分裂',
-  '即时攻击',
-  '闪避',
-  '命中',
-  '光环',
-  '时点',
-  '金钱',
-  '经验',
-  '肉山',
-  '神符',
-  '视野',
-  '日夜',
-  '物品威力',
-  '力量',
-  '敏捷',
-  '智力',
-]);
+/** Engine-invariant wiki articles audited unchanged for the current major release (shared single source with lib/data/kb/query.js). */
+export const TIMELESS_VERIFIED_MECHANISMS = KB_TIMELESS_MECHANISMS;
 
 function readJson(absPath, fallback = null) {
   if (!existsSync(absPath)) return fallback;
