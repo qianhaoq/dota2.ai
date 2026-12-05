@@ -144,6 +144,33 @@ describe('DSH tool definitions', () => {
     expect(PARAMETERS.player_history.limit.type).toBe('integer');
     expect(Object.entries(PARAMETERS.player_trends).filter(([, p]) => p.required).map(([k]) => k)).toEqual(['account']);
     expect(Object.entries(PARAMETERS.patch_advisor).filter(([, p]) => p.required).map(([k]) => k)).toEqual(['question']);
+
+    // Guard @deepseek-ai/dsh-tools strict JSON Schema requirement: every object schema inside
+    // PARAMETERS (including nested `items` / `properties` / `oneOf`) must explicitly set
+    // `additionalProperties: true | false`, otherwise `defineTool()` throws UNSUPPORTED_SCHEMA
+    // at runtime and rolls back all tool registrations in real DSH.
+    const checkStrictObjectSchemas = (node, path) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        node.forEach((child, i) => checkStrictObjectSchemas(child, `${path}[${i}]`));
+        return;
+      }
+      if (node.type === 'object') {
+        expect(typeof node.additionalProperties, `${path}.additionalProperties must be explicit boolean`).toBe('boolean');
+      }
+      if (node.items) checkStrictObjectSchemas(node.items, `${path}.items`);
+      if (node.properties && typeof node.properties === 'object') {
+        for (const [k, v] of Object.entries(node.properties)) {
+          checkStrictObjectSchemas(v, `${path}.properties.${k}`);
+        }
+      }
+      if (Array.isArray(node.oneOf)) checkStrictObjectSchemas(node.oneOf, `${path}.oneOf`);
+    };
+    for (const [toolName, params] of Object.entries(PARAMETERS)) {
+      for (const [paramName, spec] of Object.entries(params)) {
+        checkStrictObjectSchemas(spec, `PARAMETERS.${toolName}.${paramName}`);
+      }
+    }
   });
 
   it('answers in the configured language when the call names none, and keeps the one it names', async () => {
