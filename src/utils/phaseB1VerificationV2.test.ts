@@ -122,6 +122,24 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
       expect.objectContaining({ where: 'fix', index: 0, kind: 'number', text: '6888' }),
       expect.objectContaining({ where: 'fix', index: 0, kind: 'count', text: '77' }),
     ]));
+
+    // Codex P1 regression: a non-count number (< 100) inside a cited record must NEVER back an unrelated count claim.
+    const countLeak = verifyReview({
+      verdict: 'Died once at 0:47.',
+      findings: [{
+        title: 'Early death',
+        claim: 'You died 42 times.',
+        evidence: [{ refs: ['death:bm:1'], fact: '0:47 took 42 damage.' }],
+        fix: 'Hold lane position.',
+      }],
+    }, [
+      { ref: 'overview', ref_scope: 'summary', deaths_total: 1 },
+      { ref: 'death:bm:1', t: 47, clock: '0:47', damage: [{ from: 'pa', amount: 42 }] },
+    ], [], { lang: 'en' });
+    expect(countLeak.hardOk).toBe(false);
+    expect(countLeak.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '42' }),
+    ]));
   });
 
   it('parameterizes repairableTools across openAiCompatible and openAiResponses without hardcoding submit_review', async () => {
