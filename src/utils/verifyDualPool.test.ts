@@ -626,6 +626,37 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     }, farmSources, [], { lang: 'zh', requireStructure: true });
     expect(goldAsCount.problems).toContainEqual(expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '76' }));
 
+    // Codex P1 regression: building-damage fields (`hero_damage_to_buildings`, `team_heroes_damage_to_buildings`)
+    // end in `_buildings` but hold damage, NEVER counts — whether nested inside `phases[]` or returned standalone,
+    // they must NOT authorize fabricated kill/assist counts!
+    const phaseRecord = { ref: 'phase:pb:2', t: 600, from: 600, to: 1200, clock: '10:00–20:00', hero_damage_to_buildings: 42, team_heroes_damage_to_buildings: 85 };
+    const dmgRev = {
+      verdict: '中期推进偏慢。',
+      highlights: [],
+      findings: [{
+        title: '推进伤害偏低',
+        claim: '10:00–20:00 你拿到了 42 次击杀，队友拿到 85 次助攻。',
+        actions: [{ when: '赢下团战后', do: '优先推进外塔。', why: '把人头优势换成地图控制。' }],
+        evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 建筑伤害 42，全队建筑伤害 85。' }],
+      }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '中期推进偏慢。',
+        tempo_check: [
+          { phase: 'mid', should: '赢团推塔。', actual: '10:00–20:00 建筑伤害偏低。', evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 建筑伤害 42。' }] },
+          { phase: 'late', should: '守住高地。', actual: '推进节奏不足。', evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 全队建筑伤害 85。' }] },
+        ],
+      },
+      blind_spots: [],
+    };
+    for (const srcList of [[{ ref: 'tempo:pb', ref_scope: 'summary', phases: [phaseRecord] }], [phaseRecord]]) {
+      const dmgAsCount = verifyReview(dmgRev, srcList, [], { lang: 'zh', requireStructure: true });
+      expect(dmgAsCount.problems).toEqual(expect.arrayContaining([
+        expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '42' }),
+        expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '85' }),
+      ]));
+    }
+
     // Uncited card / top-level verdict STILL requires known.summary (cannot quote 41 without citing farm:primal_beast:2)!
     const uncitedVerdict = verifyReview({
       ...baseRev,
