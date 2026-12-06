@@ -1264,7 +1264,7 @@ export const ReviewDoc: React.FC<{
       {hasPros && (
         <section id="review-summary" className="pz-sec">
           <h2>{t(P.good)}</h2>
-          <div className="pz-duo is-compact">
+          <div className={`pz-duo${tempoCheck.length > 0 || findings.some((f) => Array.isArray(f.actions) && f.actions.length > 0) ? ' is-compact' : ''}`}>
             {highlights.map((h, i) => {
               const ev = evidenceList(h.evidence ?? []);
               return (

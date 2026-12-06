@@ -127,7 +127,7 @@ export const MatchQuickCheckStrip: React.FC<{
     : null;
 
   return (
-    <section className="pz-quickstrip" aria-label={T.aria[lang]}>
+    <div className="pz-quickstrip" role="region" aria-label={T.aria[lang]}>
       {lh10 != null && (
         <div className="pz-qs-tile">
           <span className="pz-qs-k">{T.laning10[lang]}</span>
@@ -186,6 +186,6 @@ export const MatchQuickCheckStrip: React.FC<{
           </strong>
         </button>
       )}
-    </section>
+    </div>
   );
 };

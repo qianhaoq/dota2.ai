@@ -153,6 +153,14 @@ describe('PR 1 (v148) Step 1 — Tool truth fixes', () => {
     wb.addState(heroState(400, 'primal_beast', 2, 0));
     wb.addState(heroState(0, 'beastmaster', 3, 5));
     wb.addState(heroState(400, 'beastmaster', 3, 5));
+    wb.addEvent({
+      type: 'DOTA_COMBATLOG_ITEM',
+      t: 10.0,
+      attacker: 'npc_dota_hero_primal_beast',
+      attacker_hero: true,
+      attacker_illusion: false,
+      inflictor: 'item_ward_observer',
+    }, 1);
     wb.addWard({ entity_id: 'w_boar', event: 'created', t: 10, team: 2, kind: 'observer', x: 0, y: 0 });
     wb.addWard({ entity_id: 'w_boar', event: 'deleted', t: 365, hp: 0 });
     wb.addEvent({
@@ -164,13 +172,19 @@ describe('PR 1 (v148) Step 1 — Tool truth fixes', () => {
       attacker: 'npc_dota_beastmaster_boar_4',
       attacker_hero: false,
       attacker_team: 3,
-    }, 1);
+    }, 2);
     wb.addWard({ entity_id: 'w_nat0', event: 'created', t: 20, team: 2, kind: 'observer', x: 100, y: 100 });
     wb.addWard({ entity_id: 'w_nat0', event: 'deleted', t: 380, hp: 0 });
     wb.addWard({ entity_id: 'w_nat100', event: 'created', t: 30, team: 2, kind: 'observer', x: 200, y: 200 });
     wb.addWard({ entity_id: 'w_nat100', event: 'deleted', t: 390, hp: 100 });
-    const built = wb.finish({ match_id: 9121044324 });
+    const built = linkHeroNames(wb.finish({ match_id: 9121044324 }));
+    expect(built.source?.ward_deward_verified).toBe(true);
     expect(built.wards.map((w: any) => w[6])).toEqual([1, null, 0]);
+    // End-to-end builder -> wardReport preserves the confirmed Boar summon deward!
+    const rBoar: any = wardReport(built, { hero: 'primal_beast' });
+    expect(rBoar.dewarded_count).toBe(1);
+    expect(rBoar.expired_count).toBe(0);
+    expect(rBoar.placements[0].dewarded).toBe(true);
   });
 
   it('fightReport excludes item_chipped_vest and necrolyte_heartstopper_aura from opener/initiator and sets factual contact_role', () => {
@@ -412,6 +426,14 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(itemOrderContradictions('如果先出了恐鳌之心再出黑皇杖会更好。', heldMap)).toEqual([]);
     // True chronological order passes cleanly.
     expect(itemOrderContradictions('你先做出黑皇杖，之后才补了恐鳌之心。', heldMap)).toEqual([]);
+    // Subject-scoped: claims about another hero (ally or enemy) are NOT checked against the player's timeline!
+    const heroOpts = { playerHero: 'axe', heroNames: { axe: '斧王', sven: '斯温' } };
+    expect(itemOrderContradictions('Sven bought Heart before Black King Bar.', heldMap, heroOpts)).toEqual([]);
+    expect(itemOrderContradictions('斯温先出了恐鳌之心再出黑皇杖。', heldMap, heroOpts)).toEqual([]);
+    expect(itemOrderContradictions('敌方在黑皇杖之前先出了恐鳌之心。', heldMap, heroOpts)).toEqual([]);
+    expect(itemOrderContradictions('Axe bought Heart before Black King Bar.', heldMap, heroOpts).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('斧王先出了恐鳌之心再出黑皇杖。', heldMap, heroOpts).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('Sven bought BKB, and you bought Heart before Black King Bar.', heldMap, heroOpts).length).toBeGreaterThanOrEqual(1);
   });
 
   it('malformedFragments catches broken parenthetical fragments like 到手（3）之前 and BKB (3) before', () => {

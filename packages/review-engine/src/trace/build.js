@@ -867,6 +867,7 @@ export function createTraceBuilder() {
           sample_hz: 1,
           extractor: meta.extractor ?? null,
           ...(visibilityVerified ? { visibility_verified: true } : {}),
+          ...(wardRows && hasWardHp ? { ward_deward_verified: true } : {}),
         },
         gaps: [
           {
