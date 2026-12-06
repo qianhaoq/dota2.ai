@@ -17,9 +17,22 @@ const heroes = [
 ];
 const review = {
   schema: 'dota2.ai/deep-review@1', match_id: 9100904020, hero: 'beastmaster', lang: 'en',
-  verdict: 'The roar was never kept for Phantom Assassin.', mainline: ['30:26 the fight that turned it.'],
-  findings: [{ title: 'Roar on the wrong target', claim: 'Three of ten went to Axe.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Roared into her BKB; stunned 3.4 s.' }], fix: 'Keep it for her.' }],
-  did_well: ['Aghanim\'s at 16:48.'], next_game: ['Keep the roar for the carry.'], blind_spots: ['Vision.'],
+  verdict: 'The roar was never kept for Phantom Assassin.',
+  findings: [{
+    title: 'Roar on the wrong target',
+    claim: 'Three of ten went to Axe.',
+    evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Roared into her BKB; stunned 3.4 s.' }],
+    actions: [{ when: 'Phantom Assassin pops Black King Bar', do: 'Keep it for her.', why: 'Primal Roar pierces debuff immunity.' }],
+  }],
+  game_plan: {
+    main_reason: 'your_play',
+    why: 'Roar was spent on non-carry targets during Phantom Assassin BKB windows.',
+    tempo_check: [
+      { phase: 'early', should: 'Hit early Aghanim\'s timing.', actual: 'Completed Aghanim\'s at 16:48.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Roared into her BKB; stunned 3.4 s.' }] },
+      { phase: 'mid', should: 'Hold Primal Roar for Phantom Assassin.', actual: 'Spent early Roars on frontline Axe instead of PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: 'Roared into her BKB; stunned 3.4 s.' }] },
+    ],
+  },
+  blind_spots: ['Vision.'],
 };
 const board = { match: { patch: '7.42' }, players: [{ slot: 0, radiant: true, kda: [4, 12, 14], hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null } }, { slot: 1, radiant: false, kda: [9, 11, 18], account_id: 77, hero: { id: 38, en: 'Beastmaster', zh: '兽王', slug: 'beastmaster', img: null } }] };
 const cast = { status: 'ok', ref: 'cast:beastmaster:primal_roar:6', kind: 'cast', names: { phantom_assassin: 'Phantom Assassin', sven: 'Sven' }, record: { clock: '27:27', target: 'phantom_assassin', target_hp: { hp: 1980, max_hp: 1980 }, target_spell_immune: true, target_stunned_seconds: 3.4, allies_within_1300: ['sven'], enemies_within_1300: ['phantom_assassin'], deaths_within_12s: [{ hero: 'phantom_assassin', side: 'enemy', dt: 10.8 }] } };
@@ -928,35 +941,28 @@ describe('AgentMatchPage', () => {
     expect([buildingLabel('badguys_range_rax_bot', 'zh'), buildingLabel('badguys_tower4', 'zh'), buildingLabel('goodguys_fort', 'zh'), buildingLabel('npc_something_else', 'zh')]).toEqual(['下路远程兵营', '4 塔', '遗迹', 'npc something else']);
   });
 
-  it('the reader can say their plan before the review: it goes in the link, the start, every poll and the chat', async () => {
+  it('legacy ?plan= query parameters are silently ignored across status polls, start, and follow-up chat', async () => {
     let started: any = null;
     const calls = mockFetch({
       '/chat': () => sse([{ text: '答。' }, { done: true }]),
       'ref=overview': overview,
-      '/review?': (url: string) => (started ? { status: 'ready', review: { ...review, lang: 'zh', plan: 'push', game_plan: { against_your_plan: '你说要线优转推进，19:00 到 29:00 领先时只拆了 2 座建筑。', course: 'c', evidence: [{ refs: ['window:2'], clock: '19:00', fact: 'f' }] } }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 } : { status: 'none' }),
+      '/review?': () => (started ? { status: 'ready', review: { ...review, lang: 'zh' }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 } : { status: 'none' }),
       '/review': (_u: string, init?: RequestInit) => { if (init?.method !== 'POST') return null; started = JSON.parse(String(init.body)); return { status: 'running', steps: [] }; },
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     ui.lang = 'zh';
-    const Where = () => { const l = useLocation(); return <p data-testid="where">{l.search}</p>; };
-    render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh&plan=push']}><Where /><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
-    // No upfront plan quiz sits between the reader and starting the review.
+    render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh&plan=push']}><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
     expect(await screen.findByRole('button', { name: '开始复盘' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: '这局你想怎么打？（可选）' })).toBeNull();
-    // When a plan is in the link, the review for that plan is asked about, not the plan-free one.
-    await waitFor(() => expect(calls.some((c) => c.url.includes('/review?') && c.url.includes('plan=push'))).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/review?'))).toBe(true));
+    expect(calls.some((c) => c.url.includes('plan='))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '开始复盘' }));
-    await waitFor(() => expect(started).toEqual({ hero: 'beastmaster', lang: 'zh', plan: 'push' }));
-    // The review reads the game against it, under the plan's name.
-    // The page asks again 2.5 s after the start.
-    const yours = (await screen.findByText((_, el) => el?.tagName === 'DT' && (el.textContent ?? '').startsWith('对照你的思路'), {}, { timeout: 5000 })).closest('div')!;
-    expect(yours.textContent).toBe('对照你的思路线优转推进你说要线优转推进，19:00 到 29:00 领先时只拆了 2 座建筑。');
-    // A question goes with the plan, so the coach reads the review made for it.
-    const box = screen.getByRole('textbox', { name: '问教练' });
+    await waitFor(() => expect(started).toEqual({ hero: 'beastmaster', lang: 'zh' }));
+    const box = await screen.findByRole('textbox', { name: '问教练' }, { timeout: 5000 });
     fireEvent.change(box, { target: { value: '怎么推？' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/chat'))).toBe(true));
-    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toMatchObject({ question: '怎么推？', plan: 'push' });
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'zh', question: '怎么推？', history: [] });
   });
 
   it('omits both pre-review and post-review plan/focus-fight questionnaires (zero nagging)', async () => {
@@ -1194,32 +1200,6 @@ describe('AgentMatchPage', () => {
     expect(screen.getByRole('row', { name: '幻影刺客 7000' }).className).toBe('is-me');
   });
 
-  it('what the player\'s items served is a table by plan, with the plan they named first', async () => {
-    // The record as the server serves it (a summary keeps maps and drops lists, measured_at among them).
-    const { resolveRef } = await import('../../lib/agent/evidence.js');
-    const { gunzipSync } = await import('node:zlib');
-    const { readFileSync } = await import('node:fs');
-    // A path from the working directory: under jsdom import.meta.url is not a file URL.
-    const fixtureTrace = JSON.parse(gunzipSync(readFileSync(`${process.cwd()}/packages/review-engine/test/fixtures/trace-9100904020.json.gz`)).toString());
-    const served: any = resolveRef(fixtureTrace, 'build_plan:beastmaster:push', { hero: 'beastmaster', lang: 'zh' });
-    expect(served.record).not.toHaveProperty('measured_at');
-    const bp = { status: 'ok', ...served };
-    ui.lang = 'zh';
-    mockFetch({ 'ref=overview': overview, '/evidence?': bp, '/review?': { status: 'ready', review: { ...review, lang: 'zh', findings: [{ ...review.findings[0], evidence: [{ refs: ['build_plan:beastmaster:push'], fact: '推进装 38:58 才出。' }] }] }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
-    page('/r/9100904020?hero=beastmaster&lang=zh');
-    fireEvent.click((await screen.findAllByRole('button', { name: '数据明细' }))[0]);
-    const chip = (text: string) => screen.getByText((_, el) => /^ag-chip/.test(el?.className ?? '') && el!.textContent === text);
-    expect(await screen.findByText('你的思路')).toBeTruthy();
-    expect(chip('第一件 强袭胸甲 38:58')).toBeTruthy();
-    expect(chip('之前花在其他大件上 7925')).toBeTruthy();
-    expect(chip('占大件金额 39%')).toBeTruthy();
-    // The 15:00 and 25:00 columns are there although the served record has no list of marks.
-    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['', '截至 15:00', '截至 25:00', '全场', '第一件']);
-    expect(screen.getByRole('row', { name: '线优转推进 0 0 5125 38:58' }).className).toBe('is-me');
-    expect(screen.getByRole('row', { name: '抓人带节奏 0 0 0 –' })).toBeTruthy();
-    expect(screen.queryByText(/gold in items|push/)).toBeNull();
-  });
-
   it('a tool\'s totals are shown in the reader\'s language, a moment as its clock', async () => {
     const totals = { ref: 'audit:beastmaster:primal_roar', kind: 'audit', names: { beastmaster: '兽王', beastmaster_primal_roar: '原始咆哮', phantom_assassin: '幻影刺客' }, record: { ref: 'audit:beastmaster:primal_roar', ref_scope: 'summary', hero: 'beastmaster', ability: 'beastmaster_primal_roar', learned_at: { t: 450.1, clock: '7:30' }, casts_total: 10, by_target: { phantom_assassin: 4 }, deaths_with_it_ready_and_not_cast_total: 3 } };
     mockFetch({
@@ -1289,7 +1269,7 @@ describe('AgentMatchPage', () => {
     await waitFor(async () => expect((await events()).map((e) => e.event)).toContain('review_ready'));
     expect((await events()).map((e) => e.event)).toEqual(['match_opened', 'review_requested', 'review_refused', 'review_requested', 'review_viewed', 'review_ready']);
     expect(sent[0].props).toEqual({ matchId: '8000000031', lang: 'en' });
-    expect(sent[1].props).toEqual({ matchId: '8000000031', lang: 'en', hero: 'beastmaster', step: 'review', plan: false });
+    expect(sent[1].props).toEqual({ matchId: '8000000031', lang: 'en', hero: 'beastmaster', step: 'review' });
     // Too long to wait out on the page: said once, not counted down.
     expect(sent[2].props).toEqual({ matchId: '8000000031', reason: 'rate', waits: false });
     expect(sent[4].props).toEqual({ ui: 'agent', hero: 'beastmaster', lang: 'en', matchId: '8000000031' });
@@ -1314,7 +1294,7 @@ describe('AgentMatchPage', () => {
     };
     afterEach(() => { delete (navigator as any).clipboard; delete (navigator as any).share; });
 
-    it('"send to my team" copies a link with no hero in it; "copy my link" keeps the hero and the plan', async () => {
+    it('"send to my team" copies a link with no hero in it; "copy my link" keeps the hero and drops legacy plan params', async () => {
       ui.lang = 'zh';
       const writeText = clipboard(async () => {});
       mockFetch(readyRoutes('8000000041'));
@@ -1325,7 +1305,7 @@ describe('AgentMatchPage', () => {
       expect(writeText).toHaveBeenLastCalledWith(`我把咱们这局 #8000000041 复盘了，选你玩的英雄，看看你这局能改什么： ${origin}/r/8000000041?ref=team&lang=zh`);
       fireEvent.click(screen.getByRole('button', { name: '复制我的链接' }));
       await screen.findByRole('button', { name: '已复制' });
-      expect(writeText).toHaveBeenLastCalledWith(`${origin}/r/8000000041?hero=beastmaster&plan=push&ref=share&lang=zh`);
+      expect(writeText).toHaveBeenLastCalledWith(`${origin}/r/8000000041?hero=beastmaster&ref=share&lang=zh`);
       const shared = (await events()).filter((e) => e.event === 'report_shared').map((e) => e.props);
       expect(shared).toEqual([{ target: 'team', method: 'copy', matchId: '8000000041' }, { target: 'self', method: 'copy', matchId: '8000000041' }]);
     });
@@ -1420,7 +1400,7 @@ describe('AgentMatchPage', () => {
     let started: any = null;
     mockFetch({
       'ref=overview': overview,
-      '/review?': (url: string) => (!url.includes('plan=') || started ? { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 } : { status: 'none' }),
+      '/review?': (url: string) => (url.includes('hero=beastmaster') || started ? { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 } : { status: 'none' }),
       '/review': (_u: string, init?: RequestInit) => { started = JSON.parse(String(init?.body)); return { __status: 202, status: 'running', steps: [] }; },
       '/api/agent/8000000034': { trace: true, model_configured: true, heroes },
     });
@@ -1428,9 +1408,9 @@ describe('AgentMatchPage', () => {
     // The review already there is seen first.
     await waitFor(async () => expect((await events()).map((e) => e.event)).toContain('review_viewed'));
     cleanup();
-    render(<MemoryRouter initialEntries={['/r/8000000034?hero=beastmaster&lang=en&plan=push']}><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/r/8000000034?hero=axe&lang=en']}><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-    await waitFor(() => expect(started).toEqual({ hero: 'beastmaster', lang: 'en', plan: 'push' }));
+    await waitFor(() => expect(started).toEqual({ hero: 'axe', lang: 'en' }));
     await waitFor(async () => expect((await events()).map((e) => e.event)).toContain('review_ready'), { timeout: 5000 });
     expect((await events()).filter((e) => e.event === 'review_viewed')).toHaveLength(1);
   }, 10000);
@@ -1833,7 +1813,7 @@ describe('AgentMatchPage', () => {
     expect(document.querySelectorAll('.ag-strip-fight.is-turn')).toHaveLength(1);
     // The record behind the sentence is fetched only when asked for.
     expect(calls.some((c) => c.url.includes('ref=cast'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Data' })[0]);
     expect(await screen.findByText('spell immune')).toBeTruthy();
     expect(screen.getByText('stunned 3.4s')).toBeTruthy();
     expect(screen.getAllByText('Phantom Assassin').length).toBeGreaterThan(0);
@@ -1870,11 +1850,10 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByText(/At most 1 deaths/)).toBeNull();
   });
 
-  it('renders clean logical review fields (verdict, highlights, findings, chapters) end-to-end on the match page', async () => {
+  it('renders clean canonical v149 review fields (verdict, highlights, findings, tempo_check) end-to-end on the match page', async () => {
     const coachRev = {
       ...review,
       highlights: [{ title: 'Clutch 27:27 Roar', detail: 'Stunned Phantom Assassin through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 stunned PA.' }] }],
-      chapters: [{ topic: 'midgame', title: 'High fight attendance', analysis: 'Joined almost every fight.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 cast.' }] }],
     };
     mockFetch({
       '/api/agent/9100904020/scoreboard': { ...board, match: { id: 9100904020, patch: '7.42', start_time: 1795344198, duration: 2551 } },
@@ -1885,8 +1864,8 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en');
     await waitFor(() => expect(document.querySelector('#review-summary .pz-card h3')?.textContent).toBe('Clutch 27:27 Roar'));
     expect(document.querySelector('#review-summary .pz-card h3 button.ag-clock-jump')?.textContent).toBe('27:27');
-    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
-    expect(screen.getByText('High fight attendance')).toBeTruthy();
+    expect(screen.getByText('Hold Primal Roar for Phantom Assassin.')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Phase Timeline' })).toBeNull();
     expect(document.querySelector('.ag-opening')).toBeNull();
     expect(document.querySelector('.ag-encouragement')).toBeNull();
     expect(document.querySelector('.ag-goal')).toBeNull();

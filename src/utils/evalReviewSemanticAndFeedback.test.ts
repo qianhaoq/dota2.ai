@@ -234,10 +234,14 @@ describe('PR-14: evalReview efficiency & Focus Card quality metrics (Unknown is 
               verdict: 'Took mid tower at 15:45.',
               highlights: [],
               findings: [],
-              chapters: [
-                { topic: 'draft', title: 'Draft', analysis: 'Axe played frontline.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
-                { topic: 'midgame', title: 'Midgame', analysis: 'Took tower at 15:45.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
-              ],
+              game_plan: {
+                main_reason: 'your_play',
+                why: 'Converted midgame pressure into mid tower at 15:45.',
+                tempo_check: [
+                  { phase: 'early', should: 'Frontline lanes.', actual: 'Axe played frontline.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
+                  { phase: 'mid', should: 'Take outer towers.', actual: 'Took tower at 15:45.', evidence: [{ refs: ['building:badguys_tower1_mid'], fact: 'Tower fell at 15:45.' }] },
+                ],
+              },
               blind_spots: ['Fog of war'],
             },
           }],

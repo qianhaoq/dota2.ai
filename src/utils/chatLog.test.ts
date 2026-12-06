@@ -308,7 +308,7 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         match_id: MATCH_ID,
         hero: 'beastmaster',
         lang: 'zh',
-        plan: 'push',
+        plan: null,
         turn: 2,
         question: '36 分钟那次怎么死的？',
         refs: ['death:beastmaster:9'],

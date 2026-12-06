@@ -172,12 +172,12 @@ describe('GET /r/:matchId', () => {
     const base = await start({ review: async (...a: unknown[]) => { asked.push(a); return { verdict: 'Ravage <late> & "alone" — every fight started a step behind.' }; } });
     const p = buildScoreboard(withNames()).players[4];
     const html = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&plan=push&lang=zh&ref=share`)).text();
-    expect(asked).toEqual([[9091400302, p.hero.slug, 'zh', 'push', null]]);
+    expect(asked).toEqual([[9091400302, p.hero.slug, 'zh', null]]);
     expect(tag(html, 'og:title')).toContain(p.hero.zh);
     expect(tag(html, 'og:description')?.startsWith('Ravage &lt;late&gt; &amp; &quot;alone&quot; — every fight started a step behind.')).toBe(true);
     expect(tag(html, 'og:image')).toBe(p.hero.img);
-    // The canonical link keeps what makes the review this one, and drops the tracking ref.
-    expect(tag(html, 'og:url')).toBe(`https://dota2.ai/r/9091400302?hero=${p.hero.slug}&amp;plan=push&amp;lang=zh`);
+    // The canonical link keeps what makes the review this one, and drops tracking ref and legacy plan.
+    expect(tag(html, 'og:url')).toBe(`https://dota2.ai/r/9091400302?hero=${p.hero.slug}&amp;lang=zh`);
     expect(html).not.toContain('SecretName');
   });
 
@@ -186,17 +186,17 @@ describe('GET /r/:matchId', () => {
     const base = await start({ review: async (...a: unknown[]) => { asked.push(a); return { verdict: 'Written by DeepSeek.' }; } });
     const p = buildScoreboard(withNames()).players[4];
     const html = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&model=deepseek-flash&ref=share`)).text();
-    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null, 'deepseek-flash']]);
+    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', 'deepseek-flash']]);
     expect(tag(html, 'og:description')?.startsWith('Written by DeepSeek.')).toBe(true);
     expect(tag(html, 'og:url')).toBe(`https://dota2.ai/r/9091400302?hero=${p.hero.slug}&amp;model=deepseek-flash`);
     // Anything that is not a model of the list (including removed models like glm-5.3-flash) is dropped.
     asked.length = 0;
     const removed = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&model=glm-5.3-flash&ref=share`)).text();
-    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null, null]]);
+    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null]]);
     expect(tag(removed, 'og:url')).toBe(`https://dota2.ai/r/9091400302?hero=${p.hero.slug}`);
     asked.length = 0;
     const odd = await (await fetch(`${base}/r/9091400302?hero=${p.hero.slug}&model=%3Cscript%3E&model=x`)).text();
-    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null, null]]);
+    expect(asked).toEqual([[9091400302, p.hero.slug, 'en', null]]);
     expect(tag(odd, 'og:url')).toBe(`https://dota2.ai/r/9091400302?hero=${p.hero.slug}`);
   });
 
@@ -205,7 +205,7 @@ describe('GET /r/:matchId', () => {
     const qop = () => { const m = withNames(); m.players[4].hero_id = 39; return m; };
     const base = await start({ match: async () => qop(), review: async (...a: unknown[]) => { asked.push(a); return { verdict: 'Blinked in before the stun.' }; } });
     const html = await (await fetch(`${base}/r/9091400302?hero=queen_of_pain`)).text();
-    expect(asked).toEqual([[9091400302, 'queen_of_pain', 'en', null, null]]);
+    expect(asked).toEqual([[9091400302, 'queen_of_pain', 'en', null]]);
     expect(tag(html, 'og:title')).toContain('Queen of Pain');
     expect(tag(html, 'og:description')?.startsWith('Blinked in before the stun.')).toBe(true);
   });

@@ -26,7 +26,6 @@ import {
   useByokKey,
 } from './byokStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { focusFightKey, planKey } from '../../lib/agent/plans.js';
 import { DEFAULT_AGENT_MODEL, modelId, modelLabel, modelWait, writesSlowly } from '../../lib/agent/models.js';
 
 export type Lang = 'en' | 'zh' | 'ru' | 'es';
@@ -59,13 +58,6 @@ export const MATCH_PAGE_COPY = {
   goTimeQuick: { en: '; {d} takes {t}.', zh: '；{d} {t}。', ru: '; {d} занимает {t}.', es: '; {d} tarda {t}.' },
   workTime: { en: '{m} is writing it: expect {t}.', zh: '由 {m} 撰写，预计{t}。', ru: 'Пишет {m}: ожидайте {t}.', es: '{m} lo está escribiendo: espera {t}.' },
   go: { en: 'Review my game', zh: '开始复盘', ru: 'Разобрать игру', es: 'Analizar mi partida' },
-  recallPlanTitle: { en: 'What were you going for this game? (optional)', zh: '这局你原本想怎么打？（可选）', ru: 'Какой план был на эту игру? (необязательно)', es: '¿Cuál era tu plan para esta partida? (opcional)' },
-  recallPlanWhy: { en: 'Tell the coach upfront so it grades this game against your intent right away — or skip and start.', zh: '提前告诉教练，复盘会直接对照你的思路拆解；也可以不选直接开始。', ru: 'Укажите план заранее, чтобы тренер сразу сверил игру с вашей идеей — или пропустите.', es: 'Cuéntaselo al entrenador de antemano para que evalúe tu partida frente a tu idea — o sáltalo y empieza.' },
-  recallFightTitle: { en: 'Which fight felt like the turning point? (optional)', zh: '你感觉哪波团最关键？（可选）', ru: 'Какая драка показалась переломной? (необязательно)', es: '¿Qué pelea sentiste como el punto de inflexión? (opcional)' },
-  recallFightWhy: { en: 'Click any fight bar below to tag your hunch — the coach will verify whether that fight turned the game or what set it up.', zh: '点下方任意一波团战柱标记你的直觉，教练会正面验证这波是不是转折点。', ru: 'Нажмите на столбец драки ниже — тренер проверит, стала ли она переломной.', es: 'Haz clic en cualquier barra de pelea abajo para marcar tu corazonada — el entrenador verificará si esa pelea dio la vuelta a la partida o qué la preparó.' },
-  recallFightSelected: { en: 'Tagged turning point:', zh: '已标记转折团：', ru: 'Отмечена драка:', es: 'Punto de inflexión marcado:' },
-  recallFightClear: { en: 'Clear', zh: '清除', ru: 'Сбросить', es: 'Limpiar' },
-  recallFightAction: { en: 'Tag as turning point', zh: '标记为转折团', ru: 'Отметить переломной', es: 'Marcar como punto de inflexión' },
   modelAsk: { en: 'Which model writes it?', zh: '由哪个模型来写？', ru: 'Какая модель пишет разбор?', es: '¿Qué modelo escribe el análisis?' },
   modelWhy: { en: 'Each model reads the same replay with the same tools, and its review is checked against the replay the same way. A review by another model is kept beside the first, so you can compare them.', zh: '每个模型读的是同一份录像、用同一套工具，写出的复盘也按同样的方式和录像核对。换一个模型写的复盘会另存一份，可以对比着看。', ru: 'Каждая модель читает один и тот же реплей теми же инструментами и проходит ту же проверку фактов. Разборы разных моделей сохраняются рядом для сравнения.', es: 'Cada modelo lee la misma repetición con las mismas herramientas y su análisis se verifica igual contra la repetición. El análisis de otro modelo se guarda junto al primero para que puedas compararlos.' },
   modelBy: { en: 'Written by', zh: '撰写模型', ru: 'Автор разбора', es: 'Escrito por' },
@@ -214,28 +206,28 @@ export const MATCH_PAGE_COPY = {
     es: 'No se registró una instantánea de referencias para este análisis archivado; los datos públicos/pro actuales pueden diferir del momento en que se generó.',
   },
   cacheWeb: {
-    en: 'Web cloud cache: saved on dota2.ai per hero, language, plan, and model — reopening the same selection loads directly from cache without re-running. Changing language, plan, or model creates its own review. DSH desktop reviews stay local and private on your machine and are separate from this web cache (only parsed replay traces can be reused).',
-    zh: '网页云端缓存：按英雄、语言、思路与模型保存在 dota2.ai；再次打开同一选择会直接命中缓存，不重复解析或重跑模型。切换语言、思路或模型会分别保存；DSH 桌面端的复盘仅保存在你本机，与网页缓存互相独立（仅解析后的录像数据可复用）。',
-    ru: 'Облачный кэш сайта: хранится на dota2.ai по герою, языку, плану и модели — повторное открытие сразу берётся из кэша без перезапуска. Смена языка, плана или модели создаёт отдельный разбор. Разборы в приложении DSH хранятся локально и отдельно от веб-кэша (переиспользуются только разобранные реплеи).',
-    es: 'Caché web en la nube: se guarda en dota2.ai por héroe, idioma, plan y modelo — volver a abrir la misma selección carga desde caché sin volver a ejecutarse. Cambiar de idioma, plan o modelo crea su propio análisis. Los análisis locales en DSH se mantienen privados en tu equipo y separados de esta caché web (solo pueden reutilizarse las repeticiones ya procesadas).',
+    en: 'Web cloud cache: saved on dota2.ai per hero, language, and model — reopening the same selection loads directly from cache without re-running. Changing language or model creates its own review. DSH desktop reviews stay local and private on your machine and are separate from this web cache (only parsed replay traces can be reused).',
+    zh: '网页云端缓存：按英雄、语言与模型保存在 dota2.ai；再次打开同一选择会直接命中缓存，不重复解析或重跑模型。切换语言或模型会分别保存；DSH 桌面端的复盘仅保存在你本机，与网页缓存互相独立（仅解析后的录像数据可复用）。',
+    ru: 'Облачный кэш сайта: хранится на dota2.ai по герою, языку и модели — повторное открытие сразу берётся из кэша без перезапуска. Смена языка или модели создаёт отдельный разбор. Разборы в приложении DSH хранятся локально и отдельно от веб-кэша (переиспользуются только разобранные реплеи).',
+    es: 'Caché web en la nube: se guarda en dota2.ai por héroe, idioma y modelo — volver a abrir la misma selección carga desde caché sin volver a ejecutarse. Cambiar de idioma o modelo crea su propio análisis. Los análisis locales en DSH se mantienen privados en tu equipo y separados de esta caché web (solo pueden reutilizarse las repeticiones ya procesadas).',
   },
   cacheDsh: {
-    en: 'Local private DSH cache ($DSH_HOME/dota2ai): saved on this machine per hero, language, plan, and model — reopening loads instantly without re-running. Local reviews stay private and are never auto-published to dota2.ai (separate from web cache; only parsed replay traces may be reused from dota2.ai).',
-    zh: 'DSH 本地私有缓存（$DSH_HOME/dota2ai）：按英雄、语言、思路与模型保存在本机；再次打开直接命中缓存，不重复跑模型。本地复盘保持私有，不会自动发布到公共网页 dota2.ai（与网页缓存互相独立，仅解析后的录像数据可从 dota2.ai 复用）。',
-    ru: 'Локальный приватный кэш DSH ($DSH_HOME/dota2ai): хранится на этом устройстве по герою, языку, плану и модели — повторное открытие мгновенно берёт кэш. Локальные разборы приватны и не публикуются на dota2.ai автоматически (отдельно от веб-кэша; переиспользуются только разобранные реплеи).',
-    es: 'Caché local privada de DSH ($DSH_HOME/dota2ai): se guarda en este equipo por héroe, idioma, plan y modelo — volver a abrir carga al instante sin volver a ejecutarse. Los análisis locales son privados y nunca se publican automáticamente en dota2.ai (separados de la caché web; solo pueden reutilizarse las repeticiones procesadas desde dota2.ai).',
+    en: 'Local private DSH cache ($DSH_HOME/dota2ai): saved on this machine per hero, language, and model — reopening loads instantly without re-running. Local reviews stay private and are never auto-published to dota2.ai (separate from web cache; only parsed replay traces may be reused from dota2.ai).',
+    zh: 'DSH 本地私有缓存（$DSH_HOME/dota2ai）：按英雄、语言与模型保存在本机；再次打开直接命中缓存，不重复跑模型。本地复盘保持私有，不会自动发布到公共网页 dota2.ai（与网页缓存互相独立，仅解析后的录像数据可从 dota2.ai 复用）。',
+    ru: 'Локальный приватный кэш DSH ($DSH_HOME/dota2ai): хранится на этом устройстве по герою, языку и модели — повторное открытие мгновенно берёт кэш. Локальные разборы приватны и не публикуются на dota2.ai автоматически (отдельно от веб-кэша; переиспользуются только разобранные реплеи).',
+    es: 'Caché local privada de DSH ($DSH_HOME/dota2ai): se guarda en este equipo por héroe, idioma y modelo — volver a abrir carga al instante sin volver a ejecutarse. Los análisis locales son privados y nunca se publican automáticamente en dota2.ai (separados de la caché web; solo pueden reutilizarse las repeticiones procesadas desde dota2.ai).',
   },
   cacheStartWeb: {
-    en: 'Reviews are cached on dota2.ai per hero, language, plan, and model so reopening loads instantly. Separate from local private DSH reviews.',
-    zh: '网页端按英雄、语言、思路与模型云端缓存，再次打开直接命中；与 DSH 本机私有缓存互相独立（仅解析后的录像数据可复用）。',
-    ru: 'Разборы кэшируются на dota2.ai по герою, языку, плану и модели — повторное открытие мгновенно. Отдельно от локального кэша DSH.',
-    es: 'Los análisis se guardan en caché en dota2.ai por héroe, idioma, plan y modelo para cargar al instante al reabrir. Separados de los análisis locales privados de DSH.',
+    en: 'Reviews are cached on dota2.ai per hero, language, and model so reopening loads instantly. Separate from local private DSH reviews.',
+    zh: '网页端按英雄、语言与模型云端缓存，再次打开直接命中；与 DSH 本机私有缓存互相独立（仅解析后的录像数据可复用）。',
+    ru: 'Разборы кэшируются на dota2.ai по герою, языку и модели — повторное открытие мгновенно. Отдельно от локального кэша DSH.',
+    es: 'Los análisis se guardan en caché en dota2.ai por héroe, idioma y modelo para cargar al instante al reabrir. Separados de los análisis locales privados de DSH.',
   },
   cacheStartDsh: {
-    en: 'Reviews are cached locally in $DSH_HOME/dota2ai per hero, language, plan, and model — private and separate from dota2.ai web cache (parsed replay traces can still be reused).',
-    zh: 'DSH 复盘按英雄、语言、思路与模型保存在本机 $DSH_HOME/dota2ai，保持私有并与网页端云端缓存互相独立（解析后的录像数据可复用）。',
-    ru: 'Разборы сохраняются локально в $DSH_HOME/dota2ai по герою, языку, плану и модели — приватно и отдельно от облачного кэша dota2.ai (разобранные реплеи могут переиспользоваться).',
-    es: 'Los análisis se guardan localmente en $DSH_HOME/dota2ai por héroe, idioma, plan y modelo — privados y separados de la caché web de dota2.ai (las repeticiones ya procesadas sí pueden reutilizarse).',
+    en: 'Reviews are cached locally in $DSH_HOME/dota2ai per hero, language, and model — private and separate from dota2.ai web cache (parsed replay traces can still be reused).',
+    zh: 'DSH 复盘按英雄、语言与模型保存在本机 $DSH_HOME/dota2ai，保持私有并与网页端云端缓存互相独立（解析后的录像数据可复用）。',
+    ru: 'Разборы сохраняются локально в $DSH_HOME/dota2ai по герою, языку и модели — приватно и отдельно от облачного кэша dota2.ai (разобранные реплеи могут переиспользоваться).',
+    es: 'Los análisis se guardan localmente en $DSH_HOME/dota2ai por héroe, idioma y modelo — privados y separados de la caché web de dota2.ai (las repeticiones ya procesadas sí pueden reutilizarse).',
   },
   q1: { en: 'Which of my deaths was the most avoidable?', zh: '我哪一次阵亡最不应该？', ru: 'Какой из моих смертей было проще всего избежать?', es: '¿Cuál de mis muertes era la más evitable?' },
   qFinding: { en: 'what exactly should I have done instead?', zh: '具体应该怎么打？', ru: 'что именно мне следовало сделать иначе?', es: '¿qué debería haber hecho exactamente en su lugar?' },
@@ -276,8 +268,8 @@ export function journeyStep(avail: Availability | null, state: ReviewState | nul
 
 export const heroLabel = (hero: AgentHero, lang: Lang) => hero[lang] ?? hero.en;
 
-const intentKey = (matchId: string, hero: string, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
-const legacyIntentKey = (matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${plan ? `.${plan}` : ''}${focusFight ? `.ff-${focusFight.slice(6)}` : ''}${model ? `.m-${model}` : ''}`;
+const intentKey = (matchId: string, hero: string, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${model ? `.m-${model}` : ''}`;
+const legacyIntentKey = (matchId: string, hero: string, lang: Lang, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${model ? `.m-${model}` : ''}`;
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
@@ -484,22 +476,6 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     return role.kind === 'core' || role.kind === 'support' ? role.kind : null;
   }, [selectedPlayer]);
 
-  // The plan the reader named for this game (?plan=), if any: a review made for it is its own review.
-  const plan = planKey(search.get('plan'));
-  const pickPlan = (key: string | null) => {
-    const next = new URLSearchParams(search);
-    if (key) next.set('plan', key); else next.delete('plan');
-    setSearch(next, { replace: true });
-  };
-  // Optional turning-point fight tagged by the player before starting (?focus_fight=fight:<n>).
-  const focusFight = focusFightKey(search.get('focus_fight'));
-  const pickFocusFight = (ref: string | null) => {
-    const validRef = focusFightKey(ref);
-    const next = new URLSearchParams(search);
-    if (validRef) next.set('focus_fight', validRef); else next.delete('focus_fight');
-    setSearch(next, { replace: true });
-  };
-
   // The model the reader chose (?model=), when this server offers it and it is not the default: a review written
   // by it is its own review. Anything else (none named, the default by name, one not offered here) is the default.
   const offered = avail?.models ?? [];
@@ -554,21 +530,21 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   };
 
   // The reader's "go" survives a reload of this tab and language toggles, because one review job generates all 3 languages.
-  const baseSelection = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+  const baseSelection = `${matchId}|${heroKey}|${model ?? ''}`;
   useEffect(() => {
     const s = session();
-    const has = Boolean(heroKey && (s?.getItem(intentKey(matchId, heroKey, plan, model, focusFight)) === '1' || s?.getItem(legacyIntentKey(matchId, heroKey, lang, plan, model, focusFight)) === '1'));
+    const has = Boolean(heroKey && (s?.getItem(intentKey(matchId, heroKey, model)) === '1' || s?.getItem(legacyIntentKey(matchId, heroKey, lang, model)) === '1'));
     setIntentOf(has ? baseSelection : null);
     setNotice(null);
-  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection]);
+  }, [matchId, heroKey, lang, model, baseSelection]);
   const want = (on: boolean) => {
     if (!heroKey) return;
     setIntentOf(on ? baseSelection : null);
     try {
-      if (on) session()?.setItem(intentKey(matchId, heroKey, plan, model, focusFight), '1');
+      if (on) session()?.setItem(intentKey(matchId, heroKey, model), '1');
       else {
-        session()?.removeItem(intentKey(matchId, heroKey, plan, model, focusFight));
-        for (const l of ['en', 'zh', 'ru', 'es'] as const) session()?.removeItem(legacyIntentKey(matchId, heroKey, l, plan, model, focusFight));
+        session()?.removeItem(intentKey(matchId, heroKey, model));
+        for (const l of ['en', 'zh', 'ru', 'es'] as const) session()?.removeItem(legacyIntentKey(matchId, heroKey, l, model));
       }
     } catch { /* storage blocked */ }
   };
@@ -578,7 +554,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   // belongs to that selection and is dropped when it arrives.
   const reviewSource = hasTrace ? 'trace' : degradedAvailable ? 'degraded' : 'none';
   const reviewBaseSelection = `${baseSelection}|${reviewSource}`;
-  const selection = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+  const selection = `${matchId}|${heroKey}|${lang}|${model ?? ''}`;
   const reviewSelection = `${selection}|${reviewSource}`;
   const selected = useRef(selection);
   selected.current = selection;
@@ -588,7 +564,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   /** The refusal's wait, when it was for what is on screen now. */
   const wait = waits[selection] ?? null;
   const [reviewTick, setReviewTick] = useState(0);
-  // Keep track of which (match|hero|plan|focusFight|model|source) the current state belongs to, so toggling language
+  // Keep track of which (match|hero|model|source) the current state belongs to, so toggling language
   // switches instantaneously from the pre-generated trilingual bundle while upgrading degraded -> full trace refetches.
   const stateBaseRef = useRef<string | null>(null);
   const stateRef = useRef<ReviewState | null>(null);
@@ -604,13 +580,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   }, []);
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
-    const baseSel = `${matchId}|${heroKey}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}|${reviewSource}`;
+    const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}|${reviewSource}`;
+    const baseSel = `${matchId}|${heroKey}|${model ?? ''}|${reviewSource}`;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, plan, model, focusFight);
+      const next = await fetchReview(matchId, heroKey, lang, signal, model);
       if (reviewSelected.current === asked) {
         const local = !inDsh && (!model || model === DEFAULT_AGENT_MODEL)
-          ? loadLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource })
+          ? loadLocalByokReview({ matchId, hero: heroKey, lang, sourceMode: reviewSource })
           : null;
         const useLocal = Boolean(local) && (
           next.status === 'none'
@@ -624,19 +600,15 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       }
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
-      if (e instanceof AgentApiError && e.code === 'invalid_focus_fight' && focusFight) {
-        pickFocusFight(null);
-        return;
-      }
       // A request that failed is not a review that failed: while one is running, keep waiting and ask again.
       setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed' }));
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, reviewSource, inDsh]);
+  }, [matchId, heroKey, lang, model, reviewSource, inDsh]);
 
   useEffect(() => {
-    // Only abort an in-flight BYOK review if the user switched match/hero/plan/focusFight/source;
+    // Only abort an in-flight BYOK review if the user switched match/hero/source;
     // toggling UI language alone lets the paid BYOK run finish in the background and save locally under its requested lang.
     if (byokRunningBaseRef.current && byokRunningBaseRef.current !== reviewBaseSelection) {
       byokAbortRef.current?.abort();
@@ -745,7 +717,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [refreshingFor, setRefreshingFor] = useState<string | null>(null);
   const refreshing = refreshingFor === selection;
   const begin = useCallback(async (refresh = false) => {
-    const asked = `${matchId}|${heroKey}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+    const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}`;
     const askedBase = baseSelection;
     const askedReview = `${asked}|${reviewSource}`;
     if (!heroKey || beginning.current === asked) return;
@@ -771,7 +743,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       try {
         await startReviewByok(
           matchId,
-          { hero: heroKey, lang, plan, focus_fight: focusFight },
+          { hero: heroKey, lang },
           localKey,
           {
             onStep: (step) => {
@@ -781,7 +753,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
             onReady: (payload) => {
               gotReady = true;
               const localPayload = { ...payload, byok: true };
-              saveLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource, promptVersion: localPayload.prompt_version ?? null }, localPayload);
+              saveLocalByokReview({ matchId, hero: heroKey, lang, sourceMode: reviewSource, promptVersion: localPayload.prompt_version ?? null }, localPayload);
               if (reviewSelected.current === askedReview) {
                 stateBaseRef.current = nextBaseSel;
                 setState(localPayload);
@@ -828,7 +800,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (!fallbackToSite) return;
     }
     try {
-      const next = await startReview(matchId, heroKey, lang, plan, model, refresh, focusFight);
+      const next = await startReview(matchId, heroKey, lang, model, refresh);
       if (reviewSelected.current === askedReview || selected.current === asked) {
         const nextBaseSel = `${askedBase}|${reviewSource}`;
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
@@ -849,13 +821,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, plan, focusFight, model, baseSelection, reviewSource, inDsh, avail?.byok_supported]);
+  }, [matchId, heroKey, lang, model, baseSelection, reviewSource, inDsh, avail?.byok_supported]);
 
   const clearLocalByok = useCallback(() => {
     if (!heroKey) return;
-    deleteLocalByokReview({ matchId, hero: heroKey, lang, plan, focusFight, sourceMode: reviewSource });
+    deleteLocalByokReview({ matchId, hero: heroKey, lang, sourceMode: reviewSource });
     setState({ status: 'none' });
-  }, [matchId, heroKey, lang, plan, focusFight, reviewSource]);
+  }, [matchId, heroKey, lang, reviewSource]);
 
   /** The one click: fetch and parse the replay if needed, then the review follows on its own. */
   const preparing = useRef<string | null>(null);
@@ -869,7 +841,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       setWaits((prev) => { const { [selection]: _cleared, ...rest } = prev; return rest; });
     }
     const isStaleRefresh = stateRef.current?.status === 'ready' && stateRef.current.stale_version === true;
-    trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: canReview ? 'review' : 'parse', plan: Boolean(plan), ...(writtenBy ? { model: writtenBy } : {}) });
+    trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: canReview ? 'review' : 'parse', ...(writtenBy ? { model: writtenBy } : {}) });
     setNotice(null); setOwnModel(null);
     if (!willUseByokNow) want(true);
     resumed.current = true;
@@ -989,7 +961,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (!ready || !heroKey) return;
     want(false);
     trackReviewViewed(matchId, { ui: 'agent', hero: heroKey, lang, ...(arrivedBy ? { ref: arrivedBy } : {}) });
-    if (intent) { const src = trafficSource(); trackOnce(`${matchId}.${heroKey}.${lang}.${plan ?? ''}${model ? `.${model}` : ''}`, 'review_ready', { matchId, hero: heroKey, lang, ...(src ? { src } : {}), ...(writtenBy ? { model: writtenBy } : {}) }); }
+    if (intent) { const src = trafficSource(); trackOnce(`${matchId}.${heroKey}.${lang}${model ? `.${model}` : ''}`, 'review_ready', { matchId, hero: heroKey, lang, ...(src ? { src } : {}), ...(writtenBy ? { model: writtenBy } : {}) }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, matchId, heroKey]);
 
@@ -1019,7 +991,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   return {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     selectedPlayerAccountId, selectedPlayerRole,
-    plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
+    offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,

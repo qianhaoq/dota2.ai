@@ -7,14 +7,18 @@ const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-
 
 describe('the review does not emit mechanical next-game goals', () => {
   const call = (name: string, args: any, id: string) => ({ id, name, args });
-  const finding = (title: string) => ({ title, claim: 'c', evidence: [{ refs: ['pro_items:beastmaster'], fact: 'x' }], fix: 'f' });
+  const finding = (title: string) => ({ title, claim: 'c', evidence: [{ refs: ['pro_items:beastmaster'], fact: 'x' }], actions: [{ when: '出装阶段', do: '按节奏补关键装。', why: '参考职业出装。' }] });
   const model = (submit: any) => { let i = 0; const replies = [{ toolCalls: [call('item_analysis', { hero: 'beastmaster' }, 'p')] }, { toolCalls: [call('submit_review', submit, 's')] }]; return async () => replies[Math.min(i++, 1)]; };
   const base = {
     verdict: '出装思路。',
-    chapters: [
-      { topic: 'skills_and_items', title: '出装', analysis: '对照职业出装。', evidence: [{ refs: ['pro_items:beastmaster'], fact: '参考职业出装。' }] },
-      { topic: 'midgame', title: '节奏', analysis: '核心装优先。', evidence: [{ refs: ['pro_items:beastmaster'], fact: '参考出装顺序。' }] },
-    ],
+    game_plan: {
+      main_reason: 'your_play',
+      why: '对照职业出装顺序。',
+      tempo_check: [
+        { phase: 'early', should: '前期稳住经济。', actual: '对照职业出装。', evidence: [{ refs: ['pro_items:beastmaster'], fact: '参考职业出装。' }] },
+        { phase: 'mid', should: '核心装优先。', actual: '核心装优先。', evidence: [{ refs: ['pro_items:beastmaster'], fact: '参考出装顺序。' }] },
+      ],
+    },
     blind_spots: [],
   };
 

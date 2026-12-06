@@ -73,29 +73,36 @@ const VALID_BLUEPRINT_ZH = {
     { hero: 'rubick', job: '靠偷大招打反手，沙王和杰奇洛交大后要立刻衔接小技能防被偷。' },
     { hero: 'undying', job: '靠墓碑打阵地消耗，团战优先点掉墓碑再拉扯反打。' },
   ],
-  teamfight_plan: '剃刀在队友跟进范围内顶前排吸引火力，帕吉与杰奇洛后手保阵型，沙王与编织者侧翼切入狙击手，绝不在减员或脱节时强接。',
+  teamfight_steps: [
+    '剃刀在队友跟进范围内顶前排吸引火力，绝不在减员或脱节时强接。',
+    '帕吉与杰奇洛后手保阵型，沙王与编织者等敌方交完关键控后侧翼切入狙击手。',
+  ],
 };
 
 const BASE_REVIEW_ZH = {
   verdict: '这是一场中期节奏失控的对局。',
   highlights: [],
   findings: [],
-  chapters: [
-    {
-      topic: 'draft',
-      title: '阵容博弈与节奏窗口',
-      analysis: '本局需要在中期建立节奏优势。',
-      evidence: [{ refs: ['draft:razor'], fact: '剃刀对位狙击手与虚空假面阵容。' }],
-    },
-    {
-      topic: 'midgame',
-      title: '中期团战衔接',
-      analysis: '团队需要保持接团阵型。',
-      evidence: [{ refs: ['draft:razor'], fact: '己方具备沙王与帕吉控制。' }],
-    },
-  ],
   draft_blueprint: VALID_BLUEPRINT_ZH,
-  game_plan: { main_reason: 'your_play', why: '中期关键节奏点决策失误。', evidence: [] },
+  game_plan: {
+    main_reason: 'your_play',
+    why: '中期关键节奏点决策失误。',
+    tempo_check: [
+      {
+        phase: 'early',
+        should: '前中期建立线上与阵型节奏优势。',
+        actual: '本局需要在中期建立节奏优势。',
+        evidence: [{ refs: ['draft:razor'], fact: '剃刀对位狙击手与虚空假面阵容。' }],
+      },
+      {
+        phase: 'mid',
+        should: '保持接团阵型与反手距离。',
+        actual: '团队需要保持接团阵型。',
+        evidence: [{ refs: ['draft:razor'], fact: '己方具备沙王与帕吉控制。' }],
+      },
+    ],
+    evidence: [],
+  },
   blind_spots: [],
 };
 
@@ -125,28 +132,34 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(out!.enemy_roles).toHaveLength(5);
   });
 
-  it('allows forward-looking vision setup in teamfight_plan while rejecting past fog claims, fabricated clocks/numbers, mechanical quotas, and wrong-team or duplicate heroes inside draft_blueprint', () => {
-    // 1a. Forward-looking vision-control advice in teamfight_plan is allowed (`pastSightClaims`).
+  it('allows forward-looking vision setup in teamfight_steps while rejecting past fog claims, fabricated clocks/numbers, mechanical quotas, and wrong-team or duplicate heroes inside draft_blueprint', () => {
+    // 1a. Forward-looking vision-control advice in teamfight_steps is allowed (`pastSightClaims`).
     const forwardVisionOk = {
       ...BASE_REVIEW_ZH,
       draft_blueprint: {
         ...VALID_BLUEPRINT_ZH,
-        teamfight_plan: '先在河道和肉山坑附近布假眼建立视野再开团。',
+        teamfight_steps: [
+          '先在河道和肉山坑附近布假眼建立视野再开团。',
+          VALID_BLUEPRINT_ZH.teamfight_steps[1],
+        ],
       },
     };
     const vOk = verifyReview(forwardVisionOk, [DRAFT_SOURCE], [], { lang: 'zh' });
-    expect(vOk.problems.filter((p) => p.where === 'blueprint' && p.kind === 'sight')).toEqual([]);
+    expect(vOk.problems.filter((p) => p.where === 'blueprint_step' && p.kind === 'sight')).toEqual([]);
 
-    // 1b. Past-replay fog-of-war claim in teamfight_plan -> hard sight problem, blueprintOf drops whole blueprint.
+    // 1b. Past-replay fog-of-war claim in teamfight_steps -> hard sight problem; dropping it leaves <2 steps so blueprintOf returns null.
     const visionBad = {
       ...BASE_REVIEW_ZH,
       draft_blueprint: {
         ...VALID_BLUEPRINT_ZH,
-        teamfight_plan: '当时没视野被敌方假眼照到，不要强行开团。',
+        teamfight_steps: [
+          '当时没视野被敌方假眼照到，不要强行开团。',
+          VALID_BLUEPRINT_ZH.teamfight_steps[1],
+        ],
       },
     };
     const vRes = verifyReview(visionBad, [DRAFT_SOURCE], [], { lang: 'zh' });
-    expect(vRes.problems.some((p) => p.where === 'blueprint' && p.kind === 'sight')).toBe(true);
+    expect(vRes.problems.some((p) => p.where === 'blueprint_step' && p.kind === 'sight')).toBe(true);
     expect(blueprintOf(visionBad.draft_blueprint, vRes.problems, { heroNames: HERO_NAMES_ZH })).toBeNull();
 
     // 2. Fabricated clock + big number + quota in individual role row -> drops only that bad row while keeping valid rows.
@@ -209,10 +222,6 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
       verdict: 'Midgame tempo slipped away in this match.',
       highlights: [],
       findings: [],
-      chapters: [
-        { title: 'Draft & timing', analysis: 'Need midgame tempo.', evidence: ['Razor into Sniper and Faceless Void.'] },
-        { title: 'Midgame fights', analysis: 'Keep tight fight spacing.', evidence: ['Sand King and Pudge control.'] },
-      ],
       draft_blueprint: {
         our_strengths: 'Sand King and Jakiro bring area control while Razor drains physical cores and Pudge pierces BKB.',
         our_weaknesses: 'Faceless Void and Legion Commander have dual BKB-piercing lockdown with Sniper behind them.',
@@ -231,9 +240,19 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
           'Spell Steal counterplay; follow ultimates with basic spells immediately.',
           'Tombstone attrition; focus Tombstone before extending the fight.',
         ],
-        teamfight_plan: 'Razor anchors the front only with teammates in follow-up range, Pudge and Jakiro protect formation, while Sand King and Weaver dive Sniper.',
+        teamfight_steps: [
+          'Razor anchors the front only with teammates in follow-up range, never forcing outnumbered fights.',
+          'Pudge and Jakiro protect formation while Sand King and Weaver dive Sniper after enemy lockdown commits.',
+        ],
       },
-      game_plan: { why: 'Key midgame tempo decisions cost control.', evidence: [] },
+      game_plan: {
+        why: 'Key midgame tempo decisions cost control.',
+        tempo_check: [
+          { should: 'Build early lane and formation tempo.', actual: 'Need midgame tempo.', evidence: ['Razor into Sniper and Faceless Void.'] },
+          { should: 'Keep tight fight spacing.', actual: 'Keep tight fight spacing.', evidence: ['Sand King and Pudge control.'] },
+        ],
+        evidence: [],
+      },
       blind_spots: [],
     };
     const merged = applyTranslation(BASE_REVIEW_ZH, trGood, 'en', {
@@ -246,7 +265,7 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
 
     // Translation introducing a past-replay vision claim or fabricated clock in draft_blueprint is rejected cleanly.
     const trSight = structuredClone(trGood);
-    trSight.draft_blueprint.teamfight_plan = 'You had no vision and were spotted by their ward in fog.';
+    trSight.draft_blueprint.teamfight_steps[0] = 'You had no vision and were spotted by their ward in fog.';
     expect(applyTranslation(BASE_REVIEW_ZH, trSight, 'en', { heroes: HERO_NAMES_EN })).toBeNull();
 
     // Translation introducing any vision claim in descriptive fields (e.g. our_weaknesses) is also rejected.
@@ -261,8 +280,8 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
 
   it('teaches root-cause depth, ordered build paths, smoke/ward/reaction separation, frontline role respect, and draft_blueprint in deepReviewSystem', () => {
     const sys = deepReviewSystem('zh');
-    expect(sys).toContain('Root cause over symptoms');
-    expect(sys).toContain('Concrete item advice');
+    expect(sys).toContain('Upstream root cause');
+    expect(sys).toContain('Concrete itemization & kit upgrades');
     expect(sys).toContain('unblocked_seconds_from_first_damage');
     expect(sys).toContain('frontline_core');
     expect(sys).toContain('damage_profile_abilities');
@@ -277,10 +296,10 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
    */
   it('the checklist names the blueprint and its fields, and the schema leaves handing it in to the model', () => {
     for (const lang of ['zh', 'en', 'ru'] as const) {
-      expect(deepReviewSystem(lang)).toContain('- `draft_blueprint` (ground controls in `signature_abilities`/`abilities` — slows!=stuns): `our_strengths`/`our_weaknesses`/`win_condition`, `my_team_roles`/`enemy_roles` (<=5), `teamfight_plan`.');
+      expect(deepReviewSystem(lang)).toContain('- `draft_blueprint` (ground controls in `signature_abilities`/`abilities` — slows!=stuns): `our_strengths`/`our_weaknesses`/`win_condition`, `my_team_roles`/`enemy_roles` (<=5), and 2–4 ordered `teamfight_steps`.');
     }
     expect(SUBMIT_REVIEW.input_schema.required).not.toContain('draft_blueprint');
-    expect(SUBMIT_REVIEW.input_schema.properties.draft_blueprint.required).toEqual(['our_strengths', 'our_weaknesses', 'win_condition', 'my_team_roles', 'enemy_roles', 'teamfight_plan']);
+    expect(SUBMIT_REVIEW.input_schema.properties.draft_blueprint.required).toEqual(['our_strengths', 'our_weaknesses', 'win_condition', 'my_team_roles', 'enemy_roles', 'teamfight_steps']);
   });
 
   it('includes draft_blueprint prose and role jobs in evalReview reviewTexts() and styleOf() English-leak scoring', () => {
@@ -289,14 +308,16 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
       verdict: '这局关键在于中期团战站位。',
       highlights: [],
       findings: [],
-      chapters: [],
       draft_blueprint: {
         ...VALID_BLUEPRINT_ZH,
-        teamfight_plan: '剃刀负责 frontline 吸收伤害并等 initiation 落地。',
+        teamfight_steps: [
+          '剃刀负责 frontline 吸收伤害并等 initiation 落地。',
+          VALID_BLUEPRINT_ZH.teamfight_steps[1],
+        ],
       },
     };
     const texts = reviewTexts(zhWithEnglishInBlueprint);
-    expect(texts.some((t) => t.where === 'blueprint_teamfight_plan')).toBe(true);
+    expect(texts.some((t) => t.where === 'blueprint_step')).toBe(true);
     expect(texts.filter((t) => t.where === 'blueprint_my_role')).toHaveLength(5);
     expect(texts.filter((t) => t.where === 'blueprint_enemy_role')).toHaveLength(5);
     const style = styleOf(zhWithEnglishInBlueprint);
@@ -304,22 +325,22 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
     expect(style.english?.examples).toEqual(expect.arrayContaining(['frontline', 'initiation']));
   });
 
-  it('flags empty finding.fix as missing when requireStructure is enabled', () => {
-    const withEmptyFix = {
+  it('flags missing finding.actions when requireStructure is enabled', () => {
+    const withEmptyActions = {
       ...BASE_REVIEW_ZH,
       findings: [
         {
           title: '中期出装顺序缺少针对狙击手普攻的答案',
           claim: '本局在 10:00 后没有针对狙击手普攻的装备顺序。',
           evidence: [{ refs: ['draft:razor'], fact: '敌方阵容有狙击手。' }],
-          fix: '   ',
+          actions: [],
         },
       ],
     };
-    const strict = verifyReview(withEmptyFix, [DRAFT_SOURCE], [], { requireStructure: true, lang: 'zh' });
-    expect(strict.problems.some((p) => p.where === 'fix' && p.index === 0 && p.kind === 'missing_fix')).toBe(true);
-    const loose = verifyReview(withEmptyFix, [DRAFT_SOURCE], [], { lang: 'zh' });
-    expect(loose.problems.some((p) => p.where === 'fix' && p.kind === 'missing_fix')).toBe(false);
+    const strict = verifyReview(withEmptyActions, [DRAFT_SOURCE], [], { requireStructure: true, lang: 'zh' });
+    expect(strict.problems.some((p) => p.where === 'finding_action' && p.index === 0 && p.kind === 'missing_actions')).toBe(true);
+    const loose = verifyReview(withEmptyActions, [DRAFT_SOURCE], [], { lang: 'zh' });
+    expect(loose.problems.some((p) => p.where === 'finding_action' && p.kind === 'missing_actions')).toBe(false);
   });
 
   it('includes draft_blueprint prose and role jobs in chat checkedPart so follow-up answers citing the blueprint verify cleanly', () => {
@@ -339,7 +360,7 @@ describe('PR-2: draft_blueprint strict verification, normalization, translation,
       our_strengths: VALID_BLUEPRINT_ZH.our_strengths,
       our_weaknesses: VALID_BLUEPRINT_ZH.our_weaknesses,
       win_condition: '利用 20:00 前 1850 码开团优势压制狙击手。',
-      teamfight_plan: VALID_BLUEPRINT_ZH.teamfight_plan,
+      teamfight_steps: VALID_BLUEPRINT_ZH.teamfight_steps,
       my_team_roles: revWithNums.draft_blueprint.my_team_roles,
       enemy_roles: VALID_BLUEPRINT_ZH.enemy_roles,
     });

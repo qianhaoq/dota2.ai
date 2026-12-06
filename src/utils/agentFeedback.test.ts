@@ -64,13 +64,13 @@ describe('feedbackRecord', () => {
 
   it('copies the finding from the stored review: its place, its title, bounded claim_preview, and cited refs, once each', () => {
     expect(feedbackRecord({ ...base, value })).toEqual({
-      schema: FEEDBACK_SCHEMA, at: '2026-11-25T12:00:00.000Z', match_id: 9100904020, hero: 'beastmaster', lang: 'zh', prompt_version: 37, plan: null, model: null,
-      focus_fight: null, internal: false,
+      schema: FEEDBACK_SCHEMA, at: '2026-11-25T12:00:00.000Z', match_id: 9100904020, hero: 'beastmaster', lang: 'zh', prompt_version: 37, model: null,
+      internal: false,
       finding: { index: 0, of: 2, title: '咆哮给了瘟疫法师', claim_preview: '30:25 咆哮给了瘟疫法师。', refs: ['cast:beastmaster:primal_roar:7', 'immune:phantom_assassin:3:beastmaster-primal_roar'] },
       rating: 'wrong', reason: 'judgment', comment: '这波队友已经阵亡了',
     });
-    expect(feedbackRecord({ ...base, value, plan: 'split', model: 'kimi-k3.1-pro', focusFight: 'fight:4', internal: true })).toMatchObject({
-      plan: 'split', model: 'kimi-k3.1-pro', focus_fight: 'fight:4', internal: true,
+    expect(feedbackRecord({ ...base, value, model: 'kimi-k3.1-pro', internal: true })).toMatchObject({
+      model: 'kimi-k3.1-pro', internal: true,
     });
 
     // Long claims are truncated to FEEDBACK_MAX_CLAIM_PREVIEW, credentials are redacted defensively in claim_preview and comment, and missing claim stays null.
@@ -194,21 +194,20 @@ describe('service.feedback', () => {
     expect(feedbackKey(reviewKey, value({ finding: 1 }))).toBe(`${reviewKey}.f1.${ID}`);
   });
 
-  it('keeps only the allowlisted finding feedback fields (including optional comment, focus_fight, internal, claim_preview) and strips unknown request keys', async () => {
+  it('keeps only the allowlisted finding feedback fields (including optional comment, internal, claim_preview) and strips unknown request keys', async () => {
     const emitted: any[] = [];
     const logs: string[] = [];
     const { service, kept } = make({ feedbackLog: (rec: any) => emitted.push(rec), log: (line: string) => logs.push(line) });
     await service.feedback(MATCH, 'beastmaster', 'zh', { value: { ...value({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的' }), note: 'unknown extra', email: 'a@b.c' } as any });
     const r = kept.m.get(`${reviewKey}.f0.${ID}`);
-    expect(Object.keys(r).sort()).toEqual(['at', 'comment', 'finding', 'focus_fight', 'hero', 'internal', 'lang', 'match_id', 'model', 'plan', 'prompt_version', 'rating', 'reason', 'schema']);
+    expect(Object.keys(r).sort()).toEqual(['at', 'comment', 'finding', 'hero', 'internal', 'lang', 'match_id', 'model', 'prompt_version', 'rating', 'reason', 'schema']);
     expect(Object.keys(r.finding).sort()).toEqual(['claim_preview', 'index', 'of', 'refs', 'title']);
     expect(r.comment).toBe('28:10 队友先送的');
-    expect(r.focus_fight).toBeNull();
     expect(r.internal).toBe(false);
     expect(r.finding.claim_preview).toBe('30:25 咆哮给了瘟疫法师。');
     expect(JSON.stringify(r)).not.toMatch(/unknown extra|a@b\.c/);
     expect(emitted).toHaveLength(1);
-    expect(emitted[0]).toMatchObject({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的', internal: false, focus_fight: null });
+    expect(emitted[0]).toMatchObject({ rating: 'wrong', reason: 'not_mine', comment: '28:10 队友先送的', internal: false });
     expect(logs[0]).not.toMatch(/\binternal$/);
 
     // Internal feedback marks both the persisted record and the log line.
@@ -222,7 +221,6 @@ describe('service.feedback', () => {
     expect(await service.feedback(MATCH, 'beastmaster', 'en', { value: value() })).toEqual({ status: 'no_review' });
     expect(await service.feedback(MATCH, 'axe', 'zh', { value: value() })).toEqual({ status: 'no_review' });
     expect(await service.feedback('123', 'beastmaster', 'zh', { value: value() })).toEqual({ status: 'no_review' });
-    expect(await service.feedback(MATCH, 'beastmaster', 'zh', { plan: 'split', value: value() })).toEqual({ status: 'no_review' });
     expect(await service.feedback(MATCH, 'beastmaster', 'zh', { value: value({ finding: 2 }) })).toEqual({ status: 'no_such_finding' });
     expect(await service.feedback(MATCH, 'beastmaster', 'zh', { value: value({ title: '上一版的标题' }) })).toEqual({ status: 'stale' });
     // The reader was looking at the review of another prompt version — same title or not, it is not this one.
@@ -282,11 +280,10 @@ describe('POST /api/agent/:matchId/feedback', () => {
 
   it('keeps the word and answers ok; propagates X-Dota2ai-Internal and refuses bad bodies before anything is looked up', async () => {
     expect(await post(word({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大' }))).toMatchObject({ status: 200, body: { status: 'ok' } });
-    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大', hero: 'beastmaster', lang: 'zh', internal: false, focus_fight: null });
+    expect(kept.m.get(`${reviewKey}.f0.${ID}`)).toMatchObject({ rating: 'wrong', reason: 'fact', comment: '当时没蓝放不出大', hero: 'beastmaster', lang: 'zh', internal: false });
     expect(await post(word({ id: 'internalhdr0123456', rating: 'right' }), '10.0.0.1', MATCH, { 'x-dota2ai-internal': '1' })).toMatchObject({ status: 200, body: { status: 'ok' } });
     expect(kept.m.get(`${reviewKey}.f0.internalhdr0123456`)).toMatchObject({ internal: true, rating: 'right' });
     for (const bad of [word({ version: undefined }), word({ rating: 'great' }), word({ rating: 'right', reason: 'fact' }), word({ rating: 'right', comment: 'not allowed' }), word({ rating: 'wrong', comment: 'x'.repeat(FEEDBACK_MAX_COMMENT + 1) }), word({ hero: '' }), word({ finding: 9 }), word({ id: 'x' }), {}]) expect((await post(bad)).status).toBe(400);
-    expect(await post(word({ plan: 'not-a-plan' }))).toMatchObject({ status: 400, body: { code: 'invalid_plan' } });
     expect(await post(word({ model: 'gpt-9' }))).toMatchObject({ status: 400, body: { code: 'invalid_model' } });
     expect((await post(word(), '10.0.0.1', 'abc')).status).toBe(400);
     expect(kept.m.size).toBe(2);

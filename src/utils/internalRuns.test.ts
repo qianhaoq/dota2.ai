@@ -173,8 +173,8 @@ describe('the server and the funnel', () => {
     expect(lines).toEqual([
       'parse start match=9100904020 -> running internal',
       'parse start match=9100904020 -> running',
-      'review start match=9100904020 hero=axe plan=none -> running internal',
-      'review start match=9100904020 hero=axe plan=none -> running',
+      'review start match=9100904020 hero=axe -> running internal',
+      'review start match=9100904020 hero=axe -> running',
     ]);
   });
 });

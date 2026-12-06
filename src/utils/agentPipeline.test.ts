@@ -792,7 +792,15 @@ describe('parse jobs in the service', () => {
           hero: 'beastmaster',
           lang: 'en',
           verdict: 'v',
-          chapters: [{ title: 'c', summary: 's' }],
+          game_plan: {
+            main_reason: 'your_play',
+            why: 'w',
+            tempo_check: [
+              { phase: 'early', should: 's', actual: 'a', evidence: [{ refs: ['overview'], fact: 'f' }] },
+              { phase: 'mid', should: 's', actual: 'a', evidence: [{ refs: ['overview'], fact: 'f' }] },
+            ],
+            evidence: [],
+          },
           findings: [],
         },
       },

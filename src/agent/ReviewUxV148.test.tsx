@@ -103,7 +103,6 @@ function v148Review(overrides: Partial<DeepReview> = {}): DeepReview {
             items: ['black_king_bar', 'ultimate_scepter'],
           },
         ],
-        fix: '',
         evidence: [{ refs: ['item:primal_beast:black_king_bar'], clock: '31:39', fact: '31:39 首次持有黑皇杖。' }],
       },
     ],
@@ -113,13 +112,11 @@ function v148Review(overrides: Partial<DeepReview> = {}): DeepReview {
       win_condition: '围绕黑皇杖与神杖破被动在中期接管团战。',
       my_team_roles: [{ hero: 'primal_beast', job: '先手吃伤害并用神杖破敌方被动。' }],
       enemy_roles: [{ hero: 'monkey_king', job: '借被动叠加统治阵地战。' }],
-      teamfight_plan: '开黑皇杖冲阵打乱阵型。',
       teamfight_steps: [
         '侧翼等对面先手交完控制。',
         '开启黑皇杖踏冲切入后排并触发神杖破被动。',
       ],
     },
-    chapters: [],
     game_plan: {
       main_reason: 'your_play',
       why: '中期经济节奏偏慢导致关键装晚到 10 分钟。',

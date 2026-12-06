@@ -71,12 +71,16 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
         title: '团战站位',
         claim: '12:58 落后 4500 金。',
         evidence: [{ refs: ['fights:x:1'], fact: '12:58 落后 4500 金。' }],
-        fix: '参考 https://evil.example/guide，19:19 我方领先 4500 金后再开团。',
+        actions: [{ when: '开团前', do: '参考 https://evil.example/guide，19:19 我方领先 4500 金后再开团。', why: '避开劣势团。' }],
       }],
-      chapters: [
-        { topic: 'midgame', title: '中期', analysis: '12:58 团战失利。', evidence: [{ refs: ['fights:x:1'], fact: '12:58 落后 4500 金。' }] },
-        { topic: 'skills_and_items', title: '出装', analysis: '保持发育。', evidence: [{ refs: ['fights:x:1'], fact: '12:58 落后 4500 金。' }] },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '12:58 团战失利。',
+        tempo_check: [
+          { phase: 'mid', should: '避开劣势团。', actual: '12:58 团战失利。', evidence: [{ refs: ['fights:x:1'], fact: '12:58 落后 4500 金。' }] },
+          { phase: 'late', should: '保持发育。', actual: '保持发育。', evidence: [{ refs: ['fights:x:1'], fact: '12:58 落后 4500 金。' }] },
+        ],
+      },
       blind_spots: ['你在 19:19 丢了 9876 金且没视野被抓。'],
       next_game_focus: {
         title: '19:19 前稳住',
@@ -89,9 +93,9 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     const res = verifyReview(badReview, sources, [], { lang: 'zh' });
     expect(res.ok).toBe(false);
     expect(res.problems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ where: 'fix', kind: 'url' }),
-      expect.objectContaining({ where: 'fix', kind: 'time', text: '19:19' }),
-      expect.objectContaining({ where: 'fix', kind: 'number' }),
+      expect.objectContaining({ where: 'finding_action', kind: 'url' }),
+      expect.objectContaining({ where: 'finding_action', kind: 'time', text: '19:19' }),
+      expect.objectContaining({ where: 'finding_action', kind: 'number' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'time', text: '19:19' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'number', text: '9876' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'sight' }),
@@ -99,25 +103,32 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     // Deprecated next_game_focus is no longer emitted by SUBMIT_REVIEW or checked in verifyReview (ADR-003).
     expect(res.problems.some((p: any) => p.where === 'focus')).toBe(false);
 
-    // Translation must preserve numbers in fix, blind_spots, and next_game_focus.
+    // Translation must preserve numbers in finding actions and blind_spots.
     const base = {
       verdict: '12:58 fight lost.',
       highlights: [],
-      findings: [{ title: 'Fight', claim: '12:58 behind 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 behind 4500.' }], fix: 'Hold 700 range.' }],
-      chapters: [
-        { topic: 'midgame', title: 'Mid', analysis: '12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58.' }] },
-        { topic: 'skills_and_items', title: 'Items', analysis: 'Good.', evidence: [{ refs: ['fights:x:1'], fact: '12:58.' }] },
-      ],
+      findings: [{ title: 'Fight', claim: '12:58 behind 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 behind 4500.' }], actions: [{ when: 'Before fights', do: 'Wait for 4500 gold swing.', why: 'Avoid fighting behind.' }] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '12:58 fight lost.',
+        tempo_check: [
+          { phase: 'mid', should: 'Hold position.', actual: '12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58.' }] },
+          { phase: 'late', should: 'Farm.', actual: 'Good.', evidence: [{ refs: ['fights:x:1'], fact: '12:58.' }] },
+        ],
+      },
       blind_spots: ['Fog of war is unknown.'],
     };
     const driftedFix = applyTranslation(base, {
       verdict: '12:58 团战失利。',
       highlights: [],
-      findings: [{ title: '团战', claim: '12:58 落后 4500。', evidence: ['12:58 落后 4500。'], fix: '保持 1500 码距离。' }],
-      chapters: [
-        { title: '中期', analysis: '12:58。', evidence: ['12:58。'] },
-        { title: '出装', analysis: '稳健。', evidence: ['12:58。'] },
-      ],
+      findings: [{ title: '团战', claim: '12:58 落后 4500。', evidence: ['12:58 落后 4500。'], actions: [{ when: '开团前', do: '等经济反超 9900 再打。', why: '避免劣势团。' }] }],
+      game_plan: {
+        why: '12:58 团战失利。',
+        tempo_check: [
+          { should: '稳住站位。', actual: '12:58。', evidence: ['12:58。'] },
+          { should: '保持发育。', actual: '稳健。', evidence: ['12:58。'] },
+        ],
+      },
       blind_spots: ['无战争迷雾数据。'],
     }, 'zh');
     expect(driftedFix).toBeNull();
@@ -128,11 +139,15 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
     const enUnderRu = verifyReview({
       verdict: 'You lost the 12:58 fight.',
       highlights: [],
-      findings: [{ title: 'Fight', claim: 'Lost at 12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }], fix: 'Play safe.' }],
-      chapters: [
-        { topic: 'midgame', title: 'Mid', analysis: '12:58 fight.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
-        { topic: 'skills_and_items', title: 'Items', analysis: '12:58 fight.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
-      ],
+      findings: [{ title: 'Fight', claim: 'Lost at 12:58.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }], actions: [{ when: 'Before fights', do: 'Play safe.', why: 'Avoid dying.' }] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Lost at 12:58.',
+        tempo_check: [
+          { phase: 'mid', should: 'Avoid bad fights.', actual: '12:58 fight.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+          { phase: 'late', should: 'Farm items.', actual: '12:58 fight.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 fight.' }] },
+        ],
+      },
       blind_spots: ['No fog of war.'],
     }, sources, [], { lang: 'ru' });
     expect(enUnderRu.ok).toBe(false);
@@ -145,17 +160,21 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
         title: 'Смерти',
         claim: 'На 12:58 отставание 4500 золота.',
         evidence: [{ refs: ['fights:x:1'], fact: '12:58 отставание 4500.' }],
-        fix: 'Делай не более 3 смертей за игру.',
+        actions: [{ when: 'В мидгейме', do: 'Делай не более 3 смертей за игру.', why: 'Снизить отставание.' }],
       }],
-      chapters: [
-        { topic: 'midgame', title: 'Мидгейм', analysis: 'На 12:58 отставание 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 отставание 4500.' }] },
-        { topic: 'skills_and_items', title: 'Предметы', analysis: 'Играй аккуратно.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 отставание 4500.' }] },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Отставание на 12:58.',
+        tempo_check: [
+          { phase: 'mid', should: 'Играть аккуратно.', actual: 'На 12:58 отставание 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 отставание 4500.' }] },
+          { phase: 'late', should: 'Фармить предметы.', actual: 'Играй аккуратно.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 отставание 4500.' }] },
+        ],
+      },
       blind_spots: ['Туман войны не записан.'],
     }, sources, [], { lang: 'ru' });
     expect(ruQuotaAndSign.problems).toEqual(expect.arrayContaining([
       expect.objectContaining({ where: 'verdict', kind: 'number' }),
-      expect.objectContaining({ where: 'fix', kind: 'quota' }),
+      expect.objectContaining({ where: 'finding_action', kind: 'quota' }),
     ]));
 
     const esQuotaSignAndLeak = verifyReview({
@@ -165,17 +184,21 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
         title: 'Muertes',
         claim: 'Al 12:58 ibas atrás por 4500 de oro.',
         evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }],
-        fix: 'Mantén menos de 3 muertes por partida.',
+        actions: [{ when: 'En peleas', do: 'Mantén menos de 3 muertes por partida.', why: 'Reducir la desventaja.' }],
       }],
-      chapters: [
-        { topic: 'midgame', title: 'Juego medio', analysis: 'Al 12:58 desventaja de 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
-        { topic: 'skills_and_items', title: 'Objetos', analysis: 'Juega seguro.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Desventaja al 12:58.',
+        tempo_check: [
+          { phase: 'mid', should: 'Evitar peleas en desventaja.', actual: 'Al 12:58 desventaja de 4500.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
+          { phase: 'late', should: 'Farmear objetos.', actual: 'Juega seguro.', evidence: [{ refs: ['fights:x:1'], fact: '12:58 desventaja de 4500.' }] },
+        ],
+      },
       blind_spots: ['没有视野数据'],
     }, sources, [], { lang: 'es' });
     expect(esQuotaSignAndLeak.problems).toEqual(expect.arrayContaining([
       expect.objectContaining({ where: 'verdict', kind: 'number' }),
-      expect.objectContaining({ where: 'fix', kind: 'quota' }),
+      expect.objectContaining({ where: 'finding_action', kind: 'quota' }),
       expect.objectContaining({ where: 'blind_spots', kind: 'language' }),
     ]));
 
@@ -234,21 +257,29 @@ describe('Wave 2 remediation (P1-1..P1-9)', () => {
           ? {
             verdict: '27:27 吼进黑皇杖定住 3.4 秒。',
             highlights: [],
-            findings: [{ title: '咆哮', claim: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }], fix: '留给她。' }],
-            chapters: [
-              { topic: 'midgame', title: '中期', analysis: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }] },
-              { topic: 'skills_and_items', title: '技能', analysis: '留给核心。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }] },
-            ],
+            findings: [{ title: '咆哮', claim: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }], actions: [{ when: '敌方核心开黑皇杖时', do: '留给她。', why: '穿透减益免疫。' }] }],
+            game_plan: {
+              main_reason: 'your_play',
+              why: '大招留给黑皇杖核心。',
+              tempo_check: [
+                { phase: 'mid', should: '留大控核心。', actual: '27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }] },
+                { phase: 'late', should: '保留关键控制。', actual: '留给核心。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖定住 3.4 秒' }] },
+              ],
+            },
             blind_spots: ['无视野数据。'],
           }
           : {
             verdict: '27:27 roared through BKB for 3.4 s.',
             highlights: [],
-            findings: [{ title: 'Roar', claim: '27:27 roared through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }], fix: 'Save it.' }],
-            chapters: [
-              { topic: 'midgame', title: 'Midgame', analysis: '27:27 roared through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }] },
-              { topic: 'skills_and_items', title: 'Skills', analysis: 'Hold for core.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }] },
-            ],
+            findings: [{ title: 'Roar', claim: '27:27 roared through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }], actions: [{ when: 'Enemy carry pops BKB', do: 'Save it.', why: 'Pierces BKB.' }] }],
+            game_plan: {
+              main_reason: 'your_play',
+              why: 'Hold Roar for BKB core.',
+              tempo_check: [
+                { phase: 'mid', should: 'Hold Roar for BKB.', actual: '27:27 roared through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }] },
+                { phase: 'late', should: 'Preserve lockdown.', actual: 'Hold for core.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB for 3.4 s' }] },
+              ],
+            },
             blind_spots: ['No fog of war.'],
           }, 's')],
       };

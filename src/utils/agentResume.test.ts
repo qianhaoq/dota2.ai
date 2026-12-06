@@ -12,12 +12,16 @@ const fixture = gunzipSync(readFileSync(new URL('../../packages/review-engine/te
 const trace = () => JSON.parse(fixture.toString());
 const ID = 9100904020;
 const call = (name: string, args: any, id: string) => ({ id, name, args });
-const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
-const good = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
+const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }] };
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
+const good = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], game_plan: gamePlan, blind_spots: ['视野'] };
 /** States a time no tool gave: the check sends it back for one repair round. */
 const bad = { ...good, verdict: '你在 19:19 死了，咆哮没有留给幻影刺客。' };
 const CUT = new Error('cut off');
@@ -34,7 +38,7 @@ function model(script: { submit?: any; cutAt?: number } = {}) {
     // Post-verification tool-free trilingual translation call: track separately from investigation turns.
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
       m.translations += 1;
-      return { text: JSON.stringify({ en: { verdict: 'Roar not held.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], fix: 'Hold it.' }], blind_spots: ['Vision'] }, ru: { verdict: 'Рёв не сохранён.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], fix: 'Держите.' }], blind_spots: ['Обзор'] } }), usage: { input: 0, output: 0 } };
+      return { text: JSON.stringify({ en: { verdict: 'Roar not held.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], actions: [{ when: 'PA pops BKB', do: 'Hold it.', why: 'Roar pierces BKB.' }] }], game_plan: { why: 'Hold Roar for PA.', tempo_check: [{ should: 'Hold Roar.', actual: '27:27 stunned 3.4s.', evidence: ['27:27 stunned 3.4s'] }, { should: 'Keep Roar.', actual: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'] }] }, blind_spots: ['Vision'] }, ru: { verdict: 'Рёв не сохранён.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], actions: [{ when: 'Когда PA нажимает BKB', do: 'Держите.', why: 'Рёв проходит сквозь BKB.' }] }], game_plan: { why: 'Берегите Рёв.', tempo_check: [{ should: 'Держите Рёв.', actual: '27:27 оглушение 3.4 с.', evidence: ['27:27 оглушение 3.4 с'] }, { should: 'Берегите ульт.', actual: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'] }] }, blind_spots: ['Обзор'] } }), usage: { input: 0, output: 0 } };
     }
     const turn = o.messages.filter((x: any) => x.role === 'assistant').length + 1;
     m.turns.push(turn); m.opened.push(o.messages.length);

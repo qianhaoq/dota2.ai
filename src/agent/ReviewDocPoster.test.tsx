@@ -17,7 +17,7 @@ import { clearAgentCaches, type DeepReview } from './api';
 const finding = (n: number, extra: Partial<DeepReview['findings'][number]> = {}) => ({
   title: `Finding ${n}`,
   claim: `Claim ${n}.`,
-  fix: `Fix ${n}.`,
+  actions: [{ when: `Cue ${n}`, do: `Fix ${n}.`, why: `Why ${n}.` }],
   evidence: [{ refs: [`death:axe:${n}`], clock: `${n}0:00`, fact: `Fact ${n}.` }],
   ...extra,
 });
@@ -44,16 +44,26 @@ const review = (extra: Partial<DeepReview> = {}): DeepReview => ({
     },
   ],
   findings: [finding(1), finding(2), finding(3)],
-  chapters: [
-    {
-      topic: 'draft',
-      title: 'Your ultimate is the one disable that goes through BKB',
-      analysis: 'Against PA and Necrophos, Primal Roar decides the fight.',
-      evidence: [{ refs: ['draft:beastmaster'], fact: '10-hero lineup breakdown.' }],
-    },
-  ],
   blind_spots: ['Creep positions.'],
-  game_plan: { main_reason: 'team_play', why: 'Won fights did not become towers.', evidence: [] },
+  game_plan: {
+    main_reason: 'team_play',
+    why: 'Won fights did not become towers.',
+    tempo_check: [
+      {
+        phase: 'mid',
+        should: 'Convert won fights into towers.',
+        actual: 'Stalled after the 27:27 pickoff.',
+        evidence: [{ refs: ['draft:beastmaster'], fact: '10-hero lineup breakdown.' }],
+      },
+      {
+        phase: 'late',
+        should: 'Keep Roar strictly for PA BKB.',
+        actual: 'Used Roar early at 30:26.',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 stunned PA for 3.4 s.' }],
+      },
+    ],
+    evidence: [],
+  },
   next_game_focus: focus,
   ...extra,
 } as DeepReview);
@@ -88,8 +98,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench', () => {
-  it('reads player-first: What to fix FIRST, compact What you did well strip, unified Turning point, 4-tab Deep tactical workbench, share, then consolidated spec footer', async () => {
+describe('ReviewDoc in the poster look: the player-first order & 3-tab workbench', () => {
+  it('reads player-first: What to fix FIRST, compact What you did well strip, unified Turning point, 3-tab Deep tactical workbench, share, then consolidated spec footer', async () => {
     serve(overview());
     show(review({
       draft_blueprint: {
@@ -98,7 +108,7 @@ describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench
         win_condition: 'Lock PA through BKB.',
         my_team_roles: [{ hero: 'axe', job: 'Frontline blink call.' }],
         enemy_roles: [{ hero: 'phantom_assassin', job: 'BKB dive.' }],
-        teamfight_plan: 'Hold disable for PA.',
+        teamfight_steps: ['Wait for PA BKB.', 'Counter-initiate with Roar.'],
       },
     }), {
       goldCurve: <div data-testid="gold-curve" />,
@@ -138,13 +148,12 @@ describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench
     expect(doc.querySelector('#review-focus')).toBeNull();
     expect(doc.querySelector('.pz-ticket')).toBeNull();
 
-    // 4-tab Deep Tactical Workbench with WAI-ARIA tabs + keyboard navigation.
+    // 3-tab Deep Tactical Workbench with WAI-ARIA tabs + keyboard navigation.
     const tablist = within(deepSec as HTMLElement).getByRole('tablist', { name: 'Deep dive tabs' });
     const tabs = within(tablist).getAllByRole('tab');
     expect(tabs.map((tb) => tb.textContent)).toEqual([
       '5v5 Blueprint',
       '10 Players & Benchmarks',
-      'Phase Timeline',
       'Tactical Map',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
@@ -157,13 +166,13 @@ describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench
 
     // Keyboard End switches directly to Tactical Map -> mounts #review-map with trackMap.
     fireEvent.keyDown(tabs[1], { key: 'End' });
-    expect(tabs[3].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
     expect(within(doc.querySelector('#review-map') as HTMLElement).getByTestId('map')).toBeTruthy();
 
-    // Keyboard ArrowLeft switches to Phase Timeline -> mounts #review-chapters.
-    fireEvent.keyDown(tabs[3], { key: 'ArrowLeft' });
-    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
-    expect(doc.querySelector('#review-chapters')).toBeTruthy();
+    // Keyboard ArrowLeft switches back to 10 Players & Benchmarks.
+    fireEvent.keyDown(tabs[2], { key: 'ArrowLeft' });
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(doc.querySelector('#review-team')).toBeTruthy();
 
     // Share sits before the consolidated bottom specification footer (.ag-spec-footer containing .ag-blind).
     const specFooter = doc.querySelector('.ag-spec-footer')!;
@@ -172,17 +181,15 @@ describe('ReviewDoc in the poster look: the player-first order & 4-tab workbench
   });
 
   it('a section or workbench tab with nothing to say is not there: zero dead tabs', async () => {
-    show(review({ highlights: [], game_plan: undefined, blind_spots: [] }), { degraded: true });
+    show(review({ highlights: [], game_plan: undefined, blind_spots: [], draft_blueprint: undefined }), { degraded: true });
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'What to fix' })).toBeTruthy());
     const doc = document.querySelector('article.pz-doc')!;
-    expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to fix', 'Deep tactical workbench']);
+    expect(Array.from(doc.querySelectorAll(':scope > section > h2')).map((h) => h.textContent)).toEqual(['What to fix']);
     expect(doc.querySelector('.pz-slip')).toBeNull();
     expect(doc.querySelector('#review-focus')).toBeNull();
     expect(doc.querySelector('#review-turn')).toBeNull();
+    expect(doc.querySelector('#review-deep')).toBeNull();
     expect(doc.querySelector('.ag-blind')).toBeNull();
-    // Only Phase Timeline tab exists when blueprint, board, checkup (degraded), and map are all absent.
-    const tabs = within(doc.querySelector('#review-deep') as HTMLElement).getAllByRole('tab');
-    expect(tabs.map((tb) => tb.textContent)).toEqual(['Phase Timeline']);
   });
 });
 
@@ -211,17 +218,17 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(card.textContent).not.toMatch(/verified|checked against|backed by|Show the record/i);
   });
 
-  it('a finding pairs its takeaway on the left with open evidence details on the right; without a fix there is no fix box, and no "0"', () => {
-    show(review({ findings: [finding(1), finding(2, { fix: '' }), finding(3, { fix: undefined as unknown as string })] }));
+  it('a finding pairs its playbook actions on the left with open evidence details on the right; without actions there is no playbook box, and no "0"', () => {
+    show(review({ findings: [finding(1), finding(2, { actions: [] }), finding(3, { actions: undefined as unknown as [] })] }));
     const cards = Array.from(document.querySelectorAll('#review-fixes .pz-card.is-fix')) as HTMLElement[];
     expect(cards).toHaveLength(3);
     expect(within(cards[0]).getByRole('heading', { level: 3 }).textContent).toBe('Finding 1');
     expect(cards[0].textContent).toContain('Claim 1.');
-    const fix = cards[0].querySelector('.pz-do')!;
-    expect(fix.textContent).toBe('How to win itFix 1.');
+    const pb = cards[0].querySelector('.pz-playbook')!;
+    expect(pb.textContent).toContain('Cue 1');
+    expect(pb.textContent).toContain('Fix 1.');
     for (const card of cards.slice(1)) {
-      expect(card.querySelector('.pz-do')).toBeNull();
-      expect(card.textContent).not.toContain('How to win it');
+      expect(card.querySelector('.pz-playbook')).toBeNull();
       expect(card.textContent).not.toMatch(/\b0\b|undefined|null/);
     }
     expect(cards[0].querySelector('details.pz-more')).toBeNull();
@@ -232,7 +239,7 @@ describe('ReviewDoc in the poster look: the cards', () => {
     show(review({
       highlights: [
         { title: 'A roar through spell immunity', detail: 'You stopped Phantom Assassin.', headline: { value: '3.4 s', label: 'Phantom Assassin held through her BKB' }, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 stunned PA for 3.4 s.' }] },
-        { title: 'Good', detail: 'Went well.' },
+        { title: 'Good', detail: 'Went well.', evidence: [{ refs: ['overview'], fact: 'Won lane.' }] },
       ],
       findings: [finding(1, { headline: { value: '7 / 11', label: 'deaths to Phantom Assassin' } }), finding(2)],
     }));
@@ -266,7 +273,7 @@ describe('ReviewDoc in the poster look: the cards', () => {
   it('half a figure is no figure: a value without its label, or a label without a value, shows nothing — no "0", no empty line', () => {
     type Headline = NonNullable<DeepReview['findings'][number]['headline']>;
     const halves = [{ value: '7', label: '' }, { value: '', label: 'deaths' }, { value: '7' }, { label: 'deaths' }, null] as unknown as Headline[];
-    show(review({ findings: halves.slice(0, 3).map((headline, i) => finding(i + 1, { headline })), highlights: halves.slice(3).map((headline) => ({ title: 'Good', detail: 'Went well.', headline })) }));
+    show(review({ findings: halves.slice(0, 3).map((headline, i) => finding(i + 1, { headline })), highlights: halves.slice(3).map((headline) => ({ title: 'Good', detail: 'Went well.', headline, evidence: [] })) }));
     expect(document.querySelector('.pz-fig')).toBeNull();
     for (const card of Array.from(document.querySelectorAll('.pz-card.is-good'))) expect(card.firstElementChild!.tagName).toBe('H3');
     for (const lead of Array.from(document.querySelectorAll('.pz-card.is-fix .pz-fix-lead'))) expect(lead.firstElementChild!.tagName).toBe('H3');
@@ -278,21 +285,15 @@ describe('ReviewDoc in the poster look: the cards', () => {
     expect(document.querySelector('#review-summary .pz-card-ev')).toBeNull();
   });
 
-  it('the Phase Timeline tab renders the walkthrough and chapter details open by default (not folded away)', () => {
+  it('the War Room tempo check renders phase comparison cards and evidence open by default without legacy chapters', () => {
     show(review());
-    const deep = document.querySelector('#review-deep') as HTMLElement;
-    expect(deep).toBeTruthy();
-    fireEvent.click(within(deep).getByRole('tab', { name: 'Phase Timeline' }));
-    expect(deep.querySelector('details.pz-fold')).toBeNull();
-    const chapters = deep.querySelector('#review-chapters') as HTMLElement;
-    expect(chapters).toBeTruthy();
-    expect(chapters.textContent).toContain('Your ultimate is the one disable that goes through BKB');
-    // Chapter evidence is also open directly (no collapsed "Records · N" wrapper).
-    expect(chapters.querySelector('details.ag-chapter-records')).toBeNull();
-    expect(chapters.querySelector('.pz-chapter-ev ul.pz-ev-list')!.textContent).toContain('10-hero lineup breakdown.');
-    // No decorative 01/02 numbering inside poster chapters.
-    expect(chapters.querySelector('.ag-chapter-num')).toBeNull();
-    expect(chapters.querySelector('.ag-chapter-step')).toBeNull();
+    const turnSec = document.querySelector('#review-turn') as HTMLElement;
+    expect(turnSec).toBeTruthy();
+    expect(document.querySelector('#review-chapters')).toBeNull();
+    const tempoCards = turnSec.querySelectorAll('.pz-tempo-card');
+    expect(tempoCards).toHaveLength(2);
+    expect(tempoCards[0].textContent).toContain('Convert won fights into towers.');
+    expect(tempoCards[0].querySelector('ul.pz-ev-list')!.textContent).toContain('10-hero lineup breakdown.');
   });
 });
 
@@ -396,7 +397,7 @@ describe('ReviewDoc in the poster look: the three languages and the page as it w
     expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
       '问题与改法', '这局打得好的', '这局是在哪里翻的', '深度战术工作台',
     ]);
-    expect(document.querySelector('.pz-do > span')!.textContent).toBe('怎么改 · 机制与赢法');
+    expect(document.querySelector('.pz-action-cue em')!.textContent).toBe('触发时机');
     cleanup();
     show(review(), { lang: 'ru' });
     await screen.findByRole('heading', { level: 3, name: 'Драка в 30:26: ваша команда потеряла 4, соперник — 1' });

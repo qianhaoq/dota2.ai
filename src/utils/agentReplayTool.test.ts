@@ -184,20 +184,29 @@ describe('replay_review: one call at a time, never blocking', () => {
       review: {
         verdict: '总评',
         highlights: [{ title: '27:27 关键吼', detail: '定住 3.4 秒', evidence: [{ refs: ['cast:x:1'], clock: '27:27', fact: '定住 3.4 秒' }] }],
-        findings: [{ title: 'f', claim: 'c', fix: 'x', evidence: [] }],
-        chapters: [{ topic: 'midgame', title: '中期打架', analysis: '到场率高', evidence: [{ refs: ['fights:x:12'], clock: '33:23', fact: '零死' }] }],
-        game_plan: { main_reason: 'team_play', why: '队伍未转化推塔', evidence: [{ refs: ['tempo:x'], clock: '20:00', fact: '6 波赢团 1 座塔' }] },
+        findings: [{ title: 'f', claim: 'c', actions: [{ when: '团战开始时', do: 'x', why: '理由' }], evidence: [] }],
+        game_plan: {
+          main_reason: 'team_play',
+          why: '队伍未转化推塔',
+          tempo_check: [{ phase: 'mid', should: '赢团转推塔', actual: '到场率高但缺推塔', evidence: [{ refs: ['fights:x:12'], clock: '33:23', fact: '零死' }] }],
+          evidence: [{ refs: ['tempo:x'], clock: '20:00', fact: '6 波赢团 1 座塔' }],
+        },
         blind_spots: ['录像无视野'],
       },
     });
     expect(shaped).not.toHaveProperty('opening_note');
     expect(shaped).not.toHaveProperty('encouragement');
     expect(shaped).not.toHaveProperty('goal');
+    expect(shaped).not.toHaveProperty('chapters');
     expect(shaped).not.toHaveProperty('draft_blueprint');
     expect(shaped).not.toHaveProperty('next_game_focus');
     expect(shaped.highlights).toEqual([{ title: '27:27 关键吼', detail: '定住 3.4 秒', evidence: [{ clock: '27:27', fact: '定住 3.4 秒' }] }]);
-    expect(shaped.chapters).toEqual([{ topic: 'midgame', title: '中期打架', analysis: '到场率高', evidence: [{ clock: '33:23', fact: '零死' }] }]);
-    expect(shaped.game_plan).toEqual({ main_reason: 'team_play', why: '队伍未转化推塔', evidence: [{ clock: '20:00', fact: '6 波赢团 1 座塔' }] });
+    expect(shaped.game_plan).toEqual({
+      main_reason: 'team_play',
+      why: '队伍未转化推塔',
+      tempo_check: [{ phase: 'mid', should: '赢团转推塔', actual: '到场率高但缺推塔', evidence: [{ clock: '33:23', fact: '零死' }] }],
+      evidence: [{ clock: '20:00', fact: '6 波赢团 1 座塔' }],
+    });
     expect(shaped.note).toContain('mechanical next-game numeric quotas');
 
     // Preserves draft_blueprint when present on the stored review and never emits retired next_game_focus.
@@ -206,14 +215,16 @@ describe('replay_review: one call at a time, never blocking', () => {
         verdict: 'Tight midgame.',
         highlights: [],
         findings: [],
-        chapters: [],
         draft_blueprint: {
           our_strengths: 'Strong BKB-piercing lockdown.',
           our_weaknesses: 'Low high-ground siege.',
           win_condition: 'Control midgame Roshan.',
           my_team_roles: [{ hero: 'beastmaster', job: 'Hold Primal Roar for PA.' }],
           enemy_roles: [{ hero: 'phantom_assassin', job: 'Burst backline during BKB.' }],
-          teamfight_plan: 'Wait for BKB before committing Roar.',
+          teamfight_steps: [
+            'Hold Primal Roar until Phantom Assassin commits BKB.',
+            'Convert won midgame fights directly into Roshan.',
+          ],
         },
         next_game_focus: {
           title: 'Hold Roar for BKB',
@@ -231,7 +242,10 @@ describe('replay_review: one call at a time, never blocking', () => {
       win_condition: 'Control midgame Roshan.',
       my_team_roles: [{ hero: 'beastmaster', job: 'Hold Primal Roar for PA.' }],
       enemy_roles: [{ hero: 'phantom_assassin', job: 'Burst backline during BKB.' }],
-      teamfight_plan: 'Wait for BKB before committing Roar.',
+      teamfight_steps: [
+        'Hold Primal Roar until Phantom Assassin commits BKB.',
+        'Convert won midgame fights directly into Roshan.',
+      ],
     });
     expect(withBlueprint.next_game_focus).toBeUndefined();
   });
@@ -294,16 +308,20 @@ describe('replay_review over MCP, on the real agent service and router', () => {
   });
 
   const call = (name: string, args: any, id: string) => ({ id, name, args });
-  const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-  const chapters = [
-    { topic: 'midgame', title: '黑皇杖窗口', analysis: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-    { topic: 'skills_and_items', title: '大招留给核心', analysis: '对面幻影刺客 7 次黑皇杖需要针对性大招。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }] },
-  ];
-  const submit = { verdict: '咆哮没有留给幻影刺客。', findings: [finding], chapters, blind_spots: ['视野'] };
+  const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }] };
+  const gamePlan = {
+    main_reason: 'your_play',
+    why: '面对幻影刺客的 7 次黑皇杖，咆哮必须留给她。',
+    tempo_check: [
+      { phase: 'mid', should: '把咆哮留给黑皇杖核心。', actual: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+      { phase: 'late', should: '后期保留无视魔免点控。', actual: '对面幻影刺客 7 次黑皇杖需要针对性大招。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }] },
+    ],
+  };
+  const submit = { verdict: '咆哮没有留给幻影刺客。', findings: [finding], game_plan: gamePlan, blind_spots: ['视野'] };
   let starts = 0;
   const complete = async (o: any) => {
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
-      return { text: JSON.stringify({ en: { verdict: 'Primal Roar was not saved.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], fix: 'Hold it.' }], blind_spots: ['Vision'] }, ru: { verdict: 'Primal Roar не приберегли.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], fix: 'Берегите.' }], blind_spots: ['Обзор'] } }) };
+      return { text: JSON.stringify({ en: { verdict: 'Primal Roar was not saved.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], actions: [{ when: 'PA pops BKB', do: 'Hold it.', why: 'Pierces BKB.' }] }], game_plan: { why: 'Hold Roar for PA.', tempo_check: [{ should: 'Hold Roar.', actual: '27:27 stunned 3.4s.', evidence: ['27:27 stunned 3.4s'] }, { should: 'Keep Roar.', actual: 'PA used BKB 7 times.', evidence: ['PA used BKB 7 times.'] }] }, blind_spots: ['Vision'] }, ru: { verdict: 'Primal Roar не приберегли.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], actions: [{ when: 'Когда PA нажимает BKB', do: 'Берегите.', why: 'Пробивает BKB.' }] }], game_plan: { why: 'Берегите Рёв.', tempo_check: [{ should: 'Держите Рёв.', actual: '27:27 оглушение 3.4 с.', evidence: ['27:27 оглушение 3.4 с'] }, { should: 'Сохраняйте ульт.', actual: 'PA нажала BKB 7 раз.', evidence: ['PA нажала BKB 7 раз.'] }] }, blind_spots: ['Обзор'] } }) };
     }
     const last = o.messages.at(-1);
     if (last.role === 'user') { starts++; return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] }; }
@@ -353,7 +371,7 @@ describe('replay_review over MCP, on the real agent service and router', () => {
       out = json(raw);
     }
     expect(out).toMatchObject({ status: 'ready', hero: 'beastmaster', lang: 'zh', url: `https://dota2.ai/r/${MATCH}?hero=beastmaster&lang=zh`, verdict: '咆哮没有留给幻影刺客。' });
-    expect(out.findings[0]).toMatchObject({ title: '咆哮', fix: '留给她。' });
+    expect(out.findings[0]).toMatchObject({ title: '咆哮', actions: finding.actions });
     expect(out.findings[0].evidence[0].fact).toContain('27:27');
     // Polling and asking again never started a second review.
     expect(starts).toBe(1);
@@ -366,8 +384,12 @@ describe('replay_review over MCP, on the real agent service and router', () => {
     // A model whose review never verifies: the job fails (reason unverified).
     const unverifiedSubmit = {
       ...submit,
-      findings: [{ title: '咆哮', claim: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }], fix: '留给她。' }],
-      chapters: [{ topic: 'midgame', title: '黑皇杖窗口', analysis: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }] }],
+      findings: [{ title: '咆哮', claim: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }], actions: [{ when: '黑皇杖期间', do: '留给她。', why: '穿透减益免疫。' }] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '19:19 幻影刺客开了 99 次黑皇杖。',
+        tempo_check: [{ phase: 'mid', should: '控核心。', actual: '19:19 幻影刺客开了 99 次黑皇杖。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '19:19 开了 99 次黑皇杖' }] }],
+      },
     };
     const bad = async (o: any) => { if (o.messages.at(-1).role === 'user') { runs++; return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] }; } return { toolCalls: [call('submit_review', unverifiedSubmit, 's')] }; };
     const instance = () => {

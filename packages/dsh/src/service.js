@@ -781,8 +781,8 @@ export function createDshService({
         read: () => ({ ok: true }),
         validMatch: (id) => MATCH_ID.test(String(id)),
         availability: (id) => agent.availability(String(id)),
-        status: (id, hero, lang) => agent.status(String(id), hero, normalizeUiLang(lang), null, null),
-        lastFailure: (id, hero, lang) => agent.lastFailure(String(id), hero, normalizeUiLang(lang), null, null),
+        status: (id, hero, lang) => agent.status(String(id), hero, normalizeUiLang(lang), null),
+        lastFailure: (id, hero, lang) => agent.lastFailure(String(id), hero, normalizeUiLang(lang), null),
         prepare: async (id) => {
           const matchId = String(id);
           const out = await agent.prepare(matchId);
@@ -1036,9 +1036,7 @@ export function createDshService({
             matchId: id,
             hero: body.hero,
             lang: body.lang,
-            plan: body.plan,
             model,
-            focusFight: body.focusFight ?? null,
             question: body.question,
             history: body.history,
             signal,

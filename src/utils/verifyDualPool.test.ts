@@ -48,13 +48,17 @@ const mkReview = (overrides: Record<string, any> = {}) => ({
       title: '团战处理',
       claim: '10:00 阵亡。',
       evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
-      fix: '提前退到安全位置。',
+      actions: [{ when: '敌方先手前', do: '提前退到安全位置。', why: '避免无谓掉点。' }],
     },
   ],
-  chapters: [
-    { topic: 'laning', title: '对线期', analysis: '10:00 阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }] },
-    { topic: 'midgame', title: '中期', analysis: '25:00 阵亡。', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 剩 1400 血' }] },
-  ],
+  game_plan: {
+    main_reason: 'your_play',
+    why: '关键节点阵亡拖慢节奏。',
+    tempo_check: [
+      { phase: 'early', should: '对线期稳住血线。', actual: '10:00 阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }] },
+      { phase: 'mid', should: '中期团战注意站位。', actual: '25:00 阵亡。', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 剩 1400 血' }] },
+    ],
+  },
   blind_spots: [],
   ...overrides,
 });
@@ -80,12 +84,16 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: 'Fight positioning',
           claim: 'Died at 10:00.',
           evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }],
-          fix: 'Back off to safety.',
+          actions: [{ when: 'Low HP in lane', do: 'Back off to safety.', why: 'Avoid dying.' }],
         }],
-        chapters: [
-          { topic: 'laning', title: 'Laning', analysis: 'Tormentor spawns at 15:00 and Manta illusions inherit 35% item potency.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
-          { topic: 'midgame', title: 'Midgame', analysis: 'Buyback has a 480 seconds cooldown after 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
-        ],
+        game_plan: {
+          main_reason: 'your_play',
+          why: 'Died at 10:00 and 25:00.',
+          tempo_check: [
+            { phase: 'early', should: 'Contest Tormentor timing.', actual: 'Tormentor spawns at 15:00 and Manta illusions inherit 35% item potency.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+            { phase: 'mid', should: 'Track buyback cooldown.', actual: 'Buyback has a 480 seconds cooldown after 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+          ],
+        },
       }),
       baseSources,
       [],
@@ -133,7 +141,7 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: '买活',
           claim: '10:00 阵亡。',
           evidence: [{ refs: ['death:beastmaster:1'], fact: '15:00 魔方刷新，买活冷却 480 秒' }],
-          fix: '留意节奏。',
+          actions: [{ when: '关键时间点前', do: '留意节奏。', why: '避免错过资源。' }],
         }],
       }),
       baseSources,
@@ -150,7 +158,7 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: '站位',
           claim: '10:00 阵亡。',
           evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 4号位和5号位在4塔前交火，剩 900 血' }],
-          fix: '稳住站位。',
+          actions: [{ when: '高地防守时', do: '稳住站位。', why: '减少阵亡。' }],
         }],
       }),
       baseSources,
@@ -166,12 +174,16 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: 'Positioning',
           claim: 'Died at 10:00.',
           evidence: [{ refs: ['death:beastmaster:1'], fact: 'At 10:00 pos 4 and pos 5 fought at tier 4 (T4) with 900 HP.' }],
-          fix: 'Wait for your team.',
+          actions: [{ when: 'High ground defense', do: 'Wait for your team.', why: 'Avoid staggered deaths.' }],
         }],
-        chapters: [
-          { topic: 'laning', title: 'Laning', analysis: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
-          { topic: 'midgame', title: 'Midgame', analysis: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
-        ],
+        game_plan: {
+          main_reason: 'your_play',
+          why: 'Key deaths slowed tempo.',
+          tempo_check: [
+            { phase: 'early', should: 'Stay healthy in lane.', actual: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+            { phase: 'mid', should: 'Group with team.', actual: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+          ],
+        },
       }),
       baseSources,
       [],
@@ -187,12 +199,16 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: 'Positioning',
           claim: 'Died at 10:00.',
           evidence: [{ refs: ['death:beastmaster:1'], fact: 'At 10:00 you were level 6 in a 5v5.' }],
-          fix: 'Wait for your team.',
+          actions: [{ when: 'Before engaging', do: 'Wait for your team.', why: 'Avoid outnumbered fights.' }],
         }],
-        chapters: [
-          { topic: 'laning', title: 'Laning', analysis: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
-          { topic: 'midgame', title: 'Midgame', analysis: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
-        ],
+        game_plan: {
+          main_reason: 'your_play',
+          why: 'Key deaths slowed tempo.',
+          tempo_check: [
+            { phase: 'early', should: 'Stay healthy in lane.', actual: 'Died at 10:00.', evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 HP 900' }] },
+            { phase: 'mid', should: 'Group with team.', actual: 'Died at 25:00.', evidence: [{ refs: ['death:beastmaster:2'], fact: '25:00 HP 1400' }] },
+          ],
+        },
       }),
       baseSources,
       [],
@@ -302,22 +318,18 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: '视野控制',
           claim: '10:00 阵亡。',
           evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
-          fix: '在肉山坑附近布假眼建立视野，不要独自摸黑进敌方野区。',
+          actions: [{ when: '准备进敌方野区前', do: '在肉山坑附近布假眼建立视野，不要独自摸黑进敌方野区。', why: '降低被抓风险。' }],
         }],
-        next_game_focus: {
-          title: '提前布假眼建立视野',
-          cue: '推完外塔准备进野区前',
-          action: '先和辅助做假眼视野再推进',
-          why: '10:00 阵亡影响了节奏。',
-          check_domain: 'warding_and_smokes',
-        },
         draft_blueprint: {
           our_strengths: '开团稳定。',
           our_weaknesses: '缺反手。',
           win_condition: '围绕强势期推进。',
           my_team_roles: [{ hero: 'beastmaster', job: '先手开团。' }],
           enemy_roles: [{ hero: 'phantom_assassin', job: '切后排。' }],
-          teamfight_plan: '先在肉山坑外做好视野再开雾先手。',
+          teamfight_steps: [
+            '先在肉山坑外做好视野再开雾先手。',
+            '等敌方核心现身后再交出大招定人集火。',
+          ],
         },
       }),
       [...baseSources, { hero_names: { beastmaster: '兽王', phantom_assassin: '幻影刺客' } }],
@@ -336,7 +348,10 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           win_condition: '围绕肉山推进。',
           my_team_roles: [{ hero: 'beastmaster', job: '先手控制。' }],
           enemy_roles: [{ hero: 'phantom_assassin', job: '核心输出。' }],
-          teamfight_plan: '先在肉山坑外做好视野再开雾先手。',
+          teamfight_steps: [
+            '先在肉山坑外做好视野再开雾先手。',
+            '控住核心后迅速集火秒杀。',
+          ],
         },
       }),
       [...baseSources, { hero_names: { beastmaster: '兽王', phantom_assassin: '幻影刺客' } }],
@@ -353,7 +368,7 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
         title: '视野节奏',
         claim: '10:00 阵亡。',
         evidence: [{ refs: ['death:beastmaster:1'], fact: '10:00 剩 900 血' }],
-        fix: '在肉山坑附近布假眼建立视野后再开雾。',
+        actions: [{ when: '开雾前', do: '在肉山坑附近布假眼建立视野后再开雾。', why: '提前掌握关键路口信息。' }],
       }],
     });
     const translated = applyTranslation(
@@ -365,19 +380,22 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
           title: 'Vision tempo',
           claim: 'Died at 10:00.',
           evidence: ['HP 900 at 10:00'],
-          fix: 'Establish vision around Roshan with observer wards before smoking.',
+          actions: [{ when: 'Before smoking', do: 'Establish vision around Roshan with observer wards before smoking.', why: 'Control key choke points.' }],
         }],
-        chapters: [
-          { title: 'Laning', analysis: 'Died at 10:00.', evidence: ['HP 900 at 10:00'] },
-          { title: 'Midgame', analysis: 'Died at 25:00.', evidence: ['HP 1400 at 25:00'] },
-        ],
+        game_plan: {
+          why: 'Key deaths slowed tempo.',
+          tempo_check: [
+            { should: 'Keep health high in lane.', actual: 'Died at 10:00.', evidence: ['HP 900 at 10:00'] },
+            { should: 'Position carefully midgame.', actual: 'Died at 25:00.', evidence: ['HP 1400 at 25:00'] },
+          ],
+        },
         blind_spots: [],
       },
       'en',
       { sources: baseSources },
     );
     expect(translated).toBeTruthy();
-    expect(translated.findings[0].fix).toContain('Establish vision');
+    expect(translated.findings[0].actions[0].do).toContain('Establish vision');
   });
 
   it('returns hardOk: true on soft-only notes and skips repair in runDeepReview', async () => {
@@ -399,12 +417,15 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
         toolCalls: [calls('submit_review', {
           verdict: '这条线是 lost。',
           highlights: [],
-          findings: [{ title: '对线阵亡', claim: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }], fix: '稳住站位。' }],
-          chapters: [
-            { topic: 'laning', title: '对线', analysis: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
-            { topic: 'midgame', title: '中期', analysis: '保持发育。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
-          ],
-          game_plan: { main_reason: 'your_play', why: '对线阵亡拖慢了节奏。' },
+          findings: [{ title: '对线阵亡', claim: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }], actions: [{ when: '敌方压线时', do: '稳住站位。', why: '减少对线阵亡。' }] }],
+          game_plan: {
+            main_reason: 'your_play',
+            why: '对线阵亡拖慢了节奏。',
+            tempo_check: [
+              { phase: 'early', should: '稳住对线。', actual: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+              { phase: 'mid', should: '保持发育。', actual: '保持发育。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+            ],
+          },
           blind_spots: [],
         }, 's1')],
       },

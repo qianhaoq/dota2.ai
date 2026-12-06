@@ -14,6 +14,9 @@ import { checkupForHero } from '../../lib/agent/benchmarks.js';
 import {
   actionsOf,
   blueprintOf,
+  bracketScopeContradictions,
+  distanceRulerAdvice,
+  englishWords,
   itemOrderContradictions,
   malformedFragments,
   mechanicsContradictions,
@@ -490,12 +493,12 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(malformedFragments('黑皇杖 31:39 到手之前先围绕队友打。')).toEqual([]);
   });
 
-  it('end-to-end v148 review without chapters ships cleanly via tempo_check + structured actions + teamfight_steps across verify, run, translate, chat, shapeReview & service', async () => {
+  it('end-to-end v149 review ships cleanly via tempo_check + structured actions + teamfight_steps across verify, run, translate, chat, shapeReview & service', async () => {
     const kit: any = reviewToolkit({ trace: trace9100, hero: 'beastmaster', lang: 'zh', match: match9100 });
     const audit = kit.runTool('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' });
     const fights = kit.runTool('fight_report', { hero: 'beastmaster' });
     const tempo = kit.runTool('economy_and_tempo', { hero: 'beastmaster' });
-    const v148Payload = {
+    const v149Payload = {
       verdict: '这局 27:27 咆哮交得过早，错过了压制幻影刺客黑皇杖的关键窗口。',
       highlights: [
         { title: '27:27 命中目标', detail: '27:27 原始咆哮直接命中了目标。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 施放原始咆哮。' }] },
@@ -512,7 +515,6 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
               items: ['blink', 'black_king_bar', 'not_a_real_item'],
             },
           ],
-          fix: '',
           evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 施放原始咆哮。' }],
         },
       ],
@@ -522,7 +524,6 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
         win_condition: '围绕原始咆哮和召唤物在中期压缩地图。',
         my_team_roles: [{ hero: 'beastmaster', job: '留咆哮给敌方开黑皇杖的核心。' }],
         enemy_roles: [{ hero: 'phantom_assassin', job: '开启黑皇杖切入后排。' }],
-        teamfight_plan: '先手控住开黑皇杖核心再集火。',
         teamfight_steps: [
           '开团前站侧翼等待敌方核心露头。',
           '敌方核心开黑皇杖后立刻交原始咆哮集火。',
@@ -549,25 +550,25 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
       blind_spots: ['录像不含双方战争迷雾视野。'],
     };
 
-    const checked = verifyReview(v148Payload, [kit.context, audit, fights, tempo], [], { requireStructure: true, lang: 'zh' });
+    const checked = verifyReview(v149Payload, [kit.context, audit, fights, tempo], [], { requireStructure: true, lang: 'zh' });
     expect(checked.problems.filter((p: any) => !p.soft)).toEqual([]);
     expect(checked.ok).toBe(true);
 
-    const shippedActions = actionsOf(v148Payload.findings[0].actions, checked.problems, 0, new Set(Object.keys(kit.ctx.patchItems)));
+    const shippedActions = actionsOf(v149Payload.findings[0].actions, checked.problems, 0, new Set(Object.keys(kit.ctx.patchItems)));
     expect(shippedActions).toHaveLength(1);
     expect(shippedActions[0].items).toEqual(['blink', 'black_king_bar']);
 
-    const shippedTempo = tempoCheckOf(v148Payload.game_plan.tempo_check, checked.problems, checked.refs);
+    const shippedTempo = tempoCheckOf(v149Payload.game_plan.tempo_check, checked.problems, checked.refs);
     expect(shippedTempo).toHaveLength(2);
     expect(shippedTempo.map((r: any) => r.phase)).toEqual(['early', 'mid']);
 
-    const shippedPlan = planOf(v148Payload.game_plan, checked.problems, checked.refs);
+    const shippedPlan = planOf(v149Payload.game_plan, checked.problems, checked.refs);
     expect(shippedPlan?.tempo_check).toHaveLength(2);
 
-    const shippedBp = blueprintOf(v148Payload.draft_blueprint, checked.problems, { heroNames: kit.context.hero_names });
+    const shippedBp = blueprintOf(v149Payload.draft_blueprint, checked.problems, { heroNames: kit.context.hero_names });
     expect(shippedBp?.teamfight_steps).toHaveLength(2);
 
-    // runDeepReview accepts chapters-free v148 review with tempo_check >= 2 as status: 'ok'
+    // runDeepReview accepts pure v149 review with tempo_check >= 2 as status: 'ok' (zero chapters field emitted)
     const steps = [
       {
         toolCalls: [
@@ -576,7 +577,7 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
         ],
       },
       {
-        toolCalls: [{ id: 's1', name: 'submit_review', args: v148Payload }],
+        toolCalls: [{ id: 's1', name: 'submit_review', args: v149Payload }],
       },
     ];
     let turn = 0;
@@ -588,10 +589,12 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
       match: match9100,
     });
     expect(ran.status).toBe('ok');
-    expect(ran.review.chapters).toEqual([]);
+    expect(ran.review).not.toHaveProperty('chapters');
+    expect(ran.review.findings[0]).not.toHaveProperty('fix');
     expect(ran.review.findings[0].actions).toHaveLength(1);
     expect(ran.review.findings[0].actions[0].items).toEqual(['blink', 'black_king_bar']);
     expect(ran.review.game_plan.tempo_check).toHaveLength(2);
+    expect(ran.review.draft_blueprint).not.toHaveProperty('teamfight_plan');
     expect(ran.review.draft_blueprint.teamfight_steps).toHaveLength(2);
 
     // nameHeroes normalizes hero keys inside actions, tempo_check, and teamfight_steps while preserving action items
@@ -622,7 +625,6 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
         title: 'Save Roar for PA BKB',
         claim: 'Spending Roar at 27:27 left no BKB-piercing lockdown.',
         actions: [{ when: 'Enemy core activates BKB', do: 'Hold Roar and Blink from flank', why: 'Pierces Debuff Immunity' }],
-        fix: '',
         evidence: ['Primal Roar cast at 27:27.'],
       }],
       draft_blueprint: {
@@ -631,10 +633,8 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
         win_condition: 'Play around Roar midgame.',
         my_team_roles: ['Hold Roar for BKB core.'],
         enemy_roles: ['Jump backline with BKB.'],
-        teamfight_plan: 'Lock BKB core first.',
         teamfight_steps: ['Wait on flank.', 'Roar enemy core on BKB.'],
       },
-      chapters: [],
       game_plan: {
         why: 'Midgame target priority slipped.',
         tempo_check: [
@@ -655,7 +655,7 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(applied.game_plan.tempo_check[1].phase).toBe('mid');
     expect(applied.draft_blueprint.teamfight_steps).toEqual(['Wait on flank.', 'Roar enemy core on BKB.']);
 
-    // checkedPart, shapeReview, and reviewTexts include new v148 fields
+    // checkedPart, shapeReview, and reviewTexts include pure v149 fields
     const part: any = checkedPart(ran.review);
     expect(part.game_plan.tempo_check).toHaveLength(2);
     expect(part.draft_blueprint.teamfight_steps).toHaveLength(2);
@@ -670,7 +670,7 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(texts.some((t: any) => t.where === 'plan_tempo')).toBe(true);
     expect(texts.some((t: any) => t.where === 'blueprint_step')).toBe(true);
 
-    // Codex P1: rubricOf findingView reads structured actions prose & clocks even when fix is empty.
+    // rubricOf findingView reads structured actions prose & clocks directly.
     const rubric = {
       must_hit: [
         {
@@ -687,37 +687,136 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(scored.must_hit[0].hit).toBe(true);
     expect(scored.lead_ok).toBe(true);
 
-    // service.isCompatibleReview accepts v148 chapters-free review with tempo_check, while still rejecting v147 without chapters!
-    const tmpDir = mkdtempSync(join(tmpdir(), 'v148-svc-'));
+    // service.isCompatibleReview accepts canonical v149 review (tempo_check >= 2) and rejects legacy chapters-only payload without tempo_check.
+    const tmpDir = mkdtempSync(join(tmpdir(), 'v149-svc-'));
     const svc: any = createAgentService({
       traces: createFileTraceStore(tmpDir),
       complete: async () => ({ text: '' }),
       model: 'test-model',
       reviewDir: tmpDir,
     });
-    const v148Stored = { ...ran.review, schema: DEEP_REVIEW_SCHEMA, prompt_version: DEEP_REVIEW_PROMPT_VERSION, match_id: '9100904020', hero: 'beastmaster', lang: 'zh' };
+    const v149Stored = { ...ran.review, schema: DEEP_REVIEW_SCHEMA, prompt_version: DEEP_REVIEW_PROMPT_VERSION, match_id: '9100904020', hero: 'beastmaster', lang: 'zh' };
     writeFileSync(
       join(tmpDir, `9100904020.beastmaster.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`),
-      JSON.stringify({ reviews: { zh: v148Stored }, primary_lang: 'zh', prompt_version: DEEP_REVIEW_PROMPT_VERSION }),
+      JSON.stringify({ reviews: { zh: v149Stored }, primary_lang: 'zh', prompt_version: DEEP_REVIEW_PROMPT_VERSION }),
     );
-    const v148Peek = await svc.peek('9100904020', 'beastmaster', 'zh');
-    expect(v148Peek?.game_plan?.tempo_check).toHaveLength(2);
-    expect(v148Peek?.chapters).toEqual([]);
+    const v149Peek = await svc.peek('9100904020', 'beastmaster', 'zh');
+    expect(v149Peek?.game_plan?.tempo_check).toHaveLength(2);
+    expect(v149Peek).not.toHaveProperty('chapters');
 
-    // Legacy v147 without chapters is still rejected even when tempo_check is present.
-    const tmpDir147 = mkdtempSync(join(tmpdir(), 'v147-svc-'));
-    const svc147: any = createAgentService({
-      traces: createFileTraceStore(tmpDir147),
+    // Legacy chapters-only stored doc without tempo_check is rejected cleanly.
+    const tmpDirOld = mkdtempSync(join(tmpdir(), 'v149-legacy-svc-'));
+    const svcOld: any = createAgentService({
+      traces: createFileTraceStore(tmpDirOld),
       complete: async () => ({ text: '' }),
       model: 'test-model',
-      reviewDir: tmpDir147,
+      reviewDir: tmpDirOld,
     });
-    const v147NoChapters = { ...v148Stored, prompt_version: 147, chapters: [] };
+    const legacyOnly = { ...v149Stored, game_plan: { main_reason: 'your_play', why: 'old', evidence: [] }, chapters: [{ topic: 'midgame', title: 'Old', analysis: 'Old', evidence: [] }] };
     writeFileSync(
-      join(tmpDir147, `9100904020.beastmaster.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`),
-      JSON.stringify({ reviews: { zh: v147NoChapters }, primary_lang: 'zh', prompt_version: DEEP_REVIEW_PROMPT_VERSION }),
+      join(tmpDirOld, `9100904020.beastmaster.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`),
+      JSON.stringify({ reviews: { zh: legacyOnly }, primary_lang: 'zh', prompt_version: DEEP_REVIEW_PROMPT_VERSION }),
     );
-    const v147Peek = await svc147.peek('9100904020', 'beastmaster', 'zh');
-    expect(v147Peek).toBeNull();
+    const oldPeek = await svcOld.peek('9100904020', 'beastmaster', 'zh');
+    expect(oldPeek).toBeNull();
+  });
+
+  it('v149 guards: bracketScopeContradictions, distanceRulerAdvice, bare English fragment in englishWords, and strict highlight/step structure', () => {
+    // 1. bracketScopeContradictions: catches "同段位" / "this bracket" when bracket is unknown (all-brackets fallback),
+    //    allows "全分段", negated disclaimers, and "同段位" when bracket IS known.
+    const unknownBracketSources = [{
+      ref: 'build:primal_beast',
+      most_built_in_this_bracket: null,
+      public_items_all_brackets: { bracket: 'all', scope: 'all_brackets_combined', public_games: 12000 },
+      gaps: [{ topic: 'rank_bracket_items', reason: 'match_rank_bracket_unknown' }],
+    }];
+    expect(bracketScopeContradictions('同段位 3 号位獸中位 21 分钟出黑皇杖。', unknownBracketSources).length).toBeGreaterThanOrEqual(1);
+    expect(bracketScopeContradictions('Players in this bracket finish BKB at 21:00.', unknownBracketSources).length).toBeGreaterThanOrEqual(1);
+    expect(bracketScopeContradictions('全分段 3 号位獸中位 21 分钟出黑皇杖。', unknownBracketSources)).toEqual([]);
+    expect(bracketScopeContradictions('本局未获取同段位数据，因此对比全分段统计。', unknownBracketSources)).toEqual([]);
+    expect(bracketScopeContradictions('This match has unknown bracket, so we use all-brackets data.', unknownBracketSources)).toEqual([]);
+
+    const knownBracketSources = [{
+      ref: 'build:primal_beast',
+      most_built_in_this_bracket: { bracket: 'divine_immortal', public_games: 4000 },
+    }];
+    expect(bracketScopeContradictions('同段位 3 号位獸中位 21 分钟出黑皇杖。', knownBracketSources)).toEqual([]);
+
+    // 2. distanceRulerAdvice: rejects unit-distance rulers in forward-looking advice, ignores gold/HP/mana/clocks.
+    expect(distanceRulerAdvice('确认 1200 码内至少两名队友再开冲。').length).toBeGreaterThanOrEqual(1);
+    expect(distanceRulerAdvice('1200 内不到两个队友就先拉扯。').length).toBeGreaterThanOrEqual(1);
+    expect(distanceRulerAdvice('Only initiate if 2 allies are within 1600 units.').length).toBeGreaterThanOrEqual(1);
+    expect(distanceRulerAdvice('1200+ 码外不要接团。').length).toBeGreaterThanOrEqual(1);
+    expect(distanceRulerAdvice('攒够 1437 金币留买活再接高地团。')).toEqual([]);
+    expect(distanceRulerAdvice('血量低于 1200 HP 时先交黑皇杖撤退。')).toEqual([]);
+    expect(distanceRulerAdvice('小地图确认队友已就位可接技能再开冲。')).toEqual([]);
+
+    // In verifyReview, distanceRulerAdvice triggers on actions[].when/do & teamfight_steps, NOT on factual evidence/claims!
+    const distSources = [{ ref: 'death:x:1', t: 600, clock: '10:00', nearest_ally_distance: 1200 }];
+    const distRev = {
+      verdict: '10:00 阵亡时最近队友在 1200 码外。',
+      highlights: [{ title: '站位复盘', detail: '10:00 阵亡时队友在 1200 码外。', evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡，队友在 1200 码外。' }] }],
+      findings: [{
+        title: '脱节先手',
+        claim: '10:00 阵亡时最近队友在 1200 码外。',
+        actions: [{ when: '1200 码内不到两名队友时', do: '先等队友到场再冲', why: '10:00 队友在 1200 码外脱节。' }],
+        evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡，队友在 1200 码外。' }],
+      }],
+      draft_blueprint: {
+        our_strengths: '团控强。',
+        our_weaknesses: '缺少远程救人。',
+        win_condition: '抱团先手。',
+        my_team_roles: [{ hero: 'axe', job: '先手开团。' }],
+        enemy_roles: [{ hero: 'lina', job: '远程爆发。' }],
+        teamfight_steps: ['确保 1200 码内有队友再进场。', '开黑皇杖控住核心。'],
+      },
+      game_plan: {
+        main_reason: 'your_play',
+        why: '10:00 阵亡脱节。',
+        tempo_check: [
+          { phase: 'early', should: '抱团先手。', actual: '10:00 阵亡时队友在 1200 码外。', evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡。' }] },
+          { phase: 'mid', should: '等队友就位。', actual: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡。' }] },
+        ],
+      },
+      blind_spots: ['录像不含战争迷雾视野。'],
+    };
+    const distCheck = verifyReview(distRev, distSources, [], { lang: 'zh', requireStructure: true });
+    expect(distCheck.problems.filter((p: any) => p.kind === 'advice_ruler')).toEqual([
+      expect.objectContaining({ where: 'finding_action', index: 0, item: 0, kind: 'advice_ruler' }),
+      expect.objectContaining({ where: 'blueprint_step', index: 0, kind: 'advice_ruler' }),
+    ]);
+
+    // 3. englishWords: catches bare "Eul" / "Black" while allowing full localized item name "Eul的神圣法杖" / "Eul 的神圣法杖".
+    expect(englishWords('可以补 Eul 打断对面技能。')).toContain('Eul');
+    expect(englishWords('补出 Eul的神圣法杖 打断对面技能。')).toEqual([]);
+    expect(englishWords('补出 Eul 的神圣法杖 打断对面技能。')).toEqual([]);
+
+    // 4. requireStructure: true rejects highlights without evidence and draft_blueprint with < 2 teamfight_steps.
+    const badStruct = verifyReview({
+      verdict: '10:00 阵亡。',
+      highlights: [{ title: '无证据亮点', detail: '对线尚可。', evidence: [] }],
+      findings: [],
+      draft_blueprint: {
+        our_strengths: '强。',
+        our_weaknesses: '弱。',
+        win_condition: '推塔。',
+        my_team_roles: [{ hero: 'axe', job: '先手。' }],
+        enemy_roles: [{ hero: 'lina', job: '爆发。' }],
+        teamfight_steps: ['只有一步。'],
+      },
+      game_plan: {
+        main_reason: 'your_play',
+        why: '10:00 阵亡。',
+        tempo_check: [
+          { phase: 'early', should: '稳住对线。', actual: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡。' }] },
+          { phase: 'mid', should: '打好团战。', actual: '10:00 阵亡。', evidence: [{ refs: ['death:x:1'], fact: '10:00 阵亡。' }] },
+        ],
+      },
+      blind_spots: [],
+    }, distSources, [], { lang: 'zh', requireStructure: true });
+    expect(badStruct.problems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ where: 'highlight_evidence', index: 0, kind: 'ref', text: '(no evidence)' }),
+      expect.objectContaining({ where: 'blueprint_step', kind: 'missing', text: 'draft_blueprint.teamfight_steps' }),
+    ]));
   });
 });

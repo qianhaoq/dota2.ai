@@ -26,14 +26,18 @@ const good = {
   title: 'Roar was not kept for Phantom Assassin',
   claim: 'Phantom Assassin used Black King Bar 7 times, and only at 27:27 did your Roar land on her.',
   evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 Roar landed on Phantom Assassin and she died at 27:38.' }],
-  fix: 'When their carry holds Black King Bar, keep Roar for that hero.',
+  actions: [{ when: 'Their carry holds Black King Bar', do: 'Keep Roar for that hero.', why: 'Primal Roar pierces debuff immunity.' }],
 };
-const invented = { title: 'Farm', claim: 'At 19:19 your net worth was only 9,876.', evidence: [{ refs: ['fight:99'], fact: 'behind by 4.2k' }], fix: 'Farm more.' };
-const chapters = [
-  { topic: 'midgame', title: 'Midgame fights', analysis: 'At 27:27 Roar landed on Phantom Assassin.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 Roar landed on Phantom Assassin and she died at 27:38.' }] },
-  { topic: 'skills_and_items', title: 'Who Roar is for', analysis: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 Roar landed on Phantom Assassin and she died at 27:38.' }] },
-];
-const submitted = (findings: any[]) => ({ verdict: 'Roar was not kept for Phantom Assassin.', highlights: [], findings, chapters, blind_spots: [] });
+const invented = { title: 'Farm', claim: 'At 19:19 your net worth was only 9,876.', evidence: [{ refs: ['fight:99'], fact: 'behind by 4.2k' }], actions: [{ when: 'Behind in gold', do: 'Farm more.', why: 'Gold helps.' }] };
+const gamePlan = {
+  main_reason: 'your_play',
+  why: 'Phantom Assassin used Black King Bar 7 times.',
+  tempo_check: [
+    { phase: 'mid', should: 'Hold Roar for Phantom Assassin.', actual: 'At 27:27 Roar landed on Phantom Assassin.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 Roar landed on Phantom Assassin and she died at 27:38.' }] },
+    { phase: 'late', should: 'Keep BKB-piercing lockdown ready.', actual: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 Roar landed on Phantom Assassin and she died at 27:38.' }] },
+  ],
+};
+const submitted = (findings: any[]) => ({ verdict: 'Roar was not kept for Phantom Assassin.', highlights: [], findings, game_plan: gamePlan, blind_spots: [] });
 
 describe('problemCounts / findingShapes', () => {
   it('counts by kind and place, hard apart from soft', () => {
@@ -62,7 +66,7 @@ describe('runDeepReview keeps the first draft', () => {
     expect(r.status).toBe('ok');
     expect(r.first_draft).toEqual({ submitted: draft, problems: [] });
     expect(r.repair_draft).toBeUndefined();
-    expect(r.verification).toMatchObject({ repaired: false, first_pass: { hard: {}, soft: {} }, residual: { hard: {}, soft: {} }, shapes: { first: [['title', 'claim', 'evidence', 'fix']] } });
+    expect(r.verification).toMatchObject({ repaired: false, first_pass: { hard: {}, soft: {} }, residual: { hard: {}, soft: {} }, shapes: { first: [['title', 'claim', 'evidence', 'actions']] } });
     expect(r.verification.shapes.repair).toBeUndefined();
     expect(r.verification.args_repaired).toBeUndefined();
   });
@@ -81,16 +85,16 @@ describe('runDeepReview keeps the first draft', () => {
     expect(total(r.verification.first_pass.hard) + total(r.verification.first_pass.soft)).toBe(r.verification.first_pass_problems);
     expect(total(r.verification.first_pass.hard)).toBeGreaterThan(0);
     expect(total(r.verification.residual.hard) + total(r.verification.residual.soft)).toBe(r.verification.problems.length);
-    expect(r.verification.shapes).toEqual({ first: [['title', 'claim', 'evidence', 'fix'], ['title', 'claim', 'evidence', 'fix']], repair: [['title', 'claim', 'evidence', 'fix']] });
+    expect(r.verification.shapes).toEqual({ first: [['title', 'claim', 'evidence', 'actions'], ['title', 'claim', 'evidence', 'actions']], repair: [['title', 'claim', 'evidence', 'actions']] });
   });
 
   it('a finding the repaired draft left without its advice shows in the shapes', async () => {
-    // The shape of a stored review that shipped with no advice and nothing dropped: the draft that shipped had no `fix`.
-    const { fix: _fix, ...bare } = good;
+    // The shape of a stored review that shipped with no advice and nothing dropped: the draft that shipped had no `actions`.
+    const { actions: _actions, ...bare } = good;
     const r: any = await runDeepReview({ complete: scripted([investigate, { toolCalls: [call('submit_review', submitted([good, invented]), 's')] }, { toolCalls: [call('submit_review', submitted([bare]), 's2')] }]), trace, hero: 'beastmaster', lang: 'en' });
-    expect(r.verification.shapes).toEqual({ first: [['title', 'claim', 'evidence', 'fix'], ['title', 'claim', 'evidence', 'fix']], repair: [['title', 'claim', 'evidence']] });
-    expect(r.verification.residual.hard['missing_fix@fix']).toBe(1);
-    expect(r.review.findings[0].fix).toBe('');
+    expect(r.verification.shapes).toEqual({ first: [['title', 'claim', 'evidence', 'actions'], ['title', 'claim', 'evidence', 'actions']], repair: [['title', 'claim', 'evidence']] });
+    expect(r.verification.residual.hard['missing_actions@finding_action']).toBe(1);
+    expect(r.review.findings[0].actions).toEqual([]);
   });
 
   it('a submission that was not valid JSON and had to be repaired is said, with the text as written', async () => {

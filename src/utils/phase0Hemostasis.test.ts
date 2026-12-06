@@ -433,24 +433,31 @@ describe('Phase 0 factual and verifier hemostasis', () => {
     const submitEn = {
       verdict: 'Across 3 recent games and this 42:31 match, 16 fights decided the map.',
       highlights: [],
-      chapters: [
-        { topic: 'laning', title: 'Lane', analysis: '3 recent games provide baseline context.', evidence: [{ refs: ['overview'], fact: '42:31 game length.' }] },
-        { topic: 'teamfights', title: 'Fights', analysis: '16 fights total.', evidence: [{ refs: ['overview'], fact: '16 fights.' }] },
-      ],
       findings: [],
       blind_spots: ['Ward locations are available, but fog of war is not.'],
-      game_plan: { main_reason: 'team_execution', why: '16 fights decided the map.', evidence: [{ refs: ['overview'], fact: '16 fights.' }] },
+      game_plan: {
+        main_reason: 'team_play',
+        why: '16 fights decided the map.',
+        evidence: [{ refs: ['overview'], fact: '16 fights.' }],
+        tempo_check: [
+          { phase: 'early', should: 'Compare lane baseline.', actual: '3 recent games provide baseline context.', evidence: [{ refs: ['overview'], fact: '42:31 game length.' }] },
+          { phase: 'mid', should: 'Control midgame fights.', actual: '16 fights total.', evidence: [{ refs: ['overview'], fact: '16 fights.' }] },
+        ],
+      },
     };
     const translatedZh = {
       verdict: '结合近 3 局基线与本场 42:31 比赛，共 16 波团战决定了局势。',
       highlights: [],
-      chapters: [
-        { title: '对线', analysis: '近 3 局提供了参考基线。', evidence: ['比赛时长 42:31。'] },
-        { title: '团战', analysis: '全场共 16 波团战。', evidence: ['共 16 波团战。'] },
-      ],
       findings: [],
       blind_spots: ['眼位仅提供落点，不含战争迷雾信息。'],
-      game_plan: { why: '16 波团战决定了局势。', evidence: ['共 16 波团战。'] },
+      game_plan: {
+        why: '16 波团战决定了局势。',
+        evidence: ['共 16 波团战。'],
+        tempo_check: [
+          { should: '对照对线基线。', actual: '近 3 局提供了参考基线。', evidence: ['比赛时长 42:31。'] },
+          { should: '控制中期团战。', actual: '全场共 16 波团战。', evidence: ['共 16 波团战。'] },
+        ],
+      },
     };
 
     let reviewCalls = 0;

@@ -60,21 +60,23 @@ describe('lib/agent/httpContract (shared Web & DSH contract)', () => {
     });
   });
 
-  it('rejects unknown plan or model instead of silently ignoring them', () => {
+  it('rejects unknown model while silently ignoring legacy plan/focus_fight params', () => {
     const svc = fakeService();
-    expect(parseReviewQuery(svc, { hero: 'axe', plan: 'bogus' }).error?.body.code).toBe('invalid_plan');
+    expect(parseReviewQuery(svc, { hero: 'axe', plan: 'bogus', focus_fight: 'fight:0' })).toEqual({
+      hero: 'axe',
+      lang: 'en',
+      model: null,
+    });
     expect(parseReviewQuery(svc, { hero: 'axe', model: 'unknown-llm' }).error?.body.code).toBe('invalid_model');
     expect(parseReviewQuery(svc, { hero: 'axe', plan: 'push', model: 'kimi', lang: 'zh' })).toEqual({
       hero: 'axe',
       lang: 'zh',
-      plan: 'push',
       model: 'kimi',
     });
     expect(parseReviewPostBody(svc, { hero: 'axe', force: true })).toMatchObject({
       hero: 'axe',
       refresh: true,
       model: null,
-      plan: null,
     });
     expect(parseFeedbackPostBody(svc, { hero: 'axe' }).error?.status).toBe(400);
     const badChat = parseChatRequest(svc, { hero: 'axe', model: 'unknown', question: 'hi' });
@@ -106,7 +108,7 @@ describe('lib/agent/httpContract (shared Web & DSH contract)', () => {
 
     const start = await handlers.reviewStart('90001', { hero: 'axe' });
     expect(start.status).toBe(202);
-    expect(svc.start).toHaveBeenCalledWith('90001', 'axe', 'en', { plan: null, model: null });
+    expect(svc.start).toHaveBeenCalledWith('90001', 'axe', 'en', { model: null });
 
     const staleSvc = fakeService({
       status: vi.fn(async () => ({ status: 'ready', stale_version: true })),
@@ -119,13 +121,13 @@ describe('lib/agent/httpContract (shared Web & DSH contract)', () => {
     // With refresh=true, stale ready review triggers regeneration.
     const regen = await staleHandlers.reviewStart('90001', { hero: 'axe', refresh: true });
     expect(regen.status).toBe(202);
-    expect(staleSvc.start).toHaveBeenCalledWith('90001', 'axe', 'en', { plan: null, model: null, refresh: true });
+    expect(staleSvc.start).toHaveBeenCalledWith('90001', 'axe', 'en', { model: null, refresh: true });
 
-    // handlers.feedback forwards internal flag (default false) and focusFight to service.feedback.
+    // handlers.feedback forwards internal flag (default false) to service.feedback and ignores legacy focus_fight.
     const fbBody = { hero: 'axe', lang: 'zh', version: 123, finding: 0, title: 'T', rating: 'right', id: 'abcdefghij0123456789', focus_fight: 'fight:3' };
     expect((await handlers.feedback('90001', fbBody)).status).toBe(200);
-    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ focusFight: 'fight:3', internal: false }));
+    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ internal: false }));
     expect((await handlers.feedback('90001', fbBody, { internal: true })).status).toBe(200);
-    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ focusFight: 'fight:3', internal: true }));
+    expect(svc.feedback).toHaveBeenLastCalledWith('90001', 'axe', 'zh', expect.objectContaining({ internal: true }));
   });
 });

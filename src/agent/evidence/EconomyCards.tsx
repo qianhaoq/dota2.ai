@@ -314,40 +314,6 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
       </div>
     );
   }
-  if (data.kind === 'build_plan') {
-    const plans = Object.keys(r.gold_in_items_for_each_plan ?? {});
-    // The marks from the maps themselves (gold_in_items_for_each_plan_by_15_00, …): the record as served keeps
-    // those, while its lists (measured_at among them) are left out of a summary.
-    const marks: string[] = Object.keys(r).map((k) => k.match(/^gold_in_items_for_each_plan_by_(\d+)_00$/)).filter((m): m is RegExpMatchArray => Boolean(m)).map((m) => `${m[1]}:00`).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    const sp = r.stated_plan;
-    return (
-      <div className="ag-rec">
-        {sp && (
-          <p className="ag-rec-line"><span>{t(T.bpYours)}</span><span className="ag-chip is-warn">{T.bpPlan[sp.plan] ? t(T.bpPlan[sp.plan]) : sp.plan}</span>
-            <span className="ag-chip">{t(T.bpFirst)} <em>{sp.first_item_for_it ? `${sp.first_item_for_it_name ?? N(sp.first_item_for_it)} ${sp.first_item_for_it_at}` : t(T.bpNone)}</em></span>
-            <span className="ag-chip">{t(T.bpBefore)} <em>{sp.gold_in_other_big_items_before_it}</em></span>
-            {sp.share_of_big_item_gold_for_it != null && <span className="ag-chip">{t(T.bpShare)} <em>{Math.round(sp.share_of_big_item_gold_for_it * 100)}%</em></span>}
-          </p>
-        )}
-        <div className="ag-lane-scroll" tabIndex={0}>
-          <table className="ag-lane">
-            <caption className="ag-rec-sub">{t(T.bpGold)}</caption>
-            <thead><tr><th scope="col" /> {marks.map((m) => <th key={m} scope="col">{t(T.bpBy)} {m}</th>)}<th scope="col">{t(T.bpAll)}</th><th scope="col">{t(T.bpFirst)}</th></tr></thead>
-            <tbody>
-              {plans.map((p) => (
-                <tr key={p} className={sp?.plan === p ? 'is-me' : ''}>
-                  <th scope="row">{T.bpPlan[p] ? t(T.bpPlan[p]) : p}</th>
-                  {marks.map((m) => <td key={m}>{r[`gold_in_items_for_each_plan_by_${m.replace(':', '_')}`]?.[p] ?? '–'}</td>)}
-                  <td>{r.gold_in_items_for_each_plan[p]}</td>
-                  <td>{r.first_item_for_each_plan?.[p] ?? '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
   if (data.kind === 'build') {
     const pc = (v: number) => `${Math.round(v * 100)}%`;
     const why = (list: string[]) => (list.length ? list : ['not_classified']).map((p) => (T.purpose[p] ? t(T.purpose[p]) : pretty(p))).join(' · ');

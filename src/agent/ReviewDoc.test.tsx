@@ -7,17 +7,30 @@ import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
 import type { DeepReview } from './api';
 
 /**
- * The review as a clear, non-templated coaching document:
- * verdict + attribution + patch → up-front highlights ("What went well") & findings ("What didn't")
- * → chronologically ordered walkthrough chapters → share → whole game → blind spots → token usage.
+ * The review as a clear, non-templated coaching document (v149 single canonical schema):
+ * findings with structured playbook actions → compact highlights → turning point & tempo check
+ * → 3-tab deep tactical workbench (5v5 Blueprint, 10 Players & Benchmarks, Tactical Map)
+ * → share → blind spots → token usage.
  */
 
 const finding = (n: number, extra: Partial<DeepReview['findings'][number]> = {}) => ({
   title: `Finding ${n}`,
   claim: `Claim ${n}.`,
-  fix: `Fix ${n}.`,
+  actions: [{ when: `Trigger ${n}`, do: `Fix ${n}.`, why: `Reason ${n}.` }],
   evidence: [{ refs: [`death:axe:${n}`], clock: `${n}0:00`, fact: `Fact ${n}.` }],
   ...extra,
+});
+
+const defaultBlueprint = (): NonNullable<DeepReview['draft_blueprint']> => ({
+  our_strengths: 'Strong BKB-piercing lockdown.',
+  our_weaknesses: 'Vulnerable if Roar is spent on frontline.',
+  win_condition: 'Convert midgame wins into towers and hold Roar for PA BKB.',
+  my_team_roles: [{ hero: 'axe', job: 'Hold disable for enemy carry BKB.' }],
+  enemy_roles: [{ hero: 'phantom_assassin', job: 'Jump backline during BKB.' }],
+  teamfight_steps: [
+    'Keep off-angle vision before the fight starts.',
+    'Hold ultimate until PA commits BKB, then counter-initiate.',
+  ],
 });
 
 const review = (extra: Partial<DeepReview> = {}): DeepReview => ({
@@ -34,22 +47,27 @@ const review = (extra: Partial<DeepReview> = {}): DeepReview => ({
     },
   ],
   findings: [finding(1), finding(2), finding(3)],
-  chapters: [
-    {
-      topic: 'draft',
-      title: 'Your ultimate is the sole BKB-piercing disable',
-      analysis: 'Against PA and Necrophos, Primal Roar defines teamfight control.',
-      evidence: [{ refs: ['draft:beastmaster'], fact: '10-hero lineup breakdown.' }],
-    },
-    {
-      topic: 'skills_and_items',
-      title: 'Clean skill build, missing Blink or BKB after Aghanim\'s',
-      analysis: 'Maxed core laning spells by level 10, but skipped Blink Dagger and Black King Bar.',
-      evidence: [{ refs: ['pro_items:beastmaster'], fact: 'Pro games frequently add Blink or BKB.' }],
-    },
-  ],
+  draft_blueprint: defaultBlueprint(),
   blind_spots: ['Creep positions.'],
-  game_plan: { main_reason: 'team_play', why: 'Team did not convert won fights into towers.', evidence: [] },
+  game_plan: {
+    main_reason: 'team_play',
+    why: 'Team did not convert won fights into towers.',
+    tempo_check: [
+      {
+        phase: 'early',
+        should: 'Secure lane farm and level 6.',
+        actual: 'Absorbed early roams and kept lane pressure.',
+        evidence: [{ refs: ['lane:beastmaster'], fact: '445 s in bot lane.' }],
+      },
+      {
+        phase: 'mid',
+        should: 'Push towers after won midgame fights.',
+        actual: 'Only 1 of 6 won fights yielded a building.',
+        evidence: [{ refs: ['tempo:beastmaster'], fact: 'Only 1 of 6 won fights yielded a building.' }],
+      },
+    ],
+    evidence: [],
+  },
   ...extra,
 });
 
@@ -65,108 +83,49 @@ afterEach(() => {
 });
 
 describe('ReviewDoc: clean, non-templated logical review layout', () => {
-  it('renders verdict, up-front pros & cons above chronologically ordered chapters with jump nav, and zero template boxes', () => {
-    // Deliberately pass chapters out of order to verify canonical chronological display ordering.
-    const outOfOrderChapters: DeepReview['chapters'] = [
-      {
-        topic: 'skills_and_items',
-        title: 'Clean skills, missing initiation item after Aghanim\'s',
-        analysis: 'Maxed core spells on time, but lacked Blink Dagger or Black King Bar.',
-        evidence: [{ refs: ['pro_items:beastmaster'], fact: 'Pro games frequently add Blink or BKB.' }],
-      },
-      {
-        topic: 'vision_and_macro',
-        title: 'Wards & post-fight tower conversion',
-        analysis: 'Won fights rarely turned into towers; ward placements were not recorded in this replay.',
-        evidence: [{ refs: ['tempo:beastmaster'], fact: 'Only 1 of 6 won fights yielded a building.' }],
-      },
-      {
-        topic: 'draft',
-        title: 'Your ultimate is the sole BKB-piercing disable',
-        analysis: 'Against PA and Necrophos, Primal Roar defines teamfight control.',
-        evidence: [{ refs: ['draft:beastmaster'], fact: '10-hero lineup breakdown.' }],
-      },
-      {
-        topic: 'game_plan',
-        title: 'Push towers on midgame window and hold Roar for PA',
-        analysis: 'Leverage the 19:00–29:00 power window and reserve Roar strictly for PA BKB.',
-        evidence: [{ refs: ['window:beastmaster:2'], fact: 'Ahead from 19:00 to 29:00.' }],
-      },
-      {
-        topic: 'midgame',
-        title: 'Midgame fights and tempo',
-        analysis: 'Full attendance across fights, with the 30:26 fight deciding the match.',
-        evidence: [{ refs: ['fights:beastmaster:12'], clock: '33:23', fact: '841 damage in 33:23 fight.' }],
-      },
-      {
-        topic: 'laning',
-        title: 'Bot lane execution under roams',
-        analysis: 'Absorbed 2 early roams while keeping lane pressure.',
-        evidence: [{ refs: ['lane:beastmaster'], fact: '445 s in bot lane.' }],
-      },
-    ];
-
-    show(review({ chapters: outOfOrderChapters }), {
+  it('renders up-front findings playbook & compact highlights above tempo check and 3-tab deep workbench with zero legacy boxes', () => {
+    show(review(), {
       board: <div role="region" aria-label="Scoreboard">board</div>,
       share: <div data-testid="share">share</div>,
+      trackMap: <div data-testid="map">map</div>,
     });
 
-    // Unified poster document: poster header owns verdict h1; ReviewDoc carries cards & walkthrough.
+    // Unified poster document: poster header owns verdict h1; ReviewDoc carries cards & workbench.
     expect(document.querySelector('.ag-lead')).toBeNull();
     expect(document.querySelector('.ag-opening')).toBeNull();
     expect(document.querySelector('.ag-encouragement')).toBeNull();
     expect(document.querySelector('.ag-story')).toBeNull();
     expect(document.querySelector('.ag-rule')).toBeNull();
-    expect(document.querySelector('.ag-chapter-badge')).toBeNull();
-    expect(document.querySelector('.ag-chapter-takeaway')).toBeNull();
+    expect(document.getElementById('review-chapters')).toBeNull();
+    expect(document.querySelector('.ag-intent')).toBeNull();
 
-    // Findings sit FIRST above highlights, and both sit above the 4-tab deep workbench.
+    // Findings sit FIRST above highlights, and both sit above the 3-tab deep workbench.
     const improvements = screen.getByRole('heading', { level: 2, name: 'What to fix' }).closest('section')!;
     const highlights = screen.getByRole('heading', { level: 2, name: 'What you did well' }).closest('section')!;
     const deep = document.getElementById('review-deep')!;
     expect(improvements.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(deep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
+    expect(highlights.querySelector('.pz-duo.is-compact')).toBeTruthy();
     expect(highlights.textContent).toContain('Decisive BKB-piercing Roar at 27:27');
     expect(highlights.querySelector('.pz-ev-clock')!.textContent).toBe('27:27');
 
-    // Findings: all 3 finding cards are expanded directly inside #review-fixes.
+    // Findings: all 3 finding cards render structured Playbook actions inside #review-fixes.
     const fixCards = Array.from(improvements.querySelectorAll('.pz-card.is-fix')) as HTMLElement[];
     expect(fixCards).toHaveLength(3);
     expect(fixCards.map((c) => c.querySelector('h3')!.textContent)).toEqual(['Finding 1', 'Finding 2', 'Finding 3']);
-    expect(fixCards[0].querySelector('.pz-do')!.textContent).toContain('Fix 1.');
+    expect(fixCards[0].querySelector('.pz-playbook')!.textContent).toContain('Fix 1.');
+
+    // 3 canonical deep workbench tabs (no legacy Phase Timeline tab).
+    const tabs = within(deep).getAllByRole('tab');
+    expect(tabs.map((tb) => tb.textContent)).toEqual(['5v5 Blueprint', '10 Players & Benchmarks', 'Tactical Map']);
 
     // Scoreboard sits in Tab "10 Players & Benchmarks" (#review-team) inside #review-deep; share sits after #review-deep.
+    fireEvent.click(within(deep).getByRole('tab', { name: '10 Players & Benchmarks' }));
     const share = screen.getByTestId('share');
     const team = document.getElementById('review-team')!;
     expect(within(team).getByRole('region', { name: 'Scoreboard' })).toBeTruthy();
     expect(deep.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    // Switch to Phase Timeline tab to inspect chronologically ordered chapters & jump nav.
-    fireEvent.click(within(deep).getByRole('tab', { name: 'Phase Timeline' }));
-    const chapters = document.getElementById('review-chapters')!;
-    const navLinks = Array.from(chapters.querySelectorAll('.ag-chapter-nav a'));
-    expect(navLinks.map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
-      ['#chapter-0', 'Draft & matchups'],
-      ['#chapter-1', 'Recommended game plan'],
-      ['#chapter-2', 'Lanes & laning'],
-      ['#chapter-3', 'Midgame fights & farm'],
-      ['#chapter-4', 'Wards & macro'],
-      ['#chapter-5', 'Skills & items'],
-    ]);
-
-    const cards = chapters.querySelectorAll('.ag-chapter');
-    expect(cards).toHaveLength(6);
-    expect(Array.from(cards).map((c) => c.id)).toEqual(['chapter-0', 'chapter-1', 'chapter-2', 'chapter-3', 'chapter-4', 'chapter-5']);
-    expect(Array.from(cards).map((c) => c.querySelector('.ag-chapter-topic')!.textContent)).toEqual([
-      'Draft & matchups',
-      'Recommended game plan',
-      'Lanes & laning',
-      'Midgame fights & farm',
-      'Wards & macro',
-      'Skills & items',
-    ]);
-    expect(cards[5].querySelector('.pz-chapter-ev')).toBeTruthy();
 
     expect(Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent)).toEqual([
       'What to fix',
@@ -178,38 +137,28 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
   });
 
   it('handles 0 findings or 0 highlights cleanly and renders localized labels in zh & ru', () => {
-    const allChapters: DeepReview['chapters'] = [
-      { topic: 'draft', title: 'Draft', analysis: 'Good draft.', evidence: [{ refs: ['draft:bm'], fact: 'f' }] },
-      { topic: 'game_plan', title: 'Plan', analysis: 'Clear plan.', evidence: [{ refs: ['window:bm:1'], fact: 'f' }] },
-      { topic: 'laning', title: 'Lane', analysis: 'Won lane.', evidence: [{ refs: ['lane:bm'], fact: 'f' }] },
-      { topic: 'midgame', title: 'Mid', analysis: 'Good midgame.', evidence: [{ refs: ['fights:bm:1'], fact: 'f' }] },
-      { topic: 'vision_and_macro', title: 'Macro', analysis: 'Good wards.', evidence: [{ refs: ['tempo:bm'], fact: 'f' }] },
-      { topic: 'skills_and_items', title: 'Skills & Items', analysis: 'Clean build.', evidence: [{ refs: ['skill_build:bm'], fact: 'f' }] },
-      { topic: 'other', title: 'Details', analysis: 'Extra note.', evidence: [{ refs: ['overview'], fact: 'f' }] },
-    ];
     const topH2s = () => Array.from(document.querySelectorAll('article.pz-doc > section > h2')).map((h) => h.textContent);
 
     // 0 findings: omits #review-fixes cleanly.
-    render(<ReviewDoc matchId="7" review={review({ lang: 'zh', findings: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
+    render(<ReviewDoc matchId="7" review={review({ lang: 'zh', findings: [] })} lang="zh" onAsk={() => {}} />);
     expect(document.getElementById('review-fixes')).toBeNull();
     expect(topH2s()).toEqual([
       '这局打得好的', '转折点与团战走势', '深度战术工作台',
     ]);
-    fireEvent.click(screen.getByRole('tab', { name: '整局时间轴' }));
-    expect(Array.from(document.querySelectorAll('.ag-chapter-topic')).map((el) => el.textContent)).toEqual([
-      '阵容选择与克制', '本局推荐运营思路', '实际分路与对线', '中期打架与打钱', '视野布置与运营', '技能与出装', '其他细节',
+    expect(Array.from(document.querySelectorAll('.pz-tempo-phase')).map((el) => el.textContent)).toEqual([
+      '前期 · 0–10m', '中期 · 10–25m',
     ]);
     cleanup();
 
     // Both pros and cons in Chinese: fixes FIRST, then highlights, then turning point, then deep workbench.
-    render(<ReviewDoc matchId="7" review={review({ lang: 'zh', chapters: allChapters })} lang="zh" onAsk={() => {}} />);
+    render(<ReviewDoc matchId="7" review={review({ lang: 'zh' })} lang="zh" onAsk={() => {}} />);
     expect(topH2s()).toEqual([
       '问题与改法', '这局打得好的', '转折点与团战走势', '深度战术工作台',
     ]);
     cleanup();
 
     // 0 highlights: omits #review-summary cleanly.
-    render(<ReviewDoc matchId="7" review={review({ lang: 'zh', highlights: [], chapters: allChapters })} lang="zh" onAsk={() => {}} />);
+    render(<ReviewDoc matchId="7" review={review({ lang: 'zh', highlights: [] })} lang="zh" onAsk={() => {}} />);
     expect(document.getElementById('review-summary')).toBeNull();
     expect(topH2s()).toEqual([
       '问题与改法', '转折点与团战走势', '深度战术工作台',
@@ -217,31 +166,21 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
     cleanup();
 
     // Russian labels.
-    render(<ReviewDoc matchId="7" review={review({ lang: 'ru', findings: [], chapters: allChapters })} lang="ru" onAsk={() => {}} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Ход игры' }));
-    expect(Array.from(document.querySelectorAll('.ag-chapter-topic')).map((el) => el.textContent)).toEqual([
-      'Драфт и матчапы', 'Рекомендуемый план', 'Линии и лайнинг', 'Мидгейм: драки и фарм', 'Варды и макро', 'Навыки и предметы', 'Ключевые детали',
+    render(<ReviewDoc matchId="7" review={review({ lang: 'ru', findings: [] })} lang="ru" onAsk={() => {}} />);
+    expect(Array.from(document.querySelectorAll('.pz-tempo-phase')).map((el) => el.textContent)).toEqual([
+      'Ранняя · 0–10м', 'Мидгейм · 10–25м',
     ]);
   });
 
-  it('keeps the patch note in the document and preserves tie order for repeated chapter topics', () => {
+  it('keeps the patch note in the document for exact and unknown patch attributions', () => {
     show(review({ data_patch: { name: '7.42', exact: true, known_from: 'start_time' } }));
     expect(document.querySelector('.pz-doc .ag-patch')!.textContent).toContain('7.42');
     cleanup();
 
     show(review({
       data_patch: { name: '7.42', exact: false, reason: 'not_known' },
-      chapters: [
-        { topic: 'midgame', title: 'Fight 1', analysis: 'F1.', evidence: [{ refs: ['fights:x:1'], fact: 'f' }] },
-        { topic: 'midgame', title: 'Fight 2', analysis: 'F2.', evidence: [{ refs: ['fights:x:2'], fact: 'f' }] },
-        { topic: 'draft', title: 'Draft', analysis: 'D.', evidence: [{ refs: ['draft:x'], fact: 'f' }] },
-      ],
     }));
     expect(screen.getByRole('note').textContent).toContain('could not be told');
-    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
-    expect(Array.from(document.querySelectorAll('.ag-chapter h3')).map((el) => el.textContent)).toEqual([
-      'Draft', 'Fight 1', 'Fight 2',
-    ]);
   });
 
   it('never renders mechanical KPI cards or goal controls', () => {
@@ -255,8 +194,7 @@ describe('ReviewDoc: clean, non-templated logical review layout', () => {
   it('tolerates malformed non-array or null-element collections without throwing', () => {
     const malformed = review({
       highlights: {} as any,
-      chapters: 'bad' as any,
-      findings: [null as any, { title: 'Valid', claim: 'Valid claim', evidence: 'bad' as any, fix: 'Do x' }],
+      findings: [null as any, { title: 'Valid', claim: 'Valid claim', evidence: 'bad' as any, actions: 'bad' as any }],
       blind_spots: 42 as any,
     });
     expect(() => show(malformed)).not.toThrow();
@@ -458,31 +396,6 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(document.querySelector('footer.ag-usage')).toBeNull();
   });
 
-  it('triggers chapter-to-map jumps and chapter-to-coach follow-ups cleanly', () => {
-    const onAsk = vi.fn();
-    const onJumpMap = vi.fn();
-    show(review({
-      chapters: [
-        { topic: 'laning', title: 'Lane control', analysis: 'Held wave well.', evidence: [{ refs: ['lane:axe'], clock: '4:10', fact: '4:10 wave' }] },
-        { topic: 'vision_and_macro', title: 'Map macro', analysis: 'Good rotation.', evidence: [{ refs: ['tempo:axe'], fact: 'Tempo ok.' }] },
-      ],
-    }), { onAsk, onJumpMap });
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
-    const laneCard = document.getElementById('chapter-0')!;
-    const mapBtn = within(laneCard).getByRole('button', { name: '0–10m map' });
-    mapBtn.click();
-    expect(onJumpMap).toHaveBeenCalledWith('0-10', 'path');
-
-    const askBtn = within(laneCard.querySelector('.ag-chapter-actions') as HTMLElement).getByRole('button', { name: 'Ask coach' });
-    askBtn.click();
-    expect(onAsk).toHaveBeenCalledWith('Lanes & laning: Lane control', ['lane:axe']);
-
-    const macroCard = document.getElementById('chapter-1')!;
-    within(macroCard).getByRole('button', { name: 'Activity heatmap' }).click();
-    expect(onJumpMap).toHaveBeenLastCalledWith('full', 'heat');
-  });
-
   it('auto-switches to the Tactical Map tab (#review-map) on clock jump, keeps game_plan unified in #review-turn, and linkifies clocks throughout the review', () => {
     const onJumpTime = vi.fn();
     show(review({
@@ -492,11 +405,24 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
         evidence: [{ refs: ['cast:axe:call:1'], clock: '27:27', fact: '27:27 caught PA at 27:28.' }],
       }],
       findings: [
-        finding(1, { title: 'Missed window at 19:00', fix: 'Group at 19:30 instead.' }),
-        finding(2, { title: 'Caught at 30:40', fix: 'Back off at 30:10.' }),
+        finding(1, {
+          title: 'Missed window at 19:00',
+          actions: [{ when: 'At 19:30 power spike', do: 'Group at 19:30 instead.', why: 'Window opened at 19:00.' }],
+        }),
+        finding(2, {
+          title: 'Caught at 30:40',
+          actions: [{ when: 'Before 30:10', do: 'Back off at 30:10.', why: 'Avoided pickoff.' }],
+        }),
       ],
-      chapters: [{ topic: 'midgame', title: 'Midgame 20:00 turn', analysis: 'Lost fight at 25:00.', evidence: [] }],
-      game_plan: { main_reason: 'team_play', why: 'Team stalled after 22:00 win.', evidence: [] },
+      game_plan: {
+        main_reason: 'team_play',
+        why: 'Team stalled after 22:00 win.',
+        tempo_check: [
+          { phase: 'mid', should: 'Convert 20:00 spike.', actual: 'Lost fight at 25:00.', evidence: [{ refs: ['fights:x:1'], clock: '25:00', fact: 'Lost fight.' }] },
+          { phase: 'late', should: 'Keep buyback.', actual: 'Fought at 30:40.', evidence: [{ refs: ['fights:x:2'], clock: '30:40', fact: 'Lost high ground.' }] },
+        ],
+        evidence: [],
+      },
       blind_spots: ['Vision at 29:15 was not sampled.'],
     }), {
       onJumpTime,
@@ -507,16 +433,12 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(document.querySelector('#review-turn .pz-turn-why')!.textContent).toContain('Mostly the team, not you');
     expect(document.querySelector('#review-turn .pz-turn-why')!.textContent).toContain('Team stalled after 22:00 win.');
 
-    // Legacy next_game_focus is not rendered in web UI; clocks in findings, fixes, highlights, game_plan.why, and blind_spots linkify.
+    // Legacy next_game_focus is not rendered in web UI; clocks in findings, actions, highlights, tempo_check, game_plan.why, and blind_spots linkify.
     expect(document.querySelector('.pz-slip')).toBeNull();
     expect(document.getElementById('review-focus')).toBeNull();
-    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '22:00', '29:15']) {
+    for (const ck of ['27:27', '27:28', '19:00', '19:30', '30:40', '30:10', '22:00', '20:00', '29:15']) {
       expect(screen.getAllByRole('button', { name: `Jump to ${ck} on tactical map` }).length).toBeGreaterThanOrEqual(1);
     }
-
-    // Chapters clock linkifies inside Phase Timeline tab.
-    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
-    expect(screen.getByRole('button', { name: 'Jump to 20:00 on tactical map' })).toBeTruthy();
 
     // Clicking a clock automatically switches #review-deep to the Tactical Map tab (#review-map) and calls onJumpTime!
     fireEvent.click(screen.getByRole('button', { name: 'Jump to 20:00 on tactical map' }));
@@ -645,7 +567,10 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
           { hero: 'rubick', job: '反手偷大，交大后立刻接小技能。' },
           { hero: 'undying', job: '墓碑消耗，优先拆墓碑。' },
         ],
-        teamfight_plan: '剃刀在队友跟进范围内顶前排，沙王与编织者后手切入狙击手。',
+        teamfight_steps: [
+          '剃刀在队友跟进范围内顶前排吸收第一波控制。',
+          '沙王与编织者后手切入处理狙击手。',
+        ],
       },
     });
     render(
@@ -675,13 +600,14 @@ describe('ReviewDoc: transparent token usage footer (#488)', () => {
     expect(allyItems[0].textContent).toContain('雷泽');
     expect(allyItems[0].textContent).toContain('你的职责');
     expect(bp.textContent).toContain('5v5 团战打法顺序');
+    expect(Array.from(bp.querySelectorAll('.ag-bp-step-num')).map((e) => e.textContent)).toEqual(['01', '02']);
 
     fireEvent.click(within(bp).getByRole('button', { name: '围绕阵容与团战追问' }));
     expect(onAsk).toHaveBeenCalledWith('围绕阵容与团战追问', ['draft:razor']);
 
-    // Reviews without draft_blueprint (e.g. cached v112/v113) omit the blueprint tab cleanly.
+    // Reviews without draft_blueprint omit the blueprint tab cleanly.
     cleanup();
-    show(review());
+    show(review({ draft_blueprint: undefined }));
     expect(document.getElementById('review-blueprint')).toBeNull();
     expect(screen.queryByRole('tab', { name: '5v5 Blueprint' })).toBeNull();
   });
@@ -735,8 +661,8 @@ describe('ReviewDoc: Codex P2 regressions (checkup without board & real cross-ta
     const deep = document.getElementById('review-deep') as HTMLElement;
     expect(deep).toBeTruthy();
     const tabs = within(deep).getAllByRole('tab');
-    // Phase Timeline stays first when board is null; Benchmarks fallback tab stays accessible after it.
-    expect(tabs.map((tb) => tb.textContent)).toEqual(['Phase Timeline', 'Benchmarks']);
+    // 5v5 Blueprint stays first when board is null; Benchmarks fallback tab stays accessible after it.
+    expect(tabs.map((tb) => tb.textContent)).toEqual(['5v5 Blueprint', 'Benchmarks']);
 
     fireEvent.click(within(deep).getByRole('tab', { name: 'Benchmarks' }));
     await waitFor(() => expect(requestedRefs).toContain('benchmark:axe'));
@@ -798,23 +724,23 @@ describe('ReviewDoc: Codex P2 regressions (checkup without board & real cross-ta
         <ReviewDoc
           matchId="999022"
           review={review({
-            highlights: [{ title: 'Key play at 20:00', detail: 'Turned the fight at 20:00.' }],
-            chapters: [
-              { topic: 'laning', title: 'Early lane', analysis: 'Good lane.', evidence: [] },
-            ],
+            highlights: [{
+              title: 'Key play at 20:00 and follow-up at 25:00',
+              detail: 'Turned the fight at 20:00, then pushed at 25:00.',
+              evidence: [{ refs: ['fights:axe:1'], clock: '20:00', fact: '20:00 fight.' }],
+            }],
           })}
           lang="en"
           onAsk={() => {}}
           onJumpTime={(sec) => mapRef.current?.focusSecond(sec)}
-          onJumpMap={(preset, mode) => mapRef.current?.focusWindow(preset, mode)}
           trackMap={<HeroTrackMap ref={mapRef} matchId="999022" hero="axe" lang="en" />}
         />
       );
     };
 
     render(<Harness />);
-    // Map tab is initially inactive (Phase Timeline is Tab 1); zero track fetches yet.
-    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+    // Map tab is initially inactive (5v5 Blueprint is Tab 1); zero track fetches yet.
+    expect(screen.getByRole('tab', { name: '5v5 Blueprint' }).getAttribute('aria-selected')).toBe('true');
     expect(trackRequests).toHaveLength(0);
 
     // Click inline 20:00 clock link -> switches to Tactical Map and focuses 19:00–21:00 (1140..1260), NOT full game 0:00–40:00.
@@ -826,18 +752,18 @@ describe('ReviewDoc: Codex P2 regressions (checkup without board & real cross-ta
     expect(await screen.findByText('19:00–21:00')).toBeTruthy();
     expect(screen.queryByText('0:00–40:00')).toBeNull();
 
-    // Switch back to Phase Timeline (unmounting HeroTrackMap) and trigger a second cross-tab jump (0–10m map).
-    fireEvent.click(screen.getByRole('tab', { name: 'Phase Timeline' }));
-    expect(screen.getByRole('tab', { name: 'Phase Timeline' }).getAttribute('aria-selected')).toBe('true');
+    // Switch back to 5v5 Blueprint (unmounting HeroTrackMap) and trigger a second cross-tab jump (25:00 -> 24:00–26:00).
+    fireEvent.click(screen.getByRole('tab', { name: '5v5 Blueprint' }));
+    expect(screen.getByRole('tab', { name: '5v5 Blueprint' }).getAttribute('aria-selected')).toBe('true');
 
     const beforeSecondJump = trackRequests.length;
-    fireEvent.click(screen.getByRole('button', { name: '0–10m map' }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Jump to 25:00 on tactical map/ })[0]);
     await waitFor(() => {
       expect(trackRequests.length).toBeGreaterThan(beforeSecondJump);
-      expect(trackRequests.at(-1)).toEqual({ from: '0', to: '600' });
+      expect(trackRequests.at(-1)).toEqual({ from: '1440', to: '1560' });
     });
     expect(screen.getByRole('tab', { name: 'Tactical Map' }).getAttribute('aria-selected')).toBe('true');
-    expect(await screen.findByText('0:00–10:00')).toBeTruthy();
+    expect(await screen.findByText('24:00–26:00')).toBeTruthy();
     expect(screen.queryByText('0:00–40:00')).toBeNull();
   });
 });

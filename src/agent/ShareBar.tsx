@@ -71,11 +71,9 @@ const T = {
  * and which model is the default can change after the link is sent. The team link leaves the language to each teammate,
  * except non-English links (zh, ru, es), which the sender's team chat is in.
  */
-export function shareLinks(origin: string, matchId: string, hero: string, lang: Lang, plan: string | null = null, model: string | null = null, focusFight: string | null = null) {
+export function shareLinks(origin: string, matchId: string, hero: string, lang: Lang, model: string | null = null) {
   const team = new URLSearchParams({ ref: 'team' });
   const self = new URLSearchParams({ hero });
-  if (plan) self.set('plan', plan);
-  if (focusFight) self.set('focus_fight', focusFight);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   if (model && !model.startsWith('dsh.')) self.set('model', model);
   self.set('ref', 'share');
@@ -94,15 +92,13 @@ export const ShareBar: React.FC<{
   matchId: string;
   hero: string;
   lang: Lang;
-  plan?: string | null;
-  focusFight?: string | null;
   model?: string | null;
   review?: DeepReview | null;
   heroName?: string | null;
   won?: boolean | null;
   kda?: readonly [number, number, number] | null;
   durationSec?: number | null;
-}> = ({ matchId, hero, lang, plan = null, focusFight = null, model = null, review = null, heroName = null, won = null, kda = null, durationSec = null }) => {
+}> = ({ matchId, hero, lang, model = null, review = null, heroName = null, won = null, kda = null, durationSec = null }) => {
   const runtime = useDota2AiRuntime();
   const [copied, setCopied] = useState<Target | null>(null);
   const [posterBusy, setPosterBusy] = useState<'save' | 'copy' | null>(null);
@@ -119,10 +115,10 @@ export const ShareBar: React.FC<{
       clearTimeout(timer.current);
       timer.current = null;
     }
-  }, [matchId, hero, lang, plan, focusFight, model]);
+  }, [matchId, hero, lang, model]);
   // Host-local DSH model ids (`dsh.*`) are not offered on the public website: strip them from external share links.
   const externalModel = model && model.startsWith('dsh.') ? null : model;
-  const links = shareLinks(shareOrigin(), matchId, hero, lang, plan, externalModel, focusFight);
+  const links = shareLinks(shareOrigin(), matchId, hero, lang, externalModel);
   const text = (target: 'team' | 'self') => (target === 'team' ? T.teamText : T.selfText)[lang].replace('{id}', matchId);
   const showCopyPoster = canCopyPosterImage();
 

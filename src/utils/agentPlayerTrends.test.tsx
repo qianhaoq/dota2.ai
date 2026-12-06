@@ -225,10 +225,14 @@ describe('PR-12: service.playerTrends (zero downloads), runDeepReview trends inj
             verdict: 'Across 3 recent games you averaged 50 CS in lane and won the 15:05 fight.',
             highlights: [],
             findings: [],
-            chapters: [
-              { topic: 'draft', title: 'Draft', analysis: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
-              { topic: 'midgame', title: 'Midgame', analysis: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Fight started at 15:05.' }] },
-            ],
+            game_plan: {
+              main_reason: 'your_play',
+              why: 'Won the 15:05 fight.',
+              tempo_check: [
+                { phase: 'early', should: 'Secure lane farm.', actual: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
+                { phase: 'mid', should: 'Win midgame skirmishes.', actual: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Radiant won the fight.' }] },
+              ],
+            },
             blind_spots: ['Fog of war'],
           },
         }],

@@ -12,8 +12,7 @@ import {
   momentFrames,
 } from '../../lib/agent/moment.js';
 import { MomentReplay, STEP_MS, clientJumpText } from '../agent/MomentReplay';
-import { ReviewDoc } from '../agent/ReviewDoc';
-import { clearAgentCaches, type DeepReview, type Moment } from '../agent/api';
+import { clearAgentCaches, type Moment } from '../agent/api';
 
 const heroState = (t: number, hero: string, team: number, slot: number, extra: any = {}) => ({
   entity_kind: 'real_hero',
@@ -117,7 +116,7 @@ describe('PR-11: momentFrames per-frame combat states & bitmask flags', () => {
   });
 });
 
-describe('PR-11: MomentReplay visual upgrades, speed toggle, client jump & ReviewDoc pro-builds reference', () => {
+describe('PR-11: MomentReplay visual upgrades, speed toggle & client jump', () => {
   it('renders HP bars, BKB/smoked/CC indicators, targeted cast lines, 0.5x/1x/2x speed toggle, and Dota 2 jump copy', async () => {
     vi.useFakeTimers();
     const mom: Moment = {
@@ -158,59 +157,5 @@ describe('PR-11: MomentReplay visual upgrades, speed toggle, client jump & Revie
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(writeText).toHaveBeenCalledWith(clientJumpText('999011', 602, 'en'));
     expect(screen.getByRole('button', { name: 'Copied time' })).toBeTruthy();
-  });
-
-  it('lazy-loads pro & bracket item builds under skills_and_items chapter and reloads automatically on language switch when open', async () => {
-    const fetchedCalls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: any) => {
-      const url = String(input);
-      const u = new URL(url, 'http://localhost');
-      const ref = u.searchParams.get('ref') ?? '';
-      const lang = u.searchParams.get('lang') ?? 'en';
-      fetchedCalls.push(`${lang}:${ref}`);
-      if (ref === 'pro_items:axe') {
-        return new Response(JSON.stringify({
-          status: 'ok', ref: 'pro_items:axe', kind: 'pro_items', names: { axe: 'Axe', blink: lang === 'zh' ? '闪烁匕首' : 'Blink Dagger' },
-          record: {
-            ref: 'pro_items:axe', hero: 'axe', data_patch: '7.42',
-            mid_game_items: {
-              pro_games: 120,
-              window: '7.42',
-              items: [{ item: 'blink', name: lang === 'zh' ? '闪烁匕首' : 'Blink Dagger', share_of_pro_games: 0.92, player_first_held: '14:10' }],
-            },
-            built_more_against_these_enemies: [],
-            note: lang === 'zh' ? '斧王职业中期出装。' : 'Pro mid-game builds for Axe.',
-          },
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
-    }));
-
-    const rev: DeepReview = {
-      schema: 'dota2.ai/deep-review@1', match_id: 999011, hero: 'axe', lang: 'en',
-      verdict: 'Blink timing set the pace.',
-      highlights: [],
-      findings: [],
-      chapters: [
-        { topic: 'skills_and_items', title: 'Items', analysis: 'Blink at 14:10.', evidence: [{ refs: ['build:axe'], fact: 'Blink held at 14:10.' }] },
-      ],
-      blind_spots: [],
-    };
-    const { rerender } = render(<ReviewDoc matchId="999011" review={rev} lang="en" onAsk={() => {}} />);
-
-    // Must not fetch pro_items until the reader explicitly opens the collapsible reference.
-    expect(fetchedCalls).not.toContain('en:pro_items:axe');
-    const details = document.querySelector('details.ag-chapter-proref') as HTMLDetailsElement;
-    expect(details).toBeTruthy();
-    details.open = true;
-    fireEvent(details, new Event('toggle'));
-
-    await waitFor(() => expect(fetchedCalls).toContain('en:pro_items:axe'));
-    expect(await screen.findByText(/Blink Dagger/)).toBeTruthy();
-
-    // Switching language while the disclosure stays open immediately reloads in the new language.
-    rerender(<ReviewDoc matchId="999011" review={{ ...rev, lang: 'zh' }} lang="zh" onAsk={() => {}} />);
-    await waitFor(() => expect(fetchedCalls).toContain('zh:pro_items:axe'));
-    expect(await screen.findByText(/闪烁匕首/)).toBeTruthy();
   });
 });

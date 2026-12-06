@@ -81,11 +81,14 @@ describe('PR-03: pre-injected match_brief', () => {
             verdict: '11 次阵亡里 7 次死于幻影刺客。',
             highlights: [],
             findings: [],
-            chapters: [
-              { topic: 'midgame', title: '中期团战', analysis: '本局输了。', evidence: [{ refs: ['item:beastmaster:ultimate_scepter'], fact: '16:48 拿到阿哈利姆神杖' }] },
-              { topic: 'skills_and_items', title: '出装节奏', analysis: '后续出了洞察烟斗。', evidence: [{ refs: ['item:beastmaster:pipe'], fact: '29:08 拿到洞察烟斗' }] },
-            ],
-            game_plan: { main_reason: 'enemy_play', why: '幻影刺客击杀你 7 次。' },
+            game_plan: {
+              main_reason: 'enemy_play',
+              why: '幻影刺客击杀你 7 次。',
+              tempo_check: [
+                { phase: 'mid', should: '围绕关键装发力。', actual: '本局输了。', evidence: [{ refs: ['item:beastmaster:ultimate_scepter'], fact: '16:48 拿到阿哈利姆神杖' }] },
+                { phase: 'late', should: '补足团队功能装。', actual: '后续出了洞察烟斗。', evidence: [{ refs: ['item:beastmaster:pipe'], fact: '29:08 拿到洞察烟斗' }] },
+              ],
+            },
             blind_spots: ['录像不含视野'],
           },
         }],
@@ -115,10 +118,10 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
     expect(eco.tempo.child_ref_hint).toContain('phase:beastmaster:<n>');
     expect(resolveRef(trace, 'phase:beastmaster:1', { hero: 'beastmaster', lang: 'zh', match })).toBeTruthy();
 
-    const itemsFull: any = kit.runTool('item_analysis', { hero: 'beastmaster', plan: 'push' });
+    const itemsFull: any = kit.runTool('item_analysis', { hero: 'beastmaster' });
     expect(itemsFull.build.ref).toBe('build:beastmaster');
     expect(itemsFull.pro_items.ref).toBe('pro_items:beastmaster');
-    expect(itemsFull.build_for_plan.ref).toBe('build_plan:beastmaster:push');
+    expect(itemsFull.build_for_plan).toBeUndefined();
     expect(itemsFull.item_timeline.items.length).toBeGreaterThan(0);
 
     const itemsEnemy: any = kit.runTool('item_analysis', { hero: 'phantom_assassin', mode: 'timeline' });
@@ -146,7 +149,7 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
       findings: [{
         title: '中期节奏',
         claim: '洞察烟斗 29:08 到手。',
-        fix: 'f',
+        actions: [{ when: '中期转防御装时', do: '优先保核心出装节奏。', why: '避免关键装延后。' }],
         evidence: [{ refs: ['build:beastmaster'], fact: '洞察烟斗 29:08 拿到，花了 3725 金币。' }],
       }],
     }, [itemsFull, eco]);
@@ -168,11 +171,14 @@ describe('PR-03: consolidated tools, child_ref_hint, zh_terms, and context budge
             verdict: '11 次阵亡。',
             highlights: [],
             findings: [],
-            chapters: [
-              { topic: 'midgame', title: '中期', analysis: '本局输了。', evidence: [{ refs: ['item:beastmaster:ultimate_scepter'], fact: '16:48 拿到阿哈利姆神杖' }] },
-              { topic: 'skills_and_items', title: '出装', analysis: '后续出了洞察烟斗。', evidence: [{ refs: ['item:beastmaster:pipe'], fact: '29:08 拿到洞察烟斗' }] },
-            ],
-            game_plan: { main_reason: 'enemy_play', why: '幻影刺客击杀你 7 次。' },
+            game_plan: {
+              main_reason: 'enemy_play',
+              why: '幻影刺客击杀你 7 次。',
+              tempo_check: [
+                { phase: 'mid', should: '中期把握强势期。', actual: '本局输了。', evidence: [{ refs: ['item:beastmaster:ultimate_scepter'], fact: '16:48 拿到阿哈利姆神杖' }] },
+                { phase: 'late', should: '后期补团队装。', actual: '后续出了洞察烟斗。', evidence: [{ refs: ['item:beastmaster:pipe'], fact: '29:08 拿到洞察烟斗' }] },
+              ],
+            },
             blind_spots: ['录像不含视野'],
           },
         }],

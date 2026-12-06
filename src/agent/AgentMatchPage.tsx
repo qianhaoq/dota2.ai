@@ -84,8 +84,8 @@ export const AgentMatchPage: React.FC = () => {
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     selectedPlayerAccountId, selectedPlayerRole,
-    plan, focusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
-    writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
+    offered, defaultModel, model, pickModel, labelForModel, waitForModel,
+    writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again, retryOpen, clearLocalByok, prepareReplay, refreshAvailability,
@@ -628,7 +628,6 @@ export const AgentMatchPage: React.FC = () => {
       state.review.draft_blueprint
       || board
       || hasCheckup
-      || (state.review.chapters?.length ?? 0) > 0
       || showTraceVisuals,
     );
     const navItems = [
@@ -751,16 +750,14 @@ export const AgentMatchPage: React.FC = () => {
               degraded={isDegradedReview}
               degradedExtra={isDegradedReview ? compactUploadCard : null}
               onAsk={ask}
-              onJumpMap={showTraceVisuals ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
               onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
               goldCurve={turnGoldCurve}
               trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} /> : null}
               board={reviewScoreboard}
-              share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} plan={plan} focusFight={focusFight} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
+              share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
               metaExtra={reviewMetaExtra}
               deepTab={deepTab}
               onDeepTabChange={setDeepTab}
-              quick={!slow}
               runMeta={state.usage || Number.isInteger(state.steps) ? {
                 model: state.model,
                 steps: state.steps,
@@ -770,15 +767,13 @@ export const AgentMatchPage: React.FC = () => {
                 usage: state.usage ?? null,
                 usage_source: state.usage_source ?? state.usage?.source ?? null,
               } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { plan, focusFight, model: writtenBy, version: state.prompt_version as number } : null}
+              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { model: writtenBy, version: state.prompt_version as number } : null}
               evidenceContext={state.byok
                 ? {
                     snapshot: 'live',
                     localSnapshot: (state.baseline_snapshot as any) ?? null,
                   }
                 : {
-                    plan,
-                    focusFight,
                     model: writtenBy,
                     version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
                   }}
@@ -790,8 +785,6 @@ export const AgentMatchPage: React.FC = () => {
             hero={hero.hero}
             lang={lang}
             suggestions={suggestions}
-            plan={plan}
-            focusFight={focusFight}
             model={model}
             byokSupported={byokAvailable}
             heroName={heroLabel(hero, lang)}

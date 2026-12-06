@@ -296,13 +296,13 @@ describe('a card\'s big figure: what ships', () => {
     claim: '27:27 那次你的咆哮吼中了她。',
     ...(headline ? { headline } : {}),
     evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 咆哮吼中开着 BKB 的幻影刺客，她 11 秒后（27:38）阵亡' }],
-    fix: '对面核心有 BKB 时，咆哮只留给他。',
+    actions: [{ when: '对面核心开 BKB 时', do: '咆哮只留给他。', why: '原始咆哮无视减益免疫。' }],
   });
-  const chapters = [
-    { topic: 'midgame', title: '中期团战', analysis: '27:27 咆哮吼中幻影刺客，定住后击杀。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 咆哮吼中幻影刺客' }] },
-    { topic: 'skills_and_items', title: '大招目标选择', analysis: '36:05 那次死亡时咆哮没有放。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 阵亡' }] },
+  const tempoCheck = [
+    { phase: 'mid', should: '中期把原始咆哮留给幻影刺客。', actual: '27:27 咆哮吼中幻影刺客，定住后击杀。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 咆哮吼中幻影刺客' }] },
+    { phase: 'late', should: '后期提前出手避免满血阵亡。', actual: '36:05 那次死亡时咆哮没有放。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 阵亡' }] },
   ];
-  const submit = (findings: unknown[], highlights: unknown[] = []) => ({ toolCalls: [call('submit_review', { verdict: '咆哮没有留给幻影刺客。', highlights, findings, chapters, game_plan: { main_reason: 'your_play', why: '咆哮的目标选错了。' }, blind_spots: [] }, 's')] });
+  const submit = (findings: unknown[], highlights: unknown[] = []) => ({ toolCalls: [call('submit_review', { verdict: '咆哮没有留给幻影刺客。', highlights, findings, game_plan: { main_reason: 'your_play', why: '咆哮的目标选错了。', tempo_check: tempoCheck }, blind_spots: [] }, 's')] });
 
   it('a review ships a figure that holds, on the finding and on the highlight, without a second round', async () => {
     const good = { title: '吼中了一次', detail: '27:27 咆哮吼中了开着 BKB 的幻影刺客。', headline: { value: '11 秒', label: '吼中后她阵亡' }, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 咆哮吼中开着 BKB 的幻影刺客，她 11 秒后（27:38）阵亡' }] };
@@ -327,7 +327,7 @@ describe('a card\'s big figure: what ships', () => {
   });
 
   it('when the review goes back for something else, the model is told which card\'s figure would be left off and why', async () => {
-    const invented = { title: '打钱', claim: '你 19:19 的经济只有 9,876。', evidence: [{ refs: ['fight:99'], fact: '落后 4.2k' }], fix: '多刷野。' };
+    const invented = { title: '打钱', claim: '你 19:19 的经济只有 9,876。', evidence: [{ refs: ['fight:99'], fact: '落后 4.2k' }], actions: [{ when: '局势平稳时', do: '多刷野。', why: '补经济。' }] };
     const first = submit([roar({ value: '7 次', label: '幻影刺客开 BKB' }), invented]);
     const m = scripted([investigate, first, submit([roar({ value: '27:27', label: '吼中开着 BKB 的幻影刺客' })])]);
     const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
@@ -347,15 +347,13 @@ describe('a card\'s big figure: in the other languages', () => {
     lang: 'zh',
     verdict: '你输了。',
     highlights: [{ title: '每场团战都在', detail: '你都到了。', headline: { value: '4 名', label: '36:05 时在打你的敌人' }, evidence: [{ refs: ['death:x:9'], clock: '36:05', fact: '36:05 时 4 名敌人在打你。' }] }],
-    findings: [{ title: '咆哮没放', claim: '你死的时候咆哮亮着。', headline: { value: '2915', label: '被先手时的血量' }, evidence: [{ refs: ['death:x:9'], clock: '36:05', fact: '36:05 时你有 2915 血。' }], fix: '先吼再退。' }],
-    chapters: [],
+    findings: [{ title: '咆哮没放', claim: '你死的时候咆哮亮着。', headline: { value: '2915', label: '被先手时的血量' }, evidence: [{ refs: ['death:x:9'], clock: '36:05', fact: '36:05 时你有 2915 血。' }], actions: [{ when: '被先手时', do: '先吼再退。', why: '打断集火。' }] }],
     blind_spots: [],
   };
   const translated = (h: unknown, f: unknown) => ({
     verdict: 'You lost.',
     highlights: [{ title: 'In every fight', detail: 'You showed up.', ...(h === undefined ? {} : { headline: h }), evidence: ['At 36:05, 4 enemies were on you.'] }],
-    findings: [{ title: 'Roar unused', claim: 'You died with Primal Roar ready.', ...(f === undefined ? {} : { headline: f }), evidence: ['At 36:05 you had 2915 HP.'], fix: 'Roar first, then step back.' }],
-    chapters: [],
+    findings: [{ title: 'Roar unused', claim: 'You died with Primal Roar ready.', ...(f === undefined ? {} : { headline: f }), evidence: ['At 36:05 you had 2915 HP.'], actions: [{ when: 'When jumped', do: 'Roar first, then step back.', why: 'Interrupt focus fire.' }] }],
     blind_spots: [],
   });
   const en = (h: unknown, f: unknown, opts: Record<string, unknown> = {}) => applyTranslation(base, translated(h, f), 'en', opts) as any;
@@ -371,7 +369,7 @@ describe('a card\'s big figure: in the other languages', () => {
     const t = en({ value: '4', label: 'enemies on you at 36:05' }, { value: '2915', label: 'HP when they jumped you' });
     expect(t.highlights[0].headline).toEqual({ value: '4', label: 'enemies on you at 36:05' });
     expect(t.findings[0].headline).toEqual({ value: '2915', label: 'HP when they jumped you' });
-    expect(Object.keys(t.findings[0])).toEqual(['title', 'claim', 'headline', 'evidence', 'fix']);
+    expect(Object.keys(t.findings[0])).toEqual(['title', 'claim', 'headline', 'evidence', 'actions']);
   });
 
   it.each([
@@ -393,7 +391,7 @@ describe('a card\'s big figure: in the other languages', () => {
     expect('headline' in t.findings[0]).toBe(false);
     // Never the base's words under another language.
     expect(JSON.stringify(t)).not.toContain('被先手时的血量');
-    expect(t.findings[0]).toMatchObject({ title: 'Roar unused', fix: 'Roar first, then step back.' });
+    expect(t.findings[0]).toMatchObject({ title: 'Roar unused', actions: [{ when: 'When jumped', do: 'Roar first, then step back.', why: 'Interrupt focus fire.' }] });
   });
 
   it('checked again against the records in the target language: a figure that does not hold there is left off', () => {
@@ -409,7 +407,7 @@ describe('a card\'s big figure: in the other languages', () => {
     const blank = [{ deaths: [{ ...death9, hp: null }] }];
     const gone = applyTranslation(
       { ...base, findings: [{ ...base.findings[0], evidence: [{ refs: ['death:x:9'], clock: '36:05', fact: '36:05 时 4 名敌人在打你。' }] }] },
-      { ...translated({ value: '4', label: 'enemies on you at 36:05' }, { value: '2915', label: 'HP when they jumped you' }), findings: [{ title: 'Roar unused', claim: 'You died with Primal Roar ready.', headline: { value: '2915', label: 'HP when they jumped you' }, evidence: ['At 36:05, 4 enemies were on you.'], fix: 'Roar first, then step back.' }] },
+      { ...translated({ value: '4', label: 'enemies on you at 36:05' }, { value: '2915', label: 'HP when they jumped you' }), findings: [{ title: 'Roar unused', claim: 'You died with Primal Roar ready.', headline: { value: '2915', label: 'HP when they jumped you' }, evidence: ['At 36:05, 4 enemies were on you.'], actions: [{ when: 'When jumped', do: 'Roar first, then step back.', why: 'Interrupt focus fire.' }] }] },
       'en',
       { sources: blank },
     ) as any;

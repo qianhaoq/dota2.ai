@@ -19,10 +19,14 @@ const trace = linkHeroNames(JSON.parse(
 
 const call = (name: string, args: any, id: string) => ({ id, name, args });
 
-const validChapters = [
-  { topic: 'midgame', title: '中期团战', analysis: '27:27 咆哮吼住幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住开着黑皇杖的幻影刺客，她 11 秒后阵亡。' }] },
-  { topic: 'skills_and_items', title: '大招节奏', analysis: '36:05 阵亡时原始咆哮就绪未放。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 满血 2915 阵亡，原始咆哮就绪未放。' }] },
-];
+const validGamePlan = {
+  main_reason: 'your_play',
+  why: '27:27 吼中幻影刺客，但 36:05 阵亡时大招未放。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的幻影刺客。', actual: '27:27 咆哮吼住幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼住开着黑皇杖的幻影刺客，她 11 秒后阵亡。' }] },
+    { phase: 'late', should: '先手前提前捏好原始咆哮避免被秒。', actual: '36:05 阵亡时原始咆哮就绪未放。', evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 满血 2915 阵亡，原始咆哮就绪未放。' }] },
+  ],
+};
 
 const cleanReview = {
   verdict: '27:27 吼中幻影刺客，但 36:05 阵亡时大招未放。',
@@ -32,10 +36,10 @@ const cleanReview = {
       title: '36:05 大招就绪未放',
       claim: '36:05 满血 2915 阵亡，原始咆哮就绪却未施放。',
       evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 满血 2915 阵亡，咆哮就绪未放。' }],
-      fix: '团战先手前盯住幻影刺客进场位置并优先交出原始咆哮。',
+      actions: [{ when: '团战先手前', do: '盯住幻影刺客进场位置并优先交出原始咆哮。', why: '避免大招就绪被秒。' }],
     },
   ],
-  chapters: validChapters,
+  game_plan: validGamePlan,
   blind_spots: ['录像不包含战争迷雾与视野数据。'],
 };
 
@@ -47,7 +51,7 @@ const brokenDraft = {
       title: '伪造的高额伤害',
       claim: '36:05 承受了 8877 点真实伤害。',
       evidence: [{ refs: ['death:beastmaster:9'], fact: '36:05 满血 2915 阵亡，咆哮就绪未放。' }],
-      fix: '提前拉扯距离。',
+      actions: [{ when: '敌方集火时', do: '提前拉扯站位。', why: '减少正面承伤。' }],
     },
   ],
 };
@@ -113,13 +117,13 @@ describe('PR-B2: Compact repair-round context experiment + provider_state / chec
     expect(parsedCompact.submitted_draft.findings).toHaveLength(2);
     expect(parsedCompact.problems.some((p: any) => p.text === '8877')).toBe(true);
 
-    // Codex P2 regression: when rejoinSplitFindings merges a standalone `{ fix }` entry before a broken finding,
+    // Codex P2 regression: when rejoinSplitFindings merges a standalone `{ actions }` entry before a broken finding,
     // compact repair addresses the rejoined finding index (`finding 2`, matching `submitted_draft.findings[1]`), NOT `finding 3`.
     const splitDraft = {
       ...cleanReview,
       findings: [
         { title: cleanReview.findings[0].title, claim: cleanReview.findings[0].claim, evidence: cleanReview.findings[0].evidence },
-        { fix: cleanReview.findings[0].fix },
+        { actions: cleanReview.findings[0].actions },
         brokenDraft.findings[1],
       ],
     };

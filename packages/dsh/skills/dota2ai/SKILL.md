@@ -60,19 +60,17 @@ resolved, so ask for the friend code.
 - `ready`: `verdict`, `highlights` (up-front 0–3 evidence-backed positives),
   `findings` (up-front 0–3 highest-leverage player-controlled improvements, each
   with `claim`, structured `actions` [`when` observable cue / `do` step / `why`
-  mechanics or STRATZ reason + optional `items`], optional `fix`, and `evidence`
-  clocks/numbers), `draft_blueprint` (matchup strengths/weaknesses, win
-  condition, ordered `teamfight_steps`, `teamfight_plan`, and per-hero roles),
-  `game_plan` (`main_reason`, `why`, chronological `tempo_check` rows for
-  `early`/`mid`/`late` comparing `should` vs `actual`, optional
-  `against_your_plan`/`evidence`), optional `chapters` (legacy/extra
-  chronological walkthroughs when present), `blind_spots`, and `panel_route`.
+  mechanics or STRATZ reason + canonical `items` keys when recommending items],
+  and `evidence` clocks/numbers), `draft_blueprint` (matchup strengths/weaknesses,
+  win condition, ordered `teamfight_steps`, and per-hero roles), `game_plan`
+  (`main_reason`, `why`, chronological `tempo_check` rows for `early`/`mid`/`late`
+  comparing `should` vs `actual` with `evidence`, optional `evidence`),
+  `blind_spots`, and `panel_route`.
   Present directly and concisely with zero template fluff, zero repetition
   across sections, and no mechanical next-game numeric quotas: lead with
   `verdict`, immediately give **what went well** (`highlights`) and **what to
   change** (`findings` with concrete `actions` and `evidence`), then summarize
-  the `draft_blueprint` and phase-by-phase `tempo_check` (or `chapters` on older
-  cached reviews).
+  the `draft_blueprint` and phase-by-phase `tempo_check`.
   Quote times and numbers as given, say what the review cannot see
   (`blind_spots`), and point the user to the `dota2.ai` panel in the DSH sidebar
   (the tool card opens it at `panel_route`). The review was written by the
@@ -154,7 +152,7 @@ resolved, so ask for the friend code.
 hero → `dota2ai_replay_review` (poll until `ready`) → lead with `verdict`, then
 up-front **what went well** (`highlights`) and **what to change** (`findings`
 with structured `actions` and replay evidence), then the 5v5 `draft_blueprint`
-and phase `tempo_check` (or `chapters` when present) with zero repetition or
+and phase `tempo_check` with zero repetition or
 mechanical next-game numeric quotas → open it in the DSH `dota2.ai` panel.
 
 **"Why did I lose?"**: `dota2ai_replay_review` for the full replay diagnosis,

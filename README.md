@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** is an AI-native Dota 2 replay coach (`v138`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
+**dota2.ai** is an AI-native Dota 2 replay coach (`v149`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
 
 ---
 
@@ -26,13 +26,12 @@
 Built for how Dota 2 players actually review a loss or close win — high-contrast **Obsidian Forge** war-room design with **127 hero OKLCH backlights** and real Valve hero, item, and ability icons everywhere:
 
 - **Hero Verdict & Battle HUD**: One-line match verdict with clickable clock jumps, 3D hero cutout, K/D/A, LH/DN, Net Worth, GPM/XPM, Hero Damage, and your 6 final item icons with completion timings.
-- **Mistakes & Mechanics-Grounded Fixes First**: Placed immediately below the verdict — big metric callouts, causal breakdown, Aegis-gold **"How to win it"** counter-play & itemization fixes (grounded in dual-mode item mechanics, dispel/BKB reality, and pro lift ratios), inline icon telemetry, and an in-place **2-column 10-hero 2D Map Replay / Data stage**.
-- **Unified Turning Point & Fight War-Room**: Minute-by-minute **Gold Lead Curve** + interactive **Fight Strip** + unified game-plan root cause + in-place fight detail tray (`[Replay this fight]` / `[Ask coach]`) and fight-presence breakdown.
-- **4-Tab Deep Tactical Workbench**:
-  1. **5v5 Blueprint** — post-draft matchup strengths/weaknesses, win condition, 10 hero jobs, and 5v5 teamfight execution order.
+- **Mistakes & Actionable Playbook First**: Placed immediately below the verdict — big metric callouts, upstream root-cause breakdown, structured **Actionable Playbook** (`when` on-screen cue / `do` step / `why` mechanics or STRATZ data + item icons), inline icon telemetry, and an in-place **2-column 10-hero 2D Map Replay / Data stage**.
+- **Unified Turning Point & Fight War-Room**: Minute-by-minute **Gold Lead Curve** + interactive **Fight Strip** + unified game-plan root cause + **Early / Mid / Late Tempo Check** (`Optimal` vs `Actual` with evidence) + in-place fight detail tray (`[Replay this fight]` / `[Ask coach]`) and fight-presence breakdown.
+- **3-Tab Deep Tactical Workbench**:
+  1. **5v5 Blueprint** — post-draft matchup strengths/weaknesses, win condition, 10 hero jobs, and ordered `01→04` 5v5 teamfight execution steps.
   2. **10 Players & Benchmarks** — all 10 heroes with visible 6-item icon builds, expandable full stats table, and same-bracket percentiles.
-  3. **Phase Timeline** — chronological walkthrough from draft and laning through midgame, macro, and pro/bracket item builds.
-  4. **Tactical Map** — 1 Hz movement paths, activity heatmap, teleport/missing-sample disclosure, and clickable death replays.
+  3. **Tactical Map** — 1 Hz movement paths, activity heatmap, teleport/missing-sample disclosure, and clickable death replays.
 - **Follow-Up Coach Chat, Party Recap & Battle-Poster PNG**: Ask follow-up questions over the parsed trace, run 3-phase **Party Match Recaps** for 5-stacks, track cross-match habits for up to 5 bound Steam accounts, ask the **Live Patch Advisor**, and export dark **`1200×900` Battle-Poster PNG** share cards on the client.
 
 ---
@@ -116,7 +115,7 @@ One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`),
 
 ### 1. Web (`https://dota2.ai`)
 
-Open **[https://dota2.ai](https://dota2.ai)** and paste any Dota 2 match ID, OpenDota / Dotabuff / STRATZ link, or Steam friend code. Pick your hero, run the replay review, explore the 4-tab tactical workbench, chat with the coach, or save a `1200×900` dark battle-poster PNG.
+Open **[https://dota2.ai](https://dota2.ai)** and paste any Dota 2 match ID, OpenDota / Dotabuff / STRATZ link, or Steam friend code. Pick your hero, run the replay review, explore the 3-tab tactical workbench, chat with the coach, or save a `1200×900` dark battle-poster PNG.
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
@@ -214,7 +213,7 @@ lib/agent/                        Review agent: loop, 23 lookup tools, verifyRev
 lib/data/                         Patch-matched 7.40–7.42a constants, Mechanics KB, offline Dota 2 Wiki
 lib/upstream/                     Multi-source clients (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
 packages/review-engine/src/trace  Pure columnar replay trace builder & query primitives
-src/agent/, src/coach/, src/user/ Obsidian Forge UI, 4-tab tactical workbench, battle-poster PNG, multi-account store
+src/agent/, src/coach/, src/user/ Obsidian Forge UI, 3-tab tactical workbench, battle-poster PNG, multi-account store
 packages/dsh/, packages/mcp/      DeepSeek Harness plugin & Streamable HTTP / stdio MCP server
 packages/cli/                     Online/offline CLI, wiki lookup & trace inspector
 server.js                         Express host

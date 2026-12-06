@@ -92,7 +92,7 @@ export const EvidenceCard: React.FC<{
   const refsKey = item.refs.join('\u0000');
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
   const ctxKey = evidenceContext
-    ? `${evidenceContext.plan ?? ''}|${evidenceContext.focusFight ?? ''}|${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}|${evidenceContext.snapshot ?? ''}|${evidenceContext.localSnapshot ? '1' : '0'}`
+    ? `${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}|${evidenceContext.snapshot ?? ''}|${evidenceContext.localSnapshot ? '1' : '0'}`
     : '';
   useEffect(() => {
     setRecords(null);

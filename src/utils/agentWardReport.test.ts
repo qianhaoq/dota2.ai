@@ -73,8 +73,8 @@ describe('ward_report', () => {
     expect(ev.record).not.toHaveProperty('placements');
     const s = deepReviewSystem('en');
     expect(s).toContain('ward_report');
-    expect(s).toContain('a reference across all ranks is context, not a bracket average or quota');
-    expect(s).toContain('show placement, never who saw whom');
+    expect(s).toContain('all-brackets public data');
+    expect(s).toContain('no vision data');
     // A paid run wrote "34 个假眼" for 34 sentries, and called the corpus "本段位".
     expect(s).toContain('Use 假眼 for observer, 真眼 for sentry');
   });

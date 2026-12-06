@@ -190,9 +190,11 @@ export function formatReviewShareCard(
     lines.push(`${COPY.findings[lang]}${sep.trimEnd()}`);
     for (const f of findings) {
       const claim = typeof f.claim === 'string' ? f.claim.trim() : '';
-      const fix = typeof f.fix === 'string' ? f.fix.trim() : '';
+      const actionText = Array.isArray(f.actions)
+        ? f.actions.map((a) => (typeof a?.do === 'string' ? a.do.trim() : '')).filter(Boolean).join(' · ')
+        : '';
       lines.push(claim ? `- ${f.title.trim()}${sep}${claim}` : `- ${f.title.trim()}`);
-      if (fix) lines.push(`  ${COPY.fix[lang]}${sep}${fix}`);
+      if (actionText) lines.push(`  ${COPY.fix[lang]}${sep}${actionText}`);
     }
   }
 

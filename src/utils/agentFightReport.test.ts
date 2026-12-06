@@ -218,11 +218,11 @@ describe('the agent has the tools and is told how to read them', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
     expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['fight_report', 'game_state']));
     expect(kit.runTool('fight_report', { hero: 'beastmaster' }).fights_total).toBe(16);
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(148);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(149);
     const review = deepReviewSystem('zh');
     expect(review).toContain('fight_report');
     // Still never a motive; "farming" only where the tool says so (#359: the replay's creep kills now show it).
-    expect(review).toMatch(/never motives \([^)]*"refused", "ignored the call"\)\. Say a hero was "farming" only when a tool reports `doing: "farming"`/);
+    expect(review).toMatch(/never motives \([^)]*"refused", "ignored the call"\)\. Say "farming" only when a tool reports `doing: "farming"`/);
     expect(review).not.toMatch(/ignored the call or were farming/);
     expect(chatSystem('zh')).toContain('never infer motives or unstated intent');
     expect(chatSystem('zh')).not.toContain('Asked about ');

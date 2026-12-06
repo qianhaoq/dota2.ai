@@ -464,7 +464,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
       headline: f.headline?.value && f.headline?.label ? f.headline : null,
       title: f.title.trim(),
       detail: typeof f.claim === 'string' ? f.claim.trim() : '',
-      sub: typeof f.fix === 'string' ? f.fix.trim() : '',
+      sub: Array.isArray(f.actions) && typeof f.actions[0]?.do === 'string' ? f.actions[0].do.trim() : '',
     }))
     : highlights.map((h) => ({
       headline: h.headline?.value && h.headline?.label ? h.headline : null,

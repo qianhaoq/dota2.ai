@@ -13,24 +13,32 @@ const express = createRequire(import.meta.url)('express');
 const fixture = gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url)));
 const ID = 9100904020;
 const call = (name: string, args: any, id: string) => ({ id, name, args });
-const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
-const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
-const findingEn = { title: 'Primal Roar', claim: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }], fix: 'Hold Primal Roar for her.' };
-const chaptersEn = [
-  { topic: 'midgame', title: 'Midgame fights and ultimate timing', analysis: 'At 27:27 Primal Roar stunned through BKB for 3.4s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
-  { topic: 'skills_and_items', title: 'Holding Primal Roar', analysis: 'Phantom Assassin used Black King Bar 7 times, so Primal Roar must be held for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
-];
-const submitEn = { verdict: 'Primal Roar was not held for Phantom Assassin.', highlights: [], findings: [findingEn], chapters: chaptersEn, blind_spots: ['Fog of war'] };
+const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }] };
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
+const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], game_plan: gamePlan, blind_spots: ['视野'] };
+const findingEn = { title: 'Primal Roar', claim: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }], actions: [{ when: 'Phantom Assassin pops BKB', do: 'Hold Primal Roar for her.', why: 'Primal Roar pierces debuff immunity.' }] };
+const gamePlanEn = {
+  main_reason: 'your_play',
+  why: 'Phantom Assassin used Black King Bar 7 times, so Primal Roar must be held for her.',
+  tempo_check: [
+    { phase: 'mid', should: 'Hold Primal Roar for BKB timing.', actual: 'At 27:27 Primal Roar stunned through BKB for 3.4s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
+    { phase: 'late', should: 'Preserve BKB-piercing lockdown.', actual: 'Phantom Assassin used Black King Bar 7 times, so Primal Roar must be held for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared into BKB and stunned for 3.4s.' }] },
+  ],
+};
+const submitEn = { verdict: 'Primal Roar was not held for Phantom Assassin.', highlights: [], findings: [findingEn], game_plan: gamePlanEn, blind_spots: ['Fog of war'] };
 /** A model that looks two things up (one turn) and submits a review (second); it would also translate, but a review is written in one language and asks for none. `calls` counts its turns. */
 function model() {
   const m = { calls: 0, complete: async (o: any) => {
     m.calls += 1;
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
-      return { text: JSON.stringify({ en: { verdict: 'Primal Roar was not held.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], fix: 'Hold it.' }], blind_spots: ['Vision'] }, ru: { verdict: 'Primal Roar не был сохранён.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], fix: 'Берегите.' }], blind_spots: ['Обзор'] }, zh: { verdict: submit.verdict, mainline: [], findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], fix: finding.fix }], blind_spots: submit.blind_spots } }) };
+      return { text: JSON.stringify({ en: { verdict: 'Primal Roar was not held.', mainline: [], findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], actions: [{ when: 'PA pops BKB', do: 'Hold it.', why: 'Pierces BKB.' }] }], game_plan: { why: 'Hold Roar.', tempo_check: [{ should: 'Hold Roar.', actual: '27:27 stunned 3.4s.', evidence: ['27:27 stunned 3.4s'] }, { should: 'Keep Roar.', actual: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'] }] }, blind_spots: ['Vision'] }, ru: { verdict: 'Primal Roar не был сохранён.', mainline: [], findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], actions: [{ when: 'Когда PA нажимает BKB', do: 'Берегите.', why: 'Пробивает BKB.' }] }], game_plan: { why: 'Берегите Рёв.', tempo_check: [{ should: 'Берегите Рёв.', actual: '27:27 оглушение 3.4 с.', evidence: ['27:27 оглушение 3.4 с'] }, { should: 'Держите ульт.', actual: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'] }] }, blind_spots: ['Обзор'] }, zh: { verdict: submit.verdict, mainline: [], findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], actions: finding.actions }], game_plan: { why: gamePlan.why, tempo_check: gamePlan.tempo_check.map((r) => ({ should: r.should, actual: r.actual, evidence: [r.evidence[0].fact] })) }, blind_spots: submit.blind_spots } }) };
     }
     const isZh = String(o.system ?? '').includes('简体中文');
     return o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] } : { toolCalls: [call('submit_review', isZh ? submit : submitEn, 's')] };

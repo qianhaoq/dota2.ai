@@ -336,7 +336,7 @@ describe('roshan_report on a real game', () => {
     expect(ev(['roshan:beastmaster:1'], '32:18 对面打掉肉山，36:43 盾用掉。')).toEqual([]);
     expect(KNOWLEDGE_TOOLS).toContain(ROSHAN_TOOL);
     expect(deepReviewSystem('zh')).toContain('roshan_report');
-    expect(deepReviewSystem('zh')).toContain('`aegis_pickups_only` never proves a side took no Roshan');
+    expect(deepReviewSystem('zh')).toContain('`aegis_pickups_only` never proves no Roshan');
     expect(chatSystem('zh')).toContain('aegis_pickups_only never proves no Roshan died');
   });
 

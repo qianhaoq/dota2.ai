@@ -80,28 +80,31 @@ function makeDegradedComplete(heroKey: string, mode: 'review' | 'chat' = 'review
         win_condition: 'Convert midgame economy into towers.',
         my_team_roles: [{ hero: allyHero.en, job: 'Scale economy and pressure lanes.' }],
         enemy_roles: [{ hero: enemyHero.en, job: 'Contest midgame map control.' }],
-        teamfight_plan: 'Play around macro timings.',
+        teamfight_steps: [
+          'Play around macro timings before committing.',
+          'Convert midgame economy into outer towers.',
+        ],
       },
       game_plan: {
         main_reason: 'your_play',
         why: 'Observed from OpenDota parsed gold and tower records.',
         evidence: [{ refs: ['od:overview'], fact: 'OpenDota match overview summary.' }],
+        tempo_check: [
+          {
+            phase: 'early',
+            should: 'Hit OpenDota lane benchmarks.',
+            actual: 'Laning summary grounded in OpenDota lane benchmarks.',
+            evidence: [{ refs: [`od:lane:${heroKey}`], fact: 'OpenDota lane report.' }],
+          },
+          {
+            phase: 'mid',
+            should: 'Convert economy into objectives.',
+            actual: 'Midgame economy and objective pacing from OpenDota logs.',
+            evidence: [{ refs: [`od:economy:${heroKey}`], fact: 'OpenDota economy and tempo report.' }],
+          },
+        ],
       },
       findings: [],
-      chapters: [
-        {
-          topic: 'laning',
-          title: 'Laning',
-          analysis: 'Laning summary grounded in OpenDota lane benchmarks.',
-          evidence: [{ refs: [`od:lane:${heroKey}`], fact: 'OpenDota lane report.' }],
-        },
-        {
-          topic: 'midgame',
-          title: 'Midgame',
-          analysis: 'Midgame economy and objective pacing from OpenDota logs.',
-          evidence: [{ refs: [`od:economy:${heroKey}`], fact: 'OpenDota economy and tempo report.' }],
-        },
-      ],
       blind_spots: [],
     };
     return {
