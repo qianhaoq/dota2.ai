@@ -290,11 +290,13 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
       />,
     );
 
-    // 1. Structured Playbook actions with cue + do + item icons + why
+    // 1. Structured Playbook actions with cue + do + localized item icons (even without evidence record names!) + why
     expect(container.querySelector('.pz-playbook')).toBeTruthy();
     expect(screen.getByText('触发时机')).toBeTruthy();
     expect(screen.getByText(/对方多人小地图消失/)).toBeTruthy();
     expect(container.querySelectorAll('.pz-action-item img.d2-icon--item').length).toBe(2);
+    const actionItemTexts = Array.from(container.querySelectorAll('.pz-action-item')).map((el) => el.textContent?.trim());
+    expect(actionItemTexts).toEqual(['黑皇杖', '阿哈利姆神杖']);
 
     // 2. Compact horizontal Highlights strip
     expect(container.querySelector('#review-summary .pz-duo.is-compact')).toBeTruthy();

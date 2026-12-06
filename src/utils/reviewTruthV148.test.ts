@@ -25,7 +25,7 @@ import { runDeepReview } from '../../lib/agent/review/run.js';
 import { applyTranslation, extractTranslatable } from '../../lib/agent/review/translate.js';
 import { checkedPart } from '../../lib/agent/chat.js';
 import { shapeReview } from '../../lib/agent/replayTool.js';
-import { reviewTexts } from '../../lib/agent/evalReview.js';
+import { reviewTexts, rubricOf } from '../../lib/agent/evalReview.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -395,6 +395,35 @@ describe('PR 1 (v148) Step 2 — 7.42a STRATZ all-bracket fallback, own-hero kit
     expect(b.my_hero_kit_upgrades.shard.summary?.[0]).toBeTruthy();
     expect(b.my_hero_kit_upgrades.shard.summary?.[0]).not.toContain('[object Object]');
     expect(b.my_hero_kit_upgrades.shard.matches_enemies?.enemy_channeling_threats).toContain('witch_doctor');
+
+    // Codex P1: distinguish self/ally dispels from enemy purges (Huskar Shard self-dispel != Necrophos Ghost Shroud purge;
+    // Sven Scepter enemy-targeted Storm Hammer dispel IS an enemy purge).
+    const makePairTrace = (myKey: string, foeKey: string) => {
+      const tr = JSON.parse(JSON.stringify(trace9100));
+      const rep = (oldK: string, newK: string) => {
+        const h = tr.heroes.find((x: any) => x.key === oldK);
+        if (!h) return;
+        const oldNpc = h.npc;
+        h.key = newK;
+        h.npc = `npc_dota_hero_${newK}`;
+        const idx = tr.names.indexOf(oldNpc);
+        if (idx >= 0) tr.names[idx] = h.npc;
+      };
+      const myTeam = tr.heroes.find((x: any) => x.key === 'beastmaster')?.team;
+      const foe0 = tr.heroes.find((x: any) => x.team !== myTeam)?.key;
+      rep('beastmaster', myKey);
+      if (foe0) rep(foe0, foeKey);
+      tr.patch = '7.42a';
+      return tr;
+    };
+    const huskarBuild: any = buildCheck(makePairTrace('huskar', 'necrolyte'), { hero: 'huskar' }, { lang: 'en' });
+    expect(huskarBuild.my_hero_kit_upgrades?.shard?.mechanics).toContain('applies_self_or_ally_dispel');
+    expect(huskarBuild.my_hero_kit_upgrades?.shard?.mechanics).not.toContain('applies_enemy_dispel');
+    expect(huskarBuild.my_hero_kit_upgrades?.shard?.matches_enemies?.enemy_dispellable_buffs).toBeUndefined();
+
+    const svenBuild: any = buildCheck(makePairTrace('sven', 'necrolyte'), { hero: 'sven' }, { lang: 'en' });
+    expect(svenBuild.my_hero_kit_upgrades?.scepter?.mechanics).toContain('applies_enemy_dispel');
+    expect(svenBuild.my_hero_kit_upgrades?.scepter?.matches_enemies?.enemy_dispellable_buffs?.some((m: any) => m.enemy === 'necrolyte')).toBe(true);
   });
 });
 
@@ -437,6 +466,12 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(itemOrderContradictions('You had not bought Heart before Black King Bar.', heldMap)).toEqual([]);
     expect(itemOrderContradictions('你从未在黑皇杖之前先出了恐鳌之心。', heldMap)).toEqual([]);
     expect(itemOrderContradictions('你并没有先出了恐鳌之心再出黑皇杖。', heldMap)).toEqual([]);
+    // Codex P1: respect first_purchased vs first_held when delivery order differed from purchase order.
+    const delayedHeldMap = new Map([
+      ['black_king_bar', { t: 1200, purchasedT: 1200, clock: '20:00' }],
+      ['heart', { t: 1800, purchasedT: 900, clock: '30:00' }],
+    ]);
+    expect(itemOrderContradictions('You bought Heart of Tarrasque before Black King Bar.', delayedHeldMap)).toEqual([]);
     // True chronological order passes cleanly.
     expect(itemOrderContradictions('你先做出黑皇杖，之后才补了恐鳌之心。', heldMap)).toEqual([]);
     // Subject-scoped: claims about another hero (ally or enemy) are NOT checked against the player's timeline!
@@ -634,6 +669,23 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(texts.some((t: any) => t.where === 'finding_action')).toBe(true);
     expect(texts.some((t: any) => t.where === 'plan_tempo')).toBe(true);
     expect(texts.some((t: any) => t.where === 'blueprint_step')).toBe(true);
+
+    // Codex P1: rubricOf findingView reads structured actions prose & clocks even when fix is empty.
+    const rubric = {
+      must_hit: [
+        {
+          id: 'blink_bkb_action',
+          lead: true,
+          terms: { zh: ['闪烁匕首'] },
+          and_terms: { zh: ['无视减益免疫'] },
+        },
+      ],
+      lead_any: ['blink_bkb_action'],
+    };
+    const scored: any = rubricOf(ran.review, rubric);
+    expect(scored.hit_rate).toBe(1);
+    expect(scored.must_hit[0].hit).toBe(true);
+    expect(scored.lead_ok).toBe(true);
 
     // service.isCompatibleReview accepts v148 chapters-free review with tempo_check, while still rejecting v147 without chapters!
     const tmpDir = mkdtempSync(join(tmpdir(), 'v148-svc-'));

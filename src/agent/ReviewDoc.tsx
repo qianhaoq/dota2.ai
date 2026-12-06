@@ -6,6 +6,7 @@ import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceC
 import { EvidenceGlance, primaryGlanceRef } from './evidence/EvidenceGlance';
 import { pretty, T as EV_T } from './evidence/shared';
 import { DotaItemIcon } from './DotaAssetIcons';
+import { items as ITEM_NAME_MAP } from '../../lib/data/reference/data/names.json';
 import { MatchQuickCheckStrip } from './MatchQuickCheckStrip';
 import { MomentReplay } from './MomentReplay';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
@@ -167,7 +168,14 @@ const PosterFindingCard: React.FC<{
   const safeActions: FindingAction[] = Array.isArray(finding.actions)
     ? finding.actions.filter((a): a is FindingAction => Boolean(a && typeof a === 'object' && typeof a.when === 'string' && a.when.trim() && typeof a.do === 'string' && a.do.trim()))
     : [];
-  const itemLabel = (k: string) => glance?.names?.[k] ?? glance?.names?.[`item_${k}`] ?? pretty(k);
+  const itemLabel = (k: string) => {
+    const clean = k.replace(/^item_/, '');
+    const fromGlance = glance?.names?.[k] ?? glance?.names?.[clean] ?? glance?.names?.[`item_${clean}`];
+    if (fromGlance) return fromGlance;
+    const dict = (ITEM_NAME_MAP as Record<string, { en?: string; zh?: string }>)[clean];
+    if (dict) return (lang === 'zh' ? dict.zh ?? dict.en : dict.en) ?? pretty(clean);
+    return pretty(clean);
+  };
 
   return (
     <article className={`pz-card is-fix pz-fix-deck${safeEv.length > 0 ? ' has-ev' : ''}${stage ? ' has-stage' : ''}${safeActions.length > 0 ? ' has-playbook' : ''}`}>
