@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type ReviewRunMeta } from './api';
+import { fetchEvidence, type AgentHero, type ChapterTopic, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type FindingAction, type ReviewRunMeta, type TempoPhase } from './api';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
 import { EvidenceGlance, primaryGlanceRef } from './evidence/EvidenceGlance';
-import { T as EV_T } from './evidence/shared';
+import { pretty, T as EV_T } from './evidence/shared';
+import { DotaItemIcon } from './DotaAssetIcons';
+import { MatchQuickCheckStrip } from './MatchQuickCheckStrip';
 import { MomentReplay } from './MomentReplay';
 import { PLANS, planByKey } from '../../lib/agent/plans.js';
 import { FindingFeedback } from './FindingFeedback';
@@ -51,6 +53,16 @@ const P = {
   level: { en: 'level on gold', zh: '持平', ru: 'наравне по золоту', es: 'empatado en oro' },
   fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить', es: 'Qué corregir' },
   doNext: { en: 'How to win it', zh: '怎么改 · 机制与赢法', ru: 'Как сыграть на победу', es: 'Cómo ganarla' },
+  actionWhen: { en: 'When', zh: '触发时机', ru: 'Когда', es: 'Cuándo' },
+  actionPlaybook: { en: 'Actionable playbook', zh: '实战改法清单', ru: 'План действий', es: 'Plan de acción' },
+  tempoTitle: { en: 'Phase-by-phase tempo check', zh: '三阶段节奏对照', ru: 'Темп по стадиям игры', es: 'Control de ritmo por fases' },
+  tempoShould: { en: 'Optimal', zh: '应有节奏', ru: 'План', es: 'Óptimo' },
+  tempoActual: { en: 'Actual', zh: '本局实际', ru: 'Факт', es: 'Real' },
+  tempoPhase: {
+    early: { en: 'Early · 0–10m', zh: '前期 · 0–10m', ru: 'Ранняя · 0–10м', es: 'Inicio · 0–10m' },
+    mid: { en: 'Mid · 10–25m', zh: '中期 · 10–25m', ru: 'Мидгейм · 10–25м', es: 'Medio · 10–25m' },
+    late: { en: 'Late · 25m+', zh: '后期 · 25m+', ru: 'Лейт · 25м+', es: 'Tardío · 25m+' },
+  } as Record<TempoPhase, Record<Lang, string>>,
   deepTitle: { en: 'Deep tactical workbench', zh: '深度战术工作台', ru: 'Тактический разбор', es: 'Panel táctico avanzado' },
   deepTablist: { en: 'Deep dive tabs', zh: '深度面板切换', ru: 'Вкладки разбора', es: 'Pestañas de análisis avanzado' },
   tabBlueprint: { en: '5v5 Blueprint', zh: '5v5 阵容与团战蓝图', ru: 'План 5 на 5', es: 'Plan 5v5' },
@@ -152,14 +164,49 @@ const PosterFindingCard: React.FC<{
     ? `${stage.item.clock ? `${stage.item.clock} · ` : ''}${P[stage.mode === 'data' ? 'stageData' : 'stageReplay'][lang]}`
     : '';
   const stageCaption = stage ? stripLeadingClock(stage.item.fact, stage.item.clock) : '';
+  const safeActions: FindingAction[] = Array.isArray(finding.actions)
+    ? finding.actions.filter((a): a is FindingAction => Boolean(a && typeof a === 'object' && typeof a.when === 'string' && a.when.trim() && typeof a.do === 'string' && a.do.trim()))
+    : [];
+  const itemLabel = (k: string) => glance?.names?.[k] ?? glance?.names?.[`item_${k}`] ?? pretty(k);
 
   return (
-    <article className={`pz-card is-fix pz-fix-deck${safeEv.length > 0 ? ' has-ev' : ''}${stage ? ' has-stage' : ''}`}>
+    <article className={`pz-card is-fix pz-fix-deck${safeEv.length > 0 ? ' has-ev' : ''}${stage ? ' has-stage' : ''}${safeActions.length > 0 ? ' has-playbook' : ''}`}>
       <div className="pz-fix-lead">
         {figureNode}
         <h3>{renderText(finding.title)}</h3>
         <p className="pz-claim">{renderText(finding.claim)}</p>
-        {finding.fix && <p className="pz-do"><span>{P.doNext[lang]}</span>{renderText(finding.fix)}</p>}
+        {safeActions.length > 0 ? (
+          <div className="pz-playbook" aria-label={P.actionPlaybook[lang]}>
+            <span className="pz-playbook-label">{P.actionPlaybook[lang]}</span>
+            <ol className="pz-action-list">
+              {safeActions.map((act, ai) => {
+                const items = Array.isArray(act.items) ? act.items.filter((k) => typeof k === 'string' && k.trim()) : [];
+                return (
+                  <li key={ai} className="pz-action">
+                    <div className="pz-action-cue">
+                      <em>{P.actionWhen[lang]}</em>
+                      <span>{renderText(act.when)}</span>
+                    </div>
+                    <p className="pz-action-do">{renderText(act.do)}</p>
+                    {items.length > 0 && (
+                      <div className="pz-action-items">
+                        {items.map((itemKey) => (
+                          <span key={itemKey} className="pz-action-item">
+                            <DotaItemIcon itemKey={itemKey} size="sm" />
+                            <span>{itemLabel(itemKey)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {act.why && <p className="pz-action-why">{renderText(act.why)}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ) : (
+          finding.fix && <p className="pz-do"><span>{P.doNext[lang]}</span>{renderText(finding.fix)}</p>
+        )}
         {feedbackNode}
       </div>
       {safeEv.length > 0 && (
@@ -564,8 +611,6 @@ export const ReviewDoc: React.FC<{
   const t = (b: Record<Lang, string>) => b[lang];
   const deepUid = useId();
   const patchName = (dp: { name: string; hotfix?: string }) => t(dp.hotfix ? T.patchHotfix : T.patchPlain).replace('{p}', dp.name).replace('{d}', (dp.hotfix ?? '').slice(0, 10));
-  const [planHeld, setPlanHeld] = useState(false);
-  const [asked, setAsked] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const [internalDeepTab, setInternalDeepTab] = useState<DeepTabId | null>(null);
   const tabBtnRefs = useRef<Partial<Record<DeepTabId, HTMLButtonElement | null>>>({});
@@ -575,8 +620,6 @@ export const ReviewDoc: React.FC<{
     | null
   >(null);
   useEffect(() => {
-    setPlanHeld(false);
-    setAsked(null);
     setPlanOpen(false);
     setInternalDeepTab(null);
     pendingMapJumpRef.current = null;
@@ -882,12 +925,31 @@ export const ReviewDoc: React.FC<{
             </div>
           )}
 
-          {blueprint.teamfight_plan && (
-            <div className="ag-bp-fight">
-              <h3>{t(T.blueprintTeamfight)}</h3>
-              <p>{renderText(blueprint.teamfight_plan)}</p>
-            </div>
-          )}
+          {(blueprint.teamfight_plan || (Array.isArray(blueprint.teamfight_steps) && blueprint.teamfight_steps.length > 0)) && (() => {
+            const steps = Array.isArray(blueprint.teamfight_steps)
+              ? blueprint.teamfight_steps.filter((s): s is string => typeof s === 'string' && Boolean(s.trim()))
+              : [];
+            return (
+              <div className="ag-bp-fight">
+                <h3>{t(T.blueprintTeamfight)}</h3>
+                {steps.length > 0 ? (
+                  <>
+                    <ol className="ag-bp-steps">
+                      {steps.map((step, si) => (
+                        <li key={si} className="ag-bp-step">
+                          <span className="ag-bp-step-num" aria-hidden="true">{String(si + 1).padStart(2, '0')}</span>
+                          <span>{renderText(step)}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {blueprint.teamfight_plan && <p className="ag-bp-fight-summary">{renderText(blueprint.teamfight_plan)}</p>}
+                  </>
+                ) : (
+                  <p>{renderText(blueprint.teamfight_plan)}</p>
+                )}
+              </div>
+            );
+          })()}
         </section>
       );
   const chaptersSection = hasChapters && (
@@ -1086,31 +1148,19 @@ export const ReviewDoc: React.FC<{
   const planEvidence = Array.isArray(review.game_plan?.evidence)
     ? review.game_plan.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object'))
     : [];
-  const planToggleLabel = planEvidence.length > 0 && onPlan
-    ? t(P.planToggleBoth)
-    : planEvidence.length > 0
-      ? t(P.planToggleEvidence)
-      : t(P.planToggleAsk);
-  const turnPlanTools = (planEvidence.length > 0 || onPlan) && (
+  const tempoCheck = Array.isArray(review.game_plan?.tempo_check)
+    ? review.game_plan.tempo_check.filter((row) => Boolean(row && typeof row === 'object' && row.should && row.actual))
+    : [];
+  const turnPlanTools = planEvidence.length > 0 && (
     <details
       className="ag-fold ag-plan pz-turn-plan"
       open={planOpen}
       onToggle={(e) => setPlanOpen(e.currentTarget.open)}
     >
       <summary>
-        <span>{planToggleLabel}</span>
+        <span>{t(P.planToggleEvidence)}</span>
       </summary>
-      {planEvidence.length > 0 && evidenceList(planEvidence)}
-      {onPlan && (
-        <div className="ag-intent">
-          <p>{t(T.intentAsk)}</p>
-          <div className="ag-intent-row">{PLAN_INTENTS.map((p) => <button key={p.key} type="button" className="ag-btn" onClick={() => { const sent = onPlan(planQuestion(p.key, lang)!); setPlanHeld(!sent); if (sent) setAsked(p.key); }}>{p.label[lang]}</button>)}</div>
-          {planHeld && <p className="ag-intent-note" role="status">{t(T.intentBusy)}</p>}
-          {asked && onReplan && asked !== review.plan && planByKey(asked) && (
-            <p className="ag-intent-note">{t(T.replan).replace('{p}', planByKey(asked)!.label[lang]).replace('{t}', quick ? t(T.replanTime) : '')} <button type="button" className="ag-link" onClick={() => onReplan(asked)}>{t(T.replanGo)}</button></p>
-          )}
-        </div>
-      )}
+      {evidenceList(planEvidence)}
     </details>
   );
   const blindSection = blindSpots.length > 0 && <section className="ag-blind"><h2>{t(T.blind)}</h2><ul className="ag-plain">{blindSpots.map((line, i) => <li key={i}>{renderText(line)}</li>)}</ul></section>;
@@ -1139,7 +1189,7 @@ export const ReviewDoc: React.FC<{
     : null;
   const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
   const againstYourPlan = review.game_plan?.against_your_plan ? review.game_plan.against_your_plan : null;
-  const hasTurnSection = Boolean(fightStrip || reason || goldCurve || againstYourPlan || turnPlanTools);
+  const hasTurnSection = Boolean(fightStrip || reason || goldCurve || againstYourPlan || tempoCheck.length > 0 || turnPlanTools);
   /**
    * A card's big figure, when the review carries one for it: the number large, and what it is under it.
    * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
@@ -1177,6 +1227,16 @@ export const ReviewDoc: React.FC<{
     <article className="ag-doc pz-doc" data-lang={lang}>
       {degradedNote}
 
+      {!isDegraded && matchId && review.hero && (
+        <MatchQuickCheckStrip
+          matchId={matchId}
+          hero={review.hero}
+          lang={lang}
+          onAsk={onAsk}
+          onJumpTime={handleJumpTime}
+        />
+      )}
+
       {hasCons && (
         <section id="review-fixes" className="pz-sec">
           <h2>{t(P.fixes)}</h2>
@@ -1204,7 +1264,7 @@ export const ReviewDoc: React.FC<{
       {hasPros && (
         <section id="review-summary" className="pz-sec">
           <h2>{t(P.good)}</h2>
-          <div className="pz-duo">
+          <div className="pz-duo is-compact">
             {highlights.map((h, i) => {
               const ev = evidenceList(h.evidence ?? []);
               return (
@@ -1244,6 +1304,33 @@ export const ReviewDoc: React.FC<{
                 {goldCurve && <div className="pz-turn-curve">{goldCurve}</div>}
                 {fightStrip}
                 {presenceStrip}
+              </div>
+            )}
+            {tempoCheck.length > 0 && (
+              <div className="pz-tempo" aria-label={t(P.tempoTitle)}>
+                <h4 className="pz-tempo-title">{t(P.tempoTitle)}</h4>
+                <div className="pz-tempo-grid">
+                  {tempoCheck.map((row, ti) => {
+                    const phaseLabel = P.tempoPhase[row.phase]?.[lang] ?? row.phase;
+                    const rowEv = Array.isArray(row.evidence) && row.evidence.length > 0 ? evidenceList(row.evidence) : null;
+                    return (
+                      <article key={`${row.phase}-${ti}`} className={`pz-tempo-card is-${row.phase}`}>
+                        <span className="pz-tempo-phase">{phaseLabel}</span>
+                        <dl className="pz-tempo-dl">
+                          <div className="pz-tempo-row is-should">
+                            <dt>{t(P.tempoShould)}</dt>
+                            <dd>{renderText(row.should)}</dd>
+                          </div>
+                          <div className="pz-tempo-row is-actual">
+                            <dt>{t(P.tempoActual)}</dt>
+                            <dd>{renderText(row.actual)}</dd>
+                          </div>
+                        </dl>
+                        {rowEv && <div className="pz-tempo-ev">{rowEv}</div>}
+                      </article>
+                    );
+                  })}
+                </div>
               </div>
             )}
             {turnPlanTools}

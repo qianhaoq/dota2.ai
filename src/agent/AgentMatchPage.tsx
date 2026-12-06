@@ -7,10 +7,9 @@ import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { ChatRail, type ChatHandle } from './ChatRail';
 import { MatchBoard, MatchGoldCurve } from './MatchBoard';
-import { FightStrip, PLAN_INTENTS, ReviewDoc, type DeepTabId, type Fight } from './ReviewDoc';
+import { ReviewDoc, type DeepTabId } from './ReviewDoc';
 import {
   AgentApiError,
-  fetchEvidence,
   fetchTeamAudit,
   runTeamAuditApi,
   type TeamAuditRequestedSide,
@@ -85,7 +84,7 @@ export const AgentMatchPage: React.FC = () => {
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     selectedPlayerAccountId, selectedPlayerRole,
-    plan, pickPlan, focusFight, pickFocusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
+    plan, focusFight, offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
@@ -248,22 +247,6 @@ export const AgentMatchPage: React.FC = () => {
     };
   }, [isTeamMode, hasTrace, matchId, teamSide, lang, teamTone, model]);
 
-  const [startOverview, setStartOverview] = useState<{ fights: Fight[]; duration: { t: number } | null; turning_fight?: { ref: string } | { none: true } | null } | null>(null);
-
-  const onStartScreen = Boolean(hasTrace && heroKey && !working && state?.status === 'none');
-  useEffect(() => {
-    if (!onStartScreen || !heroKey) { setStartOverview(null); return undefined; }
-    let alive = true;
-    fetchEvidence(matchId, heroKey, lang, 'overview')
-      .then((r) => {
-        if (alive && Array.isArray(r.record?.fights) && r.record?.duration?.t) {
-          setStartOverview(r.record);
-        }
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [onStartScreen, matchId, heroKey, lang]);
-
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
   const pendingMapSecondRef = useRef<number | null>(null);
@@ -317,10 +300,6 @@ export const AgentMatchPage: React.FC = () => {
   const openCoach = () => {
     setChatOpen(true);
     chat.current?.focus();
-  };
-  const sendPlanQuestion = (q: string) => {
-    setChatOpen(true);
-    return chat.current?.send(q) ?? false;
   };
   const suggestions = useMemo(() => {
     if (state?.status !== 'ready') return [];
@@ -772,8 +751,6 @@ export const AgentMatchPage: React.FC = () => {
               degraded={isDegradedReview}
               degradedExtra={isDegradedReview ? compactUploadCard : null}
               onAsk={ask}
-              onPlan={sendPlanQuestion}
-              onReplan={(k) => pickPlan(k)}
               onJumpMap={showTraceVisuals ? (preset, mode) => trackMapRef.current?.focusWindow(preset, mode) : undefined}
               onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
               goldCurve={turnGoldCurve}
@@ -893,53 +870,6 @@ export const AgentMatchPage: React.FC = () => {
               {byokAvailable && !ownModel && <ByokKeyBar onSaved={() => void go()} />}
               <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : (byokAvailable && byokKey ? T.cacheLocalByok : T.cacheStartWeb))}</p>
             </div>
-            <fieldset className="ag-planpick ag-recall">
-              <legend>{t(T.recallPlanTitle)}</legend>
-              <p>{t(T.recallPlanWhy)}</p>
-              <div className="ag-planpick-row" role="group" aria-label={t(T.recallPlanTitle)}>
-                {PLAN_INTENTS.map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    aria-pressed={plan === p.key}
-                    className={`ag-chip-btn ${plan === p.key ? 'is-on' : ''}`}
-                    onClick={() => {
-                      const next = plan === p.key ? null : p.key;
-                      if (next) trackEvent('active_recall_picked', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), kind: 'plan', plan: next });
-                      pickPlan(next);
-                    }}
-                  >
-                    {p.label[lang] ?? p.label.en}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            {hasTrace && startOverview && startOverview.fights.length > 0 && startOverview.duration && (
-              <fieldset className="ag-planpick ag-recall ag-recall-fight">
-                <legend>{t(T.recallFightTitle)}</legend>
-                <p>{t(T.recallFightWhy)}</p>
-                <FightStrip
-                  fights={startOverview.fights}
-                  duration={startOverview.duration.t}
-                  turn={focusFight}
-                  lang={lang}
-                  onAsk={() => {}}
-                  onSelectFight={(fight) => {
-                    const next = focusFight === fight.ref ? null : fight.ref;
-                    if (next) trackEvent('active_recall_picked', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), kind: 'fight' });
-                    pickFocusFight(next);
-                  }}
-                  fightActionLabel={t(T.recallFightAction)}
-                />
-                {focusFight && (
-                  <p className="ag-recall-fight-picked">
-                    <span>{t(T.recallFightSelected)}</span>{' '}
-                    <b>{startOverview.fights.find((f) => f.ref === focusFight)?.clock ?? focusFight}</b>{' '}
-                    <button type="button" className="ag-link" onClick={() => pickFocusFight(null)}>{t(T.recallFightClear)}</button>
-                  </p>
-                )}
-              </fieldset>
-            )}
             {offered.length > 1 && (
               <fieldset className="ag-planpick">
                 <legend>{t(T.modelAsk)}</legend>

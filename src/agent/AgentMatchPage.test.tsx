@@ -959,27 +959,30 @@ describe('AgentMatchPage', () => {
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toMatchObject({ question: '怎么推？', plan: 'push' });
   });
 
-  it('from a review made without a plan, the reader can have it made again for one: the start opens for that plan without an upfront quiz', async () => {
+  it('omits both pre-review and post-review plan/focus-fight questionnaires (zero nagging)', async () => {
     mockFetch({
-      '/chat': () => sse([{ text: '答。' }, { done: true }]),
       'ref=overview': overview,
-      '/review?': (url: string) => (url.includes('plan=') ? { status: 'none' } : { status: 'ready', review: { ...review, lang: 'zh' }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 }),
+      '/review?': { status: 'ready', review: { ...review, lang: 'zh' }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
     });
     ui.lang = 'zh';
-    const Where = () => { const l = useLocation(); return <p data-testid="where">{l.search}</p>; };
-    render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh']}><Where /><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh']}><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
     await screen.findByRole('heading', { level: 2, name: '问题与改法' });
-    const section = document.querySelector('details.ag-plan')!;
-    expect(section).toBeTruthy();
-    // Nothing is offered until the reader asks about a plan.
-    expect(within(section as HTMLElement).queryByRole('button', { name: '重写' })).toBeNull();
-    fireEvent.click(within(section as HTMLElement).getByRole('button', { name: '抓人带节奏' }));
-    const note = await within(section as HTMLElement).findByText(/也可以按「抓人带节奏」重写整份复盘/);
-    fireEvent.click(within(note as HTMLElement).getByRole('button', { name: '重写' }));
-    expect(screen.getByTestId('where').textContent).toContain('plan=gank');
+    // Post-review plan picker & rewrite prompt are removed.
+    expect(document.querySelector('.ag-intent')).toBeNull();
+    expect(screen.queryByRole('button', { name: '抓人带节奏' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '重写' })).toBeNull();
+    cleanup();
+    // Pre-review start screen also goes straight to the primary CTA without plan or turning-point fight quizzes.
+    mockFetch({
+      '/review?': { status: 'none' },
+      '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
+    });
+    render(<MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=zh']}><Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes></MemoryRouter>);
     expect(await screen.findByRole('button', { name: '开始复盘' })).toBeTruthy();
-    expect(screen.queryByRole('radiogroup', { name: '这局你想怎么打？（可选）' })).toBeNull();
+    expect(document.querySelector('.ag-recall')).toBeNull();
+    expect(screen.queryByText(/这局你原本想怎么打/)).toBeNull();
+    expect(screen.queryByText(/你感觉哪波团最关键/)).toBeNull();
   });
 
   it('a word on a finding names the review on screen: its prompt version and its writer\'s own id, never "the default"', async () => {
@@ -1743,24 +1746,15 @@ describe('AgentMatchPage', () => {
     expect(improvements.compareDocumentPosition(turnSec) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(turnSec.compareDocumentPosition(deep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(section.open).toBe(false);
-
-    // A moment is pinned for a typed question; picking a plan does not send it along, and leaves it pinned.
+    // Plan-intent quiz buttons are no longer rendered inside the attribution fold.
+    expect(plan.queryByRole('button', { name: 'Lanes into towers' })).toBeNull();
+    // Clicking Ask coach on an evidence row still pins the moment cleanly in ChatRail.
     fireEvent.click(screen.getAllByRole('button', { name: 'Ask coach' })[0]);
     expect(await screen.findByText('About')).toBeTruthy();
-    fireEvent.click(plan.getByRole('button', { name: 'Lanes into towers' }));
-    await waitFor(() => expect(screen.getByText('Your play fit the plan.')).toBeTruthy());
-    const sent = JSON.parse(String(calls.find((c) => c.url.includes('/chat'))!.init!.body));
-    expect(sent).toEqual({ hero: 'beastmaster', lang: 'en', question: 'My plan this game was to win the lanes and take towers early. Did my play fit it? Was it sound against their line-up? And where it failed, was that my play, the plan, or what the enemy did?', history: [] });
-    expect(screen.getByText('Reading who took the map, and when')).toBeTruthy();
-    expect(screen.getByText('About')).toBeTruthy();
-    // The reader's own words are shown as the question.
-    expect(screen.getByText(/My plan this game was to win the lanes/)).toBeTruthy();
   });
 
-  it('a review without a game plan still offers to check the reader\'s plan; while the coach is answering, a second pick is not sent', async () => {
-    let chats = 0;
+  it('a review without game_plan evidence omits the empty attribution disclosure cleanly (no plan quiz)', async () => {
     mockFetch({
-      '/chat': () => { chats += 1; return new Promise(() => {}); },
       'ref=overview': overview,
       '/review?': { status: 'ready', review: { ...review, lang: 'zh' }, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
       '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
@@ -1768,21 +1762,9 @@ describe('AgentMatchPage', () => {
     ui.lang = 'zh';
     page('/r/9100904020?hero=beastmaster&lang=zh');
     await screen.findByRole('heading', { level: 2, name: '问题与改法' });
-    const section = document.querySelector('details.ag-plan')!;
-    expect(section).toBeTruthy();
-    const plan = within(section as HTMLElement);
-    expect(plan.queryByText('走势')).toBeNull();
-    expect(plan.getByText('这局你本来想怎么打？告诉教练，它会对照录像回答。')).toBeTruthy();
-    expect(plan.getAllByRole('button').map((b) => b.textContent)).toEqual(['线优转推进', '抓人带节奏', '带线牵制', '发育拖后期']);
-    fireEvent.click(plan.getByRole('button', { name: '抓人带节奏' }));
-    await waitFor(() => expect(chats).toBe(1));
-    expect(screen.getByText(/我这局的思路是「抓人带节奏、打压制」/)).toBeTruthy();
-    expect(plan.queryByRole('status')).toBeNull();
-    fireEvent.click(plan.getByRole('button', { name: '发育拖后期' }));
-    // Not sent, and the reader is told why.
-    expect((await plan.findByRole('status')).textContent).toBe('教练还在回答上一个问题，等它答完再选。');
-    expect(chats).toBe(1);
-    expect(screen.queryByText(/发育拖后期再打团/)).toBeNull();
+    expect(document.querySelector('details.ag-plan')).toBeNull();
+    expect(document.querySelector('.ag-intent')).toBeNull();
+    expect(screen.queryByText(/这局你本来想怎么打/)).toBeNull();
   });
 
   it('ready: the scoreboard (both line-ups, the reader marked) sits in #review-team after the findings, with tiles up front and the full table folded', async () => {
