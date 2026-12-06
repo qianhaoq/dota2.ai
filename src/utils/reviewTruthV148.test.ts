@@ -280,6 +280,14 @@ describe('PR 1 (v148) Step 2 — 7.42a STRATZ all-bracket fallback, own-hero kit
     expect(pooled.result.items.length).toBeGreaterThanOrEqual(4);
     expect(pooled.result.items.some((x: any) => x.item === 'blink' || x.item === 'black_king_bar')).toBe(true);
 
+    // Codex P1: items censored (<25 buys) in some brackets (e.g. Chen pos 4 Rod of Atos) are omitted with an explicit gap,
+    // never summed as partial counts against the all-brackets game denominator.
+    const chenPos4: any = allBracketsItemsFor(66, { pos: 4, kind: 'support' }, pd742a);
+    expect(chenPos4.result).toBeTruthy();
+    expect(chenPos4.result.items.some((x: any) => x.item === 'rod_of_atos')).toBe(false);
+    expect(chenPos4.result.items.some((x: any) => x.item === 'vladmir')).toBe(true);
+    expect(chenPos4.gaps.some((g: any) => g.topic === 'all_brackets_items_censored' && g.omitted_count > 0)).toBe(true);
+
     // Unknown != false: missing hero id or role returns null + gap.
     const missing = allBracketsItemsFor(null as any, { pos: null, kind: null } as any, pd742a);
     expect(missing.result).toBeNull();
@@ -424,6 +432,11 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     expect(itemOrderContradictions('下局建议先出恐鳌之心再补黑皇杖。', heldMap)).toEqual([]);
     expect(itemOrderContradictions('下局不要把恐鳌之心放到黑皇杖前面。', heldMap)).toEqual([]);
     expect(itemOrderContradictions('如果先出了恐鳌之心再出黑皇杖会更好。', heldMap)).toEqual([]);
+    // Negated historical assertions must pass cleanly (never flip polarity).
+    expect(itemOrderContradictions('You never bought Heart of Tarrasque before Black King Bar.', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('You had not bought Heart before Black King Bar.', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('你从未在黑皇杖之前先出了恐鳌之心。', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('你并没有先出了恐鳌之心再出黑皇杖。', heldMap)).toEqual([]);
     // True chronological order passes cleanly.
     expect(itemOrderContradictions('你先做出黑皇杖，之后才补了恐鳌之心。', heldMap)).toEqual([]);
     // Subject-scoped: claims about another hero (ally or enemy) are NOT checked against the player's timeline!
