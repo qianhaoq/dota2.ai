@@ -211,6 +211,8 @@ export function createTraceBuilder() {
   const healsMap = new Map();
   let healRows = 0;
   const creepKills = []; const creepKillLoc = []; const laneKills = []; const roshanDeaths = []; const tormentorDeaths = [];
+  /** All enemy combat-log ward kills (including summons/towers, not only heroes): [t, 'o'|'s', attackerTeam|0, targetTeam|0]. */
+  const wardKillEvents = [];
   /** Smoke of Deceit and runes on heroes: [from, hero, by (smoke) or rune kind, to or null while it lasted to the end]. */
   const smokes = []; const runes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
@@ -456,28 +458,38 @@ export function createTraceBuilder() {
           break;
         case 'DOTA_COMBATLOG_DEATH':
           if (realHero(e.target_hero, e.target_illusion)) deaths.push([t, id(e.target), id(e.attacker), row]);
-          else if (e.target_hero !== true && e.attacker_hero === true && typeof e.attacker === 'string') {
-            // A kill by a hero or by its illusion: the gold and the last hit are the hero's either way.
-            if (e.target === ROSHAN) roshanDeaths.push([t, id(e.attacker), side(e.attacker_team), row, flag(e.visible_radiant), flag(e.visible_dire)]);
-            else if (e.target === TORMENTOR) tormentorDeaths.push([t, id(e.attacker), side(e.attacker_team), row]);
-            else {
-              const kind = killKind(e);
-              const attackerId = id(e.attacker);
-              creepKills.push([t, attackerId, kind, Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
-              const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
-              const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
-              // Verified locality parallel to creep_kills (Trace v5):
-              // [x, y] when combat log carried explicit non-zero coordinates; 1 when a confirmed non-illusion
-              // direct basic attack guarantees hero-local coordinates; 0 when locality is unestablished
-              // (illusion, unknown attacker_illusion, or spell/DoT without coordinates).
-              creepKillLoc.push(hasExplicitLoc ? [Math.round(e.location_x), Math.round(e.location_y)] : directBasicAttack ? 1 : 0);
-              // Verified-local lane-creep kills for observed wave-front proxy (Trace v4):
-              // Keep explicit non-zero kill coordinates when present, or confirmed non-illusion direct
-              // basic attacks (no spell/DoT inflictor) whose position is local to the real hero.
-              // Illusion kills, unknown attacker_illusion, and spell/DoT kills without coordinates are omitted.
-              if (kind === 'l' || kind === 'd' || kind === 'u') {
-                if (hasExplicitLoc) laneKills.push([t, attackerId, Math.round(e.location_x), Math.round(e.location_y)]);
-                else if (directBasicAttack) laneKills.push([t, attackerId]);
+          else if (e.target_hero !== true) {
+            if (e.target === 'npc_dota_observer_wards' || e.target === 'npc_dota_sentry_wards') {
+              const mine = side(e.attacker_team);
+              const theirs = side(e.target_team);
+              const hasRealAttacker = typeof e.attacker === 'string' && e.attacker.length > 0 && e.attacker !== 'dota_unknown' && e.attacker !== e.target;
+              if (hasRealAttacker && (!mine || !theirs || mine !== theirs)) {
+                wardKillEvents.push([t, e.target === 'npc_dota_observer_wards' ? 'o' : 's', mine, theirs]);
+              }
+            }
+            if (e.attacker_hero === true && typeof e.attacker === 'string') {
+              // A kill by a hero or by its illusion: the gold and the last hit are the hero's either way.
+              if (e.target === ROSHAN) roshanDeaths.push([t, id(e.attacker), side(e.attacker_team), row, flag(e.visible_radiant), flag(e.visible_dire)]);
+              else if (e.target === TORMENTOR) tormentorDeaths.push([t, id(e.attacker), side(e.attacker_team), row]);
+              else {
+                const kind = killKind(e);
+                const attackerId = id(e.attacker);
+                creepKills.push([t, attackerId, kind, Number.isInteger(e.last_hits) && e.last_hits >= 0 ? e.last_hits : null, Number.isFinite(e.networth) && e.networth >= 0 ? Math.round(e.networth) : null]);
+                const hasExplicitLoc = Number.isFinite(e.location_x) && Number.isFinite(e.location_y) && !(e.location_x === 0 && e.location_y === 0);
+                const directBasicAttack = e.attacker_illusion === false && (!e.inflictor || e.inflictor === 'dota_unknown');
+                // Verified locality parallel to creep_kills (Trace v5):
+                // [x, y] when combat log carried explicit non-zero coordinates; 1 when a confirmed non-illusion
+                // direct basic attack guarantees hero-local coordinates; 0 when locality is unestablished
+                // (illusion, unknown attacker_illusion, or spell/DoT without coordinates).
+                creepKillLoc.push(hasExplicitLoc ? [Math.round(e.location_x), Math.round(e.location_y)] : directBasicAttack ? 1 : 0);
+                // Verified-local lane-creep kills for observed wave-front proxy (Trace v4):
+                // Keep explicit non-zero kill coordinates when present, or confirmed non-illusion direct
+                // basic attacks (no spell/DoT inflictor) whose position is local to the real hero.
+                // Illusion kills, unknown attacker_illusion, and spell/DoT kills without coordinates are omitted.
+                if (kind === 'l' || kind === 'd' || kind === 'u') {
+                  if (hasExplicitLoc) laneKills.push([t, attackerId, Math.round(e.location_x), Math.round(e.location_y)]);
+                  else if (directBasicAttack) laneKills.push([t, attackerId]);
+                }
               }
             }
           }
@@ -819,7 +831,8 @@ export function createTraceBuilder() {
         // Every ward seen: [placed (null: standing when the replay began), ended (null: still up at the end), team,
         // 'o' observer / 's' sentry, x, y, dewarded? (1|0|null when deletion rows carry hp)]. Only when the extract had a ward file.
         // Valve's engine also sets hp === 0 when a ward expires naturally at 360 s (observer) / 420 s (sentry), so
-        // full-lifespan deletions without a matching combat-log ward kill within ±2.5 s are classified as expired (0).
+        // full-lifespan hp===0 deletions require a matching combat-log kill (hero or summon/unit) within ±2.5 s to be
+        // classified as dewarded (1); otherwise they stay unknown (null) rather than writing a false 0 or 1.
         ...(wardRows ? {
           wards: [...wards.values()]
             .map((w) => {
@@ -830,8 +843,13 @@ export function createTraceBuilder() {
                 const life = wTo - w.from;
                 const fullMin = kindCode === 'o' ? 350 : 410;
                 if (life >= fullMin) {
-                  const killedByHero = creepKills.some((ck) => ck[2] === kindCode && Math.abs(ck[0] - wTo) <= 2.5);
-                  dewarded = killedByHero ? 1 : 0;
+                  const killed = wardKillEvents.some(([kt, kc, kTeam, tTeam]) => (
+                    kc === kindCode
+                    && Math.abs(kt - wTo) <= 2.5
+                    && (kTeam === 0 || kTeam !== w.team)
+                    && (tTeam === 0 || tTeam === w.team)
+                  ));
+                  dewarded = killed ? 1 : null;
                 }
               }
               return hasWardHp

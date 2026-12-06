@@ -84,9 +84,10 @@ const heroState = (t: number, hero: string, team: number, slot: number, extra: R
 });
 
 describe('PR 1 (v148) Step 1 — Tool truth fixes', () => {
-  it('wardReport distinguishes 360s natural observer expiry (hp===0) from real dewards, and keeps unknown null when creep_kills is absent', () => {
-    // Reproduces 9121044324 Primal Beast: 2 observers living 359s & 370s with hp===0 (flag 1) and no enemy ward kills -> expired, NOT dewarded.
-    const tExpired = makeWardTrace({
+  it('wardReport & buildTrace preserve null uncertainty on ambiguous full-lifespan wards while catching summon & hero kills', () => {
+    // Reproduces 9121044324 Primal Beast: 2 observers living 359s & 370s with hp===0 (flag 1) and no enemy hero ward kills ->
+    // NEVER falsely dewarded, AND NEVER falsely confirmed expired (a summon kill could be absent from creep_kills): stay null + explicit gap.
+    const tAmbig = makeWardTrace({
       uses: [
         [600, 'primal_beast', 'item_ward_observer'],
         [1200, 'primal_beast', 'item_ward_observer'],
@@ -97,12 +98,28 @@ describe('PR 1 (v148) Step 1 — Tool truth fixes', () => {
       ],
       kills: [],
     });
-    const rExp: any = wardReport(tExpired, { hero: 'primal_beast' });
-    expect(rExp.dewarded_count).toBe(0);
-    expect(rExp.expired_count).toBe(2);
-    expect(rExp.placements.every((p: any) => p.dewarded === false)).toBe(true);
+    const rAmbig: any = wardReport(tAmbig, { hero: 'primal_beast' });
+    expect(rAmbig.dewarded_count).toBeNull();
+    expect(rAmbig.expired_count).toBeNull();
+    expect(rAmbig.placements.every((p: any) => p.dewarded === null)).toBe(true);
+    expect(rAmbig.gaps).toContainEqual({
+      topic: 'ward_dewarded',
+      reason: 'full_lifespan_ward_expiry_or_non_hero_kill_ambiguous',
+      count: 2,
+    });
 
-    // Real early deward (70s) + last-second enemy deward (359s WITH matching enemy 'o' kill within 2.5s) -> both dewarded.
+    // Confirmed hp > 0 expiry (flag 0) -> expired_count: 1, dewarded: false.
+    const tConfirmedExp = makeWardTrace({
+      uses: [[600, 'primal_beast', 'item_ward_observer']],
+      wards: [[600, 960, 2, 'o', 0, 0, 0]],
+      kills: [],
+    });
+    const rConfirmedExp: any = wardReport(tConfirmedExp, { hero: 'primal_beast' });
+    expect(rConfirmedExp.dewarded_count).toBe(0);
+    expect(rConfirmedExp.expired_count).toBe(1);
+    expect(rConfirmedExp.placements[0].dewarded).toBe(false);
+
+    // Real early deward (70s) + last-second enemy hero deward (359s WITH matching enemy 'o' kill within 2.5s) -> both dewarded.
     const tDewarded = makeWardTrace({
       uses: [
         [300, 'primal_beast', 'item_ward_observer'],
@@ -128,6 +145,32 @@ describe('PR 1 (v148) Step 1 — Tool truth fixes', () => {
     expect(rBlank.expired_count).toBeNull();
     expect(rBlank.placements[0].dewarded).toBeNull();
     expect(rBlank.gaps.some((g: any) => g.topic === 'ward_dewarded')).toBe(true);
+
+    // Trace builder: boar (non-hero summon) killing a 355s observer keeps dewarded = 1 (never 0);
+    // unmatched 360s hp===0 expiry writes null (never false 0 or 1); hp > 0 writes 0.
+    const wb = createTraceBuilder();
+    wb.addState(heroState(0, 'primal_beast', 2, 0));
+    wb.addState(heroState(400, 'primal_beast', 2, 0));
+    wb.addState(heroState(0, 'beastmaster', 3, 5));
+    wb.addState(heroState(400, 'beastmaster', 3, 5));
+    wb.addWard({ entity_id: 'w_boar', event: 'created', t: 10, team: 2, kind: 'observer', x: 0, y: 0 });
+    wb.addWard({ entity_id: 'w_boar', event: 'deleted', t: 365, hp: 0 });
+    wb.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH',
+      t: 365,
+      target: 'npc_dota_observer_wards',
+      target_hero: false,
+      target_team: 2,
+      attacker: 'npc_dota_beastmaster_boar_4',
+      attacker_hero: false,
+      attacker_team: 3,
+    }, 1);
+    wb.addWard({ entity_id: 'w_nat0', event: 'created', t: 20, team: 2, kind: 'observer', x: 100, y: 100 });
+    wb.addWard({ entity_id: 'w_nat0', event: 'deleted', t: 380, hp: 0 });
+    wb.addWard({ entity_id: 'w_nat100', event: 'created', t: 30, team: 2, kind: 'observer', x: 200, y: 200 });
+    wb.addWard({ entity_id: 'w_nat100', event: 'deleted', t: 390, hp: 100 });
+    const built = wb.finish({ match_id: 9121044324 });
+    expect(built.wards.map((w: any) => w[6])).toEqual([1, null, 0]);
   });
 
   it('fightReport excludes item_chipped_vest and necrolyte_heartstopper_aura from opener/initiator and sets factual contact_role', () => {
@@ -266,9 +309,28 @@ describe('PR 1 (v148) Step 2 — 7.42a STRATZ all-bracket fallback, own-hero kit
     expect(checkup.player_item_timings_vs_stratz.public_games).toBeGreaterThan(100);
     expect(Array.isArray(checkup.player_item_timings_vs_stratz.matched_built)).toBe(true);
     expect(Array.isArray(checkup.player_item_timings_vs_stratz.notable_unbuilt)).toBe(true);
+
+    // Unknown != false: blanking trace.items or player inventory omits player_item_timings_vs_stratz (never invents notable_unbuilt) and emits a gap.
+    const noItemsTrace: any = { ...trace9100, items: undefined };
+    const checkupNoItems: any = checkupForHero(noItemsTrace, { hero: 'beastmaster' }, { match: anonMatch });
+    expect(checkupNoItems.player_item_timings_vs_stratz).toBeUndefined();
+    expect(checkupNoItems.gaps).toContainEqual({
+      topic: 'player_item_timings_vs_stratz',
+      reason: 'player_inventory_missing_in_trace',
+    });
+    const emptyInvTrace: any = {
+      ...trace9100,
+      items: trace9100.items.map((inv: any, idx: number) => (trace9100.heroes[idx]?.key === 'beastmaster' ? {} : inv)),
+    };
+    const checkupEmptyInv: any = checkupForHero(emptyInvTrace, { hero: 'beastmaster' }, { match: anonMatch });
+    expect(checkupEmptyInv.player_item_timings_vs_stratz).toBeUndefined();
+    expect(checkupEmptyInv.gaps).toContainEqual({
+      topic: 'player_item_timings_vs_stratz',
+      reason: 'player_inventory_missing_in_trace',
+    });
   });
 
-  it('buildCheck surfaces my_hero_kit_upgrades when player Scepter/Shard intersects enemy breakable passives or channels', () => {
+  it('buildCheck surfaces my_hero_kit_upgrades with readable descriptions when player Scepter/Shard intersects enemy passives or channels', () => {
     const tPb = JSON.parse(JSON.stringify(trace9100));
     const replaceHero = (oldKey: string, newKey: string) => {
       const h = tPb.heroes.find((x: any) => x.key === oldKey);
@@ -293,33 +355,53 @@ describe('PR 1 (v148) Step 2 — 7.42a STRATZ all-bracket fallback, own-hero kit
       item: 'ultimate_scepter',
       mechanics: expect.arrayContaining(['applies_break']),
     });
+    expect(b.my_hero_kit_upgrades.scepter.summary?.[0]).toBeTruthy();
+    expect(b.my_hero_kit_upgrades.scepter.summary?.[0]).not.toContain('[object Object]');
     expect(b.my_hero_kit_upgrades.scepter.matches_enemies?.enemy_breakable_passives?.some((m: any) => m.enemy === 'monkey_king' || m.enemy === 'necrolyte')).toBe(true);
     expect(b.my_hero_kit_upgrades.shard).toMatchObject({
       item: 'aghanims_shard',
       mechanics: expect.arrayContaining(['grants_stun']),
     });
+    expect(b.my_hero_kit_upgrades.shard.summary?.[0]).toBeTruthy();
+    expect(b.my_hero_kit_upgrades.shard.summary?.[0]).not.toContain('[object Object]');
     expect(b.my_hero_kit_upgrades.shard.matches_enemies?.enemy_channeling_threats).toContain('witch_doctor');
   });
 });
 
 describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check, translation & compatibility', () => {
-  it('mechanicsContradictions flags BKB-blocked items falsely claimed to pierce BKB while allowing negated statements and BKB-piercing items', () => {
+  it('mechanicsContradictions binds immunity claims to the clause & subject item without blaming an earlier item', () => {
     expect(mechanicsContradictions('天堂之戟可对减益免疫单位施放，用来打断大圣。')).not.toEqual([]);
     expect(mechanicsContradictions('Heaven\'s Halberd pierces Debuff Immunity against Monkey King.')).not.toEqual([]);
+    expect(mechanicsContradictions('Heaven\'s Halberd disarms and pierces BKB.')).not.toEqual([]);
+    expect(mechanicsContradictions('天堂之戟在对方开BKB时可穿透减益免疫。')).not.toEqual([]);
     expect(mechanicsContradictions('天堂之戟无法对减益免疫单位施放，需要等大圣 BKB 结束。')).toEqual([]);
     expect(mechanicsContradictions('Halberd cannot be cast on BKB targets.')).toEqual([]);
     expect(mechanicsContradictions('深渊之刃可无视减益免疫控住开启 BKB 的大圣。')).toEqual([]);
+    // Multi-item clauses: do NOT attribute the second item's BKB-pierce to the first item!
+    expect(mechanicsContradictions('Use Heaven\'s Halberd first, then Abyssal Blade pierces BKB.')).toEqual([]);
+    expect(mechanicsContradictions('Build Heaven\'s Halberd into Abyssal Blade which pierces BKB.')).toEqual([]);
+    expect(mechanicsContradictions('先用天堂之戟，再接深渊之刃无视减益免疫。')).toEqual([]);
   });
 
-  it('itemOrderContradictions flags false earlier-than build order claims against player item_timeline', () => {
+  it('itemOrderContradictions flags false historical purchase-order claims while allowing forward-looking recommendations', () => {
     const heldMap = new Map([
       ['black_king_bar', { t: 1899, clock: '31:39' }],
       ['reaver', { t: 2291, clock: '38:11' }],
       ['heart', { t: 2514, clock: '41:54' }],
     ]);
-    // Reproduces 9121044324 live hallucination: claiming Reaver / Heart came BEFORE BKB!
+    // Reproduces 9121044324 live hallucination: claiming Reaver / Heart came BEFORE BKB in this game.
     expect(itemOrderContradictions('别再让掠夺者之斧、恐鳌之心插到黑皇杖前面。', heldMap).length).toBeGreaterThanOrEqual(1);
-    expect(itemOrderContradictions('Do not build Heart before Black King Bar.', heldMap).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('你先出了恐鳌之心再出黑皇杖。', heldMap).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('你在黑皇杖之前先出了恐鳌之心。', heldMap).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('You bought Heart before Black King Bar.', heldMap).length).toBeGreaterThanOrEqual(1);
+    expect(itemOrderContradictions('Stop building Heart before Black King Bar.', heldMap).length).toBeGreaterThanOrEqual(1);
+    // Forward-looking or counterfactual recommendations MUST pass cleanly (model judges build advice).
+    expect(itemOrderContradictions('Next game, buy Heart before Black King Bar.', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('Do not build Heart before Black King Bar.', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('You should have bought Heart before Black King Bar.', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('下局建议先出恐鳌之心再补黑皇杖。', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('下局不要把恐鳌之心放到黑皇杖前面。', heldMap)).toEqual([]);
+    expect(itemOrderContradictions('如果先出了恐鳌之心再出黑皇杖会更好。', heldMap)).toEqual([]);
     // True chronological order passes cleanly.
     expect(itemOrderContradictions('你先做出黑皇杖，之后才补了恐鳌之心。', heldMap)).toEqual([]);
   });

@@ -343,7 +343,17 @@ describe('Phase 4.1: benchmarks.json revival, CheckupCard & economy diagnostics'
     expect(aggCheckup.compared_metrics).toBe(0);
     expect(aggCheckup.metrics.find((m: any) => m.key === 'first_big_item_min').benchmark).toBeNull();
     expect(aggCheckup.item_median_ref).toMatchObject({ hero: 'sven', position: 1, games: 100 });
-    expect(renderToStaticMarkup(React.createElement(CheckupCardView, { record: aggCheckup, lang: 'en' }))).toBe('');
+    // v148: CheckupCardView activates the explicitly attributed STRATZ timing panel when player_item_timings_vs_stratz exists,
+    // without fabricating match-level P25/P50/P75 quartiles, and still renders empty when both corpus cohorts and STRATZ timings are absent.
+    const aggHtml = renderToStaticMarkup(React.createElement(CheckupCardView, { record: aggCheckup, lang: 'en' }));
+    expect(aggHtml).toContain('ag-stratz-checkup');
+    expect(aggHtml).toContain('STRATZ');
+    expect(aggHtml).not.toContain('ag-checkup-row');
+    expect(aggHtml).not.toContain('P25');
+    expect(renderToStaticMarkup(React.createElement(CheckupCardView, {
+      record: { ...aggCheckup, player_item_timings_vs_stratz: undefined },
+      lang: 'en',
+    }))).toBe('');
 
     // Defense-in-depth: even if an older/malformed table injects stratz_bracket_items directly under cohorts.metrics, checkupForHero rejects it.
     const legacyFakeTable = {
