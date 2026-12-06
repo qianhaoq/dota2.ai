@@ -549,4 +549,119 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     expect(item741.patch_matched).toBe(false);
     expect(item741.kb_verified_facts).toBeUndefined();
   });
+
+  it('CLOCK_RE avoids compound-word hyphen (-10:00 from pre-10:00) and punctuation-colon (40:06:) splits while keeping negative pre-horn clocks', () => {
+    const enSources = [
+      { ref: 'lane:tidehunter', clock: '10:00', deaths_before_10: 3 },
+      { ref: 'macro:tidehunter:ld:3', t: 2406, clock: '40:06', bought_back: false, estimated_buyback_cost: 1473 },
+      { ref: 'death:tidehunter:0', t: -45, clock: '-0:45', hp: 620 },
+    ];
+    // English compound hyphen ("pre-10:00", "post-40:06") must parse 10:00 / 40:06, never bogus negative clocks.
+    expect(verifyText('Three pre-10:00 deaths set the lane behind.', enSources, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+    // Trailing punctuation colon ("40:06: bought_back") must stay one clock, never split into standalone 40 and 06.
+    expect(verifyText('40:06: died with 1,473 estimated buyback cost.', enSources, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+    // Genuine negative pre-horn clocks still parse as negative and verify against -0:45.
+    expect(verifyText('Died at -0:45 with 620 HP.', enSources, [], { lang: 'en' })).toEqual({ ok: true, problems: [] });
+    expect(verifyText('在-0:45阵亡时有 620 血。', enSources, [], { lang: 'zh' })).toEqual({ ok: true, problems: [] });
+    // Bogus negative clock (-10:00 preceded by space) is still rejected!
+    const badNeg = verifyText('Died at -10:00 in lane.', enSources, [], { lang: 'en' });
+    expect(badNeg.ok).toBe(false);
+    expect(badNeg.problems).toContainEqual(expect.objectContaining({ kind: 'time', text: '-10:00' }));
+    // HH:MM:SS is still ignored (not misparsed as MM:SS).
+    expect(verifyText('Timestamp 1:23:45 is ignored.', enSources, [], { lang: 'en' }).problems.filter((p: any) => p.kind === 'time')).toEqual([]);
+  });
+
+  it('allows counted integers backed by a card’s own cited child record (e.g. farm:hero:2 last_hits) while still blocking uncited/summed counts', () => {
+    const farmSources = [
+      {
+        ref: 'farm:primal_beast',
+        ref_scope: 'summary',
+        stretches: [
+          {
+            ref: 'farm:primal_beast:2',
+            t: 600,
+            from: 600,
+            to: 1200,
+            clock: '10:00–20:00',
+            me: { gained: 2887, last_hits: 41 },
+            gold_by_source: { enemy: { hero_kills_and_assists: 76, buildings: 0 } },
+          },
+          { ref: 'farm:primal_beast:3', t: 1200, from: 1200, to: 1800, clock: '20:00–30:00', me: { gained: 2667, last_hits: 32 } },
+        ],
+      },
+    ];
+    const baseRev = {
+      verdict: '中期刷钱效率偏低拖慢了关键装备节奏。',
+      highlights: [],
+      findings: [{
+        title: '中期刷钱不够导致装备偏晚',
+        claim: '10:00–20:00 你只有 41 个正补，20:00–30:00 只有 32 个正补。',
+        actions: [{ when: '团战结束后兵线推过来时', do: '优先收掉两波线上小兵再转野区。', why: '10:00–20:00 的 41 个正补拉慢了关键装节奏。' }],
+        evidence: [{ refs: ['farm:primal_beast:2', 'farm:primal_beast:3'], fact: '10:00–20:00 你 41 个正补；20:00–30:00 32 个正补。' }],
+      }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '中期刷钱效率偏低拖慢了关键装备节奏。',
+        tempo_check: [
+          { phase: 'mid', should: '优先收线上兵线补足经济。', actual: '10:00–20:00 你只有 41 个正补。', evidence: [{ refs: ['farm:primal_beast:2'], fact: '10:00–20:00 41 个正补。' }] },
+          { phase: 'late', should: '保持兵线压力。', actual: '20:00–30:00 只有 32 个正补。', evidence: [{ refs: ['farm:primal_beast:3'], fact: '20:00–30:00 32 个正补。' }] },
+        ],
+      },
+      blind_spots: [],
+    };
+    const okCheck = verifyReview(baseRev, farmSources, [], { lang: 'zh', requireStructure: true });
+    expect(okCheck.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    // Summed / unbacked count ("73 个正补" = 41 + 32, not in any record) is STILL strictly rejected!
+    const summedCheck = verifyReview({
+      ...baseRev,
+      findings: [{ ...baseRev.findings[0], claim: '10:00 到 30:00 一共拿到 73 个正补。' }],
+    }, farmSources, [], { lang: 'zh', requireStructure: true });
+    expect(summedCheck.problems).toContainEqual(expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '73' }));
+
+    // Non-count gold breakdown fields inside `gold_by_source` (e.g. `hero_kills_and_assists: 76` gold) MUST NOT back a count!
+    const goldAsCount = verifyReview({
+      ...baseRev,
+      findings: [{ ...baseRev.findings[0], claim: '10:00–20:00 你拿到 76 次助攻。' }],
+    }, farmSources, [], { lang: 'zh', requireStructure: true });
+    expect(goldAsCount.problems).toContainEqual(expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '76' }));
+
+    // Codex P1 regression: building-damage fields (`hero_damage_to_buildings`, `team_heroes_damage_to_buildings`)
+    // end in `_buildings` but hold damage, NEVER counts — whether nested inside `phases[]` or returned standalone,
+    // they must NOT authorize fabricated kill/assist counts!
+    const phaseRecord = { ref: 'phase:pb:2', t: 600, from: 600, to: 1200, clock: '10:00–20:00', hero_damage_to_buildings: 42, team_heroes_damage_to_buildings: 85 };
+    const dmgRev = {
+      verdict: '中期推进偏慢。',
+      highlights: [],
+      findings: [{
+        title: '推进伤害偏低',
+        claim: '10:00–20:00 你拿到了 42 次击杀，队友拿到 85 次助攻。',
+        actions: [{ when: '赢下团战后', do: '优先推进外塔。', why: '把人头优势换成地图控制。' }],
+        evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 建筑伤害 42，全队建筑伤害 85。' }],
+      }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '中期推进偏慢。',
+        tempo_check: [
+          { phase: 'mid', should: '赢团推塔。', actual: '10:00–20:00 建筑伤害偏低。', evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 建筑伤害 42。' }] },
+          { phase: 'late', should: '守住高地。', actual: '推进节奏不足。', evidence: [{ refs: ['phase:pb:2'], fact: '10:00–20:00 全队建筑伤害 85。' }] },
+        ],
+      },
+      blind_spots: [],
+    };
+    for (const srcList of [[{ ref: 'tempo:pb', ref_scope: 'summary', phases: [phaseRecord] }], [phaseRecord]]) {
+      const dmgAsCount = verifyReview(dmgRev, srcList, [], { lang: 'zh', requireStructure: true });
+      expect(dmgAsCount.problems).toEqual(expect.arrayContaining([
+        expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '42' }),
+        expect.objectContaining({ where: 'finding', index: 0, kind: 'count', text: '85' }),
+      ]));
+    }
+
+    // Uncited card / top-level verdict STILL requires known.summary (cannot quote 41 without citing farm:primal_beast:2)!
+    const uncitedVerdict = verifyReview({
+      ...baseRev,
+      verdict: '10:00–20:00 你只有 41 个正补。',
+    }, farmSources, [], { lang: 'zh', requireStructure: true });
+    expect(uncitedVerdict.problems).toContainEqual(expect.objectContaining({ where: 'verdict', index: 0, kind: 'count', text: '41' }));
+  });
 });

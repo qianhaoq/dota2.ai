@@ -67,16 +67,29 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     expect(r.review.findings).toHaveLength(1);
   });
 
-  it('a review without a game plan or with all-bad evidence records why and fails structure repair when unrepaired', async () => {
+  it('a review without a game plan fails cleanly, while optional top-level evidence failures drop only that evidence when tempo_check holds', async () => {
     const { r } = await run([submit(review(undefined)), submit(review(undefined), 's2')]);
     expect(r.status).toBe('unverified');
     expect(r.review).not.toHaveProperty('game_plan');
     expect(r.verification.game_plan_missing).toBe('not_submitted');
-    // Submitted with evidence, but no evidence item holds: dropped, and said so.
-    const noRecord = (await run([submit(review({ ...plan, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] })), submit(review({ ...plan, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }), 's2')])).r;
-    expect(noRecord.review).not.toHaveProperty('game_plan');
-    expect(noRecord.verification.game_plan_missing).toBe('no_evidence_that_holds');
-    // A plan that ships leaves no such field.
+    // Submitted with no tempo_check AND all-bad top-level evidence: entire plan drops and records why.
+    const noTempoBadEv = (await run([
+      submit(review({ ...plan, tempo_check: [], evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] })),
+      submit(review({ ...plan, tempo_check: [], evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }), 's2'),
+    ])).r;
+    expect(noTempoBadEv.status).toBe('unverified');
+    expect(noTempoBadEv.review).not.toHaveProperty('game_plan');
+    expect(noTempoBadEv.verification.game_plan_missing).toBe('no_evidence_that_holds');
+    // Submitted with valid tempo_check AND all-bad optional top-level evidence: drops ONLY the bad
+    // top-level evidence instead of nuking the verified tempo_check backbone.
+    const keptTempo = (await run([
+      submit(review({ ...plan, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] })),
+      submit(review({ ...plan, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }), 's2'),
+    ])).r;
+    expect(keptTempo.status).toBe('ok');
+    expect(keptTempo.review.game_plan).toMatchObject({ main_reason: 'team_play', evidence: [] });
+    expect(keptTempo.review.game_plan.tempo_check).toHaveLength(2);
+    // A plan that ships leaves no game_plan_missing field.
     const kept = (await run([submit(review(plan))])).r;
     expect(kept.review.game_plan).toBeTruthy();
     expect(kept.verification).not.toHaveProperty('game_plan_missing');
@@ -97,17 +110,37 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     expect(r.review.game_plan.tempo_check).toHaveLength(2);
     expect(r.verification).not.toHaveProperty('game_plan_missing');
 
-    const refs = new Map([['tempo:beastmaster', { at: null }]]);
+    const refs = new Map([['tempo:beastmaster', { at: null }], ['phase:beastmaster:3', { at: 1200 }]]);
+    const slimNoTempo = { main_reason: 'team_play', why: slim.why };
     expect(planOf(slim, [], refs)).toMatchObject({ main_reason: 'team_play', why: slim.why, evidence: [] });
     expect(planGapOf(slim, [], refs)).toBeNull();
-    // If evidence IS provided, every submitted item is verified: all-bad or malformed evidence is rejected.
-    expect(planOf({ ...slim, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBeNull();
+    // Without tempo_check, all-bad or malformed top-level evidence still rejects the whole plan.
+    expect(planOf({ ...slimNoTempo, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBeNull();
+    expect(planGapOf({ ...slimNoTempo, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBe('no_evidence_that_holds');
+    expect(planOf({ ...slimNoTempo, evidence: 'tempo:beastmaster' }, [], refs)).toBeNull();
+    expect(planGapOf({ ...slimNoTempo, evidence: 'tempo:beastmaster' }, [], refs)).toBe('no_evidence_that_holds');
+    // With verified tempo_check rows, bad optional top-level evidence drops ONLY `evidence` while
+    // planGapOf still flags `no_evidence_that_holds` so pass-1 repair gets asked to fix it.
+    expect(planOf({ ...slim, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toMatchObject({
+      main_reason: 'team_play',
+      why: slim.why,
+      evidence: [],
+    });
     expect(planGapOf({ ...slim, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBe('no_evidence_that_holds');
-    expect(planOf({ ...slim, evidence: 'tempo:beastmaster' }, [], refs)).toBeNull();
+    expect(planOf({ ...slim, evidence: 'tempo:beastmaster' }, [], refs)).toMatchObject({
+      main_reason: 'team_play',
+      why: slim.why,
+      evidence: [],
+    });
     expect(planGapOf({ ...slim, evidence: 'tempo:beastmaster' }, [], refs)).toBe('no_evidence_that_holds');
-    // If main_reason + why fail, planGapOf reports no_reason (PLAN_TEXTS index 0 = 'why').
+    // If main_reason + why fail, planGapOf reports no_reason (PLAN_TEXTS index 0 = 'why');
+    // unverified why/main_reason NEVER ship, while verified tempo_check rows are preserved.
     expect(planGapOf({ main_reason: 'bad_luck', why: 'x' }, [], refs)).toBe('no_reason');
     expect(planGapOf(slim, [{ where: 'plan', index: 0 }], refs)).toBe('no_reason');
+    const withoutBadWhy = planOf(slim, [{ where: 'plan', index: 0 }], refs)!;
+    expect(withoutBadWhy.main_reason).toBeUndefined();
+    expect(withoutBadWhy.why).toBeUndefined();
+    expect(withoutBadWhy.tempo_check).toHaveLength(2);
 
     // End-to-end repair round asks about no_reason when game_plan.why fails verification, and ships once repaired.
     const badSlim = { ...slim, why: '你们赢了 99 波团战。' };
@@ -128,10 +161,17 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     const repairMsg = m.seen.flatMap((x: any) => x.messages ?? []).filter((x: any) => x.role === 'tool' && String(x.content).includes('unsupported_facts')).at(-1);
     const asked = JSON.parse(repairMsg.content);
     expect(asked.problems).toContainEqual(expect.objectContaining({ in: 'game_plan', text: 'no_evidence_that_holds', why: expect.stringContaining('would be left out of the review') }));
-    // Still not repaired: game_plan drops and review is marked unverified (missing tempo_check on shipped game_plan).
-    const still = (await run([submit(review(bad), 's1'), submit(review(bad), 's2')])).r;
-    expect(still.review).not.toHaveProperty('game_plan');
-    expect(still.verification.game_plan_missing).toBe('no_evidence_that_holds');
+    // Still not repaired: optional bad top-level evidence is dropped cleanly while verified
+    // main_reason, why, and tempo_check still ship; without tempo_check the entire game_plan drops.
+    const stillWithTempo = (await run([submit(review(bad), 's1'), submit(review(bad), 's2')])).r;
+    expect(stillWithTempo.status).toBe('ok');
+    expect(stillWithTempo.review.game_plan).toMatchObject({ main_reason: 'team_play', evidence: [] });
+    expect(stillWithTempo.review.game_plan.tempo_check).toHaveLength(2);
+    const badNoTempo = { ...bad, tempo_check: [] };
+    const stillNoTempo = (await run([submit(review(badNoTempo), 's1'), submit(review(badNoTempo), 's2')])).r;
+    expect(stillNoTempo.status).toBe('unverified');
+    expect(stillNoTempo.review).not.toHaveProperty('game_plan');
+    expect(stillNoTempo.verification.game_plan_missing).toBe('no_evidence_that_holds');
   });
 
   it('asks for a repair naming the field, then leaves out only what still fails', async () => {
@@ -162,17 +202,31 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
 
   it('the reason is a judgment: it ships only with the sentence that argues it, and only as a known one', async () => {
     const noWhy = (await run([submit(review({ ...plan, why: '你们赢了 8 波团却没推。' }), 's1'), submit(review({ ...plan, why: '你们赢了 8 波团却没推。' }), 's2')])).r;
-    expect(noWhy.review).not.toHaveProperty('game_plan');
+    expect(noWhy.status).toBe('ok');
+    expect(noWhy.review.game_plan.main_reason).toBeUndefined();
+    expect(noWhy.review.game_plan.why).toBeUndefined();
+    expect(noWhy.review.game_plan.tempo_check).toHaveLength(2);
     const odd = (await run([submit(review({ ...plan, main_reason: 'bad_luck' }), 's1'), submit(review({ ...plan, main_reason: 'bad_luck' }), 's2')])).r;
-    expect(odd.review).not.toHaveProperty('game_plan');
+    expect(odd.status).toBe('ok');
+    expect(odd.review.game_plan.main_reason).toBeUndefined();
+    expect(odd.review.game_plan.why).toBeUndefined();
+    expect(odd.review.game_plan.tempo_check).toHaveLength(2);
+    // Without verified tempo_check rows, invalid why or unknown main_reason drops the entire game_plan.
+    const noWhyNoTempo = (await run([submit(review({ ...plan, tempo_check: [], why: '你们赢了 8 波团却没推。' }), 's1'), submit(review({ ...plan, tempo_check: [], why: '你们赢了 8 波团却没推。' }), 's2')])).r;
+    expect(noWhyNoTempo.review).not.toHaveProperty('game_plan');
     expect(PLAN_REASONS).toEqual(['your_play', 'team_play', 'enemy_play', 'line_ups', 'unclear']);
   });
 
   it('planOf enforces ref limits and malformed input guards without against_your_plan', () => {
-    const refs = new Map([['tempo:beastmaster', { at: null }]]);
+    const refs = new Map([['tempo:beastmaster', { at: null }], ['phase:beastmaster:3', { at: 1200 }]]);
     for (const bad of [null, undefined, 'a plan', 7]) expect(planOf(bad, [], new Map())).toBeNull();
     expect(planGapOf(null, [], refs)).toBe('not_submitted');
-    expect(planOf({ ...plan, evidence: [{ refs: 'tempo:beastmaster', fact: 'x' }, { refs: ['tempo:beastmaster'] }, null] }, [], refs)).toBeNull();
+    expect(planOf({ ...plan, tempo_check: [], evidence: [{ refs: 'tempo:beastmaster', fact: 'x' }, { refs: ['tempo:beastmaster'] }, null] }, [], refs)).toBeNull();
+    expect(planOf({ ...plan, evidence: [{ refs: 'tempo:beastmaster', fact: 'x' }, { refs: ['tempo:beastmaster'] }, null] }, [], refs)).toMatchObject({
+      main_reason: 'team_play',
+      why: plan.why,
+      evidence: [],
+    });
     // Problems elsewhere in the review do not touch the plan.
     expect(planOf(plan, [{ where: 'finding', index: 1 }], refs)).toMatchObject({ main_reason: 'team_play', why: plan.why });
     // At most four evidence items, each with at most three refs.
