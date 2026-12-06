@@ -154,38 +154,22 @@ test('the game plan: unified turning-point attribution, tempo records, and a pla
   await expect(win.locator('.ag-rec-head')).toHaveText('19:00–29:00 · 我方领先 · 峰值 3565 (25:00)');
   await expect(win.getByText('21:29 · 幻影刺客 黑皇杖')).toBeVisible();
   await expect(win.getByText('26:44 · 幻影刺客 碎颅锤')).toHaveCount(2);
-  // The reader says what they were going for; the coach looks at the tempo and answers.
-  const chat = page.getByRole('complementary', { name: '问教练' });
-  const sent = page.waitForRequest((r) => r.url().endsWith('/chat') && r.method() === 'POST');
-  await plan.getByRole('button', { name: '线优转推进' }).click();
-  expect((await sent).postDataJSON()).toMatchObject({ hero: 'beastmaster', lang: 'zh', question: '我这局的思路是「线优转推进」。我的打法和这个思路一致吗？面对对面的阵容，这个思路站得住吗？没打成的话，是我没做好、思路不对，还是被对面针对了？' });
-  await expect(chat.locator('.ag-steps li')).toHaveText(['看经济窗口与全场节奏', '看阵容分路与时长曲线']);
-  await expect(chat.locator('.ag-answer')).toContainText('没打成主要不在你');
-  await expect(chat.locator('.ag-warn')).toHaveCount(0);
+  // v148 removed the post-review "what were you going for" intent quiz from details.ag-plan.
+  await expect(plan.locator('.ag-intent')).toHaveCount(0);
   await noSideScroll(page);
   const axe = await new AxeBuilder({ page }).include('.ag-plan').analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
 
-test('the reader names a plan before the review, and the review reads the game against it', async ({ page }) => {
-  // The two viewports share one server: each names its own plan, so each starts a review of its own.
+test('the reader opens a plan-scoped review link (?plan=), and the review reads the game against it', async ({ page }) => {
+  // The two viewports share one server: each names its own plan via URL compat, so each starts a review of its own.
   const isMobile = test.info().project.name.startsWith('mobile');
   const [key, label] = isMobile ? ['push', '线优转推进'] : ['split', '带线牵制'];
-  // The game already has a review without a plan (as most games someone opened will): the way in is from it.
-  await review(page);
-  // The plan question is asked from the game plan, which is folded with the rest of the whole game.
-  await page.locator('.ag-plan summary').click();
-  await page.locator('.ag-plan').getByRole('button', { name: label }).click();
-  if (isMobile) {
-    // Asking a plan question opens the coach drawer on mobile; close it to click the rewrite link underneath.
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('complementary', { name: '问教练' })).toBeHidden();
-  }
-  const note = page.locator('.ag-intent-note', { hasText: `也可以按「${label}」重写整份复盘` });
-  await note.getByRole('button', { name: '重写' }).click();
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&plan=${key}`);
   await expect(page).toHaveURL(new RegExp(`plan=${key}`));
   // A review for a plan is its own review: its start is offered directly, with no upfront plan quiz.
   await expect(page.getByRole('radiogroup', { name: '这局你想怎么打？（可选）' })).toHaveCount(0);
+  await expect(page.locator('.ag-recall')).toHaveCount(0);
   const posted = page.waitForRequest((r) => r.url().endsWith(`/api/agent/${MATCH}/review`) && r.method() === 'POST');
   await page.getByRole('button', { name: '开始复盘' }).click();
   expect((await posted).postDataJSON()).toEqual({ hero: 'beastmaster', lang: 'zh', plan: key });

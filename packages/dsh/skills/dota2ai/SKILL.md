@@ -57,21 +57,22 @@ resolved, so ask for the friend code.
   arguments**.
 - `pick_hero`: ask the user which hero they played (`heroes` lists the game's);
   never guess.
-- `ready`: `verdict`, `highlights` (up-front evidence-backed positives),
+- `ready`: `verdict`, `highlights` (up-front 0–3 evidence-backed positives),
   `findings` (up-front 0–3 highest-leverage player-controlled improvements, each
-  with `evidence` clocks/numbers and `fix`), `draft_blueprint` (matchup
-  strengths/weaknesses, win condition, teamfight plan, and per-hero roles),
-  `chapters` (chronological Dota 2 walkthrough: `draft` → `game_plan` →
-  `laning` → `midgame` → `vision_and_macro` → `skills_and_items` → `other`, each
-  with `title`, `analysis`, and `evidence`), slim `game_plan` (`main_reason`,
-  `why`, optional `against_your_plan`/`evidence`), `blind_spots`, and
-  `panel_route`.
-  Present directly and logically with zero template fluff or mechanical
-  next-game numeric quotas: lead with `verdict`, immediately give **what went
-  well** (`highlights`) and **what didn't** (`findings`) up front, then walk
-  chronologically through `chapters` (draft & matchups → recommended game plan →
-  actual lanes & laning → midgame fights & farm → wards & macro [placement and
-  dewards only, never fog-of-war vision] → skills & items).
+  with `claim`, structured `actions` [`when` observable cue / `do` step / `why`
+  mechanics or STRATZ reason + optional `items`], optional `fix`, and `evidence`
+  clocks/numbers), `draft_blueprint` (matchup strengths/weaknesses, win
+  condition, ordered `teamfight_steps`, `teamfight_plan`, and per-hero roles),
+  `game_plan` (`main_reason`, `why`, chronological `tempo_check` rows for
+  `early`/`mid`/`late` comparing `should` vs `actual`, optional
+  `against_your_plan`/`evidence`), optional `chapters` (legacy/extra
+  chronological walkthroughs when present), `blind_spots`, and `panel_route`.
+  Present directly and concisely with zero template fluff, zero repetition
+  across sections, and no mechanical next-game numeric quotas: lead with
+  `verdict`, immediately give **what went well** (`highlights`) and **what to
+  change** (`findings` with concrete `actions` and `evidence`), then summarize
+  the `draft_blueprint` and phase-by-phase `tempo_check` (or `chapters` on older
+  cached reviews).
   Quote times and numbers as given, say what the review cannot see
   (`blind_spots`), and point the user to the `dota2.ai` panel in the DSH sidebar
   (the tool card opens it at `panel_route`). The review was written by the
@@ -151,11 +152,10 @@ resolved, so ask for the friend code.
 
 **"Review my last game"**: `dota2ai_recent_matches` → newest `match_id` and its
 hero → `dota2ai_replay_review` (poll until `ready`) → lead with `verdict`, then
-up-front **what went well** (`highlights`) and **what didn't** (`findings`),
-then walk chronologically through `chapters` (draft → recommended game plan →
-laning → midgame → wards & macro → skills & items) with replay evidence (no
-template fluff or mechanical next-game numeric quotas) → open it in the DSH
-`dota2.ai` panel.
+up-front **what went well** (`highlights`) and **what to change** (`findings`
+with structured `actions` and replay evidence), then the 5v5 `draft_blueprint`
+and phase `tempo_check` (or `chapters` when present) with zero repetition or
+mechanical next-game numeric quotas → open it in the DSH `dota2.ai` panel.
 
 **"Why did I lose?"**: `dota2ai_replay_review` for the full replay diagnosis,
 then `dota2ai_replay_ask` for specific follow-up fights, deaths, or item

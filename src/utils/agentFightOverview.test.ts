@@ -76,6 +76,7 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
           initiator: f.my_team.initiation_gap.initiator,
           at: f.my_team.initiation_gap.at,
           opened_fight: f.my_team.initiation_gap.opened_fight,
+          contact_role: f.my_team.initiation_gap.contact_role,
           initiator_hp_pct: f.my_team.initiation_gap.initiator_hp_pct,
           nearest_ally_dist: f.my_team.initiation_gap.nearest_ally_dist,
           allies_within_1200: f.my_team.initiation_gap.allies_within_1200,

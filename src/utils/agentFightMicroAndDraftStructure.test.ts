@@ -74,6 +74,7 @@ describe('PR-08: fight micro-execution (initiation_gap, stun_overlap_seconds, bk
       initiator: 'axe',
       at: '15:00',
       opened_fight: null,
+      contact_role: 'ambiguous',
       initiator_hit_by_enemy_before: null,
       initiator_controlled_before: false,
       first_action_by: 'modifier_axe_berserkers_call',

@@ -251,7 +251,7 @@ describe('the review agent has both tools, and their records can be cited and sh
 
 describe('game_plan slim schema', () => {
   it('omits legacy narrative slots and verifies main_reason, why, against_your_plan, and evidence strictly', () => {
-    expect(Object.keys(SUBMIT_REVIEW.input_schema.properties.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'why']);
+    expect(Object.keys(SUBMIT_REVIEW.input_schema.properties.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'tempo_check', 'why']);
     const spikes = powerSpikes(trace, { hero: 'beastmaster' }, { lang: 'zh', match });
     const plan = { main_reason: 'enemy_play', why: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次。', evidence: [{ refs: ['spikes:beastmaster'], fact: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次。' }] };
     const ok = verifyReview({ verdict: 'v', findings: [], blind_spots: [], game_plan: plan }, [spikes]);

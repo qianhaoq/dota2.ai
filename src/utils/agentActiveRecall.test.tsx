@@ -149,17 +149,9 @@ describe('PR-10: Active Recall contract, validation, and runDeepReview injection
   });
 });
 
-describe('PR-10: Pre-review Active Recall UI and enriched WaitFacts dashboard', () => {
-  it('lets the player optionally pick a game plan and turning-point fight before starting review', async () => {
+describe('v148: Direct review start (no pre-review plan/fight quiz), historical URL compat, and enriched WaitFacts dashboard', () => {
+  it('starts review directly without pre-review plan/fight quizzes while preserving ?plan= & ?focus_fight= URL compat', async () => {
     const heroes = [{ hero: 'axe', team: 'radiant', hero_id: 2, en: 'Axe', zh: '斧王' }];
-    const overview = {
-      status: 'ok', ref: 'overview', kind: 'overview', names: {},
-      record: {
-        duration: { t: 2000 },
-        fights: [{ ref: 'fight:1', from: 905, to: 909, clock: '15:05–15:09', my_team_deaths: 1, enemy_deaths: 3, my_team_gold_lead_before: 500 }],
-        turning_fight: { ref: 'fight:1', clock: '15:05–15:09' },
-      },
-    };
     const posted: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: any, init?: RequestInit) => {
       const url = String(input);
@@ -168,40 +160,38 @@ describe('PR-10: Pre-review Active Recall UI and enriched WaitFacts dashboard', 
         return new Response(JSON.stringify({ status: 'running', steps: [] }), { status: 202, headers: { 'content-type': 'application/json' } });
       }
       if (url.includes('/review?')) return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
-      if (url.includes('ref=overview')) return new Response(JSON.stringify(overview), { status: 200, headers: { 'content-type': 'application/json' } });
       if (url.endsWith('/api/agent/999010')) return new Response(JSON.stringify({ trace: true, model_configured: true, can_parse: true, heroes }), { status: 200, headers: { 'content-type': 'application/json' } });
       return new Response(JSON.stringify({ code: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
     }));
 
-    render(
+    // 1. Default match URL: zero pre-review plan or turning-point fight questionnaires; direct one-click start.
+    const first = render(
       <MemoryRouter initialEntries={['/r/999010?hero=axe&lang=en']}>
         <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
       </MemoryRouter>,
     );
 
-    const pushBtn = await screen.findByRole('button', { name: 'Lanes into towers' });
-    const startBtn = screen.getByRole('button', { name: 'Review my game' });
-    // Primary CTA sits above optional active-recall fieldsets for above-the-fold one-click start.
-    expect(startBtn.compareDocumentPosition(pushBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const startBtn = await screen.findByRole('button', { name: 'Review my game' });
+    expect(screen.queryByRole('button', { name: 'Lanes into towers' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tag as turning point/ })).toBeNull();
+    expect(document.querySelector('.ag-recall')).toBeNull();
 
-    expect(pushBtn.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(pushBtn);
-    await waitFor(() => expect(pushBtn.getAttribute('aria-pressed')).toBe('true'));
-
-    const fightBtn = await screen.findByRole('button', { name: /Tag as turning point 15:05–15:09/ });
-    // Anti-spoiler: before the player tags a fight, the engine's turning_fight must NOT be highlighted.
-    expect(document.querySelector('.ag-strip-fight.is-turn')).toBeNull();
-    expect(document.querySelector('.ag-strip-fight text')).toBeNull();
-    expect(screen.queryByText(/▲.*the turn/)).toBeNull();
-
-    fireEvent.click(fightBtn);
-    expect(await screen.findByText(/Tagged turning point:/)).toBeTruthy();
-    expect(document.querySelector('.ag-strip-fight.is-turn')).toBeTruthy();
-    expect(screen.getByText(/▲ 15:05 the turn/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Review my game' }));
+    fireEvent.click(startBtn);
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toEqual({ hero: 'axe', lang: 'en', plan: 'push', focus_fight: 'fight:1' });
+    expect(posted[0]).toEqual({ hero: 'axe', lang: 'en' });
+    first.unmount();
+
+    // 2. Historical shared link with ?plan= & ?focus_fight= preserves read-only URL compatibility.
+    render(
+      <MemoryRouter initialEntries={['/r/999010?hero=axe&lang=en&plan=push&focus_fight=fight:1']}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    const compatStartBtn = await screen.findByRole('button', { name: 'Review my game' });
+    fireEvent.click(compatStartBtn);
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual({ hero: 'axe', lang: 'en', plan: 'push', focus_fight: 'fight:1' });
   });
 
   it('renders 10:00 lane snapshot, post-10m idle time, and observer median lifespan in WaitFacts while hiding null metrics', async () => {

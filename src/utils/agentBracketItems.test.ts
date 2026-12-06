@@ -216,7 +216,7 @@ describe('pro_item_choices, build_check & prompt de-rigidification (#423)', () =
       public_games: 600,
       source: 'STRATZ',
     });
-    expect(build.most_built_in_this_bracket.items.map((x: any) => x.item)).toEqual(['helm_of_the_overlord', 'blink', 'black_king_bar']);
+    expect(build.most_built_in_this_bracket.items.map((x: any) => x.item)).toEqual(['helm_of_the_overlord', 'blink', 'black_king_bar', 'caduceus']);
     expect(build.most_built_in_this_bracket.items[0]).toMatchObject({ item: 'helm_of_the_overlord', player_first_held: null });
 
     expect(pro.public_items_in_this_bracket).toMatchObject({

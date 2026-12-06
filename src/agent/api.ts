@@ -70,7 +70,20 @@ export interface ReviewChapter {
   analysis: string;
   evidence: EvidenceItem[];
 }
-export interface ReviewFinding { title: string; claim: string; headline?: ReviewHeadline; evidence: EvidenceItem[]; fix: string }
+export interface FindingAction {
+  when: string;
+  do: string;
+  why: string;
+  items?: string[];
+}
+export interface ReviewFinding {
+  title: string;
+  claim: string;
+  headline?: ReviewHeadline;
+  actions?: FindingAction[];
+  evidence: EvidenceItem[];
+  fix: string;
+}
 export interface DraftBlueprintHeroRole { hero: string; job: string }
 /** Post-draft 5v5 matchup blueprint: lineup pros/cons, win condition, all 10 hero jobs, and 5v5 teamfight order. */
 export interface DraftBlueprint {
@@ -80,6 +93,14 @@ export interface DraftBlueprint {
   my_team_roles: DraftBlueprintHeroRole[];
   enemy_roles: DraftBlueprintHeroRole[];
   teamfight_plan: string;
+  teamfight_steps?: string[];
+}
+export type TempoPhase = 'early' | 'mid' | 'late';
+export interface TempoCheckRow {
+  phase: TempoPhase;
+  should: string;
+  actual: string;
+  evidence?: EvidenceItem[];
 }
 /** Concise whole-game attribution (lib/agent/review/verify.js planOf): only what the check let through. */
 export interface GamePlan {
@@ -88,6 +109,7 @@ export interface GamePlan {
   /** What the course is mostly down to; present only together with the sentence that argues it. */
   main_reason?: 'your_play' | 'team_play' | 'enemy_play' | 'line_ups' | 'unclear';
   why?: string;
+  tempo_check?: TempoCheckRow[];
   evidence: EvidenceItem[];
 }
 

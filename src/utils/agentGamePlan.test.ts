@@ -64,7 +64,7 @@ describe('the game plan of a review', () => {
   });
 
   it('submit_review requires clean non-templated fields and slim game_plan (main_reason + why)', () => {
-    expect(SUBMIT_REVIEW.input_schema.required).toEqual(['verdict', 'highlights', 'findings', 'chapters', 'game_plan', 'blind_spots']);
+    expect(SUBMIT_REVIEW.input_schema.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);
     expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.required).toEqual(['main_reason', 'why']);
   });
 

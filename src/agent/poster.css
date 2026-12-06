@@ -1908,3 +1908,486 @@
     height: 180px;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   7. v148 Low-Density Tactical Surfaces — Zero-LLM Quick-Check Strip,
+      Structured Playbook Actions, Compact Highlights, Phase Tempo Check,
+      Ordered Blueprint Steps & STRATZ Item-Timing Checkup.
+   -------------------------------------------------------------------------- */
+
+.pz-quickstrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.pz-qs-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink-2) 88%, transparent);
+  text-align: left;
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+.pz-qs-k {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.pz-qs-v {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.pz-qs-v em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+.pz-qs-delta {
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 800;
+}
+
+.pz-qs-delta.is-fast {
+  background: var(--radiant-soft);
+  color: var(--radiant);
+}
+
+.pz-qs-delta.is-slow {
+  background: var(--dire-soft);
+  color: var(--dire);
+}
+
+.pz-qs-delta.is-even {
+  background: color-mix(in srgb, var(--border-strong) 45%, transparent);
+  color: var(--text-2);
+}
+
+button.pz-qs-tile.is-alert {
+  border-color: color-mix(in srgb, var(--dire) 52%, var(--border-strong));
+  background: color-mix(in srgb, var(--dire-soft) 65%, var(--ink-2));
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+button.pz-qs-tile.is-alert .pz-qs-k {
+  color: var(--dire);
+}
+
+button.pz-qs-tile.is-alert:hover {
+  border-color: var(--dire);
+  transform: translateY(-1px);
+}
+
+/* Structured Playbook Actions inside Finding Cards */
+.pz-playbook {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--hero-accent) 20%, var(--border));
+}
+
+.pz-playbook-label {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.pz-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pz-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 18%, var(--border));
+  border-left: 3px solid var(--gold);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 74%, transparent);
+}
+
+.pz-action-cue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.pz-action-cue em {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  color: var(--gold);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.pz-action-do {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.pz-action-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.pz-action-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pz-action-why {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-2);
+}
+
+/* Compact horizontal Highlights strip */
+.pz-duo.is-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.pz-duo.is-compact .pz-card.is-good {
+  padding: 16px 18px;
+}
+
+.pz-duo.is-compact .pz-card.is-good h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.pz-duo.is-compact .pz-card.is-good > p {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Unified War Room Phase-by-Phase Tempo Check */
+.pz-tempo {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.pz-tempo-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.pz-tempo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.pz-tempo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+
+.pz-tempo-phase {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.pz-tempo-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.pz-tempo-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pz-tempo-row dt {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.pz-tempo-row.is-should dt {
+  color: var(--radiant);
+}
+
+.pz-tempo-row.is-actual dt {
+  color: var(--gold);
+}
+
+.pz-tempo-row dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.pz-tempo-ev {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+/* Ordered 01->04 Blueprint Teamfight Steps */
+.ag-bp-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-bp-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 75%, transparent);
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--text);
+}
+
+.ag-bp-step-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-bp-fight-summary {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* STRATZ Item Timings inside CheckupCard */
+.ag-stratz-checkup.has-corpus {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ag-stratz-sub {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.ag-stratz-block {
+  margin-top: 10px;
+}
+
+.ag-stratz-kicker {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.ag-stratz-built {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-stratz-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(160px, 1.4fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 74%, transparent);
+  font-size: 13px;
+}
+
+.ag-stratz-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ag-stratz-times {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.ag-stratz-you b {
+  color: var(--text);
+}
+
+.ag-stratz-delta {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.ag-stratz-delta.is-fast {
+  background: var(--radiant-soft);
+  color: var(--radiant);
+}
+
+.ag-stratz-delta.is-slow {
+  background: var(--dire-soft);
+  color: var(--dire);
+}
+
+.ag-stratz-delta.is-even {
+  background: color-mix(in srgb, var(--border-strong) 45%, transparent);
+  color: var(--text-2);
+}
+
+.ag-stratz-rates {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ag-stratz-unbuilt {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-stratz-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 66%, transparent);
+}
+
+.ag-stratz-chip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.ag-stratz-chip-body strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .pz-quickstrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ag-stratz-row {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .ag-stratz-rates {
+    white-space: normal;
+  }
+}

@@ -34,6 +34,19 @@ interface PreviewChapter {
   title: string;
 }
 
+type TempoPhase = 'early' | 'mid' | 'late';
+
+interface PreviewTempo {
+  phase: TempoPhase;
+  actual: string;
+}
+
+const TEMPO_PHASE_KEYS: Record<TempoPhase, LocaleKey> = {
+  early: 'phaseEarly',
+  mid: 'phaseMid',
+  late: 'phaseLate',
+};
+
 interface WikiPreview {
   entryTitle: string | null;
   wikiPatch: string | null;
@@ -151,6 +164,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let isLocalCache = false;
   let highlights: PreviewHighlight[] = [];
   let chapters: PreviewChapter[] = [];
+  let tempoRows: PreviewTempo[] = [];
   let runMeta: ReviewRunMeta | null = null;
   let wikiPreview: WikiPreview | null = null;
 
@@ -294,6 +308,20 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
                 })
                 .map(({ chapter }) => chapter);
             }
+            const rawTempo: unknown[] = parsed.game_plan && typeof parsed.game_plan === 'object' && Array.isArray(parsed.game_plan.tempo_check)
+              ? parsed.game_plan.tempo_check
+              : [];
+            if (rawTempo.length > 0) {
+              tempoRows = rawTempo
+                .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
+                .map((row): PreviewTempo | null => {
+                  const phase = row.phase === 'early' || row.phase === 'mid' || row.phase === 'late' ? row.phase : null;
+                  if (!phase) return null;
+                  const actual = typeof row.actual === 'string' ? row.actual.trim() : '';
+                  return { phase, actual };
+                })
+                .filter((row): row is PreviewTempo => row !== null);
+            }
             runMeta = parseReviewRunMeta(parsed);
           }
         }
@@ -315,7 +343,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   const highlightsBadge = highlights.length === 1
     ? tr('highlightCountOne')
     : tr('highlightCountMany').replace('{n}', String(highlights.length));
-  const hasCoachPreview = highlights.length > 0 || chapters.length > 0;
+  const hasCoachPreview = highlights.length > 0 || chapters.length > 0 || tempoRows.length > 0;
   const formattedUsage = formatUsageSummary(runMeta, uiLang);
 
   const wikiStatPills: string[] = [];
@@ -386,6 +414,25 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
                   {topHighlight}
                 </span>
               )}
+            </div>
+          )}
+          {tempoRows.length > 0 && chapters.length === 0 && (
+            <div className="dota2ai-tool-chapters" role="list" aria-label={tr('tempoLabel')}>
+              {tempoRows.map((row, idx) => {
+                const phaseLabel = tr(TEMPO_PHASE_KEYS[row.phase]);
+                const num = String(idx + 1).padStart(2, '0');
+                return (
+                  <span
+                    key={`${row.phase}-${idx}`}
+                    role="listitem"
+                    className="dota2ai-tool-chapter"
+                    title={row.actual || phaseLabel}
+                  >
+                    <span className="dota2ai-tool-chapter-num" aria-hidden="true">{num}</span>
+                    {phaseLabel}
+                  </span>
+                );
+              })}
             </div>
           )}
           {chapters.length > 0 && (
