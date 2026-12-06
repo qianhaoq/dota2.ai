@@ -9,12 +9,16 @@ import { runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const lane = runTraceTool(trace, 'death_context', { hero: 'beastmaster', index: 1 }, { perspective: 'beastmaster' }) as any;
-const finding = (extra: any = {}) => ({ title: '对线期的阵亡', claim: '你在对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }], fix: '退到塔后。', ...extra });
-const defaultChapters = [
-  { topic: 'laning', title: '对线站位', analysis: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
-  { topic: 'midgame', title: '后续调整', analysis: '对线期阵亡后需要更谨慎。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
-];
-const review = (extra: any = {}) => ({ verdict: '对线期送了。', highlights: [], findings: [finding()], chapters: defaultChapters, blind_spots: [], ...extra });
+const finding = (extra: any = {}) => ({ title: '对线期的阵亡', claim: '你在对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }], actions: [{ when: '敌方压线时', do: '退到塔后。', why: '避免对线期阵亡。' }], ...extra });
+const defaultGamePlan = {
+  main_reason: 'your_play',
+  why: '对线期阵亡拖慢了节奏。',
+  tempo_check: [
+    { phase: 'early', should: '对线期控制血线。', actual: '对线期阵亡。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+    { phase: 'mid', should: '中期保持谨慎站位。', actual: '对线期阵亡后需要更谨慎。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+  ],
+};
+const review = (extra: any = {}) => ({ verdict: '对线期送了。', highlights: [], findings: [finding()], game_plan: defaultGamePlan, blind_spots: [], ...extra });
 const notes = (r: any, kind: string) => verifyReview(r, [lane]).problems.filter((p: any) => p.kind === kind);
 
 describe('englishWords', () => {
@@ -50,12 +54,18 @@ describe('the check asks once about how a review reads', () => {
   it('names non-loanword English words left in a Chinese review, wherever they stand, and removes nothing for them', () => {
     const r = review({
       verdict: '这条线是 lost。',
-      chapters: [{ topic: 'vision_and_macro', title: '肉山节奏', analysis: '打完肉山之后 tempo 断了，属于 awkward 推进。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] }],
+      game_plan: {
+        ...defaultGamePlan,
+        tempo_check: [
+          { phase: 'mid', should: '打完肉山后稳住推进。', actual: '打完肉山之后 tempo 断了，属于 awkward 推进。', evidence: [{ refs: ['death:beastmaster:1'], fact: '对线期阵亡。' }] },
+          defaultGamePlan.tempo_check[1],
+        ],
+      },
       blind_spots: ['Vision 数据不可用。'],
       findings: [finding({ claim: '这组对位算 favoured，这局是 typical 的。', evidence: [{ refs: ['death:beastmaster:1'], fact: '效果是 Prevents target from attacking。' }] })],
     });
     expect(notes(r, 'english').map((p: any) => [p.where, p.index, p.text])).toEqual([
-      ['verdict', 0, 'lost'], ['chapter', 0, 'tempo, awkward'], ['blind_spots', 0, 'Vision'], ['finding', 0, 'favoured, typical, Prevents, target, from, attacking'],
+      ['verdict', 0, 'lost'], ['blind_spots', 0, 'Vision'], ['finding', 0, 'favoured, typical, Prevents, target, from, attacking'], ['plan_tempo', 0, 'tempo, awkward'],
     ]);
     const check = verifyReview(r, [lane]);
     expect(check.problems.filter((p: any) => p.kind === 'english').every((p: any) => p.soft === true)).toBe(true);
@@ -63,7 +73,7 @@ describe('the check asks once about how a review reads', () => {
     expect(check.ok).toBe(false);
     expect(check.hardOk).toBe(true);
     // A review written in English is not a Chinese review with English in it.
-    expect(notes({ verdict: 'The lane was lost.', findings: [finding({ title: 'Lane deaths', claim: 'You died in the lane.', fix: 'Back off.', evidence: [{ refs: ['death:beastmaster:1'], fact: 'Died in the lane.' }] })], blind_spots: [] }, 'english')).toEqual([]);
+    expect(notes({ verdict: 'The lane was lost.', findings: [finding({ title: 'Lane deaths', claim: 'You died in the lane.', actions: [{ when: 'Lane pushed', do: 'Back off.', why: 'Avoid death.' }], evidence: [{ refs: ['death:beastmaster:1'], fact: 'Died in the lane.' }] })], blind_spots: [] }, 'english')).toEqual([]);
     // Abbreviations are not asked about.
     expect(notes(review({ verdict: '没有 BKB，TP 也没带。' }), 'english')).toEqual([]);
     // Nor what is not prose yet: hero/place keys, tool keys, and record handles.

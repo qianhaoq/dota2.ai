@@ -109,33 +109,36 @@ describe('Phase C / PR-C1: structured slot rendering pilot', () => {
               ],
             },
           ],
-          fix: 'Play behind your frontline and hold defensive items until Phantom Assassin commits.',
+          actions: [{ when: 'Before Phantom Assassin commits', do: 'Play behind your frontline and hold defensive items.', why: 'Avoid getting burst first.' }],
         },
       ],
-      chapters: [
-        {
-          topic: 'midgame',
-          title: 'Midgame',
-          analysis: 'Around 30:26 the deficit grew.',
-          evidence: [
-            {
-              refs: ['fights:beastmaster:3'],
-              fact: 'Fight at {{t}} started at {{g}} gold.',
-              slots: [
-                { key: 't', ref: 'fights:beastmaster:3', path: 'clock', format: 'clock' },
-                { key: 'g', ref: 'fights:beastmaster:3', path: 'my_team_gold_lead_before', format: 'gold' },
-              ],
-            },
-          ],
-        },
-        {
-          topic: 'skills_and_items',
-          title: 'Items',
-          analysis: 'Focus on surviving burst.',
-          evidence: [{ refs: ['deaths:beastmaster'], fact: '11 deaths total.' }],
-        },
-      ],
-      game_plan: { main_reason: 'enemy_play', why: 'Phantom Assassin snowballed with 7 kills on you.' },
+      game_plan: {
+        main_reason: 'enemy_play',
+        why: 'Phantom Assassin snowballed with 7 kills on you.',
+        tempo_check: [
+          {
+            phase: 'mid',
+            should: 'Contest fights before falling behind.',
+            actual: 'Around 30:26 the deficit grew.',
+            evidence: [
+              {
+                refs: ['fights:beastmaster:3'],
+                fact: 'Fight at {{t}} started at {{g}} gold.',
+                slots: [
+                  { key: 't', ref: 'fights:beastmaster:3', path: 'clock', format: 'clock' },
+                  { key: 'g', ref: 'fights:beastmaster:3', path: 'my_team_gold_lead_before', format: 'gold' },
+                ],
+              },
+            ],
+          },
+          {
+            phase: 'late',
+            should: 'Survive burst in late fights.',
+            actual: 'Focus on surviving burst.',
+            evidence: [{ refs: ['deaths:beastmaster'], fact: '11 deaths total.' }],
+          },
+        ],
+      },
       blind_spots: ['No vision data.'],
     };
 
@@ -222,11 +225,14 @@ describe('Phase C / PR-C1: structured slot rendering pilot', () => {
               }],
             }],
             findings: [],
-            chapters: [
-              { topic: 'midgame', title: 'Midgame', analysis: 'You died 11 times.', evidence: [{ refs: ['deaths:beastmaster'], fact: 'You had {{d}} deaths.', slots: [{ key: 'd', ref: 'deaths:beastmaster', path: 'deaths_total', format: 'count' }] }] },
-              { topic: 'skills_and_items', title: 'Items', analysis: 'Build defensively.', evidence: [{ refs: ['deaths:beastmaster'], fact: 'You had 11 deaths.' }] },
-            ],
-            game_plan: { main_reason: 'enemy_play', why: 'Phantom Assassin killed you 7 times.' },
+            game_plan: {
+              main_reason: 'enemy_play',
+              why: 'Phantom Assassin killed you 7 times.',
+              tempo_check: [
+                { phase: 'mid', should: 'Limit deaths.', actual: 'You died 11 times.', evidence: [{ refs: ['deaths:beastmaster'], fact: 'You had {{d}} deaths.', slots: [{ key: 'd', ref: 'deaths:beastmaster', path: 'deaths_total', format: 'count' }] }] },
+                { phase: 'late', should: 'Build defensively.', actual: 'Build defensively.', evidence: [{ refs: ['deaths:beastmaster'], fact: 'You had 11 deaths.' }] },
+              ],
+            },
             blind_spots: ['No vision data.'],
           },
         }],
@@ -254,7 +260,7 @@ describe('Phase C / PR-C1: structured slot rendering pilot', () => {
       { key: 'd', ref: 'deaths:beastmaster', path: 'deaths_total', format: 'count', value: '11' },
       { key: 'pa', ref: 'deaths:beastmaster', path: 'killed_by.phantom_assassin', format: 'count', value: '7' },
     ]);
-    expect(res.review.chapters[0].evidence[0].fact).toBe('You had 11 deaths.');
+    expect(res.review.game_plan.tempo_check[0].evidence[0].fact).toBe('You had 11 deaths.');
     expect(res.verification.structured_slots).toEqual({
       enabled: true,
       attempted: 4,

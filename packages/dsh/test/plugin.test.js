@@ -722,16 +722,20 @@ describe('DSH local service end-to-end (service.js)', () => {
     title: '咆哮',
     claim: '幻影刺客开了 7 次黑皇杖。',
     evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
-    fix: '留给她。',
+    actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }],
   };
   const submit = {
     verdict: '咆哮没有留给幻影刺客。',
     highlights: [{ title: '27:27 隔着黑皇杖控住核心', detail: '27:27 吼进黑皇杖，定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] }],
     findings: [finding],
-    chapters: [
-      { topic: 'midgame', title: '中期团战：关键大招决定上限', analysis: '幻影刺客开了 7 次黑皇杖，27:27 那波大招控制 3.4 秒很果断。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-      { topic: 'skills_and_items', title: '大招留人思路', analysis: '面对幻影刺客的 7 次黑皇杖，咆哮必须优先留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-    ],
+    game_plan: {
+      main_reason: 'your_play',
+      why: '幻影刺客开了 7 次黑皇杖，咆哮必须优先留给她。',
+      tempo_check: [
+        { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '幻影刺客开了 7 次黑皇杖，27:27 那波大招控制 3.4 秒很果断。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+        { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '面对幻影刺客的 7 次黑皇杖，咆哮必须优先留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+      ],
+    },
     blind_spots: ['视野'],
   };
 
@@ -825,7 +829,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(readyTool).not.toHaveProperty('opening_note');
       expect(readyTool).not.toHaveProperty('encouragement');
       expect(readyTool.highlights[0]).toMatchObject({ title: submit.highlights[0].title, evidence: [{ clock: '27:27', fact: finding.evidence[0].fact }] });
-      expect(readyTool.chapters[0]).toMatchObject({ topic: 'midgame', title: submit.chapters[0].title });
+      expect(readyTool.game_plan.tempo_check[0]).toMatchObject({ phase: 'mid', should: submit.game_plan.tempo_check[0].should });
       expect(readyTool).not.toHaveProperty('goal');
       expect(readyTool.findings[0].evidence[0]).toEqual({ clock: '27:27', fact: finding.evidence[0].fact });
       expect(readyTool).toMatchObject({
@@ -2053,7 +2057,7 @@ describe('skill', () => {
     for (const name of TOOL_NAMES) {
       expect(reg.content, name).toContain(name);
     }
-    for (const field of ['verdict', 'highlights', 'findings', 'chapters']) {
+    for (const field of ['verdict', 'highlights', 'findings', 'tempo_check', 'draft_blueprint']) {
       expect(reg.content, field).toContain(field);
     }
     expect(reg.content).not.toContain('opening_note');

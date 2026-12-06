@@ -34,7 +34,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 148, hash: '084748d34b1987962d75cfcf5c0eeeca62314780b50b2f29b2aaddd3939eb0ce' };
+const PIN = { version: 149, hash: 'b6017584feed5f32d821ea3bee9136668c3b9cf2c29a0836a081c11dd17a5f5c' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -49,7 +49,7 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  externalToolDocs: 'f810fb8e855b6f174e05712ba09a949ea0ad4d4fac85737985920eafabfdbedb',
+  externalToolDocs: '8c0cd52f476ddfe119a476d4a57045870ccb1e618e85b6790bffcbb29c0b439d',
 };
 
 function promptHash() {

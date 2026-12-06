@@ -109,7 +109,7 @@ describe('decision_points: what each side did with the fights it won', () => {
     expect(ev(['decision:beastmaster'], `${r.points[0].clock} 那波团后对面还有 ${r.points[0].losers_still_dead_10s_after} 人没复活。`)).not.toEqual([]);
     expect(KNOWLEDGE_TOOLS).toContain(DECISION_TOOL);
     expect(deepReviewSystem('zh')).toContain('decision_points');
-    expect(deepReviewSystem('zh')).toContain('"neither" means the team did not take a building/Roshan (not that it "did nothing")');
+    expect(deepReviewSystem('zh')).toContain('"neither" means no building/Roshan taken (not "did nothing")');
     expect(chatSystem('zh')).not.toContain('Asked about ');
   });
 

@@ -993,7 +993,7 @@ const agentRouter = createAgentRouter({
   recent: recentService,
   playerProfile: playerProfileService,
   archiveScheduler: agentArchiveScheduler,
-  page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, plan, model) => agentService.peek(matchId, hero, lang, plan, model) },
+  page: { html: readBuiltIndexHtml, review: (matchId, hero, lang, model) => agentService.peek(matchId, hero, lang, model) },
   runAuth: agentTasks?.auth ?? null,
   resolveClientIp,
   llm: reviewLlmLimit,

@@ -127,7 +127,7 @@ describe('what the tools say with them, and without', () => {
 
   it('the review and the chat are told what a ward near a spot does and does not show', () => {
     expect(deepReviewSystem('en')).toContain('observers_within_1600');
-    expect(deepReviewSystem('en')).toContain('show placement, never who saw whom');
+    expect(deepReviewSystem('en')).toContain('no vision data');
     expect(chatSystem('en')).toContain('Never state that a hero was or was not in anyone\'s vision');
   });
 

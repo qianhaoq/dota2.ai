@@ -399,13 +399,16 @@ describe('PR-21b: persistence, cut answers, repair rounds, Kleene 3-valued logic
                 title: '测试问题',
                 claim: '你在 99:59 出现了一次失误。',
                 evidence: [{ refs: ['overview'], fact: '全场共发生多次团战。' }],
-                fix: '注意走位。',
+                actions: [{ when: '无视野区域推进时', do: '注意走位。', why: '减少无谓掉点。' }],
               }],
-              chapters: [
-                { topic: 'laning', title: '对线期', analysis: '前期正常发育。', evidence: [{ refs: ['overview'], fact: '全局概览。' }] },
-                { topic: 'midgame', title: '中期节奏', analysis: '中期多次交战。', evidence: [{ refs: ['overview'], fact: '全局概览。' }] },
-              ],
-              game_plan: { main_reason: 'enemy_play', why: '对手后期团战更强。' },
+              game_plan: {
+                main_reason: 'enemy_play',
+                why: '对手后期团战更强。',
+                tempo_check: [
+                  { phase: 'early', should: '对线期稳住发育。', actual: '前期正常发育。', evidence: [{ refs: ['overview'], fact: '全局概览。' }] },
+                  { phase: 'mid', should: '中期控制团战节奏。', actual: '中期多次交战。', evidence: [{ refs: ['overview'], fact: '全局概览。' }] },
+                ],
+              },
               blind_spots: ['无战争迷雾数据'],
             },
           }],
@@ -471,11 +474,14 @@ describe('PR-21b: persistence, cut answers, repair rounds, Kleene 3-valued logic
               verdict: '中期团战脱节是失利主因。',
               highlights: [],
               findings: [],
-              chapters: [
-                { topic: 'laning', title: '对线阶段', analysis: '前十分钟发育平稳。', evidence: [{ refs: ['death:beastmaster:5'], fact: '瘟疫法师完成击杀。' }] },
-                { topic: 'midgame', title: '中期节奏', analysis: '中期出现关键掉点。', evidence: [{ refs: ['death:beastmaster:5'], fact: '瘟疫法师完成击杀。' }] },
-              ],
-              game_plan: { main_reason: 'enemy_play', why: '对手抓单效率更高。' },
+              game_plan: {
+                main_reason: 'enemy_play',
+                why: '对手抓单效率更高。',
+                tempo_check: [
+                  { phase: 'early', should: '前十分钟平稳发育。', actual: '前十分钟发育平稳。', evidence: [{ refs: ['death:beastmaster:5'], fact: '瘟疫法师完成击杀。' }] },
+                  { phase: 'mid', should: '中期减少单人掉点。', actual: '中期出现关键掉点。', evidence: [{ refs: ['death:beastmaster:5'], fact: '瘟疫法师完成击杀。' }] },
+                ],
+              },
               blind_spots: ['无战争迷雾'],
             },
           }],

@@ -39,25 +39,24 @@ describe('FindingFeedback', () => {
   });
 
   it('"Right" is sent with the finding it is about and an id made here; the button stays pressed and it says so', async () => {
-    show({ plan: 'push', model: 'kimi-k3.1-pro', index: 2, title: 'No BKB' });
+    show({ model: 'kimi-k3.1-pro', index: 2, title: 'No BKB' });
     await click('Right');
     expect(sent()).toHaveLength(1);
     const { url, init, body } = sent()[0];
     expect(url).toBe('/api/agent/7/feedback');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
-    expect(body).toEqual({ hero: 'axe', lang: 'en', version: 37, finding: 2, title: 'No BKB', rating: 'right', reason: null, id: expect.stringMatching(/^[a-z0-9]{16}$/), plan: 'push', model: 'kimi-k3.1-pro' });
+    expect(body).toEqual({ hero: 'axe', lang: 'en', version: 37, finding: 2, title: 'No BKB', rating: 'right', reason: null, id: expect.stringMatching(/^[a-z0-9]{16}$/), model: 'kimi-k3.1-pro' });
     expect(pressed()).toEqual(['Right']);
     expect(screen.getByRole('status').textContent).toBe('Noted. Thank you.');
     // No reason is asked of "right".
     expect(screen.queryByRole('group', { name: /wrong|Why not/ })).toBeNull();
     // Counted once, by labels only.
     expect(events().filter((e) => e.event === 'finding_rated').map((e) => e.props)).toEqual([{ matchId: '7', lang: 'en', hero: 'axe', rating: 'right', first: false }]);
-    // The default review names neither a plan nor a model.
+    // The default review does not name a model.
     cleanup(); localStorage.clear();
     show();
     await click('Right');
-    expect(sent().at(-1)!.body).not.toHaveProperty('plan');
     expect(sent().at(-1)!.body).not.toHaveProperty('model');
   });
 
@@ -123,7 +122,7 @@ describe('FindingFeedback', () => {
     cleanup();
     // Another finding, another language, another model's review, the review written again under a newer prompt
     // (even with the same title), or the same place holding another finding: unanswered.
-    for (const other of [{ index: 1 }, { lang: 'zh' as const }, { model: 'kimi-k3.1-pro' }, { plan: 'push' }, { version: 38 }, { title: 'Another finding' }, { matchId: '8' }, { hero: 'lina' }]) {
+    for (const other of [{ index: 1 }, { lang: 'zh' as const }, { model: 'kimi-k3.1-pro' }, { version: 38 }, { title: 'Another finding' }, { matchId: '8' }, { hero: 'lina' }]) {
       show(other);
       expect([other, screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')]).toEqual([other, []]);
       cleanup();
@@ -200,12 +199,27 @@ describe('FindingFeedback', () => {
 });
 
 describe('ReviewDoc: each finding is asked about, in its own place', () => {
-  const finding = (n: number, extra: Partial<DeepReview['findings'][number]> = {}) => ({ title: `Finding ${n}`, claim: `Claim ${n}.`, fix: `Fix ${n}.`, evidence: [{ refs: [`death:axe:${n}`], clock: `${n}0:00`, fact: `Fact ${n}.` }], ...extra });
-  const review = (findings = [finding(1), finding(2), finding(3)]): DeepReview => ({ schema: 'dota2.ai/deep-review@1', match_id: 7, hero: 'axe', lang: 'en', verdict: 'V.', highlights: [{ title: 'Great play', detail: 'Nice move.' }], findings, chapters: [], blind_spots: [] });
+  const finding = (n: number, extra: Partial<DeepReview['findings'][number]> = {}) => ({
+    title: `Finding ${n}`,
+    claim: `Claim ${n}.`,
+    actions: [{ when: `Before ${n}0:00`, do: `Fix ${n}.`, why: `Reason ${n}.` }],
+    evidence: [{ refs: [`death:axe:${n}`], clock: `${n}0:00`, fact: `Fact ${n}.` }],
+    ...extra,
+  });
+  const review = (findings = [finding(1), finding(2), finding(3)]): DeepReview => ({
+    schema: 'dota2.ai/deep-review@1',
+    match_id: 7,
+    hero: 'axe',
+    lang: 'en',
+    verdict: 'V.',
+    highlights: [{ title: 'Great play', detail: 'Nice move.', evidence: [{ refs: ['overview'], fact: 'Held advantage.' }] }],
+    findings,
+    blind_spots: [],
+  });
   const doc = (r: DeepReview, feedback: React.ComponentProps<typeof ReviewDoc>['feedback']) => render(<ReviewDoc matchId="7" review={r} lang="en" onAsk={() => {}} feedback={feedback} />);
 
   it('one question per finding: each finding card under #review-fixes gets its own feedback control and sends its index', async () => {
-    doc(review(), { plan: null, model: 'deepseek-flash', version: 82 });
+    doc(review(), { model: 'deepseek-flash', version: 82 });
     const groups = screen.getAllByRole('group', { name: 'Was this right?' });
     expect(groups).toHaveLength(3);
     expect(groups[0].closest('section')!.id).toBe('review-fixes');
@@ -220,8 +234,8 @@ describe('ReviewDoc: each finding is asked about, in its own place', () => {
     expect(events().filter((e) => e.event === 'finding_rated').map((e) => e.props.first)).toEqual([false, true]);
   });
 
-  it('a finding without evidence or fix still gets its feedback control inside .pz-card.is-fix', () => {
-    doc(review([finding(1, { evidence: [], fix: '' })]), { version: 82 });
+  it('a finding without evidence or actions still gets its feedback control inside .pz-card.is-fix', () => {
+    doc(review([finding(1, { evidence: [], actions: [] })]), { version: 82 });
     expect(screen.getByRole('group', { name: 'Was this right?' }).closest('article')!.className).toContain('pz-card is-fix');
   });
 

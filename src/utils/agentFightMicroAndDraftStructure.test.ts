@@ -840,7 +840,7 @@ describe('PR-08: 5v5 draft team_structure & bracket-aware prompt', () => {
 
   it('includes concise bracket-aware coaching guidance in deepReviewSystem', () => {
     const sys = deepReviewSystem('zh');
-    expect(sys).toContain('Bracket-aware coaching');
+    expect(sys).toContain('Bracket & match context');
     expect(sys).toContain('match_brief.bracket');
   });
 });

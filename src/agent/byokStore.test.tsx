@@ -45,18 +45,19 @@ const sampleReview = {
     {
       title: 'Hold Roar for BKB',
       claim: 'You used Roar before PA jumped.',
-      evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared through BKB' }],
-      fix: 'Wait until she commits BKB.',
-    },
-  ],
-  chapters: [
-    {
-      topic: 'midgame' as const,
-      title: 'Midgame fights',
-      analysis: 'Your ult timing decided the 27:27 fight.',
+      actions: [{ when: 'Before PA commits BKB', do: 'Wait until she commits BKB.', why: 'Primal Roar is your only BKB-piercing disable.' }],
       evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared through BKB' }],
     },
   ],
+  game_plan: {
+    main_reason: 'your_play' as const,
+    why: 'Roar timing decided the midgame fights.',
+    tempo_check: [
+      { phase: 'mid' as const, should: 'Hold Roar for PA BKB.', actual: '27:27 roared through BKB.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared through BKB' }] },
+      { phase: 'late' as const, should: 'Convert won fights.', actual: 'Fights stalled.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared through BKB' }] },
+    ],
+    evidence: [],
+  },
   blind_spots: ['Replay has no vision data.'],
 };
 const sampleReady: Extract<ReviewState, { status: 'ready' }> = {

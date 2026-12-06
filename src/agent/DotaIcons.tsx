@@ -1,5 +1,4 @@
 import React from 'react';
-import type { ChapterTopic } from './api';
 
 /**
  * Crisp geometric Dota 2 tactical SVG iconography for the Ancient War-Room UI.
@@ -74,47 +73,3 @@ export const PanelToggleIcon: React.FC<IconProps & { open: boolean }> = ({ open,
     )}
   </svg>
 );
-
-/** Bespoke Dota 2 tactical icon for each chronological walkthrough chapter topic. */
-export const ChapterTopicIcon: React.FC<IconProps & { topic: ChapterTopic }> = ({ topic, size = 16, className }) => {
-  switch (topic) {
-    case 'draft':
-      return <CrossedSwordsIcon size={size} className={className} />;
-    case 'game_plan':
-      return (
-        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-          <circle cx="10" cy="10" r="7.2" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M13.2 6.8L11.2 11.2L6.8 13.2L8.8 8.8L13.2 6.8Z" fill="currentColor" fillOpacity="0.24" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'laning':
-      return (
-        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-          <path d="M5 17H15M6.5 17V8.5L5.5 5H8V6.8H12V5H14.5L13.5 8.5V17" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M8.8 17V12.5H11.2V17" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'midgame':
-      return (
-        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-          <path d="M10 2.5L12.1 7.6L17.5 8.2L13.4 11.8L14.6 17.2L10 14.3L5.4 17.2L6.6 11.8L2.5 8.2L7.9 7.6L10 2.5Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'vision_and_macro':
-      return (
-        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-          <path d="M2.5 10C4.3 6.6 6.9 5 10 5C13.1 5 15.7 6.6 17.5 10C15.7 13.4 13.1 15 10 15C6.9 15 4.3 13.4 2.5 10Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-          <circle cx="10" cy="10" r="2.4" fill="currentColor" fillOpacity="0.28" stroke="currentColor" strokeWidth="1.3" />
-        </svg>
-      );
-    case 'skills_and_items':
-      return <AegisEmblem size={size} className={className} />;
-    default:
-      return (
-        <svg width={size} height={size} viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
-          <path d="M10 3L16 10L10 17L4 10L10 3Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-          <circle cx="10" cy="10" r="1.8" fill="currentColor" />
-        </svg>
-      );
-  }
-};

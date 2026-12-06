@@ -31,15 +31,14 @@ const sampleReview = (lang: 'en' | 'zh' | 'ru' = 'zh'): DeepReview => ({
     {
       title: lang === 'zh' ? '大招与黑皇杖脱节' : 'Roar & BKB mismatch',
       claim: lang === 'zh' ? '在 30:40 与 48:20 两次阵亡前未开黑皇杖。' : 'Died at 30:40 and 48:20 without using BKB.',
-      fix: lang === 'zh' ? '看到敌方核心切入先交黑皇杖再吼。' : 'Pop BKB before committing Roar.',
-      evidence: [],
-    },
-  ],
-  chapters: [
-    {
-      topic: 'midgame',
-      title: lang === 'zh' ? '中期团战' : 'Midgame fights',
-      analysis: lang === 'zh' ? '27:27 吼进黑皇杖后，30:40 再次落单。' : 'After 27:27 Roar, caught solo at 30:40.',
+      actions: [
+        {
+          when: lang === 'zh' ? '敌方核心切入时' : 'When enemy core commits',
+          do: lang === 'zh' ? '看到敌方核心切入先交黑皇杖再吼。' : 'Pop BKB before committing Roar.',
+          why: lang === 'zh' ? '避免开大前被先手控死。' : 'Prevents dying stunned before Roar.',
+          items: ['black_king_bar'],
+        },
+      ],
       evidence: [],
     },
   ],

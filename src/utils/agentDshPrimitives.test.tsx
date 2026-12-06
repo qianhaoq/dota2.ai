@@ -175,7 +175,7 @@ describe('dynamic resolveModels and model_meta in createAgentService', () => {
     currentDef = 'dsh.openai.gpt-5';
     releaseA();
     await waitFor(async () => {
-      expect((await pinnedSvc.status(MATCH, 'beastmaster', 'zh', null, 'dsh.deepseek.deepseek-chat')).status).toBe('failed');
+      expect((await pinnedSvc.status(MATCH, 'beastmaster', 'zh', 'dsh.deepseek.deepseek-chat')).status).toBe('failed');
     });
     // Starting on the new default B succeeds; explicitly requesting A hits model_out_of_credit backoff.
     expect((await pinnedSvc.start(MATCH, 'beastmaster', 'zh')).status).toBe('running');
@@ -198,9 +198,9 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     try {
       expect(shareOrigin()).toBe('https://dota2.ai');
       // Host-local `dsh.*` model IDs must never appear in public dota2.ai URLs, whereas server models still do.
-      expect(shareLinks(shareOrigin(), MATCH, 'beastmaster', 'zh', null, 'dsh.deepseek.deepseek-chat').self)
+      expect(shareLinks(shareOrigin(), MATCH, 'beastmaster', 'zh', 'dsh.deepseek.deepseek-chat').self)
         .toBe(`https://dota2.ai/r/${MATCH}?hero=beastmaster&ref=share&lang=zh`);
-      expect(shareLinks(shareOrigin(), MATCH, 'beastmaster', 'zh', null, 'glm-5.3').self)
+      expect(shareLinks(shareOrigin(), MATCH, 'beastmaster', 'zh', 'glm-5.3').self)
         .toBe(`https://dota2.ai/r/${MATCH}?hero=beastmaster&model=glm-5.3&ref=share&lang=zh`);
 
       const { getByRole } = render(
@@ -304,7 +304,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     await waitFor(() => expect(opened).toEqual(['/r/9100904020?lang=zh&hero=beastmaster']));
   });
 
-  it('renders highlights and numbered localized chapter pills in canonical order on ready replay review ToolCards (en & zh) and tolerates malformed payloads', () => {
+  it('renders highlights and numbered localized tempo_check pills on ready replay review ToolCards (en & zh) and tolerates malformed payloads', () => {
     const coachPayload = {
       status: 'ready',
       match_id: '9100904020',
@@ -315,15 +315,15 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         { title: 'Clutch 27:27 BKB-piercing Roar', detail: 'Locked down Phantom Assassin through BKB.' },
         { title: '100% mid-game fight attendance', detail: 'Showed up to all 16 fights.' },
       ],
-      chapters: [
-        { topic: 'skills_and_items', title: 'Skills & items', analysis: 'Needed Blink earlier.' },
-        { topic: 'draft', title: 'Draft', analysis: 'Good matchup.' },
-        { topic: 'game_plan', title: 'Plan', analysis: 'Push on midgame spike.' },
-        { topic: 'laning', title: 'Lane', analysis: 'Won lane.' },
-        { topic: 'midgame', title: 'Midgame', analysis: 'Hold Roar in skirmishes.' },
-        { topic: 'vision_and_macro', title: 'Wards', analysis: 'Ward placement & towers.' },
-        { topic: 'other', title: 'Notes', analysis: 'Good roshan timing.' },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Push on midgame spike.',
+        tempo_check: [
+          { phase: 'early', should: 'Win lane.', actual: 'Won lane.' },
+          { phase: 'mid', should: 'Hold Roar for BKB.', actual: 'Held Roar in skirmishes.' },
+          { phase: 'late', should: 'Take Roshan.', actual: 'Good roshan timing.' },
+        ],
+      },
     };
 
     const enCard = render(
@@ -342,20 +342,16 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     expect(enCard.getByText('Clutch 27:27 BKB-piercing Roar')).toBeTruthy();
     const enPills = [...enCard.container.querySelectorAll('.dota2ai-tool-chapter')];
     expect(enPills.map((el) => el.textContent)).toEqual([
-      '01Draft & matchups',
-      '02Recommended game plan',
-      '03Lanes & laning',
-      '04Midgame fights & farm',
-      '05Wards & macro',
-      '06Skills & items',
-      '07Key details',
+      '01Early',
+      '02Mid',
+      '03Late',
     ]);
     expect(enPills.every((el) => el.className === 'dota2ai-tool-chapter')).toBe(true);
-    expect(enPills[3].getAttribute('title')).toBe('Midgame');
+    expect(enPills[1].getAttribute('title')).toBe('Held Roar in skirmishes.');
     expect(enCard.container.querySelector('details.dota2ai-tool-details')).not.toBeNull();
     enCard.unmount();
 
-    // Chinese locale renders localized count + all topic labels in canonical order.
+    // Chinese locale renders localized count + all phase labels cleanly.
     const zhCard = render(
       <ToolCard
         toolName="dota2ai_replay_review"
@@ -368,12 +364,14 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
               lang: 'zh',
               verdict: '团战参与度拉满，关键在把大招留给黑皇杖核心。',
               highlights: [{ title: '27:27 隔着黑皇杖控住核心', detail: '定住 3.4 秒。' }],
-              chapters: [
-                { topic: 'vision_and_macro', title: '视野与运营', analysis: '推塔协同。' },
-                { topic: 'game_plan', title: '推荐运营思路', analysis: '抓窗口推塔。' },
-                { topic: 'laning', title: '对线期稳健', analysis: '压制明显。' },
-                { topic: 'midgame', title: '中期打架打钱', analysis: '留大招。' },
-              ],
+              game_plan: {
+                main_reason: 'your_play',
+                why: '中期抓窗口推塔。',
+                tempo_check: [
+                  { phase: 'early', should: '对线期稳健。', actual: '压制明显。' },
+                  { phase: 'mid', should: '中期打架打钱。', actual: '留大招。' },
+                ],
+              },
             }),
           }],
         }}
@@ -384,17 +382,17 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     expect(zhCard.getByText('1 处亮点')).toBeTruthy();
     expect(zhCard.getByText('27:27 隔着黑皇杖控住核心')).toBeTruthy();
     expect([...zhCard.container.querySelectorAll('.dota2ai-tool-chapter')].map((el) => el.textContent)).toEqual([
-      '01本局推荐运营思路', '02实际分路与对线', '03中期打架与打钱', '04视野布置与运营',
+      '01前期节奏', '02中期节奏',
     ]);
     zhCard.unmount();
 
-    // Malformed highlights/chapters (non-arrays, null/primitive items, empty objects, unknown topic) never throw.
+    // Malformed highlights/tempo_check (non-arrays, null/primitive items, empty objects, unknown phase) never throw.
     const badNonArray = render(
       <ToolCard
         toolName="dota2ai_replay_review"
         block={{
           call: { argsRaw: JSON.stringify({ match_id: 9100904020, hero: 'beastmaster' }) },
-          content: [{ type: 'text', text: JSON.stringify({ status: 'ready', verdict: 'Safe render', highlights: 'oops', chapters: { bad: true } }) }],
+          content: [{ type: 'text', text: JSON.stringify({ status: 'ready', verdict: 'Safe render', highlights: 'oops', game_plan: { tempo_check: { bad: true } } }) }],
         }}
         t={(k) => dshEn[k]}
         openPath={() => {}}
@@ -415,7 +413,9 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
               status: 'ready',
               verdict: 'Partial valid payload',
               highlights: [null, 42, {}, { title: '   ', detail: 'Fallback detail preview' }],
-              chapters: [null, 'bad', {}, { topic: 'unknown_dim', title: 'Custom note' }],
+              game_plan: {
+                tempo_check: [null, 'bad', {}, { phase: 'unknown_phase', actual: 'Skip' }, { phase: 'mid', actual: 'Valid mid row' }],
+              },
             }),
           }],
         }}
@@ -427,7 +427,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
     expect(mixedBadEntries.getByText('Fallback detail preview')).toBeTruthy();
     const normalized = mixedBadEntries.container.querySelectorAll('.dota2ai-tool-chapter');
     expect(normalized).toHaveLength(1);
-    expect(normalized[0].textContent).toBe('01Key details');
+    expect(normalized[0].textContent).toBe('01Mid');
     expect(normalized[0].className).toBe('dota2ai-tool-chapter');
     mixedBadEntries.unmount();
 
@@ -437,7 +437,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
         toolName="dota2ai_replay_review"
         block={{
           call: { argsRaw: JSON.stringify({ match_id: 9100904020, hero: 'beastmaster' }) },
-          content: [{ type: 'text', text: JSON.stringify({ status: 'reviewing', highlights: coachPayload.highlights, chapters: coachPayload.chapters }) }],
+          content: [{ type: 'text', text: JSON.stringify({ status: 'reviewing', highlights: coachPayload.highlights, game_plan: coachPayload.game_plan }) }],
         }}
         t={(k) => dshEn[k]}
         openPath={() => {}}

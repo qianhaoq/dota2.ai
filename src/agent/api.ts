@@ -54,22 +54,7 @@ export interface ReviewHeadline {
   slot?: { ref: string; path: string; format?: string };
 }
 /** One evidence-backed positive from the game. */
-export interface ReviewHighlight { title: string; detail: string; headline?: ReviewHeadline; evidence?: EvidenceItem[] }
-export type ChapterTopic =
-  | 'draft'
-  | 'game_plan'
-  | 'laning'
-  | 'midgame'
-  | 'vision_and_macro'
-  | 'skills_and_items'
-  | 'other';
-/** One chronological coaching walkthrough chapter. */
-export interface ReviewChapter {
-  topic: ChapterTopic;
-  title: string;
-  analysis: string;
-  evidence: EvidenceItem[];
-}
+export interface ReviewHighlight { title: string; detail: string; headline?: ReviewHeadline; evidence: EvidenceItem[] }
 export interface FindingAction {
   when: string;
   do: string;
@@ -80,36 +65,32 @@ export interface ReviewFinding {
   title: string;
   claim: string;
   headline?: ReviewHeadline;
-  actions?: FindingAction[];
+  actions: FindingAction[];
   evidence: EvidenceItem[];
-  fix: string;
 }
 export interface DraftBlueprintHeroRole { hero: string; job: string }
-/** Post-draft 5v5 matchup blueprint: lineup pros/cons, win condition, all 10 hero jobs, and 5v5 teamfight order. */
+/** Post-draft 5v5 matchup blueprint: lineup pros/cons, win condition, all 10 hero jobs, and ordered 5v5 teamfight steps. */
 export interface DraftBlueprint {
   our_strengths: string;
   our_weaknesses: string;
   win_condition: string;
   my_team_roles: DraftBlueprintHeroRole[];
   enemy_roles: DraftBlueprintHeroRole[];
-  teamfight_plan: string;
-  teamfight_steps?: string[];
+  teamfight_steps: string[];
 }
 export type TempoPhase = 'early' | 'mid' | 'late';
 export interface TempoCheckRow {
   phase: TempoPhase;
   should: string;
   actual: string;
-  evidence?: EvidenceItem[];
+  evidence: EvidenceItem[];
 }
 /** Concise whole-game attribution (lib/agent/review/verify.js planOf): only what the check let through. */
 export interface GamePlan {
-  /** The game read against the plan the player named (only when they named one). */
-  against_your_plan?: string;
   /** What the course is mostly down to; present only together with the sentence that argues it. */
   main_reason?: 'your_play' | 'team_play' | 'enemy_play' | 'line_ups' | 'unclear';
   why?: string;
-  tempo_check?: TempoCheckRow[];
+  tempo_check: TempoCheckRow[];
   evidence: EvidenceItem[];
 }
 
@@ -204,10 +185,6 @@ export type TeamAuditResponse =
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
 export interface DeepReview {
-  /** The plan the player named before the review, if they did (lib/agent/plans.js). */
-  plan?: string;
-  /** The turning-point fight the player tagged before the review, if they did (`fight:<n>`). */
-  focus_fight?: string;
   /** Set to `'opendota_parsed_only'` when Valve's `.dem` expired and review used OpenDota parsed match JSON only. */
   source_mode?: 'replay' | 'opendota_parsed_only';
   schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru' | 'es';
@@ -218,8 +195,6 @@ export interface DeepReview {
   findings: ReviewFinding[];
   /** Optional post-draft 5v5 matchup blueprint (pros/cons, 10 hero jobs, teamfight order). */
   draft_blueprint?: DraftBlueprint;
-  /** Chronological Dota 2 coaching walkthrough chapters. */
-  chapters: ReviewChapter[];
   blind_spots: string[];
   game_plan?: GamePlan;
   /** Which patch the review's prices, item effects and cooldowns are from (lib/agent/patchData.js). */
@@ -417,20 +392,17 @@ export function putDemWithProgress(
 }
 
 /**
- * `plan`: the plan the reader named, if any — a review made for it is its own review.
  * `model`: the model the reader chose, when it is not the default — a review written by it is its own review too.
  */
-export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, plan?: string | null, model?: string | null, focusFight?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${plan ? `&plan=${enc(plan)}` : ''}${focusFight ? `&focus_fight=${enc(focusFight)}` : ''}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
+export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, model?: string | null) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
 
 export const startReview = (
   matchId: string,
   hero: string,
   lang: string,
-  plan?: string | null,
   model?: string | null,
   refresh = false,
-  focusFight?: string | null,
 ) =>
   runtimeFetch(`/api/agent/${enc(matchId)}/review`, {
     method: 'POST',
@@ -438,8 +410,6 @@ export const startReview = (
     body: JSON.stringify({
       hero,
       lang,
-      ...(plan ? { plan } : {}),
-      ...(focusFight ? { focus_fight: focusFight } : {}),
       ...(model ? { model } : {}),
       ...(refresh ? { refresh: true } : {}),
     }),
@@ -611,7 +581,7 @@ export type FindingReason = 'fact' | 'judgment' | 'not_mine' | 'knew' | 'vague' 
  * The reader's word on one finding of the review on screen. `id` is made up by the page for this finding: the
  * same id again replaces what was said. True when the server kept it.
  */
-export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; comment?: string | null; id: string; plan?: string; focus_fight?: string; model?: string }): Promise<boolean> {
+export async function sendFindingFeedback(matchId: string, body: { hero: string; lang: string; version: number; finding: number; title: string; rating: FindingRating; reason: FindingReason | null; comment?: string | null; id: string; model?: string }): Promise<boolean> {
   try {
     const res = await runtimeFetch(`/api/agent/${enc(matchId)}/feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...internalHeaders() }, body: JSON.stringify(body) });
     return res.ok;
@@ -625,8 +595,6 @@ export function clearAgentCaches(): void {
   evidenceCache.clear();
 }
 export interface EvidenceQueryContext {
-  plan?: string | null;
-  focusFight?: string | null;
   model?: string | null;
   version?: number | null;
   snapshot?: 'live' | 'stored' | null;
@@ -652,8 +620,6 @@ export function fetchEvidence(
     } as EvidenceRecord);
   }
   const params = new URLSearchParams({ hero, lang, ref });
-  if (ctx?.plan) params.set('plan', ctx.plan);
-  if (ctx?.focusFight) params.set('focus_fight', ctx.focusFight);
   if (ctx?.model) params.set('model', ctx.model);
   if (ctx?.version != null && Number.isInteger(ctx.version) && ctx.version > 0) params.set('version', String(ctx.version));
   if (ctx?.snapshot) params.set('snapshot', ctx.snapshot);
@@ -741,7 +707,7 @@ export interface ByokReviewEvents {
  */
 export async function startReviewByok(
   matchId: string,
-  body: { hero: string; lang: string; plan?: string | null; focus_fight?: string | null },
+  body: { hero: string; lang: string },
   apiKey: string,
   ev: ByokReviewEvents,
   signal?: AbortSignal,
@@ -752,8 +718,6 @@ export async function startReviewByok(
     body: JSON.stringify({
       hero: body.hero,
       lang: body.lang,
-      ...(body.plan ? { plan: body.plan } : {}),
-      ...(body.focus_fight ? { focus_fight: body.focus_fight } : {}),
     }),
     signal,
   });
@@ -786,7 +750,7 @@ export async function startReviewByok(
 /** One chat turn about a match. Automatically falls back without BYOK header if server returns 501 byok_not_enabled. */
 export async function askAgent(
   matchId: string,
-  body: { hero: string; lang: string; question: string; history: ChatTurn[]; plan?: string; focus_fight?: string; model?: string },
+  body: { hero: string; lang: string; question: string; history: ChatTurn[]; model?: string },
   ev: ChatEvents,
   signal?: AbortSignal,
   opts?: { allowByok?: boolean },

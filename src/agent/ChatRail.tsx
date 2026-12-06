@@ -82,7 +82,6 @@ export const TOOLS: Record<string, Record<Lang, string>> = {
   build_check: { en: 'Checking the build against what killed you', zh: '核对出装和致死伤害', ru: 'Сверяю сборку с полученным уроном', es: 'Contrastando tus objetos con el daño recibido' },
   power_spikes: { en: 'Reading when each side became strong', zh: '看双方的强势期', ru: 'Ищу пики силы сторон', es: 'Revisando los picos de poder de cada bando' },
   window_report: { en: 'Reading when each side was ahead, and what it took', zh: '看双方的窗口期', ru: 'Смотрю окна преимущества команд', es: 'Revisando las ventanas de ventaja y objetivos' },
-  build_for_plan: { en: 'Checking what your items served', zh: '看出装是否服务于思路', ru: 'Проверяю соответствие предметов плану', es: 'Comprobando si tus objetos apoyaron el plan' },
   farm_report: { en: 'Checking what the other side was doing', zh: '看对面同期在做什么', ru: 'Проверяю фарм и действия соперников', es: 'Revisando el farmeo y qué hacía el rival' },
   roshan_report: { en: 'Checking Roshan & Tormentor timings', zh: '查肉山与痛苦魔方记录', ru: 'Проверяю Рошана и Терзателей', es: 'Revisando tiempos de Roshan y Tormentor' },
   siege_report: { en: 'Checking tower & highground pushes', zh: '查推塔与高地攻防', ru: 'Анализирую осады вышек и хайграунда', es: 'Revisando empujes a torres y terreno elevado' },
@@ -219,8 +218,6 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero: string;
   lang: Lang;
   suggestions: string[];
-  plan?: string | null;
-  focusFight?: string | null;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
@@ -236,8 +233,6 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero,
   lang,
   suggestions,
-  plan = null,
-  focusFight = null,
   model = null,
   byokSupported = true,
   heroName = null,
@@ -247,7 +242,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   onCollapse,
   onJumpTime,
 }, ref) => {
-  const sessionKey = `${matchId}|${hero}|${lang}|${plan ?? ''}|${focusFight ?? ''}|${model ?? ''}`;
+  const sessionKey = `${matchId}|${hero}|${lang}|${model ?? ''}`;
   const [sessionTurns, setSessionTurns] = useState<{ key: string; items: Turn[] }>(() => ({
     key: sessionKey,
     items: loadSessionTurns(sessionKey),
@@ -278,7 +273,7 @@ export const ChatRail = forwardRef<ChatHandle, {
 
   const prevSessionRef = useRef(sessionKey);
 
-  // Isolate chat session across match, hero, language, plan, focusFight, and model changes:
+  // Isolate chat session across match, hero, language, and model changes:
   // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and restore sessionStorage state.
   useEffect(() => {
     if (prevSessionRef.current === sessionKey) return;
@@ -493,7 +488,7 @@ export const ChatRail = forwardRef<ChatHandle, {
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent, history, ...(plan ? { plan } : {}), ...(focusFight ? { focus_fight: focusFight } : {}), ...(model ? { model } : {}) }, {
+      await askAgent(matchId, { hero, lang, question: sent, history, ...(model ? { model } : {}) }, {
         onStep: (step) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, steps: [...x.steps, step] }));

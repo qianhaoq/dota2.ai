@@ -234,11 +234,15 @@ describe('runChat and createAgentService webSearch wiring', () => {
     const submit = {
       verdict: '幻影刺客开了 7 次黑皇杖。',
       highlights: [{ title: '27:27 控制', detail: '27:27 吼进黑皇杖，定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] }],
-      findings: [{ title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' }],
-      chapters: [
-        { topic: 'midgame', title: '中期团战', analysis: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-        { topic: 'skills_and_items', title: '大招留人', analysis: '面对 7 次黑皇杖留咆哮。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖' }] },
-      ],
+      findings: [{ title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: '面对 7 次黑皇杖必须把咆哮留给幻影刺客。',
+        tempo_check: [
+          { phase: 'mid', should: '把咆哮留给黑皇杖核心。', actual: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+          { phase: 'late', should: '团战保留无视魔免点控。', actual: '面对 7 次黑皇杖留咆哮。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖' }] },
+        ],
+      },
       blind_spots: ['视野'],
     };
 

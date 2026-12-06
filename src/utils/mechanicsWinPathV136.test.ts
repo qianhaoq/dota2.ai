@@ -304,7 +304,7 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     expect(toolsJson.length + en.length + submitJson.length).toBeLessThan(20_000);
     expect(toolsJson.length + zh.length + submitJson.length).toBeLessThan(20_000);
 
-    expect(en).toContain('Play to win');
+    expect(en).toContain('Upstream root cause');
     expect(en).toContain('match_kb_interactions');
     expect(en).toContain('enemy_kit_mechanics');
   });

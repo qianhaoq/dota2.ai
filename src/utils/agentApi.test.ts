@@ -18,24 +18,51 @@ copyFileSync(new URL('../../package.json', import.meta.url), join(dir, '123.trac
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const call = (name: string, args: any, id: string) => ({ id, name, args });
-const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
-const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
-const findingEn = { title: 'Roar', claim: 'Phantom Assassin used Black King Bar 7 times.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }], fix: 'Save it for her.' };
-const chaptersEn = [
-  { topic: 'midgame', title: 'Midgame fights and ult timing', analysis: '27:27 roared through BKB for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
-  { topic: 'skills_and_items', title: 'Primal Roar target discipline', analysis: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
-];
-const submitEn = { verdict: 'Primal Roar was not saved for Phantom Assassin.', highlights: [], findings: [findingEn], chapters: chaptersEn, blind_spots: ['Vision'] };
-const findingRu = { title: 'Рёв', claim: 'Phantom Assassin нажала Black King Bar 7 раз.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }], fix: 'Берегите ульт для неё.' };
-const chaptersRu = [
-  { topic: 'midgame', title: 'Драки в мидгейме и тайминг ульта', analysis: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
-  { topic: 'skills_and_items', title: 'Приоритет цели для Primal Roar', analysis: 'Phantom Assassin нажала Black King Bar 7 раз; держите ульт под неё.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
-];
-const submitRu = { verdict: 'Primal Roar не приберегли для Phantom Assassin.', highlights: [], findings: [findingRu], chapters: chaptersRu, blind_spots: ['Обзор'] };
+const finding = {
+  title: '咆哮',
+  claim: '幻影刺客开了 7 次黑皇杖。',
+  actions: [{ when: '幻影刺客开黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }],
+  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
+};
+const gamePlanZh = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把大招留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '持续保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
+const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], game_plan: gamePlanZh, blind_spots: ['视野'] };
+const findingEn = {
+  title: 'Roar',
+  claim: 'Phantom Assassin used Black King Bar 7 times.',
+  actions: [{ when: 'When Phantom Assassin pops BKB', do: 'Save it for her.', why: 'Roar pierces Debuff Immunity.' }],
+  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
+};
+const gamePlanEn = {
+  main_reason: 'your_play',
+  why: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.',
+  tempo_check: [
+    { phase: 'mid', should: 'Hold Roar for BKB core.', actual: '27:27 roared through BKB for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
+    { phase: 'late', should: 'Maintain target discipline.', actual: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }] },
+  ],
+};
+const submitEn = { verdict: 'Primal Roar was not saved for Phantom Assassin.', highlights: [], findings: [findingEn], game_plan: gamePlanEn, blind_spots: ['Vision'] };
+const findingRu = {
+  title: 'Рёв',
+  claim: 'Phantom Assassin нажала Black King Bar 7 раз.',
+  actions: [{ when: 'Когда Phantom Assassin жмёт BKB', do: 'Берегите ульт для неё.', why: 'Пробивает невосприимчивость.' }],
+  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }],
+};
+const gamePlanRu = {
+  main_reason: 'your_play',
+  why: 'Phantom Assassin нажала Black King Bar 7 раз; держите ульт под неё.',
+  tempo_check: [
+    { phase: 'mid', should: 'Беречь ульт под BKB.', actual: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+    { phase: 'late', should: 'Держать приоритет цели.', actual: 'Phantom Assassin нажала Black King Bar 7 раз; держите ульт под неё.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+  ],
+};
+const submitRu = { verdict: 'Primal Roar не приберегли для Phantom Assassin.', highlights: [], findings: [findingRu], game_plan: gamePlanRu, blind_spots: ['Обзор'] };
 /** A model that looks things up, then submits a review; for chat questions it looks up one death and answers. */
 function model() {
   const seen: any[] = [];
@@ -43,13 +70,14 @@ function model() {
     seen.push(JSON.parse(JSON.stringify(o)));
     const last = o.messages.at(-1);
     if (!o.tools?.length && String(o.system ?? '').includes('Dota 2 coaching translator')) {
-      return {
-        text: JSON.stringify({
-          en: { verdict: submitEn.verdict, highlights: [], chapters: chaptersEn.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: findingEn.title, claim: findingEn.claim, evidence: [findingEn.evidence[0].fact], fix: findingEn.fix }], blind_spots: submitEn.blind_spots },
-          ru: { verdict: submitRu.verdict, highlights: [], chapters: chaptersRu.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: findingRu.title, claim: findingRu.claim, evidence: [findingRu.evidence[0].fact], fix: findingRu.fix }], blind_spots: submitRu.blind_spots },
-          zh: { verdict: submit.verdict, highlights: [], chapters: chapters.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })), findings: [{ title: finding.title, claim: finding.claim, evidence: [finding.evidence[0].fact], fix: finding.fix }], blind_spots: submit.blind_spots },
-        }),
-      };
+      const trOf = (sub: any) => ({
+        verdict: sub.verdict,
+        highlights: [],
+        findings: sub.findings.map((f: any) => ({ title: f.title, claim: f.claim, actions: f.actions, evidence: f.evidence.map((e: any) => e.fact) })),
+        game_plan: { why: sub.game_plan.why, tempo_check: sub.game_plan.tempo_check.map((t: any) => ({ should: t.should, actual: t.actual, evidence: t.evidence.map((e: any) => e.fact) })), evidence: [] },
+        blind_spots: sub.blind_spots,
+      });
+      return { text: JSON.stringify({ en: trOf(submitEn), ru: trOf(submitRu), zh: trOf(submit) }) };
     }
     const isChat = !o.tools.some((t: any) => t.name === 'submit_review');
     if (isChat) {
@@ -147,18 +175,13 @@ describe('runChat', () => {
     expect((await runChat({ complete: say, trace, hero: 'beastmaster', question: 'q', review: reviewWithFinding })).unverified).toEqual([]);
   });
 
-  it('strips stubborn vision hallucinations in chat after repair fails and passes focusFight into context', async () => {
+  it('strips stubborn vision hallucinations in chat after repair fails', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
-    const seen: any[] = [];
-    const stubbornSight = async (o: any) => {
-      seen.push(o);
-      return { text: 'You walked in without vision and they saw you. Stay near allies.' };
-    };
-    const r = await runChat({ complete: stubbornSight, trace, hero: 'beastmaster', lang: 'en', focusFight: 'fight:11', question: 'Why did I die?' });
+    const stubbornSight = async () => ({ text: 'You walked in without vision and they saw you. Stay near allies.' });
+    const r = await runChat({ complete: stubbornSight, trace, hero: 'beastmaster', lang: 'en', question: 'Why did I die?' });
     expect(r.status).toBe('ok');
     expect(r.text).toBe('Stay near allies.');
     expect(r.unverified).toEqual([]);
-    expect(seen[0].messages[0].content).toContain('fight:11');
 
     // If every sentence is a vision claim, returns the honest no-vision fallback with empty `unverified` in zh, en, and ru.
     const allSightZh = await runChat({ complete: async () => ({ text: '你在没有视野的野区被抓，无法逃生。' }), trace, hero: 'beastmaster', lang: 'zh', question: '怎么死的' });
@@ -184,12 +207,17 @@ describe('runChat', () => {
     expect((await say('At 19:19 you lost 99999 gold.')).unverified).toEqual([{ kind: 'time', text: '19:19' }, { kind: 'number', text: '99999' }]);
     expect((await say('Farm 88888 by 18:18, see 17:17.')).unverified!.map((u: any) => u.text)).toEqual(['18:18', '17:17', '88888']);
     expect((await say('At 27:27 and 30:25.')).unverified).toEqual([]);
-    // Checked highlights and chapter analyses back later chat answers; unverified advice (`fix`) does not.
+    // Checked highlights and tempo_check back later chat answers; unverified advice (`actions`) does not.
     const structured = {
       verdict: 'v',
-      highlights: [{ title: 't', detail: '7 deaths, the first at 15:15' }],
-      chapters: [{ topic: 'midgame', title: 'c', analysis: 'At 24:24 you took Roshan.', evidence: [] }],
-      findings: [{ title: 't', claim: 'c', evidence: [], fix: 'Below 16:16 on the clock hold 77777 gold' }],
+      highlights: [{ title: 't', detail: '7 deaths, the first at 15:15', evidence: [] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'At 24:24 you took Roshan.',
+        tempo_check: [{ phase: 'mid', should: 'Take Roshan.', actual: 'At 24:24 you took Roshan.', evidence: [] }],
+        evidence: [],
+      },
+      findings: [{ title: 't', claim: 'c', evidence: [], actions: [{ when: 'Below 16:16', do: 'Hold 77777 gold', why: 'Save gold' }] }],
     };
     const say2 = (text: string) => runChat({ complete: async () => ({ text }), trace, hero: 'beastmaster', question: 'q', review: structured });
     expect((await say2('7 deaths, the first at 15:15, and 24:24.')).unverified).toEqual([]);
@@ -220,7 +248,7 @@ describe('runChat', () => {
 
 describe('what the check removed is kept beside the review', () => {
   it('the dropped finding and the reasons are saved, and not sent to the reader', async () => {
-    const madeUp = { title: '打钱', claim: '你 19:19 的经济只有 9,876。', evidence: [{ refs: ['fight:99'], fact: '落后 4.2k' }], fix: '多刷野。' };
+    const madeUp = { title: '打钱', claim: '你 19:19 的经济只有 9,876。', actions: [{ when: '中期发育', do: '多刷野。', why: '补经济。' }], evidence: [{ refs: ['fight:99'], fact: '落后 4.2k' }] };
     const complete = async (o: any) => (o.messages.at(-1).role === 'user'
       ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a'), call('immunity_windows', { hero: 'phantom_assassin' }, 'b')] }
       : { toolCalls: [call('submit_review', { ...submit, findings: [finding, madeUp] }, 's')] });
@@ -238,7 +266,7 @@ describe('what the check removed is kept beside the review', () => {
     expect(kept.status).toBe('ok');
     // A review the check rejected whole leaves the same record: that is when it is needed most.
     const none = join(dir, 'none');
-    const all: any = createAgentService({ traces: createFileTraceStore(dir), complete: async (o: any) => (o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] } : { toolCalls: [call('submit_review', { ...submit, findings: [madeUp], chapters: [] }, 's')] }), model: 'm', reviewDir: none });
+    const all: any = createAgentService({ traces: createFileTraceStore(dir), complete: async (o: any) => (o.messages.at(-1).role === 'user' ? { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'a')] } : { toolCalls: [call('submit_review', { ...submit, findings: [madeUp], game_plan: { main_reason: 'your_play', why: '差', tempo_check: [] } }, 's')] }), model: 'm', reviewDir: none });
     await all.start(MATCH, 'beastmaster', 'zh');
     await vi.waitFor(async () => expect((await all.status(MATCH, 'beastmaster', 'zh')).status).toBe('failed'), { timeout: 5000 });
     const lost = JSON.parse(readFileSync(join(none, readdirSync(none).find((f) => f.endsWith('.unverified.json'))!), 'utf8'));

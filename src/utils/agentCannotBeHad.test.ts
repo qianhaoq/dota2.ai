@@ -358,7 +358,7 @@ describe('why a review\'s model call failed', () => {
     expect(await h.service.start(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
     expect(await failedReview(h)).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
     const line = h.lines.find((l) => l.startsWith('deep-review error'))!;
-    expect(line).toBe(`deep-review error match=${ID} hero=beastmaster plan=none: reason=model_out_of_credit status=402 (Error)`);
+    expect(line).toBe(`deep-review error match=${ID} hero=beastmaster: reason=model_out_of_credit status=402 (Error)`);
     expect(h.lines.join('\\n')).not.toMatch(/Insufficient|sk-secret/);
     // The reader who tries again, and the next reader, are told at once — no slot charged, no model called.
     const admit = vi.fn(() => null);

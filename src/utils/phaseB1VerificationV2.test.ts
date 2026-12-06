@@ -121,7 +121,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
     expect(build.note).toContain('not "offensive"');
   });
 
-  it('enforces 3-level prose scopes (card-local, chapter-local, global union) and finding.fix numeric checks', () => {
+  it('enforces 3-level prose scopes (card-local, tempo-row-local, global union) and finding.actions numeric checks', () => {
     const sources = [
       { ref: 'overview', ref_scope: 'summary', fights_total: 16, deaths_total: 9 },
       { ref: 'death:bm:1', t: 47, clock: '0:47', damage: [{ from: 'pa', amount: 201 }] },
@@ -135,7 +135,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
         title: 'Early death',
         claim: 'Took 395 burst damage in lane.',
         evidence: [{ refs: ['death:bm:1'], fact: '0:47 took 201 damage.' }],
-        fix: 'Wait behind creeps before walking up.',
+        actions: [{ when: 'Lane wave pushes out', do: 'Wait behind creeps before walking up.', why: 'Avoid burst.' }],
       }],
     }, sources, [], { lang: 'en' });
     expect(bleed.hardOk).toBe(false);
@@ -143,7 +143,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
       expect.objectContaining({ where: 'finding', index: 0, kind: 'moment', text: '395 (not in death:bm:1)' }),
     ]));
 
-    // finding.fix catches fabricated balance numbers while permitting called KB/patch numbers.
+    // finding.actions catches fabricated balance numbers while permitting called KB/patch numbers.
     const kb = [{ freshness: 'fresh', patch_matched: true, kb_verified_facts: { constants: [2250], durations: [90], percentages: [], map_clocks: [] } }];
     const goodFix = verifyReview({
       verdict: 'Early death at 0:47.',
@@ -151,7 +151,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
         title: 'Early death at 0:47',
         claim: 'Took 201 damage at 0:47 across 16 fights.',
         evidence: [{ refs: ['death:bm:1'], fact: '0:47 took 201 damage.' }],
-        fix: 'Save 2250 gold for Blink Dagger and play around the 90 seconds cooldown.',
+        actions: [{ when: 'Entering midgame', do: 'Save 2250 gold for Blink Dagger and play around the 90 seconds cooldown.', why: 'Blink enables initiation.' }],
       }],
     }, sources, [], { lang: 'en', kbSources: kb });
     expect(goodFix.hardOk).toBe(true);
@@ -162,13 +162,13 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
         title: 'Early death at 0:47',
         claim: 'Took 201 damage at 0:47.',
         evidence: [{ refs: ['death:bm:1'], fact: '0:47 took 201 damage.' }],
-        fix: 'Save 6888 gold and wait 77 seconds.',
+        actions: [{ when: 'Entering midgame', do: 'Save 6888 gold and wait 77 seconds.', why: 'Arbitrary timing.' }],
       }],
     }, sources, [], { lang: 'en', kbSources: kb });
     expect(badFix.hardOk).toBe(false);
     expect(badFix.problems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ where: 'fix', index: 0, kind: 'number', text: '6888' }),
-      expect.objectContaining({ where: 'fix', index: 0, kind: 'count', text: '77' }),
+      expect.objectContaining({ where: 'finding_action', index: 0, kind: 'number', text: '6888' }),
+      expect.objectContaining({ where: 'finding_action', index: 0, kind: 'count', text: '77' }),
     ]));
 
     // Codex P1 regression: a non-count number (< 100) inside a cited record must NEVER back an unrelated count claim.
@@ -178,7 +178,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
         title: 'Early death',
         claim: 'You died 42 times.',
         evidence: [{ refs: ['death:bm:1'], fact: '0:47 took 42 damage.' }],
-        fix: 'Hold lane position.',
+        actions: [{ when: 'Lane wave pushes', do: 'Hold lane position.', why: 'Stay safe.' }],
       }],
     }, [
       { ref: 'overview', ref_scope: 'summary', deaths_total: 1 },

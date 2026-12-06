@@ -128,7 +128,8 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await expect(fixes.locator('.pz-card').nth(0).locator('.pz-fig span')).toHaveText('咆哮就绪，人却倒了');
   await expect(fixes.locator('.pz-card').nth(1).locator('.pz-fig')).toHaveCount(0);
   await expect(fixes.locator('.pz-card').nth(1).getByRole('heading', { level: 3 })).toHaveText('没有跳刀也没有黑皇杖');
-  await expect(fixes.locator('.pz-card').nth(0).locator('.pz-do')).toContainText('怎么改 · 机制与赢法');
+  await expect(fixes.locator('.pz-card').nth(0).locator('.pz-playbook')).toContainText('实战改法清单');
+  await expect(fixes.locator('.pz-card').nth(1).locator('.pz-action-item img')).toHaveCount(2);
 
   // Compact horizontal strip of what you did well sits right below #review-fixes.
   const good = page.locator('#review-summary');
@@ -201,9 +202,11 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await stage.getByRole('button', { name: '收起' }).click();
   await expect(stage).toHaveCount(0);
 
-  // Deep Tactical Workbench (#review-deep): 10 Players & Benchmarks tab shows 10 hero tiles with visible final item icons; Phase Timeline tab opens chapters.
+  // Deep Tactical Workbench (#review-deep): 3 tabs (5v5 Blueprint, 10 Players & Benchmarks, Tactical Map).
   const deep = page.locator('#review-deep');
-  await expect(deep.getByRole('heading', { level: 2 })).toHaveText('深度战术工作台');
+  await expect(deep.getByRole('heading', { level: 2 }).first()).toHaveText('深度战术工作台');
+  await expect(deep.getByRole('tab')).toHaveText(['5v5 阵容与团战蓝图', '10 人装备与数据', '全局轨迹图']);
+  await expect(deep.locator('#review-blueprint .ag-bp-step')).toHaveCount(3);
   await deep.getByRole('tab', { name: '10 人装备与数据' }).click();
   const ten = page.locator('#review-team');
   await expect(ten.locator('.pz-pl')).toHaveCount(10);
@@ -214,12 +217,12 @@ test('the review as a poster: the verdict, Battle HUD items, cards with a big fi
   await full.locator('summary').click();
   await expect(full.locator('tbody tr, li')).not.toHaveCount(0);
 
-  // Switch to Phase Timeline tab via keyboard ArrowRight.
+  // Switch to Tactical Map tab via keyboard ArrowRight.
   const scoreTab = deep.getByRole('tab', { name: '10 人装备与数据' });
   await scoreTab.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(deep.getByRole('tab', { name: '整局时间轴' })).toHaveAttribute('aria-selected', 'true');
-  await expect(deep.locator('#review-chapters')).toBeVisible();
+  await expect(deep.getByRole('tab', { name: '全局轨迹图' })).toHaveAttribute('aria-selected', 'true');
+  await expect(deep.locator('#review-map')).toBeVisible();
 
   await noSideScroll(page);
   await passesAxe(page);
@@ -243,7 +246,7 @@ test('English: the same poster in the reader\'s language', async ({ page }) => {
   await expect(page.locator('#review-summary').getByRole('heading', { level: 2 })).toHaveText('What you did well');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig b')).toHaveText('3.4 s');
   await expect(page.locator('#review-summary .pz-card').nth(0).locator('.pz-fig span')).toHaveText('stunned through Black King Bar');
-  await expect(page.locator('#review-deep').getByRole('heading', { level: 2 })).toHaveText('Deep tactical workbench');
+  await expect(page.locator('#review-deep').getByRole('heading', { level: 2 }).first()).toHaveText('Deep tactical workbench');
   await noSideScroll(page);
   await passesAxe(page);
 });

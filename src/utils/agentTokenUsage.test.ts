@@ -15,17 +15,21 @@ const finding = {
   title: '咆哮',
   claim: '幻影刺客开了 7 次黑皇杖。',
   evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
-  fix: '留给她。',
+  actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }],
 };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
 const goodSubmit = {
   verdict: '咆哮没有留给幻影刺客。',
   highlights: [],
   findings: [finding],
-  chapters,
+  game_plan: gamePlan,
   blind_spots: ['视野'],
 };
 const badSubmit = {
@@ -69,31 +73,40 @@ describe('token usage accounting across review stages, persistence, and deduplic
             en: {
               verdict: 'Roar was not held for PA.',
               highlights: [],
-              findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], fix: 'Hold it.' }],
-              chapters: [
-                { title: 'Midgame fights and ult timing', analysis: 'At 27:27 roared through BKB for 3.4s.', evidence: ['27:27 stunned 3.4s'] },
-                { title: 'Ultimate target priority', analysis: 'PA used BKB 7 times, so save Roar for her.', evidence: ['27:27 stunned 3.4s'] },
-              ],
+              findings: [{ title: 'Roar', claim: 'PA used BKB 7 times.', evidence: ['27:27 stunned 3.4s'], actions: [{ when: 'PA pops BKB', do: 'Hold it.', why: 'Roar pierces BKB.' }] }],
+              game_plan: {
+                why: 'PA used BKB 7 times, so save Roar for her.',
+                tempo_check: [
+                  { should: 'Hold Roar for BKB.', actual: 'At 27:27 roared through BKB for 3.4s.', evidence: ['27:27 stunned 3.4s'] },
+                  { should: 'Preserve BKB-piercing lockdown.', actual: 'PA used BKB 7 times, so save Roar for her.', evidence: ['27:27 stunned 3.4s'] },
+                ],
+              },
               blind_spots: ['Vision'],
             },
             ru: {
               verdict: 'Рёв не сохранили для PA.',
               highlights: [],
-              findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], fix: 'Берегите.' }],
-              chapters: [
-                { title: 'Драки мидгейма и ульт', analysis: 'На 27:27 ульт в BKB на 3.4 с.', evidence: ['27:27 оглушение 3.4 с'] },
-                { title: 'Приоритет целей ульта', analysis: 'PA нажала BKB 7 раз — берегите ульт для неё.', evidence: ['27:27 оглушение 3.4 с'] },
-              ],
+              findings: [{ title: 'Рёв', claim: 'PA нажала BKB 7 раз.', evidence: ['27:27 оглушение 3.4 с'], actions: [{ when: 'Когда PA нажимает BKB', do: 'Берегите.', why: 'Рёв проходит сквозь BKB.' }] }],
+              game_plan: {
+                why: 'PA нажала BKB 7 раз — берегите ульт для неё.',
+                tempo_check: [
+                  { should: 'Держите ульт под BKB.', actual: 'На 27:27 ульт в BKB на 3.4 с.', evidence: ['27:27 оглушение 3.4 с'] },
+                  { should: 'Сохраняйте контроль сквозь BKB.', actual: 'PA нажала BKB 7 раз — берегите ульт для неё.', evidence: ['27:27 оглушение 3.4 с'] },
+                ],
+              },
               blind_spots: ['Обзор'],
             },
             es: {
               verdict: 'No guardaste Roar para PA.',
               highlights: [],
-              findings: [{ title: 'Roar', claim: 'PA usó BKB 7 veces.', evidence: ['27:27 aturdimiento 3.4 s'], fix: 'Guárdalo.' }],
-              chapters: [
-                { title: 'Peleas del juego medio y definitiva', analysis: 'Al 27:27 lanzaste Roar sobre BKB por 3.4 s.', evidence: ['27:27 aturdimiento 3.4 s'] },
-                { title: 'Prioridad de objetivo', analysis: 'PA usó BKB 7 veces, así que guarda Roar para ella.', evidence: ['27:27 aturdimiento 3.4 s'] },
-              ],
+              findings: [{ title: 'Roar', claim: 'PA usó BKB 7 veces.', evidence: ['27:27 aturdimiento 3.4 s'], actions: [{ when: 'Cuando PA activa BKB', do: 'Guárdalo.', why: 'Roar atraviesa BKB.' }] }],
+              game_plan: {
+                why: 'PA usó BKB 7 veces, así que guarda Roar para ella.',
+                tempo_check: [
+                  { should: 'Guarda Roar para su BKB.', actual: 'Al 27:27 lanzaste Roar sobre BKB por 3.4 s.', evidence: ['27:27 aturdimiento 3.4 s'] },
+                  { should: 'Conserva control contra BKB.', actual: 'PA usó BKB 7 veces, así que guarda Roar para ella.', evidence: ['27:27 aturdimiento 3.4 s'] },
+                ],
+              },
               blind_spots: ['Visión'],
             },
           }),

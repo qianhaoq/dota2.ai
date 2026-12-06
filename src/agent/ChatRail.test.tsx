@@ -77,7 +77,7 @@ describe('ChatRail PR-E upgrades', () => {
     expect(onCollapse).toHaveBeenCalledTimes(3);
   });
 
-  it('isolates sessions on lang/hero/plan/focusFight/model change: aborts in-flight SSE, ignores late frames, and resets turns/context/note', async () => {
+  it('isolates sessions on lang/hero/model change: aborts in-flight SSE, ignores late frames, and resets turns/context/note', async () => {
     let signal: AbortSignal | undefined;
     let rejectLate!: (e: unknown) => void;
     stubChatFetch((_url, init) => {
@@ -86,7 +86,7 @@ describe('ChatRail PR-E upgrades', () => {
     });
 
     const { rerender } = render(
-      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} plan={null} />,
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} />,
     );
     const box = screen.getByRole('textbox', { name: 'Ask the coach' });
     fireEvent.change(box, { target: { value: 'Old English question' } });
@@ -97,7 +97,7 @@ describe('ChatRail PR-E upgrades', () => {
 
     // Switch language: aborts old request and resets turns/context/note.
     rerender(
-      <ChatRail matchId="9100904020" hero="beastmaster" lang="zh" suggestions={[]} plan={null} />,
+      <ChatRail matchId="9100904020" hero="beastmaster" lang="zh" suggestions={[]} />,
     );
     expect(signal!.aborted).toBe(true);
     expect(screen.queryByText('Old English question')).toBeNull();
@@ -452,7 +452,7 @@ describe('ChatRail PR-E upgrades', () => {
       <ChatRail matchId="2222222222" hero="beastmaster" lang="en" suggestions={['Q in B']} />,
     );
     expect(screen.queryByText('Match A answer.')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en|||')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|||')).toContain('v1.matchA.sigA');
+    expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en|')).toBeNull();
+    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|')).toContain('v1.matchA.sigA');
   });
 });

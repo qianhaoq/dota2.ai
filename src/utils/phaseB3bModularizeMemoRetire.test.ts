@@ -191,11 +191,14 @@ describe('Phase B / PR-B3b: modularized barrels, single ref registry, report mem
             verdict: 'You had 11 deaths, 7 to Phantom Assassin.',
             highlights: [],
             findings: [],
-            chapters: [
-              { topic: 'midgame', title: 'Midgame', analysis: 'Lost the match.', evidence: [{ refs: ['overview'], fact: 'You had 11 deaths.' }] },
-              { topic: 'skills_and_items', title: 'Items', analysis: 'Built Pipe.', evidence: [{ refs: ['item:beastmaster:pipe'], fact: 'Pipe held at 29:08.' }] },
-            ],
-            game_plan: { main_reason: 'enemy_play', why: 'Phantom Assassin killed you 7 times.' },
+            game_plan: {
+              main_reason: 'enemy_play',
+              why: 'Phantom Assassin killed you 7 times.',
+              tempo_check: [
+                { phase: 'mid', should: 'Limit deaths in midgame.', actual: 'Lost the match.', evidence: [{ refs: ['overview'], fact: 'You had 11 deaths.' }] },
+                { phase: 'late', should: 'Finish defensive items on time.', actual: 'Built Pipe.', evidence: [{ refs: ['item:beastmaster:pipe'], fact: 'Pipe held at 29:08.' }] },
+              ],
+            },
             blind_spots: ['No vision data in replay.'],
           },
         }],

@@ -533,4 +533,62 @@ describe('Phase 5: Automated Feedback → Draft Rubric Flywheel', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('extracts structured review_actions (when/do/why/items) from v149 reviews for feedback-to-rubric drafts (Codex P1)', () => {
+    const v149JudgmentFeedback = {
+      schema: FEEDBACK_SCHEMA,
+      match_id: 9602,
+      hero: 'primal_beast',
+      lang: 'zh',
+      prompt_version: 149,
+      rating: 'wrong',
+      reason: 'judgment',
+      comment: 'Item recommendation missed timing context.',
+      finding: {
+        index: 0,
+        title: '核心先手装延后',
+        refs: ['build:primal_beast'],
+      },
+    };
+    const v149Review = {
+      schema: 'dota2.ai/deep-review-bundle@1',
+      source_mode: 'replay',
+      review: {
+        schema: 'dota2.ai/deep-review@1',
+        match_id: 9602,
+        hero: 'primal_beast',
+        lang: 'zh',
+        prompt_version: 149,
+        verdict: '中期经济断档拖慢了黑皇杖节奏。',
+        findings: [{
+          title: '核心先手装延后',
+          claim: '20 分钟后才补齐核心先手与免控装。',
+          actions: [{
+            when: '敌方双核心开始抱团控图时',
+            do: '优先直奔闪烁匕首接黑皇杖，跳过过渡装。',
+            why: '面对多层控制，免控进场是团战前提。',
+            items: ['blink', 'black_king_bar'],
+          }],
+          evidence: [{ refs: ['build:primal_beast', 'item:primal_beast:black_king_bar'], fact: '黑皇杖成型偏晚。' }],
+        }],
+      },
+    };
+
+    const built = buildDraftRubricsFromFeedback([v149JudgmentFeedback], {
+      minCount: 1,
+      reviewsByKey: new Map([['9602.primal_beast.zh.p149', v149Review]]),
+      today: '2026-12-06',
+    });
+    expect(built.drafts).toHaveLength(1);
+    const mustNot = built.drafts[0].rubric.must_not[0];
+    expect(mustNot.review_claim).toBe('20 分钟后才补齐核心先手与免控装。');
+    expect(mustNot.review_fix).toBeUndefined();
+    expect(mustNot.review_actions).toEqual([{
+      when: '敌方双核心开始抱团控图时',
+      do: '优先直奔闪烁匕首接黑皇杖，跳过过渡装。',
+      why: '面对多层控制，免控进场是团战前提。',
+      items: ['blink', 'black_king_bar'],
+    }]);
+    expect(mustNot.evidence_refs).toEqual(['build:primal_beast', 'item:primal_beast:black_king_bar']);
+  });
 });

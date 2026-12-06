@@ -20,12 +20,21 @@ const trace = () => JSON.parse(fixture.toString());
 const SCOREBOARD = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
 const ID = 9100904020;
 const call = (name: string, args: any, id: string) => ({ id, name, args });
-const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
-const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], chapters, blind_spots: ['视野'] };
+const finding = {
+  title: '咆哮',
+  claim: '幻影刺客开了 7 次黑皇杖。',
+  actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }],
+  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
+};
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
+const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], game_plan: gamePlan, blind_spots: ['视野'] };
 /** A model that looks things up (one turn), then submits a review; it counts the times it was asked. */
 function engine(name: string) {
   const e = { name, asked: 0, complete: async (o: any) => {
@@ -104,7 +113,7 @@ describe('a review by another model is its own review', () => {
     expect(await svc.start(ID, 'beastmaster', 'zh', { model: 'glm-5.3' })).toMatchObject({ status: 'running' });
     // The default's review of the same game is not that one: nothing is running for it.
     expect(await svc.status(ID, 'beastmaster', 'zh')).toEqual({ status: 'none' });
-    const ready = await until(() => svc.status(ID, 'beastmaster', 'zh', null, 'glm-5.3'), (s) => s.status === 'ready');
+    const ready = await until(() => svc.status(ID, 'beastmaster', 'zh', 'glm-5.3'), (s) => s.status === 'ready');
     expect(ready).toMatchObject({ status: 'ready', model: 'glm-5.3', review: { verdict: submit.verdict } });
     expect([d.asked, g.asked > 0]).toEqual([0, true]);
     expect(reviews(w)).toEqual([expect.stringMatching(/^9100904020\.beastmaster\.zh\.p\d+\.m-glm-5\.3\.review\.json$/)]);
@@ -112,16 +121,12 @@ describe('a review by another model is its own review', () => {
     // The default, by no name or by its own, keeps the key every review had before there was a choice.
     await svc.start(ID, 'beastmaster', 'zh', { model: 'deepseek-flash' });
     expect(await until(() => svc.status(ID, 'beastmaster', 'zh'), (s) => s.status === 'ready')).toMatchObject({ status: 'ready', model: 'deepseek-flash' });
-    expect(await svc.status(ID, 'beastmaster', 'zh', null, 'deepseek-flash')).toMatchObject({ status: 'ready', model: 'deepseek-flash' });
+    expect(await svc.status(ID, 'beastmaster', 'zh', 'deepseek-flash')).toMatchObject({ status: 'ready', model: 'deepseek-flash' });
     expect(reviews(w)).toEqual([expect.stringMatching(/^9100904020\.beastmaster\.zh\.p\d+\.m-glm-5\.3\.review\.json$/), expect.stringMatching(/^9100904020\.beastmaster\.zh\.p\d+\.review\.json$/)]);
     expect(d.asked).toBeGreaterThan(0);
-    // With a plan too: the plan first, then the model.
-    await svc.start(ID, 'beastmaster', 'zh', { plan: 'push', model: 'glm-5.3' });
-    await until(() => svc.status(ID, 'beastmaster', 'zh', 'push', 'glm-5.3'), (s) => s.status === 'ready');
-    expect(reviews(w)).toContainEqual(expect.stringMatching(/\.p\d+\.plan-push\.m-glm-5\.3\.review\.json$/));
     // A link preview reads the review of the model the link names.
-    expect(await svc.peek(ID, 'beastmaster', 'zh', null, 'glm-5.3')).toMatchObject({ verdict: submit.verdict });
-    expect(await svc.peek(ID, 'beastmaster', 'zh', null, 'kimi-k3.1-pro')).toBeNull();
+    expect(await svc.peek(ID, 'beastmaster', 'zh', 'glm-5.3')).toMatchObject({ verdict: submit.verdict });
+    expect(await svc.peek(ID, 'beastmaster', 'zh', 'kimi-k3.1-pro')).toBeNull();
   });
 
   it('a model this server does not offer is not offered a stand-in', async () => {
@@ -130,7 +135,7 @@ describe('a review by another model is its own review', () => {
     for (const model of ['kimi-k3.1-pro', 'nope', 'constructor', ['glm-5.3'], 7]) {
       expect(svc.modelOf(model)).toBe(false);
       expect(await svc.start(ID, 'beastmaster', 'zh', { model })).toEqual({ status: 'unavailable', reason: 'model_not_offered' });
-      expect(await svc.status(ID, 'beastmaster', 'zh', null, model)).toEqual({ status: 'unavailable', reason: 'model_not_offered' });
+      expect(await svc.status(ID, 'beastmaster', 'zh', model)).toEqual({ status: 'unavailable', reason: 'model_not_offered' });
       expect(await svc.chat({ matchId: ID, hero: 'beastmaster', lang: 'zh', model, question: 'q', history: [] })).toEqual({ status: 'unavailable' });
     }
     expect([svc.modelOf(null), svc.modelOf(''), svc.modelOf(undefined), svc.modelOf('deepseek-flash'), svc.modelOf('glm-5.3')]).toEqual([null, null, null, null, 'glm-5.3']);
@@ -149,7 +154,7 @@ describe('a review by another model is its own review', () => {
     expect(await back.svc.run({ ...queue[0], model: 'kimi-k3.1-pro' })).toEqual({ status: 'invalid' });
     expect(await back.svc.run(queue[0])).toEqual({ status: 'ready' });
     expect([back.d.asked, back.g.asked > 0]).toEqual([0, true]);
-    expect(await front.svc.status(ID, 'beastmaster', 'zh', null, 'glm-5.3')).toMatchObject({ status: 'ready', model: 'glm-5.3' });
+    expect(await front.svc.status(ID, 'beastmaster', 'zh', 'glm-5.3')).toMatchObject({ status: 'ready', model: 'glm-5.3' });
     // The other one is still only queued: its marker says running, and nothing of it is stored.
     expect(reviews(w)).toHaveLength(1);
   });
@@ -158,7 +163,7 @@ describe('a review by another model is its own review', () => {
     const w = world();
     const { svc } = service(w);
     await svc.start(ID, 'beastmaster', 'zh', { model: 'glm-5.3' });
-    await until(() => svc.status(ID, 'beastmaster', 'zh', null, 'glm-5.3'), (s) => s.status === 'ready');
+    await until(() => svc.status(ID, 'beastmaster', 'zh', 'glm-5.3'), (s) => s.status === 'ready');
     const seen: Record<string, string[]> = { d: [], g: [] };
     const asking: any = createAgentService({ traces: w.traces, docs: w.docs, defaultModel: 'deepseek-flash', models: {
       'deepseek-flash': { name: 'deepseek-flash', complete: async (o: any) => { seen.d.push(o.messages[0].content); return { text: '答。' }; } },
@@ -186,7 +191,7 @@ describe('a review by another model is its own review', () => {
     const queue: any[] = [];
     const kimiOnly: any = createAgentService({ traces: w.traces, docs: w.docs, models: { 'kimi-k3.1-pro': k }, defaultModel: 'kimi-k3.1-pro', getMatchDetail: async () => SCOREBOARD, dispatch: async (task: any) => { queue.push(task); } });
     expect(await kimiOnly.status(ID, 'beastmaster', 'zh')).toEqual({ status: 'none' });
-    expect(await kimiOnly.status(ID, 'beastmaster', 'zh', null, 'kimi-k3.1-pro')).toEqual({ status: 'none' });
+    expect(await kimiOnly.status(ID, 'beastmaster', 'zh', 'kimi-k3.1-pro')).toEqual({ status: 'none' });
     expect(await kimiOnly.peek(ID, 'beastmaster', 'zh')).toBeNull();
     // Its own review is written by it, under its own name; the task that carries it names it.
     expect(await kimiOnly.start(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'running' });
@@ -197,7 +202,7 @@ describe('a review by another model is its own review', () => {
     expect(reviews(w)).toEqual([expect.stringMatching(/\.p\d+\.m-kimi-k3\.1-pro\.review\.json$/), expect.stringMatching(/\.p\d+\.review\.json$/)]);
     // DeepSeek's is still DeepSeek's, for a server that offers both, whichever is its default.
     const both: any = createAgentService({ traces: w.traces, docs: w.docs, models: { 'kimi-k3.1-pro': k, 'deepseek-flash': engine('deepseek-flash') }, defaultModel: 'kimi-k3.1-pro' });
-    expect(await both.status(ID, 'beastmaster', 'zh', null, 'deepseek-flash')).toMatchObject({ status: 'ready', model: 'deepseek-flash' });
+    expect(await both.status(ID, 'beastmaster', 'zh', 'deepseek-flash')).toMatchObject({ status: 'ready', model: 'deepseek-flash' });
     expect(await both.status(ID, 'beastmaster', 'zh')).toMatchObject({ status: 'ready', model: 'k3.1-pro' });
     // A task queued while another model was the default is run by the model it names, or dropped: never by this server's default.
     expect(await kimiOnly.run({ kind: 'review', matchId: String(ID), hero: 'phantom_assassin', lang: 'zh', model: 'deepseek-flash' })).toEqual({ status: 'invalid' });
@@ -315,8 +320,8 @@ describe('a key is redacted by its value, whatever it looks like', () => {
 
 describe('a shared link and the counts name the model', () => {
   it('the personal link and its preview address carry a model that is not the default; the team link never', () => {
-    const links = shareLinks('https://dota2.ai', '9100904020', 'beastmaster', 'zh', 'push', 'glm-5.3');
-    expect(links.self).toBe('https://dota2.ai/r/9100904020?hero=beastmaster&plan=push&model=glm-5.3&ref=share&lang=zh');
+    const links = shareLinks('https://dota2.ai', '9100904020', 'beastmaster', 'zh', 'glm-5.3');
+    expect(links.self).toBe('https://dota2.ai/r/9100904020?hero=beastmaster&model=glm-5.3&ref=share&lang=zh');
     expect(links.team).not.toContain('model');
     expect(shareLinks('https://dota2.ai', '9100904020', 'beastmaster', 'en').self).not.toContain('model');
     expect(shareUrl(9100904020, { hero: 'beastmaster', model: 'glm-5.3', lang: 'zh' })).toMatch(/\/r\/9100904020\?hero=beastmaster&model=glm-5\.3&lang=zh$/);

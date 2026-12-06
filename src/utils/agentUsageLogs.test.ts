@@ -10,12 +10,21 @@ const express = createRequire(import.meta.url)('express');
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const ID = 9100904020;
 const call = (name: string, args: any, id: string) => ({ id, name, args });
-const finding = { title: '咆哮', claim: '幻影刺客开了 7 次黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }], fix: '留给她。' };
-const chapters = [
-  { topic: 'midgame', title: '黑皇杖窗口', analysis: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留给核心', analysis: '面对 7 次黑皇杖需要留好大招。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }] },
-];
-const submit = { verdict: '咆哮没有留给幻影刺客。', findings: [finding], chapters, blind_spots: ['视野'] };
+const finding = {
+  title: '咆哮',
+  claim: '幻影刺客开了 7 次黑皇杖。',
+  actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '无视减益免疫。' }],
+  evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
+};
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '面对 7 次黑皇杖需要留好大招。',
+  tempo_check: [
+    { phase: 'mid', should: '把大招留给黑皇杖核心。', actual: '幻影刺客开了 7 次黑皇杖，27:27 吼进黑皇杖。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期留好无视魔免点控。', actual: '面对 7 次黑皇杖需要留好大招。', evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }] },
+  ],
+};
+const submit = { verdict: '咆哮没有留给幻影刺客。', highlights: [], findings: [finding], game_plan: gamePlan, blind_spots: ['视野'] };
 const complete = async (o: any) => {
   const last = o.messages.at(-1);
   if (!o.tools.some((t: any) => t.name === 'submit_review')) return last.role === 'tool' ? { text: '36:05 你满血 2915。' } : { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'd')] };
@@ -24,23 +33,20 @@ const complete = async (o: any) => {
 const until = async (f: () => Promise<any>, ok: (v: any) => boolean) => { let v: any; for (let i = 0; i < 100; i += 1) { v = await f(); if (ok(v)) return v; await new Promise((r) => setTimeout(r, 15)); } return v; };
 
 describe('usage logs', () => {
-  it('a review\'s lines say which plan it was made for, "none" when the player named none', async () => {
+  it('a review\'s lines record match, hero, steps and failure reason cleanly', async () => {
     const lines: string[] = [];
     const svc: any = createAgentService({ traces: { get: async () => trace }, complete, log: (m: string) => lines.push(m) });
-    await svc.start(ID, 'beastmaster', 'zh', { plan: 'push' });
-    await until(() => svc.status(ID, 'beastmaster', 'zh', 'push'), (s) => s.status === 'ready');
     await svc.start(ID, 'beastmaster', 'zh');
     await until(() => svc.status(ID, 'beastmaster', 'zh'), (s) => s.status === 'ready');
     const ready = lines.filter((l) => l.startsWith('deep-review ready'));
-    expect(ready).toHaveLength(2);
-    expect(ready[0]).toMatch(/^deep-review ready match=9100904020 hero=beastmaster plan=push steps=/);
-    expect(ready[1]).toMatch(/^deep-review ready match=9100904020 hero=beastmaster plan=none steps=/);
-    // A failed review says it too.
+    expect(ready).toHaveLength(1);
+    expect(ready[0]).toMatch(/^deep-review ready match=9100904020 hero=beastmaster steps=/);
+    // A failed review logs its reason too.
     const failing: any = createAgentService({ traces: { get: async () => trace }, complete: async () => ({ text: 'no tools' }), log: (m: string) => lines.push(m) });
-    await failing.start(ID, 'beastmaster', 'en', { plan: 'late' });
+    await failing.start(ID, 'beastmaster', 'en');
     // The job is marked failed a moment before its line is written: wait for the line.
     await until(async () => lines.find((l) => l.startsWith('deep-review failed')), Boolean);
-    expect(lines.find((l) => l.startsWith('deep-review failed'))).toMatch(/^deep-review failed match=9100904020 hero=beastmaster plan=late reason=/);
+    expect(lines.find((l) => l.startsWith('deep-review failed'))).toMatch(/^deep-review failed match=9100904020 hero=beastmaster reason=/);
   });
 
   it('a start and every chat turn are one line each — how it went, never what was asked', async () => {
@@ -51,17 +57,14 @@ describe('usage logs', () => {
     const server = app.listen(0);
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
-      await fetch(`${base}/api/agent/${ID}/review`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hero: 'beastmaster', lang: 'zh', plan: 'gank' }) });
-      expect(lines.find((l) => l.startsWith('review start'))).toBe(`review start match=${ID} hero=beastmaster plan=gank -> running`);
+      await fetch(`${base}/api/agent/${ID}/review`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hero: 'beastmaster', lang: 'zh' }) });
+      expect(lines.find((l) => l.startsWith('review start'))).toBe(`review start match=${ID} hero=beastmaster -> running`);
       const question = '我 36 分钟那次怎么死的？秘密问题文本';
-      for (const plan of ['push', undefined]) {
-        const res = await fetch(`${base}/api/agent/${ID}/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hero: 'beastmaster', lang: 'zh', question, history: [], ...(plan ? { plan } : {}) }) });
-        await res.text();
-      }
+      const res = await fetch(`${base}/api/agent/${ID}/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hero: 'beastmaster', lang: 'zh', question, history: [] }) });
+      await res.text();
       const chats = lines.filter((l) => l.startsWith('chat '));
       expect(chats).toEqual([
-        `chat match=${ID} hero=beastmaster plan=push -> ok tools=1 in=0 out=0 unverified=0`,
-        `chat match=${ID} hero=beastmaster plan=none -> ok tools=1 in=0 out=0 unverified=0`,
+        `chat match=${ID} hero=beastmaster -> ok tools=1 in=0 out=0 unverified=0`,
       ]);
       // The question, or any part of it, is never written.
       expect(lines.join('\n')).not.toContain('秘密问题文本');

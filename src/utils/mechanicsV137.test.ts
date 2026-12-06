@@ -249,11 +249,12 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect((kbItem('ghost') as any).item.active_mechanics).not.toMatch(/40%/);
   });
 
-  it('Prompt v148 keeps next_game_focus removed from SUBMIT_REVIEW and system prompt and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(148);
+  it('Prompt v149 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(149);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
+    expect(props.chapters).toBeUndefined();
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
 
     expect(AGENT_TOOLS.length).toBeLessThanOrEqual(25);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);
@@ -277,15 +278,19 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect(en).toContain('active_mechanics');
     expect(en).toContain('allies_already_built');
 
-    // Backwards compatibility: verifyReview & focusOf still validate historical v<=136 payloads with next_game_focus
+    // Backwards compatibility: verifyReview & focusOf still validate historical payloads with next_game_focus
     const legacy = {
       verdict: 'Won the 15:05 fight.',
       highlights: [],
       findings: [],
-      chapters: [
-        { topic: 'draft', title: 'Draft', analysis: 'Axe played frontline.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
-        { topic: 'midgame', title: 'Midgame', analysis: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Won the 15:05 fight.',
+        tempo_check: [
+          { phase: 'early', should: 'Frontline top lane.', actual: 'Axe played frontline.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
+          { phase: 'mid', should: 'Convert fights into towers.', actual: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Fight at 15:05.' }] },
+        ],
+      },
       blind_spots: [],
       next_game_focus: {
         title: 'Push after picks',

@@ -35,7 +35,7 @@ const PRO_BM = proItemsFor(38, patchForGame(AGENT_MATCH, null));
 const proShare = (key) => Math.round(((PRO_BM.items.find(([k]) => k === key)?.[1] ?? 0) / PRO_BM.games) * 100) / 100;
 const call = (name, args, id) => ({ id, name, args });
 
-/** The review the scripted model hands in. Every time and number is in the tool results it asked for. Three cards carry a figure; the second finding has none, as a model may leave it out. The one thing to practise next game rests on the first highlight's record. */
+/** The review the scripted model hands in (pure v149 schema). Every time and number is in the tool results it asked for. */
 export const MOCK_REVIEW = {
   zh: {
     verdict: '你打满了整场团战，但在幻影刺客拿到黑皇杖后，原始咆哮的目标选择和进场装备还有明显提升空间。',
@@ -62,89 +62,93 @@ export const MOCK_REVIEW = {
         title: '咆哮给错了人',
         claim: '10 次咆哮里只有 4 次给了幻影刺客，另有 3 次阵亡时咆哮就绪却没放。',
         headline: { value: '36:05', label: '咆哮就绪，人却倒了' },
+        actions: [
+          {
+            when: '幻影刺客带着黑皇杖露头进场时',
+            do: '把原始咆哮严格留给幻影刺客，即使她已经开启黑皇杖也直接吼她。',
+            why: '原始咆哮无视减益免疫，27:27 吼进她的黑皇杖依然晕住 3.4 秒并促成 27:38 击杀。',
+          },
+        ],
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: '30:34 她开黑皇杖时咆哮还在冷却，上一次是 30:25 给了瘟疫法师。' },
           { refs: ['death:beastmaster:9'], fact: '36:05 满血 2915 被连控致死，咆哮就绪没放。' },
           { refs: ['timeline:1805-1860'], fact: '30:26 到 30:48 这波团里，幻影刺客对英雄造成 8524 伤害。' },
         ],
-        fix: '对面核心带黑皇杖时，咆哮只留给她；她开了也照吼。',
       },
       {
         title: '没有跳刀也没有黑皇杖',
         claim: '职业比赛里兽王最常出的两件装备，你这局一件都没有。',
+        actions: [
+          {
+            when: '阿哈利姆神杖成型准备打中期关键团时',
+            do: '优先补闪烁匕首或黑皇杖，提升先手距离和吃控容错。',
+            why: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}。`,
+            items: ['blink', 'black_king_bar'],
+          },
+        ],
         evidence: [{ refs: ['pro_items:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` }],
-        fix: '神杖之后先补闪烁匕首或黑皇杖。',
       },
     ],
-    chapters: [
-      {
-        topic: 'draft',
-        title: '我方唯一无视技能免疫的点控在你手上',
-        analysis: '面对幻影刺客、瘟疫法师和斧王的冲阵与爆发体系，兽王的原始咆哮是我方唯一稳定无视技能免疫的硬控。双方阵容决定了进入中后期后，能否按住幻影刺客的黑皇杖窗口直接左右团战胜负。',
-        evidence: [
-          { refs: ['draft:beastmaster'], fact: '我方阵容由斯温、兽王、不朽尸王、天怒法师和邪影芳灵组成，对手为斧王、幻影刺客、瘟疫法师、剧毒术士和米拉娜。' },
-        ],
-      },
-      {
-        topic: 'game_plan',
-        title: '抓中期领先窗口推塔，后期留大按住核心',
-        analysis: '这局 19:00 到 29:00 你们握有中期领先窗口（25:00 最多领先 3565），而幻影刺客在 21:29 拿到黑皇杖。这局最契合兽王的思路，是在这波强势期内把赢团转化成外塔，同时把原始咆哮严格留给开黑皇杖进场的幻影刺客。',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: '19:00 到 29:00 你们领先，最多领先 3565（25:00），期间幻影刺客在 21:29 做出黑皇杖。' },
-        ],
-      },
-      {
-        topic: 'laning',
-        title: '下路顶住游走压力，但前 10 分钟阵亡 4 次',
-        analysis: '前 10 分钟你在下路对线待了 445 秒，面对瘟疫法师和米拉娜 2 次游走支援，对线期共阵亡 4 次（0:47、2:51、6:13、8:27）。对面双游走动起来时，兵线过河后的站位需要更克制。',
-        evidence: [
-          { refs: ['lane:beastmaster'], fact: '10:00 前共阵亡 4 次（0:47、2:51、6:13、8:27），敌方游走 2 次。' },
-        ],
-      },
-      {
-        topic: 'midgame',
-        title: '全勤参团，30:26 转折团的大招目标决定走向',
-        analysis: '16 波团战你全勤参与，27:27 和 33:23 都打出了正面贡献。但 30:26 到 30:48 的转折团里，原始咆哮在 30:25 交给了瘟疫法师，9 秒后幻影刺客 30:34 开出黑皇杖打出 8524 伤害。',
-        evidence: [
-          { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: '30:34 她开黑皇杖时咆哮还在冷却，上一次是 30:25 给了瘟疫法师。' },
-          { refs: ['timeline:1805-1860'], fact: '30:26 到 30:48 这波团里，幻影刺客对英雄造成 8524 伤害。' },
-        ],
-      },
-      {
-        topic: 'vision_and_macro',
-        title: '领先窗口的推进转化不足',
-        analysis: '你们在 19:00 到 29:00 握有领先（25:00 最多领先 3565），但整段优势期只拆了 2 座建筑、对手拆了 3 座；16 波团战里你们少死人的 6 波里，只有 22:57 那波之后两分钟内拆到了建筑。本局录像未记录眼位数据，断档主要出在赢团后没能迅速集火拆塔。',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: '19:00 到 29:00 你们领先，最多领先 3565（25:00），期间你们拆了 2 座建筑、对面拆了 3 座。' },
-          { refs: ['tempo:beastmaster'], fact: '16 波团战里你们少死人的 6 波，之后两分钟内拆到建筑的只有 22:57 这 1 波。' },
-        ],
-      },
-      {
-        topic: 'skills_and_items',
-        title: '技能加点流畅，但神杖之后缺少先手或魔免件',
-        analysis: '你在 7:28 到 6 级点出原始咆哮，14:53 到 10 级拉满野性之斧和召唤野猪，大招在 18:42 和 30:27 准时升级。出装上这局没有补出闪烁匕首或黑皇杖，缺少位移与魔免让你后期更难抢先按住幻影刺客。',
-        evidence: [
-          { refs: ['skill_build:beastmaster'], fact: '7:28 到 6 级点出原始咆哮，14:53 到 10 级拉满野性之斧和召唤野猪，18:42、30:27 升级大招。' },
-          { refs: ['pro_items:beastmaster'], fact: `${PRO_BM.games} 场职业比赛里，闪烁匕首的比例是 ${proShare('blink')}，黑皇杖是 ${proShare('black_king_bar')}；你从未持有。` },
-        ],
-      },
-    ],
+    draft_blueprint: {
+      our_strengths: '兽王的原始咆哮是我方唯一稳定无视技能免疫的点控，配合斯温和天怒法师拥有很强的中期爆发与推塔节奏。',
+      our_weaknesses: '缺少第二手穿魔免硬控，一旦大招交偏就很难限制开了黑皇杖的幻影刺客。',
+      win_condition: '抓中期优势窗口把赢团立刻转化成防御塔，并把原始咆哮严格留给开黑皇杖进场的幻影刺客。',
+      my_team_roles: [
+        { hero: 'beastmaster', job: '留原始咆哮按住幻影刺客，并带动推进节奏。' },
+        { hero: 'sven', job: '在控制链落地后开大清场与拆塔。' },
+        { hero: 'undying', job: '立墓碑拉扯阵型并吸收第一波伤害。' },
+        { hero: 'skywrath_mage', job: '配合原始咆哮打满定点爆发。' },
+        { hero: 'dark_willow', job: '反手分割战场并限制敌方辅助跟进。' },
+      ],
+      enemy_roles: [
+        { hero: 'phantom_assassin', job: '等黑皇杖成型后切入后排打爆发，必须用原始咆哮按死。' },
+        { hero: 'axe', job: '找先手狂战士之吼留人，需注意阵型分散。' },
+        { hero: 'necrolyte', job: '持续回血并用死神镰刀收割残血核心。' },
+        { hero: 'venomancer', job: '用瘟疫守卫占点拖慢推进并打持续消耗。' },
+        { hero: 'mirana', job: '利用月之暗面和神箭找节奏先手。' },
+      ],
+      teamfight_steps: [
+        '先由不朽尸王立墓碑接住前排碰撞，保留原始咆哮不急交。',
+        '幻影刺客露头或开启黑皇杖进场瞬间，立刻用原始咆哮将其定死。',
+        '斯温与天怒法师在眩晕窗口集火击杀幻影刺客，再转头推进外塔。',
+      ],
+    },
     game_plan: {
       main_reason: 'team_play',
       why: '你几乎每波团都在，但 6 波少死人的团只换来 1 次建筑：这主要是队伍没有把团战变成推进，不是你一个人的问题。',
+      tempo_check: [
+        {
+          phase: 'early',
+          should: '下路面对游走时稳住站位和血量，准时到 6 级建立节奏。',
+          actual: '前 10 分钟在下路待了 445 秒，面对 2 次游走阵亡 4 次（0:47、2:51、6:13、8:27）。',
+          evidence: [
+            { refs: ['lane:beastmaster'], fact: '10:00 前共阵亡 4 次（0:47、2:51、6:13、8:27），敌方游走 2 次。' },
+          ],
+        },
+        {
+          phase: 'mid',
+          should: '趁中期领先窗口把赢团迅速转成防御塔，压低幻影刺客成型空间。',
+          actual: '19:00 到 29:00 最多领先 3565（25:00），但期间你们只拆了 2 座建筑、对手拆了 3 座。',
+          evidence: [
+            { refs: ['window:beastmaster:2'], fact: '19:00 到 29:00 你们领先，最多领先 3565（25:00），期间你们拆了 2 座建筑、对面拆了 3 座。' },
+          ],
+        },
+        {
+          phase: 'late',
+          should: '幻影刺客黑皇杖成型后，团战必须把原始咆哮留给她的进场窗口。',
+          actual: '30:25 大招给了瘟疫法师，30:34 幻影刺客开黑皇杖在 30:26 到 30:48 团战轰出 8524 伤害。',
+          evidence: [
+            { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: '30:34 她开黑皇杖时咆哮还在冷却，上一次是 30:25 给了瘟疫法师。' },
+            { refs: ['timeline:1805-1860'], fact: '30:26 到 30:48 这波团里，幻影刺客对英雄造成 8524 伤害。' },
+          ],
+        },
+      ],
       evidence: [
         { refs: ['tempo:beastmaster'], fact: '16 波团战里你们少死人的 6 波，之后两分钟内拆到建筑的只有 22:57 这 1 波。' },
         { refs: ['window:beastmaster:2'], fact: '19:00 到 29:00 你们领先，最多领先 3565（25:00），期间你们拆了 2 座建筑、对面拆了 3 座。' },
         { refs: ['phase:beastmaster:3'], fact: '20:00 到 30:00 对面拆了 3 座塔（20:02、24:28、25:59），你们在 25:05 拆了 1 座。' },
       ],
-    },
-    next_game_focus: {
-      check_domain: 'fight_positioning_and_spells',
-      title: '咆哮只留给开了黑皇杖的核心',
-      cue: '对面核心开着黑皇杖进场',
-      action: '咆哮只吼她，别交给先冲上来的人',
-      why: '27:27 你吼进她的黑皇杖，仍然晕住 3.4 秒，她在 27:38 阵亡。',
     },
     blind_spots: ['录像里没有战争迷雾：判断不了当时能不能看到她。'],
   },
@@ -173,89 +177,93 @@ export const MOCK_REVIEW = {
         title: 'The roar went to the wrong heroes',
         claim: 'Only 4 of 10 roars were on Phantom Assassin, and 3 of your deaths came with it ready and not cast.',
         headline: { value: '36:05', label: 'died with the roar ready' },
+        actions: [
+          {
+            when: 'When Phantom Assassin commits with Black King Bar ready',
+            do: 'Hold Primal Roar strictly for Phantom Assassin — cast it even after she turns on Black King Bar.',
+            why: 'Primal Roar pierces Debuff Immunity; at 27:27 it stunned her for 3.4 seconds and set up her death at 27:38.',
+          },
+        ],
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'At 27:27 you roared into her Black King Bar and she was still stunned 3.4 seconds; she died at 27:38.' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'When she went immune at 30:34 the roar was on cooldown: it had gone to Necrophos at 30:25.' },
           { refs: ['death:beastmaster:9'], fact: 'At 36:05 you died from 2915 health to a chain of disables with the roar ready.' },
           { refs: ['timeline:1805-1860'], fact: 'In the fight from 30:26 to 30:48 Phantom Assassin dealt 8524 damage to heroes.' },
         ],
-        fix: 'When their carry has a Black King Bar, the roar is hers — cast it even after she turns it on.',
       },
       {
         title: 'No Blink Dagger, no Black King Bar',
         claim: 'The two items professionals build most on Beastmaster: you held neither.',
+        actions: [
+          {
+            when: 'Right after finishing Aghanim\'s Scepter for mid-game fights',
+            do: 'Prioritize Blink Dagger or Black King Bar for instant reach and disable protection.',
+            why: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}.`,
+            items: ['blink', 'black_king_bar'],
+          },
+        ],
         evidence: [{ refs: ['pro_items:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` }],
-        fix: 'After Aghanim\'s, Blink Dagger or Black King Bar comes first.',
       },
     ],
-    chapters: [
-      {
-        topic: 'draft',
-        title: 'Your ultimate is the team\'s sole BKB-piercing lock',
-        analysis: 'Against Phantom Assassin, Necrophos, and Axe, Primal Roar is your team\'s only reliable spell-immunity-piercing disable. Once Phantom Assassin gets BKB, locking down her commitment window defines the matchup.',
-        evidence: [
-          { refs: ['draft:beastmaster'], fact: 'Your lineup is Sven, Beastmaster, Undying, Skywrath Mage, and Dark Willow against Axe, Phantom Assassin, Necrophos, Venomancer, and Mirana.' },
-        ],
-      },
-      {
-        topic: 'game_plan',
-        title: 'Push towers on the mid-game window and hold Roar for PA',
-        analysis: 'Your team held a clear mid-game lead from 19:00 to 29:00 (peaking at 3565 at 25:00), while Phantom Assassin finished Black King Bar at 21:29. On Beastmaster here, the sharpest plan is turning won mid-game fights straight into outer towers while reserving Primal Roar strictly for Phantom Assassin\'s BKB.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'From 19:00 to 29:00 your team was ahead, by 3565 at most (25:00); Phantom Assassin finished Black King Bar at 21:29.' },
-        ],
-      },
-      {
-        topic: 'laning',
-        title: 'Absorbed early roams in bot lane with 4 early deaths',
-        analysis: 'You spent 445 seconds in bot lane before 10:00 and faced 2 enemy visits from Necrophos and Mirana, dying 4 times (0:47, 2:51, 6:13, 8:27). Stepping back earlier when enemy rotations start would keep your lane tempo cleaner.',
-        evidence: [
-          { refs: ['lane:beastmaster'], fact: '4 deaths before 10:00 (0:47, 2:51, 6:13, 8:27) with 2 enemy visits to your lane.' },
-        ],
-      },
-      {
-        topic: 'midgame',
-        title: 'Constant fight presence, with target choice deciding the 30:26 turn',
-        analysis: 'You joined all 16 fights and made key plays at 27:27 and 33:23. In the turning fight from 30:26 to 30:48, however, Primal Roar went onto Necrophos at 30:25, leaving it on cooldown when Phantom Assassin activated BKB at 30:34 and dealt 8524 hero damage.',
-        evidence: [
-          { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'When she went immune at 30:34 the roar was on cooldown: it had gone to Necrophos at 30:25.' },
-          { refs: ['timeline:1805-1860'], fact: 'In the fight from 30:26 to 30:48 Phantom Assassin dealt 8524 damage to heroes.' },
-        ],
-      },
-      {
-        topic: 'vision_and_macro',
-        title: 'The 19:00–29:00 lead lacked tower conversion',
-        analysis: 'Your team held the lead from 19:00 to 29:00 (peaking at 3565 at 25:00), yet took 2 buildings while the enemy took 3; of the 6 fights your team won out of 16, only the one at 22:57 led to a building within two minutes. This replay does not record ward placements, and the macro gap came down to post-fight tower conversion.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'From 19:00 to 29:00 your team was ahead, by 3565 at most (25:00); it took 2 buildings in that time and the enemy 3.' },
-          { refs: ['tempo:beastmaster'], fact: 'Of the 16 fights your team lost fewer heroes in 6; a building followed within two minutes only after the one at 22:57.' },
-        ],
-      },
-      {
-        topic: 'skills_and_items',
-        title: 'Clean skill progression, missing Blink Dagger or BKB after Aghanim\'s',
-        analysis: 'You learned Primal Roar at 7:28 (level 6), maxed Wild Axes and Summon Razorback by 14:53 (level 10), and upgraded Roar at 18:42 and 30:27. On items, skipping both Blink Dagger and Black King Bar left you without instant reach or stun protection in late teamfights.',
-        evidence: [
-          { refs: ['skill_build:beastmaster'], fact: 'Learned Primal Roar at 7:28 (level 6), maxed Wild Axes and Summon Razorback by 14:53 (level 10), and upgraded Roar at 18:42 and 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `In ${PRO_BM.games} professional games the share with Blink Dagger is ${proShare('blink')} and with Black King Bar ${proShare('black_king_bar')}; you never held either.` },
-        ],
-      },
-    ],
+    draft_blueprint: {
+      our_strengths: 'Beastmaster\'s Primal Roar is your team\'s sole reliable BKB-piercing stun, pairing with Sven and Skywrath Mage for strong mid-game burst and tower push.',
+      our_weaknesses: 'No backup spell-immunity-piercing disable, so spending Roar on the wrong hero leaves Phantom Assassin unchecked during BKB.',
+      win_condition: 'Convert mid-game fight wins straight into towers and hold Primal Roar exclusively for Phantom Assassin\'s BKB window.',
+      my_team_roles: [
+        { hero: 'beastmaster', job: 'Reserve Primal Roar for Phantom Assassin and lead tower tempo.' },
+        { hero: 'sven', job: 'Follow up stun windows to cleave fights and shred towers.' },
+        { hero: 'undying', job: 'Drop Tombstone to anchor fights and absorb initial contact.' },
+        { hero: 'skywrath_mage', job: 'Layer full magic burst onto Primal Roar targets.' },
+        { hero: 'dark_willow', job: 'Zone enemy supports and disrupt counter-initiation.' },
+      ],
+      enemy_roles: [
+        { hero: 'phantom_assassin', job: 'BKB backline burst threat — must be locked down by Primal Roar.' },
+        { hero: 'axe', job: 'Frontline Call initiator; punish grouped positioning.' },
+        { hero: 'necrolyte', job: 'Sustained fight presence with Reaper\'s Scythe execute.' },
+        { hero: 'venomancer', job: 'Area denial with Plague Wards that slows sieges.' },
+        { hero: 'mirana', job: 'Moonlight Shadow setup and long-range Sacred Arrow picks.' },
+      ],
+      teamfight_steps: [
+        'Let Undying anchor initial contact with Tombstone while keeping Primal Roar ready.',
+        'The moment Phantom Assassin shows or pops Black King Bar, lock her down immediately with Primal Roar.',
+        'Burst Phantom Assassin with Sven and Skywrath Mage during the stun, then convert the win into towers.',
+      ],
+    },
     game_plan: {
       main_reason: 'team_play',
       why: 'You were at nearly every fight, yet the 6 fights your team came out ahead in brought 1 building: the team did not turn fights into towers, and that is not on you alone.',
+      tempo_check: [
+        {
+          phase: 'early',
+          should: 'Protect lane positioning against rotations to reach level 6 cleanly.',
+          actual: 'Spent 445 seconds in bot lane before 10:00 and died 4 times (0:47, 2:51, 6:13, 8:27) across 2 enemy visits.',
+          evidence: [
+            { refs: ['lane:beastmaster'], fact: '4 deaths before 10:00 (0:47, 2:51, 6:13, 8:27) with 2 enemy visits to your lane.' },
+          ],
+        },
+        {
+          phase: 'mid',
+          should: 'Turn the mid-game lead window straight into outer towers before PA scales.',
+          actual: 'Led from 19:00 to 29:00 (peaking at 3565 at 25:00) yet took only 2 buildings while the enemy took 3.',
+          evidence: [
+            { refs: ['window:beastmaster:2'], fact: 'From 19:00 to 29:00 your team was ahead, by 3565 at most (25:00); it took 2 buildings in that time and the enemy 3.' },
+          ],
+        },
+        {
+          phase: 'late',
+          should: 'Reserve Primal Roar strictly for Phantom Assassin\'s BKB commitment in decisive fights.',
+          actual: 'Spent Roar on Necrophos at 30:25, leaving it on cooldown at 30:34 as PA dealt 8524 hero damage from 30:26 to 30:48.',
+          evidence: [
+            { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'When she went immune at 30:34 the roar was on cooldown: it had gone to Necrophos at 30:25.' },
+            { refs: ['timeline:1805-1860'], fact: 'In the fight from 30:26 to 30:48 Phantom Assassin dealt 8524 damage to heroes.' },
+          ],
+        },
+      ],
       evidence: [
         { refs: ['tempo:beastmaster'], fact: 'Of the 16 fights your team lost fewer heroes in 6; a building followed within two minutes only after the one at 22:57.' },
         { refs: ['window:beastmaster:2'], fact: 'From 19:00 to 29:00 your team was ahead, by 3565 at most (25:00); it took 2 buildings in that time and the enemy 3.' },
         { refs: ['phase:beastmaster:3'], fact: 'From 20:00 to 30:00 the enemy took 3 towers (20:02, 24:28, 25:59) and your team 1, at 25:05.' },
       ],
-    },
-    next_game_focus: {
-      check_domain: 'fight_positioning_and_spells',
-      title: 'Hold Primal Roar for the core with Black King Bar',
-      cue: 'Their core turns on Black King Bar and walks in',
-      action: 'Roar her and nobody else, even through the immunity',
-      why: 'At 27:27 you roared into her Black King Bar and she was still stunned 3.4 seconds; she died at 27:38.',
     },
     blind_spots: ['The replay has no fog of war: whether you could see her is unknown.'],
   },
@@ -284,89 +292,93 @@ export const MOCK_REVIEW = {
         title: 'Ульт уходил не в тех героев',
         claim: 'Только 4 из 10 Primal Roar пошли в Phantom Assassin, и 3 раза вы погибли с готовым ультом.',
         headline: { value: '36:05', label: 'гибель с готовым ультом' },
+        actions: [
+          {
+            when: 'Когда Phantom Assassin врывается с Black King Bar',
+            do: 'Держите Primal Roar строго для Phantom Assassin и применяйте его даже поверх Black King Bar.',
+            why: 'Primal Roar пробивает невосприимчивость к эффектам: на 27:27 оглушение длилось 3.4 с и помогло убить её на 27:38.',
+          },
+        ],
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'На 27:27 вы дали ульт в её Black King Bar, оглушение длилось 3.4 с, и она погибла на 27:38.' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Когда она нажала BKB на 30:34, ульт был на перезарядке — в 30:25 он ушёл в Necrophos.' },
           { refs: ['death:beastmaster:9'], fact: 'На 36:05 вы погибли с 2915 HP в цепочке контроля с готовым Primal Roar.' },
           { refs: ['timeline:1805-1860'], fact: 'В драке с 30:26 по 30:48 Phantom Assassin нанесла 8524 урона героям.' },
         ],
-        fix: 'Когда у вражеского керри есть Black King Bar, держите Primal Roar только для неё — применяйте даже поверх BKB.',
       },
       {
         title: 'Нет ни Blink Dagger, ни Black King Bar',
         claim: 'Два самых популярных предмета про-игроков на Beastmaster: вы не купили ни один из них.',
+        actions: [
+          {
+            when: 'Сразу после сборки Aghanim\'s Scepter перед драками мидгейма',
+            do: 'Купите Blink Dagger или Black King Bar для мгновенного выхода на цель и защиты от контроля.',
+            why: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}.`,
+            items: ['blink', 'black_king_bar'],
+          },
+        ],
         evidence: [{ refs: ['pro_items:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` }],
-        fix: 'Сразу после Aghanim\'s Scepter покупайте Blink Dagger или Black King Bar.',
       },
     ],
-    chapters: [
-      {
-        topic: 'draft',
-        title: 'Ваш ульт — единственный контроль сквозь BKB',
-        analysis: 'Против Phantom Assassin, Necrophos и Axe именно Primal Roar является единственным надёжным контролем команды сквозь невосприимчивость к эффектам.',
-        evidence: [
-          { refs: ['draft:beastmaster'], fact: 'Ваш состав: Sven, Beastmaster, Undying, Skywrath Mage и Dark Willow против Axe, Phantom Assassin, Necrophos, Venomancer и Mirana.' },
-        ],
-      },
-      {
-        topic: 'game_plan',
-        title: 'Давить башни в мидгейм-окне и держать ульт под PA',
-        analysis: 'Команда вела с 19:00 по 29:00 (пик 3565 на 25:00), а Phantom Assassin купила Black King Bar на 21:29. Оптимальный план за Beastmaster здесь — конвертировать выигранные драки в башни и приберегать Primal Roar строго под выход PA.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'С 19:00 по 29:00 ваша команда вела (пик 3565 на 25:00), а Phantom Assassin собрала Black King Bar на 21:29.' },
-        ],
-      },
-      {
-        topic: 'laning',
-        title: 'Плотное давление на нижней линии и 4 ранние смерти',
-        analysis: 'До 10:00 вы провели 445 секунд на линии и пережили 2 вражеских смещения (Necrophos и Mirana), но погибли 4 раза (0:47, 2:51, 6:13, 8:27).',
-        evidence: [
-          { refs: ['lane:beastmaster'], fact: '4 смерти до 10:00 (0:47, 2:51, 6:13, 8:27) и 2 вражеских смещения.' },
-        ],
-      },
-      {
-        topic: 'midgame',
-        title: 'Полная явка, но выбор цели на 30:26 решил исход',
-        analysis: 'Вы участвовали во всех 16 драках, но в переломном файте с 30:26 по 30:48 ульт ушёл в Necrophos на 30:25, и под BKB на 30:34 Phantom Assassin нанесла 8524 урона.',
-        evidence: [
-          { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Когда она нажала BKB на 30:34, ульт был на перезарядке — в 30:25 он ушёл в Necrophos.' },
-          { refs: ['timeline:1805-1860'], fact: 'В драке с 30:26 по 30:48 Phantom Assassin нанесла 8524 урона героям.' },
-        ],
-      },
-      {
-        topic: 'vision_and_macro',
-        title: 'Окно перевеса с 19:00 по 29:00 не перешло в башни',
-        analysis: 'Команда вела с 19:00 по 29:00 (пик 3565 на 25:00), но снесла 2 постройки против 3 у соперника; из 6 выигранных драк постройка пала только после драки на 22:57. В реплее нет списка вардов, а ключевой пробел был в командной реализации драк.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'С 19:00 по 29:00 ваша команда вела (пик 3565 на 25:00), но снесла 2 постройки против 3 у врага.' },
-          { refs: ['tempo:beastmaster'], fact: 'Из 16 драк ваша команда потеряла меньше героев в 6; постройка в течение двух минут пала лишь после драки на 22:57.' },
-        ],
-      },
-      {
-        topic: 'skills_and_items',
-        title: 'Чёткая раскачка, но после Aghanim\'s не хватило Blink или BKB',
-        analysis: 'На 7:28 вы выучили Primal Roar, к 14:53 довели Wild Axes и Summon Razorback до максимума, а ульт улучшали вовремя на 18:42 и 30:27. По предметам не хватило Blink Dagger или Black King Bar для надёжной инициации и защиты.',
-        evidence: [
-          { refs: ['skill_build:beastmaster'], fact: 'Primal Roar на 7:28, максимум Wild Axes и Summon Razorback к 14:53, улучшения ульта на 18:42 и 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `В ${PRO_BM.games} про-матчах доля Blink Dagger составляет ${proShare('blink')}, а Black King Bar — ${proShare('black_king_bar')}; у вас не было ни одного.` },
-        ],
-      },
-    ],
+    draft_blueprint: {
+      our_strengths: 'Primal Roar Beastmaster — единственный надёжный контроль команды сквозь BKB, усиливающий урон Sven и Skywrath Mage.',
+      our_weaknesses: 'Нет запасного стана сквозь иммунитет, поэтому ошибка с целью оставляет Phantom Assassin без контроля.',
+      win_condition: 'Конвертировать выигранные драки мидгейма в башни и держать Primal Roar строго под Black King Bar Phantom Assassin.',
+      my_team_roles: [
+        { hero: 'beastmaster', job: 'Хранить Primal Roar под Phantom Assassin и задавать темп пуша.' },
+        { hero: 'sven', job: 'Забирать цели по стану и быстро ломать строения.' },
+        { hero: 'undying', job: 'Ставить Tombstone и принимать первый контакт.' },
+        { hero: 'skywrath_mage', job: 'Вливать полный прокаст в цель под Primal Roar.' },
+        { hero: 'dark_willow', job: 'Отрезать саппортов соперника и сбивать контринициацию.' },
+      ],
+      enemy_roles: [
+        { hero: 'phantom_assassin', job: 'Главная угроза под BKB — требует мгновенного Primal Roar.' },
+        { hero: 'axe', job: 'Инициатор первой линии, наказывающий за скученность.' },
+        { hero: 'necrolyte', job: 'Лечение и добивание через Reaper\'s Scythe.' },
+        { hero: 'venomancer', job: 'Замедление осад через Plague Wards.' },
+        { hero: 'mirana', job: 'Подготовка выходов через Moonlight Shadow и стрелу.' },
+      ],
+      teamfight_steps: [
+        'Дайте Undying принять первый контакт с Tombstone, не тратя Primal Roar раньше времени.',
+        'Как только Phantom Assassin появляется или нажимает BKB, мгновенно закрывайте её через Primal Roar.',
+        'Убейте её фокусом Sven и Skywrath Mage, после чего сразу забирайте башни.',
+      ],
+    },
     game_plan: {
       main_reason: 'team_play',
       why: 'Вы были почти в каждой драке, но 6 выигранных драк принесли только 1 постройку: команда не конвертировала драки в башни, и это не только ваша вина.',
+      tempo_check: [
+        {
+          phase: 'early',
+          should: 'Аккуратно держать позицию под вражескими смещениями до 6-го уровня.',
+          actual: 'До 10:00 вы провели 445 секунд на линии и погибли 4 раза (0:47, 2:51, 6:13, 8:27) при 2 вражеских смещениях.',
+          evidence: [
+            { refs: ['lane:beastmaster'], fact: '4 смерти до 10:00 (0:47, 2:51, 6:13, 8:27) и 2 вражеских смещения.' },
+          ],
+        },
+        {
+          phase: 'mid',
+          should: 'Превращать окно преимущества мидгейма в снесённые внешние башни.',
+          actual: 'С 19:00 по 29:00 команда вела до 3565 (25:00), но снесла 2 постройки против 3 у соперника.',
+          evidence: [
+            { refs: ['window:beastmaster:2'], fact: 'С 19:00 по 29:00 ваша команда вела (пик 3565 на 25:00), но снесла 2 постройки против 3 у врага.' },
+          ],
+        },
+        {
+          phase: 'late',
+          should: 'Держать Primal Roar строго под выход Phantom Assassin с Black King Bar.',
+          actual: 'В 30:25 ульт ушёл в Necrophos, и под BKB на 30:34 Phantom Assassin нанесла 8524 урона за 30:26–30:48.',
+          evidence: [
+            { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Когда она нажала BKB на 30:34, ульт был на перезарядке — в 30:25 он ушёл в Necrophos.' },
+            { refs: ['timeline:1805-1860'], fact: 'В драке с 30:26 по 30:48 Phantom Assassin нанесла 8524 урона героям.' },
+          ],
+        },
+      ],
       evidence: [
         { refs: ['tempo:beastmaster'], fact: 'Из 16 драк ваша команда потеряла меньше героев в 6; постройка в течение двух минут пала лишь после драки на 22:57.' },
         { refs: ['window:beastmaster:2'], fact: 'С 19:00 по 29:00 ваша команда вела (пик 3565 на 25:00), но снесла 2 постройки против 3 у врага.' },
         { refs: ['phase:beastmaster:3'], fact: 'С 20:00 по 30:00 враги снесли 3 башни (20:02, 24:28, 25:59), а ваша команда 1 на 25:05.' },
       ],
-    },
-    next_game_focus: {
-      check_domain: 'fight_positioning_and_spells',
-      title: 'Primal Roar — только в кор с Black King Bar',
-      cue: 'Их кор включает Black King Bar и заходит в драку',
-      action: 'Давайте ульт в неё и ни в кого другого, даже сквозь иммунитет',
-      why: 'На 27:27 вы дали ульт в её Black King Bar, оглушение длилось 3.4 с, и она погибла на 27:38.',
     },
     blind_spots: ['В реплее нет тумана войны: неизвестно, видели ли вы её в тот момент.'],
   },
@@ -395,99 +407,96 @@ export const MOCK_REVIEW = {
         title: 'Tu definitiva se fue a los objetivos equivocados',
         claim: 'Solo 4 de 10 Primal Roar fueron sobre Phantom Assassin, y moriste 3 veces con la definitiva lista.',
         headline: { value: '36:05', label: 'muerte con definitiva lista' },
+        actions: [
+          {
+            when: 'Cuando Phantom Assassin entra con Black King Bar listo',
+            do: 'Guarda Primal Roar exclusivamente para Phantom Assassin y úsalo incluso si ya activó Black King Bar.',
+            why: 'Primal Roar atraviesa la inmunidad a efectos negativos: al 27:27 la aturdió 3.4 s y cayó al 27:38.',
+          },
+        ],
         evidence: [
           { refs: ['cast:beastmaster:primal_roar:6'], fact: 'Al 27:27 lanzaste tu definitiva sobre su Black King Bar, el aturdimiento duró 3.4 s y murió al 27:38.' },
           { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Cuando activó BKB al 30:34 tu definitiva estaba en recarga: al 30:25 la usaste en Necrophos.' },
           { refs: ['death:beastmaster:9'], fact: 'Al 36:05 moriste con 2915 de vida bajo cadena de control y con Primal Roar listo.' },
           { refs: ['timeline:1805-1860'], fact: 'En la pelea del 30:26 al 30:48, Phantom Assassin infligió 8524 de daño a héroes.' },
         ],
-        fix: 'Cuando el carry enemigo tenga Black King Bar, guarda Primal Roar exclusivamente para ella — úsalo incluso a través de la inmunidad.',
       },
       {
         title: 'Sin Blink Dagger ni Black King Bar',
         claim: 'Son los dos objetos más armados por profesionales en Beastmaster y no compraste ninguno.',
+        actions: [
+          {
+            when: 'Justo después de completar Aghanim\'s Scepter para las peleas de juego medio',
+            do: 'Prioriza Blink Dagger o Black King Bar para iniciar al instante y resistir el control.',
+            why: `En ${PRO_BM.games} partidas profesionales Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}.`,
+            items: ['blink', 'black_king_bar'],
+          },
+        ],
         evidence: [{ refs: ['pro_items:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` }],
-        fix: 'Inmediatamente después de Aghanim\'s Scepter, compra Blink Dagger o Black King Bar.',
       },
     ],
-    chapters: [
-      {
-        topic: 'draft',
-        title: 'Tu definitiva era el único control a través de BKB',
-        analysis: 'Contra Phantom Assassin, Necrophos y Axe, Primal Roar era la única herramienta fiable de tu equipo para atravesar la inmunidad a efectos negativos.',
-        evidence: [
-          { refs: ['draft:beastmaster'], fact: 'Tu equipo: Sven, Beastmaster, Undying, Skywrath Mage y Dark Willow contra Axe, Phantom Assassin, Necrophos, Venomancer y Mirana.' },
-        ],
-      },
-      {
-        topic: 'game_plan',
-        title: 'Presionar torres en la ventana media y guardar el roar para PA',
-        analysis: 'Tu equipo lideró del 19:00 al 29:00 (pico de 3565 al 25:00) y Phantom Assassin completó Black King Bar al 21:29. El plan ganador de Beastmaster era convertir las peleas ganadas en torres y reservar Primal Roar para la entrada de PA.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'Del 19:00 al 29:00 tu equipo estuvo por delante (pico de 3565 al 25:00) y Phantom Assassin completó Black King Bar al 21:29.' },
-        ],
-      },
-      {
-        topic: 'laning',
-        title: 'Mucha presión en línea inferior y 4 muertes tempranas',
-        analysis: 'Antes del 10:00 pasaste 445 segundos en línea y enfrentaste 2 rotaciones enemigas (Necrophos y Mirana), pero moriste 4 veces (0:47, 2:51, 6:13, 8:27).',
-        evidence: [
-          { refs: ['lane:beastmaster'], fact: '4 muertes antes del 10:00 (0:47, 2:51, 6:13, 8:27) y 2 rotaciones enemigas.' },
-        ],
-      },
-      {
-        topic: 'midgame',
-        title: 'Asistencia total, pero la elección de objetivo al 30:26 decidió el giro',
-        analysis: 'Participaste en las 16 peleas, pero en el choque decisivo del 30:26 al 30:48 la definitiva se fue en Necrophos al 30:25 y Phantom Assassin hizo 8524 de daño durante su BKB al 30:34.',
-        evidence: [
-          { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Cuando activó BKB al 30:34 tu definitiva estaba en recarga: al 30:25 la usaste en Necrophos.' },
-          { refs: ['timeline:1805-1860'], fact: 'En la pelea del 30:26 al 30:48, Phantom Assassin infligió 8524 de daño a héroes.' },
-        ],
-      },
-      {
-        topic: 'vision_and_macro',
-        title: 'La ventaja del 19:00 al 29:00 no se convirtió en torres',
-        analysis: 'Tu equipo lideró del 19:00 al 29:00 (pico de 3565 al 25:00), pero tiró 2 estructuras frente a 3 rivales; de 6 peleas ganadas, solo tras la del 22:57 cayó una estructura. La repetición no lista wards y la brecha estuvo en concretar objetivos.',
-        evidence: [
-          { refs: ['window:beastmaster:2'], fact: 'Del 19:00 al 29:00 tu equipo lideró (pico de 3565 al 25:00), pero tiró 2 estructuras frente a 3 del enemigo.' },
-          { refs: ['tempo:beastmaster'], fact: 'De 16 peleas, tu equipo perdió menos héroes en 6; solo tras la pelea del 22:57 cayó una estructura en los dos minutos siguientes.' },
-        ],
-      },
-      {
-        topic: 'skills_and_items',
-        title: 'Buen orden de habilidades, pero faltó Blink o BKB tras Aghanim\'s',
-        analysis: 'Subiste Primal Roar al 7:28, maximizaste Wild Axes y Summon Razorback para el 14:53 y mejoraste la definitiva a tiempo al 18:42 y 30:27. En objetos faltó Blink Dagger o Black King Bar para iniciar y sobrevivir.',
-        evidence: [
-          { refs: ['skill_build:beastmaster'], fact: 'Primal Roar al 7:28, Wild Axes y Summon Razorback al máximo para el 14:53 y mejoras de definitiva al 18:42 y 30:27.' },
-          { refs: ['pro_items:beastmaster'], fact: `En ${PRO_BM.games} partidas profesionales, Blink Dagger aparece en ${proShare('blink')} y Black King Bar en ${proShare('black_king_bar')}; no armaste ninguno.` },
-        ],
-      },
-    ],
+    draft_blueprint: {
+      our_strengths: 'Primal Roar de Beastmaster es el único control fiable que atraviesa BKB, potenciando el daño explosivo de Sven y Skywrath Mage.',
+      our_weaknesses: 'No hay un segundo aturdimiento que atraviese BKB, así que gastar la definitiva en otro rival deja libre a Phantom Assassin.',
+      win_condition: 'Convertir las peleas ganadas en juego medio en torres y reservar Primal Roar estrictamente para la entrada con BKB de Phantom Assassin.',
+      my_team_roles: [
+        { hero: 'beastmaster', job: 'Reservar Primal Roar para Phantom Assassin y marcar el ritmo de torres.' },
+        { hero: 'sven', job: 'Rematar objetivos aturdidos y derribar estructuras rápido.' },
+        { hero: 'undying', job: 'Colocar Tombstone y absorber el primer contacto.' },
+        { hero: 'skywrath_mage', job: 'Descargar todo su daño mágico sobre el objetivo de Primal Roar.' },
+        { hero: 'dark_willow', job: 'Separar a los apoyos rivales y frenar contrainiciaciones.' },
+      ],
+      enemy_roles: [
+        { hero: 'phantom_assassin', job: 'Amenaza principal con BKB — debe ser detenida con Primal Roar.' },
+        { hero: 'axe', job: 'Iniciador de primera línea que castiga posiciones agrupadas.' },
+        { hero: 'necrolyte', job: 'Curación sostenida y ejecución con Reaper\'s Scythe.' },
+        { hero: 'venomancer', job: 'Control de zona con Plague Wards para frenar asedios.' },
+        { hero: 'mirana', job: 'Preparación de emboscadas con Moonlight Shadow y flecha.' },
+      ],
+      teamfight_steps: [
+        'Deja que Undying sostenga el primer contacto con Tombstone mientras guardas Primal Roar.',
+        'En cuanto Phantom Assassin aparezca o active BKB, bloquéala al instante con Primal Roar.',
+        'Elimínala con el daño de Sven y Skywrath Mage y convierte la ventaja en torres.',
+      ],
+    },
     game_plan: {
       main_reason: 'team_play',
       why: 'Estuviste en casi todas las peleas, pero 6 peleas ganadas solo produjeron 1 estructura: el equipo no convirtió las peleas en torres y no fue solo culpa tuya.',
+      tempo_check: [
+        {
+          phase: 'early',
+          should: 'Cuidar la posición en línea ante rotaciones para llegar limpio a nivel 6.',
+          actual: 'Antes del 10:00 pasaste 445 segundos en línea y moriste 4 veces (0:47, 2:51, 6:13, 8:27) con 2 rotaciones enemigas.',
+          evidence: [
+            { refs: ['lane:beastmaster'], fact: '4 muertes antes del 10:00 (0:47, 2:51, 6:13, 8:27) y 2 rotaciones enemigas.' },
+          ],
+        },
+        {
+          phase: 'mid',
+          should: 'Convertir la ventana de ventaja del juego medio en torres exteriores.',
+          actual: 'Del 19:00 al 29:00 lideraron hasta por 3565 (25:00), pero tiraron 2 estructuras frente a 3 rivales.',
+          evidence: [
+            { refs: ['window:beastmaster:2'], fact: 'Del 19:00 al 29:00 tu equipo lideró (pico de 3565 al 25:00), pero tiró 2 estructuras frente a 3 del enemigo.' },
+          ],
+        },
+        {
+          phase: 'late',
+          should: 'Guardar Primal Roar estrictamente para la entrada con BKB de Phantom Assassin.',
+          actual: 'Al 30:25 la definitiva se fue en Necrophos y Phantom Assassin hizo 8524 de daño con BKB del 30:26 al 30:48.',
+          evidence: [
+            { refs: ['immune:phantom_assassin:3:beastmaster-primal_roar'], fact: 'Cuando activó BKB al 30:34 tu definitiva estaba en recarga: al 30:25 la usaste en Necrophos.' },
+            { refs: ['timeline:1805-1860'], fact: 'En la pelea del 30:26 al 30:48, Phantom Assassin infligió 8524 de daño a héroes.' },
+          ],
+        },
+      ],
       evidence: [
         { refs: ['tempo:beastmaster'], fact: 'De 16 peleas, tu equipo perdió menos héroes en 6; solo tras la pelea del 22:57 cayó una estructura en los dos minutos siguientes.' },
         { refs: ['window:beastmaster:2'], fact: 'Del 19:00 al 29:00 tu equipo lideró (pico de 3565 al 25:00), pero tiró 2 estructuras frente a 3 del enemigo.' },
         { refs: ['phase:beastmaster:3'], fact: 'Del 20:00 al 30:00 el enemigo tiró 3 torres (20:02, 24:28, 25:59) y tu equipo 1 al 25:05.' },
       ],
     },
-    next_game_focus: {
-      check_domain: 'fight_positioning_and_spells',
-      title: 'Guarda Primal Roar para el core con Black King Bar',
-      cue: 'Su core activa Black King Bar y entra a pelear',
-      action: 'Lanza Primal Roar sobre ella y nadie más, incluso a través de la inmunidad',
-      why: 'Al 27:27 lanzaste tu definitiva sobre su Black King Bar, el aturdimiento duró 3.4 s y murió al 27:38.',
-    },
     blind_spots: ['La repetición no tiene niebla de guerra: no es posible saber si la veías en ese momento.'],
   },
-};
-/** The scripted reading against a named plan: every time and number is in window_report or tempo_report. */
-export const MOCK_AGAINST = {
-  zh: '你的打法贴合这个思路：16 波团战你到场 16 波，18:45 和 19:46 两座外塔你都打了。但窗口只开了 19:00 到 29:00，这段时间你们拆了 2 座建筑、对面拆了 3 座；幻影刺客 21:29 出了黑皇杖，就在这段领先之内。断在队伍没有把领先换成塔，不在你。',
-  en: 'Your play fit the plan: you were at 16 of the 16 fights and hit both outer towers that fell at 18:45 and 19:46. But the window ran only from 19:00 to 29:00, and in it your team took 2 buildings and the enemy 3; Phantom Assassin finished Black King Bar at 21:29, inside that lead. It broke on the team not turning the lead into towers, not on you.',
-  ru: 'Ваша игра соответствовала плану: вы были в 16 из 16 драк и били обе внешние башни, павшие на 18:45 и 19:46. Но окно длилось лишь с 19:00 по 29:00, за него вы снесли 2 постройки, а враги 3; Phantom Assassin собрала Black King Bar на 21:29 внутри этого преимущества. План сломался на реализации командного преимущества в башни, не на вас.',
-  es: 'Tu juego encajó con el plan: estuviste en 16 de las 16 peleas y golpeaste ambas torres exteriores que cayeron al 18:45 y 19:46. Pero la ventana solo duró del 19:00 al 29:00, donde tu equipo tiró 2 estructuras y el enemigo 3; Phantom Assassin terminó Black King Bar al 21:29 dentro de esa ventaja. Se rompió en no convertir la ventaja en torres como equipo, no en ti.',
 };
 export const MOCK_ANSWER = {
   zh: '36:05 那次最不应该：你满血 2915，咆哮就绪，被先手后一个技能都没按出来。\n\n下次看到斧王靠近，先把咆哮交给离你最近的威胁。',
@@ -495,32 +504,40 @@ export const MOCK_ANSWER = {
   ru: 'Смерть на 36:05: у вас было 2915 HP и готовый Primal Roar, но после инициации вы не нажали ни одной способности.\n\nВ следующий раз, когда Axe сближается, сразу отдавайте ульт в ближайшую угрозу.',
   es: 'La muerte del 36:05: tenías 2915 de vida y Primal Roar listo, pero no llegaste a usar ninguna habilidad tras la iniciación.\n\nLa próxima vez que Axe se acerque, usa Primal Roar sobre la amenaza más cercana primero.',
 };
-/** The answer to "my plan was …": every number is in tempo_report for the player. */
-export const MOCK_PLAN_ANSWER = {
-  zh: '打法和思路大体一致：16 波团战你到场 16 波，你们在 18:07 到 19:46 拆了 3 座外塔。\n\n没打成主要不在你：你们少死人的 6 波团里，只有 22:57 那一波之后拆到了建筑。',
-  en: 'Your play mostly fit the plan: you were at 16 of the 16 fights, and your team took 3 outer towers from 18:07 to 19:46.\n\nWhere it failed was mostly not you: of the 6 fights your team came out ahead in, a building followed only the one at 22:57.',
-  ru: 'Ваша игра в целом соответствовала плану: вы были в 16 из 16 драк, а команда снесла 3 внешние башни с 18:07 по 19:46.\n\nПровал был в основном не на вас: из 6 выигранных драк постройка пала только после драки на 22:57.',
-  es: 'Tu juego encajó en general con el plan: estuviste en 16 de las 16 peleas y tu equipo tiró 3 torres exteriores del 18:07 al 19:46.\n\nDonde falló casi no fue tu culpa: de las 6 peleas en las que tu equipo salió por delante, solo cayó una estructura tras la del 22:57.',
-};
 
 /** A "model" that asks for the same lookups every time, then submits the canned review / answers the question. */
 async function complete({ system, messages, tools }) {
   // Handle trilingual translation call cleanly without delay so switching languages in E2E is instant.
   if (tools.length === 0 && system.includes('Dota 2 coaching translator')) {
     const req = JSON.parse(messages[0]?.content ?? '{}');
-    const stated = Boolean(req?.review?.game_plan?.against_your_plan);
     const pack = (l) => {
       const base = MOCK_REVIEW[l];
       return {
         verdict: base.verdict,
-        highlights: base.highlights.map((h) => ({ title: h.title, detail: h.detail, ...(h.headline ? { headline: h.headline } : {}), ...(h.evidence?.length ? { evidence: h.evidence.map((e) => e.fact) } : {}) })),
-        findings: base.findings.map((f) => ({ title: f.title, claim: f.claim, ...(f.headline ? { headline: f.headline } : {}), evidence: f.evidence.map((e) => e.fact), fix: f.fix })),
-        chapters: base.chapters.map((c) => ({ title: c.title, analysis: c.analysis, evidence: c.evidence.map((e) => e.fact) })),
+        highlights: base.highlights.map((h) => ({ title: h.title, detail: h.detail, ...(h.headline ? { headline: h.headline } : {}), evidence: h.evidence.map((e) => e.fact) })),
+        findings: base.findings.map((f) => ({
+          title: f.title,
+          claim: f.claim,
+          ...(f.headline ? { headline: f.headline } : {}),
+          actions: f.actions.map((a) => ({ when: a.when, do: a.do, why: a.why })),
+          evidence: f.evidence.map((e) => e.fact),
+        })),
+        draft_blueprint: {
+          our_strengths: base.draft_blueprint.our_strengths,
+          our_weaknesses: base.draft_blueprint.our_weaknesses,
+          win_condition: base.draft_blueprint.win_condition,
+          my_team_roles: base.draft_blueprint.my_team_roles.map((r) => r.job),
+          enemy_roles: base.draft_blueprint.enemy_roles.map((r) => r.job),
+          teamfight_steps: base.draft_blueprint.teamfight_steps,
+        },
         blind_spots: base.blind_spots,
-        ...(base.next_game_focus ? { next_game_focus: { title: base.next_game_focus.title, cue: base.next_game_focus.cue, action: base.next_game_focus.action, why: base.next_game_focus.why } } : {}),
         game_plan: {
-          ...(stated ? { against_your_plan: MOCK_AGAINST[l] } : {}),
           why: base.game_plan.why,
+          tempo_check: base.game_plan.tempo_check.map((row) => ({
+            should: row.should,
+            actual: row.actual,
+            evidence: row.evidence.map((e) => e.fact),
+          })),
           evidence: base.game_plan.evidence.map((e) => e.fact),
         },
       };
@@ -552,16 +569,9 @@ async function complete({ system, messages, tools }) {
         call('economy_and_tempo', { hero: 'beastmaster', ref: 'window:beastmaster:2' }, 'w2'),
       ] };
     }
-    // A review for a plan the player named reads the game against it.
-    const stated = /their plan this game was to/.test(messages[0]?.content ?? '');
-    const review = stated ? { ...MOCK_REVIEW[lang], game_plan: { ...MOCK_REVIEW[lang].game_plan, against_your_plan: MOCK_AGAINST[lang] } } : MOCK_REVIEW[lang];
-    return { toolCalls: [call('submit_review', review, 's')] };
+    return { toolCalls: [call('submit_review', MOCK_REVIEW[lang], 's')] };
   }
-  // A question about the player's plan is answered from the tempo of the game, like the real coach is told to.
-  const asked = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-  const plan = /思路|my plan|мой план/i.test(asked);
-  if (last.role === 'tool') return { text: (plan ? MOCK_PLAN_ANSWER : MOCK_ANSWER)[lang] };
-  if (plan) return { toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p'), call('draft_and_timing', { hero: 'beastmaster' }, 'r')] };
+  if (last.role === 'tool') return { text: MOCK_ANSWER[lang] };
   return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'q')] };
 }
 

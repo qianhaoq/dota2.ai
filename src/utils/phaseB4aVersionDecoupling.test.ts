@@ -52,9 +52,13 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
         matchBrief: { data_patch: { name: '7.42', exact: true } },
         review: {
           findings: [],
-          chapters: [
-            { topic: 'draft', title: 'Draft', analysis: 'x', evidence: [{ refs: ['matchup:beastmaster:phantom_assassin'], fact: '51%' }] },
-          ],
+          game_plan: {
+            main_reason: 'your_play',
+            why: 'x',
+            tempo_check: [
+              { phase: 'early', should: 's', actual: 'x', evidence: [{ refs: ['matchup:beastmaster:phantom_assassin'], fact: '51%' }] },
+            ],
+          },
         },
         now: () => Date.parse('2026-12-05T12:00:00Z'),
       },
@@ -111,11 +115,14 @@ describe('Phase B / PR-B4a: 3-layer version decoupling & baseline_snapshot persi
             verdict: 'You had 11 deaths, 7 to Phantom Assassin.',
             highlights: [],
             findings: [],
-            chapters: [
-              { topic: 'midgame', title: 'Midgame', analysis: 'Lost the match.', evidence: [{ refs: ['overview'], fact: 'You had 11 deaths.' }] },
-              { topic: 'skills_and_items', title: 'Items', analysis: 'Checked pro item choices.', evidence: [{ refs: ['pro_items:beastmaster'], fact: 'Pro items checked.' }] },
-            ],
-            game_plan: { main_reason: 'enemy_play', why: 'Phantom Assassin killed you 7 times.' },
+            game_plan: {
+              main_reason: 'enemy_play',
+              why: 'Phantom Assassin killed you 7 times.',
+              tempo_check: [
+                { phase: 'mid', should: 'Reduce deaths.', actual: 'Lost the match.', evidence: [{ refs: ['overview'], fact: 'You had 11 deaths.' }] },
+                { phase: 'late', should: 'Follow pro build.', actual: 'Checked pro item choices.', evidence: [{ refs: ['pro_items:beastmaster'], fact: 'Pro items checked.' }] },
+              ],
+            },
             blind_spots: ['No vision data.'],
           },
         }],

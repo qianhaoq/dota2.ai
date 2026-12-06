@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { deepReviewSystem, planOf, planGapOf, runDeepReview, verifyReview, PLAN_REASONS, SUBMIT_REVIEW, DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
-import { chatSystem, checkedPart, runChat, CHAT_MAX_QUESTION } from '../../lib/agent/chat.js';
-import { MOCK_PLAN_ANSWER, MOCK_REVIEW } from '../../scripts/mock-agent.mjs';
-import { PLAN_INTENTS, planQuestion } from '../agent/ReviewDoc';
+import { chatSystem, checkedPart } from '../../lib/agent/chat.js';
+import { MOCK_REVIEW } from '../../scripts/mock-agent.mjs';
 
 const SCOREBOARD = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
@@ -17,25 +16,41 @@ const investigate = { toolCalls: [
   call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'b3'),
   call('draft_and_timing', { hero: 'beastmaster' }, 'c'),
 ] };
-const finding = { title: '咆哮没有留给幻影刺客的 BKB', claim: '10 次咆哮里只有 4 次给了幻影刺客。', evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: '10 次咆哮里 4 次的目标是幻影刺客。' }], fix: '咆哮留给她。' };
+const finding = {
+  title: '咆哮没有留给幻影刺客的 BKB',
+  claim: '10 次咆哮里只有 4 次给了幻影刺客。',
+  actions: [{ when: '幻影刺客开启黑皇杖进场时', do: '把原始咆哮留给幻影刺客打断她的输出窗口', why: '原始咆哮无视减益免疫，是己方唯一稳定限制她的硬控' }],
+  evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: '10 次咆哮里 4 次的目标是幻影刺客。' }],
+};
+const defaultTempoCheck = [
+  {
+    phase: 'mid',
+    should: '赢下团战后立刻推进外塔兑现优势。',
+    actual: '16 波团战里少死人的 6 波只有 22:57 后拆到建筑。',
+    evidence: [{ refs: ['tempo:beastmaster'], fact: '16 波团战里你们少死人的 6 波，之后拆到建筑的只有 22:57 这 1 波。' }],
+  },
+  {
+    phase: 'late',
+    should: '守住中后期外塔节奏并把咆哮留给对面核心。',
+    actual: '20:00 到 30:00 对面拆了 3 座塔（20:02、24:28、25:59），你们在 25:05 拆了 1 座。',
+    evidence: [{ refs: ['phase:beastmaster:3'], fact: '20:00 到 30:00 对面拆了 3 座塔（20:02、24:28、25:59），你们在 25:05 拆了 1 座。' }],
+  },
+];
 const plan = {
   main_reason: 'team_play',
   why: '你和 sven 几乎每波团都在，6 波少死人的团只换来 1 次建筑：不是你一个人的问题。',
+  tempo_check: defaultTempoCheck,
   evidence: [
     { refs: ['tempo:beastmaster'], fact: '16 波团战里你们少死人的 6 波，之后拆到建筑的只有 22:57 这 1 波。' },
     { refs: ['phase:beastmaster:3'], fact: '20:00 到 30:00 对面拆了 3 座塔（20:02、24:28、25:59），你们在 25:05 拆了 1 座。' },
   ],
 };
-const defaultChapters = [
-  { topic: 'midgame', title: '中期团战节奏', analysis: '10 次咆哮里只有 4 次给了幻影刺客。', evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: '10 次咆哮里 4 次的目标是幻影刺客。' }] },
-  { topic: 'vision_and_macro', title: '赢团转推节奏', analysis: '16 波团战里少死人的 6 波只拆到 1 次建筑。', evidence: [{ refs: ['tempo:beastmaster'], fact: '16 波团战里你们少死人的 6 波，之后拆到建筑的只有 22:57 这 1 波。' }] },
-];
-const review = (game_plan: any, extra: any = {}) => ({ verdict: '咆哮没有留给幻影刺客的 BKB。', highlights: [], findings: [finding], chapters: defaultChapters, blind_spots: ['视野'], ...(game_plan === undefined ? {} : { game_plan }), ...extra });
+const review = (game_plan: any, extra: any = {}) => ({ verdict: '咆哮没有留给幻影刺客的 BKB。', highlights: [], findings: [finding], blind_spots: ['视野'], ...(game_plan === undefined ? {} : { game_plan }), ...extra });
 const run = (replies: any[]) => { const m = scripted([investigate, ...replies]); return runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' }).then((r: any) => ({ r, m })); };
 const submit = (r: any, id = 's') => ({ toolCalls: [call('submit_review', r, id)] });
 
-describe('the game plan of a review', () => {
-  it('ships as written when rationale and optional records hold, with heroes named and a clock per evidence item', async () => {
+describe('the game plan of a review (v149 single canonical schema)', () => {
+  it('ships as written when rationale, tempo_check, and optional records hold, with heroes named and a clock per evidence item', async () => {
     const { r } = await run([submit(review(plan))]);
     expect(r.status).toBe('ok');
     expect(r.verification).toMatchObject({ repaired: false, first_pass_problems: 0 });
@@ -43,14 +58,18 @@ describe('the game plan of a review', () => {
     expect(r.review.game_plan).toEqual({
       main_reason: 'team_play',
       why: '你和 斯温 几乎每波团都在，6 波少死人的团只换来 1 次建筑：不是你一个人的问题。',
+      tempo_check: [
+        { phase: 'mid', should: defaultTempoCheck[0].should, actual: defaultTempoCheck[0].actual, evidence: [{ refs: ['tempo:beastmaster'], fact: defaultTempoCheck[0].evidence[0].fact }] },
+        { phase: 'late', should: defaultTempoCheck[1].should, actual: defaultTempoCheck[1].actual, evidence: [{ refs: ['phase:beastmaster:3'], clock: '20:00', fact: defaultTempoCheck[1].evidence[0].fact }] },
+      ],
       evidence: [{ refs: ['tempo:beastmaster'], fact: plan.evidence[0].fact }, { refs: ['phase:beastmaster:3'], clock: '20:00', fact: plan.evidence[1].fact }],
     });
     expect(r.review.findings).toHaveLength(1);
   });
 
-  it('a review without a game plan records why (#388)', async () => {
-    const { r } = await run([submit(review(undefined))]);
-    expect(r.status).toBe('ok');
+  it('a review without a game plan or with all-bad evidence records why and fails structure repair when unrepaired', async () => {
+    const { r } = await run([submit(review(undefined)), submit(review(undefined), 's2')]);
+    expect(r.status).toBe('unverified');
     expect(r.review).not.toHaveProperty('game_plan');
     expect(r.verification.game_plan_missing).toBe('not_submitted');
     // Submitted with evidence, but no evidence item holds: dropped, and said so.
@@ -63,36 +82,38 @@ describe('the game plan of a review', () => {
     expect(kept.verification).not.toHaveProperty('game_plan_missing');
   });
 
-  it('submit_review requires clean non-templated fields and slim game_plan (main_reason + why)', () => {
+  it('submit_review requires clean v149 fields and game_plan (main_reason + why + tempo_check)', () => {
     expect(SUBMIT_REVIEW.input_schema.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);
-    expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.required).toEqual(['main_reason', 'why']);
+    expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.required).toEqual(['main_reason', 'why', 'tempo_check']);
+    expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.properties).not.toHaveProperty('against_your_plan');
   });
 
-  it('a slim game_plan (main_reason + why, no duplicate evidence) ships cleanly while invalid evidence or bad why is caught', async () => {
-    const slim = { main_reason: 'team_play', why: '你几乎每波团都在，6 波少死人的团只换来 1 次建筑：不是你一个人的问题。' };
+  it('a game_plan with tempo_check (no duplicate top-level evidence) ships cleanly while invalid evidence or bad why is caught', async () => {
+    const slim = { main_reason: 'team_play', why: '你几乎每波团都在，6 波少死人的团只换来 1 次建筑：不是你一个人的问题。', tempo_check: defaultTempoCheck };
     const { r } = await run([submit(review(slim))]);
     expect(r.status).toBe('ok');
     expect(r.verification).toMatchObject({ repaired: false, first_pass_problems: 0 });
-    expect(r.review.game_plan).toEqual({ main_reason: 'team_play', why: slim.why, evidence: [] });
+    expect(r.review.game_plan).toMatchObject({ main_reason: 'team_play', why: slim.why, evidence: [] });
+    expect(r.review.game_plan.tempo_check).toHaveLength(2);
     expect(r.verification).not.toHaveProperty('game_plan_missing');
 
     const refs = new Map([['tempo:beastmaster', { at: null }]]);
-    expect(planOf(slim, [], refs)).toEqual({ main_reason: 'team_play', why: slim.why, evidence: [] });
+    expect(planOf(slim, [], refs)).toMatchObject({ main_reason: 'team_play', why: slim.why, evidence: [] });
     expect(planGapOf(slim, [], refs)).toBeNull();
     // If evidence IS provided, every submitted item is verified: all-bad or malformed evidence is rejected.
     expect(planOf({ ...slim, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBeNull();
     expect(planGapOf({ ...slim, evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }, [{ where: 'plan_evidence', index: 0 }], refs)).toBe('no_evidence_that_holds');
     expect(planOf({ ...slim, evidence: 'tempo:beastmaster' }, [], refs)).toBeNull();
     expect(planGapOf({ ...slim, evidence: 'tempo:beastmaster' }, [], refs)).toBe('no_evidence_that_holds');
-    // If main_reason + why fail and no stated against_your_plan holds, planGapOf reports no_reason (PLAN_TEXTS index 0 = 'why').
+    // If main_reason + why fail, planGapOf reports no_reason (PLAN_TEXTS index 0 = 'why').
     expect(planGapOf({ main_reason: 'bad_luck', why: 'x' }, [], refs)).toBe('no_reason');
     expect(planGapOf(slim, [{ where: 'plan', index: 0 }], refs)).toBe('no_reason');
 
     // End-to-end repair round asks about no_reason when game_plan.why fails verification, and ships once repaired.
-    const badSlim = { main_reason: 'team_play', why: '你们赢了 99 波团战。' };
+    const badSlim = { ...slim, why: '你们赢了 99 波团战。' };
     const repaired = await run([submit(review(badSlim), 's1'), submit(review(slim), 's2')]);
     expect(repaired.r.verification).toMatchObject({ repaired: true, problems: [] });
-    expect(repaired.r.review.game_plan).toEqual({ main_reason: 'team_play', why: slim.why, evidence: [] });
+    expect(repaired.r.review.game_plan).toMatchObject({ main_reason: 'team_play', why: slim.why, evidence: [] });
     const asked = JSON.parse(repaired.m.seen[2].messages.at(-1).content);
     expect(asked.problems).toContainEqual(expect.objectContaining({ in: 'game_plan', text: 'no_reason' }));
   });
@@ -107,17 +128,10 @@ describe('the game plan of a review', () => {
     const repairMsg = m.seen.flatMap((x: any) => x.messages ?? []).filter((x: any) => x.role === 'tool' && String(x.content).includes('unsupported_facts')).at(-1);
     const asked = JSON.parse(repairMsg.content);
     expect(asked.problems).toContainEqual(expect.objectContaining({ in: 'game_plan', text: 'no_evidence_that_holds', why: expect.stringContaining('would be left out of the review') }));
-    // Still not repaired: the review ships without it, and says why.
+    // Still not repaired: game_plan drops and review is marked unverified (missing tempo_check on shipped game_plan).
     const still = (await run([submit(review(bad), 's1'), submit(review(bad), 's2')])).r;
     expect(still.review).not.toHaveProperty('game_plan');
     expect(still.verification.game_plan_missing).toBe('no_evidence_that_holds');
-  });
-
-  it('a plan that holds is not asked about; a review without one is not either', async () => {
-    const ok = (await run([submit(review(plan))])).r;
-    expect(ok.verification.repaired).toBe(false);
-    const none = await run([submit(review(undefined))]);
-    expect(none.r.verification.repaired).toBe(false);
   });
 
   it('asks for a repair naming the field, then leaves out only what still fails', async () => {
@@ -137,7 +151,7 @@ describe('the game plan of a review', () => {
       ['game_plan.evidence 2', '12 (not in phase:beastmaster:3)'],
       ['game_plan.evidence 3', 'phase:beastmaster:42'],
     ]);
-    expect(r.review.game_plan).toEqual({
+    expect(r.review.game_plan).toMatchObject({
       main_reason: 'team_play',
       why: '你和 斯温 几乎每波团都在，6 波少死人的团只换来 1 次建筑：不是你一个人的问题。',
       evidence: [{ refs: ['tempo:beastmaster'], fact: plan.evidence[0].fact }],
@@ -154,7 +168,7 @@ describe('the game plan of a review', () => {
     expect(PLAN_REASONS).toEqual(['your_play', 'team_play', 'enemy_play', 'line_ups', 'unclear']);
   });
 
-  it('planOf enforces ref limits, stated against_your_plan, and malformed input guards', () => {
+  it('planOf enforces ref limits and malformed input guards without against_your_plan', () => {
     const refs = new Map([['tempo:beastmaster', { at: null }]]);
     for (const bad of [null, undefined, 'a plan', 7]) expect(planOf(bad, [], new Map())).toBeNull();
     expect(planGapOf(null, [], refs)).toBe('not_submitted');
@@ -168,21 +182,29 @@ describe('the game plan of a review', () => {
     // Refs are the strings the check read; an item left with none is dropped.
     const mixed = planOf({ ...plan, evidence: [{ refs: [7, 'tempo:beastmaster', null], fact: 'x' }, { refs: [7, {}], fact: 'y' }] }, [], refs)!;
     expect(mixed.evidence).toEqual([{ refs: ['tempo:beastmaster'], fact: 'x' }]);
-    // against_your_plan ships only when stated is true.
-    expect(planOf({ ...plan, against_your_plan: 'fit well' }, [], refs, { stated: false })).not.toHaveProperty('against_your_plan');
-    expect(planOf({ ...plan, against_your_plan: 'fit well' }, [], refs, { stated: true })).toMatchObject({ against_your_plan: 'fit well' });
+    // against_your_plan is completely removed from canonical v149 output.
+    expect(planOf({ ...plan, against_your_plan: 'fit well' }, [], refs)).not.toHaveProperty('against_your_plan');
   });
 
   it('is checked like the rest of the review: vision, and English in a Chinese review', () => {
-    const kitSources = (r: any) => verifyReview(r, []).problems.filter((p: any) => p.where.startsWith('plan'));
-    expect(kitSources(review({ main_reason: 'team_play', why: '你们推塔时对面看不到你。', against_your_plan: 'You were away from the fights.', evidence: [] })).map((p: any) => [p.where, p.index, p.kind])).toEqual([['plan', 0, 'sight'], ['plan', 1, 'language']]);
+    const kitSources = (r: any) => verifyReview(r, [], [], { lang: 'zh' }).problems.filter((p: any) => p.where.startsWith('plan'));
+    expect(kitSources(review({ main_reason: 'team_play', why: '你们推塔时对面看不到你。', evidence: [] })).map((p: any) => [p.where, p.index, p.kind])).toEqual([['plan', 0, 'sight']]);
+    expect(kitSources(review({ main_reason: 'team_play', why: 'You were away from the fights.', evidence: [] })).map((p: any) => [p.where, p.index, p.kind])).toEqual([['plan', 0, 'language']]);
     expect(kitSources(review('just text'))).toEqual([]);
     expect(kitSources(review({ why: 5, evidence: 'none' }))).toEqual([]);
   });
 
-  it('the scripted review of the fixture server passes the same check, in all three languages', async () => {
-    for (const lang of ['zh', 'en', 'ru'] as const) {
-      const m = scripted([{ toolCalls: [...investigate.toolCalls] }, submit((MOCK_REVIEW as any)[lang])]);
+  it('the scripted review of the fixture server passes the same check, in all four languages', async () => {
+    const fullInvestigate = [
+      ...investigate.toolCalls,
+      call('lane_report', { hero: 'beastmaster' }, 'l'),
+      call('death_context', { hero: 'beastmaster', index: 9 }, 'd9'),
+      call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'im'),
+      call('fight_timeline', { from: 1805, to: 1860 }, 'ft'),
+      call('item_analysis', { hero: 'beastmaster', mode: 'full' }, 'ia'),
+    ];
+    for (const lang of ['zh', 'en', 'ru', 'es'] as const) {
+      const m = scripted([{ toolCalls: fullInvestigate }, submit((MOCK_REVIEW as any)[lang])]);
       const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang, match: SCOREBOARD });
       expect(r.verification.problems.filter((p: any) => p.where.startsWith('plan'))).toEqual([]);
     }
@@ -195,18 +217,17 @@ describe('the prompts know the game plan', () => {
     expect(s).toContain('economy_and_tempo');
     expect(s).toContain('lineup_timing');
     expect(s).toContain('never motives ("intended"');
-    expect(s).toContain('Say a hero was "farming" only when a tool reports `doing: "farming"`');
+    expect(s).toContain('Say "farming" only when a tool reports `doing: "farming"`');
     const p = SUBMIT_REVIEW.input_schema.properties.game_plan;
-    expect(p.required).toEqual(['main_reason', 'why']);
+    expect(p.required).toEqual(['main_reason', 'why', 'tempo_check']);
     expect(p.properties.main_reason.enum).toEqual(PLAN_REASONS);
     expect(p.properties.evidence.maxItems).toBe(4);
     expect('minItems' in p.properties.evidence).toBe(false);
     expect(SUBMIT_REVIEW.input_schema.required).toContain('game_plan');
   });
 
-  it('the chat is told how to answer a stated plan, and may lean on the checked parts of the review', () => {
+  it('the chat leans on the checked parts of the v149 review (highlights, game_plan.why, tempo_check)', () => {
     const s = chatSystem('en');
-    expect(s).toContain('take that as their plan');
     expect(s).toContain('lineup_timing and match_baselines');
     expect(s).toContain('not proven to have ended it');
     expect(s).toContain('never infer motives or unstated intent');
@@ -214,31 +235,21 @@ describe('the prompts know the game plan', () => {
     const part: any = checkedPart({
       verdict: 'v',
       highlights: [{ title: 'Roar at 27:27', detail: 'Stunned PA through BKB.', evidence: [{ refs: ['cast:x:1'], clock: '27:27', fact: '3.4 s stun.' }] }],
-      chapters: [{ topic: 'midgame', title: 'Fights', analysis: 'High attendance.', evidence: [{ refs: ['fights:x:12'], clock: '33:23', fact: '841 damage.' }] }],
       findings: [],
-      game_plan: { main_reason: 'team_play', why: 'w', against_your_plan: 'a', evidence: [{ refs: ['tempo:x'], clock: '20:00', fact: 'f' }] },
+      game_plan: {
+        main_reason: 'team_play',
+        why: 'w',
+        tempo_check: [{ phase: 'mid', should: 'Convert fights.', actual: 'High attendance.', evidence: [{ refs: ['fights:x:12'], clock: '33:23', fact: '841 damage.' }] }],
+        evidence: [{ refs: ['tempo:x'], clock: '20:00', fact: 'f' }],
+      },
     });
     // main_reason is a judgment: not part of what backs a later answer.
-    expect(part.game_plan).toEqual({ against_your_plan: 'a', why: 'w', evidence: [{ clock: '20:00', fact: 'f' }] });
+    expect(part.game_plan).toEqual({
+      why: 'w',
+      tempo_check: [{ phase: 'mid', actual: 'High attendance.', evidence: [{ clock: '33:23', fact: '841 damage.' }] }],
+      evidence: [{ clock: '20:00', fact: 'f' }],
+    });
     expect(part.highlights).toEqual([{ title: 'Roar at 27:27', detail: 'Stunned PA through BKB.', evidence: [{ clock: '27:27', fact: '3.4 s stun.' }] }]);
-    expect(part.chapters).toEqual([{ topic: 'midgame', title: 'Fights', analysis: 'High attendance.', evidence: [{ clock: '33:23', fact: '841 damage.' }] }]);
     expect(checkedPart({ verdict: 'v', findings: [] })).not.toHaveProperty('game_plan');
-  });
-
-  it('a plan the player picks becomes one question the chat accepts, and the answer is checked against the replay', async () => {
-    expect(PLAN_INTENTS.map((p) => p.key)).toEqual(['push', 'gank', 'split', 'late']);
-    for (const p of PLAN_INTENTS) for (const lang of ['zh', 'en'] as const) {
-      const q = planQuestion(p.key, lang)!;
-      expect(q.length).toBeLessThanOrEqual(CHAT_MAX_QUESTION);
-      expect(q).toContain(p.said[lang]);
-    }
-    expect(planQuestion('nope', 'zh')).toBeNull();
-    const m = scripted([{ toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p'), call('draft_and_timing', { hero: 'beastmaster' }, 'r')] }, { text: MOCK_PLAN_ANSWER.zh }]);
-    const out: any = await runChat({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh', question: planQuestion('push', 'zh')! });
-    expect(out).toMatchObject({ status: 'ok', unverified: [] });
-    expect(out.tool_calls.map((c: any) => c.name)).toEqual(['economy_and_tempo', 'draft_and_timing']);
-    const bad = scripted([{ toolCalls: [call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo'] }, 'p')] }, { text: '你到场了 14 波团战。' }, { text: '你到场了 14 波团战。' }]);
-    const marked: any = await runChat({ complete: bad.complete, trace, hero: 'beastmaster', lang: 'zh', question: planQuestion('push', 'zh')! });
-    expect(marked.unverified).toEqual([{ kind: 'count', text: '14' }]);
   });
 });

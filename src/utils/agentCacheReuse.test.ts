@@ -29,17 +29,21 @@ const finding = {
   title: '咆哮',
   claim: '幻影刺客开了 7 次黑皇杖。',
   evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }],
-  fix: '留给她。',
+  actions: [{ when: '幻影刺客开启黑皇杖时', do: '留给她。', why: '原始咆哮无视减益免疫。' }],
 };
-const chapters = [
-  { topic: 'midgame', title: '中期团战与大招时机', analysis: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-  { topic: 'skills_and_items', title: '大招留人思路', analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
-];
+const gamePlan = {
+  main_reason: 'your_play',
+  why: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+  tempo_check: [
+    { phase: 'mid', should: '把原始咆哮留给开黑皇杖的核心。', actual: '27:27 吼进黑皇杖定住 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+    { phase: 'late', should: '后期团战保留无视魔免点控。', actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒' }] },
+  ],
+};
 const submit = {
   verdict: '咆哮没有留给幻影刺客。',
   highlights: [],
   findings: [finding],
-  chapters,
+  game_plan: gamePlan,
   blind_spots: ['视野'],
 };
 
@@ -75,6 +79,7 @@ function storedDoc(verdict: string, extra: Record<string, any> = {}, meta: Recor
       verdict,
       mainline: [],
       findings: [finding],
+      game_plan: gamePlan,
       blind_spots: ['视野'],
       ...extra,
     },
@@ -327,15 +332,15 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     ]);
   });
 
-  it('auto-invalidates malformed v84 cached reviews with 0 chapters (e.g. 9107883117 with 7 findings, 0 chapters) while keeping healthy v84 caches', async () => {
+  it('auto-invalidates malformed v149 cached reviews with 0 tempo_check rows while keeping healthy v149 caches', async () => {
     const dir = mkdtempSync(join(root, 'malformed-v84-'));
     const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
     const key = `${MATCH}.beastmaster.p${P}.review.json`;
-    // 1) Malformed v84 review: 7 findings and 0 chapters.
-    await docs.put(key, storedDoc('7 条问题无章节的畸形缓存。', {
+    // 1) Malformed review: 7 findings and 0 tempo_check rows.
+    await docs.put(key, storedDoc('7 条问题无节奏对账的畸形缓存。', {
       prompt_version: P,
       findings: Array.from({ length: 7 }, (_, i) => ({ ...finding, title: `问题 ${i + 1}` })),
-      chapters: [],
+      game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] },
     }));
 
     const m = mockModel('自动修复后的规范复盘。');
@@ -343,21 +348,21 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(await svc.status(MATCH, 'beastmaster', 'zh')).toEqual({ status: 'none' });
     expect(m.calls).toBe(0);
 
-    // 2) Also invalidates a v84 cached review with <= 3 findings but 0 chapters.
-    await docs.put(key, storedDoc('缺章节的 v84 缓存。', {
+    // 2) Also invalidates a cached review with <= 3 findings but 0 tempo_check rows.
+    await docs.put(key, storedDoc('缺节奏对账的缓存。', {
       prompt_version: P,
       findings: [finding],
-      chapters: [],
+      game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] },
     }));
     expect(await svc.status(MATCH, 'beastmaster', 'zh')).toEqual({ status: 'none' });
 
-    // 3) Starting now writes a valid v84 review with chapters, which is then served from cache with 0 extra model calls.
+    // 3) Starting now writes a valid review with >=2 tempo_check rows, which is then served from cache with 0 extra model calls.
     expect((await svc.start(MATCH, 'beastmaster', 'zh')).status).toBe('running');
     await vi.waitFor(async () => expect((await svc.status(MATCH, 'beastmaster', 'zh')).status).toBe('ready'), { timeout: 5000 });
     expect(m.calls).toBe(2);
     const ready = await svc.status(MATCH, 'beastmaster', 'zh');
     expect(ready).toMatchObject({ status: 'ready', review: { verdict: '自动修复后的规范复盘。' } });
-    expect(ready.review.chapters.length).toBeGreaterThanOrEqual(2);
+    expect(ready.review.game_plan.tempo_check.length).toBeGreaterThanOrEqual(2);
     expect(ready.review.findings.length).toBeLessThanOrEqual(3);
 
     // 4) A fresh service instance (simulating restart or another Cloud Run instance) accepts the saved review identically.
@@ -365,7 +370,7 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     const reloaded = await freshSvc.status(MATCH, 'beastmaster', 'zh');
     expect(reloaded).toMatchObject({ status: 'ready', review: { verdict: '自动修复后的规范复盘。' } });
 
-    // 5) If a model refuses to supply chapters even after repair, the run fails as unverified and is NOT stored as ready.
+    // 5) If a model refuses to supply tempo_check even after repair, the run fails as unverified and is NOT stored as ready.
     const dirBad = mkdtempSync(join(root, 'stubborn-no-chapters-'));
     const docsBad = createJsonStore(createFileStore(join(dirBad, 'reviews')));
     let badCalls = 0;
@@ -376,7 +381,7 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
         toolCalls: [{
           id: `s${badCalls}`,
           name: 'submit_review',
-          args: { verdict: '36:05 阵亡时咆哮未放出。', findings: [finding], chapters: [], blind_spots: [] },
+          args: { verdict: '36:05 阵亡时咆哮未放出。', findings: [finding], game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] }, blind_spots: [] },
         }],
       };
     };
@@ -395,11 +400,15 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     await docs.put(`${MATCH}.beastmaster.en.p${P}.review.json`, storedDoc('English peer review.', {
       lang: 'en',
       prompt_version: P,
-      findings: [{ ...finding, title: 'Roar', claim: 'PA used BKB 7 times.', fix: 'Hold it.' }],
-      chapters: [
-        { topic: 'midgame', title: 'Midgame fights', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
-        { topic: 'skills_and_items', title: 'Item plan', analysis: 'Hold Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
-      ],
+      findings: [{ ...finding, title: 'Roar', claim: 'PA used BKB 7 times.', actions: [{ when: 'PA pops BKB', do: 'Hold it.', why: 'Roar pierces BKB.' }] }],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Hold Roar for PA.',
+        tempo_check: [
+          { phase: 'mid', should: 'Hold Roar for PA.', actual: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+          { phase: 'late', should: 'Keep Roar ready.', actual: 'Hold Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        ],
+      },
     }));
     const m = mockModel('原生中文示例复盘。');
     const queued: any[] = [];
@@ -436,10 +445,6 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
       ...storedDoc('翻译版中文复盘。', {
         lang: 'zh',
         prompt_version: P,
-        chapters: [
-          { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
-          { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
-        ],
       }),
       primary_lang: 'zh',
       translated_from: 'en',
@@ -518,18 +523,18 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     const enReview = storedDoc('Native English review.', {
       lang: 'en',
       prompt_version: P,
-      chapters: [
-        { topic: 'midgame', title: 'Midgame', analysis: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
-        { topic: 'skills_and_items', title: 'Skills & items', analysis: 'Keep Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
-      ],
+      game_plan: {
+        main_reason: 'your_play',
+        why: 'Keep Roar for PA.',
+        tempo_check: [
+          { phase: 'mid', should: 'Hold Roar for PA.', actual: '27:27 stunned PA for 3.4 s.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+          { phase: 'late', should: 'Keep Roar for PA.', actual: 'Keep Roar for PA.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 stunned PA for 3.4 s.' }] },
+        ],
+      },
     }).review;
     const zhTranslated = storedDoc('翻译版旧中文。', {
       lang: 'zh',
       prompt_version: P,
-      chapters: [
-        { topic: 'midgame', title: '中期团战', analysis: '27:27 晕住幻影刺客 3.4 秒。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
-        { topic: 'skills_and_items', title: '技能与出装', analysis: '咆哮留给幻影刺客。', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 晕住幻影刺客 3.4 秒。' }] },
-      ],
     }).review;
     await docs.put(`${MATCH}.beastmaster.p${P}.review.json`, {
       schema: 'dota2.ai/deep-review-bundle@1',

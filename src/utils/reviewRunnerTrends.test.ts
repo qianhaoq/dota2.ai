@@ -122,11 +122,14 @@ function scriptedReviewModel(opts: { verdict?: string; hangAfterFirstTool?: bool
           verdict: opts.verdict ?? 'Won the midgame fight at 15:05 and took mid tower.',
           highlights: [],
           findings: [],
-          chapters: [
-            { topic: 'draft', title: 'Draft', analysis: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
-            { topic: 'midgame', title: 'Midgame', analysis: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Radiant won the fight.' }] },
-          ],
-          game_plan: { main_reason: 'your_play', why: 'Axe won the 15:05 fight.' },
+          game_plan: {
+            main_reason: 'your_play',
+            why: 'Axe won the 15:05 fight.',
+            tempo_check: [
+              { phase: 'early', should: 'Secure top lane timing.', actual: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
+              { phase: 'mid', should: 'Convert fights into mid tower.', actual: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Radiant won the fight.' }] },
+            ],
+          },
           blind_spots: ['Fog of war'],
         },
       }],
@@ -523,6 +526,7 @@ describe('#568 reviewRunner + service playerTrends wiring', () => {
                 : '';
             seenOpenings.push(text);
           }
+          const hasTrends = seenOpenings[0]?.includes('recent_player_trends');
           const last = opts.messages.at(-1);
           const tc = last?.role === 'user'
             ? { id: 'c1', name: 'fight_report', args: { hero: 'axe' } }
@@ -530,14 +534,19 @@ describe('#568 reviewRunner + service playerTrends wiring', () => {
                 id: 'c2',
                 name: 'submit_review',
                 args: {
-                  verdict: 'Across 3 recent games you averaged 50 CS in lane and won the 15:05 fight.',
+                  verdict: hasTrends
+                    ? 'Across 3 recent games you averaged 50 CS in lane and won the 15:05 fight.'
+                    : 'Won the midgame fight at 15:05 and took mid tower.',
                   highlights: [],
                   findings: [],
-                  chapters: [
-                    { topic: 'draft', title: 'Draft', analysis: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
-                    { topic: 'midgame', title: 'Midgame', analysis: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Radiant won the fight.' }] },
-                  ],
-                  game_plan: { main_reason: 'your_play', why: 'Axe won the 15:05 fight.' },
+                  game_plan: {
+                    main_reason: 'your_play',
+                    why: 'Axe won the 15:05 fight.',
+                    tempo_check: [
+                      { phase: 'early', should: 'Secure top lane.', actual: 'Axe played top lane.', evidence: [{ refs: ['overview'], fact: 'One fight happened.' }] },
+                      { phase: 'mid', should: 'Win midgame fights.', actual: 'Won fight at 15:05.', evidence: [{ refs: ['overview'], fact: 'Radiant won the fight.' }] },
+                    ],
+                  },
                   blind_spots: ['Fog of war'],
                 },
               };

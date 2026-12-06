@@ -250,13 +250,13 @@ describe('the review agent has both tools, and their records can be cited and sh
 });
 
 describe('game_plan slim schema', () => {
-  it('omits legacy narrative slots and verifies main_reason, why, against_your_plan, and evidence strictly', () => {
-    expect(Object.keys(SUBMIT_REVIEW.input_schema.properties.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'tempo_check', 'why']);
+  it('omits legacy narrative slots and verifies main_reason, why, tempo_check, and evidence strictly', () => {
+    expect(Object.keys(SUBMIT_REVIEW.input_schema.properties.game_plan.properties).sort()).toEqual(['evidence', 'main_reason', 'tempo_check', 'why']);
     const spikes = powerSpikes(trace, { hero: 'beastmaster' }, { lang: 'zh', match });
     const plan = { main_reason: 'enemy_play', why: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次。', evidence: [{ refs: ['spikes:beastmaster'], fact: '幻影刺客 15:47 做出狂战斧，之后杀了你 5 次。' }] };
     const ok = verifyReview({ verdict: 'v', findings: [], blind_spots: [], game_plan: plan }, [spikes]);
     expect(ok.problems).toEqual([]);
-    expect(planOf(plan, ok.problems, ok.refs)).toEqual({ main_reason: 'enemy_play', why: plan.why, evidence: [{ refs: ['spikes:beastmaster'], fact: plan.evidence[0].fact }] });
+    expect(planOf(plan, ok.problems, ok.refs)).toEqual({ main_reason: 'enemy_play', why: plan.why, tempo_check: [], evidence: [{ refs: ['spikes:beastmaster'], fact: plan.evidence[0].fact }] });
     const bad = { ...plan, why: '幻影刺客 13:13 做出狂战斧。' };
     const check = verifyReview({ verdict: 'v', findings: [], blind_spots: [], game_plan: bad }, [spikes]);
     expect(check.problems).toEqual(expect.arrayContaining([expect.objectContaining({ where: 'plan', index: 0, kind: 'time' })]));
@@ -287,6 +287,6 @@ describe('deaths in a fight are told apart from deaths outside one', () => {
 
   it('the review system prompt explains in_a_fight and _outside_fights', () => {
     const system = deepReviewSystem('en');
-    for (const word of ['in_a_fight', '_outside_fights', 'missing from the minimap']) expect(system).toContain(word);
+    for (const word of ['in_a_fight', '_outside_fights', 'enemies missing on minimap']) expect(system).toContain(word);
   });
 });

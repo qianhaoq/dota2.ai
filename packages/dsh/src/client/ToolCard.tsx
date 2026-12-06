@@ -1,7 +1,7 @@
 import React from 'react';
 import { normalizeMatchId } from '../../../../packages/review-engine/src/parseMatchId.js';
 import { formatUsageSummary, parseReviewRunMeta } from '../../../../src/agent/usageFormat';
-import type { ChapterTopic, ReviewRunMeta } from '../../../../src/agent/api';
+import type { ReviewRunMeta, TempoPhase } from '../../../../src/agent/api';
 import { en, es, ru, zh, type LocaleKey } from './locales';
 
 export function NavIcon({ size = 18 }: { size?: number }) {
@@ -28,13 +28,6 @@ interface PreviewHighlight {
   title: string;
   detail: string;
 }
-
-interface PreviewChapter {
-  topic: ChapterTopic;
-  title: string;
-}
-
-type TempoPhase = 'early' | 'mid' | 'late';
 
 interface PreviewTempo {
   phase: TempoPhase;
@@ -71,26 +64,6 @@ function safeWikiUrl(raw: unknown): string | null {
   }
   return null;
 }
-
-const CHAPTER_ORDER: Record<ChapterTopic, number> = {
-  draft: 0,
-  game_plan: 1,
-  laning: 2,
-  midgame: 3,
-  vision_and_macro: 4,
-  skills_and_items: 5,
-  other: 6,
-};
-
-const TOPIC_KEYS: Record<ChapterTopic, LocaleKey> = {
-  draft: 'topicDraft',
-  game_plan: 'topicGamePlan',
-  laning: 'topicLaning',
-  midgame: 'topicMidgame',
-  vision_and_macro: 'topicVisionAndMacro',
-  skills_and_items: 'topicSkillsAndItems',
-  other: 'topicOther',
-};
 
 const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: string }> = {
   dota2ai_replay_review: { en: 'dota2.ai · Replay Review', zh: 'dota2.ai · 录像深度复盘', ru: 'dota2.ai · Разбор реплея', es: 'dota2.ai · Análisis de repetición' },
@@ -163,7 +136,6 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let cachedTitle: string | null = null;
   let isLocalCache = false;
   let highlights: PreviewHighlight[] = [];
-  let chapters: PreviewChapter[] = [];
   let tempoRows: PreviewTempo[] = [];
   let runMeta: ReviewRunMeta | null = null;
   let wikiPreview: WikiPreview | null = null;
@@ -285,29 +257,6 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
                 }))
                 .filter((h) => Boolean(h.title || h.detail));
             }
-            if (Array.isArray(parsed.chapters)) {
-              const rawChapters: unknown[] = parsed.chapters;
-              chapters = rawChapters
-                .filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === 'object' && !Array.isArray(c))
-                .map((c): PreviewChapter | null => {
-                  const rawTopic = typeof c.topic === 'string' ? c.topic.trim() : '';
-                  const title = typeof c.title === 'string' ? c.title.trim() : '';
-                  const analysis = typeof c.analysis === 'string' ? c.analysis.trim() : '';
-                  if (!rawTopic && !title && !analysis) return null;
-                  const topic: ChapterTopic = Object.prototype.hasOwnProperty.call(TOPIC_KEYS, rawTopic)
-                    ? (rawTopic as ChapterTopic)
-                    : 'other';
-                  return { topic, title };
-                })
-                .filter((c): c is PreviewChapter => c !== null)
-                .map((chapter, originalIndex) => ({ chapter, originalIndex }))
-                .sort((a, b) => {
-                  const oa = CHAPTER_ORDER[a.chapter.topic] ?? CHAPTER_ORDER.other;
-                  const ob = CHAPTER_ORDER[b.chapter.topic] ?? CHAPTER_ORDER.other;
-                  return oa !== ob ? oa - ob : a.originalIndex - b.originalIndex;
-                })
-                .map(({ chapter }) => chapter);
-            }
             const rawTempo: unknown[] = parsed.game_plan && typeof parsed.game_plan === 'object' && Array.isArray(parsed.game_plan.tempo_check)
               ? parsed.game_plan.tempo_check
               : [];
@@ -343,7 +292,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   const highlightsBadge = highlights.length === 1
     ? tr('highlightCountOne')
     : tr('highlightCountMany').replace('{n}', String(highlights.length));
-  const hasCoachPreview = highlights.length > 0 || chapters.length > 0 || tempoRows.length > 0;
+  const hasCoachPreview = highlights.length > 0 || tempoRows.length > 0;
   const formattedUsage = formatUsageSummary(runMeta, uiLang);
 
   const wikiStatPills: string[] = [];
@@ -416,7 +365,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
               )}
             </div>
           )}
-          {tempoRows.length > 0 && chapters.length === 0 && (
+          {tempoRows.length > 0 && (
             <div className="dota2ai-tool-chapters" role="list" aria-label={tr('tempoLabel')}>
               {tempoRows.map((row, idx) => {
                 const phaseLabel = tr(TEMPO_PHASE_KEYS[row.phase]);
@@ -430,25 +379,6 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
                   >
                     <span className="dota2ai-tool-chapter-num" aria-hidden="true">{num}</span>
                     {phaseLabel}
-                  </span>
-                );
-              })}
-            </div>
-          )}
-          {chapters.length > 0 && (
-            <div className="dota2ai-tool-chapters" role="list" aria-label={tr('chaptersLabel')}>
-              {chapters.map((ch, idx) => {
-                const topicLabel = tr(TOPIC_KEYS[ch.topic]);
-                const num = String(idx + 1).padStart(2, '0');
-                return (
-                  <span
-                    key={`${ch.topic}-${idx}`}
-                    role="listitem"
-                    className="dota2ai-tool-chapter"
-                    title={ch.title || topicLabel}
-                  >
-                    <span className="dota2ai-tool-chapter-num" aria-hidden="true">{num}</span>
-                    {topicLabel}
                   </span>
                 );
               })}

@@ -166,8 +166,6 @@ export interface ByokReviewKeyParts {
   matchId: string;
   hero: string;
   lang: string;
-  plan?: string | null;
-  focusFight?: string | null;
   sourceMode?: string | null;
   promptVersion?: number | null;
 }
@@ -185,8 +183,6 @@ export function byokReviewCacheKey(p: ByokReviewKeyParts): string {
     String(p.matchId),
     String(p.hero).trim().toLowerCase(),
     String(p.lang),
-    p.plan ?? '',
-    p.focusFight ?? '',
     p.sourceMode ?? 'trace',
     `v${p.promptVersion ?? DEEP_REVIEW_PROMPT_VERSION}`,
   ].join('|');

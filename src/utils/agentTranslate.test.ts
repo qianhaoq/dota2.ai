@@ -24,15 +24,7 @@ const baseReview = {
     {
       title: 'Roar on the wrong target',
       claim: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
-      evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared into BKB; stunned 3.4 s.' }],
-      fix: 'Hold Roar for her.',
-    },
-  ],
-  chapters: [
-    {
-      topic: 'midgame',
-      title: 'Midgame fights: high attendance',
-      analysis: 'You joined 15 fights, and 27:27 stopped her for 3.4 s.',
+      actions: [{ when: 'When Phantom Assassin pops BKB', do: 'Hold Roar for her.', why: 'Roar pierces spell immunity.', items: ['blink'] }],
       evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared into BKB; stunned 3.4 s.' }],
     },
   ],
@@ -40,6 +32,20 @@ const baseReview = {
   game_plan: {
     main_reason: 'team_play',
     why: 'Teamfights collapsed after 29:00.',
+    tempo_check: [
+      {
+        phase: 'mid',
+        should: 'Keep Primal Roar for PA BKB in fights.',
+        actual: 'You joined 15 fights, and 27:27 stopped her for 3.4 s.',
+        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: '27:27 roared into BKB; stunned 3.4 s.' }],
+      },
+      {
+        phase: 'late',
+        should: 'Convert the 25:00 lead into towers.',
+        actual: 'Lead peaked at 25:00 and slipped after 29:00.',
+        evidence: [{ refs: ['window:beastmaster:2'], clock: '19:00', fact: 'Lead peaked at 25:00.' }],
+      },
+    ],
     evidence: [{ refs: ['window:beastmaster:2'], clock: '19:00', fact: 'Lead peaked at 25:00.' }],
   },
 };
@@ -57,20 +63,25 @@ const zhPayload = {
     {
       title: '咆哮给错了目标',
       claim: '幻影刺客开了 7 次黑皇杖，只有 27:27 那次被定住。',
-      evidence: ['27:27 吼进黑皇杖，定住 3.4 秒。'],
-      fix: '把咆哮留给她。',
-    },
-  ],
-  chapters: [
-    {
-      title: '中期打架：到场率出色',
-      analysis: '你参加了 15 波团战，27:27 将她定住 3.4 秒。',
+      actions: [{ when: '幻影刺客开启黑皇杖时', do: '把咆哮留给她。', why: '原始咆哮无视减益免疫。' }],
       evidence: ['27:27 吼进黑皇杖，定住 3.4 秒。'],
     },
   ],
   blind_spots: ['录像里没有视野数据。'],
   game_plan: {
     why: '29:00 后团战溃败。',
+    tempo_check: [
+      {
+        should: '团战把原始咆哮留给幻影刺客的黑皇杖。',
+        actual: '你参加了 15 波团战，27:27 将她定住 3.4 秒。',
+        evidence: ['27:27 吼进黑皇杖，定住 3.4 秒。'],
+      },
+      {
+        should: '把 25:00 的领先转化为推塔。',
+        actual: '25:00 领先到顶后 29:00 崩盘。',
+        evidence: ['25:00 经济领先达到最高。'],
+      },
+    ],
     evidence: ['25:00 经济领先达到最高。'],
   },
 };
@@ -88,20 +99,25 @@ const ruPayload = {
     {
       title: 'Ульт не по приоритетной цели',
       claim: 'Phantom Assassin нажала BKB 7 раз, и только на 27:27 вы её остановили.',
-      evidence: ['27:27 ульт сквозь BKB; оглушение 3.4 с.'],
-      fix: 'Держите Primal Roar для неё.',
-    },
-  ],
-  chapters: [
-    {
-      title: 'Мидгейм: высокая явка в драках',
-      analysis: 'Вы были в 15 драках, а на 27:27 остановили её на 3.4 с.',
+      actions: [{ when: 'Когда Phantom Assassin жмёт BKB', do: 'Держите Primal Roar для неё.', why: 'Ульт пробивает невосприимчивость.' }],
       evidence: ['27:27 ульт сквозь BKB; оглушение 3.4 с.'],
     },
   ],
   blind_spots: ['В реплее нет данных об обзоре.'],
   game_plan: {
     why: 'После 29:00 драки проигрывались.',
+    tempo_check: [
+      {
+        should: 'Беречь ульт под BKB керри.',
+        actual: 'Вы были в 15 драках, а на 27:27 остановили её на 3.4 с.',
+        evidence: ['27:27 ульт сквозь BKB; оглушение 3.4 с.'],
+      },
+      {
+        should: 'Реализовать пик на 25:00 в башни.',
+        actual: 'Пик на 25:00, спад после 29:00.',
+        evidence: ['Пик преимущества пришёлся на 25:00.'],
+      },
+    ],
     evidence: ['Пик преимущества пришёлся на 25:00.'],
   },
 };
@@ -119,49 +135,64 @@ const esPayload = {
     {
       title: 'Primal Roar sobre el objetivo equivocado',
       claim: 'Phantom Assassin usó BKB 7 veces y solo al 27:27 la detuviste.',
-      evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
-      fix: 'Guarda Primal Roar para ella.',
-    },
-  ],
-  chapters: [
-    {
-      title: 'Juego medio: alta presencia en peleas',
-      analysis: 'Participaste en 15 peleas y al 27:27 la detuviste durante 3.4 s.',
+      actions: [{ when: 'Cuando Phantom Assassin active BKB', do: 'Guarda Primal Roar para ella.', why: 'Atraviesa inmunidad a desventajas.' }],
       evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
     },
   ],
   blind_spots: ['El replay no registra datos de visión.'],
   game_plan: {
     why: 'Después del 29:00 las peleas en equipo colapsaron.',
+    tempo_check: [
+      {
+        should: 'Guardar Primal Roar para su BKB.',
+        actual: 'Participaste en 15 peleas y al 27:27 la detuviste durante 3.4 s.',
+        evidence: ['27:27 lanzaste Roar sobre BKB; aturdimiento de 3.4 s.'],
+      },
+      {
+        should: 'Convertir el pico del 25:00 en torres.',
+        actual: 'El pico fue al 25:00 y cayó tras el 29:00.',
+        evidence: ['La ventaja alcanzó su pico al 25:00.'],
+      },
+    ],
     evidence: ['La ventaja alcanzó su pico al 25:00.'],
   },
 };
 
 describe('review multilingual translation', () => {
   it('extracts only translatable prose and preserves all structural fields on applyTranslation', () => {
-    const extracted = extractTranslatable(baseReview);
+    const extracted: any = extractTranslatable(baseReview);
     expect(extracted.highlights).toEqual([{ title: 'Roar through BKB at 27:27', detail: 'You stunned Phantom Assassin for 3.4 s at 27:27.', evidence: ['27:27 roared into BKB; stunned 3.4 s.'] }]);
-    expect(extracted.findings[0]).toEqual({ title: 'Roar on the wrong target', claim: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.', evidence: ['27:27 roared into BKB; stunned 3.4 s.'], fix: 'Hold Roar for her.' });
-    expect(extracted.chapters).toEqual([{ title: 'Midgame fights: high attendance', analysis: 'You joined 15 fights, and 27:27 stopped her for 3.4 s.', evidence: ['27:27 roared into BKB; stunned 3.4 s.'] }]);
+    expect(extracted.findings[0]).toEqual({
+      title: 'Roar on the wrong target',
+      claim: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
+      actions: [{ when: 'When Phantom Assassin pops BKB', do: 'Hold Roar for her.', why: 'Roar pierces spell immunity.' }],
+      evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+    });
+    expect(extracted.game_plan.tempo_check[0]).toEqual({
+      should: 'Keep Primal Roar for PA BKB in fights.',
+      actual: 'You joined 15 fights, and 27:27 stopped her for 3.4 s.',
+      evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+    });
 
     const zh = applyTranslation(baseReview, zhPayload, 'zh')!;
     expect(zh.lang).toBe('zh');
     expect(zh.verdict).toBe(zhPayload.verdict);
     expect(zh.highlights[0]).toEqual({ title: zhPayload.highlights[0].title, detail: zhPayload.highlights[0].detail, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: zhPayload.highlights[0].evidence[0] }] });
     expect(zh.findings[0].evidence[0]).toEqual({ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: zhPayload.findings[0].evidence[0] });
-    expect(zh.chapters[0]).toEqual({ topic: 'midgame', title: zhPayload.chapters[0].title, analysis: zhPayload.chapters[0].analysis, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: zhPayload.chapters[0].evidence[0] }] });
+    expect(zh.findings[0].actions[0].items).toEqual(['blink']);
+    expect(zh.game_plan.tempo_check[0]).toEqual({ phase: 'mid', should: zhPayload.game_plan.tempo_check[0].should, actual: zhPayload.game_plan.tempo_check[0].actual, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: zhPayload.game_plan.tempo_check[0].evidence[0] }] });
     expect(zh.game_plan.main_reason).toBe('team_play');
     expect(zh.game_plan.evidence[0].refs).toEqual(['window:beastmaster:2']);
     expect(zh.data_patch).toEqual(baseReview.data_patch);
 
     const ru = applyTranslation(baseReview, ruPayload, 'ru')!;
     expect(ru.lang).toBe('ru');
-    expect(ru.chapters[0].topic).toBe('midgame');
+    expect(ru.game_plan.tempo_check[0].phase).toBe('mid');
 
     const es = applyTranslation(baseReview, esPayload, 'es')!;
     expect(es.lang).toBe('es');
     expect(es.verdict).toBe(esPayload.verdict);
-    expect(es.chapters[0].topic).toBe('midgame');
+    expect(es.game_plan.tempo_check[0].phase).toBe('mid');
   });
 
   it('rejects malformed translations, invented clock times, altered numbers/counts/durations/percentages, and invented vision claims', () => {
@@ -178,9 +209,9 @@ describe('review multilingual translation', () => {
     expect(applyTranslation(baseReview, { ...ruPayload, findings: [{ ...ruPayload.findings[0], claim: 'Phantom Assassin нажала BKB 9 раз на 27:27.' }] }, 'ru')).toBeNull();
     // Altered duration in evidence (3.4 -> 9.4)
     expect(applyTranslation(baseReview, { ...ruPayload, findings: [{ ...ruPayload.findings[0], evidence: ['27:27 ульт сквозь BKB; оглушение 9.4 с.'] }] }, 'ru')).toBeNull();
-    // Altered number in highlight or chapter
+    // Altered number in highlight or tempo_check
     expect(applyTranslation(baseReview, { ...zhPayload, highlights: [{ ...zhPayload.highlights[0], detail: '27:27 你将幻影刺客定住 9.9 秒。' }] }, 'zh')).toBeNull();
-    expect(applyTranslation(baseReview, { ...zhPayload, chapters: [{ ...zhPayload.chapters[0], analysis: '你参加了 18 波团战，27:27 定住 3.4 秒。' }] }, 'zh')).toBeNull();
+    expect(applyTranslation(baseReview, { ...zhPayload, game_plan: { ...zhPayload.game_plan, tempo_check: [{ ...zhPayload.game_plan.tempo_check[0], actual: '你参加了 18 波团战，27:27 定住 3.4 秒。' }, zhPayload.game_plan.tempo_check[1]] } }, 'zh')).toBeNull();
     // Codex P1 repro: altering damage value in evidence (300 -> 999999) is rejected
     const dmgBase = { ...baseReview, findings: [{ ...baseReview.findings[0], evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], clock: '10:00', fact: '10:00: 300 damage.' }] }] };
     const dmgOk = { ...ruPayload, findings: [{ ...ruPayload.findings[0], evidence: ['10:00: 300 урона.'] }] };
@@ -278,27 +309,27 @@ describe('reviewRunner cross-language translation fast-path', () => {
       {
         title: '咆哮给错了目标',
         claim: '幻影刺客开了 7 次黑皇杖，只有 27:27 那次被定住。',
+        actions: [{ when: '幻影刺客开启黑皇杖时', do: '把咆哮留给她。', why: '原始咆哮无视减益免疫。' }],
         evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
-        fix: '把咆哮留给她。',
-      },
-    ],
-    chapters: [
-      {
-        topic: 'midgame',
-        title: '中期打架节奏',
-        analysis: '27:27 你将幻影刺客定住 3.4 秒。',
-        evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
-      },
-      {
-        topic: 'skills_and_items',
-        title: '大招留人目标',
-        analysis: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
-        evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }],
       },
     ],
     game_plan: {
       main_reason: 'your_play',
       why: '幻影刺客开了 7 次黑皇杖，只有 27:27 那次被定住。',
+      tempo_check: [
+        {
+          phase: 'mid',
+          should: '把大招留给开黑皇杖的幻影刺客。',
+          actual: '27:27 你将幻影刺客定住 3.4 秒。',
+          evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
+        },
+        {
+          phase: 'late',
+          should: '后期团战保留原始咆哮反制黑皇杖。',
+          actual: '幻影刺客开了 7 次黑皇杖，咆哮必须留给她。',
+          evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }],
+        },
+      ],
       evidence: [{ refs: ['immunity:phantom_assassin'], fact: '幻影刺客开了 7 次黑皇杖。' }],
     },
     blind_spots: ['录像里没有视野数据。'],
@@ -317,24 +348,24 @@ describe('reviewRunner cross-language translation fast-path', () => {
       {
         title: 'Roar used on the wrong target',
         claim: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
+        actions: [{ when: 'When Phantom Assassin pops BKB', do: 'Hold Primal Roar for her.', why: 'Primal Roar pierces spell immunity.' }],
         evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
-        fix: 'Hold Primal Roar for her.',
-      },
-    ],
-    chapters: [
-      {
-        title: 'Midgame fight timing',
-        analysis: 'At 27:27 you stunned Phantom Assassin for 3.4 s.',
-        evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
-      },
-      {
-        title: 'Ultimate target priority',
-        analysis: 'Phantom Assassin used BKB 7 times, so Primal Roar must be held for her.',
-        evidence: ['Phantom Assassin used BKB 7 times.'],
       },
     ],
     game_plan: {
       why: 'Phantom Assassin used BKB 7 times and only 27:27 was stopped.',
+      tempo_check: [
+        {
+          should: 'Hold Roar for Phantom Assassin BKB.',
+          actual: 'At 27:27 you stunned Phantom Assassin for 3.4 s.',
+          evidence: ['27:27 roared into BKB; stunned 3.4 s.'],
+        },
+        {
+          should: 'Save Primal Roar for BKB in late fights.',
+          actual: 'Phantom Assassin used BKB 7 times, so Primal Roar must be held for her.',
+          evidence: ['Phantom Assassin used BKB 7 times.'],
+        },
+      ],
       evidence: ['Phantom Assassin used BKB 7 times.'],
     },
     blind_spots: ['Vision is not recorded in the replay.'],
@@ -344,11 +375,15 @@ describe('reviewRunner cross-language translation fast-path', () => {
     ...enTranslatedPayload,
     highlights: [{ title: enTranslatedPayload.highlights[0].title, detail: enTranslatedPayload.highlights[0].detail, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.highlights[0].evidence[0] }] }],
     findings: [{ ...enTranslatedPayload.findings[0], evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.findings[0].evidence[0] }] }],
-    chapters: [
-      { topic: 'midgame', title: enTranslatedPayload.chapters[0].title, analysis: enTranslatedPayload.chapters[0].analysis, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.chapters[0].evidence[0] }] },
-      { topic: 'skills_and_items', title: enTranslatedPayload.chapters[1].title, analysis: enTranslatedPayload.chapters[1].analysis, evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.chapters[1].evidence[0] }] },
-    ],
-    game_plan: { main_reason: 'your_play', why: enTranslatedPayload.game_plan.why, evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.game_plan.evidence[0] }] },
+    game_plan: {
+      main_reason: 'your_play',
+      why: enTranslatedPayload.game_plan.why,
+      tempo_check: [
+        { phase: 'mid', should: enTranslatedPayload.game_plan.tempo_check[0].should, actual: enTranslatedPayload.game_plan.tempo_check[0].actual, evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: enTranslatedPayload.game_plan.tempo_check[0].evidence[0] }] },
+        { phase: 'late', should: enTranslatedPayload.game_plan.tempo_check[1].should, actual: enTranslatedPayload.game_plan.tempo_check[1].actual, evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.game_plan.tempo_check[1].evidence[0] }] },
+      ],
+      evidence: [{ refs: ['immunity:phantom_assassin'], fact: enTranslatedPayload.game_plan.evidence[0] }],
+    },
   };
 
   const makeDocs = () => {
@@ -385,7 +420,15 @@ describe('reviewRunner cross-language translation fast-path', () => {
       return { toolCalls: [call('submit_review', wantZh ? zhSubmit : enFullSubmit, 's')], usage: { input: 1200, output: 400 } };
     });
 
-    const svc: any = createAgentService({ traces: { get: async () => fixtureTrace }, docs, complete, model: 'deepseek-flash' });
+    const svc: any = createAgentService({
+      traces: { get: async () => fixtureTrace },
+      docs,
+      models: {
+        'deepseek-flash': { complete, name: 'deepseek-flash' },
+        'kimi-k3.1-pro': { complete, name: 'kimi-k3.1-pro' },
+      },
+      defaultModel: 'deepseek-flash',
+    });
     // 1. Generate zh review first (full investigation: 2 model calls).
     expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'zh' })).toEqual({ status: 'ready' });
     expect(investigateCalls).toBe(1);
@@ -403,8 +446,8 @@ describe('reviewRunner cross-language translation fast-path', () => {
       review: { lang: 'en', verdict: enTranslatedPayload.verdict },
     });
 
-    // 3. Mismatched custom plan ('push') must NOT reuse default (plan=null) peer review.
-    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en', plan: 'push' })).toEqual({ status: 'ready' });
+    // 3. Mismatched model ('kimi-k3.1-pro') must NOT reuse default ('deepseek-flash') peer review.
+    expect(await svc.run({ kind: 'review', matchId: MATCH, hero: 'beastmaster', lang: 'en', model: 'kimi-k3.1-pro' })).toEqual({ status: 'ready' });
     expect(translateCalls).toBe(1); // still 1 — did not cross-translate!
     expect(investigateCalls).toBe(2);
   });
@@ -442,13 +485,18 @@ describe('reviewRunner cross-language translation fast-path', () => {
         findings: [{
           title: 'Рёв',
           claim: 'Phantom Assassin нажала Black King Bar 7 раз.',
+          actions: [{ when: 'Когда Phantom Assassin жмёт BKB', do: 'Берегите ульт для неё.', why: 'Пробивает BKB.' }],
           evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }],
-          fix: 'Берегите ульт для неё.',
         }],
-        chapters: [
-          { topic: 'midgame', title: 'Драки в мидгейме', analysis: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
-          { topic: 'skills_and_items', title: 'Приоритет цели для ульта', analysis: 'Phantom Assassin нажала Black King Bar 7 раз.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
-        ],
+        game_plan: {
+          main_reason: 'your_play',
+          why: 'Phantom Assassin нажала Black King Bar 7 раз.',
+          tempo_check: [
+            { phase: 'mid', should: 'Беречь ульт.', actual: '27:27 ульт сквозь BKB оглушил на 3.4 с.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+            { phase: 'late', should: 'Держать цель.', actual: 'Phantom Assassin нажала Black King Bar 7 раз.', evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 ульт сквозь BKB, оглушение 3.4 с' }] },
+          ],
+          evidence: [],
+        },
         blind_spots: ['Обзор'],
       };
       return {

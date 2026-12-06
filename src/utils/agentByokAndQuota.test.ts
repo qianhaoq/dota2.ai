@@ -36,27 +36,31 @@ const findingEn = {
   title: 'Roar',
   claim: 'Phantom Assassin used Black King Bar 7 times.',
   evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
-  fix: 'Save it for her.',
+  actions: [{ when: 'Phantom Assassin pops BKB', do: 'Save it for her.', why: 'Primal Roar pierces debuff immunity.' }],
 };
-const chaptersEn = [
-  {
-    topic: 'midgame',
-    title: 'Midgame fights and ult timing',
-    analysis: '27:27 roared through BKB for 3.4 s.',
-    evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
-  },
-  {
-    topic: 'skills_and_items',
-    title: 'Primal Roar target discipline',
-    analysis: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.',
-    evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
-  },
-];
+const gamePlanEn = {
+  main_reason: 'your_play',
+  why: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.',
+  tempo_check: [
+    {
+      phase: 'mid',
+      should: 'Hold Primal Roar for Phantom Assassin BKB.',
+      actual: '27:27 roared through BKB for 3.4 s.',
+      evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
+    },
+    {
+      phase: 'late',
+      should: 'Preserve BKB-piercing lockdown in late fights.',
+      actual: 'Phantom Assassin used Black King Bar 7 times; hold Roar for her.',
+      evidence: [{ refs: ['cast:beastmaster:primal_roar:6'], fact: '27:27 roared through BKB, stunned 3.4 s' }],
+    },
+  ],
+};
 const submitEn = {
   verdict: 'Primal Roar was not saved for Phantom Assassin.',
   highlights: [],
   findings: [findingEn],
-  chapters: chaptersEn,
+  game_plan: gamePlanEn,
   blind_spots: ['Vision'],
 };
 
