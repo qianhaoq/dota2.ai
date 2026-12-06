@@ -309,6 +309,14 @@ describe('PR 1 (v148) Step 2 — 7.42a STRATZ all-bracket fallback, own-hero kit
     expect(checkup.player_item_timings_vs_stratz.public_games).toBeGreaterThan(100);
     expect(Array.isArray(checkup.player_item_timings_vs_stratz.matched_built)).toBe(true);
     expect(Array.isArray(checkup.player_item_timings_vs_stratz.notable_unbuilt)).toBe(true);
+    // Codex P1: never invent a scalar delta_minutes by averaging median_minute_range endpoints.
+    for (const row of checkup.player_item_timings_vs_stratz.matched_built) {
+      if (row.median_minute == null && Array.isArray(row.median_minute_range)) {
+        expect(row.delta_minutes).toBeUndefined();
+      } else if (Number.isInteger(row.median_minute)) {
+        expect(typeof row.delta_minutes).toBe('number');
+      }
+    }
 
     // Unknown != false: blanking trace.items or player inventory omits player_item_timings_vs_stratz (never invents notable_unbuilt) and emits a gap.
     const noItemsTrace: any = { ...trace9100, items: undefined };

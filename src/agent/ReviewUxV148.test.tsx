@@ -8,6 +8,8 @@ import { ReviewDoc } from './ReviewDoc';
 import { CheckupCardView, type BenchmarkRecord } from './CheckupCard';
 import { MatchQuickCheckStrip } from './MatchQuickCheckStrip';
 import type { DeepReview } from './api';
+import { createTraceBuilder, linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
 
 afterEach(() => {
   cleanup();
@@ -52,7 +54,6 @@ const STRATZ_BENCHMARK: BenchmarkRecord = {
         player_clock: '14:20',
         player_minute: 14.3,
         median_minute_range: [14, 16],
-        delta_minutes: -0.7,
         share_of_public_games: 0.62,
         win_rate: 0.54,
       },
@@ -152,7 +153,7 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
     expect(screen.getByText('31:39')).toBeTruthy();
     expect(screen.getByText('+10.7分')).toBeTruthy();
     expect(screen.getByText('闪烁匕首')).toBeTruthy();
-    expect(screen.getByText('持平')).toBeTruthy();
+    expect(screen.getByText(/14–16分/)).toBeTruthy();
     expect(screen.getByText('阿哈利姆神杖')).toBeTruthy();
     expect(container.querySelectorAll('img.d2-icon--item').length).toBe(3);
 
@@ -166,7 +167,79 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('MatchQuickCheckStrip renders zero-LLM vitals & clickable late-buyback alert, and hides cleanly when data is missing', async () => {
+  it('MatchQuickCheckStrip renders zero-LLM vitals & clickable late-buyback alert from real resolveRef(macro:<hero>) payload', async () => {
+    // Build a real synthetic trace with a 32:00 late death where Primal Beast has liquid_gold >= buyback_cost,
+    // off buyback CD, and did not buy back -> feed the actual resolveRef(trace, 'macro:primal_beast') output into the UI!
+    const b = createTraceBuilder();
+    for (const t of [0, 600, 1918, 1919, 1920, 1921, 1922, 1923, 1980, 2040]) {
+      const dead = t >= 1920 && t <= 1980;
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'primal_beast',
+        team: 2,
+        player_index: 0,
+        x: 0,
+        y: 0,
+        hp: dead ? 0 : 1800,
+        max_hp: 1800,
+        mana: 500,
+        level: 18,
+        life_state: dead ? 2 : 0,
+        reliable_gold: 1300,
+        unreliable_gold: 500,
+        buyback_cd: 0,
+        abilities: [],
+        items: [],
+        controls: {},
+      });
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'monkey_king',
+        team: 3,
+        player_index: 5,
+        x: 200,
+        y: 0,
+        hp: 1800,
+        max_hp: 1800,
+        mana: 500,
+        level: 18,
+        life_state: 0,
+        abilities: [],
+        items: [],
+        controls: {},
+      });
+    }
+    b.addMetadata({
+      players: [
+        { hero_key: 'npc_dota_hero_primal_beast', graph_net_worth: Array.from({ length: 34 }, (_, m) => 60 + m * 40) },
+        { hero_key: 'npc_dota_hero_monkey_king', graph_net_worth: Array.from({ length: 34 }, (_, m) => 60 + m * 45) },
+      ],
+    });
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_DEATH',
+      t: 1920,
+      target: 'npc_dota_hero_primal_beast',
+      target_hero: true,
+      target_illusion: false,
+      attacker: 'npc_dota_hero_monkey_king',
+      attacker_hero: true,
+      attacker_illusion: false,
+    }, 1);
+    const liveTrace = linkHeroNames(b.finish({ match_id: 9121044324 }));
+    const liveMacroEv: any = resolveRef(liveTrace, 'macro:primal_beast', { hero: 'primal_beast', lang: 'zh' });
+    expect(liveMacroEv?.record?.first_affordable_unused_buyback).toMatchObject({
+      ref: 'macro:primal_beast:ld:1',
+      clock: '32:00',
+      liquid_gold: 1800,
+    });
+    // Unknown != false: if on buyback CD, first_affordable_unused_buyback must NOT be emitted.
+    const onCdTrace: any = structuredClone(liveTrace);
+    onCdTrace.states[0].buyback_cd = onCdTrace.states[0].buyback_cd.map(() => 180);
+    const onCdEv: any = resolveRef(onCdTrace, 'macro:primal_beast', { hero: 'primal_beast', lang: 'zh' });
+    expect(onCdEv?.record?.first_affordable_unused_buyback).toBeUndefined();
+
     const onAsk = vi.fn();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
@@ -184,25 +257,7 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
       }
       if (url.includes('ref=macro%3Aprimal_beast')) {
         return new Response(
-          JSON.stringify({
-            status: 'ok',
-            ref: 'macro:primal_beast',
-            kind: 'macro',
-            names: {},
-            record: {
-              my_late_deaths_after_30_00: [
-                {
-                  ref: 'macro:primal_beast:ld:3',
-                  clock: '48:00',
-                  t: 2880,
-                  bought_back: false,
-                  could_afford_buyback_and_ready: true,
-                  gold_at_death: 1752,
-                  buyback_cost: 1437,
-                },
-              ],
-            },
-          }),
+          JSON.stringify({ status: 'ok', ...liveMacroEv }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
@@ -216,9 +271,10 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
     expect(screen.getByText('31:39')).toBeTruthy();
     expect(screen.getByText('+10.7分')).toBeTruthy();
     const bbBtn = screen.getByRole('button', { name: /可买活未买活/ });
-    expect(bbBtn.textContent).toContain('48:00');
+    expect(bbBtn.textContent).toContain('32:00');
+    expect(bbBtn.textContent).toContain('1800g');
     fireEvent.click(bbBtn);
-    expect(onAsk).toHaveBeenCalledWith('48:00 可买活未买活', ['macro:primal_beast:ld:3']);
+    expect(onAsk).toHaveBeenCalledWith('32:00 可买活未买活', ['macro:primal_beast:ld:1']);
   });
 
   it('ReviewDoc v148 renders structured actions playbook with item icons, War Room tempo_check, 01->02 blueprint steps, and 3 workbench tabs without chapters or plan quiz', async () => {

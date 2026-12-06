@@ -16,8 +16,8 @@ interface LateMissedBuyback {
   ref?: string;
   clock: string;
   t?: number;
-  gold_at_death?: number | null;
-  buyback_cost?: number | null;
+  liquid_gold?: number | null;
+  estimated_buyback_cost?: number | null;
 }
 
 const T = {
@@ -79,19 +79,28 @@ export const MatchQuickCheckStrip: React.FC<{
       if (bRes?.kind === 'benchmark' && bRes.record) {
         setBench({ record: bRes.record as BenchmarkRecord, names: bRes.names });
       }
-      const lateList = mRes?.kind === 'macro' && Array.isArray((mRes.record as any)?.my_late_deaths_after_30_00)
-        ? (mRes.record as any).my_late_deaths_after_30_00
-        : [];
-      const firstMissed = lateList.find(
-        (d: any) => d && d.could_afford_buyback_and_ready === true && d.bought_back === false && typeof d.clock === 'string',
-      );
+      const rec = mRes?.kind === 'macro' && mRes.record && typeof mRes.record === 'object'
+        ? (mRes.record as any)
+        : null;
+      const summaryBb = rec?.first_affordable_unused_buyback;
+      const firstMissed = summaryBb && typeof summaryBb.clock === 'string'
+        ? summaryBb
+        : (Array.isArray(rec?.my_late_deaths_after_30_00)
+          ? rec.my_late_deaths_after_30_00.find(
+            (d: any) => d
+              && d.bought_back === false
+              && d.on_buyback_cooldown === false
+              && d.had_liquid_gold_for_buyback === true
+              && typeof d.clock === 'string',
+          )
+          : null);
       if (firstMissed) {
         setMissedBb({
           ref: typeof firstMissed.ref === 'string' ? firstMissed.ref : undefined,
           clock: firstMissed.clock,
           t: typeof firstMissed.t === 'number' ? firstMissed.t : undefined,
-          gold_at_death: typeof firstMissed.gold_at_death === 'number' ? firstMissed.gold_at_death : null,
-          buyback_cost: typeof firstMissed.buyback_cost === 'number' ? firstMissed.buyback_cost : null,
+          liquid_gold: typeof firstMissed.liquid_gold === 'number' ? firstMissed.liquid_gold : null,
+          estimated_buyback_cost: typeof firstMissed.estimated_buyback_cost === 'number' ? firstMissed.estimated_buyback_cost : null,
         });
       }
     });
@@ -171,8 +180,8 @@ export const MatchQuickCheckStrip: React.FC<{
           <span className="pz-qs-k">{T.buybackTitle[lang]}</span>
           <strong className="pz-qs-v">
             {missedBb.clock}
-            {missedBb.gold_at_death != null && missedBb.buyback_cost != null && (
-              <em> · {Math.round(missedBb.gold_at_death)}g / {Math.round(missedBb.buyback_cost)}g</em>
+            {missedBb.liquid_gold != null && missedBb.estimated_buyback_cost != null && (
+              <em> · {Math.round(missedBb.liquid_gold)}g / {Math.round(missedBb.estimated_buyback_cost)}g</em>
             )}
           </strong>
         </button>
