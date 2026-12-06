@@ -782,7 +782,7 @@ describe('runDeepReview', () => {
     expect(s).toContain('deaths_where');
     expect(s).toContain('damage_share_in_death_windows');
     expect(s).toContain('an ability under `off_cooldown_without_the_mana` could not be cast');
-    expect(s).toContain('Attribute fights and swings strictly to what the tools show');
+    expect(s).toContain('weigh laning, survival, item/objective trades, and fight execution strictly from what the tools show');
     expect(s).toContain('was not wasted because one target was spell immune');
     expect(s).toContain('ordered by player leverage');
     expect(s).toContain('enemy_context_at_window_start');
