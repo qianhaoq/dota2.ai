@@ -742,6 +742,23 @@ describe('PR 1 (v148) Step 3 — Verifier guards, structured actions/tempo_check
     }];
     expect(bracketScopeContradictions('同段位 3 号位獸中位 21 分钟出黑皇杖。', knownBracketSources)).toEqual([]);
 
+    // Codex P1 regression (PRRT_kwDORFnYps7AWJkO): real heroMatchup & draftReport `by_bracket` reference rows
+    // (with `bracket_basis: 'not known: every bracket'`) must NEVER disable the unknown-bracket guard!
+    const anonMatch = { ...match9100, players: match9100.players.map((p: any) => ({ ...p, rank_tier: null })) };
+    const anonBrief: any = buildMatchBrief(trace9100, 'beastmaster', { lang: 'en', match: anonMatch });
+    const anonKit: any = reviewToolkit({ trace: trace9100, hero: 'beastmaster', lang: 'en', match: anonMatch });
+    const realMatchup: any = anonKit.runTool('match_baselines', { kind: 'matchup', hero: 'beastmaster', against: 'phantom_assassin' });
+    const realDraft: any = anonKit.runTool('draft_and_timing', { hero: 'beastmaster' });
+    expect(anonBrief.bracket).toBeNull();
+    expect(realMatchup.bracket_basis).toBe('not known: every bracket');
+    expect(Array.isArray(realMatchup.by_bracket) && realMatchup.by_bracket.length > 1).toBe(true);
+    const anonWithRefTables = [anonBrief, realMatchup, realDraft];
+    expect(bracketScopeContradictions('In your bracket this build wins more.', anonWithRefTables).length).toBeGreaterThanOrEqual(1);
+    expect(bracketScopeContradictions('同段位里这个对位胜率更高。', anonWithRefTables).length).toBeGreaterThanOrEqual(1);
+    // And when match_brief DOES carry an object bracket (`{ key, name, basis }`), same-bracket claims ARE allowed.
+    const knownBriefSources = [{ ref: 'overview', bracket: { key: 'la', name: 'Legend–Ancient', basis: 'median' } }];
+    expect(bracketScopeContradictions('In your bracket this build wins more.', knownBriefSources)).toEqual([]);
+
     // 2. distanceRulerAdvice: rejects unit-distance rulers in forward-looking advice, ignores gold/HP/mana/clocks.
     expect(distanceRulerAdvice('确认 1200 码内至少两名队友再开冲。').length).toBeGreaterThanOrEqual(1);
     expect(distanceRulerAdvice('1200 内不到两个队友就先拉扯。').length).toBeGreaterThanOrEqual(1);
