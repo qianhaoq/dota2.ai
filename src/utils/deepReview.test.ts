@@ -508,7 +508,7 @@ describe('runDeepReview', () => {
     for (const removed of ['opening_note', 'encouragement', 'story', 'mainline', 'did_well', 'next_game', 'goal']) {
       expect(props).not.toHaveProperty(removed);
     }
-    expect(Object.keys(props.findings.items.properties).sort()).toEqual(['claim', 'evidence', 'fix', 'headline', 'title']);
+    expect(Object.keys(props.findings.items.properties).sort()).toEqual(['actions', 'claim', 'evidence', 'fix', 'headline', 'title']);
     expect(Object.keys(props.chapters.items.properties).sort()).toEqual(['analysis', 'evidence', 'title', 'topic']);
     // A finding that is dropped is kept as it was written, for whoever has to find out why.
     const m3 = scripted([investigate, { toolCalls: [call('submit_review', fullReview([good, invented]), 's')] }, { toolCalls: [call('submit_review', fullReview([good, invented]), 's2')] }]);
@@ -754,7 +754,7 @@ describe('runDeepReview', () => {
   it('uses clean submit_review schema (no template boxes, minimal game_plan) and teaches summary vs child refs', () => {
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(Object.keys(props).sort()).toEqual(['blind_spots', 'chapters', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
-    expect(Object.keys(props.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'why']);
+    expect(Object.keys(props.game_plan.properties).sort()).toEqual(['against_your_plan', 'evidence', 'main_reason', 'tempo_check', 'why']);
     expect(props.game_plan.required).toEqual(['main_reason', 'why']);
     const s = deepReviewSystem('en');
     expect(s).toContain('cast:<hero>:<ability>:<n>');
@@ -969,7 +969,7 @@ describe('runDeepReview', () => {
     expect(r.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     expect(JSON.parse(m.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
       { in: 'findings', text: 'too_many_findings (7 > 3)', why: expect.stringContaining('at most 3') },
-      { in: 'chapters', text: 'too_few_chapters (0 < 2)', why: expect.stringContaining('2–7 chronological chapters') },
+      { in: 'chapters', text: 'too_few_tempo_or_chapters (tempo=0, chapters=0 < 2)', why: expect.stringContaining('tempo_check') },
     ]));
     expect(r.review.findings).toHaveLength(1);
     expect(r.review.chapters).toHaveLength(2);
@@ -1016,7 +1016,7 @@ describe('runDeepReview', () => {
     const rBadChap: any = await runDeepReview({ complete: mBadChap.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(rBadChap.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     expect(JSON.parse(mBadChap.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ in: 'chapters', text: 'chapters_dropped_below_min (1 < 2)' }),
+      expect.objectContaining({ in: 'chapters', text: 'tempo_or_chapters_dropped_below_min (tempo=0, chapters=1 < 2)' }),
     ]));
   });
 });

@@ -31,7 +31,7 @@ const submit = (extra: any = {}) => ({ toolCalls: [call('submit_review', { verdi
 describe('chronological walkthrough chapters', () => {
   it('schema asks for clean non-templated chapters (no story, no assessment, no takeaway)', () => {
     const s: any = SUBMIT_REVIEW.input_schema;
-    expect(s.required).toEqual(['verdict', 'highlights', 'findings', 'chapters', 'game_plan', 'blind_spots']);
+    expect(s.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);
     expect(s.properties).not.toHaveProperty('story');
     expect(s.properties).not.toHaveProperty('opening_note');
     expect(s.properties).not.toHaveProperty('encouragement');

@@ -139,6 +139,7 @@ describe('PR-1: review tool facts layer (ward distance, smoke overview, initiati
       initiator: 'razor',
       at: '15:00',
       opened_fight: true,
+      contact_role: 'side_opened',
       initiator_hit_by_enemy_before: false,
       initiator_controlled_before: false,
       first_action_by: 'attack',

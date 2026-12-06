@@ -818,11 +818,26 @@ export function createTraceBuilder() {
         ...(scans.length || isV5Extractor ? { scans } : {}),
         // Every ward seen: [placed (null: standing when the replay began), ended (null: still up at the end), team,
         // 'o' observer / 's' sentry, x, y, dewarded? (1|0|null when deletion rows carry hp)]. Only when the extract had a ward file.
+        // Valve's engine also sets hp === 0 when a ward expires naturally at 360 s (observer) / 420 s (sentry), so
+        // full-lifespan deletions without a matching combat-log ward kill within ±2.5 s are classified as expired (0).
         ...(wardRows ? {
           wards: [...wards.values()]
-            .map((w) => (hasWardHp
-              ? [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y, w.dewarded]
-              : [w.from, w.to, w.team, w.kind === 'observer' ? 'o' : 's', w.x, w.y]))
+            .map((w) => {
+              const kindCode = w.kind === 'observer' ? 'o' : 's';
+              let dewarded = w.dewarded;
+              if (hasWardHp && dewarded === 1 && w.from != null && w.to != null) {
+                const wTo = w.to;
+                const life = wTo - w.from;
+                const fullMin = kindCode === 'o' ? 350 : 410;
+                if (life >= fullMin) {
+                  const killedByHero = creepKills.some((ck) => ck[2] === kindCode && Math.abs(ck[0] - wTo) <= 2.5);
+                  dewarded = killedByHero ? 1 : 0;
+                }
+              }
+              return hasWardHp
+                ? [w.from, w.to, w.team, kindCode, w.x, w.y, dewarded]
+                : [w.from, w.to, w.team, kindCode, w.x, w.y];
+            })
             .sort((a, b) => Number(a[0] ?? -1e9) - Number(b[0] ?? -1e9)),
         } : {}),
         // Optional Trace v5 live creep-wave fronts per lane: { top, mid, bot }, each index = sec - t0, entry = [[rx,ry,rc]|null, [dx,dy,dc]|null] | null.
