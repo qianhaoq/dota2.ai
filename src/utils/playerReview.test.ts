@@ -940,10 +940,37 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
       withBuybacks: true,
     });
     const getTraceSpy = vi.fn(async (id: string | number) => (Number(id) === 9100000881 ? trace : null));
+    const fullDetail = {
+      match_id: 9100000881,
+      duration: 2100,
+      game_mode: 22,
+      lobby_type: 7,
+      radiant_win: false,
+      players: [
+        {
+          hero_id: 137,
+          player_slot: 0,
+          rank_tier: 54,
+          lane_role: 3,
+          is_roaming: false,
+          gold_per_min: 480,
+          xp_per_min: 540,
+          last_hits: 180,
+          ancient_kills: 7,
+          lane_efficiency_pct: 64,
+          gold_t: Array.from({ length: 36 }, (_, m) => m * 480),
+          lh_t: Array.from({ length: 36 }, (_, m) => m * 5),
+          xp_t: Array.from({ length: 36 }, (_, m) => m * 540),
+          account_id: 86745912,
+          personaname: 'should_not_be_cached',
+        },
+      ],
+    };
     const service = createAgentService({
       traces: {
         get: getTraceSpy,
       },
+      getMatchDetail: vi.fn(async () => fullDetail),
       complete: vi.fn(),
     });
     const recent = {
@@ -986,6 +1013,12 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(getTraceSpy).toHaveBeenCalledTimes(2);
     expect(out.data_depth).toBe('replay');
     expect(out.sections.deaths.deaths_total).toBe(2);
+    // Preserves laneReport/benchmark OpenDota inputs (`lane_efficiency_pct`, `ancient_kills`, `gold_t`, `lh_t`)
+    // while keeping PII (`account_id`, `personaname`) stripped from cached `replayMetaById`!
+    expect(out.sections.lane.ancient_kills).toBe(7);
+    expect(out.sections.lane.lane_efficiency_pct).toBe(64);
+    expect(JSON.stringify(b1.replayMetaById.get(9100000881))).not.toContain('should_not_be_cached');
+    expect(JSON.stringify(b1.replayMetaById.get(9100000881))).not.toContain('86745912');
     expect(JSON.stringify(out).length).toBeLessThan(16_000);
   });
 
@@ -1169,6 +1202,41 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(strictProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_number' && p.text === '99999')).toBe(true);
     const strictClean = sanitizePlayerDiagnosis(strictBad, dossier, 'zh', []);
     expect(strictClean.root_causes).toHaveLength(0);
+
+    // 3. Affirmative-cue requirement (Codex P1 regression): historical or non-resource stats inside `when`/`do`
+    //    MUST still be rejected even when they don't contain "you lost" (e.g. "The fight participation rate was 93%.",
+    //    "Fight participation rate: 93%.", "Dealt 2000 hero damage.", "17 deaths in lane.").
+    const ungroundedStatInWhenDo = {
+      verdict: 'Recent match had 450 GPM.',
+      root_causes: [{
+        title: 'Low farm tempo',
+        claim: 'Recent match averaged 450 GPM.',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000890], fact: '450 GPM' }],
+        fix: {
+          when: 'The fight participation rate was 93%.',
+          do: 'Dealt 2000 hero damage with 17 deaths in lane.',
+          why: 'Stay focused on core timings.',
+        },
+      }],
+      win_playbook: [{
+        stage: 'teamfight',
+        title: 'Check stats',
+        when: 'Fight participation rate: 93%.',
+        do: 'Keep farming.',
+        why: 'Avoid bad fights.',
+      }],
+      working_strengths: [],
+      priority_matches: [],
+      blind_spots: [],
+    };
+    const statProbs = inspectPlayerDiagnosis(ungroundedStatInWhenDo, dossier, 'en', []);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.when' && p.kind === 'unsupported_pct' && p.text === '93%')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'win_playbook[0].when' && p.kind === 'unsupported_pct' && p.text === '93%')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_number' && p.text === '2000')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_count')).toBe(true);
+    const statClean = sanitizePlayerDiagnosis(ungroundedStatInWhenDo, dossier, 'en', []);
+    expect(statClean.root_causes).toHaveLength(0);
+    expect(statClean.win_playbook).toHaveLength(0);
   });
 });
 
