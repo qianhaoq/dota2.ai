@@ -329,6 +329,33 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(noDurDossier.sessions.unknown_duration_games).toBe(2);
     expect(noDurDossier.gaps.some((g: any) => g.topic === 'session_boundaries')).toBe(true);
 
+    // 1b. Missing start_time on a middle match must ALSO preserve unknown sessions & requeue (never split into 2 definite sessions)
+    const missingStartRows = [
+      makeRecentRow(0, { match_id: 9100000911, start_time: BASE_TIME, duration: 2000, won: false }),
+      makeRecentRow(1, { match_id: 9100000912, start_time: null, duration: 2000, won: false }),
+      makeRecentRow(2, { match_id: 9100000913, start_time: BASE_TIME - 6000, duration: 2000, won: false }),
+    ];
+    const missingStartDossier = buildPlayerDossier(missingStartRows, { scope: 'ranked' });
+    expect(missingStartDossier.sessions.sessions_count).toBeNull();
+    expect(missingStartDossier.sessions.by_game_position_in_session).toBeNull();
+    expect(missingStartDossier.sessions.quick_requeue_after_loss).toBeNull();
+    expect(missingStartDossier.sessions.sessions).toEqual([]);
+    expect(missingStartDossier.sessions.missing_start_time_games).toBe(1);
+    expect(missingStartDossier.gaps.some((g: any) => g.topic === 'session_boundaries')).toBe(true);
+
+    // 1c. Known zero hero_damage (e.g. early abandon) is included in averages & win/loss contrasts, not discarded
+    const zeroDmgRows = [
+      makeRecentRow(0, { match_id: 9100000921, won: true, hero_damage: 10000 }),
+      makeRecentRow(1, { match_id: 9100000922, won: false, hero_damage: 0 }),
+      makeRecentRow(2, { match_id: 9100000923, won: false, hero_damage: 20000 }),
+    ];
+    const zeroDmgDossier = buildPlayerDossier(zeroDmgRows, { scope: 'ranked' });
+    expect(zeroDmgDossier.contrasts.losses_avg?.avg_hero_damage).toEqual({ value: 10000, sample_games: 2 });
+    expect(zeroDmgDossier.contrasts.deltas_loss_minus_win?.hero_damage).toBe(0);
+
+    // 1d. Unresolved hero filter never silently broadens to all heroes
+    expect(buildPlayerDossier(zeroDmgRows, { scope: 'ranked', hero: 'axe_typo' }).overview.analyzed_games).toBe(0);
+
     // 2. Wrapped replay-rate metrics ({ value: 0.37, sample_fights: 20, sample_games: 3 }) support 37% but still reject 88%
     const withTrends = buildPlayerDossier(
       [makeRecentRow(0, { match_id: 9100000905, won: false })],
@@ -447,6 +474,10 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
   it('validates parsePlayerCoachBody inputs strictly', () => {
     expect(parsePlayerCoachBody({ scope: 'turbo' }).error).toBe('invalid_scope');
     expect(parsePlayerCoachBody({ scope: 'pve' }).error).toBe('invalid_scope');
+    expect(parsePlayerCoachBody({ hero: 'axe_typo' }).error).toBe('invalid_hero');
+    expect(parsePlayerCoachBody({ hero: '9999' }).error).toBe('invalid_hero');
+    expect(parsePlayerCoachBody({ hero: 'axe' })).toMatchObject({ hero: 'axe' });
+    expect(parsePlayerCoachBody({ hero: '44' })).toMatchObject({ hero: 44 });
     expect(parsePlayerCoachBody({ mode: 'ask', question: '' }).error).toBe('question_required');
     expect(parsePlayerCoachBody({ mode: 'diagnosis', scope: 'ranked', lang: 'zh' })).toMatchObject({
       scope: 'ranked',
