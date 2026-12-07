@@ -143,13 +143,15 @@ resolved, so ask for the friend code.
   factual `trajectory` (`direction`: `up` / `down` / `flat` /
   `insufficient_sample`, plus `earlier_avg`, `recent_avg`, and `delta` — interpret
   direction in match context), and note `gaps` when fewer than 3 matches are cached.
-- `dota2ai_player_coach`: diagnoses a player's recent stretch of up to 30
-  Standard PvP matches (`scope: "standard"` for Ranked+Unranked or `"ranked"` for
-  Ranked only — unconditionally excluding Turbo, Bot/PVE, and Custom) using the
-  DSH host model, combining recent match telemetry, cached replay trends, and local
-  `$DSH_HOME/dota2ai/player-history.json`. Lead with `verdict`, summarize verified
-  cross-match `patterns` and `next_session_plan`, and offer `priority_matches` to
-  open in `dota2ai_replay_review`.
+- `dota2ai_player_coach`: diagnoses in-game root causes and builds a stage-by-stage
+  "how to win" playbook across a player's recent stretch of up to 30 Standard PvP
+  matches (`scope: "standard"` for Ranked+Unranked or `"ranked"` for Ranked only —
+  unconditionally excluding Turbo, Bot/PVE, and Custom) using the DSH host model,
+  combining role-isolated 1 Hz replay diagnostics, on-demand replay drill-downs,
+  STRATZ hero×position item/length benchmarks, Dota 2 Wiki/KB game mechanics, and
+  local `$DSH_HOME/dota2ai/player-history.json`. Lead with `verdict`, present the
+  verified `win_playbook`, `root_causes`, and `working_strengths`, and offer
+  `priority_matches` to open in `dota2ai_replay_review`.
 - `dota2ai_patch_advisor`: answers patch and meta questions locally via your DSH
   model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.
   Quote exact numbers and surface any `unverified` notes honestly.

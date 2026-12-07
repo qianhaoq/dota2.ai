@@ -5,20 +5,21 @@ import {
   CoachApiError,
   fetchPlayerDossier,
   runPlayerCoachStream,
+  type PlayerCoachPlaybookStage,
   type PlayerCoachReadyPayload,
   type PlayerCoachScope,
   type PlayerDossier,
 } from './api';
 import type { Bi, RecentMatch } from './types';
-import { useLang, type Lang } from './ui';
+import { useLang } from './ui';
 
 const T = {
   title: { en: 'Player-Level Coach', zh: '玩家维度跨场复盘', ru: 'Разбор формы игрока', es: 'Análisis a nivel de jugador' },
   subtitle: {
-    en: 'Analyzes up to 30 recent Standard PvP matches (excludes Turbo, Bot/PVE & Custom).',
-    zh: '基于最近最多 30 场标准 PvP 对局（自动排除加速、人机/PVE 与娱乐模式）。',
-    ru: 'Анализ до 30 последних стандартных PvP-матчей (без Турбо, ботов/PVE и кастомных режимов).',
-    es: 'Analiza hasta 30 partidas recientes de PvP estándar (excluye Turbo, bots/PVE y personalizadas).',
+    en: 'Diagnoses in-game root causes & how to win across up to 30 Standard PvP matches (excludes Turbo, Bot/PVE & Custom).',
+    zh: '基于最近最多 30 场标准 PvP 对局与已解析录像（自动排除加速、人机/PVE 与娱乐模式），定位局内根因并给出怎么打才能赢的方案。',
+    ru: 'Ищет внутриигровые причины и план побед по 30 стандартным PvP-матчам (без Турбо, ботов/PVE и кастомок).',
+    es: 'Diagnostica causas reales dentro de la partida y cómo ganar en hasta 30 partidas PvP estándar (excluye Turbo, bots/PVE y personalizadas).',
   },
   scopeStandard: { en: 'Ranked + Unranked', zh: '天梯 + 普通匹配', ru: 'Рейтинг + Обычный', es: 'Clasificatoria + Normal' },
   scopeRanked: { en: 'Ranked only', zh: '仅看天梯', ru: 'Только рейтинг', es: 'Solo clasificatoria' },
@@ -37,38 +38,48 @@ const T = {
   chipSample: { en: '{n} standard games ({w}W–{l}L)', zh: '纳入 {n} 场标准局（{w}胜–{l}负）', ru: '{n} стандартных игр ({w}В–{l}П)', es: '{n} partidas estándar ({w}V–{l}D)' },
   chipLossStreak: { en: '{n}-game losing streak', zh: '当前 {n} 连败', ru: 'Серия поражений: {n}', es: 'Racha de {n} derrotas' },
   chipWinStreak: { en: '{n}-game win streak', zh: '当前 {n} 连胜', ru: 'Серия побед: {n}', es: 'Racha de {n} victorias' },
-  chipRequeue: { en: 'Quick requeue ≤10m after loss: {w}W–{l}L', zh: '输后 10 分钟内秒排：{w}胜–{l}负', ru: 'Быстрый рекью ≤10м после поражения: {w}В–{l}П', es: 'Cola rápida ≤10m tras derrota: {w}V–{l}D' },
-  chipHeroes: { en: '{u} heroes in {n} games', zh: '{n} 场用了 {u} 个英雄', ru: '{u} героев за {n} игр', es: '{u} héroes en {n} partidas' },
-  chipDeathDelta: { en: 'Deaths in losses vs wins: {d}', zh: '败局 vs 胜局场均阵亡：{d}', ru: 'Смерти в поражениях vs победах: {d}', es: 'Muertes en derrotas vs victorias: {d}' },
-  chipCached: { en: '{n} parsed replays included', zh: '含 {n} 场已解析录像细节', ru: 'Включено {n} разобранных реплеев', es: 'Incluye {n} repeticiones analizadas' },
-  ctaDefault: { en: 'Diagnose my recent games', zh: 'AI 诊断我最近怎么了', ru: 'Диагностировать недавние игры', es: 'Diagnosticar mis partidas recientes' },
-  ctaStreak: { en: 'Diagnose this {n}-game losing streak', zh: 'AI 诊断这波 {n} 连败问题在哪', ru: 'Разобрать серию из {n} поражений', es: 'Diagnosticar esta racha de {n} derrotas' },
+  chipCached: { en: '{n} parsed 1 Hz replays', zh: '已纳入 {n} 场录像深度数据', ru: 'Включено {n} реплеев', es: '{n} repeticiones analizadas' },
+  chipNoReplays: { en: 'No parsed replays yet', zh: '暂无已解析录像（解析单局可解锁操作根因）', ru: 'Пока нет разобранных реплеев', es: 'Sin repeticiones analizadas aún' },
+  chipRoleCore: { en: 'Main: Core', zh: '主玩：核心', ru: 'Осн.: кор', es: 'Rol principal: Core' },
+  chipRoleSupport: { en: 'Main: Support', zh: '主玩：辅助', ru: 'Осн.: саппорт', es: 'Rol principal: Soporte' },
+  chipRolePos: { en: 'Pos {p}', zh: '{p}号位', ru: 'Поз. {p}', es: 'Pos. {p}' },
+  chipLh10: { en: '10m CS {v}', zh: '10m 均 {v} 刀', ru: 'Крик 10м: {v}', es: 'CS 10m: {v}' },
+  chipConversion: { en: 'Post-fight obj {pct}%', zh: '赢团转化 {pct}%', ru: 'Конверсия драк {pct}%', es: 'Objetivos tras pelea {pct}%' },
+  chipNoBb: { en: '30m+ no-BB deaths {v}/g', zh: '后期无买活阵亡 {v}次/局', ru: 'Смертей без байбека {v}/игру', es: 'Muertes sin buyback {v}/p' },
+  chipDurationSplit: { en: '30–45m {mid}% · 45m+ {late}%', zh: '30–45m 胜率 {mid}% · 45m+ {late}%', ru: '30–45м {mid}% · 45м+ {late}%', es: '30–45m {mid}% · 45m+ {late}%' },
+  ctaDefault: { en: 'How do I win? Diagnose my games', zh: 'AI 诊断近期问题与赢法', ru: 'Как побеждать? Разобрать игры', es: '¿Cómo ganar? Diagnosticar partidas' },
+  ctaStreak: { en: 'How to break this {n}-loss streak', zh: 'AI 诊断这波 {n} 连败怎么打才能赢', ru: 'Как прервать серию из {n} поражений', es: 'Cómo romper esta racha de {n} derrotas' },
   ctaRerun: { en: 'Re-run diagnosis', zh: '重新诊断', ru: 'Повторить разбор', es: 'Volver a diagnosticar' },
-  working: { en: 'Analyzing your recent standard matches…', zh: '正在汇总分析你的近期标准对局…', ru: 'Анализируем ваши недавние стандартные матчи…', es: 'Analizando tus partidas estándar recientes…' },
+  working: { en: 'Inspecting replays, benchmarks & Dota 2 mechanics…', zh: '正在查录像细节、英雄基准与 Dota 2 机制…', ru: 'Изучаем реплеи, метрики и механики Dota 2…', es: 'Analizando repeticiones, métricas y mecánicas de Dota 2…' },
+  stepDossier: { en: 'Loaded {n} standard games ({r} replays)…', zh: '已载入 {n} 场标准对局（含 {r} 场录像）…', ru: 'Загружено {n} игр ({r} реплеев)…', es: 'Cargadas {n} partidas ({r} repeticiones)…' },
+  stepReplay: { en: 'Inspecting match #{id} gameplay…', zh: '正在深挖比赛 #{id} 的对线/装备/死亡/团战…', ru: 'Разбираем матч #{id}…', es: 'Inspeccionando la partida #{id}…' },
+  stepHeroRef: { en: 'Checking {hero} timings & mechanics…', zh: '正在核对 {hero} 同位置出装节点与技能机制…', ru: 'Проверяем тайминги и механики {hero}…', es: 'Consultando tiempos y mecánicas de {hero}…' },
+  stepMechanics: { en: 'Checking Dota 2 Wiki & game mechanics…', zh: '正在查阅 Dota 2 刀塔百科与游戏机制…', ru: 'Проверяем Dota 2 Wiki и механики…', es: 'Consultando Dota 2 Wiki y mecánicas…' },
+  stepSubmit: { en: 'Verifying facts & building your winning playbook…', zh: '正在核验数据并生成“怎么打才能赢”方案…', ru: 'Проверяем факты и собираем план побед…', es: 'Verificando datos y creando el plan para ganar…' },
   noStandard: {
     en: 'No Standard PvP (Ranked / Unranked) matches found in the latest 30 games. Switch scope or play Standard PvP games first.',
     zh: '最近 30 场里没有符合当前范围的标准 PvP（天梯 / 普通匹配）对局。可切换范围或完成标准匹配后再试。',
     ru: 'Среди последних 30 игр нет стандартных PvP-матчей для выбранного фильтра.',
     es: 'No se encontraron partidas PvP estándar en las últimas 30 partidas para este filtro.',
   },
-  patternsTitle: { en: 'Key cross-match patterns', zh: '核心跨场问题诊断', ru: 'Ключевые паттерны по серии матчей', es: 'Patrones clave entre partidas' },
-  positivesTitle: { en: 'What is working', zh: '当前做得好的点', ru: 'Что работает хорошо', es: 'Lo que está funcionando' },
-  nextPlanTitle: { en: 'Next session rules', zh: '下一轮排位执行建议', ru: 'План на следующую сессию', es: 'Reglas para la próxima sesión' },
-  priorityTitle: { en: 'Highest-leverage replays to inspect', zh: '最值得点开单局深挖的对局', ru: 'Приоритетные реплеи для разбора', es: 'Repeticiones prioritarias para revisar' },
+  playbookTitle: { en: 'How to win: in-game playbook', zh: '怎么打才能赢：局内执行打法', ru: 'Как побеждать: план действий в игре', es: 'Cómo ganar: plan dentro de la partida' },
+  causesTitle: { en: 'In-game root causes', zh: '局内根因诊断（问题出在哪）', ru: 'Внутриигровые причины поражений', es: 'Causas raíz dentro de la partida' },
+  strengthsTitle: { en: 'Winning habits to keep repeating', zh: '胜局里可复制的赢法', ru: 'Что уже приносит победы', es: 'Hábitos ganadores para repetir' },
+  priorityTitle: { en: 'Highest-leverage replays to inspect', zh: '最值得点开单局深挖的录像', ru: 'Приоритетные реплеи для разбора', es: 'Repeticiones prioritarias para revisar' },
   openReplay: { en: 'Open full replay review →', zh: '打开单局深度复盘 →', ru: 'Открыть полный разбор →', es: 'Abrir análisis completo →' },
   blindSpotsTitle: { en: 'Data boundaries', zh: '数据边界说明', ru: 'Ограничения данных', es: 'Límites de los datos' },
-  whenLabel: { en: 'When', zh: '何时', ru: 'Когда', es: 'Cuándo' },
-  doLabel: { en: 'Do', zh: '怎么做', ru: 'Что делать', es: 'Qué hacer' },
-  whyLabel: { en: 'Why', zh: '原因', ru: 'Почему', es: 'Por qué' },
-  askTitle: { en: 'Ask follow-up about your recent stretch', zh: '继续追问你的近期对局', ru: 'Уточнить по серии матчей', es: 'Hacer una pregunta de seguimiento' },
+  whenLabel: { en: 'When', zh: '局内信号', ru: 'Когда', es: 'Cuándo' },
+  doLabel: { en: 'Do', zh: '怎么打', ru: 'Что делать', es: 'Qué hacer' },
+  whyLabel: { en: 'Why', zh: '依据', ru: 'Почему', es: 'Por qué' },
+  askTitle: { en: 'Ask how to win specific heroes, phases or matchups', zh: '继续追问具体英雄、阶段或打法怎么赢', ru: 'Спросить про героя, стадию или матчап', es: 'Pregunta cómo ganar con un héroe o fase concreta' },
   askPlaceholder: {
-    en: 'e.g. Why am I losing so much on carry? Should I narrow my hero pool?',
-    zh: '例如：为什么我这波连败总是阵亡高？我该缩减英雄池还是少连续排？',
-    ru: 'Например: почему у меня серия поражений и стоит ли сузить пул героев?',
-    es: 'Ej.: ¿Por qué pierdo tanto en racha? ¿Debería reducir mi pool de héroes?',
+    en: 'e.g. How do I win as offlane Primal Beast here? Why do my 45m+ games slip away?',
+    zh: '例如：我玩獸三号位连输几把到底怎么打才能赢？45 分钟后老被翻盘怎么改？',
+    ru: 'Например: как мне побеждать на оффлейне? Почему проигрываю матчи дольше 45 минут?',
+    es: 'Ej.: ¿Cómo ganar de offlane aquí? ¿Por qué pierdo las partidas de más de 45 min?',
   },
   askBtn: { en: 'Ask', zh: '追问', ru: 'Спросить', es: 'Preguntar' },
-  asking: { en: 'Thinking…', zh: '思考中…', ru: 'Думаю…', es: 'Pensando…' },
+  asking: { en: 'Inspecting…', zh: '核查中…', ru: 'Проверяю…', es: 'Analizando…' },
   statelessNote: {
     en: 'Stateless on-demand analysis — never saved to dota2.ai server storage.',
     zh: '无状态实时诊断——不在 dota2.ai 服务器持久化保存个人跨场复盘数据。',
@@ -82,6 +93,14 @@ const T = {
   errFailed: { en: 'Could not complete the diagnosis right now. Please try again.', zh: '本次跨场诊断未能完成，请重试。', ru: 'Не удалось завершить диагностику. Попробуйте ещё раз.', es: 'No se pudo completar el diagnóstico ahora mismo. Inténtalo de nuevo.' },
   matchTag: { en: 'Match #{id}', zh: '比赛 #{id}', ru: 'Матч #{id}', es: 'Partida #{id}' },
 } as const;
+
+const STAGE_LABELS: Record<PlayerCoachPlaybookStage, Bi> = {
+  laning: { en: '0–10m Laning', zh: '0–10m 对线期', ru: '0–10м Линия', es: '0–10m Línea' },
+  midgame_items: { en: '10–25m Items & Tempo', zh: '10–25m 装备与节奏', ru: '10–25м Предметы', es: '10–25m Objetos' },
+  teamfight: { en: 'Teamfight & Initiation', zh: '团战与先手', ru: 'Тимфайт', es: 'Peleas' },
+  closing_buyback: { en: 'Closing & Buyback', zh: '推塔终结与买活', ru: 'Завершение и байбек', es: 'Cierre y Buyback' },
+  draft_role: { en: 'Role & Draft', zh: '分位与阵容', ru: 'Роль и драфт', es: 'Rol y Draft' },
+};
 
 interface AskTurn {
   q: string;
@@ -110,6 +129,27 @@ function formatExcludedSummary(
   return L(T.excludedNote).replace('{total}', String(ex.total)).replace('{parts}', parts.join(' · '));
 }
 
+function formatStepMessage(step: { tool: string; args?: Record<string, unknown> }, L: (b: Bi) => string): string {
+  if (step.tool === 'player_dossier') {
+    return L(T.stepDossier)
+      .replace('{n}', String(step.args?.analyzed_games ?? ''))
+      .replace('{r}', String(step.args?.cached_replays ?? 0));
+  }
+  if (step.tool === 'inspect_match_replay' && step.args?.match_id) {
+    return L(T.stepReplay).replace('{id}', String(step.args.match_id));
+  }
+  if (step.tool === 'hero_playbook_reference' && step.args?.hero) {
+    return L(T.stepHeroRef).replace('{hero}', String(step.args.hero));
+  }
+  if (step.tool === 'mechanics_lookup') {
+    return L(T.stepMechanics);
+  }
+  if (step.tool === 'submit_player_review') {
+    return L(T.stepSubmit);
+  }
+  return L(T.working);
+}
+
 function errorCopy(code: string, status: number, L: (b: Bi) => string): string {
   if (code === 'no_standard_matches') return L(T.noStandard);
   if (code === 'daily_cap' || code === 'caller_daily_cap') return L(T.errDaily);
@@ -128,18 +168,18 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   const [scope, setScope] = useState<PlayerCoachScope>('standard');
   const [remoteDossier, setRemoteDossier] = useState<PlayerDossier | null>(null);
   const [running, setRunning] = useState(false);
+  const [stepMsg, setStepMsg] = useState<string | null>(null);
   const [result, setResult] = useState<PlayerCoachReadyPayload | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [askInput, setAskInput] = useState('');
   const [asking, setAsking] = useState(false);
+  const [askStepMsg, setAskStepMsg] = useState<string | null>(null);
   const [askTurns, setAskTurns] = useState<AskTurn[]>([]);
   const [askErr, setAskErr] = useState<string | null>(null);
 
   const diagAbortRef = useRef<AbortController | null>(null);
   const askAbortRef = useRef<AbortController | null>(null);
 
-  // Instant 0-ms deterministic Layer A dossier computed directly from loaded recentMatches,
-  // seamlessly upgraded with cached replay trends when GET /dossier resolves.
   const localDossier = useMemo(
     () => buildPlayerDossier(recentMatches, { accountId, scope, source: recentSource }) as unknown as PlayerDossier,
     [recentMatches, accountId, scope, recentSource],
@@ -153,7 +193,9 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     askAbortRef.current?.abort();
     askAbortRef.current = null;
     setRunning(false);
+    setStepMsg(null);
     setAsking(false);
+    setAskStepMsg(null);
     setResult(null);
     setErrMsg(null);
     setAskTurns([]);
@@ -194,6 +236,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     const ac = new AbortController();
     diagAbortRef.current = ac;
     setRunning(true);
+    setStepMsg(L(T.working));
     setErrMsg(null);
     let gotReady = false;
     try {
@@ -201,6 +244,9 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
         accountId,
         { scope, lang, mode: 'diagnosis' },
         {
+          onStep: (step) => {
+            if (!ac.signal.aborted) setStepMsg(formatStepMessage(step, L));
+          },
           onReady: (payload) => {
             gotReady = true;
             setResult(payload);
@@ -219,7 +265,10 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       if (e instanceof CoachApiError) setErrMsg(errorCopy(e.code, e.status, L));
       else setErrMsg(L(T.errFailed));
     } finally {
-      if (diagAbortRef.current === ac) setRunning(false);
+      if (diagAbortRef.current === ac) {
+        setRunning(false);
+        setStepMsg(null);
+      }
     }
   };
 
@@ -231,6 +280,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     const ac = new AbortController();
     askAbortRef.current = ac;
     setAsking(true);
+    setAskStepMsg(L(T.asking));
     setAskErr(null);
     let answered = false;
     try {
@@ -245,6 +295,9 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           ...(result?.review ? { diagnosis: result.review } : {}),
         },
         {
+          onStep: (step) => {
+            if (!ac.signal.aborted) setAskStepMsg(formatStepMessage(step, L));
+          },
           onAskText: (text) => {
             answered = true;
             setAskTurns((prev) => [...prev, { q, a: text }]);
@@ -264,24 +317,38 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       if (e2 instanceof CoachApiError) setAskErr(errorCopy(e2.code, e2.status, L));
       else setAskErr(L(T.errFailed));
     } finally {
-      if (askAbortRef.current === ac) setAsking(false);
+      if (askAbortRef.current === ac) {
+        setAsking(false);
+        setAskStepMsg(null);
+      }
     }
   };
 
   const ov = dossier.overview;
   const st = dossier.streak.current_streak;
-  const rq = dossier.sessions.quick_requeue_after_loss;
-  const deathDelta = dossier.contrasts.deltas_loss_minus_win?.deaths ?? null;
   const excludedText = formatExcludedSummary(ov.excluded_non_standard, L);
+  const diag = dossier.replay_diagnostics;
+  const primaryRoleKey = diag?.primary_role ?? null;
+  const primaryBucket = primaryRoleKey ? diag?.by_role_group?.[primaryRoleKey] ?? null : null;
+  const topPos = primaryBucket?.positions_played?.[0]?.pos ?? null;
+  const durMid = dossier.duration_profile?.from_30m_to_45m;
+  const durLate = dossier.duration_profile?.over_45m;
+
   const ctaLabel = result
     ? L(T.ctaRerun)
     : st?.kind === 'loss' && st.count >= 2
       ? L(T.ctaStreak).replace('{n}', String(st.count))
       : L(T.ctaDefault);
 
-  const formatDelta = (n: number, l: Lang) => {
-    const sign = n > 0 ? '+' : '';
-    return l === 'zh' ? `${sign}${n} 次` : `${sign}${n}`;
+  const renderItemPills = (items?: string[]) => {
+    if (!Array.isArray(items) || items.length === 0) return null;
+    return (
+      <span className="plc-item-pills">
+        {items.map((k) => (
+          <code key={k} className="plc-item-pill">{k.replace(/_/g, ' ')}</code>
+        ))}
+      </span>
+    );
   };
 
   return (
@@ -319,7 +386,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
         </div>
       </div>
 
-      {/* Layer A: Instant deterministic telemetry strip (0 LLM calls) */}
+      {/* Layer A: Instant in-game causal telemetry strip (0 LLM calls, zero meta-trivia) */}
       {ov.analyzed_games > 0 ? (
         <div className="plc-strip">
           <span className="plc-chip">
@@ -333,26 +400,41 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
               {L(st.kind === 'loss' ? T.chipLossStreak : T.chipWinStreak).replace('{n}', String(st.count))}
             </span>
           )}
-          {rq && rq.decided > 0 && (
-            <span className="plc-chip">
-              {L(T.chipRequeue).replace('{w}', String(rq.wins)).replace('{l}', String(rq.losses))}
-            </span>
-          )}
-          {dossier.heroes.unique_heroes > 0 && (
-            <span className="plc-chip">
-              {L(T.chipHeroes)
-                .replace('{u}', String(dossier.heroes.unique_heroes))
-                .replace('{n}', String(ov.analyzed_games))}
-            </span>
-          )}
-          {deathDelta != null && (
-            <span className="plc-chip">
-              {L(T.chipDeathDelta).replace('{d}', formatDelta(deathDelta, lang))}
-            </span>
-          )}
-          {dossier.trends && dossier.trends.games_parsed > 0 && (
+          {ov.replays_parsed > 0 ? (
             <span className="plc-chip is-replays">
-              {L(T.chipCached).replace('{n}', String(dossier.trends.games_parsed))}
+              {L(T.chipCached).replace('{n}', String(ov.replays_parsed))}
+            </span>
+          ) : remoteDossier ? (
+            <span className="plc-chip">{L(T.chipNoReplays)}</span>
+          ) : null}
+          {primaryBucket && (
+            <span className="plc-chip">
+              {L(primaryRoleKey === 'core' ? T.chipRoleCore : T.chipRoleSupport)}
+              {topPos != null ? ` · ${L(T.chipRolePos).replace('{p}', String(topPos))}` : ''}
+              {primaryBucket.laning.avg_lh_10m
+                ? ` · ${L(T.chipLh10).replace('{v}', String(primaryBucket.laning.avg_lh_10m.value))}`
+                : ''}
+            </span>
+          )}
+          {primaryBucket?.fights_and_objectives.post_won_fight_conversion_rate && (
+            <span className="plc-chip">
+              {L(T.chipConversion).replace(
+                '{pct}',
+                String(Math.round(primaryBucket.fights_and_objectives.post_won_fight_conversion_rate.value * 100)),
+              )}
+            </span>
+          )}
+          {primaryBucket?.buyback_discipline.late_deaths_no_buyback_per_game
+            && primaryBucket.buyback_discipline.late_deaths_no_buyback_per_game.value >= 1.5 && (
+            <span className="plc-chip">
+              {L(T.chipNoBb).replace('{v}', String(primaryBucket.buyback_discipline.late_deaths_no_buyback_per_game.value))}
+            </span>
+          )}
+          {durMid && durLate && durMid.win_rate_pct != null && durLate.win_rate_pct != null && (
+            <span className="plc-chip">
+              {L(T.chipDurationSplit)
+                .replace('{mid}', String(durMid.win_rate_pct))
+                .replace('{late}', String(durLate.win_rate_pct))}
             </span>
           )}
         </div>
@@ -362,24 +444,50 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
 
       {excludedText && <p className="plc-excluded">{excludedText}</p>}
       {errMsg && <p className="cx-err" role="alert">{errMsg}</p>}
-      {running && !result && <p className="plc-working" role="status">{L(T.working)}</p>}
+      {running && <p className="plc-working" role="status">{stepMsg ?? L(T.working)}</p>}
 
-      {/* Layer B: Verified AI Cross-Match Diagnosis */}
+      {/* Layer B: Verified AI In-Game Root Causes & "How to Win" Playbook */}
       {result?.review && (
         <div className="plc-report">
           <p className="plc-verdict">{result.review.verdict}</p>
 
-          {result.review.patterns.length > 0 && (
+          {result.review.win_playbook.length > 0 && (
             <div className="plc-block">
-              <h3 className="plc-block-title">{L(T.patternsTitle)}</h3>
+              <h3 className="plc-block-title">{L(T.playbookTitle)}</h3>
               <div className="plc-cards">
-                {result.review.patterns.map((p, idx) => (
+                {result.review.win_playbook.map((step, idx) => (
+                  <article key={idx} className="plc-card is-playbook">
+                    <div className="plc-card-head">
+                      <span className="plc-stage-pill">{L(STAGE_LABELS[step.stage] ?? STAGE_LABELS.teamfight)}</span>
+                      <h4 className="plc-card-title">{step.title}</h4>
+                    </div>
+                    <p className="plc-playbook-line">
+                      <strong>{L(T.whenLabel)}:</strong> {step.when}
+                    </p>
+                    <p className="plc-playbook-line">
+                      <strong>{L(T.doLabel)}:</strong> {step.do}
+                      {renderItemPills(step.items)}
+                    </p>
+                    <p className="plc-plan-why">
+                      <strong>{L(T.whyLabel)}:</strong> {step.why}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {result.review.root_causes.length > 0 && (
+            <div className="plc-block">
+              <h3 className="plc-block-title">{L(T.causesTitle)}</h3>
+              <div className="plc-cards">
+                {result.review.root_causes.map((c, idx) => (
                   <article key={idx} className="plc-card">
-                    <h4 className="plc-card-title">{p.title}</h4>
-                    <p className="plc-card-claim">{p.claim}</p>
-                    {p.evidence.length > 0 && (
+                    <h4 className="plc-card-title">{c.title}</h4>
+                    <p className="plc-card-claim">{c.claim}</p>
+                    {c.evidence.length > 0 && (
                       <ul className="plc-ev-list">
-                        {p.evidence.map((ev, eIdx) => (
+                        {c.evidence.map((ev, eIdx) => (
                           <li key={eIdx} className="plc-ev-item">
                             <span>{ev.fact}</span>
                             {Array.isArray(ev.match_ids) && ev.match_ids.length > 0 && (
@@ -395,14 +503,15 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
                         ))}
                       </ul>
                     )}
-                    {p.actions.length > 0 && (
-                      <ul className="plc-action-list">
-                        {p.actions.map((a, aIdx) => (
-                          <li key={aIdx}>
-                            <strong>{L(T.whenLabel)}:</strong> {a.when} · <strong>{L(T.doLabel)}:</strong> {a.do} — {a.why}
-                          </li>
-                        ))}
-                      </ul>
+                    {c.fix && (
+                      <div className="plc-fix-box">
+                        <span><strong>{L(T.whenLabel)}:</strong> {c.fix.when}</span>
+                        <span>
+                          <strong>{L(T.doLabel)}:</strong> {c.fix.do}
+                          {renderItemPills(c.fix.items)}
+                        </span>
+                        <span className="plc-plan-why"><strong>{L(T.whyLabel)}:</strong> {c.fix.why}</span>
+                      </div>
                     )}
                   </article>
                 ))}
@@ -410,31 +519,17 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             </div>
           )}
 
-          {result.review.positives.length > 0 && (
+          {result.review.working_strengths.length > 0 && (
             <div className="plc-block">
-              <h3 className="plc-block-title">{L(T.positivesTitle)}</h3>
+              <h3 className="plc-block-title">{L(T.strengthsTitle)}</h3>
               <div className="plc-cards is-compact">
-                {result.review.positives.map((pos, idx) => (
+                {result.review.working_strengths.map((s, idx) => (
                   <article key={idx} className="plc-card is-positive">
-                    <h4 className="plc-card-title">{pos.title}</h4>
-                    <p className="plc-card-claim">{pos.detail}</p>
+                    <h4 className="plc-card-title">{s.title}</h4>
+                    <p className="plc-card-claim">{s.detail}</p>
                   </article>
                 ))}
               </div>
-            </div>
-          )}
-
-          {result.review.next_session_plan.length > 0 && (
-            <div className="plc-block">
-              <h3 className="plc-block-title">{L(T.nextPlanTitle)}</h3>
-              <ol className="plc-plan-list">
-                {result.review.next_session_plan.map((step, idx) => (
-                  <li key={idx}>
-                    <strong>{step.when}</strong> → {step.do}
-                    <span className="plc-plan-why"> ({L(T.whyLabel)}: {step.why})</span>
-                  </li>
-                ))}
-              </ol>
             </div>
           )}
 
@@ -491,6 +586,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
                 {asking ? L(T.asking) : L(T.askBtn)}
               </button>
             </form>
+            {asking && askStepMsg && <p className="plc-working" role="status">{askStepMsg}</p>}
             {askErr && <p className="cx-err" role="alert">{askErr}</p>}
           </div>
 

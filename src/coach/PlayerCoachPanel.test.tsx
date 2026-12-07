@@ -14,7 +14,7 @@ function mkMatch(idx: number, overrides: Partial<RecentMatch> = {}): RecentMatch
   return {
     match_id: 9100000800 - idx,
     start_time: BASE_TIME - (6 - idx) * 2_500,
-    duration: 2_200,
+    duration: 2_800,
     hero: { id: 44 + idx, en: `Hero${idx}`, zh: `英雄${idx}`, slug: `hero_${idx}`, icon: null },
     slot: 2,
     radiant: true,
@@ -40,44 +40,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PlayerCoachPanel', () => {
-  it('renders instant Layer A streak & exclusion strip, switches scopes, streams Layer B diagnosis with clickable replay links, and answers follow-up Q&A', async () => {
+describe('PlayerCoachPanel v2', () => {
+  it('renders clean in-game Layer A strip (zero queue/hero-spread/death-delta chips), switches scopes, streams Layer B win_playbook & root_causes, and answers follow-up Q&A', async () => {
     const matches: RecentMatch[] = [
       mkMatch(0, { match_id: 9100000999, won: true, game_mode: 23, lobby_type: 0, ranked: false, match_type: 'turbo', is_turbo: true, is_standard_pvp: false }),
       mkMatch(1, { match_id: 9100000998, won: true, game_mode: 22, lobby_type: 4, ranked: false, match_type: 'pve', is_pve: true, is_standard_pvp: false }),
       ...Array.from({ length: 7 }, (_, i) => mkMatch(i, { match_id: 9100000800 - i })),
-      mkMatch(20, { match_id: 9100000701, start_time: BASE_TIME - 50_000, won: true, lobby_type: 0, ranked: false, match_type: 'unranked', kda: [12, 2, 10], gpm: 650 }),
+      mkMatch(20, { match_id: 9100000701, start_time: BASE_TIME - 50_000, duration: 2_100, won: true, lobby_type: 0, ranked: false, match_type: 'unranked', kda: [12, 2, 10], gpm: 650 }),
     ];
 
     const sseDiagnosis = [
-      { step: { tool: 'player_dossier', args: { scope: 'ranked', analyzed_games: 7 } } },
+      { step: { tool: 'player_dossier', args: { scope: 'ranked', analyzed_games: 7, cached_replays: 4 } } },
+      { step: { tool: 'inspect_match_replay', args: { match_id: 9100000800 } } },
       {
         status: 'ready',
         mode: 'diagnosis',
         model: 'gpt-5',
         review: {
-          schema: 'dota2.ai/player-review@1',
-          prompt_version: 1,
+          schema: 'dota2.ai/player-review@2',
+          prompt_version: 3,
           scope: 'ranked',
           lang: 'zh',
           analyzed_games: 7,
-          verdict: '天梯 7 连败主要由输后 10 分钟内连续秒排与阵亡激增驱动。',
-          patterns: [{
-            title: '输后秒排导致状态下滑',
-            claim: '6 场输后 10 分钟内秒排全部落败。',
-            evidence: [{ refs: ['player:sessions'], match_ids: [9100000800], fact: '输后 10 分钟内秒排 0 胜 6 负' }],
-            actions: [{ when: '天梯连输 2 场时', do: '先休息 15 分钟再排', why: '避免情绪化连续开局' }],
+          data_depth: 'replay',
+          verdict: '三号位 10 分钟补刀与中期黑皇杖节点偏晚，加上 30 分钟后无买活阵亡是这波 7 连败的核心局内根因。',
+          root_causes: [{
+            title: '前 20 分钟发育断层拖慢跳刀与黑皇杖',
+            claim: '三号位前 10 分钟补刀落后导致首件核心装晚点，中期无黑皇杖进场被控制链打断。',
+            evidence: [{ refs: ['player:replay_diagnostics'], match_ids: [9100000800], fact: '跳刀 23 分钟成型，后期无买活阵亡偏高' }],
+            fix: { when: '10:00 后首件核心装差 1000 金内', do: '优先收危险线与野区刷出黑皇杖再带队先手', why: '补齐减益免疫窗口才能吃住第一轮控制', items: ['blink', 'black_king_bar'] },
           }],
-          positives: [],
-          next_session_plan: [{ when: '下一轮排位前', do: '固定 2 个拿手英雄', why: '减少英雄池发散' }],
-          priority_matches: [{ match_id: 9100000800, hero: '英雄0', slot: 2, kda: [3, 10, 5], why: '连败最新局阵亡 10 次' }],
-          blind_spots: ['无战争迷雾与语音数据。'],
+          win_playbook: [
+            { stage: 'midgame_items', title: '黑皇杖成型前不强开正面先手', when: '10:00–25:00', do: '先刷出闪烁匕首与黑皇杖再找优势团', why: '关键装齐备后进场容错翻倍', items: ['blink', 'black_king_bar'] },
+            { stage: 'closing_buyback', title: '30 分钟后留足买活再接肉山团', when: '30:00 后关键团前', do: '预留买活钱并赢团立刻推塔', why: '防止把局拖到 45 分钟后无买活被一波' },
+          ],
+          working_strengths: [{
+            title: '30–45 分钟推进节奏扎实',
+            detail: '胜局能在中期直接把团战优势转成拆塔。',
+            evidence: [{ refs: ['player:duration'], fact: '30–45 分钟胜率更高' }],
+          }],
+          priority_matches: [{ match_id: 9100000800, hero: '英雄0', slot: 2, kda: [3, 10, 5], why: '跳刀与黑皇杖节点晚点代表局' }],
+          blind_spots: ['录像不包含战争迷雾与队内语音。'],
         },
       },
       { done: true },
     ];
     const sseAsk = [
-      { status: 'ok', mode: 'ask', text: '建议固定 2 个熟练度最高的英雄，不要每把换新英雄。', unverified: [] },
+      { step: { tool: 'hero_playbook_reference', args: { hero: 'primal_beast', pos: 3 } } },
+      { status: 'ok', mode: 'ask', text: '玩三号位先保证前 10 分钟补刀并把黑皇杖提前到第二件核心装。', unverified: [] },
       { done: true },
     ];
 
@@ -106,34 +116,40 @@ describe('PlayerCoachPanel', () => {
       </MemoryRouter>,
     );
 
-    // Layer A instant strip shows 7-game losing streak & excluded Turbo + PVE counts
+    // Layer A instant strip shows 7-game losing streak, duration split & exclusions, and ZERO meta-trivia chips
     expect(screen.getByText('当前 7 连败')).toBeTruthy();
+    expect(screen.getByText(/30–45m 胜率 100% · 45m\+ 0%/)).toBeTruthy();
+    expect(screen.queryByText(/秒排/)).toBeNull();
+    expect(screen.queryByText(/用了.*个英雄/)).toBeNull();
+    expect(screen.queryByText(/场均阵亡/)).toBeNull();
     expect(screen.getByText(/已自动排除 2 场非常规\/范围外对局/)).toBeTruthy();
-    expect(screen.getByText(/1 场加速/)).toBeTruthy();
-    expect(screen.getByText(/1 场人机\/PVE/)).toBeTruthy();
 
     // Switch to Ranked-only scope -> excludes the 1 Unranked win too (3 excluded total)
     fireEvent.click(screen.getByRole('button', { name: '仅看天梯' }));
     expect(screen.getByText(/已自动排除 3 场非常规\/范围外对局/)).toBeTruthy();
 
-    // Click diagnosis CTA -> streams structured report with clickable /r/:matchId link
-    fireEvent.click(screen.getByRole('button', { name: 'AI 诊断这波 7 连败问题在哪' }));
-    expect(await screen.findByText(/天梯 7 连败主要由输后 10 分钟内连续秒排与阵亡激增驱动/)).toBeTruthy();
+    // Click diagnosis CTA -> streams win_playbook & root_causes with clickable /r/:matchId link
+    fireEvent.click(screen.getByRole('button', { name: 'AI 诊断这波 7 连败怎么打才能赢' }));
+    expect(await screen.findByText(/三号位 10 分钟补刀与中期黑皇杖节点偏晚/)).toBeTruthy();
+    expect(screen.getByText('怎么打才能赢：局内执行打法')).toBeTruthy();
+    expect(screen.getByText('黑皇杖成型前不强开正面先手')).toBeTruthy();
+    expect(screen.getByText('前 20 分钟发育断层拖慢跳刀与黑皇杖')).toBeTruthy();
     const replayLink = screen.getByRole('link', { name: '打开单局深度复盘 →' });
     expect(replayLink.getAttribute('href')).toBe('/r/9100000800?p=2&lang=zh');
 
-    // Follow-up Q&A works and forwards the displayed diagnosis as conversational context
-    const askInput = screen.getByLabelText('继续追问你的近期对局');
-    fireEvent.change(askInput, { target: { value: '我该缩减英雄池吗？' } });
+    // Follow-up Q&A works and forwards the displayed v2 diagnosis as conversational context
+    const askInput = screen.getByLabelText('继续追问具体英雄、阶段或打法怎么赢');
+    fireEvent.change(askInput, { target: { value: '三号位怎么打才能赢？' } });
     fireEvent.submit(askInput.closest('form')!);
-    await waitFor(() => expect(screen.getByText(/建议固定 2 个熟练度最高的英雄/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/把黑皇杖提前到第二件核心装/)).toBeTruthy());
     const askPost = fetchSpy.mock.calls.find(([u, init]) => {
       if (!String(u).includes('/coach') || init?.method !== 'POST') return false;
       return JSON.parse(String(init.body ?? '{}')).mode === 'ask';
     });
     expect(askPost).toBeTruthy();
     const askBody = JSON.parse(String(askPost![1]!.body));
-    expect(askBody.diagnosis?.verdict).toContain('天梯 7 连败');
+    expect(askBody.diagnosis?.verdict).toContain('7 连败');
+    expect(askBody.diagnosis?.win_playbook?.[0]?.stage).toBe('midgame_items');
     expect(askBody.diagnosis?.priority_matches?.[0]?.match_id).toBe(9100000800);
 
     // Switching UI language from zh -> en immediately invalidates stale Chinese diagnosis & Q&A
@@ -146,9 +162,9 @@ describe('PlayerCoachPanel', () => {
       </MemoryRouter>,
     );
     await waitFor(() => {
-      expect(screen.queryByText(/天梯 7 连败主要由输后 10 分钟内连续秒排与阵亡激增驱动/)).toBeNull();
-      expect(screen.queryByText(/建议固定 2 个熟练度最高的英雄/)).toBeNull();
+      expect(screen.queryByText(/三号位 10 分钟补刀与中期黑皇杖节点偏晚/)).toBeNull();
+      expect(screen.queryByText(/把黑皇杖提前到第二件核心装/)).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'Diagnose this 7-game losing streak' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'How to break this 7-loss streak' })).toBeTruthy();
   });
 });

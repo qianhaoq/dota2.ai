@@ -14,7 +14,7 @@ import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
 import { TEAM_AUDIT_PROMPT_VERSION, teamAuditSystem } from '../../lib/agent/teamAudit.js';
-import { PLAYER_COACH_PROMPT_VERSION, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
+import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
 import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
 import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
 
@@ -50,9 +50,9 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  playerCoachVersion: 2,
-  playerCoach: '0392a454e6b061669aea5752fb7c5166483cf592aeafdfd4db6680bc0b7ea8a2',
-  externalToolDocs: 'fe63b9273f0b8a905f2ccb0a068e0b4759106bcec5e57709bff742dfb4dd7aba',
+  playerCoachVersion: 3,
+  playerCoach: '52841a2bb7a87a874958a2c6edbaef80ef74a4385499e507b4669e8bbfb39f5a',
+  externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',
 };
 
 function promptHash() {
@@ -126,7 +126,7 @@ function playerCoachHash() {
     prompts[`diag:${lang}`] = playerCoachSystem(lang);
     prompts[`ask:${lang}`] = playerCoachAskSystem(lang);
   }
-  return sha256(prompts);
+  return sha256({ prompts, tools: PLAYER_COACH_TOOL_SPECS.map(stripTool) });
 }
 
 describe('deep review prompt pin', () => {

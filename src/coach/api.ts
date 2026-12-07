@@ -153,7 +153,67 @@ export interface PlayerRecordSummary {
   wins: number;
   losses: number;
   win_rate_pct: number | null;
-  avg_deaths: number | null;
+}
+
+export interface PlayerReplayRoleDiagnostics {
+  role_group: 'core' | 'support';
+  games_analyzed: number;
+  wins: number;
+  losses: number;
+  positions_played: Array<{ pos: number; games: number }>;
+  laning: {
+    lane_results: { won: number; even: number; lost: number; sample_games: number } | null;
+    avg_lh_10m: { value: number; sample_games: number } | null;
+    benchmark_lh_10m_p50: { value: number; sample_games: number } | null;
+    avg_deaths_before_10: { value: number; sample_games: number } | null;
+  };
+  farm_tempo: {
+    avg_cs_per_min_10_to_20: { value: number; sample_games: number } | null;
+    avg_idle_10_to_20_s: { value: number; sample_games: number } | null;
+    avg_lane_gold_share_after_10: { value: number; sample_games: number } | null;
+  };
+  item_timings: {
+    median_first_big_item_min: { value: number; sample_games: number } | null;
+    black_king_bar: { held_games: number; sample_games: number; hold_rate: number; median_min: number | null };
+    blink: { held_games: number; sample_games: number; hold_rate: number; median_min: number | null };
+    stratz_timing_deltas: Array<{
+      item: string;
+      sample_games: number;
+      median_player_min: number;
+      stratz_median_min: number;
+      avg_delta_min: number;
+    }>;
+    frequent_notable_unbuilt: Array<{
+      item: string;
+      skipped_games: number;
+      sample_games: number;
+      stratz_median_min?: number;
+      stratz_win_rate_pct?: number;
+    }>;
+  } | null;
+  death_anatomy: {
+    sample_games: number;
+    deaths_total: number;
+    by_phase: { phase_0_10: number; phase_10_25: number; phase_25_plus: number };
+    outside_fight_pickoffs: { total: number; sample_games: number } | null;
+    outnumbered_fight_deaths: { total: number; sample_games: number } | null;
+    solo_initiation_deaths: { total: number; sample_games: number } | null;
+    unused_ready_defensive_deaths: { total: number; sample_games: number } | null;
+  } | null;
+  fights_and_objectives: {
+    fight_participation_rate: { value: number; sample_fights: number; sample_games: number } | null;
+    outnumbered_fights_taken_rate: { value: number; outnumbered_fights: number; my_fights: number; sample_games: number } | null;
+    deficit_5k_fights_taken_rate: { value: number; deficit_fights: number; sample_fights: number; sample_games: number } | null;
+    solo_initiations: { solo: number; my_initiations: number; sample_games: number } | null;
+    post_won_fight_conversion_rate: { value: number; converted: number; won_fights: number; sample_games: number } | null;
+    my_building_hit_rate_after_won_fights: { value: number; hits: number; won_fights: number; sample_games: number } | null;
+  };
+  buyback_discipline: {
+    late_deaths_no_buyback_per_game: { value: number; total: number; sample_games: number } | null;
+    affordable_unused_buybacks: { total: number; sample_games: number } | null;
+    pre_death_buyback_drains: { total: number; sample_games: number } | null;
+    diebacks: { total: number; sample_games: number } | null;
+  };
 }
 
 export interface PlayerDossier {
@@ -164,6 +224,10 @@ export interface PlayerDossier {
     ref: string;
     scope: PlayerCoachScope;
     source: 'opendota' | 'steam_web_api';
+    data_depth: 'replay' | 'match_detail' | 'summary_only';
+    replays_parsed: number;
+    primary_role: 'core' | 'support' | null;
+    avg_rank_tier: number | null;
     fetched_total: number;
     analyzed_games: number;
     decided_games: number;
@@ -193,25 +257,8 @@ export interface PlayerDossier {
     last_10: { games: number; decided: number; wins: number; losses: number; win_rate_pct: number | null } | null;
     chronology_unknown?: boolean;
   };
-  sessions: {
-    ref: string;
-    session_gap_minutes: number;
-    quick_requeue_threshold_minutes: number;
-    sessions_count: number | null;
-    longest_session_games: number | null;
-    multi_game_sessions: number | null;
-    by_game_position_in_session: {
-      game_1: PlayerRecordSummary;
-      game_2_to_3: PlayerRecordSummary | null;
-      game_4_plus: PlayerRecordSummary | null;
-    } | null;
-    quick_requeue_after_loss: (PlayerRecordSummary & { match_ids: number[] }) | null;
-    after_break_or_win: PlayerRecordSummary | null;
-  };
   heroes: {
     ref: string;
-    unique_heroes: number;
-    hero_diversity_ratio: number | null;
     top_heroes: Array<{
       hero: string;
       hero_id: number | null;
@@ -221,27 +268,33 @@ export interface PlayerDossier {
       wins: number;
       losses: number;
       win_rate_pct: number | null;
-      avg_deaths: number | null;
+      role_groups?: Array<'core' | 'support'>;
+      positions?: number[];
       avg_gpm: number | null;
+      avg_tower_damage: number | null;
       match_ids: number[];
     }>;
-    one_off_heroes: PlayerRecordSummary | null;
-    repeat_heroes_2_plus: PlayerRecordSummary | null;
   };
-  contrasts: {
+  duration_profile: {
     ref: string;
-    comparable: boolean;
-    wins_games: number;
-    losses_games: number;
-    deltas_loss_minus_win: {
-      deaths: number | null;
-      kills: number | null;
-      gpm: number | null;
-      duration_min: number | null;
-      hero_damage: number | null;
-    } | null;
+    under_30m: PlayerRecordSummary | null;
+    from_30m_to_45m: PlayerRecordSummary | null;
+    over_45m: PlayerRecordSummary | null;
   };
-  trends: { ref: string; games_parsed: number; enough_sample: boolean; match_ids: number[] } | null;
+  replay_diagnostics: {
+    ref: string;
+    schema: string;
+    data_depth: 'replay' | 'match_detail';
+    replays_parsed: number;
+    detail_only_games: number;
+    match_ids: number[];
+    primary_role: 'core' | 'support' | null;
+    role_counts: { core: number; support: number; unknown: number };
+    by_role_group: {
+      core: PlayerReplayRoleDiagnostics | null;
+      support: PlayerReplayRoleDiagnostics | null;
+    };
+  } | null;
   priority_replays: Array<{
     match_id: number;
     ref: string;
@@ -274,10 +327,27 @@ export interface PlayerCoachEvidence {
   fact: string;
 }
 
-export interface PlayerCoachAction {
+export interface PlayerCoachFix {
   when: string;
   do: string;
   why: string;
+  items?: string[];
+}
+
+export type PlayerCoachPlaybookStage =
+  | 'laning'
+  | 'midgame_items'
+  | 'teamfight'
+  | 'closing_buyback'
+  | 'draft_role';
+
+export interface PlayerCoachPlaybookStep {
+  stage: PlayerCoachPlaybookStage;
+  title: string;
+  when: string;
+  do: string;
+  why: string;
+  items?: string[];
 }
 
 export interface PlayerCoachReview {
@@ -286,19 +356,20 @@ export interface PlayerCoachReview {
   scope: PlayerCoachScope;
   lang: 'en' | 'zh' | 'ru' | 'es';
   analyzed_games: number;
+  data_depth?: 'replay' | 'match_detail' | 'summary_only';
   verdict: string;
-  patterns: Array<{
+  root_causes: Array<{
     title: string;
     claim: string;
     evidence: PlayerCoachEvidence[];
-    actions: PlayerCoachAction[];
+    fix: PlayerCoachFix;
   }>;
-  positives: Array<{
+  win_playbook: PlayerCoachPlaybookStep[];
+  working_strengths: Array<{
     title: string;
     detail: string;
     evidence: PlayerCoachEvidence[];
   }>;
-  next_session_plan: PlayerCoachAction[];
   priority_matches: Array<{
     match_id: number;
     hero: string;
@@ -320,6 +391,8 @@ export interface PlayerCoachReadyPayload {
     analyzed_games: number;
     excluded?: PlayerDossier['overview']['excluded_non_standard'];
     cached_replays?: number;
+    data_depth?: 'replay' | 'match_detail' | 'summary_only';
+    primary_role?: 'core' | 'support' | null;
   };
   verification?: { repaired: boolean; dropped: number; remaining_problems?: number };
   model?: string | null;
@@ -347,7 +420,7 @@ export async function fetchPlayerDossier(
     const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/dossier${q ? `?${q}` : ''}`, { signal: opts.signal });
     if (!res.ok) return null;
     const body = await res.json();
-    return body && body.schema === 'dota2.ai/player-dossier@1' ? (body as PlayerDossier) : null;
+    return body && body.schema === 'dota2.ai/player-dossier@2' ? (body as PlayerDossier) : null;
   } catch {
     return null;
   }

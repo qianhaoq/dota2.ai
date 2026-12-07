@@ -860,14 +860,23 @@ describe('a review with two providers behind the model', () => {
         pcOpenAiCalls += 1;
         if (pcOpenAiCalls === 1) {
           return {
-            text: JSON.stringify({
-              verdict: '你最近 88% 的对局都在 9999999999 场输掉。',
-              patterns: [{ title: '假', claim: '9999999999 88%', evidence: [{ refs: ['fake'], fact: 'bad' }], actions: [] }],
-              positives: [],
-              next_session_plan: [],
-              priority_matches: [],
-              blind_spots: [],
-            }),
+            toolCalls: [{
+              id: 'bad1',
+              name: 'submit_player_review',
+              args: {
+                verdict: '你最近 88% 的对局都在 9999999999 场输掉。',
+                root_causes: [{
+                  title: '假',
+                  claim: '9999999999 88%',
+                  evidence: [{ refs: ['fake'], fact: 'bad' }],
+                  fix: { when: '中期', do: '补装', why: '假' },
+                }],
+                win_playbook: [{ stage: 'midgame_items', title: '假', when: '中期', do: '假', why: '假' }],
+                working_strengths: [],
+                priority_matches: [],
+                blind_spots: [],
+              },
+            }],
           };
         }
         throw NO_CREDIT();
@@ -875,19 +884,26 @@ describe('a review with two providers behind the model', () => {
     };
     const pcDeepSeek = {
       complete: vi.fn(async () => ({
-        text: JSON.stringify({
-          verdict: '近 2 场天梯遭遇 2 连败。',
-          patterns: [{
-            title: '近期天梯连败',
-            claim: '近 2 场天梯均告失利。',
-            evidence: [{ refs: ['player:streak'], match_ids: [9100000101], fact: '当前 2 连败' }],
-            actions: [{ when: '连败后', do: '先复盘再排', why: '调整状态' }],
-          }],
-          positives: [],
-          next_session_plan: [{ when: '下一轮', do: '固定 2 个英雄', why: '稳定节奏' }],
-          priority_matches: [{ match_id: 9100000101, hero: '幻影刺客', why: '连败代表局' }],
-          blind_spots: ['无视野与语音数据。'],
-        }),
+        toolCalls: [{
+          id: 'good1',
+          name: 'submit_player_review',
+          args: {
+            verdict: '近 2 场天梯遭遇 2 连败，需优先排查前中期关键装节奏。',
+            root_causes: [{
+              title: '近期天梯连败需要补齐录像核查关键装节点',
+              claim: '近 2 场天梯均告失利。',
+              evidence: [{ refs: ['player:streak'], match_ids: [9100000101], fact: '当前 2 连败' }],
+              fix: { when: '10:00 后', do: '优先收线刷出关键防御装再接正面团', why: '减少无装备硬拼', items: ['black_king_bar'] },
+            }],
+            win_playbook: [
+              { stage: 'midgame_items', title: '先出关键防御装再接正面团', when: '10:00–25:00', do: '补出黑皇杖后再带队先手', why: '提升中期团战容错', items: ['black_king_bar'] },
+              { stage: 'closing_buyback', title: '赢团转推建筑控节奏', when: '打赢关键团后', do: '立刻推进外塔或肉山', why: '防止被拖入后期翻盘' },
+            ],
+            working_strengths: [],
+            priority_matches: [{ match_id: 9100000101, hero: '幻影刺客', why: '连败代表局' }],
+            blind_spots: ['无视野与语音数据。'],
+          },
+        }],
       })),
     };
     const pcSvc = service(world(), pcOpenAi, pcDeepSeek).svc;
