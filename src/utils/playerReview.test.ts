@@ -559,6 +559,72 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(lateDiag.games[0].buyback.affordable_unused_buybacks).toBeNull();
     expect(lateDiag.games[0].buyback.buyback_affordability_audited_deaths).toBe(15);
     expect(lateDiag.gaps.some((g: any) => g.topic === 'buyback_audit_coverage')).toBe(true);
+
+    // 4. Partial pre-death buyback drain coverage (1 confirmed drain + 1 post-25:00 death with unsampled liquid gold):
+    //    `pre_death_buyback_drains` MUST stay `null` (never publish partial `1` as whole-game total or aggregate it!),
+    //    with explicit observed/unsampled counts + `pre_death_buyback_drains` gap!
+    const drainTrace: any = makeMinimalTrace(9100000846, 'antimage', {
+      durationSec: 2100,
+      deaths: [[1600, 0, 2], [1900, 0, 2]],
+      withControls: true,
+      withBuybacks: true,
+    });
+    drainTrace.heroes[0].hero_id = 1;
+    drainTrace.names.push('item_ogre_axe');
+    drainTrace.purchases = [[1550, 0, drainTrace.names.indexOf('item_ogre_axe')]];
+    drainTrace.net_worth = drainTrace.heroes.map(() => new Array(36).fill(13000));
+    const rel = new Array(drainTrace.n).fill(500);
+    const unrel = new Array(drainTrace.n).fill(200);
+    // Death 1 at 1600: dead for 25s (real death, not Aegis revive), liquid gold = 700 (< buyback cost 1200)
+    // while 1000g ogre_axe was bought 50s prior -> confirmed drain!
+    for (let s = 1600; s <= 1625; s += 1) drainTrace.states[0].alive[s] = 0;
+    // Death 2 at 1900: real death with unsampled liquid gold (`null`) -> incomplete coverage!
+    for (let s = 1900; s <= 1925; s += 1) drainTrace.states[0].alive[s] = 0;
+    for (let s = 1898; s <= 1905; s += 1) {
+      rel[s] = null;
+      unrel[s] = null;
+    }
+    drainTrace.states[0].reliable_gold = rel;
+    drainTrace.states[0].unreliable_gold = unrel;
+    const drainDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000846, hero: 'antimage', trace: drainTrace, match: { ...matchPos1, match_id: 9100000846 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(drainDiag.games[0].buyback.pre_death_buyback_drains).toBeNull();
+    expect(drainDiag.games[0].buyback.pre_death_buyback_drains_observed).toBe(1);
+    expect(drainDiag.games[0].buyback.pre_death_buyback_drains_unsampled_deaths).toBe(1);
+    expect(drainDiag.by_role_group.core.buyback_discipline.pre_death_buyback_drains).toBeNull();
+    expect(drainDiag.gaps.some((g: any) => g.topic === 'pre_death_buyback_drains')).toBe(true);
+
+    // 5. No gameplay-constant whitelist (`200`, `1000`, `5000`) in factual verification / `evidence[].fact`:
+    //    On a summary-only dossier lacking `5000` or `200`, invented "You lost 5000 gold" MUST be flagged & dropped!
+    const summaryOnlyDossier = buildPlayerDossier(
+      [makeRecentRow(0, { match_id: 9100000847, gpm: 480, xpm: 540, last_hits: 180, hero_damage: 18000, tower_damage: 1200 })],
+      { scope: 'ranked' },
+    );
+    const fakeGoldReview = {
+      verdict: 'Recent game had slow farm.',
+      root_causes: [{
+        title: 'Gold loss',
+        claim: 'You lost 5000 gold before buying BKB.',
+        evidence: [{
+          refs: ['match:9100000847'],
+          match_ids: [9100000847],
+          fact: 'You lost 5000 gold before buying BKB and wasted 200 gold.',
+        }],
+        fix: { when: 'Midgame', do: 'Farm safer lanes', why: 'Keep steady item timings' },
+      }],
+      win_playbook: [{ stage: 'midgame_items', title: 'Hit timings', when: 'After 10:00', do: 'Farm lanes safely', why: 'Avoid losing gold' }],
+      working_strengths: [],
+      priority_matches: [],
+      blind_spots: [],
+    };
+    const goldProblems = inspectPlayerDiagnosis(fakeGoldReview, summaryOnlyDossier, 'en', []);
+    expect(goldProblems.some((p: any) => p.kind === 'unsupported_number' && p.text === '5000')).toBe(true);
+    expect(goldProblems.some((p: any) => p.kind === 'unsupported_number' && p.text === '200')).toBe(true);
+    const sanitized = sanitizePlayerDiagnosis(fakeGoldReview, summaryOnlyDossier, 'en', []);
+    expect(JSON.stringify(sanitized.root_causes)).not.toContain('5000');
+    expect(JSON.stringify(sanitized.root_causes)).not.toContain('200');
   });
 
   it('exposes inspect_match_replay, hero_playbook_reference (STRATZ + Wiki/KB), and mechanics_lookup (KB + Wiki) cleanly', () => {
