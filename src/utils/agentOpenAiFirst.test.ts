@@ -768,9 +768,19 @@ describe('a review with two providers behind the model', () => {
     await f1.complete({ system: 's', messages: [user()], tools: [] });
     expect(lines.filter((l) => l.includes('rests')).at(-1)).toContain('rests 1800s');
 
-    // 2. Soft daily USD cap shifts new traffic smoothly to DeepSeek and resets on next UTC day
+    // 2. Soft daily USD cap honors normalized `cache_read` tokens (1M cached input = $0.25, NOT $2.50),
+    //    shifts new traffic smoothly to DeepSeek when cap is hit, and resets on next UTC day
     const bClock = { t: Date.UTC(2026, 11, 7, 23, 55, 0) };
-    const bp = { name: 'gpt-x', label: 'openai', complete: vi.fn(async () => ({ text: 'from-gpt', usage: { input: 200_000, output: 50_000 } })) }; // ~$1.00/call
+    let budgetTurn = 0;
+    const bp = {
+      name: 'gpt-x',
+      label: 'openai',
+      complete: vi.fn(async () => {
+        budgetTurn += 1;
+        if (budgetTurn === 1) return { text: 'cached-gpt', usage: { input: 1_000_000, cache_read: 1_000_000, output: 0 } }; // $0.25 (under $1 cap!)
+        return { text: 'from-gpt', usage: { input: 200_000, output: 50_000 } }; // +$1.00 -> $1.25 >= $1 cap
+      }),
+    };
     const bf = { name: 'deepseek-flash', label: 'deepseek', complete: vi.fn(async () => ({ text: 'from-ds' })) };
     const fBudget = createFailover({
       engines: [bp, bf],
@@ -778,18 +788,44 @@ describe('a review with two providers behind the model', () => {
       now: () => bClock.t,
     });
     expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
+    // Cached tokens billed at cached rate ($0.25 < $1.00) -> OpenAI stays up!
+    expect(fBudget.status().activeProvider).toBe('openai');
+    expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
     expect(fBudget.status()).toMatchObject({
       activeProvider: 'deepseek',
       primary: { provider: 'openai', state: 'barred', reason: 'daily_budget_cap' },
       fallback: { provider: 'deepseek', state: 'up' },
     });
     expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'deepseek-flash' });
-    expect(bp.complete).toHaveBeenCalledTimes(1);
+    expect(bp.complete).toHaveBeenCalledTimes(2);
     // Next UTC day -> budget resets, OpenAI resumes
     bClock.t = Date.UTC(2026, 11, 8, 0, 1, 0);
     expect(fBudget.status().activeProvider).toBe('openai');
     expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
-    expect(bp.complete).toHaveBeenCalledTimes(2);
+    expect(bp.complete).toHaveBeenCalledTimes(3);
+
+    // 2b. Patch Advisor refuses cleanly (503) when failover engine is unusable (e.g. primary capped + fallback barred)
+    const deadPatchEngine = createFailover({
+      engines: [
+        { name: 'gpt-x', label: 'openai', barred: () => true, complete: vi.fn(async () => ({ text: 'nope' })) },
+        { name: 'deepseek-flash', label: 'deepseek', barred: () => true, complete: vi.fn(async () => ({ text: 'nope' })) },
+      ],
+    });
+    const deadApp = express();
+    deadApp.use(express.json());
+    deadApp.use(createPatchRouter({ engine: deadPatchEngine, resolveClientIp: () => '127.0.0.1', guard: () => ({ ok: true }) }));
+    const deadSrv: any = await new Promise((resolve) => { const s = deadApp.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const r = await fetch(`http://127.0.0.1:${deadSrv.address().port}/api/patch/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: 'en', question: 'What changed?', history: [] }),
+      });
+      expect(r.status).toBe(503);
+      expect((await r.json()).code).toBe('unavailable');
+    } finally {
+      await new Promise<void>((resolve) => deadSrv.close(() => resolve()));
+    }
 
     // 3. Mid-conversation seamless fallback on Match Chat, Team Audit, Player Coach, and Patch Advisor!
     // 3a. Match Chat (OpenAI calls tool on turn 1, runs out of credit on turn 2 before streaming deltas -> retries cleanly on DeepSeek)
