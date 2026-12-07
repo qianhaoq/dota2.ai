@@ -236,6 +236,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           mode: 'ask',
           question: q,
           history: askTurns.slice(-4),
+          ...(result?.review ? { diagnosis: result.review } : {}),
         },
         {
           onAskText: (text) => {

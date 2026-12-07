@@ -119,7 +119,7 @@ Open **[https://dota2.ai](https://dota2.ai)** and paste any Dota 2 match ID, Ope
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
-Run the full embedded `dota2.ai` review UI and **9 local DSH session tools** inside **[DeepSeek Harness](https://www.deepseek.com/harness/)** using your own DeepSeek API key — **no terminal, no queue, no daily limit, and private local cache (`$DSH_HOME/dota2ai`)**:
+Run the full embedded `dota2.ai` review UI and **11 local DSH session tools** inside **[DeepSeek Harness](https://www.deepseek.com/harness/)** using your own DeepSeek API key — **no terminal, no queue, no daily limit, and private local cache (`$DSH_HOME/dota2ai`)**:
 
 1. **Download & open [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) and sign in or add your **DeepSeek API Key**.
 2. **Paste this one message** into any chat (auto-installs `@qianhaoq/dsh-dota2ai` from npm / npmmirror):
@@ -129,7 +129,7 @@ Run the full embedded `dota2.ai` review UI and **9 local DSH session tools** ins
 3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."*
 
 <details>
-<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 9 local DSH tools</b></summary>
+<summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 11 local DSH tools</b></summary>
 
 Requires **Node 24.9+** and DSH `0.2.x`:
 
@@ -139,7 +139,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Shared `$DSH_HOME/dota2ai` local cache with 10 tools ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, and `dota2ai_patch_advisor`.
+Shared `$DSH_HOME/dota2ai` local cache with 11 tools ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (30-match Standard PvP cross-match & losing-streak coach), and `dota2ai_patch_advisor`.
 
 </details>
 

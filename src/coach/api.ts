@@ -196,9 +196,9 @@ export interface PlayerDossier {
     ref: string;
     session_gap_minutes: number;
     quick_requeue_threshold_minutes: number;
-    sessions_count: number;
-    longest_session_games: number;
-    multi_game_sessions: number;
+    sessions_count: number | null;
+    longest_session_games: number | null;
+    multi_game_sessions: number | null;
     by_game_position_in_session: {
       game_1: PlayerRecordSummary;
       game_2_to_3: PlayerRecordSummary | null;
@@ -361,6 +361,7 @@ export async function runPlayerCoachStream(
     mode: 'diagnosis' | 'ask';
     question?: string;
     history?: Array<{ q: string; a: string }>;
+    diagnosis?: PlayerCoachReview;
     hero?: string | number | null;
   },
   ev: PlayerCoachStreamEvents,
@@ -373,6 +374,7 @@ export async function runPlayerCoachStream(
     mode: body.mode,
     ...(body.question ? { question: body.question } : {}),
     ...(body.history?.length ? { history: body.history } : {}),
+    ...(body.diagnosis ? { diagnosis: body.diagnosis } : {}),
     ...(body.hero != null && body.hero !== '' ? { hero: body.hero } : {}),
   });
   let res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/coach`, {

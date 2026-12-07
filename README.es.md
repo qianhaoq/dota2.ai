@@ -120,7 +120,7 @@ Abre **[https://dota2.ai/?lang=es](https://dota2.ai/?lang=es)** y pega cualquier
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
-Ejecuta la interfaz completa integrada de `dota2.ai` y **9 herramientas locales de DSH** dentro de **[DeepSeek Harness](https://www.deepseek.com/harness/)** usando tu propia clave de API de DeepSeek — **sin terminal, sin colas, sin límite diario y con caché local privado (`$DSH_HOME/dota2ai`)**:
+Ejecuta la interfaz completa integrada de `dota2.ai` y **11 herramientas locales de DSH** dentro de **[DeepSeek Harness](https://www.deepseek.com/harness/)** usando tu propia clave de API de DeepSeek — **sin terminal, sin colas, sin límite diario y con caché local privado (`$DSH_HOME/dota2ai`)**:
 
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
 2. **Pega este mensaje** en cualquier chat (instala automáticamente `@qianhaoq/dsh-dota2ai` desde npm / npmmirror):
@@ -130,7 +130,7 @@ Ejecuta la interfaz completa integrada de `dota2.ai` y **9 herramientas locales 
 3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»*
 
 <details>
-<summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 9 herramientas locales de DSH</b></summary>
+<summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 11 herramientas locales de DSH</b></summary>
 
 Requiere **Node 24.9+** y DSH `0.2.x`:
 
@@ -140,7 +140,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Caché local compartida `$DSH_HOME/dota2ai` con 10 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends` y `dota2ai_patch_advisor`.
+Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (diagnóstico del jugador y rachas de derrotas en hasta 30 partidas PvP estándar) y `dota2ai_patch_advisor`.
 
 </details>
 

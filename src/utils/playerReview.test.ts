@@ -226,7 +226,7 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(clean.blind_spots).toEqual(['无视野与语音数据']);
     expect(clean.dropped).toBeGreaterThanOrEqual(5);
 
-    // Follow-up ask mode strips external URLs and sight claims
+    // Follow-up ask mode strips external URLs and sight claims when remaining text is grounded
     const askComplete = vi.fn(async () => ({
       text: '你近 3 场是 1 胜 2 负。对手在没视野的地方抓了你。查看 https://evil.example.com 详情。',
     }));
@@ -240,6 +240,134 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(askOut.status).toBe('ok');
     expect(askOut.text).not.toContain('evil.example.com');
     expect(askOut.text).not.toContain('没视野');
+    expect(askOut.unverified).toEqual([]);
+
+    // Persistent factual fabrication in ask mode MUST fail verification (never ship invalid claims)
+    const badAskComplete = vi.fn(async () => ({
+      text: 'You lost 88% of your games in match 9999999999.',
+    }));
+    const badAskOut: any = await runPlayerCoach({
+      complete: badAskComplete,
+      dossier,
+      mode: 'ask',
+      lang: 'en',
+      question: 'Why did I lose?',
+    });
+    expect(badAskOut.status).toBe('failed');
+    expect(badAskOut.reason).toBe('unverified');
+
+    // Persistent wrong language in diagnosis MUST fail after repair (never ship English labeled zh)
+    const wrongLangComplete = vi.fn(async () => ({
+      text: JSON.stringify({
+        verdict: 'Your recent 3 ranked matches are 1 win and 2 losses with a 2-game losing streak.',
+        patterns: [{
+          title: 'Deaths increased in losses',
+          claim: 'Average deaths in losses are 9.5 vs 2 in wins across the recent stretch.',
+          evidence: [{ refs: ['player:contrasts'], match_ids: [9100000501], fact: 'Two losses with 10 and 9 deaths.' }],
+          actions: [{ when: 'After two losses', do: 'Take a break before queueing again', why: 'Reset focus' }],
+        }],
+        positives: [],
+        next_session_plan: [{ when: 'Next session', do: 'Play two comfort heroes', why: 'Stay consistent' }],
+        priority_matches: [{ match_id: 9100000501, hero: 'Phantom Assassin', why: 'Check early deaths' }],
+        blind_spots: ['No fog of war or voice comms recorded.'],
+      }),
+    }));
+    const wrongLangOut: any = await runPlayerCoach({
+      complete: wrongLangComplete,
+      dossier,
+      mode: 'diagnosis',
+      lang: 'zh',
+    });
+    expect(wrongLangOut.status).toBe('failed');
+    expect(wrongLangOut.reason).toBe('wrong_language');
+
+    // Follow-up ask injects PRIOR_DIAGNOSIS_CONTEXT while keeping fact verification strictly bound to dossier
+    const diagPrompts: string[] = [];
+    const diagAskComplete = vi.fn(async ({ messages }: any) => {
+      diagPrompts.push(JSON.stringify(messages));
+      return { text: '第 1 场推荐 9100000501 是因为你在这场 2 胜负连败里阵亡 10 次。' };
+    });
+    const diagAskOut: any = await runPlayerCoach({
+      complete: diagAskComplete,
+      dossier,
+      mode: 'ask',
+      lang: 'zh',
+      question: '为什么推荐第一场录像？',
+      diagnosis: {
+        verdict: '当前 2 连败，虚假数字 88% 不得成为事实依据。',
+        priority_matches: [{ match_id: 9100000501, hero: '幻影刺客', why: '阵亡 10 次' }],
+      },
+    });
+    expect(diagAskOut.status).toBe('ok');
+    expect(diagPrompts[0]).toContain('PRIOR_DIAGNOSIS_CONTEXT');
+    // Client-injected fake 88% in diagnosis must NOT become a supported percentage!
+    const poisonedAskOut: any = await runPlayerCoach({
+      complete: vi.fn(async () => ({ text: '根据报告你的胜率是 88%。' })),
+      dossier,
+      mode: 'ask',
+      lang: 'zh',
+      question: '我胜率多少？',
+      diagnosis: { verdict: '假胜率 88%' },
+    });
+    expect(poisonedAskOut.status).toBe('failed');
+    expect(poisonedAskOut.reason).toBe('unverified');
+  });
+
+  it('preserves unknown session boundaries when duration is missing and collects percentages from wrapped replay-rate metrics', () => {
+    // 1. Missing duration must NOT collapse to 0s or invent definite sessions
+    const noDurRows = [
+      makeRecentRow(0, { match_id: 9100000901, start_time: BASE_TIME, duration: null, won: false }),
+      makeRecentRow(1, { match_id: 9100000902, start_time: BASE_TIME - 50 * 60, duration: null, won: false }),
+    ];
+    const noDurDossier = buildPlayerDossier(noDurRows, { scope: 'ranked' });
+    expect(noDurDossier.sessions.sessions_count).toBeNull();
+    expect(noDurDossier.sessions.longest_session_games).toBeNull();
+    expect(noDurDossier.sessions.multi_game_sessions).toBeNull();
+    expect(noDurDossier.sessions.by_game_position_in_session).toBeNull();
+    expect(noDurDossier.sessions.after_break_or_win).toBeNull();
+    expect(noDurDossier.sessions.sessions).toEqual([]);
+    expect(noDurDossier.sessions.unknown_duration_games).toBe(2);
+    expect(noDurDossier.gaps.some((g: any) => g.topic === 'session_boundaries')).toBe(true);
+
+    // 2. Wrapped replay-rate metrics ({ value: 0.37, sample_fights: 20, sample_games: 3 }) support 37% but still reject 88%
+    const withTrends = buildPlayerDossier(
+      [makeRecentRow(0, { match_id: 9100000905, won: false })],
+      {
+        scope: 'ranked',
+        trends: {
+          games_parsed: 3,
+          enough_sample: true,
+          match_ids: [9100000905],
+          fights_and_objectives: {
+            fight_participation_rate: { value: 0.37, sample_fights: 20, sample_games: 3 },
+            post_fight_conversion_rate: { value: 0.5, sample_fights: 10, sample_games: 3 },
+          },
+          farm_tempo: {
+            lane_share_after_10: { value: 0.42, sample_games: 3 },
+          },
+        },
+      },
+    );
+    const wrappedDiag = {
+      verdict: '近 3 场已解析录像显示你的参团率为 37%，10 分钟后线上占比 42%。',
+      patterns: [{
+        title: '中期参团率偏低',
+        claim: '你在近 3 场已解析对局中的参团率为 37%，团后转目标率为 50%。',
+        evidence: [{ refs: ['player:trends'], match_ids: [9100000905], fact: '参团率 37%，线上占比 42%' }],
+        actions: [{ when: '己方关键技能就绪时', do: '提前向中路靠拢准备接团', why: '提升团战人数优势' }],
+      }],
+      positives: [],
+      next_session_plan: [{ when: '10 分钟后', do: '观察边路兵线与队友动向', why: '减少脱节' }],
+      priority_matches: [{ match_id: 9100000905, hero: '幻影刺客', why: '参团率 37% 值得复盘' }],
+      blind_spots: ['缺少战争迷雾与语音数据。'],
+    };
+    expect(inspectPlayerDiagnosis(wrappedDiag, withTrends, 'zh')).toEqual([]);
+    const cleanedWrapped = sanitizePlayerDiagnosis(wrappedDiag, withTrends, 'zh');
+    expect(cleanedWrapped.dropped).toBe(0);
+    expect(cleanedWrapped.patterns).toHaveLength(1);
+    // Still rejects fabricated 88%
+    const badPctDiag = { ...wrappedDiag, verdict: '参团率高达 88%。' };
+    expect(inspectPlayerDiagnosis(badPctDiag, withTrends, 'zh').some((p) => p.kind === 'unsupported_pct')).toBe(true);
   });
 
   it('validates parsePlayerCoachBody inputs strictly', () => {
@@ -363,7 +491,27 @@ describe('HTTP routes: GET /api/agent/players/:id/dossier & POST /api/agent/play
     expect(ready?.review?.verdict).toContain('2 连败');
     expect(frames[frames.length - 1]).toEqual({ done: true });
 
-    // 5. ADR-003 zero server-side account PII persistence: reviewDir must still have ZERO files!
+    // 5. Valid BYOK header (`X-DeepSeek-Api-Key`) passes header check and streams with `byok: true`; invalid format returns 400 `byok_invalid_key`
+    const badByok = await fetch(`${baseUrl}/api/agent/players/86745912/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DeepSeek-Api-Key': 'not-a-valid-key' },
+      body: JSON.stringify({ scope: 'ranked', lang: 'zh', mode: 'diagnosis' }),
+    });
+    expect(badByok.status).toBe(400);
+    expect((await badByok.json()).code).toBe('byok_invalid_key');
+
+    const fakeByokKey = `sk-${'0'.repeat(24)}`;
+    const okByok = await fetch(`${baseUrl}/api/agent/players/86745912/coach`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DeepSeek-Api-Key': fakeByokKey },
+      body: JSON.stringify({ scope: 'ranked', lang: 'zh', mode: 'diagnosis' }),
+    });
+    expect(okByok.status).toBe(200);
+    const byokSse = await okByok.text();
+    expect(byokSse).toContain('"byok":true');
+    expect(byokSse).toContain('"status":"ready"');
+
+    // 6. ADR-003 zero server-side account PII persistence: reviewDir must still have ZERO files!
     expect(readdirSync(dir)).toEqual([]);
   });
 });

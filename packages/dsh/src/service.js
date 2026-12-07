@@ -1183,6 +1183,7 @@ export function createDshService({
           lang: body.lang,
           question: body.question,
           history: body.history,
+          diagnosis: body.diagnosis,
           model: body.model,
           signal,
         });

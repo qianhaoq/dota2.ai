@@ -119,7 +119,7 @@
 
 ### 2. DeepSeek Harness 桌面端（`@qianhaoq/dsh-dota2ai`）
 
-在 **[DeepSeek Harness](https://www.deepseek.com/harness/)** 桌面客户端里使用自己的 DeepSeek Key 运行完整内嵌 `dota2.ai` 界面与 **9 个本地会话工具**——**免敲命令行、不排队不限次，所有录像与复盘保存在本机 `$DSH_HOME/dota2ai`**：
+在 **[DeepSeek Harness](https://www.deepseek.com/harness/)** 桌面客户端里使用自己的 DeepSeek Key 运行完整内嵌 `dota2.ai` 界面与 **11 个本地会话工具**——**免敲命令行、不排队不限次，所有录像与复盘保存在本机 `$DSH_HOME/dota2ai`**：
 
 1. **下载并打开 [DeepSeek Harness](https://www.deepseek.com/harness/)**（macOS / Windows），登录或填入你的 **DeepSeek API Key**。
 2. **在聊天框发送下面这句话**（自动从 npm / 国内 npmmirror 安装 `@qianhaoq/dsh-dota2ai`）：
@@ -129,7 +129,7 @@
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘界面，或在聊天中直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*
 
 <details>
-<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 9 个本地 DSH 工具</b></summary>
+<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 11 个本地 DSH 工具</b></summary>
 
 需要 **Node 24.9+** 与 DSH `0.2.x`：
 
@@ -139,7 +139,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-共享本机 `$DSH_HOME/dota2ai` 缓存，内置 10 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_patch_advisor`。
+共享本机 `$DSH_HOME/dota2ai` 缓存，内置 11 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_player_coach`（近 30 场标准 PvP 玩家维度跨场复盘与连败诊断）、`dota2ai_patch_advisor`。
 
 </details>
 

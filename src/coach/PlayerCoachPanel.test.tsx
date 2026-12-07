@@ -120,10 +120,18 @@ describe('PlayerCoachPanel', () => {
     const replayLink = screen.getByRole('link', { name: '打开单局深度复盘 →' });
     expect(replayLink.getAttribute('href')).toBe('/r/9100000800?p=2&lang=zh');
 
-    // Follow-up Q&A works
+    // Follow-up Q&A works and forwards the displayed diagnosis as conversational context
     const askInput = screen.getByLabelText('继续追问你的近期对局');
     fireEvent.change(askInput, { target: { value: '我该缩减英雄池吗？' } });
     fireEvent.submit(askInput.closest('form')!);
     await waitFor(() => expect(screen.getByText(/建议固定 2 个熟练度最高的英雄/)).toBeTruthy());
+    const askPost = fetchSpy.mock.calls.find(([u, init]) => {
+      if (!String(u).includes('/coach') || init?.method !== 'POST') return false;
+      return JSON.parse(String(init.body ?? '{}')).mode === 'ask';
+    });
+    expect(askPost).toBeTruthy();
+    const askBody = JSON.parse(String(askPost![1]!.body));
+    expect(askBody.diagnosis?.verdict).toContain('天梯 7 连败');
+    expect(askBody.diagnosis?.priority_matches?.[0]?.match_id).toBe(9100000800);
   });
 });
