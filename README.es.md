@@ -99,7 +99,7 @@ Todo lo siguiente sale directamente de una partida real incluida en este reposit
 
 </details>
 
-> **¿Cuánto tarda una revisión?** Normalmente **~2 minutos** (~45–60 s para analizar el replay, ~60–90 s para investigar y redactar). Cuando ya existe una revisión verificada de la versión actual en otro idioma, cambiar de idioma usa una ruta rápida de traducción + reverificación estricta.
+> **¿Cuánto tarda una revisión?** Con el modelo principal Gemini 4 Neon tarda **~5–6 minutos** (~45–60 s para analizar el replay y ~4–5 minutos de investigación y redacción; 310 s medidos en una partida de 42 minutos), o **~2 minutos** con el respaldo de DeepSeek (~60–90 s de investigación y redacción). Cuando ya existe una revisión verificada de la versión actual en otro idioma, cambiar de idioma usa una ruta rápida de traducción + reverificación estricta.
 
 ---
 
