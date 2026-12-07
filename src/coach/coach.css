@@ -598,6 +598,63 @@
   background: var(--accent-soft);
 }
 
+.cx-tag--mode.is-turbo {
+  color: var(--fix);
+  border-color: rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.cx-tag--mode.is-pve {
+  color: var(--text-2);
+  border-color: rgba(148, 163, 184, 0.36);
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.cx-tag--mode.is-custom {
+  color: #a855f7;
+  border-color: rgba(168, 85, 247, 0.32);
+  background: rgba(168, 85, 247, 0.1);
+}
+
+.cx-tag--mode.is-unranked {
+  color: #0284c7;
+  border-color: rgba(2, 132, 199, 0.28);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.cx-tag--streak.is-loss {
+  color: var(--dire);
+  border-color: color-mix(in srgb, var(--dire) 34%, transparent);
+  background: var(--dire-soft);
+}
+
+.cx-tag--streak.is-win {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 34%, transparent);
+  background: var(--radiant-soft);
+}
+
+.pl-stat--streak.is-loss {
+  border-color: color-mix(in srgb, var(--dire) 34%, transparent);
+}
+
+.pl-stat--streak.is-win {
+  border-color: color-mix(in srgb, var(--good) 34%, transparent);
+}
+
+.pl-stat-v--streak {
+  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.pl-stat--streak.is-loss .pl-stat-v--streak {
+  color: var(--dire);
+}
+
+.pl-stat--streak.is-win .pl-stat-v--streak {
+  color: var(--good);
+}
+
 .cx-img-missing {
   display: block;
   width: 100%;

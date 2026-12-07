@@ -83,7 +83,7 @@ export const AgentMatchPage: React.FC = () => {
   const machine = useMatchReviewMachine(matchId, lang);
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    selectedPlayerAccountId, selectedPlayerRole,
+    selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
@@ -92,8 +92,8 @@ export const AgentMatchPage: React.FC = () => {
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
-  // Take colours from the hero the page is about; a team's page is about none.
-  usePosterHero(isTeamMode ? null : heroKey);
+  // Take colours from the hero the page is about; a team's page or PVE match is about none.
+  usePosterHero(isTeamMode || isPveUnsupported ? null : heroKey);
   const rawSideParam = search.get('side');
   const teamSide: TeamAuditRequestedSide = rawSideParam === 'radiant' || rawSideParam === 'dire' ? rawSideParam : 'loser';
   const teamTone: TeamAuditTone = search.get('tone') === 'objective' ? 'objective' : 'spicy';
@@ -208,7 +208,7 @@ export const AgentMatchPage: React.FC = () => {
     teamPostAbortRef.current?.abort();
     teamPostAbortRef.current = null;
     setTeamBusy(false);
-    if (!isTeamMode || !hasTrace) {
+    if (!isTeamMode || !hasTrace || isPveUnsupported) {
       setTeamState(null);
       setTeamError(null);
       return undefined;
@@ -245,7 +245,7 @@ export const AgentMatchPage: React.FC = () => {
       teamPostAbortRef.current = null;
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [isTeamMode, hasTrace, matchId, teamSide, lang, teamTone, model]);
+  }, [isTeamMode, hasTrace, isPveUnsupported, matchId, teamSide, lang, teamTone, model]);
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
@@ -472,6 +472,44 @@ export const AgentMatchPage: React.FC = () => {
       {compactUploadCard}
     </aside>
   );
+
+  // Block PVE / Bot / Event matches cleanly BEFORE HeroPickerView, replay_gone, or team audit:
+  // show the match banner + clear unsupported notice + full scoreboard, with zero AI/parse calls.
+  if (isPveUnsupported) {
+    const pveModeName = board?.match?.match_type_label?.[lang]
+      ?? board?.match?.match_type_label?.en
+      ?? avail?.match_type_label?.[lang]
+      ?? avail?.match_type_label?.en
+      ?? board?.match?.mode?.[lang]
+      ?? board?.match?.mode?.en
+      ?? t(T.pveFallbackMode);
+    const pveHeader = (
+      <MatchHeroBanner
+        matchId={matchId}
+        lang={lang}
+        hero={null}
+        roster={[]}
+        board={board}
+        onPickHero={pickHero}
+        autoSelectedMine={false}
+        extra={null}
+      />
+    );
+    return (
+      <Shell>
+        {pveHeader}
+        <section className="ag-state is-pve" role="status" aria-label={t(T.pveTitle)}>
+          <span className="ag-pve-badge">{t(T.pveBadge)} · {pveModeName}</span>
+          <h1>{t(T.pveTitle)}</h1>
+          <p>{t(T.pveBody).replace('{mode}', pveModeName)}</p>
+          <div className="ag-start-cta">
+            <Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link>
+          </div>
+        </section>
+        {board && <MatchBoard report={board} hero={null} lang={lang} replayLead={null} replayLeadIs="net_worth" />}
+      </Shell>
+    );
+  }
 
   if (roster.length === 0) {
     const errCode = scoreboardError?.code?.toUpperCase();

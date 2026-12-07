@@ -2354,6 +2354,58 @@ describe('AgentMatchPage', () => {
       await waitFor(() => expect(feedbackBodies.length).toBeGreaterThan(0));
       expect(feedbackBodies[0].focus_key).toBeUndefined();
     });
+
+    it('blocks PVE / Bot / Event matches with a scoreboard-only view and zero prepare/review/team-audit calls', async () => {
+      ui.lang = 'zh';
+      const pveBoard = {
+        match: {
+          id: 9200004444,
+          duration: 1500,
+          radiant_win: true,
+          score: [40, 12],
+          patch: '7.42',
+          game_mode: 22,
+          lobby_type: 4,
+          mode: { en: 'All Pick', zh: '全英雄选择' },
+          ranked: false,
+          turbo: false,
+          match_type: 'pve',
+          match_type_subtype: 'coop_bots',
+          match_type_label: { en: 'Co-op vs Bots', zh: '合作人机', ru: 'Кооп с ботами', es: 'Cooperativo contra bots' },
+          is_pve: true,
+          review_supported: false,
+          standard_benchmarks_apply: false,
+        },
+        players: [
+          { slot: 0, radiant: true, kda: [12, 1, 10], hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null } },
+          { slot: 1, radiant: false, kda: [2, 11, 3], hero: { id: 38, en: 'Beastmaster', zh: '兽王', slug: 'beastmaster', img: null } },
+        ],
+      };
+      const calls = mockFetch({
+        '/api/agent/9200004444/scoreboard': pveBoard,
+        '/api/agent/9200004444': {
+          trace: false,
+          model_configured: true,
+          can_parse: false,
+          heroes: [],
+          review_supported: false,
+          unsupported_reason: 'pve_not_supported',
+          match_type: 'pve',
+          match_type_subtype: 'coop_bots',
+          match_type_label: pveBoard.match.match_type_label,
+        },
+      });
+
+      // Even with ?hero=axe or ?mode=team in the URL, PVE never opens the hero picker or team audit.
+      page('/r/9200004444?hero=axe&lang=zh');
+      expect(await screen.findByRole('heading', { level: 1, name: /人机 \/ PVE \/ 活动模式暂不支持 AI 深度复盘/ })).toBeTruthy();
+      expect(screen.getAllByText(/合作人机/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('region', { name: '记分板' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /开始复盘/ })).toBeNull();
+      expect(screen.queryByRole('tab', { name: /开黑复盘局/ })).toBeNull();
+      expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
+      expect(calls.some((c) => c.url.includes('/review') || c.url.includes('/prepare') || c.url.includes('/team-audit'))).toBe(false);
+    });
   });
 });
 

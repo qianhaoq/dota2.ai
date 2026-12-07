@@ -27,12 +27,27 @@ const T = {
   assists: { en: 'assists', zh: '助攻', ru: 'помощи', es: 'asistencias' },
   patch: { en: 'Patch {p}', zh: '版本 {p}', ru: 'Патч {p}', es: 'Parche {p}' },
   ranked: { en: 'ranked', zh: '天梯', ru: 'рейтинг', es: 'clasificatoria' },
+  unranked: { en: 'unranked', zh: '普通匹配', ru: 'обычный', es: 'normal' },
   turbo: { en: 'Turbo', zh: '加速模式', ru: 'Турбо', es: 'Turbo' },
   turboHint: {
     en: 'Turbo: gold, experience, couriers and towers are sped up, so ranked timings are not used.',
     zh: '加速模式：经济、经验、信使和防御塔都加快了，所以不拿天梯的时间点来比。',
     ru: 'Турбо: золото, опыт, курьеры и башни ускорены, поэтому рейтинговые ориентиры не применяются.',
     es: 'Turbo: el oro, la experiencia, los mensajeros y las torres van acelerados, por lo que no se usan tiempos de clasificatoria.',
+  },
+  pve: { en: 'Bot / PVE', zh: '人机 / PVE', ru: 'Боты / PVE', es: 'Bots / PVE' },
+  pveHint: {
+    en: 'Bot / PVE / Event match: AI deep review is disabled.',
+    zh: '人机 / PVE / 活动局：不开启 AI 深度复盘。',
+    ru: 'Матч с ботами / PVE / событие: ИИ-разбор отключён.',
+    es: 'Partida contra bots / PVE / evento: análisis con IA desactivado.',
+  },
+  custom: { en: 'Custom', zh: '娱乐模式', ru: 'Кастомный', es: 'Personalizada' },
+  customHint: {
+    en: 'Non-standard / custom mode: ranked timing baselines are not used.',
+    zh: '非标准 / 娱乐模式：不套用天梯时间标尺。',
+    ru: 'Нестандартный режим: рейтинговые ориентиры не применяются.',
+    es: 'Modo no estándar: no se usan tiempos de clasificatoria.',
   },
   match: { en: 'Match {id}', zh: '比赛 {id}', ru: 'Матч {id}', es: 'Partida {id}' },
   copy: { en: 'Copy this verdict', zh: '复制这句结论', ru: 'Скопировать вывод', es: 'Copiar veredicto' },
@@ -116,8 +131,11 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
     }
   }
   const hasHud = !card && Boolean(seat && (lh != null || nw != null || gpm != null || heroDmg != null || hudItems.length > 0));
-  const isTurbo = m?.turbo === true || m?.game_mode === 23;
+  const isPve = m?.match_type === 'pve' || m?.is_pve === true || m?.review_supported === false;
+  const isTurbo = !isPve && (m?.match_type === 'turbo' || m?.turbo === true || m?.game_mode === 23);
+  const isCustom = !isPve && !isTurbo && m?.match_type === 'custom';
   const mode = m?.mode?.[lang] ?? m?.mode?.en ?? null;
+  const typeLabel = m?.match_type_label?.[lang] ?? m?.match_type_label?.en ?? null;
   const patch = typeof m?.patch === 'string' && m.patch ? m.patch : null;
   const heroName = hero[lang] ?? hero.en;
   const side = t(hero.team === 'radiant' ? T.radiant : T.dire);
@@ -198,9 +216,15 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
             </>
           )}
           {patch && <span>{t(T.patch).replace('{p}', patch)}</span>}
-          {isTurbo
-            ? <span title={t(T.turboHint)}>{t(T.turbo)}</span>
-            : mode && <span>{mode}{m?.ranked === true ? ` ${t(T.ranked)}` : ''}</span>}
+          {isPve ? (
+            <span title={t(T.pveHint)}>{typeLabel ?? mode ?? t(T.pve)}</span>
+          ) : isTurbo ? (
+            <span title={t(T.turboHint)}>{t(T.turbo)}</span>
+          ) : isCustom ? (
+            <span title={t(T.customHint)}>{mode ?? typeLabel ?? t(T.custom)}</span>
+          ) : mode && (
+            <span>{mode}{m?.ranked === true ? ` ${t(T.ranked)}` : m?.match_type === 'unranked' ? ` · ${t(T.unranked)}` : ''}</span>
+          )}
           <span>{t(T.match).replace('{id}', matchId)}</span>
         </p>
         {hasHud && (
