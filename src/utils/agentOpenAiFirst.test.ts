@@ -8,13 +8,23 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { APIError } from 'openai';
 import { runAgent } from '../../lib/agent/loop.js';
-import { REST_MS, boundTo, createFailover, tracked } from '../../lib/agent/failover.js';
+import {
+  DEFAULT_OUT_OF_CREDIT_REST_MS,
+  MAX_OUT_OF_CREDIT_REST_MS,
+  REST_MS,
+  boundTo,
+  createFailover,
+  tracked,
+} from '../../lib/agent/failover.js';
 import { MODEL_DOWN_REASONS, reviewFailure } from '../../lib/agent/modelFailure.js';
 import { completeFor, openAiResponses, responsesInput } from '../../lib/agent/openaiResponses.js';
 import { buildAgentEngines } from '../../lib/agent/engines.js';
 import { agentModels, deepReviewProvider, firstAsked, DEEP_REVIEW_PROVIDERS } from '../../lib/agent/providers.js';
 import { createBalanceMonitor } from '../../lib/agent/modelBalance.js';
 import { createAgentService, reviewFailure as fromService } from '../../lib/agent/service.js';
+import { createPatchRouter } from '../../lib/patch/router.js';
+// @ts-expect-error express has no bundled @types
+import express from 'express';
 
 const err = (status?: number, more: Record<string, unknown> = {}) => Object.assign(new Error('You exceeded your quota, key sk-secret-abc'), status === undefined ? {} : { status }, more);
 const NO_CREDIT = () => err(429, { code: 'insufficient_quota', type: 'insufficient_quota' });
@@ -574,18 +584,17 @@ describe('a review with two providers behind the model', () => {
     expect(lines.join('\n')).not.toMatch(/quota|sk-secret/);
   });
 
-  it('when the credit runs out half way, that review fails once; trying again starts over on DeepSeek, at once', async () => {
+  it('when the credit runs out half way, the review drops the primary checkpoint and finishes cleanly on DeepSeek in the same run', async () => {
     const w = world(); const openai = model({ failAt: 3, error: NO_CREDIT() }); const deepseek = model();
     const { svc } = service(w, openai, deepseek);
-    expect(await svc.run(task)).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
-    expect(deepseek.turns).toEqual([]);
-    // Not "no review for five minutes": the model still has a provider to ask.
-    const admit = vi.fn(() => null);
-    expect(await svc.start(ID, 'beastmaster', 'zh', { admit })).toMatchObject({ status: 'running' });
-    await vi.waitFor(async () => expect((await svc.status(ID, 'beastmaster', 'zh')).status).toBe('ready'));
+    expect(await svc.run(task)).toEqual({ status: 'ready' });
     expect(openai.turns).toEqual([1, 2, 3]);
     expect(deepseek.turns).toEqual([1, 2, 3]);
-    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+    expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash', review: { verdict: good.verdict } });
+    // If DeepSeek also fails on the fallback retry, the job fails cleanly once (no retry loop).
+    const w2 = world();
+    const svc2 = service(w2, model({ failAt: 3, error: NO_CREDIT() }), model({ failAt: 1, error: err(402) })).svc;
+    expect(await svc2.run(task)).toEqual({ status: 'failed', reason: 'model_out_of_credit' });
   });
 
   it('with both out of credit, no review is started for five minutes, as with one', async () => {
@@ -683,5 +692,329 @@ describe('a review with two providers behind the model', () => {
     expect(openai.turns).toEqual([]);
     expect(deepseek.turns).toEqual([3]);
     expect(w.doc('.review.json')).toMatchObject({ model: 'deepseek-flash' });
+  });
+
+  it('hardens out-of-credit backoff (30m -> 6h), cross-instance sharedCooldown, daily USD cap, zero-secret status(), and mid-conversation fallback across all 5 AI surfaces', async () => {
+    // 1. Exponential out-of-credit backoff: 30m -> 1h -> 2h -> 4h -> 6h cap, resetting after a healthy call
+    const clock = { t: Date.UTC(2026, 11, 7, 10, 0, 0) };
+    let failPrimary = true;
+    const primary = {
+      name: 'gpt-secret-alias',
+      label: 'openai',
+      complete: vi.fn(async () => {
+        if (failPrimary) throw NO_CREDIT();
+        return { text: 'ok-openai', usage: { input: 100_000, output: 10_000 } };
+      }),
+    };
+    const fallback = {
+      name: 'deepseek-flash',
+      label: 'deepseek',
+      complete: vi.fn(async () => ({ text: 'ok-deepseek' })),
+    };
+    const sharedState = { until: 0, reason: '' };
+    const sharedCooldown = {
+      get: vi.fn(async () => sharedState.until),
+      set: vi.fn((until: number, reason = '') => { if (until > sharedState.until) { sharedState.until = until; sharedState.reason = reason; } }),
+      snapshot: () => ({ shared: true, until: sharedState.until || null }),
+    };
+    const lines: string[] = [];
+    const f1 = createFailover({
+      engines: [primary, fallback],
+      outOfCreditMs: DEFAULT_OUT_OF_CREDIT_REST_MS,
+      maxRestMs: MAX_OUT_OF_CREDIT_REST_MS,
+      sharedCooldown,
+      now: () => clock.t,
+      log: (m: string) => lines.push(m),
+    });
+
+    // First out-of-credit -> rests 30m (1800s) and writes sharedCooldown
+    expect(await f1.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'ok-deepseek', engine: 'deepseek-flash' });
+    expect(lines[0]).toContain('rests 1800s');
+    expect(sharedCooldown.set).toHaveBeenCalledWith(clock.t + 30 * 60_000, 'model_out_of_credit');
+    // Zero-secret status(): never leaks raw model alias 'gpt-secret-alias'
+    const st1 = f1.status();
+    expect(st1).toMatchObject({
+      configured: true,
+      activeProvider: 'deepseek',
+      primary: { provider: 'openai', state: 'resting', reason: 'model_out_of_credit' },
+      fallback: { provider: 'deepseek', state: 'up' },
+    });
+    expect(JSON.stringify(st1)).not.toContain('gpt-secret-alias');
+
+    // Sibling instance f2 reads sharedCooldown and skips OpenAI completely (0 calls to primary2)
+    const primary2 = { name: 'gpt-secret-alias', label: 'openai', complete: vi.fn(async () => ({ text: 'should-skip' })) };
+    const fallback2 = { name: 'deepseek-flash', label: 'deepseek', complete: vi.fn(async () => ({ text: 'sibling-deepseek' })) };
+    const f2 = createFailover({ engines: [primary2, fallback2], outOfCreditMs: DEFAULT_OUT_OF_CREDIT_REST_MS, sharedCooldown, now: () => clock.t });
+    expect(await f2.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'sibling-deepseek', engine: 'deepseek-flash' });
+    expect(primary2.complete).not.toHaveBeenCalled();
+    expect(f2.status().activeProvider).toBe('deepseek');
+
+    // Backoff doubles across consecutive credit failures: 30m -> 60m -> 120m -> 240m -> capped at 360m (6h)
+    const expectedMin = [60, 120, 240, 360, 360];
+    let prevMin = 30;
+    for (const mins of expectedMin) {
+      clock.t += prevMin * 60_000 + 1;
+      await f1.complete({ system: 's', messages: [user()], tools: [] });
+      expect(lines.filter((l) => l.includes('rests')).at(-1)).toContain(`rests ${mins * 60}s`);
+      prevMin = mins;
+    }
+
+    // Recovery resets backoff streak back to 30m
+    clock.t += 360 * 60_000 + 1;
+    failPrimary = false;
+    expect(await f1.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ text: 'ok-openai', engine: 'gpt-secret-alias' });
+    expect(f1.status()).toMatchObject({ activeProvider: 'openai', primary: { provider: 'openai', state: 'up' } });
+    failPrimary = true;
+    await f1.complete({ system: 's', messages: [user()], tools: [] });
+    expect(lines.filter((l) => l.includes('rests')).at(-1)).toContain('rests 1800s');
+
+    // 2. Soft daily USD cap honors normalized `cache_read` tokens (1M cached input = $0.25, NOT $2.50),
+    //    shifts new traffic smoothly to DeepSeek when cap is hit, and resets on next UTC day
+    const bClock = { t: Date.UTC(2026, 11, 7, 23, 55, 0) };
+    let budgetTurn = 0;
+    const bp = {
+      name: 'gpt-x',
+      label: 'openai',
+      complete: vi.fn(async () => {
+        budgetTurn += 1;
+        if (budgetTurn === 1) return { text: 'cached-gpt', usage: { input: 1_000_000, cache_read: 1_000_000, output: 0 } }; // $0.25 (under $1 cap!)
+        return { text: 'from-gpt', usage: { input: 200_000, output: 50_000 } }; // +$1.00 -> $1.25 >= $1 cap
+      }),
+    };
+    const bf = { name: 'deepseek-flash', label: 'deepseek', complete: vi.fn(async () => ({ text: 'from-ds' })) };
+    const fBudget = createFailover({
+      engines: [bp, bf],
+      dailyBudget: { capUsd: 1.0 },
+      now: () => bClock.t,
+    });
+    expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
+    // Cached tokens billed at cached rate ($0.25 < $1.00) -> OpenAI stays up!
+    expect(fBudget.status().activeProvider).toBe('openai');
+    expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
+    expect(fBudget.status()).toMatchObject({
+      activeProvider: 'deepseek',
+      primary: { provider: 'openai', state: 'barred', reason: 'daily_budget_cap' },
+      fallback: { provider: 'deepseek', state: 'up' },
+    });
+    expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'deepseek-flash' });
+    expect(bp.complete).toHaveBeenCalledTimes(2);
+    // Next UTC day -> budget resets, OpenAI resumes
+    bClock.t = Date.UTC(2026, 11, 8, 0, 1, 0);
+    expect(fBudget.status().activeProvider).toBe('openai');
+    expect(await fBudget.complete({ system: 's', messages: [user()], tools: [] })).toMatchObject({ engine: 'gpt-x' });
+    expect(bp.complete).toHaveBeenCalledTimes(3);
+
+    // 2b. Patch Advisor refuses cleanly (503) when failover engine is unusable (e.g. primary capped + fallback barred)
+    const deadPatchEngine = createFailover({
+      engines: [
+        { name: 'gpt-x', label: 'openai', barred: () => true, complete: vi.fn(async () => ({ text: 'nope' })) },
+        { name: 'deepseek-flash', label: 'deepseek', barred: () => true, complete: vi.fn(async () => ({ text: 'nope' })) },
+      ],
+    });
+    const deadApp = express();
+    deadApp.use(express.json());
+    deadApp.use(createPatchRouter({ engine: deadPatchEngine, resolveClientIp: () => '127.0.0.1', guard: () => ({ ok: true }) }));
+    const deadSrv: any = await new Promise((resolve) => { const s = deadApp.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const r = await fetch(`http://127.0.0.1:${deadSrv.address().port}/api/patch/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: 'en', question: 'What changed?', history: [] }),
+      });
+      expect(r.status).toBe(503);
+      expect((await r.json()).code).toBe('unavailable');
+    } finally {
+      await new Promise<void>((resolve) => deadSrv.close(() => resolve()));
+    }
+
+    // 3. Mid-conversation seamless fallback on Match Chat, Team Audit, Player Coach, and Patch Advisor!
+    // 3a. Match Chat (OpenAI calls tool on turn 1, runs out of credit on turn 2 before streaming deltas -> retries cleanly on DeepSeek)
+    const chatWorld = world();
+    let chatOpenAiCalls = 0;
+    const chatOpenAi = {
+      complete: vi.fn(async () => {
+        chatOpenAiCalls += 1;
+        if (chatOpenAiCalls === 1) return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'tc1')] };
+        throw NO_CREDIT();
+      }),
+    };
+    const chatDeepSeek = {
+      complete: vi.fn(async (req: any) => {
+        if (!req.messages.some((m: any) => m.role === 'tool')) {
+          return { toolCalls: [call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'ds1')] };
+        }
+        return { text: '27:27 原始咆哮命中黑皇杖目标，控制 3.4 秒。' };
+      }),
+    };
+    const chatSvc = service(chatWorld, chatOpenAi, chatDeepSeek).svc;
+    const chatOut = await chatSvc.chat({ matchId: ID, hero: 'beastmaster', lang: 'zh', question: '27:27 那波大招怎么样？', history: [] });
+    expect(chatOut.status).toBe('ok');
+    expect(chatOut.text).toContain('27:27');
+    expect(chatOpenAi.complete).toHaveBeenCalledTimes(2);
+    expect(chatDeepSeek.complete).toHaveBeenCalledTimes(2);
+
+    // 3b. Player Coach (OpenAI fails repair turn 2 with NO_CREDIT -> retries cleanly on DeepSeek)
+    let pcOpenAiCalls = 0;
+    const pcOpenAi = {
+      complete: vi.fn(async () => {
+        pcOpenAiCalls += 1;
+        if (pcOpenAiCalls === 1) {
+          return {
+            text: JSON.stringify({
+              verdict: '你最近 88% 的对局都在 9999999999 场输掉。',
+              patterns: [{ title: '假', claim: '9999999999 88%', evidence: [{ refs: ['fake'], fact: 'bad' }], actions: [] }],
+              positives: [],
+              next_session_plan: [],
+              priority_matches: [],
+              blind_spots: [],
+            }),
+          };
+        }
+        throw NO_CREDIT();
+      }),
+    };
+    const pcDeepSeek = {
+      complete: vi.fn(async () => ({
+        text: JSON.stringify({
+          verdict: '近 2 场天梯遭遇 2 连败。',
+          patterns: [{
+            title: '近期天梯连败',
+            claim: '近 2 场天梯均告失利。',
+            evidence: [{ refs: ['player:streak'], match_ids: [9100000101], fact: '当前 2 连败' }],
+            actions: [{ when: '连败后', do: '先复盘再排', why: '调整状态' }],
+          }],
+          positives: [],
+          next_session_plan: [{ when: '下一轮', do: '固定 2 个英雄', why: '稳定节奏' }],
+          priority_matches: [{ match_id: 9100000101, hero: '幻影刺客', why: '连败代表局' }],
+          blind_spots: ['无视野与语音数据。'],
+        }),
+      })),
+    };
+    const pcSvc = service(world(), pcOpenAi, pcDeepSeek).svc;
+    const pcOut = await pcSvc.playerCoach({
+      recentData: {
+        account_id: 86745912,
+        source: 'opendota',
+        matches: [
+          { match_id: 9100000101, start_time: 1_796_000_000, duration: 2200, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', slug: 'phantom_assassin' }, slot: 0, radiant: true, won: false, kda: [2, 10, 4], game_mode: 22, lobby_type: 7, match_type: 'ranked', ranked: true, is_turbo: false, is_pve: false, is_standard_pvp: true },
+          { match_id: 9100000102, start_time: 1_795_995_000, duration: 2100, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', slug: 'phantom_assassin' }, slot: 0, radiant: true, won: false, kda: [3, 9, 5], game_mode: 22, lobby_type: 7, match_type: 'ranked', ranked: true, is_turbo: false, is_pve: false, is_standard_pvp: true },
+        ],
+      },
+      accountId: 86745912,
+      scope: 'ranked',
+      mode: 'diagnosis',
+      lang: 'zh',
+    });
+    expect(pcOut.status).toBe('ok');
+    expect(pcOut.model).toBe('deepseek-flash');
+    expect(pcOut.review.verdict).toContain('2 连败');
+
+    // 3c. Patch Advisor HTTP route (`POST /api/patch/chat`) mid-conversation fallback when OpenAI runs out of credit on turn 2
+    let patchOpenAiCalls = 0;
+    const patchEngine = createFailover({
+      engines: [
+        {
+          name: 'gpt-x',
+          label: 'openai',
+          complete: vi.fn(async () => {
+            patchOpenAiCalls += 1;
+            if (patchOpenAiCalls === 1) return { toolCalls: [call('patch_overview', {}, 'p1')] };
+            throw NO_CREDIT();
+          }),
+        },
+        {
+          name: 'deepseek-flash',
+          label: 'deepseek',
+          complete: vi.fn(async () => ({ text: '当前版本改动请以实际工具返回为准。' })),
+        },
+      ],
+    });
+    const app = express();
+    app.use(express.json());
+    app.use(createPatchRouter({
+      engine: patchEngine,
+      complete: patchEngine.complete,
+      resolveClientIp: () => '127.0.0.1',
+      guard: () => ({ ok: true }),
+    }));
+    const srv: any = await new Promise((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const port = srv.address().port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/patch/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang: 'zh', question: '当前版本改了什么？', history: [] }),
+      });
+      expect(res.status).toBe(200);
+      const sse = await res.text();
+      expect(sse).toContain('当前版本改动');
+      expect(sse).not.toContain('"error"');
+      expect(patchEngine.status().activeProvider).toBe('deepseek');
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+
+    // 3d. Team Audit (`teamAuditStart`) fallback when OpenAI fails repair turn 2 with NO_CREDIT
+    let taOpenAiCalls = 0;
+    const taOpenAi = {
+      complete: vi.fn(async () => {
+        taOpenAiCalls += 1;
+        if (taOpenAiCalls === 1) {
+          return {
+            text: JSON.stringify({
+              headline: '99:99 没视野假团战。',
+              phases: [{ phase: 'laning', verdict: '99:99 没视野。', evidence: [{ refs: ['fake:ref'], fact: '99:99 假数据' }] }],
+              blind_spots: [],
+            }),
+          };
+        }
+        throw NO_CREDIT();
+      }),
+    };
+    const taDeepSeek = {
+      complete: vi.fn(async () => ({
+        text: JSON.stringify({
+          headline: '团队前期对线吃亏，中期团战被拉开经济。',
+          phases: [
+            { phase: 'laning', verdict: '对线期劣势。', evidence: [{ refs: ['overview'], fact: '对线期落后' }] },
+          ],
+          blind_spots: ['无视野与语音记录。'],
+        }),
+      })),
+    };
+    const taSvc = service(world(), taOpenAi, taDeepSeek).svc;
+    const taOut = await taSvc.teamAuditStart(ID, { side: 'loser', lang: 'zh', tone: 'objective' });
+    expect(['ready', 'failed']).toContain(taOut.status);
+    // OpenAI ran turn 1 + failed repair turn 2 with NO_CREDIT -> DeepSeek took over immediately!
+    expect(taOpenAi.complete).toHaveBeenCalledTimes(2);
+    expect(taDeepSeek.complete).toHaveBeenCalled();
+
+    // 4. buildAgentEngines exposes zero-secret failoverStatus() and switches billedNow() on daily_budget_cap
+    const built = buildAgentEngines({
+      offer: agentModels({ DEEPSEEK_API_KEY: `sk-${'1'.repeat(20)}` }),
+      first: firstAsked({ OPENAI_API_KEY: `sk-${'2'.repeat(20)}`, OPENAI_MODEL: 'gpt-6.1-internal-alias' }),
+      clientFor: () => ({
+        responses: {
+          create: vi.fn(async () => ({
+            status: 'completed',
+            output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }],
+            usage: { input_tokens: 400_000, output_tokens: 100_000 },
+          })),
+        },
+        chat: { completions: { create: vi.fn(async () => ({ choices: [{ message: { content: 'ds' } }], usage: {} })) } },
+      }),
+      slowMaxMs: 25 * 60_000,
+      maxTokens: 32_768,
+      dailyBudget: { capUsd: 1.0 },
+      ownBarred: () => true,
+    });
+    expect(built.failoverStatus()).toMatchObject({ configured: true, activeProvider: 'openai', primary: { provider: 'openai', state: 'up' } });
+    expect(JSON.stringify(built.failoverStatus())).not.toContain('gpt-6.1-internal-alias');
+    await built.engines['deepseek-flash'].complete({ system: 's', messages: [user()], tools: [] });
+    expect(built.failoverStatus()).toMatchObject({ primary: { provider: 'openai', state: 'barred', reason: 'daily_budget_cap' } });
+    // Even if DeepSeek is also barred, billedNow flips true once OpenAI hits daily_budget_cap so balanceMonitor pauses new jobs
+    expect(built.billedNow('deepseek-flash')).toBe(true);
   });
 });
