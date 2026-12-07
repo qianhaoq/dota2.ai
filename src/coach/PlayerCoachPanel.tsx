@@ -56,6 +56,10 @@ const T = {
   stepHeroRef: { en: 'Checking {hero} timings & mechanics…', zh: '正在核对 {hero} 同位置出装节点与技能机制…', ru: 'Проверяем тайминги и механики {hero}…', es: 'Consultando tiempos y mecánicas de {hero}…' },
   stepMechanics: { en: 'Checking Dota 2 Wiki & game mechanics…', zh: '正在查阅 Dota 2 刀塔百科与游戏机制…', ru: 'Проверяем Dota 2 Wiki и механики…', es: 'Consultando Dota 2 Wiki y mecánicas…' },
   stepSubmit: { en: 'Verifying facts & building your winning playbook…', zh: '正在核验数据并生成“怎么打才能赢”方案…', ru: 'Проверяем факты и собираем план побед…', es: 'Verificando datos y creando el plan para ganar…' },
+  stepSubmitRepair: { en: 'Double-checking numbers & refining playbook…', zh: '正在复核数据细节并完善赢法方案…', ru: 'Перепроверяем цифры и уточняем план…', es: 'Verificando cifras y afinando el plan…' },
+  stepSubmitFinalize: { en: 'Compiling final verified diagnosis…', zh: '正在整理最终核验报告…', ru: 'Формируем итоговый разбор…', es: 'Compilando el diagnóstico final…' },
+  elapsed: { en: '{s}s', zh: '已用时 {s} 秒', ru: '{s} с', es: '{s} s' },
+  retryBtn: { en: 'Retry diagnosis', zh: '重新诊断', ru: 'Повторить разбор', es: 'Reintentar diagnóstico' },
   noStandard: {
     en: 'No Standard PvP (Ranked / Unranked) matches found in the latest 30 games. Switch scope or play Standard PvP games first.',
     zh: '最近 30 场里没有符合当前范围的标准 PvP（天梯 / 普通匹配）对局。可切换范围或完成标准匹配后再试。',
@@ -145,6 +149,8 @@ function formatStepMessage(step: { tool: string; args?: Record<string, unknown> 
     return L(T.stepMechanics);
   }
   if (step.tool === 'submit_player_review') {
+    if (step.args?.repair) return L(T.stepSubmitRepair);
+    if (step.args?.finalize) return L(T.stepSubmitFinalize);
     return L(T.stepSubmit);
   }
   return L(T.working);
@@ -169,6 +175,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   const [remoteDossier, setRemoteDossier] = useState<PlayerDossier | null>(null);
   const [running, setRunning] = useState(false);
   const [stepMsg, setStepMsg] = useState<string | null>(null);
+  const [stepTrail, setStepTrail] = useState<string[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<PlayerCoachReadyPayload | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [askInput, setAskInput] = useState('');
@@ -194,6 +202,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     askAbortRef.current = null;
     setRunning(false);
     setStepMsg(null);
+    setStepTrail([]);
+    setElapsedSec(0);
     setAsking(false);
     setAskStepMsg(null);
     setResult(null);
@@ -210,6 +220,19 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     });
     return () => ac.abort();
   }, [accountId, scope]);
+
+  useEffect(() => {
+    if (!running) {
+      setElapsedSec(0);
+      return undefined;
+    }
+    const started = Date.now();
+    setElapsedSec(0);
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.max(1, Math.floor((Date.now() - started) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
 
   useEffect(() => () => {
     diagAbortRef.current?.abort();
@@ -236,7 +259,9 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     const ac = new AbortController();
     diagAbortRef.current = ac;
     setRunning(true);
-    setStepMsg(L(T.working));
+    const initialStep = L(T.working);
+    setStepMsg(initialStep);
+    setStepTrail([initialStep]);
     setErrMsg(null);
     let gotReady = false;
     try {
@@ -245,7 +270,10 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
         { scope, lang, mode: 'diagnosis' },
         {
           onStep: (step) => {
-            if (!ac.signal.aborted) setStepMsg(formatStepMessage(step, L));
+            if (ac.signal.aborted) return;
+            const msg = formatStepMessage(step, L);
+            setStepMsg(msg);
+            setStepTrail((prev) => (prev[prev.length - 1] === msg ? prev : [...prev.filter((x) => x !== msg).slice(-3), msg]));
           },
           onReady: (payload) => {
             gotReady = true;
@@ -268,6 +296,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       if (diagAbortRef.current === ac) {
         setRunning(false);
         setStepMsg(null);
+        setStepTrail([]);
       }
     }
   };
@@ -443,8 +472,37 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       )}
 
       {excludedText && <p className="plc-excluded">{excludedText}</p>}
-      {errMsg && <p className="cx-err" role="alert">{errMsg}</p>}
-      {running && <p className="plc-working" role="status">{stepMsg ?? L(T.working)}</p>}
+      {errMsg && (
+        <div className="plc-err-bar" role="alert">
+          <span className="cx-err">{errMsg}</span>
+          {ov.analyzed_games > 0 && (
+            <button
+              type="button"
+              className="plc-retry-btn"
+              disabled={running}
+              onClick={() => void runDiagnosis()}
+            >
+              {L(T.retryBtn)}
+            </button>
+          )}
+        </div>
+      )}
+      {running && (
+        <div className="plc-progress" role="status" aria-live="polite">
+          <div className="plc-progress-head">
+            <span className="plc-progress-dot" aria-hidden="true" />
+            <span className="plc-working">{stepMsg ?? L(T.working)}</span>
+            <span className="plc-elapsed">{L(T.elapsed).replace('{s}', String(elapsedSec))}</span>
+          </div>
+          {stepTrail.length > 1 && (
+            <ul className="plc-step-trail">
+              {stepTrail.slice(0, -1).map((item, idx) => (
+                <li key={`${idx}-${item}`}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Layer B: Verified AI In-Game Root Causes & "How to Win" Playbook */}
       {result?.review && (

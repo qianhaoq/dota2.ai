@@ -167,4 +167,80 @@ describe('PlayerCoachPanel v2', () => {
     });
     expect(screen.getByRole('button', { name: 'How to break this 7-loss streak' })).toBeTruthy();
   });
+
+  it('shows live progress with elapsed timer and inline retry button on failure, then succeeds on retry', async () => {
+    const matches: RecentMatch[] = Array.from({ length: 3 }, (_, i) => mkMatch(i, { match_id: 9100000900 - i }));
+    let attempt = 0;
+    const fetchSpy = vi.fn(async (input: any, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/dossier')) {
+        return new Response(JSON.stringify({ code: 'not_found' }), { status: 404 });
+      }
+      if (url.includes('/coach') && init?.method === 'POST') {
+        attempt += 1;
+        if (attempt === 1) {
+          const errFrames = [
+            { step: { tool: 'player_dossier', args: { scope: 'standard', analyzed_games: 3, cached_replays: 0 } } },
+            { error: 'unverified' },
+            { done: true },
+          ];
+          return new Response(errFrames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+          });
+        }
+        const okFrames = [
+          { step: { tool: 'player_dossier', args: { scope: 'standard', analyzed_games: 3, cached_replays: 0 } } },
+          {
+            status: 'ready',
+            mode: 'diagnosis',
+            model: 'deepseek-flash',
+            review: {
+              schema: 'dota2.ai/player-review@2',
+              prompt_version: 4,
+              scope: 'standard',
+              lang: 'zh',
+              analyzed_games: 3,
+              data_depth: 'summary_only',
+              verdict: '重试后成功生成诊断方案。',
+              root_causes: [{
+                title: '中期防御装偏晚',
+                claim: '近 3 场均 GPM 430。',
+                evidence: [{ refs: ['player:overview'], match_ids: [9100000900], fact: '均 GPM 430' }],
+                fix: { when: '10:00 后', do: '优先做黑皇杖', why: '避免被先手秒杀' },
+              }],
+              win_playbook: [{ stage: 'midgame_items', title: '先出黑皇杖', when: '10:00 后', do: '补黑皇杖再接团', why: '保证团战输出' }],
+              working_strengths: [],
+              priority_matches: [],
+              blind_spots: ['录像不包含战争迷雾。'],
+            },
+          },
+          { done: true },
+        ];
+        return new Response(okFrames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    render(
+      <MemoryRouter initialEntries={['/p/86745912']}>
+        <Routes>
+          <Route path="/p/:accountId" element={<PlayerCoachPanel accountId="86745912" recentMatches={matches} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 诊断这波 3 连败怎么打才能赢' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('本次跨场诊断未能完成，请重试。')).toBeTruthy();
+
+    // Click inline retry button right inside the error alert
+    fireEvent.click(screen.getByRole('button', { name: '重新诊断' }));
+    expect(await screen.findByText('重试后成功生成诊断方案。')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

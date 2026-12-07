@@ -18,6 +18,8 @@ import {
 } from '../../lib/agent/playerReview/index.js';
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
+import { openAiCompatible } from '../../lib/agent/loop.js';
+import { PLAYER_COACH_EXTRA_BODY } from '../../lib/agent/playerReview/run.js';
 
 const express = createRequire(import.meta.url)('express');
 
@@ -926,6 +928,315 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
       mode: 'diagnosis',
       lang: 'zh',
     });
+  });
+
+  it('streams trace diagnostic cards with LRU caching, loads full traces strictly on demand, and keeps multi-section replay output compact', async () => {
+    const trace = makeMinimalTrace(9100000881, 'primal_beast', {
+      durationSec: 2100,
+      deaths: [[420, 0, 2], [1920, 0, 2]],
+      blinkAt: 1380,
+      bkbAt: 1860,
+      withControls: true,
+      withBuybacks: true,
+    });
+    const getTraceSpy = vi.fn(async (id: string | number) => (Number(id) === 9100000881 ? trace : null));
+    const fullDetail = {
+      match_id: 9100000881,
+      duration: 2100,
+      game_mode: 22,
+      lobby_type: 7,
+      radiant_win: false,
+      players: [
+        {
+          hero_id: 137,
+          player_slot: 0,
+          rank_tier: 54,
+          lane_role: 3,
+          is_roaming: false,
+          gold_per_min: 480,
+          xp_per_min: 540,
+          last_hits: 180,
+          ancient_kills: 7,
+          lane_efficiency_pct: 64,
+          gold_t: Array.from({ length: 36 }, (_, m) => m * 480),
+          lh_t: Array.from({ length: 36 }, (_, m) => m * 5),
+          xp_t: Array.from({ length: 36 }, (_, m) => m * 540),
+          account_id: 86745912,
+          personaname: 'should_not_be_cached',
+        },
+      ],
+    };
+    const service = createAgentService({
+      traces: {
+        get: getTraceSpy,
+      },
+      getMatchDetail: vi.fn(async () => fullDetail),
+      complete: vi.fn(),
+    });
+    const recent = {
+      account_id: 86745912,
+      source: 'opendota',
+      matches: [
+        makeRecentRow(0, {
+          match_id: 9100000881,
+          won: false,
+          hero: { id: 137, en: 'Primal Beast', zh: '獸', slug: 'primal_beast', icon: null },
+        }),
+      ],
+    };
+
+    // 1st bundle call extracts ~3 KB diagnostic card and drops raw trace (`replayEntries` stays empty!)
+    const b1: any = await service.playerDossierBundle(recent, { accountId: 86745912, scope: 'ranked' });
+    expect(b1.replayEntries).toEqual([]);
+    expect(b1.dossier.overview.replays_parsed).toBe(1);
+    expect(b1.replayMetaById.has(9100000881)).toBe(true);
+    expect(getTraceSpy).toHaveBeenCalledTimes(1);
+
+    // 2nd bundle call reuses non-PII diagnostic card cache (0 additional `traces.get` reads!)
+    const b2: any = await service.playerDossierBundle(recent, { accountId: 86745912, scope: 'ranked' });
+    expect(b2.dossier.overview.replays_parsed).toBe(1);
+    expect(getTraceSpy).toHaveBeenCalledTimes(1);
+
+    // On-demand `inspect_match_replay` loads ONLY the requested trace and projects all 7 sections compactly (<16 KB)
+    const tools = createPlayerCoachTools({
+      dossier: b1.dossier,
+      replayMetaById: b1.replayMetaById,
+      loadTrace: b1.loadTrace,
+      lang: 'zh',
+      mode: 'diagnosis',
+    });
+    const inspectTool = tools.find((t: any) => t.name === 'inspect_match_replay')!;
+    const out: any = await inspectTool.run({
+      match_id: 9100000881,
+      sections: ['summary', 'lane', 'items', 'deaths', 'fights', 'decisions', 'macro'],
+    });
+    expect(getTraceSpy).toHaveBeenCalledTimes(2);
+    expect(out.data_depth).toBe('replay');
+    expect(out.sections.deaths.deaths_total).toBe(2);
+    // Preserves laneReport/benchmark OpenDota inputs (`lane_efficiency_pct`, `ancient_kills`, `gold_t`, `lh_t`)
+    // while keeping PII (`account_id`, `personaname`) stripped from cached `replayMetaById`!
+    expect(out.sections.lane.ancient_kills).toBe(7);
+    expect(out.sections.lane.lane_efficiency_pct).toBe(64);
+    expect(JSON.stringify(b1.replayMetaById.get(9100000881))).not.toContain('should_not_be_cached');
+    expect(JSON.stringify(b1.replayMetaById.get(9100000881))).not.toContain('86745912');
+    expect(JSON.stringify(out).length).toBeLessThan(16_000);
+  });
+
+  it('overrides DeepSeek thinking per call in openAiCompatible, passes thinking:disabled + repairableTools in runPlayerCoach, and finalizes after step budget', async () => {
+    const seenBodies: any[] = [];
+    const mockClient = {
+      chat: {
+        completions: {
+          create: vi.fn(async (body: any) => {
+            seenBodies.push(body);
+            return { choices: [{ message: { content: 'ok', tool_calls: [] } }] };
+          }),
+        },
+      },
+    };
+    const completeFn = openAiCompatible({
+      client: mockClient,
+      model: 'deepseek-flash',
+      extraBody: { thinking: { type: 'enabled' } },
+    });
+    // Offline Deep Review call without per-call extraBody keeps thinking enabled
+    await completeFn({ system: 's', messages: [{ role: 'user', content: 'u' }], tools: [] });
+    expect(seenBodies[0].thinking).toEqual({ type: 'enabled' });
+    // Interactive playerCoach call overrides thinking to disabled
+    await completeFn({
+      system: 's',
+      messages: [{ role: 'user', content: 'u' }],
+      tools: [],
+      extraBody: PLAYER_COACH_EXTRA_BODY,
+    });
+    expect(seenBodies[1].thinking).toEqual({ type: 'disabled' });
+
+    const dossier = buildPlayerDossier(
+      [makeRecentRow(0, { match_id: 9100000882, won: false, kda: [4, 9, 8], gpm: 450 })],
+      { scope: 'ranked' },
+    );
+    const seenCallOpts: any[] = [];
+    let turn = 0;
+    const complete = vi.fn(async (opts: any) => {
+      turn += 1;
+      seenCallOpts.push(opts);
+      // Turns 1..8: model keeps calling hero_playbook_reference (exhausts DIAGNOSIS_MAX_STEPS=8 without submitting)
+      if (turn <= 8) {
+        return {
+          toolCalls: [{ id: `hp_${turn}`, name: 'hero_playbook_reference', args: { hero: 'phantom_assassin', pos: (turn % 5) + 1 } }],
+        };
+      }
+      // Turn 9 (finalize turn): submits a diagnosis with one bad evidence fact -> triggers repair with `where` path!
+      if (turn === 9) {
+        return {
+          toolCalls: [{
+            id: 'fin_1',
+            name: 'submit_player_review',
+            args: {
+              verdict: '近 1 场天梯败局 GPM 450，需优先补齐关键装。',
+              root_causes: [{
+                title: '中期节奏偏慢',
+                claim: '近 1 场 GPM 450。',
+                evidence: [{ refs: ['player:overview'], match_ids: [9100000882], fact: '本局白丢 7777 金' }],
+                fix: { when: '10:00 后', do: '先刷黑皇杖再打团', why: '保证团战存活' },
+              }],
+              win_playbook: [{ stage: 'midgame_items', title: '优先做黑皇杖', when: '10:00 后', do: '先出黑皇杖再接团', why: '防控制链' }],
+              working_strengths: [],
+              priority_matches: [{ match_id: 9100000882, hero: '幻影刺客', why: '补齐 1 Hz 录像' }],
+              blind_spots: ['尚无已解析录像，无视野与语音数据。'],
+            },
+          }],
+        };
+      }
+      // Turn 10 (repair turn): check that `where` path was provided in the repair prompt!
+      const lastUser = opts.messages[opts.messages.length - 1]?.content ?? '';
+      expect(lastUser).toContain('[root_causes[0].evidence[0].fact]');
+      return {
+        toolCalls: [{
+          id: 'rep_1',
+          name: 'submit_player_review',
+          args: {
+            verdict: '近 1 场天梯败局 GPM 450，需优先补齐关键装。',
+            root_causes: [{
+              title: '中期节奏偏慢',
+              claim: '近 1 场 GPM 450。',
+              evidence: [{ refs: ['player:overview'], match_ids: [9100000882], fact: '近 1 场均 GPM 450' }],
+              fix: { when: '10:00 后', do: '先刷黑皇杖再打团', why: '保证团战存活' },
+            }],
+            win_playbook: [{ stage: 'midgame_items', title: '优先做黑皇杖', when: '10:00 后', do: '先出黑皇杖再接团', why: '防控制链' }],
+            working_strengths: [],
+            priority_matches: [{ match_id: 9100000882, hero: '幻影刺客', why: '补齐 1 Hz 录像' }],
+            blind_spots: ['尚无已解析录像，无视野与语音数据。'],
+          },
+        }],
+      };
+    });
+
+    const out: any = await runPlayerCoach({ complete, dossier, mode: 'diagnosis', lang: 'zh' });
+    expect(out.status).toBe('ok');
+    expect(out.verification.repaired).toBe(true);
+    expect(seenCallOpts.every((o) => o.extraBody?.thinking?.type === 'disabled')).toBe(true);
+    expect(seenCallOpts[8].repairableTools).toEqual(['submit_player_review']);
+    expect(seenCallOpts[9].repairableTools).toEqual(['submit_player_review']);
+  });
+
+  it('prevents false cascade drops on prospective when/do cues & multi-sentence why while keeping past sight claims and evidence[].fact 100% strict', () => {
+    const dossier = buildPlayerDossier(
+      [makeRecentRow(0, { match_id: 9100000890, won: false, kda: [4, 9, 8], gpm: 450 })],
+      { scope: 'ranked' },
+    );
+
+    // 1. Prospective when/do cues (`血量低于 45%`, `差 1500 金`, forward ward/vision coaching) pass cleanly
+    //    AND hero_playbook_reference populates `kb_verified_facts.map_clocks` so STRATZ clocks pass.
+    const tools = createPlayerCoachTools({ dossier, lang: 'zh', mode: 'diagnosis' });
+    const heroRef: any = tools.find((t: any) => t.name === 'hero_playbook_reference')!.run({ hero: 'primal_beast', pos: 3 });
+    expect(Array.isArray(heroRef.kb_verified_facts?.map_clocks)).toBe(true);
+
+    const prospectiveReview = {
+      verdict: '近 1 场 GPM 450，中期需要补齐防御装再接团。',
+      root_causes: [{
+        title: '中期无防御装强开团',
+        claim: '近 1 场均 GPM 450，缺乏关键装支撑正面。',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000890], fact: '近 1 场均 GPM 450' }],
+        fix: {
+          when: '血量低于 45% 或距离黑皇杖还差 1500 金时',
+          do: '先在肉山坑外高台布假眼建立视野，补齐装备再接团',
+          why: '留住经济补出黑皇杖能显著提高团战容错。另外某局莫名亏了 8765 金。',
+          items: ['black_king_bar'],
+        },
+      }],
+      win_playbook: [{
+        stage: 'teamfight',
+        title: '控视野与装备齐备后再接肉山团',
+        when: '血量低于 50% 或买活差 2000 金时',
+        do: '先在河道高台布假眼占住视野，等黑皇杖成型后再先手',
+        why: '避免装备未成型前连续阵亡。',
+        items: ['black_king_bar'],
+      }],
+      working_strengths: [],
+      priority_matches: [{ match_id: 9100000890, hero: '幻影刺客', why: '补齐 1 Hz 录像' }],
+      blind_spots: ['录像不包含战争迷雾与视野信息。'],
+    };
+
+    const probs = inspectPlayerDiagnosis(prospectiveReview, dossier, 'zh', [heroRef]);
+    // Only the stray unverified number `8765` in `fix.why` should be flagged — with exact `where` path!
+    expect(probs).toHaveLength(1);
+    expect(probs[0]).toMatchObject({ kind: 'unsupported_number', where: 'root_causes[0].fix.why', text: '8765' });
+
+    // Sanitizer strips ONLY the unverified second sentence in `fix.why`, keeping the verified root_cause intact!
+    const clean = sanitizePlayerDiagnosis(prospectiveReview, dossier, 'zh', [heroRef]);
+    expect(clean.root_causes).toHaveLength(1);
+    expect(clean.root_causes[0].fix.why).toContain('黑皇杖');
+    expect(clean.root_causes[0].fix.why).not.toContain('8765');
+    expect(clean.win_playbook).toHaveLength(1);
+    expect(clean.blind_spots).toEqual(['录像不包含战争迷雾与视野信息。']);
+
+    // 2. Strict guards MUST remain enforced:
+    //    - Past fog-of-war claim inside `when`/`do` is STILL flagged
+    //    - Fabricated large number `1350` (engine ruler) or `99999` inside `do` is STILL flagged
+    //    - Past factual claim (`你近 7 场 88% 败局`) inside `when` is STILL flagged
+    //    - `evidence[].fact` NEVER admits `1500` or `45%`
+    const strictBad = {
+      verdict: '近 1 场 GPM 450。',
+      root_causes: [{
+        title: '违规用例',
+        claim: '近 1 场 GPM 450。',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000890], fact: '本局差 1500 金且胜率 45%' }],
+        fix: {
+          when: '你这局当时没视野被对面抓，你近 7 场 88% 败局如此',
+          do: '站位保持 1350 距离并刷 99999 金',
+          why: '测试严格兜底',
+        },
+      }],
+      win_playbook: [{ stage: 'teamfight', title: '测试', when: '10:00 后', do: '先做黑皇杖', why: '提高生存' }],
+      working_strengths: [],
+      priority_matches: [],
+      blind_spots: [],
+    };
+    const strictProbs = inspectPlayerDiagnosis(strictBad, dossier, 'zh', []);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].evidence[0].fact' && p.kind === 'unsupported_number' && p.text === '1500')).toBe(true);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].evidence[0].fact' && p.kind === 'unsupported_pct' && p.text === '45%')).toBe(true);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].fix.when' && p.kind === 'sight')).toBe(true);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].fix.when' && p.kind === 'unsupported_pct' && p.text === '88%')).toBe(true);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_number' && p.text === '1350')).toBe(true);
+    expect(strictProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_number' && p.text === '99999')).toBe(true);
+    const strictClean = sanitizePlayerDiagnosis(strictBad, dossier, 'zh', []);
+    expect(strictClean.root_causes).toHaveLength(0);
+
+    // 3. Affirmative-cue requirement (Codex P1 regression): historical or non-resource stats inside `when`/`do`
+    //    MUST still be rejected even when they don't contain "you lost" (e.g. "The fight participation rate was 93%.",
+    //    "Fight participation rate: 93%.", "Dealt 2000 hero damage.", "17 deaths in lane.").
+    const ungroundedStatInWhenDo = {
+      verdict: 'Recent match had 450 GPM.',
+      root_causes: [{
+        title: 'Low farm tempo',
+        claim: 'Recent match averaged 450 GPM.',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000890], fact: '450 GPM' }],
+        fix: {
+          when: 'The fight participation rate was 93%.',
+          do: 'Dealt 2000 hero damage with 17 deaths in lane.',
+          why: 'Stay focused on core timings.',
+        },
+      }],
+      win_playbook: [{
+        stage: 'teamfight',
+        title: 'Check stats',
+        when: 'Fight participation rate: 93%.',
+        do: 'Keep farming.',
+        why: 'Avoid bad fights.',
+      }],
+      working_strengths: [],
+      priority_matches: [],
+      blind_spots: [],
+    };
+    const statProbs = inspectPlayerDiagnosis(ungroundedStatInWhenDo, dossier, 'en', []);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.when' && p.kind === 'unsupported_pct' && p.text === '93%')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'win_playbook[0].when' && p.kind === 'unsupported_pct' && p.text === '93%')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_number' && p.text === '2000')).toBe(true);
+    expect(statProbs.some((p: any) => p.where === 'root_causes[0].fix.do' && p.kind === 'unsupported_count')).toBe(true);
+    const statClean = sanitizePlayerDiagnosis(ungroundedStatInWhenDo, dossier, 'en', []);
+    expect(statClean.root_causes).toHaveLength(0);
+    expect(statClean.win_playbook).toHaveLength(0);
   });
 });
 

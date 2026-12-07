@@ -1211,6 +1211,8 @@ export function createDshService({
           dossier,
           replayEntries: bundle.replayEntries,
           detailEntries: bundle.detailEntries,
+          replayMetaById: bundle.replayMetaById,
+          loadTrace: bundle.loadTrace,
           scope: body.scope,
           hero: body.hero,
           mode: body.mode,
