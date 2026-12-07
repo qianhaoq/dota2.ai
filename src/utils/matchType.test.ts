@@ -248,6 +248,19 @@ describe('lib/agent/matchType — canonical Valve/OpenDota match-type taxonomy',
     expect(board.match.review_supported).toBe(false);
     expect(board.match.standard_benchmarks_apply).toBe(false);
 
+    // Unknown != false: scoreboard preserves is_pve: null when mode/lobby metadata is absent or normal-without-mode
+    const bareMatch = { ...pveMatch, lobby_type: undefined, game_mode: undefined, human_players: undefined };
+    const bareBoard = buildScoreboard(bareMatch);
+    expect(bareBoard.match.match_type).toBe('unknown');
+    expect(bareBoard.match.is_pve).toBeNull();
+    expect(bareBoard.match.standard_benchmarks_apply).toBeNull();
+    expect(bareBoard.match.review_supported).toBe(true);
+
+    const normalNoModeBoard = buildScoreboard({ ...bareMatch, lobby_type: 0 });
+    expect(normalNoModeBoard.match.match_type).toBe('unknown');
+    expect(normalNoModeBoard.match.is_pve).toBeNull();
+    expect(normalNoModeBoard.match.standard_benchmarks_apply).toBeNull();
+
     const shaped = shapeRecent(86745912, [
       {
         match_id: 9200000001,
@@ -394,13 +407,14 @@ describe('PVE / Bot / Event HTTP 422 gating (service + httpContract + router)', 
   };
 
   let server: any;
+  let service: any;
   let baseUrl = '';
   const completeSpy = vi.fn();
   const prepareWorkerSpy = vi.fn();
   const byokFactorySpy = vi.fn(() => ({ complete: completeSpy }));
 
   beforeAll(async () => {
-    const service = createAgentService({
+    service = createAgentService({
       traces: createFileTraceStore(dir),
       complete: completeSpy,
       getMatchDetail: async (id: number) => (String(id) === PVE_MATCH_ID ? pveOpenDotaMatch : null),
@@ -502,6 +516,12 @@ describe('PVE / Bot / Event HTTP 422 gating (service + httpContract + router)', 
       body: JSON.stringify({ hero: 'axe', lang: 'zh', question: 'Why did I die?', history: [] }),
     });
     expect(byokChatRes.status).toBe(422);
+
+    // 8. Queued Cloud Tasks delivery (`service.run`) also blocks PVE parse & review tasks
+    const queuedParse = await service.run({ kind: 'parse', matchId: PVE_MATCH_ID });
+    expect(queuedParse).toMatchObject({ status: 'unsupported_mode', reason: 'pve_not_supported', match_type: 'pve' });
+    const queuedReview = await service.run({ kind: 'review', matchId: PVE_MATCH_ID, hero: 'axe', lang: 'zh' });
+    expect(queuedReview).toMatchObject({ status: 'unsupported_mode', reason: 'pve_not_supported', match_type: 'pve' });
 
     // Zero LLM calls, zero BYOK runtime constructions, zero worker runs
     expect(completeSpy).not.toHaveBeenCalled();
