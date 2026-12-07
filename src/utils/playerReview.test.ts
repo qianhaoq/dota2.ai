@@ -94,6 +94,7 @@ function makeMinimalTrace(matchId: number, myHero: string, {
     hp: [...hp],
     max_hp: [...max_hp],
     mana: [...mana],
+    mana_peak: [...mana],
     level: [...level],
     last_hits: i === 0 ? last_hits : new Array(n).fill(10),
   }));
@@ -427,6 +428,137 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     const goo = bbRef.mechanics.abilities.find((a: any) => a.ability === 'bristleback_viscous_nasal_goo');
     expect(bbPassive?.break).toBe('disabled');
     expect(goo?.linkens).toBe('blocked');
+    // Counter-item cost (e.g. Silver Edge 5700) is included in verified reference constants so prose quoting it passes verification!
+    const silverEdgeCost = bbRef.mechanics.counters_and_weaknesses.counter_items_by_tag.applies_break.find((x: any) => x.key === 'silver_edge')?.cost;
+    expect(silverEdgeCost).toBeGreaterThan(0);
+    expect(bbRef.kb_verified_facts.constants).toContain(silverEdgeCost);
+    const verCheck = inspectPlayerDiagnosis(
+      {
+        verdict: 'Recent losses stem from late items.',
+        root_causes: [],
+        win_playbook: [{
+          stage: 'midgame_items',
+          title: 'Break passive',
+          when: 'Facing Bristleback',
+          do: `Buy Silver Edge (${silverEdgeCost} gold)`,
+          why: `Silver Edge costs ${silverEdgeCost} gold and applies Break to disable Bristleback passive.`,
+        }],
+        working_strengths: [],
+        priority_matches: [],
+        blind_spots: [],
+      },
+      dossier,
+      'en',
+      [bbRef],
+    );
+    expect(verCheck.filter((i: any) => i.kind === 'unsupported_number')).toHaveLength(0);
+  });
+
+  it('checks actual root coverage for root-blocked escapes, enforces item mana affordability, and avoids 15-row buyback truncation', () => {
+    const matchPos1 = {
+      match_id: 9100000841,
+      game_mode: 22,
+      lobby_type: 7,
+      radiant_win: false,
+      players: [
+        { hero_id: 1, player_slot: 0, lane_role: 1, is_roaming: false, gold_per_min: 620, last_hits: 280 },
+        { hero_id: 11, player_slot: 1, lane_role: 2, is_roaming: false, gold_per_min: 590, last_hits: 240 },
+        { hero_id: 29, player_slot: 2, lane_role: 3, is_roaming: false, gold_per_min: 480, last_hits: 180 },
+        { hero_id: 5, player_slot: 3, lane_role: 1, is_roaming: false, gold_per_min: 250, last_hits: 35 },
+        { hero_id: 26, player_slot: 4, lane_role: 3, is_roaming: false, gold_per_min: 270, last_hits: 42 },
+        { hero_id: 25, player_slot: 128, lane_role: 2, is_roaming: false, gold_per_min: 600, last_hits: 250 },
+        { hero_id: 44, player_slot: 129, lane_role: 1, is_roaming: false, gold_per_min: 680, last_hits: 300 },
+        { hero_id: 2, player_slot: 130, lane_role: 3, is_roaming: false, gold_per_min: 520, last_hits: 200 },
+        { hero_id: 86, player_slot: 131, lane_role: 3, is_roaming: false, gold_per_min: 310, last_hits: 60 },
+        { hero_id: 30, player_slot: 132, lane_role: 1, is_roaming: false, gold_per_min: 280, last_hits: 40 },
+      ],
+    };
+
+    // 1. Anti-Mage Blink (`blocked_by_root: true`): NOT rooted -> counts unused ability (1); continuously rooted -> excluded (0)!
+    const makeAmTrace = (id: number, rooted: Array<[number, number]>) => {
+      const tr = makeMinimalTrace(id, 'antimage', {
+        durationSec: 1800,
+        deaths: [[1200, 0, 2]],
+        withControls: true,
+      });
+      tr.heroes[0] = { key: 'antimage', npc: 'npc_dota_hero_antimage', team: 2, player_index: 0, hero_id: 1 };
+      tr.names[0] = 'npc_dota_hero_antimage';
+      tr.names.push('antimage_blink');
+      tr.abilities[0] = { antimage_blink: { levels: [[0, 4]], cd: [[100, 106]] } };
+      tr.casts = [[100, 0, tr.names.indexOf('antimage_blink'), -1, 1]];
+      tr.damage = [[1189, 2, 0, -1, 600]];
+      tr.controls![0].rooted = rooted;
+      return tr;
+    };
+    const amFreeDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000841, hero: 'antimage', trace: makeAmTrace(9100000841, []), match: matchPos1, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(amFreeDiag.games[0].death_anatomy.unused_ready_ability_deaths).toBe(1);
+
+    const amRootedDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000842, hero: 'antimage', trace: makeAmTrace(9100000842, [[1188, 1200]]), match: { ...matchPos1, match_id: 9100000842 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(amRootedDiag.games[0].death_anatomy.unused_ready_ability_deaths).toBe(0);
+
+    // 2. BKB (mc = 50) with 0 mana throughout window -> confirmed unaffordable (`0`, NOT `1`);
+    //    with unsampled (`null`) mana -> unaudited (`null` + `death_audit_coverage` gap)!
+    const zeroManaTrace = makeMinimalTrace(9100000843, 'antimage', {
+      durationSec: 1800,
+      deaths: [[1200, 0, 2]],
+      bkbAt: 1000,
+      withControls: true,
+    });
+    zeroManaTrace.heroes[0].hero_id = 1;
+    zeroManaTrace.states[0].mana = new Array(zeroManaTrace.n).fill(0);
+    zeroManaTrace.states[0].mana_peak = new Array(zeroManaTrace.n).fill(0);
+    zeroManaTrace.damage = [[1189, 2, 0, -1, 600]];
+    const zeroManaDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000843, hero: 'antimage', trace: zeroManaTrace, match: { ...matchPos1, match_id: 9100000843 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(zeroManaDiag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBe(0);
+    expect(zeroManaDiag.games[0].death_anatomy.defensive_item_audited_deaths).toBe(1);
+
+    const unknownManaTrace = makeMinimalTrace(9100000844, 'antimage', {
+      durationSec: 1800,
+      deaths: [[1200, 0, 2]],
+      bkbAt: 1000,
+      withControls: true,
+    });
+    unknownManaTrace.heroes[0].hero_id = 1;
+    unknownManaTrace.states[0].mana = new Array(unknownManaTrace.n).fill(null);
+    unknownManaTrace.states[0].mana_peak = new Array(unknownManaTrace.n).fill(null);
+    unknownManaTrace.damage = [[1189, 2, 0, -1, 600]];
+    const unknownManaDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000844, hero: 'antimage', trace: unknownManaTrace, match: { ...matchPos1, match_id: 9100000844 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(unknownManaDiag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBeNull();
+    expect(unknownManaDiag.games[0].death_anatomy.defensive_item_unaudited_deaths).toBe(1);
+    expect(unknownManaDiag.gaps.some((g: any) => g.topic === 'death_audit_coverage')).toBe(true);
+
+    // 3. 16 late deaths after 30:00 with no buybacks (> MAX_LATE_DEATHS_LISTED = 15):
+    //    `late_deaths_no_buyback` MUST be uncapped `16` (not `15`), while `affordable_unused_buybacks`
+    //    stays `null` with explicit coverage + `buyback_audit_coverage` gap!
+    const lateDeaths: Array<[number, number, number]> = Array.from({ length: 16 }, (_, i) => [1820 + i * 60, 0, 2]);
+    const lateTrace = makeMinimalTrace(9100000845, 'antimage', {
+      durationSec: 2900,
+      deaths: lateDeaths,
+      withControls: true,
+      withBuybacks: true,
+    });
+    lateTrace.heroes[0].hero_id = 1;
+    const lateDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000845, hero: 'antimage', trace: lateTrace, match: { ...matchPos1, match_id: 9100000845 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(lateDiag.games[0].buyback.late_deaths_no_buyback).toBe(16);
+    expect(lateDiag.games[0].buyback.late_deaths_after_30_total).toBe(16);
+    expect(lateDiag.games[0].buyback.affordable_unused_buybacks).toBeNull();
+    expect(lateDiag.games[0].buyback.buyback_affordability_audited_deaths).toBe(15);
+    expect(lateDiag.gaps.some((g: any) => g.topic === 'buyback_audit_coverage')).toBe(true);
   });
 
   it('exposes inspect_match_replay, hero_playbook_reference (STRATZ + Wiki/KB), and mechanics_lookup (KB + Wiki) cleanly', () => {
