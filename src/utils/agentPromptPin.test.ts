@@ -50,8 +50,8 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  playerCoachVersion: 3,
-  playerCoach: '52841a2bb7a87a874958a2c6edbaef80ef74a4385499e507b4669e8bbfb39f5a',
+  playerCoachVersion: 4,
+  playerCoach: 'ba76ebdea9cb6419fc5155143a615e1432fe2d7a79bdeb881dc03a8af2f6a5de',
   externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',
 };
 
