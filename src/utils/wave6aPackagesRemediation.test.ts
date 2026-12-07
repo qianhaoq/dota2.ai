@@ -31,25 +31,27 @@ const fakeCtx = { get: () => null };
 
 describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
   describe('DSH tools & skill parity', () => {
-    it('appends UNTRUSTED_DATA_HINT to all 10 DSH tools and exposes lang on player_trends', () => {
-      expect(TOOL_NAMES).toHaveLength(10);
+    it('appends UNTRUSTED_DATA_HINT to all 11 DSH tools and exposes lang on player_trends and player_coach', () => {
+      expect(TOOL_NAMES).toHaveLength(11);
       expect(DSH_TOOL_DOCS.player_history.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.player_trends.description).toContain(UNTRUSTED_DATA_HINT);
+      expect(DSH_TOOL_DOCS.player_coach.description).toContain(UNTRUSTED_DATA_HINT);
       expect(DSH_TOOL_DOCS.patch_advisor.description).toContain(UNTRUSTED_DATA_HINT);
       expect(PARAMETERS.player_trends.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru', 'es'] });
+      expect(PARAMETERS.player_coach.lang).toMatchObject({ type: 'string', enum: ['en', 'zh', 'ru', 'es'] });
 
       const dummyCoach = Object.fromEntries(
-        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup', 'player_history', 'player_trends', 'patch_advisor']
+        ['recent_matches', 'match_scoreboard', 'replay_ask', 'hero_matchup', 'wiki_lookup', 'mechanics_lookup', 'player_history', 'player_trends', 'player_coach', 'patch_advisor']
           .map((n) => [n, vi.fn(async () => ({ ok: true }))]),
       );
       const defs = toolOptions({ coach: dummyCoach, replay: { review: vi.fn(async () => ({ ok: true })) } });
-      expect(defs).toHaveLength(10);
+      expect(defs).toHaveLength(11);
       for (const def of defs as Array<{ description: string }>) {
         expect(def.description).toContain(UNTRUSTED_DATA_HINT);
       }
     });
 
-    it('keeps SKILL metadata aligned with all 10 tools and parameters (with dota2ai_player_history replacing dota2ai_focus_check)', () => {
+    it('keeps SKILL metadata aligned with all 11 tools and parameters (including dota2ai_player_coach)', () => {
       const reg = skillRegistration();
       expect(SKILL.description).not.toContain('Focus Card');
       expect(SKILL.description).toContain('player trends');
@@ -57,6 +59,7 @@ describe('Wave 6a remediation — DSH, CLI, MCP parity & hardening', () => {
       expect(reg.content).toContain('dota2ai_player_history');
       expect(reg.content).not.toContain('dota2ai_focus_check');
       expect(reg.content).toContain('dota2ai_player_trends({account, lang?})');
+      expect(reg.content).toContain('dota2ai_player_coach');
       expect(reg.content).toContain('dota2ai_patch_advisor');
       expect(reg.content).toContain('section?');
       expect(reg.content).toContain('include_items?');

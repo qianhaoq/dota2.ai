@@ -14,6 +14,7 @@ import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
 import { TEAM_AUDIT_PROMPT_VERSION, teamAuditSystem } from '../../lib/agent/teamAudit.js';
+import { PLAYER_COACH_PROMPT_VERSION, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
 import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
 import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
 
@@ -49,7 +50,9 @@ const SURFACE_PINS = {
   advisor: 'f502f3678d9d028f32174fd953b5e2b4c34f861d18a6ef72ccfe45c543560c18',
   teamAuditVersion: 3,
   teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
-  externalToolDocs: '8c0cd52f476ddfe119a476d4a57045870ccb1e618e85b6790bffcbb29c0b439d',
+  playerCoachVersion: 2,
+  playerCoach: '0392a454e6b061669aea5752fb7c5166483cf592aeafdfd4db6680bc0b7ea8a2',
+  externalToolDocs: 'fe63b9273f0b8a905f2ccb0a068e0b4759106bcec5e57709bff742dfb4dd7aba',
 };
 
 function promptHash() {
@@ -117,6 +120,15 @@ function externalToolDocsHash() {
   return sha256({ UNTRUSTED_DATA_HINT, TOOL_DOCS, DSH_TOOL_DOCS });
 }
 
+function playerCoachHash() {
+  const prompts: Record<string, string> = {};
+  for (const lang of ['en', 'zh', 'ru', 'es']) {
+    prompts[`diag:${lang}`] = playerCoachSystem(lang);
+    prompts[`ask:${lang}`] = playerCoachAskSystem(lang);
+  }
+  return sha256(prompts);
+}
+
 describe('deep review prompt pin', () => {
   it('the prompt version is the pinned one', () => {
     expect(DEEP_REVIEW_PROMPT_VERSION).toBe(PIN.version);
@@ -142,6 +154,11 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
   it('pins teamAuditSystem across all languages, tones, and sides with its own TEAM_AUDIT_PROMPT_VERSION', () => {
     expect(TEAM_AUDIT_PROMPT_VERSION).toBe(SURFACE_PINS.teamAuditVersion);
     expect(teamAuditHash()).toBe(SURFACE_PINS.teamAudit);
+  });
+
+  it('pins playerCoachSystem and playerCoachAskSystem across all 4 languages with PLAYER_COACH_PROMPT_VERSION', () => {
+    expect(PLAYER_COACH_PROMPT_VERSION).toBe(SURFACE_PINS.playerCoachVersion);
+    expect(playerCoachHash()).toBe(SURFACE_PINS.playerCoach);
   });
 
   it('pins external MCP/DSH static tool descriptions (TOOL_DOCS, DSH_TOOL_DOCS, UNTRUSTED_DATA_HINT)', () => {

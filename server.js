@@ -781,11 +781,33 @@ function readBuiltIndexHtml() {
   return builtIndexHtml;
 }
 
-// "Your recent games" from a Steam friend code (OpenDota recentMatches, fallback Steam Web API).
+// "Your recent games" from a Steam friend code (OpenDota 30-match history including non-significant modes,
+// fallback OpenDota recentMatches, fallback Steam Web API). In-memory 60s TTL only (ADR-003: zero PII persistence).
+const OPENDOTA_PLAYER_MATCHES_PROJECTION = [
+  'duration', 'game_mode', 'lobby_type', 'hero_id', 'start_time',
+  'kills', 'deaths', 'assists', 'gold_per_min', 'xp_per_min',
+  'last_hits', 'hero_damage', 'tower_damage', 'lane_role',
+  'is_roaming', 'party_size', 'average_rank', 'leaver_status',
+].map((f) => `project=${f}`).join('&');
+
 const recentService = createRecentService({
   fetchRecent: async (id) => {
     const { source, value } = await fetchFromSources(recentSources(), {
-      opendota: () => fetchWithRetry(`${OPENDOTA_API}/players/${id}/recentMatches`, 1, 1000, { timeoutMs: 10000 }),
+      opendota: async () => {
+        try {
+          const rows = await fetchWithRetry(
+            `${OPENDOTA_API}/players/${id}/matches?limit=30&significant=0&${OPENDOTA_PLAYER_MATCHES_PROJECTION}`,
+            1,
+            1000,
+            { timeoutMs: 10000 },
+          );
+          if (Array.isArray(rows)) return rows;
+        } catch (err) {
+          // Fall back to OpenDota recentMatches (20 games) if /matches projection fails transiently.
+          if (err?.status === 404 || err?.status === 429) throw err;
+        }
+        return fetchWithRetry(`${OPENDOTA_API}/players/${id}/recentMatches`, 1, 1000, { timeoutMs: 10000 });
+      },
       steam_web_api: () => steamWebApi.fetchRecent(id),
     }, { onFallback: (from, to, err) => console.warn(`[upstream] recent: ${from} failed (${err?.status ?? err?.message ?? err}); trying ${to}`) });
     return { rows: value, source };

@@ -1,6 +1,8 @@
 import type { CoachReport, RecentMatches } from './types';
 import type { PlayerProfile } from '../user/types';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
+import { internalHeaders } from '../services/analytics';
+import { byokHeaders } from '../agent/byokStore';
 
 export class CoachApiError extends Error {
   constructor(public code: string, message: string, public status: number, public retryAfterSec?: number) {
@@ -140,6 +142,283 @@ export async function fetchPlayerTrends(accountId: string, signal?: AbortSignal)
     return body && typeof body.games_parsed === 'number' ? (body as PlayerTrends) : null;
   } catch {
     return null;
+  }
+}
+
+export type PlayerCoachScope = 'standard' | 'ranked';
+
+export interface PlayerRecordSummary {
+  games: number;
+  decided: number;
+  wins: number;
+  losses: number;
+  win_rate_pct: number | null;
+  avg_deaths: number | null;
+}
+
+export interface PlayerDossier {
+  schema: string;
+  scope: PlayerCoachScope;
+  account_id?: number | string;
+  overview: {
+    ref: string;
+    scope: PlayerCoachScope;
+    source: 'opendota' | 'steam_web_api';
+    fetched_total: number;
+    analyzed_games: number;
+    decided_games: number;
+    wins: number;
+    losses: number;
+    win_rate_pct: number | null;
+    kda: { avg_kills: number; avg_deaths: number; avg_assists: number; ratio: number; sample_games: number } | null;
+    avg_duration_min: { value: number; sample_games: number } | null;
+    avg_gpm: { value: number; sample_games: number } | null;
+    avg_xpm: { value: number; sample_games: number } | null;
+    party_vs_solo: { solo: PlayerRecordSummary | null; party: PlayerRecordSummary | null } | null;
+    excluded_non_standard: {
+      total: number;
+      turbo: number;
+      pve: number;
+      custom: number;
+      unranked: number;
+      unknown_mode: number;
+    };
+  };
+  streak: {
+    ref: string;
+    current_streak: { kind: 'win' | 'loss'; count: number; match_ids: number[]; heroes: string[] } | null;
+    longest_loss_streak_in_window: number | null;
+    longest_win_streak_in_window: number | null;
+    recent_form_newest_first: string | null;
+    last_10: { games: number; decided: number; wins: number; losses: number; win_rate_pct: number | null } | null;
+    chronology_unknown?: boolean;
+  };
+  sessions: {
+    ref: string;
+    session_gap_minutes: number;
+    quick_requeue_threshold_minutes: number;
+    sessions_count: number | null;
+    longest_session_games: number | null;
+    multi_game_sessions: number | null;
+    by_game_position_in_session: {
+      game_1: PlayerRecordSummary;
+      game_2_to_3: PlayerRecordSummary | null;
+      game_4_plus: PlayerRecordSummary | null;
+    } | null;
+    quick_requeue_after_loss: (PlayerRecordSummary & { match_ids: number[] }) | null;
+    after_break_or_win: PlayerRecordSummary | null;
+  };
+  heroes: {
+    ref: string;
+    unique_heroes: number;
+    hero_diversity_ratio: number | null;
+    top_heroes: Array<{
+      hero: string;
+      hero_id: number | null;
+      en: string;
+      zh: string;
+      games: number;
+      wins: number;
+      losses: number;
+      win_rate_pct: number | null;
+      avg_deaths: number | null;
+      avg_gpm: number | null;
+      match_ids: number[];
+    }>;
+    one_off_heroes: PlayerRecordSummary | null;
+    repeat_heroes_2_plus: PlayerRecordSummary | null;
+  };
+  contrasts: {
+    ref: string;
+    comparable: boolean;
+    wins_games: number;
+    losses_games: number;
+    deltas_loss_minus_win: {
+      deaths: number | null;
+      kills: number | null;
+      gpm: number | null;
+      duration_min: number | null;
+      hero_damage: number | null;
+    } | null;
+  };
+  trends: { ref: string; games_parsed: number; enough_sample: boolean; match_ids: number[] } | null;
+  priority_replays: Array<{
+    match_id: number;
+    ref: string;
+    hero: string;
+    en: string;
+    zh: string;
+    slot: number | null;
+    won: boolean | null;
+    kda: [number, number, number] | null;
+    duration_min: number | null;
+    has_cached_trace: boolean;
+  }>;
+  matches: Array<{
+    ref: string;
+    match_id: number;
+    hero: string;
+    en: string;
+    zh: string;
+    slot: number | null;
+    won: boolean | null;
+    kda: [number, number, number] | null;
+    match_type: string;
+  }>;
+  gaps: Array<{ topic: string; reason: string }>;
+}
+
+export interface PlayerCoachEvidence {
+  refs: string[];
+  match_ids?: number[];
+  fact: string;
+}
+
+export interface PlayerCoachAction {
+  when: string;
+  do: string;
+  why: string;
+}
+
+export interface PlayerCoachReview {
+  schema: string;
+  prompt_version: number;
+  scope: PlayerCoachScope;
+  lang: 'en' | 'zh' | 'ru' | 'es';
+  analyzed_games: number;
+  verdict: string;
+  patterns: Array<{
+    title: string;
+    claim: string;
+    evidence: PlayerCoachEvidence[];
+    actions: PlayerCoachAction[];
+  }>;
+  positives: Array<{
+    title: string;
+    detail: string;
+    evidence: PlayerCoachEvidence[];
+  }>;
+  next_session_plan: PlayerCoachAction[];
+  priority_matches: Array<{
+    match_id: number;
+    hero: string;
+    hero_slug?: string | null;
+    slot?: number | null;
+    won?: boolean | null;
+    kda?: [number, number, number] | null;
+    why: string;
+  }>;
+  blind_spots: string[];
+}
+
+export interface PlayerCoachReadyPayload {
+  status: 'ready';
+  mode: 'diagnosis';
+  review: PlayerCoachReview;
+  dossier_meta?: {
+    scope: PlayerCoachScope;
+    analyzed_games: number;
+    excluded?: PlayerDossier['overview']['excluded_non_standard'];
+    cached_replays?: number;
+  };
+  verification?: { repaired: boolean; dropped: number; remaining_problems?: number };
+  model?: string | null;
+  byok?: boolean;
+}
+
+export interface PlayerCoachStreamEvents {
+  onStep?: (step: { tool: string; args?: Record<string, unknown> }) => void;
+  onReady?: (payload: PlayerCoachReadyPayload) => void;
+  onAskText?: (text: string, unverified: Array<{ kind: string; text: string }>, meta?: { model?: string | null; byok?: boolean }) => void;
+  onError: (code: string, retryAfterSec?: number) => void;
+  onDone?: () => void;
+}
+
+/** Layer A: Deterministic 30-match Standard PvP Player Dossier (0 LLM calls). Null when unavailable. */
+export async function fetchPlayerDossier(
+  accountId: string,
+  opts: { scope?: PlayerCoachScope; hero?: string | number | null; signal?: AbortSignal } = {},
+): Promise<PlayerDossier | null> {
+  try {
+    const qs = new URLSearchParams();
+    if (opts.scope) qs.set('scope', opts.scope);
+    if (opts.hero != null && opts.hero !== '') qs.set('hero', String(opts.hero));
+    const q = qs.toString();
+    const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/dossier${q ? `?${q}` : ''}`, { signal: opts.signal });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && body.schema === 'dota2.ai/player-dossier@1' ? (body as PlayerDossier) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Layer B: Stateless SSE Player-Level Cross-Match Coach (site failover GPT->DeepSeek or Web BYOK). */
+export async function runPlayerCoachStream(
+  accountId: string,
+  body: {
+    scope: PlayerCoachScope;
+    lang: string;
+    mode: 'diagnosis' | 'ask';
+    question?: string;
+    history?: Array<{ q: string; a: string }>;
+    diagnosis?: PlayerCoachReview;
+    hero?: string | number | null;
+  },
+  ev: PlayerCoachStreamEvents,
+  signal?: AbortSignal,
+): Promise<void> {
+  const extra = byokHeaders();
+  const payload = JSON.stringify({
+    scope: body.scope,
+    lang: body.lang,
+    mode: body.mode,
+    ...(body.question ? { question: body.question } : {}),
+    ...(body.history?.length ? { history: body.history } : {}),
+    ...(body.diagnosis ? { diagnosis: body.diagnosis } : {}),
+    ...(body.hero != null && body.hero !== '' ? { hero: body.hero } : {}),
+  });
+  let res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/coach`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    body: payload,
+    signal,
+  });
+  if (res.status === 501 && Object.keys(extra).length > 0) {
+    const errBody = await res.clone().json().catch(() => ({}));
+    if (errBody?.code === 'byok_not_enabled') {
+      res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/coach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+        body: payload,
+        signal,
+      });
+    }
+  }
+  if (!res.ok || !res.body) {
+    const b = await res.json().catch(() => ({}));
+    throw new CoachApiError(b.code ?? 'failed', b.error ?? `HTTP ${res.status}`, res.status, b.retryAfterSec);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      if (!frame.startsWith('data: ')) continue;
+      let msg: any;
+      try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (msg.step) ev.onStep?.(msg.step);
+      else if (msg.status === 'ready' && msg.review) ev.onReady?.(msg as PlayerCoachReadyPayload);
+      else if (msg.status === 'ok' && typeof msg.text === 'string') ev.onAskText?.(msg.text, msg.unverified ?? [], { model: msg.model ?? null, byok: msg.byok === true });
+      else if (msg.error) ev.onError(String(msg.error), msg.retry_in_sec);
+      else if (msg.done) ev.onDone?.();
+    }
   }
 }
 

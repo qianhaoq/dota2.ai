@@ -120,7 +120,7 @@
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
-Запускайте полный встроенный интерфейс `dota2.ai` и **9 локальных инструментов DSH** внутри **[DeepSeek Harness](https://www.deepseek.com/harness/)** со своим ключом DeepSeek API — **без терминала, без очередей, без дневного лимита и с приватным локальным кэшем (`$DSH_HOME/dota2ai`)**:
+Запускайте полный встроенный интерфейс `dota2.ai` и **11 локальных инструментов DSH** внутри **[DeepSeek Harness](https://www.deepseek.com/harness/)** со своим ключом DeepSeek API — **без терминала, без очередей, без дневного лимита и с приватным локальным кэшем (`$DSH_HOME/dota2ai`)**:
 
 1. **Скачайте и откройте [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) и добавьте свой **DeepSeek API Key**.
 2. **Отправьте одно сообщение** в чат (автоматически установит `@qianhaoq/dsh-dota2ai` из npm / npmmirror):
@@ -130,7 +130,7 @@
 3. **Нажмите `dota2.ai` в левой панели**, чтобы открыть полную страницу разбора — или напишите в чате: *«Разбери мой матч Dota 2 9100904020 — я играл на Beastmaster.»*
 
 <details>
-<summary><b>Установка на Linux / CLI (<code>dsh web</code>) и 9 локальных инструментов DSH</b></summary>
+<summary><b>Установка на Linux / CLI (<code>dsh web</code>) и 11 локальных инструментов DSH</b></summary>
 
 Требуется **Node 24.9+** и DSH `0.2.x`:
 
@@ -140,7 +140,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Локальный кэш `$DSH_HOME/dota2ai` и 10 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_patch_advisor`.
+Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`.
 
 </details>
 

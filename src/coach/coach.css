@@ -2445,3 +2445,352 @@
   height: 32px;
   margin-block: -4px;
 }
+
+/* --------------------------------------------------------------------------
+   Player-Level Cross-Match Coach Panel (.plc)
+   -------------------------------------------------------------------------- */
+.plc {
+  margin-bottom: 24px;
+  padding: 20px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.plc-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.plc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.plc-cta {
+  padding: 9px 16px;
+  border: 1px solid color-mix(in srgb, var(--hero) 55%, transparent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.plc-cta:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.plc-cta:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.plc-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.plc-chip.is-streak-loss {
+  color: var(--dire);
+  border-color: color-mix(in srgb, var(--dire) 38%, transparent);
+  background: var(--dire-soft);
+  font-weight: 600;
+}
+
+.plc-chip.is-streak-win {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 38%, transparent);
+  background: var(--radiant-soft);
+  font-weight: 600;
+}
+
+.plc-chip.is-replays {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 36%, transparent);
+  background: var(--gold-soft);
+}
+
+.plc-excluded {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.plc-empty,
+.plc-working {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.plc-report {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.plc-verdict {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.plc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plc-block-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.plc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.plc-card {
+  padding: 14px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plc-card.is-positive {
+  border-color: color-mix(in srgb, var(--good) 32%, transparent);
+}
+
+.plc-card-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.plc-card-claim {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.plc-ev-list,
+.plc-action-list,
+.plc-plan-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.plc-ev-item {
+  display: list-item;
+}
+
+.plc-match-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.plc-match-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-decoration: none;
+}
+
+.plc-match-pill:hover {
+  border-color: var(--line-strong);
+}
+
+.plc-plan-why {
+  color: var(--text-3);
+}
+
+.plc-priority-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plc-priority-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border-radius: var(--r-inner);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.plc-priority-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.plc-priority-why {
+  color: var(--text-2);
+}
+
+.plc-open-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plc-open-link:hover {
+  text-decoration: underline;
+}
+
+.plc-blind {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+  padding: 10px 12px;
+  border-radius: var(--r-inner);
+  background: var(--panel-2);
+  border: 1px dashed var(--line);
+}
+
+.plc-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.plc-ask-history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plc-ask-turn {
+  padding: 10px 14px;
+  border-radius: var(--r-inner);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plc-ask-q {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.plc-ask-a {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+
+.plc-ask-form {
+  display: flex;
+  gap: 8px;
+}
+
+.plc-ask-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.plc-ask-btn {
+  padding: 9px 16px;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line-2);
+  background: var(--panel-3);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plc-ask-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.plc-meta-foot {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}

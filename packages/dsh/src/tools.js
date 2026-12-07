@@ -8,7 +8,7 @@ const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'intege
 const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 
-export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'patch_advisor'];
+export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'player_coach', 'patch_advisor'];
 
 export const DSH_TOOL_DOCS = {
   player_history: {
@@ -16,6 +16,9 @@ export const DSH_TOOL_DOCS = {
   },
   player_trends: {
     description: `Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.${UNTRUSTED_DATA_HINT}`,
+  },
+  player_coach: {
+    description: `Diagnose a player's recent stretch of up to 30 Standard PvP matches (Ranked + Unranked, or Ranked-only; excludes Turbo, Bot/PVE, Custom) combining recent match telemetry, cached replays, and local DSH player history to explain losing streaks, session/requeue patterns, hero-pool spread, and win-vs-loss deltas.${UNTRUSTED_DATA_HINT}`,
   },
   patch_advisor: {
     description: `Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.${UNTRUSTED_DATA_HINT}`,
@@ -116,6 +119,13 @@ export const PARAMETERS = {
     account: { type: 'string', required: true, description: 'Steam friend code or a Steam/OpenDota/Dotabuff/STRATZ profile link' },
     lang: LANG,
   },
+  player_coach: {
+    account: { type: 'string', required: true, description: 'Steam friend code or a Steam/OpenDota/Dotabuff/STRATZ profile link' },
+    scope: { type: 'string', enum: ['standard', 'ranked'], description: 'Match scope: standard (Ranked + Unranked PvP, default) or ranked (Ranked only); Turbo/PVE/Custom always excluded' },
+    hero: { type: 'string', description: 'Optional hero key or hero ID to narrow the diagnosis' },
+    question: { type: 'string', description: 'Optional specific question (e.g. losing streak or hero pool focus, at most 500 characters)' },
+    lang: LANG,
+  },
   patch_advisor: {
     question: { type: 'string', required: true, description: 'Patch or meta question (at most 500 characters)' },
     lang: LANG,
@@ -143,7 +153,7 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
       description: doc.dsh ?? doc.description,
       parameters: PARAMETERS[name],
       output: OUTPUT,
-      timeoutMs: name === 'replay_ask' ? 200_000 : name === 'patch_advisor' ? 120_000 : 60_000,
+      timeoutMs: name === 'replay_ask' ? 200_000 : name === 'patch_advisor' || name === 'player_coach' ? 120_000 : 60_000,
       async execute(args, exec) {
         try {
           return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));

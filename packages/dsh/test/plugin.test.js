@@ -24,6 +24,7 @@ import { gzipSync } from 'node:zlib';
 import { buildPlugin } from '../scripts/build.mjs';
 import { releaseManifest, selectDshPatchSnapshots } from '../scripts/pack.mjs';
 import { ToolCard } from '../src/client/ToolCard.tsx';
+import { createDshApiFetch } from '../src/client/transport.ts';
 import { en as dshEn, es as dshEs, ru as dshRu, zh as dshZh } from '../src/client/locales.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../src/fixtures/coach/match9091400302.parsed.json', import.meta.url), 'utf8'));
@@ -100,7 +101,7 @@ function scriptedDshLlm(turnHandler, { providers = [{ id: 'deepseek', name: 'Dee
 }
 
 describe('DSH tool definitions', () => {
-  it('offers the ten prefixed tools so the plugin has full web-coaching parity cleanly', () => {
+  it('offers the eleven prefixed tools so the plugin has full web-coaching parity cleanly', () => {
     const tools = toolOptions({ coach: {}, replay: unusedReplay });
     expect(tools.map((t) => t.name)).toEqual(TOOL_NAMES);
     expect(TOOL_NAMES).toEqual([
@@ -113,6 +114,7 @@ describe('DSH tool definitions', () => {
       'dota2ai_mechanics_lookup',
       'dota2ai_player_history',
       'dota2ai_player_trends',
+      'dota2ai_player_coach',
       'dota2ai_patch_advisor',
     ]);
     for (const t of tools) {
@@ -1541,6 +1543,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       wiki_lookup: async () => ({ _data_boundary: forged, kind: 'mechanic', name: '驱散', wiki_patch: '7.42a' }),
       player_history: async () => ({ _data_boundary: forged, schema: 'dota2.ai/player-history-summary@1', storage: 'local_only', sample_games: 1, matches: [] }),
       player_trends: async () => ({ _data_boundary: forged, account_id: 42, games_parsed: 3, enough_sample: true }),
+      player_coach: async () => ({ _data_boundary: forged, status: 'ready', account_id: 42, review: { verdict: 'Stop quick requeuing.' } }),
       patch_advisor: async () => ({ _data_boundary: forged, status: 'ok', answer: 'Patch 7.42a.' }),
     };
     const replay = {
@@ -1570,6 +1573,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       ['dota2ai_wiki_lookup', { mode: 'mechanic', query: 'dispel' }],
       ['dota2ai_player_history', { account: '42' }],
       ['dota2ai_player_trends', { account: '42' }],
+      ['dota2ai_player_coach', { account: '42', scope: 'ranked' }],
       ['dota2ai_patch_advisor', { question: 'What changed?' }],
     ];
 
@@ -1850,6 +1854,128 @@ describe('DSH local service end-to-end (service.js)', () => {
 
       const paEsHtml = renderNewCard('dota2ai_patch_advisor', { question: '7.42?' }, pa, dshEs);
       expect(paEsHtml).toContain('dota2.ai · Asesor de parche');
+
+      await dsh.shutdown();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('executes dota2ai_player_coach locally with player-history.json, strips account_id from prompts, and streams /players/:id/coach via createDshApiFetch', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-player-coach-'));
+    try {
+      const seenPrompts = [];
+      const llm = scriptedDshLlm((opts) => {
+        const promptText = opts.messages.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
+        seenPrompts.push(promptText);
+        return {
+          text: JSON.stringify({
+            verdict: 'Recent 2 ranked games are 0W-2L on a 2-game losing streak.',
+            patterns: [{
+              title: 'High deaths across losses',
+              claim: 'Both recent ranked games ended in defeat with high deaths.',
+              evidence: [{ refs: ['player:streak', 'player:local_history'], match_ids: [9100904020], fact: '2-game losing streak with local history recorded' }],
+              actions: [{ when: 'After 2 straight losses', do: 'Pause queueing and review one replay', why: 'Avoid tilt requeue' }],
+            }],
+            positives: [],
+            next_session_plan: [{ when: 'Next session', do: 'Stick to 2 comfort heroes', why: 'Stabilize early lane execution' }],
+            priority_matches: [{ match_id: 9100904020, hero: 'Beastmaster', why: 'Representative loss to review' }],
+            blind_spots: ['Match summaries do not record fog of war or voice comms.'],
+          }),
+          usage: { inputTokens: 120, outputTokens: 60 },
+        };
+      });
+
+      const fetchImpl = vi.fn(async (url) => {
+        if (String(url).includes('/api/agent/players/86745912/recent')) {
+          return new Response(JSON.stringify({
+            account_id: 86745912,
+            source: 'opendota',
+            matches: [
+              { match_id: 9100904020, start_time: 1795000000, duration: 2200, hero: { id: 38, en: 'Beastmaster', zh: '兽王', slug: 'beastmaster' }, slot: 0, radiant: true, won: false, kda: [2, 11, 5], game_mode: 22, lobby_type: 7, match_type: 'ranked', ranked: true, is_turbo: false, is_pve: false, is_standard_pvp: true },
+              { match_id: 9100904021, start_time: 1794995000, duration: 2100, hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe' }, slot: 1, radiant: true, won: false, kda: [3, 9, 6], game_mode: 22, lobby_type: 7, match_type: 'ranked', ranked: true, is_turbo: false, is_pve: false, is_standard_pvp: true },
+              { match_id: 9100904022, start_time: 1794990000, duration: 1200, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', slug: 'phantom_assassin' }, slot: 2, radiant: true, won: true, kda: [15, 1, 8], game_mode: 23, lobby_type: 0, match_type: 'turbo', ranked: false, is_turbo: true, is_pve: false, is_standard_pvp: false },
+            ],
+          }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ error: 'not_found' }), { status: 404, headers: { 'content-type': 'application/json' } });
+      });
+
+      const dsh = createDshService({
+        ctx: {
+          llm,
+          agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) },
+        },
+        config: { homeDir: dir, apiBase: 'https://dota2.ai' },
+        fetchImpl,
+      });
+      await dsh.playerHistory.recordMatch('86745912', {
+        match_id: 9100904020,
+        hero: 'beastmaster',
+        role_group: 'core',
+        role_pos: 3,
+        played_at: 1795000000,
+        won: false,
+        metrics: { deaths_total: 11, lh_10m: 44 },
+      });
+      // Record a second local history match for an unranked / different hero outside the ranked/axe slice
+      await dsh.playerHistory.recordMatch('86745912', {
+        match_id: 9100904099,
+        hero: 'antimage',
+        role_group: 'core',
+        role_pos: 1,
+        played_at: 1794980000,
+        won: true,
+        metrics: { deaths_total: 1, lh_10m: 78 },
+      });
+
+      const tools = byName(toolOptions({ coach: dsh.coach, replay: dsh.replay, lang: 'en' }));
+      const pc = await tools.dota2ai_player_coach.execute({ account: '86745912', scope: 'ranked', lang: 'en' });
+      expect(pc.status).toBe('ready');
+      expect(pc.surface).toBe('native_dsh');
+      expect(pc.panel_route).toBe('/p/86745912?lang=en#player-coach');
+      expect(pc.dossier_meta.analyzed_games).toBe(2);
+      expect(pc.dossier_meta.excluded.turbo).toBe(1);
+      // Local history must reach the dossier prompt (via summarize, never dead .query()) while account_id is stripped!
+      expect(seenPrompts[0]).toContain('player:local_history');
+      expect(seenPrompts[0]).not.toContain('86745912');
+
+      // DSH UI transport (`createDshApiFetch`) routes GET /dossier -> request and POST /coach -> stream!
+      const streamSpy = vi.fn((req, sig) => dsh.handleStream(req, sig));
+      const reqSpy = vi.fn(async (req, sig) => ({ ok: true, value: await dsh.handleRequest(req, sig) }));
+      const apiFetch = createDshApiFetch({
+        request: reqSpy,
+        stream: streamSpy,
+        getProfile: async () => ({ ok: true, value: { accountId: null, reviewed: [], seenUntil: null } }),
+        saveProfile: async () => ({ ok: true, value: { accountId: null, reviewed: [], seenUntil: null } }),
+      });
+
+      const dosRes = await apiFetch('/api/agent/players/86745912/dossier?scope=ranked');
+      expect(dosRes.status).toBe(200);
+      const dosJson = await dosRes.json();
+      expect(dosJson.local_history?.ref).toBe('player:local_history');
+      expect(dosJson.local_history?.games_recorded).toBe(1);
+      expect(dosJson.local_history?.match_ids).toEqual([9100904020]);
+      expect(dosJson.local_history?.heroes).toEqual(['beastmaster']);
+      expect(reqSpy).toHaveBeenCalledTimes(1);
+
+      // Narrowing dossier to hero=axe MUST exclude Beastmaster/Anti-Mage local history records (zero cross-hero leakage)
+      const axeDosRes = await apiFetch('/api/agent/players/86745912/dossier?scope=ranked&hero=axe');
+      expect(axeDosRes.status).toBe(200);
+      const axeDosJson = await axeDosRes.json();
+      expect(axeDosJson.overview.analyzed_games).toBe(1);
+      expect(axeDosJson.local_history).toBeUndefined();
+
+      const sseRes = await apiFetch('/api/agent/players/86745912/coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'ranked', lang: 'en', mode: 'diagnosis' }),
+      });
+      expect(sseRes.status).toBe(200);
+      expect(streamSpy).toHaveBeenCalledTimes(1);
+      const sseText = await sseRes.text();
+      expect(sseText).toContain('"status":"ready"');
+      expect(sseText).toContain('"done":true');
 
       await dsh.shutdown();
     } finally {

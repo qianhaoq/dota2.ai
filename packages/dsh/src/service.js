@@ -12,6 +12,12 @@ import {
   createAgentHandlers,
   parseChatRequest,
 } from '../../../lib/agent/httpContract.js';
+import {
+  parsePlayerCoachBody,
+  parsePlayerHeroFilter,
+  parsePlayerScope,
+} from '../../../lib/agent/playerReview/schema.js';
+import { buildPlayerDossier } from '../../../lib/agent/playerReview/dossier.js';
 import { publicAccountIdForHero } from '../../../lib/agent/service/reviewRunner.js';
 import {
   MAX_HISTORY_RECORDS_PER_ACCOUNT,
@@ -463,7 +469,28 @@ export function createDshService({
   });
 
   // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
+  // Strictly filters local history to the exact diagnosis scope (`ranked` vs `standard`) and optional `hero`
+  // before aggregating so out-of-scope or cross-hero records never contaminate `player:local_history`.
   const playerHistory = createPlayerHistoryStore(rootDocs, 'player-history.json');
+  const loadLocalHistoryForDossier = async (accountId, { recentData, scope = 'standard', hero = null } = {}) => {
+    try {
+      const rawMatches = Array.isArray(recentData)
+        ? recentData
+        : (Array.isArray(recentData?.matches) ? recentData.matches : []);
+      const preliminary = buildPlayerDossier(rawMatches, { accountId: Number(accountId), scope, hero });
+      const scopedMatchIds = preliminary.matches.map((m) => m.match_id);
+      if (scopedMatchIds.length === 0) return null;
+      const heroSlug = hero != null && hero !== '' ? (preliminary.matches[0]?.hero ?? null) : null;
+      const summary = await playerHistory.summarize(String(accountId), {
+        limit: 30,
+        matchIds: scopedMatchIds,
+        ...(heroSlug ? { hero: heroSlug } : {}),
+      });
+      return summary && summary.sample_games > 0 ? summary : null;
+    } catch {
+      return null;
+    }
+  };
 
   // Unified `dota2ai.user.v1` profile persistence across random `dsh web` ports and DSH chat tools.
   // Omit `userState` when `profile.json` does not yet carry it (legacy or unmigrated disk profile)
@@ -722,6 +749,86 @@ export function createDshService({
         panel_route: `/p/${accountId}?lang=${lang}`,
       };
     },
+    player_coach: async (args, signal) => {
+      const accountId = parseAccount(args?.account);
+      const parsed = parsePlayerCoachBody({
+        scope: args?.scope,
+        hero: args?.hero,
+        question: args?.question,
+        lang: args?.lang,
+        mode: 'diagnosis',
+      });
+      if (parsed.error) {
+        throw Object.assign(new Error(`Invalid player_coach input (${parsed.error})`), { code: 'INVALID_INPUT' });
+      }
+      const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
+      const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
+      let res;
+      try {
+        res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+      } catch (error) {
+        if (signal?.aborted) throw Object.assign(new Error('Request cancelled'), { code: 'UPSTREAM', status: 499, cause: error });
+        const timedOut = error?.name === 'TimeoutError' || timeoutSig.aborted;
+        throw Object.assign(
+          new Error(timedOut ? `Timed out reaching ${apiBase}` : `Could not reach ${apiBase}`),
+          { code: 'UPSTREAM', status: 502, reason: timedOut ? 'timeout' : 'network_unreachable', cause: error },
+        );
+      }
+      const recentBody = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw Object.assign(new Error(recentBody.error ?? `HTTP ${res.status}`), {
+          code: canonicalScoreboardErrorCode(res.status, recentBody.code),
+          status: res.status,
+          retryAfterSec: recentBody.retryAfterSec,
+        });
+      }
+      await models.refresh();
+      const localHistory = await loadLocalHistoryForDossier(accountId, {
+        recentData: recentBody,
+        scope: parsed.scope,
+        hero: parsed.hero,
+      });
+      const out = await agent.playerCoach({
+        recentData: recentBody,
+        accountId: Number(accountId),
+        scope: parsed.scope,
+        hero: parsed.hero,
+        mode: 'diagnosis',
+        lang: parsed.lang,
+        question: parsed.question,
+        localHistory,
+        signal,
+      });
+      if (out.status === 'no_standard_matches') {
+        return {
+          status: 'no_standard_matches',
+          account_id: Number(accountId),
+          scope: parsed.scope,
+          overview: out.dossier?.overview ?? null,
+          surface: 'native_dsh',
+          panel_route: `/p/${accountId}?lang=${parsed.lang}#player-coach`,
+        };
+      }
+      if (out.status !== 'ok') {
+        throw Object.assign(new Error(out.reason ?? 'Player coach could not complete right now'), { code: 'UPSTREAM' });
+      }
+      return {
+        status: 'ready',
+        account_id: Number(accountId),
+        review: out.review,
+        dossier_meta: {
+          scope: out.dossier?.scope ?? parsed.scope,
+          analyzed_games: out.dossier?.overview?.analyzed_games ?? 0,
+          excluded: out.dossier?.overview?.excluded_non_standard ?? null,
+          cached_replays: out.dossier?.trends?.games_parsed ?? 0,
+        },
+        verification: out.verification,
+        model: out.model ?? null,
+        ...(out.usage ? { usage: out.usage } : {}),
+        surface: 'native_dsh',
+        panel_route: `/p/${accountId}?lang=${parsed.lang}#player-coach`,
+      };
+    },
     patch_advisor: async (args, signal) => {
       const body = parseAdvisorBody({ question: args?.question, lang: args?.lang, history: [] });
       if (body.error) {
@@ -897,6 +1004,34 @@ export function createDshService({
         const trends = await agent.playerTrends(recentMatches, { signal: sig });
         return { status: 200, body: { account_id: Number(accountId), ...trends } };
       }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/dossier$/))) {
+        const accountId = decodeURIComponent(match[1]);
+        if (!/^[1-9]\d{0,9}$/.test(accountId) || Number(accountId) > 2 ** 32 - 1) {
+          return { status: 400, body: { code: 'invalid_account', error: 'Not a Steam friend code' } };
+        }
+        const qObj = queryObj();
+        const scopeRes = parsePlayerScope(qObj.scope);
+        if (!scopeRes.ok) return { status: 400, body: { code: scopeRes.error, error: 'scope must be standard or ranked' } };
+        const heroRes = parsePlayerHeroFilter(qObj.hero);
+        if (!heroRes.ok) return { status: 400, body: { code: heroRes.error, error: 'Invalid hero filter' } };
+        const sig = boundedSignal();
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
+        const b = await res.json().catch(() => ({}));
+        if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
+        const localHistory = await loadLocalHistoryForDossier(accountId, {
+          recentData: b,
+          scope: scopeRes.value,
+          hero: heroRes.value,
+        });
+        const dossier = await agent.playerDossier(b, {
+          accountId: Number(accountId),
+          scope: scopeRes.value,
+          hero: heroRes.value,
+          localHistory,
+          signal: sig,
+        });
+        return { status: 200, body: dossier };
+      }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)$/))) {
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
@@ -1017,6 +1152,95 @@ export function createDshService({
     }
 
     let match;
+    if ((match = path.match(/^\/api\/agent\/players\/([^/]+)\/coach$/))) {
+      const accountId = decodeURIComponent(match[1]);
+      if (!/^[1-9]\d{0,9}$/.test(accountId) || Number(accountId) > 2 ** 32 - 1) {
+        yield { error: 'invalid_account' };
+        yield { done: true };
+        return;
+      }
+      await models.refresh();
+      const body = parsePlayerCoachBody(parsed);
+      if (body.error) {
+        yield { error: body.error };
+        yield { done: true };
+        return;
+      }
+      try {
+        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const recentBody = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          yield { error: recentBody.code || 'upstream' };
+          yield { done: true };
+          return;
+        }
+        const localHistory = await loadLocalHistoryForDossier(accountId, {
+          recentData: recentBody,
+          scope: body.scope,
+          hero: body.hero,
+        });
+        const dossier = await agent.playerDossier(recentBody, {
+          accountId: Number(accountId),
+          scope: body.scope,
+          hero: body.hero,
+          localHistory,
+          signal,
+        });
+        if (!dossier?.matches?.length) {
+          yield { error: 'no_standard_matches' };
+          yield { done: true };
+          return;
+        }
+        yield {
+          step: {
+            tool: 'player_dossier',
+            args: {
+              scope: body.scope,
+              analyzed_games: dossier.overview.analyzed_games,
+              cached_replays: dossier.trends?.games_parsed ?? 0,
+            },
+          },
+        };
+        const out = await agent.playerCoach({
+          dossier,
+          scope: body.scope,
+          hero: body.hero,
+          mode: body.mode,
+          lang: body.lang,
+          question: body.question,
+          history: body.history,
+          diagnosis: body.diagnosis,
+          model: body.model,
+          signal,
+        });
+        if (out?.status === 'ok') {
+          if (out.mode === 'ask') {
+            yield { status: 'ok', mode: 'ask', text: out.text, unverified: out.unverified ?? [], model: out.model ?? null };
+          } else {
+            yield {
+              status: 'ready',
+              mode: 'diagnosis',
+              review: out.review,
+              dossier_meta: {
+                scope: dossier.scope,
+                analyzed_games: dossier.overview.analyzed_games,
+                excluded: dossier.overview.excluded_non_standard,
+                cached_replays: dossier.trends?.games_parsed ?? 0,
+              },
+              verification: out.verification,
+              model: out.model ?? null,
+            };
+          }
+        } else {
+          yield { error: out?.reason ?? out?.status ?? 'failed' };
+        }
+      } catch {
+        if (!signal?.aborted) yield { error: 'failed' };
+      }
+      yield { done: true };
+      return;
+    }
+
     if ((match = path.match(/^\/api\/agent\/([^/]+)\/chat$/))) {
       const id = decodeURIComponent(match[1]);
       if (!MATCH_ID.test(id)) {

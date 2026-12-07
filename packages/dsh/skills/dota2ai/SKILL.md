@@ -39,6 +39,7 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`,
 | Compiled patch-verified Dota 2 Mechanics KB & Wiki lookup (surfaces pre-patch Wiki/KB conflicts explicitly) | `dota2ai_mechanics_lookup({source?, mode?, query?, hero?, heroes?, ability?, item?, items?, topics?, role?, bracket?, section?, table?, type?, scope?, detail?, tables?, include_items?, limit?, offset?, lang?})` |
 | Local-first structured cross-match replay metrics (`$DSH_HOME/dota2ai/player-history.json`, zero LLM prose, role-segmented `core` vs `support`, `history:<matchId>:<metric>` refs) | `dota2ai_player_history({account?, role_group?, hero?, limit?, lang?})` |
 | Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
+| Player-level cross-match diagnosis & losing-streak coach over up to 30 Standard PvP games (`standard` or `ranked` scope; excludes Turbo/PVE/Custom) | `dota2ai_player_coach({account, scope?, hero?, question?, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:
@@ -142,6 +143,13 @@ resolved, so ask for the friend code.
   factual `trajectory` (`direction`: `up` / `down` / `flat` /
   `insufficient_sample`, plus `earlier_avg`, `recent_avg`, and `delta` — interpret
   direction in match context), and note `gaps` when fewer than 3 matches are cached.
+- `dota2ai_player_coach`: diagnoses a player's recent stretch of up to 30
+  Standard PvP matches (`scope: "standard"` for Ranked+Unranked or `"ranked"` for
+  Ranked only — unconditionally excluding Turbo, Bot/PVE, and Custom) using the
+  DSH host model, combining recent match telemetry, cached replay trends, and local
+  `$DSH_HOME/dota2ai/player-history.json`. Lead with `verdict`, summarize verified
+  cross-match `patterns` and `next_session_plan`, and offer `priority_matches` to
+  open in `dota2ai_replay_review`.
 - `dota2ai_patch_advisor`: answers patch and meta questions locally via your DSH
   model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.
   Quote exact numbers and surface any `unverified` notes honestly.
