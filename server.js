@@ -68,6 +68,7 @@ import { createRemotePipeline, createTracePipeline } from './lib/agent/tracePipe
 import { createReplaySource } from './lib/agent/replaySource.js';
 import { agentModels, firstAsked } from './lib/agent/providers.js';
 import { buildAgentEngines } from './lib/agent/engines.js';
+import { DEFAULT_OUT_OF_CREDIT_REST_MS } from './lib/agent/failover.js';
 import { createRecentService } from './lib/agent/recent.js';
 import { createPlayerProfileService } from './lib/agent/playerProfile.js';
 import { createLlmRateLimit, withDailyCap } from './lib/llmRateLimit.js';
@@ -119,11 +120,6 @@ if (steamApiKey) {
 } else {
   console.log("INFO: STEAM_WEB_API_KEY not set, using OpenDota constants only (graceful fallback).");
 }
-
-const openai = apiKey ? new OpenAI({
-  baseURL: 'https://api.deepseek.com',
-  apiKey: apiKey,
-}) : null;
 
 // DeepSeek model + thinking mode (lib/llmConfig.js): env-tunable, defaults to
 // deepseek-flash with thinking disabled — review cards and follow-ups answer
@@ -485,12 +481,15 @@ app.get('/api/health/upstream', (req, res) => {
   });
 });
 
+let getFailoverStatus = () => ({ configured: false, activeProvider: apiKey ? 'deepseek' : null });
+
 app.get('/api/health', (req, res) => {
   const health = computeApiHealth({
     heroesLoaded: cache.heroes.data !== null,
     itemsLoaded: cache.items.data !== null,
     abilitiesLoaded: cache.abilities.data !== null,
   });
+  const failover = getFailoverStatus();
 
   res.status(200).json({
     status: health.status,
@@ -499,6 +498,8 @@ app.get('/api/health', (req, res) => {
     // name) must not leak to anonymous callers; provider stays 'deepseek'.
     model: publicModelName(DEEPSEEK_MODEL),
     provider: 'deepseek',
+    activeProvider: failover.activeProvider ?? (apiKey ? 'deepseek' : null),
+    failover,
     opendotaConstants: {
       ...health.opendotaConstants,
       herosCacheAge: cache.heroes.data !== null ? Math.round((Date.now() - cache.heroes.timestamp) / 1000) : null,
@@ -895,6 +896,32 @@ const agentTasks = (() => {
 // OpenAI first (#633): with OPENAI_API_KEY and OPENAI_MODEL set, the default model asks OpenAI, and its own
 // provider answers when OpenAI cannot (lib/agent/failover.js). Without the key nothing changes.
 const agentFirst = firstAsked(process.env);
+const openaiOutOfCreditRestMs = (() => {
+  const raw = Number(process.env.OPENAI_OUT_OF_CREDIT_REST_MS);
+  if (Number.isFinite(raw) && raw >= 60_000 && raw <= 24 * 60 * 60_000) return Math.round(raw);
+  return DEFAULT_OUT_OF_CREDIT_REST_MS;
+})();
+const openaiDailyBudget = (() => {
+  const cap = Number(process.env.OPENAI_DAILY_USD_CAP);
+  return Number.isFinite(cap) && cap > 0 ? { capUsd: cap } : null;
+})();
+// Cross-instance primary-provider cooldown synced via GCS when AGENT_BUCKET is configured,
+// so all Cloud Run replicas shift straight to DeepSeek as soon as one instance sees out-of-credit.
+const openaiSharedCooldown = (() => {
+  const bucketName = (process.env.AGENT_BUCKET || '').trim();
+  if (!agentFirst?.ok || !bucketName || !agentBlobs) return null;
+  try {
+    return createSharedCooldown({
+      bucket: createGcsBucket(bucketName),
+      key: 'agent/ratelimit/openai-cooldown.json',
+      refreshMs: 5000,
+      log: (msg) => console.warn(`[agent-cooldown] ${msg}`),
+    });
+  } catch (err) {
+    console.warn(`WARNING: openai shared cooldown disabled (${err?.message ?? err})`);
+    return null;
+  }
+})();
 /** The balance monitor, made below with what the engines say; the engines ask it only once a review runs. */
 let agentBalance = null;
 const agentBuilt = buildAgentEngines({
@@ -906,10 +933,15 @@ const agentBuilt = buildAgentEngines({
   maxTokens: 32_768,
   // DeepSeek's account read as empty: it does not write the review OpenAI could not begin either.
   ownBarred: (id) => agentBalance?.exhausted(id) === true,
+  outOfCreditMs: openaiOutOfCreditRestMs,
+  sharedCooldown: openaiSharedCooldown,
+  dailyBudget: openaiDailyBudget,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
+getFailoverStatus = () => agentBuilt.failoverStatus();
 const agentEngines = agentBuilt.engines;
-const agentComplete = agentOffer.default ? agentEngines[agentOffer.default].complete : null;
+const agentDefaultEngine = agentOffer.default ? agentEngines[agentOffer.default] : null;
+const agentComplete = agentDefaultEngine ? agentDefaultEngine.complete : null;
 console.log(`INFO: review models offered: ${agentOffer.models.map((m) => m.id).join(', ') || 'none'}${agentOffer.default ? ` (default ${agentOffer.default})` : ''}`);
 // Said by provider and by the variable that is missing, never by a value (a model name is somebody's to choose).
 if (agentBuilt.firstFor) console.log(`INFO: ${agentFirst.provider} is asked first for ${agentBuilt.firstFor}; its own provider answers when ${agentFirst.provider} cannot.`);
@@ -1051,6 +1083,7 @@ const valveFetch = createValveFetch();
 const patchLiveNotes = process.env.PATCH_LIVE_NOTES_DISABLED === '1' ? null : createLiveNotes({ fetchJson: valveFetch, log: (msg) => console.warn(`[patch] ${msg}`) });
 void patchLiveNotes?.ensure(0);
 app.use(createPatchRouter({
+  engine: agentDefaultEngine,
   complete: agentComplete,
   liveNotes: patchLiveNotes,
   // Home page patch news, live from Valve; the model only picks which of Valve's lines to show, once per patch (kept in AGENT_BUCKET).
