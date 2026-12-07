@@ -32,7 +32,7 @@ Built for how Dota 2 players actually review a loss or close win — high-contra
   1. **5v5 Blueprint** — post-draft matchup strengths/weaknesses, win condition, 10 hero jobs, and ordered `01→04` 5v5 teamfight execution steps.
   2. **10 Players & Benchmarks** — all 10 heroes with visible 6-item icon builds, expandable full stats table, and same-bracket percentiles.
   3. **Tactical Map** — 1 Hz movement paths, activity heatmap, teleport/missing-sample disclosure, and clickable death replays.
-- **Follow-Up Coach Chat, Party Recap & Battle-Poster PNG**: Ask follow-up questions over the parsed trace, run 3-phase **Party Match Recaps** for 5-stacks, track cross-match habits for up to 5 bound Steam accounts, ask the **Live Patch Advisor**, and export dark **`1200×900` Battle-Poster PNG** share cards on the client.
+- **Cross-Match Player Coach, Follow-Up Chat, Party Recap & Battle-Poster PNG**: Diagnose your last 30 Standard PvP matches (Ranked & Normal All Pick; Turbo / Bot / PVE excluded) via **role-isolated** (Core Pos 1–3 vs Support Pos 4–5) in-game replay diagnostics, multi-turn tool investigation, and a stage-by-stage **How to Win Playbook** (`dota2.ai/player-review@2`); ask follow-up questions over any parsed trace, run 3-phase **Party Match Recaps** for 5-stacks, track cross-match habits for up to 5 bound Steam accounts, ask the **Live Patch Advisor**, and export dark **`1200×900` Battle-Poster PNG** share cards on the client.
 
 ---
 
@@ -98,7 +98,14 @@ Everything below comes straight from a real match bundled in this repo — **[Ma
 
 </details>
 
-> **How long does a review take?** Typically **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write). When a verified current-version review already exists in another language, switching languages takes a translation + strict re-verification fast path.
+> **How long does a review take?** A single-match review typically takes **~2 minutes** (~45–60s to parse the replay, ~60–90s to investigate and write). When a verified current-version review already exists in another language, switching languages takes a translation + strict re-verification fast path.
+
+5. **Cross-Match Player Coach (`lib/agent/playerReview`, `dota2.ai/player-dossier@2` & `dota2.ai/player-review@2`)**: Builds a deterministic 30-match Standard PvP dossier (Ranked & Normal All Pick; Turbo / Bot / PVE excluded) with **role-isolated** (Core Pos 1–3 vs Support Pos 4–5) in-game causal replay diagnostics across up to 10 cached 1 Hz replays — falling back to up to 4 OpenDota `match_detail` rows when `< 3` cached traces exist, or `summary_only` with explicit `gaps` when none are cached. The coaching agent runs a multi-turn investigation (up to 6 turns / 10 tool calls for diagnosis; up to 4 turns / 6 tool calls for follow-up Q&A) using **4 player-coach tools** before `verifyPlayerDiagnosis` checks every cited `match_id`, number, clock, and KB/Wiki reference:
+   - `inspect_match_replay` — on-demand progressive drill-down into any dossier match's cached 1 Hz replay (or match detail) across `economy`, `fights`, `deaths`, `decisions`, `macro`, `items`, and `lane`.
+   - `hero_playbook_reference` — STRATZ hero×position item timings & game-length win curve, corpus benchmarks, compiled Mechanics KB / DOTA2 Wiki ability interactions (BKB pierce, Break, Linken's, dispel, root/stun cast rules), Scepter/Shard upgrades, and counter profiles.
+   - `mechanics_lookup` — direct queries over the compiled Dota 2 Mechanics KB (`source: "kb"`) and DOTA2 Wiki (`source: "wiki"`), including `match_id`-scoped 10-hero matchup interactions.
+   - `submit_player_review` — structured submission for `verdict`, `root_causes`, stage-by-stage `win_playbook`, `working_strengths`, `priority_matches`, and `blind_spots`.
+   - **Data depth & latency**: `GET /api/agent/players/:id/dossier?scope=standard` responds in **~1–3 s** (with a bounded ~2.5 s OpenDota detail fallback when `< 3` cached replays exist); `POST /api/agent/players/:id/coach` streams live SSE investigation steps and typically finishes in **~15–45 s**, reporting explicit `data_depth` (`"replay"` | `"match_detail"` | `"summary_only"`) and `gaps`.
 
 ---
 

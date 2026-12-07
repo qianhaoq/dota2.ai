@@ -116,7 +116,7 @@ function makeMinimalTrace(matchId: number, myHero: string, {
     buildings: [] as any[],
     items,
     item_uses: [] as any[],
-    ...(withControls ? { controls: heroes.map(() => ({ stunned: [], silenced: [], rooted: [], muted: [] })) } : {}),
+    ...(withControls ? { controls: heroes.map(() => ({ stunned: [] as any[], silenced: [] as any[], rooted: [] as any[], muted: [] as any[] })) } : {}),
     ...(withBuybacks ? { buybacks: [] } : {}),
   };
 }
@@ -306,6 +306,127 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(interactRes.error).toBeUndefined();
     expect(interactRes.kind).toBe('kb_interact');
     expect(interactRes.heroes).toHaveLength(4);
+  });
+
+  it('uses item-blocking windows (mute vs silence), requires complete death-audit coverage, and projects real KB/Wiki Break & Linken schemas', () => {
+    const matchPos3 = {
+      match_id: 9100000831,
+      game_mode: 22,
+      lobby_type: 7,
+      radiant_win: false,
+      players: [
+        { hero_id: 29, player_slot: 0, lane_role: 3, is_roaming: false, gold_per_min: 480, last_hits: 180 },
+        { hero_id: 44, player_slot: 1, lane_role: 1, is_roaming: false, gold_per_min: 620, last_hits: 260 },
+        { hero_id: 11, player_slot: 2, lane_role: 2, is_roaming: false, gold_per_min: 590, last_hits: 240 },
+        { hero_id: 5, player_slot: 3, lane_role: 1, is_roaming: false, gold_per_min: 250, last_hits: 35 },
+        { hero_id: 26, player_slot: 4, lane_role: 3, is_roaming: false, gold_per_min: 270, last_hits: 42 },
+        { hero_id: 25, player_slot: 128, lane_role: 2, is_roaming: false, gold_per_min: 600, last_hits: 250 },
+        { hero_id: 1, player_slot: 129, lane_role: 1, is_roaming: false, gold_per_min: 680, last_hits: 300 },
+        { hero_id: 2, player_slot: 130, lane_role: 3, is_roaming: false, gold_per_min: 520, last_hits: 200 },
+        { hero_id: 86, player_slot: 131, lane_role: 3, is_roaming: false, gold_per_min: 310, last_hits: 60 },
+        { hero_id: 30, player_slot: 132, lane_role: 1, is_roaming: false, gold_per_min: 280, last_hits: 40 },
+      ],
+    };
+
+    // 1. Control case (unmuted) vs muted continuously for the entire 12s death window with ready BKB:
+    //    unmuted -> 1 unused defensive item; muted -> spell-unblocked time is > 1.5s (mute does NOT block spells),
+    //    yet item-unblocked time is 0 -> `unused_ready_defensive_item_deaths` MUST be 0 (not 1)!
+    const unmutedTrace = makeMinimalTrace(9100000830, 'tidehunter', {
+      durationSec: 1800,
+      deaths: [[1200, 0, 2]],
+      bkbAt: 1000,
+      withControls: true,
+    });
+    unmutedTrace.damage = [[1194, 2, 0, -1, 600]];
+    const unmutedDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000830, hero: 'tidehunter', trace: unmutedTrace, match: { ...matchPos3, match_id: 9100000830 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(unmutedDiag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBe(1);
+
+    const mutedTrace = makeMinimalTrace(9100000831, 'tidehunter', {
+      durationSec: 1800,
+      deaths: [[1200, 0, 2]],
+      bkbAt: 1000,
+      withControls: true,
+    });
+    mutedTrace.damage = [[1194, 2, 0, -1, 600]];
+    mutedTrace.controls![0].muted = [[1188, 1200]];
+    const mutedDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000831, hero: 'tidehunter', trace: mutedTrace, match: matchPos3, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(mutedDiag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBe(0);
+    expect(mutedDiag.games[0].death_anatomy.defensive_item_audited_deaths).toBe(1);
+    expect(mutedDiag.games[0].death_anatomy.defensive_item_unaudited_deaths).toBe(0);
+
+    // 2. Silenced continuously (NOT muted) with ready BKB + ready offensive spell:
+    //    silence blocks spells (ability unused = 0) but does NOT block BKB (defensive item unused = 1)!
+    const silencedTrace = makeMinimalTrace(9100000832, 'tidehunter', {
+      durationSec: 1800,
+      deaths: [[1200, 0, 2]],
+      bkbAt: 1000,
+      withControls: true,
+    });
+    silencedTrace.names.push('tidehunter_gush');
+    silencedTrace.abilities[0] = { tidehunter_gush: { levels: [[0, 4]], cd: [[100, 112]] } };
+    silencedTrace.casts = [[100, 0, silencedTrace.names.indexOf('tidehunter_gush'), 2, 1]];
+    silencedTrace.damage = [[1194, 2, 0, -1, 600]];
+    silencedTrace.controls![0].silenced = [[1188, 1200]];
+    const silencedDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000832, hero: 'tidehunter', trace: silencedTrace, match: { ...matchPos3, match_id: 9100000832 }, won: false }],
+      { benchmarkTable: null },
+    );
+    expect(silencedDiag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBe(1);
+    expect(silencedDiag.games[0].death_anatomy.unused_ready_ability_deaths).toBe(0);
+
+    // 3. Partial death-audit coverage (2 deaths: death 1 measurable, death 2 has `unobserved_end` control):
+    //    whole-game unused-ready totals MUST stay `null` (never `0`), excluded from role aggregates,
+    //    with explicit audited/unaudited coverage counts + `death_audit_coverage` gap!
+    const partialTrace = makeMinimalTrace(9100000833, 'tidehunter', {
+      durationSec: 1800,
+      deaths: [[600, 0, 2], [1200, 0, 2]],
+      bkbAt: 500,
+      withControls: true,
+    });
+    partialTrace.damage = [[594, 2, 0, -1, 500], [1194, 2, 0, -1, 500]];
+    // First death cleanly stunned; second death has an unobserved control ending -> controlChain returns nulls
+    partialTrace.controls![0].stunned = [[594, 600], [1192, 1196, 'unobserved_end'] as any];
+    const partialDiag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000833, hero: 'tidehunter', trace: partialTrace, match: { ...matchPos3, match_id: 9100000833 }, won: false }],
+      { benchmarkTable: null },
+    );
+    const da = partialDiag.games[0].death_anatomy;
+    expect(da.total).toBe(2);
+    expect(da.unused_ready_defensive_item_deaths).toBeNull();
+    expect(da.unused_ready_ability_deaths).toBeNull();
+    expect(da.defensive_item_audited_deaths).toBe(1);
+    expect(da.defensive_item_unaudited_deaths).toBe(1);
+    expect(da.ability_audited_deaths).toBe(1);
+    expect(da.ability_unaudited_deaths).toBe(1);
+    expect(partialDiag.by_role_group.core.death_anatomy.unused_ready_defensive_item_deaths).toBeNull();
+    expect(partialDiag.by_role_group.core.death_anatomy.unused_ready_ability_deaths).toBeNull();
+    expect(partialDiag.gaps.some((g: any) => g.topic === 'death_audit_coverage')).toBe(true);
+
+    // 4. `hero_playbook_reference` projects actual KB (`hero.abilities`) & Wiki schemas:
+    //    Tidehunter Kraken Shell keeps `break: 'disabled'` and Gush keeps `linkens: 'blocked'`;
+    //    Bristleback keeps `break: 'disabled'` and Nasal Goo keeps `linkens: 'blocked'`, with zero CJK in `lang: 'en'`.
+    const dossier = buildPlayerDossier([makeRecentRow(0, { match_id: 9100000831 })], { scope: 'ranked' });
+    const enTools = createPlayerCoachTools({ dossier, replayEntries: [], lang: 'en', mode: 'diagnosis' });
+    const heroRefTool = enTools.find((t) => t.name === 'hero_playbook_reference')!;
+
+    const tideRef: any = heroRefTool.run({ hero: 'tidehunter', pos: 3 });
+    const kraken = tideRef.mechanics.abilities.find((a: any) => a.ability === 'tidehunter_kraken_shell');
+    const gush = tideRef.mechanics.abilities.find((a: any) => a.ability === 'tidehunter_gush');
+    expect(kraken?.break).toBe('disabled');
+    expect(gush?.linkens).toBe('blocked');
+    expect(/[\u4e00-\u9fff]/.test(JSON.stringify(tideRef.mechanics))).toBe(false);
+
+    const bbRef: any = heroRefTool.run({ hero: 'bristleback', pos: 3 });
+    const bbPassive = bbRef.mechanics.abilities.find((a: any) => a.ability === 'bristleback_bristleback');
+    const goo = bbRef.mechanics.abilities.find((a: any) => a.ability === 'bristleback_viscous_nasal_goo');
+    expect(bbPassive?.break).toBe('disabled');
+    expect(goo?.linkens).toBe('blocked');
   });
 
   it('exposes inspect_match_replay, hero_playbook_reference (STRATZ + Wiki/KB), and mechanics_lookup (KB + Wiki) cleanly', () => {
