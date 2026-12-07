@@ -93,7 +93,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 | `dota2ai_mechanics_lookup` | Offline-first compiled Dota 2 Mechanics KB (`source: "kb"` default: patch-verified rules, formulas, dispel/BKB/Break interactions, counters, macro benchmarks, neutral/summon units, with explicit Wiki/KB conflict propagation) or Dota 2 Wiki (`source: "wiki"`) |
 | `dota2ai_player_history` | Local-first structured cross-match replay metrics (`$DSH_HOME/dota2ai/player-history.json`, zero LLM prose, role-segmented `core` vs `support`, `history:<matchId>:<metric>` refs) |
 | `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`by_role_group.core` vs `support`, `up` / `down` / `flat` deltas) from already-cached replays |
-| `dota2ai_player_coach` | Player-level cross-match & losing-streak diagnosis across up to 30 recent Standard PvP matches (excludes Turbo, Bot/PVE & Custom), combining public match telemetry, cached replay trends, and local `$DSH_HOME/dota2ai/player-history.json` |
+| `dota2ai_player_coach` | Player-level in-game root-cause diagnosis & "how to win" playbook across up to 30 recent Standard PvP matches (excludes Turbo, Bot/PVE & Custom), combining role-isolated 1 Hz replay diagnostics, STRATZ item/length benchmarks, Dota 2 Wiki/KB mechanics, and local `$DSH_HOME/dota2ai/player-history.json` |
 | `dota2ai_patch_advisor` | Live patch & meta advisor powered by your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data |
 
 ## Settings

@@ -820,7 +820,9 @@ export function createDshService({
           scope: out.dossier?.scope ?? parsed.scope,
           analyzed_games: out.dossier?.overview?.analyzed_games ?? 0,
           excluded: out.dossier?.overview?.excluded_non_standard ?? null,
-          cached_replays: out.dossier?.trends?.games_parsed ?? 0,
+          cached_replays: out.dossier?.overview?.replays_parsed ?? 0,
+          data_depth: out.dossier?.overview?.data_depth ?? 'summary_only',
+          primary_role: out.dossier?.overview?.primary_role ?? null,
         },
         verification: out.verification,
         model: out.model ?? null,
@@ -1179,30 +1181,36 @@ export function createDshService({
           scope: body.scope,
           hero: body.hero,
         });
-        const dossier = await agent.playerDossier(recentBody, {
+        const bundle = await agent.playerDossierBundle(recentBody, {
           accountId: Number(accountId),
           scope: body.scope,
           hero: body.hero,
           localHistory,
+          enrichDetailFallback: true,
           signal,
         });
+        const dossier = bundle?.dossier ?? null;
         if (!dossier?.matches?.length) {
           yield { error: 'no_standard_matches' };
           yield { done: true };
           return;
         }
+        const cachedReplaysCount = dossier.overview?.replays_parsed ?? 0;
         yield {
           step: {
             tool: 'player_dossier',
             args: {
               scope: body.scope,
               analyzed_games: dossier.overview.analyzed_games,
-              cached_replays: dossier.trends?.games_parsed ?? 0,
+              cached_replays: cachedReplaysCount,
+              data_depth: dossier.overview.data_depth,
             },
           },
         };
         const out = await agent.playerCoach({
           dossier,
+          replayEntries: bundle.replayEntries,
+          detailEntries: bundle.detailEntries,
           scope: body.scope,
           hero: body.hero,
           mode: body.mode,
@@ -1225,7 +1233,9 @@ export function createDshService({
                 scope: dossier.scope,
                 analyzed_games: dossier.overview.analyzed_games,
                 excluded: dossier.overview.excluded_non_standard,
-                cached_replays: dossier.trends?.games_parsed ?? 0,
+                cached_replays: cachedReplaysCount,
+                data_depth: dossier.overview.data_depth,
+                primary_role: dossier.overview.primary_role ?? null,
               },
               verification: out.verification,
               model: out.model ?? null,

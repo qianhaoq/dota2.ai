@@ -18,7 +18,7 @@ export const DSH_TOOL_DOCS = {
     description: `Compute role-segmented cross-match habits & trajectory (Core vs Support, neutral up/down/flat shifts with earlier_avg, recent_avg, and delta) from already-cached replays for a Steam friend code or profile link.${UNTRUSTED_DATA_HINT}`,
   },
   player_coach: {
-    description: `Diagnose a player's recent stretch of up to 30 Standard PvP matches (Ranked + Unranked, or Ranked-only; excludes Turbo, Bot/PVE, Custom) combining recent match telemetry, cached replays, and local DSH player history to explain losing streaks, session/requeue patterns, hero-pool spread, and win-vs-loss deltas.${UNTRUSTED_DATA_HINT}`,
+    description: `Diagnose in-game root causes and build a stage-by-stage "how to win" playbook across a player's recent stretch of up to 30 Standard PvP matches (Ranked + Unranked, or Ranked-only; excludes Turbo, Bot/PVE, Custom), combining role-isolated 1 Hz replay diagnostics, on-demand replay drill-downs, STRATZ item/length benchmarks, Dota 2 Wiki/KB game mechanics, and local DSH player history.${UNTRUSTED_DATA_HINT}`,
   },
   patch_advisor: {
     description: `Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.${UNTRUSTED_DATA_HINT}`,

@@ -1870,15 +1870,18 @@ describe('DSH local service end-to-end (service.js)', () => {
         seenPrompts.push(promptText);
         return {
           text: JSON.stringify({
-            verdict: 'Recent 2 ranked games are 0W-2L on a 2-game losing streak.',
-            patterns: [{
-              title: 'High deaths across losses',
-              claim: 'Both recent ranked games ended in defeat with high deaths.',
+            verdict: 'Recent 2 ranked games are 0W-2L on a 2-game losing streak; prioritize defensive item timings before forcing mid-game fights.',
+            root_causes: [{
+              title: 'Delayed mid-game defensive timing',
+              claim: 'Both recent ranked games ended in defeat without converting mid-game lane pressure.',
               evidence: [{ refs: ['player:streak', 'player:local_history'], match_ids: [9100904020], fact: '2-game losing streak with local history recorded' }],
-              actions: [{ when: 'After 2 straight losses', do: 'Pause queueing and review one replay', why: 'Avoid tilt requeue' }],
+              fix: { when: 'Between 10:00 and 20:00', do: 'Finish your key defensive item before forcing frontline fights', why: 'Prevents getting burst before casting spells', items: ['black_king_bar'] },
             }],
-            positives: [],
-            next_session_plan: [{ when: 'Next session', do: 'Stick to 2 comfort heroes', why: 'Stabilize early lane execution' }],
+            win_playbook: [
+              { stage: 'midgame_items', title: 'Hit core defensive timing before fighting', when: '10:00–20:00', do: 'Farm lane waves until BKB or Blink is ready', why: 'Reliable fight initiation window', items: ['blink', 'black_king_bar'] },
+              { stage: 'closing_buyback', title: 'Convert won fights into towers', when: 'After winning a mid-game fight', do: 'Push the nearest tower immediately', why: 'Closes out games before late coinflips' },
+            ],
+            working_strengths: [],
             priority_matches: [{ match_id: 9100904020, hero: 'Beastmaster', why: 'Representative loss to review' }],
             blind_spots: ['Match summaries do not record fog of war or voice comms.'],
           }),
