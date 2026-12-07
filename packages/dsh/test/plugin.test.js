@@ -1918,6 +1918,16 @@ describe('DSH local service end-to-end (service.js)', () => {
         won: false,
         metrics: { deaths_total: 11, lh_10m: 44 },
       });
+      // Record a second local history match for an unranked / different hero outside the ranked/axe slice
+      await dsh.playerHistory.recordMatch('86745912', {
+        match_id: 9100904099,
+        hero: 'antimage',
+        role_group: 'core',
+        role_pos: 1,
+        played_at: 1794980000,
+        won: true,
+        metrics: { deaths_total: 1, lh_10m: 78 },
+      });
 
       const tools = byName(toolOptions({ coach: dsh.coach, replay: dsh.replay, lang: 'en' }));
       const pc = await tools.dota2ai_player_coach.execute({ account: '86745912', scope: 'ranked', lang: 'en' });
@@ -1945,7 +1955,16 @@ describe('DSH local service end-to-end (service.js)', () => {
       const dosJson = await dosRes.json();
       expect(dosJson.local_history?.ref).toBe('player:local_history');
       expect(dosJson.local_history?.games_recorded).toBe(1);
+      expect(dosJson.local_history?.match_ids).toEqual([9100904020]);
+      expect(dosJson.local_history?.heroes).toEqual(['beastmaster']);
       expect(reqSpy).toHaveBeenCalledTimes(1);
+
+      // Narrowing dossier to hero=axe MUST exclude Beastmaster/Anti-Mage local history records (zero cross-hero leakage)
+      const axeDosRes = await apiFetch('/api/agent/players/86745912/dossier?scope=ranked&hero=axe');
+      expect(axeDosRes.status).toBe(200);
+      const axeDosJson = await axeDosRes.json();
+      expect(axeDosJson.overview.analyzed_games).toBe(1);
+      expect(axeDosJson.local_history).toBeUndefined();
 
       const sseRes = await apiFetch('/api/agent/players/86745912/coach', {
         method: 'POST',

@@ -146,16 +146,22 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   );
   const dossier = remoteDossier && remoteDossier.scope === scope ? remoteDossier : localDossier;
 
+  // Invalidate generated AI output and abort in-flight streams whenever account, scope, OR UI language changes.
   useEffect(() => {
     diagAbortRef.current?.abort();
+    diagAbortRef.current = null;
     askAbortRef.current?.abort();
+    askAbortRef.current = null;
     setRunning(false);
+    setAsking(false);
     setResult(null);
     setErrMsg(null);
     setAskTurns([]);
     setAskErr(null);
-    setRemoteDossier(null);
+  }, [accountId, scope, lang]);
 
+  useEffect(() => {
+    setRemoteDossier(null);
     const ac = new AbortController();
     void fetchPlayerDossier(accountId, { scope, signal: ac.signal }).then((d) => {
       if (!ac.signal.aborted && d) setRemoteDossier(d);

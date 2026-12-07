@@ -17,6 +17,7 @@ import {
   parsePlayerHeroFilter,
   parsePlayerScope,
 } from '../../../lib/agent/playerReview/schema.js';
+import { buildPlayerDossier } from '../../../lib/agent/playerReview/dossier.js';
 import { publicAccountIdForHero } from '../../../lib/agent/service/reviewRunner.js';
 import {
   MAX_HISTORY_RECORDS_PER_ACCOUNT,
@@ -468,10 +469,23 @@ export function createDshService({
   });
 
   // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
+  // Strictly filters local history to the exact diagnosis scope (`ranked` vs `standard`) and optional `hero`
+  // before aggregating so out-of-scope or cross-hero records never contaminate `player:local_history`.
   const playerHistory = createPlayerHistoryStore(rootDocs, 'player-history.json');
-  const loadLocalHistoryForDossier = async (accountId) => {
+  const loadLocalHistoryForDossier = async (accountId, { recentData, scope = 'standard', hero = null } = {}) => {
     try {
-      const summary = await playerHistory.summarize(String(accountId), { limit: 30 });
+      const rawMatches = Array.isArray(recentData)
+        ? recentData
+        : (Array.isArray(recentData?.matches) ? recentData.matches : []);
+      const preliminary = buildPlayerDossier(rawMatches, { accountId: Number(accountId), scope, hero });
+      const scopedMatchIds = preliminary.matches.map((m) => m.match_id);
+      if (scopedMatchIds.length === 0) return null;
+      const heroSlug = hero != null && hero !== '' ? (preliminary.matches[0]?.hero ?? null) : null;
+      const summary = await playerHistory.summarize(String(accountId), {
+        limit: 30,
+        matchIds: scopedMatchIds,
+        ...(heroSlug ? { hero: heroSlug } : {}),
+      });
       return summary && summary.sample_games > 0 ? summary : null;
     } catch {
       return null;
@@ -769,7 +783,11 @@ export function createDshService({
         });
       }
       await models.refresh();
-      const localHistory = await loadLocalHistoryForDossier(accountId);
+      const localHistory = await loadLocalHistoryForDossier(accountId, {
+        recentData: recentBody,
+        scope: parsed.scope,
+        hero: parsed.hero,
+      });
       const out = await agent.playerCoach({
         recentData: recentBody,
         accountId: Number(accountId),
@@ -1000,7 +1018,11 @@ export function createDshService({
         const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
         const b = await res.json().catch(() => ({}));
         if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
-        const localHistory = await loadLocalHistoryForDossier(accountId);
+        const localHistory = await loadLocalHistoryForDossier(accountId, {
+          recentData: b,
+          scope: scopeRes.value,
+          hero: heroRes.value,
+        });
         const dossier = await agent.playerDossier(b, {
           accountId: Number(accountId),
           scope: scopeRes.value,
@@ -1152,7 +1174,11 @@ export function createDshService({
           yield { done: true };
           return;
         }
-        const localHistory = await loadLocalHistoryForDossier(accountId);
+        const localHistory = await loadLocalHistoryForDossier(accountId, {
+          recentData: recentBody,
+          scope: body.scope,
+          hero: body.hero,
+        });
         const dossier = await agent.playerDossier(recentBody, {
           accountId: Number(accountId),
           scope: body.scope,

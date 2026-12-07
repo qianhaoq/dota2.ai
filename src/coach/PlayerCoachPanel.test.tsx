@@ -6,7 +6,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { PlayerCoachPanel } from './PlayerCoachPanel';
 import type { RecentMatch } from './types';
 
-vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
+let mockLang: 'en' | 'zh' | 'ru' | 'es' = 'zh';
+vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: mockLang, setLang: (next: any) => { mockLang = next; } }) }));
 
 const BASE_TIME = 1_796_000_000;
 function mkMatch(idx: number, overrides: Partial<RecentMatch> = {}): RecentMatch {
@@ -34,6 +35,7 @@ function mkMatch(idx: number, overrides: Partial<RecentMatch> = {}): RecentMatch
 }
 
 afterEach(() => {
+  mockLang = 'zh';
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -96,7 +98,7 @@ describe('PlayerCoachPanel', () => {
     });
     vi.stubGlobal('fetch', fetchSpy);
 
-    render(
+    const { rerender } = render(
       <MemoryRouter initialEntries={['/p/86745912']}>
         <Routes>
           <Route path="/p/:accountId" element={<PlayerCoachPanel accountId="86745912" recentMatches={matches} />} />
@@ -133,5 +135,20 @@ describe('PlayerCoachPanel', () => {
     const askBody = JSON.parse(String(askPost![1]!.body));
     expect(askBody.diagnosis?.verdict).toContain('天梯 7 连败');
     expect(askBody.diagnosis?.priority_matches?.[0]?.match_id).toBe(9100000800);
+
+    // Switching UI language from zh -> en immediately invalidates stale Chinese diagnosis & Q&A
+    mockLang = 'en';
+    rerender(
+      <MemoryRouter initialEntries={['/p/86745912']}>
+        <Routes>
+          <Route path="/p/:accountId" element={<PlayerCoachPanel accountId="86745912" recentMatches={matches} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.queryByText(/天梯 7 连败主要由输后 10 分钟内连续秒排与阵亡激增驱动/)).toBeNull();
+      expect(screen.queryByText(/建议固定 2 个熟练度最高的英雄/)).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Diagnose this 7-game losing streak' })).toBeTruthy();
   });
 });

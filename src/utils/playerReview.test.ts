@@ -370,6 +370,80 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(inspectPlayerDiagnosis(badPctDiag, withTrends, 'zh').some((p) => p.kind === 'unsupported_pct')).toBe(true);
   });
 
+  it('rejects fabricated small factual counts/averages (< 200) in prose & diagnosis while allowing prospective advice numbers', async () => {
+    const oneWinDossier = buildPlayerDossier(
+      [makeRecentRow(0, { match_id: 9100000950, won: true, kda: [8, 2, 10], gpm: 620, xpm: 680 })],
+      { scope: 'ranked' },
+    );
+
+    // 1. Fabricated EN small counts ("lost 29 of your last 30 games", "average 99 deaths") fail verification
+    const lieAsk1: any = await runPlayerCoach({
+      complete: vi.fn(async () => ({ text: 'You lost 29 of your last 30 games.' })),
+      dossier: oneWinDossier,
+      mode: 'ask',
+      lang: 'en',
+      question: 'How am I doing?',
+    });
+    expect(lieAsk1.status).toBe('failed');
+    expect(lieAsk1.reason).toBe('unverified');
+
+    const lieAsk2: any = await runPlayerCoach({
+      complete: vi.fn(async () => ({ text: 'You average 99 deaths per game.' })),
+      dossier: oneWinDossier,
+      mode: 'ask',
+      lang: 'en',
+      question: 'How many deaths?',
+    });
+    expect(lieAsk2.status).toBe('failed');
+    expect(lieAsk2.reason).toBe('unverified');
+
+    // 2. Fabricated ZH small counts fail in diagnosis too
+    const lieDiag = {
+      verdict: '你近 30 场输了 29 场，场均阵亡 99 次。',
+      patterns: [{
+        title: '场均阵亡 99 次',
+        claim: '近 30 场输了 29 场。',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000950], fact: '场均阵亡 99 次' }],
+        actions: [{ when: '下局前', do: '先休息 15 分钟', why: '调整状态' }],
+      }],
+      positives: [],
+      next_session_plan: [{ when: '下一轮', do: '固定 2 个拿手英雄', why: '稳定发挥' }],
+      priority_matches: [{ match_id: 9100000950, hero: '幻影刺客', why: '唯一天梯样本' }],
+      blind_spots: ['仅 1 场标准对局样本。'],
+    };
+    const lieProbs = inspectPlayerDiagnosis(lieDiag, oneWinDossier, 'zh');
+    expect(lieProbs.some((p) => p.kind === 'unsupported_count')).toBe(true);
+    const cleanedLie = sanitizePlayerDiagnosis(lieDiag, oneWinDossier, 'zh');
+    expect(cleanedLie.patterns).toHaveLength(0);
+
+    // 3. Legitimate grounded diagnosis + prospective advice numbers (2 heroes, 15 minutes) pass cleanly
+    const honestDiag = {
+      verdict: '近 1 场天梯取得 1 胜 0 负，本场 KDA 8/2/10。',
+      patterns: [{
+        title: '单场样本尚小',
+        claim: '当前仅纳入 1 场天梯对局，阵亡 2 次且 GPM 620。',
+        evidence: [{ refs: ['player:overview'], match_ids: [9100000950], fact: '1 胜 0 负，KDA 8/2/10，GPM 620' }],
+        actions: [{ when: '后续连打多局时', do: '每输 2 场后先休息 15 分钟再排', why: '避免连续疲劳对局' }],
+      }],
+      positives: [],
+      next_session_plan: [{ when: '下一轮排位', do: '固定 3 个熟练英雄积累样本', why: '建立可对比战绩' }],
+      priority_matches: [{ match_id: 9100000950, hero: '幻影刺客', why: '8/2/10 胜局样本' }],
+      blind_spots: ['当前仅 1 场样本，尚无法做胜负对比。'],
+    };
+    expect(inspectPlayerDiagnosis(honestDiag, oneWinDossier, 'zh')).toEqual([]);
+
+    // 4. Ask mode allows a prospective advice sentence alongside grounded facts
+    const goodAsk: any = await runPlayerCoach({
+      complete: vi.fn(async () => ({ text: '你近 1 场天梯取得 1 胜 0 负，阵亡 2 次。建议下一轮排位固定 3 个拿手英雄并每输 2 场休息 15 分钟。' })),
+      dossier: oneWinDossier,
+      mode: 'ask',
+      lang: 'zh',
+      question: '接下来怎么排？',
+    });
+    expect(goodAsk.status).toBe('ok');
+    expect(goodAsk.unverified).toEqual([]);
+  });
+
   it('validates parsePlayerCoachBody inputs strictly', () => {
     expect(parsePlayerCoachBody({ scope: 'turbo' }).error).toBe('invalid_scope');
     expect(parsePlayerCoachBody({ scope: 'pve' }).error).toBe('invalid_scope');
