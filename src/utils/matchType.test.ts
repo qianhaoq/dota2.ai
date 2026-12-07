@@ -18,6 +18,7 @@ import {
 } from '../../lib/agent/matchType.js';
 import { mapStratzMatch } from '../../lib/upstream/stratz.js';
 import { buildScoreboard } from '../../lib/agent/scoreboard.js';
+import { synthesizeMatchFromScoreboard } from '../../packages/dsh/src/service.js';
 import { shapeRecent } from '../../lib/agent/recent.js';
 import { classifyTrendMatchMode } from '../../lib/agent/playerTrends.js';
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
@@ -264,6 +265,39 @@ describe('lib/agent/matchType — canonical Valve/OpenDota match-type taxonomy',
     });
     expect(shaped.matches[1].gpm).toBeUndefined();
     expect(shaped.matches[1].party_size).toBeUndefined();
+
+    // Unknown != false: metadata-absent recent rows keep is_turbo / is_pve / is_standard_pvp strictly null
+    const bare = shapeRecent(86745912, [
+      { match_id: 9200000003, player_slot: 0, hero_id: 2, start_time: 1794000000 },
+    ], 'steam_web_api');
+    expect(bare.matches[0]).toMatchObject({
+      match_type: 'unknown',
+      is_turbo: null,
+      is_pve: null,
+      is_standard_pvp: null,
+      review_supported: true,
+    });
+
+    // DSH fallback: synthesizeMatchFromScoreboard preserves lobby_type, is_pve, and custom lobby classification
+    const synthPve = synthesizeMatchFromScoreboard(board);
+    expect(synthPve?.lobby_type).toBe(4);
+    expect(synthPve?.is_pve).toBe(true);
+    expect(classifyMatchType(synthPve)).toMatchObject({
+      match_type: 'pve',
+      subtype: 'coop_bots',
+      review_supported: false,
+      standard_benchmarks_apply: false,
+    });
+
+    const practiceBoard = buildScoreboard({ ...pveMatch, lobby_type: 1, game_mode: 22, human_players: 10 });
+    const synthPractice = synthesizeMatchFromScoreboard(practiceBoard);
+    expect(synthPractice?.lobby_type).toBe(1);
+    expect(classifyMatchType(synthPractice)).toMatchObject({
+      match_type: 'custom',
+      subtype: 'practice',
+      review_supported: true,
+      standard_benchmarks_apply: false,
+    });
   });
 
   it('excludes turbo, all PVE lobbies/modes, and custom modes in classifyTrendMatchMode while preserving unknown', () => {
