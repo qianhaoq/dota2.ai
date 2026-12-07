@@ -19,7 +19,9 @@ import {
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { openAiCompatible } from '../../lib/agent/loop.js';
-import { PLAYER_COACH_EXTRA_BODY } from '../../lib/agent/playerReview/run.js';
+import { openAiResponses } from '../../lib/agent/openaiResponses.js';
+import { PLAYER_COACH_EXTRA_BODY, PLAYER_COACH_REASONING_EFFORT } from '../../lib/agent/playerReview/run.js';
+import { checkDiagnosisLanguage } from '../../lib/agent/playerReview/verify.js';
 
 const express = createRequire(import.meta.url)('express');
 
@@ -1051,6 +1053,27 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     });
     expect(seenBodies[1].thinking).toEqual({ type: 'disabled' });
 
+    // OpenAI Responses API per-call reasoningEffort override (used when firstAsked is active)
+    const seenResponsesBodies: any[] = [];
+    const mockOpenAiClient = {
+      responses: {
+        create: vi.fn(async (body: any) => {
+          seenResponsesBodies.push(body);
+          return { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] };
+        }),
+      },
+    };
+    const respFn = openAiResponses({ client: mockOpenAiClient, model: 'gpt-6.2-sol', effort: 'high' });
+    await respFn({ system: 's', messages: [{ role: 'user', content: 'u' }], tools: [] });
+    expect(seenResponsesBodies[0].reasoning).toEqual({ effort: 'high' });
+    await respFn({
+      system: 's',
+      messages: [{ role: 'user', content: 'u' }],
+      tools: [],
+      reasoningEffort: PLAYER_COACH_REASONING_EFFORT,
+    });
+    expect(seenResponsesBodies[1].reasoning).toEqual({ effort: 'low' });
+
     const dossier = buildPlayerDossier(
       [makeRecentRow(0, { match_id: 9100000882, won: false, kda: [4, 9, 8], gpm: 450 })],
       { scope: 'ranked' },
@@ -1116,6 +1139,7 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(out.status).toBe('ok');
     expect(out.verification.repaired).toBe(true);
     expect(seenCallOpts.every((o) => o.extraBody?.thinking?.type === 'disabled')).toBe(true);
+    expect(seenCallOpts.every((o) => o.reasoningEffort === 'low')).toBe(true);
     expect(seenCallOpts[8].repairableTools).toEqual(['submit_player_review']);
     expect(seenCallOpts[9].repairableTools).toEqual(['submit_player_review']);
   });
@@ -1237,6 +1261,36 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     const statClean = sanitizePlayerDiagnosis(ungroundedStatInWhenDo, dossier, 'en', []);
     expect(statClean.root_causes).toHaveLength(0);
     expect(statClean.win_playbook).toHaveLength(0);
+
+    // 4. Language check regression: Chinese review whose short `evidence[].fact` mentions English Dota 2
+    //    hero/item names (e.g. `Primal Beast`, `Black King Bar`, `Blink Dagger`) MUST NOT be killed as
+    //    `wrong_language`, while an English prose paragraph in `claim` or an all-English review IS still caught.
+    const zhWithEnglishItemFact = {
+      verdict: '近 1 场 GPM 450，核心装备成型偏晚拖慢了中期节奏。',
+      root_causes: [{
+        title: '核心装备节点偏晚',
+        claim: '三号位关键防装出得太晚，中期进场容错不足。',
+        evidence: [{
+          refs: ['player:overview'],
+          match_ids: [9100000890],
+          fact: 'Primal Beast Blink Dagger / Black King Bar GPM 450',
+        }],
+        fix: { when: '10:00 后', do: '优先收线补齐黑皇杖再接正面团', why: '保证先手稳定开出大招' },
+      }],
+      win_playbook: [{ stage: 'midgame_items', title: '先出黑皇杖', when: '10:00 后', do: '先做黑皇杖再打团', why: '吃住第一波控制链' }],
+      working_strengths: [],
+      priority_matches: [{ match_id: 9100000890, hero: '幻影刺客', why: 'Blink Dagger / BKB timing check' }],
+      blind_spots: ['录像不包含战争迷雾。'],
+    };
+    expect(checkDiagnosisLanguage(zhWithEnglishItemFact, 'zh')).toBeNull();
+    const zhWithEnglishParagraph = {
+      ...zhWithEnglishItemFact,
+      root_causes: [{
+        ...zhWithEnglishItemFact.root_causes[0],
+        claim: 'You repeatedly died without buyback after minute thirty and lost every decisive Roshan fight across the entire series.',
+      }],
+    };
+    expect(checkDiagnosisLanguage(zhWithEnglishParagraph, 'zh')).toBe('expected_zh_language');
   });
 });
 
