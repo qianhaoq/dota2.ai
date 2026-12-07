@@ -187,10 +187,11 @@ export interface PlayerDossier {
   streak: {
     ref: string;
     current_streak: { kind: 'win' | 'loss'; count: number; match_ids: number[]; heroes: string[] } | null;
-    longest_loss_streak_in_window: number;
-    longest_win_streak_in_window: number;
-    recent_form_newest_first: string;
-    last_10: { games: number; decided: number; wins: number; losses: number; win_rate_pct: number | null };
+    longest_loss_streak_in_window: number | null;
+    longest_win_streak_in_window: number | null;
+    recent_form_newest_first: string | null;
+    last_10: { games: number; decided: number; wins: number; losses: number; win_rate_pct: number | null } | null;
+    chronology_unknown?: boolean;
   };
   sessions: {
     ref: string;

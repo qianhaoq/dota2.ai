@@ -329,10 +329,10 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(noDurDossier.sessions.unknown_duration_games).toBe(2);
     expect(noDurDossier.gaps.some((g: any) => g.topic === 'session_boundaries')).toBe(true);
 
-    // 1b. Missing start_time on a middle match must ALSO preserve unknown sessions & requeue (never split into 2 definite sessions)
+    // 1b. Missing start_time on any analyzed match must preserve unknown sessions, requeue, AND chronology/streak/recent_form
     const missingStartRows = [
-      makeRecentRow(0, { match_id: 9100000911, start_time: BASE_TIME, duration: 2000, won: false }),
-      makeRecentRow(1, { match_id: 9100000912, start_time: null, duration: 2000, won: false }),
+      makeRecentRow(0, { match_id: 9100000911, start_time: null, duration: 2000, won: true }),
+      makeRecentRow(1, { match_id: 9100000912, start_time: BASE_TIME, duration: 2000, won: false }),
       makeRecentRow(2, { match_id: 9100000913, start_time: BASE_TIME - 6000, duration: 2000, won: false }),
     ];
     const missingStartDossier = buildPlayerDossier(missingStartRows, { scope: 'ranked' });
@@ -341,7 +341,13 @@ describe('lib/agent/playerReview — 30-match Standard PvP dossier, verification
     expect(missingStartDossier.sessions.quick_requeue_after_loss).toBeNull();
     expect(missingStartDossier.sessions.sessions).toEqual([]);
     expect(missingStartDossier.sessions.missing_start_time_games).toBe(1);
+    expect(missingStartDossier.streak.current_streak).toBeNull();
+    expect(missingStartDossier.streak.longest_loss_streak_in_window).toBeNull();
+    expect(missingStartDossier.streak.recent_form_newest_first).toBeNull();
+    expect(missingStartDossier.streak.last_10).toBeNull();
+    expect(missingStartDossier.matches[0].match_id).toBe(9100000911); // source order preserved, never demoted to oldest
     expect(missingStartDossier.gaps.some((g: any) => g.topic === 'session_boundaries')).toBe(true);
+    expect(missingStartDossier.gaps.some((g: any) => g.topic === 'chronology')).toBe(true);
 
     // 1c. Known zero hero_damage (e.g. early abandon) is included in averages & win/loss contrasts, not discarded
     const zeroDmgRows = [
