@@ -111,11 +111,11 @@ function makeMinimalTrace(matchId: number, myHero: string, {
     abilities,
     deaths,
     damage: deaths.map(([t]) => [Math.max(1, Math.floor(t - 3)), 2, 0, -1, 450]),
-    casts: [],
-    modifiers: [],
-    buildings: [],
+    casts: [] as any[],
+    modifiers: [] as any[],
+    buildings: [] as any[],
     items,
-    item_uses: [],
+    item_uses: [] as any[],
     ...(withControls ? { controls: heroes.map(() => ({ stunned: [], silenced: [], rooted: [], muted: [] })) } : {}),
     ...(withBuybacks ? { buybacks: [] } : {}),
   };
@@ -231,8 +231,81 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
     expect(diag.games[0].death_anatomy.phase_0_10).toBe(1);
     expect(diag.games[0].death_anatomy.phase_25_plus).toBe(1);
     // Missing controls & buybacks stay null, never 0!
-    expect(diag.games[0].death_anatomy.unused_ready_defensive_deaths).toBeNull();
+    expect(diag.games[0].death_anatomy.unused_ready_defensive_item_deaths).toBeNull();
+    expect(diag.games[0].death_anatomy.unused_ready_ability_deaths).toBeNull();
     expect(diag.games[0].buyback).toBeNull();
+  });
+
+  it('reproduces & fixes all 4 precision edge cases: separates offensive abilities from defensive items, preserves null initiation_gap, reads farmReport clock buckets, and scopes detail-only mechanics_lookup', () => {
+    // 1. Offensive ability ready (Lina Dragon Slave) without defensive items MUST NOT inflate `unused_ready_defensive_item_deaths`,
+    //    AND 10:00–20:00 `cs_per_min_by_5m` buckets (clock format "10:00–15:00" / "15:00–20:00") must be computed,
+    //    AND a participating fight with unmeasurable `initiation_gap: null` (solo allied participant) must keep initiation counts `null` (Unknown != false)!
+    const trace = makeMinimalTrace(9100000811, 'lina', {
+      durationSec: 1500,
+      // 3 deaths within 10s so matchFights groups them as a fight, while only lina (hero 0) took part on Radiant (<2 allies -> initiation_gap: null)
+      deaths: [[900, 0, 2], [903, 2, 0], [906, 2, 0]],
+      withControls: true,
+      withBuybacks: true,
+    });
+    // Set hero 0 as lina (hero_id 25) with Dragon Slave ready and 6 CS/min from 10:00 to 20:00
+    trace.heroes[0] = { key: 'lina', npc: 'npc_dota_hero_lina', team: 2, player_index: 0, hero_id: 25 };
+    trace.heroes[2] = { key: 'axe', npc: 'npc_dota_hero_axe', team: 3, player_index: 5, hero_id: 2 };
+    trace.names[0] = 'npc_dota_hero_lina';
+    trace.names[2] = 'npc_dota_hero_axe';
+    trace.names.push('lina_dragon_slave');
+    trace.abilities[0] = { lina_dragon_slave: { levels: [[0, 4]], cd: [[100, 108]] } };
+    trace.casts = [[100, 0, trace.names.indexOf('lina_dragon_slave'), -1, 1]];
+    trace.states[0].last_hits = Array.from({ length: trace.n }, (_, s) => Math.floor((s / 60) * 6));
+    // Ensure lina takes enemy damage 5s before death (unblocked >= 1.5s) and has no defensive items
+    trace.damage = [[895, 2, 0, -1, 400], [898, 0, 2, -1, 500]];
+    const diag: any = buildReplayDiagnostics(
+      [{ match_id: 9100000811, hero: 'lina', trace, match: { match_id: 9100000811, game_mode: 22, lobby_type: 7 }, won: false }],
+      { benchmarkTable: null },
+    );
+    const g = diag.games[0];
+    // (a) Midgame CS/min (10:00–15:00 & 15:00–20:00) is measured accurately (~6 CS/min), not null!
+    expect(g.farm_tempo.cs_per_min_10_to_20).toBe(6);
+    // (b) Offensive Dragon Slave counts only under `unused_ready_ability_deaths`, NOT `unused_ready_defensive_item_deaths`!
+    expect(g.death_anatomy.unused_ready_defensive_item_deaths).toBe(0);
+    expect(g.death_anatomy.unused_ready_ability_deaths).toBe(1);
+    // (c) Participating fight with null initiation_gap keeps initiation counters null + emits initiation_gap gap!
+    expect(g.fights.my_fights).toBe(1);
+    expect(g.fights.initiation_unmeasured_fights).toBe(1);
+    expect(g.fights.my_initiations).toBeNull();
+    expect(g.fights.solo_initiations).toBeNull();
+    expect(g.fights.solo_initiation_deaths).toBeNull();
+    expect(g.death_anatomy.solo_initiation_deaths).toBeNull();
+    expect(diag.gaps.some((x: any) => x.topic === 'initiation_gap')).toBe(true);
+
+    // 2. Detail-only match (no 1 Hz trace) scopes `mechanics_lookup({ mode: 'interact', match_id })` cleanly!
+    const detailRows = [
+      makeRecentRow(0, { match_id: 9100000822, won: false, hero: { id: 137, en: 'Primal Beast', zh: '獸', slug: 'primal_beast', icon: null } }),
+    ];
+    const detailDossier = buildPlayerDossier(detailRows, { scope: 'ranked' });
+    const detailMatch = {
+      match_id: 9100000822,
+      game_mode: 22,
+      lobby_type: 7,
+      radiant_win: false,
+      players: [
+        { hero_id: 137, player_slot: 0 },
+        { hero_id: 29, player_slot: 1 },
+        { hero_id: 25, player_slot: 128 },
+        { hero_id: 2, player_slot: 129 },
+      ],
+    };
+    const detailTools = createPlayerCoachTools({
+      dossier: detailDossier,
+      replayEntries: [],
+      detailEntries: [{ match: detailMatch, hero: 'primal_beast', slot: 0, won: false }],
+      lang: 'zh',
+      mode: 'diagnosis',
+    });
+    const mechTool = detailTools.find((t) => t.name === 'mechanics_lookup')!;
+    const interactRes: any = mechTool.run({ source: 'kb', mode: 'interact', match_id: 9100000822 });
+    expect(interactRes.error).toBeUndefined();
+    expect(interactRes.kind).toBe('kb_interact');
+    expect(interactRes.heroes).toHaveLength(4);
   });
 
   it('exposes inspect_match_replay, hero_playbook_reference (STRATZ + Wiki/KB), and mechanics_lookup (KB + Wiki) cleanly', () => {

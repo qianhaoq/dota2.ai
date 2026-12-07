@@ -198,7 +198,8 @@ export interface PlayerReplayRoleDiagnostics {
     outside_fight_pickoffs: { total: number; sample_games: number } | null;
     outnumbered_fight_deaths: { total: number; sample_games: number } | null;
     solo_initiation_deaths: { total: number; sample_games: number } | null;
-    unused_ready_defensive_deaths: { total: number; sample_games: number } | null;
+    unused_ready_defensive_item_deaths: { total: number; sample_games: number } | null;
+    unused_ready_ability_deaths: { total: number; sample_games: number } | null;
   } | null;
   fights_and_objectives: {
     fight_participation_rate: { value: number; sample_fights: number; sample_games: number } | null;
