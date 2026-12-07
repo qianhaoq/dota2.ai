@@ -51,6 +51,8 @@ const T = {
   latestScoreboardCta: { en: 'View scoreboard', zh: '查看战绩', ru: 'Открыть таблицу', es: 'Ver marcador' },
   viewReview: { en: 'Open review', zh: '查看复盘', ru: 'Открыть разбор', es: 'Abrir análisis' },
   nextUnreviewed: { en: 'Next unreviewed', zh: '下一场未复盘', ru: 'След. без разбора', es: 'Siguiente sin analizar' },
+  playerCoachLink: { en: 'Player-level coach', zh: '玩家维度跨场诊断', ru: 'Разбор формы игрока', es: 'Análisis del jugador' },
+  playerCoachStreak: { en: 'Diagnose {n}-loss streak', zh: '诊断这波 {n} 连败', ru: 'Разобрать {n} поражений', es: 'Diagnosticar racha de {n} derrotas' },
   loadingRecent: { en: 'Loading your recent games…', zh: '正在读取你最近的比赛…', ru: 'Загружаем ваши недавние игры…', es: 'Cargando tus partidas recientes…' },
   recentError: { en: 'Could not load your recent games right now.', zh: '暂时无法读取你的最近比赛。', ru: 'Не удалось загрузить недавние игры.', es: 'No se pudieron cargar tus partidas recientes ahora mismo.' },
   retry: { en: 'Try again', zh: '重试', ru: 'Повторить', es: 'Reintentar' },
@@ -444,6 +446,13 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                 {nextUnreviewed && (
                   <Link to={matchUrl(nextUnreviewed, lang)} className="ck-secondary-link">
                     {L(T.nextUnreviewed)}: {nextUnreviewed.hero[lang] ?? nextUnreviewed.hero.en} →
+                  </Link>
+                )}
+                {matches.length >= 2 && (
+                  <Link to={`/p/${accountId}?lang=${lang}#player-coach`} className="ck-secondary-link">
+                    {rankedStreak?.kind === 'loss'
+                      ? L(T.playerCoachStreak).replace('{n}', String(rankedStreak.count))
+                      : L(T.playerCoachLink)} →
                   </Link>
                 )}
               </div>

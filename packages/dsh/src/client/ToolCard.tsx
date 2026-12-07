@@ -75,6 +75,7 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: stri
   dota2ai_mechanics_lookup: { en: 'dota2.ai · Mechanics KB', zh: 'dota2.ai · 机制知识库', ru: 'dota2.ai · База механик', es: 'dota2.ai · Base de mecánicas' },
   dota2ai_player_history: { en: 'dota2.ai · Local Match History', zh: 'dota2.ai · 本地历史记录', ru: 'dota2.ai · Локальная история', es: 'dota2.ai · Historial local' },
   dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока', es: 'dota2.ai · Tendencias del jugador' },
+  dota2ai_player_coach: { en: 'dota2.ai · Player Coach', zh: 'dota2.ai · 玩家维度跨场复盘', ru: 'dota2.ai · Разбор формы игрока', es: 'dota2.ai · Análisis del jugador' },
   dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу', es: 'dota2.ai · Asesor de parche' },
 };
 

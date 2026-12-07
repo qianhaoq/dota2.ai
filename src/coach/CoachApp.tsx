@@ -33,6 +33,7 @@ import { PatchAdvisor } from '../patch/PatchAdvisor';
 import { useCanGoBack } from './panelHistory';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MyCockpit } from './MyCockpit';
+import { PlayerCoachPanel } from './PlayerCoachPanel';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { AccountMenu } from '../user/AccountMenu';
 import { formatRankTier } from '../user/rankTier';
@@ -706,6 +707,10 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             </section>
           );
         })()}
+
+        {data.matches.length > 0 && (
+          <PlayerCoachPanel accountId={accountId} recentMatches={data.matches} recentSource={data.source} />
+        )}
 
         {data.matches.length === 0 ? (
           <p className="cx-recent-empty">{L(UI.recentEmpty)}</p>
