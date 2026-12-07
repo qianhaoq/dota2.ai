@@ -13,12 +13,14 @@ const PVE_LOBBIES = new Set([3, 4, 10, 12, 14]);
 const PVE_MODES = new Set([6, 7, 9, 10, 19]);
 const CUSTOM_LOBBIES = new Set([1, 8, 11, 15]);
 const CUSTOM_MODES = new Set([8, 11, 13, 14, 15, 18, 20, 21, 24, 25]);
-const RANKED_LOBBIES = new Set([5, 6, 7, 9, 13]);
-const UNRANKED_LOBBIES = new Set([0, 2]);
+const RANKED_LOBBIES = new Set([5, 6, 7]);
+const DEDICATED_UNRANKED_LOBBIES = new Set([2, 9, 13]);
+const STANDARD_PVP_MODES = new Set([1, 2, 3, 4, 5, 12, 16, 17, 22]);
 
 /**
  * Resolve a recent match's canonical `MatchType` from explicit backend fields or raw OpenDota codes.
- * Honors "Unknown != false": when neither explicit `match_type` nor mode/lobby codes say, returns `'unknown'`.
+ * Honors "Unknown != false": when neither explicit `match_type` nor mode/lobby codes say (including
+ * `lobby_type: 0` with missing `game_mode`), returns `'unknown'`.
  */
 export function effectiveMatchType(m: Pick<RecentMatch, 'match_type' | 'is_pve' | 'is_turbo' | 'ranked' | 'game_mode' | 'lobby_type'>): MatchType {
   if (m.match_type) return m.match_type;
@@ -30,7 +32,8 @@ export function effectiveMatchType(m: Pick<RecentMatch, 'match_type' | 'is_pve' 
     return 'custom';
   }
   if (m.ranked === true || (m.lobby_type != null && RANKED_LOBBIES.has(m.lobby_type))) return 'ranked';
-  if (m.lobby_type != null && UNRANKED_LOBBIES.has(m.lobby_type)) return 'unranked';
+  if (m.lobby_type != null && DEDICATED_UNRANKED_LOBBIES.has(m.lobby_type)) return 'unranked';
+  if (m.lobby_type === 0 && m.game_mode != null && STANDARD_PVP_MODES.has(m.game_mode)) return 'unranked';
   return 'unknown';
 }
 
@@ -45,7 +48,9 @@ export function matchTypeBadge(m: RecentMatch, lang: Lang): { kind: Exclude<Matc
 }
 
 /**
- * Pure Ranked win/loss streak (strictly ignores Turbo, Unranked, PVE, Custom, and undecided matches).
+ * Pure Ranked win/loss streak (strictly ignores Turbo, Unranked, PVE, Custom).
+ * Honors "Unknown != false": an unknown Ranked result (`won: null`) stops the streak boundary rather
+ * than being skipped, so missing results never fabricate a consecutive run.
  * Returns `{ kind, count }` only when count >= 2 consecutive decided Ranked games from the most recent Ranked game.
  */
 export function computeRankedStreak(matches: RecentMatch[]): { kind: 'win' | 'loss'; count: number } | null {
@@ -53,7 +58,7 @@ export function computeRankedStreak(matches: RecentMatch[]): { kind: 'win' | 'lo
   let count = 0;
   for (const m of matches) {
     if (effectiveMatchType(m) !== 'ranked') continue;
-    if (typeof m.won !== 'boolean') continue;
+    if (typeof m.won !== 'boolean') break;
     const outcome: 'win' | 'loss' = m.won ? 'win' : 'loss';
     if (kind === null) {
       kind = outcome;

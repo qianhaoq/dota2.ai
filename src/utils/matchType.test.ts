@@ -28,6 +28,7 @@ import { checkupForHero } from '../../lib/agent/benchmarks.js';
 import { keyMoments } from '../../lib/agent/keyMoments.js';
 import { buildMatchBrief } from '../../lib/agent/matchBrief.js';
 import { buildCheck } from '../../lib/agent/situation/buildCheck.js';
+import { computeRankedStreak, effectiveMatchType } from '../coach/matchModeUi';
 
 const express = createRequire(import.meta.url)('express');
 
@@ -155,6 +156,43 @@ describe('lib/agent/matchType — canonical Valve/OpenDota match-type taxonomy',
     expect(noLobby.is_pve).toBe(false);
     expect(noLobby.is_standard_pvp).toBe(true);
     expect(noLobby.review_supported).toBe(true);
+
+    // Normal lobby (lobby_type=0) WITHOUT game_mode (e.g. Steam Web API fallback): could be Turbo/Ability Draft/Event
+    const normalNoMode = classifyMatchType({ lobby_type: 0 });
+    expect(normalNoMode.match_type).toBe('unknown');
+    expect(normalNoMode.is_ranked).toBe(false);
+    expect(normalNoMode.is_turbo).toBeNull();
+    expect(normalNoMode.is_pve).toBeNull();
+    expect(normalNoMode.is_standard_pvp).toBeNull();
+    expect(normalNoMode.standard_benchmarks_apply).toBeNull();
+    expect(normalNoMode.review_supported).toBe(true);
+    expect(classifyTrendMatchMode({ lobby_type: 0 })).toEqual({ excluded: false, reason: null, unknown: true });
+    expect(effectiveMatchType({ lobby_type: 0, ranked: false })).toBe('unknown');
+    expect(effectiveMatchType({ lobby_type: 0, game_mode: 22, ranked: false })).toBe('unranked');
+  });
+
+  it('stops pure-Ranked streak at any unknown Ranked result (won: null) instead of fabricating a consecutive run', () => {
+    const mk = (id: number, won: boolean | null, ranked = true, match_type: any = ranked ? 'ranked' : 'turbo') => ({
+      match_id: id,
+      start_time: 1796000000 - id * 1000,
+      duration: 2000,
+      hero: { id: 2, en: 'Axe', zh: '斧王', icon: null },
+      slot: 0,
+      radiant: true,
+      won,
+      kda: null,
+      mode: null,
+      ranked,
+      match_type,
+    });
+    // [true, null, true] -> stops at null (count = 1 -> returns null, NOT 2 wins!)
+    expect(computeRankedStreak([mk(1, true), mk(2, null), mk(3, true)])).toBeNull();
+    // [null, false, false] -> latest Ranked game outcome unknown -> stops immediately (returns null!)
+    expect(computeRankedStreak([mk(1, null), mk(2, false), mk(3, false)])).toBeNull();
+    // [true, true, null, true] -> 2 confirmed wins before the unknown boundary
+    expect(computeRankedStreak([mk(1, true), mk(2, true), mk(3, null), mk(4, true)])).toEqual({ kind: 'win', count: 2 });
+    // Intervening Turbo win does not break a known 3-game Ranked losing streak
+    expect(computeRankedStreak([mk(1, true, false, 'turbo'), mk(2, false), mk(3, false), mk(4, false)])).toEqual({ kind: 'loss', count: 3 });
   });
 
   it('maps STRATZ lobby & gameMode enums to official OpenDota codes', () => {
