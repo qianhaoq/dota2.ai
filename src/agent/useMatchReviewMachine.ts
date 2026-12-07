@@ -240,6 +240,20 @@ export const MATCH_PAGE_COPY = {
   coachShow: { en: 'Ask coach', zh: '展开问教练', ru: 'Спросить тренера', es: 'Preguntar al entrenador' },
   coachJump: { en: 'Ask coach', zh: '问教练', ru: 'Тренер', es: 'Preguntar' },
   coachFab: { en: 'Ask the coach', zh: '问教练 · 追问本局', ru: 'Спросить ИИ-тренера', es: 'Preguntar al entrenador' },
+  pveTitle: {
+    en: 'AI deep review is disabled for Bot / PVE / Event matches',
+    zh: '人机 / PVE / 活动模式暂不支持 AI 深度复盘',
+    ru: 'ИИ-разбор отключён для матчей с ботами / PVE / событий',
+    es: 'El análisis con IA está desactivado para partidas contra bots / PVE / eventos',
+  },
+  pveBody: {
+    en: 'This match is classified as {mode}. Replay parsing, solo AI review, party recap, and coach chat are reserved for PvP matches — the full scoreboard is shown below.',
+    zh: '本局识别为「{mode}」。录像解析、单人 AI 深度复盘、开黑复盘与教练追问仅面向玩家对战（PvP）对局，下方仅展示完整战绩面板。',
+    ru: 'Этот матч определён как «{mode}». Разбор реплеев, личный и командный ИИ-анализ и чат с тренером работают только для PvP-матчей — ниже показана полная таблица матча.',
+    es: 'Esta partida se clasificó como «{mode}». El análisis de repeticiones, el informe individual o de grupo y el chat con el entrenador están reservados para partidas PvP; abajo tienes el marcador completo.',
+  },
+  pveFallbackMode: { en: 'Bot / PVE / Event', zh: '人机 / PVE / 活动', ru: 'Боты / PVE / событие', es: 'Bots / PVE / evento' },
+  pveBadge: { en: 'Scoreboard only', zh: '仅展示战绩面板', ru: 'Только таблица матча', es: 'Solo marcador' },
 } as const;
 
 const T = MATCH_PAGE_COPY;
@@ -516,10 +530,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     : timed != null ? t(T.goTimeSlow).replace('{m}', labelForModel(writer)).replace('{t}', timed) + (offered.includes(DEFAULT_AGENT_MODEL) && quickWait ? t(T.goTimeQuick).replace('{d}', labelForModel(DEFAULT_AGENT_MODEL)).replace('{t}', quickWait) : lang === 'zh' ? '。' : '.')
       : null;
   const workTime = writer != null && timed != null ? t(T.workTime).replace('{m}', labelForModel(writer)).replace('{t}', timed) : null;
-  const hasTrace = avail?.trace === true;
-  const degradedAvailable = Boolean(!hasTrace && avail?.degraded_available === true);
-  const canReview = hasTrace || degradedAvailable;
-  const parse = avail && !avail.trace ? avail.parse ?? { status: 'none' as const } : null;
+  const isPveUnsupported = Boolean(
+    avail?.review_supported === false
+    || board?.match?.review_supported === false
+    || board?.match?.is_pve === true
+    || board?.match?.match_type === 'pve',
+  );
+  const hasTrace = !isPveUnsupported && avail?.trace === true;
+  const degradedAvailable = Boolean(!isPveUnsupported && !hasTrace && avail?.degraded_available === true);
+  const canReview = !isPveUnsupported && (hasTrace || degradedAvailable);
+  const parse = !isPveUnsupported && avail && !avail.trace ? avail.parse ?? { status: 'none' as const } : null;
 
   const pickHero = (key: string | null) => {
     if (!key) setAutoHeroDismissedFor(matchId);
@@ -720,7 +740,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}`;
     const askedBase = baseSelection;
     const askedReview = `${asked}|${reviewSource}`;
-    if (!heroKey || beginning.current === asked) return;
+    if (isPveUnsupported || !heroKey || beginning.current === asked) return;
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
     const localKey = !inDsh && avail?.byok_supported === true ? getByokKey() : null;
@@ -835,6 +855,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   /** The selections waiting on the parse request that is out now. */
   const joined = useRef<Set<string>>(new Set());
   async function go() {
+    if (isPveUnsupported) return;
     const willUseByokNow = canReview && !inDsh && avail?.byok_supported === true && Boolean(getByokKey());
     if (wait && !(willUseByokNow && wait.source === 'site')) return;
     if (wait && willUseByokNow && wait.source === 'site') {
@@ -854,6 +875,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
    * same match joins the one already out, and its answer (a refusal and its wait too) is that selection's too.
    */
   async function sendPrepare(): Promise<boolean> {
+    if (isPveUnsupported) return false;
     if (preparing.current === matchId) { joined.current.add(selection); return true; }
     preparing.current = matchId;
     setPreparingFor(matchId);
@@ -919,7 +941,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // The reader said go, then came back to a parse that is no longer running: start it again once.
   useEffect(() => {
-    if (!intent || wait || resumed.current || !avail || avail.trace || !avail.can_parse || avail.parse?.status !== 'none') return;
+    if (isPveUnsupported || !intent || wait || resumed.current || !avail || avail.trace || !avail.can_parse || avail.parse?.status !== 'none') return;
     resumed.current = true;
     autoTries.current[selection] = (autoTries.current[selection] ?? 0) + 1;
     void sendPrepare();
@@ -949,8 +971,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // The replay just became available and the reader asked for a review: carry on without a second click.
   useEffect(() => {
-    if (intent && canReview && state?.status === 'none' && !wait) void begin();
-  }, [intent, canReview, state, begin, wait]);
+    if (!isPveUnsupported && intent && canReview && state?.status === 'none' && !wait) void begin();
+  }, [isPveUnsupported, intent, canReview, state, begin, wait]);
 
   const ready = state?.status === 'ready';
   useEffect(() => {
@@ -990,7 +1012,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   return {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    selectedPlayerAccountId, selectedPlayerRole,
+    selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing, byokKey,

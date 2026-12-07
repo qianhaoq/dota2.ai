@@ -32,6 +32,7 @@ import {
   type FormattedTrajectoryBadge,
 } from './trendDisplay';
 import type { Bi, RecentMatch, RecentMatches } from './types';
+import { computeRankedStreak, effectiveMatchType, formatRankedStreak, matchTypeBadge } from './matchModeUi';
 import { SafeImg, clock, useLang } from './ui';
 
 const SAMPLE_REPLAY_MATCH = '9100904020';
@@ -47,6 +48,7 @@ const T = {
   switchLabel: { en: 'Switch active account', zh: '切换当前账号', ru: 'Переключить аккаунт', es: 'Cambiar cuenta activa' },
   latestEyebrow: { en: 'Your latest game', zh: '你刚打完的那局', ru: 'Ваша последняя игра', es: 'Tu última partida' },
   latestCta: { en: 'Review it', zh: '复盘这局', ru: 'Разобрать', es: 'Analizarla' },
+  latestScoreboardCta: { en: 'View scoreboard', zh: '查看战绩', ru: 'Открыть таблицу', es: 'Ver marcador' },
   viewReview: { en: 'Open review', zh: '查看复盘', ru: 'Открыть разбор', es: 'Abrir análisis' },
   nextUnreviewed: { en: 'Next unreviewed', zh: '下一场未复盘', ru: 'След. без разбора', es: 'Siguiente sin analizar' },
   loadingRecent: { en: 'Loading your recent games…', zh: '正在读取你最近的比赛…', ru: 'Загружаем ваши недавние игры…', es: 'Cargando tus partidas recientes…' },
@@ -98,6 +100,10 @@ const T = {
   filterAll: { en: 'All', zh: '全部', ru: 'Все', es: 'Todas' },
   filterUnreviewed: { en: 'Unreviewed', zh: '未复盘', ru: 'Без разбора', es: 'Sin analizar' },
   filterRanked: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг', es: 'Clasificatorias' },
+  filterUnranked: { en: 'Unranked', zh: '普通', ru: 'Обычный', es: 'Normal' },
+  filterTurbo: { en: 'Turbo', zh: '加速', ru: 'Турбо', es: 'Turbo' },
+  filterPve: { en: 'Bot / PVE', zh: '人机·PVE', ru: 'Боты / PVE', es: 'Bots / PVE' },
+  filterCustom: { en: 'Custom', zh: '娱乐', ru: 'Кастомный', es: 'Personalizada' },
   filterEmpty: { en: 'No recent matches under this filter.', zh: '当前筛选条件下没有比赛。', ru: 'Нет матчей по фильтру.', es: 'No hay partidas recientes con este filtro.' },
   win: { en: 'Win', zh: '胜', ru: 'Победа', es: 'Victoria' },
   loss: { en: 'Loss', zh: '负', ru: 'Поражение', es: 'Derrota' },
@@ -107,7 +113,7 @@ const T = {
   steamFallback: { en: 'Showing Steam fallback list (results & KDA unavailable while OpenDota is down).', zh: 'OpenDota 暂不可用，当前显示 Steam 兜底列表（暂缺胜负与 KDA）。', ru: 'Резервный список Steam (исход и KDA недоступны, пока OpenDota не отвечает).', es: 'Mostrando lista alternativa de Steam (resultados y KDA no disponibles mientras OpenDota está caído).' },
 };
 
-type Filter = 'all' | 'unreviewed' | 'ranked';
+type Filter = 'all' | 'unreviewed' | 'ranked' | 'unranked' | 'turbo' | 'pve' | 'custom';
 
 const matchUrl = (m: RecentMatch, lang: string) =>
   `/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`;
@@ -178,15 +184,26 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
 
   const matches = recent?.matches ?? [];
   const latest = matches[0] ?? null;
+  const latestIsPve = latest ? effectiveMatchType(latest) === 'pve' : false;
+  const latestBadge = latest ? matchTypeBadge(latest, lang) : null;
   const latestReviewed = latest ? reviewed.has(String(latest.match_id)) : false;
+  const rankedStreak = useMemo(() => computeRankedStreak(matches), [matches]);
+  const modeCounts = useMemo(() => {
+    const counts = { ranked: 0, unranked: 0, turbo: 0, pve: 0, custom: 0 };
+    for (const m of matches) {
+      const mt = effectiveMatchType(m);
+      if (mt in counts) counts[mt as keyof typeof counts] += 1;
+    }
+    return counts;
+  }, [matches]);
   const nextUnreviewed = useMemo(
-    () => (latestReviewed ? matches.slice(1).find((m) => !reviewed.has(String(m.match_id))) ?? null : null),
+    () => (latestReviewed ? matches.slice(1).find((m) => !reviewed.has(String(m.match_id)) && effectiveMatchType(m) !== 'pve') ?? null : null),
     [latestReviewed, matches, reviewed],
   );
 
   const filteredMatches = useMemo(() => matches.filter((m) => {
     if (filter === 'unreviewed' && reviewed.has(String(m.match_id))) return false;
-    if (filter === 'ranked' && !m.ranked) return false;
+    if (filter !== 'all' && filter !== 'unreviewed' && effectiveMatchType(m) !== filter) return false;
     return true;
   }).slice(0, COCKPIT_RECENT_LIMIT), [matches, filter, reviewed]);
 
@@ -397,10 +414,18 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
                       <span className={latest.won ? 'is-win' : 'is-loss'}>{L(latest.won ? T.win : T.loss)}</span>
                     )}
                     <span className="cx-recent-kda">{latest.kda ? latest.kda.join('/') : '—'}</span>
+                    {latestBadge && latestBadge.kind !== 'ranked' && (
+                      <span className={`cx-tag cx-tag--mode is-${latestBadge.kind}`}>{latestBadge.label}</span>
+                    )}
                     {seen != null && (latest.start_time ?? 0) > seen && (
                       <span className="cx-tag cx-tag--new">{L(T.newTag)}</span>
                     )}
                     {latestReviewed && <span className="cx-tag">{L(T.reviewedTag)}</span>}
+                    {rankedStreak && (
+                      <span className={`cx-tag cx-tag--streak is-${rankedStreak.kind}`}>
+                        {formatRankedStreak(rankedStreak, lang)}
+                      </span>
+                    )}
                   </div>
                   <p className="ck-latest-meta">
                     {[
@@ -414,7 +439,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
               </div>
               <div className="ck-card-actions">
                 <Link to={matchUrl(latest, lang)} className="ck-primary-cta">
-                  {latestReviewed ? L(T.viewReview) : L(T.latestCta)}
+                  {latestIsPve ? L(T.latestScoreboardCta) : latestReviewed ? L(T.viewReview) : L(T.latestCta)}
                 </Link>
                 {nextUnreviewed && (
                   <Link to={matchUrl(nextUnreviewed, lang)} className="ck-secondary-link">
@@ -557,10 +582,14 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
             <h2 className="ck-sec-title">{L(T.recentSection)}</h2>
             <div className="cx-filter-bar" role="group" aria-label={L(T.recentSection)}>
               {([
-                ['all', T.filterAll],
-                ['unreviewed', T.filterUnreviewed],
-                ['ranked', T.filterRanked],
-              ] as const).map(([id, label]) => (
+                ['all', T.filterAll, true],
+                ['unreviewed', T.filterUnreviewed, true],
+                ['ranked', T.filterRanked, true],
+                ['unranked', T.filterUnranked, modeCounts.unranked > 0],
+                ['turbo', T.filterTurbo, modeCounts.turbo > 0],
+                ['pve', T.filterPve, modeCounts.pve > 0],
+                ['custom', T.filterCustom, modeCounts.custom > 0],
+              ] as const).filter(([, , show]) => show).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -580,30 +609,36 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
             <p className="ck-muted">{L(T.filterEmpty)}</p>
           ) : (
             <ul className="cx-recent-list">
-              {filteredMatches.map((m) => (
-                <li key={m.match_id}>
-                  <Link to={matchUrl(m, lang)} className="cx-recent-row">
-                    {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
-                    <span className="cx-recent-hero">
-                      {m.hero[lang] ?? m.hero.en}
-                      {seen != null && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(T.newTag)}</span>}
-                      {reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(T.reviewedTag)}</span>}
-                    </span>
-                    <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
-                      {m.won == null ? '—' : L(m.won ? T.win : T.loss)}
-                    </span>
-                    <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
-                    <span className="cx-recent-meta">
-                      {[
-                        m.mode ? L(m.mode) : null,
-                        m.ranked ? L(T.ranked) : null,
-                        m.duration != null ? clock(m.duration) : null,
-                        m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
-                      ].filter(Boolean).join(' · ')}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {filteredMatches.map((m) => {
+                const badge = matchTypeBadge(m, lang);
+                return (
+                  <li key={m.match_id}>
+                    <Link to={matchUrl(m, lang)} className="cx-recent-row">
+                      {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
+                      <span className="cx-recent-hero">
+                        {m.hero[lang] ?? m.hero.en}
+                        {badge && badge.kind !== 'ranked' && (
+                          <span className={`cx-tag cx-tag--mode is-${badge.kind}`}>{badge.label}</span>
+                        )}
+                        {seen != null && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(T.newTag)}</span>}
+                        {reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(T.reviewedTag)}</span>}
+                      </span>
+                      <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
+                        {m.won == null ? '—' : L(m.won ? T.win : T.loss)}
+                      </span>
+                      <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
+                      <span className="cx-recent-meta">
+                        {[
+                          m.mode ? L(m.mode) : null,
+                          m.ranked ? L(T.ranked) : null,
+                          m.duration != null ? clock(m.duration) : null,
+                          m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

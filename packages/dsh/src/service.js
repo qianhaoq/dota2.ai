@@ -71,7 +71,18 @@ export function synthesizeMatchFromScoreboard(board) {
       : board.match.turbo === true
         ? { game_mode: 23 }
         : {}),
-    ...(board.match.ranked ? { lobby_type: 7 } : {}),
+    ...(Number.isInteger(board.match.lobby_type) && board.match.lobby_type >= 0
+      ? { lobby_type: board.match.lobby_type }
+      : board.match.ranked
+        ? { lobby_type: 7 }
+        : {}),
+    ...(board.match.mode ? { mode: board.match.mode } : {}),
+    ...(typeof board.match.turbo === 'boolean' ? { turbo: board.match.turbo } : {}),
+    ...(typeof board.match.is_pve === 'boolean' ? { is_pve: board.match.is_pve } : {}),
+    ...(typeof board.match.match_type === 'string' ? { match_type: board.match.match_type } : {}),
+    ...(typeof board.match.match_type_subtype === 'string' ? { match_type_subtype: board.match.match_type_subtype } : {}),
+    ...(typeof board.match.review_supported === 'boolean' ? { review_supported: board.match.review_supported } : {}),
+    ...(typeof board.match.standard_benchmarks_apply === 'boolean' ? { standard_benchmarks_apply: board.match.standard_benchmarks_apply } : {}),
     ...(goldAdv ? { radiant_gold_adv: goldAdv } : {}),
     players: board.players.map((p) => {
       const isRadiant = Boolean(p.radiant);

@@ -132,13 +132,22 @@ export interface Player {
   benchmarks: Record<string, { raw: number; pct: number }> | null;
 }
 
+export type MatchType = 'ranked' | 'unranked' | 'turbo' | 'pve' | 'custom' | 'unknown';
+
 export interface CoachReport {
   schema: string;
   engine?: string;
   match: {
     id: number; duration: number; radiant_win: boolean; score: [number, number]; patch: string | null;
     /** replay_available: a parse can be requested (false only when the GC says the match has no replay). */
-    game_mode?: number | null; mode: Bi; ranked: boolean; start_time: number | null; parsed: boolean; replay_available: boolean; turbo: boolean;
+    game_mode?: number | null; lobby_type?: number | null; mode: Bi; ranked: boolean; start_time: number | null; parsed: boolean; replay_available: boolean; turbo: boolean;
+    /** Canonical match-type classification (lib/agent/matchType.js). */
+    match_type?: MatchType;
+    match_type_subtype?: string | null;
+    match_type_label?: Bi | null;
+    is_pve?: boolean | null;
+    review_supported?: boolean;
+    standard_benchmarks_apply?: boolean | null;
     /** 'stratz' / 'steam_gc' when OpenDota was unavailable and the data came from there. */
     source?: 'opendota' | 'stratz' | 'steam_gc';
   };
@@ -221,6 +230,25 @@ export interface RecentMatch {
   lobby_type?: number | null;
   mode: Bi | null;
   ranked: boolean;
+  /** Canonical match-type fields (lib/agent/matchType.js). */
+  match_type?: MatchType;
+  match_type_subtype?: string | null;
+  match_type_label?: Bi | null;
+  is_turbo?: boolean | null;
+  is_pve?: boolean | null;
+  is_standard_pvp?: boolean | null;
+  review_supported?: boolean;
+  /** Optional OpenDota summary telemetry (null when absent, never fabricated as 0). */
+  gpm?: number | null;
+  xpm?: number | null;
+  last_hits?: number | null;
+  hero_damage?: number | null;
+  tower_damage?: number | null;
+  lane_role?: number | null;
+  is_roaming?: boolean | null;
+  party_size?: number | null;
+  leaver_status?: number | null;
+  average_rank?: number | null;
 }
 /** `source: 'steam_web_api'`: the fallback list while OpenDota is unavailable (no result, K/D/A or duration). */
 export interface RecentMatches { account_id: number; matches: RecentMatch[]; empty_hint: string | null; source?: 'opendota' | 'steam_web_api' }

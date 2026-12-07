@@ -48,6 +48,7 @@ import {
   useUserState,
 } from '../user/userStore';
 import { MAX_LINKED_ACCOUNTS, type PlayerProfile } from '../user/types';
+import { computeRankedStreak, effectiveMatchType, formatRankedStreak, matchTypeBadge } from './matchModeUi';
 import '../styles/tokens.css';
 import './coach.css';
 import './cards.css';
@@ -117,6 +118,12 @@ const UI = {
   recentFilterAll: { en: 'All', zh: '全部', ru: 'Все', es: 'Todas' },
   recentFilterUnreviewed: { en: 'Unreviewed', zh: '未复盘', ru: 'Без разбора', es: 'Sin analizar' },
   recentFilterRanked: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг', es: 'Clasificatorias' },
+  recentFilterUnranked: { en: 'Unranked', zh: '普通', ru: 'Обычный', es: 'Normal' },
+  recentFilterTurbo: { en: 'Turbo', zh: '加速', ru: 'Турбо', es: 'Turbo' },
+  recentFilterPve: { en: 'Bot / PVE', zh: '人机·PVE', ru: 'Боты / PVE', es: 'Bots / PVE' },
+  recentFilterCustom: { en: 'Custom', zh: '娱乐', ru: 'Кастомный', es: 'Personalizada' },
+  statRankedStreak: { en: 'Ranked streak', zh: '天梯连胜/连败', ru: 'Серия в рейтинге', es: 'Racha clasificatoria' },
+  statRankedStreakSub: { en: 'Ranked PvP only (excludes Turbo & PVE)', zh: '仅统计天梯对局（不含加速与人机）', ru: 'Только рейтинг (без Турбо и PVE)', es: 'Solo clasificatoria (excluye Turbo y PVE)' },
   recentLimited: { en: 'OpenDota is unavailable right now, so this list comes from Steam: results, K/D/A and game length are not shown. Open a game to review it.', zh: 'OpenDota 暂时不可用，这份列表来自 Steam：暂不显示胜负、KDA 和比赛时长。点开任意一场即可复盘。', ru: 'OpenDota сейчас недоступна, список получен из Steam: исход, KDA и длительность не показаны. Откройте любой матч для разбора.', es: 'OpenDota no está disponible ahora mismo, así que esta lista viene de Steam: no se muestran resultados, K/D/A ni duración. Abre cualquier partida para analizarla.' },
   recentFilterEmpty: { en: 'No recent games match this filter.', zh: '当前筛选条件下没有比赛。', ru: 'Нет матчей, подходящих под фильтр.', es: 'Ninguna partida reciente coincide con este filtro.' },
   notMe: { en: 'Not you? Forget this account', zh: '不是你？忘掉这个账号', ru: 'Не вы? Забыть аккаунт', es: '¿No eres tú? Olvidar esta cuenta' },
@@ -336,7 +343,7 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
 
 /* --------------------------------------------------------- recent games */
 
-type RecentFilter = 'all' | 'unreviewed' | 'ranked';
+type RecentFilter = 'all' | 'unreviewed' | 'ranked' | 'unranked' | 'turbo' | 'pve' | 'custom';
 
 /** Keyed by account: opening another player starts with fresh filters and a fresh "seen" mark. */
 export const CoachPlayerPage: React.FC = () => {
@@ -407,14 +414,36 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 6);
   }, [data]);
 
+  const modeCounts = useMemo(() => {
+    const counts = { ranked: 0, unranked: 0, turbo: 0, pve: 0, custom: 0 };
+    if (!data) return counts;
+    for (const m of data.matches) {
+      const mt = effectiveMatchType(m);
+      if (mt in counts) counts[mt as keyof typeof counts] += 1;
+    }
+    return counts;
+  }, [data]);
+
+  const rankedStreak = useMemo(
+    () => (data ? computeRankedStreak(data.matches) : null),
+    [data],
+  );
+
+  const modeScopedMatches = useMemo(() => {
+    if (!data) return [];
+    if (filter === 'all' || filter === 'unreviewed') return data.matches;
+    return data.matches.filter((m) => effectiveMatchType(m) === filter);
+  }, [data, filter]);
+
   // Aggregate telemetry strictly over known fields (never treating null as 0 or false).
+  // Follows the active mode filter so clicking Ranked / Turbo / Unranked shows pure mode metrics.
   const stats = useMemo(() => {
-    if (!data || data.matches.length === 0) return null;
-    const decided = data.matches.filter((m) => typeof m.won === 'boolean');
+    if (!data || modeScopedMatches.length === 0) return null;
+    const decided = modeScopedMatches.filter((m) => typeof m.won === 'boolean');
     const wins = decided.filter((m) => m.won === true).length;
     const losses = decided.length - wins;
     const winPct = decided.length > 0 ? Math.round((wins / decided.length) * 100) : null;
-    const withKda = data.matches.filter((m): m is RecentMatch & { kda: [number, number, number] } => Array.isArray(m.kda) && m.kda.length === 3);
+    const withKda = modeScopedMatches.filter((m): m is RecentMatch & { kda: [number, number, number] } => Array.isArray(m.kda) && m.kda.length === 3);
     let kdaRatio: string | null = null;
     if (withKda.length > 0) {
       const sumK = withKda.reduce((s, m) => s + m.kda[0], 0);
@@ -422,8 +451,8 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
       const sumA = withKda.reduce((s, m) => s + m.kda[2], 0);
       kdaRatio = ((sumK + sumA) / Math.max(1, sumD)).toFixed(2);
     }
-    return { total: data.matches.length, decided: decided.length, wins, losses, winPct, kdaRatio };
-  }, [data]);
+    return { total: modeScopedMatches.length, decided: decided.length, wins, losses, winPct, kdaRatio };
+  }, [data, modeScopedMatches]);
 
   if (!valid) return <Shell hideMyGames><ErrorBlock text={L(UI.accountInvalid)} /></Shell>;
   if (error) {
@@ -434,7 +463,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
 
   const filtered = data.matches.filter((m) => {
     if (filter === 'unreviewed' && reviewed.has(String(m.match_id))) return false;
-    if (filter === 'ranked' && !m.ranked) return false;
+    if (filter !== 'all' && filter !== 'unreviewed' && effectiveMatchType(m) !== filter) return false;
     if (heroFilter != null && m.hero.id !== heroFilter) return false;
     return true;
   });
@@ -533,6 +562,13 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
               <div className="pl-stat">
                 <span className="pl-stat-k">{L(UI.statKda)}</span>
                 <b className="pl-stat-v">{stats.kdaRatio}</b>
+              </div>
+            )}
+            {rankedStreak && (
+              <div className={`pl-stat pl-stat--streak is-${rankedStreak.kind}`}>
+                <span className="pl-stat-k">{L(UI.statRankedStreak)}</span>
+                <b className="pl-stat-v pl-stat-v--streak">{formatRankedStreak(rankedStreak, lang)}</b>
+                <small className="pl-stat-sub">{L(UI.statRankedStreakSub)}</small>
               </div>
             )}
           </div>
@@ -679,10 +715,14 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
             <div className="cx-recent-controls">
               <div className="cx-filter-bar" role="group" aria-label={L(UI.recentTitle)}>
                 {([
-                  ['all', UI.recentFilterAll],
-                  ['unreviewed', UI.recentFilterUnreviewed],
-                  ['ranked', UI.recentFilterRanked],
-                ] as const).map(([id, label]) => (
+                  ['all', UI.recentFilterAll, true],
+                  ['unreviewed', UI.recentFilterUnreviewed, true],
+                  ['ranked', UI.recentFilterRanked, true],
+                  ['unranked', UI.recentFilterUnranked, modeCounts.unranked > 0],
+                  ['turbo', UI.recentFilterTurbo, modeCounts.turbo > 0],
+                  ['pve', UI.recentFilterPve, modeCounts.pve > 0],
+                  ['custom', UI.recentFilterCustom, modeCounts.custom > 0],
+                ] as const).filter(([, , show]) => show).map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
@@ -717,31 +757,37 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
               <p className="cx-recent-empty">{L(UI.recentFilterEmpty)}</p>
             ) : (
               <ul className="cx-recent-list">
-                {filtered.map((m) => (
-                  <li key={m.match_id}>
-                    <Link to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`} className="cx-recent-row">
-                      {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
-                      <span className="cx-recent-hero">
-                        {m.hero[lang] ?? m.hero.en}
-                        {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
-                        {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
-                      </span>
-                      <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
-                        {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
-                      </span>
-                      <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
-                      <span className="cx-recent-meta">
-                        {/* Only what the source gave: no stray separators around a missing part. */}
-                        {[
-                          m.mode ? L(m.mode) : null,
-                          m.ranked ? L(UI.ranked) : null,
-                          m.duration != null ? clock(m.duration) : null,
-                          m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
-                        ].filter(Boolean).join(' · ')}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {filtered.map((m) => {
+                  const badge = matchTypeBadge(m, lang);
+                  return (
+                    <li key={m.match_id}>
+                      <Link to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`} className="cx-recent-row">
+                        {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
+                        <span className="cx-recent-hero">
+                          {m.hero[lang] ?? m.hero.en}
+                          {badge && badge.kind !== 'ranked' && (
+                            <span className={`cx-tag cx-tag--mode is-${badge.kind}`}>{badge.label}</span>
+                          )}
+                          {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
+                          {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
+                        </span>
+                        <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
+                          {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
+                        </span>
+                        <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
+                        <span className="cx-recent-meta">
+                          {/* Only what the source gave: no stray separators around a missing part. */}
+                          {[
+                            m.mode ? L(m.mode) : null,
+                            m.ranked ? L(UI.ranked) : null,
+                            m.duration != null ? clock(m.duration) : null,
+                            m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
+                          ].filter(Boolean).join(' · ')}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

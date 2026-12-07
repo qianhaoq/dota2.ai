@@ -2,6 +2,7 @@
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { internalHeaders } from '../services/analytics';
 import { BYOK_HEADER, byokHeaders } from './byokStore';
+import type { Bi, MatchType } from '../coach/types';
 
 export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string; es?: string }
 /**
@@ -29,6 +30,12 @@ export interface Availability {
   radiant_net_worth_lead?: number[];
   /** Radiant's lead in gold earned per game minute, summed from the replay's combat log (a trace that kept its gold rows); then the net worth lead is absent. */
   radiant_gold_lead?: number[];
+  /** False for PVE / Bot / Event matches where AI deep review & replay parsing are disabled. */
+  review_supported?: boolean;
+  unsupported_reason?: string | null;
+  match_type?: MatchType;
+  match_type_subtype?: string | null;
+  match_type_label?: Bi | null;
 }
 
 export interface RenderedSlot {

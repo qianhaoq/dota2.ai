@@ -33,6 +33,23 @@ const T = {
     ru: 'Режим Турбо: ускоренные золото, опыт, курьеры и башни — стандартные рейтинговые ориентиры отключены.',
     es: 'Modo Turbo: oro, EXP, mensajeros y torres acelerados; las referencias de tiempos estándar de clasificatoria están desactivadas.',
   },
+  pveBadge: { en: 'Bot / PVE · Scoreboard only', zh: '人机 / PVE · 仅战绩面板', ru: 'Боты / PVE · только таблица', es: 'Bots / PVE · solo marcador' },
+  pveHint: {
+    en: 'Bot / PVE / Event match: AI deep review and replay parsing are disabled; only the scoreboard is shown.',
+    zh: '人机 / PVE / 活动局：不开启 AI 深度复盘与录像解析，仅展示完整战绩面板。',
+    ru: 'Матч с ботами / PVE / событие: ИИ-разбор и парсинг реплея отключены; показана только таблица матча.',
+    es: 'Partida contra bots / PVE / evento: el análisis con IA y el procesamiento de repetición están desactivados; solo se muestra el marcador.',
+  },
+  customBadge: { en: '{m} · no ranked baselines', zh: '{m} · 不套用天梯标尺', ru: '{m} · без рейтинговых ориентиров', es: '{m} · sin referencias de clasificatoria' },
+  customFallback: { en: 'Custom / Fun', zh: '娱乐模式', ru: 'Кастомный режим', es: 'Modo personalizado' },
+  customHint: {
+    en: 'Custom / non-standard mode: standard ranked hero/item timing baselines are disabled.',
+    zh: '非标准 / 娱乐模式：不套用标准天梯时间线与分位标尺。',
+    ru: 'Нестандартный режим: стандартные рейтинговые тайминги и ориентиры отключены.',
+    es: 'Modo no estándar: las referencias de tiempos estándar de clasificatoria están desactivadas.',
+  },
+  rankedTag: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг', es: 'Clasificatoria' },
+  unrankedTag: { en: 'Unranked', zh: '普通匹配', ru: 'Обычный', es: 'Normal' },
 } as const;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -72,8 +89,13 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
   const playerWon = hero && radiantWin != null ? (hero.team === 'radiant' ? radiantWin : !radiantWin) : null;
   const score = Array.isArray(m?.score) && m.score.length >= 2 ? m.score : null;
   const duration = num(m?.duration) ? clockOf(m.duration) : null;
-  const isTurbo = m?.turbo === true || m?.game_mode === 23;
+  const isPve = m?.match_type === 'pve' || m?.is_pve === true || m?.review_supported === false;
+  const isTurbo = !isPve && (m?.match_type === 'turbo' || m?.turbo === true || m?.game_mode === 23);
+  const isCustom = !isPve && !isTurbo && m?.match_type === 'custom';
+  const isRanked = !isPve && !isTurbo && !isCustom && (m?.match_type === 'ranked' || m?.ranked === true);
+  const isUnranked = !isPve && !isTurbo && !isCustom && m?.match_type === 'unranked';
   const mode = m?.mode?.[lang] ?? m?.mode?.en ?? null;
+  const typeLabel = m?.match_type_label?.[lang] ?? m?.match_type_label?.en ?? null;
 
   const imgOf = (h: AgentHero) =>
     players.find((p) => (h.hero_id != null && p.hero?.id === h.hero_id) || p.hero?.slug === h.hero)?.hero?.img ?? null;
@@ -110,7 +132,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
           <span>{t(T.match)} {matchId}{m?.patch ? ` · ${m.patch}` : ''}</span>
         </p>
 
-        {(radiantWin != null || score || duration || mode || isTurbo) && (
+        {(radiantWin != null || score || duration || mode || isTurbo || isPve || isCustom || isRanked || isUnranked) && (
           <div className="ag-banner-telemetry">
             {radiantWin != null && (
               <span className={`ag-banner-outcome ${radiantWin ? 'is-radiant' : 'is-dire'}`}>
@@ -126,9 +148,27 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
               </span>
             )}
             {duration && <span className="ag-banner-meta-pill">{duration}</span>}
-            {isTurbo
-              ? <span className="ag-banner-meta-pill is-mode is-turbo" title={t(T.turboHint)}>{t(T.turboBadge)}</span>
-              : mode && <span className="ag-banner-meta-pill is-mode">{mode}</span>}
+            {isPve ? (
+              <span className="ag-banner-meta-pill is-mode is-pve" title={t(T.pveHint)}>
+                {typeLabel ?? t(T.pveBadge)}
+              </span>
+            ) : isTurbo ? (
+              <span className="ag-banner-meta-pill is-mode is-turbo" title={t(T.turboHint)}>{t(T.turboBadge)}</span>
+            ) : isCustom ? (
+              <span className="ag-banner-meta-pill is-mode is-custom" title={t(T.customHint)}>
+                {t(T.customBadge).replace('{m}', mode ?? typeLabel ?? t(T.customFallback))}
+              </span>
+            ) : isRanked ? (
+              <span className="ag-banner-meta-pill is-mode is-ranked">
+                {mode ? `${mode} · ${t(T.rankedTag)}` : t(T.rankedTag)}
+              </span>
+            ) : isUnranked ? (
+              <span className="ag-banner-meta-pill is-mode is-unranked">
+                {mode ? `${mode} · ${t(T.unrankedTag)}` : t(T.unrankedTag)}
+              </span>
+            ) : (
+              mode && <span className="ag-banner-meta-pill is-mode">{mode}</span>
+            )}
           </div>
         )}
       </div>

@@ -213,4 +213,60 @@ describe('recent games: new and reviewed', () => {
     expect(container.querySelector('.pl-owner-pill')).toBeNull();
     expect(container.querySelector('.pl-meta-line')).toBeTruthy();
   });
+
+  it('filters by match type (Ranked / Unranked / Turbo / PVE), recalculates mode stats, and computes pure-Ranked losing streak ignoring Turbo & PVE wins', async () => {
+    const mk = (id: number, overrides: Record<string, any>) => ({
+      ...GAME,
+      match_id: id,
+      start_time: 1796000000 - id * 1000,
+      ...overrides,
+    });
+    recent.mockResolvedValue({
+      account_id: 86745912,
+      empty_hint: null,
+      source: 'opendota',
+      matches: [
+        // Most recent is a Turbo win, followed by a PVE win, then 3 consecutive Ranked losses!
+        mk(1, { won: true, ranked: false, game_mode: 23, lobby_type: 0, match_type: 'turbo', is_turbo: true, is_pve: false, mode: { en: 'Turbo', zh: '加速模式' }, hero: { id: 1, en: 'Anti-Mage', zh: '敌法师', icon: null } }),
+        mk(2, { won: true, ranked: false, game_mode: 22, lobby_type: 4, match_type: 'pve', is_pve: true, match_type_label: { en: 'Co-op vs Bots', zh: '合作人机' }, hero: { id: 2, en: 'Axe', zh: '斧王', icon: null } }),
+        mk(3, { won: false, ranked: true, game_mode: 22, lobby_type: 7, match_type: 'ranked', is_pve: false }),
+        mk(4, { won: false, ranked: true, game_mode: 22, lobby_type: 7, match_type: 'ranked', is_pve: false }),
+        mk(5, { won: false, ranked: true, game_mode: 22, lobby_type: 7, match_type: 'ranked', is_pve: false }),
+        mk(6, { won: true, ranked: false, game_mode: 22, lobby_type: 0, match_type: 'unranked', is_pve: false, hero: { id: 3, en: 'Bane', zh: '祸乱之源', icon: null } }),
+      ],
+    });
+    const { container } = at('/p/86745912');
+    await waitFor(() => expect(container.querySelectorAll('.cx-recent-row')).toHaveLength(6));
+
+    // Pure Ranked losing streak card shows 3 losses despite the Turbo & PVE wins on top!
+    expect(container.textContent).toContain('天梯 3 连败');
+    // Overall All stats: 3W - 3L (50%)
+    expect(container.textContent).toContain('3胜 – 3负');
+
+    // Mode filter pills appear for each present bucket
+    const rankedBtn = screen.getByRole('button', { name: '天梯' });
+    const turboBtn = screen.getByRole('button', { name: '加速' });
+    const pveBtn = screen.getByRole('button', { name: '人机·PVE' });
+    const unrankedBtn = screen.getByRole('button', { name: '普通' });
+    expect(rankedBtn).toBeTruthy();
+    expect(turboBtn).toBeTruthy();
+    expect(pveBtn).toBeTruthy();
+    expect(unrankedBtn).toBeTruthy();
+
+    // Clicking 天梯 narrows list to 3 rows and recalculates stats to 0W - 3L (0%)
+    fireEvent.click(rankedBtn);
+    expect(container.querySelectorAll('.cx-recent-row')).toHaveLength(3);
+    expect(container.textContent).toContain('0胜 – 3负');
+
+    // Clicking 加速 narrows list to 1 row and shows 1W - 0L (100%)
+    fireEvent.click(turboBtn);
+    expect(container.querySelectorAll('.cx-recent-row')).toHaveLength(1);
+    expect(container.textContent).toContain('敌法师');
+    expect(container.textContent).toContain('1胜 – 0负');
+
+    // Clicking 人机·PVE shows the Co-op vs Bots row with its mode badge
+    fireEvent.click(pveBtn);
+    expect(container.querySelectorAll('.cx-recent-row')).toHaveLength(1);
+    expect(container.textContent).toContain('合作人机');
+  });
 });
