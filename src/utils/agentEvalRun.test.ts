@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, evalOpenAiProvider, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
+import { DEFAULT_BUDGET, DEFAULT_FLOOR, EVAL_RUN_PROVIDERS, GEMINI_COST_ESTIMATES, OPENAI_COST_ESTIMATES, REVIEW_COST_ESTIMATE, evalGeminiProvider, evalOpenAiProvider, parseRunArgs, planRuns, reviewCostEstimate, reviewsAlreadyIn, runAll, runFileName, spendVerdict } from '../../lib/agent/evalRun.js';
 import { DEFAULT_BALANCE_FLOOR } from '../../lib/agent/modelBalance.js';
 import { evaluate, parseName } from '../../scripts/eval-review.mjs';
 
@@ -245,9 +245,10 @@ describe('runAll in parallel: pending reads do not end a run that fits (#556 rev
 });
 
 describe('eval-run --provider openai (#644)', () => {
-  it('accepts openai alongside deepseek and glm, and rejects unknown providers', () => {
-    expect([...EVAL_RUN_PROVIDERS]).toEqual(['deepseek', 'glm', 'openai']);
+  it('accepts openai and gemini alongside deepseek and glm, and rejects unknown providers', () => {
+    expect([...EVAL_RUN_PROVIDERS]).toEqual(['deepseek', 'glm', 'openai', 'gemini']);
     expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'openai'])).toMatchObject({ provider: 'openai' });
+    expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'gemini'])).toMatchObject({ provider: 'gemini' });
     expect(parseRunArgs(['--traces', 't', '--out', 'o', '--provider', 'anthropic'])).toBeNull();
   });
 
@@ -359,6 +360,78 @@ describe('eval-run --provider openai (#644)', () => {
       const noModel = runDry({ OPENAI_API_KEY: '', EVAL_OPENAI_API_KEY: 'k-eval-not-a-key', OPENAI_MODEL: '' });
       expect(noModel.code).toBe(3);
       expect(noModel.stderr).toContain('OPENAI_MODEL');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('eval-run --provider gemini (Gemini 4 Neon)', () => {
+  it('prices gemini-4-neon by its USD estimate and enforces an isolated EVAL_GEMINI_API_KEY', async () => {
+    expect(reviewCostEstimate('gemini', 'gemini-4-neon')).toBe(GEMINI_COST_ESTIMATES['gemini-4-neon']);
+    expect(reviewCostEstimate('gemini', 'gemini-4-neon-preview')).toBe(GEMINI_COST_ESTIMATES['gemini-4-neon']);
+    expect(reviewCostEstimate('gemini', 'gemini-future-unknown')).toBe(REVIEW_COST_ESTIMATE);
+
+    expect(evalGeminiProvider({ GEMINI_API_KEY: 'k-prod-key' })).toEqual({ ok: false, error: 'missing_key', needs: 'EVAL_GEMINI_API_KEY' });
+    expect(evalGeminiProvider({ GEMINI_API_KEY: 'k-same-key', EVAL_GEMINI_API_KEY: 'k-same-key' })).toEqual({ ok: false, error: 'same_as_prod_key', needs: 'EVAL_GEMINI_API_KEY' });
+    expect(evalGeminiProvider({ GEMINI_API_KEY: 'k-prod-key', EVAL_GEMINI_API_KEY: 'k-eval-key' })).toMatchObject({
+      ok: true,
+      provider: 'gemini',
+      api: 'gemini',
+      apiKey: 'k-eval-key',
+      model: 'gemini-4-neon',
+    });
+
+    const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    for (const f of ['server.js', 'lib/agent/providers.js', 'lib/agent/service.js', 'lib/agent/chat.js', 'packages/dsh/src/llm.js']) {
+      expect(read(f), f).not.toContain('EVAL_GEMINI_API_KEY');
+    }
+
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { execFileSync } = await import('node:child_process');
+    const dir = mkdtempSync(join(tmpdir(), 'eval-run-gemini-'));
+    const outDir = join(dir, 'out');
+    const runDry = (envOverrides: Record<string, string>) => {
+      try {
+        const stdout = execFileSync(
+          process.execPath,
+          ['scripts/eval-run.mjs', '--traces', dir, '--out', outDir, '--games', '9100904020.beastmaster', '--provider', 'gemini', '--dry-run'],
+          {
+            env: {
+              ...process.env,
+              HTTPS_PROXY: 'http://127.0.0.1:9',
+              https_proxy: 'http://127.0.0.1:9',
+              ...envOverrides,
+            },
+            encoding: 'utf8',
+            stdio: 'pipe',
+            timeout: 30_000,
+          },
+        );
+        return { code: 0, stdout, stderr: '' };
+      } catch (e: any) {
+        return { code: e.status ?? 1, stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? '') };
+      }
+    };
+    try {
+      writeFileSync(join(dir, '9100904020.trace.json.gz'), 'stub');
+
+      const prodOnly = runDry({ GEMINI_API_KEY: 'k-prod-not-a-key', EVAL_GEMINI_API_KEY: '' });
+      expect(prodOnly.code).toBe(3);
+      expect(prodOnly.stderr).toContain('EVAL_GEMINI_API_KEY');
+
+      const sameKey = runDry({ GEMINI_API_KEY: 'k-same-not-a-key', EVAL_GEMINI_API_KEY: 'k-same-not-a-key' });
+      expect(sameKey.code).toBe(3);
+      expect(sameKey.stderr).toContain('matches GEMINI_API_KEY');
+
+      const ok = runDry({ GEMINI_API_KEY: 'k-prod-not-a-key', EVAL_GEMINI_API_KEY: 'k-eval-not-a-key', GEMINI_MODEL: '' });
+      expect(ok.code).toBe(0);
+      expect(ok.stdout).toContain('model gemini-4-neon');
+      expect(ok.stdout).toContain('EVAL_GEMINI_API_KEY — separate evaluation account');
+      expect(ok.stdout).toContain('1.5 USD a review');
+      expect(ok.stdout).toContain('Dry run: nothing written.');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
