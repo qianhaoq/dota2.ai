@@ -250,8 +250,10 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     expect(mr.my_team_wisdom_xp_total).toBe(840);
     expect(mr.enemy_wisdom_xp_total).toBe(280);
     expect(mr.wisdom_xp_grants).toHaveLength(3);
-    expect(mr.wisdom_xp_grants[0]).toMatchObject({ ref: 'macro:axe:wisdom:1', minute: 7, side: 'enemy', hero: 'crystal_maiden', xp: 280 });
-    expect(mr.wisdom_xp_grants[1]).toMatchObject({ ref: 'macro:axe:wisdom:2', minute: 7, side: 'my_team', hero: 'dazzle', xp: 280 });
+    expect(mr.wisdom_xp_grants[0]).toMatchObject({ ref: 'macro:axe:wisdom:1', minute: 7, from: 420, to: 479, window: '7:00–7:59', side: 'enemy', hero: 'crystal_maiden', xp: 280 });
+    expect(mr.wisdom_xp_grants[0]).not.toHaveProperty('clock');
+    expect(mr.wisdom_xp_grants[0]).not.toHaveProperty('t');
+    expect(mr.wisdom_xp_grants[1]).toMatchObject({ ref: 'macro:axe:wisdom:2', minute: 7, from: 420, to: 479, window: '7:00–7:59', side: 'my_team', hero: 'dazzle', xp: 280 });
     expect(mr.gaps).toContainEqual({
       topic: 'wisdom_shrine_activations',
       reason: 'xp_sources_logs_per_recipient_shared_xp_grants_not_distinct_shrine_activation_count',
