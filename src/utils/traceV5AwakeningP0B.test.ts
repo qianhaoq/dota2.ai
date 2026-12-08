@@ -212,7 +212,9 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     ]);
     const dr: any = deathRow(d1, 'axe');
     expect(dr.me.unit_states).toEqual({ disarmed: 4 });
-    expect(dr.me.backpack_key_items).toEqual(['black_king_bar']);
+    expect(dr.me.backpack_key_items).toEqual([
+      { item: 'black_king_bar', at_window_start: true, at_death: true },
+    ]);
 
     const track: any = heroTrack(tr, { hero: 'axe', from: 1203, to: 1208 });
     expect(track.seconds.find((s: any) => s.clock === '20:05')?.unit_states).toEqual(['disarmed']);
@@ -450,5 +452,20 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
       findings: [],
     }, [trk], [], { lang: 'en' });
     expect(wrongClockOnTrack.problems.filter((p: any) => p.kind === 'sight')).toHaveLength(1);
+
+    // 5. Codex P1: mixed death window (at_window_start: true, seconds_exposed_in_window: 6, sampled_seconds: 12)
+    // MUST reject "At the window start you were not visible to the enemy" in both full deathContext AND compact deathRow!
+    const compactDc: any = { ...dc, deaths: [deathRow(dc.deaths[0], 'axe')] };
+    const falseWindowStartReview = {
+      verdict: 'At the window start you were not visible to the enemy.',
+      findings: [{
+        title: 'Window start',
+        claim: 'At the window start you were not visible to the enemy.',
+        actions: ['Position safer before fights.'],
+        evidence: [{ refs: ['death:axe:1'], fact: 'At the window start you were not visible to the enemy.' }],
+      }],
+    };
+    expect(verifyReview(falseWindowStartReview, [dc], [], { lang: 'en' }).problems.filter((p: any) => p.kind === 'sight').length).toBeGreaterThanOrEqual(3);
+    expect(verifyReview(falseWindowStartReview, [compactDc], [], { lang: 'en' }).problems.filter((p: any) => p.kind === 'sight').length).toBeGreaterThanOrEqual(3);
   });
 });

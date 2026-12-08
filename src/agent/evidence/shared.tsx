@@ -389,6 +389,7 @@ export const T = {
   macroSpent90s: { en: 'Spent in 90 s before', zh: '阵亡前 90 秒花费', ru: 'Потрачено за 90 с до', es: 'Gastado en los 90 s previos' },
   macroGlyph: { en: 'Fortification Glyph', zh: '防御符文（塔防）', ru: 'Глиф укрепления', es: 'Glifo de Fortificación' },
   macroScan: { en: 'Scan', zh: '扫描', ru: 'Сканирование', es: 'Escaneo' },
+  macroWisdom: { en: 'Wisdom XP grant', zh: '智慧神龛经验', ru: 'Опыт святилища мудрости', es: 'EXP de santuario de sabiduría' },
   wardObs: { en: 'Observer ward', zh: '假眼', ru: 'Observer Ward', es: 'Observer Ward' },
   wardSen: { en: 'Sentry ward', zh: '真眼', ru: 'Sentry Ward', es: 'Sentry Ward' },
   wardObsKilled: { en: 'Observers destroyed', zh: '反掉假眼', ru: 'Снято Observer', es: 'Observers destruidos' },

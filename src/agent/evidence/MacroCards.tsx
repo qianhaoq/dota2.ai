@@ -342,6 +342,20 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
         </div>
       );
     }
+    // Individual Wisdom XP recipient grant (`macro:<hero>:wisdom:<n>`).
+    if (typeof r.ref === 'string' && r.ref.includes(':wisdom:') && typeof r.window === 'string' && r.side) {
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.window}</b> · {t(T.macroWisdom)}</p>
+          <p className="ag-rec-line">
+            <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{t(mine ? T.mine : T.theirs)}</span>
+            {r.hero && <span className="ag-chip">{N(r.hero)}</span>}
+            {r.xp != null && <span className="ag-chip">+{r.xp} XP</span>}
+          </p>
+        </div>
+      );
+    }
     // Summary (`macro:<hero>`).
     return (
       <div className="ag-rec">
