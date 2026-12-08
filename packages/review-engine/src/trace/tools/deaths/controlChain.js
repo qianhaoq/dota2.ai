@@ -51,6 +51,8 @@ export const ITEM_BLOCKING_SET = new Set(ITEM_BLOCKING_CONTROLS);
 /** Non-spell-blocking control flags kept in `control_intervals` with `blocks_spells: false`. */
 export const OTHER_TRACKED_CONTROLS = ['rooted', 'muted'];
 export const TRACKED_CONTROLS = [...SPELL_BLOCKING_CONTROLS, ...OTHER_TRACKED_CONTROLS];
+/** Trace v5 unit-state bitmask flags (`trace.unit_states[h]`). */
+export const UNIT_STATE_KINDS = ['disarmed', 'attack_immune', 'invisible', 'invulnerable'];
 /** 4 Hz state sampling tolerance (`trace.controls` intervals are tracked from 0.25 s hero state samples). */
 export const CONTROL_SAMPLE_TOLERANCE = 0.25;
 /** The sampled states in which a hero cannot act freely (all spell-blocking controls + rooted). */
@@ -64,6 +66,12 @@ export const DEFENSIVE_OR_MOBILITY_ITEMS = new Set([
   'ghost', 'ethereal_blade', 'satanic', 'lotus_orb', 'crimson_guard', 'pipe',
   'blade_mail', 'shivas_guard', 'faerie_fire', 'cheese', 'disperser',
   'shadow_amulet', 'invis_sword', 'silver_edge',
+]);
+/** Key defensive, survival, mobility, or charge items surfaced when sitting in backpack during a death window. */
+export const BACKPACK_KEY_ITEMS = new Set([
+  ...DEFENSIVE_OR_MOBILITY_ITEMS,
+  'aegis', 'magic_wand', 'magic_stick', 'holy_locket', 'aeon_disk', 'refresher',
+  'bottle', 'urn_of_shadows', 'spirit_vessel', 'sphere', 'tpscroll', 'travel_boots', 'travel_boots_2',
 ]);
 export const BLINK_ITEMS = new Set(['blink', 'overwhelming_blink', 'swift_blink', 'arcane_blink']);
 /** Enemy mobility / initiation items surfaced in `initiation_gap_closers` (only when movement shows an approach onto `me`). */
@@ -592,4 +600,43 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
     lastDeadSec,
     lastPriorDeathT,
   };
+}
+
+/**
+ * Trace v5 unit-state intervals (`disarmed`, `attack_immune`, `invisible`, `invulnerable`) for hero `h`
+ * overlapping `[from, t]`. Honors "Unknown is not false": missing `trace.unit_states` returns
+ * `{ available: false, unobserved: false, value: null }`; any overlapping interval without an observed
+ * `false` end (`'unobserved_end'` or auto-closed at trace/hero end) returns `{ available: true, unobserved: true, value: null }`.
+ */
+export function unitStatesInWindow(trace, h, from, t) {
+  const heroStates = Array.isArray(trace.unit_states) && trace.unit_states[h] && typeof trace.unit_states[h] === 'object' && !Array.isArray(trace.unit_states[h])
+    ? trace.unit_states[h]
+    : null;
+  if (!heroStates) return { available: false, unobserved: false, value: null };
+  const out = {};
+  for (const kind of UNIT_STATE_KINDS) {
+    const list = heroStates[kind];
+    if (!Array.isArray(list)) continue;
+    const clipped = [];
+    for (const span of list) {
+      if (!Array.isArray(span) || span.length < 2) continue;
+      const [a, b, tag] = span;
+      if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) continue;
+      if (b <= from || a >= t) continue;
+      if (!hasObservedControlEnd(trace, h, a, b, tag)) {
+        return { available: true, unobserved: true, value: null };
+      }
+      const cFrom = Math.max(a, from);
+      const cTo = Math.min(b, t);
+      if (cTo > cFrom) clipped.push([cFrom, cTo]);
+    }
+    if (!clipped.length) continue;
+    const merged = mergeSpans(clipped);
+    const total = merged.reduce((sum, [a, b]) => sum + (b - a), 0);
+    out[kind] = {
+      seconds: round1(total),
+      intervals: merged.map(([a, b]) => [round1(a - t), round1(b - t)]),
+    };
+  }
+  return { available: true, unobserved: false, value: out };
 }

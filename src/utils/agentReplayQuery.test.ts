@@ -91,8 +91,14 @@ describe('hero_track: one hero over a window', () => {
 
   it('without creep kills in the trace, farming is not seen: a gap says so (Codex on #413)', () => {
     const r: any = heroTrack(trace, { hero: 'beastmaster', from: '30:20', to: '30:21' });
-    expect(r.gaps).toEqual([{ topic: 'farming', reason: expect.stringContaining('none_of_these does not rule it out') }]);
-    const withKills: any = heroTrack({ ...trace, creep_kills: [[1820, trace.names.indexOf('npc_dota_hero_beastmaster'), 'l', 100, 9000]] }, { hero: 'beastmaster', from: '30:20', to: '30:21' });
+    expect(r.gaps).toEqual([
+      { topic: 'farming', reason: expect.stringContaining('none_of_these does not rule it out') },
+      { topic: 'unit_states', reason: 'no_unit_states_in_trace' },
+    ]);
+    const withKills: any = heroTrack(
+      { ...trace, creep_kills: [[1820, trace.names.indexOf('npc_dota_hero_beastmaster'), 'l', 100, 9000]], unit_states: trace.heroes.map(() => ({})) },
+      { hero: 'beastmaster', from: '30:20', to: '30:21' },
+    );
     expect(withKills.gaps).toEqual([]);
     expect(withKills.seconds[0].doing).toBe('farming');
   });
@@ -110,7 +116,11 @@ describe('hero_track: one hero over a window', () => {
     const blank = { ...trace, states: trace.states.map((s: any, i: number) => (i === trace.heroes.findIndex((h: any) => h.key === 'beastmaster') ? { ...s, x: s.x.map(() => null), y: s.y.map(() => null) } : s)) };
     const r: any = heroTrack(blank, { hero: 'beastmaster', from: 100, to: 102 });
     expect(r.seconds.every((s: any) => s.known === false)).toBe(true);
-    expect(r.gaps).toEqual([{ topic: 'samples', reason: 'some seconds have no sample' }, { topic: 'farming', reason: expect.stringContaining('no_creep_kills_in_trace') }]);
+    expect(r.gaps).toEqual([
+      { topic: 'samples', reason: 'some seconds have no sample' },
+      { topic: 'farming', reason: expect.stringContaining('no_creep_kills_in_trace') },
+      { topic: 'unit_states', reason: 'no_unit_states_in_trace' },
+    ]);
   });
 });
 
