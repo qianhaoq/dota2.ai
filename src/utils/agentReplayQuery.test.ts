@@ -96,7 +96,12 @@ describe('hero_track: one hero over a window', () => {
       { topic: 'unit_states', reason: 'no_unit_states_in_trace' },
     ]);
     const withKills: any = heroTrack(
-      { ...trace, creep_kills: [[1820, trace.names.indexOf('npc_dota_hero_beastmaster'), 'l', 100, 9000]], unit_states: trace.heroes.map(() => ({})) },
+      {
+        ...trace,
+        creep_kills: [[1820, trace.names.indexOf('npc_dota_hero_beastmaster'), 'l', 100, 9000]],
+        unit_states: trace.heroes.map(() => ({})),
+        unit_states_unobserved: trace.heroes.map(() => []),
+      },
       { hero: 'beastmaster', from: '30:20', to: '30:21' },
     );
     expect(withKills.gaps).toEqual([]);

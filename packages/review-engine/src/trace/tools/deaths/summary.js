@@ -542,7 +542,11 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const killers = {};
   for (const d of all) { const k = nameOf(trace, d[2]) ?? 'unknown'; killers[k] = (killers[k] ?? 0) + 1; }
   const hasControls = Array.isArray(trace.controls) && Boolean(trace.controls[h]) && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h]);
-  const hasUnitStates = Array.isArray(trace.unit_states) && Boolean(trace.unit_states[h]) && typeof trace.unit_states[h] === 'object' && !Array.isArray(trace.unit_states[h]);
+  const hasUnitStates = Array.isArray(trace.unit_states)
+    && Boolean(trace.unit_states[h])
+    && typeof trace.unit_states[h] === 'object'
+    && !Array.isArray(trace.unit_states[h])
+    && (!Array.isArray(trace.unit_states_unobserved) || Array.isArray(trace.unit_states_unobserved[h]));
   const hasBackpackItems = Array.isArray(trace.backpack_items) && Boolean(trace.backpack_items[h]) && typeof trace.backpack_items[h] === 'object' && !Array.isArray(trace.backpack_items[h]);
   const hasVerifiedVisibility = hasVerifiedEnemyVisibility(trace, h);
   const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
@@ -590,7 +594,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...(!hasUnitStates
         ? [{ topic: 'unit_states', reason: 'unit_states_missing_in_trace' }]
         : [
-            ...(incompleteUnitStateWindow ? [{ topic: 'unit_states', reason: 'hero_state_samples_incomplete_in_death_window' }] : []),
+            ...(incompleteUnitStateWindow ? [{ topic: 'unit_states', reason: 'unit_state_samples_incomplete_in_death_window' }] : []),
             ...(anyUnobservedUnitStateEnd ? [{ topic: 'unit_states', reason: 'unobserved_unit_state_end_in_death_window' }] : []),
           ]),
       ...(anyRespawnDamageAmbiguous ? [{ topic: 'first_damage_after_revival', reason: 'revival_between_1hz_samples_makes_first_current_life_damage_bucket_ambiguous' }] : []),

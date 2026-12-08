@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +11,9 @@ import {
   heroStateAt,
   linkHeroNames,
 } from '../../packages/review-engine/src/trace/index.js';
+import { unitStatesInWindow } from '../../packages/review-engine/src/trace/tools/deaths/controlChain.js';
+import { renderReferenceCard } from '../agent/evidence/ReferenceCards';
+import { pickLang } from '../agent/evidence/shared';
 import { laneFromReplay } from '../../lib/agent/laneFromReplay.js';
 import { heroAbilities, laneReport } from '../../lib/agent/knowledgeTools.js';
 import { buildMatchBrief } from '../../lib/agent/matchBrief.js';
@@ -233,7 +237,54 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     gapped.states[0].alive[1202 - gapped.t0] = null;
     const dcGapped: any = deathContext(gapped, { hero: 'axe', index: 1 });
     expect(dcGapped.deaths[0].unit_states_in_window).toBeNull();
-    expect(dcGapped.gaps).toContainEqual({ topic: 'unit_states', reason: 'hero_state_samples_incomplete_in_death_window' });
+    expect(dcGapped.gaps).toContainEqual({ topic: 'unit_states', reason: 'unit_state_samples_incomplete_in_death_window' });
+
+    // Codex P1: per-hero `unit_state` coverage — Axe omitting `unit_state` while Lina sends `unit_state: 0`
+    // MUST yield `trace.unit_states[0] === null` and never report `{}` for Axe!
+    const bHeroOmit = createTraceBuilder();
+    for (let t = 0; t <= 20; t += 1) {
+      bHeroOmit.addState(makeHeroRow(t, 'axe', 2, 0, { hp: t === 15 ? 0 : 1000, life_state: t === 15 ? 2 : 0 }));
+      bHeroOmit.addState(makeHeroRow(t, 'lina', 3, 5, { unit_state: 0 }));
+    }
+    bHeroOmit.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 15, attacker: 'npc_dota_hero_lina', attacker_hero: true, target: 'npc_dota_hero_axe', target_hero: true }, 1);
+    const omitTrace: any = linkHeroNames(bHeroOmit.finish({ match_id: 9900006002, extractor: { trace_version: 5 } }));
+    expect(omitTrace.unit_states[0]).toBeNull();
+    expect(omitTrace.unit_states_unobserved[0]).toBeNull();
+    expect(omitTrace.unit_states[1]).toEqual({});
+    expect(unitStatesInWindow(omitTrace, 0, 5, 15)).toEqual({ available: false, incomplete: false, unobserved: false, value: null });
+    const omitDc: any = deathContext(omitTrace, { hero: 'axe', index: 1 });
+    expect(omitDc.deaths[0].unit_states_in_window).toBeUndefined();
+    expect(omitDc.gaps).toContainEqual({ topic: 'unit_states', reason: 'unit_states_missing_in_trace' });
+    const omitTrack: any = heroTrack(omitTrace, { hero: 'axe', from: 5, to: 10 });
+    expect(omitTrack.gaps).toContainEqual({ topic: 'unit_states', reason: 'no_unit_states_in_trace' });
+
+    // Codex P1: Axe has `unit_state: 0` on all seconds EXCEPT omitting `unit_state` at `t = 10` (with intact x/y/hp/alive!)
+    // MUST mark the window incomplete (`null`), never `{}`!
+    const bMidOmit = createTraceBuilder();
+    for (let t = 0; t <= 20; t += 1) {
+      bMidOmit.addState(makeHeroRow(t, 'axe', 2, 0, {
+        hp: t === 15 ? 0 : 1000,
+        life_state: t === 15 ? 2 : 0,
+        ...(t === 10 ? {} : { unit_state: 0 }),
+      }));
+      bMidOmit.addState(makeHeroRow(t, 'lina', 3, 5, { unit_state: 0 }));
+    }
+    bMidOmit.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 15, attacker: 'npc_dota_hero_lina', attacker_hero: true, target: 'npc_dota_hero_axe', target_hero: true }, 1);
+    const midOmitTrace: any = linkHeroNames(bMidOmit.finish({ match_id: 9900006003, extractor: { trace_version: 5 } }));
+    expect(midOmitTrace.unit_states_unobserved[0]).toEqual([[10, 10]]);
+    expect(unitStatesInWindow(midOmitTrace, 0, 5, 15)).toEqual({ available: true, incomplete: true, unobserved: false, value: null });
+    const midOmitDc: any = deathContext(midOmitTrace, { hero: 'axe', index: 1 });
+    expect(midOmitDc.deaths[0].unit_states_in_window).toBeNull();
+    expect(midOmitDc.gaps).toContainEqual({ topic: 'unit_states', reason: 'unit_state_samples_incomplete_in_death_window' });
+    const midOmitTrack: any = heroTrack(midOmitTrace, { hero: 'axe', from: 9, to: 11 });
+    expect(midOmitTrack.seconds.find((s: any) => s.clock === '0:10')?.unit_states).toBeNull();
+    expect(midOmitTrack.seconds.find((s: any) => s.clock === '0:09')?.unit_states).toBeUndefined();
+    expect(midOmitTrack.gaps).toContainEqual({ topic: 'unit_states', reason: 'unit_state_samples_incomplete_in_window' });
+
+    // Pre-coverage trace lacking `unit_states_unobserved` cannot confirm observed-zero `{}` -> incomplete (`null`)
+    const preCov: any = structuredClone(tr);
+    delete preCov.unit_states_unobserved;
+    expect(unitStatesInWindow(preCov, 0, 1198, 1210)).toEqual({ available: true, incomplete: true, unobserved: false, value: null });
 
     // Legacy trace lacking unit_states & backpack_items -> omitted + explicit gaps
     const oldDc: any = deathContext(legacyTrace, { hero: 'beastmaster', index: 1 });
@@ -333,6 +384,38 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     const scanEv: any = resolveRef(tr, 'log:scan:0', { hero: 'axe', lang: 'zh' });
     expect(scanEv?.record).toMatchObject({ ref: 'log:scan:0', kind: 'scan', side: 'my_team' });
     expect(logRow(tr, 'buyback', 0)).toMatchObject({ ref: 'log:buyback:0', hero: 'zuus' });
+
+    // Codex P2: ReferenceCards renders side/team, region, xp, amount, and hero for the new log evidence kinds
+    const renderLogHtml = (record: any, lang: 'en' | 'zh' = 'en') => renderToStaticMarkup(
+      renderReferenceCard({
+        data: { kind: 'log', record } as any,
+        r: record,
+        lang,
+        t: (b) => pickLang(b, lang),
+        N: (k) => String(k ?? ''),
+        doingOf: () => '',
+      })!,
+    );
+    const glyphHtml = renderLogHtml(res.rows[3], 'en');
+    expect(glyphHtml).toContain('Fortification Glyph');
+    expect(glyphHtml).toContain('Enemy');
+    const scanHtml = renderLogHtml(res.rows[0], 'en');
+    expect(scanHtml).toContain('Scan');
+    expect(scanHtml).toContain('Your team');
+    expect(scanHtml).toContain(res.rows[0].region);
+    const xpHtml = renderLogHtml(xpRes.rows[0], 'en');
+    expect(xpHtml).toContain('XP');
+    expect(xpHtml).toContain('dazzle');
+    expect(xpHtml).toContain('Wisdom shrine');
+    expect(xpHtml).toContain('280 XP');
+    const healHtml = renderLogHtml(res.rows[1], 'en');
+    expect(healHtml).toContain('heal');
+    expect(healHtml).toContain('dazzle');
+    expect(healHtml).toContain('axe');
+    expect(healHtml).toContain('280');
+    const bbHtml = renderLogHtml(res.rows[2], 'en');
+    expect(bbHtml).toContain('buyback');
+    expect(bbHtml).toContain('zuus');
 
     // Legacy trace without v5 arrays produces explicit gaps
     const oldLog: any = combatLog(legacyTrace, { from: 600, to: 660, kinds: ['xp', 'heal', 'glyph', 'scan'] });

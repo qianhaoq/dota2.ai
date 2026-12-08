@@ -603,12 +603,7 @@ export function deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSe
 }
 
 /**
- * Trace v5 unit-state intervals (`disarmed`, `attack_immune`, `invisible`, `invulnerable`) for hero `h`
- * overlapping `[from, t]`. Honors "Unknown is not false": missing `trace.unit_states` returns
- * `{ available: false, incomplete: false, unobserved: false, value: null }`; missing hero state samples
- * inside `[Math.floor(from), Math.floor(t)]` returns `{ available: true, incomplete: true, unobserved: false, value: null }`;
- * any overlapping interval without an observed `false` end (`'unobserved_end'` or auto-closed at trace/hero end)
- * returns `{ available: true, incomplete: false, unobserved: true, value: null }`.
+ * Trace v5 unit-state intervals (`disarmed`, `attack_immune`, `invisible`, `invulnerable`) for hero `h` over `[from, t]`.
  * @param {any} trace
  * @param {number} h
  * @param {number} from
@@ -620,18 +615,22 @@ export function unitStatesInWindow(trace, h, from, t, windowSampled = null) {
     ? trace.unit_states[h]
     : null;
   if (!heroStates) return { available: false, incomplete: false, unobserved: false, value: null };
+  if (!Array.isArray(trace.unit_states_unobserved)) return { available: true, incomplete: true, unobserved: false, value: null };
+  const heroUnobserved = trace.unit_states_unobserved[h];
+  if (!Array.isArray(heroUnobserved)) return { available: false, incomplete: false, unobserved: false, value: null };
   let covered = windowSampled;
   if (covered == null) {
     const stH = trace.states?.[h];
     covered = Boolean(stH?.alive && Number.isFinite(trace.t0) && Number.isFinite(trace.n));
     for (let sec = Math.floor(from); covered && sec <= Math.floor(t); sec += 1) {
       const k = sec - trace.t0;
-      if (k < 0 || k >= trace.n || stH.alive[k] == null || (stH.alive[k] === 1 && (stH.x?.[k] == null || stH.y?.[k] == null || stH.hp?.[k] == null))) {
-        covered = false;
-      }
+      if (k < 0 || k >= trace.n || stH.alive[k] == null || (stH.alive[k] === 1 && (stH.x?.[k] == null || stH.y?.[k] == null || stH.hp?.[k] == null))) covered = false;
     }
   }
   if (!covered) return { available: true, incomplete: true, unobserved: false, value: null };
+  if (heroUnobserved.some((sp) => Array.isArray(sp) && sp.length >= 2 && Number.isFinite(sp[0]) && Number.isFinite(sp[1]) && sp[0] <= t && sp[1] >= Math.floor(from) - 0.5)) {
+    return { available: true, incomplete: true, unobserved: false, value: null };
+  }
   const out = {};
   for (const kind of UNIT_STATE_KINDS) {
     const list = heroStates[kind];
