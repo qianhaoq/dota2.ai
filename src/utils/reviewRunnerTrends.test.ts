@@ -823,4 +823,106 @@ describe('#568 reviewRunner + service playerTrends wiring', () => {
       expect(blobs.get(`${CUR_ID}.crystal_maiden.en.p${DEEP_REVIEW_PROMPT_VERSION}.review.json`).has_player_trends).toBe(false);
     }
   });
+
+  it('P0-A: getNoCache never pins/evicts LRU traces, playerTrends streams via getNoCache with sample LRU, status() avoids trace unzips on polls, and resolvePlayerHistory gets true currentRoleGroup', async () => {
+    // 1. createTraceStore.getNoCache loads traces without pinning them in LRU or evicting active traces
+    const blobGets = vi.fn(async (name: string) => {
+      const m = /^(\d+)\.trace\.json\.gz$/.exec(name);
+      if (!m) return null;
+      const id = Number(m[1]);
+      if (id === CURRENT_MATCH_ID) return gzipSync(Buffer.from(JSON.stringify(CURRENT_TRACE)));
+      if (id === 9200011) return gzipSync(Buffer.from(JSON.stringify(HIST_TRACE_1)));
+      if (id === 9200012) return gzipSync(Buffer.from(JSON.stringify(HIST_TRACE_2)));
+      if (id === 9200013) return gzipSync(Buffer.from(JSON.stringify(HIST_TRACE_3)));
+      return null;
+    });
+    const store = createTraceStore({ get: blobGets, has: async () => true, put: async () => {} }, { keep: 1 });
+    // Pin CURRENT_MATCH_ID via get()
+    expect((await store.get(CURRENT_MATCH_ID))?.match_id).toBe(CURRENT_MATCH_ID);
+    expect(blobGets).toHaveBeenCalledTimes(1);
+    // Scan 3 historical traces via getNoCache() -> must NOT evict CURRENT_MATCH_ID!
+    expect((await store.getNoCache(9200011))?.match_id).toBe(9200011);
+    expect((await store.getNoCache(9200012))?.match_id).toBe(9200012);
+    expect((await store.getNoCache(9200013))?.match_id).toBe(9200013);
+    expect(blobGets).toHaveBeenCalledTimes(4);
+    // Active CURRENT_MATCH_ID is STILL cached in LRU (0 extra blobGets)!
+    expect((await store.get(CURRENT_MATCH_ID))?.match_id).toBe(CURRENT_MATCH_ID);
+    expect(blobGets).toHaveBeenCalledTimes(4);
+    // Calling getNoCache on 9200011 again hits blob store because it was NOT pinned in LRU
+    expect((await store.getNoCache(9200011))?.match_id).toBe(9200011);
+    expect(blobGets).toHaveBeenCalledTimes(5);
+
+    // 2. service.playerTrends streams via getNoCache (0 traces.get calls) and caches compact samples
+    const cached = new Map<string, any>([
+      [String(CURRENT_MATCH_ID), CURRENT_TRACE],
+      ['9200011', HIST_TRACE_1],
+      ['9200012', HIST_TRACE_2],
+      ['9200013', HIST_TRACE_3],
+    ]);
+    const getSpy = vi.fn(async (id: any) => (cached.has(String(id)) ? cloneTrace(cached.get(String(id))) : null));
+    const getNoCacheSpy = vi.fn(async (id: any) => (cached.has(String(id)) ? cloneTrace(cached.get(String(id))) : null));
+    const hasSpy = vi.fn(async (id: any) => cached.has(String(id)));
+    const historyArgs: any[] = [];
+    const { docs } = makeMemoryDocs();
+    const model = scriptedReviewModel();
+    const tenPlayerMatch = {
+      match_id: CURRENT_MATCH_ID,
+      radiant_win: true,
+      duration: 1860,
+      players: [
+        { player_slot: 0, isRadiant: true, hero_id: 2, lane_role: 3, is_roaming: false, gold_per_min: 540, last_hits: 210, account_id: 77712345 },
+        { player_slot: 1, isRadiant: true, hero_id: 26, lane_role: 3, is_roaming: false, gold_per_min: 280, last_hits: 35, account_id: 222222 },
+        { player_slot: 2, isRadiant: true, hero_id: 44, lane_role: 1, is_roaming: false, gold_per_min: 620, last_hits: 260, account_id: 333331 },
+        { player_slot: 3, isRadiant: true, hero_id: 11, lane_role: 2, is_roaming: false, gold_per_min: 590, last_hits: 240, account_id: 333332 },
+        { player_slot: 4, isRadiant: true, hero_id: 5, lane_role: 1, is_roaming: false, gold_per_min: 250, last_hits: 30, account_id: 333333 },
+        { player_slot: 128, isRadiant: false, hero_id: 25, lane_role: 2, is_roaming: false, gold_per_min: 560, last_hits: 220, account_id: 444441 },
+        { player_slot: 129, isRadiant: false, hero_id: 22, lane_role: 3, is_roaming: false, gold_per_min: 480, last_hits: 180, account_id: 444442 },
+        { player_slot: 130, isRadiant: false, hero_id: 8, lane_role: 1, is_roaming: false, gold_per_min: 600, last_hits: 250, account_id: 444443 },
+        { player_slot: 131, isRadiant: false, hero_id: 86, lane_role: 3, is_roaming: false, gold_per_min: 290, last_hits: 40, account_id: 444444 },
+        { player_slot: 132, isRadiant: false, hero_id: 30, lane_role: 1, is_roaming: false, gold_per_min: 260, last_hits: 28, account_id: 444445 },
+      ],
+    };
+    const svc = createAgentService({
+      traces: { get: getSpy, getNoCache: getNoCacheSpy, has: hasSpy },
+      docs,
+      complete: model.complete,
+      model: 'deepseek-flash',
+      getMatchDetail: async (id: number) => (id === CURRENT_MATCH_ID ? tenPlayerMatch : makeMatchDetail(id, 77712345)),
+      resolvePlayerHistory: async (args: any) => {
+        historyArgs.push(args);
+        return null;
+      },
+    });
+
+    const recentList = [
+      { match_id: 9200011, hero: { id: 2 } },
+      { match_id: 9200012, hero: { id: 2 } },
+      { match_id: 9200013, hero: { id: 2 } },
+    ];
+    const tr1 = await svc.playerTrends(recentList);
+    expect(tr1?.games_parsed).toBe(3);
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(getNoCacheSpy).toHaveBeenCalledTimes(3);
+    // 2nd playerTrends call hits compact non-PII sample cache (0 extra trace reads!)
+    const tr2 = await svc.playerTrends(recentList);
+    expect(tr2?.games_parsed).toBe(3);
+    expect(getNoCacheSpy).toHaveBeenCalledTimes(3);
+
+    // 3. reviewRunner passes true `currentRoleGroup` (not broken `inferRoleGroup(currentRole)`) to resolvePlayerHistory,
+    //    and status() polling avoids unzipping traces once running or stored!
+    await svc.start(CURRENT_MATCH_ID, 'axe', 'en');
+    await vi.waitFor(async () => expect((await svc.status(CURRENT_MATCH_ID, 'axe', 'en')).status).toBe('ready'), { timeout: 5000 });
+    expect(historyArgs).toHaveLength(1);
+    expect(historyArgs[0].roleGroup).toBe('core');
+
+    // Polling status() for an already-ready review uses hasTrace + stored/mem lookup -> ZERO traces.get() calls!
+    const getsBeforePoll = getSpy.mock.calls.length;
+    const polled = await svc.status(CURRENT_MATCH_ID, 'axe', 'en');
+    expect(polled.status).toBe('ready');
+    expect(getSpy.mock.calls.length).toBe(getsBeforePoll);
+
+    // Unknown hero still falls through cleanly and returns unknown_hero
+    const unknown = await svc.status(CURRENT_MATCH_ID, 'pudge', 'en');
+    expect(unknown.status).toBe('unknown_hero');
+  });
 });
