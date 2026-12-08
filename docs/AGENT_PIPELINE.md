@@ -234,39 +234,48 @@ The site offers one model, DeepSeek 4.1 Flash (`deepseek-flash`) via `DEEPSEEK_A
 (`lib/agent/models.js`, `lib/agent/providers.js`). Multi-model switching
 (Kimi / GLM) is disabled.
 
-**OpenAI first (#633).** With `OPENAI_API_KEY` and `OPENAI_MODEL` set, that one model has two providers behind
-it (`lib/agent/engines.js`, `lib/agent/failover.js`): OpenAI is asked first and DeepSeek answers when OpenAI
-cannot. Nothing changes for a reader: same model id, same stored keys.
+**Gemini primary, DeepSeek fallback (#633, #692).** That one catalog model (`deepseek-flash`) has two providers
+behind it (`lib/agent/engines.js`, `lib/agent/failover.js`): with `GEMINI_API_KEY` set, Google's **Gemini 4 Neon**
+(`gemini-4-neon`, overridable via `GEMINI_MODEL`) is asked first; when Gemini cannot answer, **DeepSeek**
+(`DEEPSEEK_API_KEY`) answers seamlessly as the fallback. OpenAI/GPT is removed from live traffic (kept only for
+offline CLI/evaluation scripts). Nothing changes for a reader: same model id, same stored keys, covering all 5
+site AI surfaces (deep review, match chat, team audit, player coach, and patch advisor).
 
 - A conversation stays with the provider that began it. A provider's tool-call turns go back to it with the next
-  request and another provider cannot take them over (DeepSeek's thinking mode needs its own reasoning back;
-  OpenAI's needs its own reasoning items). Each reply is marked with the engine that gave it, and the mark is
-  kept on the turn, checkpoints included.
-- A provider that fails a conversation's first call rests (five minutes for an empty account, a refused key or
-  an unknown model; one minute otherwise) and the next is asked at once. A failure half way fails that one
-  review; trying again starts over on the other provider.
-- A stored review's `model` names the engine that wrote it.
-- OpenAI is called through its Responses API (`lib/agent/openaiResponses.js`), statelessly (`store: false`):
-  its models reason and call tools together only there.
-- An empty OpenAI account answers HTTP 429 with the code `insufficient_quota` or `credit_balance_exhausted`;
-  that is read as out of credit, not as a rate limit (`lib/agent/modelFailure.js`).
+  request and another provider cannot take them over (Gemini's thinking mode needs its `thoughtSignature` parts back;
+  DeepSeek's needs its `reasoning_content`). Each reply is marked with the engine that gave it, and the mark is kept
+  on the turn, checkpoints included.
+- A provider that fails a conversation's first call rests (30 minutes escalating up to 6 hours for out-of-credit or
+  refused key, synced across Cloud Run replicas via GCS `agent/ratelimit/gemini-cooldown.json` when `AGENT_BUCKET`
+  is set; 5 minutes for 404; 1 minute for transient errors) and the fallback provider is asked at once. A
+  mid-conversation out-of-credit or auth failure before text streams to the reader restarts cleanly on DeepSeek.
+- A stored review's `model` names the engine that wrote it (`gemini-4-neon` or `deepseek-flash`).
+- **Gemini** is called through Google's native REST API (`lib/agent/gemini.js`, `POST /v1beta/models/{model}:generateContent`
+  and `:streamGenerateContent?alt=sse`) using the `x-goog-api-key` header (never in query parameters), preserving
+  `thoughtSignature` across tool loops and checkpoints and stripping `thought: true` parts from visible text/deltas.
+  `GEMINI_THINKING_LEVEL` (`low` | `medium` | `high` | `xhigh`) overrides the model default (`high`); optional
+  `GEMINI_DAILY_USD_CAP` shifts new requests to DeepSeek once the per-instance UTC-day estimate is reached.
+- An exhausted or unbilled Gemini account answers HTTP `402 RESOURCE_EXHAUSTED` or HTTP `429 RESOURCE_EXHAUSTED`
+  with `QuotaFailure` `quotaValue: "0"` / `PerDay` or `BILLING_DISABLED`; an invalid Gemini key answers HTTP `400`
+  `API_KEY_INVALID` (`lib/agent/gemini.js`, `lib/agent/modelFailure.js`).
 - DeepSeek's balance monitor pauses new reviews only while DeepSeek is the provider that would write them.
-  While its account is read as empty, DeepSeek is not the fallback of a review OpenAI could not begin either
-  (`barred` in `failover.js`): that review fails with OpenAI's reason.
-  OpenAI has no balance a key can read: what holds when it runs out is the fallback.
+  While its account is read as empty, DeepSeek is not the fallback of a review Gemini could not begin
+  (`barred` in `failover.js`): that review fails with Gemini's reason.
+  Gemini does not expose a balance endpoint a key can read: what holds when it runs out is the failover to DeepSeek.
 - The five-minute pause on the model (an empty account, a refused key) is set only when no provider is left to
   ask, and ends as soon as one can be asked again — a provider that was only briefly unavailable rests a minute.
 - The web search tool is still DeepSeek's (`lib/agent/webSearch.js`), whichever provider writes.
 
-Scripts can also call OpenAI (`--provider openai`, using the same Responses API client production asks first:
-`scripts/deep-review.mjs --provider openai` with `OPENAI_API_KEY` + `OPENAI_MODEL` for one review; batch
-`scripts/eval-run.mjs --provider openai` requires an explicitly isolated `EVAL_OPENAI_API_KEY` distinct from
-`OPENAI_API_KEY`, plus `OPENAI_MODEL`, because OpenAI has no balance endpoint to guard production credit) or
-GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`) as the judge of an evaluation
-(`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the model that wrote the reviews,
-and to write a review for comparison (`scripts/eval-run.mjs --provider glm`,
+Scripts can also call Gemini (`scripts/deep-review.mjs --provider gemini` with `GEMINI_API_KEY` for one review;
+batch `scripts/eval-run.mjs --provider gemini` requires an explicitly isolated `EVAL_GEMINI_API_KEY` distinct from
+`GEMINI_API_KEY`), OpenAI (`scripts/deep-review.mjs --provider openai` with `OPENAI_API_KEY` + `OPENAI_MODEL` for
+one review; batch `scripts/eval-run.mjs --provider openai` requires an explicitly isolated `EVAL_OPENAI_API_KEY`
+distinct from `OPENAI_API_KEY`, plus `OPENAI_MODEL`), or GLM-5.3 Flash (`GLM_API_KEY`, `lib/agent/evalProviders.js`)
+as the judge of an evaluation (`scripts/eval-review.mjs --judge --judge-provider glm`), so the grader is not the
+model that wrote the reviews, and to write a review for comparison (`scripts/eval-run.mjs --provider glm`,
 `scripts/deep-review.mjs --provider glm`).
-The server does not import `evalProviders.js`, never reads `EVAL_OPENAI_API_KEY`, and does not offer GLM.
+The server does not import `evalProviders.js`, never reads `EVAL_OPENAI_API_KEY` or `EVAL_GEMINI_API_KEY`, never
+routes live traffic to OpenAI/GPT, and does not offer GLM.
 
 Keys: in the server's environment only, on Cloud Run from Secret Manager
 (`--update-secrets`, never `--set-env-vars`), never in a `VITE_*` variable.

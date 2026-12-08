@@ -66,7 +66,7 @@ import { createBucketStore, createFileStore, createJsonStore, createTraceStore }
 import { createReplayArchiveFromEnv } from './lib/agent/replayArchive.js';
 import { createRemotePipeline, createTracePipeline } from './lib/agent/tracePipeline.js';
 import { createReplaySource } from './lib/agent/replaySource.js';
-import { agentModels, firstAsked } from './lib/agent/providers.js';
+import { agentModels, primaryProviders } from './lib/agent/providers.js';
 import { buildAgentEngines } from './lib/agent/engines.js';
 import { DEFAULT_OUT_OF_CREDIT_REST_MS } from './lib/agent/failover.js';
 import { createRecentService } from './lib/agent/recent.js';
@@ -702,7 +702,7 @@ const answersLlmLimit = withDailyCap(reviewLlmLimit, answersDaily);
 // scripts/trace-worker.mjs) or, on a machine that has the extractor,
 // DOTA_EXTRACT_BIN in process. With none of these every match answers
 // "no parsed replay" and nothing can be started.
-// Model: DeepSeek (DEEPSEEK_API_KEY → deepseek-flash); OpenAI before it when OPENAI_API_KEY and OPENAI_MODEL are set.
+// Model: Gemini 4 Neon (GEMINI_API_KEY → gemini-4-neon) primary, DeepSeek (DEEPSEEK_API_KEY → deepseek-flash) fallback.
 const agentOffer = agentModels(process.env);
 // Readers' words on a review's findings (lib/agent/feedback.js): objects under agent/feedback/ in the same
 // bucket, or files in AGENT_REVIEW_DIR/feedback. With neither, the page's buttons are answered "not kept here".
@@ -752,49 +752,56 @@ const agentTasks = (() => {
 // One client per offered model. The default one also answers the patch advisor.
 // A model that writes slowly is given longer to finish: those timed took four to ten times as long as DeepSeek
 // (models.js). By what the model is, whether or not it is this server's default.
-// OpenAI first (#633): with OPENAI_API_KEY and OPENAI_MODEL set, the default model asks OpenAI, and its own
-// provider answers when OpenAI cannot (lib/agent/failover.js). Without the key nothing changes.
-const agentFirst = firstAsked(process.env);
-const openaiOutOfCreditRestMs = (() => {
-  const raw = Number(process.env.OPENAI_OUT_OF_CREDIT_REST_MS);
+// Live site failover chain: Gemini (`gemini-4-neon`) primary → DeepSeek (`deepseek-flash`) fallback.
+// When Gemini cannot answer (out of credit, refused key, outage, or daily cap), DeepSeek answers seamlessly (lib/agent/failover.js).
+const agentPrimaries = primaryProviders(process.env);
+const parseOutOfCreditRestMs = (rawVal) => {
+  const raw = Number(rawVal);
   if (Number.isFinite(raw) && raw >= 60_000 && raw <= 24 * 60 * 60_000) return Math.round(raw);
   return DEFAULT_OUT_OF_CREDIT_REST_MS;
-})();
-const openaiDailyBudget = (() => {
-  const cap = Number(process.env.OPENAI_DAILY_USD_CAP);
-  return Number.isFinite(cap) && cap > 0 ? { capUsd: cap } : null;
-})();
-// Cross-instance primary-provider cooldown synced via GCS when AGENT_BUCKET is configured,
-// so all Cloud Run replicas shift straight to DeepSeek as soon as one instance sees out-of-credit.
-const openaiSharedCooldown = (() => {
+};
+const makeSharedProviderCooldown = (provider) => {
   const bucketName = (process.env.AGENT_BUCKET || '').trim();
-  if (!agentFirst?.ok || !bucketName || !agentBlobs) return null;
+  if (!bucketName || !agentBlobs) return null;
   try {
     return createSharedCooldown({
       bucket: createGcsBucket(bucketName),
-      key: 'agent/ratelimit/openai-cooldown.json',
+      key: `agent/ratelimit/${provider}-cooldown.json`,
       refreshMs: 5000,
-      log: (msg) => console.warn(`[agent-cooldown] ${msg}`),
+      log: (msg) => console.warn(`[agent-cooldown:${provider}] ${msg}`),
     });
   } catch (err) {
-    console.warn(`WARNING: openai shared cooldown disabled (${err?.message ?? err})`);
+    console.warn(`WARNING: ${provider} shared cooldown disabled (${err?.message ?? err})`);
     return null;
   }
+};
+const geminiPrimaryOk = agentPrimaries.some((p) => p.ok && p.provider === 'gemini');
+const geminiDailyBudget = (() => {
+  const cap = Number(process.env.GEMINI_DAILY_USD_CAP);
+  // Gemini 4 Neon standard rates: $3.00/1M uncached input, $0.15/1M cached input, $15.00/1M output (incl. thinking).
+  return Number.isFinite(cap) && cap > 0
+    ? { capUsd: cap, inputPerMillionUsd: 3.0, cachedInputPerMillionUsd: 0.15, outputPerMillionUsd: 15.0 }
+    : null;
 })();
+const agentProviderOptions = {
+  gemini: {
+    outOfCreditMs: parseOutOfCreditRestMs(process.env.GEMINI_OUT_OF_CREDIT_REST_MS),
+    sharedCooldown: geminiPrimaryOk ? makeSharedProviderCooldown('gemini') : null,
+    dailyBudget: geminiDailyBudget,
+  },
+};
 /** The balance monitor, made below with what the engines say; the engines ask it only once a review runs. */
 let agentBalance = null;
 const agentBuilt = buildAgentEngines({
   offer: agentOffer,
-  first: agentFirst,
+  primaries: agentPrimaries,
+  providerOptions: agentProviderOptions,
   clientFor: (m) => new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }),
   slowMaxMs: SLOW_REVIEW_MAX_MS,
   // Room for a thinking model's reasoning and a whole review in one reply (agentTruncation.test.ts).
   maxTokens: 32_768,
-  // DeepSeek's account read as empty: it does not write the review OpenAI could not begin either.
+  // DeepSeek's account read as empty: it does not write a review another provider could not begin either.
   ownBarred: (id) => agentBalance?.exhausted(id) === true,
-  outOfCreditMs: openaiOutOfCreditRestMs,
-  sharedCooldown: openaiSharedCooldown,
-  dailyBudget: openaiDailyBudget,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
 getFailoverStatus = () => agentBuilt.failoverStatus();
@@ -803,8 +810,14 @@ const agentDefaultEngine = agentOffer.default ? agentEngines[agentOffer.default]
 const agentComplete = agentDefaultEngine ? agentDefaultEngine.complete : null;
 console.log(`INFO: review models offered: ${agentOffer.models.map((m) => m.id).join(', ') || 'none'}${agentOffer.default ? ` (default ${agentOffer.default})` : ''}`);
 // Said by provider and by the variable that is missing, never by a value (a model name is somebody's to choose).
-if (agentBuilt.firstFor) console.log(`INFO: ${agentFirst.provider} is asked first for ${agentBuilt.firstFor}; its own provider answers when ${agentFirst.provider} cannot.`);
-else if (agentFirst) console.warn(`WARNING: openai is not asked first (${agentFirst.ok ? 'the default model is not offered, or it has the same model name' : `${agentFirst.error}${agentFirst.needs ? `: ${agentFirst.needs}` : ''}`})`);
+if (agentBuilt.firstFor) console.log(`INFO: failover chain for ${agentBuilt.firstFor}: ${agentBuilt.chain.join(' -> ')}.`);
+for (const p of agentPrimaries) {
+  if (!p.ok) {
+    console.warn(`WARNING: ${p.provider ?? 'primary'} is not asked first (${p.error}${p.needs ? `: ${p.needs}` : ''})`);
+  } else if (!agentBuilt.chain.includes(p.provider)) {
+    console.warn(`WARNING: ${p.provider} is not asked first (the default model is not offered, or its model name collides with another provider)`);
+  }
+}
 // Named by id and by the variable that is missing or wrong, never by a value.
 for (const m of agentOffer.skipped) console.warn(`WARNING: review model ${m.id} not offered (${m.error}${m.needs ? `: ${m.needs}` : ''})`);
 const balanceMonitor = process.env.AGENT_BALANCE_CHECK === '0' ? null : createBalanceMonitor({
