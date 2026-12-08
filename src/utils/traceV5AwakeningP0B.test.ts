@@ -225,6 +225,14 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     expect(dcUnobs.deaths[0].unit_states_in_window).toBeNull();
     expect(dcUnobs.gaps).toContainEqual({ topic: 'unit_states', reason: 'unobserved_unit_state_end_in_death_window' });
 
+    // Codex P1: blanking one hero state sample inside the death window with empty unit_states returns null + coverage gap (never `{}`)
+    const gapped: any = structuredClone(tr);
+    gapped.unit_states[0] = {};
+    gapped.states[0].alive[1202 - gapped.t0] = null;
+    const dcGapped: any = deathContext(gapped, { hero: 'axe', index: 1 });
+    expect(dcGapped.deaths[0].unit_states_in_window).toBeNull();
+    expect(dcGapped.gaps).toContainEqual({ topic: 'unit_states', reason: 'hero_state_samples_incomplete_in_death_window' });
+
     // Legacy trace lacking unit_states & backpack_items -> omitted + explicit gaps
     const oldDc: any = deathContext(legacyTrace, { hero: 'beastmaster', index: 1 });
     expect(oldDc.deaths[0].unit_states_in_window).toBeUndefined();
@@ -234,26 +242,29 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     ]));
   });
 
-  it('surfaces Wisdom Shrine XP ledger in macroReport and resolves macro:<hero>:wisdom:<n> evidence refs', () => {
+  it('surfaces Wisdom XP recipient grants & team totals in macroReport without conflating recipient rows with shrine activations', () => {
     const tr: any = buildAwakeningTrace();
     const mr: any = macroReport(tr, { hero: 'axe' });
-    expect(mr.my_team_wisdom_shrines_total).toBe(2);
-    expect(mr.enemy_wisdom_shrines_total).toBe(1);
+    expect(mr.my_team_wisdom_xp_recipients_total).toBe(2);
+    expect(mr.enemy_wisdom_xp_recipients_total).toBe(1);
     expect(mr.my_team_wisdom_xp_total).toBe(840);
     expect(mr.enemy_wisdom_xp_total).toBe(280);
-    expect(mr.wisdom_shrines).toHaveLength(3);
-    expect(mr.wisdom_shrines[0]).toMatchObject({ ref: 'macro:axe:wisdom:1', minute: 7, side: 'enemy', hero: 'crystal_maiden', xp: 280 });
-    expect(mr.wisdom_shrines[1]).toMatchObject({ ref: 'macro:axe:wisdom:2', minute: 7, side: 'my_team', hero: 'dazzle', xp: 280 });
-    expect(mr.gaps.some((g: any) => g.topic === 'wisdom_shrines')).toBe(false);
+    expect(mr.wisdom_xp_grants).toHaveLength(3);
+    expect(mr.wisdom_xp_grants[0]).toMatchObject({ ref: 'macro:axe:wisdom:1', minute: 7, side: 'enemy', hero: 'crystal_maiden', xp: 280 });
+    expect(mr.wisdom_xp_grants[1]).toMatchObject({ ref: 'macro:axe:wisdom:2', minute: 7, side: 'my_team', hero: 'dazzle', xp: 280 });
+    expect(mr.gaps).toContainEqual({
+      topic: 'wisdom_shrine_activations',
+      reason: 'xp_sources_logs_per_recipient_shared_xp_grants_not_distinct_shrine_activation_count',
+    });
 
     const ev: any = resolveRef(tr, 'macro:axe:wisdom:2', { hero: 'axe', lang: 'zh' });
     expect(ev?.record).toMatchObject({ ref: 'macro:axe:wisdom:2', hero: 'dazzle', xp: 280 });
 
     // Legacy trace without xp_sources -> null + explicit gap
     const oldMr: any = macroReport(legacyTrace, { hero: 'beastmaster' });
-    expect(oldMr.wisdom_shrines).toBeNull();
-    expect(oldMr.my_team_wisdom_shrines_total).toBeNull();
-    expect(oldMr.gaps).toContainEqual({ topic: 'wisdom_shrines', reason: 'no_xp_sources_in_trace' });
+    expect(oldMr.wisdom_xp_grants).toBeNull();
+    expect(oldMr.my_team_wisdom_xp_recipients_total).toBeNull();
+    expect(oldMr.gaps).toContainEqual({ topic: 'wisdom_xp_grants', reason: 'no_xp_sources_in_trace' });
   });
 
   it('correlates Trace v5 glyphs & scans in siegeReport and fightReport, staying null when absent', () => {
@@ -323,6 +334,15 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     const oldLog: any = combatLog(legacyTrace, { from: 600, to: 660, kinds: ['xp', 'heal', 'glyph', 'scan'] });
     expect(oldLog.rows).toEqual([]);
     expect(oldLog.gaps.map((g: any) => g.topic)).toEqual(['xp', 'heal', 'glyph', 'scan']);
+
+    // Codex P1: truncated trace.heals propagates explicit gap even when the queried window has 0 rows
+    const truncHealTrace: any = { ...tr, healing_truncated: true };
+    const truncHealLog: any = combatLog(truncHealTrace, { from: 100, to: 160, kinds: ['heal'] });
+    expect(truncHealLog.rows).toEqual([]);
+    expect(truncHealLog.gaps).toContainEqual({
+      topic: 'heal',
+      reason: 'heal_rows_truncated_at_4000_largest_only_not_complete_window',
+    });
   });
 
   it('enforces Decision 3A: exposes source-labeled exposed_to_enemy ONLY when visibility_verified === true and keeps unverified + ward/fog sight bans strict', () => {
@@ -394,5 +414,39 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     // ...and on an UNVERIFIED trace, the exact same enemy-exposure statement stays STRICTLY blocked!
     const unvCheck = verifyReview(verifiedReview, [unvDc], [], { lang: 'zh' });
     expect(unvCheck.problems.some((p: any) => p.kind === 'sight')).toBe(true);
+
+    // 4. Codex P1: verifyReview validates polarity, hero, and clock against observed visibility values
+    // state:axe:1205 has axe.exposed_to_enemy === false (while another hero could be true):
+    const gsFalse: any = structuredClone(gameState(verified, { hero: 'axe', at: 1205 }));
+    gsFalse.my_team.heroes.find((h: any) => h.hero === 'dazzle').exposed_to_enemy = true;
+    const falseClaimOnFalseState = verifyReview({
+      verdict: '20:05 You were visible to the enemy.',
+      findings: [{
+        title: 'Exposure',
+        claim: '20:05 Axe was visible to the enemy.',
+        actions: ['Pull back earlier.'],
+        evidence: [{ refs: ['state:axe:1205'], fact: '20:05 You were visible to the enemy.' }],
+      }],
+    }, [gsFalse], [], { lang: 'en' });
+    expect(falseClaimOnFalseState.problems.filter((p: any) => p.kind === 'sight').length).toBeGreaterThanOrEqual(3);
+
+    // Negative claim matching axe=false and positive claim matching dazzle=true are permitted!
+    const trueClaimsOnState = verifyReview({
+      verdict: '20:05 You were not visible to the enemy.',
+      findings: [{
+        title: 'Exposure',
+        claim: '20:05 Dazzle was visible to the enemy.',
+        actions: ['Play around Dazzle positioning.'],
+        evidence: [{ refs: ['state:axe:1205'], fact: '20:05 You were not visible to the enemy.' }],
+      }],
+    }, [gsFalse], [], { lang: 'en' });
+    expect(trueClaimsOnState.problems.filter((p: any) => p.kind === 'sight')).toEqual([]);
+
+    // Track with 20:00 true and 20:05 false rejects positive claim at 20:05 (even in a multi-clause sentence!)
+    const wrongClockOnTrack = verifyReview({
+      verdict: '20:00 You were visible to the enemy, and 20:05 you were visible to the enemy.',
+      findings: [],
+    }, [trk], [], { lang: 'en' });
+    expect(wrongClockOnTrack.problems.filter((p: any) => p.kind === 'sight')).toHaveLength(1);
   });
 });

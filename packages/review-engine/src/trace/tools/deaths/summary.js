@@ -298,7 +298,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       lastDeadSec,
       lastPriorDeathT,
     } = deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs, window);
-    const unitStatesRes = unitStatesInWindow(trace, h, from, t);
+    const unitStatesRes = unitStatesInWindow(trace, h, from, t, windowSampled);
     const hasBackpackMap = Array.isArray(trace.backpack_items) && trace.backpack_items[h] != null && typeof trace.backpack_items[h] === 'object' && !Array.isArray(trace.backpack_items[h]);
     const backpackKeyItems = hasBackpackMap
       ? Object.entries(trace.backpack_items[h])
@@ -515,6 +515,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       _respawn_damage_ambiguous: respawnDamageAmbiguous,
       _incomplete_control_window: !windowSampled,
       _unobserved_control_end: unobservedControlEnd,
+      _incomplete_unit_state_window: unitStatesRes.incomplete,
       _unobserved_unit_state_end: unitStatesRes.unobserved,
       _unverified_displacement_target: hasUnverifiedDisplacementTarget,
     };
@@ -550,6 +551,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
   const incompleteControlWindow = hasControls && shownDeaths.some((x) => x._incomplete_control_window);
   const anyUnobservedControlEnd = hasControls && shownDeaths.some((x) => x._unobserved_control_end);
+  const incompleteUnitStateWindow = hasUnitStates && shownDeaths.some((x) => x._incomplete_unit_state_window);
   const anyUnobservedUnitStateEnd = hasUnitStates && shownDeaths.some((x) => x._unobserved_unit_state_end);
   const anyUnverifiedDisplacementTarget = shownDeaths.some((x) => x._unverified_displacement_target);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
@@ -557,6 +559,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     delete x._respawn_damage_ambiguous;
     delete x._incomplete_control_window;
     delete x._unobserved_control_end;
+    delete x._incomplete_unit_state_window;
     delete x._unobserved_unit_state_end;
     delete x._unverified_displacement_target;
   }
@@ -586,9 +589,10 @@ export function deathContext(trace, args = {}, ctx = {}) {
           ]),
       ...(!hasUnitStates
         ? [{ topic: 'unit_states', reason: 'unit_states_missing_in_trace' }]
-        : anyUnobservedUnitStateEnd
-          ? [{ topic: 'unit_states', reason: 'unobserved_unit_state_end_in_death_window' }]
-          : []),
+        : [
+            ...(incompleteUnitStateWindow ? [{ topic: 'unit_states', reason: 'hero_state_samples_incomplete_in_death_window' }] : []),
+            ...(anyUnobservedUnitStateEnd ? [{ topic: 'unit_states', reason: 'unobserved_unit_state_end_in_death_window' }] : []),
+          ]),
       ...(anyRespawnDamageAmbiguous ? [{ topic: 'first_damage_after_revival', reason: 'revival_between_1hz_samples_makes_first_current_life_damage_bucket_ambiguous' }] : []),
       { topic: 'cast_opportunity', reason: 'controls_sampled_at_4hz_0.25s_damage_bucketed_to_1s_and_cast_point_channeling_target_range_not_checked' },
     ],
