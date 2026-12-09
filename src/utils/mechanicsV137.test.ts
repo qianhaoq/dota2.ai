@@ -250,7 +250,7 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
   });
 
   it('Prompt v149 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(151);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(152);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(props.chapters).toBeUndefined();

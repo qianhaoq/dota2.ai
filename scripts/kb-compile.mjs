@@ -143,26 +143,52 @@ function extractAssistGoldFormula(formulas) {
     || 'AssistGold = floor(round(15 + (50 + victimNW * 0.037) / assistCount) * (victimTeamNW / killerTeamNW))';
 }
 
-function compileRulesAndFormulas({ targetPatch, formulas, rulesSource }) {
+function extractHeroXpThresholds(mechanisms = {}) {
+  const body = String(mechanisms?.['经验']?.body ?? '');
+  const section = body.match(/英雄升级所需经验[\s\S]*?(?=\n###|\n####|$)/)?.[0] ?? '';
+  const parsed = {};
+  for (const [, lvStr, _deltaStr, totalStr] of section.matchAll(/^\|\s*(\d+)级\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/gm)) {
+    const lv = Number(lvStr);
+    const total = Number(totalStr);
+    if (Number.isInteger(lv) && Number.isFinite(total)) parsed[lv] = total;
+  }
+  return [6, 12, 18].every((lv) => Number.isFinite(parsed[lv]))
+    ? { 6: parsed[6], 12: parsed[12], 18: parsed[18] }
+    : null;
+}
+
+function compileRulesAndFormulas({ targetPatch, formulas, mechanisms, rulesSource }) {
   const potencyItems = extractPotencyItems(formulas);
   const potencyCount = String(potencyItems.length || 20);
   const assistFormula = extractAssistGoldFormula(formulas);
+  const xpThresholds = extractHeroXpThresholds(mechanisms);
   const sub = (text) => (typeof text === 'string'
-    ? text.replaceAll('{{ASSIST_FORMULA}}', assistFormula).replaceAll('{{POTENCY_COUNT}}', potencyCount)
+    ? text
+      .replaceAll('{{ASSIST_FORMULA}}', assistFormula)
+      .replaceAll('{{POTENCY_COUNT}}', potencyCount)
+      .replaceAll('{{XP_LV6}}', String(xpThresholds?.[6] ?? ''))
+      .replaceAll('{{XP_LV12}}', String(xpThresholds?.[12] ?? ''))
+      .replaceAll('{{XP_LV18}}', String(xpThresholds?.[18] ?? ''))
     : text);
 
-  const rules = (rulesSource.rules ?? []).map((raw) => {
+  const rules = (rulesSource.rules ?? []).flatMap((raw) => {
+    if (raw.include_xp_thresholds && !xpThresholds) return [];
     const out = {
       id: raw.id,
       domain: raw.domain,
       verified_patch: targetPatch,
       freshness: raw.freshness,
       formula: sub(raw.formula),
-      constants: raw.constants ?? [],
+      constants: raw.include_xp_thresholds
+        ? [6, 12, 18, xpThresholds[6], xpThresholds[12], xpThresholds[18]]
+        : (raw.constants ?? []),
       percentages: raw.percentages ?? [],
       durations: raw.durations ?? [],
       map_clocks: raw.map_clocks ?? [],
     };
+    if (raw.include_xp_thresholds) {
+      out.thresholds = xpThresholds;
+    }
     if (raw.include_potency_items) {
       out.affected_item_abilities_count = potencyItems.length || 20;
       out.affected_item_abilities = potencyItems;
@@ -172,7 +198,7 @@ function compileRulesAndFormulas({ targetPatch, formulas, rulesSource }) {
     out.ru = sub(raw.ru);
     out.es = sub(raw.es);
     out.source = sub(raw.source);
-    return out;
+    return [out];
   });
 
   return {
@@ -1020,7 +1046,7 @@ export function compileKb({ repoRoot = REPO_ROOT } = {}) {
     }
   }
 
-  const rulesAndFormulas = compileRulesAndFormulas({ targetPatch, formulas, rulesSource });
+  const rulesAndFormulas = compileRulesAndFormulas({ targetPatch, formulas, mechanisms, rulesSource });
   const heroesMechanics = compileHeroesMechanics({
     targetPatch,
     heroNotes,

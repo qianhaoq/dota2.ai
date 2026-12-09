@@ -205,6 +205,22 @@
       "source": "Valve 7.42 patch notes & wiki 视野/金钱 & 7.42a.json"
     },
     {
+      "id": "hero_xp_level_thresholds",
+      "domain": "economy_and_bounty",
+      "freshness": "timeless_verified",
+      "formula": "Cumulative XP required to reach core ultimate spike levels: Lv 6 = {{XP_LV6}}, Lv 12 = {{XP_LV12}}, Lv 18 = {{XP_LV18}}",
+      "constants": [],
+      "percentages": [],
+      "durations": [],
+      "map_clocks": [],
+      "include_xp_thresholds": true,
+      "en": "Hero cumulative XP thresholds for ultimate power spikes are Lv 6 = {{XP_LV6}} XP, Lv 12 = {{XP_LV12}} XP, and Lv 18 = {{XP_LV18}} XP.",
+      "zh": "英雄大招关键等级累计经验门槛：6 级需 {{XP_LV6}} 经验，12 级需 {{XP_LV12}} 经验，18 级需 {{XP_LV18}} 经验。",
+      "ru": "Накопленный опыт для ключевых уровней ультимейта: 6 ур. — {{XP_LV6}} XP, 12 ур. — {{XP_LV12}} XP, 18 ур. — {{XP_LV18}} XP.",
+      "es": "Experiencia acumulada requerida para picos de definitiva: Nv. 6 = {{XP_LV6}} EXP, Nv. 12 = {{XP_LV12}} EXP, Nv. 18 = {{XP_LV18}} EXP.",
+      "source": "wiki 经验 (英雄升级所需经验)"
+    },
+    {
       "id": "item_potency_and_illusions",
       "domain": "item_potency_and_illusions",
       "freshness": "fresh",
