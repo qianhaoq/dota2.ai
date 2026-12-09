@@ -81,7 +81,7 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     expect(screen.queryByRole('heading', { name: /who did you play/i })).toBeNull();
   });
 
-  it('shows OpenDota degraded banner on HeroPickerView and hides Party Match Recap CTA when degraded_available=true', async () => {
+  it('shows OpenDota degraded banner on HeroPickerView and exposes degraded Party Match Recap CTA when degraded_available=true', async () => {
     mockFetch({
       '/api/agent/9035042364/scoreboard': board,
       '/api/agent/9035042364': {
@@ -97,8 +97,8 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
 
     expect(await screen.findByText(/OpenDota parsed match analysis only/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Beastmaster/i })).toBeTruthy();
-    // Party Match Recap CTA must be hidden in degraded mode
-    expect(screen.queryByText(/Party Match Recap/i)).toBeNull();
+    // P3-A: Party Match Recap is available in OpenDota degraded mode (using od:* tools only)
+    expect(screen.getByRole('button', { name: /Party Match Recap/i })).toBeTruthy();
   });
 
   it('renders ReviewDoc degraded banner and hides Tactical Map / Checkup / MomentReplay on degraded reviews', async () => {

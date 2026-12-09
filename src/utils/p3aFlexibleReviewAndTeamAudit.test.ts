@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const express = createRequire(import.meta.url)('express');
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview, verifyReview } from '../../lib/agent/deepReview.js';
+import { checkedPart } from '../../lib/agent/chat.js';
 import { storyOf } from '../../lib/agent/review/verify.js';
 import { nameHeroes } from '../../lib/agent/review/toolkit.js';
 import { applyTranslation, extractTranslatable } from '../../lib/agent/review/translate.js';
@@ -164,6 +165,15 @@ describe('P3-A Half 1: Flexible Deep Review v154 (optional story beats & optiona
     expect(applied?.story).toHaveLength(1);
     expect(applied?.story[0].clock).toBe('27:27');
     expect(applied?.story[0].title).toBe('Midgame Roar timing');
+
+    // Follow-up chat context projection (`checkedPart`) preserves verified story beats cleanly
+    const projected: any = checkedPart(out.review);
+    expect(projected?.story).toHaveLength(1);
+    expect(projected?.story[0]).toMatchObject({
+      clock: '27:27',
+      title: '关键团战交出咆哮',
+    });
+    expect(projected?.story[0].evidence?.[0]?.fact).toContain('3.4');
   });
 
   it('strictly rejects hallucinated numbers, fake refs, and vision claims inside story beats', () => {

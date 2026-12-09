@@ -13,7 +13,7 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
-import { TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
+import { TEAM_AUDIT_DEGRADED_TOOL_SPECS, TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
 import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
 import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
@@ -49,7 +49,7 @@ const SURFACE_PINS = {
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
   teamAuditVersion: 4,
-  teamAudit: '451af2182a09c54770217088db34d5dbbae271e9ddb9e236b86ea44f5f95287e',
+  teamAudit: '351d9910604ec36bc6de278a5c4000a8c75a6f9d7017411751872c3b19fe4889',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
   externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',
@@ -114,7 +114,11 @@ function teamAuditHash() {
       }
     }
   }
-  return sha256({ prompts, tools: TEAM_AUDIT_TOOL_SPECS.map(stripTool) });
+  return sha256({
+    prompts,
+    tools: TEAM_AUDIT_TOOL_SPECS.map(stripTool),
+    degradedTools: TEAM_AUDIT_DEGRADED_TOOL_SPECS.map(stripTool),
+  });
 }
 
 function externalToolDocsHash() {
