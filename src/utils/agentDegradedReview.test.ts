@@ -266,9 +266,13 @@ describe('Agent service, replayTool & router in degraded mode', () => {
     expect(avail.degraded_available).toBe(true);
     expect(avail.heroes.length).toBe(10);
 
-    // Party Match Recap MUST remain strictly .dem-only!
-    expect(await service.teamAuditStatus(MATCH_ID, { side: 'radiant', lang: 'en' })).toEqual({ status: 'no_trace' });
-    expect(await service.teamAuditStart(MATCH_ID, { side: 'radiant', lang: 'en' })).toEqual({ status: 'no_trace' });
+    // P3-A: Party Match Recap supports OpenDota-parsed degraded mode with explicit source_mode: 'opendota_parsed_only'
+    expect(await service.teamAuditStatus(MATCH_ID, { side: 'radiant', lang: 'en' })).toMatchObject({
+      status: 'none',
+      source_mode: DEGRADED_SOURCE_MODE,
+      side: 'radiant',
+      lang: 'en',
+    });
 
     // Solo Deep Review succeeds in degraded mode and stores under .od.review.json
     const started: any = await service.start(MATCH_ID, SAMPLE_HERO, 'en');

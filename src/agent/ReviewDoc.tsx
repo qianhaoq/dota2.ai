@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fetchEvidence, type AgentHero, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type FindingAction, type ReviewRunMeta, type TempoPhase } from './api';
+import { fetchEvidence, type AgentHero, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type FindingAction, type ReviewRunMeta, type ReviewStoryBeat, type TempoPhase } from './api';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
@@ -53,6 +53,7 @@ const P = {
   fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить', es: 'Qué corregir' },
   actionWhen: { en: 'When', zh: '触发时机', ru: 'Когда', es: 'Cuándo' },
   actionPlaybook: { en: 'Actionable playbook', zh: '实战改法清单', ru: 'План действий', es: 'Plan de acción' },
+  storyTitle: { en: 'How the game turned', zh: '本局因果演进', ru: 'Как развивалась игра', es: 'Cómo cambió la partida' },
   tempoTitle: { en: 'Phase-by-phase tempo check', zh: '三阶段节奏对照', ru: 'Темп по стадиям игры', es: 'Control de ritmo por fases' },
   tempoShould: { en: 'Optimal', zh: '应有节奏', ru: 'План', es: 'Óptimo' },
   tempoActual: { en: 'Actual', zh: '本局实际', ru: 'Факт', es: 'Real' },
@@ -945,6 +946,11 @@ export const ReviewDoc: React.FC<{
   const tempoCheck = Array.isArray(review.game_plan?.tempo_check)
     ? review.game_plan.tempo_check.filter((row) => Boolean(row && typeof row === 'object' && row.should && row.actual))
     : [];
+  const storyBeats = Array.isArray(review.story)
+    ? review.story.filter((beat): beat is ReviewStoryBeat => Boolean(
+        beat && typeof beat === 'object' && typeof beat.title === 'string' && beat.title.trim() && typeof beat.detail === 'string' && beat.detail.trim(),
+      ))
+    : [];
   const turnPlanTools = planEvidence.length > 0 && (
     <details
       className="ag-fold ag-plan pz-turn-plan"
@@ -982,7 +988,7 @@ export const ReviewDoc: React.FC<{
     ? t(P.turnGold).replace('{x}', lead(turnFight.my_team_gold_lead_before)).replace('{y}', lead(turnFight.my_team_gold_lead_2min_after))
     : null;
   const reason = review.game_plan?.main_reason && review.game_plan.why && T.planReason[review.game_plan.main_reason] ? review.game_plan : null;
-  const hasTurnSection = Boolean(fightStrip || reason || goldCurve || tempoCheck.length > 0 || turnPlanTools);
+  const hasTurnSection = Boolean(fightStrip || reason || goldCurve || storyBeats.length > 0 || tempoCheck.length > 0 || turnPlanTools);
   /**
    * A card's big figure, when the review carries one for it: the number large, and what it is under it.
    * How large goes by how much there is to fit on a card's width: "7" and "16:48" at full size, "2,000 gold" smaller.
@@ -1089,6 +1095,41 @@ export const ReviewDoc: React.FC<{
                 {goldCurve && <div className="pz-turn-curve">{goldCurve}</div>}
                 {fightStrip}
                 {presenceStrip}
+              </div>
+            )}
+            {storyBeats.length > 0 && (
+              <div className="pz-story" aria-label={t(P.storyTitle)}>
+                <h4 className="pz-story-title">{t(P.storyTitle)}</h4>
+                <ol className="pz-story-list">
+                  {storyBeats.map((beat, bi) => {
+                    const beatEv = Array.isArray(beat.evidence) && beat.evidence.length > 0 ? evidenceList(beat.evidence) : null;
+                    const clockSeg = beat.clock ? splitClockSegments(beat.clock).find((s) => s.kind === 'clock') : null;
+                    const clockSec = clockSeg && clockSeg.kind === 'clock' ? clockSeg.sec : null;
+                    return (
+                      <li key={`${beat.clock ?? ''}-${bi}`} className="pz-story-beat">
+                        <div className="pz-story-head">
+                          {beat.clock && (
+                            clockSec != null && handleJumpTime ? (
+                              <button
+                                type="button"
+                                className="pz-story-clock is-link"
+                                title={t(T.jumpClockTitle).replace('{clock}', beat.clock)}
+                                onClick={() => handleJumpTime(clockSec)}
+                              >
+                                {beat.clock}
+                              </button>
+                            ) : (
+                              <span className="pz-story-clock">{beat.clock}</span>
+                            )
+                          )}
+                          <h5>{renderText(beat.title)}</h5>
+                        </div>
+                        <p className="pz-story-detail">{renderText(beat.detail)}</p>
+                        {beatEv && <div className="pz-story-ev">{beatEv}</div>}
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             )}
             {tempoCheck.length > 0 && (

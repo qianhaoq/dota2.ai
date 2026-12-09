@@ -33,6 +33,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     entryPoints: [join(root, 'src/index.js')],
     outfile: hostOut,
     bundle: true,
+    minifySyntax: true,
     platform: 'node',
     format: 'esm',
     target: 'node24',

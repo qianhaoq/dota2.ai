@@ -13,7 +13,7 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
-import { TEAM_AUDIT_PROMPT_VERSION, teamAuditSystem } from '../../lib/agent/teamAudit.js';
+import { TEAM_AUDIT_DEGRADED_TOOL_SPECS, TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
 import { TOOL_DOCS, UNTRUSTED_DATA_HINT } from '../../packages/cli/src/toolDocs.js';
 import { DSH_TOOL_DOCS } from '../../packages/dsh/src/tools.js';
@@ -35,7 +35,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 153, hash: '6c4ed4f94affe3012e05219735a3dbaafa26d3c1ac9877fb41bdf05f328fa351' };
+const PIN = { version: 154, hash: '2a590600bcf1cf802275fb57a6d130b46a0e99a8ee855943c3a27e4e43058a88' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -48,8 +48,8 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  teamAuditVersion: 3,
-  teamAudit: '94d6cf7119f3359d06b8e84ad2037c84a12f814abe7ecccf04625a9d11aa032a',
+  teamAuditVersion: 4,
+  teamAudit: '351d9910604ec36bc6de278a5c4000a8c75a6f9d7017411751872c3b19fe4889',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
   externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',
@@ -110,10 +110,15 @@ function teamAuditHash() {
     for (const tone of ['spicy', 'objective']) {
       for (const side of ['radiant', 'dire']) {
         prompts[`${lang}:${tone}:${side}`] = teamAuditSystem(lang, tone, side);
+        prompts[`${lang}:${tone}:${side}:degraded`] = teamAuditSystem(lang, tone, side, { degraded: true });
       }
     }
   }
-  return sha256(prompts);
+  return sha256({
+    prompts,
+    tools: TEAM_AUDIT_TOOL_SPECS.map(stripTool),
+    degradedTools: TEAM_AUDIT_DEGRADED_TOOL_SPECS.map(stripTool),
+  });
 }
 
 function externalToolDocsHash() {

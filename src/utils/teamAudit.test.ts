@@ -166,7 +166,7 @@ function createMemoryDocs() {
 describe('lib/agent/teamAudit — parsing & side resolution', () => {
   it('validates query and body parameters with safe defaults', () => {
     expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
-    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(3);
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(4);
     expect([...TEAM_AUDIT_PHASES]).toEqual(['laning', 'midgame', 'late_fights']);
     expect([...TEAM_AUDIT_TONES]).toEqual(['spicy', 'objective']);
 

@@ -546,9 +546,12 @@ describe('runDeepReview', () => {
 
   it('dropped findings are kept in dropped_findings for diagnostics, and schema strips legacy compat fields', async () => {
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
-    for (const removed of ['chapters', 'opening_note', 'encouragement', 'story', 'mainline', 'did_well', 'next_game', 'goal']) {
+    for (const removed of ['chapters', 'opening_note', 'encouragement', 'mainline', 'did_well', 'next_game', 'goal']) {
       expect(props).not.toHaveProperty(removed);
     }
+    // v154 introduces structured optional causal `story` beats (not the retired prose string).
+    expect(props.story).toMatchObject({ type: 'array', minItems: 0, maxItems: 6 });
+    expect(props.story.items.required).toEqual(['title', 'detail', 'evidence']);
     expect(Object.keys(props.findings.items.properties).sort()).toEqual(['actions', 'claim', 'evidence', 'headline', 'title']);
     expect(Object.keys(props.game_plan.properties).sort()).toEqual(['evidence', 'main_reason', 'tempo_check', 'why']);
     // A finding that is dropped is kept as it was written, for whoever has to find out why.
@@ -749,11 +752,29 @@ describe('runDeepReview', () => {
       },
     ]);
     const ran: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
-    // Malformed non-object game_plan leaves 0 verified tempo_check rows -> refused cleanly as unverified.
-    expect(ran.status).toBe('unverified');
+    // v154 flexible structure: malformed non-object optional game_plan is safely dropped without throwing
+    // when verified findings still carry the review; when NO verified body sections remain it is refused cleanly as unverified.
+    expect(ran.status).toBe('ok');
+    expect(ran.review.game_plan).toBeUndefined();
     expect(ran.review.findings).toHaveLength(1);
     expect(ran.review.highlights).toEqual([]);
     expect(ran.review.blind_spots).toEqual([]);
+
+    const mEmpty = scripted([
+      investigate,
+      {
+        toolCalls: [call('submit_review', {
+          verdict: '咆哮没有留给幻影刺客的 BKB。',
+          highlights: {},
+          game_plan: 'bad',
+          blind_spots: 99,
+          findings: [],
+        }, 's1')],
+      },
+    ]);
+    const ranEmpty: any = await runDeepReview({ complete: mEmpty.complete, trace, hero: 'beastmaster', lang: 'zh' });
+    expect(ranEmpty.status).toBe('unverified');
+    expect(ranEmpty.review.findings).toEqual([]);
 
     // Non-array optional fields (highlights / blind_spots) alongside valid game_plan.tempo_check still succeed without throwing.
     const mOk = scripted([
@@ -812,11 +833,11 @@ describe('runDeepReview', () => {
     expect(deepReviewSystem('zh')).toContain('ordered by player leverage');
   });
 
-  it('uses clean v149 submit_review schema (no chapters, no legacy fix, no teamfight_plan) and teaches summary vs child refs', () => {
+  it('uses clean v154 submit_review schema (optional causal story beats, optional tempo_check, no legacy chapters/fix) and teaches summary vs child refs', () => {
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'verdict']);
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'story', 'verdict']);
     expect(Object.keys(props.game_plan.properties).sort()).toEqual(['evidence', 'main_reason', 'tempo_check', 'why']);
-    expect(props.game_plan.required).toEqual(['main_reason', 'why', 'tempo_check']);
+    expect(props.game_plan.required).toEqual(['main_reason', 'why']);
     const s = deepReviewSystem('en');
     expect(s).toContain('cast:<hero>:<ability>:<n>');
     expect(s).toContain('fights:<hero>:<n>');
@@ -1028,7 +1049,7 @@ describe('runDeepReview', () => {
     expect(SUBMIT_REVIEW.input_schema.properties.findings.maxItems).toBe(3);
   });
 
-  it('enforces v149 structure guard (tempo_check >= 2, findings <= 3): repairs 7-finding/0-tempo submissions and hard-caps stubborn excess findings', async () => {
+  it('enforces v154 adaptive structure guard (findings <= 3, optional tempo_check, strict evidence verification): repairs 7-finding submissions, hard-caps stubborn excess, and catches bad tempo_check evidence', async () => {
     const sevenFindings = Array.from({ length: 7 }, (_, i) => ({ ...good, title: `咆哮问题 ${i + 1}` }));
     const brokenFirst = review(sevenFindings, { game_plan: { main_reason: 'your_play', why: '节奏偏慢。', tempo_check: [] } });
     const repairedSecond = fullReview([good]);
@@ -1042,20 +1063,19 @@ describe('runDeepReview', () => {
     expect(r.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     expect(JSON.parse(m.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
       { in: 'findings', text: 'too_many_findings (7 > 3)', why: expect.stringContaining('at most 3') },
-      { in: 'game_plan', text: 'too_few_tempo_checks (tempo=0 < 2)', why: expect.stringContaining('tempo_check') },
     ]));
     expect(r.review.findings).toHaveLength(1);
     expect(r.review.game_plan.tempo_check).toHaveLength(2);
 
-    // If the model stubbornly submits 0 tempo_check rows even after repair, the run is marked unverified,
-    // while shipped findings stay hard-capped to MAX_FINDINGS (3).
+    // v154 flexible structure: a valid review with 0 tempo_check rows and grounded findings succeeds
+    // while stubborn excess findings (7 > 3) remain hard-capped to MAX_FINDINGS (3).
     const mStubbornNoTempo = scripted([
       investigate,
       { toolCalls: [call('submit_review', brokenFirst, 's1')] },
       { toolCalls: [call('submit_review', brokenFirst, 's2')] },
     ]);
     const rStubbornNoTempo: any = await runDeepReview({ complete: mStubbornNoTempo.complete, trace, hero: 'beastmaster', lang: 'zh' });
-    expect(rStubbornNoTempo.status).toBe('unverified');
+    expect(rStubbornNoTempo.status).toBe('ok');
     expect(rStubbornNoTempo.review.game_plan.tempo_check).toEqual([]);
     expect(rStubbornNoTempo.review.findings).toHaveLength(3);
     expect(rStubbornNoTempo.verification.dropped).toBe(4);
@@ -1074,7 +1094,7 @@ describe('runDeepReview', () => {
     expect(rStubbornExcess.review.findings).toHaveLength(3);
     expect(rStubbornExcess.verification.dropped).toBe(4);
 
-    // tempo_check rows whose evidence fails verification drop surviving count below MIN_TEMPO_CHECKS and trigger structure repair.
+    // tempo_check rows whose evidence fails verification STILL fail verification and trigger repair.
     const unbackedTempo = review([good], {
       game_plan: {
         ...defaultGamePlan,
@@ -1092,7 +1112,7 @@ describe('runDeepReview', () => {
     const rBadTempo: any = await runDeepReview({ complete: mBadTempo.complete, trace, hero: 'beastmaster', lang: 'zh' });
     expect(rBadTempo.verification).toMatchObject({ repaired: true, dropped: 0, problems: [] });
     expect(JSON.parse(mBadTempo.seen[2].messages.at(-1).content).problems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ in: 'game_plan', text: 'tempo_checks_dropped_below_min (tempo=1 < 2)' }),
+      expect.objectContaining({ in: 'game_plan.tempo_check[1], evidence 1', text: 'lane:missing_ref' }),
     ]));
   });
 });

@@ -38,12 +38,14 @@ const submit = (extra: any = {}) => ({
 });
 
 describe('chronological War Room tempo_check (v149)', () => {
-  it('schema uses pure v149 structure (no chapters, no legacy fix, no teamfight_plan)', () => {
+  it('schema uses v154 adaptive structure (optional causal story beats, no chapters, no legacy fix, no teamfight_plan)', () => {
     const s: any = SUBMIT_REVIEW.input_schema;
     expect(s.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);
-    for (const deleted of ['chapters', 'story', 'opening_note', 'encouragement']) {
+    for (const deleted of ['chapters', 'opening_note', 'encouragement']) {
       expect(s.properties).not.toHaveProperty(deleted);
     }
+    expect(s.properties.story).toMatchObject({ type: 'array', minItems: 0, maxItems: 6 });
+    expect(s.properties.story.items.required).toEqual(['title', 'detail', 'evidence']);
     expect(s.properties.findings.items.properties).not.toHaveProperty('fix');
     expect(s.properties.draft_blueprint.properties).not.toHaveProperty('teamfight_plan');
     expect(s.properties.game_plan.properties.tempo_check.items.required).toEqual(['phase', 'should', 'actual', 'evidence']);
