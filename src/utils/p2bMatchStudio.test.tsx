@@ -196,6 +196,12 @@ describe('P2-B: MatchStudio workspace, verified exposure cards, 0s copilot, and 
     expect(screen.getByRole('region', { name: '2D Tactical Stage' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Switch hero in this match' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Back to Player Coach/ }).getAttribute('href')).toBe('/p/186537905?lang=en#player-coach');
+
+    // Switching heroes via 10-hero roster bar preserves Player Coach origin context for the same match
+    fireEvent.click(screen.getByRole('button', { name: 'Phantom Assassin' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Phantom Assassin' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByRole('link', { name: /Back to Player Coach/ }).getAttribute('href')).toBe('/p/186537905?lang=en#player-coach');
+    expect(screen.getByText('Late fight positioning')).toBeTruthy();
   });
 
   it('forwards HMAC-signed byok_review and byok_review_sig from ChatRail to /api/agent/:matchId/chat', async () => {
@@ -374,7 +380,7 @@ describe('P2-B: MatchStudio workspace, verified exposure cards, 0s copilot, and 
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Black King Bar/ }));
-    expect(onAsk).toHaveBeenCalledWith('Should I have built Black King Bar?', ['benchmark:beastmaster', 'build:beastmaster']);
+    expect(onAsk).toHaveBeenCalledWith('Should I have built Black King Bar?', ['item_info:black_king_bar', 'benchmark:beastmaster', 'build:beastmaster']);
 
     const onAskHero = vi.fn();
     const onJumpTime = vi.fn();

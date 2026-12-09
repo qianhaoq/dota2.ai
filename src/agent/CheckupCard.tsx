@@ -426,7 +426,7 @@ export const CheckupCardView: React.FC<{
                         <button
                           type="button"
                           className="ag-stratz-chip-btn"
-                          onClick={() => onAsk(T.askUnbuilt[lang].replace('{item}', label), [`benchmark:${record.hero}`, `build:${record.hero}`])}
+                          onClick={() => onAsk(T.askUnbuilt[lang].replace('{item}', label), [`item_info:${it.item}`, `benchmark:${record.hero}`, `build:${record.hero}`])}
                         >
                           {inner}
                         </button>

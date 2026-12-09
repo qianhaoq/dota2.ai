@@ -78,13 +78,26 @@ const TEAM_MODE_COPY = {
 export const AgentMatchPage: React.FC = () => {
   const { matchId = '' } = useParams();
   const location = useLocation();
-  const originContext = useMemo<MatchOriginContext | null>(() => {
+  const [savedOrigin, setSavedOrigin] = useState<{ matchId: string; ctx: MatchOriginContext } | null>(() => {
     const raw = location.state as Record<string, unknown> | null | undefined;
     if (!raw || typeof raw !== 'object') return null;
     const fromPlayer = typeof raw.fromPlayer === 'string' ? raw.fromPlayer : null;
     const focus = typeof raw.focus === 'string' ? raw.focus : null;
-    return fromPlayer || focus ? { fromPlayer, focus } : null;
-  }, [location.state]);
+    return fromPlayer || focus ? { matchId, ctx: { fromPlayer, focus } } : null;
+  });
+  useEffect(() => {
+    const raw = location.state as Record<string, unknown> | null | undefined;
+    const fromPlayer = raw && typeof raw === 'object' && typeof raw.fromPlayer === 'string' ? raw.fromPlayer : null;
+    const focus = raw && typeof raw === 'object' && typeof raw.focus === 'string' ? raw.focus : null;
+    setSavedOrigin((prev) => {
+      if (fromPlayer || focus) {
+        if (prev && prev.matchId === matchId && prev.ctx.fromPlayer === fromPlayer && prev.ctx.focus === focus) return prev;
+        return { matchId, ctx: { fromPlayer, focus } };
+      }
+      return prev && prev.matchId === matchId ? prev : null;
+    });
+  }, [matchId, location.state]);
+  const originContext: MatchOriginContext | null = savedOrigin?.matchId === matchId ? savedOrigin.ctx : null;
   const { lang } = useLang();
   const t = (b: Bi) => b[lang] ?? b.en;
   const runtime = useDota2AiRuntime();
