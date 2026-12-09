@@ -267,6 +267,8 @@ export function createTraceBuilder() {
   const tpModifiers = [];
   /** Trace v6 `modifier_item_aghanims_shard` ADD events on real heroes: `[t, heroNameIdx]`. */
   const shardModifierAdds = [];
+  /** Trace v6 exact-timestamp real-hero basic-attack damage events (`[t, heroNameIdx]`) for causal smoke-break checks. */
+  const basicAttackTimes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
   const gold = new Map();
   /** @type {Map<string, number>} `minute|receiver|xp_reason` → XP */
@@ -667,14 +669,15 @@ export function createTraceBuilder() {
           const isBreak = BREAK_MODIFIER.has(e.inflictor);
           const isAntiHeal = ANTI_HEAL_MODIFIER.has(e.inflictor);
           const defensive = DEFENSIVE_MODIFIER.has(e.inflictor);
-          if (!immune && !control && !isBreak && !isAntiHeal && !defensive) break;
           // Self- or ally-cast defensive saves (e.g. Eul's Scepter, Wind Waker, Disruption, Astral Imprisonment,
           // which carry stun_duration > 0 in the combat log) stay tagged 'd' rather than enemy control 't'.
+          // Hostile casts of dual-use banishes/cyclones without control metadata are never tagged 'd'.
           const friendlyCast = Boolean(
             (typeof e.attacker === 'string' && e.attacker === e.target)
             || (side(e.attacker_team) && side(e.attacker_team) === side(e.target_team)),
           );
           const isFriendlyDefensive = defensive && (friendlyCast || !SELF_OR_ALLY_ONLY_DEFENSIVE.has(e.inflictor));
+          if (!immune && !control && !isBreak && !isAntiHeal && !isFriendlyDefensive) break;
           const tag = immune
             ? 'i'
             : isFriendlyDefensive
@@ -683,14 +686,15 @@ export function createTraceBuilder() {
                 ? (e.root === true ? 'r' : e.silence === true ? 's' : 't')
                 : isBreak
                   ? 'b'
-                  : isAntiHeal
-                    ? 'h'
-                    : 'd';
+                  : 'h';
           modifiers.push([t, id(e.target), id(e.inflictor), id(e.attacker), add ? 1 : 0, stun, tag, row]);
           break;
         }
         case 'DOTA_COMBATLOG_DAMAGE': {
           const toHero = realHero(e.target_hero, e.target_illusion);
+          if (realHero(e.attacker_hero, e.attacker_illusion) && e.value > 0 && (!e.inflictor || e.inflictor === 'dota_unknown')) {
+            basicAttackTimes.push([t, id(e.attacker)]);
+          }
           if (e.target === ROSHAN) {
             // Who was hitting Roshan, second by second (a hero's illusions count as the hero).
             if (e.attacker_hero === true && typeof e.attacker === 'string' && e.value > 0) { const k = `${Math.floor(e.t)}|${id(e.attacker)}`; roshanDamage.set(k, (roshanDamage.get(k) ?? 0) + e.value); }
@@ -1170,9 +1174,9 @@ export function createTraceBuilder() {
                 }
               }
             }
-            // Causally compatible timing: death/attack at or just before smoke removal (0.1 s same-tick slack).
+            // Causally compatible timing: exact event timestamps at or just before smoke removal (0.1 s same-tick slack).
             const diedAtRemoval = linked.deaths.some((d) => d[1] === heroNpc && d[0] >= to - 0.5 && d[0] <= to + 0.1);
-            const heroAttackDmg = linked.damage.some((dm) => dm[1] === heroNpc && dm[3] < 0 && dm[0] >= Math.floor(to) - 1 && dm[0] <= Math.floor(to));
+            const heroAttackDmg = basicAttackTimes.some((ba) => ba[1] === heroNpc && ba[0] >= to - 0.5 && ba[0] <= to + 0.1);
             const creepAttackKill = linked.creep_kills.some((ck, idx) => (
               ck[1] === heroNpc && linked.creep_kill_loc[idx] === 1 && ck[0] >= to - 0.5 && ck[0] <= to + 0.1
             ));

@@ -240,7 +240,8 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
 
   it('tracks Tormentor attempt damage and factual Shard attribution (strictly null when bought or ambiguous)', () => {
     const b = createTraceBuilder();
-    for (let t = 1190; t <= 1225; t += 1) {
+    for (let t = 1190; t <= 1830; t += 1) {
+      if (t > 1220 && t < 1805 && t % 60 !== 0) continue;
       b.addState(heroRow(t, 'axe', 2, 0));
       b.addState(heroRow(t, 'lion', 2, 1));
       b.addState(heroRow(t, 'lina', 3, 5));
@@ -252,17 +253,17 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 1205, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, attacker_team: 2, target: 'npc_dota_miniboss', target_hero: false }, 3);
     b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 1205.5, target: 'npc_dota_hero_lion', target_hero: true, target_illusion: false, inflictor: 'modifier_item_aghanims_shard' }, 4);
 
-    // Tormentor #2 at 1218s: Dire kills it, Lina buys Shard from shop at 1217s (must NOT be attributed as Tormentor Shard!)
-    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 1215, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_miniboss', value: 2500 }, 5);
-    b.addEvent({ type: 'DOTA_COMBATLOG_PURCHASE', t: 1217, target: 'npc_dota_hero_lina', value_name: 'item_aghanims_shard' }, 6);
-    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 1218, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, attacker_team: 3, target: 'npc_dota_miniboss', target_hero: false }, 7);
-    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 1218.2, target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_item_aghanims_shard' }, 8);
+    // Tormentor #2 at 1818s: Dire kills it, Lina buys Shard from shop at 1817s (must NOT be attributed as Tormentor Shard!)
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 1815, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_miniboss', value: 2500 }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_PURCHASE', t: 1817, target: 'npc_dota_hero_lina', value_name: 'item_aghanims_shard' }, 6);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 1818, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, attacker_team: 3, target: 'npc_dota_miniboss', target_hero: false }, 7);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 1818.2, target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'modifier_item_aghanims_shard' }, 8);
 
     const tr = b.finish({ match_id: 9005 });
     expect(tr.tormentor_damage.length).toBe(3);
     expect(tr.tormentor_shards).toEqual([
       { t: 1205, team: 2, shard_recipient: 'lion', shard_source: 'modifier_item_aghanims_shard' },
-      { t: 1218, team: 3, shard_recipient: null, shard_source: null },
+      { t: 1818, team: 3, shard_recipient: null, shard_source: null },
     ]);
 
     const rr: any = roshanReport(tr, { hero: 'axe' });
@@ -431,6 +432,45 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     const dc: any = (deathContext(tr, { hero: 'axe', index: 2 }) as any).deaths[0];
     expect(dc).toBeDefined();
     expect(dc.break_modifiers_in_window).toBeUndefined();
+  });
+
+  it('Codex P1 round-2 regressions: exact smoke attack timing, concurrent Tormentors, and hostile banish without stun_duration', () => {
+    const b = createTraceBuilder();
+    for (let t = 95; t <= 220; t += 1) {
+      const dead = t >= 201 && t <= 216;
+      b.addState(heroRow(t, 'axe', 2, 0, { x: -5000, y: -5000, life_state: dead ? 2 : 0, hp: dead ? 0 : 900 }));
+      b.addState(heroRow(t, 'lina', 3, 5, { x: 4000, y: 4000 }));
+      b.addState(heroRow(t, 'shadow_demon', 3, 6, { x: 4200, y: 4200 }));
+    }
+    // 1) Smoke removed at 112.1s, basic-attack damage occurs LATER in the same second (112.8s): end_cause MUST stay null!
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 100, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 112.1, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 2);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 112.8, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'dota_unknown', value: 120 }, 3);
+
+    // 2) Two separate Tormentors killed within 5s (Axe at 101s, Lina at 106s): must NOT merge Axe's damage into Lina's kill!
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 100, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_miniboss', value: 2000 }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 101, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, attacker_team: 2, target: 'npc_dota_miniboss', target_hero: false }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 105, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_miniboss', value: 2000 }, 6);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 106, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, attacker_team: 3, target: 'npc_dota_miniboss', target_hero: false }, 7);
+
+    // 3) Hostile Shadow Demon Disruption WITHOUT stun_duration must NOT fall back to defensive tag 'd'!
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 196, attacker: 'npc_dota_hero_shadow_demon', attacker_team: 3, target: 'npc_dota_hero_axe', target_team: 2, target_hero: true, target_illusion: false, inflictor: 'modifier_shadow_demon_disruption' }, 8);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 200, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false }, 9);
+
+    const tr = b.finish({ match_id: 9008 });
+    expect(tr.smoke_events[0].end_cause).toBeNull();
+    expect((macroReport(tr, { hero: 'axe' }) as any).smokes[0].end_cause).toBeNull();
+
+    const rr: any = roshanReport(tr, { hero: 'axe' });
+    expect(rr.tormentors).toHaveLength(2);
+    expect(rr.tormentors[0].attempt).toBeUndefined();
+    expect(rr.tormentors[0].attempt_not_known).toBe('concurrent_tormentor_kills_ambiguous');
+    expect(rr.tormentors[1].attempt).toBeUndefined();
+    expect(rr.tormentors[1].attempt_not_known).toBe('concurrent_tormentor_kills_ambiguous');
+
+    expect(tr.modifiers.filter((m: any) => m[6] === 'd')).toHaveLength(0);
+    const dc: any = (deathContext(tr, { hero: 'axe', index: 1 }) as any).deaths[0];
+    expect(dc.defensive_modifiers_in_window).toBeUndefined();
   });
 
   it('stays 100% backward compatible on legacy v1-v5 trace fixture (trace-9100904020.json.gz)', () => {
