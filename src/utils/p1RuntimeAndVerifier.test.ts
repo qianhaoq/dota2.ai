@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
+import { verifyText } from '../../lib/agent/review/verify.js';
 import { canRetryOnFallback, createFailover } from '../../lib/agent/failover.js';
 import { createHttpAdmitter } from '../../lib/agent/httpAdmit.js';
 import { createSlots } from '../../lib/agent/slots.js';
@@ -491,6 +492,14 @@ describe('P1: Unified Agent Runtime, Single Scoped Verifier & Full-Surface Laten
     expect(Array.isArray(econ.compare_hero.stretches)).toBe(true);
     expect(econ.compare_hero.stretches.length).toBeGreaterThan(0);
     expect(econ.compare_hero.stretches[0].gained).toBe(5200);
+    // Regression (PR #700 Codex P2): compare_hero clocks & ref must enter the verifier's fact envelope.
+    const firstItemClock = econBlank.compare_hero.first_big_items[0]?.first_held;
+    expect(typeof firstItemClock).toBe('string');
+    const verifiedCmp = verifyText(
+      `Phantom Assassin completed her first big item at ${firstItemClock}.`,
+      [{ tool: 'economy_and_tempo', ...econBlank }],
+    );
+    expect(verifiedCmp.ok).toBe(true);
 
     const fightTool: any = AGENT_TOOLS.find((t: any) => t.name === 'fight_report')!;
     const fights: any = fightTool.run(
@@ -511,5 +520,52 @@ describe('P1: Unified Agent Runtime, Single Scoped Verifier & Full-Surface Laten
     );
     expect(badCmp.compare_hero).toBeUndefined();
     expect(badCmp.gaps).toContainEqual({ topic: 'compare_hero', reason: 'unknown_compare_hero' });
+  });
+
+  it('refunds admitted daily quota when a /api/patch/chat client disconnects during deferred llm.acquire (PR #700 Codex P2)', async () => {
+    let releaseAcquire!: () => void;
+    let consumed = 0;
+    let refunded = 0;
+    let advisorCalls = 0;
+    const chatCallerDaily = {
+      full: () => false,
+      tryConsume: () => { consumed += 1; return { ok: true }; },
+      retryAfterSec: () => 60,
+      refund: () => { refunded += 1; },
+    };
+    const app = express();
+    app.use(express.json());
+    app.use(createPatchRouter({
+      complete: async () => { advisorCalls += 1; return { text: 'Patch 7.42a.' }; },
+      resolveClientIp: () => '127.0.0.1',
+      chatCallerDaily,
+      llm: {
+        acquire: () => new Promise<{ ok: true }>((resolve) => {
+          releaseAcquire = () => resolve({ ok: true });
+        }),
+      },
+    }));
+    const srv = app.listen(0);
+    try {
+      const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+      const ac = new AbortController();
+      const pending = fetch(`${base}/api/patch/chat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ question: 'What changed?', lang: 'en', history: [] }),
+        signal: ac.signal,
+      }).catch(() => null);
+      await vi.waitFor(() => expect(typeof releaseAcquire).toBe('function'));
+      ac.abort();
+      await pending;
+      await new Promise((r) => setTimeout(r, 30));
+      releaseAcquire();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(consumed).toBe(1);
+      expect(refunded).toBe(1);
+      expect(advisorCalls).toBe(0);
+    } finally {
+      srv.close();
+    }
   });
 });
