@@ -110,21 +110,17 @@ const SELF_OR_ALLY_ONLY_DEFENSIVE = new Set([
   'modifier_shadow_demon_disruption',
   'modifier_obsidian_destroyer_astral_imprisonment_prison',
 ]);
-/** Break debuff modifiers tracked with tag `'b'` (both ADD and REMOVE). */
+/** Unconditional Break debuff modifiers verified across 7.40–7.42a tracked with tag `'b'` (both ADD and REMOVE). */
 export const BREAK_MODIFIER = new Set([
   'modifier_silver_edge_debuff',
   'modifier_break',
   'modifier_hoodwink_sharpshooter_debuff',
   'modifier_nyx_assassin_vendetta_break',
-  'modifier_viper_nethertoxin',
-  'modifier_phantom_assassin_fan_of_knives',
-  'modifier_shadow_demon_purge_slow',
 ]);
-/** Anti-heal / heal-reduction debuff modifiers tracked with tag `'h'` (both ADD and REMOVE). */
+/** Unconditional anti-heal / health-restoration reduction debuff modifiers verified across 7.40–7.42a tracked with tag `'h'` (both ADD and REMOVE). */
 export const ANTI_HEAL_MODIFIER = new Set([
   'modifier_ice_blast',
   'modifier_item_spirit_vessel_damage',
-  'modifier_item_shivas_guard_aura',
   'modifier_item_skadi_slow',
   'modifier_orb_of_frost_debuff',
   'modifier_orb_of_corrosion_debuff',
@@ -1096,14 +1092,16 @@ export function createTraceBuilder() {
 
       // 1) Tormentor Shard recipient attribution (only when a single unambiguous killing-team hero
       // received `modifier_item_aghanims_shard` or newly held `item_aghanims_shard` within [t-1, t+4]
-      // without a shop purchase in [t-5, t+4]; strictly null otherwise).
+      // and had no earlier or adjacent shop purchase of `item_aghanims_shard` up to t+4; strictly null otherwise).
       if (linked.tormentor_kills.length > 0 || isV6Extractor) {
         const shardItemIdx = linked.names.indexOf('item_aghanims_shard');
-        const boughtShardNear = (seat, t) => {
+        const boughtShardUpTo = (seat, t) => {
           if (shardItemIdx < 0) return false;
           const npcIdx = linked.names.indexOf(linked.heroes[seat].npc);
           if (npcIdx < 0) return false;
-          return linked.purchases.some((p) => p[1] === npcIdx && p[2] === shardItemIdx && p[0] >= t - 5 && p[0] <= t + 4);
+          // Exclude any hero with a shop purchase at or before t+4 (covers earlier courier/stash deliveries
+          // arriving near a Tormentor kill, since a hero can hold only one Aghanim's Shard per match).
+          return linked.purchases.some((p) => p[1] === npcIdx && p[2] === shardItemIdx && p[0] <= t + 4);
         };
         linked.tormentor_shards = linked.tormentor_kills.map((row) => {
           const t = row[0];
@@ -1115,7 +1113,7 @@ export function createTraceBuilder() {
             if (mt < t - 1 || mt > t + 4) continue;
             const seat = npcToSeat.get(targetNpc);
             if (seat == null || linked.heroes[seat].team !== killTeam) continue;
-            if (boughtShardNear(seat, t)) continue;
+            if (boughtShardUpTo(seat, t)) continue;
             modCandidates.add(seat);
           }
           if (modCandidates.size === 1) {
@@ -1132,7 +1130,7 @@ export function createTraceBuilder() {
             if (!Array.isArray(held) || !held.length) return;
             const heldBefore = held.some(([a]) => a < t - 1);
             const gainedNow = held.some(([a]) => a >= t - 1 && a <= t + 4);
-            if (!heldBefore && gainedNow && !boughtShardNear(seat, t)) invCandidates.add(seat);
+            if (!heldBefore && gainedNow && !boughtShardUpTo(seat, t)) invCandidates.add(seat);
           });
           if (invCandidates.size === 1) {
             const seat = [...invCandidates][0];
@@ -1145,6 +1143,7 @@ export function createTraceBuilder() {
       // 2) Smoke trajectory & factual end_cause (never claims fog/vision).
       // Per Valve patch constants (7.40–7.41f: 45s, 7.42+: 50s; visibility_radius: 1025), Smoke breaks on
       // basic attacks, moving within 1025 range of an enemy hero/tower, or death (casting spells does NOT break it).
+      // Causal timing is enforced: deaths or attacks occurring after smoke removal never explain the earlier removal.
       if (linked.smokes.length > 0 && n > 0) {
         linked.smoke_events = linked.smokes.map((row) => {
           const [from, heroNpc, userNpc, to] = row;
@@ -1156,41 +1155,39 @@ export function createTraceBuilder() {
           const endXy = seat >= 0 && to != null ? xyOf(seatSampleAt(seat, to)) : null;
           let endCause = null;
           if (seat >= 0 && to != null) {
-            const diedNear = linked.deaths.some((d) => d[1] === heroNpc && d[0] >= to - 1 && d[0] <= to + 1);
-            if (diedNear) {
-              endCause = 'hero_died';
-            } else {
-              // Basic attacks (inflictor < 0 in hero/building damage, or direct basic-attack creep kill loc === 1).
-              const heroAttackDmg = linked.damage.some((dm) => dm[1] === heroNpc && dm[3] < 0 && dm[0] >= Math.floor(to) - 1 && dm[0] <= Math.floor(to) + 1);
-              const creepAttackKill = linked.creep_kills.some((ck, idx) => (
-                ck[1] === heroNpc && linked.creep_kill_loc[idx] === 1 && ck[0] >= to - 1 && ck[0] <= to + 0.5
-              ));
-              if (heroAttackDmg || creepAttackKill) {
-                endCause = 'attack';
-              } else {
-                const myTeam = linked.heroes[seat].team;
-                const enemies = linked.heroes.map((_, i) => i).filter((i) => linked.heroes[i].team !== myTeam);
-                let allEnemiesSampled = endXy != null && enemies.length > 0;
-                let nearEnemy = false;
-                if (allEnemiesSampled) {
-                  for (const es of enemies) {
-                    const esSample = seatSampleAt(es, to);
-                    if (!esSample) { allEnemiesSampled = false; break; }
-                    if (esSample.alive === 1) {
-                      const exy = xyOf(esSample);
-                      if (!exy) { allEnemiesSampled = false; break; }
-                      if (distXY(endXy, exy) <= 1050) nearEnemy = true;
-                    }
-                  }
-                }
-                const dur = to - from;
-                const matchesFullSmokeDuration = Math.abs(dur - 45) <= 1.0 || Math.abs(dur - 50) <= 1.0;
-                if (allEnemiesSampled && nearEnemy) {
-                  endCause = 'proximity_to_enemy_hero';
-                } else if (allEnemiesSampled && !nearEnemy && heroNpc === userNpc && matchesFullSmokeDuration) {
-                  endCause = 'natural_expiry';
+            const myTeam = linked.heroes[seat].team;
+            const enemies = linked.heroes.map((_, i) => i).filter((i) => linked.heroes[i].team !== myTeam);
+            let allEnemiesSampled = endXy != null && enemies.length > 0;
+            let nearEnemy = false;
+            if (allEnemiesSampled) {
+              for (const es of enemies) {
+                const esSample = seatSampleAt(es, to);
+                if (!esSample) { allEnemiesSampled = false; break; }
+                if (esSample.alive === 1) {
+                  const exy = xyOf(esSample);
+                  if (!exy) { allEnemiesSampled = false; break; }
+                  if (distXY(endXy, exy) <= 1050) nearEnemy = true;
                 }
               }
+            }
+            // Causally compatible timing: death/attack at or just before smoke removal (0.1 s same-tick slack).
+            const diedAtRemoval = linked.deaths.some((d) => d[1] === heroNpc && d[0] >= to - 0.5 && d[0] <= to + 0.1);
+            const heroAttackDmg = linked.damage.some((dm) => dm[1] === heroNpc && dm[3] < 0 && dm[0] >= Math.floor(to) - 1 && dm[0] <= Math.floor(to));
+            const creepAttackKill = linked.creep_kills.some((ck, idx) => (
+              ck[1] === heroNpc && linked.creep_kill_loc[idx] === 1 && ck[0] >= to - 0.5 && ck[0] <= to + 0.1
+            ));
+            const dur = to - from;
+            const matchesFullSmokeDuration = Math.abs(dur - 45) <= 1.0 || Math.abs(dur - 50) <= 1.0;
+            if (allEnemiesSampled && nearEnemy) {
+              // If both enemy proximity and death occurred on the exact same tick, preserve unknown (null).
+              endCause = diedAtRemoval ? null : 'proximity_to_enemy_hero';
+            } else if (diedAtRemoval) {
+              // Only attribute to death when all enemy positions confirm no enemy stood within break range.
+              endCause = allEnemiesSampled ? 'hero_died' : null;
+            } else if (heroAttackDmg || creepAttackKill) {
+              endCause = 'attack';
+            } else if (allEnemiesSampled && !nearEnemy && heroNpc === userNpc && matchesFullSmokeDuration) {
+              endCause = 'natural_expiry';
             }
           }
           return {
@@ -1207,34 +1204,71 @@ export function createTraceBuilder() {
 
       // 3) TP channel completion & interrupt telemetry (`tp_events`).
       // In Dota 2, TP Scroll / Boots of Travel channeling is interrupted by Death, Stun/Hex/Fear/Taunt (`'t'`),
-      // or Root (`'r'`) — NOT by Silence (`'s'`). Unknown/manual cancels stay `outcome: null`.
+      // or Root (`'r'`) — NOT by Silence (`'s'`). Completion requires a channel-aligned teleport discontinuity,
+      // and interrupt evidence is strictly bounded to the active channel interval (unknown stays `outcome: null`).
       if (n > 0 && (linked.item_uses.length > 0 || tpModifiers.length > 0 || isV6Extractor)) {
         const tpEvents = [];
         const matchedModIndices = new Set();
+        const exactAliveXy = (seat, sec) => {
+          const st = linked.states?.[seat];
+          const idx = sec - t0;
+          if (!st || idx < 0 || idx >= n || st.alive[idx] !== 1) return null;
+          return Number.isFinite(st.x[idx]) && Number.isFinite(st.y[idx]) ? [st.x[idx], st.y[idx]] : null;
+        };
         const classifyTp = (seat, heroNpc, startT, modEndT, itemName) => {
           const fromSample = seatSampleAt(seat, Math.floor(startT));
           const fromXy = xyOf(fromSample);
           const st = linked.states[seat];
-          const searchFrom = Math.ceil(startT) + 1;
-          const searchUntil = modEndT != null ? Math.ceil(modEndT) + 2 : Math.ceil(startT) + 7;
           let completedAt = null;
           let toXy = null;
           let sawPostSample = false;
-          if (fromXy != null && st) {
-            for (let s = searchFrom; s <= searchUntil; s += 1) {
-              const idx = s - t0;
-              if (idx < 0 || idx >= n || st.alive[idx] == null) continue;
-              sawPostSample = true;
-              if (st.alive[idx] === 1 && Number.isFinite(st.x[idx]) && Number.isFinite(st.y[idx])) {
-                const candidate = [st.x[idx], st.y[idx]];
-                if (distXY(fromXy, candidate) >= (modEndT != null ? 1500 : 1800)) {
+          let movedNearChannelEnd = false;
+
+          if (st) {
+            if (modEndT != null) {
+              const channelDur = modEndT - startT;
+              const checkFrom = Math.floor(modEndT);
+              const checkUntil = Math.ceil(modEndT) + 1;
+              for (let s = checkFrom; s <= checkUntil; s += 1) {
+                const idx = s - t0;
+                if (idx < 0 || idx >= n || st.alive[idx] == null) continue;
+                sawPostSample = true;
+                const curXy = exactAliveXy(seat, s);
+                if (!curXy) continue;
+                const prevXy = exactAliveXy(seat, s - 1) ?? fromXy;
+                const stepDist = prevXy ? distXY(prevXy, curXy) : 0;
+                const totalDist = fromXy ? distXY(fromXy, curXy) : stepDist;
+                if (totalDist >= 500 || stepDist >= 500) movedNearChannelEnd = true;
+                // Require both a plausible TP channel duration (>= 1.8 s) and a 1-second teleport discontinuity
+                // aligned with `modEndT` so early cancels followed by normal walking are never marked completed.
+                if (channelDur >= 1.8 && stepDist >= 1500 && totalDist >= 1500) {
                   completedAt = s;
-                  toXy = candidate;
+                  toXy = curXy;
+                  break;
+                }
+              }
+            } else {
+              const checkFrom = Math.ceil(startT) + 2;
+              const checkUntil = Math.ceil(startT) + 6;
+              for (let s = Math.ceil(startT) + 1; s <= checkUntil; s += 1) {
+                const idx = s - t0;
+                if (idx < 0 || idx >= n || st.alive[idx] == null) continue;
+                sawPostSample = true;
+                const curXy = exactAliveXy(seat, s);
+                if (!curXy) continue;
+                const prevXy = exactAliveXy(seat, s - 1);
+                const stepDist = prevXy ? distXY(prevXy, curXy) : 0;
+                const totalDist = fromXy ? distXY(fromXy, curXy) : 0;
+                if (totalDist >= 500 || stepDist >= 500) movedNearChannelEnd = true;
+                if (s >= checkFrom && prevXy && fromXy && stepDist >= 1800 && totalDist >= 1800) {
+                  completedAt = s;
+                  toXy = curXy;
                   break;
                 }
               }
             }
           }
+
           if (completedAt != null) {
             return {
               t: startT,
@@ -1249,16 +1283,17 @@ export function createTraceBuilder() {
               interrupt_cause: null,
             };
           }
-          // Only classify as interrupted when post-TP states exist (or `modifier_teleporting` closed without relocation)
-          // and a real death, stun/disable (`'t'`), or root (`'r'`) hit during the channel window.
-          const winEnd = modEndT != null ? modEndT + 0.5 : startT + 3.2;
+
+          // Strictly bound interrupt evidence to the actual channel interval (never post-channel combat,
+          // and never mark a short-distance teleport relocation as interrupted).
+          const winEnd = modEndT != null ? modEndT + 0.1 : startT + 2.9;
+          const minInterruptT = modEndT != null ? Math.max(startT, modEndT - 0.8) : startT;
           const myTeam = linked.heroes[seat].team;
-          const deathRow = linked.deaths.find((d) => d[1] === heroNpc && d[0] >= startT && d[0] <= winEnd);
+          const deathRow = linked.deaths.find((d) => d[1] === heroNpc && d[0] >= minInterruptT && d[0] <= winEnd);
           const disableMod = linked.modifiers.find((m) => {
             if (m[1] !== heroNpc || m[4] !== 1) return false;
             if (m[6] !== 't' && m[6] !== 'r') return false;
-            if (m[0] < startT || m[0] > winEnd) return false;
-            if (modEndT != null && m[0] < modEndT - 1.0) return false;
+            if (m[0] < minInterruptT || m[0] > winEnd) return false;
             const attSeat = npcToSeat.get(m[3]);
             return attSeat == null || linked.heroes[attSeat].team !== myTeam;
           });
@@ -1266,13 +1301,11 @@ export function createTraceBuilder() {
           if (!deathRow && !disableMod) {
             const heroCtrls = linked.controls?.[seat] ?? {};
             for (const ctrlName of ['stunned', 'hexed', 'rooted']) {
-              const hit = (heroCtrls[ctrlName] ?? []).find(([cs]) => (
-                cs >= startT && cs <= winEnd && (modEndT == null || cs >= modEndT - 1.0)
-              ));
+              const hit = (heroCtrls[ctrlName] ?? []).find(([cs]) => cs >= minInterruptT && cs <= winEnd);
               if (hit) { ctrlInterrupt = { at: hit[0], cause: ctrlName }; break; }
             }
           }
-          const canConfirmNoTeleport = sawPostSample || (modEndT != null && (fromXy != null || deathRow != null));
+          const canConfirmNoTeleport = !movedNearChannelEnd && (sawPostSample || (modEndT != null && (fromXy != null || deathRow != null)));
           if (canConfirmNoTeleport && (deathRow || disableMod || ctrlInterrupt)) {
             if (deathRow && (!disableMod || deathRow[0] <= disableMod[0])) {
               const killerSeat = npcToSeat.get(deathRow[2]);

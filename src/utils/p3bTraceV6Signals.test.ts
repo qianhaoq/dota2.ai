@@ -120,8 +120,11 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     expect(DEFENSIVE_MODIFIER.has('modifier_dazzle_shallow_grave')).toBe(true);
     expect(DEFENSIVE_MODIFIER.has('modifier_item_pavise_shield')).toBe(true);
     expect(BREAK_MODIFIER.has('modifier_hoodwink_sharpshooter_debuff')).toBe(true);
+    expect(BREAK_MODIFIER.has('modifier_viper_nethertoxin')).toBe(false);
+    expect(BREAK_MODIFIER.has('modifier_shadow_demon_purge_slow')).toBe(false);
     expect(ANTI_HEAL_MODIFIER.has('modifier_ice_blast')).toBe(true);
-    expect(ANTI_HEAL_MODIFIER.has('modifier_item_shivas_guard_aura')).toBe(true);
+    expect(ANTI_HEAL_MODIFIER.has('modifier_item_spirit_vessel_damage')).toBe(true);
+    expect(ANTI_HEAL_MODIFIER.has('modifier_item_shivas_guard_aura')).toBe(false);
 
     const b = createTraceBuilder();
     for (let t = 580; t <= 615; t += 1) {
@@ -352,6 +355,82 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     expect(tpCardZh).toContain('TP 被打断');
     const tpCardEn = renderEvidence(resolveRef(tr, 'macro:axe:tp:1', { hero: 'axe', lang: 'en' }), 'en');
     expect(tpCardEn).toContain('TP interrupted');
+  });
+
+  it('Codex P1 regressions: strict causality and unconditional mechanics across TP, Tormentor, Smoke, and Break', () => {
+    const b = createTraceBuilder();
+    for (let t = 95; t <= 1215; t += 1) {
+      const relevant = (t >= 95 && t <= 125)
+        || (t >= 200 && t <= 225)
+        || (t >= 295 && t <= 335)
+        || (t >= 1195 && t <= 1215);
+      if (!relevant && t % 60 !== 0) continue;
+
+      // 1) Cancelled TP at 100.2s followed by walking at 550 u/s (100->103s reaches +1650 units): must stay outcome: null.
+      // 2) Short-distance TP 200->203s (relocates 1000 units at 203s) + death at 203.4s: must stay outcome: null (NOT interrupted!).
+      let axeX = -5000;
+      let axeY = -5000;
+      if (t >= 100 && t <= 105) axeX = -5000 + (t - 100) * 550;
+      else if (t >= 203 && t <= 210) axeX = -4000; // 1000-unit short TP from -5000 to -4000 at 203s
+      else if (t >= 300 && t <= 315) { axeX = 0; axeY = 0; }
+
+      // Smoke at 300->312s with enemy Lina 500 units away and Axe dying at 312.8s -> proximity_to_enemy_hero (NOT hero_died).
+      const linaX = t >= 300 && t <= 320 ? 500 : 4000;
+      const linaY = t >= 300 && t <= 320 ? 0 : 4000;
+      const axeDead = (t >= 204 && t <= 220) || (t >= 313 && t <= 328);
+      b.addState(heroRow(t, 'axe', 2, 0, { x: axeX, y: axeY, life_state: axeDead ? 2 : 0, hp: axeDead ? 0 : 900 }));
+      b.addState(heroRow(t, 'lion', 2, 1, { x: -4800, y: -4800 }));
+      b.addState(heroRow(t, 'lina', 3, 5, { x: linaX, y: linaY }));
+      b.addState(heroRow(t, 'shadow_demon', 3, 6, { x: 4200, y: 4200 }));
+    }
+
+    // P1 #1: Cancelled TP at 100.2s + walking at 550 u/s.
+    b.addEvent({ type: 'DOTA_COMBATLOG_ITEM', t: 100, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, inflictor: 'item_tpscroll' }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 100, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 2);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 100.2, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 3);
+
+    // P1 #2: Short-distance TP 200->203s + post-channel death at 203.4s.
+    b.addEvent({ type: 'DOTA_COMBATLOG_ITEM', t: 200, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, inflictor: 'item_tpscroll' }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 200, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 203, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 6);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 203.4, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false }, 7);
+
+    // P1 #4 & #5: Smoke removed at 312s (Lina 500 units away), itemless Shadow Demon Purge at 312.2s (NOT Break!), Axe dies at 312.8s.
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 300, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 8);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 312, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 9);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 312.2, attacker: 'npc_dota_hero_shadow_demon', attacker_team: 3, target: 'npc_dota_hero_axe', target_team: 2, target_hero: true, target_illusion: false, inflictor: 'modifier_shadow_demon_purge_slow' }, 10);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 312.3, attacker: 'npc_dota_hero_shadow_demon', attacker_team: 3, target: 'npc_dota_hero_axe', target_team: 2, target_hero: true, target_illusion: false, inflictor: 'modifier_viper_nethertoxin' }, 11);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 312.8, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false }, 12);
+
+    // P1 #3: Earlier Shard purchase by Lion at 1100s arriving at 1201s right after Tormentor kill at 1200s -> shard_recipient must stay null.
+    b.addEvent({ type: 'DOTA_COMBATLOG_PURCHASE', t: 1100, target: 'npc_dota_hero_lion', value_name: 'item_aghanims_shard' }, 13);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 1200, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, attacker_team: 2, target: 'npc_dota_miniboss', target_hero: false }, 14);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 1201, target: 'npc_dota_hero_lion', target_hero: true, target_illusion: false, inflictor: 'modifier_item_aghanims_shard' }, 15);
+
+    const tr = b.finish({ match_id: 9007 });
+    // P1 #1 & #2 assertions
+    expect(tr.tp_events).toHaveLength(2);
+    expect(tr.tp_events[0].outcome).toBeNull();
+    expect(tr.tp_events[1].outcome).toBeNull();
+    const mr: any = macroReport(tr, { hero: 'axe' });
+    expect(mr.interrupted_tps).toHaveLength(0);
+    expect(mr.my_team_tps_interrupted).toBeNull();
+    expect(mr.my_team_tps_outcome_unknown).toBe(2);
+
+    // P1 #3 assertion
+    expect(tr.tormentor_shards[0].shard_recipient).toBeNull();
+    const rr: any = roshanReport(tr, { hero: 'axe' });
+    expect(rr.tormentors[0].shard_recipient).toBeNull();
+
+    // P1 #4 assertion
+    expect(tr.smoke_events[0].end_cause).toBe('proximity_to_enemy_hero');
+    expect(mr.smokes[0].end_cause).toBe('proximity_to_enemy_hero');
+
+    // P1 #5 assertion
+    expect(tr.modifiers.filter((m: any) => m[6] === 'b')).toHaveLength(0);
+    const dc: any = (deathContext(tr, { hero: 'axe', index: 2 }) as any).deaths[0];
+    expect(dc).toBeDefined();
+    expect(dc.break_modifiers_in_window).toBeUndefined();
   });
 
   it('stays 100% backward compatible on legacy v1-v5 trace fixture (trace-9100904020.json.gz)', () => {
