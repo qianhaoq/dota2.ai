@@ -1,6 +1,7 @@
 /**
  * Bilateral death context tool (`death_context`) and death pattern summaries.
  */
+import { ANTI_HEAL_MODIFIER, BREAK_MODIFIER } from "../../build.js";
 import {
   heroStateAt, boughtBackAfter, classifyDeath, realDeaths, resurrections, reincarnationAtDeath, fightParticipation, sieges,
   VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
@@ -364,7 +365,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const enemyCastsOnMe = (trace.casts ?? []).filter((c) => c[3] === npc && c[1] !== npc && inWindow(c[0]) && heroOfName(trace, c[1]) >= 0 && trace.heroes[heroOfName(trace, c[1])].team !== trace.heroes[h].team);
     const controlsOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && (m[6] === 't' || m[6] === 'r' || m[6] === 's') && inWindow(m[0]));
     const defensiveOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'd' && inWindow(m[0]));
-    const breakOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && m[6] === 'b' && inWindow(m[0]));
+    const breakOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && (m[6] === 'b' || BREAK_MODIFIER.has(trace.names?.[m[2]])) && inWindow(m[0]));
+    const antiHealOnMeRows = (trace.modifiers ?? []).filter((m) => m[1] === npc && m[4] === 1 && (m[6] === 'h' || ANTI_HEAL_MODIFIER.has(trace.names?.[m[2]])) && inWindow(m[0]));
     const heroChargesMap = Array.isArray(trace.item_charges) && trace.item_charges[h] && typeof trace.item_charges[h] === 'object' ? trace.item_charges[h] : null;
     const heldIntervalAt = (entry, ts) => (entry?.held ?? []).find(([a, b]) => a <= ts && ts < b) ?? null;
     const chargesWhileHeld = (entry, pts, ts) => {
@@ -486,6 +488,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
       ...(breakOnMeRows.length ? { break_modifiers_in_window: breakOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
+      ...(antiHealOnMeRows.length ? { anti_heal_modifiers_in_window: antiHealOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
       ...(unitStatesRes.available ? { unit_states_in_window: unitStatesRes.value } : {}),
       ...(chargeItemsAtDeath?.length ? { charge_items_at_death: chargeItemsAtDeath } : {}),
       ...(backpackKeyItems?.length ? { backpack_key_items_at_death: backpackKeyItems } : {}),

@@ -350,7 +350,29 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
 
   const hasBackpack = Array.isArray(trace.backpack_items);
   const hasStash = Array.isArray(trace.stash_items);
+  const hasNeutralItems = Array.isArray(trace.neutral_items);
   const overlapIntervals = (ivs, a, b) => Array.isArray(ivs) && ivs.some(([s, e]) => e >= a - 0.5 && s <= b + 0.5);
+  const formatNeutralSlot = (slotMap) => Object.entries(slotMap ?? {})
+    .filter(([, held]) => Array.isArray(held) && held.length > 0)
+    .map(([k, held]) => {
+      const first = held[0][0];
+      const last = held.at(-1)[1];
+      return {
+        item: k.replace(/^item_/, ''),
+        first_held: { t: first, clock: clock(first) },
+        held_at_end: last >= end - 2,
+        ...(last >= end - 2 ? {} : { last_held: { t: last, clock: clock(last) } }),
+      };
+    })
+    .sort((a, b) => a.first_held.t - b.first_held.t);
+  const heroNeutral = hasNeutralItems
+    ? (trace.neutral_items[h] && typeof trace.neutral_items[h] === 'object'
+      ? {
+        artifacts: formatNeutralSlot(trace.neutral_items[h].artifacts),
+        enchantments: formatNeutralSlot(trace.neutral_items[h].enchantments),
+      }
+      : null)
+    : undefined;
 
   const items = Object.entries(trace.items?.[h] ?? {}).filter(([k, e]) => !CONSUMABLE.test(k) && e.held.length).map(([k, e]) => {
     const itemKey = k.replace(/^item_/, '');
@@ -388,6 +410,7 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
     ...sideOf(view, trace, h),
     [courierListKey]: courierDeaths,
     items,
+    ...(hasNeutralItems ? { neutral_items: heroNeutral } : {}),
     note: 'first_purchased is when the hero paid for the item (direct shop purchase, or the last required component/recipe purchase for a composite item; null when absent or ambiguous in the purchase log). first_held is when the item first sat in an inventory, TP or neutral slot (not stash, backpack, or on a courier); components appear until they are built into something else. delivery_delay_seconds is first_held minus first_purchased (0 when held immediately, null when purchase or pre-horn delivery time is unknown). Courier deaths are hero-killed couriers of this hero\'s team from the combat log; a death during [first_purchased, first_held] is a factual lead, not proof of which courier died or what it carried.',
     gaps: [
       ...(!hasPurchases ? [{ topic: 'item_purchases', reason: 'no_purchases_in_trace' }] : []),

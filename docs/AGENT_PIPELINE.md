@@ -361,3 +361,23 @@ record has it, else the teams' summed net worth from the trace; the review page
 draws the same curve, labelled as coming from the replay. A trace built before
 this has no `net_worth`: it appears after the worker is redeployed and the
 match is parsed again.
+
+## Trace v6 builder signals & `trace-worker` rollout
+
+`packages/review-engine/src/trace/build.js` remains schema-compatible with `dota2.ai/match-trace@1` and adds five optional Trace v6 factual signals (zero external dependencies; omitted or `null` when source data is absent so v1–v5 traces continue to work identically):
+
+1. **Neutral slots (`neutral_items`)** — separates slot `16` (neutral artifact) and slot `17` (neutral enchantment) while keeping both in `items` for backward compatibility; consumed by `item_timeline`.
+2. **Expanded combat modifiers (`DEFENSIVE_MODIFIER` `'d'`, `BREAK_MODIFIER` `'b'`, `ANTI_HEAL_MODIFIER` `'h'`)** — tracks empirically verified hero/item saves, Break sources, and heal-reduction debuffs (e.g. Ice Blast, Spirit Vessel, Shiva's Guard, Eye of Skadi, Doom); consumed by `death_context` (`defensive_modifiers_in_window`, `break_modifiers_in_window`, `anti_heal_modifiers_in_window`).
+3. **Smoke trajectory & factual break cause (`smoke_events`)** — records `start_xy`, `end_xy`, and strictly factual `end_cause` (`hero_died` / `attack` / `proximity_to_enemy_hero` / `natural_expiry` / `null`, never claiming fog or vision); consumed by `macro_report`.
+4. **Tormentor attempt damage & Shard attribution (`tormentor_damage`, `tormentor_shards`)** — records per-second hero damage to `npc_dota_miniboss` and attributes `shard_recipient` only when a single unambiguous killing-team hero gained `modifier_item_aghanims_shard` or newly held `item_aghanims_shard` near the kill without a shop purchase (`null` otherwise); consumed by `roshan_report`.
+5. **TP channel completion & interrupts (`tp_events`)** — pairs `item_tpscroll` / `item_travel_boots` / `item_travel_boots_2` uses with `modifier_teleporting` intervals and hero states/disables (death, stun/hex, root — never silence) to report `completed` / `interrupted` / `null`; consumed by `macro_report` (`macro:<hero>:tp:<n>`).
+
+### Worker rollout checklist (`cloudbuild.trace-worker.yaml`)
+
+- Merging any change under `packages/review-engine/src/trace/**` triggers Cloud Build `dota2-ai-trace-worker`, which verifies the pinned extractor binary by `_EXTRACTOR_SHA256`, builds `Dockerfile.trace-worker`, and updates both private Cloud Run services:
+  - `dota2-ai-trace-worker` (`asia-east1`)
+  - `dota2-ai-trace-worker-hk` (`asia-east2`)
+- Post-merge verification:
+  1. Confirm both `deploy-asia-east1` and `deploy-asia-east2` steps succeeded in Cloud Build on the merged `main` commit SHA.
+  2. Parse one fresh match (marked with `X-Dota2ai-Internal: 1`) and confirm `trace.source.trace_v6_signals === true` in the stored `.trace.json.gz`.
+  3. Existing stored v1–v5 traces remain servable without re-parsing; optional v6 fields stay absent/`null` until a match is re-parsed by the updated worker.
