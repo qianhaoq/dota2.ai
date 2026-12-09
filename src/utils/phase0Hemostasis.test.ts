@@ -588,6 +588,7 @@ describe('Phase 0 factual and verifier hemostasis', () => {
         { step: { tool: 'hero_patch', args: { hero: 'lion' }, about: 'Lion' } },
         { delta: 'Lion: ' },
         { delta: lionLine },
+        { turn_manifest: expect.stringMatching(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/) },
         { done: true },
       ]);
     } finally {

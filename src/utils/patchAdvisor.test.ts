@@ -561,7 +561,11 @@ describe('patch routes', () => {
     const res = await post({ question: 'Lion?', lang: 'en', history: [] }, { 'x-test-ip': 'reader' });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/event-stream');
-    expect(await sse(res)).toEqual([{ step: { tool: 'hero_patch', args: { hero: 'lion' }, about: 'Lion' } }, { text: 'Lion: Damage decreased from 600/725/850 to 570/685/800.' }, { done: true }]);
+    expect(await sse(res)).toEqual([
+      { step: { tool: 'hero_patch', args: { hero: 'lion' }, about: 'Lion' } },
+      { text: 'Lion: Damage decreased from 600/725/850 to 570/685/800.', turn_manifest: expect.stringMatching(/^v1\./) },
+      { done: true },
+    ]);
   });
 
   it('a step is named for the reader: the hero, the item, or the words searched for', () => {

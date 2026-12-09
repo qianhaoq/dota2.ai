@@ -119,11 +119,13 @@ describe('runChat', () => {
     expect(m.seen[0].tools.map((t: any) => t.name)).not.toContain('submit_review');
     expect(m.seen[0].system).toBe(chatSystem('zh'));
   });
-  it('asks once for a correction, and reports what is still unsupported', async () => {
+  it('asks once for a correction, omits residual unverified hard facts from text, and reports what was unsupported', async () => {
     const trace = await createFileTraceStore(dir).get(MATCH);
     const fixed = await runChat({ complete: model().complete, trace, hero: 'beastmaster', lang: 'zh', question: '编一个' });
-    expect(fixed).toMatchObject({ status: 'ok', text: '36:05 你被先手。' });
-    // 36:05 is in no tool result of that conversation either: it is flagged, not hidden.
+    // 36:05 is in no tool result of that conversation: P1 strips residual unverified hard-fact sentences from `text`
+    // while still transparently reporting `unverified` tokens.
+    expect(fixed).toMatchObject({ status: 'ok', omitted_unverified: true });
+    expect(fixed.text).not.toContain('36:05');
     expect(fixed.unverified).toEqual([{ kind: 'time', text: '36:05' }]);
     const stubborn = await runChat({ complete: async () => ({ text: '你在 19:19 死了。' }), trace, hero: 'beastmaster', lang: 'zh', question: 'q' });
     expect(stubborn.unverified).toEqual([{ kind: 'time', text: '19:19' }]);
@@ -638,7 +640,8 @@ describe('agent API', () => {
     // The finished review travels with the question.
     expect(m.seen.at(-2).messages[0].content).toContain('"verdict":"咆哮没有留给幻影刺客。"');
     const flagged = frames((await post(`/api/agent/${MATCH}/chat`, { hero: 'beastmaster', lang: 'zh', question: '编一个' })).body as string);
-    expect(flagged[0]).toMatchObject({ text: '36:05 你被先手。' });
+    expect(flagged[0].text).not.toContain('36:05');
+    expect(flagged[0].unverified).toEqual([{ kind: 'time', text: '36:05' }]);
     expect(frames((await post('/api/agent/999/chat', { hero: 'axe', question: 'q' })).body as string)).toEqual([{ error: 'no_trace' }, { done: true }]);
     expect((await post(`/api/agent/${MATCH}/chat`, { hero: 'beastmaster' })).status).toBe(400);
   });
