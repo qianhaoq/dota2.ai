@@ -835,6 +835,8 @@ const agentDemUpload = (() => {
   if (!bucket || !sa.includes('@')) return null;
   return { bucket, serviceAccountEmail: sa };
 })();
+const agentModelDown = new Map();
+const chatManifestSecret = resolveChatManifestSecret(process.env) ?? undefined;
 const agentService = createAgentService({
   traces: agentTraces,
   pipeline: agentPipeline,
@@ -846,10 +848,11 @@ const agentService = createAgentService({
   defaultModel: agentOffer.default,
   modelMeta: agentBuilt.modelMeta,
   balanceMonitor,
+  modelDown: agentModelDown,
   docs: agentBlobs ? createJsonStore(agentBlobs) : (process.env.AGENT_REVIEW_DIR ? createJsonStore(createFileStore(process.env.AGENT_REVIEW_DIR)) : null),
   feedback: agentFeedbackBlobs ? createJsonStore(agentFeedbackBlobs) : null,
   feedbackLog: (record) => console.log(JSON.stringify({ type: 'finding_feedback', ...record })),
-  manifestSecret: resolveChatManifestSecret(process.env) ?? undefined,
+  manifestSecret: chatManifestSecret,
   getMatchDetail,
   recent: recentService,
   log: (msg) => console.warn(`[agent] ${msg}`),
@@ -957,6 +960,10 @@ void patchLiveNotes?.ensure(0);
 app.use(createPatchRouter({
   engine: agentDefaultEngine,
   complete: agentComplete,
+  balanceMonitor,
+  modelDown: agentModelDown,
+  modelKey: agentOffer.default ?? '',
+  manifestSecret: chatManifestSecret,
   liveNotes: patchLiveNotes,
   // Home page patch news, live from Valve; the model only picks which of Valve's lines to show, once per patch (kept in AGENT_BUCKET).
   news: process.env.PATCH_NEWS_DISABLED === '1' ? null : createPatchNews({
