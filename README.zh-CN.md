@@ -101,11 +101,12 @@
 > **一次复盘需要多久？** 单局录像复盘在线上默认 Gemini 4 Neon 主模型下约需 **5–6 分钟**（录像拉取解析约 45–60 秒，Agent 深度排查与撰写约 4–5 分钟；42 分钟对局实测 310 秒），降级至 DeepSeek 时约 **2 分钟**（排查与撰写约 60–90 秒）。同局同英雄若已有其他语言的已核验当前版本复盘，切换语言会优先走跨语翻译与严格重验快速通道。
 
 5. **玩家维度跨场复盘 Agent（`lib/agent/playerReview`，`dota2.ai/player-dossier@2` & `dota2.ai/player-review@2`）**：基于近 30 场标准 PvP 对局（仅天梯与普通匹配，自动剔除快速模式 / 人机 / PVE）构建确定性玩家档案，并从最多 10 场已缓存 1 Hz 录像中提取 **分位置严格隔离**（核心 1–3 号位 vs 辅助 4–5 号位）的对线、发育节奏、出装时间差、阵亡解剖、赢团转化与买活纪律诊断；若已缓存录像不足 3 场则自动补抓最多 4 场 OpenDota `match_detail` 作为降级深度，无录像/详情时诚实标注 `summary_only` 与 `gaps`。教练 Agent 采用多轮工具排查循环（整盘诊断最多 6 轮 / 10 次调用；追问最多 4 轮 / 6 次调用），在提交前通过 **4 个玩家复盘工具** 查证事实与机制，并由代码逐项核验引用 `match_id`、数字、时间点与机制来源：
-   - `inspect_match_replay` — 按需下钻档案中任意对局的已缓存 1 Hz 录像（或比赛详情），按 `economy`、`fights`、`deaths`、`decisions`、`macro`、`items`、`lane` 分模块返回精简事实总览。
-   - `hero_playbook_reference` — 汇总 STRATZ 同分段英雄×位置关键装备中位时间与时长胜率曲线、语料库基准分位、编译版机制知识库 KB / DOTA2 刀塔百科技能交互（无视减益免疫、破坏禁用、林肯/莲花、驱散等级、缠绕/眩晕施法约束）、A 杖/魔晶升级与克制出装画像。
+   - `inspect_match_replay` — 按需下钻档案中任意对局的已缓存 1 Hz 录像（或比赛详情），按 `economy`、`fights`、`deaths`、`decisions`、`macro`、`items`、`lane` 及可选 `ward`、`roshan`、`save`、`item_impact` 分模块返回精简事实总览。
+   - `hero_playbook_reference` — 汇总 STRATZ 同分段英雄×位置关键装备中位时间（含 629 组 `item_median_refs`）与时长胜率曲线、职业局中期出装与对位克制装备抬升、当前版本英雄改动、语料库基准分位、编译版机制知识库 KB / DOTA2 刀塔百科技能交互（无视减益免疫、破坏禁用、林肯/莲花、驱散等级、缠绕/眩晕施法约束）、A 杖/魔晶升级与克制出装画像。
    - `mechanics_lookup` — 直查编译版 Dota 2 机制知识库（`source: "kb"`）与 DOTA2 刀塔百科（`source: "wiki"`），支持按指定 `match_id` 限定该局 10 英雄机制交互。
    - `submit_player_review` — 提交结构化复盘（`verdict`、`root_causes`、分阶段 `win_playbook`、`working_strengths`、`priority_matches`、`blind_spots`）。
    - **数据深度与耗时预期**：`GET /api/agent/players/:id/dossier?scope=standard` 通常 **~1–3 秒** 返回（已缓存录像不足 3 场时 OpenDota 详情补抓限流在 ~2.5 秒内）；`POST /api/agent/players/:id/coach` 通过 SSE 实时流式展示工具排查步骤，多轮排查与核验常规约 **~15–45 秒** 完成，并明确返回 `data_depth`（`"replay"` | `"match_detail"` | `"summary_only"`）与 `gaps`。
+6. **实时版本顾问（`lib/patch`，`POST /api/patch/chat`）**：严格基于 Valve 官方最新改动日志、STRATZ 版本前后英雄胜率/出场率变化与 10–25 分钟装备出场/胜率、已提交 Valve 游戏文件版本快照以及编译版机制知识库 KB / DOTA2 刀塔百科回答版本问题，提供 **8 个版本顾问工具**（`patch_overview`、`hero_patch`、`meta_movers`、`item_patch`、`patch_diff` 跨版本技能与装备数值精确对比、`general_changes`、`search_notes` 以及统一 KB 优先 + 百科的 `mechanics_lookup`，取代原 `wiki_lookup`）。
 
 ---
 

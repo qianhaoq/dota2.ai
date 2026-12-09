@@ -7,6 +7,7 @@ import { heroMatchup } from '../../lib/agent/referenceTools.js';
 import { loadXpLevelThresholds } from '../../lib/agent/matchJsonAdapter.js';
 import { loadDefaultBenchmarks } from '../../lib/agent/benchmarks.js';
 import { createPlayerCoachTools } from '../../lib/agent/playerReview/tools.js';
+import { collectDossierFacts, sanitizeAskAnswer } from '../../lib/agent/playerReview/verify.js';
 import { runAdvisor } from '../../lib/patch/advisor.js';
 import { PATCH, useLiveNotes } from '../../lib/patch/data.js';
 import { itemPatch, mechanicsPatchLookup, patchDiff, publicItemStats, runPatchTool } from '../../lib/patch/tools.js';
@@ -227,5 +228,17 @@ describe('P0-C: Knowledge, Benchmarks & 7.42a Data Unification', () => {
     expect(ref.pro_items).toBeTruthy();
     expect(ref.pro_items.games).toBeGreaterThanOrEqual(10);
     expect(ref.patch_changes).toBeTruthy();
+
+    // Codex P2 regression: numbers from returned `patch_changes` enter `kb_verified_facts` so Player Coach prose citing them passes verification.
+    const svenRef: any = run('hero_playbook_reference', { hero: 'sven' });
+    expect(svenRef.patch_changes).toBeTruthy();
+    expect(svenRef.kb_verified_facts.constants).toEqual(expect.arrayContaining([300, 350]));
+    const facts = collectDossierFacts(dossier, [svenRef]);
+    const sanitized = sanitizeAskAnswer(
+      'In the current patch, Sven Warcry Aghanim Shard barrier increased from 300 to 350.',
+      facts,
+      'en',
+    );
+    expect(sanitized.ok).toBe(true);
   });
 });
