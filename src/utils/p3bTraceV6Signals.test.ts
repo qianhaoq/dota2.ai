@@ -508,6 +508,45 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     expect((macroReport(trConflict, { hero: 'axe' }) as any).smokes[0].end_cause).toBeNull();
   });
 
+  it('Codex P1 round-4 regressions: missing removal-time samples stay null and macro place names localize in all 4 languages', () => {
+    const b = createTraceBuilder();
+    for (let t = 98; t <= 116; t += 1) {
+      // Blank 111–112s completely; enemy Lina stands 500 units away only at 113s (AFTER smoke removal at 112s).
+      if (t === 111 || t === 112) continue;
+      b.addState(heroRow(t, 'axe', 2, 0, { x: 0, y: 0 }));
+      b.addState(heroRow(t, 'lina', 3, 5, { x: t >= 113 ? 500 : 4000, y: 0 }));
+    }
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 100, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 112, attacker: 'npc_dota_hero_axe', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 2);
+    // Interrupted TP at 105s at (0, 0) -> river_mid
+    b.addEvent({ type: 'DOTA_COMBATLOG_ITEM', t: 105, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, inflictor: 'item_tpscroll' }, 3);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 105, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 106, attacker: 'npc_dota_hero_lina', attacker_team: 3, target: 'npc_dota_hero_axe', target_team: 2, target_hero: true, target_illusion: false, stun_duration: 1.5, inflictor: 'modifier_lina_light_strike_array' }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 106.1, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_teleporting' }, 6);
+
+    const tr = b.finish({ match_id: 9010 });
+    expect(tr.smoke_events[0].end_xy).toBeNull();
+    expect(tr.smoke_events[0].end_cause).toBeNull();
+    expect((macroReport(tr, { hero: 'axe' }) as any).smokes[0].end_cause).toBeNull();
+
+    // Localized place names in resolveRef for smoke `start_place`/`end_place` and TP `from_place` (never raw region keys).
+    for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
+      const smokeEv = resolveRef(tr, 'macro:axe:smoke:1', { hero: 'axe', lang });
+      const sp = smokeEv?.record?.start_place;
+      expect(sp).toEqual(expect.any(String));
+      expect(smokeEv?.names?.[sp]).toEqual(expect.any(String));
+      expect(smokeEv?.names?.[sp]).not.toBe(sp);
+
+      const tpEv = resolveRef(tr, 'macro:axe:tp:1', { hero: 'axe', lang });
+      const fp = tpEv?.record?.from_place;
+      expect(fp).toEqual(expect.any(String));
+      expect(tpEv?.names?.[fp]).toEqual(expect.any(String));
+      expect(tpEv?.names?.[fp]).not.toBe(fp);
+    }
+    const smokeZhHtml = renderEvidence(resolveRef(tr, 'macro:axe:smoke:1', { hero: 'axe', lang: 'zh' }), 'zh');
+    expect(smokeZhHtml).not.toContain('river_mid');
+  });
+
   it('stays 100% backward compatible on legacy v1-v5 trace fixture (trace-9100904020.json.gz)', () => {
     expect(legacyTrace.neutral_items).toBeUndefined();
     expect(legacyTrace.smoke_events).toBeUndefined();

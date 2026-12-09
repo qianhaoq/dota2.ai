@@ -1075,21 +1075,16 @@ export function createTraceBuilder() {
 
       // --- Trace v6 post-link factual derivations (strict Unknown-is-not-false, zero vision guessing) ---
       const npcToSeat = new Map(linked.heroes.map((h, i) => [linked.names.indexOf(h.npc), i]).filter(([ni]) => ni >= 0));
-      const seatSampleAt = (seat, ts) => {
-        if (seat < 0 || !Number.isFinite(ts) || !linked.states?.[seat]) return null;
+      const seatSampleExact = (seat, sec) => {
+        if (seat < 0 || !Number.isFinite(sec) || !linked.states?.[seat]) return null;
         const st = linked.states[seat];
-        const base = Math.round(ts) - t0;
-        for (const dt of [0, -1, 1]) {
-          const idx = base + dt;
-          if (idx >= 0 && idx < n && st.alive[idx] != null) {
-            return {
-              x: st.x[idx],
-              y: st.y[idx],
-              alive: st.alive[idx],
-            };
-          }
-        }
-        return null;
+        const idx = sec - t0;
+        if (idx < 0 || idx >= n || st.alive[idx] == null) return null;
+        return {
+          x: st.x[idx],
+          y: st.y[idx],
+          alive: st.alive[idx],
+        };
       };
       const xyOf = (s) => (s && Number.isFinite(s.x) && Number.isFinite(s.y) ? [s.x, s.y] : null);
       const distXY = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -1155,17 +1150,18 @@ export function createTraceBuilder() {
           const userSeat = npcToSeat.get(userNpc) ?? -1;
           const heroKey = seat >= 0 ? linked.heroes[seat].key : null;
           const userKey = userSeat >= 0 ? linked.heroes[userSeat].key : null;
-          const startXy = seat >= 0 ? xyOf(seatSampleAt(seat, from)) : null;
-          const endXy = seat >= 0 && to != null ? xyOf(seatSampleAt(seat, to)) : null;
+          const startXy = seat >= 0 ? xyOf(seatSampleExact(seat, Math.round(from))) : null;
+          const endXy = seat >= 0 && to != null ? xyOf(seatSampleExact(seat, Math.round(to))) : null;
           let endCause = null;
           if (seat >= 0 && to != null) {
+            const toSec = Math.round(to);
             const myTeam = linked.heroes[seat].team;
             const enemies = linked.heroes.map((_, i) => i).filter((i) => linked.heroes[i].team !== myTeam);
             let allEnemiesSampled = endXy != null && enemies.length > 0;
             let nearEnemy = false;
             if (allEnemiesSampled) {
               for (const es of enemies) {
-                const esSample = seatSampleAt(es, to);
+                const esSample = seatSampleExact(es, toSec);
                 if (!esSample) { allEnemiesSampled = false; break; }
                 if (esSample.alive === 1) {
                   const exy = xyOf(esSample);
@@ -1220,7 +1216,8 @@ export function createTraceBuilder() {
           return Number.isFinite(st.x[idx]) && Number.isFinite(st.y[idx]) ? [st.x[idx], st.y[idx]] : null;
         };
         const classifyTp = (seat, heroNpc, startT, modEndT, itemName) => {
-          const fromSample = seatSampleAt(seat, Math.floor(startT));
+          const startSec = Math.floor(startT);
+          const fromSample = seatSampleExact(seat, startSec) ?? seatSampleExact(seat, startSec - 1);
           const fromXy = xyOf(fromSample);
           const st = linked.states[seat];
           let completedAt = null;
