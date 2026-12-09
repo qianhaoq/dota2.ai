@@ -473,6 +473,41 @@ describe('P3-B Trace v6 signals: neutral slots, expanded modifiers, smokes, Torm
     expect(dc.defensive_modifiers_in_window).toBeUndefined();
   });
 
+  it('Codex P1 round-3 regression: macro_report keeps later teammate smoke removals out of the first break cause', () => {
+    const b = createTraceBuilder();
+    for (let t = 95; t <= 140; t += 1) {
+      const lionDead = t >= 113 && t <= 130;
+      b.addState(heroRow(t, 'axe', 2, 0, { x: -4000, y: -4000 }));
+      b.addState(heroRow(t, 'lion', 2, 1, { x: -4200, y: -4200, life_state: lionDead ? 2 : 0, hp: lionDead ? 0 : 900 }));
+      b.addState(heroRow(t, 'lina', 3, 5, { x: 4000, y: 4000 }));
+    }
+    // Team smoke at 100s: Axe breaks first by attacking at 112.0s; Lion loses smoke on death later at 112.8s.
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 100, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_ADD', t: 100, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_lion', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 2);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 112.0, attacker: 'npc_dota_hero_axe', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, inflictor: 'dota_unknown', value: 100 }, 3);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 112.0, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 112.8, attacker: 'npc_dota_hero_lina', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_lion', target_hero: true, target_illusion: false }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_MODIFIER_REMOVE', t: 112.8, attacker: 'npc_dota_hero_lion', target: 'npc_dota_hero_lion', target_hero: true, target_illusion: false, inflictor: 'modifier_smoke_of_deceit' }, 6);
+
+    const tr = b.finish({ match_id: 9009 });
+    expect(tr.smoke_events.map((s: any) => [s.hero, s.end_cause])).toEqual([
+      ['axe', 'attack'],
+      ['lion', 'hero_died'],
+    ]);
+    const mr: any = macroReport(tr, { hero: 'axe' });
+    expect(mr.smokes).toHaveLength(1);
+    expect(mr.smokes[0].ended_at).toBe('1:52');
+    expect(mr.smokes[0].end_cause).toBe('attack');
+
+    // Simultaneous disagreeing causes at the exact same tick (112.0s) must stay null.
+    const trConflict = {
+      ...tr,
+      smokes: tr.smokes.map((row: any) => [row[0], row[1], row[2], 112.0]),
+      smoke_events: tr.smoke_events.map((ev: any) => ({ ...ev, to: 112.0 })),
+    };
+    expect((macroReport(trConflict, { hero: 'axe' }) as any).smokes[0].end_cause).toBeNull();
+  });
+
   it('stays 100% backward compatible on legacy v1-v5 trace fixture (trace-9100904020.json.gz)', () => {
     expect(legacyTrace.neutral_items).toBeUndefined();
     expect(legacyTrace.smoke_events).toBeUndefined();
