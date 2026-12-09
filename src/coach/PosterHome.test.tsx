@@ -297,7 +297,7 @@ describe('the home page for a player it remembers', () => {
     expect(container.querySelector('.hp-first')).toBeNull();
     expect(container.querySelector('.ck')).toBeTruthy();
     expect(container.querySelector('section.hm-ways#ways')).toBeNull();
-    expect(container.querySelector('.st-home-hub a[href="/developers?lang=en"]')).toBeTruthy();
+    expect(container.querySelector('.st-agent-access a[href="/developers?lang=en"]')).toBeTruthy();
     expect(scoreboard).not.toHaveBeenCalled();
   });
 });

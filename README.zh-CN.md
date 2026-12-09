@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v149`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский、Español**。
+**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v155`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский、Español**。
 
 ---
 
@@ -25,14 +25,10 @@
 
 按玩家真实复盘动线设计的 **黑曜石锻炉（Obsidian Forge）** 战术战报界面，搭配 **127 位英雄动态 OKLCH 气场** 与全站真实 Valve 英雄/装备/技能图标：
 
-- **英雄判词与终局战报 HUD**：一句话核心结论（时间戳可直接点击跳图）、3D 英雄透明立绘、K/D/A、补刀、净值、GPM/XPM、英雄伤害与 6 件终局装备图标及成型分钟。
-- **问题与实战改法清单直接置顶**：紧接判词下方直接展示关键数字、根因拆解与结构化 **实战改法清单**（可观察触发时机 `when` / 落地动作 `do` / 机制与数据依据 `why` + 装备图标），并支持原地展开全宽 **双栏 10 英雄 2D 地图回放 / 数据明细舞台**。
-- **统一转折点与团战指挥台**：将每分钟 **经济曲线**、可点击 **团战转折条**、单一清晰的全场胜负归因、**前/中/后期三阶段节奏对照**（`应有节奏` vs `本局实际` 与证据）、原地团战详情托盘（`[回放这波团]` / `[问教练这波怎么打]`）与掉势团在场占比合为一体。
-- **3 栏深度战术工作台**：
-  1. **5v5 阵容与团战蓝图** — BP 后双方优劣势、本局赢法、10 英雄各自职责与有序 `01→04` 团战执行步骤。
-  2. **10 人装备与数据** — 全部 10 人可见 6 格装备图标、可展开完整数据表与同分段百分位对照。
-  3. **全局轨迹图** — 真实 1 Hz 移动路径、活动热区、传送与缺失采样诚实标注，以及可点击阵亡时刻回放。
-- **玩家维度跨场复盘、追问教练、开黑复盘局与暗黑战报 PNG**：拉取近 30 场标准 PvP 对局（仅天梯与普通匹配，排除快速模式 / 人机 / PVE），按 **核心（1–3 号位）与辅助（4–5 号位）严格隔离** 提炼局内因果诊断，经多轮工具排查输出分阶段 **「怎么打才能赢」实战剧本**（`dota2.ai/player-review@2`）；同时支持基于录像证据的赛后追问、5 人开黑三阶段整队复盘、绑定最多 5 个 Steam 账号追踪跨场习惯趋势、实时版本变动顾问，以及前端直出 **`1200×900` 暗黑战报海报 PNG** 一键保存/复制分享。
+- **聚焦首页与 MatchStudio 工作台**：轻量首屏 `/` 内置零网络交互式 2D 战术演示与一键复制 **MCP / CLI / DeepSeek Harness** 快捷接入卡片，版本顾问（`/patch`）与开发者接入指南（`/developers`）拆为独立按需路由；对局页提供 **0 秒即开追问 Copilot 侧栏**（无需等待完整复盘写完即可直接查录像追问，移动端升级为底部半屏 `问教练` 抽屉）以及 **10 英雄一键切换视角**。
+- **英雄判词、弹性因果叙事与实战改法清单**：一句话核心结论（时间戳可直接点击跳图）、3D 英雄透明立绘与 6 格终局装备成型分钟；`v155` 取消僵化固定模板，支持按对局实际走向输出可选因果节点 `story` 与 `tempo_check`，紧接结构化 **实战改法清单**（可观察时机 `when` / 落地动作 `do` / 机制与数据依据 `why` + 装备图标）及原地展开的 **双栏 10 英雄 2D 战术舞台**（点击即追问）。
+- **统一转折指挥台、3 栏战术工作台与 Trace v6 证据**：每分钟 **经济曲线** + 可点击 **团战转折条** + **5v5 阵容蓝图 / 10 人装备与基准 / 1 Hz 全局轨迹图**，底层接入 Trace v5/v6 实证信号（独立中立神器 16 槽与附魔 17 槽、7.40–7.42a 无条件破坏/抗疗/保命修饰器、因果破雾归因、痛苦魔方伤害与魔晶归属、TP 打断 `macro:<hero>:tp:<n>`，以及仅在 `extractor.visibility_verified === true` 时开放的实证 `exposed_to_enemy` 字段）。
+- **零 PII 跨场教练、Agentic 流式开黑复盘局与暗黑战报 PNG**：拉取近 30 场标准 PvP 对局（排除快速/人机/PVE），按 **核心（1–3 号位）与辅助（4–5 号位）严格隔离** 生成分阶段 **「怎么打才能赢」实战剧本**（`dota2.ai/player-review@2`），点击优先对局以零 PII 方式携带诊断焦点跳入 `/r/:matchId`；支持 **SSE 流式 Agentic 开黑复盘局**（`v4`，完整 `.dem` 与 OpenDota 降级双模式）、本地最多 5 个 Steam 账号趋势追踪、实时版本顾问，以及前端直出 **`1200×900` 暗黑战报海报 PNG**。
 
 ---
 
@@ -78,7 +74,7 @@
 
 <img src="docs/assets/architecture.zh.svg" alt="dota2.ai 架构图：Valve/完美世界 .dem 录像提取为 ~250 KB 轨迹，由 23 个查询工具排查，经 verifyReview 纯代码门禁校验后呈现为录像直算证据卡" width="100%">
 
-1. **列式录像轨迹（`packages/review-engine/src/trace`）**：从 Valve 或完美世界拉取 `.dem` 并提取为紧凑轨迹（1 Hz 英雄坐标、技能施放、战斗日志、阵亡、团战、建筑、眼位、出装时间），始终经 `linkHeroNames` 关联读取。
+1. **列式录像轨迹（`packages/review-engine/src/trace`）**：从 Valve 或完美世界拉取 `.dem` 并提取为紧凑轨迹（1 Hz 英雄坐标、技能施放、战斗日志、阵亡、团战、建筑、眼位、出装时间，以及可选 Trace v5/v6 信号：16/17 号中立神器与附魔分槽、7.40–7.42a 无条件破坏/抗疗/保命修饰器、因果破雾归因、痛苦魔方伤害与魔晶归属、TP 打断遥测，以及仅在 `extractor.visibility_verified === true` 时开放的实证 `exposed_to_enemy` 标记），始终经 `linkHeroNames` 关联读取。
 2. **23 个事实与机制查询工具（`lib/agent`）**：工具只提供事实、机制参考与 `gaps`，由模型自主判断主因与解法（绝不写死固定出装或分锅公式）。整局概况（胜负、时长、阵容、关键团战、转折点、对线失利指标、防御塔损失与溃败区间）在首轮经 `match_brief` 预注入。`v137` 引入按英雄技能与物品快照逐项过滤的跨补丁机制恢复，让旧版本对局（如 `7.41f`）保留有效 Dota 2 克制机制且零新版本技能幻觉。
 3. **纯代码事实验证门禁（`lib/agent/review/verify.js`）**：逐条核对每个时间戳、数字、出装占比与 `ref`；无依据内容最多修复 1 轮后直接剔除。严守 **未知绝不等于 `false`**（缺失保持 `null` + `gaps`）、**自动驳回战争迷雾/视野臆测**、**所有证据卡与 2D 回放均从录像轨迹重算**（`lib/agent/evidence.js`）。
 4. **编译版 Dota 2 机制知识库与 Golden Rubric 评测**：技能与装备攻防主动机制经 `node scripts/kb-compile.mjs --check` 编译校验，全部 15 份 approved rubric 的工具事实暴露可离线零成本验证（`node scripts/eval-facts.mjs --traces <dir>`），复盘与对话质量由 `scripts/eval-run.mjs`、`scripts/eval-review.mjs` 与 `scripts/probe-chat.mjs` 持续回归验证。其中 `scripts/eval-run.mjs` 支持 `--compact-repair`（亦可通过环境变量 `AGENT_COMPACT_REPAIR=1` 开启，默认关闭）用于与完整上下文修复轮做 A/B 对照实验，以及 `--structured-slots`（亦可通过环境变量 `AGENT_STRUCTURED_SLOTS=1` 开启，默认关闭）用于灰度测试证据与卡片主指标的确定性槽位渲染，`scripts/eval-review.mjs` 支持 fail-closed 语义评测门禁参数（`--judge-min-hit-rate <0..1>`、`--judge-min-clarity <1..5>`、`--judge-min-insight <1..5>`、`--judge-min-depth <1..5>`、`--judge-max-must-not <n>`，缺失或未评出指标一律按失败处理），`scripts/probe-chat.mjs` 支持 `--budget <amount>` 预算封顶与 `--min-pass-rate <0..1>` 通过率门禁；`scripts/feedback-flywheel.mjs` 统一聚合读者反馈与实时 `wrong:fact` 标旗并生成 `status: "draft"` rubric 与分诊报告（支持 `--reviews <dir>`、`--min-votes <n>`、`--min-fact-votes <n>`、`--include-internal`——默认排除内部反馈、`--overwrite-drafts`、`--dry-run`、`--report-md <file>`、`--report-json <file>`、`--json`，绝不覆盖 `status: "approved"` rubric）。
@@ -156,7 +152,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 ### 3. MCP 服务（Claude Code、Claude Desktop、Codex、Gemini CLI、Cursor、VS Code）
 
-托管 Streamable HTTP 地址 **`https://dota2.ai/mcp`**，提供 **6 个工具**（`replay_review`、`recent_matches`、`match_scoreboard`、`replay_ask`、`hero_matchup`、`wiki_lookup`）：
+托管 Streamable HTTP 地址 **`https://dota2.ai/mcp`**，提供 **7 个工具**（`replay_review`、`recent_matches`、`match_scoreboard`、`replay_ask`、`hero_matchup`、`wiki_lookup`、`mechanics_lookup`）：
 
 | 客户端 | 接入方式 |
 | --- | --- |
@@ -224,7 +220,7 @@ lib/agent/                        复盘 Agent：循环、23 个查询工具、v
 lib/data/                         按版本对齐的 7.40–7.42a 常量、机制知识库 KB、离线刀塔百科
 lib/upstream/                     多上游客户端（OpenDota、STRATZ、Steam Web API、Steam GC、odota/parser）
 packages/review-engine/src/trace  纯函数列式录像轨迹构建与查询原语
-src/agent/、src/coach/、src/user/ 黑曜石锻炉 UI、3 栏战术工作台、暗黑战报 PNG、多账号本地存储
+src/agent/、src/coach/、src/studio/、src/patch/、src/developers/、src/user/  黑曜石锻炉 MatchStudio、0 秒 Copilot、TacticalStage、/patch 与 /developers 独立路由、暗黑战报 PNG、本地优先多账号存储
 packages/dsh/、packages/mcp/      DeepSeek Harness 原生插件与 Streamable HTTP / stdio MCP 服务
 packages/cli/                     在线/离线 CLI、离线百科查询与轨迹工具
 server.js                         Express 主服务

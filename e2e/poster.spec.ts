@@ -58,10 +58,17 @@ test('the home: one big sentence, one box, 2D tactical demo, real reviews as pos
   await expect(page.locator('.hm-first')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '接下来会发生什么' })).toHaveCount(0);
 
-  // Interactive 0-network 2D tactical demo sits directly under the command portal.
+  // Interactive 0-network 2D tactical demo and prominent MCP / CLI / DSH quick-connect strip + 3-card showcase sit on /.
+  const heroDevBar = page.locator('.st-hero-dev-bar');
+  await expect(heroDevBar).toBeVisible();
+  await expect(heroDevBar.locator('a[href="/developers?lang=zh#ways-mcp"]')).toBeVisible();
+  await expect(heroDevBar.locator('a[href="/developers?lang=zh#ways-cli"]')).toBeVisible();
   const demo = page.locator('.st-demo');
   await expect(demo).toBeVisible();
   await expect(demo.getByRole('tab')).toHaveCount(3);
+  const agentAccess = page.locator('section.st-agent-access#agent-access');
+  await expect(agentAccess).toBeVisible();
+  await expect(agentAccess.locator('.st-agent-card')).toHaveCount(3);
 
   // The samples are posters of games the site holds, each in its hero's colour, each one a link to its review.
   // (Whether one carries a verdict or its hero's name goes by whether its review has been written yet.)

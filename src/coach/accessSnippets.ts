@@ -2,7 +2,7 @@
  * How to use dota2.ai outside the web page — one source for the home page's
  * "ways to use it" block and the review page's snippet drawer, so commands and
  * tool names never drift apart. Every command here works as written:
- * the remote MCP is live at /mcp with these 6 tools (tested in
+ * the remote MCP is live at /mcp with these 7 tools (tested in
  * packages/mcp/test/remoteCoach.test.js and src/utils/agentReplayTool.test.ts); the CLI is not on npm, so it runs
  * from a checkout.
  */

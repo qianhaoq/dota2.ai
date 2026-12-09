@@ -61,6 +61,19 @@ describe('P2-A: Frontend route splitting, homepage focus, and shared tactical/ch
       </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/developers?lang=en#ways-dsh'));
+    r3.unmount();
+    window.localStorage.clear();
+
+    const r4 = render(
+      <MemoryRouter initialEntries={['/#ways-mcp']}>
+        <I18nProvider>
+          <Where />
+          <AppRoutes />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/developers?lang=en#ways-mcp'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Agent (MCP)' }).getAttribute('aria-selected')).toBe('true'));
   });
 
   it('renders interactive 0-network MiniTacticalDemo with beat switching and play toggle', () => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useLang } from './ui';
 import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, GROK_BOT_URL, type AccessMode } from './accessSnippets';
 
@@ -78,23 +79,31 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
 /** Web / DSH plugin / Agent (MCP) / CLI / HTTP, each with commands that work as written, plus a prompt for any agent. */
 export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ matchId, onWeb }) => {
   const { lang, L } = useLang();
+  const { hash } = useLocation();
   const modes = accessSnippets(matchId, undefined, lang);
   const sectionRef = useRef<HTMLElement>(null);
-  // DSH first: it runs on the reader's own model. `#ways` and `#ways-dsh` bring the section into view.
+  // DSH first by default; `#ways`, `#ways-dsh`, `#ways-mcp`, `#ways-cli`, `#ways-http`, `#ways-web` select the matching tab.
   const [mode, setMode] = useState<AccessMode>('dsh');
   useEffect(() => {
-    const syncHash = () => {
-      const h = window.location.hash;
-      if (h === '#ways-dsh') setMode('dsh');
-      if (h === '#ways' || h === '#ways-dsh') {
+    const HASH_MODE: Record<string, AccessMode> = {
+      '#ways-dsh': 'dsh',
+      '#ways-mcp': 'mcp',
+      '#ways-cli': 'cli',
+      '#ways-http': 'http',
+      '#ways-web': 'web',
+    };
+    const applyHash = (h: string) => {
+      if (h in HASH_MODE) setMode(HASH_MODE[h]);
+      if (h === '#ways' || h in HASH_MODE) {
         const target = h === '#ways-dsh' ? sectionRef.current?.querySelector('#ways-dsh') ?? sectionRef.current : sectionRef.current;
         target?.scrollIntoView?.({ block: 'start' });
       }
     };
-    syncHash();
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
-  }, []);
+    applyHash(hash || window.location.hash);
+    const onHashChange = () => applyHash(window.location.hash);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [hash]);
   const cur = modes.find((m) => m.mode === mode)!;
   const [clientId, setClientId] = useState(cur.clients?.[0]?.id ?? '');
   const client = cur.clients?.find((c) => c.id === clientId) ?? cur.clients?.[0] ?? null;

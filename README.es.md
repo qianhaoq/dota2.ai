@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** es un coach de replays de Dota 2 nativo de IA (`v138`). En lugar de adivinar a partir del KDA final, descarga y analiza tu archivo **`.dem`** real de Valve / Perfect World, consulta **23 herramientas de consulta** junto con mecánicas exactas de habilidades y objetos del parche y **verifica en código cada marca de tiempo, número y referencia** antes de mostrarte **qué salió mal en ESTA partida y exactamente cómo jugar y armarte para ganar** — en **Español, English, 简体中文 y Русский**.
+**dota2.ai** es un coach de replays de Dota 2 nativo de IA (`v155`). En lugar de adivinar a partir del KDA final, descarga y analiza tu archivo **`.dem`** real de Valve / Perfect World, consulta **23 herramientas de consulta** junto con mecánicas exactas de habilidades y objetos del parche y **verifica en código cada marca de tiempo, número y referencia** antes de mostrarte **qué salió mal en ESTA partida y exactamente cómo jugar y armarte para ganar** — en **Español, English, 简体中文 y Русский**.
 
 ---
 
@@ -25,15 +25,10 @@
 
 Diseñado para cómo los jugadores de Dota 2 revisan de verdad una derrota o una partida cerrada — interfaz táctica **Obsidian Forge** de alto contraste con **iluminación OKLCH para los 127 héroes** e íconos reales de héroes, objetos y habilidades de Valve en toda la página:
 
-- **Veredicto del héroe y HUD de batalla**: conclusión principal en una línea con saltos clicables al minuto exacto, recorte 3D del héroe, K/D/A, LH/DN, valor neto, GPM/XPM, daño a héroes y tus 6 objetos finales con minuto de compra.
-- **Errores y soluciones basadas en mecánicas primero**: justo debajo del veredicto — cifras clave destacadas, desglose causal, bloque dorado Aegis **«Cómo ganarla»** con contrajuego y compras reales (basado en mecánicas duales de objetos, disipaciones/BKB y datos de partidas profesionales), telemetría con íconos en línea y un **escenario de 2 columnas con Replay 2D de 10 héroes / Datos**.
-- **Sala táctica de punto de inflexión y peleas**: **curva de ventaja de oro** minuto a minuto + **barra interactiva de peleas** + causa raíz unificada del plan de juego + bandeja de detalle en el lugar (`[Reproducir esta pelea]` / `[Preguntar al coach]`) y presencia en peleas perdidas.
-- **Panel táctico profundo en 4 pestañas**:
-  1. **Plan 5v5** — fortalezas y debilidades tras el draft, condición de victoria, rol de los 10 héroes y orden de ejecución en peleas 5v5.
-  2. **10 jugadores y referencias** — los 10 héroes con sus 6 íconos de objetos, tabla completa desplegable y percentiles de tu mismo rango.
-  3. **Línea de tiempo por fases** — recorrido cronológico desde el draft y líneas hasta el juego medio, macro y builds de pros y de tu rango.
-  4. **Mapa táctico** — rutas reales a 1 Hz, mapa de calor de actividad, aviso honesto de teletransportes/muestras faltantes y replays clicables de muertes.
-- **Chat con el coach, resumen en grupo y póster PNG**: haz preguntas de seguimiento sobre la traza analizada, ejecuta **Resúmenes de partida en grupo** de 3 fases para equipos de 5, sigue hábitos entre partidas con hasta 5 cuentas de Steam vinculadas, consulta el **Asesor de parche en vivo** y exporta en el navegador un **póster de batalla PNG oscuro de `1200×900`**.
+- **Inicio enfocado y MatchStudio**: portada ligera (`/`) con demo táctica 2D sin red y tarjetas de conexión rápida **MCP / CLI / DeepSeek Harness**, rutas dedicadas `/patch` y `/developers`, **Copilot en vivo desde el segundo 0** (pregunta sobre la partida antes de terminar el análisis profundo, con panel inferior en móvil) y **selector de los 10 héroes en 1 clic**.
+- **Veredicto, narrativa causal flexible (`v155`) y guía accionable**: veredicto con saltos clicables al minuto exacto, recorte 3D y tus 6 objetos finales con minuto de compra; estructura flexible sin bloques rígidos (`story` y `tempo_check` opcionales), **guía accionable** (`when` / `do` / `why` con mecánicas y datos STRATZ) y **escenario táctico 2D de 2 columnas** con consulta por clic.
+- **Punto de inflexión, panel de 3 pestañas y señales Trace v5/v6**: **curva de oro**, **barra de peleas**, pestañas **Plan 5v5 / 10 jugadores y referencias / Mapa táctico 1 Hz** y telemetría Trace v5/v6 (ranuras 16/17 de artefactos y encantamientos neutrales, modificadores incondicionales de Break/Anti-Heal/Save 7.40–7.42a, causalidad de Smoke, daño/Fragmento del Tormentador, TPs interrumpidos y `exposed_to_enemy` estrictamente cuando `extractor.visibility_verified === true`).
+- **Player Coach entre partidas sin PII, Resumen grupal SSE v4 y póster PNG**: diagnostica hasta 30 partidas PvP estándar con separación por rol (Core 1–3 vs Support 4–5) y plan para ganar (`dota2.ai/player-review@2`) con traspaso sin `accountId` en la URL hacia `/r/:matchId`; **Resumen grupal agéntico por SSE v4** (`.dem` completo y modo degradado OpenDota), asesor de parche y exportación de **póster PNG `1200×900`**.
 
 ---
 
@@ -79,7 +74,7 @@ Todo lo siguiente sale directamente de una partida real incluida en este reposit
 
 <img src="docs/assets/architecture.es.svg" alt="Arquitectura de dota2.ai: el replay .dem de Valve/Perfect World se destila en una traza de ~250 KB, es investigado por 23 herramientas de consulta, validado por verifyReview en código y mostrado con pruebas recalculadas desde la traza" width="100%">
 
-1. **Traza del replay (`packages/review-engine/src/trace`)**: los replays `.dem` de Source 2 desde Valve o Perfect World se extraen en una traza columnar compacta (posiciones de héroes a 1 Hz, lanzamientos, registro de combate, muertes, peleas, objetivos, wards y tiempos de objetos) y siempre se leen mediante `linkHeroNames`.
+1. **Traza del replay (`packages/review-engine/src/trace`)**: los replays `.dem` de Source 2 desde Valve o Perfect World se extraen en una traza columnar compacta (posiciones de héroes a 1 Hz, lanzamientos, registro de combate, muertes, peleas, objetivos, wards, tiempos de objetos y señales opcionales Trace v5/v6: ranuras neutrales 16/17, modificadores Break/Anti-Heal/Save, telemetría de Smoke, daño/Fragmento del Tormentador, TPs interrumpidos y `exposed_to_enemy` cuando `extractor.visibility_verified === true`) y siempre se leen mediante `linkHeroNames`.
 2. **23 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas); el resumen general (`match_brief`) se preinyecta desde el primer turno. El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas sin alucinar habilidades de parches nuevos.
 3. **Verificación garantizada en código (`lib/agent/review/verify.js`)**: cada marca de tiempo, estadística, porcentaje de objetos y `ref` se verifica contra las salidas reales de herramientas de esa ejecución. Las frases sin respaldo tienen 1 ronda de reparación y luego se descartan. **Lo desconocido nunca es `false`** (los datos faltantes quedan en `null` + `gaps`), **se rechazan afirmaciones sobre visión / niebla de guerra**, y **todas las tarjetas de prueba y replays 2D se recalculan desde la traza** (`lib/agent/evidence.js`), nunca se confían al texto del modelo.
 4. **Base compilada de mecánicas de Dota 2 y evaluación Golden Rubric**: las mecánicas activas de habilidades/objetos se compilan y validan con `node scripts/kb-compile.mjs --check`, y la calidad de coaching se evalúa con `scripts/eval-run.mjs` y `scripts/eval-review.mjs`.
@@ -116,7 +111,7 @@ Un único motor de revisión impulsa cuatro superficies en **Español (`es`), En
 
 ### 1. Web (`https://dota2.ai`)
 
-Abre **[https://dota2.ai/?lang=es](https://dota2.ai/?lang=es)** y pega cualquier ID de partida de Dota 2, enlace de OpenDota / Dotabuff / STRATZ o código de amigo de Steam. Elige tu héroe, ejecuta la revisión del replay, explora el panel táctico de 4 pestañas, chatea con el coach o guarda un póster de batalla PNG oscuro de `1200×900`.
+Abre **[https://dota2.ai/?lang=es](https://dota2.ai/?lang=es)** y pega cualquier ID de partida de Dota 2, enlace de OpenDota / Dotabuff / STRATZ o código de amigo de Steam. Elige tu héroe, explora MatchStudio en 3 pestañas con Copilot desde el segundo 0 o guarda un póster de batalla PNG oscuro de `1200×900`.
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
@@ -146,7 +141,7 @@ Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`
 
 ### 3. Servidor MCP (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
 
-Endpoint Streamable HTTP alojado en **`https://dota2.ai/mcp`** con **6 herramientas** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`):
+Endpoint Streamable HTTP alojado en **`https://dota2.ai/mcp`** con **7 herramientas** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`):
 
 | Cliente | Configuración |
 | --- | --- |
@@ -214,7 +209,7 @@ lib/agent/                        Agente de revisión: ciclo, 23 herramientas, v
 lib/data/                         Constantes por parche 7.40–7.42a, base de mecánicas KB, Wiki offline de Dota 2
 lib/upstream/                     Clientes multifuente (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
 packages/review-engine/src/trace  Constructor de traza columnar y primitivas de consulta
-src/agent/, src/coach/, src/user/ Interfaz Obsidian Forge, panel táctico 4 pestañas, póster PNG, multicuenta
+src/agent/, src/coach/, src/studio/, src/patch/, src/developers/, src/user/  Interfaz MatchStudio, Copilot 0 s, rutas /patch y /developers, póster PNG, multicuenta local
 packages/dsh/, packages/mcp/      Plugin DeepSeek Harness y servidor MCP (Streamable HTTP / stdio)
 packages/cli/                     CLI online/offline, consulta de wiki e inspector de trazas
 server.js                         Servidor Express

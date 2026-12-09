@@ -246,24 +246,323 @@
 .cx-top-nav {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: 8px;
+  gap: 8px;
+  margin-left: 10px;
 }
 
 .cx-top-nav-link {
-  padding: 4px 9px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-2);
   text-decoration: none;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  border: 1px solid transparent;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cx-top-nav-link.is-dev {
+  color: var(--gold);
+  border-color: rgba(228, 181, 92, 0.32);
+  background: rgba(228, 181, 92, 0.08);
+}
+
+.cx-top-nav-link.is-dev:hover,
+.cx-top-nav-link.is-dev.is-active {
+  color: #fff;
+  border-color: rgba(228, 181, 92, 0.65);
+  background: rgba(228, 181, 92, 0.2);
+}
+
+.cx-top-nav-ico {
+  flex: 0 0 auto;
+  opacity: 0.9;
 }
 
 .cx-top-nav-link:hover,
 .cx-top-nav-link.is-active {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* Above-the-fold Hero MCP / CLI / DSH quick-access bar */
+.st-hero-dev-bar {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(20, 26, 37, 0.92), rgba(14, 18, 27, 0.96));
+  border: 1px solid rgba(228, 181, 92, 0.24);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.st-hero-dev-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-right: 4px;
+}
+
+.st-hero-dev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(15, 20, 29, 0.78);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.st-hero-dev-pill code {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: #cbd5e1;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.st-hero-dev-pill.is-mcp {
+  border-color: rgba(228, 181, 92, 0.42);
+  background: rgba(228, 181, 92, 0.1);
+}
+
+.st-hero-dev-pill.is-mcp .st-hero-dev-sig {
+  font-family: var(--mono);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.st-hero-dev-pill.is-cli {
+  border-color: rgba(96, 165, 250, 0.36);
+  background: rgba(96, 165, 250, 0.08);
+}
+
+.st-hero-dev-pill.is-dsh {
+  border-color: rgba(129, 140, 248, 0.36);
+  background: rgba(129, 140, 248, 0.08);
+}
+
+.st-hero-dev-pill:hover {
+  border-color: var(--gold);
+  background: rgba(228, 181, 92, 0.16);
+  transform: translateY(-1px);
+}
+
+/* Prominent Homepage 3-Card MCP · CLI · DeepSeek Harness Showcase */
+.st-agent-access {
+  margin-top: 28px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(22, 28, 40, 0.94), rgba(14, 18, 27, 0.96));
+  border: 1px solid rgba(228, 181, 92, 0.24);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.st-agent-access-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.st-agent-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.st-agent-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.st-agent-all-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 181, 92, 0.35);
+  background: rgba(228, 181, 92, 0.09);
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.st-agent-all-link:hover {
+  border-color: var(--gold);
+  background: rgba(228, 181, 92, 0.18);
+}
+
+.st-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.st-agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(11, 15, 23, 0.85);
+  border: 1px solid var(--line);
+  transition: border-color 0.15s ease;
+}
+
+.st-agent-card.is-mcp { border-top: 2px solid rgba(228, 181, 92, 0.75); }
+.st-agent-card.is-cli { border-top: 2px solid rgba(96, 165, 250, 0.75); }
+.st-agent-card.is-dsh { border-top: 2px solid rgba(129, 140, 248, 0.75); }
+
+.st-agent-card:hover {
+  border-color: rgba(228, 181, 92, 0.45);
+}
+
+.st-agent-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.st-agent-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.st-agent-badge.is-mcp { background: rgba(228, 181, 92, 0.15); color: var(--gold); }
+.st-agent-badge.is-cli { background: rgba(96, 165, 250, 0.15); color: #93c5fd; }
+.st-agent-badge.is-dsh { background: rgba(129, 140, 248, 0.16); color: #a5b4fc; }
+
+.st-agent-endpoint {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.st-agent-card h3 {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--text);
+}
+
+.st-agent-card p {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.5;
+  color: var(--text-2);
+  flex: 1 1 auto;
+}
+
+.st-agent-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #080b11;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.st-agent-cmd pre {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #e6edf8;
+}
+
+.st-agent-copy {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(228, 181, 92, 0.35);
+  background: rgba(228, 181, 92, 0.1);
+  color: var(--gold);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.st-agent-copy:hover {
+  background: rgba(228, 181, 92, 0.24);
+  color: #fff;
+}
+
+.st-agent-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.st-agent-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.st-agent-link.is-muted {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.st-agent-link:hover {
+  text-decoration: underline;
+  color: #fff;
+}
+
+@media (max-width: 960px) {
+  .st-agent-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .st-agent-access {
+    padding: 16px;
+  }
 }
 
 /* Standalone /patch & /developers page framing */

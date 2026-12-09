@@ -214,6 +214,31 @@ describe('home: focused entry, search focus shortcut & /developers route', () =>
     expect(container.querySelector('.st-demo')).toBeTruthy();
     expect(container.querySelector('a[href="/patch?lang=en"]')).toBeTruthy();
     expect(container.querySelector('a[href="/developers?lang=en"]')).toBeTruthy();
+    // Prominent topbar & hero MCP/CLI/DSH quick-connect entry + 3-card quick-start showcase.
+    expect(container.querySelector('header a.cx-top-nav-link.is-dev')).toBeTruthy();
+    const heroBar = container.querySelector('.st-hero-dev-bar') as HTMLElement;
+    expect(heroBar).toBeTruthy();
+    expect(heroBar.querySelector('a[href="/developers?lang=en#ways-mcp"]')).toBeTruthy();
+    expect(heroBar.querySelector('a[href="/developers?lang=en#ways-cli"]')).toBeTruthy();
+    expect(heroBar.querySelector('a[href="/developers?lang=en#ways-dsh"]')).toBeTruthy();
+    const access = container.querySelector('section.st-agent-access#agent-access') as HTMLElement;
+    expect(access).toBeTruthy();
+    expect(access.querySelectorAll('.st-agent-card')).toHaveLength(3);
+    expect(access.textContent).toContain(`MCP · ${MCP_TOOLS.length} tools`);
+    expect(access.querySelector(`a[href="${CURSOR_INSTALL}"]`)).toBeTruthy();
+  });
+
+  it('home 3-card MCP / CLI / DSH showcase copies exact setup commands in one click', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { container } = home();
+    const access = container.querySelector('section.st-agent-access#agent-access') as HTMLElement;
+    fireEvent.click(within(access).getByRole('button', { name: 'Copy MCP' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(AGENT_CLIENTS[0].line));
+    fireEvent.click(within(access).getByRole('button', { name: 'Copy CLI' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter'));
+    fireEvent.click(within(access).getByRole('button', { name: 'Copy DSH' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(DSH_INSTALL));
   });
 
   it('does not autoFocus the search box on load, and focuses it when pressing /', () => {
@@ -224,7 +249,17 @@ describe('home: focused entry, search focus shortcut & /developers route', () =>
     expect(document.activeElement).toBe(input);
   });
 
-  it('#ways-dsh opens the DSH tab from another one on /developers', async () => {
+  it('#ways-dsh, #ways-mcp, and #ways-cli select the matching tab on /developers via hash navigation and hashchange', async () => {
+    const rMcp = devs('/developers?lang=en#ways-mcp');
+    const waysMcp = rMcp.container.querySelector('.hm-ways') as HTMLElement;
+    await waitFor(() => expect(within(waysMcp).getByRole('tab', { name: 'Agent (MCP)' }).getAttribute('aria-selected')).toBe('true'));
+    rMcp.unmount();
+
+    const rCli = devs('/developers?lang=en#ways-cli');
+    const waysCli = rCli.container.querySelector('.hm-ways') as HTMLElement;
+    await waitFor(() => expect(within(waysCli).getByRole('tab', { name: 'CLI' }).getAttribute('aria-selected')).toBe('true'));
+    rCli.unmount();
+
     const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
@@ -242,6 +277,8 @@ describe('home: focused entry, search focus shortcut & /developers route', () =>
       expect(container.querySelector('.om-banner')).toBeNull();
       expect(container.querySelector('.cx-top-gh')).toBeNull();
       expect(container.querySelector('.hm-spectra')).toBeNull();
+      expect(container.querySelector('.st-hero-dev-bar')).toBeNull();
+      expect(container.querySelector('.st-agent-access')).toBeNull();
     } finally { restore(); }
   });
 });
