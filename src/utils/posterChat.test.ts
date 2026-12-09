@@ -107,9 +107,9 @@ describe('the coach chat studio', () => {
     expect(idle.opacity).toBe('1');
   });
 
-  it('the drawer keeps its chiseled square edge against the screen, and a phone gets the whole screen', () => {
+  it('the drawer keeps its chiseled edge on tablets and uses a bottom half-sheet on mobile', () => {
     const agent = noComments(sheet);
     expect(agent).toMatch(/@media \(max-width: 1120px\) \{[\s\S]*?\.ag-chat \{[^}]*position: fixed;[^}]*border-radius: 16px 0 0 16px;/);
-    expect(agent).toMatch(/@media \(max-width: 520px\) \{\s*\.ag-chat \{[^}]*border-radius: 0;/);
+    expect(agent).toMatch(/@media \(max-width: 960px\) \{[\s\S]*?\.ag-chat\.is-drawer \{[^}]*top: auto;[^}]*bottom: 0;[^}]*max-height: min\(64dvh,[^}]*border-radius: 16px 16px 0 0;/);
   });
 });

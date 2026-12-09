@@ -22,6 +22,7 @@ const T: Record<string, Record<Lang, string>> = {
   times: { en: '×{n}', zh: '{n} 次', ru: '×{n}', es: '×{n}' },
   play: { en: 'Replay on the map', zh: '在地图上重放', ru: 'Показать на карте', es: 'Repetir en el mapa' },
   close: { en: 'Close the replay', zh: '收起回放', ru: 'Скрыть повтор', es: 'Cerrar repetición' },
+  askDeath: { en: 'Ask coach', zh: '问教练', ru: 'Спросить тренера', es: 'Preguntar' },
   untimed: { en: '{n} more with no time in this summary.', zh: '另有 {n} 次，这份汇总里没有时间。', ru: 'Ещё {n} без отметки времени в сводке.', es: '{n} más sin marca de tiempo en este resumen.' },
   in_a_fight: { en: 'in a fight', zh: '团战中', ru: 'в драке', es: 'en pelea' },
   outside_fights: { en: 'outside a fight', zh: '团战外', ru: 'вне драки', es: 'fuera de pelea' },
@@ -35,7 +36,7 @@ const seconds = (clock: string): number | null => { const m = /^(-)?(\d{1,3}):([
 
 interface Summary { deaths_total: number; killed_by: Record<string, number>; deaths_where: Record<string, string[]> }
 
-export const WaitDeaths: React.FC<{ matchId: string; hero: string; lang: Lang }> = ({ matchId, hero, lang }) => {
+export const WaitDeaths: React.FC<{ matchId: string; hero: string; lang: Lang; onAsk?: (label: string, refs: string[]) => void }> = ({ matchId, hero, lang, onAsk }) => {
   const t = (k: string) => T[k][lang];
   const [data, setData] = useState<{ record: Summary; names: Record<string, string> } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -80,8 +81,20 @@ export const WaitDeaths: React.FC<{ matchId: string; hero: string; lang: Lang }>
                 <div>
                   <p className="ag-wait-tags">{LABELS.filter((k) => where(k).includes(r.clock)).map((k) => <span key={k} className="ag-chip">{t(k)}</span>)}</p>
                   {/* The time is in the row beside it; in the button's name too, so eleven buttons are not one name read eleven times. */}
-                  <button type="button" className="ag-link" aria-expanded={open === r.at} aria-label={`${open === r.at ? t('close') : t('play')} · ${r.clock}`} onClick={() => toggle(r.at)}>{open === r.at ? t('close') : t('play')}</button>
-                  {open === r.at && <MomentReplay matchId={matchId} hero={hero} lang={lang} t={r.at} />}
+                  <div className="ag-wait-row-actions">
+                    <button type="button" className="ag-link" aria-expanded={open === r.at} aria-label={`${open === r.at ? t('close') : t('play')} · ${r.clock}`} onClick={() => toggle(r.at)}>{open === r.at ? t('close') : t('play')}</button>
+                    {onAsk && (
+                      <button
+                        type="button"
+                        className="ag-link"
+                        aria-label={`${t('askDeath')} · ${r.clock}`}
+                        onClick={() => onAsk(r.clock, [`state:${r.at}`, `deaths:${hero}`])}
+                      >
+                        {t('askDeath')}
+                      </button>
+                    )}
+                  </div>
+                  {open === r.at && <MomentReplay matchId={matchId} hero={hero} lang={lang} t={r.at} onAsk={onAsk} />}
                 </div>
               </li>
             ))}

@@ -467,3 +467,327 @@
     padding: 14px;
   }
 }
+
+/* ==========================================================================
+   P2-B MatchStudio: 10-Hero Roster Switcher, Origin Focus & TacticalStage
+   ========================================================================== */
+
+.st-ctx-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+
+.st-ctx-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.st-ctx-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.st-ctx-back:hover {
+  text-decoration: underline;
+}
+
+.st-ctx-focus {
+  margin: 0;
+  flex: 1 1 220px;
+  color: var(--text-2);
+}
+
+.st-ctx-focus strong {
+  color: var(--text);
+}
+
+.st-ctx-ask {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-ctx-ask:hover {
+  background: var(--panel-3);
+}
+
+.st-roster-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.st-roster-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-roster-side {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-right: 4px;
+}
+
+.st-roster-group.is-radiant .st-roster-side {
+  color: var(--radiant);
+}
+
+.st-roster-group.is-dire .st-roster-side {
+  color: var(--dire);
+}
+
+.st-roster-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  line-height: 16px;
+  padding: 0 9px 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.st-roster-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.st-roster-btn.is-active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.st-roster-name {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-stage {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.st-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.st-stage-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.st-stage-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.st-stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-stage-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  gap: 2px;
+}
+
+.st-stage-tab {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.st-stage-tab.is-active {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.st-stage-ask {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.st-stage-ask:hover {
+  background: var(--panel-3);
+}
+
+.st-stage-moment {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-stage-moment-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Click-to-interrogate hooks across visual surfaces */
+.ag-replay-hero.is-clickable {
+  cursor: pointer;
+}
+
+.ag-replay-deaths li:has(.ag-replay-event-ask) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ag-replay-deaths li:has(.ag-replay-event-ask) .ag-replay-event-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.ag-replay-event-ask {
+  flex: none;
+  margin-right: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ag-replay-event-ask:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ag-track-replay-actions,
+.ag-wait-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pz-pl-ask {
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.pz-pl-ask:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ag-stratz-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-stratz-chip-btn:hover strong {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .st-roster-bar {
+    height: 48px;
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    padding: 8px;
+  }
+
+  .st-roster-group {
+    flex-wrap: nowrap;
+  }
+}

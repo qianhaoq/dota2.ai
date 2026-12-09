@@ -148,6 +148,12 @@ const T: Record<string, Record<Lang, string>> = {
     ru: 'Скрыть повтор драки',
     es: 'Cerrar repetición de pelea',
   },
+  askFight: {
+    en: 'Ask coach',
+    zh: '问教练',
+    ru: 'Спросить тренера',
+    es: 'Preguntar',
+  },
   itemsTitle: {
     en: 'Your key items, when first held',
     zh: '你的关键装备到手时间',
@@ -164,7 +170,7 @@ const T: Record<string, Record<Lang, string>> = {
 
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> = ({ matchId, hero, lang }) => {
+export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang; onAsk?: (label: string, refs: string[]) => void }> = ({ matchId, hero, lang, onAsk }) => {
   const t = (k: string) => T[k][lang];
   const [overview, setOverview] = useState<OverviewRecord | null>(null);
   const [items, setItems] = useState<{ list: BigItem[]; names: Record<string, string> } | null>(null);
@@ -324,7 +330,7 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
             duration={overview.duration.t}
             turn={turnRef}
             lang={lang}
-            onAsk={() => {}}
+            onAsk={onAsk ?? (() => {})}
             onSelectFight={toggleFight}
             fightActionLabel={t('playFight')}
           />
@@ -333,11 +339,20 @@ export const WaitFacts: React.FC<{ matchId: string; hero: string; lang: Lang }> 
             <div className="ag-wait-fight-replay">
               <p className="ag-wait-fight-head">
                 <span className="ag-wait-clock">{selectedFight.clock}</span>
+                {onAsk && (
+                  <button
+                    type="button"
+                    className="ag-link"
+                    onClick={() => onAsk(selectedFight.clock, [selectedFight.ref])}
+                  >
+                    {t('askFight')}
+                  </button>
+                )}
                 <button type="button" className="ag-link" onClick={() => setSelectedFight(null)}>
                   {t('closeFight')}
                 </button>
               </p>
-              <MomentReplay matchId={matchId} hero={hero} lang={lang} t={selectedFight.from} to={selectedFight.to} />
+              <MomentReplay matchId={matchId} hero={hero} lang={lang} t={selectedFight.from} to={selectedFight.to} onAsk={onAsk} />
             </div>
           )}
         </div>

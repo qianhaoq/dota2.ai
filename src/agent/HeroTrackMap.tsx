@@ -154,6 +154,8 @@ export interface HeroTrackMapProps {
   heroes?: AgentHero[];
   /** Optional callback fired when the user clicks a death or path point to jump to MomentReplay. */
   onPlayMoment?: (t: number, heroKey: string) => void;
+  /** Optional callback to ask the AI coach about a selected moment or hero on the map. */
+  onAsk?: (label: string, refs: string[]) => void;
   /** Render inside a collapsible `<details>` disclosure (recommended on the match page). */
   collapsible?: boolean;
   /** Initial open state when `collapsible` is true (default false — loads on demand). */
@@ -185,6 +187,7 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   lang,
   heroes: rosterHeroes,
   onPlayMoment,
+  onAsk,
   collapsible = false,
   defaultOpen = false,
   anchorId,
@@ -878,11 +881,22 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
             <div className="ag-track-replay">
               <div className="ag-track-replay-head">
                 <strong>{t(T.replayHead).replace('{clock}', selectedMoment.clock)}</strong>
-                <button type="button" className="ag-link" onClick={() => setSelectedMoment(null)}>
-                  {t(T.closeReplay)}
-                </button>
+                <div className="ag-track-replay-actions">
+                  {onAsk && (
+                    <button
+                      type="button"
+                      className="ag-link"
+                      onClick={() => onAsk(selectedMoment.clock, [`state:${selectedMoment.t}`])}
+                    >
+                      {lang === 'zh' ? '就这一刻问教练' : lang === 'ru' ? 'Спросить тренера' : lang === 'es' ? 'Preguntar al entrenador' : 'Ask coach about this moment'}
+                    </button>
+                  )}
+                  <button type="button" className="ag-link" onClick={() => setSelectedMoment(null)}>
+                    {t(T.closeReplay)}
+                  </button>
+                </div>
               </div>
-              <MomentReplay matchId={matchId} hero={selectedMoment.hero} lang={lang} t={selectedMoment.t} />
+              <MomentReplay matchId={matchId} hero={selectedMoment.hero} lang={lang} t={selectedMoment.t} onAsk={onAsk} />
             </div>
           )}
         </>

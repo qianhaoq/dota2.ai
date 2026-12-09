@@ -272,6 +272,10 @@ export type ReviewState =
       cached?: boolean;
       /** True when generated with the reader's own DeepSeek API key and cached strictly in browser storage. */
       byok?: boolean;
+      /** Server-signed HMAC token returned by `/review/byok` (`service.reviewByok()`) binding `review` to `(matchId, hero, lang)` for stateless BYOK follow-up chat. */
+      review_sig?: string | null;
+      /** Legacy alias for `review_sig` when translated to `/chat` request payloads. */
+      byok_review_sig?: string | null;
       /** Set when a recent refresh attempt failed while the older compatible review stays accessible. */
       refresh_failed?: { reason: string | null };
     }
@@ -757,7 +761,15 @@ export async function startReviewByok(
 /** One chat turn about a match. Automatically falls back without BYOK header if server returns 501 byok_not_enabled. */
 export async function askAgent(
   matchId: string,
-  body: { hero: string; lang: string; question: string; history: ChatTurn[]; model?: string },
+  body: {
+    hero: string;
+    lang: string;
+    question: string;
+    history: ChatTurn[];
+    model?: string;
+    byok_review?: DeepReview;
+    byok_review_sig?: string;
+  },
   ev: ChatEvents,
   signal?: AbortSignal,
   opts?: { allowByok?: boolean },

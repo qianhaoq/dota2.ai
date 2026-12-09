@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { AgentApiError, askAgent, type ChatTurn, type ToolStep } from './api';
+import { AgentApiError, askAgent, type ChatTurn, type DeepReview, type ToolStep } from './api';
 import { trackEvent } from '../services/analytics';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
@@ -36,6 +36,7 @@ const DRAWER_FOCUSABLE = [
 const T = {
   title: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера', es: 'Pregunta al entrenador' },
   sub: { en: 'Ask about any fight, death, or build in this match — the coach checks the replay before answering.', zh: '本局任意团战、阵亡、出装都能直接问；教练会先查录像再回答，录像看不到的会直说。', ru: 'Спросите о любой драке, смерти или сборке — тренер сначала проверит реплей и ответит по фактам.', es: 'Pregunta por cualquier pelea, muerte o compra de esta partida: el entrenador consulta la repetición antes de responder.' },
+  subWaiting: { en: 'The replay is parsed — you can ask about any death, fight, or build right now without waiting for the full review.', zh: '录像已就绪——无需等待完整复盘写完，现在就能直接追问任意阵亡、团战或出装。', ru: 'Реплей уже разобран — можно сразу спрашивать про любую смерть, драку или сборку, не дожидаясь полного отчёта.', es: 'La repetición ya está lista: puedes preguntar ahora mismo por cualquier muerte, pelea o compra sin esperar el análisis completo.' },
   placeholder: { en: 'Ask about this match, e.g. How should I have played the fight at 30:26?', zh: '直接问本局任意细节，例如：30:26 那波团我该怎么打？', ru: 'Спросите о матче, напр.: Как мне стоило сыграть драку на 30:26?', es: 'Pregunta sobre esta partida, p. ej.: ¿Cómo debí jugar la pelea del 30:26?' },
   send: { en: 'Ask', zh: '提问', ru: 'Спросить', es: 'Preguntar' },
   stop: { en: 'Stop', zh: '停止', ru: 'Стоп', es: 'Detener' },
@@ -222,6 +223,10 @@ export const ChatRail = forwardRef<ChatHandle, {
   model?: string | null;
   /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
   byokSupported?: boolean;
+  /** Signed browser-local BYOK review payload so stateless chat knows the user's BYOK review. */
+  byokReview?: { review: DeepReview; sig: string } | null;
+  /** True when the parsed trace is ready and Chat is unlocked before deep review completes. */
+  waitingReview?: boolean;
   heroName?: string | null;
   heroImg?: string | null;
   open?: boolean;
@@ -235,6 +240,8 @@ export const ChatRail = forwardRef<ChatHandle, {
   suggestions,
   model = null,
   byokSupported = true,
+  byokReview = null,
+  waitingReview = false,
   heroName = null,
   heroImg = null,
   open = true,
@@ -488,7 +495,14 @@ export const ChatRail = forwardRef<ChatHandle, {
     let sawDone = false;
     let sawError = false;
     try {
-      await askAgent(matchId, { hero, lang, question: sent, history, ...(model ? { model } : {}) }, {
+      await askAgent(matchId, {
+        hero,
+        lang,
+        question: sent,
+        history,
+        ...(model ? { model } : {}),
+        ...(byokReview ? { byok_review: byokReview.review, byok_review_sig: byokReview.sig } : {}),
+      }, {
         onStep: (step) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, steps: [...x.steps, step] }));
@@ -620,7 +634,7 @@ export const ChatRail = forwardRef<ChatHandle, {
               )}
             </div>
           </div>
-          <p>{t(T.sub)}</p>
+          <p>{t(waitingReview ? T.subWaiting : T.sub)}</p>
         </header>
         <div ref={logRef} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
           {turns.length === 0 && suggestions.length > 0 && (

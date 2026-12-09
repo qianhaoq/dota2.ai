@@ -42,23 +42,45 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     );
   }
   if (data.kind === 'track') {
+    const secs = Array.isArray(r.seconds) ? r.seconds : [];
+    const hasVerifiedExposure = secs.some((s: any) => typeof s?.exposed_to_enemy === 'boolean');
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{N(r.hero)}</b> · {r.from}–{r.to}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
-          <table className="ag-lane"><tbody>
-            {(r.seconds ?? []).map((s: any) => (
-              <tr key={s.clock}><td>{s.clock}</td>
-                {s.known === false ? <td colSpan={4}>–</td> : <>
-                  <td>{s.alive ? (s.place ? N(s.place) : '') : t(T.doing.dead)}</td>
-                  <td>{s.doing && T.doing[s.doing] ? t(T.doing[s.doing]) : ''}</td>
-                  <td>{s.hp_pct != null ? `${s.hp_pct}%` : '–'}</td>
-                  <td>{s.mana ?? '–'}</td>
-                </>}
-              </tr>
-            ))}
-          </tbody></table>
+          <table className="ag-lane">
+            {hasVerifiedExposure && (
+              <thead>
+                <tr>
+                  {T.trackCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}
+                  <th scope="col" title={t(T.exposedSource)}>{t(T.exposedCol)}</th>
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {secs.map((s: any) => (
+                <tr key={s.clock}><td>{s.clock}</td>
+                  {s.known === false ? <td colSpan={hasVerifiedExposure ? 5 : 4}>–</td> : <>
+                    <td>{s.alive ? (s.place ? N(s.place) : '') : t(T.doing.dead)}</td>
+                    <td>{s.doing && T.doing[s.doing] ? t(T.doing[s.doing]) : ''}</td>
+                    <td>{s.hp_pct != null ? `${s.hp_pct}%` : '–'}</td>
+                    <td>{s.mana ?? '–'}</td>
+                    {hasVerifiedExposure && (
+                      <td title={typeof s.exposed_to_enemy === 'boolean' ? t(T.exposedSource) : undefined}>
+                        {typeof s.exposed_to_enemy === 'boolean' ? (
+                          <span className={`ag-chip ${s.exposed_to_enemy ? 'is-warn' : ''}`}>
+                            {t(s.exposed_to_enemy ? T.exposedYes : T.exposedNo)}
+                          </span>
+                        ) : '–'}
+                      </td>
+                    )}
+                  </>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+        {hasVerifiedExposure && <p className="ag-rec-note">{t(T.exposedSource)}</p>}
       </div>
     );
   }

@@ -164,6 +164,31 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         )}
         {r.controls_on_me.length > 0 && <p className="ag-rec-line"><span>{t(T.disables)}</span>{r.controls_on_me.map((c: any, i: number) => <span key={i} className="ag-chip">{N(c.modifier)} · {N(c.from)}{c.duration ? ` · ${c.duration}${t(T.sec)}` : ''}</span>)}</p>}
         {r.observers_within_1600 && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.observers_within_1600.my_team}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.observers_within_1600.enemy}</span></p>}
+        {r.exposed_to_enemy && typeof r.exposed_to_enemy === 'object' && (
+          typeof r.exposed_to_enemy.at_window_start === 'boolean'
+          || typeof r.exposed_to_enemy.seconds_exposed_in_window === 'number'
+          || typeof r.exposed_to_enemy.seconds_exposed_before_first_damage === 'number'
+        ) && (
+          <p className="ag-rec-line" title={t(T.exposedSource)}>
+            <span>{t(T.exposedCol)}</span>
+            {typeof r.exposed_to_enemy.at_window_start === 'boolean' && (
+              <span className={`ag-chip ${r.exposed_to_enemy.at_window_start ? 'is-warn' : ''}`}>
+                {t(T.exposedAtStart)} · {t(r.exposed_to_enemy.at_window_start ? T.exposedYes : T.exposedNo)}
+              </span>
+            )}
+            {typeof r.exposed_to_enemy.seconds_exposed_in_window === 'number' && (
+              <span className="ag-chip">
+                {t(T.exposedInWindow)} <em>{r.exposed_to_enemy.seconds_exposed_in_window}{t(T.sec)}</em>
+                {typeof r.exposed_to_enemy.sampled_seconds === 'number' && ` / ${r.exposed_to_enemy.sampled_seconds}${t(T.sec)}`}
+              </span>
+            )}
+            {typeof r.exposed_to_enemy.seconds_exposed_before_first_damage === 'number' && (
+              <span className="ag-chip">
+                {t(T.exposedBeforeDmg)} <em>{r.exposed_to_enemy.seconds_exposed_before_first_damage}{t(T.sec)}</em>
+              </span>
+            )}
+          </p>
+        )}
         {/* Known on its own: a trace with buybacks and no wards, or a death whose position was not sampled, still shows it. */}
         {typeof r.bought_back === 'string' && <p className="ag-rec-line"><span className="ag-chip">{t(T.boughtBack)} {r.bought_back}</span></p>}
         {r.reincarnation_at_death && T.reincStates[r.reincarnation_at_death.state] && (
@@ -412,12 +437,19 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
   }
   if (data.kind === 'state') {
     const yes = (v: boolean | null | undefined) => (v == null ? '–' : t(v ? T.yes : T.no));
+    const allStateHeroes = [...(r.my_team?.heroes ?? []), ...(r.enemy?.heroes ?? [])];
+    const hasVerifiedExposure = allStateHeroes.some((h: any) => typeof h?.exposed_to_enemy === 'boolean');
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
-            <thead><tr>{T.stateCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+            <thead>
+              <tr>
+                {T.stateCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}
+                {hasVerifiedExposure && <th scope="col" title={t(T.exposedSource)}>{t(T.exposedCol)}</th>}
+              </tr>
+            </thead>
             <tbody>
               {[['my_team', 'is-ally'], ['enemy', 'is-enemy']].flatMap(([k, cls]) => (r[k]?.heroes ?? []).map((h: any) => (
                 <tr key={h.hero} className={cls}>
@@ -428,11 +460,21 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
                   <td>{h.ultimate ? (h.ultimate.ready === true ? t(T.yes) : h.ultimate.ready === false ? `${t(T.no)}${h.ultimate.seconds_left != null ? ` · ${h.ultimate.seconds_left}${t(T.sec)}` : ''}` : '–') : '–'}</td>
                   <td>{yes(h.black_king_bar_ready)}</td>
                   <td>{yes(h.tp_ready)}</td>
+                  {hasVerifiedExposure && (
+                    <td title={typeof h.exposed_to_enemy === 'boolean' ? t(T.exposedSource) : undefined}>
+                      {typeof h.exposed_to_enemy === 'boolean' ? (
+                        <span className={`ag-chip ${h.exposed_to_enemy ? 'is-warn' : ''}`}>
+                          {t(h.exposed_to_enemy ? T.exposedYes : T.exposedNo)}
+                        </span>
+                      ) : '–'}
+                    </td>
+                  )}
                 </tr>
               )))}
             </tbody>
           </table>
         </div>
+        {hasVerifiedExposure && <p className="ag-rec-note">{t(T.exposedSource)}</p>}
       </div>
     );
   }

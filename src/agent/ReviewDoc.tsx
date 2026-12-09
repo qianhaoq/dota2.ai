@@ -295,7 +295,7 @@ const PosterFindingCard: React.FC<{
           </div>
           {stage.mode === 'replay' && stage.moment != null && (
             <div className="pz-deck-stage-body">
-              <MomentReplay matchId={matchId} hero={hero} lang={lang} t={stage.moment} />
+              <MomentReplay matchId={matchId} hero={hero} lang={lang} t={stage.moment} onAsk={onAsk} />
             </div>
           )}
           {stage.mode === 'data' && (
@@ -932,7 +932,7 @@ export const ReviewDoc: React.FC<{
                 )}
                 {!isDegraded && replayFightOpen && activeFight && (
                   <div className="ag-strip-replay">
-                    <MomentReplay matchId={matchId} hero={review.hero} lang={lang} t={activeFight.from} to={activeFight.to} />
+                    <MomentReplay matchId={matchId} hero={review.hero} lang={lang} t={activeFight.from} to={activeFight.to} onAsk={onAsk} />
                   </div>
                 )}
               </div>
@@ -1159,7 +1159,7 @@ export const ReviewDoc: React.FC<{
             {activeDeepTab === 'scoreboard' && (
               <div id="review-team" className="pz-deep-scoreboard">
                 {board}
-                {hasCheckup && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} />}
+                {hasCheckup && <CheckupCard matchId={matchId} hero={review.hero} lang={lang} onAsk={onAsk} />}
               </div>
             )}
             {activeDeepTab === 'map' && (
