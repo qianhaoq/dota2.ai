@@ -525,6 +525,10 @@ describe('P1: Unified Agent Runtime, Single Scoped Verifier & Full-Surface Laten
     expect(fights.compare_hero.hero).toBe('phantom_assassin');
     expect(fights.compare_hero.side).toBe('enemy');
     expect(typeof fights.compare_hero.fights_joined).toBe('number');
+    // Regression (PR #700 Codex P1): resolved `fights:<hero>` summary must substantiate survived/death totals.
+    const resolvedFights: any = resolveRef(trace, 'fights:phantom_assassin', { hero: 'beastmaster', lang: 'en', match });
+    expect(resolvedFights?.record?.fights_i_survived).toBe(fights.compare_hero.fights_survived);
+    expect(resolvedFights?.record?.my_deaths_in_fights).toBe(fights.compare_hero.deaths_in_fights);
 
     // Unknown compare_hero reports an explicit gap instead of crashing
     const badCmp: any = fightTool.run(

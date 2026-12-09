@@ -703,6 +703,8 @@ export const TOTALS: Record<string, Tri> = {
   fights_with_more_of_the_enemy: { en: 'Enemy brought more heroes', zh: '对方参战人数更多', ru: 'Врагов было больше', es: 'El enemigo llevó más héroes' },
   fights_the_side_with_more_heroes_lost_fewer: { en: 'Fights one side brought more heroes to', zh: '人数不等的团战', ru: 'Драки с численным перевесом одной стороны', es: 'Peleas con ventaja numérica de un bando' },
   fights_i_took_part_in: { en: 'Fights you took part in', zh: '你参战的团战', ru: 'Драк с вашим участием', es: 'Peleas en las que participaste' },
+  fights_i_survived: { en: 'Fights you survived', zh: '参战且存活的团战', ru: 'Драк, в которых вы выжили', es: 'Peleas a las que sobreviviste' },
+  my_deaths_in_fights: { en: 'Deaths in fights', zh: '团战中阵亡次数', ru: 'Смертей в драках', es: 'Muertes en peleas' },
   fights_with_unequal_numbers: { en: 'fights', zh: '场数', ru: 'драк', es: 'peleas' },
   the_side_with_more_lost_fewer: { en: 'the side with more lost fewer', zh: '人多一方少死人', ru: 'сторона в большинстве потеряла меньше', es: 'el bando con más héroes tuvo menos bajas' },
   // decision_points' totals (decision:<hero>).
