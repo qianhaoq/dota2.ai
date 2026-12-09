@@ -125,7 +125,7 @@ describe('a hero before and since the patch', () => {
 
 describe('patch tools', () => {
   it('lists the tools with JSON-schema inputs', () => {
-    expect(PATCH_TOOLS.map((t) => t.name)).toEqual(['patch_overview', 'hero_patch', 'meta_movers', 'item_patch', 'general_changes', 'search_notes', 'wiki_lookup']);
+    expect(PATCH_TOOLS.map((t) => t.name)).toEqual(['patch_overview', 'hero_patch', 'meta_movers', 'item_patch', 'patch_diff', 'general_changes', 'search_notes', 'mechanics_lookup']);
     for (const t of PATCH_TOOLS) expect(t.input_schema).toMatchObject({ type: 'object', additionalProperties: false });
     expect(ADVISOR_BUDGET).toEqual({ maxSteps: 10, maxToolCalls: 8 });
   });
@@ -257,7 +257,7 @@ describe('patch tools', () => {
       expect(potencyEn.body).not.toMatch(/\]\(wiki:[a-z]+:/);
       expect(potencyEn.en_glossary).toBeTruthy();
 
-      const wikiSchema = PATCH_TOOLS.find((t) => t.name === 'wiki_lookup')?.input_schema as any;
+      const wikiSchema = PATCH_TOOLS.find((t) => t.name === 'mechanics_lookup')?.input_schema as any;
       expect(wikiSchema?.properties?.section?.type).toBe('string');
       const secRes = tool('wiki_lookup', { mode: 'mechanic', query: 'damage order', section: '概要' }, 'en');
       expect(secRes.selected_section).toBe('概要');
@@ -384,7 +384,7 @@ describe('the advisor', () => {
   it('the prompt says what an answer may rest on and what it must not claim', () => {
     const s = advisorSystem('en');
     expect(s).toContain(`patch ${PATCH.version}`);
-    expect(s).toContain('wiki_lookup');
+    expect(s).toContain('mechanics_lookup');
     expect(s).toContain('mode "interact"');
     expect(s).toContain('NEVER leave any Chinese characters or Chinese punctuation');
     expect(s).toContain('Do not answer from memory');
@@ -400,7 +400,7 @@ describe('the advisor', () => {
     try {
       useLiveNotes({ ...NOTES, version: '7.42a', major: '7.42', releases: [] });
       const m = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w1')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w1')] },
         { text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.' },
       ]);
       const ok: any = await runAdvisor({ complete: m.complete, lang: 'en', question: 'How much does Consecrated Wraps cost?' });
@@ -408,14 +408,14 @@ describe('the advisor', () => {
         status: 'ok',
         text: 'Consecrated Wraps costs 2600 gold in total, including a 700 gold recipe.',
         unverified: [],
-        tool_calls: [{ name: 'wiki_lookup', args: { mode: 'item', item: 'consecrated_wraps' } }],
+        tool_calls: [{ name: 'mechanics_lookup', args: { mode: 'item', item: 'consecrated_wraps' } }],
       });
 
       // Same major line but newer letter release (7.42b vs 7.42a wiki) sets background_only: true
       // so advisor.sources() excludes older 7.42a wiki numbers.
       useLiveNotes({ ...NOTES, version: '7.42b', major: '7.42', releases: [] });
       const letterRun = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2b')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2b')] },
         { text: 'Consecrated Wraps costs 2600 gold.' },
         { text: 'Consecrated Wraps costs 2600 gold.' },
       ]);
@@ -426,7 +426,7 @@ describe('the advisor', () => {
       // Next major patch (7.43 vs 7.42a wiki) also excludes stale wiki numbers.
       useLiveNotes({ ...NOTES, version: '7.43', major: '7.43', releases: [] });
       const staleRun = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'w2')] },
         { text: 'Consecrated Wraps costs 2600 gold.' },
         { text: 'Consecrated Wraps costs 2600 gold.' },
       ]);
@@ -443,7 +443,7 @@ describe('the advisor', () => {
       useLiveNotes({ ...NOTES, version: '7.42a', major: '7.42', releases: [] });
       // EN reply leaking Chinese characters triggers a language repair round.
       const enLeak = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e1')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e1')] },
         { text: 'Consecrated Wraps costs 2600 gold and interacts with 物品威力.' },
         { text: 'Consecrated Wraps costs 2600 gold and interacts with Item Potency.' },
       ]);
@@ -454,7 +454,7 @@ describe('the advisor', () => {
 
       // EN reply leaking ONLY Chinese punctuation (no Han characters) is also rejected and repaired.
       const enPunctLeak = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e2')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e2')] },
         { text: 'Consecrated Wraps costs 2600 gold，recipe 700。' },
         { text: 'Consecrated Wraps costs 2600 gold, recipe 700.' },
       ]);
@@ -464,7 +464,7 @@ describe('the advisor', () => {
 
       // RU reply leaking Chinese characters triggers a Russian language repair round.
       const ruLeak = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'r1')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'r1')] },
         { text: 'Consecrated Wraps стоит 2600 золота и использует 物品威力。' },
         { text: 'Consecrated Wraps стоит 2600 золота и использует силу предметов.' },
       ]);
@@ -474,7 +474,7 @@ describe('the advisor', () => {
 
       // A stubborn CJK leak that survives repair is returned marked with kind: 'language'.
       const stubbornLeak = scripted([
-        { toolCalls: [call('wiki_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e3')] },
+        { toolCalls: [call('mechanics_lookup', { mode: 'item', item: 'consecrated_wraps' }, 'e3')] },
         { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
         { text: 'Consecrated Wraps costs 2600 gold（圣化护服）.' },
       ]);

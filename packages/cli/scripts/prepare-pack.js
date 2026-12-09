@@ -14,7 +14,7 @@ if (existsSync(wikiSrcRoot)) {
   const wikiVendor = new URL('../src/vendor/wiki/', import.meta.url);
   rmSync(wikiVendor, { recursive: true, force: true });
   mkdirSync(wikiVendor, { recursive: true });
-  for (const file of ['query.js', 'sync.js', 'live.js', 'dispatch.js']) {
+  for (const file of ['glossaries.js', 'query.js', 'sync.js', 'live.js', 'dispatch.js']) {
     cpSync(new URL(file, wikiSrcRoot), new URL(file, wikiVendor));
   }
   const wikiData = new URL('../data/wiki/', import.meta.url);

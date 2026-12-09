@@ -6,7 +6,7 @@
   "major_patch_released_at": "2026-11-18",
   "compiled_at": "2026-12-02",
   "wiki_patch": "7.42a",
-  "content_hash": "da74bf3f95c2fa237c59c6d54a82294d3750fee54249be5b4c13cbb8db6891f9",
+  "content_hash": "d73a92a021672f6fd713daf300a0b3ce8c77b7a9d235880ca991d9e9226d7bd8",
   "freshness_summary": {
     "fresh": 30,
     "timeless_verified": 38,
@@ -48,7 +48,7 @@
   ],
   "untranscribed_formula_images": 140,
   "counts": {
-    "rules": 12,
+    "rules": 13,
     "heroes": 127,
     "hero_abilities": 736,
     "items_active": 423,

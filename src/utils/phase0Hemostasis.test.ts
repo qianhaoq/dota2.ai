@@ -394,7 +394,7 @@ describe('Phase 0 factual and verifier hemostasis', () => {
     // No duplicate camelCase includeItems in any tool schema; canonical include_items remains.
     const mechFull: any = AGENT_TOOLS.find((t: any) => t.name === 'mechanics_lookup');
     const mechDeg: any = DEGRADED_TOOL_SPECS.find((t: any) => t.name === 'mechanics_lookup');
-    const patchWiki: any = PATCH_TOOLS.find((t: any) => t.name === 'wiki_lookup');
+    const patchWiki: any = PATCH_TOOLS.find((t: any) => t.name === 'mechanics_lookup');
     for (const tool of [mechFull, mechDeg, patchWiki]) {
       expect(tool.input_schema.properties.include_items).toEqual(expect.objectContaining({ type: 'boolean' }));
       expect(tool.input_schema.properties.includeItems).toBeUndefined();
