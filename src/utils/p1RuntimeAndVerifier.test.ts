@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
+import { buildFactEnvelope } from '../../lib/agent/review/factEnvelope.js';
 import { verifyText } from '../../lib/agent/review/verify.js';
 import { canRetryOnFallback, createFailover } from '../../lib/agent/failover.js';
 import { createHttpAdmitter } from '../../lib/agent/httpAdmit.js';
@@ -492,11 +494,22 @@ describe('P1: Unified Agent Runtime, Single Scoped Verifier & Full-Surface Laten
     expect(Array.isArray(econ.compare_hero.stretches)).toBe(true);
     expect(econ.compare_hero.stretches.length).toBeGreaterThan(0);
     expect(econ.compare_hero.stretches[0].gained).toBe(5200);
-    // Regression (PR #700 Codex P2): compare_hero clocks & ref must enter the verifier's fact envelope.
-    const firstItemClock = econBlank.compare_hero.first_big_items[0]?.first_held;
-    expect(typeof firstItemClock).toBe('string');
+    // Regression (PR #700 Codex P1/P2): compare_hero preserves item-level refs & summary scope so
+    // item clocks bind strictly to resolvable `item:<hero>:<item>` records, never to `farm:<hero>`.
+    const firstItem = econBlank.compare_hero.first_big_items[0];
+    expect(econBlank.compare_hero.ref_scope).toBe('summary');
+    expect(firstItem?.ref).toMatch(/^item:phantom_assassin:/);
+    expect(typeof firstItem?.first_held).toBe('string');
+    const resolvedItem: any = resolveRef(trace, firstItem.ref, { hero: 'beastmaster', lang: 'en', match });
+    expect(resolvedItem?.record?.first_held?.clock).toBe(firstItem.first_held);
+    const envelope = buildFactEnvelope([{ tool: 'economy_and_tempo', ...econBlank }]);
+    expect(envelope.refs.get('farm:phantom_assassin')?.scope).toBe('summary');
+    expect(envelope.refs.get(firstItem.ref)?.scope).toBe('record');
+    const itemSec = Math.floor(firstItem.t);
+    expect(envelope.refs.get('farm:phantom_assassin')?.times.has(itemSec)).toBe(false);
+    expect(envelope.refs.get(firstItem.ref)?.times.has(itemSec)).toBe(true);
     const verifiedCmp = verifyText(
-      `Phantom Assassin completed her first big item at ${firstItemClock}.`,
+      `Phantom Assassin completed her first big item at ${firstItem.first_held}.`,
       [{ tool: 'economy_and_tempo', ...econBlank }],
     );
     expect(verifiedCmp.ok).toBe(true);
@@ -508,6 +521,7 @@ describe('P1: Unified Agent Runtime, Single Scoped Verifier & Full-Surface Laten
       { match, perspective: 'beastmaster', lang: 'en' },
     );
     expect(fights.compare_hero).toBeTruthy();
+    expect(fights.compare_hero.ref_scope).toBe('summary');
     expect(fights.compare_hero.hero).toBe('phantom_assassin');
     expect(fights.compare_hero.side).toBe('enemy');
     expect(typeof fights.compare_hero.fights_joined).toBe('number');
