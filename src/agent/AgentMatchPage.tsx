@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Shell } from '../coach/CoachApp';
+import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
@@ -605,7 +605,6 @@ export const AgentMatchPage: React.FC = () => {
           onSwitchSolo={() => exitTeamAudit()}
           onInspectHero={(hk) => exitTeamAudit(hk)}
         />
-        <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
         {scoreboard}
       </Shell>
     );
@@ -911,7 +910,6 @@ export const AgentMatchPage: React.FC = () => {
           </>
         )}
       </div>
-      <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
       {hasTrace && heroKey && state && <HeroTrackMap matchId={matchId} hero={heroKey} lang={lang} heroes={roster} collapsible />}
       {scoreboard}
     </Shell>

@@ -96,9 +96,9 @@ describe('MyCockpit (bound-user home)', () => {
 
     const { container } = renderHome();
 
+    await waitFor(() => expect(screen.getByText('Somnus')).toBeTruthy());
     // Still strictly 1 textbox on the home page (the compact lookup input).
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
-    await waitFor(() => expect(screen.getByText('Somnus')).toBeTruthy());
     expect(screen.getByText('冠绝一世')).toBeTruthy();
     expect(screen.getByText('我的复盘工作台')).toBeTruthy();
     // Latest game card renders cleanly with direct review CTA.

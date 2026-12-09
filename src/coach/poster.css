@@ -4,6 +4,11 @@
    coach.css, cards.css, or patch.css.
    ========================================================================== */
 
+.cx-main--wide:has(.pz-poster) {
+  max-width: 1360px;
+  padding: 0 clamp(14px, 3vw, 40px) 64px;
+}
+
 /* --------------------------------------------------------------------------
    1. The first screen: Dota 2 Ancient War-Room Command Portal
    -------------------------------------------------------------------------- */
@@ -156,6 +161,112 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   gap: 16px;
+}
+
+.hp-samples .pz-poster.is-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 220px;
+  padding: 20px 22px;
+  border-radius: var(--r-card);
+  border: 1px solid color-mix(in srgb, var(--dota2ai-hero-accent, var(--hero-accent)) 30%, var(--border-strong));
+  background: linear-gradient(
+    145deg,
+    var(--panel) 0%,
+    var(--ink-2) 60%,
+    color-mix(in srgb, var(--dota2ai-hero-deep, var(--hero-deep)) 55%, var(--ink-2)) 100%
+  );
+}
+
+.hp-card-art {
+  position: absolute;
+  right: -12px;
+  bottom: -10px;
+  width: 48%;
+  max-width: 240px;
+  opacity: 0.24;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.hp-card-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.hp-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.hp-samples .pz-result {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hp-samples .pz-result.is-win { color: var(--radiant); }
+.hp-samples .pz-result.is-loss { color: var(--dire); }
+.hp-samples .pz-score { font-family: var(--mono); color: var(--text); font-weight: 700; }
+.hp-card-kda, .hp-card-dur, .hp-card-patch { font-family: var(--mono); color: var(--text-2); }
+
+.hp-samples .pz-verdict {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.42;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hp-samples .pz-verdict span {
+  display: block;
+}
+
+.hp-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hp-card-hero {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.hp-samples .pz-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--dota2ai-hero-accent, var(--hero-accent)) 45%, var(--border-strong));
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.hp-samples .pz-btn:hover {
+  border-color: var(--gold);
+  background: rgba(228, 181, 92, 0.12);
 }
 
 /* The room a poster takes while it loads. */

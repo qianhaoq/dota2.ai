@@ -1,0 +1,469 @@
+/* ==========================================================================
+   Shared Tactical Map & Agent Chat Studio Primitives (Obsidian Forge Dark)
+   Standardized breakpoints: 640px (mobile) · 960px (tablet) · 1280px (wide)
+   ========================================================================== */
+
+/* Shared pure-vector map canvas primitives */
+.st-map-ground { fill: #0d121a; stroke: var(--line); stroke-width: 1; }
+.st-map-grid line { stroke: rgba(216, 228, 248, 0.06); stroke-width: 0.75; }
+.st-map-river { stroke: rgba(96, 165, 250, 0.24); stroke-width: 14; stroke-linecap: round; }
+.st-map-base { stroke-width: 1; }
+.st-map-base.is-radiant { fill: rgba(71, 209, 118, 0.14); stroke: rgba(71, 209, 118, 0.45); }
+.st-map-base.is-dire { fill: rgba(240, 96, 85, 0.14); stroke: rgba(240, 96, 85, 0.45); }
+.st-map-tower.is-radiant { fill: rgba(71, 209, 118, 0.45); }
+.st-map-tower.is-dire { fill: rgba(240, 96, 85, 0.45); }
+.st-map-roshan circle { fill: rgba(228, 181, 92, 0.08); stroke: rgba(228, 181, 92, 0.4); stroke-width: 0.9; stroke-dasharray: 2.5 2; }
+.st-map-roshan-core { fill: rgba(228, 181, 92, 0.75); stroke: none; }
+.st-map-corner { font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.72; }
+.st-map-corner.is-radiant { fill: var(--radiant); }
+.st-map-corner.is-dire { fill: var(--dire); }
+.st-map-river-label { font-size: 8.5px; fill: rgba(147, 197, 253, 0.55); letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* Homepage interactive Mini 2D Tactical Stage demo */
+.st-demo {
+  display: grid;
+  grid-template-columns: minmax(220px, 268px) 1fr;
+  gap: 24px;
+  align-items: center;
+  margin-top: 28px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.st-demo-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-demo-svg {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 1;
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+.st-demo-hero {
+  transition: transform 0.45s ease;
+}
+
+.st-demo-hero.is-me .st-demo-dot { fill: #e4b55c; stroke: #0b0e14; stroke-width: 1.5; }
+.st-demo-hero.is-ally .st-demo-dot { fill: var(--radiant); stroke: #0b0e14; stroke-width: 1.2; }
+.st-demo-hero.is-enemy .st-demo-dot { fill: var(--dire); stroke: #0b0e14; stroke-width: 1.2; }
+.st-demo-hero.is-dead { opacity: 0.45; }
+.st-demo-bkb { fill: none; stroke: #facc15; stroke-width: 1.8; }
+.st-demo-cc { fill: none; stroke: #a78bfa; stroke-width: 1.4; stroke-dasharray: 3 2; }
+.st-demo-x { stroke: #eef2f8; stroke-width: 1.6; stroke-linecap: round; }
+
+.st-demo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.st-demo-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.st-demo-legend span::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.st-demo-legend .is-me::before { background: #e4b55c; }
+.st-demo-legend .is-ally::before { background: var(--radiant); }
+.st-demo-legend .is-enemy::before { background: var(--dire); }
+.st-demo-legend .is-bkb::before { background: transparent; border: 1.8px solid #facc15; }
+
+.st-demo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.st-demo-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.st-demo-title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.st-demo-beats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.st-demo-beat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.st-demo-beat:hover {
+  border-color: rgba(228, 181, 92, 0.45);
+  color: var(--text);
+}
+
+.st-demo-beat.is-on {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--text);
+}
+
+.st-demo-clock {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--gold);
+}
+
+.st-demo-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.st-demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.st-demo-play {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.st-demo-play:hover {
+  border-color: var(--gold);
+}
+
+.st-demo-cta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.st-demo-cta:hover {
+  text-decoration: underline;
+}
+
+/* Homepage discreet navigation bar to /patch & /developers */
+.st-home-hub {
+  margin-top: 28px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.st-home-hub-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-home-hub-copy strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.st-home-hub-copy span {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.st-home-hub-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.st-home-hub-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.st-home-hub-link:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Topbar secondary route links */
+.cx-top-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.cx-top-nav-link {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.cx-top-nav-link:hover,
+.cx-top-nav-link.is-active {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Standalone /patch & /developers page framing */
+.st-page-head {
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-page-head h1 {
+  margin: 0;
+  font-size: 24px;
+  color: var(--text);
+}
+
+.st-page-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+/* Shared AgentChatEngine UI */
+.st-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.st-chat-who {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 3px;
+}
+
+.st-chat-q p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.st-chat-steps {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-chat-steps li {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.st-chat-steps li.is-live {
+  border-color: rgba(228, 181, 92, 0.45);
+  color: var(--gold);
+}
+
+.st-chat-thinking {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.st-chat-unverified {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(228, 181, 92, 0.3);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.st-chat-err {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--dire);
+}
+
+.st-chat-retry {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.st-chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-chat-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(228, 181, 92, 0.35);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.st-chat-anchor button {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.st-chat-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.st-chat-row textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  resize: vertical;
+}
+
+.st-chat-send,
+.st-chat-stop {
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-chat-send:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.st-chat-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dire);
+}
+
+@media (max-width: 960px) {
+  .st-demo {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .st-demo-svg {
+    max-width: 240px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .cx-top-nav {
+    display: none;
+  }
+
+  .st-home-hub {
+    padding: 14px;
+  }
+}

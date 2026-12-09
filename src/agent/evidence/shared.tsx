@@ -1,5 +1,5 @@
 import React from 'react';
-import { MAP_WORLD_HALF as WORLD } from '../../../lib/agent/mapBounds.js';
+import { TacticalMapBackdrop, worldToMap } from '../../studio/TacticalMapEngine';
 import type { EvidenceRecord } from '../api';
 
 export type Lang = 'en' | 'zh' | 'ru' | 'es';
@@ -761,24 +761,20 @@ export const TOTALS: Record<string, Tri> = {
   my_buildings_taken_with_me_not_near: { en: 'Your buildings lost with you not near', zh: '己方丢塔时你不在附近', ru: 'Потерянных построек, когда вас не было рядом', es: 'Estructuras perdidas sin que estuvieras cerca' },
 };
 
-/** World units → a 0..1 square with Radiant bottom-left (shared bounds with MomentReplay & HeroTrackMap). */
-const mapX = (x: number) => (x + WORLD) / (2 * WORLD);
-const mapY = (y: number) => 1 - (y + WORLD) / (2 * WORLD);
-
 export const MiniMap: React.FC<{ heroes: { hero: string; side?: string; alive?: boolean | null; x?: number; y?: number }[]; N: (k: string) => string; label: string }> = ({ heroes, N, label }) => {
   const S = 220;
   return (
     <figure className="ag-map">
       <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={label}>
-        <rect x="0" y="0" width={S} height={S} rx="6" className="ag-map-bg" />
-        <line x1="0" y1="0" x2={S} y2={S} className="ag-map-river" />
-        <rect x="4" y={S - 34} width="30" height="30" rx="4" className="ag-map-base is-radiant" />
-        <rect x={S - 34} y="4" width="30" height="30" rx="4" className="ag-map-base is-dire" />
-        {heroes.filter((h) => typeof h.x === 'number' && typeof h.y === 'number').map((h) => (
-          <g key={h.hero} className={`ag-map-dot ${SIDE_CLASS[h.side ?? ''] ?? ''} ${h.alive === false ? 'is-dead' : ''}`}>
-            <circle cx={mapX(h.x!) * S} cy={mapY(h.y!) * S} r={h.side === 'me' ? 6 : 4.5}><title>{N(h.hero)}</title></circle>
-          </g>
-        ))}
+        <TacticalMapBackdrop size={S} showTowers={false} showRoshan={false} />
+        {heroes.filter((h) => typeof h.x === 'number' && typeof h.y === 'number').map((h) => {
+          const p = worldToMap(h.x!, h.y!, S);
+          return (
+            <g key={h.hero} className={`ag-map-dot ${SIDE_CLASS[h.side ?? ''] ?? ''} ${h.alive === false ? 'is-dead' : ''}`}>
+              <circle cx={p.px} cy={p.py} r={h.side === 'me' ? 6 : 4.5}><title>{N(h.hero)}</title></circle>
+            </g>
+          );
+        })}
       </svg>
       <figcaption>{label}</figcaption>
     </figure>

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { trackEvent } from '../services/analytics';
 import type { DeepReview } from './api';
 import { formatReviewShareCard } from './reviewShareCard';
@@ -247,7 +246,6 @@ export const ShareBar: React.FC<{
         )}
       </div>
       <p className="ag-share-hint">{T.teamHint[lang]}</p>
-      <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />
       {posterNote && (
         <p className={posterNote.tone === 'warn' ? 'ag-warn' : 'ag-share-note'} role="status">
           {posterNote.text}

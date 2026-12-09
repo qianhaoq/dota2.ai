@@ -194,8 +194,8 @@ describe('AgentMatchPage caller_daily_cap + Web DeepSeek BYOK flow', () => {
     const callout = document.querySelector('.om-callout') as HTMLElement;
     expect(callout).not.toBeNull();
     expect(within(callout).getByRole('link', { name: /Use Grok Bot/ }).getAttribute('href')).toBe(GROK_BOT_URL);
-    expect(within(callout).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/#ways-dsh');
-    expect(within(callout).getByRole('link', { name: /CLI \/ MCP/ }).getAttribute('href')).toBe('/#ways');
+    expect(within(callout).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
+    expect(within(callout).getByRole('link', { name: /CLI \/ MCP/ }).getAttribute('href')).toBe('/developers#ways');
     const input = within(callout).getByLabelText('Use your own DeepSeek API key');
     fireEvent.change(input, { target: { value: VALID_KEY } });
     fireEvent.click(within(callout).getByRole('button', { name: 'Save & run' }));

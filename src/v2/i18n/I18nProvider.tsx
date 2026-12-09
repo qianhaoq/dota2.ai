@@ -1,10 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Language } from './resolveLang';
-import { en, type DictKey } from './en';
-import { zh } from './zh';
-import { ru } from './ru';
-import { es } from './es';
 import {
   applyDocumentLang,
   browserLanguageTags,
@@ -17,19 +13,14 @@ import {
 export interface I18nContextValue {
   lang: Language;
   setLang: (lang: Language) => void;
-  t: (key: DictKey) => string;
 }
-
-const DICTS = { en, zh, ru, es } as const;
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 /**
- * Shared language state for both the legacy app and the v2 shell.
- * Must be rendered inside a Router (it reads/writes the URL `lang` param).
- * Resolution priority: URL > localStorage > browser > 'en' (see resolveLang).
- * The browser step is a build-time opt-in (VITE_LANG_DETECT_BROWSER=1); by
- * default a first-time visitor lands on English.
+ * Shared language state across all routes.
+ * Must be rendered inside a Router (reads/writes the URL `lang` param).
+ * Resolution priority: URL > localStorage > browser (opt-in) > 'en' (see resolveLang).
  */
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
@@ -76,15 +67,13 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [location, navigate],
   );
 
-  const t = useCallback((key: DictKey) => DICTS[lang][key] ?? en[key] ?? key, [lang]);
-
-  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
+  const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };
 
-const FALLBACK: I18nContextValue = { lang: 'en', setLang: () => {}, t: (key) => en[key] ?? key };
+const FALLBACK: I18nContextValue = { lang: 'en', setLang: () => {} };
 
-/** Works without a provider (falls back to EN) so legacy usage can't break. */
+/** Works without a provider (falls back to EN). */
 export function useI18n(): I18nContextValue {
   return useContext(I18nContext) ?? FALLBACK;
 }

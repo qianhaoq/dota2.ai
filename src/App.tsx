@@ -2,7 +2,7 @@ import React, { Component, Suspense, lazy, useEffect, useRef, type ReactNode } f
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { useVisualViewportHeight } from './app/useVisualViewportHeight';
 import { I18nProvider } from './v2/i18n/I18nProvider';
-import { CoachHome, CoachPlayerPage } from './coach/CoachApp';
+import { CoachHome } from './coach/CoachHome';
 import { PanelHistoryProvider } from './coach/panelHistory';
 import { useLang } from './coach/ui';
 import { useDota2AiRuntime } from './runtime/dota2aiRuntime';
@@ -10,19 +10,28 @@ import { useDota2AiRuntime } from './runtime/dota2aiRuntime';
 const AgentMatchPage = lazy(() =>
   import('./agent/AgentMatchPage').then((m) => ({ default: m.AgentMatchPage })),
 );
+const PlayerHub = lazy(() =>
+  import('./coach/PlayerHub').then((m) => ({ default: m.PlayerHub })),
+);
+const PatchPage = lazy(() =>
+  import('./patch/PatchPage').then((m) => ({ default: m.PatchPage })),
+);
+const DevelopersPage = lazy(() =>
+  import('./developers/DevelopersPage').then((m) => ({ default: m.DevelopersPage })),
+);
 
 const ROUTE_COPY = {
   loading: {
-    en: 'Loading review…',
-    zh: '正在加载复盘页…',
-    ru: 'Загружаем разбор…',
-    es: 'Cargando análisis…',
+    en: 'Loading page…',
+    zh: '正在加载页面…',
+    ru: 'Загружаем страницу…',
+    es: 'Cargando página…',
   },
   loadFailedTitle: {
-    en: 'Could not load the review page',
-    zh: '无法加载复盘页面',
-    ru: 'Не удалось загрузить страницу разбора',
-    es: 'No se pudo cargar la página de análisis',
+    en: 'Could not load this page',
+    zh: '无法加载该页面',
+    ru: 'Не удалось загрузить страницу',
+    es: 'No se pudo cargar esta página',
   },
   loadFailedBody: {
     en: 'Reload the page to fetch the latest version.',
@@ -81,16 +90,11 @@ class RouteChunkBoundary extends Component<
   }
 }
 
-const LazyMatchRoute: React.FC = () => {
+const LazyRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { L } = useLang();
   const { pathname } = useLocation();
   const inDsh = useDota2AiRuntime().surface === 'dsh';
-  const body = (
-    <Suspense fallback={<RouteFallback />}>
-      <AgentMatchPage />
-    </Suspense>
-  );
-  // In DSH the host panel wraps AppRoutes in its own PanelErrorBoundary (without full-window reload).
+  const body = <Suspense fallback={<RouteFallback />}>{children}</Suspense>;
   if (inDsh) return body;
   return (
     <RouteChunkBoundary
@@ -112,8 +116,7 @@ const ToHome: React.FC = () => {
 
 /**
  * Reset scroll position to the top on forward pathname navigation while preserving
- * browser back/forward restoration (`POP`), hash anchor jumps, and search-only updates
- * (such as `?lang=`, `?plan=`, `?model=`).
+ * browser back/forward restoration (`POP`), hash anchor jumps, and search-only updates.
  */
 const ScrollManager: React.FC = () => {
   const location = useLocation();
@@ -139,9 +142,12 @@ const ScrollManager: React.FC = () => {
 
 /**
  * Route table, exported separately from BrowserRouter so tests can render it
- * under a MemoryRouter. The coach is the only UI: home `/`, review `/r/:id`,
- * player `/p/:id`. Any other path goes to the home page. The visualViewport
- * `--app-height` sync runs here so it applies on every route.
+ * under a MemoryRouter. Routes:
+ *  - `/`            Focused command portal (guest) or lazy personal cockpit (bound)
+ *  - `/r/:matchId`  Lazy Match Studio / Deep Replay Review
+ *  - `/p/:accountId` Lazy Player Hub & Cross-Match Coach
+ *  - `/patch`       Lazy Patch Notes & Patch Advisor
+ *  - `/developers`  Lazy DSH / BYOK / MCP / CLI / HTTP docs
  */
 export const AppRoutes: React.FC = () => {
   useVisualViewportHeight();
@@ -149,8 +155,10 @@ export const AppRoutes: React.FC = () => {
     <PanelHistoryProvider>
       <ScrollManager />
       <Routes>
-        <Route path="/r/:matchId" element={<LazyMatchRoute />} />
-        <Route path="/p/:accountId" element={<CoachPlayerPage />} />
+        <Route path="/r/:matchId" element={<LazyRoute><AgentMatchPage /></LazyRoute>} />
+        <Route path="/p/:accountId" element={<LazyRoute><PlayerHub /></LazyRoute>} />
+        <Route path="/patch" element={<LazyRoute><PatchPage /></LazyRoute>} />
+        <Route path="/developers" element={<LazyRoute><DevelopersPage /></LazyRoute>} />
         <Route path="/" element={<CoachHome />} />
         <Route path="*" element={<ToHome />} />
       </Routes>

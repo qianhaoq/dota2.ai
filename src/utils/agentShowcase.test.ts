@@ -76,7 +76,7 @@ describe('showcase reviews are made before a visitor opens them', () => {
   });
 
   it('covers the matches the home page and the agent one-liner send people to, in both en and zh natively', () => {
-    const app = readFileSync(new URL('../coach/CoachApp.tsx', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../coach/CoachHome.tsx', import.meta.url), 'utf8');
     const snippets = readFileSync(new URL('../coach/accessSnippets.ts', import.meta.url), 'utf8');
     const example = app.match(/const EXAMPLE_MATCH = '(\d+)'/)?.[1];
     const oneLiner = snippets.match(/复盘我的 Dota 2 比赛 (\d+)/)?.[1];
