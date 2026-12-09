@@ -391,5 +391,34 @@ describe('the match page', () => {
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(screen.getByRole('heading', { level: 1 }).closest('.pz-poster')).toBeTruthy();
     }, 20000);
+
+    it('renders only one GoldCurve (never duplicates it between TacticalStage and MatchBoard) when a trace is ready before review', async () => {
+      const origAvail = routes['/api/agent/9100904020'];
+      routes['/api/agent/9100904020'] = { ...origAvail, radiant_gold_lead: [0, 400, 1200, -600, -1800] };
+      routes['/review?'] = { status: 'none' };
+      try {
+        open('/r/9100904020?hero=beastmaster&lang=zh');
+        await waitFor(() => expect(document.querySelector('.st-stage')).toBeTruthy(), { timeout: 8000 });
+        expect(document.querySelectorAll('.ag-gold')).toHaveLength(1);
+      } finally {
+        routes['/api/agent/9100904020'] = origAvail;
+      }
+    }, 20000);
+
+    it('applies .is-long typographic step-down for long multi-clause verdicts while keeping short verdicts at full poster display size', () => {
+      const longZh = '你 16:48 准时做出阿哈利姆神杖带队拿到3565金优势，但随后跳过闪烁匕首和物理防装、又在关键团把全队唯一穿黑皇杖的原始咆哮交给了斧王和残血瘟疫法师，亲手把局势交给了幻影刺客收割。';
+      const rLong = render(
+        <PosterHeader matchId="9100904020" lang="zh" hero={beast} board={board} verdict={longZh} />,
+      );
+      expect(rLong.container.querySelector('.pz-poster.has-long-verdict')).toBeTruthy();
+      expect(rLong.container.querySelector('.pz-verdict.is-long')).toBeTruthy();
+      rLong.unmount();
+
+      const rShort = render(
+        <PosterHeader matchId="9100904020" lang="zh" hero={beast} board={board} verdict="这局输在 30:26 团战没有留咆哮给幻影刺客。" />,
+      );
+      expect(rShort.container.querySelector('.pz-poster.has-long-verdict')).toBeNull();
+      expect(rShort.container.querySelector('.pz-verdict.is-long')).toBeNull();
+    });
   });
 });

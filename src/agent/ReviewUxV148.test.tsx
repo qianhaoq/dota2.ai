@@ -5,6 +5,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ReviewDoc } from './ReviewDoc';
+import { stripLeadingClock } from './EvidenceCard';
 import { CheckupCardView, type BenchmarkRecord } from './CheckupCard';
 import { MatchQuickCheckStrip } from './MatchQuickCheckStrip';
 import type { DeepReview } from './api';
@@ -310,5 +311,73 @@ describe('PR 2 (v148) — Low-density frontend UX & STRATZ checkup', () => {
     expect(tabs).toEqual(['5v5 阵容与团战蓝图', '10 人装备与数据', '全局轨迹图']);
     const stepNums = Array.from(container.querySelectorAll('.ag-bp-step-num')).map((el) => el.textContent);
     expect(stepNums).toEqual(['01', '02']);
+  });
+
+  it('de-densifies match review with full-width playbook, collapsed action rationale & secondary evidence, and collapsible story drawer', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ status: 'not_found' }), { status: 404 }));
+    const denseReview = v148Review({
+      highlights: [
+        {
+          title: '17:20 顺风反打赢团',
+          detail: '中路被先手后反手踏冲配合队友赢下团战。',
+          evidence: [
+            { refs: ['fights:primal_beast:3'], clock: '17:20', fact: '17:20 赢下团战。' },
+            { refs: ['cast:primal_beast:onslaught:5'], clock: '17:22', fact: '17:22 踏冲命中三人。' },
+            { refs: ['tower:1'], clock: '18:05', fact: '18:05 拆掉敌方中一塔。' },
+          ],
+        },
+      ],
+      story: [
+        { clock: '0:00–10:00', title: '对线期持平', detail: '双方互相消耗。', evidence: [{ refs: ['lane:primal_beast'], clock: '10:00', fact: '10:00 44刀。' }] },
+        { clock: '30:00–35:00', title: '中盘脱节', detail: '黑皇杖姗姗来迟。', evidence: [{ refs: ['item:primal_beast:black_king_bar'], clock: '31:39', fact: '31:39 黑皇杖。' }] },
+      ],
+    });
+    const { container, rerender } = render(
+      <ReviewDoc matchId="9121044324" review={denseReview} lang="zh" onAsk={() => {}} />,
+    );
+
+    // 1. Playbook sits as a full-width direct child of .pz-fix-deck (outside narrow .pz-fix-lead) with collapsed "Why" fold.
+    const fixCard = container.querySelector('#review-fixes .pz-fix-deck') as HTMLElement;
+    const playbook = fixCard.querySelector('.pz-playbook') as HTMLElement;
+    expect(playbook.parentElement).toBe(fixCard);
+    expect(fixCard.querySelector('.pz-fix-lead .pz-playbook')).toBeNull();
+    const whyFold = playbook.querySelector('details.pz-action-why-fold') as HTMLDetailsElement;
+    expect(whyFold).toBeTruthy();
+    expect(whyFold.open).toBe(false);
+    expect(whyFold.querySelector('summary')?.textContent).toBe('为什么这么打');
+
+    // 2. Highlight keeps 1st evidence directly open and folds extra 2nd+ items inside .pz-mini-ev-fold.
+    const goodCard = container.querySelector('#review-summary .pz-card.is-good') as HTMLElement;
+    expect(goodCard.querySelector(':scope > .pz-card-ev > ul.pz-ev-list > li')).toBeTruthy();
+    const goodFold = goodCard.querySelector('details.pz-mini-ev-fold') as HTMLDetailsElement;
+    expect(goodFold).toBeTruthy();
+    expect(goodFold.open).toBe(false);
+    expect(goodFold.querySelector('summary')?.textContent).toContain('2');
+
+    // 3. Tempo phase evidence folds inside .pz-mini-ev-fold; story drawer defaults collapsed when tempo_check exists.
+    const tempoFold = container.querySelector('#review-turn .pz-tempo-card details.pz-mini-ev-fold') as HTMLDetailsElement;
+    expect(tempoFold).toBeTruthy();
+    expect(tempoFold.open).toBe(false);
+    const storyFold = container.querySelector('#review-turn details.pz-story-fold') as HTMLDetailsElement;
+    expect(storyFold).toBeTruthy();
+    expect(storyFold.open).toBe(false);
+    expect(storyFold.querySelector('.pz-story-previews')?.textContent).toContain('0:00–10:00');
+
+    // 4. When tempo_check is absent, story drawer opens by default so narrative is never hidden.
+    rerender(
+      <ReviewDoc
+        matchId="9121044324"
+        review={{ ...denseReview, game_plan: { ...denseReview.game_plan!, tempo_check: [] } }}
+        lang="zh"
+        onAsk={() => {}}
+      />,
+    );
+    const openStoryFold = container.querySelector('#review-turn details.pz-story-fold') as HTMLDetailsElement;
+    expect(openStoryFold).toBeTruthy();
+    expect(openStoryFold.open).toBe(true);
+
+    // 5. stripLeadingClock strips redundant leading CJK-adjacent clocks ("30:25中路…") while preserving clock ranges ("30:26到30:48…").
+    expect(stripLeadingClock('30:25中路关键团', '30:25')).toBe('中路关键团');
+    expect(stripLeadingClock('30:26到30:48团战', '30:26')).toBe('30:26到30:48团战');
   });
 });

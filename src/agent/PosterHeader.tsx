@@ -141,6 +141,8 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
   const side = t(hero.team === 'radiant' ? T.radiant : T.dire);
   const otherSide = t(hero.team === 'radiant' ? T.dire : T.radiant);
   const lines = verdictLines(verdict);
+  const verdictWidth = [...(verdict ?? '')].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+  const isLongVerdict = !card && verdictWidth >= 100;
 
   // A render that does not load (a new hero, a host that blocks the site's files) leaves the poster without one.
   const [renderGone, setRenderGone] = useState(false);
@@ -184,7 +186,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
   return (
     <Root
       id={card ? undefined : 'review-lead'}
-      className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}`}
+      className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
       style={card ? (posterVars(hero.hero) as React.CSSProperties) : undefined}
       data-hero={hero.hero}
       data-lang={lang}
@@ -205,7 +207,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           {autoSelectedMine && <span className="pz-mine">{t(T.yours)}</span>}
         </p>
         {lines.length > 0
-          ? <Verdict className="pz-verdict">{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</Verdict>
+          ? <Verdict className={`pz-verdict${isLongVerdict ? ' is-long' : ''}`}>{lines.map((text, i) => <span key={i}>{line(text)}</span>)}</Verdict>
           : <Verdict className="pz-verdict is-name"><span>{heroName}</span></Verdict>}
         <p className="pz-sub">
           {!hasHud && kda && (

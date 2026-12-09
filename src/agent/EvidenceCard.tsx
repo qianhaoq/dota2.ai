@@ -61,7 +61,7 @@ export function stripLeadingClock(fact: string, clock?: string | null): string {
   if (!fact || !clock) return fact;
   const escaped = clock.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (!escaped) return fact;
-  const m = new RegExp(`^\\s*${escaped}(?:\\s*[,，:：]\\s*|\\s+)`).exec(fact);
+  const m = new RegExp(`^\\s*${escaped}(?:\\s*[,，:：]\\s*|\\s+|(?=[\\u2e80-\\u9fff]))`).exec(fact);
   if (!m) return fact;
   const rest = fact.slice(m[0].length);
   if (!rest.trim()) return fact;

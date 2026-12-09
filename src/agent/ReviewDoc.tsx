@@ -53,6 +53,10 @@ const P = {
   fixes: { en: 'What to fix', zh: '问题与改法', ru: 'Что исправить', es: 'Qué corregir' },
   actionWhen: { en: 'When', zh: '触发时机', ru: 'Когда', es: 'Cuándo' },
   actionPlaybook: { en: 'Actionable playbook', zh: '实战改法清单', ru: 'План действий', es: 'Plan de acción' },
+  actionWhyToggle: { en: 'Why this works', zh: '为什么这么打', ru: 'Почему это работает', es: 'Por qué funciona' },
+  moreEvToggle: { en: '+ {n} more replay records', zh: '+ 展开其余 {n} 条录像记录', ru: '+ ещё {n} записи реплея', es: '+ {n} registros más del replay' },
+  phaseEvToggle: { en: 'Replay evidence ({n})', zh: '录像证据（{n}）', ru: 'Записи реплея ({n})', es: 'Pruebas del replay ({n})' },
+  storyCount: { en: '{n} turning beats', zh: '{n} 个节点', ru: '{n} этапа', es: '{n} hitos' },
   storyTitle: { en: 'How the game turned', zh: '本局因果演进', ru: 'Как развивалась игра', es: 'Cómo cambió la partida' },
   tempoTitle: { en: 'Phase-by-phase tempo check', zh: '三阶段节奏对照', ru: 'Темп по стадиям игры', es: 'Control de ritmo por fases' },
   tempoShould: { en: 'Optimal', zh: '应有节奏', ru: 'План', es: 'Óptimo' },
@@ -178,36 +182,6 @@ const PosterFindingCard: React.FC<{
         {figureNode}
         <h3>{renderText(finding.title)}</h3>
         <p className="pz-claim">{renderText(finding.claim)}</p>
-        {safeActions.length > 0 && (
-          <div className="pz-playbook" aria-label={P.actionPlaybook[lang]}>
-            <span className="pz-playbook-label">{P.actionPlaybook[lang]}</span>
-            <ol className="pz-action-list">
-              {safeActions.map((act, ai) => {
-                const items = Array.isArray(act.items) ? act.items.filter((k) => typeof k === 'string' && k.trim()) : [];
-                return (
-                  <li key={ai} className="pz-action">
-                    <div className="pz-action-cue">
-                      <em>{P.actionWhen[lang]}</em>
-                      <span>{renderText(act.when)}</span>
-                    </div>
-                    <p className="pz-action-do">{renderText(act.do)}</p>
-                    {items.length > 0 && (
-                      <div className="pz-action-items">
-                        {items.map((itemKey) => (
-                          <span key={itemKey} className="pz-action-item">
-                            <DotaItemIcon itemKey={itemKey} size="sm" />
-                            <span>{itemLabel(itemKey)}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {act.why && <p className="pz-action-why">{renderText(act.why)}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        )}
         {feedbackNode}
       </div>
       {safeEv.length > 0 && (
@@ -228,6 +202,41 @@ const PosterFindingCard: React.FC<{
               />
             ))}
           </ul>
+        </div>
+      )}
+      {safeActions.length > 0 && (
+        <div className="pz-playbook" aria-label={P.actionPlaybook[lang]}>
+          <span className="pz-playbook-label">{P.actionPlaybook[lang]}</span>
+          <ol className="pz-action-list">
+            {safeActions.map((act, ai) => {
+              const items = Array.isArray(act.items) ? act.items.filter((k) => typeof k === 'string' && k.trim()) : [];
+              return (
+                <li key={ai} className="pz-action">
+                  <div className="pz-action-cue">
+                    <em>{P.actionWhen[lang]}</em>
+                    <span>{renderText(act.when)}</span>
+                  </div>
+                  <p className="pz-action-do">{renderText(act.do)}</p>
+                  {items.length > 0 && (
+                    <div className="pz-action-items">
+                      {items.map((itemKey) => (
+                        <span key={itemKey} className="pz-action-item">
+                          <DotaItemIcon itemKey={itemKey} size="sm" />
+                          <span>{itemLabel(itemKey)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {act.why && (
+                    <details className="pz-action-why-fold">
+                      <summary>{P.actionWhyToggle[lang]}</summary>
+                      <p className="pz-action-why">{renderText(act.why)}</p>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </div>
       )}
       {glance && <EvidenceGlance data={glance} lang={lang} />}
@@ -1065,13 +1074,25 @@ export const ReviewDoc: React.FC<{
           <h2>{t(P.good)}</h2>
           <div className="pz-duo is-compact">
             {highlights.map((h, i) => {
-              const ev = evidenceList(h.evidence ?? []);
+              const allEv = Array.isArray(h.evidence) ? h.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object')) : [];
+              const firstEv = allEv.length > 0 ? evidenceList([allEv[0]]) : null;
+              const restEv = allEv.length > 1 ? evidenceList(allEv.slice(1)) : null;
               return (
                 <article key={i} className="pz-card is-good">
                   {figure(h.headline)}
                   <h3>{renderText(h.title)}</h3>
                   <p>{renderText(h.detail)}</p>
-                  {ev && <div className="pz-card-ev">{ev}</div>}
+                  {firstEv && (
+                    <div className="pz-card-ev">
+                      {firstEv}
+                      {restEv && (
+                        <details className="pz-mini-ev-fold">
+                          <summary>{t(P.moreEvToggle).replace('{n}', String(allEv.length - 1))}</summary>
+                          {restEv}
+                        </details>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}
@@ -1097,12 +1118,61 @@ export const ReviewDoc: React.FC<{
                 {presenceStrip}
               </div>
             )}
+            {tempoCheck.length > 0 && (
+              <div className="pz-tempo" aria-label={t(P.tempoTitle)}>
+                <h4 className="pz-tempo-title">{t(P.tempoTitle)}</h4>
+                <div className="pz-tempo-grid">
+                  {tempoCheck.map((row, ti) => {
+                    const phaseLabel = P.tempoPhase[row.phase]?.[lang] ?? row.phase;
+                    const rowEvItems = Array.isArray(row.evidence) ? row.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object')) : [];
+                    const rowEv = rowEvItems.length > 0 ? evidenceList(rowEvItems) : null;
+                    return (
+                      <article key={`${row.phase}-${ti}`} className={`pz-tempo-card is-${row.phase}`}>
+                        <span className="pz-tempo-phase">{phaseLabel}</span>
+                        <dl className="pz-tempo-dl">
+                          <div className="pz-tempo-row is-should">
+                            <dt>{t(P.tempoShould)}</dt>
+                            <dd>{renderText(row.should)}</dd>
+                          </div>
+                          <div className="pz-tempo-row is-actual">
+                            <dt>{t(P.tempoActual)}</dt>
+                            <dd>{renderText(row.actual)}</dd>
+                          </div>
+                        </dl>
+                        {rowEv && (
+                          <div className="pz-tempo-ev">
+                            <details className="pz-mini-ev-fold">
+                              <summary>{t(P.phaseEvToggle).replace('{n}', String(rowEvItems.length))}</summary>
+                              {rowEv}
+                            </details>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {storyBeats.length > 0 && (
-              <div className="pz-story" aria-label={t(P.storyTitle)}>
-                <h4 className="pz-story-title">{t(P.storyTitle)}</h4>
+              <details
+                key={`story-${matchId}-${review.hero}-${tempoCheck.length === 0 ? 'open' : 'closed'}`}
+                className="pz-story pz-story-fold"
+                aria-label={t(P.storyTitle)}
+                open={tempoCheck.length === 0}
+              >
+                <summary className="pz-story-summary">
+                  <span className="pz-story-title">{t(P.storyTitle)}</span>
+                  <span className="pz-story-previews" aria-hidden="true">
+                    {storyBeats.map((beat, bi) => (
+                      beat.clock ? <span key={bi} className="pz-story-clock">{beat.clock}</span> : null
+                    ))}
+                  </span>
+                  <span className="pz-story-count">{t(P.storyCount).replace('{n}', String(storyBeats.length))}</span>
+                </summary>
                 <ol className="pz-story-list">
                   {storyBeats.map((beat, bi) => {
-                    const beatEv = Array.isArray(beat.evidence) && beat.evidence.length > 0 ? evidenceList(beat.evidence) : null;
+                    const beatEvItems = Array.isArray(beat.evidence) ? beat.evidence.filter((e): e is EvidenceItem => Boolean(e && typeof e === 'object')) : [];
+                    const beatEv = beatEvItems.length > 0 ? evidenceList(beatEvItems) : null;
                     const clockSeg = beat.clock ? splitClockSegments(beat.clock).find((s) => s.kind === 'clock') : null;
                     const clockSec = clockSeg && clockSeg.kind === 'clock' ? clockSeg.sec : null;
                     return (
@@ -1125,39 +1195,19 @@ export const ReviewDoc: React.FC<{
                           <h5>{renderText(beat.title)}</h5>
                         </div>
                         <p className="pz-story-detail">{renderText(beat.detail)}</p>
-                        {beatEv && <div className="pz-story-ev">{beatEv}</div>}
+                        {beatEv && (
+                          <div className="pz-story-ev">
+                            <details className="pz-mini-ev-fold">
+                              <summary>{t(P.phaseEvToggle).replace('{n}', String(beatEvItems.length))}</summary>
+                              {beatEv}
+                            </details>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
                 </ol>
-              </div>
-            )}
-            {tempoCheck.length > 0 && (
-              <div className="pz-tempo" aria-label={t(P.tempoTitle)}>
-                <h4 className="pz-tempo-title">{t(P.tempoTitle)}</h4>
-                <div className="pz-tempo-grid">
-                  {tempoCheck.map((row, ti) => {
-                    const phaseLabel = P.tempoPhase[row.phase]?.[lang] ?? row.phase;
-                    const rowEv = Array.isArray(row.evidence) && row.evidence.length > 0 ? evidenceList(row.evidence) : null;
-                    return (
-                      <article key={`${row.phase}-${ti}`} className={`pz-tempo-card is-${row.phase}`}>
-                        <span className="pz-tempo-phase">{phaseLabel}</span>
-                        <dl className="pz-tempo-dl">
-                          <div className="pz-tempo-row is-should">
-                            <dt>{t(P.tempoShould)}</dt>
-                            <dd>{renderText(row.should)}</dd>
-                          </div>
-                          <div className="pz-tempo-row is-actual">
-                            <dt>{t(P.tempoActual)}</dt>
-                            <dd>{renderText(row.actual)}</dd>
-                          </div>
-                        </dl>
-                        {rowEv && <div className="pz-tempo-ev">{rowEv}</div>}
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
+              </details>
             )}
             {turnPlanTools}
           </div>
