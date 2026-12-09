@@ -422,10 +422,17 @@ describe('P0-B: Trace v5 dormant signal awakening & verified exposed_to_enemy po
     expect(oldLog.rows).toEqual([]);
     expect(oldLog.gaps.map((g: any) => g.topic)).toEqual(['xp', 'heal', 'glyph', 'scan']);
 
+    // Codex P1: heal queries always disclose the >= 50 HP bucket threshold (even when healing_truncated is unset and window has 0 rows)
+    const smallHealLog: any = combatLog(tr, { from: 100, to: 160, kinds: ['heal'] });
+    expect(smallHealLog.rows).toEqual([]);
+    expect(smallHealLog.rule).toContain('>= 50 HP');
+    expect(smallHealLog.gaps).toContainEqual({ topic: 'heal', reason: 'heal_buckets_below_50_hp_omitted' });
+
     // Codex P1: truncated trace.heals propagates explicit gap even when the queried window has 0 rows
     const truncHealTrace: any = { ...tr, healing_truncated: true };
     const truncHealLog: any = combatLog(truncHealTrace, { from: 100, to: 160, kinds: ['heal'] });
     expect(truncHealLog.rows).toEqual([]);
+    expect(truncHealLog.gaps).toContainEqual({ topic: 'heal', reason: 'heal_buckets_below_50_hp_omitted' });
     expect(truncHealLog.gaps).toContainEqual({
       topic: 'heal',
       reason: 'heal_rows_truncated_at_4000_largest_only_not_complete_window',
