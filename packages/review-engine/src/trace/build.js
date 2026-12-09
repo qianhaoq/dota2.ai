@@ -253,6 +253,9 @@ export function createTraceBuilder() {
         itemCharges: new Map(),
         controls: new Map(),
         unitStates: new Map(),
+        sawUnitState: false,
+        unitStateGaps: [],
+        unitStateGapState: { from: null, last: null },
       };
       heroes.set(key, h);
     }
@@ -417,11 +420,19 @@ export function createTraceBuilder() {
       }
       const unitBits = parseUnitState(row.unit_state);
       if (unitBits == null) {
+        if (h.unitStateGapState.from == null) h.unitStateGapState.from = t;
+        h.unitStateGapState.last = t;
         for (const e of h.unitStates.values()) {
           if (e.state.from != null) e.state.unobserved = true;
         }
       } else {
         hasUnitState = true;
+        h.sawUnitState = true;
+        if (h.unitStateGapState.from != null) {
+          h.unitStateGaps.push([r1(h.unitStateGapState.from), r1(h.unitStateGapState.last)]);
+          h.unitStateGapState.from = null;
+          h.unitStateGapState.last = null;
+        }
         for (const [flagName, mask] of UNIT_STATE_BITS) {
           const on = (unitBits & mask) !== 0n;
           let e = h.unitStates.get(flagName);
@@ -783,7 +794,24 @@ export function createTraceBuilder() {
         ...(hasStashSlots || isV5Extractor ? { stash_items: list.map((h) => { closeAll(h.stashItems.values(), lastT); return Object.fromEntries([...h.stashItems].map(([k, e]) => [k, e.held])); }) } : {}),
         ...(hasItemCharges || isV5Extractor ? { item_charges: list.map((h) => Object.fromEntries([...h.itemCharges].filter(([, e]) => e.points.length).map(([k, e]) => [k, e.points]))) } : {}),
         controls: list.map((h) => { closeAll(h.controls.values(), lastT); return Object.fromEntries([...h.controls].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }),
-        ...(hasUnitState ? { unit_states: list.map((h) => { closeAll(h.unitStates.values(), lastT); return Object.fromEntries([...h.unitStates].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }) } : {}),
+        ...(hasUnitState ? {
+          unit_states: list.map((h) => {
+            closeAll(h.unitStates.values(), lastT);
+            return h.sawUnitState
+              ? Object.fromEntries([...h.unitStates].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list]))
+              : null;
+          }),
+          // Per-hero closed intervals [from, to] where state rows omitted `unit_state`, or null when the hero never had
+          // a valid `unit_state` sample. Lets downstream tools distinguish observed-zero from missing `unit_state`.
+          unit_states_unobserved: list.map((h) => {
+            if (h.unitStateGapState.from != null) {
+              h.unitStateGaps.push([r1(h.unitStateGapState.from), r1(h.unitStateGapState.last)]);
+              h.unitStateGapState.from = null;
+              h.unitStateGapState.last = null;
+            }
+            return h.sawUnitState ? h.unitStateGaps : null;
+          }),
+        } : {}),
         names,
         casts,
         item_uses: itemUses,

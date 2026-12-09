@@ -53,6 +53,30 @@ const teamOfBuilding = (name) => (/goodguys/.test(name) ? 2 : /badguys/.test(nam
 const AEGIS_DURATION = 300;
 const IN_PLACE_REVIVE_DIST = 400;
 
+/** Source tag for extractor-verified 1 Hz enemy-visibility observations (`states[h].visible_enemy`). */
+export const VERIFIED_VISIBILITY_SOURCE = 'replay_verified_visibility_flag';
+
+/**
+ * True ONLY when the trace's extractor explicitly verified `visible_enemy` (`source.visibility_verified === true`)
+ * and hero `h` carries a `states[h].visible_enemy` array. Unverified and older traces ALWAYS return `false`.
+ */
+export function hasVerifiedEnemyVisibility(trace, h) {
+  return trace?.source?.visibility_verified === true && Array.isArray(trace?.states?.[h]?.visible_enemy);
+}
+
+/**
+ * Verified enemy exposure for hero `h` at exact whole second `Math.round(t)` (`true` = exposed to enemy team,
+ * `false` = not exposed to enemy team, `null` = unknown / unverified / unsampled). Never interpolates across seconds.
+ */
+export function exposedToEnemyAt(trace, h, t) {
+  if (!hasVerifiedEnemyVisibility(trace, h) || !Number.isFinite(t) || !Number.isFinite(trace.t0)) return null;
+  const arr = trace.states[h].visible_enemy;
+  const k = Math.round(t) - trace.t0;
+  if (k < 0 || k >= arr.length) return null;
+  const v = arr[k];
+  return v === 1 ? true : v === 0 ? false : null;
+}
+
 /**
  * Game second at which hero h came back to life right after falling at t (within 10 s and before `nextDeathT`),
  * or null when no contiguous dead-to-alive transition was sampled before the hero's next death.
@@ -305,6 +329,7 @@ export function heroStateAt(trace, h, t, o = {}) {
     // Null: not holding one. A TP's own cooldown counts; mana is not checked (it has no mana cost).
     tp_ready: tp.length ? tp.some((k) => cooldownLeft(items[k], t) === 0) : null,
     black_king_bar_ready: bkb,
+    ...(s.alive && hasVerifiedEnemyVisibility(trace, h) ? { exposed_to_enemy: exposedToEnemyAt(trace, h, t) } : {}),
   };
 }
 

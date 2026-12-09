@@ -3,6 +3,7 @@
  */
 import {
   heroStateAt, boughtBackAfter, classifyDeath, realDeaths, resurrections, reincarnationAtDeath, fightParticipation, sieges,
+  VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
 } from "../../state.js";
 import {
   abilityLevel, clock, cooldownLeft, dist, heldAt, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt, unit,
@@ -13,12 +14,14 @@ import {
   fights, deathRow, heroNearKnown,
 } from "../shared.js";
 import {
+  BACKPACK_KEY_ITEMS,
   DISABLED,
   FORCE_DISPLACEMENT_ITEMS,
   NON_HERO_SUICIDE_KINDS,
   deathControlSummary,
   killerKind,
   round1,
+  unitStatesInWindow,
 } from "./controlChain.js";
 import {
   attackersArrivedAfterWindowStart,
@@ -52,7 +55,7 @@ export const TRADE_SECONDS = 15;
  * item answer has to match. Facts only: unknown health or position leaves a
  * death out of a list, it does not put it in.
  */
-function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCounts = false, hasDamageLog = true } = {}) {
+function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCounts = false, hasDamageLog = true, hasVerifiedVisibility = false } = {}) {
   // By game time, which is how a death is named to a player (and what a sentence citing this summary will state).
   const of = (test) => deaths.filter(test).map((d) => d.clock);
   const by = new Map(); let total = 0;
@@ -94,6 +97,7 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
       before_a_nearby_fight_within_30s: of((d) => Boolean(d.nearby_fight && d.nearby_fight.relation === 'before_fight')),
       non_hero_without_enemy_hero_damage: of((d) => d.non_hero_death_without_enemy_hero_damage === true),
       absorbed_enemy_ultimate: of((d) => Array.isArray(d.enemy_ultimates_absorbed) && d.enemy_ultimates_absorbed.length > 0),
+      ...(hasVerifiedVisibility ? { exposed_to_enemy_at_window_start: of((d) => d.exposed_to_enemy?.at_window_start === true) } : {}),
     },
     // Deaths a list above could not be decided for (health or position not sampled): a count over the game is only as sure as these are few.
     deaths_not_known: {
@@ -107,6 +111,7 @@ function deathPatterns(trace, deaths, { allSources = false, includeLegacyHabitCo
       before_a_nearby_fight_within_30s: deaths.filter((d) => d.nearby_fight === null).length,
       non_hero_without_enemy_hero_damage: deaths.filter((d) => d.non_hero_death_without_enemy_hero_damage == null).length,
       absorbed_enemy_ultimate: deaths.filter((d) => d.enemy_ultimates_absorbed == null).length,
+      ...(hasVerifiedVisibility ? { exposed_to_enemy_at_window_start: deaths.filter((d) => d.exposed_to_enemy?.at_window_start == null).length } : {}),
     },
     damage_in_death_windows_total: hasDamageLog ? total : null,
     damage_in_death_windows: hasDamageLog ? Object.fromEntries(top) : null,
@@ -289,9 +294,62 @@ export function deathContext(trace, args = {}, ctx = {}) {
       rootSec,
       controlChain,
       respawnDamageAmbiguous,
+      lifeStart,
       lastDeadSec,
       lastPriorDeathT,
     } = deathControlSummary(trace, h, npc, d, myRawDeaths, enemyDamageSecs, window);
+    const unitStatesRes = unitStatesInWindow(trace, h, from, t, windowSampled);
+    const hasBackpackMap = Array.isArray(trace.backpack_items) && trace.backpack_items[h] != null && typeof trace.backpack_items[h] === 'object' && !Array.isArray(trace.backpack_items[h]);
+    const backpackKeyItems = hasBackpackMap
+      ? Object.entries(trace.backpack_items[h])
+        .map(([k, spans]) => {
+          const short = k.replace(/^item_/, '');
+          if (!BACKPACK_KEY_ITEMS.has(short) || !Array.isArray(spans)) return null;
+          const atStart = spans.some(([a, b]) => a <= from && from < b);
+          const atEnd = spans.some(([a, b]) => a <= t && t < b);
+          if (!atStart && !atEnd) return null;
+          return { item: short, at_window_start: atStart, at_death: atEnd };
+        })
+        .filter(Boolean)
+      : null;
+    const verifiedVisibility = hasVerifiedEnemyVisibility(trace, h);
+    let exposedToEnemy = null;
+    if (verifiedVisibility) {
+      const stH = trace.states?.[h];
+      const crossesPrior = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
+      const fromIdx = Math.round(from) - trace.t0;
+      const aliveAtStart = stH?.alive?.[fromIdx] === 1;
+      const atStart = !crossesPrior && aliveAtStart ? exposedToEnemyAt(trace, h, from) : null;
+      const scanStart = lastDeadSec != null ? Math.max(Math.ceil(from), lastDeadSec + 1) : Math.ceil(from);
+      const endSec = Math.floor(t);
+      let sampled = 0; let exposed = 0; let missing = 0;
+      let preSampled = 0; let preExposed = 0; let preMissing = 0;
+      const canCheckPre = firstHero != null && !respawnDamageAmbiguous && lifeStart != null;
+      for (let sec = scanStart; sec <= endSec; sec += 1) {
+        const k = sec - trace.t0;
+        const al = stH?.alive?.[k];
+        if (al === 0) continue;
+        const vis = al === 1 ? exposedToEnemyAt(trace, h, sec) : null;
+        if (vis == null) {
+          missing += 1;
+          if (canCheckPre && sec < firstHero) preMissing += 1;
+        } else {
+          sampled += 1;
+          if (vis) exposed += 1;
+          if (canCheckPre && sec < firstHero) {
+            preSampled += 1;
+            if (vis) preExposed += 1;
+          }
+        }
+      }
+      exposedToEnemy = {
+        source: VERIFIED_VISIBILITY_SOURCE,
+        at_window_start: atStart,
+        seconds_exposed_in_window: missing === 0 && sampled > 0 ? exposed : null,
+        seconds_exposed_before_first_damage: canCheckPre && preMissing === 0 && (preSampled > 0 || scanStart >= firstHero) ? preExposed : null,
+        sampled_seconds: sampled,
+      };
+    }
     const enemyUlts = enemyUltimatesAbsorbed(trace, h, npc, from, t, ctx?.ultimatesOf, ctx?.ultimateOf);
     const inAFight = !fought.has(d) ? false : mostAllies == null ? null : mostAllies >= 1;
     const nearFight = nearbyFightFor(trace, h, d, t, atPos, fightInfos, inAFight, traceEnd);
@@ -428,7 +486,10 @@ export function deathContext(trace, args = {}, ctx = {}) {
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
       ...(breakOnMeRows.length ? { break_modifiers_in_window: breakOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
+      ...(unitStatesRes.available ? { unit_states_in_window: unitStatesRes.value } : {}),
       ...(chargeItemsAtDeath?.length ? { charge_items_at_death: chargeItemsAtDeath } : {}),
+      ...(backpackKeyItems?.length ? { backpack_key_items_at_death: backpackKeyItems } : {}),
+      ...(verifiedVisibility ? { exposed_to_enemy: exposedToEnemy } : {}),
       my_casts: myCasts.map((c) => ({ dt: dt(c[0]), ability: trace.names[c[2]], target: nameOf(trace, c[3]), row: c[4] })),
       my_item_uses: myItemUsesList,
       enemy_casts_on_me: enemyCastsOnMe
@@ -454,6 +515,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       _respawn_damage_ambiguous: respawnDamageAmbiguous,
       _incomplete_control_window: !windowSampled,
       _unobserved_control_end: unobservedControlEnd,
+      _incomplete_unit_state_window: unitStatesRes.incomplete,
+      _unobserved_unit_state_end: unitStatesRes.unobserved,
       _unverified_displacement_target: hasUnverifiedDisplacementTarget,
     };
   });
@@ -479,32 +542,45 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const killers = {};
   for (const d of all) { const k = nameOf(trace, d[2]) ?? 'unknown'; killers[k] = (killers[k] ?? 0) + 1; }
   const hasControls = Array.isArray(trace.controls) && Boolean(trace.controls[h]) && typeof trace.controls[h] === 'object' && !Array.isArray(trace.controls[h]);
+  const hasUnitStates = Array.isArray(trace.unit_states)
+    && Boolean(trace.unit_states[h])
+    && typeof trace.unit_states[h] === 'object'
+    && !Array.isArray(trace.unit_states[h])
+    && (!Array.isArray(trace.unit_states_unobserved) || Array.isArray(trace.unit_states_unobserved[h]));
+  const hasBackpackItems = Array.isArray(trace.backpack_items) && Boolean(trace.backpack_items[h]) && typeof trace.backpack_items[h] === 'object' && !Array.isArray(trace.backpack_items[h]);
+  const hasVerifiedVisibility = hasVerifiedEnemyVisibility(trace, h);
   const hasHeroItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
   const hasTraceItemUses = Array.isArray(trace.item_uses);
   const hasTraceSmokes = Array.isArray(trace.smokes);
   const shownDeaths = args.index == null ? out : [out[args.index - 1]];
   const incompleteControlWindow = hasControls && shownDeaths.some((x) => x._incomplete_control_window);
   const anyUnobservedControlEnd = hasControls && shownDeaths.some((x) => x._unobserved_control_end);
+  const incompleteUnitStateWindow = hasUnitStates && shownDeaths.some((x) => x._incomplete_unit_state_window);
+  const anyUnobservedUnitStateEnd = hasUnitStates && shownDeaths.some((x) => x._unobserved_unit_state_end);
   const anyUnverifiedDisplacementTarget = shownDeaths.some((x) => x._unverified_displacement_target);
   const anyRespawnDamageAmbiguous = shownDeaths.some((x) => x._respawn_damage_ambiguous);
   for (const x of out) {
     delete x._respawn_damage_ambiguous;
     delete x._incomplete_control_window;
     delete x._unobserved_control_end;
+    delete x._incomplete_unit_state_window;
+    delete x._unobserved_unit_state_end;
     delete x._unverified_displacement_target;
   }
   // The counts below are over this window: a non-default one is in the summary's ref, as in each death's.
   return {
     ref: `deaths:${heroKey}${window === 12 ? '' : `:w${window}`}`, ref_scope: 'summary', hero: heroKey, ...(view ? sideOf(view, trace, h) : { team: TEAM[trace.heroes[h].team] }), window, deaths_total: all.length, killed_by: killers,
     ...(myRes.length ? { resurrections_total: myRes.length, resurrections_at: myRes.map((r) => r.clock) } : {}),
-    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts, hasDamageLog }), ...leftUnused(out),
+    ...(hasVerifiedVisibility ? { visibility_source: VERIFIED_VISIBILITY_SOURCE } : {}),
+    ...deathPatterns(trace, out, { allSources: args.all_damage_sources === true, includeLegacyHabitCounts, hasDamageLog, hasVerifiedVisibility }), ...leftUnused(out),
     deaths: shownDeaths,
     ...(myRes.length ? { resurrections: myRes } : {}),
-    note: '4 Hz controls, 1 Hz pos/HP, 1 s floored damage. Post-contact cast time: `unblocked_seconds_from_first_damage` (NOT reaction time: `seconds_before_first_disable` starts at `t - window`) & `lethal_drop` (>=95% window peak HP, filters chip DoT). Spell-block excludes `rooted`/`muted`; item-block excludes `silenced`/`rooted`, includes `muted`. `ready_items_not_used` skips item mana cost; Blink marks `damage_disabled_possible`. `initiation_gap_closers` tracks mobility items, >=700 unit/s jumps & smokes; `movement_context` gives pre-contact closing & ally spacing. Wards are locations only, never vision.',
+    note: `4 Hz controls, 1 Hz pos/HP, 1 s floored damage. Post-contact cast time: \`unblocked_seconds_from_first_damage\` (NOT reaction time: \`seconds_before_first_disable\` starts at \`t - window\`) & \`lethal_drop\` (>=95% window peak HP, filters chip DoT). Spell-block excludes \`rooted\`/\`muted\`; item-block excludes \`silenced\`/\`rooted\`, includes \`muted\`. \`ready_items_not_used\` skips item mana cost; Blink marks \`damage_disabled_possible\`. \`initiation_gap_closers\` tracks mobility items, >=700 unit/s jumps & smokes; \`movement_context\` gives pre-contact closing & ally spacing. Wards are locations only, never vision.${hasVerifiedVisibility ? ' `exposed_to_enemy` (`source: replay_verified_visibility_flag`) records enemy visibility only, never which ward/hero saw you.' : ''}`,
     gaps: [
       ...gapsFor(trace, ['vision', 'creeps', 'unused_free_abilities']),
       ...(!hasDamageLog ? [{ topic: 'damage', reason: 'no_damage_rows_in_trace' }] : []),
       ...(!hasHeroItems ? [{ topic: 'items', reason: 'items_missing_in_trace' }] : []),
+      ...(!hasBackpackItems ? [{ topic: 'backpack_items', reason: 'backpack_items_missing_in_trace' }] : []),
       ...(!hasTraceItemUses ? [{ topic: 'item_uses', reason: 'item_uses_missing_in_trace' }] : []),
       ...(!hasTraceSmokes ? [{ topic: 'smokes', reason: 'smokes_missing_in_trace' }] : []),
       ...(anyUnverifiedDisplacementTarget ? [{ topic: 'initiation_gap_closers', reason: 'item_use_targets_missing_in_trace' }] : []),
@@ -514,6 +590,12 @@ export function deathContext(trace, args = {}, ctx = {}) {
         : [
             ...(incompleteControlWindow ? [{ topic: 'control_intervals', reason: 'hero_state_samples_incomplete_in_death_window' }] : []),
             ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
+          ]),
+      ...(!hasUnitStates
+        ? [{ topic: 'unit_states', reason: 'unit_states_missing_in_trace' }]
+        : [
+            ...(incompleteUnitStateWindow ? [{ topic: 'unit_states', reason: 'unit_state_samples_incomplete_in_death_window' }] : []),
+            ...(anyUnobservedUnitStateEnd ? [{ topic: 'unit_states', reason: 'unobserved_unit_state_end_in_death_window' }] : []),
           ]),
       ...(anyRespawnDamageAmbiguous ? [{ topic: 'first_damage_after_revival', reason: 'revival_between_1hz_samples_makes_first_current_life_damage_bucket_ambiguous' }] : []),
       { topic: 'cast_opportunity', reason: 'controls_sampled_at_4hz_0.25s_damage_bucketed_to_1s_and_cast_point_channeling_target_range_not_checked' },
