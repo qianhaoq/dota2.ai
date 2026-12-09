@@ -116,6 +116,12 @@ const T = {
     ru: 'Популярные предметы на этом герое и роли (не собраны в матче)',
     es: 'Objetos populares de alto % de victoria (no comprados en esta partida)',
   },
+  askUnbuilt: {
+    en: 'Should I have built {item}?',
+    zh: '这局该出{item}吗？',
+    ru: 'Стоило ли собрать {item}?',
+    es: '¿Debí comprar {item}?',
+  },
   stratzYours: {
     en: 'You',
     zh: '本局',
@@ -260,7 +266,8 @@ export const CheckupCardView: React.FC<{
   record: BenchmarkRecord | null;
   lang: Lang;
   names?: Record<string, string>;
-}> = ({ record, lang, names }) => {
+  onAsk?: (label: string, refs: string[]) => void;
+}> = ({ record, lang, names, onAsk }) => {
   const headingId = useId();
   if (!record || !Array.isArray(record.metrics)) return null;
   const minSample = Math.max(30, record.benchmark_source?.min_sample ?? 30);
@@ -400,16 +407,30 @@ export const CheckupCardView: React.FC<{
               <ul className="ag-stratz-unbuilt">
                 {unbuiltItems.map((it) => {
                   const med = formatMedianWindow(it, lang);
-                  return (
-                    <li key={it.item} className="ag-stratz-chip">
+                  const label = itemLabel(it.item);
+                  const inner = (
+                    <>
                       <DotaItemIcon itemKey={it.item} size="sm" />
                       <span className="ag-stratz-chip-body">
-                        <strong>{itemLabel(it.item)}</strong>
+                        <strong>{label}</strong>
                         <span>
                           {T.stratzPick[lang]} {Math.round(it.share_of_public_games * 100)}% · {T.stratzWr[lang]} {Math.round(it.win_rate * 100)}%
                           {med ? ` · ${med}` : ''}
                         </span>
                       </span>
+                    </>
+                  );
+                  return (
+                    <li key={it.item} className="ag-stratz-chip">
+                      {onAsk ? (
+                        <button
+                          type="button"
+                          className="ag-stratz-chip-btn"
+                          onClick={() => onAsk(T.askUnbuilt[lang].replace('{item}', label), [`benchmark:${record.hero}`, `build:${record.hero}`])}
+                        >
+                          {inner}
+                        </button>
+                      ) : inner}
                     </li>
                   );
                 })}
@@ -429,7 +450,7 @@ export const CheckupCardView: React.FC<{
   );
 };
 
-export const CheckupCard: React.FC<{ matchId: string; hero: string; lang: Lang }> = ({ matchId, hero, lang }) => {
+export const CheckupCard: React.FC<{ matchId: string; hero: string; lang: Lang; onAsk?: (label: string, refs: string[]) => void }> = ({ matchId, hero, lang, onAsk }) => {
   const [state, setState] = useState<{ record: BenchmarkRecord; names?: Record<string, string> } | null>(null);
 
   useEffect(() => {
@@ -445,5 +466,5 @@ export const CheckupCard: React.FC<{ matchId: string; hero: string; lang: Lang }
     return () => { alive = false; };
   }, [matchId, hero, lang]);
 
-  return <CheckupCardView record={state?.record ?? null} lang={lang} names={state?.names} />;
+  return <CheckupCardView record={state?.record ?? null} lang={lang} names={state?.names} onAsk={onAsk} />;
 };

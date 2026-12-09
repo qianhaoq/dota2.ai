@@ -39,6 +39,8 @@ const T = {
   items: { en: 'Items', zh: '出装', ru: 'Предметы', es: 'Objetos' },
   done: { en: 'finished', zh: '成型', ru: 'собран', es: 'completado' },
   full: { en: 'Items and every number', zh: '出装和详细数据', ru: 'Предметы и все цифры', es: 'Objetos y todas las cifras' },
+  askHero: { en: 'Ask coach', zh: '问教练', ru: 'Спросить', es: 'Preguntar' },
+  askHeroAria: { en: 'Ask coach about {h}', zh: '向教练追问 {h} 的表现与出装', ru: 'Спросить тренера про {h}', es: 'Preguntar al entrenador sobre {h}' },
 } satisfies Record<string, Bi>;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -55,7 +57,7 @@ const k = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : St
  * "your side ahead", below is "their side ahead", whichever team they were on. The colours stay the teams' own
  * (the same as the scoreboard under it), not "good / bad". With no player it reads Radiant above, Dire below.
  */
-export const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radiant' | 'dire' | null }> = ({ adv: radiantAdv, lang, title = T.gold, mine = null }) => {
+export const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?: 'radiant' | 'dire' | null; onJumpTime?: (sec: number) => void }> = ({ adv: radiantAdv, lang, title = T.gold, mine = null, onJumpTime }) => {
   const uid = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -101,6 +103,9 @@ export const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?:
       setHoverIdx(adv.length - 1);
     } else if (e.key === 'Escape') {
       setHoverIdx(null);
+    } else if (e.key === 'Enter' && onJumpTime && activeIdx != null) {
+      e.preventDefault();
+      onJumpTime(activeIdx * 60);
     }
   };
   return (
@@ -119,6 +124,15 @@ export const GoldCurve: React.FC<{ adv: number[]; lang: Lang; title?: Bi; mine?:
           aria-label={`${title[lang]}: ${T.goldEnd[lang]} ${who(leader)} +${thousands(Math.abs(Math.round(end)))}`}
           onPointerMove={(e) => pickFromClientX(e.clientX)}
           onPointerDown={(e) => pickFromClientX(e.clientX)}
+          onClick={(e) => {
+            if (!onJumpTime) return;
+            const rect = svgRef.current?.getBoundingClientRect();
+            if (!rect || rect.width <= 0) return;
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const min = Math.round(ratio * (adv.length - 1));
+            setHoverIdx(min);
+            onJumpTime(min * 60);
+          }}
           onMouseMove={(e) => pickFromClientX(e.clientX)}
           onPointerLeave={() => setHoverIdx(null)}
           onMouseLeave={() => setHoverIdx(null)}
@@ -222,9 +236,10 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
  * compact 6-item build icons right on the tile, and "you" on the reader's own.
  * What the match record does not hold is a dash or is left out — never a 0.
  */
-const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang: Lang }> = ({ p, me, spikes, lang }) => {
+const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang: Lang; onAskHero?: (heroSlug: string, heroName: string) => void }> = ({ p, me, spikes, lang, onAskHero }) => {
   const [kk, d, a] = Array.isArray(p.kda) ? p.kda : [null, null, null];
   const heroName = p.hero ? (p.hero[lang] ?? p.hero.en) : '';
+  const heroSlug = p.hero?.slug ?? '';
   const items = Array.isArray(p.items) ? p.items.filter((it) => Boolean(it && (it.key || it.img))).slice(0, 6) : [];
   return (
     <li className={`pz-pl ${p.radiant ? 'is-radiant' : 'is-dire'}${me ? ' is-me' : ''}`}>
@@ -246,6 +261,16 @@ const Tile: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang
         </span>
       )}
       {me && <em>{T.you[lang]}</em>}
+      {onAskHero && heroSlug && (
+        <button
+          type="button"
+          className="pz-pl-ask"
+          aria-label={T.askHeroAria[lang].replace('{h}', heroName)}
+          onClick={() => onAskHero(heroSlug, heroName)}
+        >
+          {T.askHero[lang]}
+        </button>
+      )}
     </li>
   );
 };
@@ -257,7 +282,8 @@ export const MatchGoldCurve: React.FC<{
   lang: Lang;
   replayLead?: number[] | null;
   replayLeadIs?: 'gold' | 'net_worth';
-}> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth' }) => {
+  onJumpTime?: (sec: number) => void;
+}> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', onJumpTime }) => {
   const players = Array.isArray(report?.players) ? report!.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const recorded = Array.isArray(report?.timeline?.radiant_gold_adv) ? report!.timeline!.radiant_gold_adv.filter(num) : [];
@@ -270,6 +296,7 @@ export const MatchGoldCurve: React.FC<{
       lang={lang}
       mine={me ? (me.radiant ? 'radiant' : 'dire') : null}
       title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold}
+      onJumpTime={onJumpTime}
     />
   );
 };
@@ -281,7 +308,7 @@ export const MatchGoldCurve: React.FC<{
  * All of it is the match record (the coach report), not the review's words.
  * `hero` is the player the review is for: their side comes first and their tile/row is marked.
  */
-export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** Render the gold lead curve above the line-ups (set false when already displayed in #review-turn). */ showGoldCurve?: boolean }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', showGoldCurve = true }) => {
+export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** Render the gold lead curve above the line-ups (set false when already displayed in #review-turn). */ showGoldCurve?: boolean; onAskHero?: (heroSlug: string, heroName: string) => void; onJumpTime?: (sec: number) => void }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', showGoldCurve = true, onAskHero, onJumpTime }) => {
   const players = Array.isArray(report.players) ? report.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
@@ -323,7 +350,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
           {(m.mode?.[lang] ?? m.mode?.en) && <span className="ag-board-pill">{m.mode?.[lang] ?? m.mode?.en}</span>}
         </p>
       )}
-      {showGoldCurve && (adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>)}
+      {showGoldCurve && (adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} onJumpTime={onJumpTime} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>)}
       {sides.map((radiant) => {
         const team = teamOf(radiant);
         if (!team.length) return null;
@@ -334,7 +361,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
               {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
-            <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} />)}</ul>
+            <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} onAskHero={onAskHero} />)}</ul>
           </div>
         );
       })}

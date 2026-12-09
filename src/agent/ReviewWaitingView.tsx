@@ -17,6 +17,7 @@ const formatElapsed = (sec: number): string => `${Math.floor(sec / 60)}:${String
 
 interface ReviewWaitingViewProps {
   header: React.ReactNode;
+  contextBar?: React.ReactNode;
   /** The level of this view's title: the page's heading, or one down when the header above already is one. */
   titleAs?: 'h1' | 'h2';
   scoreboard: React.ReactNode;
@@ -30,11 +31,15 @@ interface ReviewWaitingViewProps {
   hasTrace: boolean;
   parsing: boolean;
   workTime: string | null;
+  onAsk?: (label: string, refs: string[]) => void;
+  tacticalStage?: React.ReactNode;
+  /** Render only the inner waiting content (used when AgentMatchPage provides the persistent unified Shell + ChatRail). */
+  embedded?: boolean;
 }
 
 export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
-  header, titleAs: Title = 'h1', scoreboard, callbackButton, matchId, heroKey, lang, roster,
-  avail, state, hasTrace, parsing, workTime,
+  header, contextBar = null, titleAs: Title = 'h1', scoreboard, callbackButton, matchId, heroKey, lang, roster,
+  avail, state, hasTrace, parsing, workTime, onAsk, tacticalStage = null, embedded = false,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
@@ -76,9 +81,8 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
   };
 
   const heroStyle = heroKey ? (posterVars(heroKey) as React.CSSProperties) : undefined;
-  return (
-    <Shell>
-      {header}
+  const mainBody = (
+    <>
       <div
         className={heroKey ? 'ag-state ag-wait-stage pz-own-hero' : 'ag-state'}
         style={heroStyle}
@@ -129,13 +133,23 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
       {hasTrace && heroKey && !parsing && (
         <>
           <OwnModelCallout where="waiting" />
-          <WaitDeaths matchId={matchId} hero={heroKey} lang={lang} />
-          <WaitFacts matchId={matchId} hero={heroKey} lang={lang} />
-          <HeroTrackMap matchId={matchId} hero={heroKey} lang={lang} heroes={roster} collapsible />
+          {tacticalStage ?? <HeroTrackMap matchId={matchId} hero={heroKey} lang={lang} heroes={roster} collapsible onAsk={onAsk} />}
+          <WaitDeaths matchId={matchId} hero={heroKey} lang={lang} onAsk={onAsk} />
+          <WaitFacts matchId={matchId} hero={heroKey} lang={lang} onAsk={onAsk} />
         </>
       )}
       {/* The match record needs no replay: line-ups, items and the result are there from the first second of the wait, also while the replay is still being fetched. */}
       {scoreboard}
+    </>
+  );
+
+  if (embedded) return mainBody;
+
+  return (
+    <Shell>
+      {header}
+      {contextBar}
+      {mainBody}
     </Shell>
   );
 };

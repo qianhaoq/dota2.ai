@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { StudioContextBar, type MatchOriginContext } from '../studio/StudioContextBar';
+import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
 import { ChatRail, type ChatHandle } from './ChatRail';
 import { MatchBoard, MatchGoldCurve } from './MatchBoard';
 import { ReviewDoc, type DeepTabId } from './ReviewDoc';
@@ -75,6 +77,14 @@ const TEAM_MODE_COPY = {
 
 export const AgentMatchPage: React.FC = () => {
   const { matchId = '' } = useParams();
+  const location = useLocation();
+  const originContext = useMemo<MatchOriginContext | null>(() => {
+    const raw = location.state as Record<string, unknown> | null | undefined;
+    if (!raw || typeof raw !== 'object') return null;
+    const fromPlayer = typeof raw.fromPlayer === 'string' ? raw.fromPlayer : null;
+    const focus = typeof raw.focus === 'string' ? raw.focus : null;
+    return fromPlayer || focus ? { fromPlayer, focus } : null;
+  }, [location.state]);
   const { lang } = useLang();
   const t = (b: Bi) => b[lang] ?? b.en;
   const runtime = useDota2AiRuntime();
@@ -249,6 +259,7 @@ export const AgentMatchPage: React.FC = () => {
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
+  const tacticalStageRef = useRef<TacticalStageHandle>(null);
   const pendingMapSecondRef = useRef<number | null>(null);
   const [deepTab, setDeepTab] = useState<DeepTabId | null>(null);
   const [isNarrow, setIsNarrow] = useState(() => (
@@ -273,12 +284,16 @@ export const AgentMatchPage: React.FC = () => {
   }, [deepTab]);
 
   const jumpToMapSecond = (sec: number) => {
-    if (deepTab !== 'map') {
-      pendingMapSecondRef.current = sec;
-      setDeepTab('map');
+    if (state?.status === 'ready') {
+      if (deepTab !== 'map') {
+        pendingMapSecondRef.current = sec;
+        setDeepTab('map');
+        return;
+      }
+      trackMapRef.current?.focusSecond(sec);
       return;
     }
-    trackMapRef.current?.focusSecond(sec);
+    tacticalStageRef.current?.jumpToSecond(sec, { openReplay: true });
   };
 
   useEffect(() => {
@@ -302,10 +317,19 @@ export const AgentMatchPage: React.FC = () => {
     chat.current?.focus();
   };
   const suggestions = useMemo(() => {
-    if (state?.status !== 'ready') return [];
+    const q1 = T.q1[lang] ?? T.q1.en;
+    if (state?.status !== 'ready') {
+      const qSwing = lang === 'zh'
+        ? '这局最关键的转折团战发生在什么时候？'
+        : lang === 'ru'
+          ? 'Когда произошла главная переломная драка?'
+          : lang === 'es'
+            ? '¿Cuándo ocurrió la pelea clave que cambió la partida?'
+            : 'Which teamfight was the biggest turning point?';
+      return [q1, qSwing];
+    }
     const first = state.review.findings[0]?.title;
     const qFinding = T.qFinding[lang] ?? T.qFinding.en;
-    const q1 = T.q1[lang] ?? T.q1.en;
     return [
       ...(first ? [lang === 'zh' ? `「${first}」——${qFinding}` : (lang === 'ru' || lang === 'es') ? `«${first}» — ${qFinding}` : `"${first}" — ${qFinding}`] : []),
       q1,
@@ -434,8 +458,83 @@ export const AgentMatchPage: React.FC = () => {
     (Array.isArray(board?.timeline?.radiant_gold_adv) && board!.timeline!.radiant_gold_adv.filter((v) => typeof v === 'number' && Number.isFinite(v)).length > 2)
     || (Array.isArray(replayLead) && replayLead.filter((v) => typeof v === 'number' && Number.isFinite(v)).length > 2),
   );
-  const scoreboard = board && <MatchBoard report={board} hero={isTeamMode ? null : heroKey} lang={lang} replayLead={replayLead} replayLeadIs={replayLeadIs} />;
   const byokAvailable = !inDsh && avail.byok_supported === true;
+  const canInstantChat = Boolean(
+    hasTrace
+    && hero
+    && !isTeamMode
+    && !isPveUnsupported
+    && !readyDegraded
+    && !parsing
+    && state != null
+    && (state.status === 'ready' || avail.model_configured || (byokAvailable && byokKey)),
+  );
+  const askAboutHero = canInstantChat
+    ? (slug: string, name: string) => {
+      const label = lang === 'zh'
+        ? `${name} 的出装与团战表现`
+        : lang === 'ru'
+          ? `Сборка и вклад ${name}`
+          : lang === 'es'
+            ? `Objetos e impacto de ${name}`
+            : `${name} build & fight impact`;
+      ask(label, [`fights:${slug}`, `build:${slug}`]);
+    }
+    : undefined;
+  const scoreboard = board && (
+    <MatchBoard
+      report={board}
+      hero={isTeamMode ? null : heroKey}
+      lang={lang}
+      replayLead={replayLead}
+      replayLeadIs={replayLeadIs}
+      onAskHero={askAboutHero}
+      onJumpTime={hasTrace && !readyDegraded ? jumpToMapSecond : undefined}
+    />
+  );
+  const studioContextBar = posterAbove && hero ? (
+    <StudioContextBar
+      lang={lang}
+      roster={roster}
+      activeHero={hero.hero}
+      board={board}
+      origin={originContext}
+      onPickHero={(k) => pickHero(k)}
+      onAskFocus={canInstantChat ? (focusText) => {
+        setChatOpen(true);
+        chat.current?.send(focusText);
+      } : undefined}
+    />
+  ) : null;
+  const activeHeroSeat = hero
+    ? board?.players?.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero) ?? null
+    : null;
+  const activeHeroPortraitUrl = activeHeroSeat?.hero.img ?? null;
+  const signedByokReview = state?.status === 'ready' && state.byok === true && typeof state.byok_review_sig === 'string' && state.byok_review_sig
+    ? { review: state.review, sig: state.byok_review_sig }
+    : null;
+  const instantChatRail = canInstantChat && hero ? (
+    <ChatRail
+      ref={chat}
+      matchId={matchId}
+      hero={hero.hero}
+      lang={lang}
+      suggestions={suggestions}
+      model={model}
+      byokSupported={byokAvailable}
+      byokReview={signedByokReview}
+      waitingReview={state?.status !== 'ready'}
+      heroName={heroLabel(hero, lang)}
+      heroImg={activeHeroPortraitUrl}
+      open={chatOpen}
+      drawer={isNarrow}
+      onCollapse={() => setChatOpen(false)}
+      onJumpTime={hasTrace && !readyDegraded ? (sec) => {
+        if (isNarrow) setChatOpen(false);
+        jumpToMapSecond(sec);
+      } : undefined}
+    />
+  ) : null;
   const ownModelNote = ownModel && (
     <OwnModelCallout
       where="refused"
@@ -627,7 +726,26 @@ export const AgentMatchPage: React.FC = () => {
     );
   }
 
+  // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
+  if (state?.status !== 'ready') {
+    if (!degradedAvailable && parse?.status === 'failed') {
+      if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
+      if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, again, uploadCard);
+      if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
+      return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
+    }
+    if (!canReview && !avail.can_parse) return dead(T.offTitle, T.offBody);
+    if (state?.status === 'failed') return dead(T.failedTitle, T.failedBody, true);
+    if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
+    if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
+  }
+
+  let readySubnav: React.ReactNode = null;
+  let stageMainContent: React.ReactNode = null;
+  let forceWideShell = Boolean(instantChatRail);
+
   if (state?.status === 'ready') {
+    forceWideShell = true;
     const isDegradedReview = readyDegraded;
     const showTraceVisuals = readyWithMap;
     const staleVersion = state.stale_version === true && Number.isInteger(state.prompt_version);
@@ -642,7 +760,6 @@ export const AgentMatchPage: React.FC = () => {
       : t(T.cacheRegenPlain);
     const refreshFailedMsg = state.refresh_failed ? t(T.cacheRegenFailed) : null;
     const heroSeat = board?.players?.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === state.review.hero || p.hero.slug === hero.hero);
-    const heroPortraitUrl = heroSeat?.hero.img ?? null;
     const shareWon = typeof board?.match?.radiant_win === 'boolean'
       ? (hero.team === 'radiant' ? board.match.radiant_win : !board.match.radiant_win)
       : null;
@@ -681,6 +798,8 @@ export const AgentMatchPage: React.FC = () => {
         replayLead={replayLead}
         replayLeadIs={replayLeadIs}
         showGoldCurve={!hasGoldCurve}
+        onAskHero={askAboutHero}
+        onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
       />
     );
     const turnGoldCurve = hasGoldCurve ? (
@@ -690,6 +809,7 @@ export const AgentMatchPage: React.FC = () => {
         lang={lang}
         replayLead={replayLead}
         replayLeadIs={replayLeadIs}
+        onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
       />
     ) : null;
     const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
@@ -707,164 +827,129 @@ export const AgentMatchPage: React.FC = () => {
         <p className="ag-cache-boundary">{t(inDsh ? T.cacheDsh : state.byok ? T.cacheLocalByok : T.cacheWeb)}</p>
       </>
     );
-    return (
-      <Shell wide>
-        {header}
-        <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
-          <nav className="ag-subnav" aria-label={t(T.navLabel)}>
-            <div className="ag-subnav-links">
-              {navItems.map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  className={`ag-subnav-link${activeNav === item.id ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setActiveNav(item.id);
-                  }}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </div>
-            <div className="ag-subnav-tools">
-              <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="subnav" />
-              <button
-                type="button"
-                className="ag-subnav-coach"
-                aria-expanded={chatOpen}
-                onClick={() => setChatOpen((v) => !v)}
-              >
-                {isNarrow ? <CoachChatIcon size={13} /> : chatOpen ? <PanelToggleIcon open={true} size={13} /> : <CoachChatIcon size={13} />}
-                <span>{t(isNarrow ? T.coachJump : chatOpen ? T.coachHide : T.coachShow)}</span>
-              </button>
-            </div>
-          </nav>
-
-          <div className="ag-stage-main">
-            {state.byok === true && (
-              <aside className="ag-cache-banner" role="note">
-                <div className="ag-cache-banner-row">
-                  <div className="ag-cache-banner-copy">
-                    <span className="ag-cache-badge">{t(T.byokLocalBadge)}</span>
-                    <p className="ag-cache-text">{t(T.byokLocalText)}</p>
-                  </div>
-                  <button type="button" className="ag-btn ag-cache-regen" onClick={clearLocalByok}>
-                    {t(T.byokLocalClear)}
-                  </button>
-                </div>
-              </aside>
-            )}
-            {staleVersion && staleText && (
-              <aside className="ag-cache-banner" role="note">
-                <div className="ag-cache-banner-row">
-                  <div className="ag-cache-banner-copy">
-                    <span className="ag-cache-badge">{t(T.cacheStaleBadge).replace('{v}', String(state.prompt_version))}</span>
-                    <p className="ag-cache-text">{staleText}</p>
-                  </div>
-                  {(avail.model_configured || (byokAvailable && byokKey)) && (
-                    <button type="button" className="ag-btn ag-cache-regen" onClick={go} disabled={Boolean(wait) || refreshing}>
-                      {regenLabel}
-                    </button>
-                  )}
-                </div>
-                {(notice ?? waitNotice ?? refreshFailedMsg) && <p className="ag-warn" role="alert">{notice ?? waitNotice ?? refreshFailedMsg}</p>}
-                {ownModelNote}
-              </aside>
-            )}
-            {state.baseline_snapshot_recorded === false && (
-              <aside className="ag-cache-banner ag-baseline-unrecorded" role="note">
-                <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
-              </aside>
-            )}
-            <ReviewDoc
-              matchId={matchId}
-              review={state.review}
-              lang={lang}
-              heroes={roster}
-              heroImgs={heroImgs}
-              playerAccountId={selectedPlayerAccountId}
-              playerRole={heroSeat?.role ?? selectedPlayerRole}
-              degraded={isDegradedReview}
-              degradedExtra={isDegradedReview ? compactUploadCard : null}
-              onAsk={ask}
-              onJumpTime={showTraceVisuals ? (sec) => trackMapRef.current?.focusSecond(sec) : undefined}
-              goldCurve={turnGoldCurve}
-              trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} /> : null}
-              board={reviewScoreboard}
-              share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
-              metaExtra={reviewMetaExtra}
-              deepTab={deepTab}
-              onDeepTabChange={setDeepTab}
-              runMeta={state.usage || Number.isInteger(state.steps) ? {
-                model: state.model,
-                steps: state.steps,
-                tool_calls: state.tool_calls,
-                repair_rounds: state.repair_rounds,
-                truncation_retries: state.truncation_retries,
-                usage: state.usage ?? null,
-                usage_source: state.usage_source ?? state.usage?.source ?? null,
-              } : null}
-              feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { model: writtenBy, version: state.prompt_version as number } : null}
-              evidenceContext={state.byok
-                ? {
-                    snapshot: 'live',
-                    localSnapshot: (state.baseline_snapshot as any) ?? null,
-                  }
-                : {
-                    model: writtenBy,
-                    version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
-                  }}
-            />
-          </div>
-          <ChatRail
-            ref={chat}
-            matchId={matchId}
-            hero={hero.hero}
-            lang={lang}
-            suggestions={suggestions}
-            model={model}
-            byokSupported={byokAvailable}
-            heroName={heroLabel(hero, lang)}
-            heroImg={heroPortraitUrl}
-            open={chatOpen}
-            drawer={isNarrow}
-            onCollapse={() => setChatOpen(false)}
-            onJumpTime={showTraceVisuals ? (sec) => {
-              if (isNarrow) setChatOpen(false);
-              jumpToMapSecond(sec);
-            } : undefined}
-          />
+    readySubnav = (
+      <nav className="ag-subnav" aria-label={t(T.navLabel)}>
+        <div className="ag-subnav-links">
+          {navItems.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              className={`ag-subnav-link${activeNav === item.id ? ' is-active' : ''}`}
+              onClick={() => {
+                setActiveNav(item.id);
+              }}
+            >
+              {item.label}
+            </a>
+          ))}
         </div>
-        {!chatOpen && (
+        <div className="ag-subnav-tools">
+          <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="subnav" />
           <button
             type="button"
-            className="ag-chat-fab"
-            aria-controls="coach-rail"
-            aria-expanded={false}
-            onClick={openCoach}
+            className="ag-subnav-coach"
+            aria-expanded={chatOpen}
+            onClick={() => setChatOpen((v) => !v)}
           >
-            <CoachChatIcon size={16} />
-            <span>{t(T.coachFab)}</span>
+            {isNarrow ? <CoachChatIcon size={13} /> : chatOpen ? <PanelToggleIcon open={true} size={13} /> : <CoachChatIcon size={13} />}
+            <span>{t(isNarrow ? T.coachJump : chatOpen ? T.coachHide : T.coachShow)}</span>
           </button>
-        )}
-      </Shell>
+        </div>
+      </nav>
     );
-  }
-
-  // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
-  if (!degradedAvailable && parse?.status === 'failed') {
-    if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
-    if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, again, uploadCard);
-    if (retryingDownload) return dead(T.slowTitle, T.slowBody, true);
-    return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
-  }
-  if (!canReview && !avail.can_parse) return dead(T.offTitle, T.offBody);
-  if (state?.status === 'failed') return dead(T.failedTitle, T.failedBody, true);
-  if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
-  if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
-
-  if (working) {
-    return (
+    stageMainContent = (
+      <>
+        {state.byok === true && (
+          <aside className="ag-cache-banner" role="note">
+            <div className="ag-cache-banner-row">
+              <div className="ag-cache-banner-copy">
+                <span className="ag-cache-badge">{t(T.byokLocalBadge)}</span>
+                <p className="ag-cache-text">{t(T.byokLocalText)}</p>
+              </div>
+              <button type="button" className="ag-btn ag-cache-regen" onClick={clearLocalByok}>
+                {t(T.byokLocalClear)}
+              </button>
+            </div>
+          </aside>
+        )}
+        {staleVersion && staleText && (
+          <aside className="ag-cache-banner" role="note">
+            <div className="ag-cache-banner-row">
+              <div className="ag-cache-banner-copy">
+                <span className="ag-cache-badge">{t(T.cacheStaleBadge).replace('{v}', String(state.prompt_version))}</span>
+                <p className="ag-cache-text">{staleText}</p>
+              </div>
+              {(avail.model_configured || (byokAvailable && byokKey)) && (
+                <button type="button" className="ag-btn ag-cache-regen" onClick={go} disabled={Boolean(wait) || refreshing}>
+                  {regenLabel}
+                </button>
+              )}
+            </div>
+            {(notice ?? waitNotice ?? refreshFailedMsg) && <p className="ag-warn" role="alert">{notice ?? waitNotice ?? refreshFailedMsg}</p>}
+            {ownModelNote}
+          </aside>
+        )}
+        {state.baseline_snapshot_recorded === false && (
+          <aside className="ag-cache-banner ag-baseline-unrecorded" role="note">
+            <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
+          </aside>
+        )}
+        <ReviewDoc
+          matchId={matchId}
+          review={state.review}
+          lang={lang}
+          heroes={roster}
+          heroImgs={heroImgs}
+          playerAccountId={selectedPlayerAccountId}
+          playerRole={heroSeat?.role ?? selectedPlayerRole}
+          degraded={isDegradedReview}
+          degradedExtra={isDegradedReview ? compactUploadCard : null}
+          onAsk={ask}
+          onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
+          goldCurve={turnGoldCurve}
+          trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} onAsk={ask} /> : null}
+          board={reviewScoreboard}
+          share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
+          metaExtra={reviewMetaExtra}
+          deepTab={deepTab}
+          onDeepTabChange={setDeepTab}
+          runMeta={state.usage || Number.isInteger(state.steps) ? {
+            model: state.model,
+            steps: state.steps,
+            tool_calls: state.tool_calls,
+            repair_rounds: state.repair_rounds,
+            truncation_retries: state.truncation_retries,
+            usage: state.usage ?? null,
+            usage_source: state.usage_source ?? state.usage?.source ?? null,
+          } : null}
+          feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { model: writtenBy, version: state.prompt_version as number } : null}
+          evidenceContext={state.byok
+            ? {
+                snapshot: 'live',
+                localSnapshot: (state.baseline_snapshot as any) ?? null,
+              }
+            : {
+                model: writtenBy,
+                version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
+              }}
+        />
+      </>
+    );
+  } else if (working) {
+    const waitingStage = hasTrace && heroKey && !parsing ? (
+      <TacticalStage
+        ref={tacticalStageRef}
+        matchId={matchId}
+        hero={heroKey}
+        lang={lang}
+        roster={roster}
+        board={board}
+        replayLead={replayLead}
+        replayLeadIs={replayLeadIs}
+        onAsk={canInstantChat ? ask : undefined}
+      />
+    ) : null;
+    stageMainContent = (
       <ReviewWaitingView
         header={header}
         titleAs={StateTitle}
@@ -879,39 +964,107 @@ export const AgentMatchPage: React.FC = () => {
         hasTrace={hasTrace}
         parsing={parsing}
         workTime={workTime}
+        onAsk={canInstantChat ? ask : undefined}
+        tacticalStage={waitingStage}
+        embedded
       />
+    );
+  } else {
+    const startStage = hasTrace && heroKey && state ? (
+      <TacticalStage
+        ref={tacticalStageRef}
+        matchId={matchId}
+        hero={heroKey}
+        lang={lang}
+        roster={roster}
+        board={board}
+        replayLead={replayLead}
+        replayLeadIs={replayLeadIs}
+        onAsk={canInstantChat ? ask : undefined}
+      />
+    ) : null;
+    stageMainContent = (
+      <>
+        {degradedAvailable && degradedBanner}
+        <div className="ag-state">
+          {canReview && !state ? <p className="ag-pulse" role="status">{t(T.loading)}</p> : (
+            <>
+              <StateTitle>{t(degradedAvailable ? T.degradedGoTitle : T.goTitle)}</StateTitle>
+              <p>{t(degradedAvailable ? T.degradedGoBody : T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
+              <div className="ag-start-cta">
+                <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(degradedAvailable ? T.degradedGo : T.go)}</button>
+                {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
+                {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+                {ownModelNote}
+                {byokAvailable && !ownModel && <ByokKeyBar onSaved={() => void go()} />}
+                <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : (byokAvailable && byokKey ? T.cacheLocalByok : T.cacheStartWeb))}</p>
+              </div>
+              {offered.length > 1 && (
+                <fieldset className="ag-planpick">
+                  <legend>{t(T.modelAsk)}</legend>
+                  <p>{t(T.modelWhy)}</p>
+                  {modelPick(t(T.modelAsk))}
+                </fieldset>
+              )}
+            </>
+          )}
+        </div>
+        {startStage}
+        {scoreboard}
+      </>
     );
   }
 
+  // Always keep ChatRail mounted at the exact same React slot across none -> running -> ready
+  // so in-flight chat turns and user drafts are never aborted or lost when review status transitions.
+  const activeChatRail = state?.status === 'ready' ? (
+    <ChatRail
+      ref={chat}
+      matchId={matchId}
+      hero={hero.hero}
+      lang={lang}
+      suggestions={suggestions}
+      model={model}
+      byokSupported={byokAvailable}
+      byokReview={signedByokReview}
+      waitingReview={false}
+      heroName={heroLabel(hero, lang)}
+      heroImg={activeHeroPortraitUrl}
+      open={chatOpen}
+      drawer={isNarrow}
+      onCollapse={() => setChatOpen(false)}
+      onJumpTime={readyWithMap ? (sec) => {
+        if (isNarrow) setChatOpen(false);
+        jumpToMapSecond(sec);
+      } : undefined}
+    />
+  ) : instantChatRail;
+
+  const activeChatFab = activeChatRail && !chatOpen ? (
+    <button
+      type="button"
+      className="ag-chat-fab"
+      aria-controls="coach-rail"
+      aria-expanded={false}
+      onClick={openCoach}
+    >
+      <CoachChatIcon size={16} />
+      <span>{t(T.coachFab)}</span>
+    </button>
+  ) : null;
+
   return (
-    <Shell>
+    <Shell wide={forceWideShell}>
       {header}
-      {degradedAvailable && degradedBanner}
-      <div className="ag-state">
-        {canReview && !state ? <p className="ag-pulse" role="status">{t(T.loading)}</p> : (
-          <>
-            <StateTitle>{t(degradedAvailable ? T.degradedGoTitle : T.goTitle)}</StateTitle>
-            <p>{t(degradedAvailable ? T.degradedGoBody : T.goBody)}{lang === 'zh' ? '' : ' '}{goTime ?? ''}</p>
-            <div className="ag-start-cta">
-              <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(degradedAvailable ? T.degradedGo : T.go)}</button>
-              {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
-              {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
-              {ownModelNote}
-              {byokAvailable && !ownModel && <ByokKeyBar onSaved={() => void go()} />}
-              <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : (byokAvailable && byokKey ? T.cacheLocalByok : T.cacheStartWeb))}</p>
-            </div>
-            {offered.length > 1 && (
-              <fieldset className="ag-planpick">
-                <legend>{t(T.modelAsk)}</legend>
-                <p>{t(T.modelWhy)}</p>
-                {modelPick(t(T.modelAsk))}
-              </fieldset>
-            )}
-          </>
-        )}
-      </div>
-      {hasTrace && heroKey && state && <HeroTrackMap matchId={matchId} hero={heroKey} lang={lang} heroes={roster} collapsible />}
-      {scoreboard}
+      {studioContextBar}
+      {activeChatRail ? (
+        <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
+          {readySubnav}
+          <div className="ag-stage-main">{stageMainContent}</div>
+          {activeChatRail}
+        </div>
+      ) : stageMainContent}
+      {activeChatFab}
     </Shell>
   );
 };

@@ -350,6 +350,19 @@ export const T = {
   meWhenFell: { en: 'When it fell, you', zh: '被拆时你', ru: 'В момент падения вы', es: 'Al caer, tú' }, placeUnknown: { en: 'position not known', zh: '位置未知', ru: 'позиция неизвестна', es: 'posición desconocida' },
   meAt: { hitting: { en: 'you hit it', zh: '你在打', ru: 'вы били', es: 'la golpeaste' }, near: { en: 'you were near', zh: '你在附近', ru: 'вы были рядом', es: 'estabas cerca' }, not_hitting: { en: 'you did not hit it', zh: '你没打塔', ru: 'вы не били', es: 'no la golpeaste' }, not_near: { en: 'you were not near', zh: '你不在附近', ru: 'вы были не рядом', es: 'no estabas cerca' } } as Record<string, Tri>,
   stateCols: { en: ['Hero', 'Where / doing', 'Lv', 'HP', 'Ultimate', 'BKB', 'TP'], zh: ['英雄', '位置 / 在做', '等级', '血量', '大招', 'BKB', 'TP'], ru: ['Герой', 'Где / действие', 'Ур.', 'HP', 'Ульт', 'BKB', 'TP'], es: ['Héroe', 'Dónde / acción', 'Nv.', 'Vida', 'Definitiva', 'BKB', 'TP'] },
+  trackCols: { en: ['Time', 'Place', 'Doing', 'HP', 'MP'], zh: ['时间', '位置', '行为', '血量', '蓝量'], ru: ['Время', 'Место', 'Действие', 'HP', 'MP'], es: ['Tiempo', 'Zona', 'Acción', 'Vida', 'Maná'] },
+  exposedCol: { en: 'Enemy vis.', zh: '敌方视野', ru: 'Виден врагу', es: 'Vis. rival' },
+  exposedYes: { en: 'Exposed', zh: '敌方可见', ru: 'Виден врагу', es: 'Expuesto' },
+  exposedNo: { en: 'Not exposed', zh: '未被敌方看到', ru: 'Не виден', es: 'No expuesto' },
+  exposedSource: {
+    en: 'Replay-verified enemy visibility flag (does not prove which ward or hero saw you)',
+    zh: '录像实证敌方可见标记（不代表确认由哪颗眼或哪个英雄看到）',
+    ru: 'Подтверждённый флаг видимости из реплея (не указывает, какой вард или герой вас видел)',
+    es: 'Marca verificada de visibilidad rival en la repetición (no prueba qué ward o héroe te vio)',
+  },
+  exposedAtStart: { en: 'At window start', zh: '窗口起点', ru: 'В начале окна', es: 'Al inicio' },
+  exposedInWindow: { en: 'Exposed in window', zh: '窗内暴露', ru: 'Виден в окне', es: 'Expuesto en ventana' },
+  exposedBeforeDmg: { en: 'Before 1st dmg', zh: '承伤前暴露', ru: 'До первого урона', es: 'Antes del 1.er daño' },
   tempoLost: { en: 'Fights with more heroes lost', zh: '多死人的团战', ru: 'Драки с большими потерями', es: 'Peleas con más bajas' },
   tempoThen: { en: 'a building within 2 min after', zh: '之后两分钟内拆到建筑', ru: 'постройка в течение 2 мин после', es: 'estructura en los 2 min siguientes' },
   tempoThere: { en: 'Fights this hero was at', zh: '该英雄在场的团战', ru: 'Драки с участием героя', es: 'Peleas en las que estuvo' },
@@ -759,6 +772,7 @@ export const TOTALS: Record<string, Tri> = {
   took_it: { en: 'fell', zh: '被拆', ru: 'пала', es: 'cayó' },
   my_team_pushes_i_hit: { en: 'Your pushes you hit', zh: '我方推塔你出手的', ru: 'Ваших пушей, где вы били постройку', es: 'Empujes de tu equipo en los que golpeaste' },
   my_buildings_taken_with_me_not_near: { en: 'Your buildings lost with you not near', zh: '己方丢塔时你不在附近', ru: 'Потерянных построек, когда вас не было рядом', es: 'Estructuras perdidas sin que estuvieras cerca' },
+  exposed_to_enemy_at_window_start: { en: 'Exposed to enemy at window start (verified flag)', zh: '窗口起点处于敌方可见（录像实证）', ru: 'Виден врагу в начале окна (флаг реплея)', es: 'Expuesto al rival al inicio (marca verificada)' },
 };
 
 export const MiniMap: React.FC<{ heroes: { hero: string; side?: string; alive?: boolean | null; x?: number; y?: number }[]; N: (k: string) => string; label: string }> = ({ heroes, N, label }) => {

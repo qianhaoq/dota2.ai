@@ -33,6 +33,8 @@ const T = {
   speed: { en: 'Playback speed', zh: '播放倍速', ru: 'Скорость воспроизведения', es: 'Velocidad de reproducción' },
   jumpBtn: { en: 'Locate in Dota 2', zh: '客户端定位', ru: 'В клиенте Dota 2', es: 'Ubicar en Dota 2' },
   jumpCopied: { en: 'Copied time', zh: '已复制时间', ru: 'Скопировано', es: 'Tiempo copiado' },
+  askMoment: { en: 'Ask coach', zh: '问教练', ru: 'Спросить тренера', es: 'Preguntar' },
+  askHeroAt: { en: 'Ask coach about {h} at {t}', zh: '向教练追问 {t} 的 {h}', ru: 'Спросить тренера про {h} на {t}', es: 'Preguntar por {h} al {t}' },
   jumpText: {
     en: 'Match #{id} · {t} (in Dota 2 client: Watch → Replays → search match ID {id}, load replay and scrub to {t})',
     zh: '比赛 #{id} · {t}（在 Dota 2 客户端：观战 → 录像 → 搜索比赛 ID {id}，载入录像后拖到 {t}）',
@@ -82,7 +84,7 @@ export function clientJumpText(matchId: string, sec: number, lang: Lang): string
   return T.jumpText[lang].replace(/\{id\}/g, matchId).replace(/\{t\}/g, clockOf(Math.floor(sec)));
 }
 
-export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang; t: number; to?: number }> = ({ matchId, hero, lang, t, to }) => {
+export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang; t: number; to?: number; onAsk?: (label: string, refs: string[]) => void }> = ({ matchId, hero, lang, t, to, onAsk }) => {
   const [data, setData] = useState<Moment | null>(null);
   const [failed, setFailed] = useState(false);
   const [i, setI] = useState(0);
@@ -300,7 +302,7 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
     <figure className="ag-replay" tabIndex={0} onKeyDown={onReplayKeyDown}>
       <div className="ag-replay-layout">
         <div className="ag-replay-canvas">
-          <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={say(T.label).replace('{a}', clockOf(data.from)).replace('{b}', clockOf(data.to))}>
+          <svg viewBox={`0 0 ${S} ${S}`} role={onAsk ? 'group' : 'img'} aria-label={say(T.label).replace('{a}', clockOf(data.from)).replace('{b}', clockOf(data.to))}>
             <defs>
               <clipPath id={clip}><circle r="8" /></clipPath>
               <clipPath id={mapClip}><rect x="0" y="0" width={S} height={S} rx="8" /></clipPath>
@@ -355,11 +357,28 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
               const hpTier = hpPct != null ? (hpPct <= 30 ? 'is-low' : hpPct <= 60 ? 'is-mid' : 'is-high') : '';
               const ringR = h.side === 'me' ? 12 : 10;
               const off = heroOffsets.get(h.hero) ?? { dx: 0, dy: 0 };
+              const askThisHero = onAsk
+                ? () => {
+                  const sec = Math.floor(frame.t);
+                  onAsk(`${N(h.hero)} · ${clockOf(sec)}`, [`state:${sec}`]);
+                }
+                : undefined;
               return (
                 <g
                   key={h.hero}
-                  className={`ag-replay-hero is-${h.side} ${p[2] === 0 ? 'is-dead' : ''}${casting.has(h.hero) ? ' is-casting' : ''}${isBkb ? ' is-bkb' : ''}${isSmoked ? ' is-smoked' : ''}${isCc ? ' is-cc' : ''}`}
+                  className={`ag-replay-hero is-${h.side} ${p[2] === 0 ? 'is-dead' : ''}${casting.has(h.hero) ? ' is-casting' : ''}${isBkb ? ' is-bkb' : ''}${isSmoked ? ' is-smoked' : ''}${isCc ? ' is-cc' : ''}${askThisHero ? ' is-clickable' : ''}`}
                   transform={`translate(${(px(p[0]) + off.dx).toFixed(1)} ${(py(p[1]) + off.dy).toFixed(1)})`}
+                  role={askThisHero ? 'button' : undefined}
+                  tabIndex={askThisHero ? 0 : undefined}
+                  aria-label={askThisHero ? say(T.askHeroAt).replace('{h}', N(h.hero)).replace('{t}', clockOf(Math.floor(frame.t))) : undefined}
+                  onClick={askThisHero}
+                  onKeyDown={askThisHero ? (ev) => {
+                    if (ev.key === 'Enter' || ev.key === ' ') {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      askThisHero();
+                    }
+                  } : undefined}
                 >
                   <title>{N(h.hero)}</title>
                   {isSmoked && <circle r={ringR + 4.5} className="ag-replay-smoked" />}
@@ -418,6 +437,18 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
                 ))}
               </div>
               <div className="ag-replay-actions">
+                {onAsk && (
+                  <button
+                    type="button"
+                    className="ag-replay-jump is-ask"
+                    onClick={() => {
+                      const sec = Math.floor(frame.t);
+                      onAsk(`${clockOf(sec)}${data.place_name ? ` · ${data.place_name}` : ''}`, [`state:${sec}`]);
+                    }}
+                  >
+                    {say(T.askMoment)}
+                  </button>
+                )}
                 <button type="button" className="ag-replay-jump" onClick={() => { void copyJump(); }}>
                   {say(copiedJump ? T.jumpCopied : T.jumpBtn)}
                 </button>
