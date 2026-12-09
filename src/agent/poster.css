@@ -1890,25 +1890,7 @@
   letter-spacing: -0.01em;
 }
 
-.pz-poster.is-card .pz-poster.has-long-verdict {
-  padding: clamp(20px, 2.4vw, 32px) clamp(24px, 3vw, 40px);
-}
-
-.pz-poster.has-long-verdict .pz-text {
-  max-width: min(820px, 62%);
-}
-
-.pz-verdict.is-long,
-.pz-poster[data-lang='en'] .pz-verdict.is-long,
-.pz-poster[data-lang='ru'] .pz-verdict.is-long,
-.pz-poster[data-lang='es'] .pz-verdict.is-long {
-  margin-top: 14px;
-  font-size: clamp(1.28rem, 2.1vw, 1.88rem);
-  line-height: 1.32;
-  letter-spacing: -0.015em;
-}
-
-.pz-verdict.is-name {
+.pz-poster.is-card .pz-verdict.is-name {
   font-size: clamp(2rem, 3.6vw, 3rem);
   line-height: 1.08;
 }
