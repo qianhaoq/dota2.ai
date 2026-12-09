@@ -403,7 +403,11 @@ export interface PlayerCoachReadyPayload {
 export interface PlayerCoachStreamEvents {
   onStep?: (step: { tool: string; args?: Record<string, unknown> }) => void;
   onReady?: (payload: PlayerCoachReadyPayload) => void;
-  onAskText?: (text: string, unverified: Array<{ kind: string; text: string }>, meta?: { model?: string | null; byok?: boolean }) => void;
+  onAskText?: (
+    text: string,
+    unverified: Array<{ kind: string; text: string }>,
+    meta?: { model?: string | null; byok?: boolean; turn_manifest?: string | null },
+  ) => void;
   onError: (code: string, retryAfterSec?: number) => void;
   onDone?: () => void;
 }
@@ -435,7 +439,7 @@ export async function runPlayerCoachStream(
     lang: string;
     mode: 'diagnosis' | 'ask';
     question?: string;
-    history?: Array<{ q: string; a: string }>;
+    history?: Array<{ q: string; a: string; turn_manifest?: string }>;
     diagnosis?: PlayerCoachReview;
     hero?: string | number | null;
   },
@@ -489,7 +493,13 @@ export async function runPlayerCoachStream(
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
       if (msg.step) ev.onStep?.(msg.step);
       else if (msg.status === 'ready' && msg.review) ev.onReady?.(msg as PlayerCoachReadyPayload);
-      else if (msg.status === 'ok' && typeof msg.text === 'string') ev.onAskText?.(msg.text, msg.unverified ?? [], { model: msg.model ?? null, byok: msg.byok === true });
+      else if (msg.status === 'ok' && typeof msg.text === 'string') {
+        ev.onAskText?.(msg.text, msg.unverified ?? [], {
+          model: msg.model ?? null,
+          byok: msg.byok === true,
+          turn_manifest: typeof msg.turn_manifest === 'string' && msg.turn_manifest ? msg.turn_manifest : null,
+        });
+      }
       else if (msg.error) ev.onError(String(msg.error), msg.retry_in_sec);
       else if (msg.done) ev.onDone?.();
     }

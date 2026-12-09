@@ -1,6 +1,5 @@
 import React from 'react';
-import { Shell } from '../coach/CoachApp';
-import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
+import { Shell } from '../coach/Shell';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
 import type { AgentHero } from './api';
@@ -115,7 +114,6 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
           );
         })}
       </section>
-      {matchId && <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="banner" />}
     </Shell>
   );
 };

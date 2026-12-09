@@ -1,14 +1,17 @@
 /**
- * The home page's own parts in the poster look (#633): the sentence over the search box and the posters of real
- * reviews under it.
+ * The home page's own parts in the Obsidian Forge look: the command portal headline
+ * and lightweight sample review cards (decoupled from `src/agent/PosterHeader` &
+ * `src/agent/poster.css` so the landing bundle stays lean).
  */
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PosterHeader } from '../agent/PosterHeader';
 import { fetchReview, type AgentHero } from '../agent/api';
+import { posterVars } from '../agent/heroHue';
+import { clockOf, verdictLines } from '../agent/posterText';
+import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { fetchScoreboard } from './api';
 import type { Bi, CoachReport } from './types';
-import { useLang } from './ui';
+import { useLang, type Lang } from './ui';
 import './poster.css';
 
 const T = {
@@ -26,7 +29,14 @@ const T = {
   },
   samples: { en: 'What a review looks like', zh: '一份复盘长这样', ru: 'Как выглядит разбор', es: 'Cómo se ve un análisis' },
   open: { en: 'Open this review', zh: '打开这份复盘', ru: 'Открыть разбор', es: 'Abrir este análisis' },
+  victory: { en: 'Victory', zh: '胜利', ru: 'Победа', es: 'Victoria' },
+  defeat: { en: 'Defeat', zh: '败北', ru: 'Поражение', es: 'Derrota' },
+  radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
+  dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
+  patch: { en: 'Patch {p}', zh: '版本 {p}', ru: 'Патч {p}', es: 'Parche {p}' },
 } as const;
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Subtle pure-vector Dota 2 river & Ancient tactical contour backdrop behind the command portal. */
 const WarRoomBackdrop: React.FC = () => (
@@ -50,15 +60,12 @@ const WarRoomBackdrop: React.FC = () => (
       </linearGradient>
     </defs>
     <rect width="960" height="440" fill="url(#hp-ember-glow)" />
-    {/* Subtle tactical grid lines */}
     <g stroke="#d8e4f8" strokeOpacity="0.055" strokeWidth="1">
       <path d="M560 0V440 M660 0V440 M760 0V440 M860 0V440" />
       <path d="M480 90H960 M480 190H960 M480 290H960 M480 390H960" />
     </g>
-    {/* Dota 2 river diagonal contour & lane vectors */}
     <path d="M520 -20 C620 80 700 185 785 265 C840 318 895 370 965 445" stroke="url(#hp-river-line)" strokeWidth="2.2" />
     <path d="M560 -20 C655 75 735 170 818 248 C870 298 920 345 975 405" stroke="#e4b55c" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="5 7" />
-    {/* Dire & Radiant geometric Ancient crests */}
     <g transform="translate(848 92)" stroke="#f06055" strokeOpacity="0.36" strokeWidth="1.25">
       <polygon points="0,-34 34,0 0,34 -34,0" fill="#f06055" fillOpacity="0.06" />
       <polygon points="0,-18 18,0 0,18 -18,0" strokeOpacity="0.58" />
@@ -68,7 +75,6 @@ const WarRoomBackdrop: React.FC = () => (
       <polygon points="0,-24 24,0 0,24 -24,0" fill="#47d176" fillOpacity="0.05" />
       <polygon points="0,-11 11,0 0,11 -11,0" strokeOpacity="0.48" />
     </g>
-    {/* Roshan pit contour ring */}
     <circle cx="760" cy="218" r="46" stroke="#e4b55c" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="3 6" />
     <circle cx="760" cy="218" r="22" stroke="#e4b55c" strokeOpacity="0.24" strokeWidth="1" />
   </svg>
@@ -98,10 +104,6 @@ export const HOME_SAMPLES: ReadonlyArray<{ matchId: string; hero: string }> = [
 
 interface Sample { matchId: string; hero: AgentHero; board: CoachReport; verdict: string | null }
 
-/**
- * One sample: the match's scoreboard, and the stored review's verdict in the reader's language when there is
- * one. No scoreboard, or no seat for the hero in it: no poster. No verdict: the poster names the hero.
- */
 async function loadSample(matchId: string, heroKey: string, lang: string, signal: AbortSignal): Promise<Sample | null> {
   const board = await fetchScoreboard(matchId, { signal });
   const seat = Array.isArray(board?.players) ? board.players.find((p) => p.hero?.slug === heroKey) : null;
@@ -116,6 +118,75 @@ async function loadSample(matchId: string, heroKey: string, lang: string, signal
   }
   return { matchId, hero, board, verdict };
 }
+
+const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) => {
+  const { matchId, hero, board, verdict } = sample;
+  const surface = useDota2AiRuntime().surface;
+  const [renderFailed, setRenderFailed] = useState(false);
+  const m = board?.match;
+  const seat = (Array.isArray(board?.players) ? board.players : []).find(
+    (p) => (hero.hero_id != null && p.hero?.id === hero.hero_id) || p.hero?.slug === hero.hero,
+  ) ?? null;
+
+  const radiantWin = typeof m?.radiant_win === 'boolean' ? m.radiant_win : null;
+  const won = radiantWin == null ? null : hero.team === 'radiant' ? radiantWin : !radiantWin;
+  const score = Array.isArray(m?.score) && m.score.length >= 2 && m.score.every(num) ? m.score : null;
+  const mine = score ? (hero.team === 'radiant' ? score[0] : score[1]) : null;
+  const theirs = score ? (hero.team === 'radiant' ? score[1] : score[0]) : null;
+  const duration = num(m?.duration) ? clockOf(m.duration) : null;
+  const kda = Array.isArray(seat?.kda) && seat.kda.length >= 3 && seat.kda.every(num) ? seat.kda : null;
+  const heroName = (hero[lang] ?? hero.en ?? hero.hero).trim();
+  const lines = verdict ? verdictLines(verdict) : [];
+  const hasVerdict = lines.length > 0;
+  const base = surface === 'dsh' ? shareOrigin() : '';
+  const imgSrc = `${base}/renders/${encodeURIComponent(hero.hero)}.webp`;
+  const vars = posterVars(hero.hero);
+
+  return (
+    <article
+      className={`pz-poster is-card pz-own-hero${hasVerdict ? ' has-verdict' : ''}`}
+      data-hero={hero.hero}
+      style={vars as React.CSSProperties}
+    >
+      {!renderFailed && (
+        <img
+          src={imgSrc}
+          alt=""
+          className="hp-card-art"
+          loading="lazy"
+          decoding="async"
+          onError={() => setRenderFailed(true)}
+        />
+      )}
+      <div className="hp-card-body">
+        <div className="hp-card-meta">
+          {won != null && (
+            <span className={`pz-result ${won ? 'is-win' : 'is-loss'}`}>
+              {won ? T.victory[lang] : T.defeat[lang]}
+            </span>
+          )}
+          {mine != null && theirs != null && (
+            <span className="pz-score">{`${mine} : ${theirs}`}</span>
+          )}
+          {kda && <span className="hp-card-kda">{kda.join(' / ')}</span>}
+          {duration && <span className="hp-card-dur">{duration}</span>}
+          {m?.patch && <span className="hp-card-patch">{T.patch[lang].replace('{p}', m.patch)}</span>}
+        </div>
+        <h3 className={hasVerdict ? 'pz-verdict' : 'pz-verdict is-name'}>
+          {hasVerdict ? lines.map((line, idx) => <span key={idx}>{line}</span>) : heroName}
+        </h3>
+        <div className="hp-card-foot">
+          <span className="hp-card-hero">
+            {heroName} · {hero.team === 'radiant' ? T.radiant[lang] : T.dire[lang]}
+          </span>
+          <Link className="pz-btn" to={`/r/${matchId}?hero=${encodeURIComponent(hero.hero)}&lang=${lang}`}>
+            {T.open[lang]}
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+};
 
 /**
  * Posters of real reviews. While they load their room is kept; when none can be shown, `fallback` stands there
@@ -139,20 +210,7 @@ export const SamplePosters: React.FC<{ fallback?: React.ReactNode }> = ({ fallba
       <div className="hp-samples-grid" data-count={samples ? samples.length : HOME_SAMPLES.length}>
         {samples == null
           ? HOME_SAMPLES.map((s) => <div key={s.matchId} className="hp-sample-wait" aria-hidden="true" />)
-          : samples.map((s) => (
-            <PosterHeader
-              key={s.matchId}
-              matchId={s.matchId}
-              lang={lang}
-              hero={s.hero}
-              board={s.board}
-              verdict={s.verdict}
-              card={{
-                heading: 'h3',
-                action: <Link className="pz-btn" to={`/r/${s.matchId}?hero=${encodeURIComponent(s.hero.hero)}&lang=${lang}`}>{L(T.open as Bi)}</Link>,
-              }}
-            />
-          ))}
+          : samples.map((s) => <SampleCard key={s.matchId} sample={s} lang={lang} />)}
       </div>
     </section>
   );

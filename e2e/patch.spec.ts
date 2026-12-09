@@ -10,12 +10,12 @@ const PATCH_VERSION: string = JSON.parse(
 const ESCAPED_PATCH_VERSION = PATCH_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The patch advisor on the home page, end to end on the fixture server: the
- * real router, tools and verifier over the committed patch snapshots, with a
- * scripted model (scripts/mock-patch.mjs). No outbound requests.
+ * The patch advisor on the dedicated /patch page, end to end on the fixture
+ * server: the real router, tools and verifier over the committed patch
+ * snapshots, with a scripted model (scripts/mock-patch.mjs). No outbound requests.
  */
-test('home: who moved since the patch, and a question answered from the notes and the numbers', async ({ page }) => {
-  await page.goto('/?lang=zh');
+test('patch page: who moved since the patch, and a question answered from the notes and the numbers', async ({ page }) => {
+  await page.goto('/patch?lang=zh');
   const pa = page.locator('.pa');
   await expect(pa.getByRole('heading', { name: `${PATCH_VERSION} 版本顾问` })).toBeVisible();
   // Four tables of five heroes each, from the snapshot.
@@ -45,14 +45,15 @@ test('home: who moved since the patch, and a question answered from the notes an
   if (process.env.SHOT_DIR) { await pa.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT_DIR}/advisor-${test.info().project.name}.png`, fullPage: false }); }
 });
 
-test('home in English: the same advisor in the reader\'s language', async ({ page }) => {
-  await page.goto('/?lang=en');
+test('patch page in English: the same advisor in the reader\'s language', async ({ page }) => {
+  await page.goto('/patch?lang=en');
   const pa = page.locator('.pa');
   await expect(pa.getByRole('heading', { name: `Patch ${PATCH_VERSION} advisor` })).toBeVisible();
   await expect(pa.getByRole('table', { name: 'Win rate up' }).locator('tbody tr')).toHaveCount(5);
-  // The page's one input is the match box; the advisor's own opens on request.
-  await expect(page.getByRole('textbox')).toHaveCount(1);
+  // The advisor's own input opens on request (the match box lives on /).
+  await expect(page.getByRole('textbox')).toHaveCount(0);
   await pa.getByRole('button', { name: 'Ask your own question…' }).click();
+  await expect(page.getByRole('textbox')).toHaveCount(1);
   await pa.getByRole('textbox', { name: 'Ask the advisor' }).fill('Who rose most?');
   await pa.getByRole('button', { name: 'Ask' }).click();
   await expect(pa.locator('.pa-answer')).toContainText('rose most: its public win rate went from');

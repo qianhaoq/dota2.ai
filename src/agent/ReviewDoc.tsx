@@ -166,8 +166,8 @@ const PosterFindingCard: React.FC<{
     const clean = k.replace(/^item_/, '');
     const fromGlance = glance?.names?.[k] ?? glance?.names?.[clean] ?? glance?.names?.[`item_${clean}`];
     if (fromGlance) return fromGlance;
-    const dict = (ITEM_NAME_MAP as Record<string, { en?: string; zh?: string }>)[clean];
-    if (dict) return (lang === 'zh' ? dict.zh ?? dict.en : dict.en) ?? pretty(clean);
+    const dict = (ITEM_NAME_MAP as Record<string, Partial<Record<Lang, string>>>)[clean];
+    if (dict) return dict[lang] ?? dict.en ?? pretty(clean);
     return pretty(clean);
   };
 

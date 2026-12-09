@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { CURRENT_PATCH, readPatchNews } from './patch';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
-const { CoachHome, PATCH_NEWS_RETRIES } = await import('./CoachApp');
+const { PatchPage, PATCH_NEWS_RETRIES } = await import('./CoachApp');
 const NAMES = JSON.parse(readFileSync(path.join(process.cwd(), 'lib/data/reference/data/names.json'), 'utf8'));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -23,16 +23,15 @@ describe('current patch on the home page', () => {
   });
 
   it('shows the patch, its new items and a link to the notes', () => {
-    const { container } = render(<MemoryRouter><CoachHome /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={['/patch']}><PatchPage /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: '7.42 版本已上线' })).toBeTruthy();
     expect(container.querySelectorAll('.cx-patch-list li')).toHaveLength(CURRENT_PATCH.highlights.length);
     expect(container.querySelectorAll('.cx-patch-item')).toHaveLength(CURRENT_PATCH.newItems.length);
     expect(screen.getByText('双蛇杖')).toBeTruthy();
     expect(screen.getByRole('link', { name: /完整更新日志/ }).getAttribute('href')).toBe('https://www.dota2.com/patches/7.42');
-    // Home order in the poster look: the hero/samples first screen, the folded DSH / ways block,
-    // then the patch as one block (Valve's news as the strip on top of the advisor).
-    const order = [...container.querySelectorAll('.hp-first, .cx-patch, .pa, .hm-ways, .cx-principles')].map((e) => e.classList[0]);
-    expect(order).toEqual(['hp-first', 'hm-ways', 'cx-patch', 'pa']);
+    // Dedicated /patch route order: Valve's news strip stacked right above the Patch Advisor.
+    const order = [...container.querySelectorAll('.cx-patch, .pa')].map((e) => e.classList[0]);
+    expect(order).toEqual(['cx-patch', 'pa']);
     expect(container.querySelector('.hm-patch > .cx-patch + .pa')).toBeTruthy();
   });
 
@@ -50,7 +49,7 @@ describe('current patch on the home page', () => {
 
   it('replaces the shipped patch with the live one from Valve: its lines, items, update and links', async () => {
     serve(live);
-    const { container } = render(<MemoryRouter><CoachHome /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={['/patch']}><PatchPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: '7.43 版本已上线' })).toBeTruthy();
     expect([...container.querySelectorAll('.cx-patch-list li')].map((li) => li.textContent)).toEqual(['肉山：复活更快', 'Smoke now makes neutrals flee']);
     expect(container.querySelectorAll('.cx-patch-item')).toHaveLength(1);
@@ -62,7 +61,7 @@ describe('current patch on the home page', () => {
 
   it('keeps the shipped patch when the server has none, or sends something else', async () => {
     serve({ code: 'patch_news_unavailable' }, 503);
-    const { container } = render(<MemoryRouter><CoachHome /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={['/patch']}><PatchPage /></MemoryRouter>);
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(screen.getByRole('heading', { name: `${CURRENT_PATCH.version} 版本已上线` })).toBeTruthy();
     expect(container.querySelectorAll('.cx-patch-list li')).toHaveLength(CURRENT_PATCH.highlights.length);
@@ -86,7 +85,7 @@ describe('current patch on the home page', () => {
         calls.push(init);
         return new Response(JSON.stringify(answers[Math.min(calls.length - 1, answers.length - 1)]), { status: 200 });
       }));
-      const { container } = render(<MemoryRouter><CoachHome /></MemoryRouter>);
+      const { container } = render(<MemoryRouter initialEntries={['/patch']}><PatchPage /></MemoryRouter>);
       await waitFor(() => expect(calls).toHaveLength(1));
       expect(calls[0]?.cache).toBeUndefined();
       await vi.advanceTimersByTimeAsync(20_000);
@@ -112,7 +111,7 @@ describe('current patch on the home page', () => {
         n += 1;
         return new Response(JSON.stringify({ ...live, highlights: [], picking: true }), { status: 200 });
       }));
-      render(<MemoryRouter><CoachHome /></MemoryRouter>);
+      render(<MemoryRouter initialEntries={['/patch']}><PatchPage /></MemoryRouter>);
       await waitFor(() => expect(n).toBe(1));
       for (let i = 0; i < PATCH_NEWS_RETRIES + 3; i++) await vi.advanceTimersByTimeAsync(20_000);
       expect(n).toBe(PATCH_NEWS_RETRIES + 1);

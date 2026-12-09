@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { MAP_BOUNDS, ROSHAN_PITS } from '../../lib/agent/mapBounds.js';
+import { MAP_BOUNDS, MAP_LANDMARK_TOWERS as LANDMARK_TOWERS, ROSHAN_PITS, clusterHeroOffsets } from '../studio/TacticalMapEngine';
 import { fetchMoment, type Moment } from './api';
 import { DotaAbilityIcon, DotaHeroMini } from './DotaAssetIcons';
-import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
+
+export { clusterHeroOffsets };
 
 /**
  * A moment of the game, replayed on the map: where the ten heroes stood in the seconds around a game time the
@@ -72,88 +73,6 @@ const S = 320;
 /** How long each second of the game stays on screen at 1x speed. */
 export const STEP_MS = 350;
 const TRAIL = 4;
-const CLUSTER_RADIUS_PX = 18;
-
-/** Reference Dota 2 tower world coordinates for subtle map-landmark bearings. */
-const LANDMARK_TOWERS: readonly { x: number; y: number; side: 'radiant' | 'dire' }[] = [
-  { x: -6200, y: 1800, side: 'radiant' }, { x: -6200, y: -900, side: 'radiant' }, { x: -6500, y: -3400, side: 'radiant' },
-  { x: -1600, y: -1400, side: 'radiant' }, { x: -3500, y: -2800, side: 'radiant' }, { x: -4600, y: -4100, side: 'radiant' },
-  { x: 4900, y: -6100, side: 'radiant' }, { x: -500, y: -6100, side: 'radiant' }, { x: -3900, y: -6100, side: 'radiant' },
-  { x: -4700, y: 6000, side: 'dire' }, { x: 0, y: 6000, side: 'dire' }, { x: 3500, y: 5800, side: 'dire' },
-  { x: 500, y: 650, side: 'dire' }, { x: 2500, y: 2100, side: 'dire' }, { x: 4200, y: 3700, side: 'dire' },
-  { x: 6200, y: -1700, side: 'dire' }, { x: 6200, y: 400, side: 'dire' }, { x: 6200, y: 3100, side: 'dire' },
-];
-
-/**
- * Deterministic pairwise collision-repulsion offsets in SVG pixels when >= 2 visible heroes
- * stand within `CLUSTER_RADIUS_PX` of each other. Preserves spatial layout of chains/lines
- * rather than collapsing connected components onto a fixed-size circle; separated markers keep (0, 0).
- */
-export function clusterHeroOffsets(
-  points: readonly { key: string; x: number; y: number }[],
-  size: number = S,
-): Map<string, { dx: number; dy: number }> {
-  const out = new Map<string, { dx: number; dy: number }>();
-  const n = points.length;
-  if (n === 0) return out;
-  const order = points.map((p) => ({ ...p })).sort((a, b) => a.key.localeCompare(b.key));
-  const cur = order.map((p) => ({ x: p.x, y: p.y }));
-  const pad = 14;
-  const maxDrift = 22;
-  const clampPos = (k: number) => {
-    const ox = order[k].x;
-    const oy = order[k].y;
-    let dx = cur[k].x - ox;
-    let dy = cur[k].y - oy;
-    const drift = Math.hypot(dx, dy);
-    if (drift > maxDrift) {
-      dx = (dx / drift) * maxDrift;
-      dy = (dy / drift) * maxDrift;
-    }
-    cur[k].x = Math.max(pad, Math.min(size - pad, ox + dx));
-    cur[k].y = Math.max(pad, Math.min(size - pad, oy + dy));
-  };
-
-  for (let iter = 0; iter < 12; iter += 1) {
-    let moved = false;
-    for (let i = 0; i < n; i += 1) {
-      for (let j = i + 1; j < n; j += 1) {
-        const dx = cur[j].x - cur[i].x;
-        const dy = cur[j].y - cur[i].y;
-        const dist = Math.hypot(dx, dy);
-        if (dist >= CLUSTER_RADIUS_PX) continue;
-        moved = true;
-        const push = (CLUSTER_RADIUS_PX - dist) / 2 + 0.05;
-        let ux: number;
-        let uy: number;
-        if (dist > 1e-4) {
-          ux = dx / dist;
-          uy = dy / dist;
-        } else {
-          // Deterministic golden-angle separation for exact coincident markers.
-          const angle = ((i + j) * 2.399963229728653) - Math.PI / 2;
-          ux = Math.cos(angle);
-          uy = Math.sin(angle);
-        }
-        cur[i].x -= ux * push;
-        cur[i].y -= uy * push;
-        cur[j].x += ux * push;
-        cur[j].y += uy * push;
-        clampPos(i);
-        clampPos(j);
-      }
-    }
-    if (!moved) break;
-  }
-
-  for (let k = 0; k < n; k += 1) {
-    out.set(order[k].key, {
-      dx: cur[k].x - order[k].x,
-      dy: cur[k].y - order[k].y,
-    });
-  }
-  return out;
-}
 const clockOf = (t: number) => `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 60)}:${String(Math.abs(t) % 60).padStart(2, '0')}`;
 /** The minimap icon of a hero, by the game's own name for it. */
 export const heroIcon = (slug: string) => `https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/${slug}.png`;
@@ -502,7 +421,6 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
                 <button type="button" className="ag-replay-jump" onClick={() => { void copyJump(); }}>
                   {say(copiedJump ? T.jumpCopied : T.jumpBtn)}
                 </button>
-                <WatchSpectraMatchLink matchId={matchId} lang={lang} variant="replay" />
               </div>
             </div>
           </div>

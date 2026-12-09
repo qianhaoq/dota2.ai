@@ -13,10 +13,11 @@ vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'en', setLan
 const scoreboard = vi.fn();
 const recent = vi.fn(async (_id: string) => ({ account_id: 0, empty_hint: null, matches: [] as unknown[] }));
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchScoreboard: (...a: unknown[]) => scoreboard(...a), fetchRecentMatches: (id: string) => recent(id) }));
-const { CoachHome } = await import('./CoachApp');
+const { CoachHome, DevelopersPage } = await import('./CoachApp');
 
 afterEach(() => { cleanup(); scoreboard.mockReset(); recent.mockClear(); window.localStorage.clear(); });
 const home = (path = '/') => render(<MemoryRouter initialEntries={[path]}><CoachHome /></MemoryRouter>);
+const devs = (path = '/developers') => render(<MemoryRouter initialEntries={[path]}><DevelopersPage /></MemoryRouter>);
 
 describe('home: coming back after the next game', () => {
   const legacyGoal = (accountId: number | null) => ({
@@ -72,9 +73,9 @@ describe('home: coming back after the next game', () => {
   });
 });
 
-describe('home: where to use it', () => {
+describe('developers (/developers): where to use it', () => {
   it('DeepSeek Harness / Web / Agent (MCP) / CLI / HTTP, with idiot-proof 3-step desktop guide and working commands', async () => {
-    const { container } = home();
+    const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     expect(within(ways).getAllByRole('tab').map((t) => t.textContent)).toEqual(['DeepSeek Harness', 'Web', 'Agent (MCP)', 'CLI', 'HTTP']);
     // DeepSeek Harness is the default tab: 3-step desktop app guide first, CLI setup tucked in a collapsible block.
@@ -131,7 +132,7 @@ describe('home: where to use it', () => {
   it('one line per agent tool (including Claude Desktop): picking one swaps the line, and Copy takes the line shown', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    const { container } = home();
+    const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     fireEvent.click(within(ways).getByRole('tab', { name: 'Agent (MCP)' }));
     const picker = within(ways).getByRole('group', { name: 'Your agent' });
@@ -182,7 +183,7 @@ describe('home: where to use it', () => {
   it('Copy puts the desktop install message, CLI commands, and generic agent prompt on the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    const { container } = home();
+    const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     const [copyDesktop, copyCli, copyPrompt] = within(ways).getAllByRole('button', { name: /^Copy/ });
     fireEvent.click(copyDesktop);
@@ -199,18 +200,20 @@ describe('home: where to use it', () => {
   });
 });
 
-describe('home: clean top bar, search focus shortcut & open ecosystem section', () => {
-  it('opens directly onto the sticky navigation (no un-dismissible banner above header) and exposes DSH directly in #ways', () => {
+describe('home: focused entry, search focus shortcut & /developers route', () => {
+  it('opens directly onto the sticky navigation, focuses / without WatchSpectra or inline #ways, and links to /patch & /developers', () => {
     const { container } = home();
     expect(container.querySelector('.om-banner')).toBeNull();
     expect(container.querySelector('.cx-brand-sub')).toBeNull();
     expect(container.querySelector('.cx')?.firstElementChild?.tagName).toBe('HEADER');
     const ghHeader = container.querySelector('header a.cx-top-gh') as HTMLAnchorElement;
     expect(ghHeader.getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
-    const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
-    expect(ways).toBeTruthy();
-    expect(ways.textContent).toContain('DeepSeek Harness');
-    expect(ways.querySelector('#ways-dsh')).toBeTruthy();
+    // P2-A Decision 4: WatchSpectra home card & heavy developer docs are moved off `/`.
+    expect(container.querySelector('.hm-spectra')).toBeNull();
+    expect(container.querySelector('section.hm-ways#ways')).toBeNull();
+    expect(container.querySelector('.st-demo')).toBeTruthy();
+    expect(container.querySelector('a[href="/patch?lang=en"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/developers?lang=en"]')).toBeTruthy();
   });
 
   it('does not autoFocus the search box on load, and focuses it when pressing /', () => {
@@ -221,8 +224,8 @@ describe('home: clean top bar, search focus shortcut & open ecosystem section', 
     expect(document.activeElement).toBe(input);
   });
 
-  it('#ways-dsh opens the DSH tab from another one', async () => {
-    const { container } = home();
+  it('#ways-dsh opens the DSH tab from another one on /developers', async () => {
+    const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
     window.location.hash = '#ways-dsh';
@@ -262,10 +265,8 @@ describe('home: open-source repo, feedback, GitHub Issues, X, email & message bo
       expect(within(fb).getByRole('link', { name: /GitHub Issues/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai/issues');
       expect(within(fb).getByRole('link', { name: /@kilocean/ }).getAttribute('href')).toBe('https://x.com/kilocean');
       expect(within(fb).getByRole('link', { name: /qianhao1229@gmail\.com/ }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
-      const spectra = container.querySelector('.hm-spectra') as HTMLElement;
-      expect(spectra).toBeTruthy();
-      expect(within(spectra).getByRole('link', { name: /9108581318/ }).getAttribute('href')).toBe('https://watchspectra.com/#/match/9108581318');
-      expect(within(spectra).getByRole('link', { name: /watchspectra\.com/i }).getAttribute('href')).toBe('https://watchspectra.com');
+      // P2-A Decision 4: WatchSpectra outbound promo card is removed from the homepage.
+      expect(container.querySelector('.hm-spectra')).toBeNull();
       const foot = container.querySelector('footer.cx-foot') as HTMLElement;
       expect(within(foot).getByRole('link', { name: /GitHub repository/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
 

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AgentApiError, type ChatTurn, type ToolStep } from '../agent/api';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import type { AgentChatTurn } from '../studio/AgentChatEngine';
 import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } from './api';
 import './patch.css';
 
@@ -99,7 +100,7 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
   </div>
 );
 
-interface Turn { q: string; a: string; steps: ToolStep[]; pending: boolean; error?: string; unverified?: string[]; refused?: 'refused' | 'daily' | 'caller_daily' }
+type Turn = AgentChatTurn;
 
 export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string }> = ({ lang, version: shipped, notesUrl: shippedNotes }) => {
   const [data, setData] = useState<PatchOverview | null | 'failed'>(null);
@@ -169,7 +170,15 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     if (!question || busy) return;
     if (question.length > 500) { setNote(t(T.tooLong)); return; }
     setNote(null);
-    const history: ChatTurn[] = turns.filter((x) => x.a && !x.error).slice(-6).map((x) => ({ q: x.q, a: x.a, clean: (x.unverified ?? []).length === 0 }));
+    const history: ChatTurn[] = turns
+      .filter((x) => x.a && !x.error)
+      .slice(-6)
+      .map((x) => ({
+        q: x.q,
+        a: x.a,
+        clean: (x.unverified ?? []).length === 0,
+        ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
+      }));
     setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true }]);
     setDraft('');
     const myReqId = ++reqIdRef.current;
@@ -183,6 +192,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         onDelta: (delta) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a: x.a + delta })); },
         onReplace: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
         onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
+        onManifest: (turn_manifest) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, turn_manifest })); },
         onDone: () => { sawDone = true; },
         onError: (errCode) => {
           sawError = true;

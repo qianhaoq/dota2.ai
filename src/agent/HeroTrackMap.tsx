@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { MAP_BOUNDS } from '../../lib/agent/mapBounds.js';
+import { MAP_BOUNDS } from '../studio/TacticalMapEngine';
 import { trackEvent } from '../services/analytics';
 import { fetchTrack, type AgentHero, type HeroTrack, type TrackDeath } from './api';
 import { MomentReplay, heroIcon } from './MomentReplay';

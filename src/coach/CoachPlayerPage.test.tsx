@@ -163,7 +163,8 @@ describe('home: start from a friend code', () => {
     window.localStorage.setItem(ACCOUNT_STORAGE_KEY, '86745912');
     recent.mockResolvedValue({ account_id: 86745912, empty_hint: 'private_or_no_matches', matches: [] });
     at('/');
-    expect(screen.getByText(/我的最近比赛/).closest('a')?.getAttribute('href')).toBe('/p/86745912?lang=zh');
+    const myGamesLink = await screen.findByText(/我的最近比赛/);
+    expect(myGamesLink.closest('a')?.getAttribute('href')).toBe('/p/86745912?lang=zh');
     await waitFor(() => expect(recent).toHaveBeenCalled());
     expect(screen.getByText(/我的最近比赛/)).toBeTruthy();
   });

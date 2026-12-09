@@ -11,6 +11,7 @@ import {
   type PlayerDossier,
 } from './api';
 import type { Bi, RecentMatch } from './types';
+import { CoachProse } from './CoachProse';
 import { useLang } from './ui';
 
 const T = {
@@ -109,6 +110,7 @@ const STAGE_LABELS: Record<PlayerCoachPlaybookStage, Bi> = {
 interface AskTurn {
   q: string;
   a: string;
+  turn_manifest?: string;
 }
 
 export interface PlayerCoachPanelProps {
@@ -327,9 +329,16 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           onStep: (step) => {
             if (!ac.signal.aborted) setAskStepMsg(formatStepMessage(step, L));
           },
-          onAskText: (text) => {
+          onAskText: (text, _unverified, meta) => {
             answered = true;
-            setAskTurns((prev) => [...prev, { q, a: text }]);
+            setAskTurns((prev) => [
+              ...prev,
+              {
+                q,
+                a: text,
+                ...(meta?.turn_manifest ? { turn_manifest: meta.turn_manifest } : {}),
+              },
+            ]);
             setAskInput('');
           },
           onError: (code) => {
@@ -602,7 +611,11 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
                       {pm.kda && <span className="cx-recent-kda">{pm.kda.join('/')}</span>}
                       <span className="plc-priority-why">{pm.why}</span>
                     </div>
-                    <Link to={matchHref(pm.match_id, pm.slot)} className="plc-open-link">
+                    <Link
+                      to={matchHref(pm.match_id, pm.slot)}
+                      state={{ fromPlayer: accountId, focus: pm.why }}
+                      className="plc-open-link"
+                    >
                       {L(T.openReplay)}
                     </Link>
                   </div>
@@ -625,7 +638,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
                 {askTurns.map((turn, idx) => (
                   <div key={idx} className="plc-ask-turn">
                     <p className="plc-ask-q">{turn.q}</p>
-                    <p className="plc-ask-a">{turn.a}</p>
+                    <div className="plc-ask-a"><CoachProse text={turn.a} lang={lang} /></div>
                   </div>
                 ))}
               </div>

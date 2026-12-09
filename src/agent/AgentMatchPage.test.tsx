@@ -1641,7 +1641,7 @@ describe('AgentMatchPage', () => {
     const note = document.querySelector('.om-callout') as HTMLElement;
     expect(note.textContent).toContain("Today's free reviews on dota2.ai are used up.");
     expect(note.textContent).toContain('Review my Dota 2 match 9100904020');
-    expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/#ways-dsh');
+    expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
     // A short retryAfter is not counted down for a full day: the button stays usable.
     expect((screen.getByRole('button', { name: 'Review my game' }) as HTMLButtonElement).disabled).toBe(false);
     await waitFor(async () => expect((await events()).find((e) => e.event === 'review_refused')?.props).toEqual({ matchId: '9100904020', reason: 'daily_cap', waits: false }));
@@ -1664,7 +1664,7 @@ describe('AgentMatchPage', () => {
     await waitFor(() => expect(document.querySelector('.om-callout.is-waiting')).not.toBeNull());
     const note = document.querySelector('.om-callout.is-waiting') as HTMLElement;
     expect(note.textContent).toContain('skip the wait');
-    expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/#ways-dsh');
+    expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
     // The top un-dismissible banner was removed in favour of contextual callouts + open Home ecosystem.
     expect(document.querySelector('.om-banner')).toBeNull();
   });

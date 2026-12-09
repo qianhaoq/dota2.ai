@@ -73,7 +73,7 @@ const ASK: Bi = {
   es: 'Analiza mi partida de Dota 2 {id}',
 };
 
-export const DSH_ANCHOR = '/#ways-dsh';
+export const DSH_ANCHOR = '/developers#ways-dsh';
 export const DEEPSEEK_KEYS_URL = 'https://platform.deepseek.com/api_keys';
 
 /**
@@ -255,7 +255,7 @@ export const OwnModelCallout: React.FC<{
         <a href={DSH_ANCHOR} className="om-cta" onClick={() => click('dsh')}>{L(T.refusedCta)} →</a>
         <a href={DSH_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="om-dl" onClick={() => click('dsh')}>{L(T.downloadCta)} ↗</a>
         <a href={GROK_BOT_URL} target="_blank" rel="noopener noreferrer" className="om-dl" onClick={() => click('grok')}>{L(T.grokCta)} ↗</a>
-        <a href="/#ways" className="om-alt" onClick={() => click('agent')}>{L(T.agent)}</a>
+        <a href="/developers#ways" className="om-alt" onClick={() => click('agent')}>{L(T.agent)}</a>
       </p>
     </div>
   );

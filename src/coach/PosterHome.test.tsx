@@ -18,7 +18,7 @@ const recent = vi.fn(async (_id: string) => ({ account_id: 0, empty_hint: null, 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), fetchScoreboard: (...a: unknown[]) => scoreboard(...a), fetchRecentMatches: (id: string) => recent(id) }));
 const review = vi.fn();
 vi.mock('../agent/api', async (orig) => ({ ...(await orig<typeof import('../agent/api')>()), fetchReview: (...a: unknown[]) => review(...a) }));
-const { CoachHome } = await import('./CoachApp');
+const { CoachHome, DevelopersPage } = await import('./CoachApp');
 const { HOME_SAMPLES } = await import('./PosterHome');
 
 const HEROES: Record<string, { id: number; en: string; zh: string; radiant: boolean }> = {
@@ -252,29 +252,33 @@ describe('the home page in the poster look: posters of real reviews', () => {
   });
 });
 
-describe('the home page in the poster look: the ecosystem section is open directly', () => {
-  it('renders DeepSeek Harness, MCP, CLI, and HTTP directly on the page without a collapsed fold', async () => {
-    samplesReady();
-    const { container } = home();
+describe('the /developers route: ecosystem section and #ways-dsh redirect', () => {
+  it('renders DeepSeek Harness, MCP, CLI, and HTTP directly on /developers without a collapsed fold', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/developers']}>
+        <DevelopersPage />
+      </MemoryRouter>,
+    );
     expect(container.querySelector('details.hp-ways')).toBeNull();
     const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
     expect(ways).toBeTruthy();
     expect(ways.querySelector('#ways-dsh')).toBeTruthy();
     expect(within(ways).getByRole('heading', { level: 2, name: 'Use it anywhere' })).toBeTruthy();
     expect(within(ways).getByRole('tab', { name: 'DeepSeek Harness' }).getAttribute('aria-selected')).toBe('true');
-    await screen.findAllByRole('article');
   });
 
-  it('a pointer to #ways-dsh selects the DSH tab on arrival and on hashchange', async () => {
+  it('a pointer to #ways-dsh selects the DSH tab on /developers and redirects legacy /#ways-dsh links', async () => {
     samplesReady();
-    window.history.replaceState(null, '', '#ways-dsh');
-    const first = home();
-    const firstWays = first.container.querySelector('section.hm-ways#ways') as HTMLElement;
-    expect(within(firstWays).getByRole('tab', { name: 'DeepSeek Harness' }).getAttribute('aria-selected')).toBe('true');
-    first.unmount();
+    home('/#ways-dsh');
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/developers?lang=en'));
+    cleanup();
 
     window.history.replaceState(null, '', window.location.pathname);
-    const { container } = home();
+    const { container } = render(
+      <MemoryRouter initialEntries={['/developers']}>
+        <DevelopersPage />
+      </MemoryRouter>,
+    );
     const ways = container.querySelector('section.hm-ways#ways') as HTMLElement;
     fireEvent.click(within(ways).getByRole('tab', { name: 'CLI' }));
     expect(within(ways).getByRole('tab', { name: 'CLI' }).getAttribute('aria-selected')).toBe('true');
@@ -285,15 +289,15 @@ describe('the home page in the poster look: the ecosystem section is open direct
 });
 
 describe('the home page for a player it remembers', () => {
-  it('opens on their own games, not on the first screen; the ecosystem section stays open below', async () => {
+  it('opens directly on their lazy personal cockpit with clean links to /patch and /developers', async () => {
     samplesReady();
     window.localStorage.setItem('dota2ai.coach.account', '86745912');
     const { container } = home();
     await waitFor(() => expect(recent).toHaveBeenCalledWith('86745912'));
     expect(container.querySelector('.hp-first')).toBeNull();
     expect(container.querySelector('.ck')).toBeTruthy();
-    expect(container.querySelector('details.hp-ways')).toBeNull();
-    expect(container.querySelector('section.hm-ways#ways')).toBeTruthy();
+    expect(container.querySelector('section.hm-ways#ways')).toBeNull();
+    expect(container.querySelector('.st-home-hub a[href="/developers?lang=en"]')).toBeTruthy();
     expect(scoreboard).not.toHaveBeenCalled();
   });
 });

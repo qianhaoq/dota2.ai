@@ -46,7 +46,7 @@ async function passesAxe(page: Page, scope = '.cx') {
   expect(res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 }
 
-test('the home: one big sentence, one box, real reviews as posters, open ecosystem and open-source channels', async ({ page }) => {
+test('the home: one big sentence, one box, 2D tactical demo, real reviews as posters, and focused /developers + /patch routes', async ({ page }) => {
   await page.goto('/?lang=zh');
   await expect(page.locator('h1.hp-big span')).toHaveText(['这局怎么输的？', '一句话告诉你。']);
   await expect(page.locator('h1')).toHaveCount(1);
@@ -58,6 +58,11 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await expect(page.locator('.hm-first')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '接下来会发生什么' })).toHaveCount(0);
 
+  // Interactive 0-network 2D tactical demo sits directly under the command portal.
+  const demo = page.locator('.st-demo');
+  await expect(demo).toBeVisible();
+  await expect(demo.getByRole('tab')).toHaveCount(3);
+
   // The samples are posters of games the site holds, each in its hero's colour, each one a link to its review.
   // (Whether one carries a verdict or its hero's name goes by whether its review has been written yet.)
   const samples = page.locator('.hp-samples');
@@ -68,19 +73,10 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await expect(posters.nth(1).getByRole('link', { name: '打开这份复盘' })).toHaveAttribute('href', '/r/9091400302?hero=tidehunter&lang=zh');
   await expect(posters.nth(0).getByRole('heading', { level: 3 })).toBeVisible();
 
-  // WatchSpectra 3D browser replay companion recommendation on Home.
-  const spectra = page.locator('section.hm-spectra');
-  await expect(spectra).toBeVisible();
-  await expect(spectra.locator('a.hm-spectra-cta')).toHaveAttribute('href', 'https://watchspectra.com/#/match/9108581318');
-  await expect(spectra.locator('a.hm-spectra-link')).toHaveAttribute('href', 'https://watchspectra.com');
-
-  // The ecosystem section (DeepSeek Harness / MCP / CLI / HTTP) is open directly — no hidden fold.
-  await expect(page.locator('details.hp-ways')).toHaveCount(0);
-  const ways = page.locator('section.hm-ways#ways');
-  await expect(ways).toBeVisible();
-  await ways.getByRole('tab', { name: 'Agent（MCP）' }).click();
-  await expect(ways.getByRole('button', { name: 'Claude Desktop' })).toBeVisible();
-  await ways.getByRole('tab', { name: 'DeepSeek Harness（推荐）' }).click();
+  // Homepage stays focused: WatchSpectra outbound card, PatchAdvisor, and CLI/MCP/DSH docs do not clutter /.
+  await expect(page.locator('section.hm-spectra')).toHaveCount(0);
+  await expect(page.locator('section.hm-ways#ways')).toHaveCount(0);
+  await expect(page.locator('.pa')).toHaveCount(0);
 
   // Open-source repo & feedback channels in section + footer.
   const feedback = page.locator('section.hm-feedback');
@@ -92,12 +88,27 @@ test('the home: one big sentence, one box, real reviews as posters, open ecosyst
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('.hp-top')).toHaveScreenshot('home-top.png');
 
-  // The look stays on for the tab: the match page a pasted id leads to is in it without being asked again.
+  // Interactive 2D tactical demo beat switching works cleanly without network calls.
+  await demo.getByRole('tab').nth(1).click();
+  await expect(demo.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // Dedicated /developers route holds the open ecosystem tabs (DSH / MCP / CLI / HTTP) and BYOK panel.
+  await page.goto('/developers?lang=zh');
+  const ways = page.locator('section.hm-ways#ways');
+  await expect(ways).toBeVisible();
+  await ways.getByRole('tab', { name: 'Agent（MCP）' }).click();
+  await expect(ways.getByRole('button', { name: 'Claude Desktop' })).toBeVisible();
+  await ways.getByRole('tab', { name: 'DeepSeek Harness（推荐）' }).click();
+  await noSideScroll(page);
+  await passesAxe(page);
+
+  // Return home: the match box routes cleanly to the hero picker without duplicate WatchSpectra banners.
+  await page.goto('/?lang=zh');
   await page.getByRole('textbox').first().fill(MATCH);
   await page.getByRole('button', { name: '开始复盘' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${MATCH}`));
   await expect(page.getByRole('heading', { name: '你玩的是哪个英雄？' })).toBeVisible();
-  await expect(page.locator('.ag-spectra-bar a.ag-spectra-bar-cta')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
+  await expect(page.locator('.ag-spectra-bar')).toHaveCount(0);
   await noSideScroll(page);
   await passesAxe(page);
 });
@@ -390,7 +401,8 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
   await expect(stage).toBeVisible();
   const replay = stage.locator('.ag-replay');
   await expect(replay).toBeVisible({ timeout: 10_000 });
-  await expect(replay.locator('a.ag-replay-spectra')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
+  // Outbound WatchSpectra links consolidated to the single sticky subnav entry.
+  await expect(replay.locator('a.ag-replay-spectra')).toHaveCount(0);
 
   // Verify 2-column side-by-side desktop layout (zero 440px bottleneck) and crisp touch targets (>=36px, >=13px).
   const layoutMetrics = await page.evaluate(() => {
@@ -460,9 +472,9 @@ test('PR 3 golden loop: 2-column replay stage, unified header toggle, in-place F
   await expect(page.locator('#review-map .ag-track-avatars .ag-track-av')).toHaveCount(10);
   await expect(page.locator('#review-map select')).toHaveCount(0);
 
-  // Client-side ShareBar "保存海报图" exports a real valid PNG file with zero runtime errors.
+  // Client-side ShareBar "保存海报图" exports a real valid PNG file with zero runtime errors (no duplicate WatchSpectra banner).
   const share = page.locator('.ag-share');
-  await expect(share.locator('.ag-spectra-bar a.ag-spectra-bar-cta')).toHaveAttribute('href', `https://watchspectra.com/#/match/${MATCH}`);
+  await expect(share.locator('.ag-spectra-bar')).toHaveCount(0);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     share.getByRole('button', { name: '保存海报图' }).click(),
