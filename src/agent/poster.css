@@ -227,6 +227,24 @@
   color: var(--accent-ink);
 }
 
+.pz-poster.has-long-verdict {
+  padding: clamp(20px, 2.4vw, 32px) clamp(24px, 3vw, 40px);
+}
+
+.pz-poster.has-long-verdict .pz-text {
+  max-width: min(820px, 62%);
+}
+
+.pz-verdict.is-long,
+.pz-poster[data-lang='en'] .pz-verdict.is-long,
+.pz-poster[data-lang='ru'] .pz-verdict.is-long,
+.pz-poster[data-lang='es'] .pz-verdict.is-long {
+  margin-top: 14px;
+  font-size: clamp(1.28rem, 2.1vw, 1.88rem);
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+}
+
 .pz-verdict.is-name {
   font-family: var(--display);
   font-size: clamp(2.3rem, 5.6vw, 4.3rem);
@@ -449,7 +467,8 @@
     margin-top: 16px;
   }
 
-  .pz-text {
+  .pz-text,
+  .pz-poster.has-long-verdict .pz-text {
     max-width: none;
   }
 
@@ -616,8 +635,17 @@
 
 .pz-fix-ev {
   min-width: 0;
-  padding-left: 24px;
+  padding-left: 22px;
   border-left: 1px solid var(--line);
+}
+
+.pz-fix-ev li.pz-ev {
+  padding: 9px 0;
+}
+
+.pz-fix-ev .pz-ev-fact {
+  font-size: 13.8px;
+  line-height: 1.5;
 }
 
 .pz-card-ev {
@@ -2003,10 +2031,11 @@ button.pz-qs-tile.is-alert:hover {
   transform: translateY(-1px);
 }
 
-/* Structured Playbook Actions inside Finding Cards */
+/* Structured Playbook Actions inside Finding Cards — spans full card width as scannable 2-col grid */
 .pz-playbook {
-  margin-top: 14px;
-  padding-top: 12px;
+  grid-column: 1 / -1;
+  margin-top: 2px;
+  padding-top: 14px;
   border-top: 1px solid color-mix(in srgb, var(--hero-accent) 20%, var(--border));
 }
 
@@ -2021,8 +2050,8 @@ button.pz-qs-tile.is-alert:hover {
 }
 
 .pz-action-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -2064,9 +2093,9 @@ button.pz-qs-tile.is-alert:hover {
 
 .pz-action-do {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 14.2px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.48;
   color: var(--text);
 }
 
@@ -2090,11 +2119,108 @@ button.pz-qs-tile.is-alert:hover {
   color: var(--text);
 }
 
-.pz-action-why {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.48;
+.pz-doc details.pz-action-why-fold {
+  margin: auto 0 0;
+  padding: 4px 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.pz-doc details.pz-action-why-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 0;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--text-2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.pz-doc details.pz-action-why-fold > summary::-webkit-details-marker,
+.pz-doc details.pz-action-why-fold > summary::after {
+  display: none;
+  content: none;
+}
+
+.pz-doc details.pz-action-why-fold > summary::before {
+  content: '▸';
+  font-size: 11px;
+  color: var(--gold);
+  transition: transform 140ms ease;
+}
+
+.pz-doc details.pz-action-why-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.pz-doc details.pz-action-why-fold > summary:hover,
+.pz-doc details.pz-action-why-fold > summary:focus-visible {
+  color: var(--text);
+}
+
+.pz-action-why {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* Shared compact progressive-disclosure fold for secondary replay records (highlights, tempo phases, story beats) */
+.pz-doc details.pz-mini-ev-fold {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.pz-doc details.pz-mini-ev-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.pz-doc details.pz-mini-ev-fold > summary::-webkit-details-marker,
+.pz-doc details.pz-mini-ev-fold > summary::after {
+  display: none;
+  content: none;
+}
+
+.pz-doc details.pz-mini-ev-fold > summary::before {
+  content: '▸';
+  font-size: 11px;
+  color: var(--gold);
+  transition: transform 140ms ease;
+}
+
+.pz-doc details.pz-mini-ev-fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.pz-doc details.pz-mini-ev-fold > summary:hover,
+.pz-doc details.pz-mini-ev-fold > summary:focus-visible {
+  color: var(--text);
+}
+
+.pz-doc details.pz-mini-ev-fold > ul.pz-ev-list {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 70%, transparent);
 }
 
 /* Compact horizontal Highlights strip */
@@ -2118,11 +2244,12 @@ button.pz-qs-tile.is-alert:hover {
   line-height: 20px;
 }
 
-/* Unified War Room Phase-by-Phase Tempo Check */
+/* Unified War Room Phase-by-Phase Tempo Check — spans full width as 3-col horizontal scorecard */
 .pz-tempo {
-  margin-top: 18px;
+  grid-column: 1 / -1;
+  margin-top: 6px;
   padding-top: 16px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 .pz-tempo-title {
@@ -2136,7 +2263,7 @@ button.pz-qs-tile.is-alert:hover {
 
 .pz-tempo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
 }
 

@@ -518,17 +518,19 @@ export const AgentMatchPage: React.FC = () => {
       ask(label, [`fights:${slug}`, `build:${slug}`]);
     }
     : undefined;
-  const scoreboard = board && (
+  const renderScoreboard = (showGoldCurve: boolean) => board && (
     <MatchBoard
       report={board}
       hero={isTeamMode ? null : heroKey}
       lang={lang}
       replayLead={replayLead}
       replayLeadIs={replayLeadIs}
+      showGoldCurve={showGoldCurve}
       onAskHero={askAboutHero}
       onJumpTime={hasTrace && !readyDegraded ? jumpToMapSecond : undefined}
     />
   );
+  const scoreboard = renderScoreboard(true);
   const studioContextBar = posterAbove && hero ? (
     <StudioContextBar
       lang={lang}
@@ -1004,7 +1006,7 @@ export const AgentMatchPage: React.FC = () => {
       <ReviewWaitingView
         header={header}
         titleAs={StateTitle}
-        scoreboard={scoreboard}
+        scoreboard={renderScoreboard(!waitingStage)}
         callbackButton={callback.button}
         matchId={matchId}
         heroKey={heroKey}
@@ -1061,7 +1063,7 @@ export const AgentMatchPage: React.FC = () => {
           )}
         </div>
         {startStage}
-        {scoreboard}
+        {renderScoreboard(!startStage)}
       </>
     );
   }
