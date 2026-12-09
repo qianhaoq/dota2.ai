@@ -54,6 +54,11 @@ export const TRACE_SCHEMA = 'dota2.ai/match-trace@1';
 const usableSlot = (slot) => (slot >= 0 && slot <= 5) || (slot >= 15 && slot <= 17);
 const backpackSlot = (slot) => slot >= 6 && slot <= 8;
 const stashSlot = (slot) => slot >= 9 && slot <= 14;
+/** Neutral item artifact (slot 16) and neutral enchantment (slot 17) tracked separately in Trace v6 `neutral_items`. */
+const neutralArtifactSlot = (slot) => slot === 16;
+const neutralEnchantmentSlot = (slot) => slot === 17;
+/** TP item names tracked for channel completion / interrupt telemetry in Trace v6 `tp_events`. */
+const TP_ITEMS = new Set(['item_tpscroll', 'item_travel_boots', 'item_travel_boots_2']);
 /** Key charge-based items whose charge count changes are recorded when `charges` is present in states.jsonl. */
 const CHARGE_ITEMS = new Set([
   'item_magic_stick',
@@ -65,8 +70,8 @@ const CHARGE_ITEMS = new Set([
 ]);
 /** Modifiers that make a hero spell immune. Items only: hero abilities are not covered (a stated gap). */
 const IMMUNITY = /black_king_bar_immune|minotaur_horn_immune|magic_immune|debuff_immune|spell_immun/;
-/** Key defensive / save / barrier item modifiers tracked with tag `'d'` (both ADD and REMOVE). */
-const DEFENSIVE_MODIFIER = new Set([
+/** Key defensive / save / barrier modifiers tracked with tag `'d'` (both ADD and REMOVE). */
+export const DEFENSIVE_MODIFIER = new Set([
   'modifier_item_glimmer_cape_fade',
   'modifier_ghost_state',
   'modifier_item_ethereal_blade_ethereal',
@@ -77,10 +82,52 @@ const DEFENSIVE_MODIFIER = new Set([
   'modifier_item_sphere_target',
   'modifier_item_pipe_barrier',
   'modifier_item_crimson_guard_extra',
+  // Trace v6 empirically verified item & hero save/barrier modifiers (observed-effects.json):
+  'modifier_item_pavise_shield',
+  'modifier_item_solar_crest_armor_addition',
+  'modifier_item_blade_mail_reflect',
+  'modifier_item_satanic_unholy',
+  'modifier_dazzle_shallow_grave',
+  'modifier_oracle_false_promise_timer',
+  'modifier_winter_wyvern_cold_embrace',
+  'modifier_abaddon_borrowed_time',
+  'modifier_abaddon_aphotic_shield',
+  'modifier_shadow_demon_disruption',
+  'modifier_obsidian_destroyer_astral_imprisonment_prison',
+  'modifier_omninight_guardian_angel',
+  'modifier_omniknight_martyr',
+  'modifier_troll_warlord_battle_trance',
+  'modifier_troll_warlord_battle_trance_ally',
+  'modifier_slark_shadow_dance',
+  'modifier_slark_depth_shroud',
+  'modifier_ursa_enrage',
+  'modifier_lich_frost_shield',
 ]);
-/** Break debuff modifiers tracked with tag `'b'` (both ADD and REMOVE). */
-const BREAK_MODIFIER = new Set([
+/** Defensive modifiers that can also be cast offensively as disables on enemies: only tagged `'d'` when self/ally-cast. */
+const SELF_OR_ALLY_ONLY_DEFENSIVE = new Set([
+  'modifier_eul_cyclone',
+  'modifier_wind_waker',
+  'modifier_shadow_demon_disruption',
+  'modifier_obsidian_destroyer_astral_imprisonment_prison',
+]);
+/** Unconditional Break debuff modifiers verified across 7.40–7.42a tracked with tag `'b'` (both ADD and REMOVE). */
+export const BREAK_MODIFIER = new Set([
   'modifier_silver_edge_debuff',
+  'modifier_break',
+  'modifier_hoodwink_sharpshooter_debuff',
+  'modifier_nyx_assassin_vendetta_break',
+]);
+/** Unconditional anti-heal / health-restoration reduction debuff modifiers verified across 7.40–7.42a tracked with tag `'h'` (both ADD and REMOVE). */
+export const ANTI_HEAL_MODIFIER = new Set([
+  'modifier_ice_blast',
+  'modifier_item_spirit_vessel_damage',
+  'modifier_item_skadi_slow',
+  'modifier_orb_of_frost_debuff',
+  'modifier_orb_of_corrosion_debuff',
+  'modifier_doom_bringer_doom',
+  'modifier_doom_bringer_doom_aura_enemy',
+  'modifier_abaddon_withering_mist_debuff',
+  'modifier_drow_ranger_frost_arrows_hypothermia',
 ]);
 /**
  * Key `unit_state` bit positions verified empirically against `scripts/observe-effects.mjs`
@@ -204,6 +251,7 @@ export function createTraceBuilder() {
   let hasItemCharges = false;
   let hasBackpackSlots = false;
   let hasStashSlots = false;
+  let hasNeutralSlots = false;
   let hasCampsStacked = false;
   /** @type {Map<string, number>} */
   const damage = new Map();
@@ -215,12 +263,20 @@ export function createTraceBuilder() {
   const wardKillEvents = [];
   /** Smoke of Deceit and runes on heroes: [from, hero, by (smoke) or rune kind, to or null while it lasted to the end]. */
   const smokes = []; const runes = [];
+  /** Trace v6 `modifier_teleporting` intervals on real heroes: `[from, heroNameIdx, to|null]`. */
+  const tpModifiers = [];
+  /** Trace v6 `modifier_item_aghanims_shard` ADD events on real heroes: `[t, heroNameIdx]`. */
+  const shardModifierAdds = [];
+  /** Trace v6 exact-timestamp real-hero basic-attack damage events (`[t, heroNameIdx]`) for causal smoke-break checks. */
+  const basicAttackTimes = [];
   /** @type {Map<string, number>} `minute|receiver|reason` → gold */
   const gold = new Map();
   /** @type {Map<string, number>} `minute|receiver|xp_reason` → XP */
   const xpSources = new Map();
   /** @type {Map<string, number>} `second|attacker` → damage to Roshan */
   const roshanDamage = new Map();
+  /** @type {Map<string, number>} `second|attacker` → damage to Tormentor */
+  const tormentorDamage = new Map();
   let goldRows = 0;
   let xpRows = 0;
   let stateRows = 0; let eventRows = 0; let lastT = -Infinity; let firstT = Infinity;
@@ -250,6 +306,8 @@ export function createTraceBuilder() {
         items: new Map(),
         backpackItems: new Map(),
         stashItems: new Map(),
+        neutralArtifacts: new Map(),
+        neutralEnchantments: new Map(),
         itemCharges: new Map(),
         controls: new Map(),
         unitStates: new Map(),
@@ -351,6 +409,8 @@ export function createTraceBuilder() {
       const seen = new Set();
       const seenBackpack = new Set();
       const seenStash = new Set();
+      const seenNeutralArtifacts = new Set();
+      const seenNeutralEnchantments = new Set();
       const seenCharged = new Set();
       for (const i of row.items ?? []) {
         if (typeof i?.name !== 'string') continue;
@@ -360,6 +420,19 @@ export function createTraceBuilder() {
           if (!e) { e = { held: [], heldState: { from: null }, cd: [], cdState: { from: null }, lastCd: 0 }; h.items.set(i.name, e); }
           track(e.held, e.heldState, true, t);
           cooldown(e, Number(i.cooldown) || 0, t);
+          if (neutralArtifactSlot(i.slot)) {
+            hasNeutralSlots = true;
+            seenNeutralArtifacts.add(i.name);
+            let na = h.neutralArtifacts.get(i.name);
+            if (!na) { na = { held: [], heldState: { from: null } }; h.neutralArtifacts.set(i.name, na); }
+            track(na.held, na.heldState, true, t);
+          } else if (neutralEnchantmentSlot(i.slot)) {
+            hasNeutralSlots = true;
+            seenNeutralEnchantments.add(i.name);
+            let ne = h.neutralEnchantments.get(i.name);
+            if (!ne) { ne = { held: [], heldState: { from: null } }; h.neutralEnchantments.set(i.name, ne); }
+            track(ne.held, ne.heldState, true, t);
+          }
           if (CHARGE_ITEMS.has(i.name) && Number.isInteger(i.charges) && i.charges >= 0) {
             hasItemCharges = true;
             seenCharged.add(i.name);
@@ -388,6 +461,12 @@ export function createTraceBuilder() {
         if (seen.has(name)) continue;
         track(e.held, e.heldState, false, t);
         track(e.cd, e.cdState, false, t);
+      }
+      for (const [name, na] of h.neutralArtifacts) {
+        if (!seenNeutralArtifacts.has(name)) track(na.held, na.heldState, false, t);
+      }
+      for (const [name, ne] of h.neutralEnchantments) {
+        if (!seenNeutralEnchantments.has(name)) track(ne.held, ne.heldState, false, t);
       }
       for (const [name, ce] of h.itemCharges) {
         if (!seenCharged.has(name) && ce.lastCharges !== null) {
@@ -570,19 +649,35 @@ export function createTraceBuilder() {
             else { for (let i = list.length - 1; i >= 0; i -= 1) if (list[i][1] === who && list[i][2] === what && list[i][3] == null) { list[i][3] = t; break; } }
             break;
           }
+          if (e.inflictor === 'modifier_teleporting') {
+            const who = id(e.target);
+            if (add) tpModifiers.push([t, who, null]);
+            else {
+              for (let i = tpModifiers.length - 1; i >= 0; i -= 1) {
+                if (tpModifiers[i][1] === who && tpModifiers[i][2] == null) { tpModifiers[i][2] = t; break; }
+              }
+            }
+            break;
+          }
+          if (e.inflictor === 'modifier_item_aghanims_shard') {
+            if (add) shardModifierAdds.push([t, id(e.target)]);
+            break;
+          }
           const immune = IMMUNITY.test(e.inflictor);
           const stun = Number(e.stun_duration) > 0 ? r1(Number(e.stun_duration)) : 0;
           const control = add && (stun > 0 || e.silence === true || e.root === true);
           const isBreak = BREAK_MODIFIER.has(e.inflictor);
+          const isAntiHeal = ANTI_HEAL_MODIFIER.has(e.inflictor);
           const defensive = DEFENSIVE_MODIFIER.has(e.inflictor);
-          if (!immune && !control && !isBreak && !defensive) break;
-          // Self- or ally-cast defensive saves (e.g. Eul's Scepter / Wind Waker self-cyclone, which carries
-          // stun_duration > 0 in the combat log) stay tagged 'd' rather than enemy control 't'.
+          // Self- or ally-cast defensive saves (e.g. Eul's Scepter, Wind Waker, Disruption, Astral Imprisonment,
+          // which carry stun_duration > 0 in the combat log) stay tagged 'd' rather than enemy control 't'.
+          // Hostile casts of dual-use banishes/cyclones without control metadata are never tagged 'd'.
           const friendlyCast = Boolean(
             (typeof e.attacker === 'string' && e.attacker === e.target)
             || (side(e.attacker_team) && side(e.attacker_team) === side(e.target_team)),
           );
-          const isFriendlyDefensive = defensive && (friendlyCast || (e.inflictor !== 'modifier_eul_cyclone' && e.inflictor !== 'modifier_wind_waker'));
+          const isFriendlyDefensive = defensive && (friendlyCast || !SELF_OR_ALLY_ONLY_DEFENSIVE.has(e.inflictor));
+          if (!immune && !control && !isBreak && !isAntiHeal && !isFriendlyDefensive) break;
           const tag = immune
             ? 'i'
             : isFriendlyDefensive
@@ -591,15 +686,23 @@ export function createTraceBuilder() {
                 ? (e.root === true ? 'r' : e.silence === true ? 's' : 't')
                 : isBreak
                   ? 'b'
-                  : 'd';
+                  : 'h';
           modifiers.push([t, id(e.target), id(e.inflictor), id(e.attacker), add ? 1 : 0, stun, tag, row]);
           break;
         }
         case 'DOTA_COMBATLOG_DAMAGE': {
           const toHero = realHero(e.target_hero, e.target_illusion);
+          if (realHero(e.attacker_hero, e.attacker_illusion) && e.value > 0 && (!e.inflictor || e.inflictor === 'dota_unknown')) {
+            basicAttackTimes.push([t, id(e.attacker)]);
+          }
           if (e.target === ROSHAN) {
             // Who was hitting Roshan, second by second (a hero's illusions count as the hero).
             if (e.attacker_hero === true && typeof e.attacker === 'string' && e.value > 0) { const k = `${Math.floor(e.t)}|${id(e.attacker)}`; roshanDamage.set(k, (roshanDamage.get(k) ?? 0) + e.value); }
+            break;
+          }
+          if (e.target === TORMENTOR) {
+            // Who was hitting Tormentor, second by second (Trace v6; illusions count as the hero, matching Roshan).
+            if (e.attacker_hero === true && typeof e.attacker === 'string' && e.value > 0) { const k = `${Math.floor(e.t)}|${id(e.attacker)}`; tormentorDamage.set(k, (tormentorDamage.get(k) ?? 0) + e.value); }
             break;
           }
           if (!toHero && !(typeof e.target === 'string' && BUILDING.test(e.target))) break;
@@ -750,6 +853,7 @@ export function createTraceBuilder() {
       const graphOf = (h) => netWorth.get(squash(h.key)) ?? (h.player_index == null ? null : netWorthBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
       const campsOf = (h) => campsStacked.get(squash(h.key)) ?? (h.player_index == null ? null : campsStackedBySlot.get(`${h.team}:${h.player_index}`)) ?? null;
       const isV5Extractor = Number(meta?.extractor?.trace_version) >= 5;
+      const isV6Extractor = Number(meta?.extractor?.trace_version) >= 6;
       let healsOut = null;
       let fullHeals = null;
       let healingTruncated = false;
@@ -792,6 +896,16 @@ export function createTraceBuilder() {
         items: list.map((h) => { closeAll(h.items.values(), lastT); return Object.fromEntries([...h.items].map(([k, e]) => [k, { held: e.held, cd: e.cd }])); }),
         ...(hasBackpackSlots || isV5Extractor ? { backpack_items: list.map((h) => { closeAll(h.backpackItems.values(), lastT); return Object.fromEntries([...h.backpackItems].map(([k, e]) => [k, e.held])); }) } : {}),
         ...(hasStashSlots || isV5Extractor ? { stash_items: list.map((h) => { closeAll(h.stashItems.values(), lastT); return Object.fromEntries([...h.stashItems].map(([k, e]) => [k, e.held])); }) } : {}),
+        ...(hasNeutralSlots || isV6Extractor ? {
+          neutral_items: list.map((h) => {
+            closeAll(h.neutralArtifacts.values(), lastT);
+            closeAll(h.neutralEnchantments.values(), lastT);
+            return {
+              artifacts: Object.fromEntries([...h.neutralArtifacts].map(([k, e]) => [k, e.held])),
+              enchantments: Object.fromEntries([...h.neutralEnchantments].map(([k, e]) => [k, e.held])),
+            };
+          }),
+        } : {}),
         ...(hasItemCharges || isV5Extractor ? { item_charges: list.map((h) => Object.fromEntries([...h.itemCharges].filter(([, e]) => e.points.length).map(([k, e]) => [k, e.points]))) } : {}),
         controls: list.map((h) => { closeAll(h.controls.values(), lastT); return Object.fromEntries([...h.controls].filter(([, e]) => e.list.length).map(([k, e]) => [k, e.list])); }),
         ...(hasUnitState ? {
@@ -846,6 +960,10 @@ export function createTraceBuilder() {
         tormentor_kills: tormentorDeaths,
         // [second, hero, damage dealt to Roshan in that second].
         roshan_damage: [...roshanDamage].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]),
+        // Trace v6 [second, hero, damage dealt to Tormentor in that second].
+        ...(tormentorDamage.size > 0 || tormentorDeaths.length > 0 || isV6Extractor
+          ? { tormentor_damage: [...tormentorDamage].map(([k, v]) => [...k.split('|').map(Number), Math.round(v)]) }
+          : {}),
         // Per hero, in hero order: net worth at 0:00, 1:00, 2:00 … (null for a hero the metadata did not name).
         ...(perMinute ? { net_worth: list.map(graphOf) } : {}),
         // Per hero, in hero order: camps stacked from metadata.jsonl (null for a hero lacking it; absent when metadata lacks it).
@@ -896,6 +1014,7 @@ export function createTraceBuilder() {
           extractor: meta.extractor ?? null,
           ...(visibilityVerified ? { visibility_verified: true } : {}),
           ...(wardRows && hasWardHp ? { ward_deward_verified: true } : {}),
+          trace_v6_signals: true,
         },
         gaps: [
           {
@@ -952,6 +1071,329 @@ export function createTraceBuilder() {
         }
         linked.healing_totals = healingTotals;
         if (healingTruncated) linked.healing_truncated = true;
+      }
+
+      // --- Trace v6 post-link factual derivations (strict Unknown-is-not-false, zero vision guessing) ---
+      const npcToSeat = new Map(linked.heroes.map((h, i) => [linked.names.indexOf(h.npc), i]).filter(([ni]) => ni >= 0));
+      const seatSampleExact = (seat, sec) => {
+        if (seat < 0 || !Number.isFinite(sec) || !linked.states?.[seat]) return null;
+        const st = linked.states[seat];
+        const idx = sec - t0;
+        if (idx < 0 || idx >= n || st.alive[idx] == null) return null;
+        return {
+          x: st.x[idx],
+          y: st.y[idx],
+          alive: st.alive[idx],
+        };
+      };
+      const xyOf = (s) => (s && Number.isFinite(s.x) && Number.isFinite(s.y) ? [s.x, s.y] : null);
+      const distXY = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+      // 1) Tormentor Shard recipient attribution (only when a single unambiguous killing-team hero
+      // received `modifier_item_aghanims_shard` or newly held `item_aghanims_shard` within [t-1, t+4]
+      // and had no earlier or adjacent shop purchase of `item_aghanims_shard` up to t+4; strictly null otherwise).
+      if (linked.tormentor_kills.length > 0 || isV6Extractor) {
+        const shardItemIdx = linked.names.indexOf('item_aghanims_shard');
+        const boughtShardUpTo = (seat, t) => {
+          if (shardItemIdx < 0) return false;
+          const npcIdx = linked.names.indexOf(linked.heroes[seat].npc);
+          if (npcIdx < 0) return false;
+          // Exclude any hero with a shop purchase at or before t+4 (covers earlier courier/stash deliveries
+          // arriving near a Tormentor kill, since a hero can hold only one Aghanim's Shard per match).
+          return linked.purchases.some((p) => p[1] === npcIdx && p[2] === shardItemIdx && p[0] <= t + 4);
+        };
+        linked.tormentor_shards = linked.tormentor_kills.map((row) => {
+          const t = row[0];
+          const killerSeat = npcToSeat.get(row[1]) ?? -1;
+          const killTeam = row[2] === 2 || row[2] === 3 ? row[2] : killerSeat >= 0 ? linked.heroes[killerSeat].team : null;
+          if (killTeam == null) return { t, team: null, shard_recipient: null, shard_source: null };
+          const modCandidates = new Set();
+          for (const [mt, targetNpc] of shardModifierAdds) {
+            if (mt < t - 1 || mt > t + 4) continue;
+            const seat = npcToSeat.get(targetNpc);
+            if (seat == null || linked.heroes[seat].team !== killTeam) continue;
+            if (boughtShardUpTo(seat, t)) continue;
+            modCandidates.add(seat);
+          }
+          if (modCandidates.size === 1) {
+            const seat = [...modCandidates][0];
+            return { t, team: killTeam, shard_recipient: linked.heroes[seat].key, shard_source: 'modifier_item_aghanims_shard' };
+          }
+          if (modCandidates.size > 1) {
+            return { t, team: killTeam, shard_recipient: null, shard_source: null };
+          }
+          const invCandidates = new Set();
+          linked.heroes.forEach((h, seat) => {
+            if (h.team !== killTeam) return;
+            const held = linked.items?.[seat]?.item_aghanims_shard?.held;
+            if (!Array.isArray(held) || !held.length) return;
+            const heldBefore = held.some(([a]) => a < t - 1);
+            const gainedNow = held.some(([a]) => a >= t - 1 && a <= t + 4);
+            if (!heldBefore && gainedNow && !boughtShardUpTo(seat, t)) invCandidates.add(seat);
+          });
+          if (invCandidates.size === 1) {
+            const seat = [...invCandidates][0];
+            return { t, team: killTeam, shard_recipient: linked.heroes[seat].key, shard_source: 'item_aghanims_shard_inventory' };
+          }
+          return { t, team: killTeam, shard_recipient: null, shard_source: null };
+        });
+      }
+
+      // 2) Smoke trajectory & factual end_cause (never claims fog/vision).
+      // Per Valve patch constants (7.40–7.41f: 45s, 7.42+: 50s; visibility_radius: 1025), Smoke breaks on
+      // basic attacks, moving within 1025 range of an enemy hero/tower, or death (casting spells does NOT break it).
+      // Causal timing is enforced: deaths or attacks occurring after smoke removal never explain the earlier removal.
+      if (linked.smokes.length > 0 && n > 0) {
+        linked.smoke_events = linked.smokes.map((row) => {
+          const [from, heroNpc, userNpc, to] = row;
+          const seat = npcToSeat.get(heroNpc) ?? -1;
+          const userSeat = npcToSeat.get(userNpc) ?? -1;
+          const heroKey = seat >= 0 ? linked.heroes[seat].key : null;
+          const userKey = userSeat >= 0 ? linked.heroes[userSeat].key : null;
+          const startXy = seat >= 0 ? xyOf(seatSampleExact(seat, Math.round(from))) : null;
+          const endXy = seat >= 0 && to != null ? xyOf(seatSampleExact(seat, Math.round(to))) : null;
+          let endCause = null;
+          if (seat >= 0 && to != null) {
+            const toSec = Math.round(to);
+            const myTeam = linked.heroes[seat].team;
+            const enemies = linked.heroes.map((_, i) => i).filter((i) => linked.heroes[i].team !== myTeam);
+            let allEnemiesSampled = endXy != null && enemies.length > 0;
+            let nearEnemy = false;
+            if (allEnemiesSampled) {
+              for (const es of enemies) {
+                const esSample = seatSampleExact(es, toSec);
+                if (!esSample) { allEnemiesSampled = false; break; }
+                if (esSample.alive === 1) {
+                  const exy = xyOf(esSample);
+                  if (!exy) { allEnemiesSampled = false; break; }
+                  if (distXY(endXy, exy) <= 1050) nearEnemy = true;
+                }
+              }
+            }
+            // Causally compatible timing: exact event timestamps at or just before smoke removal (0.1 s same-tick slack).
+            const diedAtRemoval = linked.deaths.some((d) => d[1] === heroNpc && d[0] >= to - 0.5 && d[0] <= to + 0.1);
+            const heroAttackDmg = basicAttackTimes.some((ba) => ba[1] === heroNpc && ba[0] >= to - 0.5 && ba[0] <= to + 0.1);
+            const creepAttackKill = linked.creep_kills.some((ck, idx) => (
+              ck[1] === heroNpc && linked.creep_kill_loc[idx] === 1 && ck[0] >= to - 0.5 && ck[0] <= to + 0.1
+            ));
+            const dur = to - from;
+            const matchesFullSmokeDuration = Math.abs(dur - 45) <= 1.0 || Math.abs(dur - 50) <= 1.0;
+            if (allEnemiesSampled && nearEnemy) {
+              // If both enemy proximity and death occurred on the exact same tick, preserve unknown (null).
+              endCause = diedAtRemoval ? null : 'proximity_to_enemy_hero';
+            } else if (diedAtRemoval) {
+              // Only attribute to death when all enemy positions confirm no enemy stood within break range.
+              endCause = allEnemiesSampled ? 'hero_died' : null;
+            } else if (heroAttackDmg || creepAttackKill) {
+              endCause = 'attack';
+            } else if (allEnemiesSampled && !nearEnemy && heroNpc === userNpc && matchesFullSmokeDuration) {
+              endCause = 'natural_expiry';
+            }
+          }
+          return {
+            from,
+            to,
+            hero: heroKey,
+            user: userKey,
+            start_xy: startXy,
+            end_xy: endXy,
+            end_cause: endCause,
+          };
+        });
+      }
+
+      // 3) TP channel completion & interrupt telemetry (`tp_events`).
+      // In Dota 2, TP Scroll / Boots of Travel channeling is interrupted by Death, Stun/Hex/Fear/Taunt (`'t'`),
+      // or Root (`'r'`) — NOT by Silence (`'s'`). Completion requires a channel-aligned teleport discontinuity,
+      // and interrupt evidence is strictly bounded to the active channel interval (unknown stays `outcome: null`).
+      if (n > 0 && (linked.item_uses.length > 0 || tpModifiers.length > 0 || isV6Extractor)) {
+        const tpEvents = [];
+        const matchedModIndices = new Set();
+        const exactAliveXy = (seat, sec) => {
+          const st = linked.states?.[seat];
+          const idx = sec - t0;
+          if (!st || idx < 0 || idx >= n || st.alive[idx] !== 1) return null;
+          return Number.isFinite(st.x[idx]) && Number.isFinite(st.y[idx]) ? [st.x[idx], st.y[idx]] : null;
+        };
+        const classifyTp = (seat, heroNpc, startT, modEndT, itemName) => {
+          const startSec = Math.floor(startT);
+          const fromSample = seatSampleExact(seat, startSec) ?? seatSampleExact(seat, startSec - 1);
+          const fromXy = xyOf(fromSample);
+          const st = linked.states[seat];
+          let completedAt = null;
+          let toXy = null;
+          let sawPostSample = false;
+          let movedNearChannelEnd = false;
+
+          if (st) {
+            if (modEndT != null) {
+              const channelDur = modEndT - startT;
+              const checkFrom = Math.floor(modEndT);
+              const checkUntil = Math.ceil(modEndT) + 1;
+              for (let s = checkFrom; s <= checkUntil; s += 1) {
+                const idx = s - t0;
+                if (idx < 0 || idx >= n || st.alive[idx] == null) continue;
+                sawPostSample = true;
+                const curXy = exactAliveXy(seat, s);
+                if (!curXy) continue;
+                const prevXy = exactAliveXy(seat, s - 1) ?? fromXy;
+                const stepDist = prevXy ? distXY(prevXy, curXy) : 0;
+                const totalDist = fromXy ? distXY(fromXy, curXy) : stepDist;
+                if (totalDist >= 500 || stepDist >= 500) movedNearChannelEnd = true;
+                // Require both a plausible TP channel duration (>= 1.8 s) and a 1-second teleport discontinuity
+                // aligned with `modEndT` so early cancels followed by normal walking are never marked completed.
+                if (channelDur >= 1.8 && stepDist >= 1500 && totalDist >= 1500) {
+                  completedAt = s;
+                  toXy = curXy;
+                  break;
+                }
+              }
+            } else {
+              const checkFrom = Math.ceil(startT) + 2;
+              const checkUntil = Math.ceil(startT) + 6;
+              for (let s = Math.ceil(startT) + 1; s <= checkUntil; s += 1) {
+                const idx = s - t0;
+                if (idx < 0 || idx >= n || st.alive[idx] == null) continue;
+                sawPostSample = true;
+                const curXy = exactAliveXy(seat, s);
+                if (!curXy) continue;
+                const prevXy = exactAliveXy(seat, s - 1);
+                const stepDist = prevXy ? distXY(prevXy, curXy) : 0;
+                const totalDist = fromXy ? distXY(fromXy, curXy) : 0;
+                if (totalDist >= 500 || stepDist >= 500) movedNearChannelEnd = true;
+                if (s >= checkFrom && prevXy && fromXy && stepDist >= 1800 && totalDist >= 1800) {
+                  completedAt = s;
+                  toXy = curXy;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (completedAt != null) {
+            return {
+              t: startT,
+              hero: linked.heroes[seat].key,
+              item: itemName,
+              from_xy: fromXy,
+              to_xy: toXy,
+              outcome: 'completed',
+              completed_at: completedAt,
+              interrupted_at: null,
+              interrupted_by: null,
+              interrupt_cause: null,
+            };
+          }
+
+          // Strictly bound interrupt evidence to the actual channel interval (never post-channel combat,
+          // and never mark a short-distance teleport relocation as interrupted).
+          const winEnd = modEndT != null ? modEndT + 0.1 : startT + 2.9;
+          const minInterruptT = modEndT != null ? Math.max(startT, modEndT - 0.8) : startT;
+          const myTeam = linked.heroes[seat].team;
+          const deathRow = linked.deaths.find((d) => d[1] === heroNpc && d[0] >= minInterruptT && d[0] <= winEnd);
+          const disableMod = linked.modifiers.find((m) => {
+            if (m[1] !== heroNpc || m[4] !== 1) return false;
+            if (m[6] !== 't' && m[6] !== 'r') return false;
+            if (m[0] < minInterruptT || m[0] > winEnd) return false;
+            const attSeat = npcToSeat.get(m[3]);
+            return attSeat == null || linked.heroes[attSeat].team !== myTeam;
+          });
+          let ctrlInterrupt = null;
+          if (!deathRow && !disableMod) {
+            const heroCtrls = linked.controls?.[seat] ?? {};
+            for (const ctrlName of ['stunned', 'hexed', 'rooted']) {
+              const hit = (heroCtrls[ctrlName] ?? []).find(([cs]) => cs >= minInterruptT && cs <= winEnd);
+              if (hit) { ctrlInterrupt = { at: hit[0], cause: ctrlName }; break; }
+            }
+          }
+          const canConfirmNoTeleport = !movedNearChannelEnd && (sawPostSample || (modEndT != null && (fromXy != null || deathRow != null)));
+          if (canConfirmNoTeleport && (deathRow || disableMod || ctrlInterrupt)) {
+            if (deathRow && (!disableMod || deathRow[0] <= disableMod[0])) {
+              const killerSeat = npcToSeat.get(deathRow[2]);
+              return {
+                t: startT,
+                hero: linked.heroes[seat].key,
+                item: itemName,
+                from_xy: fromXy,
+                to_xy: null,
+                outcome: 'interrupted',
+                completed_at: null,
+                interrupted_at: deathRow[0],
+                interrupted_by: killerSeat != null ? linked.heroes[killerSeat].key : null,
+                interrupt_cause: 'death',
+              };
+            }
+            if (disableMod) {
+              const attSeat = npcToSeat.get(disableMod[3]);
+              return {
+                t: startT,
+                hero: linked.heroes[seat].key,
+                item: itemName,
+                from_xy: fromXy,
+                to_xy: null,
+                outcome: 'interrupted',
+                completed_at: null,
+                interrupted_at: disableMod[0],
+                interrupted_by: attSeat != null ? linked.heroes[attSeat].key : null,
+                interrupt_cause: disableMod[6] === 'r' ? 'root' : 'stun',
+              };
+            }
+            if (ctrlInterrupt) {
+              return {
+                t: startT,
+                hero: linked.heroes[seat].key,
+                item: itemName,
+                from_xy: fromXy,
+                to_xy: null,
+                outcome: 'interrupted',
+                completed_at: null,
+                interrupted_at: ctrlInterrupt.at,
+                interrupted_by: null,
+                interrupt_cause: ctrlInterrupt.cause,
+              };
+            }
+          }
+          return {
+            t: startT,
+            hero: linked.heroes[seat].key,
+            item: itemName,
+            from_xy: fromXy,
+            to_xy: null,
+            outcome: null,
+            completed_at: null,
+            interrupted_at: null,
+            interrupted_by: null,
+            interrupt_cause: null,
+          };
+        };
+
+        for (const u of linked.item_uses) {
+          const itemName = linked.names[u[2]];
+          if (!TP_ITEMS.has(itemName)) continue;
+          const seat = npcToSeat.get(u[1]);
+          if (seat == null) continue;
+          let matchedIdx = -1;
+          for (let mi = 0; mi < tpModifiers.length; mi += 1) {
+            if (matchedModIndices.has(mi)) continue;
+            const tm = tpModifiers[mi];
+            if (tm[1] === u[1] && Math.abs(tm[0] - u[0]) <= 1.0) { matchedIdx = mi; break; }
+          }
+          const modEndT = matchedIdx >= 0 ? tpModifiers[matchedIdx][2] : null;
+          if (matchedIdx >= 0) matchedModIndices.add(matchedIdx);
+          tpEvents.push(classifyTp(seat, u[1], u[0], modEndT, itemName));
+        }
+        // Any unmatched `modifier_teleporting` intervals (e.g. teleport channels without an item_use row):
+        for (let mi = 0; mi < tpModifiers.length; mi += 1) {
+          if (matchedModIndices.has(mi)) continue;
+          const [startT, heroNpc, modEndT] = tpModifiers[mi];
+          const seat = npcToSeat.get(heroNpc);
+          if (seat == null) continue;
+          tpEvents.push(classifyTp(seat, heroNpc, startT, modEndT, 'teleport'));
+        }
+        if (tpEvents.length > 0 || isV6Extractor) {
+          tpEvents.sort((a, b) => a.t - b.t || a.hero.localeCompare(b.hero));
+          linked.tp_events = tpEvents;
+        }
       }
       return linked;
     },

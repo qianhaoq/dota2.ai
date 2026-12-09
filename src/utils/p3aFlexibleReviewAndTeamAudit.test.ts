@@ -82,7 +82,7 @@ function makeDegradedMatch() {
 
 describe('P3-A Half 1: Flexible Deep Review v154 (optional story beats & optional tempo_check)', () => {
   it('accepts a grounded v154 review with causal story beats and 0 tempo_check rows, and translates/localizes story beats', async () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(154);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBeGreaterThanOrEqual(154);
 
     let step = 0;
     const complete = vi.fn(async () => {

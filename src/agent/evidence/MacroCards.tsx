@@ -122,12 +122,15 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
       </div>
     );
   }
-  // One Tormentor kill (roshan:<hero>:t<n>): when, whose, and who landed it.
+  // One Tormentor kill (roshan:<hero>:t<n>): when, whose, who landed it, and optional Trace v6 Shard recipient.
   if (data.kind === 'roshan' && /:t\d+$/.test(String(r.ref ?? ''))) {
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b>{r.taken_by && T.tormentorBy[r.taken_by] && <> · {t(T.tormentorBy[r.taken_by])}</>}</p>
-        {r.killed_by && <p className="ag-rec-line"><span className="ag-chip">{t(T.tormentorKilledBy)} {N(r.killed_by)}</span></p>}
+        <p className="ag-rec-line">
+          {r.killed_by && <span className="ag-chip">{t(T.tormentorKilledBy)} {N(r.killed_by)}</span>}
+          {r.shard_recipient && <span className="ag-chip is-good">{t(T.tormentorShard)} {N(r.shard_recipient)}</span>}
+        </p>
       </div>
     );
   }
@@ -249,6 +252,12 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
           <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroSmokeBy[r.side])}{r.duration_s != null && <> · {r.duration_s}{t(T.sec)}</>}</p>
           {r.used_by && <p className="ag-rec-line"><span>{t(T.macroUsedBy)}</span><span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.used_by)}</span></p>}
           <p className="ag-rec-line"><span>{t(T.macroSmokedHeroes)} {r.heroes.length}</span>{r.heroes.map((h: string) => <span key={h} className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(h)}</span>)}</p>
+          {(r.start_place || r.end_place || r.end_cause) && (
+            <p className="ag-rec-line">
+              {(r.start_place || r.end_place) && <span className="ag-chip">{t(T.macroSmokeRoute)} {r.start_place ? N(r.start_place) : '–'} → {r.end_place ? N(r.end_place) : '–'}</span>}
+              {r.end_cause && T.macroSmokeCause[r.end_cause] && <span className="ag-chip">{t(T.macroSmokeCause[r.end_cause])}</span>}
+            </p>
+          )}
           {r.ended_at && <p className="ag-rec-line"><span>{t(T.macroSmokeEnded)}</span><span className="ag-chip">{r.ended_at}</span></p>}
           {r.outcome_within_20s_of_break && (
             <p className="ag-rec-line">
@@ -352,6 +361,21 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
             <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{t(mine ? T.mine : T.theirs)}</span>
             {r.hero && <span className="ag-chip">{N(r.hero)}</span>}
             {r.xp != null && <span className="ag-chip">+{r.xp} XP</span>}
+          </p>
+        </div>
+      );
+    }
+    // Individual interrupted TP (`macro:<hero>:tp:<n>`).
+    if (typeof r.ref === 'string' && r.ref.includes(':tp:') && typeof r.clock === 'string' && r.side) {
+      const mine = r.side === 'my_team';
+      return (
+        <div className="ag-rec">
+          <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroTpInterrupted)} · {N(r.hero)}</p>
+          <p className="ag-rec-line">
+            <span className={`ag-chip ${mine ? 'is-ally' : 'is-enemy'}`}>{N(r.hero)}</span>
+            {r.from_place && <span className="ag-chip">{N(r.from_place)}</span>}
+            {r.interrupted_by && <span className="ag-chip is-warn">{t(T.macroInterruptedBy)} {N(r.interrupted_by)}</span>}
+            {r.interrupted_at && <span className="ag-chip">{r.interrupted_at}</span>}
           </p>
         </div>
       );
