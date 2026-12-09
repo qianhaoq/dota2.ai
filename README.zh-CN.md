@@ -107,6 +107,9 @@
    - `submit_player_review` — 提交结构化复盘（`verdict`、`root_causes`、分阶段 `win_playbook`、`working_strengths`、`priority_matches`、`blind_spots`）。
    - **数据深度与耗时预期**：`GET /api/agent/players/:id/dossier?scope=standard` 通常 **~1–3 秒** 返回（已缓存录像不足 3 场时 OpenDota 详情补抓限流在 ~2.5 秒内）；`POST /api/agent/players/:id/coach` 通过 SSE 实时流式展示工具排查步骤，多轮排查与核验常规约 **~15–45 秒** 完成，并明确返回 `data_depth`（`"replay"` | `"match_detail"` | `"summary_only"`）与 `gaps`。
 6. **实时版本顾问（`lib/patch`，`POST /api/patch/chat`）**：严格基于 Valve 官方最新改动日志、STRATZ 版本前后英雄胜率/出场率变化与 10–25 分钟装备出场/胜率、已提交 Valve 游戏文件版本快照以及编译版机制知识库 KB / DOTA2 刀塔百科回答版本问题，提供 **8 个版本顾问工具**（`patch_overview`、`hero_patch`、`meta_movers`、`item_patch`、`patch_diff` 跨版本技能与装备数值精确对比、`general_changes`、`search_notes` 以及统一 KB 优先 + 百科的 `mechanics_lookup`，取代原 `wiki_lookup`）。
+7. **Agentic 开黑复盘局（`lib/agent/teamAudit.js`，`POST /api/agent/:matchId/team-audit/stream`，`dota2.ai/team-audit@1` v4）**：聚合单方 5 人三阶段档案（`laning` / `midgame` / `late_fights`），通过 SSE 实时流式推送最多 4 次按需下钻排查步骤（支持无状态 `X-DeepSeek-Api-Key` BYOK），并严格执行事实、引用、零视野猜测与轻松解说语气核验：
+   - **完整录像模式**（已解析 `.dem` 轨迹）：`inspect_fight`（`timeline:<from>-<to>`）、`inspect_death`（`death:<hero>:<n>`）、`inspect_state`（`state:<hero>:<t>`，仅 1 Hz 站位与血蓝，不含迷雾视野）、`mechanics_lookup` 与 `submit_team_audit`。
+   - **OpenDota 降级模式**（`source_mode: "opendota_parsed_only"`，当 Valve `.dem` 过期 >14 天时）：仅开放 `inspect_od_ref`（`od:fight:<n>`、`od:building:<n>`、`od:phase:<hero>:<n>`、`od:lane:<hero>`、`od:items:<hero>`）、`mechanics_lookup` 与 `submit_team_audit`（严格禁用所有 1 Hz 录像工具）。
 
 ---
 

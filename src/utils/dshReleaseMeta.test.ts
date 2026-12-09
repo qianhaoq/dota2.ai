@@ -664,8 +664,12 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     ]);
     // ADR-005 guard: host bundle must NOT inline megabytes of JSON snapshots.
     const hostBytes = hostRes.outputFiles?.[0]?.contents?.byteLength ?? 0;
+    const inlinedJsonBytes = Object.entries(hostRes.metafile?.inputs ?? {})
+      .filter(([input]) => input.endsWith('.json'))
+      .reduce((sum, [, meta]) => sum + (meta.bytes ?? 0), 0);
+    expect(inlinedJsonBytes).toBeLessThan(100_000);
     expect(hostBytes).toBeGreaterThan(100_000);
-    expect(hostBytes).toBeLessThan(2_500_000);
+    expect(hostBytes).toBeLessThan(3_000_000);
     for (const res of [hostRes, typertRes, clientRes]) {
       for (const input of Object.keys(res.metafile?.inputs ?? {})) {
         if (input.startsWith('node_modules/') || input.startsWith('<')) continue;

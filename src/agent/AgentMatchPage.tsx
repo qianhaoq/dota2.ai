@@ -13,11 +13,12 @@ import { ReviewDoc, type DeepTabId } from './ReviewDoc';
 import {
   AgentApiError,
   fetchTeamAudit,
-  runTeamAuditApi,
+  runTeamAuditStream,
   type TeamAuditRequestedSide,
   type TeamAuditResponse,
   type TeamAuditSide,
   type TeamAuditTone,
+  type ToolStep,
 } from './api';
 import { TeamAuditView } from './TeamAuditView';
 import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
@@ -124,10 +125,13 @@ export const AgentMatchPage: React.FC = () => {
   const [teamState, setTeamState] = useState<TeamAuditResponse | null>(null);
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamError, setTeamError] = useState<string | null>(null);
+  const [teamSteps, setTeamSteps] = useState<ToolStep[]>([]);
   const [teamPendingParse, setTeamPendingParse] = useState(false);
   const teamAutoRunRef = useRef(false);
   const teamReqSeq = useRef(0);
   const teamPostAbortRef = useRef<AbortController | null>(null);
+  const pendingTeamAskRef = useRef<{ hero: string; label: string; refs: string[] } | null>(null);
+  const canTeamAudit = hasTrace || degradedAvailable;
 
   const startTeamPrepare = async () => {
     teamAutoRunRef.current = true;
@@ -168,13 +172,14 @@ export const AgentMatchPage: React.FC = () => {
   };
 
   const runTeamAudit = async (refresh = false) => {
-    if (!hasTrace || teamBusy) return;
+    if (!canTeamAudit || teamBusy) return;
     teamPostAbortRef.current?.abort();
     const ac = new AbortController();
     teamPostAbortRef.current = ac;
     const seq = ++teamReqSeq.current;
     setTeamBusy(true);
     setTeamError(null);
+    setTeamSteps([]);
     trackEvent('team_audit_requested', {
       matchId,
       lang,
@@ -183,13 +188,23 @@ export const AgentMatchPage: React.FC = () => {
       ...(writtenBy ? { model: writtenBy } : {}),
     });
     try {
-      const res = await runTeamAuditApi(matchId, {
-        side: teamSide,
-        lang,
-        tone: teamTone,
-        model,
-        refresh,
-      }, ac.signal);
+      const res = await runTeamAuditStream(
+        matchId,
+        {
+          side: teamSide,
+          lang,
+          tone: teamTone,
+          model,
+          refresh,
+        },
+        {
+          onStep: (step) => {
+            if (teamReqSeq.current !== seq || ac.signal.aborted) return;
+            setTeamSteps((prev) => [...prev, step]);
+          },
+        },
+        ac.signal,
+      );
       if (teamReqSeq.current !== seq || ac.signal.aborted) return;
       setTeamState(res);
       if (res.status === 'ready') {
@@ -231,7 +246,8 @@ export const AgentMatchPage: React.FC = () => {
     teamPostAbortRef.current?.abort();
     teamPostAbortRef.current = null;
     setTeamBusy(false);
-    if (!isTeamMode || !hasTrace || isPveUnsupported) {
+    setTeamSteps([]);
+    if (!isTeamMode || !canTeamAudit || isPveUnsupported) {
       setTeamState(null);
       setTeamError(null);
       return undefined;
@@ -268,7 +284,7 @@ export const AgentMatchPage: React.FC = () => {
       teamPostAbortRef.current = null;
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [isTeamMode, hasTrace, isPveUnsupported, matchId, teamSide, lang, teamTone, model]);
+  }, [isTeamMode, canTeamAudit, isPveUnsupported, matchId, teamSide, lang, teamTone, model]);
 
   const chat = useRef<ChatHandle>(null);
   const trackMapRef = useRef<HeroTrackMapHandle>(null);
@@ -287,6 +303,14 @@ export const AgentMatchPage: React.FC = () => {
     setDeepTab(null);
     pendingMapSecondRef.current = null;
   }, [matchId, heroKey]);
+
+  useEffect(() => {
+    const pending = pendingTeamAskRef.current;
+    if (!pending || isTeamMode || heroKey !== pending.hero || !chat.current) return;
+    pendingTeamAskRef.current = null;
+    setChatOpen(true);
+    chat.current.ask(pending.label, pending.refs);
+  }, [isTeamMode, heroKey, state]);
 
   useLayoutEffect(() => {
     if (deepTab !== 'map') return;
@@ -653,7 +677,7 @@ export const AgentMatchPage: React.FC = () => {
   }
 
   if (isTeamMode) {
-    if (!hasTrace) {
+    if (!canTeamAudit) {
       if (parse?.status === 'failed') {
         if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
         if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, () => void startTeamPrepare(), uploadCard);
@@ -715,6 +739,9 @@ export const AgentMatchPage: React.FC = () => {
           tone={teamTone}
           model={model}
           modelConfigured={avail.model_configured}
+          byokReady={Boolean(byokAvailable && byokKey)}
+          degraded={!hasTrace && degradedAvailable}
+          steps={teamSteps}
           state={teamState}
           busy={teamBusy}
           error={teamError}
@@ -723,6 +750,10 @@ export const AgentMatchPage: React.FC = () => {
           onRun={(refresh) => void runTeamAudit(Boolean(refresh))}
           onSwitchSolo={() => exitTeamAudit()}
           onInspectHero={(hk) => exitTeamAudit(hk)}
+          onAskCulprit={(hk, label, refs) => {
+            pendingTeamAskRef.current = { hero: hk, label, refs };
+            exitTeamAudit(hk);
+          }}
         />
         {scoreboard}
       </Shell>
@@ -741,7 +772,7 @@ export const AgentMatchPage: React.FC = () => {
         arrivedBy={arrivedBy}
         hasUnknownHeroParam={search.has('hero')}
         onPickHero={pickHero}
-        onOpenTeamAudit={degradedAvailable ? undefined : () => openTeamAudit()}
+        onOpenTeamAudit={() => openTeamAudit()}
       />
     );
   }

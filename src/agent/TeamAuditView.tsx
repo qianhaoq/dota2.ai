@@ -14,6 +14,7 @@ import {
   type TeamAuditResponse,
   type TeamAuditSide,
   type TeamAuditTone,
+  type ToolStep,
 } from './api';
 import { FactionCrest } from './DotaIcons';
 import { EvidenceRecordView } from './EvidenceCard';
@@ -136,6 +137,19 @@ const COPY = {
   posPrefix: { en: 'Pos', zh: '', ru: 'Поз.', es: 'Pos.' },
   posSuffix: { en: '', zh: '号位', ru: '', es: '' },
   inspectHero: { en: 'Solo review →', zh: '看个人复盘 →', ru: 'Личный разбор →', es: 'Análisis individual →' },
+  askCoach: { en: 'Ask coach', zh: '问教练', ru: 'Спросить тренера', es: 'Preguntar al coach' },
+  degradedNote: {
+    en: 'OpenDota parsed match data only (Valve .dem replay expired) — 2D map replay and 1 Hz spell cooldowns are unavailable.',
+    zh: '当前仅基于 OpenDota 解析数据（Valve .dem 录像已过期），不含 2D 沙盘回放与逐秒技能冷却。',
+    ru: 'Только разобранные данные OpenDota (реплей Valve .dem истёк) — 2D-повтор и посекундные перезарядки недоступны.',
+    es: 'Solo datos analizados de OpenDota (repetición .dem caducada): sin repetición 2D ni enfriamientos por segundo.',
+  },
+  stepInspectFight: { en: 'Replaying fight #{n}…', zh: '正在复核第 {n} 波团战时间线…', ru: 'Проверяем драку #{n}…', es: 'Revisando pelea #{n}…' },
+  stepInspectDeath: { en: 'Checking {hero} death #{n}…', zh: '正在核查 {hero} 第 {n} 次阵亡上下文…', ru: 'Проверяем смерть #{n} ({hero})…', es: 'Revisando muerte #{n} de {hero}…' },
+  stepInspectState: { en: 'Checking 10-hero snapshot at {clock}…', zh: '正在查看 {clock} 全场 10 人状态…', ru: 'Проверяем позиции 10 героев на {clock}…', es: 'Revisando estado de 10 héroes en {clock}…' },
+  stepInspectOdRef: { en: 'Opening OpenDota record {ref}…', zh: '正在调取 OpenDota 对局记录 {ref}…', ru: 'Открываем запись OpenDota {ref}…', es: 'Abriendo registro de OpenDota {ref}…' },
+  stepMechanics: { en: 'Verifying Dota 2 mechanics & rules…', zh: '正在核查 Dota 2 机制与规则…', ru: 'Проверяем механики Dota 2…', es: 'Verificando mecánicas de Dota 2…' },
+  stepGeneric: { en: 'Checking replay facts…', zh: '正在核对录像事实…', ru: 'Проверяем факты реплея…', es: 'Comprobando hechos de la repetición…' },
   evidenceOpen: { en: 'View replay log', zh: '看录像记录', ru: 'Открыть запись', es: 'Ver registro' },
   evidenceHide: { en: 'Hide log', zh: '收起记录', ru: 'Скрыть', es: 'Ocultar registro' },
   evidenceLoading: { en: 'Loading replay record…', zh: '正在调取录像原始记录…', ru: 'Загрузка записи…', es: 'Cargando registro de repetición…' },
@@ -201,6 +215,9 @@ export interface TeamAuditViewProps {
   tone: TeamAuditTone;
   model?: string | null;
   modelConfigured: boolean;
+  byokReady?: boolean;
+  degraded?: boolean;
+  steps?: ToolStep[];
   state: TeamAuditResponse | null;
   busy: boolean;
   error: string | null;
@@ -209,6 +226,7 @@ export interface TeamAuditViewProps {
   onRun: (refresh?: boolean) => void;
   onSwitchSolo: () => void;
   onInspectHero?: (heroKey: string) => void;
+  onAskCulprit?: (heroKey: string, label: string, refs: string[]) => void;
   onOpenEvidence?: (ref: string, refHero: string) => void;
   onJumpMoment?: (sec: number, heroKey: string, clock: string) => void;
 }
@@ -222,6 +240,9 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   tone,
   model = null,
   modelConfigured,
+  byokReady = false,
+  degraded = false,
+  steps = [],
   state,
   busy,
   error,
@@ -230,11 +251,14 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
   onRun,
   onSwitchSolo,
   onInspectHero,
+  onAskCulprit,
   onOpenEvidence,
   onJumpMoment,
 }) => {
   const t = (b: Tri) => b[lang] ?? b.en;
   const audit: TeamAuditReport | null = state?.status === 'ready' ? state.audit : null;
+  const isDegraded = degraded || audit?.source_mode === 'opendota_parsed_only' || (state && 'source_mode' in state && state.source_mode === 'opendota_parsed_only');
+  const canGenerate = modelConfigured || byokReady;
 
   const radiantWin = typeof board?.match?.radiant_win === 'boolean' ? board.match.radiant_win : null;
   const resolvedSide: TeamAuditSide = audit?.side
@@ -348,8 +372,33 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
     setManualShareText(text);
   };
 
+  const formatStep = (step: ToolStep): string => {
+    const args = step.args ?? {};
+    if (step.tool === 'inspect_fight' && args.fight_index != null) {
+      return t(COPY.stepInspectFight).replace('{n}', String(args.fight_index));
+    }
+    if (step.tool === 'inspect_death' && args.hero && args.index != null) {
+      return t(COPY.stepInspectDeath)
+        .replace('{hero}', heroNameOf(String(args.hero)))
+        .replace('{n}', String(args.index));
+    }
+    if (step.tool === 'inspect_state' && typeof args.t === 'number') {
+      const s = Math.max(0, Math.round(args.t));
+      const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return t(COPY.stepInspectState).replace('{clock}', clock);
+    }
+    if (step.tool === 'inspect_od_ref' && args.ref) {
+      return t(COPY.stepInspectOdRef).replace('{ref}', String(args.ref));
+    }
+    if (step.tool === 'mechanics_lookup') {
+      return t(COPY.stepMechanics);
+    }
+    return t(COPY.stepGeneric);
+  };
+
   const renderProseWithClocks = (text: string, heroKey: string): React.ReactNode => {
     if (!text) return null;
+    if (isDegraded) return text;
     const parts = splitClockSegments(text);
     if (parts.length <= 1 && parts[0]?.kind !== 'clock') return text;
     return parts.map((seg, idx) => (
@@ -389,7 +438,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
       <li key={rowKey} className={`ag-ta-ev${isOpen ? ' is-open' : ''}`}>
         <div className="ag-ta-ev-main">
           {ev.clock && (
-            clockSec != null ? (
+            clockSec != null && !isDegraded ? (
               <button
                 type="button"
                 className="ag-ta-clock-chip"
@@ -535,6 +584,10 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
         </div>
       )}
 
+      {isDegraded && (
+        <p className="ag-ta-degraded-note" role="note">{t(COPY.degradedNote)}</p>
+      )}
+
       {error && <p className="ag-warn ag-ta-alert" role="alert">{error}</p>}
 
       {state?.status === 'winner_unknown' && !audit && (
@@ -546,6 +599,15 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
       {(busy || state?.status === 'running') && !audit && (
         <div className="ag-ta-empty ag-ta-loading" role="status">
           <p className="ag-pulse">{t(COPY.generating)}</p>
+          {steps.length > 0 && (
+            <ul className="ag-ta-steps" aria-live="polite">
+              {steps.slice(-4).map((st, idx, arr) => (
+                <li key={`${st.tool}-${idx}`} className={`ag-ta-step${idx === arr.length - 1 ? ' is-latest' : ''}`}>
+                  <span>{formatStep(st)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="ag-ta-hint">{t(COPY.cacheHint)}</p>
         </div>
       )}
@@ -570,7 +632,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
           <p className="ag-ta-hint">{t(COPY.cacheHint)}</p>
           {state?.status === 'failed' && <p className="ag-warn" role="alert">{t(COPY.failedMsg)}</p>}
           {state?.status === 'unavailable' && <p className="ag-warn" role="alert">{t(COPY.unavailableMsg)}</p>}
-          {!modelConfigured ? (
+          {!canGenerate ? (
             <p className="ag-warn">{t(COPY.noModel)}</p>
           ) : (
             <button
@@ -698,14 +760,30 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
                                 </div>
                               </div>
                             </div>
-                            {onInspectHero && (
-                              <button
-                                type="button"
-                                className="ag-link ag-ta-solo-link"
-                                onClick={() => onInspectHero(c.hero)}
-                              >
-                                {t(COPY.inspectHero)}
-                              </button>
+                            {(onInspectHero || onAskCulprit) && (
+                              <div className="ag-ta-culprit-actions">
+                                {onAskCulprit && (
+                                  <button
+                                    type="button"
+                                    className="ag-link ag-ta-ask-link"
+                                    onClick={() => {
+                                      const refs = (c.evidence ?? []).flatMap((e) => e.refs ?? []).slice(0, 3);
+                                      onAskCulprit(c.hero, `${heroNameOf(c.hero)} · ${c.tag}`, refs);
+                                    }}
+                                  >
+                                    {t(COPY.askCoach)}
+                                  </button>
+                                )}
+                                {onInspectHero && (
+                                  <button
+                                    type="button"
+                                    className="ag-link ag-ta-solo-link"
+                                    onClick={() => onInspectHero(c.hero)}
+                                  >
+                                    {t(COPY.inspectHero)}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
 

@@ -67,17 +67,23 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     expect(r.review.findings).toHaveLength(1);
   });
 
-  it('a review without a game plan fails cleanly, while optional top-level evidence failures drop only that evidence when tempo_check holds', async () => {
+  it('a review without a game plan omits game_plan cleanly when findings hold (and fails when empty), while optional top-level evidence failures drop only that evidence when tempo_check holds', async () => {
     const { r } = await run([submit(review(undefined)), submit(review(undefined), 's2')]);
-    expect(r.status).toBe('unverified');
+    expect(r.status).toBe('ok');
     expect(r.review).not.toHaveProperty('game_plan');
     expect(r.verification.game_plan_missing).toBe('not_submitted');
+    // Without game_plan AND without any verified findings/story/highlights -> fails cleanly as unverified.
+    const emptyNoPlan = (await run([
+      submit({ ...review(undefined), findings: [] }),
+      submit({ ...review(undefined), findings: [] }, 's2'),
+    ])).r;
+    expect(emptyNoPlan.status).toBe('unverified');
     // Submitted with no tempo_check AND all-bad top-level evidence: entire plan drops and records why.
     const noTempoBadEv = (await run([
       submit(review({ ...plan, tempo_check: [], evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] })),
       submit(review({ ...plan, tempo_check: [], evidence: [{ refs: ['tempo:nobody'], fact: 'x' }] }), 's2'),
     ])).r;
-    expect(noTempoBadEv.status).toBe('unverified');
+    expect(noTempoBadEv.status).toBe('ok');
     expect(noTempoBadEv.review).not.toHaveProperty('game_plan');
     expect(noTempoBadEv.verification.game_plan_missing).toBe('no_evidence_that_holds');
     // Submitted with valid tempo_check AND all-bad optional top-level evidence: drops ONLY the bad
@@ -95,9 +101,9 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     expect(kept.verification).not.toHaveProperty('game_plan_missing');
   });
 
-  it('submit_review requires clean v149 fields and game_plan (main_reason + why + tempo_check)', () => {
+  it('submit_review requires clean v154 fields and game_plan (main_reason + why, optional tempo_check)', () => {
     expect(SUBMIT_REVIEW.input_schema.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);
-    expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.required).toEqual(['main_reason', 'why', 'tempo_check']);
+    expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.required).toEqual(['main_reason', 'why']);
     expect((SUBMIT_REVIEW.input_schema.properties as any).game_plan.properties).not.toHaveProperty('against_your_plan');
   });
 
@@ -169,7 +175,7 @@ describe('the game plan of a review (v149 single canonical schema)', () => {
     expect(stillWithTempo.review.game_plan.tempo_check).toHaveLength(2);
     const badNoTempo = { ...bad, tempo_check: [] };
     const stillNoTempo = (await run([submit(review(badNoTempo), 's1'), submit(review(badNoTempo), 's2')])).r;
-    expect(stillNoTempo.status).toBe('unverified');
+    expect(stillNoTempo.status).toBe('ok');
     expect(stillNoTempo.review).not.toHaveProperty('game_plan');
     expect(stillNoTempo.verification.game_plan_missing).toBe('no_evidence_that_holds');
   });
@@ -273,7 +279,7 @@ describe('the prompts know the game plan', () => {
     expect(s).toContain('never motives ("intended"');
     expect(s).toContain('Say "farming" only when a tool reports `doing: "farming"`');
     const p = SUBMIT_REVIEW.input_schema.properties.game_plan;
-    expect(p.required).toEqual(['main_reason', 'why', 'tempo_check']);
+    expect(p.required).toEqual(['main_reason', 'why']);
     expect(p.properties.main_reason.enum).toEqual(PLAN_REASONS);
     expect(p.properties.evidence.maxItems).toBe(4);
     expect('minItems' in p.properties.evidence).toBe(false);

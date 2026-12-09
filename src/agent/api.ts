@@ -62,6 +62,8 @@ export interface ReviewHeadline {
 }
 /** One evidence-backed positive from the game. */
 export interface ReviewHighlight { title: string; detail: string; headline?: ReviewHeadline; evidence: EvidenceItem[] }
+/** Optional chronological causal beat telling how the match turned (v154+). */
+export interface ReviewStoryBeat { clock?: string; title: string; detail: string; evidence: EvidenceItem[] }
 export interface FindingAction {
   when: string;
   do: string;
@@ -97,7 +99,7 @@ export interface GamePlan {
   /** What the course is mostly down to; present only together with the sentence that argues it. */
   main_reason?: 'your_play' | 'team_play' | 'enemy_play' | 'line_ups' | 'unclear';
   why?: string;
-  tempo_check: TempoCheckRow[];
+  tempo_check?: TempoCheckRow[];
   evidence: EvidenceItem[];
 }
 
@@ -159,6 +161,7 @@ export interface TeamAuditHeroMeta {
 export interface TeamAuditReport {
   schema: string;
   prompt_version: number;
+  source_mode?: 'replay' | 'opendota_parsed_only';
   match_id: number | null;
   side: TeamAuditSide;
   won: boolean | null;
@@ -177,10 +180,12 @@ export interface TeamAuditReport {
 
 export type TeamAuditResponse =
   | { status: 'no_trace' | 'winner_unknown' }
-  | { status: 'none' | 'running'; side: TeamAuditSide; won: boolean | null; tone: TeamAuditTone; lang: 'en' | 'zh' | 'ru' | 'es' }
+  | { status: 'none' | 'running'; source_mode?: 'replay' | 'opendota_parsed_only'; side: TeamAuditSide; won: boolean | null; tone: TeamAuditTone; lang: 'en' | 'zh' | 'ru' | 'es' }
   | {
       status: 'ready';
       cached?: boolean;
+      byok?: boolean;
+      source_mode?: 'replay' | 'opendota_parsed_only';
       audit: TeamAuditReport;
       model?: string | null;
       usage?: TokenUsageBreakdown | null;
@@ -196,6 +201,8 @@ export interface DeepReview {
   source_mode?: 'replay' | 'opendota_parsed_only';
   schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru' | 'es';
   verdict: string;
+  /** Optional chronological causal story beats telling how the match turned (v154+). */
+  story?: ReviewStoryBeat[];
   /** Up front — concrete, replay-backed positives from this match. */
   highlights: ReviewHighlight[];
   /** Up front — highest-leverage, player-controlled improvements. */
@@ -456,6 +463,86 @@ export const runTeamAuditApi = (
     }),
     signal,
   }).then((r) => json<TeamAuditResponse>(r));
+
+/**
+ * Stream a 3-phase Party Match Recap over SSE (`/api/agent/:matchId/team-audit/stream`),
+ * emitting live drill-down tool steps as they run. Automatically handles BYOK 501 fallback,
+ * 404/405 fallback to JSON `POST /team-audit`, and plain JSON test/host stubs.
+ */
+export async function runTeamAuditStream(
+  matchId: string,
+  payload: { side?: TeamAuditRequestedSide; lang: string; tone?: TeamAuditTone; model?: string | null; refresh?: boolean },
+  opts: { onStep?: (step: ToolStep) => void; allowByok?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<TeamAuditResponse> {
+  const extra = opts.allowByok === false ? {} : byokHeaders();
+  const bodyStr = JSON.stringify({
+    side: payload.side ?? 'loser',
+    lang: payload.lang,
+    tone: payload.tone ?? 'spicy',
+    ...(payload.model ? { model: payload.model } : {}),
+    ...(payload.refresh ? { refresh: true } : {}),
+  });
+  let res = await runtimeFetch(`/api/agent/${enc(matchId)}/team-audit/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    body: bodyStr,
+    signal,
+  });
+  if (res.status === 501 && Object.keys(extra).length > 0) {
+    const errBody = await res.clone().json().catch(() => ({}));
+    if (errBody?.code === 'byok_not_enabled') {
+      res = await runtimeFetch(`/api/agent/${enc(matchId)}/team-audit/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+        body: bodyStr,
+        signal,
+      });
+    }
+  }
+  if (res.status === 404 || res.status === 405) {
+    return runTeamAuditApi(matchId, payload, signal);
+  }
+  const contentType = res.headers?.get?.('content-type') ?? '';
+  if (!res.ok) {
+    return json<TeamAuditResponse>(res);
+  }
+  if (!contentType.includes('text/event-stream') || !res.body) {
+    return json<TeamAuditResponse>(res);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResp: TeamAuditResponse | null = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      if (!frame.startsWith('data: ')) continue;
+      let msg: any;
+      try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (msg.step) opts.onStep?.(msg.step);
+      else if (msg.status === 'ready' && msg.audit) finalResp = msg as TeamAuditResponse;
+      else if (msg.error) {
+        const errCode = String(msg.error);
+        if (errCode === 'caller_daily_cap' || errCode === 'rate_limited') {
+          throw new AgentApiError(errCode, 429, msg.retry_in_sec);
+        }
+        if (errCode === 'busy' || errCode === 'unavailable' || errCode === 'model_not_configured') {
+          finalResp = { status: 'unavailable', reason: errCode, ...(msg.retry_in_sec ? { retry_in_sec: msg.retry_in_sec } : {}) };
+        } else {
+          finalResp = { status: 'failed', reason: errCode };
+        }
+      }
+    }
+  }
+  return finalResp ?? { status: 'failed', reason: 'incomplete_stream' };
+}
 
 /** Where the ten heroes were around a game time (lib/agent/moment.js): what the page replays. */
 export interface Moment {

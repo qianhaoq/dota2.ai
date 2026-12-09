@@ -332,15 +332,15 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     ]);
   });
 
-  it('auto-invalidates malformed v149 cached reviews with 0 tempo_check rows while keeping healthy v149 caches', async () => {
+  it('auto-invalidates malformed v154 caches (>3 findings or zero verified body substance) and malformed legacy v149 caches (0 tempo_check) while keeping healthy caches', async () => {
     const dir = mkdtempSync(join(root, 'malformed-v84-'));
     const docs = createJsonStore(createFileStore(join(dir, 'reviews')));
     const key = `${MATCH}.beastmaster.p${P}.review.json`;
-    // 1) Malformed review: 7 findings and 0 tempo_check rows.
-    await docs.put(key, storedDoc('7 条问题无节奏对账的畸形缓存。', {
+    // 1) Malformed v154 review: 7 findings (> MAX_FINDINGS = 3).
+    await docs.put(key, storedDoc('7 条问题的畸形缓存。', {
       prompt_version: P,
       findings: Array.from({ length: 7 }, (_, i) => ({ ...finding, title: `问题 ${i + 1}` })),
-      game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] },
+      game_plan: { main_reason: 'your_play', why: '缺少压缩。', tempo_check: [] },
     }));
 
     const m = mockModel('自动修复后的规范复盘。');
@@ -348,15 +348,24 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     expect(await svc.status(MATCH, 'beastmaster', 'zh')).toEqual({ status: 'none' });
     expect(m.calls).toBe(0);
 
-    // 2) Also invalidates a cached review with <= 3 findings but 0 tempo_check rows.
-    await docs.put(key, storedDoc('缺节奏对账的缓存。', {
+    // 2) Malformed v154 review with zero evidence-backed body sections (empty findings/story/highlights/tempo_check/evidence).
+    await docs.put(key, storedDoc('无任何已核验主体段落的空壳缓存。', {
       prompt_version: P,
+      findings: [],
+      highlights: [],
+      game_plan: { main_reason: 'your_play', why: '没有依据。', tempo_check: [], evidence: [] },
+    }));
+    expect(await svc.status(MATCH, 'beastmaster', 'zh')).toEqual({ status: 'none' });
+
+    // 2b) Legacy v149-v153 review with 0 tempo_check rows STILL auto-invalidates under versioned compatibility rules.
+    await docs.put(key, storedDoc('缺节奏对账的旧版缓存。', {
+      prompt_version: 149,
       findings: [finding],
       game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] },
     }));
     expect(await svc.status(MATCH, 'beastmaster', 'zh')).toEqual({ status: 'none' });
 
-    // 3) Starting now writes a valid review with >=2 tempo_check rows, which is then served from cache with 0 extra model calls.
+    // 3) Starting now writes a valid review, which is then served from cache with 0 extra model calls.
     expect((await svc.start(MATCH, 'beastmaster', 'zh')).status).toBe('running');
     await vi.waitFor(async () => expect((await svc.status(MATCH, 'beastmaster', 'zh')).status).toBe('ready'), { timeout: 5000 });
     expect(m.calls).toBe(2);
@@ -370,7 +379,7 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
     const reloaded = await freshSvc.status(MATCH, 'beastmaster', 'zh');
     expect(reloaded).toMatchObject({ status: 'ready', review: { verdict: '自动修复后的规范复盘。' } });
 
-    // 5) If a model refuses to supply tempo_check even after repair, the run fails as unverified and is NOT stored as ready.
+    // 5) If a model refuses to supply ANY evidence-backed body section even after repair, the run fails as unverified and is NOT stored as ready.
     const dirBad = mkdtempSync(join(root, 'stubborn-no-chapters-'));
     const docsBad = createJsonStore(createFileStore(join(dirBad, 'reviews')));
     let badCalls = 0;
@@ -381,7 +390,7 @@ describe('review cache: the current prompt version only (owner, 2026-11-28; was 
         toolCalls: [{
           id: `s${badCalls}`,
           name: 'submit_review',
-          args: { verdict: '36:05 阵亡时咆哮未放出。', findings: [finding], game_plan: { main_reason: 'your_play', why: '缺失节奏对账。', tempo_check: [] }, blind_spots: [] },
+          args: { verdict: '36:05 阵亡时咆哮未放出。', findings: [], highlights: [], game_plan: { main_reason: 'your_play', why: '缺失有效依据。', tempo_check: [] }, blind_spots: [] },
         }],
       };
     };
