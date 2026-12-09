@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { reviewToolkit } from '../../lib/agent/review/toolkit.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 import { parseScoreboardArgs } from '../../packages/cli/src/coach.js';
+import { MCP_TOOLS } from '../coach/accessSnippets';
 
 /**
  * The READMEs state facts about the code that went stale twice (#418: 28 tools when there were 30, a CLI
@@ -28,6 +30,13 @@ const EXPECTED_COUNT_TEXT: Record<string, string> = {
   'README.es.md': `${tools.length} herramientas de consulta`,
 };
 
+const EXPECTED_MCP_COUNT_TEXT: Record<string, string> = {
+  'README.md': `**${MCP_TOOLS.length} tools**`,
+  'README.zh-CN.md': `**${MCP_TOOLS.length} 个工具**`,
+  'README.ru.md': `**${MCP_TOOLS.length} инструментами**`,
+  'README.es.md': `**${MCP_TOOLS.length} herramientas**`,
+};
+
 describe.each(['README.md', 'README.zh-CN.md', 'README.ru.md', 'README.es.md'])('%s says what the code does', (file) => {
   const text = read(file);
 
@@ -45,5 +54,13 @@ describe.each(['README.md', 'README.zh-CN.md', 'README.ru.md', 'README.es.md'])(
     expect(claimed.sort()).toEqual(['en', 'es', 'ru', 'zh']);
     // The CLI's own parser, as `dota2ai scoreboard <match> --lang <lang>` runs it (no network).
     for (const lang of claimed) expect(() => parseScoreboardArgs(['scoreboard', '9091400302', '--lang', lang]), `--lang ${lang}`).not.toThrow();
+  });
+
+  it('tracks the live DEEP_REVIEW_PROMPT_VERSION and every hosted MCP tool', () => {
+    expect(text).toContain(`\`v${DEEP_REVIEW_PROMPT_VERSION}\``);
+    expect(text).toContain(EXPECTED_MCP_COUNT_TEXT[file]);
+    for (const tool of MCP_TOOLS) {
+      expect(text, `${file} missing MCP tool ${tool}`).toContain(`\`${tool}\``);
+    }
   });
 });

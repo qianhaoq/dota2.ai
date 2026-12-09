@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** is an AI-native Dota 2 replay coach (`v149`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
+**dota2.ai** is an AI-native Dota 2 replay coach (`v155`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
 
 ---
 
@@ -25,14 +25,10 @@
 
 Built for how Dota 2 players actually review a loss or close win — high-contrast **Obsidian Forge** war-room design with **127 hero OKLCH backlights** and real Valve hero, item, and ability icons everywhere:
 
-- **Hero Verdict & Battle HUD**: One-line match verdict with clickable clock jumps, 3D hero cutout, K/D/A, LH/DN, Net Worth, GPM/XPM, Hero Damage, and your 6 final item icons with completion timings.
-- **Mistakes & Actionable Playbook First**: Placed immediately below the verdict — big metric callouts, upstream root-cause breakdown, structured **Actionable Playbook** (`when` on-screen cue / `do` step / `why` mechanics or STRATZ data + item icons), inline icon telemetry, and an in-place **2-column 10-hero 2D Map Replay / Data stage**.
-- **Unified Turning Point & Fight War-Room**: Minute-by-minute **Gold Lead Curve** + interactive **Fight Strip** + unified game-plan root cause + **Early / Mid / Late Tempo Check** (`Optimal` vs `Actual` with evidence) + in-place fight detail tray (`[Replay this fight]` / `[Ask coach]`) and fight-presence breakdown.
-- **3-Tab Deep Tactical Workbench**:
-  1. **5v5 Blueprint** — post-draft matchup strengths/weaknesses, win condition, 10 hero jobs, and ordered `01→04` 5v5 teamfight execution steps.
-  2. **10 Players & Benchmarks** — all 10 heroes with visible 6-item icon builds, expandable full stats table, and same-bracket percentiles.
-  3. **Tactical Map** — 1 Hz movement paths, activity heatmap, teleport/missing-sample disclosure, and clickable death replays.
-- **Cross-Match Player Coach, Follow-Up Chat, Party Recap & Battle-Poster PNG**: Diagnose your last 30 Standard PvP matches (Ranked & Normal All Pick; Turbo / Bot / PVE excluded) via **role-isolated** (Core Pos 1–3 vs Support Pos 4–5) in-game replay diagnostics, multi-turn tool investigation, and a stage-by-stage **How to Win Playbook** (`dota2.ai/player-review@2`); ask follow-up questions over any parsed trace, run 3-phase **Party Match Recaps** for 5-stacks, track cross-match habits for up to 5 bound Steam accounts, ask the **Live Patch Advisor**, and export dark **`1200×900` Battle-Poster PNG** share cards on the client.
+- **Focused Homepage & MatchStudio Workbench**: Lightweight landing page (`/`) with an interactive 0-network 2D tactical demo and 1-click **MCP / CLI / DeepSeek Harness** quick-connect cards, dedicated `/patch` and `/developers` routes, a **0-second live Copilot rail** (ask about any death, fight, or item before Deep Review even finishes; **Mobile Bottom Half-Sheet Copilot** on phones), and a **10-hero 1-click roster switcher** across every match.
+- **Hero Verdict, Flexible Causal Story & Actionable Playbook**: One-line match verdict with clickable clock jumps, 3D hero cutout, K/D/A, LH/DN, Net Worth, GPM/XPM, Hero Damage, and your 6 final item icons with completion timings; flexible **v155** review flow (optional causal `story` beats and optional `tempo_check` rather than rigid boilerplate), structured **Actionable Playbook** (`when` cue / `do` step / `why` mechanics or STRATZ data + item icons), and an in-place **2-column 10-hero 2D Tactical Stage** with click-to-interrogate.
+- **Unified Turning Point, 3-Tab Tactical Workbench & Trace v6 Evidence**: Minute-by-minute **Gold Lead Curve** + interactive **Fight Strip** + **5v5 Blueprint / 10 Players & Benchmarks / 1 Hz Tactical Map** tabs, backed by Trace v5/v6 signals (separate neutral artifact & enchantment slots, unconditional 7.40–7.42a Break/Anti-Heal/Defensive modifiers, causal smoke break telemetry, Tormentor damage/Shard attribution, TP interrupts, and source-labeled `exposed_to_enemy` strictly when `extractor.visibility_verified === true`).
+- **Zero-PII Cross-Match Player Coach, Agentic SSE Party Recap & Battle-Poster PNG**: Diagnose your last 30 Standard PvP matches (Ranked & Normal All Pick; Turbo / Bot / PVE excluded) via **role-isolated** (Core Pos 1–3 vs Support Pos 4–5) replay diagnostics and a stage-by-stage **How to Win Playbook** (`dota2.ai/player-review@2`) with zero-PII focus handoff to `/r/:matchId`; run **Agentic SSE Party Match Recaps** (`v4`, full `.dem` & OpenDota degraded modes) for 5-stacks, track up to 5 bound Steam accounts locally, ask the **Live Patch Advisor**, and export dark **`1200×900` Battle-Poster PNG** share cards.
 
 ---
 
@@ -78,7 +74,7 @@ Everything below comes straight from a real match bundled in this repo — **[Ma
 
 <img src="docs/assets/architecture.svg" alt="dota2.ai architecture: Valve/Perfect World .dem replay distilled into a ~250 KB trace, investigated by 23 lookup tools, gated by deterministic verifyReview code checks, and rendered as trace-recomputed evidence" width="100%">
 
-1. **Replay Trace (`packages/review-engine/src/trace`)**: Source 2 `.dem` replays from Valve or Perfect World are extracted into a compact columnar trace (1 Hz hero positions, casts, combat log, deaths, fights, objectives, wards, item timings) and always read through `linkHeroNames`.
+1. **Replay Trace (`packages/review-engine/src/trace`)**: Source 2 `.dem` replays from Valve or Perfect World are extracted into a compact columnar trace (1 Hz hero positions, casts, combat log, deaths, fights, objectives, wards, item timings, plus optional Trace v5/v6 signals: neutral artifact/enchantment slots `16`/`17`, unconditional 7.40–7.42a Break/Anti-Heal/Defensive modifiers, causal smoke break telemetry, Tormentor damage & Shard attribution, TP channel interrupts, and verified `exposed_to_enemy` strictly when `extractor.visibility_verified === true`) and always read through `linkHeroNames`.
 2. **23 Fact & Mechanics Lookup Tools (`lib/agent`)**: Tools return facts, patch-verified mechanics references, and explicit `gaps` — the AI model decides what mattered most (no hardcoded blame or fixed item rules). Whole-game orientation (`result`, `duration`, `lineups`, `top_fights`, `turning_fight`, `lanes_lost_indicator`, `buildings_lost`, `falling_stretch`) is pre-injected via `match_brief` on turn 1. Cross-patch filtering (`v137`) filters Mechanics KB entries per hero ability & item snapshot so older-patch matches (e.g. `7.41f`) keep valid Dota 2 counter mechanics with zero newer-patch ability hallucinations.
 3. **Code-Enforced Verification (`lib/agent/review/verify.js`)**: Every timestamp, stat, item share, and `ref` is verified against that run's actual tool outputs. Unsupported sentences get 1 repair round, then are dropped. **Unknown is never `false`** (missing data stays `null` + `gaps`), **fog-of-war / vision claims are rejected**, and **all evidence cards & 2D replays are recomputed from the trace** (`lib/agent/evidence.js`), never trusted from LLM prose.
 4. **Compiled Dota 2 Mechanics KB & Golden Rubric Eval**: Curated ability/item active mechanics compile into zero-CJK JSON (`node scripts/kb-compile.mjs --check`), tool fact coverage is checked offline across all 15 approved rubrics (`node scripts/eval-facts.mjs --traces <dir>`), and multi-match coaching quality is evaluated against golden rubrics (`scripts/eval-run.mjs`, `scripts/eval-review.mjs`, `scripts/probe-chat.mjs`). `scripts/eval-run.mjs` supports `--compact-repair` (also toggleable via `AGENT_COMPACT_REPAIR=1`, default off) to A/B-test compact repair-round contexts against the full-history default, and `--structured-slots` (also toggleable via `AGENT_STRUCTURED_SLOTS=1`, default off) to pilot deterministic server-side slot rendering for evidence and card headlines; `scripts/eval-review.mjs` supports fail-closed semantic judge gates (`--judge-min-hit-rate <0..1>`, `--judge-min-clarity <1..5>`, `--judge-min-insight <1..5>`, `--judge-min-depth <1..5>`, `--judge-max-must-not <n>`; missing/unjudged metrics fail closed), `scripts/probe-chat.mjs` supports `--budget <amount>` and `--min-pass-rate <0..1>`, and `scripts/feedback-flywheel.mjs` consolidates reader feedback + live `wrong:fact` review flags into `status: "draft"` rubrics and triage reports (`--reviews <dir>`, `--min-votes <n>`, `--min-fact-votes <n>`, `--include-internal` — internal feedback is excluded by default — `--overwrite-drafts`, `--dry-run`, `--report-md <file>`, `--report-json <file>`, `--json`; never overwrites `status: "approved"` rubrics).
@@ -156,7 +152,7 @@ Shared `$DSH_HOME/dota2ai` local cache with 11 tools ([`packages/dsh`](packages/
 
 ### 3. MCP Server (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
 
-Hosted Streamable HTTP endpoint at **`https://dota2.ai/mcp`** exposing **6 tools** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`):
+Hosted Streamable HTTP endpoint at **`https://dota2.ai/mcp`** exposing **7 tools** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`):
 
 | Client | Setup |
 | --- | --- |
@@ -224,7 +220,7 @@ lib/agent/                        Review agent: loop, 23 lookup tools, verifyRev
 lib/data/                         Patch-matched 7.40–7.42a constants, Mechanics KB, offline Dota 2 Wiki
 lib/upstream/                     Multi-source clients (OpenDota, STRATZ, Steam Web API, Steam GC, odota/parser)
 packages/review-engine/src/trace  Pure columnar replay trace builder & query primitives
-src/agent/, src/coach/, src/user/ Obsidian Forge UI, 3-tab tactical workbench, battle-poster PNG, multi-account store
+src/agent/, src/coach/, src/studio/, src/patch/, src/developers/, src/user/  Obsidian Forge MatchStudio, 0s Copilot, TacticalStage, /patch & /developers routes, battle-poster PNG, local-first multi-account store
 packages/dsh/, packages/mcp/      DeepSeek Harness plugin & Streamable HTTP / stdio MCP server
 packages/cli/                     Online/offline CLI, wiki lookup & trace inspector
 server.js                         Express host

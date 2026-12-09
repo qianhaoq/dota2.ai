@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { resolveVanityAccount } from './api';
 import { extractVanityName, parseAccountInput } from './accountInput';
+import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_INSTALL, DSH_PACKAGE_NAME, MCP_TOOLS, MCP_URL } from './accessSnippets';
 import { HomeFeedback } from './HomeFeedback';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { detectSmartInput } from './QuickJump';
@@ -32,15 +33,51 @@ const UI = {
   accountVanity: { en: 'Custom Steam URLs can’t be looked up. Paste your friend code or a steamcommunity.com/profiles/… link instead.', zh: '自定义的 Steam 链接没法查询。请改贴好友码，或 steamcommunity.com/profiles/… 形式的链接。', ru: 'Персональные ссылки Steam не поддерживаются. Вставьте код друга или ссылку вида steamcommunity.com/profiles/…', es: 'Los enlaces personalizados de Steam no se pueden buscar. Pega tu código de amigo o un enlace de steamcommunity.com/profiles/….' },
   resolvingVanity: { en: 'Looking up Steam URL…', zh: '正在解析 Steam 自定义链接…', ru: 'Поиск ссылки Steam…', es: 'Buscando enlace de Steam…' },
   loadingCockpit: { en: 'Loading your cockpit…', zh: '正在载入个人复盘工作台…', ru: 'Загружаем ваш кабинет…', es: 'Cargando tu panel…' },
-  hubTitle: { en: 'Explore patch meta & local/agent access', zh: '版本动态与本地 / Agent 接入', ru: 'Мета патча и доступ для агентов', es: 'Meta del parche y acceso local / agentes' },
+  heroDevLabel: { en: 'Also in your AI & terminal:', zh: '也支持 AI 助手与命令行：', ru: 'Также в ИИ и терминале:', es: 'También en tu IA y terminal:' },
+  heroDevMcp: { en: 'MCP Server', zh: 'MCP 服务', ru: 'MCP-сервер', es: 'Servidor MCP' },
+  heroDevCli: { en: 'CLI', zh: 'CLI 命令行', ru: 'CLI', es: 'CLI' },
+  heroDevDsh: { en: 'DeepSeek Harness', zh: 'DSH 桌面端', ru: 'DeepSeek Harness', es: 'DeepSeek Harness' },
+  accessEyebrow: { en: 'AGENT · TERMINAL · DESKTOP', zh: 'AGENT · 命令行 · 桌面端', ru: 'АГЕНТ · ТЕРМИНАЛ · ДЕСКТОП', es: 'AGENTE · TERMINAL · ESCRITORIO' },
+  accessTitle: { en: 'Use dota2.ai in MCP, CLI, or DeepSeek Harness', zh: '在 MCP、CLI 或 DeepSeek Harness 中直接调用', ru: 'Используйте dota2.ai через MCP, CLI или DeepSeek Harness', es: 'Usa dota2.ai desde MCP, CLI o DeepSeek Harness' },
+  accessAllGuide: { en: 'All setup guides & BYOK →', zh: '查看完整接入指南与自有 Key →', ru: 'Все инструкции и BYOK →', es: 'Guías completas y BYOK →' },
+  copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
+  copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
+  mcpBadge: { en: 'MCP · {n} tools', zh: 'MCP · {n} 个工具', ru: 'MCP · {n} инстр.', es: 'MCP · {n} herram.' },
+  mcpTitle: { en: 'Hosted MCP Server', zh: '托管 MCP 服务', ru: 'Удалённый MCP-сервер', es: 'Servidor MCP alojado' },
+  mcpDesc: {
+    en: 'Connect Claude Code, Codex, Gemini CLI, Cursor, or VS Code straight to {url} — no local install.',
+    zh: '一行命令接入 Claude Code、Codex、Gemini CLI、Cursor、VS Code（{url}），免本地部署。',
+    ru: 'Подключите Claude Code, Codex, Gemini CLI, Cursor или VS Code к {url} одной строкой.',
+    es: 'Conecta Claude Code, Codex, Gemini CLI, Cursor o VS Code a {url} en una línea.',
+  },
+  mcpCta: { en: 'All clients & stdio →', zh: '全部客户端与配置 →', ru: 'Все клиенты и stdio →', es: 'Todos los clientes y stdio →' },
+  mcpCursor: { en: 'Add to Cursor ↗', zh: '一键装到 Cursor ↗', ru: 'Добавить в Cursor ↗', es: 'Instalar en Cursor ↗' },
+  cliBadge: { en: 'CLI · <5 ms offline Wiki', zh: 'CLI · <5 ms 离线刀塔百科', ru: 'CLI · <5 мс офлайн-вики', es: 'CLI · Wiki offline <5 ms' },
+  cliTitle: { en: 'Terminal CLI & HTTP API', zh: '命令行 CLI 与 HTTP API', ru: 'CLI и HTTP API', es: 'CLI de terminal y API HTTP' },
+  cliDesc: {
+    en: 'Scoreboards, follow-up Q&A, rank matchups, local .dem prep, and instant mechanics wiki with --json.',
+    zh: '支持记分板、赛后追问、分段位对位、本地 .dem 解析与毫秒级离线刀塔百科，全命令支持 --json。',
+    ru: 'Таблицы, вопросы по реплею, матчапы, локальный .dem и офлайн-вики с поддержкой --json.',
+    es: 'Marcadores, preguntas del replay, matchups, .dem local y wiki offline instantánea con --json.',
+  },
+  cliCta: { en: 'All CLI commands & HTTP →', zh: '查看全部 CLI 命令与 API →', ru: 'Все команды CLI и API →', es: 'Comandos CLI y API →' },
+  dshBadge: { en: 'Desktop · Unlimited · BYOK', zh: '桌面端 · 不限次 · 自有 Key', ru: 'Десктоп · Без лимита · BYOK', es: 'Escritorio · Sin límite · BYOK' },
+  dshTitle: { en: 'DeepSeek Harness Plugin', zh: 'DeepSeek Harness 桌面插件', ru: 'Плагин DeepSeek Harness', es: 'Plugin DeepSeek Harness' },
+  dshDesc: {
+    en: 'Run the full dota2.ai UI + 11 local tools on your own DeepSeek key — private cache, zero queue.',
+    zh: '在桌面端用自有 DeepSeek Key 跑完整复盘界面与 11 个本地工具，不排队、不限次、数据留本机。',
+    ru: 'Полный интерфейс dota2.ai и 11 локальных инструментов на вашем ключе DeepSeek без очередей.',
+    es: 'Ejecuta la interfaz completa y 11 herramientas locales con tu propia clave DeepSeek sin colas.',
+  },
+  dshCta: { en: 'Desktop 3-step guide →', zh: '3 步桌面安装指南 →', ru: 'Установка в 3 шага →', es: 'Guía en 3 pasos →' },
+  hubTitle: { en: 'Explore Patch {v} meta & mechanics', zh: '查看 {v} 版本动态与技能机制', ru: 'Мета и механики патча {v}', es: 'Meta y mecánicas del parche {v}' },
   hubSub: {
-    en: 'Ask the Patch {v} advisor about win-rate movers and mechanics, or connect DeepSeek Harness, BYOK, MCP, and CLI.',
-    zh: '前往 {v} 版本顾问查询英雄胜率变化与机制，或查看 DeepSeek Harness 桌面端、BYOK、MCP 与 CLI 接入方式。',
-    ru: 'Спросите советника по патчу {v} о героях и механиках или подключите DeepSeek Harness, BYOK, MCP и CLI.',
-    es: 'Consulta al asesor del parche {v} sobre cambios y mecánicas, o conecta DeepSeek Harness, BYOK, MCP y CLI.',
+    en: 'Ask the live Patch {v} advisor about win-rate movers, exact numeric diffs, and Dota 2 interactions.',
+    zh: '前往 {v} 版本顾问查询英雄胜率变动、版本数值精确对比与 Dota 2 机制交互。',
+    ru: 'Спросите советника по патчу {v} о росте винрейта, точных правках и механиках Dota 2.',
+    es: 'Consulta al asesor del parche {v} sobre cambios de win rate, diffs exactos e interacciones.',
   },
   hubPatchCta: { en: 'Patch {v} Advisor →', zh: '{v} 版本顾问 →', ru: 'Советник патча {v} →', es: 'Asesor Parche {v} →' },
-  hubDevCta: { en: 'DSH · BYOK · MCP · CLI →', zh: 'DSH · 自有 Key · MCP · CLI →', ru: 'DSH · BYOK · MCP · CLI →', es: 'DSH · BYOK · MCP · CLI →' },
 } satisfies Record<string, Bi>;
 
 const HOME = {
@@ -63,16 +100,34 @@ export const CoachHome: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const vanityAcRef = useRef<AbortController | null>(null);
 
-  // Preserve backward-compatible links to `/#ways` and `/#ways-dsh` by forwarding to `/developers`.
+  // Preserve backward-compatible links to `/#ways*` by forwarding to `/developers`.
   useEffect(() => {
-    if (!inDsh && (location.hash === '#ways' || location.hash === '#ways-dsh')) {
+    const WAYS_HASHES = new Set(['#ways', '#ways-dsh', '#ways-mcp', '#ways-cli', '#ways-http', '#ways-web']);
+    if (!inDsh && WAYS_HASHES.has(location.hash)) {
       navigate(`/developers?lang=${lang}${location.hash}`, { replace: true });
     }
   }, [inDsh, location.hash, lang, navigate]);
 
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyQuick = useCallback(async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedId((cur) => (cur === id ? null : cur));
+      }, 1600);
+    } catch {
+      /* ignore clipboard refusal */
+    }
+  }, []);
+
   useEffect(() => () => {
     vanityAcRef.current?.abort();
     vanityAcRef.current = null;
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
 
   const detected = useMemo(() => {
@@ -207,39 +262,153 @@ export const CoachHome: React.FC = () => {
     </>
   );
 
+  const heroDevBar = !inDsh ? (
+    <nav className="st-hero-dev-bar" aria-label={L(UI.heroDevLabel)}>
+      <span className="st-hero-dev-label">{L(UI.heroDevLabel)}</span>
+      <Link to={`/developers?lang=${lang}#ways-mcp`} className="st-hero-dev-pill is-mcp">
+        <span className="st-hero-dev-sig" aria-hidden="true">&gt;_</span>
+        <span>{L(UI.heroDevMcp)}</span>
+        <code>/mcp</code>
+      </Link>
+      <Link to={`/developers?lang=${lang}#ways-cli`} className="st-hero-dev-pill is-cli">
+        <span>{L(UI.heroDevCli)}</span>
+        <code>packages/cli</code>
+      </Link>
+      <Link to={`/developers?lang=${lang}#ways-dsh`} className="st-hero-dev-pill is-dsh">
+        <span>{L(UI.heroDevDsh)}</span>
+      </Link>
+      <Link to={`/patch?lang=${lang}`} className="st-hero-dev-pill is-patch">
+        <span>{L(UI.hubPatchCta).replace('{v}', CURRENT_PATCH.version)}</span>
+      </Link>
+    </nav>
+  ) : null;
+
+  const mcpCmd = AGENT_CLIENTS[0].line;
+  const cliCmd = `node packages/cli/bin/dota2ai.js scoreboard ${EXAMPLE_MATCH} --hero tidehunter${lang === 'en' ? '' : ` --lang ${lang}`}`;
+  const dshCmd = DSH_INSTALL;
+
+  const agentAccessSection = !inDsh ? (
+    <section className="st-agent-access" id="agent-access" aria-labelledby="st-agent-access-title">
+      <div className="st-agent-access-head">
+        <div>
+          <span className="st-agent-eyebrow">{L(UI.accessEyebrow)}</span>
+          <h2 id="st-agent-access-title" className="st-agent-title">{L(UI.accessTitle)}</h2>
+        </div>
+        <Link to={`/developers?lang=${lang}`} className="st-agent-all-link">
+          {L(UI.accessAllGuide)}
+        </Link>
+      </div>
+      <div className="st-agent-grid">
+        <div className="st-agent-card is-mcp">
+          <div className="st-agent-card-top">
+            <span className="st-agent-badge is-mcp">{L(UI.mcpBadge).replace('{n}', String(MCP_TOOLS.length))}</span>
+            <code className="st-agent-endpoint">{MCP_URL}</code>
+          </div>
+          <h3>{L(UI.mcpTitle)}</h3>
+          <p>{L(UI.mcpDesc).replace('{url}', MCP_URL)}</p>
+          <div className="st-agent-cmd">
+            <pre tabIndex={0}><code>{mcpCmd}</code></pre>
+            <button
+              type="button"
+              className="st-agent-copy"
+              aria-label={`${L(UI.copy)} MCP`}
+              onClick={() => void copyQuick('mcp', mcpCmd)}
+            >
+              {copiedId === 'mcp' ? L(UI.copied) : L(UI.copy)}
+            </button>
+          </div>
+          <div className="st-agent-card-foot">
+            <Link to={`/developers?lang=${lang}#ways-mcp`} className="st-agent-link">{L(UI.mcpCta)}</Link>
+            <a href={CURSOR_INSTALL} target="_blank" rel="noopener noreferrer" className="st-agent-link is-muted">{L(UI.mcpCursor)}</a>
+          </div>
+        </div>
+
+        <div className="st-agent-card is-cli">
+          <div className="st-agent-card-top">
+            <span className="st-agent-badge is-cli">{L(UI.cliBadge)}</span>
+            <code className="st-agent-endpoint">packages/cli</code>
+          </div>
+          <h3>{L(UI.cliTitle)}</h3>
+          <p>{L(UI.cliDesc)}</p>
+          <div className="st-agent-cmd">
+            <pre tabIndex={0}><code>{cliCmd}</code></pre>
+            <button
+              type="button"
+              className="st-agent-copy"
+              aria-label={`${L(UI.copy)} CLI`}
+              onClick={() => void copyQuick('cli', cliCmd)}
+            >
+              {copiedId === 'cli' ? L(UI.copied) : L(UI.copy)}
+            </button>
+          </div>
+          <div className="st-agent-card-foot">
+            <Link to={`/developers?lang=${lang}#ways-cli`} className="st-agent-link">{L(UI.cliCta)}</Link>
+            <a href="/llms.txt" className="st-agent-link is-muted">llms.txt</a>
+          </div>
+        </div>
+
+        <div className="st-agent-card is-dsh">
+          <div className="st-agent-card-top">
+            <span className="st-agent-badge is-dsh">{L(UI.dshBadge)}</span>
+            <code className="st-agent-endpoint">{DSH_PACKAGE_NAME}</code>
+          </div>
+          <h3>{L(UI.dshTitle)}</h3>
+          <p>{L(UI.dshDesc)}</p>
+          <div className="st-agent-cmd">
+            <pre tabIndex={0}><code>{dshCmd}</code></pre>
+            <button
+              type="button"
+              className="st-agent-copy"
+              aria-label={`${L(UI.copy)} DSH`}
+              onClick={() => void copyQuick('dsh', dshCmd)}
+            >
+              {copiedId === 'dsh' ? L(UI.copied) : L(UI.copy)}
+            </button>
+          </div>
+          <div className="st-agent-card-foot">
+            <Link to={`/developers?lang=${lang}#ways-dsh`} className="st-agent-link">{L(UI.dshCta)}</Link>
+            <Link to={`/patch?lang=${lang}`} className="st-agent-link is-muted">
+              {L(UI.hubPatchCta).replace('{v}', CURRENT_PATCH.version)}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  ) : (
+    <section className="st-home-hub" aria-label={L(UI.hubTitle).replace('{v}', CURRENT_PATCH.version)}>
+      <div className="st-home-hub-copy">
+        <strong>{L(UI.hubTitle).replace('{v}', CURRENT_PATCH.version)}</strong>
+        <span>{L(UI.hubSub).replace('{v}', CURRENT_PATCH.version)}</span>
+      </div>
+      <div className="st-home-hub-links">
+        <Link to={`/patch?lang=${lang}`} className="st-home-hub-link">
+          {L(UI.hubPatchCta).replace('{v}', CURRENT_PATCH.version)}
+        </Link>
+      </div>
+    </section>
+  );
+
   return (
     <Shell isHome wide>
       {known ? (
-        <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>
-          <MyCockpit key={known} accountId={known} />
-        </Suspense>
+        <>
+          <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>
+            <MyCockpit key={known} accountId={known} />
+          </Suspense>
+          {agentAccessSection}
+        </>
       ) : (
         <div className="hp-first">
           <section className="hp-top" data-state={state}>
             <PosterHomeLead />
             {entry}
           </section>
+          {heroDevBar}
           {!inDsh && <MiniTacticalDemo lang={lang} />}
+          {agentAccessSection}
           {!inDsh && <SamplePosters fallback={sampleLink} />}
         </div>
       )}
-
-      <section className="st-home-hub" aria-label={L(UI.hubTitle)}>
-        <div className="st-home-hub-copy">
-          <strong>{L(UI.hubTitle)}</strong>
-          <span>{L(UI.hubSub).replace('{v}', CURRENT_PATCH.version)}</span>
-        </div>
-        <div className="st-home-hub-links">
-          <Link to={`/patch?lang=${lang}`} className="st-home-hub-link">
-            {L(UI.hubPatchCta).replace('{v}', CURRENT_PATCH.version)}
-          </Link>
-          {!inDsh && (
-            <Link to={`/developers?lang=${lang}`} className="st-home-hub-link">
-              {L(UI.hubDevCta)}
-            </Link>
-          )}
-        </div>
-      </section>
 
       {!inDsh && <HomeFeedback />}
     </Shell>
