@@ -571,13 +571,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 3px 9px 3px 5px;
+  height: 30px;
+  line-height: 16px;
+  padding: 0 9px 0 5px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -701,9 +702,35 @@
   cursor: pointer;
 }
 
-.ag-replay-hero.is-clickable:focus-visible .ag-replay-ring {
-  stroke: var(--gold);
-  stroke-width: 2.5;
+.ag-replay-deaths li:has(.ag-replay-event-ask) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ag-replay-deaths li:has(.ag-replay-event-ask) .ag-replay-event-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.ag-replay-event-ask {
+  flex: none;
+  margin-right: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ag-replay-event-ask:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .ag-track-replay-actions,
@@ -752,7 +779,10 @@
 
 @media (max-width: 640px) {
   .st-roster-bar {
+    height: 48px;
+    box-sizing: border-box;
     overflow-x: auto;
+    overflow-y: hidden;
     flex-wrap: nowrap;
     padding: 8px;
   }

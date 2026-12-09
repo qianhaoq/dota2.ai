@@ -510,8 +510,15 @@ export const AgentMatchPage: React.FC = () => {
     ? board?.players?.find((p) => (hero.hero_id != null && p.hero.id === hero.hero_id) || p.hero.slug === hero.hero) ?? null
     : null;
   const activeHeroPortraitUrl = activeHeroSeat?.hero.img ?? null;
-  const signedByokReview = state?.status === 'ready' && state.byok === true && typeof state.byok_review_sig === 'string' && state.byok_review_sig
-    ? { review: state.review, sig: state.byok_review_sig }
+  const activeByokSig = state?.status === 'ready' && state.byok === true
+    ? (typeof state.review_sig === 'string' && state.review_sig
+      ? state.review_sig
+      : typeof state.byok_review_sig === 'string' && state.byok_review_sig
+        ? state.byok_review_sig
+        : null)
+    : null;
+  const signedByokReview = state?.status === 'ready' && activeByokSig
+    ? { review: state.review, sig: activeByokSig }
     : null;
   const instantChatRail = canInstantChat && hero ? (
     <ChatRail

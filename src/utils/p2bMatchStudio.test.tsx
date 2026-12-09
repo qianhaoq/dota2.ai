@@ -12,6 +12,8 @@ import { renderReferenceCard } from '../agent/evidence/ReferenceCards';
 import { T as EV_T } from '../agent/evidence/shared';
 import { StudioContextBar } from '../studio/StudioContextBar';
 import { ChatRail } from '../agent/ChatRail';
+import { MomentReplay } from '../agent/MomentReplay';
+import { saveLocalByokReview, setByokKey } from '../agent/byokStore';
 
 afterEach(() => {
   cleanup();
@@ -229,6 +231,117 @@ describe('P2-B: MatchStudio workspace, verified exposure cards, 0s copilot, and 
     expect(posted).toHaveLength(1);
     expect(posted[0].byok_review).toEqual(fakeReview);
     expect(posted[0].byok_review_sig).toBe('hmac-sig-123');
+  });
+
+  it('reads review_sig from browser-local BYOK review state in AgentMatchPage and sends byok_review_sig to /chat', async () => {
+    setByokKey('sk-testbyokkey1234567890', false);
+    const byokReview: any = {
+      schema: 'dota2.ai/deep-review@1',
+      match_id: '9100904020',
+      hero: 'beastmaster',
+      lang: 'en',
+      verdict: 'Your BKB timing swung the 30:26 fight.',
+      highlights: [],
+      findings: [],
+      game_plan: { main_reason: 'your_play', why: 'Save Roar for PA.', tempo_check: [] },
+      blind_spots: ['No fog of war.'],
+    };
+    saveLocalByokReview(
+      { matchId: '9100904020', hero: 'beastmaster', lang: 'en', sourceMode: 'trace' },
+      {
+        status: 'ready',
+        byok: true,
+        source_mode: 'replay',
+        review: byokReview,
+        review_sig: 'srv-hmac-review-sig-999',
+        verification: { repaired: false, dropped: 0 },
+        model: 'deepseek-chat',
+        tool_calls: 4,
+      },
+    );
+
+    const chatPosts: any[] = [];
+    const sse = (frames: Record<string, unknown>[]) => {
+      const bytes = new TextEncoder().encode(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''));
+      return new Response(new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } }), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/chat')) {
+        chatPosts.push(JSON.parse(String(init?.body ?? '{}')));
+        return sse([{ text: 'Verified BYOK follow-up.', unverified: [] }, { done: true }]);
+      }
+      if (url.includes('/scoreboard')) {
+        return new Response(JSON.stringify({
+          match: { id: 9100904020, duration: 2400, radiant_win: false, score: [20, 35] },
+          players: [{ slot: 0, radiant: true, hero: { id: 38, slug: 'beastmaster', en: 'Beastmaster', zh: '兽王' }, kda: [4, 9, 10], net_worth: 14000, items: [] }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/review?')) {
+        return new Response(JSON.stringify({ status: 'none' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.endsWith('/api/agent/9100904020')) {
+        return new Response(JSON.stringify({
+          trace: true,
+          model_configured: true,
+          byok_supported: true,
+          can_parse: true,
+          heroes: [{ hero: 'beastmaster', team: 'radiant', hero_id: 38, en: 'Beastmaster', zh: '兽王' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/r/9100904020?hero=beastmaster&lang=en']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/r/:matchId" element={<AgentMatchPage />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    const chat = await screen.findByRole('complementary', { name: 'Ask the coach' });
+    fireEvent.change(within(chat).getByRole('textbox'), { target: { value: 'Explain my BKB timing' } });
+    fireEvent.click(within(chat).getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(within(chat).getByText('Verified BYOK follow-up.')).toBeTruthy());
+    expect(chatPosts).toHaveLength(1);
+    expect(chatPosts[0].byok_review).toEqual(byokReview);
+    expect(chatPosts[0].byok_review_sig).toBe('srv-hmac-review-sig-999');
+  });
+
+  it('includes clicked hero track ref alongside state ref when interrogating a hero in MomentReplay', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      t: 1826,
+      from: 1820,
+      to: 1830,
+      box: { x: -2000, y: -2000, size: 4000 },
+      place_name: 'River',
+      heroes: [
+        { hero: 'beastmaster', side: 'me' },
+        { hero: 'phantom_assassin', side: 'enemy' },
+      ],
+      icons: { beastmaster: 'beastmaster', phantom_assassin: 'phantom_assassin' },
+      names: { beastmaster: 'Beastmaster', phantom_assassin: 'Phantom Assassin' },
+      frames: [
+        { t: 1826, at: [[0, 0, 1], [300, 300, 1]], states: [[90, 50, 0], [80, 60, 0]] },
+      ],
+      deaths: [{ t: 1826, hero: 'phantom_assassin' }],
+      casts: [],
+      wards: [],
+    }), { status: 200, headers: { 'content-type': 'application/json' } })));
+
+    const onAsk = vi.fn();
+    const { container } = render(
+      <MomentReplay matchId="9100904020" hero="beastmaster" lang="en" t={1826} onAsk={onAsk} />,
+    );
+    await waitFor(() => expect(container.querySelector('.ag-replay-hero.is-enemy')).toBeTruthy());
+    fireEvent.click(container.querySelector('.ag-replay-hero.is-enemy')!);
+    expect(onAsk).toHaveBeenCalledWith('Phantom Assassin · 30:26', ['state:1826', 'track:phantom_assassin:1821:1831']);
   });
 
   it('wires click-to-interrogate hooks on CheckupCard unbuilt items and MatchBoard player tiles + GoldCurve', () => {
