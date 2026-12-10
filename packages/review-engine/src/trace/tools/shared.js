@@ -39,7 +39,7 @@ export const buildingTeam = (name) => (/goodguys/.test(name) ? 2 : /badguys/.tes
 
 /** The last second of the game: when the Ancient fell, else the last sample. An extract can run on into the post-game. */
 export function gameEnd(trace) {
-  const fort = trace.buildings.find((b) => /_fort$/.test(trace.names[b[1]]));
+  const fort = Array.isArray(trace.buildings) ? trace.buildings.find((b) => /_fort$/.test(trace.names?.[b[1]] ?? '')) : null;
   return fort ? fort[0] : trace.t0 + trace.n - 1;
 }
 

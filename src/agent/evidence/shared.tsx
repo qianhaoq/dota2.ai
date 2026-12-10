@@ -398,6 +398,16 @@ export const T = {
   macroLateDeath: { en: 'Late-game death (30:00+)', zh: '后期阵亡（30:00 后）', ru: 'Поздняя смерть (после 30:00)', es: 'Muerte en juego tardío (30:00+)' },
   macroOnBbCd: { en: 'Buyback on cooldown', zh: '买活冷却中', ru: 'Байбэк на перезарядке', es: 'Buyback en recarga' },
   macroNoBb: { en: 'Did not buy back', zh: '未买活', ru: 'Без байбэка', es: 'No hizo buyback' },
+  macroRespawned: { en: 'Respawned', zh: '复活于', ru: 'Возрождение', es: 'Reapareció' },
+  macroDeadAtEnd: { en: 'Dead at game end', zh: '阵亡至终局', ru: 'Мёртв до конца матча', es: 'Muerto al final' },
+  macroAlive5s: { en: 'Alive 5 s after death', zh: '阵亡 5 秒后存活', ru: 'Живы через 5 с после смерти', es: 'Vivos 5 s tras morir' },
+  macroBuildingsLost: { en: 'Buildings lost (death to respawn +60 s)', zh: '阵亡至复活后 60 秒丢塔/兵营', ru: 'Потерянные постройки (до +60 с после возрождения)', es: 'Estructuras perdidas (hasta +60 s tras reaparecer)' },
+  macroWhileDead: { en: 'while dead', zh: '阵亡期间', ru: 'пока вы мертвы', es: 'mientras estabas muerto' },
+  macroAfterRespawn: { en: 'after respawn', zh: '复活后', ru: 'после возрождения', es: 'tras reaparecer' },
+  macroEnemyRoshan: { en: 'Enemy Roshan', zh: '敌方肉山', ru: 'Рошан врага', es: 'Roshan enemigo' },
+  macroRoshAttempt: { en: 'started', zh: '开打', ru: 'начали', es: 'iniciado' },
+  macroRoshKilled: { en: 'killed', zh: '击杀', ru: 'убит', es: 'derrotado' },
+  macroNoObjectivesLost: { en: 'none', zh: '无', ru: 'нет', es: 'ninguna' },
   macroBbDrain: { en: 'Pre-death buyback drain', zh: '阵亡前买装耗尽买活金', ru: 'Трата золота на байбэк перед смертью', es: 'Gasto de oro de buyback antes de morir' },
   macroLiquidGold: { en: 'Liquid gold', zh: '可用现钱', ru: 'Наличное золото', es: 'Oro disponible' },
   macroDeficit: { en: 'Short by', zh: '差额', ru: 'Не хватает', es: 'Faltaron' },
@@ -664,7 +674,7 @@ export function sourceLabel(raw: string | null | undefined, lang: Lang, kind: 't
 
 /** A building's engine key ("badguys_tower1_mid") in words: which kind, which lane. The side is told by the column it stands in. */
 export function buildingLabel(key: string, lang: Lang): string {
-  const m = key.match(/_(tower(\d)|melee_rax|range_rax|fort)(?:_(top|mid|bot))?$/);
+  const m = key.match(/(?:^|_)(tower(\d)|melee_rax|range_rax|fort)(?:_(top|mid|bot))?$/);
   if (!m) return pretty(key);
   const kind = m[2] ? pickLang(T.building.tower, lang).replace('{n}', m[2]) : pickLang(T.building[m[1]], lang);
   const lane = m[3] ? pickLang(T.building[m[3]], lang) : '';

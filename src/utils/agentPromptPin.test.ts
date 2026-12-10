@@ -35,7 +35,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 157, hash: '2a590600bcf1cf802275fb57a6d130b46a0e99a8ee855943c3a27e4e43058a88' };
+const PIN = { version: 158, hash: '2a590600bcf1cf802275fb57a6d130b46a0e99a8ee855943c3a27e4e43058a88' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -48,8 +48,8 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  teamAuditVersion: 4,
-  teamAudit: '351d9910604ec36bc6de278a5c4000a8c75a6f9d7017411751872c3b19fe4889',
+  teamAuditVersion: 5,
+  teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
   externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',

@@ -166,7 +166,7 @@ function createMemoryDocs() {
 describe('lib/agent/teamAudit — parsing & side resolution', () => {
   it('validates query and body parameters with safe defaults', () => {
     expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
-    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(4);
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(5);
     expect([...TEAM_AUDIT_PHASES]).toEqual(['laning', 'midgame', 'late_fights']);
     expect([...TEAM_AUDIT_TONES]).toEqual(['spicy', 'objective']);
 
@@ -1233,5 +1233,74 @@ describe('service caching, single-flight dedup, HTTP contract, router & analytic
     expect(out.audit.phases[0].culprits[0].roast).toContain('米拉娜先手给足压力');
     expect(out.audit.phases[0].culprits[0].evidence[0].fact).toContain('米拉娜');
     expect(out.audit.phases[0].redeemed[0].note).toBe('邪影芳灵对位米拉娜与白虎很稳。');
+  }, 20_000);
+
+  it('#711: validates optional redeemed[].could_improve (keeps verified refs in ref_heroes; drops only invalid could_improve while preserving redeemed)', async () => {
+    const validResp = {
+      headline: 'Dire dropped late fights after 41:57.',
+      phase_verdicts: [
+        {
+          phase: 'laning',
+          phase_summary: 'Undying fell at 1:20 in lane.',
+          team_shared: false,
+          culprits: [
+            {
+              hero: 'undying',
+              tag: 'Early Slip',
+              roast: 'Undying died at 1:20.',
+              evidence: [{ refs: ['death:undying:1'], fact: 'Died at 1:20.' }],
+            },
+          ],
+          redeemed: [
+            {
+              hero: 'dark_willow',
+              note: 'Dark Willow stayed steady in lane.',
+              could_improve: {
+                refs: ['death:undying:1'],
+                fact: 'Undying fell at 1:20 in lane.',
+              },
+            },
+          ],
+        },
+        { phase: 'midgame', phase_summary: 'Beastmaster fell at 11:03.', team_shared: true, culprits: [], redeemed: [] },
+        { phase: 'late_fights', phase_summary: 'Dire wiped at 41:57.', team_shared: true, culprits: [], redeemed: [] },
+      ],
+      reversal_arcs: [],
+      blind_spots: [],
+    };
+    const okComplete = vi.fn(async () => ({
+      text: JSON.stringify(validResp),
+      usage: { input: 500, output: 120, source: 'provider_usage' },
+    }));
+    const okOut = await runTeamAudit({ complete: okComplete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'objective' });
+    expect(okOut.status).toBe('ok');
+    if (okOut.status !== 'ok') return;
+    expect(okOut.verification.repaired).toBe(false);
+    expect(okOut.verification.dropped).toBe(0);
+    expect(okOut.audit.phases[0].redeemed[0].could_improve).toMatchObject({
+      refs: ['death:undying:1'],
+      clock: '1:20',
+      fact: 'Undying fell at 1:20 in lane.',
+    });
+    expect(okOut.audit.ref_heroes['death:undying:1']).toBe('undying');
+
+    // Invalid could_improve (hallucinated ref / vision claim) triggers repair and, if still invalid, drops ONLY could_improve while keeping redeemed.
+    const badResp = structuredClone(validResp);
+    badResp.phase_verdicts[0].redeemed[0].could_improve = {
+      refs: ['death:dark_willow:999'],
+      fact: 'Dark Willow walked into fog with no vision at 99:59.',
+    };
+    const badComplete = vi.fn(async () => ({
+      text: JSON.stringify(badResp),
+      usage: { input: 500, output: 120, source: 'provider_usage' },
+    }));
+    const badOut = await runTeamAudit({ complete: badComplete, trace: fixtureTrace, side: 'loser', lang: 'en', tone: 'objective' });
+    expect(badOut.status).toBe('ok');
+    if (badOut.status !== 'ok') return;
+    expect(badOut.verification.repaired).toBe(true);
+    expect(badOut.verification.dropped).toBeGreaterThanOrEqual(1);
+    expect(badOut.audit.phases[0].redeemed).toHaveLength(1);
+    expect(badOut.audit.phases[0].redeemed[0].hero).toBe('dark_willow');
+    expect(badOut.audit.phases[0].redeemed[0].could_improve).toBeUndefined();
   }, 20_000);
 });

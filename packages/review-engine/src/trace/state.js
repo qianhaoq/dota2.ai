@@ -551,9 +551,11 @@ export function observersNear(trace, at, t) {
  */
 export function boughtBackAfter(trace, h, t) {
   if (!Array.isArray(trace?.buybacks)) return null;
-  const alive = trace.states[h].alive;
+  const alive = trace.states?.[h]?.alive;
   let back = null;
-  for (let i = Math.max(0, Math.ceil(t) - trace.t0 + 1); i < trace.n; i += 1) if (alive[i] === 1) { back = i + trace.t0; break; }
+  if (Array.isArray(alive)) {
+    for (let i = Math.max(0, Math.ceil(t) - trace.t0 + 1); i < trace.n; i += 1) if (alive[i] === 1) { back = i + trace.t0; break; }
+  }
   // Never past the hero's next real death: a buyback after it belongs to that death (review of #305).
   const next = realDeaths(trace).filter((d) => heroOfName(trace, d[1]) === h && d[0] > t).reduce((m, d) => Math.min(m, d[0]), Infinity);
   const b = trace.buybacks.find(([bt, i]) => i === h && bt >= t && bt < next && (back == null || bt <= back + 1));

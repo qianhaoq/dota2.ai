@@ -128,6 +128,12 @@ const COPY = {
     ru: 'Лучшие на этом этапе',
     es: 'Destacados de la fase',
   },
+  couldImproveLabel: {
+    en: 'One spot to tighten',
+    zh: '可优化细节',
+    ru: 'Что можно улучшить',
+    es: 'Detalle a pulir',
+  },
   noCulprit: {
     en: 'No single standout misstep in this phase.',
     zh: '本段整体平稳，没有明显单点名场面。',
@@ -421,14 +427,14 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
 
   const renderEvidenceRow = (
     phaseId: TeamAuditPhaseId,
-    culpritIdx: number,
+    rowScope: string,
     culpritHero: string,
     ev: TeamAuditEvidence,
     evIdx: number,
   ) => {
     const clockSec = parseClockSec(ev.clock);
     const primaryRef = ev.refs?.[0] ?? null;
-    const rowKey = `${phaseId}|${culpritIdx}|${evIdx}|${primaryRef ?? ''}`;
+    const rowKey = `${phaseId}|${rowScope}|${evIdx}|${primaryRef ?? ''}`;
     const isOpen = Boolean(primaryRef && openEvidenceKey === rowKey);
     const refHero = primaryRef ? (audit?.ref_heroes?.[primaryRef] ?? culpritHero ?? fallbackAnchorHero) : culpritHero;
     const cacheKey = primaryRef ? `${matchId}|${refHero}|${lang}|${primaryRef}` : '';
@@ -458,7 +464,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
         {Array.isArray(ev.refs) && ev.refs.length > 0 && (
           <div className="ag-ta-ev-chips">
             {ev.refs.map((ref) => {
-              const refKey = `${phaseId}|${culpritIdx}|${evIdx}|${ref}`;
+              const refKey = `${phaseId}|${rowScope}|${evIdx}|${ref}`;
               const expanded = openEvidenceKey === refKey;
               return (
                 <button
@@ -477,7 +483,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
         )}
 
         {ev.refs?.map((ref) => {
-          const refKey = `${phaseId}|${culpritIdx}|${evIdx}|${ref}`;
+          const refKey = `${phaseId}|${rowScope}|${evIdx}|${ref}`;
           if (openEvidenceKey !== refKey) return null;
           const rh = audit?.ref_heroes?.[ref] ?? culpritHero ?? fallbackAnchorHero;
           const ck = `${matchId}|${rh}|${lang}|${ref}`;
@@ -791,7 +797,7 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
 
                           {Array.isArray(c.evidence) && c.evidence.length > 0 && (
                             <ul className="ag-ta-ev-list">
-                              {c.evidence.map((ev, ei) => renderEvidenceRow(phase.phase, ci, c.hero, ev, ei))}
+                              {c.evidence.map((ev, ei) => renderEvidenceRow(phase.phase, `c-${ci}`, c.hero, ev, ei))}
                             </ul>
                           )}
                         </div>
@@ -812,13 +818,34 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
                         const img = heroImgOf(r.hero);
                         return (
                           <li key={`${r.hero}-${ri}`} className="ag-ta-redeemed-item">
-                            {img
-                              ? <SafeImg src={img} alt="" className="ag-portrait ag-ta-portrait-xs" />
-                              : <span className="ag-portrait ag-ta-portrait-xs ag-portrait--blank" aria-hidden="true" />}
-                            <div>
-                              <strong>{heroNameOf(r.hero)}</strong>
-                              <span> — {renderProseWithClocks(r.note, r.hero)}</span>
+                            <div className="ag-ta-redeemed-row">
+                              <div className="ag-ta-redeemed-main">
+                                {img
+                                  ? <SafeImg src={img} alt="" className="ag-portrait ag-ta-portrait-xs" />
+                                  : <span className="ag-portrait ag-ta-portrait-xs ag-portrait--blank" aria-hidden="true" />}
+                                <div>
+                                  <strong>{heroNameOf(r.hero)}</strong>
+                                  <span> — {renderProseWithClocks(r.note, r.hero)}</span>
+                                </div>
+                              </div>
+                              {onInspectHero && (
+                                <button
+                                  type="button"
+                                  className="ag-link ag-ta-solo-link"
+                                  onClick={() => onInspectHero(r.hero)}
+                                >
+                                  {t(COPY.inspectHero)}
+                                </button>
+                              )}
                             </div>
+                            {r.could_improve && r.could_improve.fact && (
+                              <div className="ag-ta-redeemed-improve">
+                                <span className="ag-ta-redeemed-improve-label">{t(COPY.couldImproveLabel)}</span>
+                                <ul className="ag-ta-ev-list">
+                                  {renderEvidenceRow(phase.phase, `r-${ri}`, r.hero, r.could_improve, 0)}
+                                </ul>
+                              </div>
+                            )}
                           </li>
                         );
                       })}

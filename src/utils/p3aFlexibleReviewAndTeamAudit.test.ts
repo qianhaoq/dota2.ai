@@ -224,7 +224,7 @@ describe('P3-A Half 1: Flexible Deep Review v154 (optional story beats & optiona
 
 describe('P3-A Half 2: Agentic Team Audit v4 (tool drill-down, SSE stream, degraded OpenDota, BYOK)', () => {
   it('runs optional replay drill-down tools, emits live tool_start events, and accepts drill-down refs in submit_team_audit', async () => {
-    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(4);
+    expect(TEAM_AUDIT_PROMPT_VERSION).toBe(5);
     expect(TEAM_AUDIT_TOOL_SPECS.map((t) => t.name)).toEqual([
       'inspect_fight',
       'inspect_death',
@@ -340,7 +340,7 @@ describe('P3-A Half 2: Agentic Team Audit v4 (tool drill-down, SSE stream, degra
     // Every drill-down ref returned by inspect_fight / inspect_state / inspect_death MUST resolve cleanly in evidence.js!
     expect(resolveRef(fixtureTrace, seenToolOutputs.t2.ref, { hero: out.audit.ref_heroes[seenToolOutputs.t2.ref], lang: 'en' })).not.toBeNull();
     expect(resolveRef(fixtureTrace, seenToolOutputs.t3.ref, { hero: out.audit.ref_heroes[seenToolOutputs.t3.ref], lang: 'en' })).not.toBeNull();
-    expect(out.audit.prompt_version).toBe(4);
+    expect(out.audit.prompt_version).toBe(5);
     expect(out.audit.phases[0].culprits[0].evidence[0].clock).toBe('1:20');
     expect(out.usage?.input).toBe(2800);
   }, 20_000);

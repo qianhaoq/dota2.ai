@@ -1108,4 +1108,68 @@ describe('EvidenceCard poster timeline variant & leading clock deduplication', (
     fireEvent.click(screen.getByRole('button', { name: '追问' }));
     expect(onAsk).toHaveBeenCalledWith('27:27', ['cast:beastmaster:primal_roar:6']);
   });
+
+  it('#711: renders late-death respawn, 5s alive counts, buildings lost, and enemy Roshan across all 4 languages without conflating null with empty', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    const ldRecord = {
+      ref: 'macro:razor:ld:1',
+      clock: '48:22',
+      t: 2903,
+      bought_back: false,
+      on_buyback_cooldown: false,
+      liquid_gold: 3050,
+      estimated_buyback_cost: 2215,
+      had_liquid_gold_for_buyback: true,
+      respawned: '50:03',
+      seconds_dead: 100,
+      alive_5s_after_death: { my_team: 0, enemy: 1 },
+      my_team_buildings_lost: [
+        { building: 'range_rax_mid', clock: '48:38', while_dead: true },
+        { building: 'tower2_top', clock: '50:06', while_dead: false, seconds_after_respawn: 3 },
+      ],
+      enemy_roshan: {
+        attempt_started: '50:34',
+        killed_at: '50:56',
+        while_dead: false,
+        seconds_after_respawn: 31,
+      },
+    };
+    const cases: Array<{ lang: 'en' | 'zh' | 'ru' | 'es'; dataBtn: string; respawnTxt: RegExp; raxTxt: RegExp; roshTxt: RegExp }> = [
+      { lang: 'en', dataBtn: 'Data', respawnTxt: /Respawned/, raxTxt: /mid ranged barracks/i, roshTxt: /Enemy Roshan/ },
+      { lang: 'zh', dataBtn: '数据明细', respawnTxt: /复活于/, raxTxt: /中路远程兵营/, roshTxt: /敌方肉山/ },
+      { lang: 'ru', dataBtn: 'Данные', respawnTxt: /Возрождение/, raxTxt: /мид казарма дальнего боя/i, roshTxt: /Рошан врага/ },
+      { lang: 'es', dataBtn: 'Datos', respawnTxt: /Reapareció/, raxTxt: /barracones a distancia de mid/i, roshTxt: /Roshan enemigo/ },
+    ];
+    for (const c of cases) {
+      spy.mockResolvedValueOnce({ status: 'ok', ref: 'macro:razor:ld:1', kind: 'macro', names: { razor: 'Razor' }, record: ldRecord });
+      render(
+        <ul>
+          <EvidenceCard matchId="9130456250" hero="razor" lang={c.lang} item={{ clock: '48:22', fact: '48:22 late death', refs: ['macro:razor:ld:1'] }} onAsk={() => {}} />
+        </ul>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: c.dataBtn }));
+      await waitFor(() => expect(screen.getByText(c.respawnTxt)).toBeTruthy());
+      expect(screen.getByText(c.raxTxt)).toBeTruthy();
+      expect(screen.getByText(c.roshTxt)).toBeTruthy();
+      cleanup();
+    }
+
+    // Null buildings_lost (unknown) must NOT display "none", whereas [] displays "none".
+    spy.mockResolvedValueOnce({
+      status: 'ok',
+      ref: 'macro:razor:ld:2',
+      kind: 'macro',
+      names: { razor: 'Razor' },
+      record: { ...ldRecord, ref: 'macro:razor:ld:2', my_team_buildings_lost: null, enemy_roshan: null, alive_5s_after_death: null, respawned: null, seconds_dead: null },
+    });
+    render(
+      <ul>
+        <EvidenceCard matchId="9130456250" hero="razor" lang="en" item={{ clock: '48:22', fact: 'unknown fields', refs: ['macro:razor:ld:2'] }} onAsk={() => {}} />
+      </ul>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }));
+    await waitFor(() => expect(screen.getByText(/Late-game death/)).toBeTruthy());
+    expect(screen.queryByText(/Buildings lost/)).toBeNull();
+    expect(screen.queryByText(/Enemy Roshan/)).toBeNull();
+  });
 });
