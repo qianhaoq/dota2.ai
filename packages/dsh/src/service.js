@@ -1170,7 +1170,10 @@ export function createDshService({
         }
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/evidence$/))) {
-        return reply(await agentHandlers.evidence(decodeURIComponent(match[1]), queryObj()));
+        const id = decodeURIComponent(match[1]);
+        const query = queryObj();
+        if (MATCH_ID.test(id) && query.model != null && query.model !== '') await models.refresh();
+        return reply(await agentHandlers.evidence(id, query));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/moment$/))) {
         return reply(await agentHandlers.moment(decodeURIComponent(match[1]), queryObj()));
