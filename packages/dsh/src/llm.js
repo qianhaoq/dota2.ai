@@ -7,6 +7,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { parseToolArguments, resolveRepairableTools } from '../../../lib/agent/loop.js';
 import { parseDshUsage } from '../../../lib/agent/usage.js';
 
 const esc = (s) => String(s ?? '').replace(/[^A-Za-z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`);
@@ -92,6 +93,7 @@ export function createDshComplete({
   route,
   primitives = fallbackPrimitives,
   maxTokens = DEFAULT_MAX_TOKENS,
+  repairableTools: defaultRepairableTools,
   log = () => {},
   now = () => Date.now(),
 }) {
@@ -99,20 +101,25 @@ export function createDshComplete({
     ...fallbackPrimitives,
     ...primitives,
   };
-  return async ({ system, messages = [], tools = [], signal, onDelta }) => {
+  return async ({ system, messages = [], tools = [], signal, onDelta, repairableTools, reasoningEffort }) => {
     const llm = ctx.get?.('llm') ?? ctx.llm;
     if (!llm) {
       const err = new Error('DSH model service is unavailable');
       err.status = 503;
       throw err;
     }
-    let effort = route.reasoningEffort;
+    const repairSet = resolveRepairableTools(repairableTools, defaultRepairableTools);
+    let effort = typeof reasoningEffort === 'string' && reasoningEffort ? reasoningEffort : route.reasoningEffort;
     let resolvedMaxTokens = maxTokens;
     if (typeof llm.resolveModelInfo === 'function') {
       try {
         const info = await llm.resolveModelInfo(route.provider, route.model, signal);
-        if (effort && info?.reasoning?.efforts && !info.reasoning.efforts.some((e) => e.id === effort)) {
-          effort = undefined;
+        if (effort) {
+          if (info?.reasoning === false || info?.reasoning?.supported === false) {
+            effort = undefined;
+          } else if (Array.isArray(info?.reasoning?.efforts) && !info.reasoning.efforts.some((e) => e.id === effort)) {
+            effort = undefined;
+          }
         }
         if (Number.isInteger(info?.defaultMaxTokens) && info.defaultMaxTokens > 0 && info.defaultMaxTokens < resolvedMaxTokens) {
           resolvedMaxTokens = info.defaultMaxTokens;
@@ -262,22 +269,14 @@ export function createDshComplete({
       if (b.type === 'text') text += b.text ?? '';
       else if (b.type === 'reasoning') reasoning += b.text ?? '';
       else if (b.type === 'tool-call') {
-        let args = {};
-        let argsError = false;
-        try {
-          args = b.arguments ? JSON.parse(b.arguments) : {};
-        } catch {
-          argsError = true;
-        }
-        if (args == null || typeof args !== 'object' || Array.isArray(args)) {
-          args = {};
-          argsError = true;
-        }
+        const allowRepair = finish?.kind !== 'max-tokens' && repairSet.has(b.name);
+        const { args, argsError, argsRepaired, rawArgs } = parseToolArguments(b.arguments, { allowRepair });
         toolCalls.push({
           id: b.id ?? `call_${i}`,
           name: b.name,
           args,
           ...(argsError ? { argsError } : {}),
+          ...(argsRepaired ? { argsRepaired, rawArgs } : {}),
         });
       }
     }
