@@ -56,7 +56,7 @@ export interface Dota2AiClientRemote {
   ): Promise<{ ok: true; value: DshImportLocalDemResult } | { ok: false; error: Error }>;
 }
 
-const STREAM_ROUTE = /^\/api\/(?:agent\/[^/]+\/chat|agent\/players\/[^/]+\/coach|patch\/chat)(?:\?|$)/;
+const STREAM_ROUTE = /^\/api\/(?:agent\/[^/]+\/(?:chat|team-audit\/stream)|agent\/players\/[^/]+\/coach|patch\/chat)(?:\?|$)/;
 
 /**
  * Convert `runtimeFetch(url, init)` calls from `src/agent/api.ts`, `src/coach/api.ts`,
