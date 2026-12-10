@@ -387,4 +387,42 @@ describe('why a review\'s model call failed', () => {
       expect(await h.service.start(ID, 'sven', 'zh')).toMatchObject({ status: 'running' });
     }
   });
+
+  it('classifies local non-provider failures as internal_error and logs redacted diagnostics without secrets', async () => {
+    expect(reviewFailure(new Error('Data JSON not found: lib/data/kb/data/items-and-counters.json'), { source: 'local' }))
+      .toEqual({ reason: 'internal_error', status: null });
+    expect(reviewFailure(Object.assign(new Error('provider msg'), { fromProvider: true }), { source: 'local' }))
+      .toEqual({ reason: 'error', status: null });
+
+    const clock = { t: NOW };
+    const crashLines: string[] = [];
+    const crashDocs = new Map<string, any>();
+    const svcCrash: any = createAgentService({
+      traces: { get: async () => trace },
+      complete: vi.fn(async () => ({ text: '', toolCalls: [] })),
+      model: 'mock',
+      resolveWebSearch: () => {
+        throw Object.assign(
+          new Error('Data JSON not found: lib/data/kb/data/items-and-counters.json sk-secretkey999999'),
+          { code: 'ENOENT' },
+        );
+      },
+      docs: {
+        get: async (k: string) => crashDocs.get(k) ?? null,
+        put: async (k: string, v: any) => { crashDocs.set(k, v); },
+      },
+      now: () => clock.t,
+      log: (m: string) => crashLines.push(m),
+    } as any);
+    await svcCrash.start(ID, 'beastmaster', 'zh');
+    await vi.waitFor(async () => {
+      const s = await svcCrash.status(ID, 'beastmaster', 'zh');
+      expect(s).toEqual({ status: 'failed', reason: 'internal_error' });
+    });
+    const errLine = crashLines.find((l) => l.startsWith('deep-review error')) ?? '';
+    expect(errLine).toContain('reason=internal_error');
+    expect(errLine).toContain('code=ENOENT');
+    expect(errLine).toContain('Data JSON not found: lib/data/kb/data/items-and-counters.json');
+    expect(errLine).not.toContain('sk-secretkey999999');
+  });
 });

@@ -30,6 +30,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
+import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
 import { dispatchMechanicsQuery, dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
@@ -235,7 +236,17 @@ export function createDshService({
     });
   };
 
-  const models = createDshModelRegistry({ ctx, primitives: llmPrimitives });
+  const models = createDshModelRegistry({ ctx, primitives: llmPrimitives, log, now });
+  const logStreamError = (route, error) => {
+    const local = formatLocalErrorForLog(error);
+    if (local) {
+      log(`dsh stream error route=${route}: ${local}`);
+    } else {
+      const status = Number.isInteger(error?.status) ? ` status=${error.status}` : '';
+      const cls = error?.constructor?.name ?? error?.name ?? 'Error';
+      log(`dsh stream error route=${route}:${status} (${cls})`);
+    }
+  };
 
   // Short-TTL in-memory match cache + in-flight dedup + OpenDota outage cooldown so CN/blocked networks
   // never stall repeatedly for 15s on api.opendota.com when dota2.ai (/api/agent/:id/scoreboard) is reachable.
@@ -1349,8 +1360,11 @@ export function createDshService({
         } else {
           yield { error: out?.reason ?? out?.status ?? 'failed' };
         }
-      } catch {
-        if (!signal?.aborted) yield { error: 'failed' };
+      } catch (error) {
+        if (!signal?.aborted) {
+          logStreamError('player_coach', error);
+          yield { error: 'failed' };
+        }
       }
       yield { done: true };
       return;
@@ -1412,8 +1426,9 @@ export function createDshService({
           if (sentDelta) yield { replace_text: '' };
           yield { error: out?.status ?? 'failed' };
         }
-      } catch {
+      } catch (error) {
         if (!signal?.aborted) {
+          logStreamError('chat', error);
           if (sentDelta) yield { replace_text: '' };
           yield { error: 'failed' };
         }
@@ -1458,8 +1473,11 @@ export function createDshService({
         }
         if (out?.status === 'ok') yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
         else yield { error: out?.status ?? 'failed' };
-      } catch {
-        if (!signal?.aborted) yield { error: 'failed' };
+      } catch (error) {
+        if (!signal?.aborted) {
+          logStreamError('patch_chat', error);
+          yield { error: 'failed' };
+        }
       }
       yield { done: true };
       return;

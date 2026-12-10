@@ -1,7 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { createCoachHandlers, coachErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
+import {
+  KNOWN_COACH_ERRORS,
+  coachErrorText,
+  createCoachHandlers,
+  formatToolErrorForLog,
+  replayReviewErrorText,
+  withUntrustedDataBoundary,
+} from 'dota2ai/handlers';
 import { TOOL_DOCS } from 'dota2ai/tools';
 
 /** Moved to dota2ai/handlers (shared with the DSH plugin); re-exported for existing callers. */
@@ -9,6 +16,17 @@ export { createCoachHandlers };
 
 export function createMcpServer(options = {}) {
   const server = new McpServer({ name: 'dota2ai', version: '0.1.0' });
+  const log = typeof options.log === 'function' ? options.log : () => {};
+  const logUnexpected = (toolName, error) => {
+    const local = formatToolErrorForLog(error);
+    if (local) {
+      log(`mcp tool error tool=${toolName}: ${local}`);
+    } else {
+      const status = Number.isInteger(error?.status) ? ` status=${error.status}` : '';
+      const cls = error?.constructor?.name ?? error?.name ?? 'Error';
+      log(`mcp tool error tool=${toolName}:${status} (${cls})`);
+    }
+  };
   // The deep replay review (dota2.ai's own), only where the server has it in process: attachMcp's
   // replayForRequest gives one per caller, under that caller's limits. It never blocks for minutes: it starts
   // what is missing and the agent polls (lib/agent/replayTool.js).
@@ -29,8 +47,10 @@ export function createMcpServer(options = {}) {
         const result = withUntrustedDataBoundary(await options.replay.review(args));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) {
-        const known = ['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code);
-        return { isError: true, content: [{ type: 'text', text: known ? error.message : 'Replay review request failed (temporary; retry later)' }] };
+        if (!['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code)) {
+          logUnexpected('replay_review', error);
+        }
+        return { isError: true, content: [{ type: 'text', text: replayReviewErrorText(error, { surface: options.surface ?? 'remote_mcp' }) }] };
       }
     });
   }
@@ -50,6 +70,9 @@ export function createMcpServer(options = {}) {
         const result = withUntrustedDataBoundary(await coach[name](args));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) {
+        if (!KNOWN_COACH_ERRORS.includes(error?.code)) {
+          logUnexpected(name, error);
+        }
         // Known codes carry our own fixed wording (never raw upstream data); see coachErrorText.
         const text = coachErrorText(error);
         return { isError: true, content: [{ type: 'text', text }] };
