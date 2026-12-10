@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buildCheck, goldOnTop, powerSpikes, SITUATION_TOOLS } from '../../lib/agent/situationTools.js';
+import { playerItemTimes } from '../../lib/agent/situation/playerItems.js';
 import { KNOWLEDGE_TOOLS } from '../../lib/agent/knowledgeTools.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { DEEP_REVIEW_PROMPT_VERSION, SUBMIT_REVIEW, collectFacts, deepReviewSystem, planOf, reviewToolkit, verifyReview, wordingProblems } from '../../lib/agent/deepReview.js';
@@ -592,5 +593,50 @@ describe('WP5 & WP7 (#713): killer ability damage split, explicit counter_mechan
       expect(htmlSpikes).toContain('25:00');
       expect(htmlSpikes).toContain('28:00');
     }
+
+    // 6. Codex P1 regressions:
+    //    (a) Free Tormentor Shard grant stays in my_big_items_in_order but adds 0 gold to gold_in_big_items_by_purpose
+    //        and omits gold_cost_in_farm_minutes / share_of_20m_gold_pct.
+    const freeGrantTrace = {
+      ...synth,
+      purchases: [],
+      tormentor_shards: [{ t: 1250, team: 2, shard_recipient: 'axe', shard_source: 'modifier_item_aghanims_shard' }],
+    };
+    const axeGrantBc: any = buildCheck(freeGrantTrace, { hero: 'axe' }, { lang: 'en', match: { ...synthMatch, players: [{ hero_id: 2, player_slot: 1, aghanims_shard: 1, gold_per_min: 400, net_worth: 12000 }] } });
+    const grantedShard = axeGrantBc.my_big_items_in_order.find((x: any) => x.item === 'aghanims_shard');
+    expect(grantedShard).toMatchObject({ item: 'aghanims_shard', consumed_on_pickup: true, granted_by_tormentor: '20:50' });
+    expect(grantedShard).not.toHaveProperty('gold_cost_in_farm_minutes');
+    expect(grantedShard).not.toHaveProperty('share_of_20m_gold_pct');
+    expect(axeGrantBc.gold_in_big_items_by_purpose).toEqual({});
+
+    //    (b) Consumed upgrade purchased before 24:59 (e.g. 24:50) without pickup proof must NOT assert player_had_it_by_24_59: true
+    //        (it could have stayed in stash past 25:00), while post-cutoff purchase proves false and Tormentor/slot catch proves true.
+    const stashedBeforeCutoff = playerItemTimes({
+      items: [],
+      consumed_upgrades: [
+        { ref: 'item:phantom_lancer:ultimate_scepter_2', item: 'ultimate_scepter_2', first_purchased: { t: 1490, clock: '24:50' } },
+      ],
+    }, { scepterAtEnd: true });
+    expect(stashedBeforeCutoff.when('ultimate_scepter')).toMatchObject({ player_first_held: null, player_blessing_first_purchased: '24:50', player_has_it_at_end: true });
+    expect(stashedBeforeCutoff.hadBy('ultimate_scepter', 1500)).toBeNull();
+    expect(stashedBeforeCutoff.hadBy('ultimate_scepter_2', 1500)).toBeNull();
+
+    const afterCutoff = playerItemTimes({
+      items: [],
+      consumed_upgrades: [
+        { ref: 'item:phantom_lancer:ultimate_scepter_2', item: 'ultimate_scepter_2', first_purchased: { t: 1530, clock: '25:30' } },
+      ],
+    });
+    expect(afterCutoff.hadBy('ultimate_scepter', 1500)).toBe(false);
+
+    const provenPickup = playerItemTimes({
+      items: [],
+      consumed_upgrades: [
+        { ref: 'item:axe:aghanims_shard', item: 'aghanims_shard', granted_by_tormentor: { t: 1250, clock: '20:50' } },
+        { ref: 'item:axe:ultimate_scepter_2', item: 'ultimate_scepter_2', first_purchased: { t: 1440, clock: '24:00' }, first_held: { t: 1445, clock: '24:05' } },
+      ],
+    });
+    expect(provenPickup.hadBy('aghanims_shard', 1500)).toBe(true);
+    expect(provenPickup.hadBy('ultimate_scepter', 1500)).toBe(true);
   });
 });
