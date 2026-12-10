@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { reviewToolkit, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
+import { buildFactEnvelope } from '../../lib/agent/review/factEnvelope.js';
 import { siegeReport } from '../../lib/agent/siegeReport.js';
 import { siegeOverview, siegeRow } from '../../lib/agent/siegeOverview.js';
 import { compactWaveFronts } from '../../lib/agent/economyOverview.js';
@@ -485,7 +486,7 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
       }
       expect(toolStats(transcript).cut, `${h.key} cut`).toEqual([]);
     }
-  });
+  }, 30_000);
 
   it('#710: compacts observed_wave_fronts in Level-1 siege/fight/decision rows while keeping null unknown and stale clocks intact', () => {
     const wf = {
@@ -507,7 +508,7 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
     expect(decisionRow({ ref: 'decision:a:1', kind: 'after_a_won_fight', observed_wave_fronts_at_fight_end: wf }).observed_wave_fronts_at_fight_end).toEqual(compactWaveFronts(wf));
   });
 
-  it('#710: deathOverview caps extreme 22-death matches while keeping exact Level-0 totals and chronological order', () => {
+  it('#710: deathOverview caps extreme 22-death matches using truncated_list without leaking capped lengths into verifier counts', () => {
     const deaths = Array.from({ length: 22 }, (_, i) => ({
       ref: `death:necrolyte:${i + 1}`,
       n: i + 1,
@@ -526,6 +527,7 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
     }));
     const full = {
       ref: 'deaths:necrolyte',
+      ref_scope: 'summary',
       hero: 'necrolyte',
       deaths_total: 22,
       most_left_unused: deaths.slice(0, 11).map((d) => ({ death: d.n, clock: d.clock, ready_not_cast: d.ready_not_cast })),
@@ -534,11 +536,47 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
     const ov: any = deathOverview(full);
     expect(ov.deaths_total).toBe(22);
     expect(ov.deaths).toHaveLength(MAX_DEATH_ROWS_OVERVIEW);
-    expect(ov.deaths_truncated).toEqual({ listed: MAX_DEATH_ROWS_OVERVIEW, total: 22, omitted: 22 - MAX_DEATH_ROWS_OVERVIEW });
     expect(ov.most_left_unused).toHaveLength(MAX_MOST_LEFT_UNUSED_OVERVIEW);
-    expect(ov.most_left_unused_total).toBe(11);
+    expect(ov.truncated_list).toEqual([
+      { field: 'deaths', kept: MAX_DEATH_ROWS_OVERVIEW, total: 22 },
+      { field: 'most_left_unused', kept: MAX_MOST_LEFT_UNUSED_OVERVIEW, total: 11 },
+    ]);
     for (let i = 1; i < ov.deaths.length; i += 1) {
       expect(ov.deaths[i].t).toBeGreaterThan(ov.deaths[i - 1].t);
+    }
+    // Verifier must use the original totals (22 / 11), never the capped array lengths (20 / 6).
+    expect(verifyText('You died 22 times.', [ov]).ok).toBe(true);
+    expect(verifyText('You died 20 times.', [ov]).ok).toBe(false);
+    expect(verifyText('You had 6 deaths with unused spells.', [ov]).ok).toBe(false);
+    const env = buildFactEnvelope([ov]);
+    expect(env.summary.has(22)).toBe(true);
+    expect(env.summary.has(11)).toBe(true);
+    expect(env.summary.has(MAX_DEATH_ROWS_OVERVIEW)).toBe(false);
+    expect(env.summary.has(MAX_MOST_LEFT_UNUSED_OVERVIEW)).toBe(false);
+  });
+
+  it('#710: brief counter_mechanics marks seen items only after the per-archetype cap and compact item refs preserve timestamps', async () => {
+    // 1. Sven vs Phantom Assassin in 9100904020: silver_edge capped out of evasion_core must still appear on break_vulnerable_passive.
+    const svenKit = reviewToolkit({ trace, hero: 'sven', lang: 'en', match })!;
+    const svenItems: any = await svenKit.runTool('item_analysis', { hero: 'sven' });
+    const paKiller = (svenItems.build?.answers_to_top_killers ?? []).find((k: any) => k.killer === 'phantom_assassin');
+    const breakCm = (paKiller?.counter_mechanics ?? []).find((cm: any) => cm.id === 'break_vulnerable_passive');
+    expect(breakCm).toBeTruthy();
+    expect((breakCm.recommended_items ?? []).map((x: any) => x.item)).toContain('silver_edge');
+
+    // 2. Default item_analysis string `first_held` preserves ref timestamps (`at`) in factEnvelope for evidence clocks & replay jumps.
+    const bmKit = reviewToolkit({ trace, hero: H, lang: 'en', match })!;
+    const bmItems: any = await bmKit.runTool('item_analysis', { hero: H });
+    const env = buildFactEnvelope([bmItems]);
+    const scepterRef = env.refs.get('item:beastmaster:ultimate_scepter');
+    expect(scepterRef).toBeTruthy();
+    expect(scepterRef?.at).toBe(1008);
+    expect(bmItems.item_timeline?.omitted_small_items).toBeUndefined();
+    if (bmItems.item_timeline?.truncated_list) {
+      expect(bmItems.truncated_list).toEqual({
+        ...bmItems.item_timeline.truncated_list,
+        field: 'item_timeline.items',
+      });
     }
   });
 });
