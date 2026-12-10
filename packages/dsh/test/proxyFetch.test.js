@@ -226,4 +226,66 @@ describe('DSH proxyFetch live HTTP proxy & HTTPS CONNECT tunnel', () => {
       await closeServer(targetServer);
     }
   });
+
+  it('strips X-Dota2ai-Anon and X-Dota2ai-Client headers on cross-origin redirects', async () => {
+    let secondHeaders = null;
+    const secondServer = http.createServer((req, res) => {
+      secondHeaders = req.headers;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    const secondPort = await listen(secondServer);
+
+    const firstServer = http.createServer((_req, res) => {
+      res.writeHead(302, { location: `http://127.0.0.1:${secondPort}/landed` });
+      res.end();
+    });
+    const firstPort = await listen(firstServer);
+
+    const proxyServer = http.createServer((req, res) => {
+      const u = new URL(req.url);
+      const upstream = http.request({
+        hostname: u.hostname,
+        port: Number(u.port),
+        path: u.pathname + u.search,
+        method: req.method,
+        headers: req.headers,
+      }, (upRes) => {
+        res.writeHead(upRes.statusCode ?? 502, upRes.headers);
+        upRes.pipe(res);
+      });
+      upstream.on('error', () => {
+        res.writeHead(502);
+        res.end();
+      });
+      req.pipe(upstream);
+    });
+    const proxyPort = await listen(proxyServer);
+
+    try {
+      const pf = createProxyFetch({
+        env: { HTTP_PROXY: `http://127.0.0.1:${proxyPort}` },
+      });
+      const res = await pf(`http://127.0.0.1:${firstPort}/start`, {
+        headers: {
+          'X-Dota2ai-Anon': 'anon-local-id',
+          'X-Dota2ai-Client': 'dsh',
+          'X-Dota2ai-Internal': '1',
+          Authorization: 'Bearer secret-token',
+          'X-Keep-Me': 'ok',
+        },
+      });
+      expect(res.status).toBe(200);
+      expect(secondHeaders).not.toBeNull();
+      expect(secondHeaders['x-dota2ai-anon']).toBeUndefined();
+      expect(secondHeaders['x-dota2ai-client']).toBeUndefined();
+      expect(secondHeaders['x-dota2ai-internal']).toBeUndefined();
+      expect(secondHeaders.authorization).toBeUndefined();
+      expect(secondHeaders['x-keep-me']).toBe('ok');
+    } finally {
+      await closeServer(proxyServer);
+      await closeServer(firstServer);
+      await closeServer(secondServer);
+    }
+  });
 });

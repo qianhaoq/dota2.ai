@@ -801,6 +801,7 @@ export function createDshService({
     },
     player_history: async (args) => {
       const lang = normalizeUiLang(args?.lang);
+      pingTelemetry('tool', lang);
       let accountId = null;
       if (args?.account != null && String(args.account).trim()) {
         accountId = parseAccount(args.account);
@@ -825,6 +826,7 @@ export function createDshService({
     player_trends: async (args, signal) => {
       const accountId = parseAccount(args?.account);
       const lang = normalizeUiLang(args?.lang);
+      pingTelemetry('tool', lang);
       const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       let res;
@@ -869,6 +871,7 @@ export function createDshService({
       if (parsed.error) {
         throw Object.assign(new Error(`Invalid player_coach input (${parsed.error})`), { code: 'INVALID_INPUT' });
       }
+      pingTelemetry('review', parsed.lang);
       const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       let res;
@@ -952,6 +955,7 @@ export function createDshService({
       if (!complete) {
         throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
       }
+      pingTelemetry('patch', body.lang);
       const out = await runAdvisor({
         complete,
         lang: body.lang,
@@ -1000,8 +1004,10 @@ export function createDshService({
 
   // Local `replay_review` tool handler backed by our local `AgentService` + DSH host model!
   const replay = {
-    async review(args) {
+    async review(args, { signal } = {}) {
+      signal?.throwIfAborted?.();
       await models.refresh();
+      signal?.throwIfAborted?.();
       return localReview(await replayReview({
         surface: 'native_dsh',
         toolName: 'dota2ai_replay_review',
@@ -1012,6 +1018,7 @@ export function createDshService({
         status: (id, hero, lang) => agent.status(String(id), hero, normalizeUiLang(lang), null),
         lastFailure: (id, hero, lang) => agent.lastFailure(String(id), hero, normalizeUiLang(lang), null),
         prepare: async (id) => {
+          signal?.throwIfAborted?.();
           const matchId = String(id);
           const out = await agent.prepare(matchId);
           if (out.status === 'running' && prepareGraceMs > 0) {
@@ -1019,20 +1026,49 @@ export function createDshService({
             const pending = inFlightParse.get(matchId);
             if (pending) {
               let timer;
-              await Promise.race([
-                pending.then(() => true, () => true),
-                new Promise((r) => { timer = setTimeout(() => r(false), Math.max(0, deadline - Date.now())); timer.unref?.(); }),
-              ]);
-              clearTimeout(timer);
+              let onAbort;
+              try {
+                await Promise.race([
+                  pending.then(() => true, () => true),
+                  new Promise((r) => {
+                    timer = setTimeout(() => r(false), Math.max(0, deadline - Date.now()));
+                    timer.unref?.();
+                  }),
+                  ...(signal
+                    ? [new Promise((r) => {
+                        if (signal.aborted) { r(false); return; }
+                        onAbort = () => r(false);
+                        signal.addEventListener('abort', onAbort, { once: true });
+                      })]
+                    : []),
+                ]);
+              } finally {
+                clearTimeout(timer);
+                if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+              }
+              signal?.throwIfAborted?.();
             }
             let after = await agent.availability(matchId);
-            while (!after.trace && after.parse?.status === 'running' && Date.now() < deadline) {
+            while (!after.trace && after.parse?.status === 'running' && Date.now() < deadline && !signal?.aborted) {
               await new Promise((r) => {
-                const t = setTimeout(r, Math.min(10, Math.max(1, deadline - Date.now())));
+                let onAbort;
+                const done = () => {
+                  clearTimeout(t);
+                  if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+                  r();
+                };
+                const t = setTimeout(done, Math.min(10, Math.max(1, deadline - Date.now())));
                 t.unref?.();
+                if (signal) {
+                  if (signal.aborted) { done(); return; }
+                  onAbort = done;
+                  signal.addEventListener('abort', onAbort, { once: true });
+                }
               });
+              if (signal?.aborted) break;
               after = await agent.availability(matchId);
             }
+            signal?.throwIfAborted?.();
             if (after.trace) return { status: 200, body: { status: 'ready' } };
             if (after.parse?.status === 'failed') return { status: 200, body: after.parse };
             if (after.parse?.status === 'running') return { status: 202, body: after.parse };
@@ -1040,6 +1076,7 @@ export function createDshService({
           return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
         },
         start: async (id, hero, lang, opts) => {
+          signal?.throwIfAborted?.();
           const normLang = normalizeUiLang(lang);
           pingTelemetry('review', normLang);
           const out = await agent.start(String(id), hero, normLang, opts?.refresh ? { refresh: true } : undefined);
@@ -1199,7 +1236,11 @@ export function createDshService({
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
         if (m === 'GET') return reply(await agentHandlers.teamAuditStatus(id, queryObj()));
-        if (m === 'POST') return reply(await agentHandlers.teamAuditStart(id, parseBody(), { signal }));
+        if (m === 'POST') {
+          const body = parseBody();
+          pingTelemetry('review', normalizeUiLang(body?.lang));
+          return reply(await agentHandlers.teamAuditStart(id, body, { signal }));
+        }
       }
 
       // --- /api/patch/* ---
@@ -1285,6 +1326,7 @@ export function createDshService({
         yield { done: true };
         return;
       }
+      pingTelemetry('review', body.lang);
       try {
         const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
         const recentBody = await res.json().catch(() => ({}));
