@@ -549,19 +549,54 @@ describe('WP5 & WP7 (#713): killer ability damage split, explicit counter_mechan
     const axeBc: any = buildCheck(synth, { hero: 'axe' }, { lang: 'en', match: synthMatch });
     expect(axeBc.my_hero_kit_upgrades.scepter).toMatchObject({ player_first_held: null, player_has_it_at_end: true });
 
-    // 3. power_spikes, window_report, decision_points, match_brief, and team_audit all see consumed upgrades!
+    // 3. power_spikes, match_brief, and team_audit preserve purchase-only consumed upgrades without fabricating pickup times;
+    //    acquisition-based spike tools (power_spikes.big_items, window_report, fightsAfterBigItems) require pickup or instant grant proof!
     const ps: any = powerSpikes(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
-    expect(ps.me.big_items.map((x: any) => x.item)).toEqual(['ultimate_scepter', 'ultimate_scepter_2', 'aghanims_shard']);
-    const wr: any = windowReport(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
-    expect(wr.windows[0].big_items_finished.my_team.map((x: any) => x.item)).toContain('ultimate_scepter_2');
-    const dp = fightsAfterBigItems(synth, { match: synthMatch });
-    expect(dp.fights.some((f: any) => f.items.some((x: any) => x.item === 'ultimate_scepter_2'))).toBe(true);
+    expect(ps.me.big_items.map((x: any) => x.item)).toEqual(['ultimate_scepter']);
+    expect(ps.me.consumed_upgrades_purchased.map((x: any) => x.item)).toEqual(['ultimate_scepter_2', 'aghanims_shard']);
+    // Purchase-only Blessing (25:00, no slot catch/grant) must NOT assert a finished-item power spike in window_report or fightsAfterBigItems:
+    const wrPurchaseOnly: any = windowReport(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    expect(wrPurchaseOnly.windows[0].big_items_finished.my_team.map((x: any) => x.item)).not.toContain('ultimate_scepter_2');
+    const dpPurchaseOnly = fightsAfterBigItems(synth, { match: synthMatch });
+    expect(dpPurchaseOnly.fights.some((f: any) => f.items.some((x: any) => x.item === 'ultimate_scepter_2'))).toBe(false);
+    // When pickup (brief slot sample) OR instant Tormentor grant IS observed, power_spikes.big_items, window_report, fightsAfterBigItems, AND kill splits all include it!
+    const synthWithPickup = {
+      ...synth,
+      items: synth.items.map((inv: any, idx: number) => (idx === 0 ? { ...inv, item_ultimate_scepter_2: { held: [[1501, 1502]], cd: [] } } : inv)),
+      tormentor_shards: [{ t: 1510, team: 2, shard_recipient: 'axe', shard_source: 'modifier_item_aghanims_shard' }],
+    };
+    const psWithPickup: any = powerSpikes(synthWithPickup, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    expect(psWithPickup.me.big_items.map((x: any) => x.item)).toEqual(['ultimate_scepter', 'ultimate_scepter_2']);
+    const wrWithPickup: any = windowReport(synthWithPickup, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    expect(wrWithPickup.windows[0].big_items_finished.my_team.map((x: any) => x.item)).toEqual(expect.arrayContaining(['ultimate_scepter_2', 'aghanims_shard']));
+    const dpWithPickup = fightsAfterBigItems(synthWithPickup, { match: synthMatch });
+    expect(dpWithPickup.fights.some((f: any) => f.items.some((x: any) => x.item === 'ultimate_scepter_2'))).toBe(true);
+    expect(dpWithPickup.fights.some((f: any) => f.items.some((x: any) => x.item === 'aghanims_shard'))).toBe(true);
+    // Codex P1 round-2: enemy Blessing purchased at 25:00 and stashed until 28:20 with a kill at 26:00 stays in consumed_upgrades_purchased and NEVER splits kills_of_me_from_then_on!
+    const psRazorPurchaseOnly: any = powerSpikes(
+      { ...synth, stash_items: synth.heroes.map((_: any, idx: number) => (idx === 0 ? { item_ultimate_scepter_2: [[1500, 1700]] } : {})) },
+      { hero: 'razor' },
+      { lang: 'en', match: synthMatch },
+    );
+    const stormVsRazor = psRazorPurchaseOnly.enemies.find((e: any) => e.enemy === 'storm_spirit');
+    expect(stormVsRazor.big_items.some((x: any) => x.item === 'ultimate_scepter_2')).toBe(false);
+    expect(stormVsRazor.consumed_upgrades_purchased).toContainEqual({
+      item: 'ultimate_scepter_2',
+      name: "Aghanim's Blessing",
+      consumed_on_pickup: true,
+      first_purchased: '25:00',
+    });
+    // With proven pickup at 25:01, the 26:00 kill IS counted in kills_of_me_from_then_on:
+    const psRazorWithPickup: any = powerSpikes(synthWithPickup, { hero: 'razor' }, { lang: 'en', match: synthMatch });
+    const stormBlessingAcquired = psRazorWithPickup.enemies.find((e: any) => e.enemy === 'storm_spirit').big_items.find((x: any) => x.item === 'ultimate_scepter_2');
+    expect(stormBlessingAcquired).toMatchObject({ item: 'ultimate_scepter_2', first_held: '25:01', kills_of_me_before: 0, kills_of_me_from_then_on: 1 });
+
     const brief: any = buildMatchBrief(synth, 'storm_spirit', { lang: 'en', match: synthMatch });
     expect(brief.first_big_items.some((x: any) => x.item === 'ultimate_scepter_2' && x.first_purchased === '25:00')).toBe(true);
     const { dossier }: any = buildTeamPhaseDossier(synth, { side: 'radiant', lang: 'en', match: synthMatch });
     const stormMid = dossier?.phases?.midgame?.by_hero?.storm_spirit;
-    expect(stormMid.big_items.some((x: any) => x.item === 'ultimate_scepter_2' && x.clock === '25:00')).toBe(true);
-    expect(stormMid.big_items.some((x: any) => x.item === 'aghanims_shard' && x.clock === '28:00')).toBe(true);
+    expect(stormMid.big_items.some((x: any) => x.item === 'ultimate_scepter_2' && x.clock === '25:00' && x.timing === 'purchased')).toBe(true);
+    expect(stormMid.big_items.some((x: any) => x.item === 'aghanims_shard' && x.clock === '28:00' && x.timing === 'purchased')).toBe(true);
 
     // 4. factEnvelope indexes consumed ref timestamps & verifyReview validates consumed item timings.
     const facts = collectFacts([tl, bc]);
@@ -587,11 +622,10 @@ describe('WP5 & WP7 (#713): killer ability damage split, explicit counter_mechan
       expect(htmlBuild).toContain('25:00');
       expect(htmlBuild).toContain('28:00');
       const htmlSpikes = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
-        data: { status: 'ok', ref: ps.ref, kind: 'spikes', record: ps, names: { storm_spirit: 'Storm Spirit' } },
+        data: { status: 'ok', ref: psWithPickup.ref, kind: 'spikes', record: psWithPickup, names: { storm_spirit: 'Storm Spirit' } },
         lang,
       }));
-      expect(htmlSpikes).toContain('25:00');
-      expect(htmlSpikes).toContain('28:00');
+      expect(htmlSpikes).toContain('25:01');
     }
 
     // 6. Codex P1 regressions:

@@ -138,12 +138,16 @@ describe('review of #280: what the window report must agree on', () => {
     const p: any = powerSpikes(trace, { hero: 'beastmaster' }, { match: older });
     expect(w.data_patch).toBe('7.41f');
     expect(w.data_patch).toBe(p.data_patch);
-    // The same items are big to both (including consumed-on-pickup upgrades like Aghanim's Shard, #713): every big item power_spikes lists for an enemy inside window 2 is in it.
-    const inWindow = (t: string) => { const [m, sec] = t.split(':').map(Number); const x = m * 60 + sec; return x >= 1140 && x < 1740; };
-    const clockOf = (i: any) => i.first_held ?? i.first_purchased ?? i.granted_by_tormentor;
-    const theirs = p.enemies.flatMap((e: any) => e.big_items.filter((i: any) => inWindow(clockOf(i))).map((i: any) => `${e.enemy}:${i.item}`)).sort();
-    expect(theirs).toContain('phantom_assassin:aghanims_shard');
+    // The same items are big to both: window_report and power_spikes.big_items both require proven possession
+    // (first_held or Tormentor grant, never bare purchase time), while purchase-only consumed upgrades surface in consumed_upgrades_purchased.
+    const inWindow = (t: string | undefined) => { if (!t) return false; const [m, sec] = t.split(':').map(Number); const x = m * 60 + sec; return x >= 1140 && x < 1740; };
+    const acquiredClockOf = (i: any) => i.first_held ?? i.granted_by_tormentor;
+    const theirs = p.enemies.flatMap((e: any) => e.big_items.filter((i: any) => inWindow(acquiredClockOf(i))).map((i: any) => `${e.enemy}:${i.item}`)).sort();
     expect(w.windows[1].big_items_finished.enemy.map((x: any) => `${x.hero}:${x.item}`).sort()).toEqual(theirs);
+    // Consumed-on-pickup Shard with purchase-only timing surfaces in consumed_upgrades_purchased without fabricating first_held or kill splits.
+    const paSpikes = p.enemies.find((e: any) => e.enemy === 'phantom_assassin');
+    expect(paSpikes.big_items.some((i: any) => i.item === 'aghanims_shard')).toBe(false);
+    expect(paSpikes.consumed_upgrades_purchased).toContainEqual({ item: 'aghanims_shard', name: "Aghanim's Shard", consumed_on_pickup: true, first_purchased: '22:46' });
     // With the patch in the match data, that is the patch.
     expect((windowReport(trace, { hero: 'beastmaster' }, { match }) as any).data_patch).toBe((powerSpikes(trace, { hero: 'beastmaster' }, { match }) as any).data_patch);
   });

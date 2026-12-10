@@ -116,10 +116,21 @@ const CONSUMABLE = /^item_(tango|clarity|flask|faerie_fire|branches|ward_|enchan
  */
 export const CONSUMED_ON_PICKUP = new Set(['aghanims_shard', 'ultimate_scepter_2']);
 
-/** Effective acquisition time `{ t, clock }` of a `consumed_upgrades` row (purchase, Tormentor grant, or brief slot catch). */
+/** Chronological display/spending timestamp `{ t, clock }` of a `consumed_upgrades` row (purchase, Tormentor grant, or brief slot catch). */
 export function consumedUpgradeTime(row) {
   if (!row || typeof row !== 'object') return null;
   return row.first_purchased ?? row.granted_by_tormentor ?? row.first_held ?? null;
+}
+
+/**
+ * Proven possession/acquisition timestamp `{ t, clock }` of a `consumed_upgrades` row.
+ * Requires either a slot sample (`first_held`) or an instant Tormentor grant (`granted_by_tormentor`).
+ * Returns `null` when only `first_purchased` is known, because a purchase timestamp does not establish
+ * when the item left stash/courier and reached the hero.
+ */
+export function consumedUpgradeAcquiredTime(row) {
+  if (!row || typeof row !== 'object') return null;
+  return row.first_held ?? row.granted_by_tormentor ?? null;
 }
 
 /**

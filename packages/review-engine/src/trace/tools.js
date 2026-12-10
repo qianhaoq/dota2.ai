@@ -37,7 +37,7 @@ export {
 export { matchOverview } from './tools/overview.js';
 export { deathContext, ownFountain, TRADE_SECONDS } from './tools/deaths.js';
 export { abilityAudit, immunityWindows } from './tools/abilities.js';
-export { fightTimeline, itemTimeline, tempoReport, CONSUMED_ON_PICKUP, consumedUpgradeTime } from './tools/timeline.js';
+export { fightTimeline, itemTimeline, tempoReport, CONSUMED_ON_PICKUP, consumedUpgradeTime, consumedUpgradeAcquiredTime } from './tools/timeline.js';
 
 const HERO = { type: 'string', description: 'Hero as in match_overview.heroes[].hero, e.g. "beastmaster".' };
 const TIME = { type: ['number', 'string'], description: 'Game time: seconds, or "mm:ss".' };
