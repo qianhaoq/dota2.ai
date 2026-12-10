@@ -171,13 +171,29 @@ export function cooldownActivations(entry, manualRows, refreshers = [], { checkL
     const curr = sorted[i];
     const [from, to, init] = curr;
     if (checkLevel && abilityLevel(entry, from + 0.5) <= 0) continue;
-    // Moving an item out of the backpack puts it on a 6 s swap cooldown right as a `held` interval begins.
-    if (excludeBackpackSwap && typeof init === 'number' && init <= 6.5 && held.some(([hf]) => Math.abs(from - hf) <= 1.5)) {
+    const atHeldStart = excludeBackpackSwap && held.some(([hf]) => Math.abs(from - hf) <= 1.5);
+    const prevRem = prev != null && typeof prev[2] === 'number' ? Math.max(0, prev[2] - (from - prev[0])) : 0;
+    const refreshed = refreshers.some((rt) => rt >= from - 2 && rt <= from + 0.5);
+    // When an item leaves active inventory while cooling down (`prev[1]` at a `held` end) and returns later
+    // (`from` at a `held` start), `build.js` closes and reopens the cooldown interval. While away, the cooldown
+    // ticks at full speed (drop/stash) or half speed (backpack), so a resumed countdown has `init` within the
+    // expected remaining window (or 6 s min backpack swap) and is not a second activation.
+    const prevAtHeldEnd = excludeBackpackSwap && prev != null && held.some(([, he]) => Math.abs(prev[1] - he) <= 1.5);
+    const remAtLeave = prev != null && typeof prev[2] === 'number' ? Math.max(0, prev[2] - (prev[1] - prev[0])) : 0;
+    const awayGap = prev != null ? from - prev[1] : -1;
+    const remHalf = Math.max(0, remAtLeave - Math.max(0, awayGap) / 2);
+    const isResumed = atHeldStart && prevAtHeldEnd && !refreshed
+      && typeof init === 'number' && remAtLeave > 0 && awayGap >= 0
+      && init <= Math.max(remHalf + 0.75, 6.5);
+    if (isResumed) {
+      prev = curr;
+      continue;
+    }
+    // Moving an off-CD item out of the backpack puts it on a 6 s swap cooldown right as a `held` interval begins.
+    if (atHeldStart && typeof init === 'number' && init <= 6.5) {
       prev = null;
       continue;
     }
-    const prevRem = prev != null && typeof prev[2] === 'number' ? Math.max(0, prev[2] - (from - prev[0])) : 0;
-    const refreshed = refreshers.some((rt) => rt >= from - 2 && rt <= from + 0.5);
     // `build.js` closes and re-opens a shortened cooldown at the exact same timestamp (`from === prev[1]`).
     // Any positive gap (`from > prev[1]`) reflects an observed zero-cooldown sample (e.g. a reset), and a
     // Refresher Orb/Shard use in [from - 2, from + 0.5] likewise marks a reset rather than a cooldown cut.

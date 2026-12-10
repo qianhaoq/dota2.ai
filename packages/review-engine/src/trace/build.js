@@ -76,6 +76,7 @@ export const DEFENSIVE_MODIFIER = new Set([
   'modifier_ghost_state',
   'modifier_item_ethereal_blade_ethereal',
   'modifier_item_lotus_orb_active',
+  'modifier_antimage_counterspell',
   'modifier_item_aeon_disk_buff',
   'modifier_eul_cyclone',
   'modifier_wind_waker',

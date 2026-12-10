@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
+import { createTraceBuilder, linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 import { briefItemImpact, itemImpact } from '../../lib/agent/itemImpact.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
 import { reviewToolkit, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
@@ -700,5 +700,143 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
       );
       expect(htmlUnk).toContain(le.unk);
     }
+  });
+
+  it('#712 Codex P1 regressions: excludes resumed Sphere cooldowns after inventory gap and persists Counterspell through createTraceBuilder', () => {
+    // 1. Resumed cooldown after item leaves active inventory while cooling down (both full-speed drop & half-speed backpack),
+    //    while still counting a genuine post-expiry trigger or Refresher-reset trigger upon return.
+    const names = [
+      'npc_dota_hero_razor',
+      'npc_dota_hero_legion_commander',
+      'item_sphere',
+      'item_refresher',
+      'legion_commander_duel',
+    ];
+    const resumedTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 400,
+      heroes: [
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, hero_id: 104 },
+      ],
+      names,
+      items: [
+        {
+          item_sphere: {
+            held: [[90, 101], [103, 120], [122, 160], [185, 250], [260, 350]],
+            cd: [
+              [100, 101, 14], // 1) Real trigger #1 before leaving active inventory
+              [103, 114, 11], // Resumed countdown (full-speed drop, 11s left) -> NOT a 2nd trigger
+              [120, 120.5, 14], // 2) Real trigger #2 right before backpacked at 120
+              [122, 134, 12.5], // Resumed countdown (half-speed backpack, 12.5s left) -> NOT a 3rd trigger
+              [185, 199, 14], // 3) Real trigger #3 right upon pickup after previous CD long expired
+              [248, 250, 14], // 4) Real trigger #4 before leaving inventory
+              [260, 274, 14], // 5) Real trigger #5 after Refresher reset at 259.5
+            ],
+          },
+        },
+        {},
+      ],
+      casts: [
+        [99.9, 1, 4, 0, 1],
+        [119.9, 1, 4, 0, 2],
+        [184.9, 1, 4, 0, 3],
+        [247.9, 1, 4, 0, 4],
+        [259.9, 1, 4, 0, 5],
+      ],
+      item_uses: [
+        [259.5, 0, 3, 10, null], // Refresher right before return at 260
+      ],
+      modifiers: [],
+      deaths: [],
+    };
+    const resumedRes: any = itemImpact(resumedTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(resumedRes.passive_triggers_by_item).toEqual({ sphere: 5 });
+    expect(resumedRes.items[0].passive_triggers.map((x: any) => x.t)).toEqual([100, 120, 185, 248, 260]);
+
+    // 2. End-to-end createTraceBuilder -> finish -> linkHeroNames -> itemImpact retains modifier_antimage_counterspell.
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 125; t += 1) {
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'razor',
+        team: 3,
+        player_index: 5,
+        x: 0,
+        y: 0,
+        hp: 1500,
+        max_hp: 1500,
+        mana: 600,
+        level: 15,
+        life_state: 0,
+        abilities: [],
+        items: t >= 50 ? [{ name: 'item_sphere', slot: 0, cooldown: t >= 100 && t < 114 ? 114 - t : 0 }] : [],
+        controls: {},
+      });
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'antimage',
+        team: 2,
+        player_index: 0,
+        x: 300,
+        y: 0,
+        hp: 1500,
+        max_hp: 1500,
+        mana: 600,
+        level: 15,
+        life_state: 0,
+        abilities: [],
+        items: [],
+        controls: {},
+      });
+    }
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_MODIFIER_ADD',
+      t: 99.5,
+      attacker: 'npc_dota_hero_antimage',
+      attacker_team: 2,
+      target: 'npc_dota_hero_antimage',
+      target_team: 2,
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'modifier_antimage_counterspell',
+    }, 1);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_ABILITY',
+      t: 100.0,
+      attacker: 'npc_dota_hero_razor',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: 'npc_dota_hero_antimage',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'razor_static_link',
+    }, 2);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_MODIFIER_REMOVE',
+      t: 101.2,
+      attacker: 'npc_dota_hero_antimage',
+      attacker_team: 2,
+      target: 'npc_dota_hero_antimage',
+      target_team: 2,
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'modifier_antimage_counterspell',
+    }, 3);
+    const builtTrace = linkHeroNames(b.finish({ match_id: 9130456250 }));
+    expect(builtTrace.modifiers.some((m: any) => builtTrace.names[m[2]] === 'modifier_antimage_counterspell')).toBe(true);
+    const builtRes: any = itemImpact(builtTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    const sp = builtRes.items.find((x: any) => x.item === 'sphere');
+    expect(sp.passive_triggers_total).toBe(1);
+    expect(sp.passive_triggers_matched_to_reflected_my_cast).toBe(1);
+    expect(sp.passive_triggers[0].reflected_my_cast).toMatchObject({
+      ability: 'razor_static_link',
+      target: 'antimage',
+      reflected_by_modifier: 'antimage_counterspell',
+    });
   });
 });
