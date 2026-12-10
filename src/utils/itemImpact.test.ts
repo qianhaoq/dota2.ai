@@ -838,5 +838,76 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
       target: 'antimage',
       reflected_by_modifier: 'antimage_counterspell',
     });
+
+    // 3. Codex P1 round-2: excludes non-blockable / non-reflectable items (Spirit Vessel, Urn) and abilities
+    //    (KB not_blocked / not_reflected, Point Target) from both direct and reflection Sphere trigger attribution.
+    const ineligNames = [
+      'npc_dota_hero_rubick',
+      'npc_dota_hero_omniknight',
+      'npc_dota_hero_pudge',
+      'item_sphere',
+      'item_spirit_vessel',
+      'item_urn_of_shadows',
+      'omniknight_hammer_of_purity',
+      'pudge_meat_hook',
+      'rubick_spell_steal',
+      'modifier_item_lotus_orb_active',
+    ];
+    const ineligTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 450,
+      heroes: [
+        { key: 'rubick', npc: 'npc_dota_hero_rubick', team: 3, hero_id: 86 },
+        { key: 'omniknight', npc: 'npc_dota_hero_omniknight', team: 2, hero_id: 57 },
+        { key: 'pudge', npc: 'npc_dota_hero_pudge', team: 2, hero_id: 14 },
+      ],
+      names: ineligNames,
+      items: [
+        {
+          item_sphere: {
+            held: [[50, 450]],
+            cd: [
+              [100, 114, 14], // Enemy Spirit Vessel at 100 -> must stay unmatched
+              [150, 164, 14], // Enemy Urn of Shadows at 150 -> must stay unmatched
+              [200, 214, 14], // My Spirit Vessel on Lotus-active Omni at 200 -> must stay unmatched
+              [250, 264, 14], // Enemy omniknight_hammer_of_purity (KB not_blocked) at 250 -> must stay unmatched
+              [300, 314, 14], // Enemy pudge_meat_hook (Point Target) at 300 -> must stay unmatched
+              [350, 364, 14], // My rubick_spell_steal (KB not_reflected) on Lotus-active Omni at 350 -> must stay unmatched
+            ],
+          },
+        },
+        {},
+        {},
+      ],
+      casts: [
+        [250.0, 1, 6, 0, 1], // omniknight_hammer_of_purity on Rubick
+        [300.0, 2, 7, 0, 2], // pudge_meat_hook on Rubick
+        [350.0, 0, 8, 1, 3], // rubick_spell_steal on Lotus-active Omniknight
+      ],
+      item_uses: [
+        [100.0, 1, 4, 10, 0], // Enemy Spirit Vessel on Rubick
+        [150.0, 2, 5, 11, 0], // Enemy Urn of Shadows on Rubick
+        [200.0, 0, 4, 12, 1], // My Spirit Vessel on Lotus-active Omniknight
+      ],
+      modifiers: [
+        [199.0, 1, 9, 1, 1, 0],
+        [203.0, 1, 9, 1, 0, 0],
+        [349.0, 1, 9, 1, 1, 0],
+        [353.0, 1, 9, 1, 0, 0],
+      ],
+      deaths: [],
+    };
+    const ineligRes: any = itemImpact(ineligTrace, { hero: 'rubick' }, { match: { patch: 61 } as any, lang: 'en' });
+    const ineligSp = ineligRes.items.find((x: any) => x.item === 'sphere');
+    expect(ineligSp.passive_triggers_total).toBe(6);
+    expect(ineligSp.passive_triggers_matched_to_an_enemy_cast).toBe(0);
+    expect(ineligSp.passive_triggers_matched_to_reflected_my_cast).toBeUndefined();
+    expect(ineligSp.enemy_targeted_casts_on_me).toEqual({ before_item: 0, after_item: 0 });
+    for (const tr of ineligSp.passive_triggers) {
+      expect(tr.enemy_cast_on_me).toBeNull();
+      expect(tr.reflected_my_cast).toBeUndefined();
+    }
   });
 });
