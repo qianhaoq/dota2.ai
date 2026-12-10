@@ -804,6 +804,30 @@ describe('Agent service, replayTool & router in degraded mode', () => {
     expect(bkbRow.player_first_held).toBeNull();
     expect(bkbRow.player_first_purchased).toMatch(/^\d+:\d{2}$/);
 
+    // An upgrade used up on pickup (Aghanim's Shard, #707): its purchase comes from OpenDota's purchase log here, and the
+    // minimal trace's "no purchase log" is not left standing next to a purchase time.
+    const shardRows = (answer: unknown) => {
+      const out: any[] = [];
+      const walk = (v: any) => {
+        if (Array.isArray(v)) v.forEach(walk);
+        else if (v && typeof v === 'object') { if (v.item === 'aghanims_shard') out.push(v); Object.values(v).forEach(walk); }
+      };
+      walk(answer);
+      return out;
+    };
+    const doomShard = shardRows(createDegradedToolkit(parsedMatch, 'doom_bringer', { lang: 'en' })!.runTool('item_analysis', { hero: 'doom_bringer' }).pro_items);
+    expect(doomShard.length).toBeGreaterThan(0);
+    for (const row of doomShard) {
+      expect(row).toMatchObject({ consumed_on_pickup: true, player_first_purchased: '15:00' });
+      expect(row).not.toHaveProperty('purchase_not_known');
+    }
+    // No purchase log in the record: not known, said once on the row and in the gaps — never "not bought".
+    const noLog = { ...parsedMatch, players: parsedMatch.players.map((p: any) => ({ ...p, purchase_log: undefined })) };
+    const doomNoLog = createDegradedToolkit(noLog, 'doom_bringer', { lang: 'en' })!.runTool('item_analysis', { hero: 'doom_bringer' }).pro_items;
+    for (const row of shardRows(doomNoLog)) expect(row).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchase_log_in_opendota_json' });
+    expect(shardRows(doomNoLog).length).toBe(doomShard.length);
+    expect(doomNoLog.gaps).toEqual(expect.arrayContaining([expect.objectContaining({ topic: 'purchase_log' })]));
+
     // Recomputed pro_items:faceless_void evidence also removes the false never-held claim
     const resolvedPro = resolveDegradedRef(parsedMatch, 'pro_items:faceless_void', { hero: 'faceless_void', lang: 'en', includeGaps: true });
     expect(resolvedPro?.record?.note).not.toMatch(/No first-held time means the player never held it/i);

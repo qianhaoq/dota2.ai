@@ -108,6 +108,50 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
 
 /** Items that are bought to be used up, or are parts of nothing worth a line. */
 const CONSUMABLE = /^item_(tango|clarity|flask|faerie_fire|branches|ward_|enchanted_mango|famango|great_famango|tpscroll|smoke_of_deceit|dust|blood_grenade|tome_of_knowledge|infused_raindrop|bottle|madstone|recipe_)/;
+/**
+ * Upgrades that are used up when they reach the hero (Aghanim's Shard). They never sit in a slot — at most one 4 Hz
+ * sample catches one on its way in — so `trace.items` cannot say whether a hero has one: only the purchase log can.
+ * Read as "held" they are always "never held", and a review tells the player to buy what they already own (#707).
+ */
+export const CONSUMED_ON_PICKUP = new Set(['aghanims_shard']);
+
+/**
+ * The consumed-on-pickup upgrades a hero got, from the purchase log: `null` when the trace has no purchase log
+ * (not known), `[]` when it has one and none was bought. A purchase is not the pickup: one still in the stash at the
+ * end never reached the hero (`in_stash_at_end`). A Shard a Tormentor granted is no purchase; it is listed when the
+ * trace names this hero as its recipient (`tormentor_shards`, Trace v6), and not otherwise.
+ */
+function consumedUpgrades(trace, h, heroKey, end) {
+  if (!Array.isArray(trace.purchases)) return null;
+  const npc = nameId(trace, trace.heroes[h].npc);
+  const out = [];
+  for (const itemKey of CONSUMED_ON_PICKUP) {
+    const raw = `item_${itemKey}`;
+    let first = null;
+    for (const p of trace.purchases) {
+      if (npc < 0 || !Array.isArray(p) || p[1] !== npc || !Number.isFinite(p[0]) || trace.names[p[2]] !== raw) continue;
+      if (first == null || p[0] < first) first = p[0];
+    }
+    const grant = itemKey === 'aghanims_shard' && Array.isArray(trace.tormentor_shards)
+      ? trace.tormentor_shards.find((r) => r && r.shard_recipient === heroKey && Number.isFinite(r.t)) ?? null
+      : null;
+    if (first == null && grant == null) continue;
+    const seen = trace.items?.[h]?.[raw]?.held;
+    const stash = Array.isArray(trace.stash_items) ? trace.stash_items[h]?.[raw] : null;
+    const inStashAtEnd = first != null && Array.isArray(stash) && stash.length > 0 && stash.at(-1)[1] >= end - 2;
+    out.push({
+      ref: `item:${heroKey}:${itemKey}`,
+      item: itemKey,
+      ...(first != null ? { first_purchased: { t: first, clock: clock(first) } } : {}),
+      ...(grant ? { granted_by_tormentor: { t: grant.t, clock: clock(grant.t) } } : {}),
+      ...(Array.isArray(seen) && seen.length ? { first_held: { t: seen[0][0], clock: clock(seen[0][0]) } } : {}),
+      ...(inStashAtEnd ? { in_stash_at_end: true } : {}),
+    });
+  }
+  const at = (row) => (row.first_purchased ?? row.granted_by_tormentor).t;
+  return out.sort((x, y) => at(x) - at(y));
+}
+
 /** Power Treads accepts any of the three +6 attribute items in place of Belt of Strength. */
 const POWER_TREADS_STAT_ALTS = ['belt_of_strength', 'boots_of_elves', 'robe'];
 
@@ -402,6 +446,8 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
       ...(inStash ? { seen_in_stash_before_held: true } : {}),
       held_at_end: last >= end - 2,
       ...(last >= end - 2 ? {} : { last_held: { t: last, clock: clock(last) } }),
+      // Leaving the slot is its use, not its loss.
+      ...(CONSUMED_ON_PICKUP.has(itemKey) ? { consumed_on_pickup: true } : {}),
     };
   }).sort((a, b) => a.first_held.t - b.first_held.t);
 
@@ -410,8 +456,9 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
     ...sideOf(view, trace, h),
     [courierListKey]: courierDeaths,
     items,
+    consumed_upgrades: consumedUpgrades(trace, h, heroKey, end),
     ...(hasNeutralItems ? { neutral_items: heroNeutral } : {}),
-    note: 'first_purchased is when the hero paid for the item (direct shop purchase, or the last required component/recipe purchase for a composite item; null when absent or ambiguous in the purchase log). first_held is when the item first sat in an inventory, TP or neutral slot (not stash, backpack, or on a courier); components appear until they are built into something else. delivery_delay_seconds is first_held minus first_purchased (0 when held immediately, null when purchase or pre-horn delivery time is unknown). Courier deaths are hero-killed couriers of this hero\'s team from the combat log; a death during [first_purchased, first_held] is a factual lead, not proof of which courier died or what it carried.',
+    note: 'first_purchased is when the hero paid for the item (direct shop purchase, or the last required component/recipe purchase for a composite item; null when absent or ambiguous in the purchase log). first_held is when the item first sat in an inventory, TP or neutral slot (not stash, backpack, or on a courier); components appear until they are built into something else. consumed_upgrades are upgrades used up on pickup (Aghanim\'s Shard), which never sit in a slot: told by their purchase (null = no purchase log, [] = none bought), or granted_by_tormentor when the trace names this hero as the recipient of a Tormentor\'s Shard. delivery_delay_seconds is first_held minus first_purchased (0 when held immediately, null when purchase or pre-horn delivery time is unknown). Courier deaths are hero-killed couriers of this hero\'s team from the combat log; a death during [first_purchased, first_held] is a factual lead, not proof of which courier died or what it carried.',
     gaps: [
       ...(!hasPurchases ? [{ topic: 'item_purchases', reason: 'no_purchases_in_trace' }] : []),
       ...(hasPurchases && !patchItems ? [{ topic: 'item_purchases', reason: 'patch_item_recipes_not_provided: purchase_timing_requires_item_recipes' }] : []),

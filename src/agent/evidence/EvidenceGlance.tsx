@@ -1,7 +1,7 @@
 import React from 'react';
 import type { EvidenceItem, EvidenceRecord } from '../api';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
-import { pickLang, pretty, T, type Lang, type Tri } from './shared';
+import { pickLang, playerGotLabel, pretty, T, type Lang, type Tri } from './shared';
 
 /**
  * Compact, zero-click inline typographic telemetry strip shown inside poster finding cards BEFORE
@@ -191,7 +191,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
           <strong>{topProItem.name} {proShare}%</strong>
           {proBase != null && <> ({t(G.usually)} {proBase}%)</>}
           {dispelNames.length > 0 && <> · {t(T.buildDispels)} {dispelNames.join('/')}</>}
-          {' '}<em>{topProItem.player_first_held ?? t(G.never)}</em>
+          {' '}<em>{playerGotLabel(topProItem, t(T.purchased), t(G.never))}</em>
         </span>,
       );
     }

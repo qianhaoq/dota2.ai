@@ -37,7 +37,7 @@ export {
 export { matchOverview } from './tools/overview.js';
 export { deathContext, ownFountain, TRADE_SECONDS } from './tools/deaths.js';
 export { abilityAudit, immunityWindows } from './tools/abilities.js';
-export { fightTimeline, itemTimeline, tempoReport } from './tools/timeline.js';
+export { fightTimeline, itemTimeline, tempoReport, CONSUMED_ON_PICKUP } from './tools/timeline.js';
 
 const HERO = { type: 'string', description: 'Hero as in match_overview.heroes[].hero, e.g. "beastmaster".' };
 const TIME = { type: ['number', 'string'], description: 'Game time: seconds, or "mm:ss".' };
@@ -76,7 +76,7 @@ export const TRACE_TOOLS = [
   },
   {
     name: 'item_timeline',
-    description: "When a hero purchased (`first_purchased`, direct shop buy or last required component/recipe) and first held (`first_held`, in a usable slot — not stash, backpack, or on a courier) each item, in order, with `delivery_delay_seconds`, whether they still had it at the end, team courier deaths (`my_team_courier_deaths` / `enemy_team_courier_deaths`), and any team courier deaths during `[first_purchased, first_held]` (`*_courier_deaths_during_delivery`). Works for any hero of the match: use it for the player's build (distinguishing paid-but-undelivered items from slow farming) and for when an enemy finished a key item.",
+    description: "When a hero purchased (`first_purchased`, direct shop buy or last required component/recipe) and first held (`first_held`, in a usable slot — not stash, backpack, or on a courier) each item, in order, with `delivery_delay_seconds`, whether they still had it at the end, upgrades used up on pickup that never sit in a slot (`consumed_upgrades`: Aghanim's Shard, by its purchase), team courier deaths (`my_team_courier_deaths` / `enemy_team_courier_deaths`), and any team courier deaths during `[first_purchased, first_held]` (`*_courier_deaths_during_delivery`). Works for any hero of the match: use it for the player's build (distinguishing paid-but-undelivered items from slow farming) and for when an enemy finished a key item.",
     input_schema: { type: 'object', properties: { hero: HERO }, required: ['hero'], additionalProperties: false },
     run: itemTimeline,
   },

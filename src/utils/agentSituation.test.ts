@@ -10,6 +10,7 @@ import { MIN_FEW_GAMES, proItemsFor } from '../../lib/agent/proItems.js';
 import { patchData, patchForGame } from '../../lib/agent/patchData.js';
 import { itemLifts } from '../../lib/data/reference/matchups.js';
 import { deathContext, itemTimeline } from '../../packages/review-engine/src/trace/index.js';
+import { HEROES_BY_KEY } from '../../packages/review-engine/src/staticHeroes.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -288,5 +289,78 @@ describe('deaths in a fight are told apart from deaths outside one', () => {
   it('the review system prompt explains in_a_fight and _outside_fights', () => {
     const system = deepReviewSystem('en');
     for (const word of ['in_a_fight', '_outside_fights', 'enemies missing on minimap']) expect(system).toContain(word);
+  });
+});
+
+describe('an upgrade used up on pickup is told by its purchase, not by a slot it never sat in (#707)', () => {
+  // Every row about Aghanim's Shard anywhere in an answer.
+  const shardRows = (answer: unknown) => {
+    const out: any[] = [];
+    const walk = (v: any) => {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object') { if (v.item === 'aghanims_shard') out.push(v); Object.values(v).forEach(walk); }
+    };
+    walk(answer);
+    return out;
+  };
+
+  it('the purchase log and the match record agree on who has a Shard, for all ten heroes — and no slot ever held one', () => {
+    for (const h of trace.heroes) {
+      const tl: any = itemTimeline(trace, { hero: h.key });
+      const row = match.players.find((p: any) => p.hero_id === HEROES_BY_KEY.get(h.key)?.id);
+      expect([h.key, tl.consumed_upgrades.some((c: any) => c.item === 'aghanims_shard')]).toEqual([h.key, row.aghanims_shard === 1]);
+      expect(tl.items.some((i: any) => i.item === 'aghanims_shard')).toBe(false);
+    }
+  });
+
+  it('build_check says when the player bought the Shard, where it used to say "never held"', () => {
+    const pa: any = buildCheck(trace, { hero: 'phantom_assassin' }, { lang: 'en', match });
+    expect(pa.my_hero_kit_upgrades.shard).toMatchObject({ item: 'aghanims_shard', consumed_on_pickup: true, player_first_purchased: '22:46', player_has_it_at_end: true });
+    // Never in a slot, so no first-held time is claimed — and none is null.
+    expect(pa.my_hero_kit_upgrades.shard).not.toHaveProperty('player_first_held');
+    for (const detail of ['brief', 'full']) {
+      const rows = shardRows(buildCheck(trace, { hero: 'phantom_assassin', detail }, { lang: 'en', match }));
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect([detail, 'player_first_held' in row && row.player_first_held == null]).toEqual([detail, false]);
+    }
+    // An item that sits in a slot is told as before.
+    expect(pa.my_hero_kit_upgrades.scepter ?? { player_first_held: null }).toHaveProperty('player_first_held');
+    expect(Object.keys(pa.my_hero_kit_upgrades.scepter ?? {})).not.toContain('consumed_on_pickup');
+  });
+
+  it('no purchase row is "no purchase", and whether they have one is the match record\'s to say', () => {
+    const withRecord: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match });
+    expect(withRecord.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: false });
+    // Without a match record nothing says whether they have one: a Tormentor grants a Shard with no purchase.
+    const bare: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en' });
+    expect(bare.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null });
+    expect(bare.my_hero_kit_upgrades.shard).not.toHaveProperty('player_has_it_at_end');
+    // A Shard the match record shows and the purchase log does not (a Tormentor's): they have it, and did not buy it.
+    const granted = { ...match, players: match.players.map((p: any) => (p.hero_id === 38 ? { ...p, aghanims_shard: 1 } : p)) };
+    expect((buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match: granted }) as any).my_hero_kit_upgrades.shard).toMatchObject({ player_first_purchased: null, player_has_it_at_end: true });
+  });
+
+  it('a Tormentor\'s Shard the trace names the player as the recipient of is told with its time', () => {
+    const granted = { ...trace, tormentor_shards: [{ t: 1250, team: 3, shard_recipient: 'beastmaster', shard_source: 'modifier_item_aghanims_shard' }] };
+    const r: any = buildCheck(granted, { hero: 'beastmaster' }, { lang: 'en' });
+    expect(r.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, player_granted_by_tormentor: '20:50' });
+    expect(resolveRef(granted, 'item:beastmaster:aghanims_shard', { hero: 'beastmaster', lang: 'en' })?.record).toMatchObject({ granted_by_tormentor: { clock: '20:50' } });
+  });
+
+  it('a trace with no purchase log does not say "not bought"', () => {
+    const { purchases: _purchases, ...noLog } = trace as any;
+    const r: any = buildCheck(noLog, { hero: 'phantom_assassin' }, { lang: 'en' });
+    expect(r.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchases_in_trace' });
+    expect(r.my_hero_kit_upgrades.shard).not.toHaveProperty('player_has_it_at_end');
+  });
+
+  it('the Shard\'s purchase has a ref a review can cite and a reader can open', () => {
+    const rec: any = resolveRef(trace, 'item:phantom_assassin:aghanims_shard', { hero: 'phantom_assassin', lang: 'en', match });
+    expect(rec?.record).toMatchObject({ item: 'aghanims_shard', first_purchased: { clock: '22:46' } });
+    expect(resolveRef(trace, 'item:beastmaster:aghanims_shard', { hero: 'beastmaster', lang: 'en', match })).toBeNull();
+    // What item_analysis shows the model carries that ref.
+    const kit: any = reviewToolkit({ trace, hero: 'phantom_assassin', lang: 'en', match });
+    const full: any = kit.runTool('item_analysis', { hero: 'phantom_assassin', mode: 'full' });
+    expect(full.item_timeline.consumed_upgrades).toEqual([{ ref: 'item:phantom_assassin:aghanims_shard', item: 'aghanims_shard', first_purchased: { t: 1366.1, clock: '22:46' } }]);
   });
 });
