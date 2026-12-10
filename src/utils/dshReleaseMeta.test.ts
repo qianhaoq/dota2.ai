@@ -322,6 +322,7 @@ describe('hasBundledChanges & workflow_run bundled-path gating', () => {
     expect(hasBundledChanges(['packages/review-engine/data/static-heroes.json'])).toBe(true);
     expect(hasBundledChanges(['lib/aiLanguage.js'])).toBe(true);
     expect(hasBundledChanges(['LICENSE'])).toBe(true);
+    expect(hasBundledChanges(['NOTICE'])).toBe(true);
     expect(hasBundledChanges(['.github/workflows/dsh-release.yml'])).toBe(true);
     expect(hasBundledChanges(['.github/scripts/dsh-release-meta.mjs'])).toBe(true);
     expect(hasBundledChanges(['.github/workflows/ci.yml'])).toBe(false);
@@ -657,6 +658,7 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
       'lib/data/reference/data/names.json',
       'lib/data/reference/data/benchmarks.json',
       'LICENSE',
+      'NOTICE',
       'packages/dsh/package.json',
       'packages/dsh/cordis.patch.yml',
       'packages/dsh/icon.svg',

@@ -16,7 +16,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "author": "Hao Qian",
   "repository": {
     "type": "git",
@@ -40,7 +40,8 @@
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=24.9",

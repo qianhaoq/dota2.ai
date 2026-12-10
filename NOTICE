@@ -1,0 +1,33 @@
+dota2.ai
+Copyright 2026 dota2.ai contributors
+https://github.com/qianhaoq/dota2.ai
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material
+--------------------
+
+The License applies to this project's own source code and documentation. It
+does not apply to material that belongs to others. That material stays under
+its owners' terms and is not licensed to you by this project:
+
+* Dota 2 game content: hero renders, and the names, descriptions and values
+  of heroes, items and abilities, including the per-patch snapshots and what
+  is compiled from them. Copyright Valve Corporation.
+* Mechanics text and tables from DOTA2 刀塔百科 (https://wiki.dota2.com.cn),
+  and what is compiled from them.
+* Match statistics from OpenDota (https://www.opendota.com) and STRATZ
+  (https://stratz.com).
+
+If you redistribute this project or build on it, your use of that material
+is between you and its owners.
+
+Trademarks
+----------
+
+Dota, Dota 2 and Steam are trademarks of Valve Corporation. This is a fan
+project, not affiliated with, endorsed or sponsored by Valve Corporation or
+Perfect World.
+
+The License does not grant permission to use the dota2.ai name or logo,
+except as needed to describe where the software comes from (Section 6).

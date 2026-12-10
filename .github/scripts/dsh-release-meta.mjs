@@ -36,6 +36,7 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'package.json',
   'package-lock.json',
   'LICENSE',
+  'NOTICE',
   '.github/workflows/dsh-release.yml',
   '.github/scripts/dsh-release-meta.mjs',
 ]);

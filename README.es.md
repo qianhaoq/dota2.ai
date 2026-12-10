@@ -9,7 +9,7 @@
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
 [![Dota 2 Parche 7.42 / 7.42a](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![Plugin DeepSeek Harness](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![Licencia: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+[![Licencia: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d6b46a.svg)](LICENSE)
 
 [**Qué muestra**](#qué-te-muestra-dota2ai) · [**Partida real (`#9100904020`)**](#una-partida-real-de-dem-al-veredicto) · [**4 formas de usarlo**](#cuatro-formas-de-usar-dota2ai) · [**Cómo funciona**](#cómo-funciona-y-garantías-de-ingeniería) · [**Desarrollo local**](#autoalojamiento-y-desarrollo) · [**Contacto**](#código-abierto-comentarios-y-contacto) · [**English**](README.md) · [**简体中文**](README.zh-CN.md) · [**Русский**](README.ru.md)
 
@@ -243,6 +243,6 @@ Nuestro agradecimiento sincero al ecosistema de datos abiertos y código abierto
 - **Errores y sugerencias**: [https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
 - **X (novedades y mensajes)**: [https://x.com/kilocean](https://x.com/kilocean)
 - **Correo**: [qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
-- **Licencia**: [PolyForm-Noncommercial-1.0.0](LICENSE) — gratis para revisión personal, estudio, investigación y herramientas sin fines de lucro. El alojamiento comercial o los productos de pago requieren licencia comercial.
+- **Licencia**: [Apache-2.0](LICENSE) — libre para usar, modificar, autoalojar y crear obras derivadas, también con fines comerciales; conserva la licencia y el archivo [NOTICE](NOTICE). El contenido del juego de Valve y los demás datos de terceros indicados en `NOTICE` no están cubiertos por ella.
 
 <sub>Proyecto hecho por fans, no afiliado ni respaldado por Valve Corporation ni Perfect World. Dota, Dota 2 y Steam son marcas registradas de Valve Corporation.</sub>
