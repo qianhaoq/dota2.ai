@@ -177,16 +177,58 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
             <p className="ag-rec-line">
               <span className="ag-chip is-me"><DotaItemIcon itemKey={it.item} size="xs" /><b>{it.first_held}</b> · {it.name ?? N(it.item)}</span>
               {it.uses_total != null && <span className="ag-chip"><em>{it.uses_total}</em> {t(T.itemImpactUses)}</span>}
-              {it.uses_on_enemy_heroes != null && <span className="ag-chip">{t(T.itemImpactOnEnemies)} <em>{it.uses_on_enemy_heroes}</em></span>}
+              {'passive_triggers_total' in it && (
+                it.passive_triggers_total == null ? (
+                  <span className="ag-chip">{t(T.itemImpactPassiveUnknown)}</span>
+                ) : (
+                  <span className={`ag-chip ${it.passive_triggers_total > 0 ? 'is-good' : ''}`}>
+                    <em>{it.passive_triggers_total}</em> {t(T.itemImpactPassiveTriggers)}
+                  </span>
+                )
+              )}
+              {typeof it.passive_triggers_matched_to_an_enemy_cast === 'number' && (
+                <span className="ag-chip">{t(T.itemImpactPassiveMatched)} <em>{it.passive_triggers_matched_to_an_enemy_cast}</em></span>
+              )}
+              {typeof it.passive_triggers_matched_to_reflected_my_cast === 'number' && it.passive_triggers_matched_to_reflected_my_cast > 0 && (
+                <span className="ag-chip">{t(T.itemImpactPassiveReflected)} <em>{it.passive_triggers_matched_to_reflected_my_cast}</em></span>
+              )}
+              {it.enemy_targeted_casts_on_me && typeof it.enemy_targeted_casts_on_me === 'object' && (
+                <span className="ag-chip">
+                  {t(T.itemImpactTargetedOnMe)}{' '}
+                  <em>
+                    {t(T.itemImpactBeforeAfter)
+                      .replace('{a}', String(it.enemy_targeted_casts_on_me.before_item))
+                      .replace('{b}', String(it.enemy_targeted_casts_on_me.after_item))}
+                  </em>
+                </span>
+              )}
+              {it.uses_on_enemy_heroes != null && (it.active_role !== 'self_or_ally' || it.uses_on_enemy_heroes > 0) && (
+                <span className="ag-chip">{t(T.itemImpactOnEnemies)} <em>{it.uses_on_enemy_heroes}</em></span>
+              )}
               {typeof it.uses_on_illusions === 'number' && it.uses_on_illusions > 0 && (
                 <span className="ag-chip">{t(T.itemImpactOnIllusions)} <em>{it.uses_on_illusions}</em></span>
               )}
-              {it.target_died_within_10s != null && (
+              {it.target_died_within_10s != null && (it.active_role !== 'self_or_ally' || it.target_died_within_10s > 0) && (
                 <span className={`ag-chip ${it.target_died_within_10s > 0 ? 'is-good' : ''}`}>
                   {t(T.itemImpactKills10s)} <em>{it.target_died_within_10s}</em>
                 </span>
               )}
             </p>
+            {Array.isArray(it.passive_triggers) && it.passive_triggers.length > 0 && (
+              <p className="ag-rec-line">
+                <span>{t(T.itemImpactPassiveLog)}</span>
+                {it.passive_triggers.slice(0, 12).map((tr: any, idx: number) => (
+                  <span key={`${tr.clock}-${idx}`} className="ag-chip">
+                    <b>{tr.clock}</b>{' '}
+                    {tr.enemy_cast_on_me
+                      ? `${N(tr.enemy_cast_on_me.by)} · ${tr.enemy_cast_on_me.ability ? N(tr.enemy_cast_on_me.ability) : N(tr.enemy_cast_on_me.item)}`
+                      : tr.reflected_my_cast
+                        ? `${N(tr.reflected_my_cast.reflected_by_modifier)} (${N(tr.reflected_my_cast.target)} ← ${tr.reflected_my_cast.ability ? N(tr.reflected_my_cast.ability) : N(tr.reflected_my_cast.item)})`
+                        : t(T.itemImpactPassiveUnmatched)}
+                  </span>
+                ))}
+              </p>
+            )}
             {Array.isArray(it.target_counter_responses_within_5s) && it.target_counter_responses_within_5s.length > 0 && (
               <p className="ag-rec-line">
                 <span>{t(T.itemImpactResponses5s)}</span>

@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 import { briefItemImpact, itemImpact } from '../../lib/agent/itemImpact.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
-import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { reviewToolkit, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { EvidenceRecordView } from '../agent/EvidenceCard';
 
@@ -546,5 +546,159 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
     expect(pikeCounters.find((c: any) => c.item === 'cyclone')).toBeUndefined();
     expect(pikeCounters.find((c: any) => c.item === 'lotus_orb')?.counter_kinds).toEqual(['spell_reflect']);
     expect(pikeCounters.find((c: any) => c.item === 'sphere')?.counter_kinds).toEqual(['spell_block']);
+  });
+
+  it('#712: tracks Linken\'s Sphere passive Spellblock triggers, Lotus reflections, backpack swaps, Refresher resets, and blank-source gaps', () => {
+    const names = [
+      'npc_dota_hero_razor',
+      'npc_dota_hero_sven',
+      'npc_dota_hero_legion_commander',
+      'npc_dota_hero_necrolyte',
+      'item_sphere',
+      'item_refresher',
+      'item_orchid',
+      'legion_commander_duel',
+      'razor_static_link',
+      'modifier_item_lotus_orb_active',
+    ];
+    const mkSphereTrace = (overrides: Record<string, any> = {}) => ({
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 3200,
+      heroes: [
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'sven', npc: 'npc_dota_hero_sven', team: 3, hero_id: 18 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, hero_id: 104 },
+        { key: 'necrolyte', npc: 'npc_dota_hero_necrolyte', team: 2, hero_id: 36 },
+      ],
+      names,
+      items: [
+        {
+          item_sphere: {
+            // Two held intervals: bought at 1620 (27:00), backpacked and swapped back at 1700 (28:20) with 6s swap CD!
+            held: [[1620, 1690], [1700, 3200]],
+            cd: [
+              [1657, 1671, 14], // 1) Direct LC Duel at 1656.9 (-0.1s)
+              [1700.5, 1706.5, 6], // Excluded: 6s backpack swap CD right at held start 1700!
+              [1750, 1764, 14], // Excluded: paired with manual ally transfer on Sven at 1750.1
+              [1800, 1808, 14], // 2) Direct enemy Orchid item use at 1799.8 (-0.2s)
+              [1808, 1814, 4], // Excluded: mid-CD reduction split (isCut, from===prev[1], no refresher)
+              [1900, 1905, 14], // 3) Unmatched passive trigger (e.g. secondary projectile)
+              [1905, 1919, 14], // 4) Refresher reset at 1904.5 -> counted as separate passive trigger (matched to LC Duel at 1904.9)
+              [2333, 2347, 14], // 5) Verified Lotus Orb reflection of Razor's static_link on Necro at 2333.1 (+0.1s)
+            ],
+          },
+        },
+        {},
+        {},
+        {},
+      ],
+      casts: [
+        [900, 2, 7, 0, 1], // Before Linken's (15:00) -> counts in enemy_targeted_casts_on_me.before_item
+        [1656.9, 2, 7, 0, 2], // Direct LC Duel -> trigger 1
+        [1904.9, 2, 7, 0, 3], // Direct LC Duel after Refresher -> trigger 4
+        [2333.1, 0, 8, 3, 4], // Razor static_link on Lotus-active Necro -> trigger 5
+      ],
+      item_uses: [
+        [1750.1, 0, 4, 10, 1], // Manual Linken's transfer on ally Sven
+        [1799.8, 3, 6, 11, 0], // Enemy Necro Orchid on Razor -> trigger 2 (also counts in after_item)
+        [1904.5, 0, 5, 12, null], // Razor Refresher Orb
+      ],
+      modifiers: [
+        [2332.1, 3, 9, 3, 1, 0], // Necro gains modifier_item_lotus_orb_active
+        [2334.6, 3, 9, 3, 0, 0], // Necro loses modifier_item_lotus_orb_active
+      ],
+      deaths: [],
+      ...overrides,
+    });
+
+    const res: any = itemImpact(mkSphereTrace(), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(res.passive_triggers_by_item).toEqual({ sphere: 5 });
+    const sp = res.items.find((x: any) => x.item === 'sphere');
+    expect(sp).toMatchObject({
+      uses_total: 1,
+      passive_triggers_total: 5,
+      passive_triggers_matched_to_an_enemy_cast: 3,
+      passive_triggers_matched_to_reflected_my_cast: 1,
+      enemy_targeted_casts_on_me: { before_item: 1, after_item: 3 },
+    });
+    expect(sp.passive_triggers).toHaveLength(5);
+    expect(sp.passive_triggers[0].enemy_cast_on_me).toEqual({ by: 'legion_commander', ability: 'legion_commander_duel', dt: -0.1 });
+    expect(sp.passive_triggers[1].enemy_cast_on_me).toEqual({ by: 'necrolyte', item: 'orchid', dt: -0.2 });
+    expect(sp.passive_triggers[2]).toMatchObject({ clock: '31:40', enemy_cast_on_me: null });
+    expect(sp.passive_triggers[2].reflected_my_cast).toBeUndefined();
+    expect(sp.passive_triggers[3].enemy_cast_on_me).toEqual({ by: 'legion_commander', ability: 'legion_commander_duel', dt: -0.1 });
+    expect(sp.passive_triggers[4].reflected_my_cast).toEqual({
+      ability: 'razor_static_link',
+      target: 'necrolyte',
+      reflected_by_modifier: 'item_lotus_orb_active',
+      dt: 0.1,
+    });
+
+    // briefItemImpact + verifyText integration.
+    const brief = briefItemImpact(res);
+    expect(brief?.passive_triggers_by_item).toEqual({ sphere: 5 });
+    expect(brief?.items[0]).toMatchObject({
+      passive_triggers_total: 5,
+      passive_triggers_matched_to_an_enemy_cast: 3,
+      passive_triggers_matched_to_reflected_my_cast: 1,
+      enemy_targeted_casts_on_me: { before_item: 1, after_item: 3 },
+    });
+    expect(verifyText("Your Linken's Sphere triggered 5 times.", [res]).ok).toBe(true);
+
+    // Blank-source tests (Unknown != false): missing cd, missing casts, missing item_uses.
+    const noCdTrace = mkSphereTrace();
+    delete (noCdTrace.items[0].item_sphere as any).cd;
+    const noCd: any = itemImpact(noCdTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noCd.passive_triggers_by_item).toBeNull();
+    expect(noCd.items[0].passive_triggers_total).toBeNull();
+    expect(noCd.items[0].passive_triggers).toBeNull();
+    expect(noCd.gaps).toContainEqual({ topic: 'passive_item_triggers', item: 'sphere', reason: 'no_item_cooldown_samples_in_trace' });
+
+    const noCasts: any = itemImpact(mkSphereTrace({ casts: undefined }), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noCasts.items[0].passive_triggers_total).toBe(5);
+    expect(noCasts.items[0].passive_triggers_matched_to_an_enemy_cast).toBeNull();
+    expect(noCasts.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(noCasts.gaps).toContainEqual({ topic: 'passive_item_triggers_attribution', item: 'sphere', reason: 'no_casts_in_trace' });
+
+    const noUses: any = itemImpact(mkSphereTrace({ item_uses: undefined }), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noUses.items[0].passive_triggers_total).toBeNull();
+    expect(noUses.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(noUses.gaps).toContainEqual({ topic: 'passive_item_triggers', item: 'sphere', reason: 'no_item_uses_in_trace_cannot_separate_manual_from_passive' });
+
+    const legacy4Col: any = itemImpact(
+      mkSphereTrace({ item_uses: [[1750.1, 0, 4, 10], [1799.8, 3, 6, 11], [1904.5, 0, 5, 12]] }),
+      { hero: 'razor' },
+      { match: { patch: 61 } as any, lang: 'en' },
+    );
+    expect(legacy4Col.items[0].passive_triggers_total).toBe(5);
+    expect(legacy4Col.items[0].passive_triggers_matched_to_an_enemy_cast).toBeNull();
+    expect(legacy4Col.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(legacy4Col.gaps).toContainEqual({ topic: 'item_use_targets', reason: 'item_targets_not_in_trace' });
+
+    // 4-language EconomyCards rendering (passive triggers + null unknown).
+    const langExpects: Array<{ lang: 'en' | 'zh' | 'ru' | 'es'; trig: string; unk: string }> = [
+      { lang: 'en', trig: 'passive triggers', unk: 'passive triggers unknown' },
+      { lang: 'zh', trig: '次被动触发', unk: '被动触发次数未知' },
+      { lang: 'ru', trig: 'пассивных срабатываний', unk: 'пассивные срабатывания неизвестны' },
+      { lang: 'es', trig: 'activaciones pasivas', unk: 'activaciones pasivas desconocidas' },
+    ];
+    for (const le of langExpects) {
+      const html = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: res.ref, kind: 'item_impact', record: res, names: { razor: 'Razor', legion_commander: 'LC', legion_commander_duel: 'Duel', necrolyte: 'Necro', razor_static_link: 'Static Link', item_lotus_orb_active: 'Lotus Orb' } },
+          lang: le.lang,
+        }),
+      );
+      expect(html).toContain(le.trig);
+      const htmlUnk = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: noCd.ref, kind: 'item_impact', record: noCd, names: { razor: 'Razor' } },
+          lang: le.lang,
+        }),
+      );
+      expect(htmlUnk).toContain(le.unk);
+    }
   });
 });

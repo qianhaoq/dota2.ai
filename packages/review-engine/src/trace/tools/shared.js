@@ -161,15 +161,21 @@ export function refresherTimes(trace, npc) {
   }
   return out;
 }
-export function cooldownActivations(entry, manualRows, refreshers = []) {
+export function cooldownActivations(entry, manualRows, refreshers = [], { checkLevel = true, excludeBackpackSwap = false } = {}) {
   if (!Array.isArray(entry?.cd)) return null;
   const sorted = [...entry.cd].sort((a, b) => a[0] - b[0]);
+  const held = Array.isArray(entry.held) ? entry.held : [];
   const starts = [];
   let prev = null;
   for (let i = 0; i < sorted.length; i += 1) {
     const curr = sorted[i];
     const [from, to, init] = curr;
-    if (abilityLevel(entry, from + 0.5) <= 0) continue;
+    if (checkLevel && abilityLevel(entry, from + 0.5) <= 0) continue;
+    // Moving an item out of the backpack puts it on a 6 s swap cooldown right as a `held` interval begins.
+    if (excludeBackpackSwap && typeof init === 'number' && init <= 6.5 && held.some(([hf]) => Math.abs(from - hf) <= 1.5)) {
+      prev = null;
+      continue;
+    }
     const prevRem = prev != null && typeof prev[2] === 'number' ? Math.max(0, prev[2] - (from - prev[0])) : 0;
     const refreshed = refreshers.some((rt) => rt >= from - 2 && rt <= from + 0.5);
     // `build.js` closes and re-opens a shortened cooldown at the exact same timestamp (`from === prev[1]`).

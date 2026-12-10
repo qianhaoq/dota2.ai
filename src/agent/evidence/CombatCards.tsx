@@ -301,9 +301,24 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             : r.trigger ? <> · {t(r.trigger === 'auto' ? T.autoTriggered : T.manualCast)}</> : <> · {t(T.target)} {N(r.target)}</>}
         </p>
         <p className="ag-rec-line">
+          {r.target_net_worth_rank_at_minute != null && (
+            <span className="ag-chip">{t(T.targetNwRank).replace('{n}', String(r.target_net_worth_rank_at_minute))}</span>
+          )}
           {r.target_spell_immune != null && <span className={`ag-chip ${r.target_spell_immune ? 'is-warn' : ''}`}>{t(r.target_spell_immune ? T.immune : T.notImmune)}</span>}
           {r.target_stunned_seconds != null && <span className={`ag-chip ${r.target_stunned_seconds > 0 ? 'is-good' : 'is-warn'}`}>{r.target_stunned_seconds > 0 ? `${t(T.stunned)} ${r.target_stunned_seconds}${t(T.sec)}` : t(T.noStun)}</span>}
         </p>
+        {'richer_enemies_within_1300' in r && (
+          <p className="ag-rec-line">
+            <span>{t(T.richerEnemiesNear)}</span>
+            {r.richer_enemies_within_1300 == null ? (
+              <span className="ag-none">{t(T.states.unknown)}</span>
+            ) : r.richer_enemies_within_1300.length > 0 ? (
+              r.richer_enemies_within_1300.map((h: string) => <span key={h} className="ag-chip is-enemy">{N(h)}</span>)
+            ) : (
+              <span className="ag-none">{t(T.nobody)}</span>
+            )}
+          </p>
+        )}
         <p className="ag-rec-line">
           <span>{t(T.near)}</span>
           {r.allies_within_1300 == null && r.enemies_within_1300 == null
