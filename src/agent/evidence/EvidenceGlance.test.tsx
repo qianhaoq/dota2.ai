@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { EvidenceGlance, primaryGlanceRef } from './EvidenceGlance';
+import { playerGotLabel } from './shared';
 import { EvidenceRecordView } from '../EvidenceCard';
 import type { EvidenceRecord } from '../api';
 
@@ -207,6 +208,73 @@ describe('EvidenceGlance', () => {
     expect(container.querySelectorAll('.pz-glance-chip').length).toBe(0);
     expect(container.querySelectorAll('.pz-glance-seg.is-warn').length).toBe(0);
     expect(container.querySelectorAll('.pz-glance-seg.is-good').length).toBe(1);
+  });
+});
+
+describe('an upgrade used up on pickup is shown by its purchase (#707)', () => {
+  const buildWith = (row: Record<string, unknown>): EvidenceRecord => ({
+    status: 'ok',
+    ref: 'build:razor:silencer',
+    kind: 'build',
+    names: { silencer: 'Silencer', razor: 'Razor' },
+    record: {
+      ref: 'build:razor',
+      hero: 'razor',
+      damage_in_my_deaths: { share_from_enemy_attacks: 0.3, share_from_enemy_abilities_and_items: 0.7, by_enemy: [] },
+      my_big_items_in_order: [],
+      my_team_courier_deaths: [],
+      answers_to_top_killers: [{
+        killer: 'silencer',
+        pro_items_against_this_killer: [{ item: 'aghanims_shard', name: "Aghanim's Shard", share_of_pro_games_against_this_hero: 0.44, share_usually: 0.27, ...row }],
+      }],
+      most_built_in_this_bracket: null,
+      most_built_by_pros_on_this_hero: null,
+      gap_closers: { mine: null, enemies: [] },
+    },
+  });
+
+  it('a Shard the player bought is not "not built" / "never held"', () => {
+    const bought = buildWith({ consumed_on_pickup: true, player_first_purchased: '30:24' });
+    const glance = render(<EvidenceGlance data={bought} lang="en" />);
+    expect(glance.container.textContent).toContain('Purchased 30:24');
+    expect(glance.container.textContent).not.toContain('not built');
+    cleanup();
+    const card = render(<EvidenceRecordView data={bought} lang="en" />);
+    expect(card.container.textContent).toContain('Purchased 30:24');
+    expect(card.container.textContent).not.toContain('never held');
+    expect(card.container.querySelectorAll('.ag-chip.is-good').length).toBe(1);
+  });
+
+  it('with no purchase row it is "never" only when the record can say so', () => {
+    // A purchase log with no Shard in it, and a match record that says they ended without one.
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: false }, 'Purchased', 'never held')).toBe('never held');
+    // A purchase log with no Shard in it and no match record: whether they have one is not known (a Tormentor's).
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null }, 'Purchased', 'never held')).toBeNull();
+    // No purchase log at all: not known.
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchases_in_trace' }, 'Purchased', 'never held')).toBeNull();
+    // The match record says they have one (a Tormentor's): not "never".
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: true }, 'Purchased', 'never held')).toBeNull();
+    // The trace names the player as the recipient of a Tormentor's Shard: its time.
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, player_granted_by_tormentor: '20:50' }, 'Purchased', 'never held')).toBe('20:50');
+    // An item that sits in a slot reads as before.
+    expect(playerGotLabel({ player_first_held: '17:20' }, 'Purchased', 'never held')).toBe('17:20');
+    expect(playerGotLabel({ player_first_held: null }, 'Purchased', 'never held')).toBe('never held');
+  });
+
+  it('the Shard\'s own record opens on its purchase instead of crashing on a slot time it does not have', () => {
+    const rec: EvidenceRecord = {
+      status: 'ok', ref: 'item:razor:aghanims_shard', kind: 'item', names: { aghanims_shard: "Aghanim's Shard" },
+      record: { ref: 'item:razor:aghanims_shard', item: 'aghanims_shard', first_purchased: { t: 1824.1, clock: '30:24' } },
+    };
+    const { container } = render(<EvidenceRecordView data={rec} lang="en" />);
+    expect(container.textContent).toContain('30:24');
+    expect(container.textContent).toContain('Purchased');
+    expect(container.textContent).not.toContain('First held');
+    cleanup();
+    const granted: EvidenceRecord = { ...rec, record: { ref: 'item:razor:aghanims_shard', item: 'aghanims_shard', granted_by_tormentor: { t: 1250, clock: '20:50' } } };
+    const again = render(<EvidenceRecordView data={granted} lang="en" />);
+    expect(again.container.textContent).toContain('20:50');
+    expect(again.container.textContent).toContain('Tormentor');
   });
 });
 

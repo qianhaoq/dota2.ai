@@ -1,6 +1,6 @@
 import React from 'react';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
-import { Bar, buildingLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx, type Tri } from './shared';
+import { Bar, buildingLabel, playerGotLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx, type Tri } from './shared';
 
 type EconSegTone = 'lane' | 'neutral' | 'kills' | 'objectives' | 'other';
 interface EconSeg {
@@ -116,8 +116,13 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
         : [];
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.first_held.clock}</b> · <DotaItemIcon itemKey={r.item} size="sm" /> {N(r.item)} · {t(T.firstHeld)}</p>
-        {(r.first_purchased || (typeof r.delivery_delay_seconds === 'number' && r.delivery_delay_seconds > 0)) && (
+        {/* An upgrade used up on pickup (Aghanim's Shard) never sat in a slot: its record is its purchase. */}
+        {r.first_held
+          ? <p className="ag-rec-head"><b>{r.first_held.clock}</b> · <DotaItemIcon itemKey={r.item} size="sm" /> {N(r.item)} · {t(T.firstHeld)}</p>
+          : r.first_purchased
+            ? <p className="ag-rec-head"><b>{r.first_purchased.clock}</b> · <DotaItemIcon itemKey={r.item} size="sm" /> {N(r.item)} · {t(T.purchased)}</p>
+            : <p className="ag-rec-head"><b>{r.granted_by_tormentor?.clock}</b> · <DotaItemIcon itemKey={r.item} size="sm" /> {N(r.item)} · {t(T.logKind.tormentor_kill)}</p>}
+        {r.first_held && (r.first_purchased || (typeof r.delivery_delay_seconds === 'number' && r.delivery_delay_seconds > 0)) && (
           <p className="ag-rec-line">
             {r.first_purchased && (
               <span className="ag-chip">
@@ -406,10 +411,10 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
             {k.pro_items_against_this_killer.slice(0, 6).map((x: any) => {
               const mech = counterSummary(x);
               return (
-                <span key={x.item} className={`ag-chip ${x.player_first_held ? 'is-good' : ''}`}>
+                <span key={x.item} className={`ag-chip ${x.player_first_held || x.player_first_purchased ? 'is-good' : ''}`}>
                   <DotaItemIcon itemKey={x.item} size="xs" />
                   {x.name} {pc(x.share_of_pro_games_against_this_hero)} ({t(T.buildUsually)} {pc(x.share_usually)})
-                  {mech ? ` · ${mech}` : ''} <em>{x.player_first_held ?? t(T.never)}</em>
+                  {mech ? ` · ${mech}` : ''} <em>{playerGotLabel(x, t(T.purchased), t(T.never))}</em>
                 </span>
               );
             })}

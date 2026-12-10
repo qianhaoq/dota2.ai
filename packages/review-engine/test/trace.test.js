@@ -994,6 +994,45 @@ describe('trace tools on a real game', () => {
     expect([at(pa, 'bfury'), at(pa, 'black_king_bar')]).toEqual(['15:47', '21:29']);
   });
 
+  it('item_timeline: an upgrade used up on pickup is told by its purchase, never by a slot (#707)', () => {
+    // Aghanim's Shard is consumed when it reaches the hero. Six heroes of this game bought one and none of them
+    // ever has it in a slot, so the held list alone says all six never had it.
+    const pa = run('item_timeline', { hero: 'phantom_assassin' });
+    expect(pa.items.find((i) => i.item === 'aghanims_shard')).toBeUndefined();
+    expect(pa.consumed_upgrades).toEqual([{ ref: 'item:phantom_assassin:aghanims_shard', item: 'aghanims_shard', first_purchased: { t: 1366.1, clock: '22:46' } }]);
+    const bought = trace.heroes.filter((h) => run('item_timeline', { hero: h.key }).consumed_upgrades.length > 0).map((h) => h.key);
+    expect(bought).toEqual(['axe', 'phantom_assassin', 'necrolyte', 'venomancer', 'undying', 'skywrath_mage']);
+    // Bought none: an empty list, a fact because the purchase log is there to say so.
+    expect(run('item_timeline', { hero: 'beastmaster' }).consumed_upgrades).toEqual([]);
+
+    // No purchase log: not known, which is not "none".
+    const { purchases: _purchases, ...noLog } = trace;
+    const unknown = runTraceTool(noLog, 'item_timeline', { hero: 'phantom_assassin' });
+    expect(unknown.consumed_upgrades).toBeNull();
+    expect(unknown.gaps).toContainEqual({ topic: 'item_purchases', reason: 'no_purchases_in_trace' });
+
+    // Bought, and still in the stash when the game ended: it never reached the hero.
+    const h = trace.heroes.findIndex((x) => x.key === 'phantom_assassin');
+    const end = trace.t0 + trace.n - 1;
+    const stash = trace.heroes.map((_, i) => (i === h ? { item_aghanims_shard: [[1366.3, end]] } : {}));
+    expect(runTraceTool({ ...trace, stash_items: stash }, 'item_timeline', { hero: 'phantom_assassin' }).consumed_upgrades[0]).toMatchObject({ first_purchased: { clock: '22:46' }, in_stash_at_end: true });
+    const passedThrough = trace.heroes.map((_, i) => (i === h ? { item_aghanims_shard: [[1366.3, 1366.5]] } : {}));
+    expect(runTraceTool({ ...trace, stash_items: passedThrough }, 'item_timeline', { hero: 'phantom_assassin' }).consumed_upgrades[0]).not.toHaveProperty('in_stash_at_end');
+
+    // A sample that caught it in a slot on its way in: the slot time is kept, and leaving the slot is not losing it.
+    const items = trace.items.map((m, i) => (i === h ? { ...m, item_aghanims_shard: { held: [[1380.2, 1380.5]], cd: [] } } : m));
+    const seen = runTraceTool({ ...trace, items }, 'item_timeline', { hero: 'phantom_assassin' });
+    expect(seen.consumed_upgrades[0]).toMatchObject({ first_purchased: { clock: '22:46' }, first_held: { t: 1380.2, clock: '23:00' } });
+    expect(seen.items.find((i) => i.item === 'aghanims_shard')).toMatchObject({ consumed_on_pickup: true, held_at_end: false, last_held: { clock: '23:00' } });
+    // An item that sits in a slot is not marked.
+    expect(seen.items.find((i) => i.item === 'bfury')).not.toHaveProperty('consumed_on_pickup');
+
+    // A Shard a Tormentor granted is no purchase: listed when the trace names its recipient, and only for them.
+    const granted = { ...trace, tormentor_shards: [{ t: 1250, team: 3, shard_recipient: 'beastmaster', shard_source: 'modifier_item_aghanims_shard' }, { t: 1900, team: 3, shard_recipient: null, shard_source: null }] };
+    expect(runTraceTool(granted, 'item_timeline', { hero: 'beastmaster' }).consumed_upgrades).toEqual([{ ref: 'item:beastmaster:aghanims_shard', item: 'aghanims_shard', granted_by_tormentor: { t: 1250, clock: '20:50' } }]);
+    expect(runTraceTool(granted, 'item_timeline', { hero: 'mirana' }).consumed_upgrades).toEqual([]);
+  });
+
   it('who won is whose Ancient fell, not who landed the last hit on it', () => {
     // In 7 of 32 parsed games the Ancient's kill row names no side (taker 0). Read off the taker, both teams
     // were told they lost and a reader with no side was told nobody won.

@@ -821,3 +821,18 @@ export interface EvidenceRenderCtx {
   N: (key: string | null | undefined) => string;
   doingOf: (h: any) => string;
 }
+
+/**
+ * When the player got an item, for a chip. An item that sits in a slot: the time it was first held, else "never".
+ * An upgrade used up on pickup (Aghanim's Shard) never sits in a slot, so it is told by its purchase, or by the time
+ * a Tormentor granted it when the trace names the player as the recipient. With neither, it is "never" only when the
+ * match record says the hero ended without one: no purchase row is not "has none" (a Tormentor grants a Shard with
+ * no purchase, and the trace does not always name who got it), so without that record nothing is shown.
+ */
+export function playerGotLabel(x: any, purchased: string, never: string): string | null {
+  if (typeof x?.player_first_held === 'string' && x.player_first_held) return x.player_first_held;
+  if (typeof x?.player_first_purchased === 'string' && x.player_first_purchased) return `${purchased} ${x.player_first_purchased}`;
+  if (typeof x?.player_granted_by_tormentor === 'string' && x.player_granted_by_tormentor) return x.player_granted_by_tormentor;
+  if (x?.consumed_on_pickup) return x.player_has_it_at_end === false ? never : null;
+  return never;
+}
