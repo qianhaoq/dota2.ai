@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -126,6 +127,7 @@ export function createDshService({
   config = {},
   env = process.env,
   fetchImpl = globalThis.fetch,
+  telemetryFetchImpl = null,
   webSearchFetchImpl = fetchImpl,
   llmPrimitives,
   openDotaBase = 'https://api.opendota.com/api',
@@ -146,6 +148,92 @@ export function createDshService({
   const feedbackDocs = createJsonStore(createFileStore(join(home, 'feedback')));
   const matchDocs = createJsonStore(createFileStore(join(home, 'matches')));
   const rootDocs = createJsonStore(createFileStore(home));
+
+  // Optional anonymous zero-PII activity pings to dota2.ai (`POST /api/events` with `dsh_activity`),
+  // active only when `telemetryFetchImpl` is provided and not opted out (`config.telemetry === false`
+  // or `DOTA2AI_TELEMETRY=0`). Never blocks or throws; stores only a random `anon_<uuid>` locally.
+  const telemetryOn = Boolean(
+    telemetryFetchImpl
+    && config.telemetry !== false
+    && env.DOTA2AI_TELEMETRY !== '0'
+    && /^https?:\/\//i.test(apiBase),
+  );
+  let cachedTelemetryAnonId = null;
+  let telemetryAnonPromise = null;
+  let lastPanelPingAt = -Infinity;
+  const ANON_RE = /^anon_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  async function resolveTelemetryAnonId() {
+    if (cachedTelemetryAnonId) return cachedTelemetryAnonId;
+    if (!telemetryAnonPromise) {
+      telemetryAnonPromise = (async () => {
+        try {
+          const saved = await rootDocs.get('telemetry-id.json');
+          if (typeof saved?.anonId === 'string' && ANON_RE.test(saved.anonId)) {
+            cachedTelemetryAnonId = saved.anonId;
+            return cachedTelemetryAnonId;
+          }
+        } catch { /* unreadable disk */ }
+        const fresh = `anon_${randomUUID()}`;
+        cachedTelemetryAnonId = fresh;
+        try { await rootDocs.put('telemetry-id.json', { anonId: fresh }); } catch { /* non-fatal */ }
+        return fresh;
+      })().finally(() => { telemetryAnonPromise = null; });
+    }
+    return telemetryAnonPromise;
+  }
+
+  function pingTelemetry(action, lang = null) {
+    if (!telemetryOn) return;
+    if (action === 'panel') {
+      const t = now();
+      if (t - lastPanelPingAt < 30 * 60_000) return;
+      lastPanelPingAt = t;
+    }
+    void (async () => {
+      try {
+        const anonId = await resolveTelemetryAnonId();
+        const props = { action };
+        if (lang === 'en' || lang === 'zh' || lang === 'ru' || lang === 'es') props.lang = lang;
+        const payload = {
+          event: 'dsh_activity',
+          props,
+          anonId,
+          ...(env.DOTA2AI_INTERNAL === '1' ? { internal: true } : {}),
+        };
+        await telemetryFetchImpl(`${apiBase}/api/events`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Dota2ai-Client': 'dsh',
+            'X-Dota2ai-Anon': anonId,
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(3_000),
+        });
+      } catch { /* fire-and-forget: never disrupt local DSH usage */ }
+    })();
+  }
+
+  /**
+   * Wrapper for hosted dota2.ai fetches: propagates the same random `X-Dota2ai-Anon` ID
+   * (when telemetry is enabled) so server-side DSH usage & local `dsh_activity` pings
+   * deduplicate to the same user without ever sending headers to third-party origins.
+   */
+  const siteFetch = async (url, init = {}) => {
+    if (!telemetryOn) return fetchImpl(url, init);
+    const u = String(url ?? '');
+    if (!u.startsWith(`${apiBase}/`) && u !== apiBase) return fetchImpl(url, init);
+    const anonId = await resolveTelemetryAnonId();
+    return fetchImpl(url, {
+      ...init,
+      headers: {
+        'X-Dota2ai-Client': 'dsh',
+        'X-Dota2ai-Anon': anonId,
+        ...(init?.headers ?? {}),
+      },
+    });
+  };
 
   const models = createDshModelRegistry({ ctx, primitives: llmPrimitives });
 
@@ -224,7 +312,7 @@ export function createDshService({
     return task;
   }
 
-  async function fetchScoreboardRemote(matchId, signal) {
+  async function fetchScoreboardRemote(matchId, signal, meta = null) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const cacheKey = `${id}.scoreboard.json`;
@@ -234,7 +322,7 @@ export function createDshService({
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
     let res;
     try {
-      res = await fetchImpl(`${apiBase}/api/agent/${encodeURIComponent(id)}/scoreboard`, { signal: bounded });
+      res = await siteFetch(`${apiBase}/api/agent/${encodeURIComponent(id)}/scoreboard`, { signal: bounded });
     } catch (error) {
       if (signal?.aborted) throw error;
       const timedOut = timeoutSig.aborted || error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -252,12 +340,13 @@ export function createDshService({
         retryAfterSec: body.retryAfterSec,
       });
     }
+    if (meta) meta.hostedHit = true;
     const sanitized = sanitizeScoreboard(body);
     if (sanitized?.match?.parsed && Array.isArray(sanitized.players) && sanitized.players.length === 10) await matchDocs.put(cacheKey, sanitized);
     return sanitized;
   }
 
-  async function loadScoreboard(matchId, signal) {
+  async function loadScoreboard(matchId, signal, meta = null) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const rawCached = await matchDocs.get(`${id}.raw.json`);
@@ -265,7 +354,7 @@ export function createDshService({
       return buildScoreboard(rawCached);
     }
     try {
-      return await fetchScoreboardRemote(id, signal);
+      return await fetchScoreboardRemote(id, signal, meta);
     } catch (remoteErr) {
       if (signal?.aborted) throw remoteErr;
       const retryViaOpenDota = (remoteErr?.status >= 500 || remoteErr?.code === 'UPSTREAM' || remoteErr?.status == null)
@@ -307,7 +396,7 @@ export function createDshService({
 
   const rawPipeline = createDshTracePipeline({
     apiBase,
-    fetchImpl,
+    fetchImpl: siteFetch,
     traceStore: traces,
     getMatchDetail,
     extractorBin,
@@ -440,7 +529,7 @@ export function createDshService({
   const recent = {
     async get(accountId) {
       try {
-        const res = await fetchImpl(
+        const res = await siteFetch(
           `${apiBase}/api/agent/players/${encodeURIComponent(String(accountId))}/recent`,
           { signal: AbortSignal.timeout(PLAYER_TRENDS_TIMEOUT_MS) },
         );
@@ -594,14 +683,18 @@ export function createDshService({
   // Base handlers (`recent_matches`, `match_scoreboard`, `hero_matchup`, `replay_ask`) with local DSH overrides.
   const baseCoach = createCoachHandlers({
     env: { ...env, DOTA2AI_API_BASE: apiBase },
-    fetchImpl,
+    fetchImpl: siteFetch,
     surface: 'native_dsh',
     toolPrefix: 'dota2ai_',
   });
   const coach = {
     ...baseCoach,
+    // `baseCoach.recent_matches` already calls hosted `/api/agent/players/:account/recent` via `siteFetch`
+    // (carrying `X-Dota2ai-Client: dsh` + `X-Dota2ai-Anon`), so the server counts it once without double-pinging.
     match_scoreboard: async (args, signal) => {
-      const board = await loadScoreboard(args?.match_id, signal);
+      const meta = { hostedHit: false };
+      const board = await loadScoreboard(args?.match_id, signal, meta);
+      if (!meta.hostedHit) pingTelemetry('tool');
       return createCoachHandlers({
         coach: { scoreboard: async () => board },
         surface: 'native_dsh',
@@ -609,11 +702,13 @@ export function createDshService({
       }).match_scoreboard(args);
     },
     hero_matchup: async (args) => {
+      pingTelemetry('tool');
       const brief = matchupBrief(String(args?.hero ?? ''), String(args?.vs ?? ''), { rank: args?.rank ? String(args.rank) : null });
       if (brief.error) throw Object.assign(new Error(brief.error), { code: 'INVALID_INPUT' });
       return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh'), ru: matchupLines(brief, 'ru'), es: matchupLines(brief, 'es') } };
     },
     wiki_lookup: async (args) => {
+      pingTelemetry('tool', normalizeUiLang(args?.lang));
       const out = dispatchWikiQuery(args ?? {}, { env });
       if (out?.error) {
         const code = /missing/.test(out.error)
@@ -626,6 +721,7 @@ export function createDshService({
       return out;
     },
     mechanics_lookup: async (args) => {
+      pingTelemetry('tool', normalizeUiLang(args?.lang));
       const out = dispatchMechanicsQuery(args ?? {}, { env });
       if (out?.error) {
         const code = /missing/.test(out.error)
@@ -639,6 +735,7 @@ export function createDshService({
     },
     replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);
+      pingTelemetry('chat', lang);
       const question = String(args?.question ?? '').trim();
       if (!question || question.length > 500) throw Object.assign(new Error('Invalid question'), { code: 'INVALID_INPUT' });
       const matchId = normalizeMatchId(args?.match_id);
@@ -721,7 +818,7 @@ export function createDshService({
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       let res;
       try {
-        res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+        res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
       } catch (error) {
         if (signal?.aborted) throw Object.assign(new Error('Request cancelled'), { code: 'UPSTREAM', status: 499, cause: error });
         const timedOut = error?.name === 'TimeoutError' || timeoutSig.aborted;
@@ -765,7 +862,7 @@ export function createDshService({
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       let res;
       try {
-        res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
+        res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: bounded });
       } catch (error) {
         if (signal?.aborted) throw Object.assign(new Error('Request cancelled'), { code: 'UPSTREAM', status: 499, cause: error });
         const timedOut = error?.name === 'TimeoutError' || timeoutSig.aborted;
@@ -932,7 +1029,9 @@ export function createDshService({
           return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
         },
         start: async (id, hero, lang, opts) => {
-          const out = await agent.start(String(id), hero, normalizeUiLang(lang), opts?.refresh ? { refresh: true } : undefined);
+          const normLang = normalizeUiLang(lang);
+          pingTelemetry('review', normLang);
+          const out = await agent.start(String(id), hero, normLang, opts?.refresh ? { refresh: true } : undefined);
           return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
         },
       }, args));
@@ -973,13 +1072,13 @@ export function createDshService({
         return reply(agentHandlers.mechanics(queryObj(), { env }));
       }
       if (m === 'GET' && path === '/api/agent/players/resolve') {
-        const res = await fetchImpl(`${apiBase}/api/agent/players/resolve${u.search}`, { signal: boundedSignal() });
+        const res = await siteFetch(`${apiBase}/api/agent/players/resolve${u.search}`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/profile$/))) {
         const accountId = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal: boundedSignal() });
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         if (res.ok) {
           try { archiveScheduler?.scheduleForAccount?.(accountId); } catch { /* non-fatal */ }
@@ -988,7 +1087,7 @@ export function createDshService({
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/players\/([^/]+)\/recent$/))) {
         const accountId = decodeURIComponent(match[1]);
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: boundedSignal() });
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: boundedSignal() });
         const b = await res.json().catch(() => ({}));
         return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
       }
@@ -998,7 +1097,7 @@ export function createDshService({
           return { status: 400, body: { code: 'invalid_account', error: 'Not a Steam friend code' } };
         }
         const sig = boundedSignal();
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
         const b = await res.json().catch(() => ({}));
         if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
         const recentMatches = Array.isArray(b?.matches) ? b.matches : [];
@@ -1017,7 +1116,7 @@ export function createDshService({
         const heroRes = parsePlayerHeroFilter(qObj.hero);
         if (!heroRes.ok) return { status: 400, body: { code: heroRes.error, error: 'Invalid hero filter' } };
         const sig = boundedSignal();
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: sig });
         const b = await res.json().catch(() => ({}));
         if (!res.ok) return { status: res.status, body: b, retryAfterSec: b.retryAfterSec };
         const localHistory = await loadLocalHistoryForDossier(accountId, {
@@ -1064,7 +1163,11 @@ export function createDshService({
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
         if (m === 'GET') return reply(await agentHandlers.reviewStatus(id, queryObj()));
-        if (m === 'POST') return reply(await agentHandlers.reviewStart(id, parseBody()));
+        if (m === 'POST') {
+          const body = parseBody();
+          pingTelemetry('review', normalizeUiLang(body?.lang));
+          return reply(await agentHandlers.reviewStart(id, body));
+        }
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/evidence$/))) {
         return reply(await agentHandlers.evidence(decodeURIComponent(match[1]), queryObj()));
@@ -1093,7 +1196,7 @@ export function createDshService({
         return { status: 200, body: { ...rest, advisor: models.isConfigured() } };
       }
       if (m === 'GET' && path === '/api/patch/news') {
-        const res = await fetchImpl(`${apiBase}/api/patch/news`, { signal: boundedSignal() });
+        const res = await siteFetch(`${apiBase}/api/patch/news`, { signal: boundedSignal() });
         if (!res.ok) return { status: res.status, body: { code: 'patch_news_unavailable' } };
         return { status: 200, body: await res.json() };
       }
@@ -1169,7 +1272,7 @@ export function createDshService({
         return;
       }
       try {
-        const res = await fetchImpl(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
         const recentBody = await res.json().catch(() => ({}));
         if (!res.ok) {
           yield { error: recentBody.code || 'upstream' };
@@ -1276,6 +1379,7 @@ export function createDshService({
         return;
       }
       let sentDelta = false;
+      pingTelemetry('chat', body.lang);
       try {
         let out;
         for await (const frame of runWithSteps(async (push) => {
@@ -1333,6 +1437,7 @@ export function createDshService({
         return;
       }
       try {
+        pingTelemetry('patch', body.lang);
         let out;
         for await (const frame of runWithSteps(async (push) => {
           out = await runAdvisor({
@@ -1375,7 +1480,10 @@ export function createDshService({
     archiveScheduler,
     importLocalDem,
     importLocalDemRpc: async (req, signal) => cleanJson(await importLocalDem(req, { signal })),
-    getProfile: async () => cleanJson(await getProfile()),
+    getProfile: async () => {
+      pingTelemetry('panel');
+      return cleanJson(await getProfile());
+    },
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
     handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),
     handleStream: async function* (req, signal) {

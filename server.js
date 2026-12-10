@@ -58,6 +58,15 @@ import { warmShowcase } from './lib/agent/showcase.js';
 import { createPatchRouter } from './lib/patch/router.js';
 import { createPatchNews } from './lib/patch/news.js';
 import { createSiteFeedbackRouter } from './lib/siteFeedback.js';
+import { createDiscussionsRouter } from './lib/discussions.js';
+import {
+  createUsageStatsRouter,
+  createUsageStatsService,
+  createUsageTrackingMiddleware,
+  instrumentMcpReplayApi,
+  isInternalRequest,
+  resolveUserToken,
+} from './lib/usageStats.js';
 import { createChatLogger } from './lib/chatLog.js';
 import { createLiveNotes } from './lib/patch/liveNotes.js';
 import { createValveFetch } from './lib/patch/valveFetch.js';
@@ -890,12 +899,31 @@ let httpServer = null;
 process.once('SIGTERM', () => {
   balanceMonitor?.stop();
   agentArchiveScheduler?.stop();
-  const marked = Promise.race([agentService.shutdown(), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
-  const exit = () => marked.finally(() => process.exit(0));
-  setTimeout(exit, 8500).unref();
-  if (!httpServer) return void exit();
-  httpServer.close(exit);
-  httpServer.closeIdleConnections?.();
+  usageStatsService.stop();
+  let exited = false;
+  const done = () => {
+    if (exited) return;
+    exited = true;
+    process.exit(0);
+  };
+  setTimeout(done, 8500).unref();
+  // Drain active HTTP requests first so `res.once('finish')` usage deltas are captured before the final flush.
+  const drainHttp = httpServer
+    ? Promise.race([
+      new Promise((resolve) => {
+        httpServer.close(() => resolve());
+        httpServer.closeIdleConnections?.();
+      }),
+      new Promise((resolve) => setTimeout(resolve, 4500).unref()),
+    ])
+    : Promise.resolve();
+  drainHttp
+    .then(() => Promise.race([
+      Promise.allSettled([agentService.shutdown(), usageStatsService.flush()]),
+      new Promise((resolve) => setTimeout(resolve, 3500).unref()),
+    ]))
+    .catch(() => {})
+    .finally(done);
 });
 const parseDailyMax = Number(process.env.AGENT_PARSE_DAILY_MAX) > 0 ? Number(process.env.AGENT_PARSE_DAILY_MAX) : 300;
 const reviewDailyMax = envPositiveInt('AGENT_REVIEW_DAILY_MAX', 0, 100000);
@@ -948,6 +976,24 @@ const agentRouter = createAgentRouter({
   log: (msg) => console.warn(`[agent] ${msg}`),
   chatLog: chatLogger.record,
 });
+// Full-channel usage telemetry & public dashboard (lib/usageStats.js):
+// daily UTC aggregates + zero-PII HyperLogLog DAU sketches persisted under usage-stats/.
+const usageStatsBlobs = (() => {
+  const name = (process.env.AGENT_BUCKET || '').trim();
+  if (name && agentBlobs) { try { return { store: createBucketStore(createGcsBucket(name), 'usage-stats/'), kind: 'gcs' }; } catch { return null; } }
+  if (process.env.AGENT_REVIEW_DIR) return { store: createFileStore(path.join(process.env.AGENT_REVIEW_DIR, 'usage-stats')), kind: 'file' };
+  return null;
+})();
+const usageStatsService = createUsageStatsService({
+  store: usageStatsBlobs ? createJsonStore(usageStatsBlobs.store) : null,
+  storageKind: usageStatsBlobs ? usageStatsBlobs.kind : 'memory',
+  salt: process.env.USAGE_STATS_SALT || process.env.AGENT_DAILY_CAP_SALT || process.env.AGENT_BUCKET || 'dota2ai-usage-v1',
+  log: (msg) => console.warn(`[usage-stats] ${msg}`),
+});
+usageStatsService.start();
+app.use(createUsageTrackingMiddleware({ service: usageStatsService, resolveClientIp }));
+app.use(createUsageStatsRouter({ service: usageStatsService, resolveClientIp }));
+
 app.use(agentRouter);
 
 // The patch advisor: what the current patch changed and how heroes are doing since (lib/patch). Its chat
@@ -996,6 +1042,21 @@ app.use(createSiteFeedbackRouter({
   log: (msg) => console.log(`[site-feedback] ${msg}`),
 }));
 
+// In-site anonymous community discussion board (lib/discussions.js): persisted under discussions/.
+const discussionsBlobs = (() => {
+  const name = (process.env.AGENT_BUCKET || '').trim();
+  if (name && agentBlobs) { try { return { store: createBucketStore(createGcsBucket(name), 'discussions/'), kind: 'gcs' }; } catch { return null; } }
+  if (process.env.AGENT_REVIEW_DIR) return { store: createFileStore(path.join(process.env.AGENT_REVIEW_DIR, 'discussions')), kind: 'file' };
+  return null;
+})();
+app.use(createDiscussionsRouter({
+  store: discussionsBlobs ? createJsonStore(discussionsBlobs.store) : null,
+  storageKind: discussionsBlobs ? discussionsBlobs.kind : 'memory',
+  resolveClientIp,
+  guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
+  log: (msg) => console.log(`[discussions] ${msg}`),
+}));
+
 // Remote MCP endpoint (/mcp) and agent discovery doc (/llms.txt).
 const mcpRequestApis = new WeakMap();
 const mcpApiForRequest = (req, res) => {
@@ -1009,7 +1070,14 @@ const mcpApiForRequest = (req, res) => {
 attachMcp(app, {
   coachForRequest: (req, res) => mcpApiForRequest(req, res),
   // MCP replay_review: the agent's deep review, under the same per-caller limits as the page (lib/agent/replayTool.js).
-  replayForRequest: (req, res) => { const api = mcpApiForRequest(req, res); return { review: (args) => replayReview(api, args) }; },
+  replayForRequest: (req, res) => {
+    const api = instrumentMcpReplayApi(mcpApiForRequest(req, res), {
+      service: usageStatsService,
+      req,
+      resolveClientIp,
+    });
+    return { review: (args) => replayReview(api, args) };
+  },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 
@@ -1062,12 +1130,18 @@ app.post('/api/events', (req, res) => {
     return res.status(429).json({ ok: false, error: 'rate limited' });
   }
 
+  const internalHeader = isInternalRequest(req);
+  usageStatsService.recordAnalyticsEvent(validated, {
+    userToken: resolveUserToken(req, resolveClientIp, validated.anonId),
+    internal: internalHeader,
+  });
+
   console.log(JSON.stringify({
     type: 'analytics',
     event: validated.event,
     props: validated.props,
     anonId: validated.anonId,
-    ...(validated.internal ? { internal: true } : {}),
+    ...(validated.internal || internalHeader ? { internal: true } : {}),
     ts: new Date().toISOString(),
   }));
   return res.status(202).json({ ok: true });

@@ -40,6 +40,8 @@ describe('validateAnalyticsEvent', () => {
       ['team_audit_shared', { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy', url: '/r/x' }, { matchId: '9100904020', lang: 'ru', side: 'radiant', tone: 'spicy', method: 'copy' }],
       ['byok_key_saved', { persist: false, key: ['sk', 'drop', '0'.repeat(12)].join('-') }, { persist: false }],
       ['byok_key_cleared', { key: ['sk', 'drop', '0'.repeat(12)].join('-') }, {}],
+      ['page_view', { page: 'community', lang: 'zh', pathname: '/r/123' }, { page: 'community', lang: 'zh' }],
+      ['dsh_activity', { action: 'review', lang: 'en', secret: 'nope' }, { action: 'review', lang: 'en' }],
     ];
     expect(cases.map((c) => c[0]).sort()).toEqual([...ANALYTICS_EVENTS].sort());
     // review_failed's reason is a word the server made, never text: anything else is dropped.

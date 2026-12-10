@@ -94,6 +94,21 @@ describe('App routes', () => {
     });
   });
 
+  it('/community and /stats resolve their lazy routes without falling back home', async () => {
+    renderRoute('/community?lang=en');
+    await waitFor(() => {
+      expect(screen.getByTestId('where').textContent).toBe('/community?lang=en');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Community Discussions');
+    });
+    cleanup();
+
+    renderRoute('/stats?lang=en');
+    await waitFor(() => {
+      expect(screen.getByTestId('where').textContent).toBe('/stats?lang=en');
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Usage & Traffic Monitor');
+    });
+  });
+
   it('ScrollManager resets window scroll on pathname PUSH, skips search-only REPLACE, hash jumps, and POP', async () => {
     renderRoute('/', { withControls: true });
     expect(scrollToSpy).not.toHaveBeenCalled();

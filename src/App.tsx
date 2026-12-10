@@ -6,6 +6,7 @@ import { CoachHome } from './coach/CoachHome';
 import { PanelHistoryProvider } from './coach/panelHistory';
 import { useLang } from './coach/ui';
 import { useDota2AiRuntime } from './runtime/dota2aiRuntime';
+import { trackPageView } from './services/analytics';
 
 const AgentMatchPage = lazy(() =>
   import('./agent/AgentMatchPage').then((m) => ({ default: m.AgentMatchPage })),
@@ -18,6 +19,12 @@ const PatchPage = lazy(() =>
 );
 const DevelopersPage = lazy(() =>
   import('./developers/DevelopersPage').then((m) => ({ default: m.DevelopersPage })),
+);
+const CommunityPage = lazy(() =>
+  import('./community/CommunityPage').then((m) => ({ default: m.CommunityPage })),
+);
+const StatsPage = lazy(() =>
+  import('./stats/StatsPage').then((m) => ({ default: m.StatsPage })),
 );
 
 const ROUTE_COPY = {
@@ -140,25 +147,48 @@ const ScrollManager: React.FC = () => {
   return null;
 };
 
+/** Emits one lightweight route-bucket `page_view` event on each pathname transition on the web surface. */
+const PageViewTracker: React.FC = () => {
+  const { pathname } = useLocation();
+  const { lang } = useLang();
+  const inDsh = useDota2AiRuntime().surface === 'dsh';
+  const lastTrackedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (inDsh) return;
+    if (lastTrackedRef.current === pathname) return;
+    lastTrackedRef.current = pathname;
+    trackPageView(pathname, lang);
+  }, [pathname, lang, inDsh]);
+
+  return null;
+};
+
 /**
  * Route table, exported separately from BrowserRouter so tests can render it
  * under a MemoryRouter. Routes:
- *  - `/`            Focused command portal (guest) or lazy personal cockpit (bound)
- *  - `/r/:matchId`  Lazy Match Studio / Deep Replay Review
- *  - `/p/:accountId` Lazy Player Hub & Cross-Match Coach
- *  - `/patch`       Lazy Patch Notes & Patch Advisor
- *  - `/developers`  Lazy DSH / BYOK / MCP / CLI / HTTP docs
+ *  - `/`                    Focused command portal (guest) or lazy personal cockpit (bound)
+ *  - `/r/:matchId`          Lazy Match Studio / Deep Replay Review
+ *  - `/p/:accountId`        Lazy Player Hub & Cross-Match Coach
+ *  - `/patch`               Lazy Patch Notes & Patch Advisor
+ *  - `/developers`          Lazy DSH / BYOK / MCP / CLI / HTTP docs
+ *  - `/community[/:topicId]` Lazy Community Discussion Board & Threads
+ *  - `/stats`               Lazy Public Usage & Channel Monitoring Dashboard
  */
 export const AppRoutes: React.FC = () => {
   useVisualViewportHeight();
   return (
     <PanelHistoryProvider>
       <ScrollManager />
+      <PageViewTracker />
       <Routes>
         <Route path="/r/:matchId" element={<LazyRoute><AgentMatchPage /></LazyRoute>} />
         <Route path="/p/:accountId" element={<LazyRoute><PlayerHub /></LazyRoute>} />
         <Route path="/patch" element={<LazyRoute><PatchPage /></LazyRoute>} />
         <Route path="/developers" element={<LazyRoute><DevelopersPage /></LazyRoute>} />
+        <Route path="/community" element={<LazyRoute><CommunityPage /></LazyRoute>} />
+        <Route path="/community/:topicId" element={<LazyRoute><CommunityPage /></LazyRoute>} />
+        <Route path="/stats" element={<LazyRoute><StatsPage /></LazyRoute>} />
         <Route path="/" element={<CoachHome />} />
         <Route path="*" element={<ToHome />} />
       </Routes>

@@ -36,7 +36,9 @@ export type AnalyticsEventName =
   | 'team_audit_ready'
   | 'team_audit_shared'
   | 'byok_key_saved'
-  | 'byok_key_cleared';
+  | 'byok_key_cleared'
+  | 'page_view'
+  | 'dsh_activity';
 
 export type AnalyticsProps = Record<string, string | number | boolean>;
 
@@ -54,6 +56,20 @@ export function pageKind(pathname: string): 'home' | 'match' | 'other' {
   return /^\/r\/\d+\/?$/.test(pathname) ? 'match' : 'other';
 }
 
+export type TrackedPageKind = 'home' | 'match' | 'player' | 'patch' | 'developers' | 'community' | 'stats' | 'other';
+
+/** Route bucket for `page_view` telemetry: never the raw pathname or IDs. */
+export function routePageKind(pathname: string): TrackedPageKind {
+  if (pathname === '/' || pathname === '') return 'home';
+  if (/^\/r\/\d+\/?$/.test(pathname)) return 'match';
+  if (/^\/p\/[^/]+\/?$/.test(pathname)) return 'player';
+  if (pathname === '/patch' || pathname.startsWith('/patch/')) return 'patch';
+  if (pathname === '/developers' || pathname.startsWith('/developers/')) return 'developers';
+  if (pathname === '/community' || pathname.startsWith('/community/')) return 'community';
+  if (pathname === '/stats' || pathname.startsWith('/stats/')) return 'stats';
+  return 'other';
+}
+
 export interface AnalyticsEventPayload {
   event: AnalyticsEventName;
   props: AnalyticsProps;
@@ -69,6 +85,7 @@ export interface AnalyticsEventPayload {
  */
 export const INTERNAL_STORAGE_KEY = 'dota2ai.internal';
 export const INTERNAL_HEADER = 'X-Dota2ai-Internal';
+export const ANON_HEADER = 'X-Dota2ai-Anon';
 
 /** What a page URL's query says about the mark: true to set it, false to clear it, null to leave it. */
 export function internalFromSearch(search: string): boolean | null {

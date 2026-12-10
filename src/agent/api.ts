@@ -1,6 +1,6 @@
 /** Client for the review agent (lib/agent/router.js). */
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
-import { internalHeaders } from '../services/analytics';
+import { anonHeaders, internalHeaders } from '../services/analytics';
 import { BYOK_HEADER, byokHeaders } from './byokStore';
 import type { Bi, MatchType } from '../coach/types';
 
@@ -485,7 +485,7 @@ export async function runTeamAuditStream(
   });
   let res = await runtimeFetch(`/api/agent/${enc(matchId)}/team-audit/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...(Object.keys(extra).length > 0 ? anonHeaders() : {}), ...extra },
     body: bodyStr,
     signal,
   });
@@ -812,7 +812,7 @@ export async function startReviewByok(
 ): Promise<void> {
   const res = await runtimeFetch(`/api/agent/${enc(matchId)}/review/byok`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), [BYOK_HEADER]: apiKey },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...anonHeaders(), [BYOK_HEADER]: apiKey },
     body: JSON.stringify({
       hero: body.hero,
       lang: body.lang,
@@ -864,7 +864,7 @@ export async function askAgent(
   const extra = opts?.allowByok === false ? {} : byokHeaders();
   let res = await runtimeFetch(`/api/agent/${enc(matchId)}/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...(Object.keys(extra).length > 0 ? anonHeaders() : {}), ...extra },
     body: JSON.stringify(body),
     signal,
   });

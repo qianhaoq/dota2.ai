@@ -1,0 +1,468 @@
+/* ==========================================================================
+   dota2.ai — Public Usage & Channel Monitoring Dashboard (/stats)
+   Obsidian Forge aesthetic using tokens.css custom properties.
+   ========================================================================== */
+
+.st-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.st-dash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-dash-head-copy {
+  max-width: 680px;
+}
+
+.st-dash-head-copy h1 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.st-dash-head-copy p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.st-dash-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.st-win-group {
+  display: inline-flex;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 2px;
+}
+
+.st-win-group button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.st-win-group button.is-on {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.st-refresh-btn {
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.st-refresh-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* KPI grid */
+.st-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.st-kpi-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 15px 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+.st-kpi-value {
+  font-family: var(--mono);
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.st-kpi-value.is-gold {
+  color: var(--gold);
+}
+
+.st-kpi-value.is-radiant {
+  color: var(--radiant);
+}
+
+.st-kpi-sub {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* Panel card */
+.st-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.st-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.st-panel-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.st-panel-meta {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* Trend chart */
+.st-chart-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-inner);
+  background: var(--ink-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-family: var(--mono);
+}
+
+.st-chart-readout strong {
+  color: var(--text);
+}
+
+.st-chart-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.st-chart-svg {
+  width: 100%;
+  min-width: 520px;
+  height: 220px;
+  display: block;
+}
+
+.st-chart-grid line {
+  stroke: rgba(216, 228, 248, 0.08);
+  stroke-width: 1;
+}
+
+.st-chart-axis {
+  fill: #8495b0;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.st-chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.st-chart-hit.is-active {
+  fill: rgba(228, 181, 92, 0.09);
+}
+
+.st-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.st-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Channels table */
+.st-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.st-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.st-table th,
+.st-table td {
+  padding: 10px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.st-table th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.st-table td.is-num,
+.st-table th.is-num {
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.st-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.st-ch-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.st-ch-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.st-ch-desc {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.st-share-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  min-width: 120px;
+}
+
+.st-bar-track {
+  width: 64px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.st-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.st-actions-mini {
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.st-actions-mini span {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--ink-2);
+  border: 1px solid var(--border);
+}
+
+/* Bottom two-column grid */
+.st-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.st-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-rank-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.st-rank-label {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-rank-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.st-rank-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold), var(--accent-bright));
+}
+
+.st-rank-val {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.st-funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.st-funnel-step {
+  padding: 10px 10px;
+  border-radius: var(--r-inner);
+  background: var(--ink-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.st-funnel-step span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.st-funnel-step strong {
+  font-family: var(--mono);
+  font-size: 17px;
+  color: var(--text);
+}
+
+.st-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.st-storage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-2);
+}
+
+.st-storage-pill.is-durable {
+  color: var(--radiant);
+  border-color: color-mix(in srgb, var(--radiant) 40%, transparent);
+  background: var(--radiant-soft);
+}
+
+.st-empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+@media (max-width: 1100px) {
+  .st-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .st-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .st-funnel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .st-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -29,10 +29,11 @@ export function withUntrustedDataBoundary(result) {
  */
 export function createCoachHandlers(options = {}) {
   const customApi = options.coach ?? options.api ?? null;
-  const api = customApi ?? createCoachApi(options);
+  const surface = options.surface ?? null;
+  const clientTag = options.client ?? (surface === 'stdio_mcp' ? 'local_mcp' : surface === 'native_dsh' ? 'dsh' : null);
+  const api = customApi ?? createCoachApi(clientTag ? { ...options, client: clientTag } : options);
   const explicitWiki = typeof customApi?.wiki === 'function' ? customApi.wiki.bind(customApi) : null;
   const explicitMechanics = typeof customApi?.mechanics === 'function' ? customApi.mechanics.bind(customApi) : null;
-  const surface = options.surface ?? null;
   const toolPrefix = typeof options.toolPrefix === 'string' ? options.toolPrefix : '';
   const replayTool = `${toolPrefix}replay_review`;
 

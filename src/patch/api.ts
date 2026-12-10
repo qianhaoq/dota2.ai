@@ -2,7 +2,7 @@
 import { readChatStream, type ChatEvents, type ChatTurn } from '../agent/api';
 import { byokHeaders } from '../agent/byokStore';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
-import { internalHeaders } from '../services/analytics';
+import { anonHeaders, internalHeaders } from '../services/analytics';
 
 /** One hero in a list of movers: public win rate and pick rate before and since the patch (shares, not percent). */
 export interface MoverRow {
@@ -42,7 +42,7 @@ export async function askAdvisor(
   const extra = opts?.allowByok === false ? {} : byokHeaders();
   let res = await runtimeFetch('/api/patch/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...(Object.keys(extra).length > 0 ? anonHeaders() : {}), ...extra },
     body: JSON.stringify(body),
     signal,
   });

@@ -1,7 +1,7 @@
 import type { CoachReport, RecentMatches } from './types';
 import type { PlayerProfile } from '../user/types';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
-import { internalHeaders } from '../services/analytics';
+import { anonHeaders, internalHeaders } from '../services/analytics';
 import { byokHeaders } from '../agent/byokStore';
 
 export class CoachApiError extends Error {
@@ -458,7 +458,7 @@ export async function runPlayerCoachStream(
   });
   let res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/coach`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...extra },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...(Object.keys(extra).length > 0 ? anonHeaders() : {}), ...extra },
     body: payload,
     signal,
   });
