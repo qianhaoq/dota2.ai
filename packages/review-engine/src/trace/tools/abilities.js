@@ -8,7 +8,7 @@ import {
 import {
   TEAM, DEATH_TRIGGERED_ABILITIES, AUTO_TRIGGERED_ACTIVE_ABILITIES,
   fail, gapsFor, heroKeys, where, viewer, sideOf, gameEnd, needHero, isNonCastLogged, castable,
-  refresherTimes, cooldownActivations, deathRow, heroNearKnown, resolveAbility,
+  refresherTimes, cooldownActivations, deathRow, heroNearKnown, resolveAbility, netWorthGraph,
 } from './shared.js';
 import { deathControlSummary } from './deaths.js';
 
@@ -164,6 +164,38 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   const real = realDeaths(trace);
   // What the casts have in common, by game time (like deaths_where): a habit is a count over the game.
   const intoImmunity = []; const targetLived = []; const cameToLittle = []; let nearNotKnown = 0;
+  const nwGraph = netWorthGraph(trace);
+  const enemyHeroIdxs = trace.heroes.map((_, i) => i).filter((i) => trace.heroes[i].team !== trace.heroes[h].team);
+  let realEnemyTargetedCasts = 0;
+  let targetNwUnknownCount = 0;
+  let richerPosUnknownCount = 0;
+  const richerEnemyInRange = [];
+  const enemyNetWorthContext = (targetIdx, atT, meState) => {
+    const min = Math.floor(atT / 60);
+    if (!nwGraph || min < 0 || enemyHeroIdxs.some((ei) => !Array.isArray(nwGraph[ei]) || min >= nwGraph[ei].length || !Number.isFinite(nwGraph[ei][min]))) {
+      targetNwUnknownCount += 1;
+      return { rank: null, richer: null };
+    }
+    const targetNw = nwGraph[targetIdx][min];
+    const rank = 1 + enemyHeroIdxs.filter((ei) => nwGraph[ei][min] > targetNw).length;
+    const richerIdxs = enemyHeroIdxs
+      .filter((ei) => ei !== targetIdx && nwGraph[ei][min] > targetNw)
+      .sort((a, b) => nwGraph[b][min] - nwGraph[a][min]);
+    if (richerIdxs.length === 0) return { rank, richer: [] };
+    const meKnown = Boolean(meState && meState.x != null && meState.y != null);
+    if (!meKnown || richerIdxs.some((ri) => !heroNearKnown(trace, ri, atT))) {
+      richerPosUnknownCount += 1;
+      return { rank, richer: null };
+    }
+    const inRange = richerIdxs
+      .filter((ri) => {
+        const s = stateAt(trace, ri, atT);
+        return Boolean(s?.alive && s.x != null && s.y != null && dist(meState, s) <= 1300);
+      })
+      .map((ri) => trace.heroes[ri].key);
+    if (inRange.length > 0) richerEnemyInRange.push(clock(atT));
+    return { rank, richer: inRange };
+  };
   const immunityEndAt = (heroIdx, atT) => {
     const hits = immune.filter((w) => w.hero === heroIdx && w.from <= atT && (w.to == null || atT < w.to));
     if (!hits.length) return null;
@@ -199,7 +231,13 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
     if (during && !(stunned > 0) && !controlled) intoImmunity.push(clock(t));
     // Aimed at an enemy hero (the hero itself, not an illusion of it) who did not die in the next 12 seconds.
-    if (target >= 0 && trace.heroes[target].team !== trace.heroes[h].team && targetName === trace.heroes[target].key && !real.some((d) => d[1] === c[3] && d[0] >= t && d[0] - t <= 12)) targetLived.push(clock(t));
+    const isRealEnemyTarget = target >= 0 && trace.heroes[target].team !== trace.heroes[h].team && targetName === trace.heroes[target].key;
+    if (isRealEnemyTarget && !real.some((d) => d[1] === c[3] && d[0] >= t && d[0] - t <= 12)) targetLived.push(clock(t));
+    let nwCtx = null;
+    if (isRealEnemyTarget) {
+      realEnemyTargetedCasts += 1;
+      nwCtx = enemyNetWorthContext(target, t, me);
+    }
     // Not aimed at a hero, used where an enemy hero was, and it came to little: its damage reached one enemy hero
     // or none, and no hero it damaged died in the next 12 seconds. A cast with no enemy hero within 1300 that
     // damaged none is travel or farming, not a miss; one whose single target died is a pick-off. Over the
@@ -222,6 +260,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       ...(damaging && target >= 0 ? { target_damaged_by_cast: hit.has(trace.heroes[target].key) } : {}),
       ...(soonAfter ? { target_became_immune_dt: Math.round((soonAfter.from - t) * 10) / 10 } : {}),
       me: me ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
+      ...(nwCtx ? { target_net_worth_rank_at_minute: nwCtx.rank, richer_enemies_within_1300: nwCtx.richer } : {}),
       allies_within_1300: allies.map((a) => a.hero), enemies_within_1300: enemies.map((e) => e.hero),
       ...(damaging ? { enemy_heroes_damaged_within_15s: [...hit] } : {}),
       deaths_within_12s: real.filter((d) => d[0] >= t && d[0] - t <= 12).map((d) => deathRow(trace, d, t, view)),
@@ -292,6 +331,30 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       gaps: [...gapsFor(trace, ['ability_immunity', 'vision']), { topic: 'ability_casts', reason: 'attack_modifier_or_passive_casts_not_logged_in_combat_log' }],
     };
   }
+  const richerSummaryFields = realEnemyTargetedCasts > 0
+    ? {
+        casts_with_a_richer_enemy_within_1300_total:
+          nwGraph && targetNwUnknownCount === 0 && richerPosUnknownCount === 0 ? richerEnemyInRange.length : null,
+        ...(nwGraph && (targetNwUnknownCount > 0 || richerPosUnknownCount > 0)
+          ? { casts_with_a_richer_enemy_within_1300_observed: richerEnemyInRange.length }
+          : {}),
+        ...(targetNwUnknownCount > 0 ? { casts_with_target_net_worth_unknown: targetNwUnknownCount } : {}),
+        ...(richerPosUnknownCount > 0 ? { casts_with_richer_enemy_position_unknown: richerPosUnknownCount } : {}),
+      }
+    : {};
+  const richerWhereFields = realEnemyTargetedCasts > 0 && nwGraph
+    ? { richer_enemy_within_1300: richerEnemyInRange }
+    : {};
+  const richerGaps = [
+    ...(realEnemyTargetedCasts > 0 && !nwGraph
+      ? [{ topic: 'target_net_worth', reason: 'no_net_worth_graph_in_trace' }]
+      : targetNwUnknownCount > 0
+        ? [{ topic: 'target_net_worth', reason: 'net_worth_graph_missing_at_some_cast_minutes', count: targetNwUnknownCount }]
+        : []),
+    ...(richerPosUnknownCount > 0
+      ? [{ topic: 'richer_enemy_positions', reason: 'position_samples_missing_for_some_richer_enemies', count: richerPosUnknownCount }]
+      : []),
+  ];
   const autoActive = AUTO_TRIGGERED_ACTIVE_ABILITIES.has(key);
   if (autoActive) {
     const autoInfo = cooldownActivations(entry, rows, refresherTimes(trace, npc));
@@ -306,9 +369,11 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
         by_target: byTarget,
         casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
         of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+        ...richerSummaryFields,
         casts_where: {
           target_spell_immune_and_not_stunned: intoImmunity,
           enemy_hero_target_alive_12s_later: targetLived,
+          ...richerWhereFields,
           ...(damaging ? { no_hero_target_near_enemies_at_most_one_damaged_and_none_died: cameToLittle } : {}),
         },
         ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
@@ -318,7 +383,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
         deaths_with_it_ready_and_not_cast: null,
         casts: casts.map((c) => ({ ...c, trigger: 'manual' })),
         note: 'This ability can trigger automatically without emitting a combat-log cast event, and cooldown samples are missing in this trace; auto-triggered activations, total activations, ready time, and unused deaths are unknown (null).',
-        gaps: [...gapsFor(trace, ['ability_immunity', 'vision']), { topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }],
+        gaps: [...gapsFor(trace, ['ability_immunity', 'vision']), ...richerGaps, { topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }],
       };
     }
     const autoRows = autoInfo.auto.map((tr) => {
@@ -356,9 +421,11 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       by_target: byTarget,
       casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
       of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+      ...richerSummaryFields,
       casts_where: {
         target_spell_immune_and_not_stunned: intoImmunity,
         enemy_hero_target_alive_12s_later: targetLived,
+        ...richerWhereFields,
         ...(damaging ? { no_hero_target_near_enemies_at_most_one_damaged_and_none_died: cameToLittle } : {}),
       },
       ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
@@ -369,11 +436,13 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage.',
       gaps: [
         ...gapsFor(trace, ['ability_immunity', 'vision']),
+        ...richerGaps,
         ...(autoProximityMissing ? [{ topic: 'hero_positions', reason: 'position_samples_missing_around_auto_trigger' }] : []),
         ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
       ],
     };
   }
+
   const unused = passiveOnDeath ? [] : myDeaths.filter((d) => abilityLevel(entry, d[0]) > 0 && cooldownLeft(entry, d[0] - 0.5) === 0 && !rows.some((c) => d[0] - c[0] >= 0 && d[0] - c[0] <= 12)).filter(afford);
   const unusedRows = unused.map(unusedDeathRow);
   return {
@@ -384,9 +453,11 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     ...(triggered ? { triggered_on_death_total: triggered.length, triggered_on_death: triggered } : {}),
     casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
     of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+    ...richerSummaryFields,
     casts_where: {
       target_spell_immune_and_not_stunned: intoImmunity,
       enemy_hero_target_alive_12s_later: targetLived,
+      ...richerWhereFields,
       // Only for an ability that shows in the damage log at all: otherwise "damaged nobody" says nothing.
       ...(damaging ? { no_hero_target_near_enemies_at_most_one_damaged_and_none_died: cameToLittle } : {}),
     },
@@ -397,9 +468,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     deaths_with_it_ready_and_not_cast_total: unusedRows.length,
     deaths_with_it_ready_and_not_cast: unusedRows,
     casts,
-    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s. deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
+    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
     gaps: [
       ...gapsFor(trace, ['ability_immunity', 'vision']),
+      ...richerGaps,
       ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
     ],
   };

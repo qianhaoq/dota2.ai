@@ -1362,4 +1362,112 @@ describe('death_context & ability_audit: non-combat map abilities and control-ch
       },
     ]);
   });
+
+  it('#712: ability_audit reports target_net_worth_rank_at_minute and richer_enemies_within_1300 with strict Unknown != false semantics', () => {
+    const mkNwTrace = ({ withNw = true, blankRicherPos = false, shortGraph = false } = {}) => {
+      const n = 200;
+      const alive1 = Array(n).fill(1);
+      const xAt = (v) => Array(n).fill(v);
+      const yAt = (v) => Array(n).fill(v);
+      const hp1000 = Array(n).fill(1000);
+      const mana500 = Array(n).fill(500);
+      const lv10 = Array(n).fill(10);
+      const mkX = xAt(500);
+      const mkY = yAt(0);
+      const necroX = xAt(2500); // > 1300 away from razor (0,0)
+      const necroY = yAt(0);
+      if (blankRicherPos) {
+        for (let s = 62; s <= 68; s += 1) {
+          mkX[s] = null;
+          mkY[s] = null;
+        }
+      }
+      // Enemy NW at min 1: monkey_king (10000, rank 1), necrolyte (8000, rank 2), ogre_magi (4000, rank 3).
+      // Cast 1 at 65s (1:05): targets ogre_magi (rank 3) while richer monkey_king is within 500 (< 1300) and necrolyte is 2500 (> 1300).
+      // Cast 2 at 105s (1:45): targets monkey_king (rank 1, richest -> richer_enemies_within_1300: []).
+      // Cast 3 at 140s (2:20): targets illusion:ogre_magi (not a real enemy hero -> no NW fields).
+      // Cast 4 at 185s (3:05): targets ogre_magi; when shortGraph=true (3 minutes 0..2), min 3 is out of range -> rank: null, richer: null.
+      const graphLen = shortGraph ? 3 : 4;
+      return {
+        schema: 'dota2.ai/match-trace@1',
+        t0: 0,
+        n,
+        heroes: [
+          { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, player_index: 5 },
+          { key: 'monkey_king', npc: 'npc_dota_hero_monkey_king', team: 2, player_index: 0 },
+          { key: 'necrolyte', npc: 'npc_dota_hero_necrolyte', team: 2, player_index: 1 },
+          { key: 'ogre_magi', npc: 'npc_dota_hero_ogre_magi', team: 2, player_index: 2 },
+        ],
+        names: [
+          'npc_dota_hero_razor',
+          'npc_dota_hero_monkey_king',
+          'npc_dota_hero_necrolyte',
+          'npc_dota_hero_ogre_magi',
+          'illusion:npc_dota_hero_ogre_magi',
+          'razor_static_link',
+        ],
+        states: [
+          { x: xAt(0), y: yAt(0), hp: hp1000, max_hp: hp1000, mana: mana500, level: lv10, alive: alive1 },
+          { x: mkX, y: mkY, hp: hp1000, max_hp: hp1000, mana: mana500, level: lv10, alive: alive1 },
+          { x: necroX, y: necroY, hp: hp1000, max_hp: hp1000, mana: mana500, level: lv10, alive: alive1 },
+          { x: xAt(300), y: yAt(0), hp: hp1000, max_hp: hp1000, mana: mana500, level: lv10, alive: alive1 },
+        ],
+        abilities: [{ razor_static_link: { levels: [[0, 1]], mana: 65, cd: [] } }, {}, {}, {}],
+        casts: [
+          [65, 0, 5, 3, 10],
+          [105, 0, 5, 1, 20],
+          [140, 0, 5, 4, 30],
+          [185, 0, 5, 3, 40],
+        ],
+        item_uses: [],
+        modifiers: [],
+        damage: [],
+        deaths: [],
+        buildings: [],
+        buybacks: [],
+        ...(withNw
+          ? {
+              net_worth: [
+                Array(graphLen).fill(7000),
+                Array(graphLen).fill(10000),
+                Array(graphLen).fill(8000),
+                Array(graphLen).fill(4000),
+              ],
+            }
+          : {}),
+        gaps: [],
+      };
+    };
+
+    // 1. Complete net worth & positions: exact total = 2 (casts at 1:05 and 3:05); illusion cast has no NW fields.
+    const full = runTraceTool(mkNwTrace(), 'ability_audit', { hero: 'razor', ability: 'razor_static_link' }, { perspective: 'razor' });
+    expect(full.casts_with_a_richer_enemy_within_1300_total).toBe(2);
+    expect(full.casts_where.richer_enemy_within_1300).toEqual(['1:05', '3:05']);
+    expect(full.casts[0]).toMatchObject({ target: 'ogre_magi', target_net_worth_rank_at_minute: 3, richer_enemies_within_1300: ['monkey_king'] });
+    expect(full.casts[1]).toMatchObject({ target: 'monkey_king', target_net_worth_rank_at_minute: 1, richer_enemies_within_1300: [] });
+    expect(full.casts[2].target_net_worth_rank_at_minute).toBeUndefined();
+    expect(full.casts[2].richer_enemies_within_1300).toBeUndefined();
+
+    // 2. Short net worth graph (min 3 out of range): total stays null, observed = 1, unknown = 1 + explicit gap.
+    const partial = runTraceTool(mkNwTrace({ shortGraph: true }), 'ability_audit', { hero: 'razor', ability: 'razor_static_link' }, { perspective: 'razor' });
+    expect(partial.casts_with_a_richer_enemy_within_1300_total).toBeNull();
+    expect(partial.casts_with_a_richer_enemy_within_1300_observed).toBe(1);
+    expect(partial.casts_with_target_net_worth_unknown).toBe(1);
+    expect(partial.casts[3]).toMatchObject({ target: 'ogre_magi', target_net_worth_rank_at_minute: null, richer_enemies_within_1300: null });
+    expect(partial.gaps).toContainEqual({ topic: 'target_net_worth', reason: 'net_worth_graph_missing_at_some_cast_minutes', count: 1 });
+
+    // 3. Blank richer enemy position at 1:05: richer_enemies_within_1300 MUST be null (never an incomplete array).
+    const noPos = runTraceTool(mkNwTrace({ blankRicherPos: true }), 'ability_audit', { hero: 'razor', ability: 'razor_static_link' }, { perspective: 'razor' });
+    expect(noPos.casts[0]).toMatchObject({ target: 'ogre_magi', target_net_worth_rank_at_minute: 3, richer_enemies_within_1300: null });
+    expect(noPos.casts_with_a_richer_enemy_within_1300_total).toBeNull();
+    expect(noPos.casts_with_richer_enemy_position_unknown).toBe(1);
+    expect(noPos.gaps).toContainEqual({ topic: 'richer_enemy_positions', reason: 'position_samples_missing_for_some_richer_enemies', count: 1 });
+
+    // 4. Blank net_worth entirely: total null, unknown = 3 real-enemy casts, explicit gap.
+    const noNw = runTraceTool(mkNwTrace({ withNw: false }), 'ability_audit', { hero: 'razor', ability: 'razor_static_link' }, { perspective: 'razor' });
+    expect(noNw.casts_with_a_richer_enemy_within_1300_total).toBeNull();
+    expect(noNw.casts_with_target_net_worth_unknown).toBe(3);
+    expect(noNw.casts_where.richer_enemy_within_1300).toBeUndefined();
+    expect(noNw.gaps).toContainEqual({ topic: 'target_net_worth', reason: 'no_net_worth_graph_in_trace' });
+  });
 });

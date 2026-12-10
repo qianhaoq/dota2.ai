@@ -3,10 +3,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
+import { createTraceBuilder, linkHeroNames } from '../../packages/review-engine/src/trace/build.js';
 import { briefItemImpact, itemImpact } from '../../lib/agent/itemImpact.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
-import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { reviewToolkit, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { EvidenceRecordView } from '../agent/EvidenceCard';
 
@@ -546,5 +546,368 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
     expect(pikeCounters.find((c: any) => c.item === 'cyclone')).toBeUndefined();
     expect(pikeCounters.find((c: any) => c.item === 'lotus_orb')?.counter_kinds).toEqual(['spell_reflect']);
     expect(pikeCounters.find((c: any) => c.item === 'sphere')?.counter_kinds).toEqual(['spell_block']);
+  });
+
+  it('#712: tracks Linken\'s Sphere passive Spellblock triggers, Lotus reflections, backpack swaps, Refresher resets, and blank-source gaps', () => {
+    const names = [
+      'npc_dota_hero_razor',
+      'npc_dota_hero_sven',
+      'npc_dota_hero_legion_commander',
+      'npc_dota_hero_necrolyte',
+      'item_sphere',
+      'item_refresher',
+      'item_orchid',
+      'legion_commander_duel',
+      'razor_static_link',
+      'modifier_item_lotus_orb_active',
+    ];
+    const mkSphereTrace = (overrides: Record<string, any> = {}) => ({
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 3200,
+      heroes: [
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'sven', npc: 'npc_dota_hero_sven', team: 3, hero_id: 18 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, hero_id: 104 },
+        { key: 'necrolyte', npc: 'npc_dota_hero_necrolyte', team: 2, hero_id: 36 },
+      ],
+      names,
+      items: [
+        {
+          item_sphere: {
+            // Two held intervals: bought at 1620 (27:00), backpacked and swapped back at 1700 (28:20) with 6s swap CD!
+            held: [[1620, 1690], [1700, 3200]],
+            cd: [
+              [1657, 1671, 14], // 1) Direct LC Duel at 1656.9 (-0.1s)
+              [1700.5, 1706.5, 6], // Excluded: 6s backpack swap CD right at held start 1700!
+              [1750, 1764, 14], // Excluded: paired with manual ally transfer on Sven at 1750.1
+              [1800, 1808, 14], // 2) Direct enemy Orchid item use at 1799.8 (-0.2s)
+              [1808, 1814, 4], // Excluded: mid-CD reduction split (isCut, from===prev[1], no refresher)
+              [1900, 1905, 14], // 3) Unmatched passive trigger (e.g. secondary projectile)
+              [1905, 1919, 14], // 4) Refresher reset at 1904.5 -> counted as separate passive trigger (matched to LC Duel at 1904.9)
+              [2333, 2347, 14], // 5) Verified Lotus Orb reflection of Razor's static_link on Necro at 2333.1 (+0.1s)
+            ],
+          },
+        },
+        {},
+        {},
+        {},
+      ],
+      casts: [
+        [900, 2, 7, 0, 1], // Before Linken's (15:00) -> counts in enemy_targeted_casts_on_me.before_item
+        [1656.9, 2, 7, 0, 2], // Direct LC Duel -> trigger 1
+        [1904.9, 2, 7, 0, 3], // Direct LC Duel after Refresher -> trigger 4
+        [2333.1, 0, 8, 3, 4], // Razor static_link on Lotus-active Necro -> trigger 5
+      ],
+      item_uses: [
+        [1750.1, 0, 4, 10, 1], // Manual Linken's transfer on ally Sven
+        [1799.8, 3, 6, 11, 0], // Enemy Necro Orchid on Razor -> trigger 2 (also counts in after_item)
+        [1904.5, 0, 5, 12, null], // Razor Refresher Orb
+      ],
+      modifiers: [
+        [2332.1, 3, 9, 3, 1, 0], // Necro gains modifier_item_lotus_orb_active
+        [2334.6, 3, 9, 3, 0, 0], // Necro loses modifier_item_lotus_orb_active
+      ],
+      deaths: [],
+      ...overrides,
+    });
+
+    const res: any = itemImpact(mkSphereTrace(), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(res.passive_triggers_by_item).toEqual({ sphere: 5 });
+    const sp = res.items.find((x: any) => x.item === 'sphere');
+    expect(sp).toMatchObject({
+      uses_total: 1,
+      passive_triggers_total: 5,
+      passive_triggers_matched_to_an_enemy_cast: 3,
+      passive_triggers_matched_to_reflected_my_cast: 1,
+      enemy_targeted_casts_on_me: { before_item: 1, after_item: 3 },
+    });
+    expect(sp.passive_triggers).toHaveLength(5);
+    expect(sp.passive_triggers[0].enemy_cast_on_me).toEqual({ by: 'legion_commander', ability: 'legion_commander_duel', dt: -0.1 });
+    expect(sp.passive_triggers[1].enemy_cast_on_me).toEqual({ by: 'necrolyte', item: 'orchid', dt: -0.2 });
+    expect(sp.passive_triggers[2]).toMatchObject({ clock: '31:40', enemy_cast_on_me: null });
+    expect(sp.passive_triggers[2].reflected_my_cast).toBeUndefined();
+    expect(sp.passive_triggers[3].enemy_cast_on_me).toEqual({ by: 'legion_commander', ability: 'legion_commander_duel', dt: -0.1 });
+    expect(sp.passive_triggers[4].reflected_my_cast).toEqual({
+      ability: 'razor_static_link',
+      target: 'necrolyte',
+      reflected_by_modifier: 'item_lotus_orb_active',
+      dt: 0.1,
+    });
+
+    // briefItemImpact + verifyText integration.
+    const brief = briefItemImpact(res);
+    expect(brief?.passive_triggers_by_item).toEqual({ sphere: 5 });
+    expect(brief?.items[0]).toMatchObject({
+      passive_triggers_total: 5,
+      passive_triggers_matched_to_an_enemy_cast: 3,
+      passive_triggers_matched_to_reflected_my_cast: 1,
+      enemy_targeted_casts_on_me: { before_item: 1, after_item: 3 },
+    });
+    expect(verifyText("Your Linken's Sphere triggered 5 times.", [res]).ok).toBe(true);
+
+    // Blank-source tests (Unknown != false): missing cd, missing casts, missing item_uses.
+    const noCdTrace = mkSphereTrace();
+    delete (noCdTrace.items[0].item_sphere as any).cd;
+    const noCd: any = itemImpact(noCdTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noCd.passive_triggers_by_item).toBeNull();
+    expect(noCd.items[0].passive_triggers_total).toBeNull();
+    expect(noCd.items[0].passive_triggers).toBeNull();
+    expect(noCd.gaps).toContainEqual({ topic: 'passive_item_triggers', item: 'sphere', reason: 'no_item_cooldown_samples_in_trace' });
+
+    const noCasts: any = itemImpact(mkSphereTrace({ casts: undefined }), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noCasts.items[0].passive_triggers_total).toBe(5);
+    expect(noCasts.items[0].passive_triggers_matched_to_an_enemy_cast).toBeNull();
+    expect(noCasts.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(noCasts.gaps).toContainEqual({ topic: 'passive_item_triggers_attribution', item: 'sphere', reason: 'no_casts_in_trace' });
+
+    const noUses: any = itemImpact(mkSphereTrace({ item_uses: undefined }), { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(noUses.items[0].passive_triggers_total).toBeNull();
+    expect(noUses.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(noUses.gaps).toContainEqual({ topic: 'passive_item_triggers', item: 'sphere', reason: 'no_item_uses_in_trace_cannot_separate_manual_from_passive' });
+
+    const legacy4Col: any = itemImpact(
+      mkSphereTrace({ item_uses: [[1750.1, 0, 4, 10], [1799.8, 3, 6, 11], [1904.5, 0, 5, 12]] }),
+      { hero: 'razor' },
+      { match: { patch: 61 } as any, lang: 'en' },
+    );
+    expect(legacy4Col.items[0].passive_triggers_total).toBe(5);
+    expect(legacy4Col.items[0].passive_triggers_matched_to_an_enemy_cast).toBeNull();
+    expect(legacy4Col.items[0].enemy_targeted_casts_on_me).toBeNull();
+    expect(legacy4Col.gaps).toContainEqual({ topic: 'item_use_targets', reason: 'item_targets_not_in_trace' });
+
+    // 4-language EconomyCards rendering (passive triggers + null unknown).
+    const langExpects: Array<{ lang: 'en' | 'zh' | 'ru' | 'es'; trig: string; unk: string }> = [
+      { lang: 'en', trig: 'passive triggers', unk: 'passive triggers unknown' },
+      { lang: 'zh', trig: '次被动触发', unk: '被动触发次数未知' },
+      { lang: 'ru', trig: 'пассивных срабатываний', unk: 'пассивные срабатывания неизвестны' },
+      { lang: 'es', trig: 'activaciones pasivas', unk: 'activaciones pasivas desconocidas' },
+    ];
+    for (const le of langExpects) {
+      const html = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: res.ref, kind: 'item_impact', record: res, names: { razor: 'Razor', legion_commander: 'LC', legion_commander_duel: 'Duel', necrolyte: 'Necro', razor_static_link: 'Static Link', item_lotus_orb_active: 'Lotus Orb' } },
+          lang: le.lang,
+        }),
+      );
+      expect(html).toContain(le.trig);
+      const htmlUnk = renderToStaticMarkup(
+        React.createElement(EvidenceRecordView, {
+          data: { status: 'ok', ref: noCd.ref, kind: 'item_impact', record: noCd, names: { razor: 'Razor' } },
+          lang: le.lang,
+        }),
+      );
+      expect(htmlUnk).toContain(le.unk);
+    }
+  });
+
+  it('#712 Codex P1 regressions: excludes resumed Sphere cooldowns after inventory gap and persists Counterspell through createTraceBuilder', () => {
+    // 1. Resumed cooldown after item leaves active inventory while cooling down (both full-speed drop & half-speed backpack),
+    //    while still counting a genuine post-expiry trigger or Refresher-reset trigger upon return.
+    const names = [
+      'npc_dota_hero_razor',
+      'npc_dota_hero_legion_commander',
+      'item_sphere',
+      'item_refresher',
+      'legion_commander_duel',
+    ];
+    const resumedTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 400,
+      heroes: [
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'legion_commander', npc: 'npc_dota_hero_legion_commander', team: 2, hero_id: 104 },
+      ],
+      names,
+      items: [
+        {
+          item_sphere: {
+            held: [[90, 101], [103, 120], [122, 160], [185, 250], [260, 350]],
+            cd: [
+              [100, 101, 14], // 1) Real trigger #1 before leaving active inventory
+              [103, 114, 11], // Resumed countdown (full-speed drop, 11s left) -> NOT a 2nd trigger
+              [120, 120.5, 14], // 2) Real trigger #2 right before backpacked at 120
+              [122, 134, 12.5], // Resumed countdown (half-speed backpack, 12.5s left) -> NOT a 3rd trigger
+              [185, 199, 14], // 3) Real trigger #3 right upon pickup after previous CD long expired
+              [248, 250, 14], // 4) Real trigger #4 before leaving inventory
+              [260, 274, 14], // 5) Real trigger #5 after Refresher reset at 259.5
+            ],
+          },
+        },
+        {},
+      ],
+      casts: [
+        [99.9, 1, 4, 0, 1],
+        [119.9, 1, 4, 0, 2],
+        [184.9, 1, 4, 0, 3],
+        [247.9, 1, 4, 0, 4],
+        [259.9, 1, 4, 0, 5],
+      ],
+      item_uses: [
+        [259.5, 0, 3, 10, null], // Refresher right before return at 260
+      ],
+      modifiers: [],
+      deaths: [],
+    };
+    const resumedRes: any = itemImpact(resumedTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    expect(resumedRes.passive_triggers_by_item).toEqual({ sphere: 5 });
+    expect(resumedRes.items[0].passive_triggers.map((x: any) => x.t)).toEqual([100, 120, 185, 248, 260]);
+
+    // 2. End-to-end createTraceBuilder -> finish -> linkHeroNames -> itemImpact retains modifier_antimage_counterspell.
+    const b = createTraceBuilder();
+    for (let t = 0; t <= 125; t += 1) {
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'razor',
+        team: 3,
+        player_index: 5,
+        x: 0,
+        y: 0,
+        hp: 1500,
+        max_hp: 1500,
+        mana: 600,
+        level: 15,
+        life_state: 0,
+        abilities: [],
+        items: t >= 50 ? [{ name: 'item_sphere', slot: 0, cooldown: t >= 100 && t < 114 ? 114 - t : 0 }] : [],
+        controls: {},
+      });
+      b.addState({
+        entity_kind: 'real_hero',
+        t,
+        hero: 'antimage',
+        team: 2,
+        player_index: 0,
+        x: 300,
+        y: 0,
+        hp: 1500,
+        max_hp: 1500,
+        mana: 600,
+        level: 15,
+        life_state: 0,
+        abilities: [],
+        items: [],
+        controls: {},
+      });
+    }
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_MODIFIER_ADD',
+      t: 99.5,
+      attacker: 'npc_dota_hero_antimage',
+      attacker_team: 2,
+      target: 'npc_dota_hero_antimage',
+      target_team: 2,
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'modifier_antimage_counterspell',
+    }, 1);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_ABILITY',
+      t: 100.0,
+      attacker: 'npc_dota_hero_razor',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: 'npc_dota_hero_antimage',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'razor_static_link',
+    }, 2);
+    b.addEvent({
+      type: 'DOTA_COMBATLOG_MODIFIER_REMOVE',
+      t: 101.2,
+      attacker: 'npc_dota_hero_antimage',
+      attacker_team: 2,
+      target: 'npc_dota_hero_antimage',
+      target_team: 2,
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'modifier_antimage_counterspell',
+    }, 3);
+    const builtTrace = linkHeroNames(b.finish({ match_id: 9130456250 }));
+    expect(builtTrace.modifiers.some((m: any) => builtTrace.names[m[2]] === 'modifier_antimage_counterspell')).toBe(true);
+    const builtRes: any = itemImpact(builtTrace, { hero: 'razor' }, { match: { patch: 61 } as any, lang: 'en' });
+    const sp = builtRes.items.find((x: any) => x.item === 'sphere');
+    expect(sp.passive_triggers_total).toBe(1);
+    expect(sp.passive_triggers_matched_to_reflected_my_cast).toBe(1);
+    expect(sp.passive_triggers[0].reflected_my_cast).toMatchObject({
+      ability: 'razor_static_link',
+      target: 'antimage',
+      reflected_by_modifier: 'antimage_counterspell',
+    });
+
+    // 3. Codex P1 round-2: excludes non-blockable / non-reflectable items (Spirit Vessel, Urn) and abilities
+    //    (KB not_blocked / not_reflected, Point Target) from both direct and reflection Sphere trigger attribution.
+    const ineligNames = [
+      'npc_dota_hero_rubick',
+      'npc_dota_hero_omniknight',
+      'npc_dota_hero_pudge',
+      'item_sphere',
+      'item_spirit_vessel',
+      'item_urn_of_shadows',
+      'omniknight_hammer_of_purity',
+      'pudge_meat_hook',
+      'rubick_spell_steal',
+      'modifier_item_lotus_orb_active',
+    ];
+    const ineligTrace = {
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 450,
+      heroes: [
+        { key: 'rubick', npc: 'npc_dota_hero_rubick', team: 3, hero_id: 86 },
+        { key: 'omniknight', npc: 'npc_dota_hero_omniknight', team: 2, hero_id: 57 },
+        { key: 'pudge', npc: 'npc_dota_hero_pudge', team: 2, hero_id: 14 },
+      ],
+      names: ineligNames,
+      items: [
+        {
+          item_sphere: {
+            held: [[50, 450]],
+            cd: [
+              [100, 114, 14], // Enemy Spirit Vessel at 100 -> must stay unmatched
+              [150, 164, 14], // Enemy Urn of Shadows at 150 -> must stay unmatched
+              [200, 214, 14], // My Spirit Vessel on Lotus-active Omni at 200 -> must stay unmatched
+              [250, 264, 14], // Enemy omniknight_hammer_of_purity (KB not_blocked) at 250 -> must stay unmatched
+              [300, 314, 14], // Enemy pudge_meat_hook (Point Target) at 300 -> must stay unmatched
+              [350, 364, 14], // My rubick_spell_steal (KB not_reflected) on Lotus-active Omni at 350 -> must stay unmatched
+            ],
+          },
+        },
+        {},
+        {},
+      ],
+      casts: [
+        [250.0, 1, 6, 0, 1], // omniknight_hammer_of_purity on Rubick
+        [300.0, 2, 7, 0, 2], // pudge_meat_hook on Rubick
+        [350.0, 0, 8, 1, 3], // rubick_spell_steal on Lotus-active Omniknight
+      ],
+      item_uses: [
+        [100.0, 1, 4, 10, 0], // Enemy Spirit Vessel on Rubick
+        [150.0, 2, 5, 11, 0], // Enemy Urn of Shadows on Rubick
+        [200.0, 0, 4, 12, 1], // My Spirit Vessel on Lotus-active Omniknight
+      ],
+      modifiers: [
+        [199.0, 1, 9, 1, 1, 0],
+        [203.0, 1, 9, 1, 0, 0],
+        [349.0, 1, 9, 1, 1, 0],
+        [353.0, 1, 9, 1, 0, 0],
+      ],
+      deaths: [],
+    };
+    const ineligRes: any = itemImpact(ineligTrace, { hero: 'rubick' }, { match: { patch: 61 } as any, lang: 'en' });
+    const ineligSp = ineligRes.items.find((x: any) => x.item === 'sphere');
+    expect(ineligSp.passive_triggers_total).toBe(6);
+    expect(ineligSp.passive_triggers_matched_to_an_enemy_cast).toBe(0);
+    expect(ineligSp.passive_triggers_matched_to_reflected_my_cast).toBeUndefined();
+    expect(ineligSp.enemy_targeted_casts_on_me).toEqual({ before_item: 0, after_item: 0 });
+    for (const tr of ineligSp.passive_triggers) {
+      expect(tr.enemy_cast_on_me).toBeNull();
+      expect(tr.reflected_my_cast).toBeUndefined();
+    }
   });
 });

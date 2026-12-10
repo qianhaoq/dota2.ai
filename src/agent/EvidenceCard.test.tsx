@@ -1172,4 +1172,44 @@ describe('EvidenceCard poster timeline variant & leading clock deduplication', (
     expect(screen.queryByText(/Buildings lost/)).toBeNull();
     expect(screen.queryByText(/Enemy Roshan/)).toBeNull();
   });
+
+  it('#712: renders cast target_net_worth_rank_at_minute and richer_enemies_within_1300 across all 4 languages', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence');
+    const castRecord = {
+      clock: '42:48',
+      target: 'ogre_magi',
+      target_hp: { hp: 2000, max_hp: 2500 },
+      target_spell_immune: false,
+      target_stunned_seconds: 0,
+      target_net_worth_rank_at_minute: 2,
+      richer_enemies_within_1300: ['monkey_king'],
+      allies_within_1300: [],
+      enemies_within_1300: ['ogre_magi', 'monkey_king'],
+      deaths_within_12s: [],
+    };
+    const cases: Array<{ lang: 'en' | 'zh' | 'ru' | 'es'; dataBtn: string; nwTxt: RegExp; richerTxt: RegExp }> = [
+      { lang: 'en', dataBtn: 'Data', nwTxt: /Enemy NW #2/, richerTxt: /Richer enemies within 1300/ },
+      { lang: 'zh', dataBtn: '数据明细', nwTxt: /敌方经济第 2/, richerTxt: /1300 码内更高经济敌人/ },
+      { lang: 'ru', dataBtn: 'Данные', nwTxt: /Нетворс врага #2/, richerTxt: /Более богатые враги в 1300/ },
+      { lang: 'es', dataBtn: 'Datos', nwTxt: /Valor neto rival #2/, richerTxt: /Enemigos con más oro en 1300/ },
+    ];
+    for (const c of cases) {
+      spy.mockResolvedValueOnce({
+        status: 'ok',
+        ref: 'cast:razor:static_link:18',
+        kind: 'cast',
+        names: { ogre_magi: 'Ogre Magi', monkey_king: 'Monkey King' },
+        record: castRecord,
+      });
+      render(
+        <ul>
+          <EvidenceCard matchId="9130456250" hero="razor" lang={c.lang} item={{ clock: '42:48', fact: '42:48 link', refs: ['cast:razor:static_link:18'] }} onAsk={() => {}} />
+        </ul>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: c.dataBtn }));
+      await waitFor(() => expect(screen.getByText(c.nwTxt)).toBeTruthy());
+      expect(screen.getByText(c.richerTxt)).toBeTruthy();
+      cleanup();
+    }
+  });
 });
