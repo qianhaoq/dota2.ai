@@ -380,6 +380,30 @@ describe('PR-05: macro_report', () => {
       enemy_roshan: null,
     });
     expect(naMr.gaps.map((g: any) => g.topic)).toEqual(expect.arrayContaining(['late_death_respawn', 'late_death_alive_counts']));
+
+    // 6) Post-game samples past Ancient fall (Codex P1 regression): a hero still dead when the Ancient falls at 55:50
+    //    must report dead_at_game_end: true even if post-game samples later resurrect them (55:55) or become null.
+    const postGameRes: any = structuredClone(tr);
+    const razorIdx = postGameRes.heroes.findIndex((x: any) => x.key === 'razor');
+    for (let s = 3355; s <= 3359; s += 1) postGameRes.states[razorIdx].alive[s - postGameRes.t0] = 1;
+    const pgrMr: any = macroReport(postGameRes, { hero: 'razor' });
+    expect(pgrMr.my_late_deaths_after_30_00[2]).toMatchObject({
+      clock: '55:20',
+      respawned: null,
+      seconds_dead: null,
+      dead_at_game_end: true,
+      my_team_buildings_lost: [{ building: 'fort', clock: '55:50', while_dead: true }],
+    });
+
+    const postGameNull: any = structuredClone(tr);
+    for (let s = 3351; s <= 3359; s += 1) postGameNull.states[razorIdx].alive[s - postGameNull.t0] = null;
+    const pgnMr: any = macroReport(postGameNull, { hero: 'razor' });
+    expect(pgnMr.my_late_deaths_after_30_00[2]).toMatchObject({
+      clock: '55:20',
+      respawned: null,
+      seconds_dead: null,
+      dead_at_game_end: true,
+    });
   });
 });
 
