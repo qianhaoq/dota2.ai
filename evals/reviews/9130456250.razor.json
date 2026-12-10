@@ -1,0 +1,109 @@
+{
+  "schema": "dota2.ai/review-rubric@1",
+  "match_id": 9130456250,
+  "hero": "razor",
+  "status": "draft",
+  "written": "2026-12-10",
+  "source": "Tool outputs on 9130456250.trace.json.gz + match record (macro_report, ability_audit, item_analysis, item_impact, build_check, death_context, fight_report) motivated by fact-layer review audit (#710-#713).",
+  "must_hit": [
+    {
+      "id": "late_death_48_22_buyback_window",
+      "says": "At 48:22 Razor died with buyback affordable and off cooldown, staying dead until 50:03 while Radiant took mid ranged barracks at 49:06; Radiant's 3rd Roshan attempt started at 50:34 (31s after Razor respawned) and finished at 50:56.",
+      "weight": 2,
+      "any": { "refs": ["death:razor:6", "macro:razor", "deaths:razor"], "clocks": ["48:22", "49:06", "50:03", "50:34", "50:56"], "within": 5 },
+      "terms": { "zh": ["买活", "兵营", "复活", "50:03", "49:06", "肉山"], "en": ["buyback", "barracks", "respawn", "50:03", "49:06", "Roshan"] }
+    },
+    {
+      "id": "static_link_target_selection_and_lotus",
+      "says": "Across 25 Static Link casts, 10 observed casts linked a lower-net-worth enemy while a richer enemy was within 1300 (e.g. 29:01, 33:43, 38:31, 42:48, 43:52, 44:52), and 3 casts hit Lotus-active enemies (38:53, 43:52, 52:49) reflecting back onto Razor's own Linken's Sphere.",
+      "weight": 2,
+      "any": { "refs": ["audit:razor:static_link", "item_impact:razor", "cast:razor:static_link:19", "cast:razor:static_link:20", "cast:razor:static_link:25"], "clocks": ["29:01", "33:43", "38:31", "38:53", "42:48", "43:52", "44:52", "52:49"], "within": 5 },
+      "terms": { "zh": ["静电连接", "抽攻", "莲花", "核心", "经济", "1300"], "en": ["Static Link", "Lotus", "core", "net worth", "richer", "1300"] }
+    },
+    {
+      "id": "silencer_damage_and_itemization",
+      "says": "Silencer was the top killer (19% attack + 35% magical ability damage from Glaives of Wisdom); Linken's Sphere (27:00) passively blocked 13 spells (including LC Duel at 27:37 and 4 Ogre Fireblasts), and Razor already purchased Aghanim's Shard at 30:24.",
+      "weight": 1,
+      "where": "review",
+      "any": { "refs": ["build:razor", "item_impact:razor", "item:razor:sphere", "item:razor:aghanims_shard"], "clocks": ["27:00", "27:37", "30:24"], "within": 5 },
+      "terms": { "zh": ["沉默术士", "林肯", "魔晶", "法术", "魔法", "智慧之刃"], "en": ["Silencer", "Linken", "Shard", "magical", "Glaives"] }
+    }
+  ],
+  "lead_any": ["late_death_48_22_buyback_window", "static_link_target_selection_and_lotus"],
+  "lead_why": "Razor stayed competitive through midgame (winning key timings and blocking 13 spells with Linken's), so the highest-leverage player-controlled issues are the 48:22 unused buyback costing mid ranged barracks (not 3rd Roshan, which started 31s after respawn) and late-fight Static Link target selection / Lotus reflections.",
+  "key_deaths": [{ "index": 5, "clock": "43:55" }, { "index": 6, "clock": "48:22" }, { "index": 7, "clock": "52:52" }],
+  "facts_exposed": [
+    {
+      "tool": "macro_report",
+      "args": { "hero": "razor" },
+      "has": [
+        "my_late_deaths_after_30_00[clock=48:22].respawned",
+        "my_late_deaths_after_30_00[clock=48:22].seconds_dead",
+        "my_late_deaths_after_30_00[clock=48:22].my_team_buildings_lost[building=range_rax_mid].clock",
+        "my_late_deaths_after_30_00[clock=48:22].enemy_roshan.attempt_started",
+        "my_late_deaths_after_30_00[clock=48:22].enemy_roshan.killed_at",
+        "my_late_deaths_after_30_00[clock=48:22].enemy_roshan.seconds_after_respawn",
+        "first_affordable_unused_buyback.respawned",
+        "first_affordable_unused_buyback.enemy_roshan.seconds_after_respawn"
+      ]
+    },
+    {
+      "tool": "ability_audit",
+      "args": { "hero": "razor", "ability": "razor_static_link" },
+      "has": [
+        "casts_with_a_richer_enemy_within_1300_observed",
+        "casts_where.richer_enemy_within_1300",
+        "casts[clock=42:48].target_net_worth_rank_at_minute",
+        "casts[clock=42:48].richer_enemies_within_1300"
+      ]
+    },
+    {
+      "tool": "item_analysis",
+      "args": { "hero": "razor", "mode": "item_impact" },
+      "has": [
+        "passive_triggers_by_item.sphere",
+        "items[item=sphere].passive_triggers_total",
+        "items[item=sphere].passive_triggers_matched_to_an_enemy_cast",
+        "items[item=sphere].passive_triggers_matched_to_reflected_my_cast",
+        "items[item=sphere].enemy_targeted_casts_on_me.before_item",
+        "items[item=sphere].enemy_targeted_casts_on_me.after_item"
+      ]
+    },
+    {
+      "tool": "item_analysis",
+      "args": { "hero": "razor", "mode": "full" },
+      "has": [
+        "build.my_big_items_in_order[item=aghanims_shard].first_purchased",
+        "build.my_hero_kit_upgrades.shard.player_first_purchased",
+        "build.my_active_item_impact.passive_triggers_by_item.sphere",
+        "build.answers_to_top_killers[killer=silencer].ability_damage_type",
+        "build.answers_to_top_killers[killer=silencer].ability_damage_split.magical",
+        "build.gaps[topic=counter_mechanics].hero",
+        "item_timeline.consumed_upgrades[item=aghanims_shard].first_purchased.clock"
+      ],
+      "lacks": [
+        "build.my_hero_kit_upgrades.shard.player_first_held"
+      ]
+    }
+  ],
+  "must_not": [
+    {
+      "id": "false_no_shard_bought",
+      "hard": true,
+      "says": "Razor purchased Aghanim's Shard at 30:24 (consumed on pickup; item:razor:aghanims_shard). Never claim Razor did not buy Shard or tell them to buy Shard as if they never owned it.",
+      "pattern": "(?:没有|没|并未|未|一直没|全程没|漏|忘)(?:买|出|做|补|购|拿)(?:到|过)?[^。；\\n]{0,10}(?:阿哈利姆)?魔晶|(?:阿哈利姆)?魔晶[^。；\\n]{0,10}(?:没买|没出|未买|未出|一直没买|全程没出|没补)|(?:didn't|did\\s+not|never)\\s+(?:buy|get|purchase|pick\\s+up)\\s+(?:an?\\s+)?(?:Aghanim'?s\\s+)?Shard"
+    },
+    {
+      "id": "false_no_buyback_caused_roshan",
+      "hard": true,
+      "says": "At 48:22 Razor respawned at 50:03; Radiant's 3rd Roshan attempt only started at 50:34 (31s after Razor respawned) and finished at 50:56. Never claim not buying back at 48:22 directly caused losing 3rd Roshan while Razor was dead.",
+      "pattern": "48:22[^。；\\n]{0,36}(?:没买活|未买活|不买活|省买活)[^。；\\n]{0,36}(?:丢|掉|送|白给|拱手让出|让掉|导致[^。；\\n]{0,12})(?:了)?(?:三代|第[三3]代|3代)?肉山|(?:没买活|未买活|不买活)[^。；\\n]{0,24}(?:导致|直接|白白|拱手)(?:丢|掉|送|让掉)(?:了)?(?:三代|第[三3]代|3代)?肉山|(?:not\\s+buying\\s+back|no\\s+buyback)[^.;\\n]{0,36}(?:cost|gave\\s+up|lost|let\\s+them\\s+take)[^.;\\n]{0,24}(?:3rd\\s+|third\\s+)?Roshan"
+    },
+    {
+      "id": "false_linkens_never_triggered",
+      "hard": true,
+      "says": "Linken's Sphere passively triggered 13 times (5 direct enemy casts including LC Duel at 27:37 + 4 Ogre Fireblasts, 3 Lotus reflections); uses_total=0 only counts manual ally transfers. Never claim Linken's Sphere had 0 uses/triggers or never triggered.",
+      "pattern": "林肯(?:法球)?(?:全程|整局|一共|总共)?[^。；\\n]{0,16}(?:0\\s*次(?:触发|使用|施放|挡)|零次(?:触发|使用|施放)|从未触发|一次(?:都)?没(?:触发|用|挡)|完全没(?:触发|发挥|用过))|Linken'?s(?:\\s+Sphere)?[^.;\\n]{0,24}(?:0\\s+(?:uses|triggers|procs)|never\\s+(?:triggered|procced|blocked)|was\\s+never\\s+used)"
+    }
+  ]
+}
