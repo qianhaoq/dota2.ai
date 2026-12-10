@@ -111,7 +111,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }
-    cpSync(join(repo, 'LICENSE'), join(stage, 'LICENSE'));
+    // Apache-2.0 §4(d): a copy that is passed on carries the NOTICE as well as the License.
+    for (const file of ['LICENSE', 'NOTICE']) cpSync(join(repo, file), join(stage, file));
     writeFileSync(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     mkdirSync(out, { recursive: true });
     const file = execFileSync('npm', ['pack', '--silent', '--pack-destination', out], { cwd: stage, encoding: 'utf8' }).trim().split('\n').pop();

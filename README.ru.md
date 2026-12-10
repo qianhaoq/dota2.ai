@@ -9,7 +9,7 @@
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
 [![Dota 2 Патч 7.42 / 7.42a](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness Плагин](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![Лицензия: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+[![Лицензия: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d6b46a.svg)](LICENSE)
 
 [**Возможности**](#что-показывает-dota2ai) · [**Реальный матч (`#9100904020`)**](#один-реальный-матч-от-dem-до-вывода) · [**4 способа использования**](#четыре-способа-использовать-dota2ai) · [**Как это работает**](#как-это-работает-и-инженерные-гарантии) · [**Запуск и разработка**](#локальный-запуск-и-разработка) · [**Контакты**](#открытый-код-обратная-связь-и-контакты) · [**English**](README.md) · [**简体中文**](README.zh-CN.md) · [**Español**](README.es.md)
 
@@ -243,6 +243,6 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - **Баги и предложения**: [https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
 - **X (новости и ЛС)**: [https://x.com/kilocean](https://x.com/kilocean)
 - **Email**: [qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
-- **Лицензия**: [PolyForm-Noncommercial-1.0.0](LICENSE) — бесплатно для личного разбора, обучения, исследований и некоммерческих инструментов. Коммерческое использование требует отдельной лицензии.
+- **Лицензия**: [Apache-2.0](LICENSE) — можно свободно использовать, изменять, разворачивать у себя и создавать производные продукты, в том числе коммерческие; сохраняйте текст лицензии и файл [NOTICE](NOTICE). Игровой контент Valve и прочие сторонние данные, перечисленные в `NOTICE`, под лицензию не подпадают.
 
 <sub>Фанатский проект, не аффилированный и не одобренный Valve Corporation или Perfect World. Dota, Dota 2 и Steam являются товарными знаками Valve Corporation.</sub>

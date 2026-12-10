@@ -9,7 +9,7 @@
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
 [![Dota 2 7.42 / 7.42a 版本](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![许可: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+[![许可: Apache-2.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-Apache--2.0-d6b46a.svg)](LICENSE)
 
 [**核心体验**](#玩家打开复盘能看到什么) · [**真实对局 Demo（`#9100904020`）**](#一场真实对局从-dem-到复盘判词) · [**4 种使用方式**](#4-种使用方式) · [**工作原理与工程铁律**](#工作原理与工程铁律) · [**自托管与开发**](#自托管与本地开发) · [**开源与反馈**](#开源反馈与联系) · [**English**](README.md) · [**Русский**](README.ru.md) · [**Español**](README.es.md)
 
@@ -254,6 +254,6 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - **问题反馈与功能建议**：[https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
 - **X（更新动态与私信）**：[https://x.com/kilocean](https://x.com/kilocean)
 - **联系邮箱**：[qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
-- **开源许可**：[PolyForm-Noncommercial-1.0.0](LICENSE) — 个人复盘、学习、研究及非商业工具免费使用；商业托管或付费产品需另行取得商业授权。
+- **开源许可**：[Apache-2.0](LICENSE) — 可自由使用、修改、自部署和二次开发（含商用），保留许可文本与 [NOTICE](NOTICE) 即可。Valve 的游戏素材以及 `NOTICE` 列出的其他第三方数据不在许可范围内。
 
 <sub>粉丝项目，与 Valve Corporation 及完美世界无关，也未获其认可。Dota、Dota 2 和 Steam 是 Valve Corporation 的商标。</sub>
