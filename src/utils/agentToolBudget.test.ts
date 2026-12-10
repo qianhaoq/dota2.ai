@@ -4,6 +4,9 @@ import { gunzipSync } from 'node:zlib';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
 import { siegeReport } from '../../lib/agent/siegeReport.js';
 import { siegeOverview, siegeRow } from '../../lib/agent/siegeOverview.js';
+import { compactWaveFronts } from '../../lib/agent/economyOverview.js';
+import { fightRow } from '../../lib/agent/fightOverview.js';
+import { MAX_DEATH_ROWS_OVERVIEW, MAX_MOST_LEFT_UNUSED_OVERVIEW, deathOverview } from '../../lib/agent/deathOverview.js';
 import { decisionPoints } from '../../lib/agent/decisionPoints.js';
 import { decisionOverview, decisionRow } from '../../lib/agent/decisionOverview.js';
 import { fightReport } from '../../lib/agent/fightReport.js';
@@ -460,5 +463,82 @@ describe('PR-26 (#537): global tool payload budget guard', () => {
     expect(roarEntry?.hero_zh).toBe('兽王');
     expect(roarEntry?.ability_zh).toBe('原始咆哮');
     expect(roarEntry?.ability_en).toBe('Primal Roar');
+  });
+
+  it('#710: all 10 heroes of fixture 9100904020 stay <= 36,000 chars across every default tool (headroom under 40,000 maxToolChars)', async () => {
+    const HEADROOM_BUDGET = 36_000;
+    const defaultTools = [
+      'match_overview', 'key_moments', 'draft_and_timing', 'lane_report',
+      'economy_and_tempo', 'item_analysis', 'power_spikes', 'fight_report',
+      'death_context', 'skill_build', 'immunity_windows', 'roshan_report',
+      'siege_report', 'decision_points', 'ward_report', 'macro_report', 'save_report',
+    ];
+    for (const h of trace.heroes) {
+      const kit = reviewToolkit({ trace, hero: h.key, lang: 'en', match })!;
+      const transcript: { name: string; args: Record<string, any>; result: any }[] = [];
+      for (const name of defaultTools) {
+        const args = name === 'match_overview' ? {} : { hero: h.key };
+        const result = await kit.runTool(name, args);
+        const chars = JSON.stringify(result).length;
+        expect(chars, `${h.key}:${name}`).toBeLessThanOrEqual(HEADROOM_BUDGET);
+        transcript.push({ name, args, result });
+      }
+      expect(toolStats(transcript).cut, `${h.key} cut`).toEqual([]);
+    }
+  });
+
+  it('#710: compacts observed_wave_fronts in Level-1 siege/fight/decision rows while keeping null unknown and stale clocks intact', () => {
+    const wf = {
+      top: { source: 'creep_waves', observed: true, progress_toward_enemy_base: 52, half: 'river', clock: '10:00', seconds_ago: 0, my_creeps: 8, enemy_creeps: 9, my_front_progress: 47, enemy_front_progress: 57 },
+      mid: { source: 'lane_kills', observed: true, progress_toward_enemy_base: 80, half: 'enemy_half', clock: '9:40', seconds_ago: 20, by_side: 'my_team' },
+      bot: null,
+    };
+    expect(compactWaveFronts(wf)).toEqual({
+      top: { half: 'river', progress: 52 },
+      mid: { half: 'enemy_half', progress: 80, clock: '9:40' },
+      bot: null,
+    });
+    expect(compactWaveFronts(null)).toBeNull();
+    expect(siegeRow({ ref: 'sieges:a:1', observed_wave_fronts_at_start: wf }).observed_wave_fronts_at_start).toEqual(compactWaveFronts(wf));
+    expect(fightRow({ ref: 'fights:a:1', observed_wave_fronts: wf, me_in_fight: { died: false, bkb_timing: { held: true, activated: true, clock: '10:05', hp_pct_at_bkb: 90, delay_from_first_enemy_damage_s: { min: 1, max: 2 }, activated_after_first_damage: true } } })).toMatchObject({
+      observed_wave_fronts: compactWaveFronts(wf),
+      me_in_fight: { died: false, bkb_timing: { held: true, activated: true, clock: '10:05', hp_pct_at_bkb: 90 } },
+    });
+    expect(decisionRow({ ref: 'decision:a:1', kind: 'after_a_won_fight', observed_wave_fronts_at_fight_end: wf }).observed_wave_fronts_at_fight_end).toEqual(compactWaveFronts(wf));
+  });
+
+  it('#710: deathOverview caps extreme 22-death matches while keeping exact Level-0 totals and chronological order', () => {
+    const deaths = Array.from({ length: 22 }, (_, i) => ({
+      ref: `death:necrolyte:${i + 1}`,
+      n: i + 1,
+      t: 200 + i * 140,
+      clock: `${Math.floor((200 + i * 140) / 60)}:${String((200 + i * 140) % 60).padStart(2, '0')}`,
+      killer: 'sand_king',
+      level: Math.min(25, 3 + i),
+      ready_not_cast: i % 2 === 0 ? ['necrolyte_reapers_scythe'] : [],
+      in_a_fight: i % 3 !== 0,
+      traded_within_15s: i % 4 === 0,
+      damage_taken: [
+        { from: 'sand_king', by: 'sandking_epicenter', value: 600 },
+        { from: 'clinkz', by: 'attack', value: 500 },
+        { from: 'pudge', by: 'pudge_rot', value: 300 },
+      ],
+    }));
+    const full = {
+      ref: 'deaths:necrolyte',
+      hero: 'necrolyte',
+      deaths_total: 22,
+      most_left_unused: deaths.slice(0, 11).map((d) => ({ death: d.n, clock: d.clock, ready_not_cast: d.ready_not_cast })),
+      deaths,
+    };
+    const ov: any = deathOverview(full);
+    expect(ov.deaths_total).toBe(22);
+    expect(ov.deaths).toHaveLength(MAX_DEATH_ROWS_OVERVIEW);
+    expect(ov.deaths_truncated).toEqual({ listed: MAX_DEATH_ROWS_OVERVIEW, total: 22, omitted: 22 - MAX_DEATH_ROWS_OVERVIEW });
+    expect(ov.most_left_unused).toHaveLength(MAX_MOST_LEFT_UNUSED_OVERVIEW);
+    expect(ov.most_left_unused_total).toBe(11);
+    for (let i = 1; i < ov.deaths.length; i += 1) {
+      expect(ov.deaths[i].t).toBeGreaterThan(ov.deaths[i - 1].t);
+    }
   });
 });
