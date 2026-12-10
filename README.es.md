@@ -122,7 +122,7 @@ Ejecuta la interfaz completa integrada de `dota2.ai` y **11 herramientas locales
    ```text
    Instala el plugin de coach de replays de Dota 2 @qianhaoq/dsh-dota2ai de dota2.ai en mi perfil activo de escritorio y luego dime cómo abrir dota2.ai en la barra lateral izquierda.
    ```
-3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»*
+3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»* Las tarjetas del chat muestran vistas previas localizadas de la base de mecánicas (con insignias de parche y conflictos), veredictos de Player Coach (`#player-coach`) y enlaces directos a `/patch` y `/r/:matchId`.
 
 <details>
 <summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 11 herramientas locales de DSH</b></summary>

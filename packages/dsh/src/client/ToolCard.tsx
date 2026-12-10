@@ -43,13 +43,28 @@ const TEMPO_PHASE_KEYS: Record<TempoPhase, LocaleKey> = {
 interface WikiPreview {
   entryTitle: string | null;
   wikiPatch: string | null;
+  kbPatch: string | null;
   redirectedFrom: string | null;
   totalMatches: number | null;
   totalRows: number | null;
   tablesCount: number | null;
   upstreamEmpty: boolean;
   interactCount: number | null;
+  wikiConflictsOverridden: number | null;
   url: string | null;
+}
+
+function safePanelRoute(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s || !s.startsWith('/') || s.startsWith('//') || /[\r\n\u0000\\]/.test(s)) return null;
+  try {
+    const u = new URL(s, 'http://dota2ai.local');
+    if (u.origin !== 'http://dota2ai.local') return null;
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 function safeWikiUrl(raw: unknown): string | null {
@@ -140,34 +155,73 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let tempoRows: PreviewTempo[] = [];
   let runMeta: ReviewRunMeta | null = null;
   let wikiPreview: WikiPreview | null = null;
+  let panelRoute: string | null = null;
 
   if (rawText) {
     try {
       const parsed = JSON.parse(rawText);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        panelRoute = safePanelRoute(parsed.panel_route);
         if (isWikiTool) {
           const kind = typeof parsed.kind === 'string' ? parsed.kind : '';
           const zhName = typeof parsed.zh === 'string' && parsed.zh.trim() ? parsed.zh.trim() : '';
           const enName = typeof parsed.en === 'string' && parsed.en.trim() ? parsed.en.trim() : '';
           const rawName = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : '';
+          const rawTitle = typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : '';
+          const rawRuleId = typeof parsed.rule_id === 'string' && parsed.rule_id.trim() ? parsed.rule_id.trim() : '';
           let entryTitle: string | null = null;
-          if (kind === 'hero_ability') {
-            const heroPair = [zhName, enName].filter(Boolean).join(' · ');
+          if (kind === 'hero_ability' || kind === 'kb_ability') {
+            const heroPair = [
+              typeof parsed.hero_zh === 'string' ? parsed.hero_zh.trim() : zhName,
+              typeof parsed.hero_en === 'string' ? parsed.hero_en.trim() : enName,
+            ].filter(Boolean).join(' · ');
             const ab = parsed.ability && typeof parsed.ability === 'object' ? parsed.ability : null;
             const abName = [
               typeof ab?.zh === 'string' ? ab.zh.trim() : '',
               typeof ab?.en === 'string' ? ab.en.trim() : '',
             ].filter(Boolean).join(' / ');
             entryTitle = [heroPair, abName].filter(Boolean).join(' — ') || null;
+          } else if (kind === 'kb_rule') {
+            const firstRule = Array.isArray(parsed.rules) && parsed.rules[0] && typeof parsed.rules[0] === 'object' ? parsed.rules[0] : null;
+            const ruleTitle = [
+              typeof firstRule?.title === 'string' ? firstRule.title.trim() : '',
+              typeof firstRule?.zh === 'string' ? firstRule.zh.trim() : '',
+              typeof firstRule?.en === 'string' ? firstRule.en.trim() : '',
+              typeof firstRule?.id === 'string' ? firstRule.id.trim() : '',
+            ].find(Boolean) ?? '';
+            entryTitle = rawTitle || ruleTitle || rawRuleId || null;
+          } else if (kind === 'kb_hero' && parsed.hero && typeof parsed.hero === 'object') {
+            const h = parsed.hero;
+            entryTitle = [
+              typeof h.zh === 'string' ? h.zh.trim() : '',
+              typeof h.en === 'string' ? h.en.trim() : '',
+            ].filter(Boolean).join(' · ') || (typeof h.slug === 'string' ? h.slug.trim() : null);
+          } else if (kind === 'kb_item' && parsed.item && typeof parsed.item === 'object') {
+            const it = parsed.item;
+            entryTitle = [
+              typeof it.zh === 'string' ? it.zh.trim() : '',
+              typeof it.en === 'string' ? it.en.trim() : '',
+            ].filter(Boolean).join(' · ') || (typeof it.key === 'string' ? it.key.trim() : null);
+          } else if (kind === 'kb_counters') {
+            const heroObj = parsed.hero && typeof parsed.hero === 'object' ? parsed.hero : null;
+            entryTitle = rawTitle
+              || (heroObj ? [heroObj.zh, heroObj.en].filter((x) => typeof x === 'string' && x.trim()).join(' · ') : '')
+              || (typeof parsed.hero === 'string' && parsed.hero.trim() ? parsed.hero.trim() : '')
+              || (typeof parsed.query === 'string' && parsed.query.trim() ? parsed.query.trim() : '')
+              || null;
+          } else if (rawTitle) {
+            entryTitle = rawTitle;
           } else if (zhName || enName) {
             entryTitle = [zhName, enName].filter(Boolean).join(' · ');
           } else if (kind === 'table' && rawName) {
             entryTitle = `${parsed.id != null ? `#${parsed.id} ` : ''}${rawName}`;
           } else if (rawName) {
             entryTitle = rawName;
+          } else if (rawRuleId) {
+            entryTitle = rawRuleId;
           } else if (kind === 'search' && typeof parsed.query === 'string' && parsed.query.trim()) {
             entryTitle = `"${parsed.query.trim()}"`;
-          } else if (kind === 'interact') {
+          } else if (kind === 'interact' || kind === 'kb_interact') {
             const entities = [
               ...(Array.isArray(parsed.heroes) ? parsed.heroes.filter((x: unknown): x is string => typeof x === 'string' && Boolean(x.trim())) : []),
               ...(Array.isArray(parsed.items) ? parsed.items.filter((x: unknown): x is string => typeof x === 'string' && Boolean(x.trim())) : []),
@@ -185,15 +239,23 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             );
           }
 
+          const kbPatchRaw = typeof parsed.kb_patch === 'string' && parsed.kb_patch.trim()
+            ? parsed.kb_patch.trim()
+            : (kind.startsWith('kb_') && typeof parsed.target_patch === 'string' && parsed.target_patch.trim() ? parsed.target_patch.trim() : null);
+
           wikiPreview = {
             entryTitle,
             wikiPatch: typeof parsed.wiki_patch === 'string' && parsed.wiki_patch.trim() ? parsed.wiki_patch.trim() : null,
+            kbPatch: kbPatchRaw,
             redirectedFrom: typeof parsed.redirected_from === 'string' && parsed.redirected_from.trim() ? parsed.redirected_from.trim() : null,
             totalMatches: typeof parsed.total_matches === 'number' && Number.isFinite(parsed.total_matches) ? parsed.total_matches : null,
             totalRows: typeof parsed.total_rows === 'number' && Number.isFinite(parsed.total_rows) ? parsed.total_rows : null,
             tablesCount: Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables.length : null,
             upstreamEmpty: parsed.upstream_empty === true,
             interactCount,
+            wikiConflictsOverridden: Array.isArray(parsed.wiki_conflicts_overridden) && parsed.wiki_conflicts_overridden.length > 0
+              ? parsed.wiki_conflicts_overridden.length
+              : null,
             url: safeWikiUrl(parsed.url),
           };
         } else {
@@ -217,6 +279,15 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           } else if (toolName === 'dota2ai_player_trends') {
             if (typeof parsed.games_parsed === 'number' && Number.isFinite(parsed.games_parsed)) {
               statusBadge = tr('trendsGames').replace('{n}', String(parsed.games_parsed));
+            }
+          } else if (toolName === 'dota2ai_player_coach') {
+            const reviewVerdict = typeof parsed.review?.verdict === 'string' && parsed.review.verdict.trim()
+              ? parsed.review.verdict.trim()
+              : (typeof parsed.review?.headline === 'string' && parsed.review.headline.trim() ? parsed.review.headline.trim() : null);
+            if (reviewVerdict) verdict = reviewVerdict;
+            else if (typeof parsed.verdict === 'string' && parsed.verdict.trim()) verdict = parsed.verdict.trim();
+            if (typeof parsed.dossier_meta?.analyzed_games === 'number' && Number.isFinite(parsed.dossier_meta.analyzed_games)) {
+              statusBadge = tr('coachAnalyzedGames').replace('{n}', String(parsed.dossier_meta.analyzed_games));
             }
           } else if (toolName === 'dota2ai_patch_advisor') {
             if (typeof parsed.answer === 'string' && parsed.answer.trim()) {
@@ -281,14 +352,16 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
     }
   }
 
-  const targetPath = matchId
+  const fallbackPath = matchId
     ? `/r/${encodeURIComponent(matchId)}?lang=${lang}${hero && /^[a-z0-9_]+$/.test(hero) ? `&hero=${encodeURIComponent(hero)}` : ''}`
     : account
       ? `/p/${encodeURIComponent(account)}?lang=${lang}`
       : `/?lang=${lang}`;
+  const targetPath = panelRoute ?? fallbackPath;
+  const opensSpecificView = Boolean(matchId || account || (panelRoute && !/^\/(?:\?[^#]*)?$/.test(panelRoute)));
 
   const titlePair = TOOL_TITLES[toolName];
-  const title = isWikiTool ? tr('wikiTitle') : (titlePair ? titlePair[uiLang] : toolName);
+  const title = titlePair ? titlePair[uiLang] : (isWikiTool ? tr('wikiTitle') : toolName);
   const topHighlight = highlights.find((h) => h.title)?.title ?? highlights[0]?.detail ?? '';
   const highlightsBadge = highlights.length === 1
     ? tr('highlightCountOne')
@@ -302,6 +375,9 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
     if (wikiPreview.totalRows !== null) wikiStatPills.push(tr('wikiRows').replace('{n}', String(wikiPreview.totalRows)));
     if (wikiPreview.tablesCount !== null) wikiStatPills.push(tr('wikiTables').replace('{n}', String(wikiPreview.tablesCount)));
     if (wikiPreview.interactCount !== null) wikiStatPills.push(tr('wikiInteractCount').replace('{n}', String(wikiPreview.interactCount)));
+    if (wikiPreview.wikiConflictsOverridden !== null) {
+      wikiStatPills.push(tr('kbConflictsOverridden').replace('{n}', String(wikiPreview.wikiConflictsOverridden)));
+    }
     if (wikiPreview.upstreamEmpty) wikiStatPills.push(tr('wikiUpstreamEmpty'));
   }
   const hasWikiPreview = Boolean(wikiPreview && (wikiPreview.entryTitle || wikiStatPills.length > 0));
@@ -313,6 +389,9 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           <NavIcon size={16} />
           <strong>{title}</strong>
           {!isWikiTool && matchId && <span className="dota2ai-tool-id">#{matchId}</span>}
+          {wikiPreview?.kbPatch && !wikiPreview.wikiPatch && (
+            <span className="dota2ai-tool-badge is-cached">{tr('kbPatch').replace('{p}', wikiPreview.kbPatch)}</span>
+          )}
           {wikiPreview?.wikiPatch && <span className="dota2ai-tool-badge is-cached">{tr('wikiPatch').replace('{p}', wikiPreview.wikiPatch)}</span>}
           {wikiPreview?.redirectedFrom && <span className="dota2ai-tool-badge">{tr('wikiRedirected').replace('{from}', wikiPreview.redirectedFrom)}</span>}
           {statusBadge && <span className="dota2ai-tool-badge">{statusBadge}</span>}
@@ -326,7 +405,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           ) : null
         ) : (
           <button type="button" className="dota2ai-tool-open" onClick={() => openPath(targetPath)}>
-            {matchId || account ? tr('open') : tr('openHome')} →
+            {opensSpecificView ? tr('open') : tr('openHome')} →
           </button>
         )}
       </div>
