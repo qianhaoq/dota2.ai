@@ -245,4 +245,48 @@ describe('Express middleware & GET /api/stats router', () => {
       expect(byCh.remote_mcp.actions.reviews).toBe(1);
     });
   });
+
+  it('preserves >14 days in memory-only mode, honors header-based internal exclusion, and drains mid-flush deltas', async () => {
+    // 1. Memory-only mode retains full 30/90d window without evicting after 14 days
+    const baseMs = Date.parse('2026-12-01T12:00:00Z');
+    let clock = baseMs;
+    const memSvc = createUsageStatsService({ store: null, storageKind: 'memory', salt: 'mem-salt', now: () => clock, cacheTtlMs: 0 });
+    for (let i = 0; i < 20; i += 1) {
+      clock = baseMs + i * 86_400_000;
+      memSvc.recordUsage({ channel: 'web', action: 'lookups', userToken: `anon:anon_${String(i).padStart(8, '0')}-1111-4111-8111-111111111111` });
+    }
+    // Header-only internal event (body lacks internal: true) must be excluded.
+    memSvc.recordAnalyticsEvent(
+      { event: 'page_view', props: { page: 'stats' }, anonId: 'anon_99999999-9999-4999-8999-999999999999' },
+      { internal: true },
+    );
+    const stats30 = await memSvc.getStats(30);
+    expect(stats30.summary.window_uses).toBe(20);
+    expect(stats30.pages.stats).toBe(0);
+
+    // 2. Deltas recorded mid-flush are drained on the same/following flush pass
+    let releaseFirstPut: () => void = () => {};
+    const backing = new Map<string, any>();
+    let putCalls = 0;
+    const slowStore = {
+      async get(k: string) { return backing.get(k) ?? null; },
+      async put(k: string, v: any) {
+        putCalls += 1;
+        if (putCalls === 1) {
+          await new Promise<void>((r) => { releaseFirstPut = r; });
+        }
+        backing.set(k, structuredClone(v));
+      },
+    };
+    const svc = createUsageStatsService({ store: slowStore, storageKind: 'file', salt: 'flush-salt', now: () => baseMs, cacheTtlMs: 0 });
+    svc.recordUsage({ channel: 'cli', action: 'lookups', userToken: 'caller:1.1.1.1' });
+    const firstFlush = svc.flush();
+    // Wait a tick until the first put is in-flight, then record another delta
+    await new Promise((r) => setTimeout(r, 10));
+    svc.recordUsage({ channel: 'cli', action: 'lookups', userToken: 'caller:2.2.2.2' });
+    releaseFirstPut();
+    await firstFlush;
+    const saved = backing.get('day-2026-12-01.json');
+    expect(saved.uses).toBe(2);
+  });
 });

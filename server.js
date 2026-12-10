@@ -63,6 +63,7 @@ import {
   createUsageStatsRouter,
   createUsageStatsService,
   createUsageTrackingMiddleware,
+  isInternalRequest,
   resolveUserToken,
 } from './lib/usageStats.js';
 import { createChatLogger } from './lib/chatLog.js';
@@ -898,15 +899,30 @@ process.once('SIGTERM', () => {
   balanceMonitor?.stop();
   agentArchiveScheduler?.stop();
   usageStatsService.stop();
-  const marked = Promise.race([
-    Promise.allSettled([agentService.shutdown(), usageStatsService.flush()]),
-    new Promise((r) => setTimeout(r, 5000)),
-  ]).catch(() => {});
-  const exit = () => marked.finally(() => process.exit(0));
-  setTimeout(exit, 8500).unref();
-  if (!httpServer) return void exit();
-  httpServer.close(exit);
-  httpServer.closeIdleConnections?.();
+  let exited = false;
+  const done = () => {
+    if (exited) return;
+    exited = true;
+    process.exit(0);
+  };
+  setTimeout(done, 8500).unref();
+  // Drain active HTTP requests first so `res.once('finish')` usage deltas are captured before the final flush.
+  const drainHttp = httpServer
+    ? Promise.race([
+      new Promise((resolve) => {
+        httpServer.close(() => resolve());
+        httpServer.closeIdleConnections?.();
+      }),
+      new Promise((resolve) => setTimeout(resolve, 4500).unref()),
+    ])
+    : Promise.resolve();
+  drainHttp
+    .then(() => Promise.race([
+      Promise.allSettled([agentService.shutdown(), usageStatsService.flush()]),
+      new Promise((resolve) => setTimeout(resolve, 3500).unref()),
+    ]))
+    .catch(() => {})
+    .finally(done);
 });
 const parseDailyMax = Number(process.env.AGENT_PARSE_DAILY_MAX) > 0 ? Number(process.env.AGENT_PARSE_DAILY_MAX) : 300;
 const reviewDailyMax = envPositiveInt('AGENT_REVIEW_DAILY_MAX', 0, 100000);
@@ -1106,8 +1122,10 @@ app.post('/api/events', (req, res) => {
     return res.status(429).json({ ok: false, error: 'rate limited' });
   }
 
+  const internalHeader = isInternalRequest(req);
   usageStatsService.recordAnalyticsEvent(validated, {
     userToken: resolveUserToken(req, resolveClientIp, validated.anonId),
+    internal: internalHeader,
   });
 
   console.log(JSON.stringify({
@@ -1115,7 +1133,7 @@ app.post('/api/events', (req, res) => {
     event: validated.event,
     props: validated.props,
     anonId: validated.anonId,
-    ...(validated.internal ? { internal: true } : {}),
+    ...(validated.internal || internalHeader ? { internal: true } : {}),
     ts: new Date().toISOString(),
   }));
   return res.status(202).json({ ok: true });

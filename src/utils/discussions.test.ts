@@ -204,4 +204,53 @@ describe('discussion service & Express router (file-store CAS + rate limits)', (
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('prevents slower out-of-order index updates from overwriting newer replyCount or likes', async () => {
+    const raw = new Map<string, { value: any; gen: number }>();
+    let seq = 0;
+    let delayFirstIndexPut = true;
+    let releaseDelayedIndexPut: () => void = () => {};
+    const store = {
+      async get(key: string) {
+        const e = raw.get(key);
+        return e ? structuredClone(e.value) : null;
+      },
+      async put(key: string, value: any) {
+        seq += 1;
+        raw.set(key, { value: structuredClone(value), gen: seq });
+      },
+      async getWithMeta(key: string) {
+        const e = raw.get(key);
+        if (!e) return { exists: false, value: null, generation: '0' };
+        return { exists: true, value: structuredClone(e.value), generation: String(e.gen) };
+      },
+      async putIfMatch(key: string, value: any, expectedGeneration: string) {
+        // Delay the very first index update after topic creation (reply #1's index write) so reply #2 finishes first.
+        if (key === 'index.json' && delayFirstIndexPut && value?.topics?.[0]?.replyCount === 1) {
+          delayFirstIndexPut = false;
+          await new Promise<void>((r) => { releaseDelayedIndexPut = r; });
+        }
+        const e = raw.get(key);
+        const cur = e ? String(e.gen) : '0';
+        if (String(expectedGeneration) !== cur) return { ok: false, conflict: true };
+        seq += 1;
+        raw.set(key, { value: structuredClone(value), gen: seq });
+        return { ok: true, generation: String(seq) };
+      },
+    };
+    const svc = createDiscussionService({ store, storageKind: 'file' });
+    const topic = await svc.createTopic({ category: 'strategy', title: 'Concurrency test', body: 'Testing index order', lang: 'en' });
+
+    const p1 = svc.addReply(topic.id, { body: 'First reply', lang: 'en' });
+    await new Promise((r) => setTimeout(r, 10));
+    const p2 = svc.addReply(topic.id, { body: 'Second reply', lang: 'en' });
+    await p2;
+    releaseDelayedIndexPut();
+    await p1;
+
+    const listed = await svc.listTopics();
+    expect(listed.items[0].replyCount).toBe(2);
+    const full = await svc.getTopic(topic.id);
+    expect(full?.replies).toHaveLength(2);
+  });
 });

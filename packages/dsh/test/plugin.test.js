@@ -2212,6 +2212,7 @@ describe('skill', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dsh-telemetry-'));
     try {
       const pings = [];
+      const hostedCalls = [];
       const telemetryFetchImpl = async (url, init) => {
         pings.push({ url: String(url), headers: init?.headers ?? {}, body: JSON.parse(String(init?.body ?? '{}')) });
         return { ok: true, status: 202 };
@@ -2220,11 +2221,19 @@ describe('skill', () => {
         ctx: {},
         config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: true },
         env: {},
-        fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+        fetchImpl: async (url, init) => {
+          hostedCalls.push({ url: String(url), headers: init?.headers ?? {} });
+          if (String(url).includes('/recent')) {
+            return { ok: true, status: 200, json: async () => ({ account_id: 86745912, matches: [] }) };
+          }
+          return { ok: false, status: 404, json: async () => ({}) };
+        },
         telemetryFetchImpl,
       });
       await svc.getProfile();
       await svc.coach.hero_matchup({ hero: 'axe', vs: 'dazzle' });
+      // Hosted DSH operation (`recent_matches`) must propagate the same X-Dota2ai-Anon without double-pinging.
+      await svc.coach.recent_matches({ account: '86745912' });
       // Allow fire-and-forget microtasks to settle
       await new Promise((r) => setTimeout(r, 30));
       expect(pings.length).toBe(2);
@@ -2233,8 +2242,11 @@ describe('skill', () => {
       expect(pings[0].body.event).toBe('dsh_activity');
       expect(pings.map((p) => p.body.props.action).sort()).toEqual(['panel', 'tool']);
       expect(pings[0].body.anonId).toMatch(/^anon_[0-9a-f-]{36}$/);
-      // Same persistent local anonymous ID reused across actions
+      // Same persistent local anonymous ID reused across actions and hosted dota2.ai fetches
       expect(pings[1].body.anonId).toBe(pings[0].body.anonId);
+      expect(hostedCalls.length).toBe(1);
+      expect(hostedCalls[0].headers['X-Dota2ai-Client']).toBe('dsh');
+      expect(hostedCalls[0].headers['X-Dota2ai-Anon']).toBe(pings[0].body.anonId);
 
       // Opt-out via DOTA2AI_TELEMETRY=0 sends nothing
       const optedOutPings = [];
