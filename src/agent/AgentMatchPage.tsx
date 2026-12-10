@@ -788,7 +788,12 @@ export const AgentMatchPage: React.FC = () => {
       return dead(T.parseFailedTitle, T.parseFailedBody, !parse.final);
     }
     if (!canReview && !avail.can_parse) return dead(T.offTitle, T.offBody);
-    if (state?.status === 'failed') return dead(T.failedTitle, T.failedBody, true);
+    if (state?.status === 'failed') {
+      if (state.reason === 'internal_error') {
+        return dead(T.internalErrorTitle, inDsh ? T.internalErrorBodyDsh : T.internalErrorBody, false);
+      }
+      return dead(T.failedTitle, T.failedBody, true);
+    }
     if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
     if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
   }

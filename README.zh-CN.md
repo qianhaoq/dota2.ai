@@ -148,6 +148,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 共享本机 `$DSH_HOME/dota2ai` 缓存，内置 11 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_player_coach`（近 30 场标准 PvP 玩家维度跨场复盘与连败诊断）、`dota2ai_patch_advisor`。
 
+**失败分流与诊断日志**：复盘界面将可重试的模型/网络瞬时故障（保留 **重试** 按钮）与不可通过重试解决的内部错误（`internal_error`，隐藏 **重试** 按钮，避免反复重试）区分呈现；在 DeepSeek Harness 中，内部错误会把脱敏后的本地诊断（自动剥离密钥与用户家目录）以及仅含数字的每次模型调用耗时写入 DSH 宿主日志，并引导查看日志或更新 `@qianhaoq/dsh-dota2ai` 插件。
+
 </details>
 
 ### 3. MCP 服务（Claude Code、Claude Desktop、Codex、Gemini CLI、Cursor、VS Code）

@@ -1,5 +1,6 @@
 import { TOOL_DOCS, COACH_TOOLS, UNTRUSTED_DATA_HINT } from 'dota2ai/tools';
-import { coachErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
+import { KNOWN_COACH_ERRORS, coachErrorText, replayReviewErrorText, withUntrustedDataBoundary } from 'dota2ai/handlers';
+import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { PREFIX, TOOL_NAMES } from './toolNames.js';
 
 export { PREFIX, TOOL_NAMES };
@@ -141,11 +142,21 @@ const OUTPUT = {
 export class ToolFailure extends Error {}
 
 /**
- * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' | 'ru' | 'es' }} deps
+ * @param {{ coach: Record<string, Function>, replay: { review: Function }, lang?: 'en' | 'zh' | 'ru' | 'es', log?: (msg: string) => void }} deps
  * @returns {Array<object>} options for dsh-tools `defineTool`
  */
-export function toolOptions({ coach, replay, lang = 'en' }) {
+export function toolOptions({ coach, replay, lang = 'en', log = () => {} }) {
   const withLang = (args) => (args?.lang ? args : { ...args, lang });
+  const logUnexpected = (toolName, error) => {
+    const local = formatLocalErrorForLog(error);
+    if (local) {
+      log(`dsh tool error tool=${toolName}: ${local}`);
+    } else {
+      const status = Number.isInteger(error?.status) ? ` status=${error.status}` : '';
+      const cls = error?.constructor?.name ?? error?.name ?? 'Error';
+      log(`dsh tool error tool=${toolName}:${status} (${cls})`);
+    }
+  };
   const coachTool = (name) => {
     const doc = TOOL_DOCS[name] ?? DSH_TOOL_DOCS[name];
     return {
@@ -158,6 +169,9 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
         try {
           return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));
         } catch (error) {
+          if (!KNOWN_COACH_ERRORS.includes(error?.code)) {
+            logUnexpected(PREFIX + name, error);
+          }
           throw new ToolFailure(coachErrorText(error));
         }
       },
@@ -174,8 +188,10 @@ export function toolOptions({ coach, replay, lang = 'en' }) {
         try {
           return withUntrustedDataBoundary(await replay.review(withLang(args), { signal: exec?.signal }));
         } catch (error) {
-          const known = ['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code);
-          throw new ToolFailure(known ? error.message : 'Replay review request failed (temporary; retry later)');
+          if (!['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code)) {
+            logUnexpected(PREFIX + 'replay_review', error);
+          }
+          throw new ToolFailure(replayReviewErrorText(error, { surface: 'native_dsh' }));
         }
       },
     },
