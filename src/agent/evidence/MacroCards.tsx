@@ -299,6 +299,8 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
     }
     // Individual late-game death (`macro:<hero>:ld:<n>`).
     if ('on_buyback_cooldown' in r && typeof r.clock === 'string') {
+      const bLost = Array.isArray(r.my_team_buildings_lost) ? r.my_team_buildings_lost : null;
+      const rosh = r.enemy_roshan && typeof r.enemy_roshan === 'object' ? r.enemy_roshan : null;
       return (
         <div className="ag-rec">
           <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.macroLateDeath)}</p>
@@ -309,8 +311,56 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
                 ? <span className="ag-chip">{t(T.macroNoBb)}</span>
                 : null}
             {r.on_buyback_cooldown === true && <span className="ag-chip is-warn">{t(T.macroOnBbCd)}</span>}
+            {r.liquid_gold != null && <span className="ag-chip">{t(T.macroLiquidGold)} <em>{r.liquid_gold}</em></span>}
             {r.estimated_buyback_cost != null && <span className="ag-chip">{t(T.macroBbCost)} <em>{r.estimated_buyback_cost}</em></span>}
+            {typeof r.respawned === 'string' && (
+              <span className="ag-chip">
+                {t(T.macroRespawned)} <em>{r.respawned}{r.seconds_dead != null ? ` (${r.seconds_dead}${t(T.sec)})` : ''}</em>
+              </span>
+            )}
+            {r.dead_at_game_end === true && <span className="ag-chip is-warn">{t(T.macroDeadAtEnd)}</span>}
           </p>
+          {r.alive_5s_after_death && typeof r.alive_5s_after_death === 'object' && (
+            <p className="ag-rec-line">
+              <span>{t(T.macroAlive5s)}</span>
+              <span className="ag-chip is-ally">{t(T.mine)} <em>{r.alive_5s_after_death.my_team}</em></span>
+              <span className="ag-chip is-enemy">{t(T.theirs)} <em>{r.alive_5s_after_death.enemy}</em></span>
+            </p>
+          )}
+          {bLost != null && (
+            <p className="ag-rec-line">
+              <span>{t(T.macroBuildingsLost)}</span>
+              {bLost.length === 0 ? (
+                <span className="ag-chip">{t(T.macroNoObjectivesLost)}</span>
+              ) : (
+                bLost.map((b: any, idx: number) => (
+                  <span key={`${b.clock}-${b.building}-${idx}`} className={`ag-chip ${b.while_dead ? 'is-warn' : ''}`}>
+                    <b>{b.clock}</b> · {buildingLabel(b.building, lang)}
+                    {b.while_dead === true
+                      ? <em> ({t(T.macroWhileDead)})</em>
+                      : b.while_dead === false && b.seconds_after_respawn != null
+                        ? <em> (+{b.seconds_after_respawn}{t(T.sec)} {t(T.macroAfterRespawn)})</em>
+                        : null}
+                  </span>
+                ))
+              )}
+            </p>
+          )}
+          {rosh && (
+            <p className="ag-rec-line">
+              <span>{t(T.macroEnemyRoshan)}</span>
+              <span className={`ag-chip ${rosh.while_dead ? 'is-warn' : ''}`}>
+                {rosh.attempt_started && <>{t(T.macroRoshAttempt)} <b>{rosh.attempt_started}</b> · </>}
+                {rosh.killed_at && <>{t(T.macroRoshKilled)} <b>{rosh.killed_at}</b></>}
+                {!rosh.killed_at && rosh.aegis_picked_up_at && <b>{rosh.aegis_picked_up_at}</b>}
+                {rosh.while_dead === true
+                  ? <em> ({t(T.macroWhileDead)})</em>
+                  : rosh.while_dead === false && rosh.seconds_after_respawn != null
+                    ? <em> (+{rosh.seconds_after_respawn}{t(T.sec)} {t(T.macroAfterRespawn)})</em>
+                    : null}
+              </span>
+            </p>
+          )}
         </div>
       );
     }

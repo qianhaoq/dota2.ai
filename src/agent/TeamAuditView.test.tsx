@@ -365,4 +365,75 @@ describe('src/agent/TeamAuditView.tsx', () => {
     expect(enBox.value).toContain('[Party Recap] Match #9100904020');
     expect(screen.queryByRole('button', { name: 'Copied for chat!' })).toBeNull();
   });
+
+  it('#711: renders Solo review CTA and optional could_improve evidence on redeemed heroes across all 4 languages', async () => {
+    const auditWithImprove: TeamAuditReport = {
+      ...SAMPLE_AUDIT_ZH,
+      ref_heroes: {
+        ...SAMPLE_AUDIT_ZH.ref_heroes,
+        'macro:sven:ld:1': 'sven',
+      },
+      phases: SAMPLE_AUDIT_ZH.phases.map((p, idx) => (idx === 0
+        ? {
+            ...p,
+            redeemed: [
+              {
+                hero: 'sven',
+                position: 1,
+                note: 'Sven farmed cleanly early.',
+                could_improve: {
+                  refs: ['macro:sven:ld:1'],
+                  clock: '39:41',
+                  fact: '39:41 late death had buyback gold available.',
+                },
+              },
+            ],
+          }
+        : p)),
+    };
+    const cases: Array<{ lang: 'en' | 'zh' | 'ru' | 'es'; soloCta: string; improveLabel: string }> = [
+      { lang: 'en', soloCta: 'Solo review →', improveLabel: 'One spot to tighten' },
+      { lang: 'zh', soloCta: '看个人复盘 →', improveLabel: '可优化细节' },
+      { lang: 'ru', soloCta: 'Личный разбор →', improveLabel: 'Что можно улучшить' },
+      { lang: 'es', soloCta: 'Análisis individual →', improveLabel: 'Detalle a pulir' },
+    ];
+    for (const c of cases) {
+      const onInspectHero = vi.fn();
+      const onOpenEvidence = vi.fn();
+      const { unmount } = render(
+        <TeamAuditView
+          matchId="9100904020"
+          lang={c.lang}
+          roster={SAMPLE_ROSTER}
+          board={null}
+          side="loser"
+          tone="spicy"
+          modelConfigured={true}
+          state={{ status: 'ready', audit: { ...auditWithImprove, lang: c.lang }, verification: { repaired: false, dropped: 0 } }}
+          busy={false}
+          error={null}
+          onChangeSide={vi.fn()}
+          onChangeTone={vi.fn()}
+          onRun={vi.fn()}
+          onSwitchSolo={vi.fn()}
+          onInspectHero={onInspectHero}
+          onOpenEvidence={onOpenEvidence}
+        />,
+      );
+      expect(screen.getByText(c.improveLabel)).toBeTruthy();
+      const redeemedBlock = document.querySelector('.ag-ta-redeemed')!;
+      const soloBtn = Array.from(redeemedBlock.querySelectorAll('button')).find((b) => b.textContent?.trim() === c.soloCta);
+      expect(soloBtn).toBeTruthy();
+      fireEvent.click(soloBtn!);
+      expect(onInspectHero).toHaveBeenCalledWith('sven');
+
+      // Expandable evidence chip inside redeemed.could_improve loads record cleanly.
+      const refBtn = redeemedBlock.querySelector('.ag-ta-ref-chip') as HTMLButtonElement;
+      expect(refBtn).toBeTruthy();
+      fireEvent.click(refBtn);
+      expect(onOpenEvidence).toHaveBeenCalledWith('macro:sven:ld:1', 'sven');
+      expect((await screen.findByTestId('mock-evidence-record')).textContent).toBe('record:macro:sven:ld:1');
+      unmount();
+    }
+  });
 });

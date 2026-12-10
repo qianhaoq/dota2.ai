@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { createTraceBuilder } from '../../packages/review-engine/src/trace/build.js';
 import { macroReport, estimatedBuybackCost } from '../../lib/agent/macroReport.js';
+import { buildMatchBrief } from '../../lib/agent/matchBrief.js';
 import { wardReport } from '../../lib/agent/wardReport.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { verifyReview } from '../../lib/agent/deepReview.js';
@@ -209,6 +210,200 @@ describe('PR-05: macro_report', () => {
     expect(r.my_team_buybacks_total).toBeNull();
     expect(r.my_late_deaths_after_30_00).toBeNull();
     expect(r.gaps.map((g: any) => g.topic)).toEqual(expect.arrayContaining(['smokes', 'runes', 'buybacks', 'liquid_gold']));
+  });
+
+  it('#711: reports late-death respawn, 5s alive counts, objective buildings (excluding fillers), and overlapping/post-respawn enemy Roshan', () => {
+    const b = createTraceBuilder();
+    // Scenario modeled on 9130456250:
+    // - Hero razor (Dire, team 3, slot 9) dies at 2902.6 (48:22) where alive[2902] === 1 and drops to 0 at 2903,
+    //   respawning at 3003 (50:03, 100s dead). Ally sven (team 3) also dead at 2908; only enemy silencer (team 2) alive at 2908.
+    // - Dire loses mid range rax at 2918.8 (48:38, while_dead: true), a filler at 2929.5 (excluded!), and top T2 at 3006.9 (50:06, +3s after respawn).
+    // - Radiant starts Roshan at 3034 (50:34, +31s after respawn) and kills Roshan at 3056 (50:56).
+    // - Second death at 3175.0 (52:55), bought back at 3176.2 (52:56), alive at 3177 (52:57); later Dire T3 falls at 3194 (must NOT appear on bought-back death).
+    // - Third death at 3320.0 (55:20), dead through trace end (3359, dead_at_game_end: true); Dire Ancient falls at 3350 (while_dead: true).
+    // Add minute-0 anchor states so trace.t0 === 0 and per-minute netWorthGraph aligns with game time.
+    for (const [hero, team, slot] of [['razor', 3, 9], ['sven', 3, 5], ['silencer', 2, 0], ['monkey_king', 2, 1]] as const) {
+      b.addState(heroState(0, hero, team, slot, { reliable_gold: 417, unreliable_gold: 2633 }));
+    }
+    for (let t = 2890; t <= 3359; t += 1) {
+      const razorDead = (t >= 2903 && t < 3003) || (t >= 3175 && t < 3177) || t >= 3320;
+      const svenDead = t >= 2900 && t < 2960;
+      const silencerDead = false;
+      const mkDead = t >= 2902 && t < 2940;
+      b.addState(heroState(t, 'razor', 3, 9, {
+        life_state: razorDead ? 2 : 0,
+        reliable_gold: 417,
+        unreliable_gold: 2633,
+      }));
+      b.addState(heroState(t, 'sven', 3, 5, { life_state: svenDead ? 2 : 0 }));
+      b.addState(heroState(t, 'silencer', 2, 0, { life_state: silencerDead ? 2 : 0 }));
+      b.addState(heroState(t, 'monkey_king', 2, 1, { life_state: mkDead ? 2 : 0 }));
+    }
+    const nwArr = Array.from({ length: 56 }, (_, m) => 60 + m * 53);
+    b.addMetadata({
+      players: [
+        { hero_key: 'npc_dota_hero_silencer', graph_net_worth: nwArr },
+        { hero_key: 'npc_dota_hero_monkey_king', graph_net_worth: nwArr },
+        { hero_key: 'npc_dota_hero_sven', graph_net_worth: nwArr },
+        { hero_key: 'npc_dota_hero_razor', graph_net_worth: nwArr },
+      ],
+    });
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 2902.6, attacker: 'npc_dota_hero_silencer', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false }, 1);
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 2918.8, attacker_team: 2, target: 'npc_dota_badguys_range_rax_mid' }, 2);
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 2929.5, attacker_team: 2, target: 'npc_dota_badguys_fillers' }, 3);
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 3006.9, attacker_team: 2, target: 'npc_dota_badguys_tower2_top' }, 4);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 3034, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, target: 'npc_dota_roshan', value: 400 }, 5);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 3042, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, target: 'npc_dota_roshan', value: 400 }, 6);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DAMAGE', t: 3050, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, target: 'npc_dota_roshan', value: 400 }, 7);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 3056, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, attacker_team: 2, target: 'npc_dota_roshan', target_hero: false }, 8);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 3175.0, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false }, 9);
+    b.addEvent({ type: 'DOTA_COMBATLOG_BUYBACK', t: 3176.2, value: 9 }, 10);
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 3194.3, attacker_team: 2, target: 'npc_dota_badguys_tower3_bot' }, 11);
+    b.addEvent({ type: 'DOTA_COMBATLOG_DEATH', t: 3320.0, attacker: 'npc_dota_hero_monkey_king', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_hero_razor', target_hero: true, target_illusion: false }, 12);
+    b.addEvent({ type: 'DOTA_COMBATLOG_TEAM_BUILDING_KILL', t: 3350.0, attacker_team: 2, target: 'npc_dota_badguys_fort' }, 13);
+
+    const tr: any = b.finish({ match_id: 9130456250 });
+    const mr: any = macroReport(tr, { hero: 'razor' });
+    expect(mr.my_late_deaths_after_30_00).toHaveLength(3);
+
+    // 1) Unused affordable buyback death at 48:22 (off-by-one death-second alive===1 handled cleanly).
+    const ld1 = mr.my_late_deaths_after_30_00[0];
+    expect(ld1).toMatchObject({
+      clock: '48:22',
+      bought_back: false,
+      had_liquid_gold_for_buyback: true,
+      respawned: '50:03',
+      seconds_dead: 100,
+      alive_5s_after_death: { my_team: 0, enemy: 1 },
+      my_team_buildings_lost: [
+        { building: 'range_rax_mid', clock: '48:38', while_dead: true },
+        { building: 'tower2_top', clock: '50:06', while_dead: false, seconds_after_respawn: 3 },
+      ],
+      enemy_roshan: {
+        attempt_started: '50:34',
+        killed_at: '50:56',
+        while_dead: false,
+        seconds_after_respawn: 31,
+      },
+    });
+    expect(ld1.dead_at_game_end).toBeUndefined();
+
+    // Synced to first_affordable_unused_buyback AND match_brief.late_deaths_affordable_no_buyback.
+    expect(mr.first_affordable_unused_buyback).toMatchObject({
+      ref: ld1.ref,
+      respawned: '50:03',
+      seconds_dead: 100,
+      alive_5s_after_death: { my_team: 0, enemy: 1 },
+      enemy_roshan: ld1.enemy_roshan,
+    });
+    const mb: any = buildMatchBrief(tr, 'razor');
+    expect(mb.late_deaths_affordable_no_buyback?.[0]).toMatchObject({
+      ref: ld1.ref,
+      respawned: '50:03',
+      seconds_dead: 100,
+      alive_5s_after_death: { my_team: 0, enemy: 1 },
+      my_team_buildings_lost: ld1.my_team_buildings_lost,
+      enemy_roshan: ld1.enemy_roshan,
+    });
+
+    // 2) Bought-back death at 52:55 -> window capped at buyback/respawn (53:14 bot T3 excluded).
+    const ld2 = mr.my_late_deaths_after_30_00[1];
+    expect(ld2).toMatchObject({
+      clock: '52:55',
+      bought_back: '52:56',
+      respawned: '52:57',
+      seconds_dead: 2,
+      my_team_buildings_lost: [],
+      enemy_roshan: null,
+    });
+
+    // 3) Dead at game end -> respawned: null, seconds_dead: null, dead_at_game_end: true, fort while_dead: true.
+    const ld3 = mr.my_late_deaths_after_30_00[2];
+    expect(ld3).toMatchObject({
+      clock: '55:20',
+      respawned: null,
+      seconds_dead: null,
+      dead_at_game_end: true,
+      my_team_buildings_lost: [{ building: 'fort', clock: '55:50', while_dead: true }],
+    });
+
+    // 4) Overlap Roshan: attempt started BEFORE death (48:15) and killed WHILE dead (48:45) must match with while_dead: true.
+    const overlapTr: any = structuredClone(tr);
+    overlapTr.roshan_damage = [
+      [2895, overlapTr.names.indexOf('npc_dota_hero_monkey_king'), 500],
+      [2904, overlapTr.names.indexOf('npc_dota_hero_monkey_king'), 500],
+      [2913, overlapTr.names.indexOf('npc_dota_hero_monkey_king'), 500],
+      [2922, overlapTr.names.indexOf('npc_dota_hero_monkey_king'), 500],
+    ];
+    overlapTr.roshan_kills = [[2925, overlapTr.names.indexOf('npc_dota_hero_monkey_king'), 2, 50, null, null]];
+    const overlapMr: any = macroReport(overlapTr, { hero: 'razor' });
+    expect(overlapMr.my_late_deaths_after_30_00[0].enemy_roshan).toEqual({
+      attempt_started: '48:15',
+      killed_at: '48:45',
+      while_dead: true,
+    });
+
+    // 5) Blank-source invariants (Unknown != false): blank buildings, roshan_damage, roshan_kills/items, states.alive.
+    const noBuildings: any = structuredClone(tr);
+    delete noBuildings.buildings;
+    const nbMr: any = macroReport(noBuildings, { hero: 'razor' });
+    expect(nbMr.my_late_deaths_after_30_00[0].my_team_buildings_lost).toBeNull();
+    expect(nbMr.gaps).toContainEqual({ topic: 'late_death_buildings', reason: 'no_buildings_in_trace' });
+
+    const noRoshDmg: any = structuredClone(tr);
+    delete noRoshDmg.roshan_damage;
+    const nrdMr: any = macroReport(noRoshDmg, { hero: 'razor' });
+    expect(nrdMr.my_late_deaths_after_30_00[0].enemy_roshan).toEqual({
+      attempt_started: null,
+      killed_at: '50:56',
+      while_dead: false,
+      seconds_after_respawn: 53,
+    });
+    expect(nrdMr.gaps).toContainEqual({ topic: 'late_death_roshan_attempt', reason: 'no_roshan_damage_in_trace' });
+
+    const noRoshAll: any = structuredClone(tr);
+    delete noRoshAll.roshan_kills;
+    delete noRoshAll.roshan_damage;
+    delete noRoshAll.items;
+    const nraMr: any = macroReport(noRoshAll, { hero: 'razor' });
+    expect(nraMr.my_late_deaths_after_30_00[0].enemy_roshan).toBeNull();
+    expect(nraMr.gaps).toContainEqual({ topic: 'late_death_roshan', reason: 'no_roshan_kills_or_items_in_trace' });
+
+    const noAlive: any = structuredClone(tr);
+    for (const st of noAlive.states) delete st.alive;
+    const naMr: any = macroReport(noAlive, { hero: 'razor' });
+    expect(naMr.my_late_deaths_after_30_00[0]).toMatchObject({
+      respawned: null,
+      seconds_dead: null,
+      alive_5s_after_death: null,
+      my_team_buildings_lost: null,
+      enemy_roshan: null,
+    });
+    expect(naMr.gaps.map((g: any) => g.topic)).toEqual(expect.arrayContaining(['late_death_respawn', 'late_death_alive_counts']));
+
+    // 6) Post-game samples past Ancient fall (Codex P1 regression): a hero still dead when the Ancient falls at 55:50
+    //    must report dead_at_game_end: true even if post-game samples later resurrect them (55:55) or become null.
+    const postGameRes: any = structuredClone(tr);
+    const razorIdx = postGameRes.heroes.findIndex((x: any) => x.key === 'razor');
+    for (let s = 3355; s <= 3359; s += 1) postGameRes.states[razorIdx].alive[s - postGameRes.t0] = 1;
+    const pgrMr: any = macroReport(postGameRes, { hero: 'razor' });
+    expect(pgrMr.my_late_deaths_after_30_00[2]).toMatchObject({
+      clock: '55:20',
+      respawned: null,
+      seconds_dead: null,
+      dead_at_game_end: true,
+      my_team_buildings_lost: [{ building: 'fort', clock: '55:50', while_dead: true }],
+    });
+
+    const postGameNull: any = structuredClone(tr);
+    for (let s = 3351; s <= 3359; s += 1) postGameNull.states[razorIdx].alive[s - postGameNull.t0] = null;
+    const pgnMr: any = macroReport(postGameNull, { hero: 'razor' });
+    expect(pgnMr.my_late_deaths_after_30_00[2]).toMatchObject({
+      clock: '55:20',
+      respawned: null,
+      seconds_dead: null,
+      dead_at_game_end: true,
+    });
   });
 });
 

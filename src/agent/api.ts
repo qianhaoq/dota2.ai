@@ -126,6 +126,7 @@ export interface TeamAuditRedeemed {
   hero: string;
   position: number | null;
   note: string;
+  could_improve?: TeamAuditEvidence;
 }
 
 export interface TeamAuditPhase {
