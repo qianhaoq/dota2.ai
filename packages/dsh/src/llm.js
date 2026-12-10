@@ -93,7 +93,7 @@ export function createDshComplete({
   route,
   primitives = fallbackPrimitives,
   maxTokens = DEFAULT_MAX_TOKENS,
-  repairableTools: defaultRepairableTools,
+  repairableTools: defaultRepairableTools = undefined,
   log = () => {},
   now = () => Date.now(),
 }) {
@@ -101,7 +101,7 @@ export function createDshComplete({
     ...fallbackPrimitives,
     ...primitives,
   };
-  return async ({ system, messages = [], tools = [], signal, onDelta, repairableTools, reasoningEffort }) => {
+  return async ({ system, messages = [], tools = [], signal = undefined, onDelta = undefined, repairableTools = undefined, reasoningEffort = undefined }) => {
     const llm = ctx.get?.('llm') ?? ctx.llm;
     if (!llm) {
       const err = new Error('DSH model service is unavailable');
