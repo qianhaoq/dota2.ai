@@ -249,8 +249,8 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect((kbItem('ghost') as any).item.active_mechanics).not.toMatch(/40%/);
   });
 
-  it('Prompt v159 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(159);
+  it('Prompt v160 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(160);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(props.chapters).toBeUndefined();

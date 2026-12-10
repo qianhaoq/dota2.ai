@@ -419,8 +419,13 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
               <tbody>{r.my_big_items_in_order.map((i: any) => (
                 <tr key={i.item}>
                   <td>
-                    {i.first_held}
-                    {typeof i.first_purchased === 'string' && typeof i.delivery_delay_seconds === 'number' && i.delivery_delay_seconds > 0 && (
+                    {i.first_held ?? i.first_purchased ?? i.granted_by_tormentor ?? '–'}
+                    {!i.first_held && i.consumed_on_pickup && (
+                      <div className="ag-rec-note">
+                        {i.first_purchased ? t(T.purchased) : i.granted_by_tormentor ? t(T.logKind.tormentor_kill) : ''}
+                      </div>
+                    )}
+                    {typeof i.first_held === 'string' && typeof i.first_purchased === 'string' && typeof i.delivery_delay_seconds === 'number' && i.delivery_delay_seconds > 0 && (
                       <div className="ag-rec-note">
                         {t(T.purchased)} {i.first_purchased} (+{i.delivery_delay_seconds}{t(T.sec)})
                         {Array.isArray(i.my_team_courier_deaths_during_delivery) && i.my_team_courier_deaths_during_delivery.length > 0 && (
@@ -453,7 +458,7 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
             {k.pro_items_against_this_killer.slice(0, 6).map((x: any) => {
               const mech = counterSummary(x);
               return (
-                <span key={x.item} className={`ag-chip ${x.player_first_held || x.player_first_purchased ? 'is-good' : ''}`}>
+                <span key={x.item} className={`ag-chip ${x.player_first_held || x.player_first_purchased || x.player_blessing_first_purchased || x.player_granted_by_tormentor ? 'is-good' : ''}`}>
                   <DotaItemIcon itemKey={x.item} size="xs" />
                   {x.name} {pc(x.share_of_pro_games_against_this_hero)} ({t(T.buildUsually)} {pc(x.share_usually)})
                   {mech ? ` · ${mech}` : ''} <em>{playerGotLabel(x, t(T.purchased), t(T.never))}</em>
@@ -465,10 +470,10 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
         {r.most_built_in_this_bracket && (
           <>
             <p className="ag-rec-sub">{r.most_built_in_this_bracket.bracket_name} · {r.most_built_in_this_bracket.role_name} · {r.most_built_in_this_bracket.public_games} {t(T.pubItemGames)} (STRATZ)</p>
-            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => <Bar key={i.item} icon={<DotaItemIcon itemKey={i.item} size="xs" />} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}% · ${i.player_first_held ?? t(T.never)}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul>
+            <ul className="ag-bars">{r.most_built_in_this_bracket.items.map((i: any) => { const got = playerGotLabel(i, t(T.purchased), t(T.never)); return <Bar key={i.item} icon={<DotaItemIcon itemKey={i.item} size="xs" />} label={`${i.name} · ${t(T.pubItemWin)} ${Math.round(i.win_rate * 100)}%${got ? ` · ${got}` : ''}${medianSuffix(i)}`} value={Math.round(i.share_of_public_games_with_it_by_24_59 * 100)} max={100} suffix="%" />; })}</ul>
           </>
         )}
-        {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => <Bar key={i.item} icon={<DotaItemIcon itemKey={i.item} size="xs" />} label={`${i.name} · ${i.player_first_held ?? t(T.never)}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} suffix="%" />)}</ul></>}
+        {r.most_built_by_pros_on_this_hero && <><p className="ag-rec-sub">{t(T.buildPros)} · {r.most_built_by_pros_on_this_hero.pro_games}</p><ul className="ag-bars">{r.most_built_by_pros_on_this_hero.items.map((i: any) => { const got = playerGotLabel(i, t(T.purchased), t(T.never)); return <Bar key={i.item} icon={<DotaItemIcon itemKey={i.item} size="xs" />} label={`${i.name}${got ? ` · ${got}` : ''}`} value={Math.round(i.share_of_pro_games_with_it_by_24_59 * 100)} max={100} suffix="%" />; })}</ul></>}
         {(r.gap_closers.mine || r.gap_closers.enemies.length > 0) && <p className="ag-rec-line"><span>{t(T.buildGaps)}</span>{r.gap_closers.mine && <span className="ag-chip is-me">{t(T.buildYou)} · <DotaItemIcon itemKey={r.gap_closers.mine.item} size="xs" />{r.gap_closers.mine.name} <em>{r.gap_closers.mine.first_held}</em></span>}{r.gap_closers.enemies.map((g: any) => <span key={g.enemy} className="ag-chip is-enemy"><DotaHeroMini heroKey={g.enemy} size="xs" />{N(g.enemy)} · <DotaItemIcon itemKey={g.item} size="xs" />{g.name} <em>{g.first_held}</em></span>)}</p>}
       </div>
     );
@@ -490,9 +495,9 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
           </table>
         </div>
         {r.me.ultimate?.cooldown_by_level && <p className="ag-rec-line"><span>{t(T.spikeUlt)}</span><span className="ag-chip"><DotaAbilityIcon abilityKey={r.me.ultimate.ability} size="xs" />{r.me.ultimate.name} <em>{r.me.ultimate.cooldown_by_level.join(' / ')}</em></span></p>}
-        {r.me.big_items.length > 0 && <p className="ag-rec-line"><span>{t(T.buildYou)}</span>{r.me.big_items.map((i: any) => <span key={i.item} className="ag-chip is-me"><DotaItemIcon itemKey={i.item} size="xs" />{i.name} <em>{i.first_held}</em></span>)}</p>}
+        {r.me.big_items.length > 0 && <p className="ag-rec-line"><span>{t(T.buildYou)}</span>{r.me.big_items.map((i: any) => <span key={i.item} className="ag-chip is-me"><DotaItemIcon itemKey={i.item} size="xs" />{i.name} <em>{i.first_held ?? i.first_purchased ?? i.granted_by_tormentor ?? '–'}</em></span>)}</p>}
         {r.enemies.filter((e: any) => e.kills_of_me_total > 0 && e.big_items.length > 0).slice(0, 2).map((e: any) => (
-          <p key={e.enemy} className="ag-rec-line"><span><DotaHeroMini heroKey={e.enemy} size="xs" /> {N(e.enemy)} · {t(T.spikeItems)}</span>{e.big_items.slice(0, 6).map((i: any) => <span key={i.item} className="ag-chip is-enemy"><DotaItemIcon itemKey={i.item} size="xs" />{i.name} <em>{i.first_held} · {i.kills_of_me_before} → {i.kills_of_me_from_then_on}</em></span>)}</p>
+          <p key={e.enemy} className="ag-rec-line"><span><DotaHeroMini heroKey={e.enemy} size="xs" /> {N(e.enemy)} · {t(T.spikeItems)}</span>{e.big_items.slice(0, 6).map((i: any) => <span key={i.item} className="ag-chip is-enemy"><DotaItemIcon itemKey={i.item} size="xs" />{i.name} <em>{i.first_held ?? i.first_purchased ?? i.granted_by_tormentor ?? '–'} · {i.kills_of_me_before} → {i.kills_of_me_from_then_on}</em></span>)}</p>
         ))}
       </div>
     );
@@ -504,10 +509,12 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
       || (Array.isArray(r.gaps) && r.gaps.some((g: any) => g?.topic === 'player_first_held'));
     const playerTiming = (i: any): string => {
       if (i?.player_first_held) return String(i.player_first_held);
+      if (i?.player_blessing_first_purchased) return `${t(T.purchased)} ${i.player_blessing_first_purchased}`;
+      if (i?.player_granted_by_tormentor) return String(i.player_granted_by_tormentor);
       if (isDegradedProItems || (i && 'player_first_purchased' in i)) {
         return i?.player_first_purchased ? `${t(T.purchased)} ${i.player_first_purchased}` : t(T.states.unknown);
       }
-      return t(T.never);
+      return i?.player_has_it_at_end === true ? t(T.states.unknown) : t(T.never);
     };
     const pubItems = Array.isArray(r.public_items_in_this_bracket?.items) ? r.public_items_in_this_bracket.items : [];
     const proItems = Array.isArray(r.mid_game_items?.items) ? r.mid_game_items.items : [];

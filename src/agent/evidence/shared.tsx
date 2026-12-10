@@ -857,7 +857,9 @@ export interface EvidenceRenderCtx {
 export function playerGotLabel(x: any, purchased: string, never: string): string | null {
   if (typeof x?.player_first_held === 'string' && x.player_first_held) return x.player_first_held;
   if (typeof x?.player_first_purchased === 'string' && x.player_first_purchased) return `${purchased} ${x.player_first_purchased}`;
+  if (typeof x?.player_blessing_first_purchased === 'string' && x.player_blessing_first_purchased) return `${purchased} ${x.player_blessing_first_purchased}`;
   if (typeof x?.player_granted_by_tormentor === 'string' && x.player_granted_by_tormentor) return x.player_granted_by_tormentor;
   if (x?.consumed_on_pickup) return x.player_has_it_at_end === false ? never : null;
+  if (x?.player_has_it_at_end === true) return null;
   return never;
 }

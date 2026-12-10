@@ -1,3 +1,5 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -9,8 +11,14 @@ import { ANSWERS, GAP_CLOSERS } from '../../lib/data/reference/knowledge.js';
 import { MIN_FEW_GAMES, proItemsFor } from '../../lib/agent/proItems.js';
 import { patchData, patchForGame } from '../../lib/agent/patchData.js';
 import { itemLifts } from '../../lib/data/reference/matchups.js';
-import { deathContext, itemTimeline } from '../../packages/review-engine/src/trace/index.js';
-import { HEROES_BY_KEY } from '../../packages/review-engine/src/staticHeroes.js';
+import { windowReport } from '../../lib/agent/windowReport.js';
+import { fightsAfterBigItems } from '../../lib/agent/decisionPoints.js';
+import { buildMatchBrief } from '../../lib/agent/matchBrief.js';
+import { buildTeamPhaseDossier } from '../../lib/agent/teamAudit.js';
+import { kbCountersForHero } from '../../lib/data/kb/query.js';
+import { CONSUMED_ON_PICKUP, deathContext, itemTimeline, linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { HEROES_BY_KEY, STATIC_HEROES } from '../../packages/review-engine/src/staticHeroes.js';
+import { EvidenceRecordView } from '../agent/EvidenceCard';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -360,5 +368,229 @@ describe('an upgrade used up on pickup is told by its purchase, not by a slot it
     const kit: any = reviewToolkit({ trace, hero: 'phantom_assassin', lang: 'en', match });
     const full: any = kit.runTool('item_analysis', { hero: 'phantom_assassin', mode: 'full' });
     expect(full.item_timeline.consumed_upgrades).toEqual([{ ref: 'item:phantom_assassin:aghanims_shard', item: 'aghanims_shard', first_purchased: { t: 1366.1, clock: '22:46' } }]);
+    // my_big_items_in_order includes consumed Shard chronologically without claiming a null first_held.
+    const shardInOrder = full.build.my_big_items_in_order.find((i: any) => i.item === 'aghanims_shard');
+    expect(shardInOrder).toMatchObject({ item: 'aghanims_shard', consumed_on_pickup: true, first_purchased: '22:46' });
+    expect(shardInOrder).not.toHaveProperty('first_held');
+  });
+});
+
+describe('WP5 & WP7 (#713): killer ability damage split, explicit counter_mechanics: null, and consumed ultimate_scepter_2', () => {
+  it('WP5: exposes top-level ability_damage_type/split even for attack-majority killers and explicit counter_mechanics: null + gap for uncategorized heroes', () => {
+    const synth = linkHeroNames({
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n: 1200,
+      heroes: [
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'silencer', npc: 'npc_dota_hero_silencer', team: 2, hero_id: 75 },
+        { key: 'phantom_assassin', npc: 'npc_dota_hero_phantom_assassin', team: 2, hero_id: 44 },
+      ],
+      names: [
+        'npc_dota_hero_razor',
+        'npc_dota_hero_silencer',
+        'npc_dota_hero_phantom_assassin',
+        'silencer_glaives_of_wisdom',
+        'item_black_king_bar',
+      ],
+      states: [
+        { hp: Array(1200).fill(1500), max_hp: Array(1200).fill(1500), mana: Array(1200).fill(500), x: Array(1200).fill(0), y: Array(1200).fill(0), alive: Array(1200).fill(1), level: Array(1200).fill(15) },
+        { hp: Array(1200).fill(1500), max_hp: Array(1200).fill(1500), mana: Array(1200).fill(500), x: Array(1200).fill(200), y: Array(1200).fill(0), alive: Array(1200).fill(1), level: Array(1200).fill(15) },
+        { hp: Array(1200).fill(1500), max_hp: Array(1200).fill(1500), mana: Array(1200).fill(500), x: Array(1200).fill(300), y: Array(1200).fill(0), alive: Array(1200).fill(1), level: Array(1200).fill(15) },
+      ],
+      items: [{}, {}, {}],
+      abilities: [{}, {}, {}],
+      casts: [],
+      item_uses: [],
+      modifiers: [],
+      purchases: [],
+      buildings: [],
+      deaths: [
+        [600, 0, 1, 1], // Silencer kills Razor (attack-majority: 650 attack + 350 Glaives magical)
+        [900, 0, 2, 2], // PA kills Razor (100% attacks, 0 ability damage)
+      ],
+      damage: [
+        [595, 1, 0, -1, 650],
+        [597, 1, 0, 3, 350],
+        [895, 2, 0, -1, 900],
+      ],
+    });
+
+    for (const detail of ['full', 'brief'] as const) {
+      const bc: any = buildCheck(synth, { hero: 'razor', detail }, { lang: 'en', match: { patch: 61 } });
+      const sil = bc.answers_to_top_killers.find((k: any) => k.killer === 'silencer');
+      const pa = bc.answers_to_top_killers.find((k: any) => k.killer === 'phantom_assassin');
+
+      // Attack-majority Silencer STILL surfaces top-level ability_damage_type & ability_damage_split!
+      expect(sil.share_from_their_attacks).toBeGreaterThan(sil.share_from_their_abilities_and_items);
+      expect(sil.ability_damage_type).toBe('magical');
+      expect(sil.ability_damage_split).toEqual({ physical: 0, magical: 1, pure: 0 });
+      // Explicit null (not omitted) + explicit gap when KB has no archetypes for Silencer.
+      expect(Object.prototype.hasOwnProperty.call(sil, 'counter_mechanics')).toBe(true);
+      expect(sil.counter_mechanics).toBeNull();
+      expect(bc.gaps).toContainEqual({ topic: 'counter_mechanics', hero: 'silencer', reason: 'no_counter_archetype_for_hero' });
+
+      // PA dealt 0 ability damage -> null (Unknown != false), and has KB archetypes.
+      expect(pa.ability_damage_type).toBeNull();
+      expect(pa.ability_damage_split).toBeNull();
+      expect(Array.isArray(pa.counter_mechanics) && pa.counter_mechanics.length > 0).toBe(true);
+    }
+
+    // Pin exact KB threat_archetypes coverage across all 127 heroes (28 uncategorized).
+    const allSlugs = Object.values(STATIC_HEROES).map((h) => h.internalSlug).sort();
+    expect(allSlugs.length).toBe(127);
+    const uncategorized = allSlugs.filter((s) => {
+      const c: any = kbCountersForHero(s);
+      return !c || !Array.isArray(c.threat_archetypes) || c.threat_archetypes.length === 0;
+    });
+    expect(uncategorized).toEqual([
+      'abyssal_underlord', 'centaur', 'crystal_maiden', 'dawnbreaker', 'disruptor',
+      'doom_bringer', 'elder_titan', 'grimstroke', 'gyrocopter', 'keeper_of_the_light',
+      'kunkka', 'largo', 'lone_druid', 'luna', 'lycan', 'nevermore', 'night_stalker',
+      'obsidian_destroyer', 'ogre_magi', 'rattletrap', 'rubick', 'shadow_shaman',
+      'silencer', 'snapfire', 'sven', 'tiny', 'undying', 'vengefulspirit',
+    ]);
+  });
+
+  it('WP7: tracks ultimate_scepter_2 (not moon_shard) across item_timeline, build_check, power_spikes, window_report, decision_points, match_brief, team_audit, factEnvelope, verifyReview, and 4-lang EconomyCards', () => {
+    expect(CONSUMED_ON_PICKUP.has('aghanims_shard')).toBe(true);
+    expect(CONSUMED_ON_PICKUP.has('ultimate_scepter_2')).toBe(true);
+    expect(CONSUMED_ON_PICKUP.has('moon_shard')).toBe(false);
+
+    const n = 2200;
+    const mkState = () => ({
+      hp: Array(n).fill(1500),
+      max_hp: Array(n).fill(1500),
+      mana: Array(n).fill(600),
+      x: Array(n).fill(0),
+      y: Array(n).fill(0),
+      alive: Array(n).fill(1),
+      level: Array(n).fill(18),
+    });
+    const synth = linkHeroNames({
+      schema: 'dota2.ai/match-trace@1',
+      match_id: 9130456250,
+      t0: 0,
+      n,
+      heroes: [
+        { key: 'storm_spirit', npc: 'npc_dota_hero_storm_spirit', team: 2, hero_id: 17 },
+        { key: 'axe', npc: 'npc_dota_hero_axe', team: 2, hero_id: 2 },
+        { key: 'lion', npc: 'npc_dota_hero_lion', team: 2, hero_id: 26 },
+        { key: 'sven', npc: 'npc_dota_hero_sven', team: 2, hero_id: 18 },
+        { key: 'dazzle', npc: 'npc_dota_hero_dazzle', team: 2, hero_id: 50 },
+        { key: 'razor', npc: 'npc_dota_hero_razor', team: 3, hero_id: 15 },
+        { key: 'silencer', npc: 'npc_dota_hero_silencer', team: 3, hero_id: 75 },
+        { key: 'necrolyte', npc: 'npc_dota_hero_necrolyte', team: 3, hero_id: 36 },
+        { key: 'ogre_magi', npc: 'npc_dota_hero_ogre_magi', team: 3, hero_id: 84 },
+        { key: 'monkey_king', npc: 'npc_dota_hero_monkey_king', team: 3, hero_id: 114 },
+      ],
+      names: [
+        'npc_dota_hero_storm_spirit', 'npc_dota_hero_axe', 'npc_dota_hero_lion', 'npc_dota_hero_sven', 'npc_dota_hero_dazzle',
+        'npc_dota_hero_razor', 'npc_dota_hero_silencer', 'npc_dota_hero_necrolyte', 'npc_dota_hero_ogre_magi', 'npc_dota_hero_monkey_king',
+        'item_ultimate_scepter', 'item_ultimate_scepter_2', 'item_aghanims_shard',
+      ],
+      states: Array.from({ length: 10 }, mkState),
+      items: [
+        { item_ultimate_scepter: { held: [[1200, 1500]], cd: [] } }, // Held Scepter 20:00-25:00, then consumed as Blessing at 25:00!
+        {}, {}, {}, {},
+        {}, {}, {}, {}, {},
+      ],
+      abilities: Array.from({ length: 10 }, () => ({})),
+      purchases: [
+        [1190, 0, 10, 1], // Storm buys Scepter at 19:50
+        [1500, 0, 11, 2], // Storm buys Aghanim's Blessing (ultimate_scepter_2) at 25:00
+        [1680, 0, 12, 3], // Storm buys Aghanim's Shard at 28:00
+      ],
+      casts: [],
+      item_uses: [],
+      modifiers: [],
+      buildings: [],
+      deaths: [
+        [1560, 5, 0, 1], // Fight at 26:00 (60s after Blessing at 25:00!)
+        [1562, 6, 0, 2],
+        [1564, 7, 0, 3],
+      ],
+      damage: [
+        [1558, 0, 5, -1, 1000],
+        [1560, 0, 6, -1, 1000],
+        [1562, 0, 7, -1, 1000],
+      ],
+    });
+    const synthMatch: any = {
+      patch: 61,
+      radiant_win: true,
+      radiant_gold_adv: Array.from({ length: 37 }, (_, m) => (m >= 15 ? 4000 : 0)),
+      players: [
+        { hero_id: 17, player_slot: 0, aghanims_scepter: 1, aghanims_shard: 1, gold_per_min: 600, net_worth: 22000 },
+        { hero_id: 2, player_slot: 1, aghanims_scepter: 1, aghanims_shard: 0, gold_per_min: 450, net_worth: 14000 }, // Roshan-granted Blessing (no purchase/slot)
+      ],
+    };
+
+    // 1. item_timeline records both ultimate_scepter_2 and aghanims_shard in consumed_upgrades; null when purchases absent.
+    const tl: any = itemTimeline(synth, { hero: 'storm_spirit' });
+    expect(tl.consumed_upgrades).toEqual([
+      { ref: 'item:storm_spirit:ultimate_scepter_2', item: 'ultimate_scepter_2', first_purchased: { t: 1500, clock: '25:00' } },
+      { ref: 'item:storm_spirit:aghanims_shard', item: 'aghanims_shard', first_purchased: { t: 1680, clock: '28:00' } },
+    ]);
+    expect((itemTimeline({ ...synth, purchases: undefined }, { hero: 'storm_spirit' }) as any).consumed_upgrades).toBeNull();
+
+    // 2. build_check merges both into my_big_items_in_order (with 1600g on-top cost for Blessing) & surfaces player_blessing_first_purchased.
+    const bc: any = buildCheck(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    const blessingRow = bc.my_big_items_in_order.find((x: any) => x.item === 'ultimate_scepter_2');
+    const shardRow = bc.my_big_items_in_order.find((x: any) => x.item === 'aghanims_shard');
+    expect(blessingRow).toMatchObject({ item: 'ultimate_scepter_2', consumed_on_pickup: true, first_purchased: '25:00', gold_on_top_of_items_already_held: 1600 });
+    expect(blessingRow).not.toHaveProperty('first_held');
+    expect(shardRow).toMatchObject({ item: 'aghanims_shard', consumed_on_pickup: true, first_purchased: '28:00' });
+    expect(bc.my_hero_kit_upgrades.scepter).toMatchObject({ player_first_held: '20:00', player_blessing_first_purchased: '25:00', player_has_it_at_end: true });
+
+    // Roshan-granted Blessing on Axe (aghanims_scepter=1 in match, no purchase or held slot): player_has_it_at_end = true.
+    const axeBc: any = buildCheck(synth, { hero: 'axe' }, { lang: 'en', match: synthMatch });
+    expect(axeBc.my_hero_kit_upgrades.scepter).toMatchObject({ player_first_held: null, player_has_it_at_end: true });
+
+    // 3. power_spikes, window_report, decision_points, match_brief, and team_audit all see consumed upgrades!
+    const ps: any = powerSpikes(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    expect(ps.me.big_items.map((x: any) => x.item)).toEqual(['ultimate_scepter', 'ultimate_scepter_2', 'aghanims_shard']);
+    const wr: any = windowReport(synth, { hero: 'storm_spirit' }, { lang: 'en', match: synthMatch });
+    expect(wr.windows[0].big_items_finished.my_team.map((x: any) => x.item)).toContain('ultimate_scepter_2');
+    const dp = fightsAfterBigItems(synth, { match: synthMatch });
+    expect(dp.fights.some((f: any) => f.items.some((x: any) => x.item === 'ultimate_scepter_2'))).toBe(true);
+    const brief: any = buildMatchBrief(synth, 'storm_spirit', { lang: 'en', match: synthMatch });
+    expect(brief.first_big_items.some((x: any) => x.item === 'ultimate_scepter_2' && x.first_purchased === '25:00')).toBe(true);
+    const { dossier }: any = buildTeamPhaseDossier(synth, { side: 'radiant', lang: 'en', match: synthMatch });
+    const stormMid = dossier?.phases?.midgame?.by_hero?.storm_spirit;
+    expect(stormMid.big_items.some((x: any) => x.item === 'ultimate_scepter_2' && x.clock === '25:00')).toBe(true);
+    expect(stormMid.big_items.some((x: any) => x.item === 'aghanims_shard' && x.clock === '28:00')).toBe(true);
+
+    // 4. factEnvelope indexes consumed ref timestamps & verifyReview validates consumed item timings.
+    const facts = collectFacts([tl, bc]);
+    expect(facts.refs.get('item:storm_spirit:ultimate_scepter_2')?.at).toBe(1500);
+    expect(facts.refs.get('item:storm_spirit:aghanims_shard')?.at).toBe(1680);
+    const chk = verifyReview({
+      verdict: 'You bought Aghanim\'s Blessing at 25:00 and Aghanim\'s Shard at 28:00.',
+      findings: [{
+        title: 'Consumed upgrades',
+        claim: 'After holding Aghanim\'s Scepter at 20:00, you upgraded to Aghanim\'s Blessing at 25:00.',
+        fix: 'Time fights around the 25:00 upgrade.',
+        evidence: [{ refs: ['item:storm_spirit:ultimate_scepter_2'], fact: 'Aghanim\'s Blessing purchased at 25:00.' }],
+      }],
+    }, [tl, bc]);
+    expect(chk.problems.filter((p: any) => !p.soft)).toEqual([]);
+
+    // 5. 4-language EconomyCards render consumed items cleanly in both `build` and `spikes` cards.
+    for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
+      const htmlBuild = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
+        data: { status: 'ok', ref: bc.ref, kind: 'build', record: bc, names: { storm_spirit: 'Storm Spirit', ultimate_scepter_2: "Aghanim's Blessing", aghanims_shard: "Aghanim's Shard" } },
+        lang,
+      }));
+      expect(htmlBuild).toContain('25:00');
+      expect(htmlBuild).toContain('28:00');
+      const htmlSpikes = renderToStaticMarkup(React.createElement(EvidenceRecordView, {
+        data: { status: 'ok', ref: ps.ref, kind: 'spikes', record: ps, names: { storm_spirit: 'Storm Spirit' } },
+        lang,
+      }));
+      expect(htmlSpikes).toContain('25:00');
+      expect(htmlSpikes).toContain('28:00');
+    }
   });
 });

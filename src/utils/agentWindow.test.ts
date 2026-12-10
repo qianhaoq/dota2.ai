@@ -138,9 +138,11 @@ describe('review of #280: what the window report must agree on', () => {
     const p: any = powerSpikes(trace, { hero: 'beastmaster' }, { match: older });
     expect(w.data_patch).toBe('7.41f');
     expect(w.data_patch).toBe(p.data_patch);
-    // The same items are big to both: every big item power_spikes lists for an enemy inside window 2 is in it.
+    // The same items are big to both (including consumed-on-pickup upgrades like Aghanim's Shard, #713): every big item power_spikes lists for an enemy inside window 2 is in it.
     const inWindow = (t: string) => { const [m, sec] = t.split(':').map(Number); const x = m * 60 + sec; return x >= 1140 && x < 1740; };
-    const theirs = p.enemies.flatMap((e: any) => e.big_items.filter((i: any) => inWindow(i.first_held)).map((i: any) => `${e.enemy}:${i.item}`)).sort();
+    const clockOf = (i: any) => i.first_held ?? i.first_purchased ?? i.granted_by_tormentor;
+    const theirs = p.enemies.flatMap((e: any) => e.big_items.filter((i: any) => inWindow(clockOf(i))).map((i: any) => `${e.enemy}:${i.item}`)).sort();
+    expect(theirs).toContain('phantom_assassin:aghanims_shard');
     expect(w.windows[1].big_items_finished.enemy.map((x: any) => `${x.hero}:${x.item}`).sort()).toEqual(theirs);
     // With the patch in the match data, that is the patch.
     expect((windowReport(trace, { hero: 'beastmaster' }, { match }) as any).data_patch).toBe((powerSpikes(trace, { hero: 'beastmaster' }, { match }) as any).data_patch);

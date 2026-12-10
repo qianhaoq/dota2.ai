@@ -852,6 +852,7 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
       'pudge_meat_hook',
       'rubick_spell_steal',
       'modifier_item_lotus_orb_active',
+      'magnataur_shockwave',
     ];
     const ineligTrace = {
       schema: 'dota2.ai/match-trace@1',
@@ -875,6 +876,7 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
               [250, 264, 14], // Enemy omniknight_hammer_of_purity (KB not_blocked) at 250 -> must stay unmatched
               [300, 314, 14], // Enemy pudge_meat_hook (Point Target) at 300 -> must stay unmatched
               [350, 364, 14], // My rubick_spell_steal (KB not_reflected) on Lotus-active Omni at 350 -> must stay unmatched
+              [400, 414, 14], // My stolen magnataur_shockwave (KB not_blocked/not_reflected) on Lotus-active Omni at 400 -> must stay unmatched
             ],
           },
         },
@@ -885,6 +887,7 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
         [250.0, 1, 6, 0, 1], // omniknight_hammer_of_purity on Rubick
         [300.0, 2, 7, 0, 2], // pudge_meat_hook on Rubick
         [350.0, 0, 8, 1, 3], // rubick_spell_steal on Lotus-active Omniknight
+        [400.0, 0, 10, 1, 4], // Rubick stolen magnataur_shockwave on Lotus-active Omniknight
       ],
       item_uses: [
         [100.0, 1, 4, 10, 0], // Enemy Spirit Vessel on Rubick
@@ -896,12 +899,14 @@ describe('Active big item impact & enemy counter-item timing windows (#595)', ()
         [203.0, 1, 9, 1, 0, 0],
         [349.0, 1, 9, 1, 1, 0],
         [353.0, 1, 9, 1, 0, 0],
+        [399.0, 1, 9, 1, 1, 0],
+        [403.0, 1, 9, 1, 0, 0],
       ],
       deaths: [],
     };
     const ineligRes: any = itemImpact(ineligTrace, { hero: 'rubick' }, { match: { patch: 61 } as any, lang: 'en' });
     const ineligSp = ineligRes.items.find((x: any) => x.item === 'sphere');
-    expect(ineligSp.passive_triggers_total).toBe(6);
+    expect(ineligSp.passive_triggers_total).toBe(7);
     expect(ineligSp.passive_triggers_matched_to_an_enemy_cast).toBe(0);
     expect(ineligSp.passive_triggers_matched_to_reflected_my_cast).toBeUndefined();
     expect(ineligSp.enemy_targeted_casts_on_me).toEqual({ before_item: 0, after_item: 0 });

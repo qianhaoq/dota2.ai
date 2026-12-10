@@ -109,11 +109,18 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
 /** Items that are bought to be used up, or are parts of nothing worth a line. */
 const CONSUMABLE = /^item_(tango|clarity|flask|faerie_fire|branches|ward_|enchanted_mango|famango|great_famango|tpscroll|smoke_of_deceit|dust|blood_grenade|tome_of_knowledge|infused_raindrop|bottle|madstone|recipe_)/;
 /**
- * Upgrades that are used up when they reach the hero (Aghanim's Shard). They never sit in a slot — at most one 4 Hz
- * sample catches one on its way in — so `trace.items` cannot say whether a hero has one: only the purchase log can.
- * Read as "held" they are always "never held", and a review tells the player to buy what they already own (#707).
+ * Upgrades that are used up when they reach the hero (Aghanim's Shard, Aghanim's Blessing / `ultimate_scepter_2`).
+ * They never sit in a slot — at most one 4 Hz sample catches one on its way in — so `trace.items` cannot say whether
+ * a hero has one: only the purchase log (or Tormentor grant / scoreboard end flag) can. Read as "held" they are always
+ * "never held", and a review tells the player to buy what they already own (#707, #713).
  */
-export const CONSUMED_ON_PICKUP = new Set(['aghanims_shard']);
+export const CONSUMED_ON_PICKUP = new Set(['aghanims_shard', 'ultimate_scepter_2']);
+
+/** Effective acquisition time `{ t, clock }` of a `consumed_upgrades` row (purchase, Tormentor grant, or brief slot catch). */
+export function consumedUpgradeTime(row) {
+  if (!row || typeof row !== 'object') return null;
+  return row.first_purchased ?? row.granted_by_tormentor ?? row.first_held ?? null;
+}
 
 /**
  * The consumed-on-pickup upgrades a hero got, from the purchase log: `null` when the trace has no purchase log
@@ -458,7 +465,7 @@ export function itemTimeline(trace, args = {}, ctx = {}) {
     items,
     consumed_upgrades: consumedUpgrades(trace, h, heroKey, end),
     ...(hasNeutralItems ? { neutral_items: heroNeutral } : {}),
-    note: 'first_purchased is when the hero paid for the item (direct shop purchase, or the last required component/recipe purchase for a composite item; null when absent or ambiguous in the purchase log). first_held is when the item first sat in an inventory, TP or neutral slot (not stash, backpack, or on a courier); components appear until they are built into something else. consumed_upgrades are upgrades used up on pickup (Aghanim\'s Shard), which never sit in a slot: told by their purchase (null = no purchase log, [] = none bought), or granted_by_tormentor when the trace names this hero as the recipient of a Tormentor\'s Shard. delivery_delay_seconds is first_held minus first_purchased (0 when held immediately, null when purchase or pre-horn delivery time is unknown). Courier deaths are hero-killed couriers of this hero\'s team from the combat log; a death during [first_purchased, first_held] is a factual lead, not proof of which courier died or what it carried.',
+    note: 'first_purchased is when the hero paid for the item (direct shop purchase, or the last required component/recipe purchase for a composite item; null when absent or ambiguous in the purchase log). first_held is when the item first sat in an inventory, TP or neutral slot (not stash, backpack, or on a courier); components appear until they are built into something else. consumed_upgrades are upgrades used up on pickup (Aghanim\'s Shard, Aghanim\'s Blessing / ultimate_scepter_2), which never sit in a slot: told by their purchase (null = no purchase log, [] = none bought), or granted_by_tormentor when the trace names this hero as the recipient of a Tormentor\'s Shard. delivery_delay_seconds is first_held minus first_purchased (0 when held immediately, null when purchase or pre-horn delivery time is unknown). Courier deaths are hero-killed couriers of this hero\'s team from the combat log; a death during [first_purchased, first_held] is a factual lead, not proof of which courier died or what it carried.',
     gaps: [
       ...(!hasPurchases ? [{ topic: 'item_purchases', reason: 'no_purchases_in_trace' }] : []),
       ...(hasPurchases && !patchItems ? [{ topic: 'item_purchases', reason: 'patch_item_recipes_not_provided: purchase_timing_requires_item_recipes' }] : []),

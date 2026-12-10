@@ -137,7 +137,10 @@ describe('build_check: how each item meets the enemy who killed the player', () 
     expect(necro.their_attack.type).toBe('ranged');
     expect(pa.their_abilities.find((a: any) => a.ability === 'phantom_assassin_phantom_strike')).toMatchObject({ cast: 'Unit Target', dispelled_by: 'basic' });
     expect(pa.their_big_items.find((i: any) => i.item === 'black_king_bar')).toEqual({ item: 'black_king_bar', name: 'Black King Bar', first_held: '21:29' });
-    const ts = pa.their_big_items.map((i: any) => i.first_held.split(':').reduce((m: number, s: string) => m * 60 + Number(s), 0));
+    // Consumed-on-pickup upgrades (Aghanim's Shard, #713) appear chronologically by first_purchased/granted_by_tormentor without a fake first_held slot time.
+    expect(pa.their_big_items.find((i: any) => i.item === 'aghanims_shard')).toEqual({ item: 'aghanims_shard', name: "Aghanim's Shard", consumed_on_pickup: true, first_purchased: '22:46' });
+    const clockOf = (i: any) => i.first_held ?? i.first_purchased ?? i.granted_by_tormentor;
+    const ts = pa.their_big_items.map((i: any) => clockOf(i).split(':').reduce((m: number, s: string) => m * 60 + Number(s), 0));
     expect(ts).toEqual([...ts].sort((a: number, b: number) => a - b));
   });
 
