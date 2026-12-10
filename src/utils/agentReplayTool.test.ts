@@ -433,4 +433,20 @@ describe('replay_review over MCP, on the real agent service and router', () => {
     const other = await s.client('8.8.8.8');
     expect((await other.callTool({ name: 'replay_review', arguments: { match_id: MATCH, hero: six[5] } })).isError).toBeFalsy();
   });
+
+  it('marks internal_error review failures as non-retryable without suggesting a second try', async () => {
+    const api = {
+      surface: 'native_dsh' as const,
+      read: () => ({ ok: true }),
+      validMatch: () => true,
+      availability: async () => ({ trace: true, heroes: [{ hero: 'beastmaster', team: 'radiant' }] }),
+      status: async () => ({ status: 'failed', reason: 'internal_error' }),
+      prepare: async () => ({ status: 200, body: { status: 'ready' } }),
+      start: async () => ({ status: 200, body: { status: 'failed', reason: 'internal_error' } }),
+    };
+    const out: any = await replayReview(api, { match_id: MATCH, hero: 'beastmaster', lang: 'en' });
+    expect(out).toMatchObject({ status: 'failed', stage: 'review', reason: 'internal_error', retryable: false });
+    expect(out.message).not.toMatch(/second try|retry: true/i);
+    expect(out.message).toMatch(/internal plugin error/i);
+  });
 });

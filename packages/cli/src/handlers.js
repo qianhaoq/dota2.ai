@@ -117,12 +117,107 @@ export function createCoachHandlers(options = {}) {
 /** Codes whose message is our own fixed wording (never raw upstream data). */
 export const KNOWN_COACH_ERRORS = ['INVALID_INPUT', 'NOT_FOUND', 'RATE_LIMITED', 'UPSTREAM'];
 
+const TRANSIENT_ERROR_CODES = new Set([
+  'UPSTREAM',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ECONNABORTED',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ERR_SOCKET_CLOSED',
+  'ERR_HTTP2_GOAWAY_SESSION',
+]);
+
+const isTransientNetCode = (code) => typeof code === 'string' && code.length > 0 && (
+  TRANSIENT_ERROR_CODES.has(code)
+  || code.startsWith('UND_ERR_')
+  || code.startsWith('ERR_SSL_')
+  || code.startsWith('ERR_TLS_')
+);
+
+/**
+ * Classify whether a thrown tool error came from an HTTP/provider/network/timeout boundary
+ * (rather than a local runtime/code failure). Uses status, code, and error class only — never message text.
+ */
+export function isTransientToolError(error) {
+  if (!error || typeof error !== 'object') return false;
+  if (Number.isInteger(error.status) || error.fromProvider === true) return true;
+  if (isTransientNetCode(error.code) || isTransientNetCode(error.cause?.code)) return true;
+  const names = new Set(typeof error.name === 'string' ? [error.name] : []);
+  for (let p = Object.getPrototypeOf(error); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+    if (typeof p.constructor?.name === 'string') names.add(p.constructor.name);
+  }
+  return ['TimeoutError', 'AbortError', 'APIConnectionTimeoutError', 'APIUserAbortError', 'APIConnectionError', 'APIError', 'FetchError'].some((n) => names.has(n));
+}
+
+/**
+ * Format an unexpected local (non-HTTP, non-provider) tool error for logs without leaking
+ * secrets or OS usernames. Returns `null` when the error has an HTTP `status` or `fromProvider`.
+ */
+export function formatToolErrorForLog(error, { homeDir = undefined, maxChars = 200 } = {}) {
+  if (Number.isInteger(error?.status) || error?.fromProvider === true) return null;
+  const resolvedHome = homeDir !== undefined
+    ? homeDir
+    : (typeof process !== 'undefined' && process?.env ? (process.env.HOME || process.env.USERPROFILE || null) : null);
+  const name = typeof error?.constructor?.name === 'string' && error.constructor.name !== 'Object'
+    ? error.constructor.name
+    : (typeof error?.name === 'string' && error.name ? error.name : 'Error');
+  const rawCode = error?.code != null && (typeof error.code === 'string' || typeof error.code === 'number')
+    ? String(error.code).trim()
+    : '';
+  const safeCode = rawCode && /^[A-Za-z0-9_.-]{1,40}$/.test(rawCode) ? rawCode : null;
+  let text = error instanceof Error
+    ? error.message
+    : (typeof error?.message === 'string' ? error.message : (typeof error === 'string' ? error : ''));
+  if (typeof resolvedHome === 'string') {
+    const trimmed = resolvedHome.trim().replace(/[\\/]+$/, '');
+    if (trimmed && trimmed !== '/' && !/^[A-Za-z]:$/.test(trimmed)) {
+      for (const v of new Set([trimmed, trimmed.replace(/\\/g, '/'), trimmed.replace(/\//g, '\\')])) {
+        if (v && text.includes(v)) text = text.split(v).join('~');
+      }
+    }
+  }
+  text = String(text ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .replace(/\bsk-[A-Za-z0-9][A-Za-z0-9_-]{5,}/g, '[REDACTED]')
+    .replace(/\bAIza[A-Za-z0-9_-]{10,}/g, '[REDACTED]')
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '[REDACTED]')
+    .replace(/\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|key|secret|password)\b["']?\s*[=:]\s*["']?[A-Za-z0-9._~+/=-]{6,}/gi, '[REDACTED]')
+    .replace(/(?:\u2026|\.{3}|\*{3,})[A-Za-z0-9_-]{3,}/g, '[REDACTED]')
+    .replace(/[A-Za-z0-9_-]{20,}/g, '[REDACTED]');
+  const limit = Number.isInteger(maxChars) && maxChars > 0 ? maxChars : 200;
+  const detail = text.slice(0, limit);
+  return `name=${name}${safeCode ? ` code=${safeCode}` : ''}${detail ? ` msg="${detail}"` : ''}`;
+}
+
+/**
+ * Safe message returned to callers when `replay_review` throws instead of returning a structured state.
+ * Known input/rate errors pass through; transient upstream/network failures suggest retrying;
+ * local internal errors explicitly report that retrying will not help.
+ */
+export function replayReviewErrorText(error, { surface = 'remote_mcp', knownCodes = ['INVALID_INPUT', 'RATE_LIMITED'] } = {}) {
+  if (knownCodes.includes(error?.code)) return error.message;
+  if (isTransientToolError(error)) return 'Replay review request failed (temporary; retry later)';
+  return surface === 'native_dsh'
+    ? 'Replay review failed due to an internal plugin error (retrying will not help; check DSH logs)'
+    : 'Replay review failed due to an internal error (retrying will not help right now)';
+}
+
 /**
  * What an agent is told when a tool fails: "retry later" (UPSTREAM,
  * RATE_LIMITED with its wait) vs "fix the input" (INVALID_INPUT) vs "no such
  * match/player" (NOT_FOUND). Anything else is a fixed generic line.
  */
 export function coachErrorText(error) {
-  if (!KNOWN_COACH_ERRORS.includes(error?.code)) return 'Coach request failed';
+  if (!KNOWN_COACH_ERRORS.includes(error?.code)) {
+    return isTransientToolError(error)
+      ? 'Coach request failed (temporary; retry later)'
+      : 'Coach request failed due to an internal error (retrying will not help)';
+  }
   return error.code === 'UPSTREAM' ? `${error.message} (temporary; retry later)` : error.message;
 }

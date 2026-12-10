@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { createTracePipeline, parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
+import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 
 /** Max compressed trace download size (10 MB; typical trace is ~250 KB). */
 export const MAX_TRACE_GZIP_BYTES = 10 * 1024 * 1024;
@@ -438,7 +439,9 @@ export function createDshTracePipeline({
         if (signal?.aborted || error?.name === 'TimeoutError' || error?.name === 'AbortError') {
           return failResult('timeout');
         }
-        log(`dsh trace fetch error match=${id}: ${error?.name ?? 'error'}`);
+        const local = formatLocalErrorForLog(error);
+        const detail = local ?? `${Number.isInteger(error?.status) ? `status=${error.status} ` : ''}(${error?.constructor?.name ?? error?.name ?? 'error'})`;
+        log(`dsh trace fetch error match=${id}: ${detail}`);
         return failResult('worker_failed');
       }
     },

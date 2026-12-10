@@ -2406,6 +2406,19 @@ describe('AgentMatchPage', () => {
       expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
       expect(calls.some((c) => c.url.includes('/review') || c.url.includes('/prepare') || c.url.includes('/team-audit'))).toBe(false);
     });
+
+    it('renders non-retryable internal_error failure copy without a Try again button', async () => {
+      ui.lang = 'zh';
+      mockFetch({
+        '/api/agent/9100904020/scoreboard': board,
+        '/review?': { status: 'failed', reason: 'internal_error' },
+        '/api/agent/9100904020': { trace: true, model_configured: true, can_parse: true, heroes },
+      });
+      page('/r/9100904020?hero=beastmaster&lang=zh');
+      expect(await screen.findByRole('heading', { name: '复盘因内部错误中断' })).toBeTruthy();
+      expect(screen.getByText(/重试通常无效/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '再试一次' })).toBeNull();
+    });
   });
 });
 

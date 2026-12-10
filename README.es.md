@@ -137,6 +137,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (diagnóstico del jugador y rachas de derrotas en hasta 30 partidas PvP estándar) y `dota2ai_patch_advisor`.
 
+**Manejo de fallos y diagnóstico:** la interfaz de revisión distingue los fallos transitorios de red o del proveedor (donde se mantiene el botón **Reintentar**) de los errores internos no reintentables (`internal_error`, donde se oculta **Reintentar** porque volver a intentarlo no resolverá un fallo local). En DeepSeek Harness, los errores internos registran diagnósticos redactados (sin secretos ni rutas del directorio personal) junto con métricas numéricas de latencia de llamadas LLM en los registros de DSH, y orientan a revisar los registros o actualizar `@qianhaoq/dsh-dota2ai`.
+
 </details>
 
 ### 3. Servidor MCP (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)

@@ -1068,6 +1068,7 @@ const mcpApiForRequest = (req, res) => {
   return api;
 };
 attachMcp(app, {
+  log: (msg) => console.warn(msg),
   coachForRequest: (req, res) => mcpApiForRequest(req, res),
   // MCP replay_review: the agent's deep review, under the same per-caller limits as the page (lib/agent/replayTool.js).
   replayForRequest: (req, res) => {

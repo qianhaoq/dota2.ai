@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
+  formatLocalErrorForLog,
   isLlmSdkError,
   logLlmError,
   redactSecrets,
@@ -218,5 +219,36 @@ describe('internalErrorForClient + server.js fallthrough guard', () => {
       if (rest.trim() === ');') continue;
       expect(rest, call).toMatch(/^(redactSecrets|logLlmError|internalErrorForClient)\(/);
     }
+  });
+});
+
+describe('formatLocalErrorForLog', () => {
+  it('formats local non-HTTP errors with name, code, home-dir masking (~), secret redaction, and 200-char cap', () => {
+    const err = Object.assign(
+      new Error('Data JSON not found: /Users/alice/dota2ai/lib/data/kb/data/items-and-counters.json'),
+      { code: 'ENOENT' },
+    );
+    const out = formatLocalErrorForLog(err, { homeDir: '/Users/alice' })!;
+    expect(out).toContain('name=Error');
+    expect(out).toContain('code=ENOENT');
+    expect(out).toContain('Data JSON not found: ~/dota2ai/lib/data/kb/data/items-and-counters.json');
+    expect(out).not.toContain('/Users/alice');
+
+    const winErr = new Error('ENOENT: C:\\Users\\bob\\AppData\\dota2ai\\data.json sk-secretkey987654 Bearer tok_abcdef123456');
+    const winOut = formatLocalErrorForLog(winErr, { homeDir: 'C:\\Users\\bob' })!;
+    expect(winOut).toContain('~\\AppData\\dota2ai\\data.json');
+    expect(winOut).not.toContain('C:\\Users\\bob');
+    expect(winOut).not.toContain('sk-secretkey987654');
+    expect(winOut).not.toContain('tok_abcdef123456');
+
+    const huge = new Error(`prefix ${'x '.repeat(250)}`);
+    const hugeOut = formatLocalErrorForLog(huge, { homeDir: null })!;
+    const msgMatch = hugeOut.match(/msg="([^"]*)"/)?.[1] ?? '';
+    expect(msgMatch.length).toBeLessThanOrEqual(200);
+  });
+
+  it('returns null for HTTP-status or provider-tagged errors so provider text is never logged', () => {
+    expect(formatLocalErrorForLog(Object.assign(new Error('Insufficient Balance'), { status: 402 }))).toBeNull();
+    expect(formatLocalErrorForLog(Object.assign(new Error('raw provider prose'), { fromProvider: true }))).toBeNull();
   });
 });

@@ -208,17 +208,23 @@ describe('DSH tool definitions', () => {
     expect(seat.url).toMatch(/^https:\/\/dota2\.ai\/r\/9091400302\?hero=/);
   });
 
-  it('fails with our own words: known codes keep theirs, anything else hides the raw message', async () => {
+  it('fails with our own words: known codes keep theirs, transient vs internal failures stay separated and hide raw messages', async () => {
+    const logs = [];
     const thrower = (error) => async () => { throw error; };
     const coach = {
       recent_matches: thrower(Object.assign(new Error('dota2.ai request failed'), { code: 'UPSTREAM' })),
       match_scoreboard: thrower(Object.assign(new Error('Match not found'), { code: 'NOT_FOUND' })),
-      hero_matchup: thrower(new Error('ECONNRESET 10.0.0.1:443 secret upstream body')),
+      hero_matchup: thrower(Object.assign(new Error('connect ECONNRESET 10.0.0.1:443 secret upstream body'), { code: 'ECONNRESET' })),
+      wiki_lookup: thrower(new Error('Data JSON not found: /Users/alice/lib/data/kb/data/items-and-counters.json Bearer tok_secret_12345')),
     };
-    const tools = byName(toolOptions({ coach, replay: unusedReplay }));
+    const tools = byName(toolOptions({ coach, replay: unusedReplay, log: (m) => logs.push(m) }));
     await expect(tools.dota2ai_recent_matches.execute({ account: '1' })).rejects.toThrow('dota2.ai request failed (temporary; retry later)');
     await expect(tools.dota2ai_match_scoreboard.execute({ match_id: 1 })).rejects.toThrow('Match not found');
-    await expect(tools.dota2ai_hero_matchup.execute({ hero: 'a', vs: 'b' })).rejects.toThrow(/^Coach request failed$/);
+    await expect(tools.dota2ai_hero_matchup.execute({ hero: 'a', vs: 'b' })).rejects.toThrow(/^Coach request failed \(temporary; retry later\)$/);
+    await expect(tools.dota2ai_wiki_lookup.execute({ query: 'bkb' })).rejects.toThrow(/^Coach request failed due to an internal error \(retrying will not help\)$/);
+    const wikiLog = logs.find((l) => l.includes('tool=dota2ai_wiki_lookup')) ?? '';
+    expect(wikiLog).toContain('Data JSON not found:');
+    expect(wikiLog).not.toContain('tok_secret_12345');
   });
 });
 
@@ -252,15 +258,23 @@ describe('replay_review tool', () => {
     expect(calls[0]).toEqual({ match_id: 42, hero: 'ursa', lang: 'zh' });
   });
 
-  it("passes the review's own refusal through, and hides any other failure", async () => {
+  it("passes the review's own refusal through, separates transient vs internal failures, and logs redacted local errors", async () => {
     const limited = Object.assign(new Error('match_id must be a Dota 2 match ID (digits).'), { code: 'INVALID_INPUT' });
     const refusing = { review: async () => { throw limited; } };
     const tool = byName(toolOptions({ coach: {}, replay: refusing })).dota2ai_replay_review;
     await expect(tool.execute({ match_id: 42, hero: 'ursa' })).rejects.toThrow('match_id must be a Dota 2 match ID (digits).');
 
-    const down = { review: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:443'); } };
-    const tool2 = byName(toolOptions({ coach: {}, replay: down })).dota2ai_replay_review;
+    const logs = [];
+    const down = { review: async () => { throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:443'), { code: 'ECONNREFUSED' }); } };
+    const tool2 = byName(toolOptions({ coach: {}, replay: down, log: (m) => logs.push(m) })).dota2ai_replay_review;
     await expect(tool2.execute({ match_id: 42 })).rejects.toThrow(/^Replay review request failed \(temporary; retry later\)$/);
+
+    const localCrash = { review: async () => { throw new Error('Data JSON not found: lib/data/kb/data/items-and-counters.json sk-secret12345678'); } };
+    const tool3 = byName(toolOptions({ coach: {}, replay: localCrash, log: (m) => logs.push(m) })).dota2ai_replay_review;
+    await expect(tool3.execute({ match_id: 42 })).rejects.toThrow(/^Replay review failed due to an internal plugin error \(retrying will not help; check DSH logs\)$/);
+    const crashLine = logs.find((l) => l.includes('Data JSON not found')) ?? '';
+    expect(crashLine).toContain('tool=dota2ai_replay_review');
+    expect(crashLine).not.toContain('sk-secret12345678');
   });
 });
 
@@ -1593,7 +1607,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       replay: { review: async () => { throw new Error('secret'); } },
     }));
     await expect(errTools.dota2ai_match_scoreboard.execute({ match_id: 1 })).rejects.toThrow(/^Match not found$/);
-    await expect(errTools.dota2ai_replay_review.execute({ match_id: 1 })).rejects.toThrow(/^Replay review request failed \(temporary; retry later\)$/);
+    await expect(errTools.dota2ai_replay_review.execute({ match_id: 1 })).rejects.toThrow(/^Replay review failed due to an internal plugin error \(retrying will not help; check DSH logs\)$/);
 
     // ToolCard parses _data_boundary-wrapped JSON cleanly for replay_review and wiki_lookup.
     const reviewWrapped = await tools.dota2ai_replay_review.execute({ match_id: 9100904020, hero: 'beastmaster' });
@@ -2351,4 +2365,79 @@ describe('bundle', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it('logs per-call LLM streaming timing telemetry (model, first_chunk_ms, max_gap_ms, total_ms, reasoning_streamed) without prompt or reply text', async () => {
+    const logs = [];
+    let clock = 10_000;
+    const ctx = {
+      llm: {
+        async *stream() {
+          clock += 120;
+          yield { type: 'reasoning-delta', index: 0, text: 'SECRET_REASONING_BODY' };
+          clock += 450;
+          yield { type: 'text-delta', index: 1, text: 'SECRET_REPLY_BODY' };
+          clock += 80;
+          yield { type: 'finish', reason: { kind: 'stop' } };
+        },
+      },
+    };
+    const complete = createDshComplete({
+      ctx,
+      route: { provider: 'workbuddy-global', model: 'deepseek-v4.1-flash' },
+      log: (m) => logs.push(m),
+      now: () => clock,
+    });
+    const out = await complete({
+      system: 'SECRET_SYSTEM_PROMPT',
+      messages: [{ role: 'user', content: 'SECRET_USER_PROMPT' }],
+      tools: [],
+    });
+    expect(out.text).toBe('SECRET_REPLY_BODY');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toBe(
+      'dsh llm timing model=workbuddy-global/deepseek-v4.1-flash status=ok first_chunk_ms=120 max_gap_ms=450 total_ms=650 chunks=3 reasoning_streamed=true',
+    );
+    expect(logs[0]).not.toMatch(/SECRET_SYSTEM_PROMPT|SECRET_USER_PROMPT|SECRET_REASONING_BODY|SECRET_REPLY_BODY/);
+  });
+
+  it('logs redacted local stream errors in handleStream instead of swallowing them silently', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-stream-err-'));
+    const logs = [];
+    try {
+      const ctx = {
+        llm: {
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ id: 'deepseek-chat', name: 'DeepSeek' }],
+          async *stream() {
+            throw Object.assign(
+              new Error('Data JSON not found: /Users/alice/lib/data/kb/data/items-and-counters.json sk-secret_abc12345'),
+              { code: 'ENOENT' },
+            );
+          },
+        },
+        agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) },
+      };
+      const svc = createDshService({
+        ctx,
+        config: { homeDir: dir },
+        env: { HOME: '/Users/alice' },
+        log: (m) => logs.push(m),
+      });
+      const frames = [];
+      for await (const frame of svc.handleStream({
+        method: 'POST',
+        url: '/api/patch/chat',
+        body: JSON.stringify({ lang: 'en', question: 'How is Beastmaster?' }),
+      })) {
+        frames.push(frame);
+      }
+      expect(frames.some((f) => f.error === 'failed')).toBe(true);
+      const errLine = logs.find((l) => l.includes('dsh stream error route=patch_chat')) ?? '';
+      expect(errLine).toContain('Data JSON not found:');
+      expect(errLine).toContain('code=ENOENT');
+      expect(errLine).not.toContain('sk-secret_abc12345');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

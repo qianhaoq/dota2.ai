@@ -93,3 +93,36 @@ it('remote /mcp handles CORS, JSON-only Accept headers, 405 on GET/DELETE, and 4
     await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
   }
 });
+
+it('logs redacted local errors via options.log and reports non-retryable internal failure on replay_review', async () => {
+  const logs = [];
+  const server = createMcpServer({
+    log: (m) => logs.push(m),
+    coachTools: false,
+    replay: {
+      review: async () => {
+        throw Object.assign(
+          new Error('Data JSON not found: /home/bob/lib/data/kb/data/items-and-counters.json Bearer tok_mcp_secret_999'),
+          { code: 'ENOENT' },
+        );
+      },
+    },
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client({ name: 'mcp-err-test', version: '0.0.1' });
+  await client.connect(clientTransport);
+  try {
+    const res = await client.callTool({ name: 'replay_review', arguments: { match_id: 9100904020, hero: 'beastmaster' } });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toMatch(/internal error \(retrying will not help/i);
+    expect(res.content[0].text).not.toMatch(/temporary; retry later/i);
+    const line = logs.find((l) => l.includes('tool=replay_review')) ?? '';
+    expect(line).toContain('Data JSON not found:');
+    expect(line).toContain('code=ENOENT');
+    expect(line).not.toContain('tok_mcp_secret_999');
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
