@@ -125,4 +125,55 @@ describe('CommunityPage (/community & /community/:topicId)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
     await waitFor(() => expect(screen.getByText('Yes, grab BKB right after Helm!')).toBeTruthy());
   });
+
+  it('loads additional pages beyond the first 40 topics and resets offset on category change', async () => {
+    const urls: string[] = [];
+    const makeItem = (i: number) => ({
+      id: `m000${i}-12345678`,
+      category: 'strategy',
+      title: `Strategy topic #${i}`,
+      excerpt: `Excerpt for topic ${i}`,
+      author: null,
+      lang: 'en',
+      matchId: null,
+      hero: null,
+      createdAt: '2026-12-10T05:00:00.000Z',
+      updatedAt: '2026-12-10T05:00:00.000Z',
+      replyCount: 0,
+      likes: 0,
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes('offset=40')) {
+        return new Response(JSON.stringify({
+          schema: 'dota2.ai/discussions-list@1',
+          storage: 'file',
+          total: 41,
+          counts: { all: 41, replay: 0, strategy: 41, feedback: 0, tools: 0 },
+          items: [makeItem(41)],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        schema: 'dota2.ai/discussions-list@1',
+        storage: 'file',
+        total: 41,
+        counts: { all: 41, replay: 0, strategy: 41, feedback: 0, tools: 0 },
+        items: Array.from({ length: 40 }, (_, i) => makeItem(i + 1)),
+      }), { status: 200 });
+    }));
+
+    renderCommunity('/community?lang=en');
+    await waitFor(() => expect(screen.getByText('Strategy topic #1')).toBeTruthy());
+    expect(screen.getByText('Showing 40 of 41')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more topics' }));
+    await waitFor(() => expect(screen.getByText('Strategy topic #41')).toBeTruthy());
+    expect(urls.some((u) => u.includes('offset=40'))).toBe(true);
+
+    // Changing category resets to offset=0
+    fireEvent.click(screen.getByRole('tab', { name: /Strategy & Meta/ }));
+    await waitFor(() => expect(urls[urls.length - 1]).toContain('category=strategy'));
+    expect(urls[urls.length - 1]).toContain('offset=0');
+  });
 });

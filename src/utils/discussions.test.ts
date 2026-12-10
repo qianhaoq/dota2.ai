@@ -253,4 +253,43 @@ describe('discussion service & Express router (file-store CAS + rate limits)', (
     const full = await svc.getTopic(topic.id);
     expect(full?.replies).toHaveLength(2);
   });
+
+  it('retries read-side 412 generation conflicts from getWithMeta instead of failing with 503', async () => {
+    const raw = new Map<string, { value: any; gen: number }>();
+    let seq = 0;
+    let readConflictsRemaining = 2;
+    const store = {
+      async get(key: string) {
+        const e = raw.get(key);
+        return e ? structuredClone(e.value) : null;
+      },
+      async put(key: string, value: any) {
+        seq += 1;
+        raw.set(key, { value: structuredClone(value), gen: seq });
+      },
+      async getWithMeta(key: string) {
+        if (key === 'index.json' && readConflictsRemaining > 0) {
+          readConflictsRemaining -= 1;
+          throw Object.assign(new Error('Precondition Failed'), { code: 412 });
+        }
+        const e = raw.get(key);
+        if (!e) return { exists: false, value: null, generation: '0' };
+        return { exists: true, value: structuredClone(e.value), generation: String(e.gen) };
+      },
+      async putIfMatch(key: string, value: any, expectedGeneration: string) {
+        const e = raw.get(key);
+        const cur = e ? String(e.gen) : '0';
+        if (String(expectedGeneration) !== cur) return { ok: false, conflict: true };
+        seq += 1;
+        raw.set(key, { value: structuredClone(value), gen: seq });
+        return { ok: true, generation: String(seq) };
+      },
+    };
+    const svc = createDiscussionService({ store, storageKind: 'gcs' });
+    const topic = await svc.createTopic({ category: 'feedback', title: 'Read 412 retry test', body: 'Should succeed after 412 read retries.', lang: 'en' });
+    expect(readConflictsRemaining).toBe(0);
+    const listed = await svc.listTopics();
+    expect(listed.items).toHaveLength(1);
+    expect(listed.items[0].id).toBe(topic.id);
+  });
 });

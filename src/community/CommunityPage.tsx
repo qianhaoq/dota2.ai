@@ -23,6 +23,7 @@ import {
 import './community.css';
 
 const CATEGORIES: readonly DiscussionCategory[] = ['replay', 'strategy', 'feedback', 'tools'];
+const PAGE_SIZE = 40;
 
 const ALL_HEROES = Object.values(STATIC_HEROES);
 
@@ -111,6 +112,9 @@ const T = {
     ru: 'Активно локальное хранение в памяти.',
     es: 'Almacenamiento local en memoria activo.',
   },
+  loadMore: { en: 'Load more topics', zh: '加载更多帖子', ru: 'Показать ещё', es: 'Cargar más temas' },
+  loadingMore: { en: 'Loading…', zh: '加载中…', ru: 'Загрузка…', es: 'Cargando…' },
+  showingCount: { en: 'Showing {shown} of {total}', zh: '已显示 {shown} / {total} 篇', ru: 'Показано {shown} из {total}', es: 'Mostrando {shown} de {total}' },
   errTitleShort: { en: 'Title must be at least 2 characters.', zh: '标题至少需要 2 个字。', ru: 'Заголовок слишком короткий.', es: 'El título debe tener al menos 2 caracteres.' },
   errBodyShort: { en: 'Please write at least 4 characters.', zh: '正文至少需要 4 个字。', ru: 'Напишите хотя бы 4 символа.', es: 'Escribe al menos 4 caracteres.' },
   errReplyShort: { en: 'Reply must be at least 2 characters.', zh: '回复至少需要 2 个字。', ru: 'Ответ слишком короткий.', es: 'La respuesta es demasiado corta.' },
@@ -383,6 +387,7 @@ const TopicListView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [data, setData] = useState<DiscussionListResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadErr, setLoadErr] = useState(false);
   const [liked, setLiked] = useState<Set<string>>(() => loadLikedTopicIds());
 
@@ -405,8 +410,9 @@ const TopicListView: React.FC = () => {
 
   const loadList = useCallback((signal?: AbortSignal) => {
     setLoading(true);
+    setLoadingMore(false);
     setLoadErr(false);
-    fetchDiscussions({ category, sort, q: query, limit: 40 }, signal)
+    fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset: 0 }, signal)
       .then((res) => setData(res))
       .catch(() => {
         if (!signal?.aborted) setLoadErr(true);
@@ -415,6 +421,25 @@ const TopicListView: React.FC = () => {
         if (!signal?.aborted) setLoading(false);
       });
   }, [category, sort, query]);
+
+  const handleLoadMore = async () => {
+    if (!data || loadingMore || data.items.length >= data.total) return;
+    const offset = data.items.length;
+    setLoadingMore(true);
+    try {
+      const next = await fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset });
+      setData((prev) => {
+        if (!prev) return next;
+        const seen = new Set(prev.items.map((item) => item.id));
+        const merged = [...prev.items, ...next.items.filter((item) => !seen.has(item.id))];
+        return { ...next, items: merged };
+      });
+    } catch {
+      setLoadErr(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     const ac = new AbortController();
@@ -726,6 +751,22 @@ const TopicListView: React.FC = () => {
             );
           })}
         </section>
+      )}
+
+      {data && data.total > data.items.length && (
+        <div className="cm-pager">
+          <span className="cm-pager-meta">
+            {L(T.showingCount).replace('{shown}', String(data.items.length)).replace('{total}', String(data.total))}
+          </span>
+          <button
+            type="button"
+            className="cm-new-btn"
+            disabled={loadingMore}
+            onClick={handleLoadMore}
+          >
+            {loadingMore ? L(T.loadingMore) : L(T.loadMore)}
+          </button>
+        </div>
       )}
 
       {data?.storage === 'memory' && <p className="cm-storage-note">{L(T.memoryNote)}</p>}

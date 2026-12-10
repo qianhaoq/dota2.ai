@@ -24,7 +24,7 @@ import {
   ANON_HEADER,
 } from '../utils/analyticsClient';
 import { TRAFFIC_SOURCES } from '../../lib/analyticsEvents.js';
-import { getDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { getDota2AiRuntime, registerWebRequestHeaders } from '../runtime/dota2aiRuntime';
 
 const EVENTS_URL = '/api/events';
 
@@ -111,6 +111,7 @@ export function isInternalBrowser(): boolean {
 export function internalHeaders(): Record<string, string> {
   return isInternalBrowser() ? { [INTERNAL_HEADER]: '1' } : {};
 }
+registerWebRequestHeaders(internalHeaders);
 
 /** Anonymous random browser token header (zero PII) so BYOK API calls deduplicate cleanly with web visits in DAU. */
 export function anonHeaders(): Record<string, string> {

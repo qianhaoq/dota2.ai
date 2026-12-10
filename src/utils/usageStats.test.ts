@@ -16,6 +16,7 @@ import {
   hllAdd,
   hllCount,
   hllMerge,
+  instrumentMcpReplayApi,
   serializeHll,
 } from '../../lib/usageStats.js';
 import { createFileStore, createJsonStore } from '../../lib/agent/stores.js';
@@ -99,7 +100,7 @@ describe('channel attribution & API request classification', () => {
     expect(classifyApiRequest('GET', '/api/agent/9091400302/scoreboard')).toBe('lookups');
     expect(classifyApiRequest('GET', '/api/agent/9091400302/trace')).toBe('lookups');
     expect(classifyApiRequest('GET', '/api/agent/wiki')).toBe('lookups');
-    expect(classifyApiRequest('POST', '/mcp', { method: 'tools/call', params: { name: 'replay_review' } })).toBe('reviews');
+    expect(classifyApiRequest('POST', '/mcp', { method: 'tools/call', params: { name: 'replay_review' } })).toBeNull();
     expect(classifyApiRequest('POST', '/mcp', { method: 'tools/call', params: { name: 'replay_ask' } })).toBe('chats');
     expect(classifyApiRequest('POST', '/mcp', { method: 'tools/call', params: { name: 'match_scoreboard' } })).toBe('lookups');
     // Ignored polling / discovery calls:
@@ -216,11 +217,16 @@ describe('Express middleware & GET /api/stats router', () => {
         },
         body: '{}',
       });
-      // Remote MCP tool call -> counted on remote_mcp
+      // Remote MCP tool call (`replay_ask`) -> counted on remote_mcp chats; `replay_review` polls ignored by middleware
       await fetch(`${base}/mcp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-test-ip': '203.0.113.20' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'replay_review', arguments: {} } }),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'replay_ask', arguments: {} } }),
+      });
+      await fetch(`${base}/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-test-ip': '203.0.113.20' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'replay_review', arguments: {} } }),
       });
       // Internal call -> excluded
       await fetch(`${base}/api/agent/9091400302/scoreboard`, {
@@ -242,8 +248,37 @@ describe('Express middleware & GET /api/stats router', () => {
       expect(byCh.byok.today_uses).toBe(1);
       expect(byCh.byok.actions.reviews).toBe(1);
       expect(byCh.remote_mcp.today_uses).toBe(1);
-      expect(byCh.remote_mcp.actions.reviews).toBe(1);
+      expect(byCh.remote_mcp.actions.chats).toBe(1);
+      expect(byCh.remote_mcp.actions.reviews).toBe(0);
     });
+  });
+
+  it('instrumentMcpReplayApi counts actual MCP parse/review starts only, not progress polls or refused calls', async () => {
+    const svc = createUsageStatsService({ store: null, storageKind: 'memory', salt: 'mcp-salt', cacheTtlMs: 0 });
+    const req = { headers: { 'x-test-ip': '203.0.113.55' } };
+    const resolveClientIp = (r: any) => String(r.headers['x-test-ip']);
+    const rawApi = {
+      async prepare(_id: string) { return { status: 202, body: { status: 'running' } }; },
+      async start(_id: string, hero: string, _lang: string) {
+        if (hero === 'rate_limited') return { status: 429, body: { code: 'rate_limited' } };
+        return { status: 202, body: { status: 'running' } };
+      },
+      async status() { return { status: 'running' }; },
+    };
+    const api = instrumentMcpReplayApi(rawApi, { service: svc, req, resolveClientIp });
+    await api.prepare('9091400302');
+    await api.start('9091400302', 'beastmaster', 'en');
+    await api.start('9091400302', 'rate_limited', 'en');
+    // Progress polls call `status()`, never `start()` or `prepare()`.
+    await api.status();
+    await api.status();
+
+    const stats = await svc.getStats(7);
+    const mcp = stats.channels.find((c: any) => c.channel === 'remote_mcp');
+    expect(mcp.actions.parses).toBe(1);
+    expect(mcp.actions.reviews).toBe(1);
+    expect(mcp.today_uses).toBe(2);
+    expect(mcp.today_dau).toBe(1);
   });
 
   it('preserves >14 days in memory-only mode, honors header-based internal exclusion, and drains mid-flush deltas', async () => {

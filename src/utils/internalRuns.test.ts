@@ -88,6 +88,12 @@ describe('the page of a marked browser', () => {
     await api.prepareMatch('9100904020');
     expect(JSON.parse(String(calls.find((c) => c[0].includes('/api/events'))[1].body))).toMatchObject({ event: 'match_opened', internal: true });
     expect(calls.find((c) => c[0].includes('/prepare'))[1].headers).toEqual({ 'Content-Type': 'application/json', [INTERNAL_HEADER]: '1' });
+
+    // Tracked GET requests (scoreboard, recent matches, etc.) also carry X-Dota2ai-Internal: 1 via runtimeFetch.
+    const { runtimeFetch } = await import('../runtime/dota2aiRuntime');
+    await runtimeFetch('/api/agent/9100904020/scoreboard');
+    const sb = calls.find((c) => c[0].includes('/scoreboard'));
+    expect(sb[1].headers).toEqual({ [INTERNAL_HEADER]: '1' });
   });
 
   it('a browser whose storage cannot be read is still marked by the URL, for that page', async () => {

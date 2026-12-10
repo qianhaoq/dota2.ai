@@ -63,6 +63,7 @@ import {
   createUsageStatsRouter,
   createUsageStatsService,
   createUsageTrackingMiddleware,
+  instrumentMcpReplayApi,
   isInternalRequest,
   resolveUserToken,
 } from './lib/usageStats.js';
@@ -1069,7 +1070,14 @@ const mcpApiForRequest = (req, res) => {
 attachMcp(app, {
   coachForRequest: (req, res) => mcpApiForRequest(req, res),
   // MCP replay_review: the agent's deep review, under the same per-caller limits as the page (lib/agent/replayTool.js).
-  replayForRequest: (req, res) => { const api = mcpApiForRequest(req, res); return { review: (args) => replayReview(api, args) }; },
+  replayForRequest: (req, res) => {
+    const api = instrumentMcpReplayApi(mcpApiForRequest(req, res), {
+      service: usageStatsService,
+      req,
+      resolveClientIp,
+    });
+    return { review: (args) => replayReview(api, args) };
+  },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
 

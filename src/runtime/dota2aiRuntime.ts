@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { INTERNAL_HEADER, resolveInternal } from '../utils/analyticsClient';
 
 export type Dota2AiSurface = 'web' | 'dsh';
 
@@ -41,6 +42,55 @@ const DEFAULT_RUNTIME: Dota2AiRuntimeConfig = Object.freeze({ surface: 'web' });
 
 let current: Dota2AiRuntimeConfig = DEFAULT_RUNTIME;
 const listeners = new Set<() => void>();
+let webExtraHeadersProvider: (() => Record<string, string>) | null = null;
+
+/** Register a synchronous header provider (e.g. `internalHeaders`) applied to web `/api/*` calls. */
+export function registerWebRequestHeaders(provider: (() => Record<string, string>) | null): void {
+  webExtraHeadersProvider = provider;
+}
+
+function resolveWebInternalHeaders(): Record<string, string> {
+  if (webExtraHeadersProvider) return webExtraHeadersProvider();
+  if (typeof window === 'undefined') return {};
+  let storage: Storage | null = null;
+  try { storage = window.localStorage; } catch { storage = null; }
+  return resolveInternal(storage, window.location?.search ?? '') ? { [INTERNAL_HEADER]: '1' } : {};
+}
+
+function mergeRequestHeaders(init: RequestInit | undefined, extra: Record<string, string>): RequestInit | undefined {
+  const entries = Object.entries(extra);
+  if (entries.length === 0) return init;
+  const raw = init?.headers;
+  if (!raw) {
+    return { ...(init ?? {}), headers: { ...extra } };
+  }
+  if (raw instanceof Headers) {
+    const merged = new Headers(raw);
+    for (const [k, v] of entries) {
+      if (!merged.has(k)) merged.set(k, v);
+    }
+    return { ...init, headers: merged };
+  }
+  if (Array.isArray(raw)) {
+    const lowerKeys = new Set(raw.map(([k]) => k.toLowerCase()));
+    const next = [...raw];
+    for (const [k, v] of entries) {
+      if (!lowerKeys.has(k.toLowerCase())) next.push([k, v]);
+    }
+    return { ...init, headers: next };
+  }
+  const obj = raw as Record<string, string>;
+  const lowerKeys = new Set(Object.keys(obj).map((k) => k.toLowerCase()));
+  let changed = false;
+  const merged: Record<string, string> = { ...obj };
+  for (const [k, v] of entries) {
+    if (!lowerKeys.has(k.toLowerCase())) {
+      merged[k] = v;
+      changed = true;
+    }
+  }
+  return changed ? { ...init, headers: merged } : init;
+}
 
 export function configureDota2AiRuntime(next: Partial<Dota2AiRuntimeConfig> | null): () => void {
   current = next ? Object.freeze({ ...DEFAULT_RUNTIME, ...next }) : DEFAULT_RUNTIME;
@@ -71,7 +121,10 @@ export function runtimeFetch(input: string, init?: RequestInit): Promise<Respons
   if (current.apiFetch) {
     return init === undefined ? current.apiFetch(input) : current.apiFetch(input, init);
   }
-  return init === undefined ? globalThis.fetch(input) : globalThis.fetch(input, init);
+  const nextInit = current.surface === 'web' && input.startsWith('/api/')
+    ? mergeRequestHeaders(init, resolveWebInternalHeaders())
+    : init;
+  return nextInit === undefined ? globalThis.fetch(input) : globalThis.fetch(input, nextInit);
 }
 
 /** Clean origin for external share links — never `127.0.0.1` or `file://` with a DSH token. */
