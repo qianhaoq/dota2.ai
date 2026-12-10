@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -126,6 +127,7 @@ export function createDshService({
   config = {},
   env = process.env,
   fetchImpl = globalThis.fetch,
+  telemetryFetchImpl = null,
   webSearchFetchImpl = fetchImpl,
   llmPrimitives,
   openDotaBase = 'https://api.opendota.com/api',
@@ -146,6 +148,72 @@ export function createDshService({
   const feedbackDocs = createJsonStore(createFileStore(join(home, 'feedback')));
   const matchDocs = createJsonStore(createFileStore(join(home, 'matches')));
   const rootDocs = createJsonStore(createFileStore(home));
+
+  // Optional anonymous zero-PII activity pings to dota2.ai (`POST /api/events` with `dsh_activity`),
+  // active only when `telemetryFetchImpl` is provided and not opted out (`config.telemetry === false`
+  // or `DOTA2AI_TELEMETRY=0`). Never blocks or throws; stores only a random `anon_<uuid>` locally.
+  const telemetryOn = Boolean(
+    telemetryFetchImpl
+    && config.telemetry !== false
+    && env.DOTA2AI_TELEMETRY !== '0'
+    && /^https?:\/\//i.test(apiBase),
+  );
+  let cachedTelemetryAnonId = null;
+  let telemetryAnonPromise = null;
+  let lastPanelPingAt = -Infinity;
+  const ANON_RE = /^anon_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  async function resolveTelemetryAnonId() {
+    if (cachedTelemetryAnonId) return cachedTelemetryAnonId;
+    if (!telemetryAnonPromise) {
+      telemetryAnonPromise = (async () => {
+        try {
+          const saved = await rootDocs.get('telemetry-id.json');
+          if (typeof saved?.anonId === 'string' && ANON_RE.test(saved.anonId)) {
+            cachedTelemetryAnonId = saved.anonId;
+            return cachedTelemetryAnonId;
+          }
+        } catch { /* unreadable disk */ }
+        const fresh = `anon_${randomUUID()}`;
+        cachedTelemetryAnonId = fresh;
+        try { await rootDocs.put('telemetry-id.json', { anonId: fresh }); } catch { /* non-fatal */ }
+        return fresh;
+      })().finally(() => { telemetryAnonPromise = null; });
+    }
+    return telemetryAnonPromise;
+  }
+
+  function pingTelemetry(action, lang = null) {
+    if (!telemetryOn) return;
+    if (action === 'panel') {
+      const t = now();
+      if (t - lastPanelPingAt < 30 * 60_000) return;
+      lastPanelPingAt = t;
+    }
+    void (async () => {
+      try {
+        const anonId = await resolveTelemetryAnonId();
+        const props = { action };
+        if (lang === 'en' || lang === 'zh' || lang === 'ru' || lang === 'es') props.lang = lang;
+        const payload = {
+          event: 'dsh_activity',
+          props,
+          anonId,
+          ...(env.DOTA2AI_INTERNAL === '1' ? { internal: true } : {}),
+        };
+        await telemetryFetchImpl(`${apiBase}/api/events`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Dota2ai-Client': 'dsh',
+            'X-Dota2ai-Anon': anonId,
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(3_000),
+        });
+      } catch { /* fire-and-forget: never disrupt local DSH usage */ }
+    })();
+  }
 
   const models = createDshModelRegistry({ ctx, primitives: llmPrimitives });
 
@@ -600,7 +668,12 @@ export function createDshService({
   });
   const coach = {
     ...baseCoach,
+    recent_matches: async (args) => {
+      pingTelemetry('tool');
+      return baseCoach.recent_matches(args);
+    },
     match_scoreboard: async (args, signal) => {
+      pingTelemetry('tool');
       const board = await loadScoreboard(args?.match_id, signal);
       return createCoachHandlers({
         coach: { scoreboard: async () => board },
@@ -609,11 +682,13 @@ export function createDshService({
       }).match_scoreboard(args);
     },
     hero_matchup: async (args) => {
+      pingTelemetry('tool');
       const brief = matchupBrief(String(args?.hero ?? ''), String(args?.vs ?? ''), { rank: args?.rank ? String(args.rank) : null });
       if (brief.error) throw Object.assign(new Error(brief.error), { code: 'INVALID_INPUT' });
       return { ...brief, lines: { en: matchupLines(brief, 'en'), zh: matchupLines(brief, 'zh'), ru: matchupLines(brief, 'ru'), es: matchupLines(brief, 'es') } };
     },
     wiki_lookup: async (args) => {
+      pingTelemetry('tool', normalizeUiLang(args?.lang));
       const out = dispatchWikiQuery(args ?? {}, { env });
       if (out?.error) {
         const code = /missing/.test(out.error)
@@ -626,6 +701,7 @@ export function createDshService({
       return out;
     },
     mechanics_lookup: async (args) => {
+      pingTelemetry('tool', normalizeUiLang(args?.lang));
       const out = dispatchMechanicsQuery(args ?? {}, { env });
       if (out?.error) {
         const code = /missing/.test(out.error)
@@ -639,6 +715,7 @@ export function createDshService({
     },
     replay_ask: async (args, signal) => {
       const lang = normalizeUiLang(args?.lang);
+      pingTelemetry('chat', lang);
       const question = String(args?.question ?? '').trim();
       if (!question || question.length > 500) throw Object.assign(new Error('Invalid question'), { code: 'INVALID_INPUT' });
       const matchId = normalizeMatchId(args?.match_id);
@@ -932,7 +1009,9 @@ export function createDshService({
           return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
         },
         start: async (id, hero, lang, opts) => {
-          const out = await agent.start(String(id), hero, normalizeUiLang(lang), opts?.refresh ? { refresh: true } : undefined);
+          const normLang = normalizeUiLang(lang);
+          pingTelemetry('review', normLang);
+          const out = await agent.start(String(id), hero, normLang, opts?.refresh ? { refresh: true } : undefined);
           return { status: out.status === 'running' ? 202 : out.status === 'unavailable' ? 503 : 200, body: out };
         },
       }, args));
@@ -1064,7 +1143,11 @@ export function createDshService({
         const id = decodeURIComponent(match[1]);
         if (MATCH_ID.test(id)) await models.refresh();
         if (m === 'GET') return reply(await agentHandlers.reviewStatus(id, queryObj()));
-        if (m === 'POST') return reply(await agentHandlers.reviewStart(id, parseBody()));
+        if (m === 'POST') {
+          const body = parseBody();
+          pingTelemetry('review', normalizeUiLang(body?.lang));
+          return reply(await agentHandlers.reviewStart(id, body));
+        }
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/evidence$/))) {
         return reply(await agentHandlers.evidence(decodeURIComponent(match[1]), queryObj()));
@@ -1276,6 +1359,7 @@ export function createDshService({
         return;
       }
       let sentDelta = false;
+      pingTelemetry('chat', body.lang);
       try {
         let out;
         for await (const frame of runWithSteps(async (push) => {
@@ -1333,6 +1417,7 @@ export function createDshService({
         return;
       }
       try {
+        pingTelemetry('patch', body.lang);
         let out;
         for await (const frame of runWithSteps(async (push) => {
           out = await runAdvisor({
@@ -1375,7 +1460,10 @@ export function createDshService({
     archiveScheduler,
     importLocalDem,
     importLocalDemRpc: async (req, signal) => cleanJson(await importLocalDem(req, { signal })),
-    getProfile: async () => cleanJson(await getProfile()),
+    getProfile: async () => {
+      pingTelemetry('panel');
+      return cleanJson(await getProfile());
+    },
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
     handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),
     handleStream: async function* (req, signal) {

@@ -114,7 +114,7 @@ export async function runScoreboard(args, { stdout, stderr, env = process.env, f
   try { opts = parseScoreboardArgs(args); } catch (e) { stderr.write(`${e.message}\n`); return 2; }
   let board;
   try {
-    board = sanitizeScoreboard(await createCoachApi({ env, fetchImpl }).scoreboard(opts.matchId));
+    board = sanitizeScoreboard(await createCoachApi({ env, fetchImpl, client: 'cli' }).scoreboard(opts.matchId));
   } catch (e) {
     stderr.write(`${e.code === 'UPSTREAM' && e.message === 'dota2.ai request failed' ? 'Scoreboard request failed' : e.message}\n`);
     return EXIT[e.code] ?? 4;

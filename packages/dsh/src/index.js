@@ -33,6 +33,7 @@ export const Config = Schema.object({
   replayArchiveMaxGb: Schema.number().default(2).description('Maximum local .dem replay archive size in GB (LRU eviction)'),
   enableWebSearch: Schema.boolean().description('Allow local review/chat runs to call DeepSeek Search via DEEPSEEK_API_KEY (off by default unless true or DOTA2AI_DSH_WEB_SEARCH=1)'),
   preArchive: Schema.boolean().default(false).description('Opt-in background pre-archival of recent (<10d) replays when extractorBin is configured'),
+  telemetry: Schema.boolean().default(true).description('Send anonymous zero-PII usage pings (action bucket + random local ID) to dota2.ai; disable with false or DOTA2AI_TELEMETRY=0'),
 });
 
 export class Dota2AiRemote extends TypertRemoteService {
@@ -87,13 +88,18 @@ export function apply(ctx, config = {}) {
     baseFetch: globalThis.fetch,
     log: (msg) => logger?.warn?.(msg),
   });
-  const fetchImpl = (url, init = {}) => transportFetch(url, { ...init, headers: { ...headers, ...(init.headers ?? {}) } });
+  const fetchImpl = (url, init = {}) => transportFetch(url, {
+    ...init,
+    headers: { 'X-Dota2ai-Client': 'dsh', ...headers, ...(init.headers ?? {}) },
+  });
+  const telemetryEnabled = config.telemetry !== false && process.env.DOTA2AI_TELEMETRY !== '0';
 
   const dshService = createDshService({
     ctx,
     config: { ...config, apiBase },
     env: process.env,
     fetchImpl,
+    telemetryFetchImpl: telemetryEnabled ? fetchImpl : null,
     webSearchFetchImpl: transportFetch,
     llmPrimitives: { BlockAssembler, createUserMessage, createAssistantMessage, createToolResultMessage },
     log: (msg) => logger?.info?.(msg),

@@ -19,6 +19,8 @@ const SHELL_UI = {
   brandHome: { en: 'dota2.ai home', zh: 'dota2.ai 首页', ru: 'dota2.ai главная', es: 'Inicio de dota2.ai' },
   navPatch: { en: 'Patch {v}', zh: '{v} 版本顾问', ru: 'Патч {v}', es: 'Parche {v}' },
   navDev: { en: 'MCP · CLI · DSH', zh: 'MCP · CLI · 桌面端', ru: 'MCP · CLI · DSH', es: 'MCP · CLI · DSH' },
+  navCommunity: { en: 'Community', zh: '讨论区', ru: 'Форум', es: 'Comunidad' },
+  navStats: { en: 'Monitor', zh: '监控看板', ru: 'Статистика', es: 'Monitor' },
   navMain: { en: 'Primary navigation', zh: '主导航', ru: 'Основная навигация', es: 'Navegación principal' },
   myGamesShort: { en: 'My games', zh: '我的比赛', ru: 'Мои игры', es: 'Mis partidas' },
   githubAria: { en: 'GitHub repository (open source)', zh: 'GitHub 开源仓库', ru: 'Репозиторий GitHub (открытый код)', es: 'Repositorio en GitHub (código abierto)' },
@@ -107,16 +109,30 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
               {patchLabel}
             </Link>
             {!inDsh && (
-              <Link
-                to={`/developers?lang=${lang}`}
-                className={`cx-top-nav-link is-dev${pathname === '/developers' ? ' is-active' : ''}`}
-              >
-                <svg className="cx-top-nav-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="4 17 10 11 4 5" />
-                  <line x1="12" y1="19" x2="20" y2="19" />
-                </svg>
-                {L(SHELL_UI.navDev)}
-              </Link>
+              <>
+                <Link
+                  to={`/developers?lang=${lang}`}
+                  className={`cx-top-nav-link is-dev${pathname === '/developers' ? ' is-active' : ''}`}
+                >
+                  <svg className="cx-top-nav-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="4 17 10 11 4 5" />
+                    <line x1="12" y1="19" x2="20" y2="19" />
+                  </svg>
+                  {L(SHELL_UI.navDev)}
+                </Link>
+                <Link
+                  to={`/community?lang=${lang}`}
+                  className={`cx-top-nav-link${pathname === '/community' || pathname.startsWith('/community/') ? ' is-active' : ''}`}
+                >
+                  {L(SHELL_UI.navCommunity)}
+                </Link>
+                <Link
+                  to={`/stats?lang=${lang}`}
+                  className={`cx-top-nav-link${pathname === '/stats' ? ' is-active' : ''}`}
+                >
+                  {L(SHELL_UI.navStats)}
+                </Link>
+              </>
             )}
           </nav>
         </div>
@@ -155,6 +171,8 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
         <nav className="cx-foot-links" aria-label={L(SHELL_UI.footerLinks)}>
           <Link to={`/patch?lang=${lang}`}>{patchLabel}</Link>
           {!inDsh && <Link to={`/developers?lang=${lang}`}>{L(SHELL_UI.navDev)}</Link>}
+          {!inDsh && <Link to={`/community?lang=${lang}`}>{L(SHELL_UI.navCommunity)}</Link>}
+          {!inDsh && <Link to={`/stats?lang=${lang}`}>{L(SHELL_UI.navStats)}</Link>}
           <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={L(SHELL_UI.githubAria)}>GitHub</a>
           <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">GitHub Issues</a>
           <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer">X (@kilocean)</a>

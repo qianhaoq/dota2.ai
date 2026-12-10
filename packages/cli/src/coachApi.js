@@ -90,14 +90,15 @@ export function normalizeHeroKey(hero) {
 
 export const ASK_TIMEOUT_MS = 180_000;
 
-export function createCoachApi({ env = process.env, fetchImpl = (...a) => globalThis.fetch(...a), timeoutMs = 30000, askTimeoutMs = ASK_TIMEOUT_MS } = {}) {
+export function createCoachApi({ env = process.env, fetchImpl = (...a) => globalThis.fetch(...a), timeoutMs = 30000, askTimeoutMs = ASK_TIMEOUT_MS, client = null } = {}) {
   const base = String(env.DOTA2AI_API_BASE || 'https://dota2.ai').replace(/\/+$/, '');
   const url = (path) => new URL(`${base}${path.startsWith('/') ? path : `/${path}`}`);
+  const clientHeader = typeof client === 'string' && /^[a-z_]{2,20}$/.test(client) ? { 'X-Dota2ai-Client': client } : {};
 
   async function request(path, init = {}, ms = timeoutMs) {
     let res;
     try {
-      res = await fetchImpl(url(path), { ...init, headers: { Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(ms) });
+      res = await fetchImpl(url(path), { ...init, headers: { Accept: 'application/json', ...clientHeader, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(ms) });
     } catch {
       throw apiError('UPSTREAM', 'dota2.ai request failed');
     }

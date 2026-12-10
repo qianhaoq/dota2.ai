@@ -112,4 +112,20 @@ describe('dota2ai scoreboard', () => {
     expect(heroJson.player).not.toHaveProperty('personaname');
     expect(heroJson).not.toHaveProperty('_data_boundary');
   });
+
+  it('tags CLI and local stdio MCP HTTP requests with X-Dota2ai-Client', async () => {
+    const seenHeaders = [];
+    const fetchImpl = async (_url, init) => {
+      seenHeaders.push(init?.headers ?? {});
+      return { ok: true, status: 200, json: async () => board };
+    };
+    const out = sink();
+    expect(await runScoreboard(['scoreboard', '9091400302', '--json'], { stdout: out, stderr: sink(), env: {}, fetchImpl })).toBe(0);
+    expect(seenHeaders[0]['X-Dota2ai-Client']).toBe('cli');
+
+    const { createCoachHandlers } = await import('../src/handlers.js');
+    const handlers = createCoachHandlers({ env: {}, fetchImpl, surface: 'stdio_mcp' });
+    await handlers.match_scoreboard({ match_id: '9091400302' });
+    expect(seenHeaders[1]['X-Dota2ai-Client']).toBe('local_mcp');
+  });
 });

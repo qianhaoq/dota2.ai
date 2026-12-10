@@ -98,7 +98,7 @@ export const AGENT_COMMANDS = Object.keys(COMMANDS);
 export async function runAgentCommand(args, { stdout, stderr, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const io = {
     env,
-    api: createCoachApi({ env, fetchImpl }),
+    api: createCoachApi({ env, fetchImpl, client: 'cli' }),
     write: (s) => stdout.write(s),
     say: (...lines) => stdout.write(`${lines.join('\n')}\n`),
     out: (obj) => stdout.write(`${JSON.stringify(obj)}\n`),

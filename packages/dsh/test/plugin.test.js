@@ -2207,6 +2207,52 @@ describe('skill', () => {
     expect(headersFor({ DOTA2AI_INTERNAL: '1' })).toEqual({ 'X-Dota2ai-Internal': '1' });
     expect(headersFor({})).toEqual({});
   });
+
+  it('sends anonymous zero-PII dsh_activity pings when telemetryFetchImpl is wired, and honors opt-out', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-telemetry-'));
+    try {
+      const pings = [];
+      const telemetryFetchImpl = async (url, init) => {
+        pings.push({ url: String(url), headers: init?.headers ?? {}, body: JSON.parse(String(init?.body ?? '{}')) });
+        return { ok: true, status: 202 };
+      };
+      const svc = createDshService({
+        ctx: {},
+        config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: true },
+        env: {},
+        fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+        telemetryFetchImpl,
+      });
+      await svc.getProfile();
+      await svc.coach.hero_matchup({ hero: 'axe', vs: 'dazzle' });
+      // Allow fire-and-forget microtasks to settle
+      await new Promise((r) => setTimeout(r, 30));
+      expect(pings.length).toBe(2);
+      expect(pings[0].url).toBe('https://dota2.ai/api/events');
+      expect(pings[0].headers['X-Dota2ai-Client']).toBe('dsh');
+      expect(pings[0].body.event).toBe('dsh_activity');
+      expect(pings.map((p) => p.body.props.action).sort()).toEqual(['panel', 'tool']);
+      expect(pings[0].body.anonId).toMatch(/^anon_[0-9a-f-]{36}$/);
+      // Same persistent local anonymous ID reused across actions
+      expect(pings[1].body.anonId).toBe(pings[0].body.anonId);
+
+      // Opt-out via DOTA2AI_TELEMETRY=0 sends nothing
+      const optedOutPings = [];
+      const svcOff = createDshService({
+        ctx: {},
+        config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: true },
+        env: { DOTA2AI_TELEMETRY: '0' },
+        fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+        telemetryFetchImpl: async (u, i) => { optedOutPings.push([u, i]); return { ok: true, status: 202 }; },
+      });
+      await svcOff.getProfile();
+      await svcOff.coach.hero_matchup({ hero: 'axe', vs: 'dazzle' });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(optedOutPings).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('bundle', () => {

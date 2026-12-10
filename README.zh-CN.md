@@ -25,7 +25,7 @@
 
 按玩家真实复盘动线设计的 **黑曜石锻炉（Obsidian Forge）** 战术战报界面，搭配 **127 位英雄动态 OKLCH 气场** 与全站真实 Valve 英雄/装备/技能图标：
 
-- **聚焦首页与 MatchStudio 工作台**：轻量首屏 `/` 内置零网络交互式 2D 战术演示与一键复制 **MCP / CLI / DeepSeek Harness** 快捷接入卡片，版本顾问（`/patch`）与开发者接入指南（`/developers`）拆为独立按需路由；对局页提供 **0 秒即开追问 Copilot 侧栏**（无需等待完整复盘写完即可直接查录像追问，移动端升级为底部半屏 `问教练` 抽屉）以及 **10 英雄一键切换视角**。
+- **聚焦首页、站内讨论区与全渠道监控看板**：轻量首屏 `/` 内置零网络交互式 2D 战术演示与一键复制 **MCP / CLI / DeepSeek Harness** 快捷接入卡片，拆出版本顾问（`/patch`）、开发者接入指南（`/developers`）、玩家讨论区（`/community`，免登录发帖/回复/点赞，支持关联比赛 ID 与英雄）以及公开全渠道监控看板（`/stats`，零 PII 展示网页版、BYOK、DSH 桌面插件、远程/本地 MCP、CLI 与 HTTP API 的访问量、使用次数、独立用户与 DAU 趋势）；对局页提供 **0 秒即开追问 Copilot 侧栏**（无需等待完整复盘写完即可直接查录像追问，移动端升级为底部半屏 `问教练` 抽屉）以及 **10 英雄一键切换视角**。
 - **自适应英雄判词、渐进展开改法清单与低噪战情室**：长判词自动阶梯缩放（时间戳可直接点击跳图），搭配 3D 英雄透明立绘与 6 格终局装备成型分钟；`v156` 弹性复盘将结构化 **实战改法清单** 升级为跨整卡满宽双列动作卡（首屏突出 `触发时机 → 落地动作 + 装备图标`，详细机制依据收入按需展开的 `为什么这么打` 折叠区），亮点卡与横排 3 列 `三阶段节奏对照` 默认折叠次级录像证据，`本局因果演进` 以带时间节点预览的满宽折叠抽屉按需展开（无节奏对照时默认展开），并保留原地展开的 **双栏 10 英雄 2D 战术舞台**（点击即追问）。
 - **统一转折指挥台、3 栏战术工作台与 Trace v6 证据**：每分钟 **经济曲线** + 可点击 **团战转折条** + **5v5 阵容蓝图 / 10 人装备与基准 / 1 Hz 全局轨迹图**，底层接入 Trace v5/v6 实证信号（独立中立神器 16 槽与附魔 17 槽、7.40–7.42a 无条件破坏/抗疗/保命修饰器、因果破雾归因、痛苦魔方伤害与魔晶归属、TP 打断 `macro:<hero>:tp:<n>`，以及仅在 `extractor.visibility_verified === true` 时开放的实证 `exposed_to_enemy` 字段）。
 - **零 PII 跨场教练、Agentic 流式开黑复盘局与暗黑战报 PNG**：拉取近 30 场标准 PvP 对局（排除快速/人机/PVE），按 **核心（1–3 号位）与辅助（4–5 号位）严格隔离** 生成分阶段 **「怎么打才能赢」实战剧本**（`dota2.ai/player-review@2`），点击优先对局以零 PII 方式携带诊断焦点跳入 `/r/:matchId`；支持 **SSE 流式 Agentic 开黑复盘局**（`v4`，完整 `.dem` 与 OpenDota 降级双模式）、本地最多 5 个 Steam 账号趋势追踪、实时版本顾问，以及前端直出 **`1200×900` 暗黑战报海报 PNG**。
@@ -220,7 +220,7 @@ lib/agent/                        复盘 Agent：循环、23 个查询工具、v
 lib/data/                         按版本对齐的 7.40–7.42a 常量、机制知识库 KB、离线刀塔百科
 lib/upstream/                     多上游客户端（OpenDota、STRATZ、Steam Web API、Steam GC、odota/parser）
 packages/review-engine/src/trace  纯函数列式录像轨迹构建与查询原语
-src/agent/、src/coach/、src/studio/、src/patch/、src/developers/、src/user/  黑曜石锻炉 MatchStudio、0 秒 Copilot、TacticalStage、/patch 与 /developers 独立路由、暗黑战报 PNG、本地优先多账号存储
+src/agent/、src/coach/、src/studio/、src/patch/、src/developers/、src/community/、src/stats/、src/user/  黑曜石锻炉 MatchStudio、0 秒 Copilot、TacticalStage、/patch /developers /community /stats 独立路由、暗黑战报 PNG、本地优先多账号存储
 packages/dsh/、packages/mcp/      DeepSeek Harness 原生插件与 Streamable HTTP / stdio MCP 服务
 packages/cli/                     在线/离线 CLI、离线百科查询与轨迹工具
 server.js                         Express 主服务

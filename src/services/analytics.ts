@@ -17,9 +17,11 @@ import {
   type StorageLike,
   claimReviewViewed,
   pageKind,
+  routePageKind,
   sourceFrom,
   resolveInternal,
   INTERNAL_HEADER,
+  ANON_HEADER,
 } from '../utils/analyticsClient';
 import { TRAFFIC_SOURCES } from '../../lib/analyticsEvents.js';
 import { getDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -108,6 +110,22 @@ export function isInternalBrowser(): boolean {
 /** The header a request from a marked browser carries, for the server's log; nothing from any other. */
 export function internalHeaders(): Record<string, string> {
   return isInternalBrowser() ? { [INTERNAL_HEADER]: '1' } : {};
+}
+
+/** Anonymous random browser token header (zero PII) so BYOK API calls deduplicate cleanly with web visits in DAU. */
+export function anonHeaders(): Record<string, string> {
+  if (getDota2AiRuntime().surface === 'dsh') return {};
+  const id = resolveIdentity();
+  return id ? { [ANON_HEADER]: id } : {};
+}
+
+/** Track a web page view (PV) by route bucket — never sends match/account IDs or raw paths. */
+export function trackPageView(pathname: string, lang?: string): void {
+  if (getDota2AiRuntime().surface === 'dsh') return;
+  const page = routePageKind(pathname);
+  const props: AnalyticsProps = { page };
+  if (lang === 'en' || lang === 'zh' || lang === 'ru' || lang === 'es') props.lang = lang;
+  trackEvent('page_view', props);
 }
 
 /** 上报一条白名单事件；所有异常都被吞掉。 */
