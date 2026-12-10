@@ -39,6 +39,34 @@ describe('lib/agent/httpContract (shared Web & DSH contract)', () => {
       ref: 'death:axe:1',
       lang: 'zh',
     });
+    const model43 = 'dsh.workbuddy-global.deepseek-v4_2e_1-flash';
+    expect(model43).toHaveLength(43);
+    expect(parseEvidenceQuery({ hero: 'axe', ref: 'death:axe:1', model: model43 })).toEqual({
+      hero: 'axe',
+      ref: 'death:axe:1',
+      lang: 'en',
+      model: model43,
+    });
+    const model64 = `dsh.${'a'.repeat(60)}`;
+    expect(model64).toHaveLength(64);
+    expect(parseEvidenceQuery({ hero: 'axe', ref: 'death:axe:1', model: model64 })).toEqual({
+      hero: 'axe',
+      ref: 'death:axe:1',
+      lang: 'en',
+      model: model64,
+    });
+    expect(parseEvidenceQuery({ hero: 'axe', ref: 'death:axe:1', model: `${model64}x` }).error).toMatchObject({
+      status: 400,
+      body: { code: 'invalid_model' },
+    });
+    expect(parseEvidenceQuery({ hero: 'axe', ref: 'death:axe:1', model: 'dsh.bad/model' }).error).toMatchObject({
+      status: 400,
+      body: { code: 'invalid_model' },
+    });
+    expect(parseEvidenceQuery({ hero: 'axe', ref: 'death:axe:1', model: 'dsh..bad' }).error).toMatchObject({
+      status: 400,
+      body: { code: 'invalid_model' },
+    });
     expect(parseEvidenceQuery({ hero: 'axe' }).error?.status).toBe(400);
 
     expect(parseMomentQuery({ hero: 'axe', t: '120', to: '100' }).error?.status).toBe(400);
