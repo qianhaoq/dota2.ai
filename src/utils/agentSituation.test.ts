@@ -333,8 +333,7 @@ describe('an upgrade used up on pickup is told by its purchase, not by a slot it
     expect(withRecord.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: false });
     // Without a match record nothing says whether they have one: a Tormentor grants a Shard with no purchase.
     const bare: any = buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en' });
-    expect(bare.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null });
-    expect(bare.my_hero_kit_upgrades.shard).not.toHaveProperty('player_has_it_at_end');
+    expect(bare.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: null });
     // A Shard the match record shows and the purchase log does not (a Tormentor's): they have it, and did not buy it.
     const granted = { ...match, players: match.players.map((p: any) => (p.hero_id === 38 ? { ...p, aghanims_shard: 1 } : p)) };
     expect((buildCheck(trace, { hero: 'beastmaster' }, { lang: 'en', match: granted }) as any).my_hero_kit_upgrades.shard).toMatchObject({ player_first_purchased: null, player_has_it_at_end: true });
@@ -350,8 +349,7 @@ describe('an upgrade used up on pickup is told by its purchase, not by a slot it
   it('a trace with no purchase log does not say "not bought"', () => {
     const { purchases: _purchases, ...noLog } = trace as any;
     const r: any = buildCheck(noLog, { hero: 'phantom_assassin' }, { lang: 'en' });
-    expect(r.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchases_in_trace' });
-    expect(r.my_hero_kit_upgrades.shard).not.toHaveProperty('player_has_it_at_end');
+    expect(r.my_hero_kit_upgrades.shard).toMatchObject({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchases_in_trace', player_has_it_at_end: null });
   });
 
   it('the Shard\'s purchase has a ref a review can cite and a reader can open', () => {

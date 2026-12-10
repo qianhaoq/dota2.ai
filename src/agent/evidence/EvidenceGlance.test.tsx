@@ -248,6 +248,8 @@ describe('an upgrade used up on pickup is shown by its purchase (#707)', () => {
   it('with no purchase row it is "never" only when the record can say so', () => {
     // A purchase log with no Shard in it, and a match record that says they ended without one.
     expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, player_has_it_at_end: false }, 'Purchased', 'never held')).toBe('never held');
+    // A purchase log with no Shard in it and no match record: whether they have one is not known (a Tormentor's).
+    expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null }, 'Purchased', 'never held')).toBeNull();
     // No purchase log at all: not known.
     expect(playerGotLabel({ consumed_on_pickup: true, player_first_purchased: null, purchase_not_known: 'no_purchases_in_trace' }, 'Purchased', 'never held')).toBeNull();
     // The match record says they have one (a Tormentor's): not "never".
