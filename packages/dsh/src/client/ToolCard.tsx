@@ -67,6 +67,15 @@ function safePanelRoute(raw: unknown): string | null {
   }
 }
 
+function pickLocalizedText(obj: Record<string, unknown> | null | undefined, preferredLang: string): string {
+  if (!obj || typeof obj !== 'object') return '';
+  for (const code of [preferredLang, 'en', 'zh', 'ru', 'es']) {
+    const v = obj[code];
+    if (typeof v === 'string' && v.trim()) return v.trim();
+  }
+  return '';
+}
+
 function safeWikiUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
@@ -182,11 +191,13 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             ].filter(Boolean).join(' / ');
             entryTitle = [heroPair, abName].filter(Boolean).join(' — ') || null;
           } else if (kind === 'kb_rule') {
+            const effectiveLang = parsed.lang === 'zh' || parsed.lang === 'en' || parsed.lang === 'ru' || parsed.lang === 'es'
+              ? parsed.lang
+              : lang;
             const firstRule = Array.isArray(parsed.rules) && parsed.rules[0] && typeof parsed.rules[0] === 'object' ? parsed.rules[0] : null;
             const ruleTitle = [
               typeof firstRule?.title === 'string' ? firstRule.title.trim() : '',
-              typeof firstRule?.zh === 'string' ? firstRule.zh.trim() : '',
-              typeof firstRule?.en === 'string' ? firstRule.en.trim() : '',
+              pickLocalizedText(firstRule, effectiveLang),
               typeof firstRule?.id === 'string' ? firstRule.id.trim() : '',
             ].find(Boolean) ?? '';
             entryTitle = rawTitle || ruleTitle || rawRuleId || null;
@@ -206,6 +217,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             const heroObj = parsed.hero && typeof parsed.hero === 'object' ? parsed.hero : null;
             entryTitle = rawTitle
               || (heroObj ? [heroObj.zh, heroObj.en].filter((x) => typeof x === 'string' && x.trim()).join(' · ') : '')
+              || [zhName, enName].filter(Boolean).join(' · ')
               || (typeof parsed.hero === 'string' && parsed.hero.trim() ? parsed.hero.trim() : '')
               || (typeof parsed.query === 'string' && parsed.query.trim() ? parsed.query.trim() : '')
               || null;
