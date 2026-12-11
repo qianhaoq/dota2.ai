@@ -160,4 +160,40 @@ describe('DSH packaging data contract (PR-1)', () => {
       rmSync(outsideCwd, { recursive: true, force: true });
     }
   });
+
+  it('never falls back to process.cwd() under file: URLs when packaged data is missing', async () => {
+    const { build } = await import('esbuild');
+    const emptyPkg = mkdtempSync(join(tmpdir(), 'dsh-pkg-no-data-'));
+    try {
+      mkdirSync(join(emptyPkg, 'lib'), { recursive: true });
+      const stagedLoaderPath = join(emptyPkg, 'lib/jsonLoader.js');
+      copyFileSync(join(REPO_ROOT, 'lib/data/jsonLoader.js'), stagedLoaderPath);
+
+      const entry = [
+        `export { resolveKbDataDir } from ${JSON.stringify(join(REPO_ROOT, 'lib/data/kb/query.js'))};`,
+        `export { EN_MECHANIC_ALIASES } from ${JSON.stringify(join(REPO_ROOT, 'lib/data/wiki/glossaries.js'))};`,
+      ].join('\n');
+      const bundlePath = join(emptyPkg, 'lib/emptyCheck.mjs');
+      await build({
+        stdin: { contents: entry, resolveDir: REPO_ROOT, loader: 'js' },
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: bundlePath,
+      });
+
+      // Even though process.cwd() IS the repository root (which has lib/data/), file: modules outside the repo must not read cwd.
+      expect(existsSync(join(process.cwd(), 'lib/data/constants/heroes.json'))).toBe(true);
+
+      const loader = await import(`${pathToFileURL(stagedLoaderPath).href}?nocwd=${Date.now()}`);
+      expect(loader.resolveDataPath('constants/heroes.json')).toBeNull();
+      expect(loader.resolveDataPath('kb/data/items-and-counters.json')).toBeNull();
+
+      const mod = await import(`${pathToFileURL(bundlePath).href}?nocwd=${Date.now()}`);
+      expect(mod.resolveKbDataDir()).toBeNull();
+      expect(() => Object.keys(mod.EN_MECHANIC_ALIASES)).toThrow(/Wiki glossaries JSON not found/);
+    } finally {
+      rmSync(emptyPkg, { recursive: true, force: true });
+    }
+  });
 });
