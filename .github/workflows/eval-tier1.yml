@@ -92,6 +92,9 @@ jobs:
     steps:
       - name: Guard isolated eval key & spend ceiling (<= 5 total)
         id: guard
+        env:
+          # A step's `if:` cannot read `secrets` (the whole file is rejected if it tries), so this step says whether the key is set.
+          GCP_EVAL_SA_KEY: ${{ secrets.GCP_EVAL_SA_KEY }}
         run: |
           node -e '
             const budget = Number(process.env.BUDGET);
@@ -111,6 +114,7 @@ jobs:
             HAS_KEY=$([ -n "$EVAL_DEEPSEEK_API_KEY" ] && echo "true" || echo "false")
           fi
           echo "has_key=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          echo "has_gcs_key=$([ -n "$GCP_EVAL_SA_KEY" ] && echo "true" || echo "false")" >> "$GITHUB_OUTPUT"
           if [ "$HAS_KEY" != "true" ]; then
             echo "Isolated eval key for provider=$PROVIDER is not configured; skipping paid Tier-1 eval safely."
             if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -134,7 +138,7 @@ jobs:
 
       - name: Authenticate GCS (optional for full 15-rubric trace set)
         id: gcs_auth
-        if: steps.guard.outputs.has_key == 'true' && secrets.GCP_EVAL_SA_KEY != ''
+        if: steps.guard.outputs.has_key == 'true' && steps.guard.outputs.has_gcs_key == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_EVAL_SA_KEY }}
