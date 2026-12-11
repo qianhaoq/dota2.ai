@@ -12,6 +12,9 @@ import {
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { replayReview } from '../../lib/agent/replayTool.js';
 import { createFileStore, createJsonStore } from '../../lib/agent/stores.js';
+import { CHAT_LOG_SURFACES, buildChatLogRecord, summarizeChatLogs } from '../../lib/chatLog.js';
+import { createSlidingWindowLimiter } from '../../lib/rateLimiter.js';
+import { createLlmRateLimit } from '../../lib/llmRateLimit.js';
 import {
   USAGE_CHANNELS,
   createUsageStatsService,
@@ -277,5 +280,64 @@ describe('Grok Bot usage attribution in /stats (lib/usageStats.js)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('preserves mcp_grok_ask in chat logs and isolates Grok LLM admission from the per-IP bucket while keeping the global cost guard', async () => {
+    // 1. Chat log surface attribution (`mcp_grok_ask` must not silently coerce to `match_chat`).
+    expect(CHAT_LOG_SURFACES).toContain('mcp_grok_ask');
+    const rec = buildChatLogRecord({
+      surface: 'mcp_grok_ask',
+      matchId: '9100904020',
+      hero: 'beastmaster',
+      lang: 'en',
+      question: 'Which death hurt the most?',
+      status: 'ok',
+      answer: '36:05.',
+    });
+    expect(rec?.surface).toBe('mcp_grok_ask');
+    const summary = summarizeChatLogs([rec]);
+    const bySurface = summary.by_surface as Record<string, number>;
+    expect(bySurface.mcp_grok_ask).toBe(1);
+    expect(bySurface.match_chat ?? 0).toBe(0);
+
+    // 2. Production-equivalent `createLlmRateLimit` + `channelBucket` isolates Grok from the per-IP bucket
+    //    (limit=2/IP, globalLimit=5) so >2 Grok chats succeed without consuming the IP's bucket, while global=5 still trips cost_guard.
+    const auth = createGrokChannelAuth({ secret: TEST_SECRET });
+    const llm = createLlmRateLimit({
+      limiter: createSlidingWindowLimiter({ limit: 2, globalLimit: 5, windowMs: 60_000 }),
+      resolveClientIp: () => '198.51.100.10',
+      channelBucket: (req: any) => {
+        const pathname = String(req?.path || req?.originalUrl || '').split('?')[0];
+        if ((pathname === '/mcp' || pathname.startsWith('/mcp/')) && auth.isGrokRequest(req)) {
+          return { key: 'channel:grok', globalOnly: true };
+        }
+        return null;
+      },
+      name: 'review',
+      log: () => {},
+      warn: () => {},
+    });
+    const service = makeStubService();
+    const router = createAgentRouter({
+      service,
+      resolveClientIp: () => '198.51.100.10',
+      llm,
+      grokChannel: auth,
+      grokChatDailyMax: 20,
+    });
+
+    const grokApi = router.forRequest(fakeReq({ 'X-Dota2ai-Channel-Secret': TEST_SECRET }), null);
+    const plainApi = router.forRequest(fakeReq({}), null);
+
+    // 3 Grok calls exceed the 2/IP per-client LLM limit cleanly (3/5 global used).
+    for (let i = 0; i < 3; i += 1) {
+      expect((await grokApi.ask('9100904020', 'beastmaster', `q-${i}`, { lang: 'en' })).answer).toContain('Primal Roar');
+    }
+    // Same-IP unauthenticated caller STILL has its full 2/IP allowance untouched (4/5 and 5/5 global used).
+    expect((await plainApi.ask('9100904020', 'beastmaster', 'plain-1', { lang: 'en' })).answer).toContain('Primal Roar');
+    expect((await plainApi.ask('9100904020', 'beastmaster', 'plain-2', { lang: 'en' })).answer).toContain('Primal Roar');
+    // 6th call (Grok) hits the shared global cost guard (5/5 exhausted -> 503 UPSTREAM).
+    await expect(grokApi.ask('9100904020', 'beastmaster', 'grok-over-global', { lang: 'en' }))
+      .rejects.toMatchObject({ code: 'UPSTREAM' });
   });
 });

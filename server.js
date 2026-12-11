@@ -455,9 +455,23 @@ function createLlmGroupLimiter(perIpEnvName, guardEnvName, perIpDefault) {
   });
 }
 
+const grokChannel = createGrokChannelAuth({
+  secret: process.env.GROK_CHANNEL_SECRET,
+  log: (msg) => console.warn(`[agent] ${msg}`),
+});
+
 const reviewLlmLimit = createLlmRateLimit({
   limiter: createLlmGroupLimiter('LLM_RATE_REVIEW_PER_IP', 'LLM_GLOBAL_GUARD_REVIEW', 30),
   resolveClientIp,
+  channelBucket: grokChannel.enabled
+    ? (req) => {
+      const pathname = String(req?.path || req?.originalUrl || '').split('?')[0];
+      if ((pathname === '/mcp' || pathname.startsWith('/mcp/')) && grokChannel.isGrokRequest(req)) {
+        return { key: 'channel:grok', globalOnly: true };
+      }
+      return null;
+    }
+    : null,
   name: 'review',
 });
 
@@ -938,10 +952,6 @@ const reviewCallerDailyMax = process.env.AGENT_REVIEW_CALLER_DAILY_MAX === '0'
 const chatCallerDailyMax = envPositiveInt('AGENT_CHAT_CALLER_DAILY_MAX', 0, 10000);
 const reviewCallerDaily = reviewCallerDailyMax > 0 ? agentCallerDailyCap('caller-review', reviewCallerDailyMax) : null;
 const chatCallerDaily = chatCallerDailyMax > 0 ? agentCallerDailyCap('caller-chat', chatCallerDailyMax) : null;
-const grokChannel = createGrokChannelAuth({
-  secret: process.env.GROK_CHANNEL_SECRET,
-  log: (msg) => console.warn(`[agent] ${msg}`),
-});
 const grokReviewDailyMax = envPositiveInt('GROK_CHANNEL_REVIEW_DAILY_MAX', GROK_DEFAULT_REVIEW_DAILY_MAX, 10000);
 const grokChatDailyMax = envPositiveInt('GROK_CHANNEL_CHAT_DAILY_MAX', GROK_DEFAULT_CHAT_DAILY_MAX, 100000);
 const grokReviewDaily = grokChannel.enabled ? agentCallerDailyCap('grok-review', grokReviewDailyMax) : null;
