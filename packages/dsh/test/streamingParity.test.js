@@ -143,6 +143,31 @@ describe('DSH streaming parity across team-audit, patch/chat, and players/:id/co
       expect(ready).toBeDefined();
       expect(ready.audit?.headline).toContain('Undying');
       expect(frames.at(-1)).toEqual({ done: true });
+
+      // Preserves recoverable `no_trace` / `winner_unknown` statuses without collapsing them into generic failures.
+      const noTraceFrames = await readSseFrames(await apiFetch('/api/agent/9999999999/team-audit/stream', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ side: 'loser', tone: 'spicy', lang: 'en' }),
+      }));
+      expect(noTraceFrames).toEqual([{ status: 'no_trace' }, { done: true }]);
+
+      // Verify runTeamAuditStream preserves winner_unknown through the SSE consumer too.
+      const { configureDota2AiRuntime } = await import('../../../src/runtime/dota2aiRuntime');
+      const { runTeamAuditStream } = await import('../../../src/agent/api');
+      const restoreRuntime = configureDota2AiRuntime({
+        surface: 'dsh',
+        apiFetch: async () => new Response('data: {"status":"winner_unknown"}\n\ndata: {"done":true}\n\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        }),
+      });
+      try {
+        const wu = await runTeamAuditStream('9100904020', { side: 'loser', lang: 'en' });
+        expect(wu).toEqual({ status: 'winner_unknown' });
+      } finally {
+        restoreRuntime();
+      }
     } finally {
       svc.shutdown();
     }

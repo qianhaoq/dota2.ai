@@ -529,12 +529,16 @@ export async function runTeamAuditStream(
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
       if (msg.step) opts.onStep?.(msg.step);
       else if (msg.status === 'ready' && msg.audit) finalResp = msg as TeamAuditResponse;
-      else if (msg.error) {
+      else if (msg.status === 'winner_unknown' || msg.status === 'no_trace') {
+        finalResp = { status: msg.status };
+      } else if (msg.error) {
         const errCode = String(msg.error);
         if (errCode === 'caller_daily_cap' || errCode === 'rate_limited') {
           throw new AgentApiError(errCode, 429, msg.retry_in_sec);
         }
-        if (errCode === 'busy' || errCode === 'unavailable' || errCode === 'model_not_configured') {
+        if (errCode === 'winner_unknown' || errCode === 'no_trace') {
+          finalResp = { status: errCode };
+        } else if (errCode === 'busy' || errCode === 'unavailable' || errCode === 'model_not_configured') {
           finalResp = { status: 'unavailable', reason: errCode, ...(msg.retry_in_sec ? { retry_in_sec: msg.retry_in_sec } : {}) };
         } else {
           finalResp = { status: 'failed', reason: errCode };

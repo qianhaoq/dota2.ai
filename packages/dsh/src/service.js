@@ -1477,6 +1477,8 @@ export function createDshService({
         }
         if (out?.status === 200 && out.body?.status === 'ready') {
           yield out.body;
+        } else if (out?.body?.status === 'winner_unknown' || out?.body?.status === 'no_trace') {
+          yield { status: out.body.status };
         } else {
           yield {
             error: out?.body?.code ?? out?.body?.reason ?? out?.body?.status ?? 'failed',
