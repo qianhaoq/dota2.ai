@@ -400,7 +400,10 @@ try {
   const streamedPatchText = streamFrames
     .map((f) => (typeof f.replace_text === 'string' ? f.replace_text : typeof f.delta === 'string' ? f.delta : typeof f.text === 'string' ? f.text : ''))
     .join('');
-  assert.ok(streamedPatchText.includes('Beastmaster'), 'patch advisor streamed answer from host llm');
+  assert.ok(
+    streamedPatchText.includes('Beastmaster'),
+    `patch advisor streamed answer from host llm (frames=${JSON.stringify(streamFrames)})`,
+  );
 
   const localPatchAdvisor = await call('dota2ai_patch_advisor', { question: 'How is Beastmaster in 7.42?', lang: 'en' });
   assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));
