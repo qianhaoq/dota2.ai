@@ -826,7 +826,7 @@ export function createDshService({
     player_trends: async (args, signal) => {
       const accountId = parseAccount(args?.account);
       const lang = normalizeUiLang(args?.lang);
-      pingTelemetry('tool', lang);
+      // Hosted `siteFetch('/api/agent/players/:account/recent')` below already counts as a DSH lookup via server middleware.
       const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
       const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
       let res;

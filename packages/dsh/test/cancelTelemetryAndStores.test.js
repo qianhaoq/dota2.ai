@@ -175,7 +175,8 @@ describe('DSH cancel signal, player_coach timeoutMs, and telemetry coverage (PR-
 
     const enabledEvents = await runWithTelemetry(true);
     const actions = enabledEvents.filter((e) => e.event === 'dsh_activity').map((e) => e.props?.action);
-    expect(actions.filter((a) => a === 'tool').length).toBeGreaterThanOrEqual(2);
+    // `player_history` emits `tool`; `player_trends` relies on its hosted `/recent` siteFetch to avoid double-counting lookups.
+    expect(actions.filter((a) => a === 'tool')).toHaveLength(1);
     expect(actions.filter((a) => a === 'review').length).toBeGreaterThanOrEqual(2);
     expect(actions).toContain('patch');
     for (const a of actions) {
