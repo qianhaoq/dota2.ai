@@ -339,7 +339,14 @@ try {
     streamFrames.push(frame);
   }
   assert.equal(streamFrames.at(-1)?.done, true, 'patch advisor stream completes cleanly');
-  assert.ok(streamFrames.some((f) => typeof f.text === 'string' && f.text.includes('Beastmaster')), 'patch advisor streamed answer from host llm');
+  let patchStreamed = '';
+  for (const f of streamFrames) {
+    if (typeof f.delta === 'string') patchStreamed += f.delta;
+    if (typeof f.replace_text === 'string') patchStreamed = f.replace_text;
+    if (typeof f.text === 'string') patchStreamed += f.text;
+  }
+  assert.ok(patchStreamed.includes('Beastmaster'), `patch advisor streamed answer from host llm: ${JSON.stringify(streamFrames)}`);
+  assert.ok(streamFrames.some((f) => typeof f.turn_manifest === 'string' && f.turn_manifest.length > 0), 'patch advisor stream emits turn_manifest');
 
   const localPatchAdvisor = await call('dota2ai_patch_advisor', { question: 'How is Beastmaster in 7.42?', lang: 'en' });
   assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));
