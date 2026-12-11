@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clearDataJsonCache, loadDataJson, resolveDataPath } from '../lib/data/jsonLoader.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * `packages/dsh/scripts/pack.mjs` stages the repository's `lib/data/kb/data/`
@@ -17,58 +17,97 @@ import { clearDataJsonCache, loadDataJson, resolveDataPath } from '../lib/data/j
  * `verifyReview` threw `Data JSON not found` — killing every replay review at
  * the verification step, on every model.
  *
- * These tests pin the loader behaviour that keeps both layouts working.
+ * The packaged cases load a COPY of `jsonLoader.js` from a temporary directory
+ * that mirrors the archive layout. `candidatePaths` prefers `import.meta.url`
+ * candidates over `process.cwd()`, so a loader still living in the repository
+ * would resolve the real `lib/data/kb/data/…` file and never reach the packaged
+ * branch.
  */
+const LOADER_SOURCE = fileURLToPath(new URL('../../../lib/data/jsonLoader.js', import.meta.url));
+
+/**
+ * Mirror one runtime layout in a temporary tree and import that tree's own copy
+ * of the loader, so its `import.meta.url` points at the tree.
+ * @param {(dir: string) => void} writeFixture writes the layout's data files.
+ * @returns {Promise<{ dir: string, loader: Record<string, any> }>} the tree and its loader.
+ */
+async function loadFromTemporaryLayout(writeFixture) {
+  const dir = mkdtempSync(join(tmpdir(), 'dota2ai-jsonloader-'));
+  writeFixture(dir);
+  const copy = join(dir, 'lib', 'data', 'jsonLoader.js');
+  mkdirSync(join(dir, 'lib', 'data'), { recursive: true });
+  copyFileSync(LOADER_SOURCE, copy);
+  // A fresh module instance per test: its cache and resolved URLs are per-import.
+  const loader = await import(`${pathToFileURL(copy).href}?v=${Date.now()}-${Math.random()}`);
+  return { dir, loader };
+}
+
 describe('jsonLoader across repository and packaged layouts', () => {
-  it('resolves kb/data paths in a repository checkout', () => {
+  it('resolves kb/data paths in a repository checkout', async () => {
     // The repository keeps the file at lib/data/kb/data/items-and-counters.json.
-    expect(resolveDataPath('kb/data/items-and-counters.json')).toBeTruthy();
-    expect(loadDataJson('kb/data/items-and-counters.json')?.items).toBeTruthy();
+    const loader = await import('../../../lib/data/jsonLoader.js');
+    expect(loader.resolveDataPath('kb/data/items-and-counters.json')).toBeTruthy();
+    expect(loader.loadDataJson('kb/data/items-and-counters.json')?.items).toBeTruthy();
   });
 
-  it('resolves the same repository spelling against a flattened data/kb archive', () => {
-    // A packaged archive has data/kb/items-and-counters.json and no kb/data/.
-    // verify.js still names the repository spelling, so the loader must find it.
-    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-kb-'));
-    const previousCwd = process.cwd();
-    try {
-      mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
+  it('resolves the repository spelling against a flattened data/kb archive', async () => {
+    // A packaged archive has data/kb/items-and-counters.json and no kb/data/,
+    // while verify.js still names the repository spelling.
+    const { dir, loader } = await loadFromTemporaryLayout((root) => {
+      mkdirSync(join(root, 'data', 'kb'), { recursive: true });
       writeFileSync(
-        join(dir, 'data', 'kb', 'items-and-counters.json'),
+        join(root, 'data', 'kb', 'items-and-counters.json'),
         JSON.stringify({ items: { blink: { key: 'blink' } } }),
       );
-      process.chdir(dir);
-      clearDataJsonCache();
-      const resolved = resolveDataPath('kb/data/items-and-counters.json');
+    });
+    try {
+      const resolved = loader.resolveDataPath('kb/data/items-and-counters.json');
       expect(resolved).toBeTruthy();
       expect(resolved.replace(/\\/g, '/')).toMatch(/data\/kb\/items-and-counters\.json$/);
     } finally {
-      process.chdir(previousCwd);
-      clearDataJsonCache();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('loads the flattened kb file through the repository-layout spelling', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-kb-'));
-    const previousCwd = process.cwd();
-    try {
-      mkdirSync(join(dir, 'data', 'kb'), { recursive: true });
+  it('loads the flattened kb file through the repository-layout spelling', async () => {
+    const { dir, loader } = await loadFromTemporaryLayout((root) => {
+      mkdirSync(join(root, 'data', 'kb'), { recursive: true });
       writeFileSync(
-        join(dir, 'data', 'kb', 'items-and-counters.json'),
+        join(root, 'data', 'kb', 'items-and-counters.json'),
         JSON.stringify({ items: { blink: { key: 'blink' } } }),
       );
-      process.chdir(dir);
-      clearDataJsonCache();
-      expect(loadDataJson('kb/data/items-and-counters.json')?.items?.blink?.key).toBe('blink');
+    });
+    try {
+      expect(loader.loadDataJson('kb/data/items-and-counters.json')?.items?.blink?.key).toBe('blink');
     } finally {
-      process.chdir(previousCwd);
-      clearDataJsonCache();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('still reports a genuinely missing file', () => {
-    expect(() => loadDataJson('kb/data/does-not-exist.json')).toThrow(/Data JSON not found/);
+  it('prefers the repository layout when both spellings exist', async () => {
+    // A tree carrying both must not let the flattened copy shadow the repository
+    // file: `./kb/data/…` stays first in the candidate order.
+    const { dir, loader } = await loadFromTemporaryLayout((root) => {
+      mkdirSync(join(root, 'lib', 'data', 'kb', 'data'), { recursive: true });
+      writeFileSync(
+        join(root, 'lib', 'data', 'kb', 'data', 'items-and-counters.json'),
+        JSON.stringify({ items: { from: { key: 'repo' } } }),
+      );
+      mkdirSync(join(root, 'data', 'kb'), { recursive: true });
+      writeFileSync(
+        join(root, 'data', 'kb', 'items-and-counters.json'),
+        JSON.stringify({ items: { from: { key: 'packaged' } } }),
+      );
+    });
+    try {
+      expect(loader.loadDataJson('kb/data/items-and-counters.json')?.items?.from?.key).toBe('repo');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('still reports a genuinely missing file', async () => {
+    const loader = await import('../../../lib/data/jsonLoader.js');
+    expect(() => loader.loadDataJson('kb/data/does-not-exist.json')).toThrow(/Data JSON not found/);
   });
 });
