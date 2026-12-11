@@ -185,6 +185,8 @@ Clone 仓库并执行 `npm ci` 后，写入 `claude_desktop_config.json`：
 
 没有 MCP 客户端？直接把 **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)** 交给任意可联网的 Agent 即可调用。
 
+Grok Bot 专用渠道：部署时配置 `GROK_CHANNEL_SECRET`（通过请求头 `X-Dota2ai-Channel-Secret` 或 `Authorization: Bearer <secret>` 鉴权，不走 URL 参数以免落盘日志）及 `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` 后，经 `/mcp` 进入的 Grok Bot 请求改用专用渠道每日配额，不再受单出口 IP 每日 2 次限制（全站每小时/每日与模型并发上限仍生效），并在 `/stats` 独立归入 `grok` 渠道统计。
+
 ### 4. CLI（`packages/cli`）与 HTTP API
 
 CLI 目前直接从仓库运行（尚未发布 npm），所有命令均支持 `--lang en|zh|ru|es` 与 `--json`，并内置 **`<5 ms` 离线中英文刀塔百科**：
