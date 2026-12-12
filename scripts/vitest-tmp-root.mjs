@@ -141,16 +141,19 @@ export default function setup(project) {
   sweepDeadRuns({ base });
   const vitestTmpDir = typeof project?.tmpDir === 'string' ? project.tmpDir : undefined;
   const { end } = startRun({ base, vitestTmpDir });
-  // Vitest runs the teardown when it closes normally. When a signal stops the run it exits without closing,
-  // and leaves its own directory behind as well: the exit handler is what still runs then.
-  process.once('exit', () => {
-    end();
-    if (!vitestTmpDir) return;
+  // Vitest runs the teardown when it closes, and removes its own directory then. When a signal stops the run it
+  // exits without closing: only an exit handler still runs, and Vitest's directory is left to it as well.
+  const onExit = () => {
     try {
-      remove(vitestTmpDir);
+      if (vitestTmpDir) remove(vitestTmpDir);
     } catch {
-      // The next run removes it.
+      return; // The root still names it, so the next run removes both.
     }
-  });
-  return end;
+    end();
+  };
+  process.once('exit', onExit);
+  return () => {
+    process.off('exit', onExit);
+    end();
+  };
 }
