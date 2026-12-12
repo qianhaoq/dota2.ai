@@ -23,6 +23,7 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 
 - Single test file: `npx vitest run src/utils/deepReview.test.ts`; single case: add `-t "<name>"`.
 - Vitest includes `src/**/*.test.{ts,tsx}` and `packages/*/test/**`. Tests for server-side `lib/*.js` live in `src/utils/*.test.ts` and import `../../lib/...` directly.
+- A test run's temp files go into one directory of its own, removed when the run ends (`scripts/vitest-tmp-root.mjs`, #735): in a test, make them under `os.tmpdir()`, never under a fixed `/tmp/...` path. `DOTA2AI_KEEP_TEST_TMP=1` keeps that directory until the next run, for a look at what a test wrote.
 - E2E (Playwright, `e2e/`): `npm run test:e2e` builds the app and serves it with the zero-outbound fixture server `scripts/mock-review-server.mjs` on :4180 — the real agent over the trace of match 9100904020 with a scripted model (`scripts/mock-agent.mjs`). Projects `mobile-390` and `desktop-1280`, visual baselines and axe. Update baselines with `npm run test:e2e:update`.
 - `server.js` does not load `.env` itself — export env vars into the process (or use a loader) when running it.
 - Without a model: `node scripts/calibrate.mjs <traces dir>` (what each situation feature explains), `node packages/cli/bin/dota2ai.js trace <tool> --trace <file>` (one lookup tool on a trace).
