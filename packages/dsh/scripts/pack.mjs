@@ -83,6 +83,70 @@ export function selectDshPatchSnapshots(filenames, currentMajor) {
   ));
 }
 
+/**
+ * Declarative data staging table shared between `pack.mjs` (release tarball staging)
+ * and `packages/dsh/test/packagingContract.test.js` (PR-time packaging contract gate).
+ */
+export const DSH_DATA_LAYOUT = Object.freeze([
+  Object.freeze({
+    kind: 'files',
+    src: 'lib/data/constants',
+    dest: 'data/constants',
+    files: Object.freeze(['abilities.json', 'heroes.json', 'items.json', 'meta.json']),
+  }),
+  Object.freeze({
+    kind: 'patchSnapshots',
+    src: 'lib/data/constants/patches',
+    dest: 'data/constants/patches',
+  }),
+  Object.freeze({
+    kind: 'dir',
+    src: 'lib/data/wiki/data',
+    dest: 'data/wiki',
+  }),
+  Object.freeze({
+    kind: 'dir',
+    src: 'lib/data/kb/data',
+    dest: 'data/kb',
+  }),
+  Object.freeze({
+    kind: 'dir',
+    src: 'lib/data/reference/data',
+    dest: 'data/reference/data',
+  }),
+]);
+
+/**
+ * Copy all DSH-packaged runtime JSON assets from `repoRoot` into `stageDir` according
+ * to `DSH_DATA_LAYOUT`, returning the selected current-major patch snapshot metadata.
+ * @param {{ repoRoot?: string, stageDir: string }} opts
+ */
+export function stageDshData({ repoRoot = repo, stageDir }) {
+  let currentMajor = '';
+  let packagedPatchFiles = [];
+  for (const entry of DSH_DATA_LAYOUT) {
+    const srcPath = join(repoRoot, entry.src);
+    const destPath = join(stageDir, entry.dest);
+    if (entry.kind === 'files') {
+      mkdirSync(destPath, { recursive: true });
+      for (const file of entry.files) {
+        cpSync(join(srcPath, file), join(destPath, file));
+      }
+    } else if (entry.kind === 'patchSnapshots') {
+      mkdirSync(destPath, { recursive: true });
+      const patchIndex = JSON.parse(readFileSync(join(srcPath, 'index.json'), 'utf8'));
+      currentMajor = patchIndex.releases?.at(-1)?.major ?? '';
+      packagedPatchFiles = selectDshPatchSnapshots(readdirSync(srcPath), currentMajor);
+      for (const file of packagedPatchFiles) {
+        cpSync(join(srcPath, file), join(destPath, file));
+      }
+    } else if (entry.kind === 'dir') {
+      cpSync(srcPath, destPath, { recursive: true });
+    }
+  }
+  return { currentMajor, packagedPatchFiles };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { out, versionOverride } = parsePackArgs(process.argv.slice(2));
   const stage = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-'));
@@ -90,24 +154,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const source = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     const manifest = releaseManifest(source, versionOverride);
     await buildPlugin({ outdir: join(stage, 'lib') });
-    // Core OpenDota constants loaded lazily by `lib/data/jsonLoader.js` (`data/constants/*.json`).
-    mkdirSync(join(stage, 'data/constants/patches'), { recursive: true });
-    for (const file of ['abilities.json', 'heroes.json', 'items.json', 'meta.json']) {
-      cpSync(join(repo, 'lib/data/constants', file), join(stage, 'data/constants', file));
-    }
-    // Current-major release & hotfix Valve snapshots read lazily by `patchData.js` (ADR-005: omit older majors).
-    const patchesSrc = join(repo, 'lib/data/constants/patches');
-    const patchIndex = JSON.parse(readFileSync(join(patchesSrc, 'index.json'), 'utf8'));
-    const currentMajor = patchIndex.releases?.at(-1)?.major ?? '';
-    for (const file of selectDshPatchSnapshots(readdirSync(patchesSrc), currentMajor)) {
-      cpSync(join(patchesSrc, file), join(stage, 'data/constants/patches', file));
-    }
-    // Lossless Dota 2 Wiki snapshots read lazily by `lib/data/wiki/query.js` via `new URL('../data/wiki/…', import.meta.url)`.
-    cpSync(join(repo, 'lib/data/wiki/data'), join(stage, 'data/wiki'), { recursive: true });
-    // Compiled 2-layer structured Dota 2 Knowledge Base read lazily by `lib/data/kb/query.js` via `new URL('../data/kb/…', import.meta.url)`.
-    cpSync(join(repo, 'lib/data/kb/data'), join(stage, 'data/kb'), { recursive: true });
-    // Reference & baseline snapshots read lazily by `lib/data/jsonLoader.js` & `lib/agent/benchmarks.js`.
-    cpSync(join(repo, 'lib/data/reference/data'), join(stage, 'data/reference/data'), { recursive: true });
+    stageDshData({ repoRoot: repo, stageDir: stage });
     for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }
