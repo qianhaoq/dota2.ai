@@ -990,7 +990,7 @@ export function createDshService({
         ...(out.usage ? { usage: out.usage } : {}),
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
         surface: 'native_dsh',
-        panel_route: `/?lang=${body.lang}`,
+        panel_route: `/patch?lang=${body.lang}`,
       };
     },
   };

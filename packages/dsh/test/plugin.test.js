@@ -1835,7 +1835,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       const pa = await tools.dota2ai_patch_advisor.execute({ question: 'What changed in the latest patch?', lang: 'en' });
       expect(pa.status).toBe('ok');
       expect(pa.surface).toBe('native_dsh');
-      expect(pa.panel_route).toBe('/?lang=en');
+      expect(pa.panel_route).toBe('/patch?lang=en');
       expect(typeof pa.answer).toBe('string');
       expect(pa.answer.length).toBeGreaterThan(0);
 

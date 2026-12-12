@@ -31,10 +31,13 @@ export const zh = {
   wikiRedirected: '跳转自 {from}',
   wikiUpstreamEmpty: '上游空表（未知，非无）',
   wikiInteractCount: '{n} 项交互',
+  kbPatch: '知识库 {p}',
+  kbConflictsOverridden: '{n} 处百科冲突已校正',
   focusPracticed: '已执行到位',
   focusNeedsWork: '仍需强化',
   focusNotTriggered: '本局未触发',
   trendsGames: '已解析 {n} 场',
+  coachAnalyzedGames: '分析 {n} 场',
 } as const;
 
 export const en = {
@@ -70,10 +73,13 @@ export const en = {
   wikiRedirected: 'from {from}',
   wikiUpstreamEmpty: 'Upstream empty (unknown, not none)',
   wikiInteractCount: '{n} interactions',
+  kbPatch: 'KB {p}',
+  kbConflictsOverridden: '{n} wiki conflicts overridden',
   focusPracticed: 'Practiced',
   focusNeedsWork: 'Needs work',
   focusNotTriggered: 'Not triggered',
   trendsGames: '{n} parsed games',
+  coachAnalyzedGames: '{n} games analyzed',
 } as const;
 
 export const ru = {
@@ -109,10 +115,13 @@ export const ru = {
   wikiRedirected: 'из {from}',
   wikiUpstreamEmpty: 'Пустая таблица источника (неизвестно)',
   wikiInteractCount: 'Взаимодействий: {n}',
+  kbPatch: 'БЗ {p}',
+  kbConflictsOverridden: 'Исправлено конфликтов вики: {n}',
   focusPracticed: 'Выполнено',
   focusNeedsWork: 'Нужна работа',
   focusNotTriggered: 'Не проявилось',
   trendsGames: 'Реплеев: {n}',
+  coachAnalyzedGames: 'Разобрано матчей: {n}',
 } as const;
 
 export const es = {
@@ -148,10 +157,13 @@ export const es = {
   wikiRedirected: 'desde {from}',
   wikiUpstreamEmpty: 'Tabla de origen vacía (desconocido, no ninguno)',
   wikiInteractCount: '{n} interacciones',
+  kbPatch: 'KB {p}',
+  kbConflictsOverridden: '{n} conflictos de wiki corregidos',
   focusPracticed: 'Practicado',
   focusNeedsWork: 'Necesita mejora',
   focusNotTriggered: 'No se activó',
   trendsGames: '{n} partidas procesadas',
+  coachAnalyzedGames: '{n} partidas analizadas',
 } as const;
 
 export type LocaleKey = keyof typeof en;

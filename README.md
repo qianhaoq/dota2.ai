@@ -133,7 +133,7 @@ Run the full embedded `dota2.ai` review UI and **11 local DSH session tools** in
    ```text
    Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
    ```
-3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."*
+3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."* Chat tool cards render localized Mechanics KB previews (with patch/conflict badges), Player Coach verdicts & game counts (`#player-coach`), and deep links to `/patch` or `/r/:matchId`.
 
 <details>
 <summary><b>Linux / terminal setup (<code>dsh web</code>) &amp; the 11 local DSH tools</b></summary>
