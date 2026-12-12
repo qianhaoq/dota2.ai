@@ -185,6 +185,8 @@ After cloning the repo and running `npm ci`, add to `claude_desktop_config.json`
 
 No MCP client? Point any web-capable agent at **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
 
+Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHANNEL_SECRET` (header `X-Dota2ai-Channel-Secret` or `Authorization: Bearer <secret>`, never URL query params) plus `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` so Grok Bot traffic over `/mcp` gets its own daily quota instead of sharing one egress IP's 2/day cap, while global ceilings still apply and `/stats` tracks it under the `grok` channel.
+
 ### 4. CLI (`packages/cli`) & HTTP API
 
 The CLI runs directly from a checkout (not published on npm yet) and supports `--lang en|zh|ru|es` and `--json` across every command, including a **`<5 ms` offline Chinese/English Dota 2 Wiki**:
