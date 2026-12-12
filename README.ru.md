@@ -143,7 +143,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 ### 3. MCP-сервер (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
 
-Удалённый Streamable HTTP-сервер **`https://dota2.ai/mcp`** с **7 инструментами** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`):
+Удалённый Streamable HTTP-сервер **`https://dota2.ai/mcp`** с **7 инструментами** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`). Инструменты только для чтения и кэшированные разборы остаются доступны между доменами; запуск парсинга реплеев, новых разборов и `replay_ask` отклоняет сторонние браузерные заголовки `Origin` (небраузерные MCP-клиенты, тот же домен и `localhost` разрешены):
 
 | Клиент | Подключение |
 | --- | --- |
