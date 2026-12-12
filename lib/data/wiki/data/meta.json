@@ -1,14 +1,14 @@
 {
   "source": "https://wiki.dota2.com.cn",
   "wiki_patch": "7.42a",
-  "fetched": "2026-12-02",
-  "max_update_time": 1796137091,
-  "content_hash": "9c5d9e41feedf837304d00ee8c9335ffcca6d00aaaf42a287e54ed98a81b9a85",
+  "fetched": "2026-12-12",
+  "max_update_time": 1796976716,
+  "content_hash": "a05ac4272b74e509db971ad868a07c774b3c167344fd27478959934123047361",
   "counts": {
     "mechanisms": 157,
     "tables": 283,
-    "heroes": 127,
-    "hero_abilities": 736,
+    "heroes": 128,
+    "hero_abilities": 743,
     "items": 279,
     "item_abilities": 230,
     "tags": 1001,
@@ -56,14 +56,6 @@
       "url": "https://img.dota2.com.cn/dota2wiki/f71204f4-32a0-40a4-afa7-d231ab27ff2c.png"
     },
     {
-      "mechanism": "技能",
-      "url": "https://img.dota2.com.cn/dota2wiki/ade4a430-fb7d-4aa9-9a8d-2c4d066ec563.png"
-    },
-    {
-      "mechanism": "技能",
-      "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
-    },
-    {
       "mechanism": "攻击距离",
       "url": "https://img.dota2.com.cn/dota2wiki/54df74d0-a663-4057-be73-794be7354ff9.gif"
     },
@@ -78,10 +70,6 @@
     {
       "mechanism": "幻象",
       "url": "https://img.dota2.com.cn/dota2wiki/49960f02-e0d6-4ea7-87d8-71d7a311a5cc.png"
-    },
-    {
-      "mechanism": "状态",
-      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/6/17/76561198068597491/4c0772c97222675d8f58398a8b4ea593.webp"
     },
     {
       "mechanism": "金钱",
@@ -574,6 +562,18 @@
     {
       "mechanism": "隐身",
       "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/4b30a6b216df6d70032110fe86dcfae0.webp"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/ade4a430-fb7d-4aa9-9a8d-2c4d066ec563.png"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
+    },
+    {
+      "mechanism": "状态",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/6/17/76561198068597491/4c0772c97222675d8f58398a8b4ea593.webp"
     }
   ]
 }

@@ -1,16 +1,16 @@
 {
   "schema": "dota2.ai/kb@1",
   "target_patch": "7.42a",
-  "target_hotfix": "2026-12-03T00:40:35.000Z",
+  "target_hotfix": "2026-12-09T23:40:16.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
-  "compiled_at": "2026-12-02",
+  "compiled_at": "2026-12-12",
   "wiki_patch": "7.42a",
-  "content_hash": "d73a92a021672f6fd713daf300a0b3ce8c77b7a9d235880ca991d9e9226d7bd8",
+  "content_hash": "95b7eab21856f06a03ce16dc206d7af4ffacf0d87250cf95b9177b101397506f",
   "freshness_summary": {
-    "fresh": 30,
+    "fresh": 31,
     "timeless_verified": 38,
-    "stale_unverified": 89
+    "stale_unverified": 88
   },
   "conflicts_overridden": [
     {
@@ -49,8 +49,8 @@
   "untranscribed_formula_images": 140,
   "counts": {
     "rules": 13,
-    "heroes": 127,
-    "hero_abilities": 736,
+    "heroes": 128,
+    "hero_abilities": 743,
     "items_active": 423,
     "items_historical": 40,
     "threat_archetypes": 13,
