@@ -11,6 +11,7 @@ import {
   MATCH_ID,
   chatPreconditionError,
   createAgentHandlers,
+  modelOfRequest,
   parseChatRequest,
 } from '../../../lib/agent/httpContract.js';
 import {
@@ -1340,9 +1341,17 @@ export function createDshService({
         yield { done: true };
         return;
       }
+      const resolvedModel = modelOfRequest(agent, body.model);
+      if (resolvedModel === false) {
+        yield { error: 'invalid_model' };
+        yield { done: true };
+        return;
+      }
       pingTelemetry('review', body.lang);
       try {
-        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
+        const recentTimeout = AbortSignal.timeout(apiTimeoutMs);
+        const recentSignal = signal ? AbortSignal.any([signal, recentTimeout]) : recentTimeout;
+        const res = await siteFetch(`${apiBase}/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal: recentSignal });
         const recentBody = await res.json().catch(() => ({}));
         if (!res.ok) {
           yield { error: recentBody.code || 'upstream' };
@@ -1380,22 +1389,28 @@ export function createDshService({
             },
           },
         };
-        const out = await agent.playerCoach({
-          dossier,
-          replayEntries: bundle.replayEntries,
-          detailEntries: bundle.detailEntries,
-          replayMetaById: bundle.replayMetaById,
-          loadTrace: bundle.loadTrace,
-          scope: body.scope,
-          hero: body.hero,
-          mode: body.mode,
-          lang: body.lang,
-          question: body.question,
-          history: body.history,
-          diagnosis: body.diagnosis,
-          model: body.model,
-          signal,
-        });
+        let out;
+        for await (const frame of runWithSteps(async (push) => {
+          out = await agent.playerCoach({
+            dossier,
+            replayEntries: bundle.replayEntries,
+            detailEntries: bundle.detailEntries,
+            replayMetaById: bundle.replayMetaById,
+            loadTrace: bundle.loadTrace,
+            scope: body.scope,
+            hero: body.hero,
+            mode: body.mode,
+            lang: body.lang,
+            question: body.question,
+            history: body.history,
+            diagnosis: body.diagnosis,
+            model: resolvedModel,
+            onStep: (step) => push({ step }),
+            signal,
+          });
+        })) {
+          yield frame;
+        }
         if (out?.status === 'ok') {
           if (out.mode === 'ask') {
             yield { status: 'ok', mode: 'ask', text: out.text, unverified: out.unverified ?? [], model: out.model ?? null };
@@ -1496,6 +1511,46 @@ export function createDshService({
       return;
     }
 
+    if ((match = path.match(/^\/api\/agent\/([^/]+)\/team-audit\/stream$/))) {
+      const id = decodeURIComponent(match[1]);
+      if (!MATCH_ID.test(id)) {
+        yield { error: 'invalid_input' };
+        yield { done: true };
+        return;
+      }
+      await models.refresh();
+      try {
+        let out;
+        for await (const frame of runWithSteps(async (push) => {
+          out = await agentHandlers.teamAuditStart(id, parsed, {
+            signal,
+            onEvent: (e) => {
+              if (e?.type === 'tool_start') push({ step: { tool: e.name, args: e.args } });
+            },
+          });
+        })) {
+          yield frame;
+        }
+        if (out?.status === 200 && out.body?.status === 'ready') {
+          yield out.body;
+        } else if (out?.body?.status === 'winner_unknown' || out?.body?.status === 'no_trace') {
+          yield { status: out.body.status };
+        } else {
+          yield {
+            error: out?.body?.code ?? out?.body?.reason ?? out?.body?.status ?? 'failed',
+            ...(out?.body?.retry_in_sec ? { retry_in_sec: out.body.retry_in_sec } : {}),
+          };
+        }
+      } catch (error) {
+        if (!signal?.aborted) {
+          logStreamError('team_audit', error);
+          yield { error: 'failed' };
+        }
+      }
+      yield { done: true };
+      return;
+    }
+
     if (path === '/api/patch/chat') {
       const body = parseAdvisorBody(parsed);
       if (body.error) {
@@ -1510,6 +1565,7 @@ export function createDshService({
         yield { done: true };
         return;
       }
+      let sentDelta = false;
       try {
         pingTelemetry('patch', body.lang);
         let out;
@@ -1524,17 +1580,34 @@ export function createDshService({
               if (e.type === 'tool_start') {
                 const about = aboutOf(e.name, e.args, body.lang);
                 push({ step: { tool: e.name, args: e.args, ...(about ? { about } : {}) } });
+              } else if (e.type === 'text_delta' && typeof e.delta === 'string' && e.delta) {
+                sentDelta = true;
+                push({ delta: e.delta });
+              } else if (e.type === 'text_reset' && sentDelta) {
+                sentDelta = false;
+                push({ replace_text: '' });
               }
             },
           });
         })) {
           yield frame;
         }
-        if (out?.status === 'ok') yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
-        else yield { error: out?.status ?? 'failed' };
+        if (out?.status === 'ok') {
+          const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
+          if (sentDelta) {
+            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
+            else if (out.turn_manifest) yield manifestField;
+          } else {
+            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
+          }
+        } else {
+          if (sentDelta) yield { replace_text: '' };
+          yield { error: out?.status ?? 'failed' };
+        }
       } catch (error) {
         if (!signal?.aborted) {
           logStreamError('patch_chat', error);
+          if (sentDelta) yield { replace_text: '' };
           yield { error: 'failed' };
         }
       }

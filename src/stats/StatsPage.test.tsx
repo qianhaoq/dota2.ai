@@ -28,6 +28,7 @@ const MOCK_STATS = {
     { channel: 'web', today_dau: 25, today_uses: 50, today_visits: 170, window_users: 350, window_uses: 1000, window_visits: 4000, share_pct: 54.1, actions: { reviews: 320, chats: 300, parses: 200, lookups: 180 } },
     { channel: 'byok', today_dau: 4, today_uses: 10, today_visits: 0, window_users: 40, window_uses: 220, window_visits: 0, share_pct: 11.9, actions: { reviews: 120, chats: 80, parses: 0, lookups: 20 } },
     { channel: 'dsh', today_dau: 8, today_uses: 20, today_visits: 10, window_users: 70, window_uses: 350, window_visits: 200, share_pct: 18.9, actions: { reviews: 150, chats: 120, parses: 60, lookups: 20 } },
+    { channel: 'grok', today_dau: 2, today_uses: 5, today_visits: 0, window_users: 18, window_uses: 90, window_visits: 0, share_pct: 4.9, actions: { reviews: 40, chats: 30, parses: 10, lookups: 10 } },
     { channel: 'remote_mcp', today_dau: 2, today_uses: 6, today_visits: 0, window_users: 22, window_uses: 110, window_visits: 0, share_pct: 5.9, actions: { reviews: 30, chats: 25, parses: 20, lookups: 35 } },
     { channel: 'local_mcp', today_dau: 1, today_uses: 3, today_visits: 0, window_users: 10, window_uses: 50, window_visits: 0, share_pct: 2.7, actions: { reviews: 0, chats: 10, parses: 10, lookups: 30 } },
     { channel: 'cli', today_dau: 1, today_uses: 4, today_visits: 0, window_users: 12, window_uses: 70, window_visits: 0, share_pct: 3.8, actions: { reviews: 0, chats: 5, parses: 10, lookups: 55 } },
@@ -45,6 +46,7 @@ const MOCK_STATS = {
         web: { dau: 22, uses: 45, visits: 147 },
         byok: { dau: 3, uses: 8, visits: 0 },
         dsh: { dau: 7, uses: 16, visits: 8 },
+        grok: { dau: 1, uses: 4, visits: 0 },
         remote_mcp: { dau: 2, uses: 5, visits: 0 },
         local_mcp: { dau: 1, uses: 2, visits: 0 },
         cli: { dau: 2, uses: 3, visits: 0 },
@@ -62,6 +64,7 @@ const MOCK_STATS = {
         web: { dau: 25, uses: 50, visits: 170 },
         byok: { dau: 4, uses: 10, visits: 0 },
         dsh: { dau: 8, uses: 20, visits: 10 },
+        grok: { dau: 2, uses: 5, visits: 0 },
         remote_mcp: { dau: 2, uses: 6, visits: 0 },
         local_mcp: { dau: 1, uses: 3, visits: 0 },
         cli: { dau: 1, uses: 4, visits: 0 },
@@ -80,7 +83,7 @@ describe('StatsPage (/stats)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders KPIs, all 7 usage channels, trend toggles, and requests updated windows', async () => {
+  it('renders KPIs, all 8 usage channels, trend toggles, and requests updated windows', async () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -103,8 +106,8 @@ describe('StatsPage (/stats)', () => {
     expect(screen.getByText('1,850')).toBeTruthy();
     expect(screen.getByText('GCS Persistent')).toBeTruthy();
 
-    // All 7 usage channels are displayed
-    for (const label of ['Web (Free)', 'Web BYOK', 'DSH Desktop', 'Remote MCP', 'Local MCP', 'CLI', 'HTTP API']) {
+    // All 8 usage channels are displayed
+    for (const label of ['Web (Free)', 'Web BYOK', 'DSH Desktop', 'Grok Bot', 'Remote MCP', 'Local MCP', 'CLI', 'HTTP API']) {
       expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
     }
 

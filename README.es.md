@@ -135,7 +135,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (diagnóstico del jugador y rachas de derrotas en hasta 30 partidas PvP estándar) y `dota2ai_patch_advisor`.
+Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (diagnóstico del jugador y rachas de derrotas en hasta 30 partidas PvP estándar) y `dota2ai_patch_advisor`. La interfaz integrada de DSH comparte paridad de streaming SSE con la web en chat del partido, resumen grupal (`/api/agent/:id/team-audit/stream`), pasos en vivo de Player Coach (`/api/agent/players/:id/coach`) y deltas incrementales con `turn_manifest` en el asesor de parche (`/api/patch/chat`).
 
 **Manejo de fallos y diagnóstico:** la interfaz de revisión distingue los fallos transitorios de red o del proveedor (donde se mantiene el botón **Reintentar**) de los errores internos no reintentables (`internal_error`, donde se oculta **Reintentar** porque volver a intentarlo no resolverá un fallo local). En DeepSeek Harness, los errores internos registran diagnósticos redactados (sin secretos ni rutas del directorio personal) junto con métricas numéricas de latencia de llamadas LLM en los registros de DSH, y orientan a revisar los registros o actualizar `@qianhaoq/dsh-dota2ai`. `dota2ai_player_coach` admite hasta **240 s** para investigaciones multipaso entre partidas y modelos de razonamiento más lentos, mientras que `dota2ai_replay_review` propaga la cancelación de inmediato.
 
@@ -173,6 +173,8 @@ Tras clonar el repositorio y ejecutar `npm ci`, añade a `claude_desktop_config.
 </details>
 
 ¿No usas un cliente MCP? Apunta cualquier agente con acceso web a **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
+
+Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dota2ai-Channel-Secret` o `Authorization: Bearer <secret>`, nunca en la URL) y `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX`, el tráfico de Grok Bot sobre `/mcp` usa su propia cuota diaria en lugar de compartir el límite de 2/día por IP de salida (manteniendo los límites globales del sitio) y se contabiliza en el canal `grok` en `/stats`.
 
 ### 4. CLI (`packages/cli`) y HTTP API
 
