@@ -167,8 +167,9 @@ jobs:
               if (issue) { console.error("Compatibility check failed for", v, issue); process.exit(1); }
             }
           '
-          cd "$GITHUB_WORKSPACE"
-          node packages/dsh/scripts/installed-smoke.mjs dist-dsh/*.tgz --dsh "$RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          ARCHIVE_PATH=$(ls "$GITHUB_WORKSPACE"/dist-dsh/*.tgz | head -n 1)
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/packages/dsh/scripts/installed-smoke.mjs" "$ARCHIVE_PATH" --dsh "$RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
 
       - name: Checksums
         if: steps.meta.outputs.skip_build != 'true'
