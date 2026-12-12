@@ -115,9 +115,9 @@
 
 | 使用方式 | 适用场景 | 接入方式 | API Key | 限制 |
 | --- | --- | --- | --- | --- |
-| **[1. 网页版（`dota2.ai`）](https://dota2.ai/?lang=zh)** | 浏览器即开即用、分享战报海报 | 粘贴比赛 ID、链接或好友码 | 无需 | 站点每日共享额度 |
+| **[1. 网页版（`dota2.ai`）](https://dota2.ai/?lang=zh)** | 浏览器即开即用、分享战报海报 | 粘贴比赛 ID、链接或好友码 | 无需（可选浏览器本地 BYOK DeepSeek Key） | 站点免费每日 2 次；自有 Key **不限次** |
 | **[2. DeepSeek Harness 桌面端](#2-deepseek-harness-桌面端qianhaoqdsh-dota2ai)** *（推荐）* | 无排队畅用、私密本地缓存与完整内嵌 UI | 下桌面端 + 发 1 句话安装 | 你自己的 Key | **无限制**，全存本机 |
-| **[3. MCP 服务（`dota2.ai/mcp`）](#3-mcp-服务claude-codeclaude-desktopcodexgemini-clicursorvs-code)** | 在 AI 助手与 IDE 中直接调用 | 1 行命令或一键安装 | 无需 | 同站点每日额度 |
+| **[3. MCP 服务（`dota2.ai/mcp`）](#3-mcp-服务claude-codeclaude-desktopcodexgemini-clicursorvs-code)** | 在 AI 助手、IDE 与 Grok Bot 中直接调用 | 1 行命令或一键安装 | 无需 | 同站点每日额度 |
 | **[4. CLI（`packages/cli`）与 HTTP API](#4-clipackagescli与-http-api)** | 脚本自动化与 `<5ms` 离线刀塔百科 | Clone 仓库 + `npm ci` | 无需 | 按调用方限流 |
 
 ### 1. 网页版（`https://dota2.ai`）
