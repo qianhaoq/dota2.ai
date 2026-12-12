@@ -1,11 +1,11 @@
 ---
 name: dota2-wiki
-description: Look up exact Dota 2 game mechanics, formulas, dispel/debuff-immunity/Break/illusion rules, hero ability edge cases (127 heroes), active shop & neutral items, and embedded interaction tables from the offline DOTA2 刀塔百科 (wiki.dota2.com.cn) snapshot. Use during replay reviews or Q&A whenever a claim depends on exact Dota 2 mechanics or spell/item interaction edge cases.
+description: Look up exact Dota 2 game mechanics, formulas, dispel/debuff-immunity/Break/illusion rules, hero ability edge cases (128 heroes), active shop & neutral items, and embedded interaction tables from the offline DOTA2 刀塔百科 (wiki.dota2.com.cn) snapshot. Use during replay reviews or Q&A whenever a claim depends on exact Dota 2 mechanics or spell/item interaction edge cases.
 ---
 
 # Dota 2 Wiki Progressive Lookup Skill
 
-This skill gives review and Q&A agents fast (<5 ms), offline-first access to **DOTA2 刀塔百科** (`https://wiki.dota2.com.cn/`, 157 mechanisms + 77 visually transcribed formulas/flowcharts + 283 embedded interaction tables + 127 heroes' ability notes + 279 active shop/neutral/drop items).
+This skill gives review and Q&A agents fast (<5 ms), offline-first access to **DOTA2 刀塔百科** (`https://wiki.dota2.com.cn/`, 157 mechanisms + 77 visually transcribed formulas/flowcharts + 283 embedded interaction tables + 128 heroes' ability notes + 279 active shop/neutral/drop items).
 
 ## When to Use
 

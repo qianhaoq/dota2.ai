@@ -14,7 +14,7 @@
  * STRATZ_API_TOKEN is set.
  */
 const { spawnSync, execFileSync } = require('node:child_process');
-const { readFileSync, writeFileSync, readdirSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 
 /** The scripts, in the order they must run (patch-meta reads patch-notes). */
@@ -229,8 +229,13 @@ const isPatchContractData = (filePath) => (
 const isReviewToolData = (filePath) => isRollingBaselineData(filePath) || isPatchContractData(filePath);
 const VERSION_FILE = 'lib/agent/review/schema.js';
 const PIN_FILE = 'src/utils/agentPromptPin.test.ts';
+/** The READMEs state the version (`v161`, **v161**), and src/utils/readmeFacts.test.ts reads them against the code. */
+const VERSION_READMES = ['README.md', 'README.zh-CN.md', 'README.es.md', 'README.ru.md'];
 
-/** Raises DEEP_REVIEW_PROMPT_VERSION by one, with its pin and every test that states it: the new version. */
+/**
+ * Raises DEEP_REVIEW_PROMPT_VERSION by one, with its pin, every test that states it and the READMEs: the new
+ * version. A place left behind fails the gate of every refresh that raises the version (#659 stayed a draft on it).
+ */
 function bumpReviewVersion(root = '.') {
   const at = (f) => path.join(root, f);
   const src = readFileSync(at(VERSION_FILE), 'utf8');
@@ -248,6 +253,11 @@ function bumpReviewVersion(root = '.') {
     const text = readFileSync(path.join(dir, f), 'utf8');
     const next = text.split(`expect(DEEP_REVIEW_PROMPT_VERSION).toBe(${from});`).join(`expect(DEEP_REVIEW_PROMPT_VERSION).toBe(${to});`);
     if (next !== text) writeFileSync(path.join(dir, f), next);
+  }
+  for (const f of VERSION_READMES.filter((x) => existsSync(at(x)))) {
+    const text = readFileSync(at(f), 'utf8');
+    const next = text.split(`\`v${from}\``).join(`\`v${to}\``).split(`**v${from}**`).join(`**v${to}**`);
+    if (next !== text) writeFileSync(at(f), next);
   }
   return { from, to };
 }

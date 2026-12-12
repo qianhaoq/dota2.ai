@@ -885,6 +885,13 @@
       "internalSlug": "kez",
       "internalName": "npc_dota_hero_kez"
     },
+    "150": {
+      "id": 150,
+      "nameEn": "Bex & Bogg",
+      "nameZh": "贝格至友",
+      "internalSlug": "bex",
+      "internalName": "npc_dota_hero_bex"
+    },
     "155": {
       "id": 155,
       "nameEn": "Largo",

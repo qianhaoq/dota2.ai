@@ -9,6 +9,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { itemInfo } from '../../lib/agent/referenceTools.js';
 import { heroAbilities } from '../../lib/agent/knowledgeTools.js';
 import { fromSnapshot, patchData } from '../../lib/agent/patchData.js';
+import { patchDataWithoutCdMc } from '../fixtures/agent/patchDataWithoutCdMc';
 
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
 const trace742a = { ...trace, match_id: 9106070129 };
@@ -410,11 +411,20 @@ describe('PR-A2: coach-patch-snapshots cd/mc extraction & 7.42a/7.42 snapshot fi
     expect(branches742a.mana_cost).toBeUndefined();
     expect(branches742a.gaps).toEqual([]);
 
-    // Historical 7.41f (no cd/mc in snapshot) still emits explicit unknown gap
+    // Historical 7.41f: its rebuilt snapshot records that release's own cd/mc, told without a gap.
     const bkb741f: any = itemInfo(trace741f, { item: 'black_king_bar' }, { lang: 'en' });
-    expect(bkb741f.cooldown).toBeUndefined();
-    expect(bkb741f.mana_cost).toBeUndefined();
-    expect(bkb741f.gaps).toContainEqual({
+    expect(bkb741f).toMatchObject({ patch: '7.41f', cooldown: 95, mana_cost: 50 });
+    expect(bkb741f.gaps).not.toContainEqual(expect.objectContaining({ topic: 'item_cooldown_mana_cost' }));
+    // A release's own number, not the current one: Pipe of Insight's cooldown is 60 in 7.41f and 50 in 7.42a.
+    expect((itemInfo(trace741f, { item: 'pipe' }, { lang: 'en' }) as any).cooldown).toBe(60);
+    expect((itemInfo(trace742a, { item: 'pipe' }, { lang: 'en' }) as any).cooldown).toBe(50);
+
+    // A 7.41f snapshot with no cd/mc in it (as it was before the rebuild) still emits the explicit unknown gap.
+    const bkbBlank: any = itemInfo(trace741f, { item: 'black_king_bar' }, { lang: 'en', patchData: patchDataWithoutCdMc('7.41f') });
+    expect(bkbBlank.patch).toBe('7.41f');
+    expect(bkbBlank.cooldown).toBeUndefined();
+    expect(bkbBlank.mana_cost).toBeUndefined();
+    expect(bkbBlank.gaps).toContainEqual({
       topic: 'item_cooldown_mana_cost',
       reason: 'cooldown_mana_cost_not_in_release_snapshot_for_7.41f',
     });

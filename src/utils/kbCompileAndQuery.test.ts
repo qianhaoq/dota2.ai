@@ -29,7 +29,7 @@ import { wikiPatchLookup } from '../../lib/patch/tools.js';
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 
 describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wiki bug fixes', () => {
-  it('committed lib/data/kb/data/ passes deterministic --check with 127 heroes and 0 untranscribed placeholders in compiled KB', () => {
+  it('committed lib/data/kb/data/ passes deterministic --check with 128 heroes and 0 untranscribed placeholders in compiled KB', () => {
     const res = checkKb();
     expect(res.ok).toBe(true);
     expect(res.errors).toEqual([]);
@@ -43,7 +43,7 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     expect(meta).toBeTruthy();
     expect(meta.schema).toBe('dota2.ai/kb@1');
     expect(meta.target_patch).toBe('7.42a');
-    expect(meta.counts.heroes).toBe(127);
+    expect(meta.counts.heroes).toBe(128);
     expect(meta.counts.rules).toBeGreaterThanOrEqual(12);
     expect(meta.counts.items_active).toBeGreaterThan(400);
     expect(meta.counts.items_historical).toBeGreaterThanOrEqual(40);
@@ -109,7 +109,7 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
     expect(hist.historical).toBe(true);
     expect(hist.item.removed_in_patch).toBeTruthy();
 
-    // Wraith King Bone Guard alias + zero missing `en` across all 127 heroes
+    // Wraith King Bone Guard alias + zero missing `en` across all 128 heroes
     const wkBg = kbAbility('skeleton_king_bone_guard') as any;
     expect(wkBg).toBeTruthy();
     expect(wkBg.hero).toBe('skeleton_king');

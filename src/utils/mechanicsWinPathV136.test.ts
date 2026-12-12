@@ -11,6 +11,7 @@ import { draftReport } from '../../lib/agent/draftReport.js';
 import { itemInfo } from '../../lib/agent/referenceTools.js';
 import { heroAbilities } from '../../lib/agent/knowledgeTools.js';
 import { fromSnapshot, patchData } from '../../lib/agent/patchData.js';
+import { patchDataWithoutCdMc } from '../fixtures/agent/patchDataWithoutCdMc';
 
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString()));
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -257,16 +258,37 @@ describe('PR 4 (Prompt v136): Dota 2 mechanics compiler, KB language isolation, 
     const tide742: any = heroAbilities(trace, { hero: 'tidehunter' }, { lang: 'en' });
     expect(tide742.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toEqual([125, 225, 325]);
 
-    // Historical 7.41f: never back-ports 7.42 cd/mc or kb_mechanics; emits explicit gaps
+    // Historical 7.41f: its snapshot was rebuilt from the 7.41f game files (Client 6933) and records that release's
+    // own cooldowns and mana costs, so they are told from it and no gap is raised. kb_mechanics, compiled for
+    // 7.42a, is still not back-ported.
+    const snap741f = JSON.parse(readFileSync(new URL('../../lib/data/constants/patches/7.41f.json', import.meta.url), 'utf8'));
+    expect(snap741f.items.glimmer_cape).toMatchObject({ cd: 15, mc: 125 });
     const glimmer741: any = itemInfo(trace741f, { item: 'glimmer_cape' }, { lang: 'en' });
-    expect(glimmer741.cooldown).toBeUndefined();
-    expect(glimmer741.mana_cost).toBeUndefined();
+    expect(glimmer741).toMatchObject({ patch: '7.41f', cooldown: 15, mana_cost: 125 });
     expect(glimmer741.kb_mechanics).toBeUndefined();
-    expect(glimmer741.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'cooldown_mana_cost_not_in_release_snapshot_for_7.41f' });
+    expect(glimmer741.gaps).not.toContainEqual(expect.objectContaining({ topic: 'item_cooldown_mana_cost' }));
 
     const tide741: any = heroAbilities(trace741f, { hero: 'tidehunter' }, { lang: 'en' });
-    expect(tide741.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toBeUndefined();
-    expect(tide741.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_release_snapshot_for_7.41f' });
+    expect(tide741.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toEqual([125, 225, 325]);
+    expect(tide741.gaps).not.toContainEqual(expect.objectContaining({ topic: 'ability_mana_cost_for_this_patch' }));
+    // A release's own number, not the current one: Freezing Field costs 200/400/600 mana in 7.41f, 250/425/600 in 7.42a.
+    const fieldMana = (t: any) => (heroAbilities(t, { hero: 'crystal_maiden' }, { lang: 'en' }) as any).abilities.find((a: any) => a.ability === 'crystal_maiden_freezing_field')?.mana_cost;
+    expect(fieldMana(trace741f)).toEqual([200, 400, 600]);
+    expect(fieldMana(trace742a)).toEqual([250, 425, 600]);
+
+    // The same release from a snapshot that does not record them (as 7.41f's was before the rebuild): the values
+    // are left out, never 7.42's, and the gap says what is missing and for which release.
+    const pd741fBlank = patchDataWithoutCdMc('7.41f');
+    expect(Object.values(pd741fBlank.items).some((x: any) => x?.cd != null || x?.mc != null)).toBe(false);
+    const glimmerBlank: any = itemInfo(trace741f, { item: 'glimmer_cape' }, { lang: 'en', patchData: pd741fBlank });
+    expect(glimmerBlank.patch).toBe('7.41f');
+    expect(glimmerBlank.cooldown).toBeUndefined();
+    expect(glimmerBlank.mana_cost).toBeUndefined();
+    expect(glimmerBlank.kb_mechanics).toBeUndefined();
+    expect(glimmerBlank.gaps).toContainEqual({ topic: 'item_cooldown_mana_cost', reason: 'cooldown_mana_cost_not_in_release_snapshot_for_7.41f' });
+    const tideBlank: any = heroAbilities(trace741f, { hero: 'tidehunter' }, { lang: 'en', patchData: pd741fBlank });
+    expect(tideBlank.abilities.find((a: any) => a.ability === 'tidehunter_ravage')?.mana_cost).toBeUndefined();
+    expect(tideBlank.gaps).toContainEqual({ topic: 'ability_mana_cost_for_this_patch', reason: 'mana_cost_not_in_release_snapshot_for_7.41f' });
 
     // Blanked snapshot + constants source on 7.42: omits cd/mc (never 0/false) + emits gap
     const pd742NoCdMc = {
