@@ -505,6 +505,25 @@ export const MOCK_ANSWER = {
   es: 'La muerte del 36:05: tenías 2915 de vida y Primal Roar listo, pero no llegaste a usar ninguna habilidad tras la iniciación.\n\nLa próxima vez que Axe se acerque, usa Primal Roar sobre la amenaza más cercana primero.',
 };
 
+export const MOCK_REVIEW_TOOL_CALLS = Object.freeze([
+  call('draft_and_timing', { hero: 'beastmaster' }, 'j'),
+  call('lane_report', { hero: 'beastmaster' }, 'k'),
+  call('skill_build', { hero: 'beastmaster' }, 'l'),
+  call('fight_report', { hero: 'beastmaster' }, 'm'),
+  call('death_context', { hero: 'beastmaster' }, 'b'),
+  // death_context is progressive (#537): the deaths as rows, and the one the review cites opened in full.
+  call('death_context', { hero: 'beastmaster', index: 9 }, 'b9'),
+  call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'c'),
+  call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'd'),
+  call('fight_timeline', { from: 1805, to: 1860 }, 'e'),
+  call('item_analysis', { hero: 'beastmaster', mode: 'pro_items' }, 'f'),
+  call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo', 'windows'] }, 'g'),
+  call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'g3'),
+  call('economy_and_tempo', { hero: 'beastmaster', ref: 'window:beastmaster:2' }, 'w2'),
+]);
+
+export const MOCK_ASK_TOOL_CALL = Object.freeze(call('death_context', { hero: 'beastmaster', index: 9 }, 'q'));
+
 /** A "model" that asks for the same lookups every time, then submits the canned review / answers the question. */
 async function complete({ system, messages, tools }) {
   // Handle trilingual translation call cleanly without delay so switching languages in E2E is instant.
@@ -552,27 +571,12 @@ async function complete({ system, messages, tools }) {
   const last = messages.at(-1);
   if (tools.some((t) => t.name === 'submit_review')) {
     if (last.role === 'user') {
-      return { toolCalls: [
-        call('draft_and_timing', { hero: 'beastmaster' }, 'j'),
-        call('lane_report', { hero: 'beastmaster' }, 'k'),
-        call('skill_build', { hero: 'beastmaster' }, 'l'),
-        call('fight_report', { hero: 'beastmaster' }, 'm'),
-        call('death_context', { hero: 'beastmaster' }, 'b'),
-        // death_context is progressive (#537): the deaths as rows, and the one the review cites opened in full.
-        call('death_context', { hero: 'beastmaster', index: 9 }, 'b9'),
-        call('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' }, 'c'),
-        call('immunity_windows', { hero: 'phantom_assassin', watch_hero: 'beastmaster', watch_ability: 'primal_roar' }, 'd'),
-        call('fight_timeline', { from: 1805, to: 1860 }, 'e'),
-        call('item_analysis', { hero: 'beastmaster', mode: 'pro_items' }, 'f'),
-        call('economy_and_tempo', { hero: 'beastmaster', sections: ['tempo', 'windows'] }, 'g'),
-        call('economy_and_tempo', { hero: 'beastmaster', ref: 'phase:beastmaster:3' }, 'g3'),
-        call('economy_and_tempo', { hero: 'beastmaster', ref: 'window:beastmaster:2' }, 'w2'),
-      ] };
+      return { toolCalls: [...MOCK_REVIEW_TOOL_CALLS] };
     }
     return { toolCalls: [call('submit_review', MOCK_REVIEW[lang], 's')] };
   }
   if (last.role === 'tool') return { text: MOCK_ANSWER[lang] };
-  return { toolCalls: [call('death_context', { hero: 'beastmaster', index: 9 }, 'q')] };
+  return { toolCalls: [MOCK_ASK_TOOL_CALL] };
 }
 
 export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null }) {
