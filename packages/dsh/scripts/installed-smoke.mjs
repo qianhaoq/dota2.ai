@@ -294,6 +294,14 @@ try {
             yield { type: 'finish', reason: { kind: 'tool-use' } };
             return;
           }
+          // The patch advisor looks the hero up, then answers. Only a turn with a tool call carries a
+          // turn_manifest: a text-only turn has nothing to replay, so the advisor signs none.
+          if (toolNames.includes('hero_patch') && last?.role !== 'tool') {
+            for (const chunk of emitCalls([{ id: 'p', name: 'hero_patch', args: { hero: 'beastmaster' } }])) yield chunk;
+            yield { type: 'usage', usage: { inputTokens: 60, outputTokens: 12 } };
+            yield { type: 'finish', reason: { kind: 'tool-use' } };
+            return;
+          }
           yield { type: 'text-delta', index: 0, text: 'Beastmaster works cleanly on patch 7.42.' };
           yield { type: 'usage', usage: { inputTokens: 40, outputTokens: 10 } };
           yield { type: 'finish', reason: { kind: 'stop' } };
