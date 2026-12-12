@@ -2,8 +2,8 @@
   "source": "Releases: Valve patch notes. Rollout: the first game update at or after the release date in dotabuff/d2vpkr, which is polled every 20 minutes, so the rollout lies between rollout_from and rollout_by. Match ids on either side (scripts/patch-match-ids.mjs): from STRATZ start times. A game started before rollout_from is in the earlier release, one started at or after rollout_by in this one; in between is not told. hotfixes: the game updates within a release that changed item or ability data, each with its own data and rollout window, read the same way.",
   "releases_checked_at": "2026-12-11T22:58:20.228Z",
   "ids_checked_to": {
-    "match_id": 9120958504,
-    "started": "2026-12-05T11:58:20.000Z"
+    "match_id": 9135945174,
+    "started": "2026-12-11T19:37:38.000Z"
   },
   "releases": [
     {
@@ -324,13 +324,17 @@
           "update": "Client 7020 (0c419aeb2a85)",
           "rollout_by": "2026-12-09T22:20:28.000Z",
           "rollout_from": "2026-12-09T22:00:28.000Z",
-          "data": "7.42a.2026-12-09T2220.json"
+          "data": "7.42a.2026-12-09T2220.json",
+          "last_match_id_before": 9131143255,
+          "first_match_id_after": 9131159710
         },
         {
           "update": "Client 7021 (1546c0c98199)",
           "rollout_by": "2026-12-09T23:40:16.000Z",
           "rollout_from": "2026-12-09T23:20:16.000Z",
-          "data": "7.42a.2026-12-09T2340.json"
+          "data": "7.42a.2026-12-09T2340.json",
+          "last_match_id_before": 9131201772,
+          "first_match_id_after": 9131233020
         }
       ],
       "last_match_id_before": 9104432246,

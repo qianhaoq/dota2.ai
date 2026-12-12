@@ -52,7 +52,7 @@ const SURFACE_PINS = {
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
-  externalToolDocs: '0a4a5815e9bd59dd83f96c22aa1713c3ea32eb4fd2562802f8f4c20f16543089',
+  externalToolDocs: 'b803f1c0114ba6bcc0100178ce511531e9728b183f5fa8f7b9762cb8d54f37b3',
 };
 
 function promptHash() {

@@ -11,7 +11,7 @@
  * Outputs 6 clean JSON files in `lib/data/kb/data/`:
  *   1. `meta.json`
  *   2. `rules-and-formulas.json`        (Layer 1 — patch-verified rules & formulas + conflict detector)
- *   3. `heroes-mechanics.json`          (Layer 1 — 127 heroes unified Valve + Wiki + talents + cross-index)
+ *   3. `heroes-mechanics.json`          (Layer 1 — 128 heroes unified Valve + Wiki + talents + cross-index)
  *   4. `items-and-counters.json`        (Layer 1 — active + historical items + threat->counter archetypes)
  *   5. `units-neutral-summons.json`     (Layer 1 — key neutral creeps & hero summons abilities)
  *   6. `macro-economy-benchmarks.json`  (Layer 2 — calibration + STRATZ bracket timings + empirical economy)

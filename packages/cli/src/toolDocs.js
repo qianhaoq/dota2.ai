@@ -40,7 +40,7 @@ export const TOOL_DOCS = {
     },
   },
   wiki_lookup: {
-    description: `Progressive Dota 2 Wiki lookup (wiki.dota2.com.cn, offline snapshot): mechanics, transcribed formulas, dispel/BKB/Break/illusion/damage-order rules, 127 heroes' ability edge cases, active shop/neutral items, embedded interaction tables, and cross-hero/item BKB/Break/Dispel/Linken's/Lotus/Illusion/Root/Stun interaction matrices via mode="interact". Supports lang: en | zh | ru | es (non-zh strips wiki markup and attaches glossary). Start with mode="search", mode="interact", or mode="mechanic"/"hero"/"item", then drill into embedded tables via mode="table". Reference only — verify match-specific patch stats via replay tools.${UNTRUSTED_DATA_HINT}`,
+    description: `Progressive Dota 2 Wiki lookup (wiki.dota2.com.cn, offline snapshot): mechanics, transcribed formulas, dispel/BKB/Break/illusion/damage-order rules, 128 heroes' ability edge cases, active shop/neutral items, embedded interaction tables, and cross-hero/item BKB/Break/Dispel/Linken's/Lotus/Illusion/Root/Stun interaction matrices via mode="interact". Supports lang: en | zh | ru | es (non-zh strips wiki markup and attaches glossary). Start with mode="search", mode="interact", or mode="mechanic"/"hero"/"item", then drill into embedded tables via mode="table". Reference only — verify match-specific patch stats via replay tools.${UNTRUSTED_DATA_HINT}`,
     params: {
       mode: 'Lookup mode: search | mechanic | hero | item | table | list | interact (default: auto)',
       query: 'Mechanic name (CN/EN/RU/ES, e.g. "驱散", "damage order", "debuff immunity") or search keywords',

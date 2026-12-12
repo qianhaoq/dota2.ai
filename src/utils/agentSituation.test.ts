@@ -438,15 +438,15 @@ describe('WP5 & WP7 (#713): killer ability damage split, explicit counter_mechan
       expect(Array.isArray(pa.counter_mechanics) && pa.counter_mechanics.length > 0).toBe(true);
     }
 
-    // Pin exact KB threat_archetypes coverage across all 127 heroes (28 uncategorized).
+    // Pin exact KB threat_archetypes coverage across all 128 heroes (29 uncategorized).
     const allSlugs = Object.values(STATIC_HEROES).map((h) => h.internalSlug).sort();
-    expect(allSlugs.length).toBe(127);
+    expect(allSlugs.length).toBe(128);
     const uncategorized = allSlugs.filter((s) => {
       const c: any = kbCountersForHero(s);
       return !c || !Array.isArray(c.threat_archetypes) || c.threat_archetypes.length === 0;
     });
     expect(uncategorized).toEqual([
-      'abyssal_underlord', 'centaur', 'crystal_maiden', 'dawnbreaker', 'disruptor',
+      'abyssal_underlord', 'bex', 'centaur', 'crystal_maiden', 'dawnbreaker', 'disruptor',
       'doom_bringer', 'elder_titan', 'grimstroke', 'gyrocopter', 'keeper_of_the_light',
       'kunkka', 'largo', 'lone_druid', 'luna', 'lycan', 'nevermore', 'night_stalker',
       'obsidian_destroyer', 'ogre_magi', 'rattletrap', 'rubick', 'shadow_shaman',

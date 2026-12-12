@@ -349,11 +349,14 @@ describe('a hotfix within a release has numbers of its own', () => {
     const { first_match_id_after: _after, last_match_id_before: lastBefore, ...unfound } = h;
     // The newest game known to be before it: its own id when the data has found it, else the newest the search saw.
     const before = lastBefore ?? index.ids_checked_to.match_id;
-    const releases = RELEASES.map((r: any) => (r.name === '7.42a' ? { ...r, hotfixes: [...r.hotfixes.slice(0, -1), unfound] } : r));
+    // This case has one unindexed hotfix, the newest. An earlier one whose ids are not found either (two game
+    // updates on 2026-12-09) is left out of it: the case below is about two.
+    const earlier: any[] = real.hotfixes.slice(0, -1).filter((x: any) => x.first_match_id_after);
+    const releases = RELEASES.map((r: any) => (r.name === '7.42a' ? { ...r, hotfixes: [...earlier, unfound] } : r));
     const checked = { match_id: before, started: new Date(Date.parse(h.rollout_from) - 60_000).toISOString() };
     const o = { releases, checked };
     expect(Date.parse(checked.started)).toBeLessThan(Date.parse(h.rollout_from));
-    const prior: any = real.hotfixes.length > 1 ? real.hotfixes.at(-2) : null;
+    const prior: any = earlier.at(-1) ?? null;
     // At or below the newest match the search looked at: started before the unindexed hotfix, so placed exactly on
     // the release as it rolled out (at first_match_id_after) or the prior indexed hotfix (at checked.match_id).
     expect(gamePatch(real.first_match_id_after, null, o)).toEqual({ release: '7.42a', id: 61, how: 'match_id', exact: true });
@@ -366,6 +369,38 @@ describe('a hotfix within a release has numbers of its own', () => {
     expect(gamePatch(real.first_match_id_after, null, { releases, checked: null })).toMatchObject({ exact: false });
     // The start time, when known, places the game on either side of the hotfix exactly.
     expect(patchForGame(0, { start_time: at(h.rollout_by) + 60 })).toMatchObject({ name: '7.42a', hotfix: h.rollout_by, exact: true });
+  });
+
+  it('two hotfixes whose ids are not found yet: a game is placed exactly only when it started before the earlier one', () => {
+    // Two game updates can land on one day (2026-12-09, 22:20 and 23:40), and the id search may have found neither.
+    // Made from the data: the last two 7.42a hotfixes without their ids, after the ones that have them.
+    const real: any = RELEASES.find((r: any) => r.name === '7.42a');
+    expect(real.hotfixes.length).toBeGreaterThanOrEqual(2);
+    const [a, b]: any[] = real.hotfixes.slice(-2).map(({ first_match_id_after: _a, last_match_id_before: _b, ...rest }: any) => rest);
+    expect(Date.parse(a.rollout_by)).toBeLessThan(Date.parse(b.rollout_from));
+    const indexed: any[] = real.hotfixes.slice(0, -2).filter((x: any) => x.first_match_id_after);
+    const releases = RELEASES.map((r: any) => (r.name === '7.42a' ? { ...r, hotfixes: [...indexed, a, b] } : r));
+    const prior: any = indexed.at(-1) ?? null;
+    const seen = (prior?.first_match_id_after ?? real.first_match_id_after) + 10;
+    const minuteBefore = (x: any) => new Date(Date.parse(x.rollout_from) - 60_000).toISOString();
+    const mayBeAfter = (x: any) => `may_be_after_the_${x.rollout_by.slice(0, 16)}_hotfix_whose_match_ids_are_not_indexed`;
+
+    // The newest game the search saw started before the earlier hotfix: games up to it are before both.
+    const beforeBoth = { releases, checked: { match_id: seen, started: minuteBefore(a) } };
+    expect(gamePatch(seen, null, beforeBoth)).toMatchObject({ release: '7.42a', exact: true, ...(prior ? { hotfix: prior.rollout_by } : {}) });
+    expect(gamePatch(seen, null, beforeBoth)).not.toHaveProperty('reason');
+    // A later game may be on either: not exact, and the earlier one is the one named.
+    expect(gamePatch(seen + 1, null, beforeBoth)).toMatchObject({ release: '7.42a', exact: false, reason: mayBeAfter(a) });
+
+    // The newest game the search saw started between the two: it is before the later hotfix only. Even a game
+    // at or below it may be on the earlier one, so it is not exact, and it is not put on a hotfix that is a guess.
+    const between = { releases, checked: { match_id: seen, started: minuteBefore(b) } };
+    const got: any = gamePatch(seen, null, between);
+    expect(got).toMatchObject({ release: '7.42a', exact: false, reason: mayBeAfter(a) });
+    expect(got.hotfix).not.toBe(a.rollout_by);
+    expect(got.hotfix).not.toBe(b.rollout_by);
+    // The start time, when known, still places a game between the two exactly, on the earlier one.
+    expect(gamePatch(0, { start_time: at(a.rollout_by) + 1 }, between)).toMatchObject({ release: '7.42a', hotfix: a.rollout_by, exact: true });
   });
 
   it('every update the builder ran on was read: no hotfix is left without its data', () => {

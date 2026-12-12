@@ -138,11 +138,13 @@ describe('data refresh: the workflow keeps its one PR moving (review of #289)', 
 
 
 describe('data refresh: new data raises the review version', () => {
-  it('the version, its pin and every test that states it go up by one; nothing else changes', () => {
+  it('the version, its pin, every test that states it and the READMEs go up by one; nothing else changes', () => {
     const root = mkdtempSync(join(tmpdir(), 'refresh-'));
+    const readmes = ['README.md', 'README.zh-CN.md', 'README.es.md', 'README.ru.md'];
     try {
       cpSync('lib/agent/review/schema.js', join(root, 'lib/agent/review/schema.js'));
       cpSync('src/utils', join(root, 'src/utils'), { recursive: true });
+      for (const f of readmes) cpSync(f, join(root, f));
       const now = Number(readFileSync('lib/agent/review/schema.js', 'utf8').match(/DEEP_REVIEW_PROMPT_VERSION = (\d+)/)![1]);
       expect(bumpReviewVersion(root)).toEqual({ from: now, to: now + 1 });
       expect(readFileSync(join(root, 'lib/agent/review/schema.js'), 'utf8')).toContain(`export const DEEP_REVIEW_PROMPT_VERSION = ${now + 1};`);
@@ -151,6 +153,26 @@ describe('data refresh: new data raises the review version', () => {
       // The hash is the prompt's: unchanged, since the prompt text did not change.
       expect(pin.match(/hash: '([0-9a-f]+)'/)![1]).toBe(readFileSync('src/utils/agentPromptPin.test.ts', 'utf8').match(/hash: '([0-9a-f]+)'/)![1]);
       for (const f of readdirSync(join(root, 'src/utils')).filter((x) => x.endsWith('.test.ts'))) expect([f, readFileSync(join(root, 'src/utils', f), 'utf8').includes(`expect(DEEP_REVIEW_PROMPT_VERSION).toBe(${now});`)]).toEqual([f, false]);
+      // The READMEs state the version, and readmeFacts.test.ts reads them against the code: left at the old one,
+      // every refresh that raises the version fails its gate and stays a draft (#659).
+      for (const f of readmes) {
+        const before = readFileSync(f, 'utf8');
+        const after = readFileSync(join(root, f), 'utf8');
+        expect([f, before.includes(`\`v${now}\``)]).toEqual([f, true]);
+        expect([f, after.includes(`\`v${now + 1}\``), after.includes(`\`v${now}\``), after.includes(`**v${now}**`)]).toEqual([f, true, false, false]);
+        // Nothing but the version: put back, the text is the one it was.
+        expect(after.split(`\`v${now + 1}\``).join(`\`v${now}\``).split(`**v${now + 1}**`).join(`**v${now}**`)).toBe(before);
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('a checkout without the READMEs (a sparse one) still gets its version raised', () => {
+    const root = mkdtempSync(join(tmpdir(), 'refresh-'));
+    try {
+      cpSync('lib/agent/review/schema.js', join(root, 'lib/agent/review/schema.js'));
+      cpSync('src/utils/agentPromptPin.test.ts', join(root, 'src/utils/agentPromptPin.test.ts'));
+      const now = Number(readFileSync('lib/agent/review/schema.js', 'utf8').match(/DEEP_REVIEW_PROMPT_VERSION = (\d+)/)![1]);
+      expect(bumpReviewVersion(root)).toEqual({ from: now, to: now + 1 });
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 

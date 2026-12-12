@@ -11,6 +11,8 @@ import { collectDossierFacts, sanitizeAskAnswer } from '../../lib/agent/playerRe
 import { runAdvisor } from '../../lib/patch/advisor.js';
 import { PATCH, useLiveNotes } from '../../lib/patch/data.js';
 import { itemPatch, mechanicsPatchLookup, patchDiff, publicItemStats, runPatchTool } from '../../lib/patch/tools.js';
+import { patchData } from '../../lib/agent/patchData.js';
+import { patchDataWithoutCdMc } from '../fixtures/agent/patchDataWithoutCdMc';
 import { CN_EN_GLOSSARY, EN_MECHANIC_ALIASES } from '../../lib/data/wiki/glossaries.js';
 
 const trace = linkHeroNames(
@@ -89,18 +91,39 @@ describe('P0-C: Knowledge, Benchmarks & 7.42a Data Unification', () => {
       after: '30%',
     }));
 
-    // Codex P1 regression: older snapshots without recorded mana costs (7.40 vs 7.42a) report a gap instead of fake `before: null` changes.
-    const axeOldDiff: any = patchDiff({ hero: 'axe', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    // Codex P1 regression: an older snapshot without recorded mana costs (7.40, before its snapshot was rebuilt, vs
+    // 7.42a) reports a gap instead of fake `before: null` changes. The committed 7.40 snapshot records them now, so
+    // the case is shown on that snapshot with cd/mc taken out.
+    const without740 = { lang: 'en', patchData: (release: string) => (release === '7.40' ? patchDataWithoutCdMc('7.40') : patchData(release)) };
+    const axeOldDiff: any = patchDiff({ hero: 'axe', from: '7.40', to: '7.42a' }, without740);
     expect(axeOldDiff.ability_changes.every((a: any) => !a.diffs?.some((d: any) => d.field === 'mc'))).toBe(true);
     expect(axeOldDiff.gaps).toContainEqual(expect.objectContaining({
       topic: 'ability_mc',
       from_recorded: false,
       to_recorded: true,
     }));
-    const itemOldDiff: any = patchDiff({ item: 'black_king_bar', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    const itemOldDiff: any = patchDiff({ item: 'black_king_bar', from: '7.40', to: '7.42a' }, without740);
     expect(itemOldDiff.changes.every((c: any) => c.field !== 'cd' && c.field !== 'mc')).toBe(true);
     expect(itemOldDiff.gaps).toContainEqual(expect.objectContaining({ topic: 'item_cd', from_recorded: false, to_recorded: true }));
     expect(itemOldDiff.gaps).toContainEqual(expect.objectContaining({ topic: 'item_mc', from_recorded: false, to_recorded: true }));
+    // Pipe's cooldown did change (60 -> 50): with 7.40's not recorded it is a gap, not a change from nothing.
+    const pipeBlank: any = patchDiff({ item: 'pipe', from: '7.40', to: '7.42a' }, without740);
+    expect(pipeBlank.changes.every((c: any) => c.field !== 'cd' && c.field !== 'mc')).toBe(true);
+
+    // With both releases recorded, as the committed snapshots are: compared, and no gap.
+    const axeDiff: any = patchDiff({ hero: 'axe', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    expect(axeDiff.gaps).not.toContainEqual(expect.objectContaining({ topic: 'ability_mc' }));
+    expect(axeDiff.ability_changes.every((a: any) => !a.diffs?.some((d: any) => d.field === 'mc'))).toBe(true);
+    const amDiff: any = patchDiff({ hero: 'antimage', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    expect(amDiff.ability_changes.find((a: any) => a.ability === 'antimage_blink')?.diffs).toContainEqual(expect.objectContaining({ field: 'mc', before: [50], after: [60, 55, 50, 45] }));
+    const pipeDiff: any = patchDiff({ item: 'pipe', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    expect(pipeDiff.changes).toContainEqual({ field: 'cd', before: 60, after: 50 });
+    expect(pipeDiff.gaps).toEqual([]);
+    const refresherDiff: any = patchDiff({ item: 'refresher', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    expect(refresherDiff.changes).toContainEqual({ field: 'mc', before: 400, after: 325 });
+    const bkbDiff: any = patchDiff({ item: 'black_king_bar', from: '7.40', to: '7.42a' }, { lang: 'en' });
+    expect(bkbDiff.changes.every((c: any) => c.field !== 'cd' && c.field !== 'mc')).toBe(true);
+    expect(bkbDiff.gaps).toEqual([]);
 
     expect(patchDiff({ from: '7.42', to: '7.42' })).toMatchObject({ error: 'same_release' });
     expect(patchDiff({ hero: 'axe', from: '6.83', to: '7.42a' })).toMatchObject({ error: 'unknown_release' });
