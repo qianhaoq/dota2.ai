@@ -179,6 +179,10 @@ async function withDshWeb({ env, label }, fn) {
 
 const home = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-smoke-'));
 const env = { ...process.env, DSH_HOME: home };
+// Step 2 loads the plugin into this process, and the plugin reads `process.env`. Without this line it
+// would use the real `~/.dsh` of whoever runs the smoke: empty on a CI runner, so the seeded trace was
+// never found and the replay came from the site; holding an earlier run's review on a developer's machine.
+process.env.DSH_HOME = home;
 const dsh = (...a) => execFileSync(process.execPath, [cli, ...a], { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 let fiber;
 let disposeTypert;
@@ -337,6 +341,14 @@ try {
   copyFileSync(traceFixture, join(home, `dota2ai/traces/${AGENT_MATCH}.trace.json.gz`));
   copyFileSync(scoreboardFixture, join(home, `dota2ai/matches/${AGENT_MATCH}.raw.json`));
 
+  // Every request the plugin makes from this process, to check below that the seeded review stays on this machine.
+  const hostFetch = globalThis.fetch;
+  const fetched = [];
+  globalThis.fetch = (input, init) => {
+    fetched.push(String(typeof input === 'string' || input instanceof URL ? input : input?.url));
+    return hostFetch(input, init);
+  };
+
   fiber = ctx.plugin(plugin, { enabled: true, lang: 'en', apiBase: 'https://dota2.ai', skillEnabled: true, telemetry: false });
   await fiber.inertia;
   await new Promise((r) => setTimeout(r, 50));
@@ -439,6 +451,11 @@ try {
   });
   assert.equal(askRes.isError, false, `dota2ai_replay_ask error: ${JSON.stringify(askRes)}`);
   assert.ok(typeof askRes.value?.answer === 'string' && askRes.value.answer.includes('36:05'), `dota2ai_replay_ask returned scripted answer: ${JSON.stringify(askRes.value)}`);
+  assert.deepEqual(
+    fetched.filter((url) => url.includes(`/api/agent/${AGENT_MATCH}`)),
+    [],
+    'the review and the question use the seeded trace: nothing about the match is asked of the site',
+  );
 
   const bad = await call('dota2ai_match_scoreboard', {});
   assert.equal(bad.isError, true, 'missing match_id is refused');
