@@ -8,6 +8,7 @@
  */
 import type { Bi } from './types';
 import type { Lang } from './ui';
+import { GROK_BOT_URL } from '../../lib/agent/publicUrls.js';
 
 export const MCP_URL = 'https://dota2.ai/mcp';
 
@@ -21,8 +22,8 @@ export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';
 
 /** Official DeepSeek Harness desktop app download page. */
 export const DSH_DOWNLOAD_URL = 'https://www.deepseek.com/harness/';
-/** Official dota2.ai Grok Bot entry point for unlimited reviews outside site free quota. */
-export const GROK_BOT_URL = 'https://x.ai/bot/EBdYtK9_3VpMJyP8fKpMi';
+/** Official dota2.ai Grok Bot entry point (connects through the hosted /mcp endpoint). */
+export { GROK_BOT_URL };
 /** Public npm package name for the DSH plugin (published with provenance + npmmirror sync by dsh-release.yml). */
 export const DSH_PACKAGE_NAME = '@qianhaoq/dsh-dota2ai';
 /** The DSH plugin release metadata (packages/dsh, released from dsh-v* tags on GitHub Releases). */
