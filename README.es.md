@@ -143,7 +143,7 @@ Caché local compartida `$DSH_HOME/dota2ai` con 11 herramientas ([`packages/dsh`
 
 ### 3. Servidor MCP (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
 
-Endpoint Streamable HTTP alojado en **`https://dota2.ai/mcp`** con **7 herramientas** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`):
+Endpoint Streamable HTTP alojado en **`https://dota2.ai/mcp`** con **7 herramientas** (`replay_review`, `recent_matches`, `match_scoreboard`, `replay_ask`, `hero_matchup`, `wiki_lookup`, `mechanics_lookup`). Las herramientas de solo lectura y los análisis en caché siguen siendo accesibles entre orígenes; iniciar el análisis de replays, nuevos análisis o `replay_ask` rechaza cabeceras `Origin` de navegadores externos (se permiten clientes MCP no navegador, mismo origen y `localhost`):
 
 | Cliente | Configuración |
 | --- | --- |
