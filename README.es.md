@@ -104,9 +104,9 @@ Un único motor de revisión impulsa cuatro superficies en **Español (`es`), En
 
 | Superficie | Ideal para | Configuración | Clave API | Límites |
 | --- | --- | --- | --- | --- |
-| **[1. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna | Cuota diaria compartida |
+| **[1. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna (o tu clave BYOK de DeepSeek en el navegador) | 2 análisis gratis/día alojados; **ilimitado** con tu propia clave |
 | **[2. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recomendado)* | Revisiones privadas ilimitadas con UI integrada | Descargar app de escritorio + pegar 1 frase | Tu clave (en DSH) | **Sin límites** — local y privado |
-| **[3. Servidor MCP (`dota2.ai/mcp`)](#3-servidor-mcp-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Asistentes de IA e IDEs | 1 comando o instalación en 1 clic | Ninguna | Misma cuota diaria alojada |
+| **[3. Servidor MCP (`dota2.ai/mcp`)](#3-servidor-mcp-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Asistentes de IA, IDEs y Grok Bot | 1 comando o instalación en 1 clic | Ninguna | Misma cuota diaria alojada |
 | **[4. CLI (`packages/cli`) y HTTP API](#4-cli-packagescli-y-http-api)** | Scripts, pipelines y Wiki offline de Dota 2 (`<5 ms`) | Clonar repo + `npm ci` | Ninguna | Límite por cliente |
 
 ### 1. Web (`https://dota2.ai`)
