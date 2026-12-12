@@ -36,6 +36,7 @@ export function createCoachHandlers(options = {}) {
   const explicitMechanics = typeof customApi?.mechanics === 'function' ? customApi.mechanics.bind(customApi) : null;
   const toolPrefix = typeof options.toolPrefix === 'string' ? options.toolPrefix : '';
   const replayTool = `${toolPrefix}replay_review`;
+  const hasReplayReviewTool = surface !== 'stdio_mcp' && surface !== 'cli';
 
   return {
     recent_matches: (args) => api.recent(args.account),
@@ -60,9 +61,13 @@ export function createCoachHandlers(options = {}) {
           players: board.players.map(stripPlayerName),
           timeline: board.timeline,
           spikes: board.spikes,
-          note: parsed
-            ? `Factual scoreboard. Use ${replayTool} with hero for a full Valve replay review.`
-            : `Factual scoreboard (OpenDota has basic end-of-game stats only). Use ${replayTool} for a full Valve replay review.`,
+          note: hasReplayReviewTool
+            ? (parsed
+              ? `Factual scoreboard. Use ${replayTool} with hero for a full Valve replay review.`
+              : `Factual scoreboard (OpenDota has basic end-of-game stats only). Use ${replayTool} for a full Valve replay review.`)
+            : (parsed
+              ? `Factual scoreboard. For a full Valve replay review, open https://dota2.ai/r/${board.match.id} or connect to the hosted MCP endpoint (https://dota2.ai/mcp) which provides replay_review.`
+              : `Factual scoreboard (OpenDota has basic end-of-game stats only). For a full Valve replay review, open https://dota2.ai/r/${board.match.id} or connect to the hosted MCP endpoint (https://dota2.ai/mcp) which provides replay_review.`),
           url: `https://dota2.ai/r/${board.match.id}`,
         };
       }
@@ -70,7 +75,9 @@ export function createCoachHandlers(options = {}) {
       return {
         ...seatScoreboardJson(board, seat),
         ...(surface ? { surface } : {}),
-        next_tool: replayTool,
+        ...(hasReplayReviewTool
+          ? { next_tool: replayTool }
+          : { note: `For a full Valve replay review, open https://dota2.ai/r/${board.match.id} or use replay_review on the hosted MCP endpoint (https://dota2.ai/mcp).` }),
       };
     },
     async replay_ask(args) {
@@ -115,7 +122,7 @@ export function createCoachHandlers(options = {}) {
 }
 
 /** Codes whose message is our own fixed wording (never raw upstream data). */
-export const KNOWN_COACH_ERRORS = ['INVALID_INPUT', 'NOT_FOUND', 'RATE_LIMITED', 'UPSTREAM'];
+export const KNOWN_COACH_ERRORS = ['INVALID_INPUT', 'NOT_FOUND', 'RATE_LIMITED', 'FORBIDDEN', 'UPSTREAM'];
 
 const TRANSIENT_ERROR_CODES = new Set([
   'UPSTREAM',
@@ -200,7 +207,7 @@ export function formatToolErrorForLog(error, { homeDir = undefined, maxChars = 2
  * Known input/rate errors pass through; transient upstream/network failures suggest retrying;
  * local internal errors explicitly report that retrying will not help.
  */
-export function replayReviewErrorText(error, { surface = 'remote_mcp', knownCodes = ['INVALID_INPUT', 'RATE_LIMITED'] } = {}) {
+export function replayReviewErrorText(error, { surface = 'remote_mcp', knownCodes = ['INVALID_INPUT', 'RATE_LIMITED', 'FORBIDDEN'] } = {}) {
   if (knownCodes.includes(error?.code)) return error.message;
   if (isTransientToolError(error)) return 'Replay review request failed (temporary; retry later)';
   return surface === 'native_dsh'
