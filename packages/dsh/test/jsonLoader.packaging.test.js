@@ -70,15 +70,18 @@ describe('jsonLoader across repository and packaged layouts', () => {
   });
 
   it('loads the flattened kb file through the repository-layout spelling', async () => {
+    // The value is one the repository's own file cannot hold. Vitest runs with the
+    // checkout as cwd, so without the flattened spelling the loader's process.cwd()
+    // fallback finds the real lib/data/kb/data file, whose blink key is 'blink'.
     const { dir, loader } = await loadFromTemporaryLayout((root) => {
       mkdirSync(join(root, 'data', 'kb'), { recursive: true });
       writeFileSync(
         join(root, 'data', 'kb', 'items-and-counters.json'),
-        JSON.stringify({ items: { blink: { key: 'blink' } } }),
+        JSON.stringify({ items: { blink: { key: 'fixture' } } }),
       );
     });
     try {
-      expect(loader.loadDataJson('kb/data/items-and-counters.json')?.items?.blink?.key).toBe('blink');
+      expect(loader.loadDataJson('kb/data/items-and-counters.json')?.items?.blink?.key).toBe('fixture');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
