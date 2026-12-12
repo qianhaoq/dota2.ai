@@ -6,10 +6,10 @@ import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_U
 const T = {
   waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
-    en: 'Web includes 2 free reviews/day — past that, paste your own DeepSeek API key, run in DeepSeek Harness, use Grok Bot, or connect via CLI / MCP.',
-    zh: '网页版每人每日免费 2 次复盘；超出后可填入自己的 DeepSeek Key、下载 DeepSeek Harness、使用 Grok Bot，或通过 CLI / MCP 接入。',
-    ru: 'В вебе доступно 2 бесплатных разбора в день — далее используйте свой ключ DeepSeek, DeepSeek Harness, Grok Bot или CLI / MCP.',
-    es: 'La web incluye 2 análisis gratuitos al día; después pega tu propia clave de DeepSeek, usa DeepSeek Harness, Grok Bot o conéctate por CLI / MCP.',
+    en: 'Web includes 2 free reviews/day. For unlimited reviews on your own model, paste your DeepSeek API key or use DeepSeek Harness — or connect via Grok Bot, CLI, and MCP.',
+    zh: '网页版每人每日免费 2 次复盘；想用自己的模型不限次复盘，可填入自己的 DeepSeek Key 或下载 DeepSeek Harness，也可通过 Grok Bot、CLI 或 MCP 接入。',
+    ru: 'В вебе доступно 2 бесплатных разбора в день. Для разборов без лимита на своей модели используйте свой ключ DeepSeek или DeepSeek Harness — также доступны Grok Bot, CLI и MCP.',
+    es: 'La web incluye 2 análisis gratuitos al día. Para análisis ilimitados con tu propio modelo, pega tu clave de DeepSeek o usa DeepSeek Harness; también puedes conectarte por Grok Bot, CLI o MCP.',
   },
   grokInline: { en: 'Open Grok Bot', zh: '打开 Grok Bot', ru: 'Открыть Grok Bot', es: 'Abrir Grok Bot' },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
