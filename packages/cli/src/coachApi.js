@@ -204,19 +204,30 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
           if (Array.isArray(msg.unverified)) unverified = msg.unverified;
           if (msg.done) done = true;
           if (msg.error) {
-            if (msg.error === 'no_trace') throw apiError('NOT_FOUND', 'This match has no parsed replay trace yet. Call replay_review first to parse the Valve replay.', { reason: 'no_trace' });
+            if (msg.error === 'no_trace') {
+              throw apiError(
+                'NOT_FOUND',
+                `This match has no parsed replay trace yet. Open https://dota2.ai/r/${id} or use replay_review on the hosted MCP endpoint (https://dota2.ai/mcp) first to parse the Valve replay.`,
+                { reason: 'no_trace' },
+              );
+            }
             if (msg.error === 'unknown_hero') throw apiError('INVALID_INPUT', `Hero not in this match: ${hero}`);
             throw apiError('UPSTREAM', String(msg.error));
           }
         }
       };
-      for await (const chunk of res.body) {
-        buf = (buf + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, '\n');
-        let i;
-        while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
+      try {
+        for await (const chunk of res.body) {
+          buf = (buf + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, '\n');
+          let i;
+          while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
+        }
+        buf = (buf + decoder.decode()).replace(/\r\n/g, '\n');
+        if (buf.trim()) take(buf);
+      } catch (err) {
+        if (err?.code) throw err;
+        throw apiError('UPSTREAM', 'The answer stream was interrupted before it finished; ask again', { cause: err });
       }
-      buf = (buf + decoder.decode()).replace(/\r\n/g, '\n');
-      if (buf.trim()) take(buf);
       if (!done) throw apiError('UPSTREAM', 'The answer was cut off before it finished; ask again', { partial: answer });
       return {
         match_id: Number(id),

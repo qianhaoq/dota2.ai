@@ -47,7 +47,7 @@ export function createMcpServer(options = {}) {
         const result = withUntrustedDataBoundary(await options.replay.review(args));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) {
-        if (!['INVALID_INPUT', 'RATE_LIMITED'].includes(error?.code)) {
+        if (!['INVALID_INPUT', 'RATE_LIMITED', 'FORBIDDEN'].includes(error?.code)) {
           logUnexpected('replay_review', error);
         }
         return { isError: true, content: [{ type: 'text', text: replayReviewErrorText(error, { surface: options.surface ?? 'remote_mcp' }) }] };

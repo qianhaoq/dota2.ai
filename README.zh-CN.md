@@ -154,7 +154,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 ### 3. MCP 服务（Claude Code、Claude Desktop、Codex、Gemini CLI、Cursor、VS Code）
 
-托管 Streamable HTTP 地址 **`https://dota2.ai/mcp`**，提供 **7 个工具**（`replay_review`、`recent_matches`、`match_scoreboard`、`replay_ask`、`hero_matchup`、`wiki_lookup`、`mechanics_lookup`）：
+托管 Streamable HTTP 地址 **`https://dota2.ai/mcp`**，提供 **7 个工具**（`replay_review`、`recent_matches`、`match_scoreboard`、`replay_ask`、`hero_matchup`、`wiki_lookup`、`mechanics_lookup`）。只读工具与读取已有复盘保持跨站可访问；发起托管录像解析、新建复盘或 `replay_ask` 会拒绝外站浏览器 `Origin` 请求头（非浏览器 MCP 客户端、同源与 `localhost` 照常放行）：
 
 | 客户端 | 接入方式 |
 | --- | --- |
