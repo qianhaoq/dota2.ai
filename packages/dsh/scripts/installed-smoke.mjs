@@ -5,9 +5,10 @@
 //      validates the shipped `./typert` artifact with DSH's real `validateTypertManifest()`;
 //   2. the installed plugin, loaded in a Cordis context where @deepseek-ai/* come from
 //      the DSH installation and the Typert manifest is registered by the host harness
-//      (never manually by the plugin), registers its 6 tools, skill, and `Dota2AiRemote`
-//      service, streams against a mock host `ctx.llm`, refuses bad arguments, and
-//      survives `fiber.restart()`;
+//      (never manually by the plugin), registers its 11 tools, skill, and `Dota2AiRemote`
+//      service, executes end-to-end `dota2ai_replay_review` + `dota2ai_replay_ask` over a
+//      seeded fixture trace outside the repository cwd, streams against a mock host `ctx.llm`,
+//      refuses bad arguments, and survives `fiber.restart()`;
 //   3. boots a real `dsh web --no-open --host 127.0.0.1 --port 0` profile by default,
 //      asserts zero Typert loader / duplicate-registration / plugin activation errors,
 //      authenticates via the startup URL (redacting tokens & cookies from logs), verifies
@@ -21,11 +22,22 @@
 // Needs Node >= 24.9 and pnpm on PATH (DSH installs plugins with pnpm).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  AGENT_MATCH,
+  MOCK_ANSWER,
+  MOCK_ASK_TOOL_CALL,
+  MOCK_REVIEW,
+  MOCK_REVIEW_TOOL_CALLS,
+} from '../../../scripts/mock-agent.mjs';
+
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const traceFixture = join(repoRoot, 'packages/review-engine/test/fixtures/trace-9100904020.json.gz');
+const scoreboardFixture = join(repoRoot, 'src/fixtures/agent/match9100904020.scoreboard.json');
 
 const args = process.argv.slice(2);
 const archive = resolve(args.find((a) => a.endsWith('.tgz')) ?? '');
@@ -36,6 +48,12 @@ if (!archive.endsWith('.tgz') || !cli) {
   console.error('usage: installed-smoke.mjs <archive.tgz> --dsh <dsh bin.js> [--live] [--browser]');
   process.exit(2);
 }
+
+// Run outside the repository checkout so packaged data resolution cannot silently fall back to repo `lib/data/`.
+const smokeCwd = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-cwd-'));
+process.chdir(smokeCwd);
+assert.equal(existsSync(join(process.cwd(), 'lib/data')), false, 'smoke cwd must not contain lib/data');
+assert.equal(existsSync(join(process.cwd(), 'data')), false, 'smoke cwd must not contain data');
 
 /** Never allow launch tokens or session cookies into error messages or CI logs. */
 function redactSecrets(text) {
@@ -242,7 +260,40 @@ try {
     async prepareCall(config) {
       return {
         config,
-        async *stream() {
+        async *stream(opts) {
+          const toolNames = (opts?.tools ?? []).map((t) => t.name);
+          const last = opts?.messages?.at(-1);
+          const emitCalls = (calls) => calls.map((tc, index) => ({
+            type: 'block-end',
+            index,
+            block: {
+              type: 'tool-call',
+              id: tc.id ?? `call_${index}`,
+              name: tc.name,
+              arguments: typeof tc.args === 'string' ? tc.args : JSON.stringify(tc.args ?? {}),
+            },
+          }));
+          if (toolNames.includes('submit_review')) {
+            const calls = last?.role === 'user'
+              ? MOCK_REVIEW_TOOL_CALLS
+              : [{ id: 's', name: 'submit_review', args: MOCK_REVIEW.en }];
+            for (const chunk of emitCalls(calls)) yield chunk;
+            yield { type: 'usage', usage: { inputTokens: 1200, outputTokens: 320 } };
+            yield { type: 'finish', reason: { kind: 'tool-use' } };
+            return;
+          }
+          if (toolNames.includes('death_context')) {
+            if (last?.role === 'tool') {
+              yield { type: 'text-delta', index: 0, text: MOCK_ANSWER.en };
+              yield { type: 'usage', usage: { inputTokens: 400, outputTokens: 80 } };
+              yield { type: 'finish', reason: { kind: 'stop' } };
+              return;
+            }
+            for (const chunk of emitCalls([MOCK_ASK_TOOL_CALL])) yield chunk;
+            yield { type: 'usage', usage: { inputTokens: 300, outputTokens: 40 } };
+            yield { type: 'finish', reason: { kind: 'tool-use' } };
+            return;
+          }
           yield { type: 'text-delta', index: 0, text: 'Beastmaster works cleanly on patch 7.42.' };
           yield { type: 'usage', usage: { inputTokens: 40, outputTokens: 10 } };
           yield { type: 'finish', reason: { kind: 'stop' } };
@@ -272,7 +323,13 @@ try {
   new MockDefaultModel(ctx);
 
   if (live) process.env.DOTA2AI_INTERNAL = '1';
-  fiber = ctx.plugin(plugin, { enabled: true, lang: 'en', apiBase: 'https://dota2.ai', skillEnabled: true });
+  // Seed fixture trace + raw scoreboard into `$DSH_HOME/dota2ai` so deep review & ask run 100% locally offline.
+  mkdirSync(join(home, 'dota2ai/traces'), { recursive: true });
+  mkdirSync(join(home, 'dota2ai/matches'), { recursive: true });
+  copyFileSync(traceFixture, join(home, `dota2ai/traces/${AGENT_MATCH}.trace.json.gz`));
+  copyFileSync(scoreboardFixture, join(home, `dota2ai/matches/${AGENT_MATCH}.raw.json`));
+
+  fiber = ctx.plugin(plugin, { enabled: true, lang: 'en', apiBase: 'https://dota2.ai', skillEnabled: true, telemetry: false });
   await fiber.inertia;
   await new Promise((r) => setTimeout(r, 50));
 
@@ -286,6 +343,7 @@ try {
     'mechanics_lookup',
     'player_history',
     'player_trends',
+    'player_coach',
     'patch_advisor',
   ].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
@@ -351,6 +409,28 @@ try {
   const localPatchAdvisor = await call('dota2ai_patch_advisor', { question: 'How is Beastmaster in 7.42?', lang: 'en' });
   assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));
   assert.ok(typeof localPatchAdvisor.value?.answer === 'string' && localPatchAdvisor.value.answer.includes('Beastmaster'), 'offline patch_advisor works via mock host llm');
+
+  // End-to-end local replay review + follow-up Q&A over seeded trace 9100904020 (runs real tools + verifyReview + packaged KB).
+  const reviewDeadline = Date.now() + 20_000;
+  let reviewRes = await call('dota2ai_replay_review', { match_id: AGENT_MATCH, hero: 'beastmaster', lang: 'en' });
+  while (!reviewRes.isError && reviewRes.value?.status === 'reviewing' && Date.now() < reviewDeadline) {
+    await new Promise((r) => setTimeout(r, 150));
+    reviewRes = await call('dota2ai_replay_review', { match_id: AGENT_MATCH, hero: 'beastmaster', lang: 'en' });
+  }
+  assert.equal(reviewRes.isError, false, `dota2ai_replay_review error: ${JSON.stringify(reviewRes)}`);
+  assert.equal(reviewRes.value?.status, 'ready', `dota2ai_replay_review did not reach ready: ${JSON.stringify(reviewRes.value)}`);
+  assert.equal(reviewRes.value?.cache_scope, 'dsh_local', 'replay review ran locally on DSH host model');
+  assert.ok(typeof reviewRes.value?.verdict === 'string' && reviewRes.value.verdict.length > 0, 'replay review returned verified verdict');
+  assert.ok(Array.isArray(reviewRes.value?.findings) && reviewRes.value.findings.length > 0, 'replay review findings survived verifyReview');
+
+  const askRes = await call('dota2ai_replay_ask', {
+    match_id: AGENT_MATCH,
+    hero: 'beastmaster',
+    question: 'Which death hurt the most?',
+    lang: 'en',
+  });
+  assert.equal(askRes.isError, false, `dota2ai_replay_ask error: ${JSON.stringify(askRes)}`);
+  assert.ok(typeof askRes.value?.answer === 'string' && askRes.value.answer.includes('36:05'), `dota2ai_replay_ask returned scripted answer: ${JSON.stringify(askRes.value)}`);
 
   const bad = await call('dota2ai_match_scoreboard', {});
   assert.equal(bad.isError, true, 'missing match_id is refused');
@@ -499,5 +579,7 @@ try {
 } finally {
   await fiber?.dispose();
   disposeTypert?.();
+  try { process.chdir(tmpdir()); } catch { /* ignore */ }
   rmSync(home, { recursive: true, force: true });
+  rmSync(smokeCwd, { recursive: true, force: true });
 }

@@ -115,9 +115,9 @@ One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`),
 
 | Surface | Best for | Setup | API Key | Limits |
 | --- | --- | --- | --- | --- |
-| **[1. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None | Shared daily site cap |
+| **[1. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None (or optional browser-local BYOK DeepSeek key) | 2 free/day hosted cap; **unlimited** on own BYOK key |
 | **[2. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recommended)* | Unlimited private reviews with full embedded UI | Download desktop app + paste 1 sentence | Your own (in DSH) | **None** — local & private |
-| **[3. MCP Server (`dota2.ai/mcp`)](#3-mcp-server-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants | 1 command or 1-click install | None | Same hosted daily cap |
+| **[3. MCP Server (`dota2.ai/mcp`)](#3-mcp-server-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants (and Grok Bot) | 1 command or 1-click install | None | Same hosted daily cap |
 | **[4. CLI (`packages/cli`) & HTTP API](#4-cli-packagescli--http-api)** | Scripts, pipelines & `<5 ms` offline Dota 2 Wiki | Clone repo + `npm ci` | None | Per-caller rate limit |
 
 ### 1. Web (`https://dota2.ai`)
