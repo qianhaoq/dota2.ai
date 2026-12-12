@@ -294,6 +294,14 @@ try {
             yield { type: 'finish', reason: { kind: 'tool-use' } };
             return;
           }
+          // The patch advisor looks the hero up, then answers. Only a turn with a tool call carries a
+          // turn_manifest: a text-only turn has nothing to replay, so the advisor signs none.
+          if (toolNames.includes('hero_patch') && last?.role !== 'tool') {
+            for (const chunk of emitCalls([{ id: 'p', name: 'hero_patch', args: { hero: 'beastmaster' } }])) yield chunk;
+            yield { type: 'usage', usage: { inputTokens: 60, outputTokens: 12 } };
+            yield { type: 'finish', reason: { kind: 'tool-use' } };
+            return;
+          }
           yield { type: 'text-delta', index: 0, text: 'Beastmaster works cleanly on patch 7.42.' };
           yield { type: 'usage', usage: { inputTokens: 40, outputTokens: 10 } };
           yield { type: 'finish', reason: { kind: 'stop' } };
@@ -397,13 +405,14 @@ try {
     streamFrames.push(frame);
   }
   assert.equal(streamFrames.at(-1)?.done, true, 'patch advisor stream completes cleanly');
-  const streamedPatchText = streamFrames
-    .map((f) => (typeof f.replace_text === 'string' ? f.replace_text : typeof f.delta === 'string' ? f.delta : typeof f.text === 'string' ? f.text : ''))
-    .join('');
-  assert.ok(
-    streamedPatchText.includes('Beastmaster'),
-    `patch advisor streamed answer from host llm (frames=${JSON.stringify(streamFrames)})`,
-  );
+  let patchStreamed = '';
+  for (const f of streamFrames) {
+    if (typeof f.delta === 'string') patchStreamed += f.delta;
+    if (typeof f.replace_text === 'string') patchStreamed = f.replace_text;
+    if (typeof f.text === 'string') patchStreamed += f.text;
+  }
+  assert.ok(patchStreamed.includes('Beastmaster'), `patch advisor streamed answer from host llm: ${JSON.stringify(streamFrames)}`);
+  assert.ok(streamFrames.some((f) => typeof f.turn_manifest === 'string' && f.turn_manifest.length > 0), 'patch advisor stream emits turn_manifest');
 
   const localPatchAdvisor = await call('dota2ai_patch_advisor', { question: 'How is Beastmaster in 7.42?', lang: 'en' });
   assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));

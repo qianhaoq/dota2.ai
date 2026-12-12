@@ -135,7 +135,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`.
+Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`. Встроенный интерфейс DSH поддерживает потоковый SSE наравне с вебом: чат по матчу, пати-разбор (`/api/agent/:id/team-audit/stream`), шаги инструментов Player Coach (`/api/agent/players/:id/coach`) и инкрементальные ответы советника по патчу (`/api/patch/chat` с `turn_manifest`).
 
 **Обработка сбоев и диагностика:** интерфейс разбора разделяет временные сбои модели/сети (для них сохраняется кнопка **Повторить**) и неповторяемые внутренние ошибки (`internal_error`, где кнопка **Повторить** скрыта, так как повтор не исправит локальный сбой). В DeepSeek Harness внутренние ошибки записывают очищенную от секретов и путей домашнего каталога диагностику, а также числовые тайминги вызовов LLM в логи хоста DSH, и подсказывают проверить логи или обновить плагин `@qianhaoq/dsh-dota2ai`.
 
