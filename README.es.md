@@ -174,6 +174,8 @@ Tras clonar el repositorio y ejecutar `npm ci`, añade a `claude_desktop_config.
 
 ¿No usas un cliente MCP? Apunta cualquier agente con acceso web a **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
 
+Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dota2ai-Channel-Secret` o `Authorization: Bearer <secret>`, nunca en la URL) y `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX`, el tráfico de Grok Bot sobre `/mcp` usa su propia cuota diaria en lugar de compartir el límite de 2/día por IP de salida (manteniendo los límites globales del sitio) y se contabiliza en el canal `grok` en `/stats`.
+
 ### 4. CLI (`packages/cli`) y HTTP API
 
 La CLI se ejecuta directamente desde una copia del repositorio (aún no publicada en npm) y soporta `--lang en|zh|ru|es` y `--json` en todos los comandos, incluida una **Wiki offline de Dota 2 en `<5 ms`**:

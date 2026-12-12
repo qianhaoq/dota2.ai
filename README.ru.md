@@ -174,6 +174,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 Нет MCP-клиента? Передайте любому веб-агенту **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
 
+Выделенный канал Grok Bot: при настройке `GROK_CHANNEL_SECRET` (заголовок `X-Dota2ai-Channel-Secret` или `Authorization: Bearer <secret>`, без передачи в URL) и `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` запросы Grok Bot к `/mcp` получают собственную дневную квоту вместо общего лимита 2/день на один исходящий IP (глобальные лимиты сайта сохраняются), а `/stats` учитывает их в отдельном канале `grok`.
+
 ### 4. CLI (`packages/cli`) и HTTP API
 
 CLI запускается из клона репозитория (пока не опубликован в npm), поддерживает `--lang en|zh|ru|es` и `--json` во всех командах и включает **офлайн-вики Dota 2 (`<5 мс`)**:
