@@ -7,6 +7,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { parseToolArguments, resolveRepairableTools } from '../../../lib/agent/loop.js';
 import { parseDshUsage } from '../../../lib/agent/usage.js';
 
 const esc = (s) => String(s ?? '').replace(/[^A-Za-z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`);
@@ -87,25 +88,38 @@ export const DEFAULT_MAX_TOKENS = 32_768;
  * Build a `complete({ system, messages, tools, signal })` function backed by
  * `ctx.llm` for one concrete `{ provider, model, reasoningEffort? }` route.
  */
-export function createDshComplete({ ctx, route, primitives = fallbackPrimitives, maxTokens = DEFAULT_MAX_TOKENS }) {
+export function createDshComplete({
+  ctx,
+  route,
+  primitives = fallbackPrimitives,
+  maxTokens = DEFAULT_MAX_TOKENS,
+  repairableTools: defaultRepairableTools = undefined,
+  log = () => {},
+  now = () => Date.now(),
+}) {
   const { BlockAssembler, createUserMessage, createAssistantMessage, createToolResultMessage } = {
     ...fallbackPrimitives,
     ...primitives,
   };
-  return async ({ system, messages = [], tools = [], signal, onDelta }) => {
+  return async ({ system, messages = [], tools = [], signal = undefined, onDelta = undefined, repairableTools = undefined, reasoningEffort = undefined }) => {
     const llm = ctx.get?.('llm') ?? ctx.llm;
     if (!llm) {
       const err = new Error('DSH model service is unavailable');
       err.status = 503;
       throw err;
     }
-    let effort = route.reasoningEffort;
+    const repairSet = resolveRepairableTools(repairableTools, defaultRepairableTools);
+    let effort = typeof reasoningEffort === 'string' && reasoningEffort ? reasoningEffort : route.reasoningEffort;
     let resolvedMaxTokens = maxTokens;
     if (typeof llm.resolveModelInfo === 'function') {
       try {
         const info = await llm.resolveModelInfo(route.provider, route.model, signal);
-        if (effort && info?.reasoning?.efforts && !info.reasoning.efforts.some((e) => e.id === effort)) {
-          effort = undefined;
+        if (effort) {
+          if (info?.reasoning === false || info?.reasoning?.supported === false) {
+            effort = undefined;
+          } else if (Array.isArray(info?.reasoning?.efforts) && !info.reasoning.efforts.some((e) => e.id === effort)) {
+            effort = undefined;
+          }
         }
         if (Number.isInteger(info?.defaultMaxTokens) && info.defaultMaxTokens > 0 && info.defaultMaxTokens < resolvedMaxTokens) {
           resolvedMaxTokens = info.defaultMaxTokens;
@@ -170,39 +184,80 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
       ? tools.map((t) => ({ name: t.name, description: t.description ?? '', parameters: t.input_schema ?? { type: 'object', properties: {} } }))
       : undefined;
 
+    const startedAt = now();
+    let firstChunkMs = null;
+    let lastChunkAt = null;
+    let maxGapMs = null;
+    let reasoningStreamed = false;
+    let chunkCount = 0;
+    let outcome = 'ok';
     const assembler = new BlockAssembler();
-    const streamSource = typeof llm.prepareCall === 'function'
-      ? await llm.prepareCall(callConfig, signal)
-      : { config: callConfig, stream: (opts) => llm.stream(opts) };
+    try {
+      const streamSource = typeof llm.prepareCall === 'function'
+        ? await llm.prepareCall(callConfig, signal)
+        : { config: callConfig, stream: (opts) => llm.stream(opts) };
 
-    let sawToolCall = false;
-    for await (const chunk of streamSource.stream({
-      ...streamSource.config,
-      ...(system ? { system } : {}),
-      messages: dshMessages,
-      ...(dshTools ? { tools: dshTools } : {}),
-      ...(signal ? { signal } : {}),
-    })) {
-      assembler.push(chunk);
-      if (chunk?.type === 'tool-call-delta' || (chunk?.type === 'block-start' && chunk?.blockType === 'tool-call')) {
-        sawToolCall = true;
-      } else if (typeof onDelta === 'function' && !sawToolCall && chunk?.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text) {
-        onDelta(chunk.text);
+      let sawToolCall = false;
+      for await (const chunk of streamSource.stream({
+        ...streamSource.config,
+        ...(system ? { system } : {}),
+        messages: dshMessages,
+        ...(dshTools ? { tools: dshTools } : {}),
+        ...(signal ? { signal } : {}),
+      })) {
+        const t = now();
+        if (firstChunkMs === null) {
+          firstChunkMs = Math.max(0, Math.round(t - startedAt));
+        } else if (lastChunkAt !== null) {
+          const gap = Math.max(0, Math.round(t - lastChunkAt));
+          if (maxGapMs === null || gap > maxGapMs) maxGapMs = gap;
+        }
+        lastChunkAt = t;
+        chunkCount += 1;
+        if (
+          chunk?.type === 'reasoning-delta'
+          || (chunk?.type === 'block-start' && chunk?.blockType === 'reasoning')
+          || (chunk?.type === 'block-end' && chunk?.block?.type === 'reasoning')
+        ) {
+          reasoningStreamed = true;
+        }
+        assembler.push(chunk);
+        if (chunk?.type === 'tool-call-delta' || (chunk?.type === 'block-start' && chunk?.blockType === 'tool-call')) {
+          sawToolCall = true;
+        } else if (typeof onDelta === 'function' && !sawToolCall && chunk?.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text) {
+          onDelta(chunk.text);
+        }
       }
+
+      const finish = assembler.finish;
+      if (finish?.kind === 'aborted' || signal?.aborted) {
+        outcome = 'aborted';
+        const err = new DOMException(finish?.failure?.message || 'Aborted', 'AbortError');
+        throw err;
+      }
+      if (finish?.kind === 'error') {
+        outcome = 'error';
+        const err = new Error(finish.failure?.message || 'Model call failed');
+        err.fromProvider = true;
+        if (Number.isInteger(finish.failure?.status)) err.status = finish.failure.status;
+        else if (finish.failure?.code === 'AUTH') err.status = 401;
+        else if (finish.failure?.code === 'RATE_LIMIT') err.status = 429;
+        throw err;
+      }
+      if (finish?.kind === 'max-tokens') {
+        outcome = 'max_tokens';
+      }
+    } catch (err) {
+      if (outcome === 'ok') {
+        outcome = signal?.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError' ? 'aborted' : 'error';
+      }
+      throw err;
+    } finally {
+      const totalMs = Math.max(0, Math.round(now() - startedAt));
+      log(`dsh llm timing model=${route.provider}/${route.model} status=${outcome} first_chunk_ms=${firstChunkMs ?? 'none'} max_gap_ms=${maxGapMs ?? 'none'} total_ms=${totalMs} chunks=${chunkCount} reasoning_streamed=${reasoningStreamed}`);
     }
 
     const finish = assembler.finish;
-    if (finish?.kind === 'aborted' || signal?.aborted) {
-      const err = new DOMException(finish?.failure?.message || 'Aborted', 'AbortError');
-      throw err;
-    }
-    if (finish?.kind === 'error') {
-      const err = new Error(finish.failure?.message || 'Model call failed');
-      if (Number.isInteger(finish.failure?.status)) err.status = finish.failure.status;
-      else if (finish.failure?.code === 'AUTH') err.status = 401;
-      else if (finish.failure?.code === 'RATE_LIMIT') err.status = 429;
-      throw err;
-    }
 
     let text = '';
     let reasoning = '';
@@ -214,22 +269,14 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
       if (b.type === 'text') text += b.text ?? '';
       else if (b.type === 'reasoning') reasoning += b.text ?? '';
       else if (b.type === 'tool-call') {
-        let args = {};
-        let argsError = false;
-        try {
-          args = b.arguments ? JSON.parse(b.arguments) : {};
-        } catch {
-          argsError = true;
-        }
-        if (args == null || typeof args !== 'object' || Array.isArray(args)) {
-          args = {};
-          argsError = true;
-        }
+        const allowRepair = finish?.kind !== 'max-tokens' && repairSet.has(b.name);
+        const { args, argsError, argsRepaired, rawArgs } = parseToolArguments(b.arguments, { allowRepair });
         toolCalls.push({
           id: b.id ?? `call_${i}`,
           name: b.name,
           args,
           ...(argsError ? { argsError } : {}),
+          ...(argsRepaired ? { argsRepaired, rawArgs } : {}),
         });
       }
     }
@@ -254,7 +301,7 @@ export function createDshComplete({ ctx, route, primitives = fallbackPrimitives,
  * - Discovers all advertised models across `ctx.llm.listProviders()` in the
  *   background and refreshes whenever `'llm/adapters-updated'` fires.
  */
-export function createDshModelRegistry({ ctx, primitives = fallbackPrimitives }) {
+export function createDshModelRegistry({ ctx, primitives = fallbackPrimitives, log = () => {}, now = () => Date.now() }) {
   /** @type {Map<string, { provider: string, providerName: string, model: string, modelName: string }>} */
   let discovered = new Map();
   let refreshing = null;
@@ -309,7 +356,7 @@ export function createDshModelRegistry({ ctx, primitives = fallbackPrimitives })
       if (models[id]) return id;
       const route = { provider, model, ...(reasoningEffort ? { reasoningEffort } : {}) };
       models[id] = {
-        complete: createDshComplete({ ctx, route, primitives }),
+        complete: createDshComplete({ ctx, route, primitives, log, now }),
         name: `${provider}/${model}`,
         // Host models may include slow thinking models or remote gateways: allow the 25-min ceiling.
         maxMs: 25 * 60_000,

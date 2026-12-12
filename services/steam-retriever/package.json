@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Small always-on service: asks the Dota 2 Game Coordinator for match details and player match history over a logged-in Steam session, and serves them as JSON to dota2.ai.",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "server.mjs",
   "scripts": {

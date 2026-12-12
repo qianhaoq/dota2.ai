@@ -65,6 +65,10 @@ node --check server.js # 服务端语法
 - 产品反馈：应用内「反馈 / Feedback」打开站内留言表单，提交到 `/api/feedback`（stdout `[feedback:record]` → Cloud Logging；本地另有 best-effort `data/feedback.jsonl`）；贡献与缺陷讨论仍走 GitHub Issues。
 - 建议仓库管理员开启 Secret scanning 与 Push protection（见 `SECURITY.md`）。
 
+## 许可
+
+本项目以 [Apache-2.0](LICENSE) 发布。你提交的贡献（PR、补丁）即按同一许可授权给本项目及其使用者（许可第 5 条），无需另签协议；请只提交你有权这样授权的内容。不属于本项目的素材与数据（Valve 的游戏内容、中文维基与 OpenDota / STRATZ 的数据）不在许可范围内，见 [NOTICE](NOTICE)。
+
 ## 商标与版权说明
 
 本项目是开源的粉丝作品，**与 Valve Corporation 无关联，也未获得其授权或赞助**。Dota、Dota 2、Steam 以及所有英雄名称、形象和素材版权归 Valve 所有。运行时引用的英雄数据来自公开的 OpenDota / Steam 接口。请勿以暗示官方背书的方式使用这些名称或素材。
@@ -128,6 +132,10 @@ Only the repository owner's own PRs merge automatically. Every other PR (forks, 
 - Never commit `.env`, API keys, or other people's data (match IDs / Steam IDs included).
 - Product feedback: in-app Feedback opens a leave-a-message form that POSTs to `/api/feedback` (durable: stdout `[feedback:record]` → Cloud Logging; local best-effort `data/feedback.jsonl`); contribution/bug discussion still via GitHub Issues.
 - Maintainers: enable Secret scanning and Push protection (see `SECURITY.md`).
+
+## License
+
+The project is released under [Apache-2.0](LICENSE). A contribution you submit (a PR, a patch) is licensed to the project and its users under the same terms (Section 5), with no separate agreement to sign; submit only what you have the right to license this way. Material that is not the project's own (Valve's game content, the Chinese wiki, OpenDota / STRATZ data) is not covered by the license: see [NOTICE](NOTICE).
 
 ## Trademark notice
 

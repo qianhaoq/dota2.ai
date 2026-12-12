@@ -268,7 +268,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
     },
     'dota2ai/getProfile': {
       service: 'dota2ai',
-      description: 'Read durable user account, reviewed history, and active training goal.',
+      description: 'Read durable user account, reviewed history, and local user profile state (dota2ai.user.v1).',
       invocation: { kind: 'direct' },
       parameters: [],
       result: {
@@ -277,14 +277,14 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         create: profileSchema,
         jsonSchema: {
           ...profileJsonSchema,
-          required: ['accountId', 'reviewed', 'seenUntil', 'goal', 'goalChecks'],
+          required: ['accountId', 'reviewed', 'seenUntil'],
           additionalProperties: true,
         },
       },
     },
     'dota2ai/saveProfile': {
       service: 'dota2ai',
-      description: 'Persist updates to user account, reviewed history, or active training goal.',
+      description: 'Persist updates to user account, reviewed history, or local user profile state (dota2ai.user.v1).',
       invocation: { kind: 'direct' },
       parameters: [
         {
@@ -310,7 +310,7 @@ export const TYPERT_REMOTE = createTypertRemoteInfo({
         create: profileSchema,
         jsonSchema: {
           ...profileJsonSchema,
-          required: ['accountId', 'reviewed', 'seenUntil', 'goal', 'goalChecks'],
+          required: ['accountId', 'reviewed', 'seenUntil'],
           additionalProperties: true,
         },
       },

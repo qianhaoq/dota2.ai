@@ -31,6 +31,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'LICENSE'
+      - 'NOTICE'
       - '.github/workflows/dsh-release.yml'
       - '.github/scripts/dsh-release-meta.mjs'
     tags: ['dsh-v*']
@@ -214,8 +215,9 @@ jobs:
           cat "${publish_log}"
 
           if [ "${publish_rc}" -ne 0 ]; then
-            if grep -Eq "E409|409 Conflict" "${publish_log}" && grep -Fq "${VERSION}" "${publish_log}" && grep -Eqi "previously staged version|previously published versions" "${publish_log}"; then
-              echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} was already staged/published on npm (409 Conflict); waiting for registry propagation..."
+            tarball_path=$(ls ./dist-dsh/*.tgz | head -n 1)
+            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}"; then
+              echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm with matching dist.shasum; treating duplicate publish as idempotent success."
             else
               exit "${publish_rc}"
             fi
@@ -238,7 +240,7 @@ jobs:
             sleep 5
           done
           if [ "${verified}" != "true" ] && [ "${publish_rc}" -ne 0 ]; then
-            echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} returned 409 staged conflict; registry CDN propagation still in progress."
+            echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} matched registry dist.shasum after duplicate publish; dist-tags.latest propagation still in progress."
           fi
           curl -fsSL -X PUT "https://registry.npmmirror.com/@qianhaoq/dsh-dota2ai/sync" > /dev/null || true
 

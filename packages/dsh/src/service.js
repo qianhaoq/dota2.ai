@@ -30,6 +30,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
+import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
 import { dispatchMechanicsQuery, dispatchWikiQuery } from '../../../lib/agent/wikiLookup.js';
 import { aboutOf, runAdvisor, parseAdvisorBody } from '../../../lib/patch/advisor.js';
@@ -69,9 +70,9 @@ export function synthesizeMatchFromScoreboard(board) {
     match_id: board.match.id,
     start_time: board.match.start_time ?? null,
     duration: board.match.duration ?? null,
-    radiant_win: board.match.radiant_win,
-    radiant_score: board.match.score?.[0] ?? 0,
-    dire_score: board.match.score?.[1] ?? 0,
+    radiant_win: typeof board.match.radiant_win === 'boolean' ? board.match.radiant_win : null,
+    radiant_score: board.match.score?.[0] ?? null,
+    dire_score: board.match.score?.[1] ?? null,
     ...(PATCH_IDS[board.match.patch] ? { patch: PATCH_IDS[board.match.patch] } : {}),
     ...(Number.isInteger(board.match.game_mode) && board.match.game_mode > 0
       ? { game_mode: board.match.game_mode }
@@ -92,23 +93,23 @@ export function synthesizeMatchFromScoreboard(board) {
     ...(typeof board.match.standard_benchmarks_apply === 'boolean' ? { standard_benchmarks_apply: board.match.standard_benchmarks_apply } : {}),
     ...(goldAdv ? { radiant_gold_adv: goldAdv } : {}),
     players: board.players.map((p) => {
-      const isRadiant = Boolean(p.radiant);
+      const isRadiant = typeof p.radiant === 'boolean' ? p.radiant : null;
       return {
-        player_slot: isRadiant ? (radiantIdx += 1) - 1 : 128 + (direIdx += 1) - 1,
+        player_slot: isRadiant === true ? (radiantIdx += 1) - 1 : isRadiant === false ? 128 + (direIdx += 1) - 1 : null,
         isRadiant,
         account_id: p.account_id ?? null,
         rank_tier: p.rank_tier ?? null,
-        hero_id: p.hero?.id ?? 0,
-        kills: p.kda?.[0] ?? 0,
-        deaths: p.kda?.[1] ?? 0,
-        assists: p.kda?.[2] ?? 0,
-        net_worth: p.net_worth ?? 0,
-        gold_per_min: p.gpm ?? 0,
-        xp_per_min: p.xpm ?? 0,
-        last_hits: p.last_hits ?? 0,
-        denies: p.denies ?? 0,
-        hero_damage: p.hero_damage ?? 0,
-        tower_damage: p.tower_damage ?? 0,
+        hero_id: p.hero?.id ?? null,
+        kills: p.kda?.[0] ?? null,
+        deaths: p.kda?.[1] ?? null,
+        assists: p.kda?.[2] ?? null,
+        net_worth: p.net_worth ?? null,
+        gold_per_min: p.gpm ?? null,
+        xp_per_min: p.xpm ?? null,
+        last_hits: p.last_hits ?? null,
+        denies: p.denies ?? null,
+        hero_damage: p.hero_damage ?? null,
+        tower_damage: p.tower_damage ?? null,
         ...(p.level != null ? { level: p.level } : {}),
         ...(p.obs_placed != null ? { obs_placed: p.obs_placed } : {}),
         ...(p.benchmarks ? { benchmarks: p.benchmarks } : {}),
@@ -235,7 +236,17 @@ export function createDshService({
     });
   };
 
-  const models = createDshModelRegistry({ ctx, primitives: llmPrimitives });
+  const models = createDshModelRegistry({ ctx, primitives: llmPrimitives, log, now });
+  const logStreamError = (route, error) => {
+    const local = formatLocalErrorForLog(error);
+    if (local) {
+      log(`dsh stream error route=${route}: ${local}`);
+    } else {
+      const status = Number.isInteger(error?.status) ? ` status=${error.status}` : '';
+      const cls = error?.constructor?.name ?? error?.name ?? 'Error';
+      log(`dsh stream error route=${route}:${status} (${cls})`);
+    }
+  };
 
   // Short-TTL in-memory match cache + in-flight dedup + OpenDota outage cooldown so CN/blocked networks
   // never stall repeatedly for 15s on api.opendota.com when dota2.ai (/api/agent/:id/scoreboard) is reachable.
@@ -528,17 +539,31 @@ export function createDshService({
 
   const recent = {
     async get(accountId) {
-      try {
-        const res = await siteFetch(
-          `${apiBase}/api/agent/players/${encodeURIComponent(String(accountId))}/recent`,
-          { signal: AbortSignal.timeout(PLAYER_TRENDS_TIMEOUT_MS) },
-        );
-        if (!res.ok) return { matches: [] };
-        const body = await res.json().catch(() => ({}));
-        return { matches: Array.isArray(body?.matches) ? body.matches : [] };
-      } catch {
-        return { matches: [] };
+      const res = await siteFetch(
+        `${apiBase}/api/agent/players/${encodeURIComponent(String(accountId))}/recent`,
+        { signal: AbortSignal.timeout(PLAYER_TRENDS_TIMEOUT_MS) },
+      );
+      if (!res.ok) {
+        throw Object.assign(new Error(`Recent matches request failed (HTTP ${res.status})`), {
+          code: res.status === 404 ? 'NOT_FOUND' : 'UPSTREAM',
+          status: res.status,
+        });
       }
+      let body;
+      try {
+        body = await res.json();
+      } catch (cause) {
+        throw Object.assign(new Error('Recent matches response was not valid JSON'), {
+          code: 'UPSTREAM',
+          cause,
+        });
+      }
+      if (!Array.isArray(body?.matches)) {
+        throw Object.assign(new Error('Recent matches payload missing matches list'), {
+          code: 'UPSTREAM',
+        });
+      }
+      return { ...body, matches: body.matches };
     },
   };
 
@@ -1170,7 +1195,10 @@ export function createDshService({
         }
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/evidence$/))) {
-        return reply(await agentHandlers.evidence(decodeURIComponent(match[1]), queryObj()));
+        const id = decodeURIComponent(match[1]);
+        const query = queryObj();
+        if (MATCH_ID.test(id) && query.model != null && query.model !== '') await models.refresh();
+        return reply(await agentHandlers.evidence(id, query));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/moment$/))) {
         return reply(await agentHandlers.moment(decodeURIComponent(match[1]), queryObj()));
@@ -1349,8 +1377,11 @@ export function createDshService({
         } else {
           yield { error: out?.reason ?? out?.status ?? 'failed' };
         }
-      } catch {
-        if (!signal?.aborted) yield { error: 'failed' };
+      } catch (error) {
+        if (!signal?.aborted) {
+          logStreamError('player_coach', error);
+          yield { error: 'failed' };
+        }
       }
       yield { done: true };
       return;
@@ -1412,8 +1443,9 @@ export function createDshService({
           if (sentDelta) yield { replace_text: '' };
           yield { error: out?.status ?? 'failed' };
         }
-      } catch {
+      } catch (error) {
         if (!signal?.aborted) {
+          logStreamError('chat', error);
           if (sentDelta) yield { replace_text: '' };
           yield { error: 'failed' };
         }
@@ -1458,8 +1490,11 @@ export function createDshService({
         }
         if (out?.status === 'ok') yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}) };
         else yield { error: out?.status ?? 'failed' };
-      } catch {
-        if (!signal?.aborted) yield { error: 'failed' };
+      } catch (error) {
+        if (!signal?.aborted) {
+          logStreamError('patch_chat', error);
+          yield { error: 'failed' };
+        }
       }
       yield { done: true };
       return;
@@ -1474,6 +1509,7 @@ export function createDshService({
     models,
     agent,
     coach,
+    recent,
     playerHistory,
     replay,
     replayArchive,

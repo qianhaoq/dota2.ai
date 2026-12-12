@@ -120,7 +120,12 @@ export function apply(ctx, config = {}) {
     scope.plugin(Dota2AiRemote, dshService);
   });
 
-  for (const options of toolOptions({ coach: dshService.coach, replay: dshService.replay, lang: config.lang })) {
+  for (const options of toolOptions({
+    coach: dshService.coach,
+    replay: dshService.replay,
+    lang: config.lang,
+    log: (msg) => logger?.warn?.(msg),
+  })) {
     const tool = defineTool(options);
     ctx.effect(() => ctx.tools.register(tool));
   }

@@ -4,7 +4,9 @@
 // Usage:
 //   node .github/scripts/dsh-release-meta.mjs version [--tag <ref>] [--pkg packages/dsh/package.json] [--allow-registry-fallback] [--require-bundled-changes] [--out-github-output <file>]
 //   node .github/scripts/dsh-release-meta.mjs notes --version <v> [--prev-tag <t>] [--out <file>]
+//   node .github/scripts/dsh-release-meta.mjs verify-published --version <v> --tarball <path> [--pkg packages/dsh/package.json] [--registry <url>]
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +38,7 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'package.json',
   'package-lock.json',
   'LICENSE',
+  'NOTICE',
   '.github/workflows/dsh-release.yml',
   '.github/scripts/dsh-release-meta.mjs',
 ]);
@@ -558,6 +561,125 @@ export async function probeNpmVersionPublished({
   }
 }
 
+const SHA1_HEX_RE = /^[0-9a-f]{40}$/;
+
+/**
+ * Compute the lowercase SHA-1 hex digest (`dist.shasum`) of a local `.tgz` tarball.
+ * @param {string} tarballPath
+ */
+export function computeTarballShasum(tarballPath) {
+  return createHash('sha1').update(readFileSync(tarballPath)).digest('hex');
+}
+
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Verify whether a failed `npm publish` is an idempotent duplicate publish of the exact
+ * same tarball by querying `/<pkg>/<version>` on the npm registry and comparing `dist.shasum`.
+ *
+ * Fails closed unless the registry serves that exact `version` with HTTP 200 and a
+ * `dist.shasum` matching `tarballShasum`.
+ *
+ * @param {{
+ *   packageName?: string,
+ *   version: string,
+ *   tarballShasum: string,
+ *   registryUrl?: string,
+ *   fetchImpl?: (url: string, init?: RequestInit) => Promise<{ status: number, ok: boolean, json?: () => Promise<any> }>,
+ *   maxAttempts?: number,
+ *   delayMs?: number,
+ *   sleepImpl?: (ms: number) => Promise<void>,
+ * }} opts
+ * @returns {Promise<{ idempotent: boolean, reason: 'matching_shasum' | 'shasum_mismatch' | 'not_published' | 'registry_error' | 'invalid_input', publishedShasum: string | null, localShasum: string | null, status?: number }>}
+ */
+export async function verifyNpmPublishIdempotency({
+  packageName = DEFAULT_PACKAGE_NAME,
+  version,
+  tarballShasum,
+  registryUrl = 'https://registry.npmjs.org',
+  fetchImpl = globalThis.fetch,
+  maxAttempts = 4,
+  delayMs = 2_000,
+  sleepImpl = defaultSleep,
+}) {
+  const localShasum = typeof tarballShasum === 'string' ? tarballShasum.trim().toLowerCase() : '';
+  if (!parseSemver(version) || !SHA1_HEX_RE.test(localShasum)) {
+    return {
+      idempotent: false,
+      reason: 'invalid_input',
+      publishedShasum: null,
+      localShasum: localShasum || null,
+    };
+  }
+  const encoded = packageName.startsWith('@')
+    ? `@${packageName.slice(1).replace('/', '%2f')}`
+    : encodeURIComponent(packageName);
+  const url = `${registryUrl.replace(/\/+$/, '')}/${encoded}/${encodeURIComponent(version)}`;
+  const attempts = Number.isInteger(maxAttempts) && maxAttempts > 0 ? maxAttempts : 1;
+  let lastReason = 'not_published';
+  let lastStatus;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, {
+        headers: {
+          accept: 'application/json',
+          'cache-control': 'no-cache',
+          pragma: 'no-cache',
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) {
+        const data = typeof res.json === 'function' ? await res.json() : null;
+        if (!data || data.version !== version) {
+          return {
+            idempotent: false,
+            reason: 'shasum_mismatch',
+            publishedShasum: null,
+            localShasum,
+            status: res.status,
+          };
+        }
+        const publishedShasum = typeof data?.dist?.shasum === 'string'
+          ? data.dist.shasum.trim().toLowerCase()
+          : '';
+        if (SHA1_HEX_RE.test(publishedShasum) && publishedShasum === localShasum) {
+          return {
+            idempotent: true,
+            reason: 'matching_shasum',
+            publishedShasum,
+            localShasum,
+            status: res.status,
+          };
+        }
+        return {
+          idempotent: false,
+          reason: 'shasum_mismatch',
+          publishedShasum: publishedShasum || null,
+          localShasum,
+          status: res.status,
+        };
+      }
+      lastStatus = res.status;
+      lastReason = res.status === 404 ? 'not_published' : 'registry_error';
+    } catch {
+      lastStatus = undefined;
+      lastReason = 'registry_error';
+    }
+    if (attempt < attempts && delayMs > 0) {
+      await sleepImpl(delayMs);
+    }
+  }
+
+  return {
+    idempotent: false,
+    reason: lastReason,
+    publishedShasum: null,
+    localShasum,
+    ...(lastStatus != null ? { status: lastStatus } : {}),
+  };
+}
+
 /**
  * @param {{
  *   version?: string,
@@ -800,7 +922,33 @@ async function runCli(argv) {
     return;
   }
 
-  throw new Error(`Unknown subcommand "${subcommand ?? ''}". Expected "version" or "notes".`);
+  if (subcommand === 'verify-published') {
+    const flags = parseFlags(rest, new Set(['version', 'tarball', 'pkg', 'registry']));
+    const version = flags.version;
+    const tarball = flags.tarball;
+    if (!version) throw new Error('Missing required flag: --version <semver>');
+    if (!parseSemver(version)) throw new Error(`Invalid --version value: ${version}`);
+    if (!tarball) throw new Error('Missing required flag: --tarball <path>');
+    const tarballPath = resolve(tarball);
+    if (!existsSync(tarballPath)) throw new Error(`Tarball not found: ${tarballPath}`);
+    const pkgPath = resolve(flags.pkg ?? 'packages/dsh/package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const packageName = typeof pkg.name === 'string' && pkg.name ? pkg.name : DEFAULT_PACKAGE_NAME;
+    const tarballShasum = computeTarballShasum(tarballPath);
+    const result = await verifyNpmPublishIdempotency({
+      packageName,
+      version,
+      tarballShasum,
+      ...(flags.registry ? { registryUrl: flags.registry } : {}),
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (!result.idempotent) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  throw new Error(`Unknown subcommand "${subcommand ?? ''}". Expected "version", "notes", or "verify-published".`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -9,7 +9,7 @@
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
 [![Dota 2 7.42 / 7.42a 版本](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![许可: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+[![许可: Apache-2.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-Apache--2.0-d6b46a.svg)](LICENSE)
 
 [**核心体验**](#玩家打开复盘能看到什么) · [**真实对局 Demo（`#9100904020`）**](#一场真实对局从-dem-到复盘判词) · [**4 种使用方式**](#4-种使用方式) · [**工作原理与工程铁律**](#工作原理与工程铁律) · [**自托管与开发**](#自托管与本地开发) · [**开源与反馈**](#开源反馈与联系) · [**English**](README.md) · [**Русский**](README.ru.md) · [**Español**](README.es.md)
 
@@ -148,6 +148,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 共享本机 `$DSH_HOME/dota2ai` 缓存，内置 11 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_player_coach`（近 30 场标准 PvP 玩家维度跨场复盘与连败诊断）、`dota2ai_patch_advisor`。
 
+**失败分流与诊断日志**：复盘界面将可重试的模型/网络瞬时故障（保留 **重试** 按钮）与不可通过重试解决的内部错误（`internal_error`，隐藏 **重试** 按钮，避免反复重试）区分呈现；在 DeepSeek Harness 中，内部错误会把脱敏后的本地诊断（自动剥离密钥与用户家目录）以及仅含数字的每次模型调用耗时写入 DSH 宿主日志，并引导查看日志或更新 `@qianhaoq/dsh-dota2ai` 插件。
+
 </details>
 
 ### 3. MCP 服务（Claude Code、Claude Desktop、Codex、Gemini CLI、Cursor、VS Code）
@@ -254,6 +256,6 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - **问题反馈与功能建议**：[https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
 - **X（更新动态与私信）**：[https://x.com/kilocean](https://x.com/kilocean)
 - **联系邮箱**：[qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
-- **开源许可**：[PolyForm-Noncommercial-1.0.0](LICENSE) — 个人复盘、学习、研究及非商业工具免费使用；商业托管或付费产品需另行取得商业授权。
+- **开源许可**：[Apache-2.0](LICENSE) — 可自由使用、修改、自部署和二次开发（含商用），保留许可文本与 [NOTICE](NOTICE) 即可。Valve 的游戏素材以及 `NOTICE` 列出的其他第三方数据不在许可范围内。
 
 <sub>粉丝项目，与 Valve Corporation 及完美世界无关，也未获其认可。Dota、Dota 2 和 Steam 是 Valve Corporation 的商标。</sub>

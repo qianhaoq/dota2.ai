@@ -10,6 +10,7 @@ import {
   bumpPatch,
   checkReleaseFreshness,
   compareSemver,
+  computeTarballShasum,
   fetchNpmVersions,
   formatGithubOutput,
   generateReleaseNotes,
@@ -20,6 +21,7 @@ import {
   readChangedFilesSinceTag,
   resolveNextVersion,
   resolveReleasePlan,
+  verifyNpmPublishIdempotency,
 } from '../../.github/scripts/dsh-release-meta.mjs';
 import { releaseManifest } from '../../packages/dsh/scripts/pack.mjs';
 
@@ -322,6 +324,7 @@ describe('hasBundledChanges & workflow_run bundled-path gating', () => {
     expect(hasBundledChanges(['packages/review-engine/data/static-heroes.json'])).toBe(true);
     expect(hasBundledChanges(['lib/aiLanguage.js'])).toBe(true);
     expect(hasBundledChanges(['LICENSE'])).toBe(true);
+    expect(hasBundledChanges(['NOTICE'])).toBe(true);
     expect(hasBundledChanges(['.github/workflows/dsh-release.yml'])).toBe(true);
     expect(hasBundledChanges(['.github/scripts/dsh-release-meta.mjs'])).toBe(true);
     expect(hasBundledChanges(['.github/workflows/ci.yml'])).toBe(false);
@@ -657,6 +660,7 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
       'lib/data/reference/data/names.json',
       'lib/data/reference/data/benchmarks.json',
       'LICENSE',
+      'NOTICE',
       'packages/dsh/package.json',
       'packages/dsh/cordis.patch.yml',
       'packages/dsh/icon.svg',
@@ -708,5 +712,138 @@ describe('packages/dsh/scripts/pack.mjs releaseManifest', () => {
     for (const bad of ['', 'v0.2.4', '0.2', '0.2.4.5', '0.2.4;rm -rf /', 'invalid']) {
       expect(() => releaseManifest(dshPkg, bad), bad).toThrow(/Invalid --version/);
     }
+  });
+});
+
+describe('verifyNpmPublishIdempotency & workflow duplicate-publish handling', () => {
+  const SAMPLE_SHA1 = '5045b54b8d7ee56fb5c1f4fee8f7211bbda6965a';
+  const OTHER_SHA1 = '1111111111111111111111111111111111111111';
+
+  it('treats duplicate publish as idempotent when registry version exists with matching dist.shasum', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: '0.2.184',
+        dist: { shasum: SAMPLE_SHA1.toUpperCase() },
+      }),
+    }));
+    const res = await verifyNpmPublishIdempotency({
+      packageName: '@qianhaoq/dsh-dota2ai',
+      version: '0.2.184',
+      tarballShasum: SAMPLE_SHA1,
+      fetchImpl: fetchImpl as any,
+      delayMs: 0,
+    });
+    expect(res).toEqual({
+      idempotent: true,
+      reason: 'matching_shasum',
+      publishedShasum: SAMPLE_SHA1,
+      localShasum: SAMPLE_SHA1,
+      status: 200,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed when registry version exists with a different dist.shasum', async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: '0.2.184',
+        dist: { shasum: OTHER_SHA1 },
+      }),
+    }));
+    const res = await verifyNpmPublishIdempotency({
+      packageName: '@qianhaoq/dsh-dota2ai',
+      version: '0.2.184',
+      tarballShasum: SAMPLE_SHA1,
+      fetchImpl: fetchImpl as any,
+      delayMs: 0,
+    });
+    expect(res).toEqual({
+      idempotent: false,
+      reason: 'shasum_mismatch',
+      publishedShasum: OTHER_SHA1,
+      localShasum: SAMPLE_SHA1,
+      status: 200,
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed when version does not exist on registry (404) or registry errors', async () => {
+    const notFoundFetch = vi.fn(async () => ({ ok: false, status: 404 }));
+    const res404 = await verifyNpmPublishIdempotency({
+      packageName: '@qianhaoq/dsh-dota2ai',
+      version: '0.2.185',
+      tarballShasum: SAMPLE_SHA1,
+      fetchImpl: notFoundFetch as any,
+      maxAttempts: 2,
+      delayMs: 0,
+    });
+    expect(res404).toEqual({
+      idempotent: false,
+      reason: 'not_published',
+      publishedShasum: null,
+      localShasum: SAMPLE_SHA1,
+      status: 404,
+    });
+    expect(notFoundFetch).toHaveBeenCalledTimes(2);
+
+    const errFetch = vi.fn(async () => { throw new Error('ECONNRESET'); });
+    const resErr = await verifyNpmPublishIdempotency({
+      packageName: '@qianhaoq/dsh-dota2ai',
+      version: '0.2.185',
+      tarballShasum: SAMPLE_SHA1,
+      fetchImpl: errFetch as any,
+      maxAttempts: 2,
+      delayMs: 0,
+    });
+    expect(resErr).toEqual({
+      idempotent: false,
+      reason: 'registry_error',
+      publishedShasum: null,
+      localShasum: SAMPLE_SHA1,
+    });
+  });
+
+  it('retries briefly on transient 404 propagation lag before confirming matching shasum', async () => {
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 404 };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ version: '0.2.184', dist: { shasum: SAMPLE_SHA1 } }),
+      };
+    });
+    const sleepImpl = vi.fn(async () => {});
+    const res = await verifyNpmPublishIdempotency({
+      packageName: '@qianhaoq/dsh-dota2ai',
+      version: '0.2.184',
+      tarballShasum: SAMPLE_SHA1,
+      fetchImpl: fetchImpl as any,
+      maxAttempts: 3,
+      delayMs: 10,
+      sleepImpl,
+    });
+    expect(res.idempotent).toBe(true);
+    expect(res.reason).toBe('matching_shasum');
+    expect(sleepImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('computes SHA-1 tarball shasum accurately and wires verify-published into dsh-release.yml', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-sha1-'));
+    try {
+      const f = join(dir, 'sample.tgz');
+      writeFileSync(f, 'dota2ai-tarball-bytes');
+      expect(computeTarballShasum(f)).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const workflow = readFileSync(join(repoRoot, '.github/workflows/dsh-release.yml'), 'utf8');
+    expect(workflow).toContain('verify-published --version "${VERSION}" --tarball "${tarball_path}"');
+    expect(workflow).not.toContain('grep -Eq "E409|409 Conflict"');
   });
 });

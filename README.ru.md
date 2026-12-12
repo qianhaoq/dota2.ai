@@ -9,7 +9,7 @@
 [![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
 [![Dota 2 Патч 7.42 / 7.42a](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
 [![DeepSeek Harness Плагин](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20Plugin&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![Лицензия: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial-d6b46a.svg)](LICENSE)
+[![Лицензия: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-d6b46a.svg)](LICENSE)
 
 [**Возможности**](#что-показывает-dota2ai) · [**Реальный матч (`#9100904020`)**](#один-реальный-матч-от-dem-до-вывода) · [**4 способа использования**](#четыре-способа-использовать-dota2ai) · [**Как это работает**](#как-это-работает-и-инженерные-гарантии) · [**Запуск и разработка**](#локальный-запуск-и-разработка) · [**Контакты**](#открытый-код-обратная-связь-и-контакты) · [**English**](README.md) · [**简体中文**](README.zh-CN.md) · [**Español**](README.es.md)
 
@@ -137,6 +137,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`.
 
+**Обработка сбоев и диагностика:** интерфейс разбора разделяет временные сбои модели/сети (для них сохраняется кнопка **Повторить**) и неповторяемые внутренние ошибки (`internal_error`, где кнопка **Повторить** скрыта, так как повтор не исправит локальный сбой). В DeepSeek Harness внутренние ошибки записывают очищенную от секретов и путей домашнего каталога диагностику, а также числовые тайминги вызовов LLM в логи хоста DSH, и подсказывают проверить логи или обновить плагин `@qianhaoq/dsh-dota2ai`.
+
 </details>
 
 ### 3. MCP-сервер (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, VS Code)
@@ -243,6 +245,6 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - **Баги и предложения**: [https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
 - **X (новости и ЛС)**: [https://x.com/kilocean](https://x.com/kilocean)
 - **Email**: [qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
-- **Лицензия**: [PolyForm-Noncommercial-1.0.0](LICENSE) — бесплатно для личного разбора, обучения, исследований и некоммерческих инструментов. Коммерческое использование требует отдельной лицензии.
+- **Лицензия**: [Apache-2.0](LICENSE) — можно свободно использовать, изменять, разворачивать у себя и создавать производные продукты, в том числе коммерческие; сохраняйте текст лицензии и файл [NOTICE](NOTICE). Игровой контент Valve и прочие сторонние данные, перечисленные в `NOTICE`, под лицензию не подпадают.
 
 <sub>Фанатский проект, не аффилированный и не одобренный Valve Corporation или Perfect World. Dota, Dota 2 и Steam являются товарными знаками Valve Corporation.</sub>
