@@ -29,6 +29,8 @@ export default defineConfig({
     // unless disabled; keep empty on Node 20–24 which do not recognize the flag.
     ...(nodeMajor >= 25 ? { execArgv: ['--no-experimental-webstorage'] } : {}),
     include: ['src/**/*.test.{ts,tsx}', 'packages/*/test/**/*.test.{js,ts}'],
+    // One temp directory per run, removed when the run ends: tests leave what they make in `os.tmpdir()` (#735).
+    globalSetup: ['./scripts/vitest-tmp-root.mjs'],
     server: {
       deps: {
         inline: [/^@dota2ai\//],
