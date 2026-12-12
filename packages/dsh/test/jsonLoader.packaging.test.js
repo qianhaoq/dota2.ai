@@ -70,9 +70,8 @@ describe('jsonLoader across repository and packaged layouts', () => {
   });
 
   it('loads the flattened kb file through the repository-layout spelling', async () => {
-    // The value is one the repository's own file cannot hold. Vitest runs with the
-    // checkout as cwd, so without the flattened spelling the loader's process.cwd()
-    // fallback finds the real lib/data/kb/data file, whose blink key is 'blink'.
+    // The value is one the repository's own file cannot hold (its blink key is
+    // 'blink'), so this case passes only by reading the temporary tree's file.
     const { dir, loader } = await loadFromTemporaryLayout((root) => {
       mkdirSync(join(root, 'data', 'kb'), { recursive: true });
       writeFileSync(
