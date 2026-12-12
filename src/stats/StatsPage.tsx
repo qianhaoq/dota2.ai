@@ -12,12 +12,13 @@ import {
 import './stats.css';
 
 const WINDOWS: readonly StatsWindowDays[] = [7, 14, 30, 90];
-const CHANNEL_ORDER: readonly UsageChannel[] = ['web', 'byok', 'dsh', 'remote_mcp', 'local_mcp', 'cli', 'http_api'];
+const CHANNEL_ORDER: readonly UsageChannel[] = ['web', 'byok', 'dsh', 'grok', 'remote_mcp', 'local_mcp', 'cli', 'http_api'];
 
 const CHANNEL_COLOR: Record<UsageChannel, string> = {
   web: '#e4b55c',
   byok: '#fa8882',
   dsh: '#47d176',
+  grok: '#ec4899',
   remote_mcp: '#6db6ff',
   local_mcp: '#a78bfa',
   cli: '#38bdf8',
@@ -32,10 +33,10 @@ const T = {
     es: 'Monitor de uso y tráfico',
   },
   sub: {
-    en: 'Public real-time aggregated metrics across every way people use dota2.ai: Web, BYOK, DeepSeek Harness desktop plugin, Remote & Local MCP, CLI, and HTTP API.',
-    zh: '公开展示 dota2.ai 各个使用方式的实时聚合数据：网页版、BYOK 自有 Key、DSH 桌面插件、远程/本地 MCP、CLI 与 HTTP API 的访问量、使用次数、用户数与日活（DAU）。',
-    ru: 'Открытая агрегированная статистика по всем способам использования dota2.ai: Web, BYOK, DSH, Remote и Local MCP, CLI и HTTP API.',
-    es: 'Métricas públicas agregadas en tiempo real para todas las formas de usar dota2.ai: Web, BYOK, DSH, MCP remoto y local, CLI y API HTTP.',
+    en: 'Public real-time aggregated metrics across every way people use dota2.ai: Web, BYOK, DeepSeek Harness desktop plugin, Grok Bot, Remote & Local MCP, CLI, and HTTP API.',
+    zh: '公开展示 dota2.ai 各个使用方式的实时聚合数据：网页版、BYOK 自有 Key、DSH 桌面插件、Grok Bot、远程/本地 MCP、CLI 与 HTTP API 的访问量、使用次数、用户数与日活（DAU）。',
+    ru: 'Открытая агрегированная статистика по всем способам использования dota2.ai: Web, BYOK, DSH, Grok Bot, Remote и Local MCP, CLI и HTTP API.',
+    es: 'Métricas públicas agregadas en tiempo real para todas las formas de usar dota2.ai: Web, BYOK, DSH, Grok Bot, MCP remoto y local, CLI y API HTTP.',
   },
   refresh: { en: 'Refresh', zh: '刷新', ru: 'Обновить', es: 'Actualizar' },
   loading: { en: 'Loading metrics…', zh: '正在加载监控数据…', ru: 'Загружаем статистику…', es: 'Cargando métricas…' },
@@ -101,6 +102,10 @@ const T = {
     dsh: {
       name: { en: 'DSH Desktop', zh: 'DSH 桌面插件', ru: 'DSH плагин', es: 'DSH escritorio' },
       desc: { en: '@qianhaoq/dsh-dota2ai local workbench & tools', zh: 'DeepSeek Harness 桌面端与本地工具', ru: 'Локальный плагин DeepSeek Harness', es: 'Plugin local de DeepSeek Harness' },
+    },
+    grok: {
+      name: { en: 'Grok Bot', zh: 'Grok Bot 专渠', ru: 'Grok Bot', es: 'Grok Bot' },
+      desc: { en: 'Dedicated x.ai Grok Bot channel over /mcp', zh: '通过 /mcp 专渠接入的 Grok Bot', ru: 'Выделенный канал Grok Bot через /mcp', es: 'Canal dedicado de Grok Bot vía /mcp' },
     },
     remote_mcp: {
       name: { en: 'Remote MCP', zh: '远程 MCP', ru: 'Remote MCP', es: 'MCP remoto' },

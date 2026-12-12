@@ -430,7 +430,7 @@ export function createProxyFetch({
       const nextUrl = new URL(location, targetUrl);
       const nextHeaders = normalizeHeaders(currentInit.headers);
       if (nextUrl.origin !== targetUrl.origin) {
-        const stripCrossOrigin = new Set(['authorization', 'proxy-authorization', 'cookie', 'x-dota2ai-internal']);
+        const stripCrossOrigin = new Set(['authorization', 'proxy-authorization', 'cookie', 'x-dota2ai-internal', 'x-dota2ai-anon', 'x-dota2ai-client']);
         for (const k of Object.keys(nextHeaders)) {
           if (stripCrossOrigin.has(k.toLowerCase())) delete nextHeaders[k];
         }

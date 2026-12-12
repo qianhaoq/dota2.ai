@@ -135,9 +135,9 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web
 ```
 
-Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`.
+Локальный кэш `$DSH_HOME/dota2ai` и 11 инструментов ([`packages/dsh`](packages/dsh/README.md)): `dota2ai_replay_review`, `dota2ai_recent_matches`, `dota2ai_match_scoreboard`, `dota2ai_replay_ask`, `dota2ai_hero_matchup`, `dota2ai_wiki_lookup`, `dota2ai_mechanics_lookup`, `dota2ai_player_history`, `dota2ai_player_trends`, `dota2ai_player_coach` (разбор формы и серий поражений по 30 стандартным PvP-матчам), `dota2ai_patch_advisor`. Встроенный интерфейс DSH поддерживает потоковый SSE наравне с вебом: чат по матчу, пати-разбор (`/api/agent/:id/team-audit/stream`), шаги инструментов Player Coach (`/api/agent/players/:id/coach`) и инкрементальные ответы советника по патчу (`/api/patch/chat` с `turn_manifest`).
 
-**Обработка сбоев и диагностика:** интерфейс разбора разделяет временные сбои модели/сети (для них сохраняется кнопка **Повторить**) и неповторяемые внутренние ошибки (`internal_error`, где кнопка **Повторить** скрыта, так как повтор не исправит локальный сбой). В DeepSeek Harness внутренние ошибки записывают очищенную от секретов и путей домашнего каталога диагностику, а также числовые тайминги вызовов LLM в логи хоста DSH, и подсказывают проверить логи или обновить плагин `@qianhaoq/dsh-dota2ai`.
+**Обработка сбоев и диагностика:** интерфейс разбора разделяет временные сбои модели/сети (для них сохраняется кнопка **Повторить**) и неповторяемые внутренние ошибки (`internal_error`, где кнопка **Повторить** скрыта, так как повтор не исправит локальный сбой). В DeepSeek Harness внутренние ошибки записывают очищенную от секретов и путей домашнего каталога диагностику, а также числовые тайминги вызовов LLM в логи хоста DSH, и подсказывают проверить логи или обновить плагин `@qianhaoq/dsh-dota2ai`. Инструмент `dota2ai_player_coach` допускает до **240 с** ожидания для многошагового анализа матчей и медленных моделей рассуждений, а `dota2ai_replay_review` немедленно реагирует на отмену.
 
 </details>
 
@@ -173,6 +173,8 @@ DEEPSEEK_API_KEY=sk-... dsh web
 </details>
 
 Нет MCP-клиента? Передайте любому веб-агенту **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)**.
+
+Выделенный канал Grok Bot: при настройке `GROK_CHANNEL_SECRET` (заголовок `X-Dota2ai-Channel-Secret` или `Authorization: Bearer <secret>`, без передачи в URL) и `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` запросы Grok Bot к `/mcp` получают собственную дневную квоту вместо общего лимита 2/день на один исходящий IP (глобальные лимиты сайта сохраняются), а `/stats` учитывает их в отдельном канале `grok`.
 
 ### 4. CLI (`packages/cli`) и HTTP API
 

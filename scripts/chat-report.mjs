@@ -85,7 +85,7 @@ if (s.issues.length > 0) {
   for (const r of s.issues.slice(0, issueLimit)) {
     const where = r.surface === 'patch_chat'
       ? 'patch'
-      : `${r.surface === 'mcp_ask' ? 'mcp:' : ''}${r.match_id ?? '?'} ${r.hero ?? '?'}`;
+      : `${r.surface === 'mcp_grok_ask' ? 'grok:' : r.surface === 'mcp_ask' ? 'mcp:' : ''}${r.match_id ?? '?'} ${r.hero ?? '?'}`;
     const unv = r.unverified_count > 0
       ? ` unverified=${r.unverified_count}${r.unverified_kinds.length ? `(${r.unverified_kinds.join(',')})` : ''}`
       : '';
@@ -99,7 +99,7 @@ if (list > 0 && s.recent.length) {
   for (const r of s.recent.slice(0, list)) {
     const where = r.surface === 'patch_chat'
       ? 'patch'
-      : `${r.surface === 'mcp_ask' ? 'mcp:' : ''}${r.match_id ?? '?'} ${r.hero ?? '?'}`;
+      : `${r.surface === 'mcp_grok_ask' ? 'grok:' : r.surface === 'mcp_ask' ? 'mcp:' : ''}${r.match_id ?? '?'} ${r.hero ?? '?'}`;
     const tools = r.tools.length ? ` [${r.tools.join(',')}]` : '';
     const refs = r.refs.length ? ` (refs: ${r.refs.join(', ')})` : '';
     console.log(`  ${String(r.at ?? '').slice(0, 16)}  ${where} (${r.lang} #${r.turn} ${r.status})${tools}`);

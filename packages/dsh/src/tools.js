@@ -164,7 +164,7 @@ export function toolOptions({ coach, replay, lang = 'en', log = () => {} }) {
       description: doc.dsh ?? doc.description,
       parameters: PARAMETERS[name],
       output: OUTPUT,
-      timeoutMs: name === 'replay_ask' ? 200_000 : name === 'patch_advisor' || name === 'player_coach' ? 120_000 : 60_000,
+      timeoutMs: name === 'player_coach' ? 240_000 : name === 'replay_ask' ? 200_000 : name === 'patch_advisor' ? 120_000 : 60_000,
       async execute(args, exec) {
         try {
           return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));

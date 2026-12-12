@@ -1,6 +1,6 @@
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 
-export type UsageChannel = 'web' | 'byok' | 'dsh' | 'remote_mcp' | 'local_mcp' | 'cli' | 'http_api';
+export type UsageChannel = 'web' | 'byok' | 'dsh' | 'grok' | 'remote_mcp' | 'local_mcp' | 'cli' | 'http_api';
 export type StatsWindowDays = 7 | 14 | 30 | 90;
 
 export interface ChannelStatsRow {
