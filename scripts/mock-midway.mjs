@@ -3,7 +3,6 @@ import { createAdvisorChat } from '../lib/agent/advisorHttp.js';
 import { createMidwayRouter } from '../lib/agent/midway/router.js';
 import { createMidwayService } from '../lib/agent/midway/service.js';
 import { validateReviewPostRequest } from '../lib/matchReview/reviewRequestGuard.js';
-import { deepseekLanguageLock } from '../lib/aiLanguage.js';
 
 // Public example on the page, trimmed to event evidence. No profiles or chat.
 export const exampleRun = {
@@ -21,18 +20,11 @@ export const exampleRun = {
   })),
 };
 
-async function complete({ messages, system }) {
+async function complete({ messages }) {
   const { facts, mode } = JSON.parse(messages[0].content);
   const guide = Object.keys(facts).find(key => key.endsWith('_boss'));
   const refs = mode === 'review' ? [facts.boss_log_0 ? 'boss_log_0' : facts.team ? 'team' : 'reported', guide] : [guide];
-  const advice = {
-    zh: '先跟灯移动，等独轮车经过再停下输出。',
-    en: 'Follow the light and wait for the unicycle to pass before stopping to attack.',
-    ru: 'Иди за светом и атакуй после проезда моноцикла.',
-    es: 'Sigue la luz y espera a que pase el monociclo antes de atacar.',
-  };
-  const lang = Object.keys(advice).find(key => system.startsWith(deepseekLanguageLock(key)));
-  return { toolCalls: [{ name: 'submit_midway_plan', args: { advice: advice[lang], refs } }] };
+  return { toolCalls: [{ name: 'submit_midway_plan', args: { actions: ['focus_regroup', guide], refs } }] };
 }
 
 export function mockMidwayRouter(getMatchDetail) {

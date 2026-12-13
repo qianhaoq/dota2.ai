@@ -1,0 +1,104 @@
+{
+  "focus_regroup": {
+    "en": "Regroup in the light before you shoot.",
+    "zh": "先跟灯移动，回到灯圈里再停下输出。别为了补最后一下攻击跟队伍脱节。",
+    "ru": "Сначала вернись к команде в круг света, потом стреляй.",
+    "es": "Reúnete con tu equipo bajo el foco antes de disparar."
+  },
+  "focus_attack_window": {
+    "en": "Give up the last hit of a combo if the spotlight starts moving. Start the next combo just after a sweep, from the side with a clear exit.",
+    "zh": "灯圈一动就放弃连招的最后一下。等扫场结束，站到有退路的那一侧再打一套。",
+    "ru": "Если свет сдвинулся, прерви серию даже перед последним ударом. После взмаха выбери сторону с путём отхода и начни новую серию.",
+    "es": "Si se mueve el foco, corta el combo aunque falte un golpe. Tras el barrido, vuelve a atacar desde el lado con una salida libre."
+  },
+  "focus_unicycle": {
+    "en": "Move across the unicycle’s route before it reaches you. Wait for the trail to clear before crossing back, even if that delays your burst.",
+    "zh": "独轮车过来前就横移出车道。回身时等车尾的危险区消失，宁可把爆发往后挪。",
+    "ru": "Заранее сойди с пути моноцикла вбок. Дождись исчезновения следа, даже если придётся отложить серию ударов.",
+    "es": "Sal de la trayectoria del monociclo hacia un lado. Espera a que desaparezca el rastro para volver a cruzar, aunque retrases tu combo."
+  },
+  "focus_knives": {
+    "en": "Find a fresh gap for each wave of knives. Cross through the gap, then stop near the middle of the light so either side stays open for the next wave.",
+    "zh": "每一波飞刀都重新找缺口。穿过去就往灯圈中间靠，下一波往两边都能躲。",
+    "ru": "В каждой волне ножей ищи новый просвет. Пройдя его, держись ближе к центру света, чтобы можно было уклониться в любую сторону.",
+    "es": "Busca un hueco nuevo en cada oleada de cuchillos. Tras cruzarlo, acércate al centro del foco para poder esquivar hacia ambos lados."
+  },
+  "focus_rescue": {
+    "en": "Assign one ranged hero to break boxes. Have a teammate clear their path so the rest can keep hitting the boss.",
+    "zh": "开打前定一名远程负责拆箱救人，再让一个队友清路，其余人继续打首领。",
+    "ru": "Заранее поручите ящики герою дальнего боя. Один союзник расчищает ему путь, остальные бьют босса.",
+    "es": "Asignad las cajas a un héroe a distancia. Que un aliado le abra paso mientras el resto sigue atacando al jefe."
+  },
+  "focus_healing": {
+    "en": "During Encore, call which edge of the light to meet at. Keep a save ready for the crossing and use the main heal once the group is back inside.",
+    "zh": "安可阶段提前喊好往灯圈哪一侧集合。转场时留一个保人技能，回灯后再交主要治疗。",
+    "ru": "На бис договоритесь, у какого края света собраться. Оставь защитное умение для перехода, основное лечение дай в кругу.",
+    "es": "En el bis, acordad en qué borde del foco reuniros. Reserva una habilidad de protección para el traslado y la cura principal para la vuelta al círculo."
+  },
+  "focus_mobility": {
+    "en": "If you have to keep moving, take the option you can use in short bursts. If you have a dash, save it for the way out.",
+    "zh": "需要不停走位时，优先选短时间就能打出效果的方案。有位移就把它留给撤退。",
+    "ru": "Если нужно постоянно двигаться, выбери вариант с короткими сериями. Если есть рывок, прибереги его для отхода.",
+    "es": "Si debes moverte sin parar, elige la opción que rinda en ráfagas cortas. Si tienes una habilidad de movimiento, resérvala para salir."
+  },
+  "focus_sustain": {
+    "en": "Choose sustained attacks when a teammate can keep targets in reach. Otherwise test an option that still works when you have to break contact.",
+    "zh": "队友能把怪留在射程里，再选持续普攻路线。经常要停手走位，就试试中断攻击也能发挥的方案。",
+    "ru": "Выбирай непрерывные атаки, если союзник удерживает врагов рядом. Если приходится отступать, лучше вариант, который работает и после паузы.",
+    "es": "Opta por ataques continuos si un aliado mantiene a los enemigos a tu alcance. Si necesitas alejarte a menudo, prueba una opción que funcione tras una pausa."
+  },
+  "focus_captain": {
+    "en": "If your plan depends on Captain kills, mark the target before the wave arrives. Ask the squad to soften it and leave the final hit to you. Switch plans if you cannot reserve the kill.",
+    "zh": "靠收队长怪叠层时，开怪前先标目标。队友压血，你收尾。队伍清怪太快、留不住尾刀，就换条不抢击杀的路线。",
+    "ru": "Если нужны добивания капитанов, отметь цель заранее. Команда снижает здоровье, ты добиваешь. Если оставить добивание не получается, смени сборку.",
+    "es": "Si necesitas rematar capitanes, marca el objetivo antes de la oleada. El equipo le baja la vida y tú lo rematas. Si no te pueden dejar esos golpes, cambia de ruta."
+  },
+  "focus_clear": {
+    "en": "Split wave clear between two players. Let the first pack bunch up before committing a big spell, and keep the other spell for stragglers or a fresh spawn.",
+    "zh": "两个人轮流清场。第一拨怪聚齐再交范围技能，另一个人留技能补漏或接下一拨。",
+    "ru": "Зачищайте волны по очереди. Дай первой группе собраться, а напарник пусть сохранит заклинание на оставшихся врагов или новую волну.",
+    "es": "Limpia las oleadas por turnos con un compañero. Espera a que se junte el primer grupo y reserva el otro hechizo para rezagados o refuerzos."
+  },
+  "focus_split": {
+    "en": "If the team already clears packs quickly, dedicate one hero to the boss. Ask another to keep adds away so the damage dealer can finish each burst.",
+    "zh": "小怪清得够快，就分出一人专打首领。再指定一人清身边的增援，给主输出留出打完一套的时间。",
+    "ru": "Если волны умирают быстро, выделите героя на босса. Второй игрок убирает подкрепления, чтобы первый успевал завершить серию.",
+    "es": "Si ya limpiáis las oleadas rápido, dedicad un héroe al jefe y otro a los refuerzos. Así el primero podrá completar sus combos."
+  },
+  "focus_shop": {
+    "en": "If the next room is already a struggle, finish a useful component now. Save for the antique once the team can get through a wave without using every escape.",
+    "zh": "下一关就可能撑不住时，先买能立刻用上的配件。等打一波怪不用交光保命技能，再攒钱合古董。",
+    "ru": "Если следующая комната уже опасна, купи полезную часть предмета сейчас. Копи на реликвию, когда команда сможет пройти волну с запасом защитных умений.",
+    "es": "Si la próxima sala ya pinta difícil, compra un componente útil ahora. Ahorra para la antigüedad cuando podáis superar una oleada sin gastar todas las defensas."
+  },
+  "focus_compare": {
+    "en": "Try changing just the opening souvenir. Keep your role and first purchase the same so you can compare the next run at the same stage.",
+    "zh": "下一把只换开局纪念品。分工和第一件装备先不变，打到同一阶段再比较效果。",
+    "ru": "В следующем забеге поменяй только начальный сувенир. Сохрани роль и первую покупку, чтобы сравнить результат на том же этапе.",
+    "es": "Prueba a cambiar solo el recuerdo inicial. Mantén tu función y la primera compra para comparar el resultado en la misma fase."
+  },
+  "focus_record": {
+    "en": "The record cannot show where you stood or which ability finished you. Add what was happening around the time in question and which escape you still had.",
+    "zh": "公开记录看不出当时的站位，也无法确认最后中的是哪一招。可以补充当时的场面，以及手里还留着什么位移或保命技能。",
+    "ru": "По записи нельзя установить позицию и добившее тебя умение. Опиши, что происходило в тот момент и чем ещё можно было спастись.",
+    "es": "El registro no muestra dónde estabas ni qué habilidad te remató. Describe qué ocurría en ese momento y qué escape tenías disponible."
+  },
+  "focus_difficulty": {
+    "en": "The public record omits difficulty. Confirm it in the game before marking a Puppet King clear on your checklist.",
+    "zh": "公开记录没有难度信息。请先在游戏里确认难度，再把这位英雄标记为木偶王通关。",
+    "ru": "Сложность не указана в открытых данных. Проверь её в игре, прежде чем отмечать победу над Королём кукол.",
+    "es": "El registro público omite la dificultad. Compruébala en el juego antes de marcar la victoria contra el Rey Marioneta."
+  },
+  "focus_sample": {
+    "en": "The pick counts mix difficulties. Use them to find alternatives. They cannot tell you the Puppet King win rate.",
+    "zh": "选取次数混合了不同难度，适合拿来找备选方案，无法据此算出木偶王胜率。",
+    "ru": "Статистика выбора объединяет разные сложности. По ней можно найти запасной вариант, но нельзя узнать долю побед над Королём кукол.",
+    "es": "Los recuentos mezclan dificultades. Úsalos para encontrar alternativas. No permiten calcular la tasa de victorias contra el Rey Marioneta."
+  },
+  "focus_clarify": {
+    "en": "There is not enough information here to settle that. Which stage and souvenir choices do you want to compare?",
+    "zh": "已有资料还不能确定这一点。可以补充卡关阶段和刷到的纪念品，再比较下一把的选法。",
+    "ru": "Для точного ответа данных пока мало. Уточни этап и выпавшие сувениры, чтобы сравнить варианты на следующий забег.",
+    "es": "Faltan datos para resolver esa duda. Indica la fase y los recuerdos que te han salido para comparar alternativas."
+  }
+}

@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { SUPPORTED_LANGS, deepseekLanguageLock } from '../../lib/aiLanguage.js';
 import { createAdvisorChat } from '../../lib/agent/advisorHttp.js';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
+import { priorities } from '../../lib/agent/midway/data.js';
 import { createMidwayRouter } from '../../lib/agent/midway/router.js';
 import { MIDWAY_PLAN, MIDWAY_REPAIR, parseMidwayBody } from '../../lib/agent/midway/advisor.js';
 import { validateReviewPostRequest } from '../../lib/matchReview/reviewRequestGuard.js';
@@ -10,8 +11,8 @@ import { validateReviewPostRequest } from '../../lib/matchReview/reviewRequestGu
 const id = '9139904700';
 const ask = { mode: 'ask', hero: 'sniper', lang: 'zh', question: '木偶王怎么打？' };
 const review = { ...ask, mode: 'review', run: { id } };
-const plan = (refs = ['sniper_boss'], advice = '天黑时跟灯走，等独轮车经过再开瞄准。') => ({
-  toolCalls: [{ name: MIDWAY_PLAN.name, args: { refs, advice } }],
+const plan = (refs = ['sniper_boss'], extra?: string, actions = ['focus_regroup']) => ({
+  toolCalls: [{ name: MIDWAY_PLAN.name, args: { refs, actions, ...(extra == null ? {} : { advice: extra }) } }],
 });
 const synthetic = 'sk-' + 'sentinel'.repeat(3);
 const getMatchDetail = vi.fn(async (match_id: number) => ({
@@ -26,6 +27,10 @@ const getMatchDetail = vi.fn(async (match_id: number) => ({
 const service = createMidwayService({ getMatchDetail, search: null, live: false });
 const answer = (body: object, complete: Function, signal = new AbortController().signal) =>
   service.answer({ body: service.parse(body), complete, signal });
+function adviceOf(result: Awaited<ReturnType<typeof answer>>) {
+  if (result.status !== 'ok' || !('text' in result)) throw new Error('missing verified event advice');
+  return result.text;
+}
 
 afterEach(() => { vi.clearAllMocks(); });
 
@@ -50,6 +55,12 @@ describe('event advisor evidence boundary', () => {
     expect(input.system.startsWith(deepseekLanguageLock(lang))).toBe(true);
     expect(input.tools).toEqual([MIDWAY_PLAN]);
     const context = JSON.parse(input.messages[0].content);
+    expect(adviceOf(out)).toEqual(priorities.focus_regroup[lang]);
+    for (const [key, row] of Object.entries(priorities)) {
+      expect(Object.keys(row).sort()).toEqual([...SUPPORTED_LANGS].sort());
+      expect(row[lang].length).toBeGreaterThan(20);
+      expect(context.priorities[key]).toBe(row[lang]);
+    }
     expect(context.facts.axe_boss).toBeDefined();
     expect(context.starting_souvenirs).toHaveLength(16);
     expect(context.facts.score).toBeUndefined();
@@ -80,11 +91,13 @@ describe('event advisor evidence boundary', () => {
 
   it('provides checked triggers for the selected hero’s choices and keeps hypothetical rolls out of reviews', async () => {
     const roll = ['gatling_core', 'tailwind', 'not_an_item', 'frosty_locket', 'tailwind', '__proto__'];
-    const complete = vi.fn(async (_: any) => plan(['drop_gatling_core', 'drop_tailwind']));
+    const complete = vi.fn(async (_: any) => plan(['drop_gatling_core', 'drop_tailwind'], undefined, ['drop_tailwind', 'drop_gatling_core']));
     const out = await answer({ ...ask, roll }, complete);
     expect(out.status).toBe('ok');
     const context = JSON.parse(complete.mock.calls[0][0].messages[0].content);
     expect(context.options_to_compare).toEqual(['drop_gatling_core', 'drop_tailwind']);
+    const expected = [context.facts.drop_tailwind, context.facts.drop_gatling_core];
+    expect(adviceOf(out)).toBe(expected.map(f => f.label + '\n' + f.detail).join('\n\n'));
     expect(context.facts.drop_gatling_core.detail).toContain('移动会清空攻速层数');
     expect(context.facts.drop_frosty_locket).toBeUndefined();
     expect(parseMidwayBody({ ...review, roll }).roll).toEqual([]);
@@ -97,13 +110,55 @@ describe('event advisor evidence boundary', () => {
     expect(getMatchDetail).not.toHaveBeenCalled();
   });
 
+  it('only ranks guide content and never narrates unsupported observations, even with a valid run ref', async () => {
+    const run = { stage: 'encore' };
+    const claims = ['Sniper died repeatedly during Encore. Stay near the lantern next time.',
+      'The squad wiped because Axe was out of position.', '安可阶段斧王站位失误导致全队团灭。'];
+    const valid = plan(['reported'], undefined, ['focus_knives', 'sniper_boss']);
+    const args = valid.toolCalls[0].args;
+    for (const invalid of [
+      ...claims.flatMap(advice => [
+        { text: JSON.stringify({ refs: ['reported'], advice }) },
+        plan(['reported'], advice), plan(['reported'], undefined, [advice]),
+      ]),
+      ...['reported', 'score', 'inventory', 'team', 'sample_final', 'toString', '__proto__', 'axe_boss', ''].map(
+        key => plan(['reported'], undefined, [key])),
+      { text: JSON.stringify({ ...args, actions: [] }) },
+      { text: JSON.stringify({ ...args, actions: ['encore', 'encore'] }) },
+      { text: JSON.stringify({ ...args, actions: ['finale', 'encore', 'sniper_boss', 'sniper_build'] }) },
+      { text: JSON.stringify({ ...args, refs: ['focus_knives'] }) },
+      { toolCalls: [...valid.toolCalls, ...valid.toolCalls] },
+    ]) {
+      const complete = vi.fn(async () => invalid);
+      const out = await answer({ ...review, run }, complete);
+      expect(out.status).toBe('unsupported_answer');
+      expect(out).not.toHaveProperty('text');
+      expect(complete).toHaveBeenCalledTimes(2);
+    }
+    const ok = await answer({ ...review, run }, vi.fn(async () => ({ ...valid, text: claims[0] })));
+    expect(ok).toMatchObject({ status: 'ok', evidence: [{ kind: 'reported', detail: '安可' }] });
+    expect(adviceOf(ok)).toContain(priorities.focus_knives.zh + '\n\n狙击手 · 木偶王战的分工\n');
+    expect(adviceOf(ok)).not.toContain(claims[0]);
+    expect(getMatchDetail).not.toHaveBeenCalled();
+  });
+
+  it('cannot promote a real score or a reported note from the evidence panel into advice', async () => {
+    for (const key of ['reported', 'score', 'boss_log_0', 'team', 'outcome']) {
+      const complete = vi.fn(async () => plan([key], undefined, [key]));
+      const out = await answer({ ...review, run: { id, notes: 'UNVERIFIED' } }, complete);
+      expect(out.status).toBe('unsupported_answer');
+      expect(out).not.toHaveProperty('text');
+    }
+  });
+
   it('supplies actual recipes and keeps short aliases from matching unrelated words', async () => {
-    const complete = vi.fn(async (_: any) => plan(['recipe_dc_ballista']));
+    const complete = vi.fn(async (_: any) => plan(['recipe_dc_ballista'], undefined, ['recipe_dc_ballista']));
     const out = await answer({ ...ask, question: 'What about attack speed if I play with Dawnbreaker?' }, complete);
     const { facts } = JSON.parse(complete.mock.calls[0][0].messages[0].content);
     expect(facts.arc_warden_start).toBeUndefined();
     expect(facts.dazzle_start).toBeUndefined();
     expect(facts.dawnbreaker_start).toBeDefined();
+    expect(adviceOf(out)).toBe('弩炮\n魔力箭袋 + 魔龙枪');
     expect(out).toMatchObject({ status: 'ok', evidence: [
       { kind: 'guide', label: '弩炮', detail: '魔力箭袋 + 魔龙枪' },
     ] });
@@ -230,7 +285,7 @@ describe('event HTTP surface', () => {
     const frames = await sse(await post('ok', ask, { origin: new URL(base).origin }));
     expect(frames).toEqual([
       { evidence: [expect.objectContaining({ kind: 'guide' })] },
-      { text: plan().toolCalls[0].args.advice }, { done: true },
+      { text: '先跟灯移动，回到灯圈里再停下输出。别为了补最后一下攻击跟队伍脱节。' }, { done: true },
     ]);
     const refused = await post('ok', ask);
     expect(refused.status).toBe(429);

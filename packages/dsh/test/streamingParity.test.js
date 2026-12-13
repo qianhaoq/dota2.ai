@@ -70,7 +70,7 @@ describe('Midway panel', () => {
     const home = makeHome();
     const advice = 'Regroup in the light before you shoot.';
     const ctx = makeScriptedCtx(['sniper_boss', 'score', 'forged'].map(ref => [
-      { type: 'tool-call-delta', index: 0, id: ref, name: 'submit_midway_plan', argumentsDelta: JSON.stringify({ advice, refs: [ref] }) },
+      { type: 'tool-call-delta', index: 0, id: ref, name: 'submit_midway_plan', argumentsDelta: JSON.stringify({ actions: ['focus_regroup'], refs: [ref] }) },
       { type: 'finish', reason: { kind: 'stop' } },
     ]));
     const id = '9139904700';
