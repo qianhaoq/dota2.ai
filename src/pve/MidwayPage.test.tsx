@@ -56,10 +56,17 @@ const roster = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-pick
 const team = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-team .mw-tile'));
 
 describe('Midway of Madness', () => {
+  it('loads the banner from the public site inside a desktop panel', () => {
+    reset = configureDota2AiRuntime({ surface: 'dsh', apiFetch: transport });
+    mount();
+    expect(element('.mw-banner img').getAttribute('src')).toBe('https://dota2.ai/midway-22899be7.png');
+  });
+
   it.each(['en', 'zh', 'ru', 'es'] as const)('opens a shareable localized hero guide in %s without an API call', lang => {
     mount('hero=axe&lang=' + lang);
     const guide = guideFor('axe', lang)!;
     expect(screen.getByRole('heading', { name: MIDWAY.title[lang] })).toBeTruthy();
+    expect(element('.mw-banner img').getAttribute('src')).toBe('/midway-22899be7.png');
     expect(element('.mw-hero h2').textContent).toBe(guide.hero);
     expect(element('.mw-choices').textContent).toContain(guide.alternate);
     expect(element('.mw-build').textContent).toContain(guide.parts.join(' + '));

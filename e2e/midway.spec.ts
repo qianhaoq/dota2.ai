@@ -18,10 +18,14 @@ test('Midway guide, local N5 checklist, source links and evidence-backed Q&A', a
   await page.goto('/?internal=1&lang=zh');
   const hub = page.locator('.hp-midway');
   await expect(hub).toBeInViewport({ ratio: 1 });
+  await expect(hub.locator('img')).toHaveJSProperty('naturalWidth', 800);
+  await expect(hub.locator('img')).toBeVisible();
   await expect(hub).toContainText('迷乱奇境 · 木偶王');
   expect(await hub.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.hp-top')!.getBoundingClientRect().top)).toBe(true);
   await hub.click();
   await expect(page.locator('h1')).toHaveText('迷乱奇境');
+  await expect(page.locator('.mw-banner img')).toHaveJSProperty('naturalHeight', 450);
+  await expect(page.locator('.mw-banner img')).toBeVisible();
   await expect(page.locator('.mw-progress progress')).toHaveAttribute('max', '31');
   const expand = page.locator('.mw-choose');
   if (await expand.isVisible()) await expand.click();

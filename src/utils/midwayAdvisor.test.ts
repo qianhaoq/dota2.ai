@@ -239,6 +239,8 @@ describe('event HTTP surface', () => {
     expect(html).toContain('迷乱奇境 · 木偶王 N5 · 狙击手');
     expect(html).toContain('训练瞄准镜');
     expect(html).toContain('https://dota2.ai/pve?hero=sniper&amp;lang=zh&amp;roll=drum_magazine');
+    expect(html).toContain('property="og:image" content="https://dota2.ai/midway-22899be7.png"');
+    expect(html).toContain('name="twitter:image" content="https://dota2.ai/midway-22899be7.png"');
     expect(html).not.toMatch(/old|private|9139904700|constructor|internal/);
     expect(html).toContain('id="root"');
     const fallback = await (await fetch(new URL('/pve?hero=%3Cscript%3E&lang=bogus', base))).text();

@@ -23,7 +23,7 @@
 
 ## What dota2.ai Shows You
 
-[**Midway of Madness · Puppet King (N5)**](https://dota2.ai/pve?lang=en) covers all 31 event heroes. Compare souvenir choices, look up antique recipes by component and check each hero’s build and role in the finale and encore. Mark clears locally. Ask the coach a follow-up or review a four-player run by public match ID or notes. The coach ranks guide actions for your run and shows the supporting records separately. Difficulty is self-reported. The [updates tab](https://dota2.ai/pve?lang=en&tab=updates) refreshes Valve notices, community videos, recent clears and mixed-difficulty pick counts on demand. [Sources and refresh policy](docs/MIDWAY.md).
+[**Midway of Madness · Puppet King (N5)**](https://dota2.ai/pve?lang=en) is at the top of the home page, above the search box or your player dashboard. It covers all 31 event heroes. Compare souvenir choices, look up antique recipes by component and check each hero’s build and role in the finale and encore. Mark clears locally. Ask the coach a follow-up or review a four-player run by public match ID or notes. The coach ranks guide actions for your run and shows the supporting records separately. Difficulty is self-reported. The [updates tab](https://dota2.ai/pve?lang=en&tab=updates) refreshes Valve notices, community videos, recent clears and mixed-difficulty pick counts on demand. [Sources and refresh policy](docs/MIDWAY.md).
 
 Built for how Dota 2 players actually review a loss or close win — high-contrast **Obsidian Forge** war-room design with **128 hero OKLCH backlights** and real Valve hero, item, and ability icons everywhere:
 

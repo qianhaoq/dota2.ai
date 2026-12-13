@@ -12,7 +12,8 @@ import type { Bi } from './types';
 import { useLang } from './ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MiniTacticalDemo } from '../studio/TacticalMapEngine';
-import { CARNIVAL_ART, MIDWAY } from '../../lib/agent/midway/event.js';
+import { MIDWAY } from '../../lib/agent/midway/event.js';
+import { MidwayArt } from './MidwayArt';
 
 const MyCockpit = lazy(() => import('./MyCockpit').then((m) => ({ default: m.MyCockpit })));
 
@@ -392,7 +393,7 @@ export const CoachHome: React.FC = () => {
   return (
     <Shell isHome wide>
       <Link to={`/pve?lang=${lang}`} className="hp-midway">
-        <img src={CARNIVAL_ART} alt="" decoding="async" onError={e => { e.currentTarget.hidden = true; }} />
+        <MidwayArt />
         <div>
           <span className="hp-midway-rank">PVE · N5</span>
           <strong>{L(MIDWAY.title)} · {L(MIDWAY.difficulty)}</strong>

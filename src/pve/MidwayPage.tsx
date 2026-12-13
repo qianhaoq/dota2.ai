@@ -5,7 +5,8 @@ import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
 import { heroFor, heroes, references, roles, rollFor } from './guide';
-import { CARNIVAL_ART, MIDWAY } from '../../lib/agent/midway/event.js';
+import { MIDWAY } from '../../lib/agent/midway/event.js';
+import { MidwayArt } from '../coach/MidwayArt';
 import { Icon, Portrait, SourceLink, T } from './ui';
 import type { Hero, View } from './api';
 import { HeroGuide } from './HeroGuide';
@@ -121,7 +122,7 @@ export function MidwayPage() {
     <Shell wide>
       <div className="mw" lang={lang}>
         <header className="mw-banner">
-          <img src={CARNIVAL_ART} alt="" decoding="async" onError={e => { e.currentTarget.hidden = true; }} />
+          <MidwayArt />
           <div className="mw-banner-copy">
             <div className="mw-kicker"><Icon name="crown" size={19} /> PVE <i /> N5 <i /> {difficulty}</div>
             <h1>{title}</h1>
