@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
 import type { Bi } from '../coach/types';
@@ -157,6 +157,28 @@ function mapError(err: unknown, L: (b: Bi) => string): string {
   return L(T.errGeneric);
 }
 
+function useUpvote() {
+  const [liked, setLiked] = useState<Set<string>>(() => loadLikedTopicIds());
+  const [pending, setPending] = useState(new Set<string>());
+  const upvote = async (id: string, onSuccess: (likes: number) => void) => {
+    if (liked.has(id) || pending.has(id)) return;
+    setPending((prev) => new Set(prev).add(id));
+    try {
+      const res = await likeDiscussionTopic(id);
+      onSuccess(res.likes);
+      setLiked(markTopicLiked(id));
+    } catch { /* allow retry */ }
+    finally {
+      setPending((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+  return { liked, pending, upvote };
+}
+
 const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
   const { lang, L } = useLang();
   const [topic, setTopic] = useState<DiscussionTopic | null>(null);
@@ -164,7 +186,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadErr, setLoadErr] = useState(false);
-  const [liked, setLiked] = useState<Set<string>>(() => loadLikedTopicIds());
+  const { liked, pending, upvote } = useUpvote();
   const [copied, setCopied] = useState(false);
 
   const [author, setAuthor] = useState(() => loadSavedAuthor());
@@ -180,6 +202,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
     setLoadErr(false);
     fetchDiscussionTopic(topicId, ac.signal)
       .then((res) => {
+        if (ac.signal.aborted) return;
         setTopic(res.topic);
         setStorage(res.storage);
       })
@@ -195,12 +218,9 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
   }, [topicId]);
 
   const handleLike = async () => {
-    if (!topic || liked.has(topic.id)) return;
-    try {
-      const res = await likeDiscussionTopic(topic.id);
-      setTopic((prev) => (prev ? { ...prev, likes: res.likes } : prev));
-      setLiked(markTopicLiked(topic.id));
-    } catch { /* ignore rate-limit/transient */ }
+    if (topic) await upvote(topic.id, (likes) => {
+      setTopic((prev) => prev ? { ...prev, likes } : prev);
+    });
   };
 
   const handleCopy = async () => {
@@ -213,7 +233,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
 
   const handleReplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!topic) return;
+    if (!topic || sending) return;
     const trimmed = replyBody.trim();
     if (trimmed.length < 2) {
       setReplyErr(L(T.errReplyShort));
@@ -232,7 +252,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
       setTopic((prev) => (prev ? {
         ...prev,
         updatedAt: res.updatedAt,
-        replies: [...prev.replies, res.reply],
+        replies: prev.replies.some((r) => r.id === res.reply.id) ? prev.replies : [...prev.replies, res.reply],
       } : prev));
       setReplyBody('');
     } catch (err) {
@@ -290,7 +310,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
                 className={`cm-like-btn cm-like-btn--inline${liked.has(topic.id) ? ' is-liked' : ''}`}
                 aria-label={L(T.upvoteAria)}
                 aria-pressed={liked.has(topic.id)}
-                disabled={liked.has(topic.id)}
+                disabled={liked.has(topic.id) || pending.has(topic.id)}
                 onClick={handleLike}
               >
                 <span aria-hidden="true">▲</span>
@@ -389,7 +409,8 @@ const TopicListView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadErr, setLoadErr] = useState(false);
-  const [liked, setLiked] = useState<Set<string>>(() => loadLikedTopicIds());
+  const { liked, pending, upvote } = useUpvote();
+  const listRequest = useRef<AbortController | null>(null);
 
   // Composer state
   const [composerOpen, setComposerOpen] = useState(false);
@@ -411,9 +432,10 @@ const TopicListView: React.FC = () => {
   const loadList = useCallback((signal?: AbortSignal) => {
     setLoading(true);
     setLoadingMore(false);
+    setData(null);
     setLoadErr(false);
     fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset: 0 }, signal)
-      .then((res) => setData(res))
+      .then((res) => { if (!signal?.aborted) setData(res); })
       .catch(() => {
         if (!signal?.aborted) setLoadErr(true);
       })
@@ -423,11 +445,13 @@ const TopicListView: React.FC = () => {
   }, [category, sort, query]);
 
   const handleLoadMore = async () => {
-    if (!data || loadingMore || data.items.length >= data.total) return;
+    const signal = listRequest.current?.signal;
+    if (!signal || signal.aborted || !data || loading || loadingMore || data.items.length >= data.total) return;
     const offset = data.items.length;
     setLoadingMore(true);
     try {
-      const next = await fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset });
+      const next = await fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset }, signal);
+      if (signal.aborted) return;
       setData((prev) => {
         if (!prev) return next;
         const seen = new Set(prev.items.map((item) => item.id));
@@ -435,14 +459,15 @@ const TopicListView: React.FC = () => {
         return { ...next, items: merged };
       });
     } catch {
-      setLoadErr(true);
+      if (!signal.aborted) setLoadErr(true);
     } finally {
-      setLoadingMore(false);
+      if (!signal.aborted) setLoadingMore(false);
     }
   };
 
   useEffect(() => {
     const ac = new AbortController();
+    listRequest.current = ac;
     loadList(ac.signal);
     return () => ac.abort();
   }, [loadList]);
@@ -458,6 +483,7 @@ const TopicListView: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const tTrim = title.trim();
     const bTrim = body.trim();
     if (tTrim.length < 2) { setFormErr(L(T.errTitleShort)); return; }
@@ -490,15 +516,12 @@ const TopicListView: React.FC = () => {
   };
 
   const handleLike = async (id: string) => {
-    if (liked.has(id)) return;
-    try {
-      const res = await likeDiscussionTopic(id);
+    await upvote(id, (likes) => {
       setData((prev) => (prev ? {
         ...prev,
-        items: prev.items.map((item) => (item.id === id ? { ...item, likes: res.likes } : item)),
+        items: prev.items.map((item) => (item.id === id ? { ...item, likes } : item)),
       } : prev));
-      setLiked(markTopicLiked(id));
-    } catch { /* ignore */ }
+    });
   };
 
   return (
@@ -716,7 +739,7 @@ const TopicListView: React.FC = () => {
                     className={`cm-like-btn${isLiked ? ' is-liked' : ''}`}
                     aria-label={L(T.upvoteAria)}
                     aria-pressed={isLiked}
-                    disabled={isLiked}
+                    disabled={isLiked || pending.has(item.id)}
                     onClick={() => handleLike(item.id)}
                   >
                     <span aria-hidden="true">▲</span>
@@ -778,7 +801,7 @@ export const CommunityPage: React.FC = () => {
   const { topicId } = useParams<{ topicId?: string }>();
   return (
     <Shell wide>
-      {topicId ? <ThreadDetail topicId={topicId} /> : <TopicListView />}
+      {topicId ? <ThreadDetail key={topicId} topicId={topicId} /> : <TopicListView />}
     </Shell>
   );
 };

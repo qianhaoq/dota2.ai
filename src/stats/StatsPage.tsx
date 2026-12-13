@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Shell } from '../coach/Shell';
 import type { Bi } from '../coach/types';
 import { useLang } from '../coach/ui';
@@ -347,24 +347,23 @@ export const StatsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  const load = useCallback((windowDays: StatsWindowDays, signal?: AbortSignal) => {
-    setLoading(true);
-    setError(false);
-    fetchUsageStats(windowDays, signal)
-      .then((res) => setData(res))
-      .catch(() => {
-        if (!signal?.aborted) setError(true);
-      })
-      .finally(() => {
-        if (!signal?.aborted) setLoading(false);
-      });
-  }, []);
-
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     const ac = new AbortController();
-    load(days, ac.signal);
+    const signal = ac.signal;
+    setLoading(true);
+    setError(false);
+    setData(null);
+    fetchUsageStats(days, signal)
+      .then((res) => { if (!signal.aborted) setData(res); })
+      .catch(() => {
+        if (!signal.aborted) setError(true);
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
     return () => ac.abort();
-  }, [days, load]);
+  }, [days, refresh]);
 
   const sortedPages = useMemo(() => {
     if (!data) return [];
@@ -410,7 +409,7 @@ export const StatsPage: React.FC = () => {
               type="button"
               className="st-refresh-btn"
               disabled={loading}
-              onClick={() => load(days)}
+              onClick={() => setRefresh((n) => n + 1)}
             >
               {L(T.refresh)}
             </button>

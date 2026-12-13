@@ -75,6 +75,32 @@ describe('discussion payload validation', () => {
 });
 
 describe('discussion service & Express router (file-store CAS + rate limits)', () => {
+  it('validates request IDs and forwards them for all three write endpoints', async () => {
+    const app = express();
+    app.use(express.json());
+    app.use(createDiscussionsRouter({ resolveClientIp: () => '127.0.0.1' }));
+    await withServer(app, async (base) => {
+      const send = (path: string, body: object) => fetch(base + '/api/discussions' + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const payload = { title: 'Retry test', body: 'Original post', requestId: 'abcdabcdabcdabcd' };
+      expect((await send('', { ...payload, requestId: 42 })).status).toBe(400);
+      const first = await (await send('', payload)).json();
+      const second = await (await send('', payload)).json();
+      expect(first.topic.id).toBe(second.topic.id);
+      const path = '/' + first.topic.id;
+      for (let i = 0; i < 2; i++) {
+        expect((await send(path + '/replies', payload)).status).toBe(201);
+        expect((await send(path + '/like', payload)).status).toBe(200);
+      }
+      const { topic } = await (await fetch(base + '/api/discussions' + path)).json();
+      expect(topic.likes).toBe(1);
+      expect(topic.replies).toHaveLength(1);
+      expect(JSON.stringify(topic)).not.toContain(payload.requestId);
+      expect(topic).not.toHaveProperty('likeOperations');
+    });
+  });
+
   it('persists topics, concurrent replies, likes, search, category filters, and enforces rate limits', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dota2ai-disc-'));
     try {

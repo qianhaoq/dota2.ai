@@ -187,6 +187,28 @@ describe('usageStatsService persistence, multi-instance CAS merge & privacy', ()
 });
 
 describe('Express middleware & GET /api/stats router', () => {
+  it('returns a non-cacheable 503 for a failed day read and recovers on the next request', async () => {
+    let offline = true;
+    const service = createUsageStatsService({ store: {
+      async get() {
+        if (offline) throw new Error('read failure');
+        return null;
+      },
+      async put() {},
+    } });
+    const app = express();
+    app.use(createUsageStatsRouter({ service, resolveClientIp: () => '127.0.0.1' }));
+    await withServer(app, async (base) => {
+      const url = base + '/api/stats?days=7';
+      const failed = await fetch(url);
+      expect(failed.status).toBe(503);
+      expect(failed.headers.get('cache-control')).toBe('no-store');
+      expect(await failed.json()).not.toHaveProperty('summary');
+      offline = false;
+      expect((await fetch(url)).status).toBe(200);
+    });
+  });
+
   it('tracks live HTTP/MCP/BYOK requests, ignores failed/internal calls, and serves GET /api/stats', async () => {
     const svc = createUsageStatsService({ store: null, storageKind: 'memory', salt: 'http-salt', cacheTtlMs: 0 });
     const app = express();

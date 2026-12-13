@@ -121,4 +121,22 @@ describe('StatsPage (/stats)', () => {
     fireEvent.click(screen.getByRole('button', { name: '7D' }));
     await waitFor(() => expect(calls).toContain('/api/stats?days=7'));
   });
+
+  it('shows a failed window change instead of presenting the previous totals, and retries', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json(MOCK_STATS))
+      .mockResolvedValueOnce(Response.json({ code: 'unavailable' }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ...MOCK_STATS, window_days: 7 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MemoryRouter initialEntries={['/stats?lang=en']}>
+      <I18nProvider><StatsPage /></I18nProvider>
+    </MemoryRouter>);
+    await screen.findByText('512');
+    fireEvent.click(screen.getByRole('button', { name: '7D' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByText('512')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await screen.findByText('512');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/stats?days=7');
+  });
 });

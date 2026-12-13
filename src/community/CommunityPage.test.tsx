@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { CommunityPage } from './CommunityPage';
+import { createDiscussionReply } from './api';
 
 function renderCommunity(entry = '/community?lang=en') {
   return render(
@@ -23,11 +24,84 @@ function renderCommunity(entry = '/community?lang=en') {
 describe('CommunityPage (/community & /community/:topicId)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it('reuses an operation ID only until the reply is acknowledged', async () => {
+    const ids: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      ids.push(JSON.parse(String(init.body)).requestId);
+      return ids.length === 1 ? Response.json({}, { status: 503 }) : Response.json({ status: 'ok' });
+    }));
+    const submit = () => createDiscussionReply('m1abc-deadbeef', { body: 'Retry this reply', lang: 'en' });
+    await expect(submit()).rejects.toMatchObject({ status: 503 });
+    expect(JSON.stringify(sessionStorage)).not.toContain('Retry this reply');
+    await submit();
+    await submit();
+    expect(ids[0]).toMatch(/^[a-f0-9]{32}$/);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it('ignores an old page even when the transport resolves after cancellation', async () => {
+    let finish!: (response: Response) => void;
+    const late = new Promise<Response>((resolve) => { finish = resolve; });
+    const page = (title: string, total: number) => Response.json({
+      storage: 'file', counts: { all: total, strategy: total }, total,
+      items: [{ id: title, title, category: 'strategy', likes: 0, replyCount: 0,
+        createdAt: '2026-12-10T05:00:00Z', updatedAt: '2026-12-10T05:00:00Z' }],
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('offset=1')) return late;
+      return url.includes('category=strategy') ? page('Filtered', 1) : page('Original', 2);
+    }));
+    renderCommunity();
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more topics' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Strategy & Meta/ }));
+    await screen.findByText('Filtered');
+    await act(async () => { finish(page('Obsolete', 2)); await late; });
+    expect(screen.queryByText('Obsolete')).toBeNull();
+    expect(screen.getByText('Filtered')).toBeTruthy();
+  });
+
+  it('locks the upvote and isolates drafts and late replies across thread navigation', async () => {
+    let finish!: (response: Response) => void;
+    const late = new Promise<Response>((resolve) => { finish = resolve; });
+    let likes = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/like')) { likes++; await late; return Response.json({ likes: 1 }); }
+      if (url.endsWith('/replies')) return late;
+      const id = url.split('/').at(-1);
+      return Response.json({ storage: 'file', topic: { id, title: id, category: 'strategy',
+        body: 'Question', likes: 0, replies: [], createdAt: '2026-12-10T05:00:00Z' } });
+    }));
+    render(<MemoryRouter initialEntries={['/community/first?lang=en']}>
+      <I18nProvider>
+        <Link to="/community/second?lang=en">Next thread</Link>
+        <Routes><Route path="/community/:topicId" element={<CommunityPage />} /></Routes>
+      </I18nProvider>
+    </MemoryRouter>);
+    const like = await screen.findByRole('button', { name: 'Upvote topic' });
+    fireEvent.click(like);
+    expect(like.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(like);
+    expect(likes).toBe(1);
+    fireEvent.change(screen.getByPlaceholderText(/Share your take/), { target: { value: 'Old draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+    fireEvent.click(screen.getByText('Next thread'));
+    await screen.findByText('second');
+    expect((screen.getByPlaceholderText(/Share your take/) as HTMLTextAreaElement).value).toBe('');
+    await act(async () => {
+      finish(Response.json({ likes: 1, reply: { id: 'old', body: 'Late reply' } }));
+      await late;
+    });
+    expect(screen.queryByText('Late reply')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Upvote topic' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('lists topics, creates a new topic with match link, and opens the thread detail view', async () => {

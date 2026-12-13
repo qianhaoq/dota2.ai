@@ -73,7 +73,7 @@ export class DiscussionApiError extends Error {
 }
 
 async function readJson<T>(res: Response): Promise<T> {
-  const body = await res.json().catch(() => ({}));
+  const body = await res.json().catch(() => null);
   if (!res.ok) {
     throw new DiscussionApiError(
       String(body?.code ?? 'failed'),
@@ -82,6 +82,7 @@ async function readJson<T>(res: Response): Promise<T> {
       typeof body?.retryAfterSec === 'number' ? body.retryAfterSec : undefined,
     );
   }
+  if (!body) throw new DiscussionApiError('invalid_response', res.status);
   return body as T;
 }
 
@@ -108,6 +109,36 @@ export async function fetchDiscussionTopic(id: string, signal?: AbortSignal): Pr
   return readJson<{ storage: 'gcs' | 'file' | 'memory'; topic: DiscussionTopic }>(res);
 }
 
+// Keep only random operation IDs in browser storage. The server scopes each ID
+// to the normalized payload, so editing a failed submission creates a different operation.
+const pendingIds = new Map<string, string>();
+async function postDiscussion<T>(path: string, payload: object): Promise<T> {
+  const key = 'dota2ai.community.pending.' + path;
+  let requestId = pendingIds.get(key);
+  let storage: Storage | undefined;
+  try {
+    storage = path.endsWith('/like') ? window.localStorage : window.sessionStorage;
+    requestId ??= storage.getItem(key) ?? undefined;
+  } catch { /* in-memory retries still work */ }
+  if (!requestId || !/^[a-f0-9]{32}$/.test(requestId)) {
+    requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  pendingIds.set(key, requestId);
+  try { storage?.setItem(key, requestId); } catch { /* storage disabled */ }
+  const res = await runtimeFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
+    body: JSON.stringify({ ...payload, requestId }),
+  });
+  const result = await readJson<T & { status: string }>(res);
+  if (result.status !== 'ok') throw new DiscussionApiError('invalid_response', res.status);
+  if (pendingIds.get(key) === requestId) pendingIds.delete(key);
+  try {
+    if (storage?.getItem(key) === requestId) storage.removeItem(key);
+  } catch { /* storage disabled */ }
+  return result;
+}
+
 export async function createDiscussionTopic(payload: {
   category: DiscussionCategory;
   title: string;
@@ -118,12 +149,7 @@ export async function createDiscussionTopic(payload: {
   lang: Lang;
   website?: string;
 }): Promise<{ status: 'ok'; topic: DiscussionTopic }> {
-  const res = await runtimeFetch('/api/discussions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-    body: JSON.stringify(payload),
-  });
-  return readJson<{ status: 'ok'; topic: DiscussionTopic }>(res);
+  return postDiscussion('/api/discussions', payload);
 }
 
 export async function createDiscussionReply(topicId: string, payload: {
@@ -132,21 +158,11 @@ export async function createDiscussionReply(topicId: string, payload: {
   lang: Lang;
   website?: string;
 }): Promise<{ status: 'ok'; reply: DiscussionReply; replyCount: number; updatedAt: string }> {
-  const res = await runtimeFetch(`/api/discussions/${encodeURIComponent(topicId)}/replies`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-    body: JSON.stringify(payload),
-  });
-  return readJson<{ status: 'ok'; reply: DiscussionReply; replyCount: number; updatedAt: string }>(res);
+  return postDiscussion(`/api/discussions/${encodeURIComponent(topicId)}/replies`, payload);
 }
 
 export async function likeDiscussionTopic(topicId: string): Promise<{ status: 'ok'; likes: number }> {
-  const res = await runtimeFetch(`/api/discussions/${encodeURIComponent(topicId)}/like`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-    body: '{}',
-  });
-  return readJson<{ status: 'ok'; likes: number }>(res);
+  return postDiscussion(`/api/discussions/${encodeURIComponent(topicId)}/like`, {});
 }
 
 const AUTHOR_KEY = 'dota2ai.community.author';
