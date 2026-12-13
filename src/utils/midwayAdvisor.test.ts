@@ -187,8 +187,11 @@ describe('event HTTP surface', () => {
     expect(html).not.toMatch(/old|private|9139904700|constructor|internal/);
     expect(html).toContain('id="root"');
     const fallback = await (await fetch(new URL('/pve?hero=%3Cscript%3E&lang=bogus', base))).text();
+    const defaultPreview = await (await fetch(new URL('/pve', base))).text();
     expect(fallback).toContain('Midway of Madness');
-    expect(fallback).not.toMatch(/script|bogus/);
+    expect(fallback).toContain('property="og:url" content="https://dota2.ai/pve?lang=en"');
+    expect(fallback).toBe(defaultPreview);
+    expect(fallback).not.toMatch(/\bscript\b|bogus/i);
     expect(getMatchDetail).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
   });
