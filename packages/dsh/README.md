@@ -9,6 +9,8 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 - **Powered by your DSH host models (`ctx.llm`)**: deep replay investigations (`runDeepReview` + `verifyReview`), follow-up chat (`runChat` + `verifyText`) and the patch advisor all run locally using the models you configured in DSH — defaulting to your selected DSH model, with an in-page switcher to compare any model in your DSH profile on the same match.
 - **Session tools, skill & clickable chat cards**: eleven `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match or player page in one click.
 
+The panel's **PVE** tab covers Midway of Madness. Pick a hero for a Puppet King (N5) guide and local checklist, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
+
 ## Install
 
 ### Desktop App (Recommended — no terminal needed)
@@ -130,6 +132,8 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 ## 简体中文
 
+在侧栏面板进入 **PVE · 迷乱奇境**，可查每位英雄的木偶王（N5）攻略、在本机勾选进度、向 DSH 模型提问，或用四人局 ID 和自述复盘。动态来源包括 Steam、YouTube 和 Midway Stats。主动补查纪念品才会把对局 ID 发到 Midway Stats。扩展搜索需启用网页搜索。
+
 原生 [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh)（DeepSeek Harness）插件，在 DSH 内完整复刻 [dota2.ai](https://dota2.ai) 页面并直接使用 DSH 宿主模型：
 
 - **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家页（近期比赛、跨场习惯快照与本地练习成长日志）、版本顾问与完整复盘页（10 人记分板、分段分位体检、可展开录像原始证据卡、正文时间点一键跳转 10 英雄小地图回放、一键复制复盘战报、右侧流式追问栏、置顶练习课题跨场检验）。
@@ -184,6 +188,8 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 ---
 
 ## Русский
+
+В разделе **PVE** есть гайды на пятую сложность «Балагана безумия» по всем героям, местный список побед, ответы модели DSH и разборы по номеру матча или описанию. Новости и данные поступают из Steam, YouTube и Midway Stats. Номер матча передаётся в Midway Stats только по запросу сувениров. Для дополнительного поиска включите веб-поиск.
 
 Нативный плагин [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness), который переносит полноценный интерфейс [dota2.ai](https://dota2.ai) прямо в DSH и работает на ваших собственных моделях:
 

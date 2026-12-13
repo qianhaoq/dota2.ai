@@ -23,6 +23,8 @@
 
 ## What dota2.ai Shows You
 
+[**Midway of Madness · Puppet King (N5)**](https://dota2.ai/pve?lang=en) covers all 31 event heroes. Compare souvenir choices, look up antique recipes by component and check each hero’s build and role in the finale and encore. Mark clears locally. Ask the coach a follow-up or review a four-player run by public match ID or notes. Difficulty is self-reported. The [updates tab](https://dota2.ai/pve?lang=en&tab=updates) refreshes Valve notices, community videos, recent clears and mixed-difficulty pick counts on demand. [Sources and refresh policy](docs/MIDWAY.md).
+
 Built for how Dota 2 players actually review a loss or close win — high-contrast **Obsidian Forge** war-room design with **128 hero OKLCH backlights** and real Valve hero, item, and ability icons everywhere:
 
 - **Focused Homepage, Community Discussions & Live Usage Monitor**: Lightweight landing page (`/`) with an interactive 0-network 2D tactical demo and 1-click **MCP / CLI / DeepSeek Harness** quick-connect cards, dedicated `/patch`, `/developers`, `/community` (anonymous login-free forum with match ID / hero links, replies & upvotes), and `/stats` (public zero-PII monitoring dashboard tracking visits, uses, unique users, and DAU across Web, BYOK, DSH, Remote/Local MCP, CLI, and HTTP API) routes, a **0-second live Copilot rail** (ask about any death, fight, or item before Deep Review even finishes; **Mobile Bottom Half-Sheet Copilot** on phones), and a **10-hero 1-click roster switcher** across every match.

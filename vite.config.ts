@@ -33,7 +33,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
-        changeOrigin: true,
+        // Keep the browser's Host so the API can check it against Origin on POST.
+        changeOrigin: false,
         secure: false,
       }
     }

@@ -11,6 +11,7 @@
  *   `$DSH_HOME/dota2ai/profile.json` seamlessly.
  */
 import { useSyncExternalStore } from 'react';
+import { getStaticHero } from '../../packages/review-engine/src/staticHeroes.js';
 import {
   ACCOUNT_STORAGE_KEY,
   PROFILE_CHANGED_EVENT,
@@ -134,6 +135,11 @@ function normalizeReviewedMeta(raw: unknown): Record<string, ReviewedMatchMeta> 
 
 const memStorage = new Map<string, string | null>();
 
+function midwayProgress(raw: unknown): Pick<UserState, 'midwayN5'> {
+  const ids = Array.isArray(raw) ? [...new Set(raw.filter(id => Number.isInteger(id) && getStaticHero(id)))] : [];
+  return ids.length ? { midwayN5: ids } : {};
+}
+
 function getStorageRaw(key: string): string | null {
   if (memStorage.has(key)) return memStorage.get(key) ?? null;
   if (typeof window === 'undefined') return null;
@@ -250,6 +256,7 @@ function buildStateFromRaw(raw: { v1: string | null; legacyAccount: string | nul
       accounts: [],
       seenUntilByAccount: {},
       reviewedMeta,
+      ...midwayProgress(parsed.midwayN5),
     };
   }
 
@@ -273,6 +280,7 @@ function buildStateFromRaw(raw: { v1: string | null; legacyAccount: string | nul
     accounts,
     seenUntilByAccount,
     reviewedMeta,
+    ...midwayProgress(parsed.midwayN5),
   };
 }
 
@@ -292,7 +300,7 @@ export function getUserState(): UserState {
 
 function persistUserState(next: UserState, opts: { notifyLegacy?: boolean } = {}): UserState {
   const notifyLegacy = opts.notifyLegacy !== false;
-  const isEmptyGuest = next.tier === 'guest' && next.accounts.length === 0 && Object.keys(next.reviewedMeta).length === 0;
+  const isEmptyGuest = next.tier === 'guest' && next.accounts.length === 0 && Object.keys(next.reviewedMeta).length === 0 && !next.midwayN5?.length;
   setStorageRaw(USER_STATE_STORAGE_KEY, isEmptyGuest ? null : JSON.stringify(next));
 
   // Dual-write legacy keys so `rememberedAccount()` and DSH `mountProfileSync` stay in lockstep.
@@ -329,6 +337,12 @@ function subscribeUserState(onChange: () => void): () => void {
 
 export function useUserState(): UserState {
   return useSyncExternalStore(subscribeUserState, getUserState, () => EMPTY_USER_STATE);
+}
+
+export function toggleMidwayClear(heroId: number): UserState {
+  const { midwayN5 = [], ...current } = getUserState();
+  const next = midwayN5.includes(heroId) ? midwayN5.filter(id => id !== heroId) : [...midwayN5, heroId];
+  return persistUserState({ ...current, ...midwayProgress(next) }, { notifyLegacy: false });
 }
 
 export function isMyAccount(accountId: string | number | null | undefined, state: UserState = getUserState()): boolean {
@@ -530,6 +544,7 @@ export function exportUserData(now = Date.now()): ExportedUserData {
     seenUntilByAccount: state.seenUntilByAccount,
     reviewed: [...reviewedMatches()],
     reviewedMeta: state.reviewedMeta,
+    ...midwayProgress(state.midwayN5),
   };
 }
 
@@ -590,6 +605,7 @@ export function importUserData(raw: unknown): { ok: true; state: UserState } | {
     accounts,
     seenUntilByAccount,
     reviewedMeta,
+    ...midwayProgress([...(cur.midwayN5 ?? []), ...(midwayProgress(payload.midwayN5).midwayN5 ?? [])]),
   });
   return { ok: true, state: next };
 }

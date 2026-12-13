@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
@@ -423,6 +423,10 @@ export const AgentMatchPage: React.FC = () => {
         {errBoard}
       </Shell>
     );
+  }
+  // A Midway run has four teammates. It has its own facts and never needs the PvP scoreboard.
+  if (avail?.midway_match_id === matchId) {
+    return <Navigate replace to={`/pve?lang=${lang}&tab=review&match=${matchId}`} />;
   }
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 

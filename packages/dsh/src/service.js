@@ -30,6 +30,7 @@ import {
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
+import { createMidwayService } from '../../../lib/agent/midway/service.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
@@ -280,7 +281,7 @@ export function createDshService({
       if (res.ok) {
         const raw = await res.json();
         if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
-          if (Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
+          if (raw.game_mode !== 19 && Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
           memoPut(id, raw);
           return raw;
         }
@@ -581,6 +582,10 @@ export function createDshService({
   const resolveWebSearch = () => createWebSearch({
     apiKey: webSearchApiKey,
     fetchImpl: webSearchFetchImpl,
+  });
+  const midway = createMidwayService({
+    getMatchDetail, fetchImpl, now, live: env.MIDWAY_LIVE_DISABLED !== '1',
+    search: webSearchApiKey ? (args, opts) => resolveWebSearch()(args, opts) : null,
   });
 
   // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
@@ -1258,6 +1263,20 @@ export function createDshService({
         }
       }
 
+      if ((m === 'GET' || m === 'POST') && (match = path.match(/^\/api\/pve\/updates\/([a-z_]+)$/))) {
+        const data = await midway.updates(match[1], u.searchParams.get('lang'), { discover: m === 'POST' });
+        return data ? { status: 200, body: data } : { status: 404, body: { code: 'unknown_hero' } };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)$/))) {
+        const result = await midway.readMatch(match[1], u.searchParams.get('lang'), {
+          signal, souvenirs: u.searchParams.get('souvenirs') === '1',
+        });
+        if (result.error) {
+          const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
+          return { status, body: { code: result.error } };
+        }
+        return { status: 200, body: result.match };
+      }
       // --- /api/patch/* ---
       if (m === 'GET' && path === '/api/patch') {
         await models.refresh();
@@ -1545,6 +1564,27 @@ export function createDshService({
         if (!signal?.aborted) {
           logStreamError('team_audit', error);
           yield { error: 'failed' };
+        }
+      }
+      yield { done: true };
+      return;
+    }
+
+    if (path === '/api/pve/chat') {
+      const body = midway.parse(parsed);
+      if (body.error) {
+        yield { error: body.error };
+      } else {
+        await models.refresh();
+        const complete = models.defaultComplete();
+        try {
+          const out = complete ? await midway.answer({ body, complete, signal }) : { status: 'unavailable' };
+          if (out.status === 'ok') {
+            yield { evidence: out.evidence };
+            yield { text: out.text };
+          } else yield { error: out.status };
+        } catch {
+          if (!signal?.aborted) yield { error: 'failed' };
         }
       }
       yield { done: true };

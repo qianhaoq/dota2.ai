@@ -1,0 +1,312 @@
+{
+  "arc_warden": {
+    "role": "damage",
+    "aliases": "电狗 天穹 AW zet",
+    "souvenirs": ["double_bubble","attunement_core"],
+    "items": ["mjollnir","greater_crit","dc_ballista"],
+    "en": ["Stack Magnetic Fields on a firing spot shared with your carry. Upgrade field radius and attack speed, then send the Double to cover the second entrance.","With Attunement Core, level Tempest Double early. Alternate its field with yours when the group has to move.","Place the next field ahead of the spotlight. Move your hero first and summon a fresh Double after the sweep."],
+    "zh": ["先升磁场，优先范围和攻速强化。和主输出重叠站位叠磁场，让分身补另一侧的漏怪。","拿到调谐核心就早学风暴双雄。需要频繁转场时，本体和分身轮流铺磁场。","预判灯圈方向，把下一个磁场铺到前面。本体先跟灯，扫场后再补分身。"],
+    "ru": ["Накладывай Magnetic Field на позицию стрелка. Усиливай радиус и скорость атаки, двойником прикрывай второй вход.","С Attunement Core рано бери Tempest Double. В движении ставь поля по очереди с двойником.","Ставь новое поле впереди прожектора. Сначала выведи героя в свет, после прохода вызывай двойника."],
+    "es": ["Superpón campos magnéticos sobre el tirador. Mejora el radio y la velocidad de ataque, y cubre la otra entrada con el doble.","Con el núcleo, aprende Tempest Double pronto. Alterna los campos de ambos cuando el equipo avance.","Coloca el campo por delante del foco. Lleva primero al héroe a la luz e invoca al doble después del barrido."]
+  },
+  "axe": {
+    "role": "front",
+    "aliases": "斧子 斧头 斧哥 mogul",
+    "souvenirs": ["red_mist_war_drum","executioners_whetstone"],
+    "items": ["shivas_guard","assault","dc_giants_ring"],
+    "en": ["Upgrade Call armor and Counter Helix damage. Start Call at the edge of a pack, then walk across the next wave to extend it.","With the Whetstone, execute weak creeps first. Spend the charged Culling Blade beside a Captain or boss.","Catch the adds away from the firing line. Leave a clear lane to the spotlight and sidestep the wheel before returning to melee."],
+    "zh": ["优先吼的护甲和反击螺旋伤害。从怪群边缘开吼，带着战旗往下一波走，让新进圈的怪延长嘲讽。","磨刀石路线先用淘汰之刃收残血小怪，攒好后贴近队长怪或首领再劈。","把增援拉离队友的输出位，给全队留出进灯的通道。独轮车来时横移，过车再贴身。"],
+    "ru": ["Усиливай броню Call и урон Counter Helix. Начинай с края группы и проходи через новую волну, продлевая провокацию.","С Whetstone добивай слабых крипов Culling Blade. Потрать заряд рядом с капитаном или боссом.","Уводи мелких врагов от стрелков, оставь путь к свету. Уйди вбок от колеса и вернись в ближний бой."],
+    "es": ["Mejora la armadura de Call y el daño de Counter Helix. Provoca al borde del grupo y entra en la siguiente oleada para prolongar el efecto.","Con la piedra, remata esbirros con Culling Blade. Gasta la carga junto a un capitán o jefe.","Aparta a los refuerzos de tus tiradores y deja una vía al foco. Esquiva la rueda de lado antes de volver al cuerpo a cuerpo."]
+  },
+  "bex": {
+    "role": "clear",
+    "aliases": "小贝 贝格 波格 贝克斯 bogg",
+    "souvenirs": ["bloated_bilesac","curse_whistle"],
+    "items": ["octarine_core","shivas_guard","dc_timeless_relic"],
+    "en": ["Raise Cosmic Horrors and their impact damage. Cast Grasp across a doorway and drop the horrors where the pack will surround them.","With Curse Whistle, turn Shriek through the frontline as they engage so its heal and lifesteal cover the exchange.","Save a wave of summons for the end of darkness. During the spotlight, stay beside the damage dealer and clear the path."],
+    "zh": ["主升寰宇魔物，优先冲击伤害。邪异之握封住入口，等怪围上来再落魔物，让死亡爆炸也能打满。","诅咒口哨适合保人。前排接怪时把尖啸对准队友，利用治疗和吸血稳住第一波。","留一轮召唤等黑场结束，聚光灯期间跟主输出一起走，优先清掉挡路的怪。"],
+    "ru": ["Усиливай Cosmic Horrors и урон приземления. Накрой проход Grasp и бросай чудовищ в толпу, чтобы задел и взрыв после смерти.","С Curse Whistle направь Shriek на переднюю линию в момент контакта ради лечения и вампиризма.","Сохрани призыв до конца темноты. В свете иди рядом с основным стрелком и расчисти путь."],
+    "es": ["Sube Cosmic Horrors y el daño de impacto. Cubre la entrada con Grasp y lanza los horrores al centro del grupo para aprovechar la explosión al morir.","Con el silbato, apunta Shriek a la primera línea al entrar en combate para curar y dar robo de vida.","Guarda una invocación para cuando vuelva la luz. Sigue al atacante dentro del foco y despeja su camino."]
+  },
+  "crystal_maiden": {
+    "role": "support",
+    "aliases": "冰女 CM 丽莱 rylai цм",
+    "souvenirs": ["frosty_locket","miniature_igloo"],
+    "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
+    "en": ["Upgrade Crystal Nova damage and cooldown. Center it on the ally meeting each wave so the barrier and the blast both matter.","With Miniature Igloo, invest in Frostbite. Cast it on the ally getting surrounded for healing and a root on attackers.","Shield the player breaking a rescue box. Keep moving with the light and channel Freezing Field only after the wheel has passed."],
+    "zh": ["主升冰霜新星，先拿伤害和冷却强化。对着接怪的前排放，让护盾和爆发同时生效。","微型冰屋就转冰封禁制。队友被围时直接对他施放，边治疗边冻住攻击者。","先给拆救人箱的队友补盾。灯动就走，等独轮车扫过且站位安全再开极寒领域。"],
+    "ru": ["Усиливай урон и перезарядку Crystal Nova. Накрывай ею союзника, принимающего волну, чтобы и щит, и взрыв пригодились.","С Miniature Igloo развивай Frostbite. Применяй к окружённому союзнику для лечения и обездвиживания нападающих.","Дай щит тому, кто разбивает ящик с союзником. Следуй за светом и начинай Freezing Field после прохода колеса."],
+    "es": ["Mejora el daño y la recarga de Crystal Nova. Céntrala en quien recibe la oleada para aprovechar la barrera y la explosión.","Con el iglú, prioriza Frostbite sobre el aliado rodeado para curarlo e inmovilizar a los atacantes.","Protege a quien rompa la caja de rescate. Sigue la luz y canaliza Freezing Field cuando haya pasado la rueda."]
+  },
+  "dark_seer": {
+    "role": "clear",
+    "aliases": "黑贤 兔子 DS 大屁股 ишкафел",
+    "souvenirs": ["quantum_knuckles","damathryx_belt"],
+    "items": ["kaya_and_sange","assault","dc_apex"],
+    "en": ["Upgrade Vacuum radius and pull both packs together. Use the short Intelligence and cleave window to attack through the densest group.","With the belt, give Surge to the ally kiting the pack. Keep Ion Shell on that moving target while the belt heals them.","Reserve Surge for the slowest runner in the spotlight. Pull adds off the rescue box and switch back to attacks."],
+    "zh": ["优先真空范围，把两拨怪拉到一起，趁智力和分裂攻击加成还在，持续平砍最密的一团。","腰带路线给拉怪的队友套离子外壳和奔腾，让他边移动边回血。","把奔腾留给跟灯最慢的人。有人被关时用真空拉开箱子周围的小怪，再回头普攻。"],
+    "ru": ["Усиль радиус Vacuum, стяни две группы и бей по плотной толпе, пока действуют бонус к интеллекту и прорубающий урон.","С поясом давай Ion Shell и Surge тому, кто водит волну. Движение восстановит ему здоровье.","Сохрани Surge для отстающего в прожекторе. Стяни крипов от ящика с союзником и продолжай атаковать."],
+    "es": ["Amplía el radio de Vacuum, junta dos grupos y ataca a la mayor concentración mientras duren la inteligencia y el daño por hendidura.","Con el cinturón, da Ion Shell y Surge a quien arrastre la oleada para que se cure al moverse.","Reserva Surge para quien se quede atrás en el foco. Aleja a los esbirros de la caja de rescate con Vacuum y vuelve a atacar."]
+  },
+  "dawnbreaker": {
+    "role": "front",
+    "aliases": "大锤 破晓 晨星 锤妹 DB",
+    "souvenirs": ["gleaming_hammer","solar_battery"],
+    "items": ["guardian_greaves","assault","dc_havoc_hammer"],
+    "en": ["Learn Solar Guardian early. Park Celestial Hammer where your team will fight and leave it there to pulse while you use Starbreaker.","With Solar Battery, build around Luminosity. Activate it after closing the gap so the full attack burst heals the frontline.","Drop the hammer near the next safe spot. Recall it when the group moves and use Solar Guardian to rejoin a separated ally."],
+    "zh": ["早学天光现世。把上界重锤留在队伍接怪的位置，让光环持续治疗，自己用星破天惊清前排。","太阳能电池路线强化熠熠生辉，贴上去再开主动，把高攻速窗口用来打满治疗。","把锤子扔到下一处安全点，队伍转移再收锤。落单的队友需要支援时用大招会合。"],
+    "ru": ["Рано возьми Solar Guardian. Оставь Celestial Hammer там, где команда примет волну. Пока аура лечит, используй Starbreaker.","С Solar Battery усиливай Luminosity. Включай её уже вблизи врага, чтобы успеть вылечить союзников серией ударов.","Бросай молот в следующую безопасную зону, отзывай при переходе. К отрезанному союзнику перелетай через Solar Guardian."],
+    "es": ["Aprende Solar Guardian pronto. Deja Celestial Hammer donde el equipo reciba la oleada y usa Starbreaker mientras el aura cura.","Con la batería, mejora Luminosity. Actívala al llegar al objetivo para que toda la ráfaga cure al frente.","Lanza el martillo al próximo lugar seguro. Recógelo al avanzar y usa Solar Guardian para reunirte con un aliado aislado."]
+  },
+  "dazzle": {
+    "role": "support",
+    "aliases": "暗牧 牧师 小戴 SP",
+    "souvenirs": ["dezun_charm","gravediggers_cloak"],
+    "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
+    "en": ["Prioritize Shadow Wave cooldown. Keep Weave stacks up on the frontline, then use Wave to add a physical barrier before contact.","With the cloak, Grave the ally who can finish a pack. Leave them a low target so a kill restores health during Grave.","Wave before the unicycle hits. Save Grave for the ally cut off from the light, then heal as they get back inside."],
+    "zh": ["优先暗影波冷却。给前排叠好编织，接怪前再放暗影波补物理护盾。","斗篷路线把薄葬交给能清怪的队友，留一只残血怪让他在薄葬期间击杀回血。","独轮车来前用暗影波补盾。薄葬留给被迫掉出灯圈的人，等他回到圈里再抬血线。"],
+    "ru": ["Сокращай перезарядку Shadow Wave. Поддерживай Weave на передней линии, перед ударом добавь волной физический барьер.","С плащом дай Grave союзнику с массовым уроном. Оставь ему раненого крипа для лечения за убийство.","Дай Wave перед моноциклом. Сохрани Grave для отрезанного от света союзника, вылечи его после возвращения."],
+    "es": ["Reduce la recarga de Shadow Wave. Acumula Weave en el frente y aplica la barrera física con la ola antes del contacto.","Con la capa, da Grave a quien limpie la oleada. Déjale un enemigo herido para que se cure al rematarlo.","Lanza Wave antes del monociclo. Reserva Grave para quien se quede fuera del foco y cúralo al volver a la luz."]
+  },
+  "gyrocopter": {
+    "role": "damage",
+    "aliases": "飞机 直升机 矮人飞机 gyro",
+    "souvenirs": ["rocket_rig","napalm_array"],
+    "items": ["mjollnir","hydras_breath","dc_ballista"],
+    "en": ["Max Rocket Barrage and favor duration. Put the barrage on your tank in moving rooms, or place a turret beside a stationary target.","With Napalm Array, switch to Flak Cannon and attack damage. Fire from the end of a lane so several enemies stay in each trail.","Clear small targets that split the rockets. Deploy the barrage on the boss side of the safe zone and keep walking with the spot."],
+    "zh": ["主火箭弹幕，优先持续时间。移动关把弹幕套给前排，定点战在目标脚下放炮台。","燃油阵列转高射火炮和攻击力。从狭道一端开火，让火线覆盖整列怪。","先清掉分摊弹幕的小怪，在安全区靠首领的一侧布置弹幕，自己跟灯走。"],
+    "ru": ["Усиливай Rocket Barrage и длительность. На ходу давай залп танку, у неподвижной цели ставь турель.","С Napalm Array развивай Flak Cannon и урон атак. Стреляй вдоль коридора, чтобы волна шла по огню.","Убери мелких врагов, отвлекающих ракеты. Ставь турель у края безопасной зоны ближе к боссу и двигайся со светом."],
+    "es": ["Maximiza Rocket Barrage y su duración. Al moverte dáselo al tanque, contra objetivos quietos coloca una torreta.","Con Napalm Array mejora Flak Cannon y el daño de ataque. Dispara a lo largo del pasillo para cubrir la fila con fuego.","Elimina a los que desvían cohetes. Pon la torreta en el borde seguro más cercano al jefe y avanza con el foco."]
+  },
+  "hoodwink": {
+    "role": "damage",
+    "aliases": "松鼠 小松鼠 HW",
+    "souvenirs": ["seed_repeater","squirrel_scope"],
+    "items": ["mjollnir","hydras_breath","dc_ballista"],
+    "en": ["Build attack speed and Acorn Shot damage. Attack a Captain near the middle of the wave so extra acorns can bounce.","With the scope, learn Sharpshooter early. Call the Captain finish to your team and line up a killing shot for the reset.","Save Scurry for the spotlight. Plant trees to the side of the escape lane and charge Sharpshooter only from a safe angle."],
+    "zh": ["主爆栗出击，补攻速和弹射伤害。盯着怪群中间的队长打，让普攻触发的松果有地方弹。","瞄准镜路线早学一箭穿心，提前和队友沟通，把队长怪的尾刀留给大招刷新。","密林奔走留给跟灯。种树往撤离路线两侧放，站稳安全角度再蓄大。"],
+    "ru": ["Бери скорость атаки и урон Acorn Shot. Бей капитана в центре волны, чтобы дополнительные жёлуди отскакивали.","С прицелом рано учи Sharpshooter. Попроси оставить капитана и добей его выстрелом для сброса перезарядки.","Сохрани Scurry для прожектора. Сажай деревья сбоку от пути отхода, заряжай выстрел только из безопасной позиции."],
+    "es": ["Prioriza velocidad de ataque y daño de Acorn Shot. Ataca al capitán entre esbirros para que reboten las bellotas adicionales.","Con la mira, aprende Sharpshooter pronto. Pide al equipo el remate del capitán para recuperar el disparo.","Guarda Scurry para el foco. Planta árboles a los lados de la salida y carga el disparo solo desde un ángulo seguro."]
+  },
+  "invoker": {
+    "role": "clear",
+    "aliases": "卡尔 祈求 钢琴手 injoker",
+    "souvenirs": ["meteoric_lodestone","emberfall_gauntlets"],
+    "items": ["octarine_core","ultimate_scepter","dc_timeless_relic"],
+    "en": ["Build Exort for Chaos Meteor. Group the wave at a choke and roll the parallel meteors along its path, with Deafening Blast ready for stragglers.","With the lens, buff the fastest attacker with Alacrity. Have them fire through the first target to burn the row behind it.","Prepare Alacrity and Sun Strike before the light moves. Cast while walking between safe spots and save Meteor for a stationary pattern."],
+    "zh": ["先补火球，围绕混沌陨石强化。让前排把怪聚在窄口，顺着怪走的方向滚多列陨石，留超震声波收漏怪。","聚焦透镜就给高攻速队友上灵动迅捷，让他隔着第一排怪把火球打穿整列。","转灯前先切出灵动迅捷和阳炎冲击，走位间隙施法。等首领定点出招再交陨石。"],
+    "ru": ["Развивай Exort и Chaos Meteor. Собери волну в проходе и направь параллельные метеоры вдоль неё. Оставь Deafening Blast для прорвавшихся.","С линзой дай Alacrity быстрому стрелку. Пусть бьёт сквозь первую цель и поджигает задние ряды.","Перед движением света подготовь Alacrity и Sun Strike. Колдуй на ходу, Meteor оставь для неподвижного босса."],
+    "es": ["Sube Exort y Chaos Meteor. Reúne la oleada en un paso estrecho y lanza meteoritos en paralelo a su avance. Guarda Deafening Blast para los rezagados.","Con la lente, da Alacrity al atacante más rápido. Que dispare a través de la primera fila para quemar a los de atrás.","Prepara Alacrity y Sun Strike antes del foco. Lánzalos entre movimientos y guarda Meteor para cuando el jefe se detenga."]
+  },
+  "keeper_of_the_light": {
+    "role": "support",
+    "aliases": "光法 老头 kotl ezalor котл",
+    "souvenirs": ["celestial_saddle","prayer_beads"],
+    "items": ["guardian_greaves","octarine_core","dc_telescope"],
+    "en": ["Favor Illuminate cooldown and damage. Aim through allies into the approaching wave to speed up the group and apply Solar Bind to enemies.","With Prayer Beads, level Chakra Magic. Cast after nearby allies spend their main spells to share its benefits.","Aim along the moving spotlight to help the backline catch up. Release Illuminate early if a wheel cuts across the path."],
+    "zh": ["优先冲击波的冷却和伤害。隔着队友向来怪方向放波，同时给队友加速、给敌人挂炎阳之缚。","念珠路线主查克拉魔法。等身边队友交过主要技能再放，让多人一起吃到收益。","顺着灯圈移动的方向推波，带后排跟上。独轮车切断路线时提前放波，先躲车。"],
+    "ru": ["Усиливай урон и перезарядку Illuminate. Направь волну сквозь команду к врагам, ускоряя своих и накладывая Solar Bind.","С Prayer Beads развивай Chakra Magic. Дождись, пока союзники рядом потратят основные заклинания.","Пускай Illuminate вдоль пути света, помогая отстающим. Выпусти волну раньше, если путь пересекает колесо."],
+    "es": ["Mejora el daño y la recarga de Illuminate. Apunta a través de aliados hacia la oleada para acelerarlos y aplicar Solar Bind a los enemigos.","Con las cuentas, sube Chakra Magic. Espera a que los aliados cercanos gasten sus hechizos principales para beneficiar a varios.","Apunta en el sentido del foco para ayudar a los rezagados. Suelta Illuminate antes si la rueda se cruza en tu camino."]
+  },
+  "kez": {
+    "role": "damage",
+    "aliases": "鸟人 鸟武士 鸡哥 凯子",
+    "souvenirs": ["kraws_old_faithful","resonant_uchigatana"],
+    "items": ["bfury","satanic","dc_paladin_sword"],
+    "en": ["Learn Raptor Dance and improve Grappling Claw. Hook a target behind the pack so the images left along your path overlap the wave.","With the blade, invest in Echo Slash. Start between two groups to catch the second one with the backward echo.","Check the landing spot before a hook. Keep a route back into the light and use Raptor Dance after the boss settles."],
+    "zh": ["早学猛禽之舞，强化制敌爪钩。钩怪群后排，让沿途留下的残影覆盖整条怪线。","共鸣打刀就主回音重斩。站在两拨怪中间出刀，用反向回音扫掉身后的那拨。","钩之前先看落点能否回灯圈。等首领停下再交猛禽之舞，别为了追伤害把自己送出圈。"],
+    "ru": ["Возьми Raptor Dance и усиливай Grappling Claw. Цепляй дальнюю цель, чтобы образы на пути накрывали всю волну.","С клинком развивай Echo Slash. Начинай между группами, чтобы обратное эхо ударило позади тебя.","Перед прыжком проверь точку приземления и путь обратно к свету. Применяй Raptor Dance, когда босс остановится."],
+    "es": ["Aprende Raptor Dance y mejora Grappling Claw. Engancha al enemigo del fondo para que las imágenes cubran toda la fila.","Con la hoja, sube Echo Slash. Comienza entre dos grupos para que el eco inverso golpee al de atrás.","Antes del gancho comprueba el aterrizaje y la vuelta al foco. Usa Raptor Dance cuando el jefe se detenga."]
+  },
+  "kunkka": {
+    "role": "clear",
+    "aliases": "船长 船 昆卡 COCO адмирал",
+    "souvenirs": ["tiny_boat","claddish_cutlass"],
+    "items": ["octarine_core","assault","dc_spell_prism"],
+    "en": ["Learn Ghostship, then favor Torrent cooldown. Aim through the frontline so the small ship shares Rum on its way to the wave.","With the cutlass, take attack damage and Tidebringer. Line up the first swing on a packed row and carry the bonus into the next.","Use X from a safe point to clear adds. Trigger Return before the light moves away from your mark."],
+    "zh": ["早学幽灵船，主洪流并缩短冷却。隔着前排放水，让小船沿路给队友上朗姆酒。","弯刀路线改堆攻击和潮汐使者。第一刀找成排小怪叠加成，再转身劈下一波。","从安全位置给自己标 X 再出圈清怪。注意回程点，灯还没离开标记就提前回去。"],
+    "ru": ["Возьми Ghostship и сокращай перезарядку Torrent. Пускай маленький корабль через союзников к волне, чтобы дать им ром.","С саблей усиливай атаки и Tidebringer. Руби вдоль плотного ряда и используй полученный бонус на следующей группе.","Оставь X в безопасной точке перед выходом к крипам. Нажми Return, пока свет ещё у метки."],
+    "es": ["Aprende Ghostship y reduce la recarga de Torrent. Haz pasar el barco pequeño por el frente para repartir ron antes de impactar.","Con el sable, sube el daño de ataque y Tidebringer. Golpea una fila entera y aprovecha la bonificación en la siguiente.","Marca una zona segura con X antes de salir a limpiar. Vuelve antes de que el foco abandone la marca."]
+  },
+  "largo": {
+    "role": "support",
+    "aliases": "青蛙 蛤蟆 蛙哥 拉戈",
+    "souvenirs": ["stomping_metronome","bottomless_gullet"],
+    "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
+    "en": ["Start Amphibian Rhapsody early and upgrade Frogstomp radius. Keep the beat near allies so each timed song also sends out a stomp.","With Bottomless Gullet, finish weak primary targets with Catchy Lick. Call Captain finishes to build Strength and a barrier.","Play movement as the spotlight shifts, then healing once everyone is inside. Stay central enough to reach stragglers."],
+    "zh": ["早学两栖狂想曲，补蛙力千钧范围。贴着队友按节奏弹，踩准节拍时还能额外打出蛙力千钧。","无底食道路线用动人之舐点残血目标收尾，提前说好队长怪的尾刀，叠力量和护盾。","灯要动时先弹加速，队友都进灯再切治疗。站队伍中段，照顾跑在最后的人。"],
+    "ru": ["Рано бери Amphibian Rhapsody и радиус Frogstomp. Держи ритм рядом с командой, чтобы в такт песням срабатывал и топот.","С Bottomless Gullet добивай основную цель Catchy Lick. Договорись о добиваниях капитанов ради силы и щита.","При движении света сыграй ускорение, внутри круга перейди на лечение. Держись в центре группы рядом с отстающими."],
+    "es": ["Aprende Amphibian Rhapsody pronto y mejora el radio de Frogstomp. Toca a ritmo cerca del equipo para añadir pisotones.","Con la garganta, remata al objetivo principal con Catchy Lick. Coordina los remates de capitanes para ganar fuerza y barrera.","Toca velocidad al moverse el foco y cambia a curación cuando todos estén dentro. Quédate en medio del grupo."]
+  },
+  "legion_commander": {
+    "role": "front",
+    "aliases": "军团 LC 军团指挥官 легионка",
+    "souvenirs": ["commanders_warhorn","stonehall_gauntlet"],
+    "items": ["assault","satanic","dc_giants_ring"],
+    "en": ["Learn Gladiators, Unite! early. Place the arena over allies just before they clear a dense wave. Kills inside heal the group and build damage, with a permanent share per cast.","With the gauntlet, level Moment of Courage and attack alongside fast hitters for more counterattacks.","Time the arena for a group of adds near the boss. Leave the arena if the spotlight moves and keep Press the Attack ready for the return."],
+    "zh": ["战号开局早学活动大招。等队友聚齐、密集怪快死时开圈，圈内击杀回血加攻击，每次施放都有一部分能永久保留。","石堂城护手路线主勇气之霎，跟高攻速队友一起打，利用额外反击清场。","木偶王身边刷出一波小怪再开圈。灯走了就离圈，留强攻给回场的队友。"],
+    "ru": ["Рано учи Gladiators, Unite! Накрывай ареной команду перед гибелью толпы. Убийства внутри лечат и добавляют урон, часть остаётся навсегда за каждое применение.","С перчаткой развивай Moment of Courage. Атакуй с быстрыми союзниками ради дополнительных контратак.","Ставь арену на подкрепление возле босса. Следуй за светом даже за край арены, оставь Press the Attack для возвращения."],
+    "es": ["Aprende Gladiators, Unite! pronto. Cubre al equipo con la arena antes de acabar con la oleada. Las bajas dentro curan y dan daño, parte del cual se conserva en cada uso.","Con el guante, mejora Moment of Courage y ataca junto a aliados rápidos para sumar contraataques.","Usa la arena al llegar refuerzos al jefe. Sal de ella si se mueve el foco y guarda Press the Attack para la vuelta."]
+  },
+  "lina": {
+    "role": "clear",
+    "aliases": "火女 秀逗魔导师 lina inverse",
+    "souvenirs": ["brightest_core","splintered_bolt"],
+    "items": ["mjollnir","greater_crit","dc_ballista"],
+    "en": ["Prioritize Light Strike Array cooldown and attack damage. Drop it in front of a group in attack range so the fireballs pierce the row.","With Splintered Bolt, learn Laguna Blade early and favor its damage. Aim into a cone with the fewest competing targets.","Finish nearby adds before Laguna Blade so extra bolts can hit the boss again. Keep casting from the moving edge of the light."],
+    "zh": ["主光击阵，找冷却和攻击力。让怪进入攻击范围，光击阵砸在队列前端，让火球沿怪线穿透。","碎裂之矢可早学神灭斩，优先大招伤害。调整朝向，让面前锥形内争抢额外闪电的目标尽量少。","先扫掉木偶王身边的小怪，再交神灭斩，让额外闪电有机会重复命中首领。边跟灯边找角度。"],
+    "ru": ["Усиль перезарядку Light Strike Array и урон атак. Бросай заклинание перед группой в радиусе атаки, чтобы огненные шары прошили ряд.","Со Splintered Bolt рано бери Laguna Blade и её урон. Повернись так, чтобы в конусе было мало других целей.","Убей мелких врагов перед Laguna Blade, чтобы дополнительные разряды снова попали по боссу. Ищи угол по ходу света."],
+    "es": ["Reduce la recarga de Light Strike Array y sube el daño de ataque. Lánzalo delante de la fila dentro de tu alcance para que las bolas de fuego la atraviesen.","Con el rayo dividido, aprende Laguna Blade pronto y mejora su daño. Apunta donde haya pocos blancos en el cono.","Limpia los esbirros antes de Laguna Blade para repetir impactos sobre el jefe. Busca el ángulo mientras sigues el foco."]
+  },
+  "marci": {
+    "role": "damage",
+    "aliases": "玛琪 玛西 小姨 哑巴 马西",
+    "souvenirs": ["springstep_boots","royal_escort_sash"],
+    "items": ["greater_crit","satanic","dc_paladin_sword"],
+    "en": ["Learn Unleash early. Shorten Rebound cooldown and land next to a Captain to spend the free combo. Rebound during Unleash to extend it.","With the sash, build Bodyguard. Stay near teammates and focus Captain attacks together to restore the shared barrier.","Keep an ally in Rebound range. Jump in after the wheel, finish a combo and leave with the spotlight instead of chasing the last hit."],
+    "zh": ["早学怒拳破，优先回身踢冷却。落在队长怪身边打满额外连拳，大招期间再跳能延长输出时间。","肩带路线强化护卫术。贴着队友共享护盾，一起集火队长怪把盾补回来。","提前留一个能借力的队友。独轮车过后再跳进场，打完一套就跟灯撤，别贪最后一拳。"],
+    "ru": ["Рано учи Unleash. Сократи перезарядку Rebound, приземляйся у капитана и трать серию. Прыжок во время Unleash продлевает его.","С поясом усиливай Bodyguard. Держись рядом с группой и атакуйте капитана для восстановления общего барьера.","Оставь союзника в радиусе Rebound. Прыгай после колеса, закончи серию и уходи за светом."],
+    "es": ["Aprende Unleash pronto y reduce la recarga de Rebound. Cae junto al capitán para usar el combo. Saltar durante Unleash lo prolonga.","Con la banda, mejora Bodyguard. Mantente cerca y atacad juntos al capitán para recargar la barrera compartida.","Deja a un aliado al alcance de Rebound. Salta tras la rueda, termina el combo y retírate con el foco."]
+  },
+  "mars": {
+    "role": "front",
+    "aliases": "马尔斯 玛尔斯 战神",
+    "souvenirs": ["colosseum","total_rebuke"],
+    "items": ["shivas_guard","assault","dc_arcanists_armor"],
+    "en": ["Favor arena cooldown and regeneration. Put the team in the overlapping rings and fight near the inner wall where the spears reach.","With Total Rebuke, reduce God’s Rebuke cooldown. Target gaps between packs so the blink hits enemies on both sides.","Set the arena on the safe landing area after a sweep. Drop active Bulwark for the light run so the movement penalty does not strand you."],
+    "zh": ["优先竞技场冷却和回血。让队友站进多圈重叠区，把怪引到内圈墙边吃长矛。","全面谴戒路线主神之谴戒冷却，瞄准两拨怪之间的空隙，闪进去打前后两面。","等扫场结束再把大招落到安全区。跟灯之前关掉主动举盾，避免减速掉队。"],
+    "ru": ["Ускоряй перезарядку арены и регенерацию. Собери союзников внутри всех колец, врагов подведи к внутренней стене под копья.","С Total Rebuke сокращай перезарядку God’s Rebuke. Прыгай между толпами и бей в обе стороны.","Ставь арену в безопасной зоне после прохода. Для бега за светом отключи активный Bulwark, чтобы не отстать."],
+    "es": ["Mejora la recarga y la regeneración de la arena. Reúne al equipo dentro de todos los anillos y lleva a los enemigos a las lanzas del muro interior.","Con Total Rebuke reduce la recarga de God’s Rebuke. Salta entre grupos para golpear en ambas direcciones.","Coloca la arena en la zona segura tras el barrido. Desactiva Bulwark antes de seguir el foco para evitar la ralentización."]
+  },
+  "mirana": {
+    "role": "damage",
+    "aliases": "白虎 pom 米拉娜 potm",
+    "souvenirs": ["moonstrider_saddle","moonlit_fletching"],
+    "items": ["mjollnir","hydras_breath","dc_ballista"],
+    "en": ["Upgrade Leap charges and attack speed. Leap across danger and land beside your main attacker to share the buff.","With Moonlit Fletching, prioritize Sacred Arrow damage. Arrange to finish Captains with it for permanent arrow damage.","Keep a Leap for the wheel and land inside the moving circle. Break boxes from range while the other carry stays on the boss."],
+    "zh": ["优先跳跃充能和攻速。跳过危险区，落在主输出身边，把跳跃增益分给他。","月光箭羽路线主月神之箭，和队友约好用箭收队长怪，叠永久箭伤。","留一跳躲独轮车，落点选在移动灯圈里。远程帮忙拆箱，让另一名主力继续打首领。"],
+    "ru": ["Бери заряды Leap и скорость атаки. Перепрыгни опасность и приземлись возле стрелка, чтобы поделиться усилением.","С Moonlit Fletching усиливай Sacred Arrow. Добивай ею капитанов ради постоянного урона стрелы.","Оставь прыжок на колесо и приземлись в свете. Ломай ящики издалека, пока второй стрелок атакует босса."],
+    "es": ["Mejora las cargas de Leap y la velocidad de ataque. Salta sobre el peligro y aterriza junto al atacante para compartir la mejora.","Con el plumaje, mejora Sacred Arrow y coordina remates de capitanes para aumentar su daño permanente.","Guarda un salto para la rueda y aterriza dentro del foco. Rompe las cajas desde lejos mientras el otro atacante se centra en el jefe."]
+  },
+  "muerta": {
+    "role": "damage",
+    "aliases": "奶绿 女枪 枪妈 琼英 亡灵枪手",
+    "souvenirs": ["deadeye_flintlocks","veilwalkers_shroud"],
+    "items": ["mjollnir","greater_crit","dc_ballista"],
+    "en": ["Pair Gunslinger with Dead Shot damage. Build attack speed and fire into dense groups so the extra shots find targets.","With the shroud, take Pierce the Veil early. Activate it just before the wave dies to extend the window up to its cap.","Save the transformation for a safe attack window or a route through clutter. Follow the light even while transformed."],
+    "zh": ["神枪在手配弹无虚发伤害强化，补攻速。对着密集怪群打，让触发的子弹也能找到目标。","越界行者之衣可以早学越界。等整波怪快倒时开启，用连续击杀延长变身，注意时长上限。","变身留给稳定输出窗口，或借飞行移动穿过拥堵处。变身期间也要跟着灯圈走。"],
+    "ru": ["Сочетай Gunslinger с уроном Dead Shot. Собирай скорость атаки и бей по плотным группам ради дополнительных выстрелов.","С накидкой рано бери Pierce the Veil. Включай перед гибелью волны, продлевая эффект убийствами до предела.","Прибереги превращение для окна урона или выхода из толпы. Даже в этой форме следуй за светом."],
+    "es": ["Combina Gunslinger con daño de Dead Shot. Sube la velocidad de ataque y dispara al grupo para aprovechar los disparos extra.","Con el manto, aprende Pierce the Veil pronto. Actívalo antes de acabar la oleada para extenderlo con bajas hasta el límite.","Guarda la transformación para atacar con seguridad o volar sobre un atasco. Sigue el foco incluso durante la transformación."]
+  },
+  "oracle": {
+    "role": "support",
+    "aliases": "神谕 奶爸",
+    "souvenirs": ["fatespinners_threads","false_prophets_manuscripts"],
+    "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
+    "en": ["Upgrade Fate’s Edict. Use a charge on the ally about to take the pack’s hits, then Purifying Flames. The threads reflect prevented damage around them.","With the manuscripts, learn False Promise early. Rescue an ally before a tough wave to make use of the buff after it ends.","Reserve a charge for a player leaving the spotlight. Save False Promise for an exposed ally and continue healing through it."],
+    "zh": ["主命运敕令，先给要接怪的队友一层减伤，再接涤罪之焰，利用丝线把减掉的伤害反给周围敌人。","手稿路线早学虚妄之诺。难打的怪潮刚来时救下被集火的队友，后续还能利用大招结束后的增益。","留一次敕令给被迫出灯的队友。虚妄之诺保住来不及撤的人，大招期间继续补治疗。"],
+    "ru": ["Улучшай Fate’s Edict. Перед ударом волны защити союзника, затем дай Purifying Flames. Нити отразят часть урона вокруг него.","С рукописями рано возьми False Promise. Спаси союзника в начале тяжёлой волны, чтобы потом использовать усиление.","Оставь заряд для вышедшего из света. Защити отрезанного союзника False Promise и продолжай лечить."],
+    "es": ["Mejora Fate’s Edict. Protege al aliado que reciba la oleada y sigue con Purifying Flames. Los hilos reflejan el daño evitado a su alrededor.","Con los manuscritos, aprende False Promise pronto. Salva a un aliado al inicio de la oleada y aprovecha la mejora al terminar.","Guarda una carga para quien salga del foco. Usa False Promise si no llega a tiempo y sigue curándolo."]
+  },
+  "shredder": {
+    "role": "front",
+    "aliases": "伐木 机甲 timber timbersaw 伐木工",
+    "souvenirs": ["barbed_plate","lifeline_chain"],
+    "items": ["bloodstone","shivas_guard","dc_havoc_hammer"],
+    "en": ["Learn Chakram early, then build Reactive Armor. Walk along the edge of the pack to keep the orbiting blades cutting through enemies.","With Lifeline Chain, upgrade chain damage for a larger barrier. Chain to an ally in danger to shield both of you.","Check the exit before chasing. Keep a chain target near the next light position and use Chakram from outside the wheel path."],
+    "zh": ["早学锯齿飞轮，主活性护甲。沿怪群边缘绕着走，让叠甲产生的小飞轮一直穿过怪群。","生命锯链优先链子伤害，护盾也随之增加。遇险时连向队友，两人一起拿盾。","追击前先看撤退点，在下个灯位附近留好钩链目标，自己站到车道外丢飞轮。"],
+    "ru": ["Рано возьми Chakram, затем развивай Reactive Armor. Веди толпу по краю, чтобы вращающиеся диски постоянно её задевали.","С Lifeline Chain увеличивай урон цепи ради щита. Цепляйся к союзнику в опасности, чтобы защитить обоих.","Заранее найди цель для цепи у следующего пятна света. Запускай Chakram со стороны от траектории колеса."],
+    "es": ["Aprende Chakram pronto y mejora Reactive Armor. Bordea la oleada para que los discos en órbita la atraviesen continuamente.","Con la cadena, mejora su daño para aumentar la barrera. Engánchate a un aliado en peligro para proteger a ambos.","Antes de perseguir, busca un anclaje junto al siguiente foco. Lanza Chakram desde fuera de la trayectoria de la rueda."]
+  },
+  "snapfire": {
+    "role": "clear",
+    "aliases": "老奶奶 奶奶 电炎 火奶 snap",
+    "souvenirs": ["spread_shooter","sugarsnaps"],
+    "items": ["mjollnir","greater_crit","watchers_gaze"],
+    "en": ["Improve Lil’ Shredder and attack damage. Focus a Captain when its escorts enter range so the extra shots clear around it.","With Sugarsnaps, shorten Cookie cooldown. Agree on a landing direction before sending a wounded ally to safety with a heal.","Save Shredder for stationary attacks. If using Cookie, check the ally’s facing first so they land inside the light."],
+    "zh": ["主霹雳铁手和攻击力。等跟班都进射程再集火队长怪，让额外子弹顺手清场。","翻糖饼干就补饼干冷却。和残血队友确认跳跃方向，利用饼干治疗并送他脱险。","等首领停下出招再开霹雳铁手。给饼干前先看队友朝向，确认落点还在灯里。"],
+    "ru": ["Усиливай Lil’ Shredder и урон атак. Бей капитана, когда охрана подойдёт ближе и попадёт под дополнительные выстрелы.","С Sugarsnaps сокращай перезарядку Cookie. Согласуй направление прыжка, чтобы вылечить и вывести раненого.","Бей Shredder, когда босс остановился. Перед Cookie проверь, куда смотрит союзник, чтобы он приземлился в свете."],
+    "es": ["Mejora Lil’ Shredder y el daño de ataque. Ataca al capitán cuando sus escoltas estén al alcance de los disparos adicionales.","Con Sugarsnaps reduce la recarga de Cookie. Acordad el sentido del salto para curar y sacar al aliado herido.","Activa Shredder cuando el jefe se detenga. Comprueba hacia dónde mira tu aliado antes de Cookie para que caiga dentro del foco."]
+  },
+  "sniper": {
+    "role": "damage",
+    "aliases": "火枪 矮子 卡德尔 小炮 снайпер",
+    "souvenirs": ["training_scope","drum_magazine"],
+    "items": ["ultimate_scepter","greater_crit","dc_ballista"],
+    "en": ["Learn Assassinate early. Call Captain finishes, aim through them into the wave and take the kill to build Agility and Assassinate damage. Stacks are capped per stage.","With the magazine, upgrade Take Aim duration and Headshot. Set your firing angle first and attack continuously to stack speed.","Take Aim slows you. Wait for the wheel to pass and the light to settle, then commit. On the move, clear boxes before starting a long shot."],
+    "zh": ["早学暗杀，和队友约好留队长怪的尾刀。让队长站在怪群前方，一枪穿透后排，收掉队长叠敏捷和暗杀伤害。每关叠层有上限。","弹鼓就转瞄准持续时间和爆头。先站好输出角度再开瞄准，靠连续普攻叠攻速。","瞄准会减速，等独轮车经过、灯圈位置稳定再开。移动阶段先拆救人箱，再考虑站定读暗杀。"],
+    "ru": ["Рано учи Assassinate. Добивай капитанов сквозным выстрелом вдоль волны, накапливая ловкость и урон Assassinate. На каждом этапе есть предел.","С магазином бери длительность Take Aim и Headshot. Займи позицию заранее и непрерывно атакуй для накопления скорости.","Take Aim замедляет. Дождись прохода колеса и остановки света. На ходу сначала разбей ящики, потом целься."],
+    "es": ["Aprende Assassinate pronto. Remata capitanes con la oleada detrás para acumular agilidad y daño de Assassinate. Hay un límite por etapa.","Con el tambor, mejora la duración de Take Aim y Headshot. Colócate antes de activar y dispara sin pausa para acumular velocidad.","Take Aim te ralentiza. Espera a que pase la rueda y se estabilice el foco. En movimiento rompe las cajas antes de apuntar."]
+  },
+  "spirit_breaker": {
+    "role": "front",
+    "aliases": "白牛 裂魂 巴拉森 bara SB баратрум",
+    "souvenirs": ["imperators_regalia","heavy_dice"],
+    "items": ["octarine_core","assault","dc_trident"],
+    "en": ["Improve Bulldoze uptime and Greater Bash damage. Trace a short loop across the entrance under Bulldoze so the clones cover the wave.","With Heavy Dice, invest in bash chance and attack speed. Attack the front Captain while the team clears behind it.","Bash still deals damage to debuff-immune targets. Use short passes within the light and hold Charge until its landing point is safe."],
+    "zh": ["优先威吓覆盖时间和巨力重击伤害。开威吓沿入口跑个小圈，把残影留在怪的必经路上。","沉重骰子就补重击概率和攻速。贴着最前面的队长怪打，让队友清后排。","重击对减益免疫目标仍有伤害。灯里走短线，把冲刺留到能看清落点安全时再用。"],
+    "ru": ["Усиль длительность Bulldoze и урон Greater Bash. Пробеги петлю у входа под Bulldoze, оставив клонов на пути волны.","С Heavy Dice бери шанс срабатывания и скорость атак. Бей переднего капитана, пока союзники чистят тыл.","Bash наносит урон и при невосприимчивости к эффектам. Делай короткие проходы в свете, проверяй конец Charge."],
+    "es": ["Mejora la duración de Bulldoze y el daño de Greater Bash. Da una vuelta corta en la entrada para dejar clones en el paso.","Con los dados, sube la probabilidad de golpe y la velocidad de ataque. Ataca al primer capitán mientras el equipo limpia detrás.","Bash daña incluso a objetivos inmunes a efectos negativos. Muévete dentro del foco y comprueba el destino de Charge."]
+  },
+  "techies": {
+    "role": "clear",
+    "aliases": "炸弹人 炸弹 工程 炸弹哥 течис",
+    "souvenirs": ["cluster_charge","spare_coil"],
+    "items": ["octarine_core","bloodstone","dc_timeless_relic"],
+    "en": ["Upgrade Sticky Bomb damage and cooldown. Target the middle of a tightly packed wave so secondary bombs still have enemies nearby.","With Spare Coil, put Reactive Tazer on the ground at a choke. Layer mines on the exit and let the tank keep enemies in the coil.","Throw bombs while moving between safe zones. Keep Blast Off! for an escape with a clear landing inside the light."],
+    "zh": ["主粘性炸弹，补伤害和冷却。瞄准怪群中间，等怪靠拢再扔，给二次爆炸留目标。","备用线圈可把活性电击放在地上。入口铺线圈，出口补雷，让前排把怪留在线圈里。","换安全区时边走边扔粘弹。爆破起飞留作位移，先确认能落回灯里。"],
+    "ru": ["Усиливай урон и перезарядку Sticky Bomb. Целься в середину плотной волны, чтобы дополнительные бомбы тоже нашли цели.","С катушкой ставь Reactive Tazer на землю у входа, мины у выхода. Попроси танка удерживать врагов в поле.","На ходу бросай бомбы. Прибереги Blast Off! для выхода из опасности с приземлением в свете."],
+    "es": ["Mejora el daño y la recarga de Sticky Bomb. Apunta al centro cuando se junte la oleada para aprovechar las bombas secundarias.","Con la bobina, coloca Reactive Tazer en el suelo a la entrada y minas a la salida. Pide al tanque que mantenga ahí a los enemigos.","Lanza bombas entre zonas seguras. Guarda Blast Off! para escapar con un aterrizaje dentro del foco."]
+  },
+  "troll_warlord": {
+    "role": "damage",
+    "aliases": "巨魔 战将 TW тролль",
+    "souvenirs": ["rage_band","hypnotic_salts"],
+    "items": ["mjollnir","satanic","dc_paladin_sword"],
+    "en": ["Level Fervor and build attack damage. Stack on a durable target, finish it amid the pack and let the released attacks clear the rest.","With the salts, learn Battle Trance early. Activate as the wave weakens to extend it with kills up to the cap.","Keep hitting the same boss from range as the light shifts. Switch to melee for safe stretches and hold Trance through forced movement."],
+    "zh": ["主热血战魂，补攻击力。先打耐揍的目标叠层，在怪群中收掉它，让死亡时散出的攻击扫周围。","迷幻盐可早学战斗专注。等整波怪血量下降再开大，连续击杀续时间，注意延长有上限。","灯圈移动时切远程，尽量维持对首领的连续攻击。安全时再切近战，强制跑位前先留大。"],
+    "ru": ["Усиливай Fervor и урон атак. Набери заряды на живучей цели и добей её в толпе, выпустив атаки по остальным.","С солями рано возьми Battle Trance. Включи перед гибелью волны и продлевай убийствами до предела.","В движении продолжай бить босса издалека. Вблизи атакуй в безопасные промежутки, побереги Trance до конца перебежки."],
+    "es": ["Sube Fervor y el daño de ataque. Acumula cargas sobre un enemigo resistente y remátalo en el grupo para repartir ataques.","Con las sales, aprende Battle Trance pronto. Actívalo al debilitar la oleada y extiéndelo con bajas hasta el límite.","Sigue atacando al jefe a distancia al moverse la luz. Cambia a cuerpo a cuerpo en las pausas y reserva Trance durante los desplazamientos."]
+  },
+  "ursa": {
+    "role": "damage",
+    "aliases": "拍拍 拍拍熊 熊战 熊哥 урса",
+    "souvenirs": ["bear_scouts_sash","dirty_claws"],
+    "items": ["bfury","satanic","dc_paladin_sword"],
+    "en": ["Prioritize Fury Swipes and Overpower. Summon the cubs when the Captain is isolated so their attacks build stacks on the same target.","With Dirty Claws, improve Earthshock. Open with it to spread stacks, then use it again in the pack for spell lifesteal.","Clear distractions before summoning the cubs. Swipes have a cap and expire, so attack in bursts and keep Enrage for a dangerous exit."],
+    "zh": ["先补怒意狂击和超强力量。队长怪落单再叫小熊，让小熊集中攻击同一个目标叠层。","脏脏利爪转震撼大地，先踩一脚给整群叠层，血量下来再踩一脚利用法术吸血。","先清杂兵再叫熊。怒意狂击有上限也会过期，分段爆发，激怒留给危险的撤离。"],
+    "ru": ["Бери Fury Swipes и Overpower. Призывай медвежат к одинокому капитану, чтобы они копили заряды на одной цели.","С Dirty Claws усиливай Earthshock. Сначала наложи заряды на толпу, затем повтори удар для лечения.","Убери мелких врагов до призыва. У Swipes есть предел и время действия. Бей сериями, сохрани Enrage на выход."],
+    "es": ["Prioriza Fury Swipes y Overpower. Invoca a los oseznos con el capitán aislado para acumular cargas en el mismo objetivo.","Con las garras, mejora Earthshock. Pisa para acumular cargas en el grupo y repite para robar vida con el hechizo.","Despeja antes de invocar. Las cargas tienen límite y caducan. Ataca por ráfagas y guarda Enrage para salir."]
+  },
+  "venomancer": {
+    "role": "clear",
+    "aliases": "剧毒 蛇棒 veno",
+    "souvenirs": ["miasma_fang","nesting_urn"],
+    "items": ["guardian_greaves","octarine_core","dc_timeless_relic"],
+    "en": ["Favor Venomous Gale damage per tick. Poison a row with a weak target next to the Captain and kill it first to spread the nova.","With Nesting Urn, upgrade Plague Ward. Recast nearby before wards expire to combine them and refresh their duration.","During the spotlight, keep Gale on the adds. Wait until the sweep ends to rebuild a cluster of wards beside the boss."],
+    "zh": ["主瘴气的持续伤害。让队长怪和旁边的残血怪一起中毒，先杀残血怪触发毒环。","巢居之瓮路线强化瘟疫守卫。守卫快到期时在旁边再插一根，合并成大蛇棒并刷新时间。","聚光灯时用瘴气扫增援，等扫场结束再到首领身边重新铺蛇棒。"],
+    "ru": ["Усиль периодический урон Venomous Gale. Отрави ряд с раненым крипом рядом с капитаном и добей крипа для взрыва.","С урной развивай Plague Ward. Перед исчезновением ставь рядом новый тотем, объединяя старые и обновляя время.","В темноте применяй Gale к подкреплению. После прохода заново выставь тотемы рядом с боссом."],
+    "es": ["Mejora el daño periódico de Venomous Gale. Envenena una fila con un enemigo débil junto al capitán y remátalo para propagar la nova.","Con la urna, mejora Plague Ward. Coloca otra cerca antes de que expiren para fusionarlas y renovar la duración.","Usa Gale sobre los refuerzos bajo el foco. Espera al final del barrido para reponer las guardianas junto al jefe."]
+  },
+  "void_spirit": {
+    "role": "clear",
+    "aliases": "紫猫 虚无 残影 虚空之灵",
+    "souvenirs": ["aether_echoes","reverberating_gloves"],
+    "items": ["octarine_core","bloodstone","dc_spell_prism"],
+    "en": ["Learn Aether Remnant and Astral Step. Cross the pack so the remnants face each other across the wave. Improve Remnant damage.","With the gloves, build Resonant Pulse barrier. Hit a dense pack with Pulse and use its attack speed while the shield lasts.","Keep a Step charge for the light. Use Dissimilate to dodge the sweep and choose an exit on the path of the moving circle."],
+    "zh": ["先学残阴和太虚之径，强化残阴伤害。穿过怪群，让起点和终点的两道残阴隔着怪群相对。","回荡手套转共鸣脉冲护盾。贴怪群开盾，利用护盾存续时的攻速打普攻。","留一段太虚之径追灯。用异化躲扫场，出口选在灯圈前进的路线上。"],
+    "ru": ["Выучи Aether Remnant и Astral Step. Пройди сквозь толпу, оставляя по краям остатки лицом друг к другу. Усиль их урон.","С перчатками развивай барьер Resonant Pulse. Накрой толпу и атакуй с повышенной скоростью, пока держится щит.","Оставь заряд Step для прожектора. Уклонись через Dissimilate и выйди на пути движения света."],
+    "es": ["Aprende Aether Remnant y Astral Step. Cruza el grupo dejando remanentes enfrentados a ambos lados. Mejora su daño.","Con los guantes, aumenta la barrera de Resonant Pulse. Golpea al grupo con el pulso y ataca rápido mientras dure el escudo.","Guarda una carga de Step para el foco. Esquiva con Dissimilate y elige una salida en el camino de la luz."]
+  },
+  "windrunner": {
+    "role": "damage",
+    "aliases": "风行 风行者 WR windranger врка",
+    "souvenirs": ["bladed_fletchettes","scattering_prism"],
+    "items": ["mjollnir","hydras_breath","dc_ballista"],
+    "en": ["Improve Windrun uptime and attack modifiers. Use it as the frontline starts taking attacks so allied evades trigger return arrows.","With the prism, cast Focus Fire on yourself for waves. Switch to targeted Focus Fire when only one enemy remains.","Lock Focus Fire onto Cogliacci and move with the spotlight. Keep Windrun for the crossing and dodge the wheel manually."],
+    "zh": ["优先风行持续时间和攻击特效。前排开始挨打再开风行，让全队闪避时触发反击箭。","散射棱镜打怪海时对自己施放集中火力。只剩一个目标就切回对目标施放。","集中火力锁木偶王，输出时随灯移动。风行留给换位，独轮车仍要主动横向躲开。"],
+    "ru": ["Усиливай длительность Windrun и модификаторы атак. Включай при контакте, чтобы уклонения союзников вызывали ответные стрелы.","С призмой на волнах применяй Focus Fire к себе. Против одиночной цели переключайся на обычное применение.","Выбери Кольяччи целью Focus Fire и иди за светом. Сбереги Windrun для перехода и уклонись от колеса вручную."],
+    "es": ["Mejora la duración de Windrun y los efectos de ataque. Actívalo al contacto para aprovechar las flechas por evasiones aliadas.","Con el prisma, usa Focus Fire sobre ti para oleadas. Si queda un solo enemigo, vuelve a apuntarle directamente.","Fija Focus Fire en Cogliacci y sigue el foco. Guarda Windrun para cambiar de posición y esquiva la rueda de lado."]
+  }
+}

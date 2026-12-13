@@ -65,6 +65,47 @@ function makeScriptedCtx(turns) {
   };
 }
 
+describe('Midway panel', () => {
+  it('uses the host model for event questions and four-player reviews and emits only verified frames', async () => {
+    const home = makeHome();
+    const advice = 'Regroup in the light before you shoot.';
+    const ctx = makeScriptedCtx(['sniper_boss', 'score', 'forged'].map(ref => [
+      { type: 'tool-call-delta', index: 0, id: ref, name: 'submit_midway_plan', argumentsDelta: JSON.stringify({ advice, refs: [ref] }) },
+      { type: 'finish', reason: { kind: 'stop' } },
+    ]));
+    const id = '9139904700';
+    const match = {
+      match_id: Number(id), lobby_type: 12, game_mode: 19, start_time: 1797148796,
+      players: [2, 105, 98, 35].map(hero_id => ({ hero_id, item_neutral: 12422, level: 27, personaname: 'PRIVATE' })),
+    };
+    const service = createDshService({
+      ctx, env: { DSH_HOME: home, MIDWAY_LIVE_DISABLED: '1' }, config: { telemetry: false },
+      fetchImpl: async url => String(url).endsWith('/matches/' + id)
+        ? Response.json(match) : new Response('{}', { status: 404 }),
+    });
+    const apiFetch = createDshApiFetch(makeRemote(service));
+    const ask = async (body) => readSseFrames(await apiFetch('/api/pve/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hero: 'sniper', lang: 'en', question: 'Where do I move?', ...body }),
+    }));
+    try {
+      expect(await (await apiFetch('/api/pve/updates/sniper')).json()).toMatchObject({ canSearch: false });
+      const run = await (await apiFetch('/api/pve/matches/' + id)).json();
+      expect(run.players).toHaveLength(4);
+      expect(JSON.stringify(run)).not.toContain('PRIVATE');
+      expect(await ask({ mode: 'ask' })).toEqual([
+        { evidence: [expect.objectContaining({ kind: 'guide' })] }, { text: advice }, { done: true },
+      ]);
+      expect(await ask({ mode: 'review', run: { id } })).toEqual([
+        { evidence: [expect.objectContaining({ kind: 'match', detail: 'Level 27' })] }, { text: advice }, { done: true },
+      ]);
+      expect(await ask({ mode: 'review', run: { stage: 'encore' } })).toEqual([{ error: 'unsupported_answer' }, { done: true }]);
+    } finally {
+      service.shutdown();
+    }
+  });
+});
+
 describe('DSH streaming parity across team-audit, patch/chat, and players/:id/coach (PR-5)', () => {
   it('streams SSE tool steps and final ready audit via /api/agent/:id/team-audit/stream', async () => {
     const home = makeHome();

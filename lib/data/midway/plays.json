@@ -1,0 +1,1106 @@
+{
+  "arcane_bolt": {
+    "en": "The bolt scales with intelligence and picks the nearest foe. Keep your target closer than the adds.",
+    "zh": "飞弹吃智力，自动找最近的敌人。想打首领就先清掉身边的小怪。",
+    "ru": "Стрела зависит от интеллекта и летит в ближайшую цель. Убери мелких врагов рядом с собой.",
+    "es": "El proyectil escala con inteligencia y busca al más cercano. Despeja los enemigos entre tú y el jefe."
+  },
+  "berserkers_blood": {
+    "en": "Spells now cost health. Build strength for regeneration and stack burns with attacks between casts.",
+    "zh": "施法改扣生命。补力量撑回复，两次施法之间穿插普攻叠灼烧。",
+    "ru": "Заклинания тратят здоровье. Набирай силу для регенерации и накапливай ожоги атаками между заклинаниями.",
+    "es": "Lanzar hechizos cuesta vida. Sube fuerza para regenerar y acumula quemaduras atacando entre hechizos."
+  },
+  "blade_dance": {
+    "en": "When the slash is ready, attack an isolated priority target. Agility improves your critical hits.",
+    "zh": "连斩就绪时，先点落单的关键目标。敏捷能提高暴击伤害。",
+    "ru": "Когда серия ударов готова, атакуй отдельную важную цель. Ловкость усиливает критические удары.",
+    "es": "Cuando esté listo el tajo, ataca a una amenaza aislada. La agilidad mejora los críticos."
+  },
+  "bristleback": {
+    "en": "Turn your back while retreating to reduce damage and trigger more quills. Keep the same pack in range.",
+    "zh": "撤退时背朝怪群，减伤并触发更多针刺。绕同一群怪走，让后续针刺叠伤。",
+    "ru": "Отступай спиной к врагам для снижения урона. Кружи у одной группы, чтобы иглы били всё сильнее.",
+    "es": "Retírate de espaldas para reducir daño y lanzar espinas. Rodea al mismo grupo para acumular daño."
+  },
+  "caustic_finale": {
+    "en": "Debuff the pack, then kill a weak unit inside it to trigger the explosion.",
+    "zh": "先给怪群挂减益，再击杀中间的残血怪，引爆周围目标。",
+    "ru": "Наложи ослабление на группу и добей слабого врага в центре, чтобы вызвать взрыв.",
+    "es": "Aplica efectos negativos al grupo y remata a un enemigo débil del centro para provocar una explosión."
+  },
+  "chaotic_sacrifice": {
+    "en": "Select the golem at the start of each stage and send it ahead. Give a newly summoned one orders after a death too.",
+    "zh": "每关开场选中魔像让它先上。队员阵亡后也会召唤魔像，记得重新下指令。",
+    "ru": "В начале этапа пошли голема вперёд. После гибели героя отдай приказ и новому голему.",
+    "es": "Envía al gólem al frente al empezar la fase. Al morir un aliado, da órdenes también al nuevo gólem."
+  },
+  "clasureme_cloak": {
+    "en": "If a hit grants phasing, run through the pack to open ground. Keep another escape for the cooldown.",
+    "zh": "受击触发相位时，穿过怪群到空地。触发有冷却，另留一手脱身。",
+    "ru": "Если после удара можно проходить сквозь врагов, выйди на свободное место. На время перезарядки оставь другой отход.",
+    "es": "Si al recibir daño puedes atravesar unidades, sal del grupo. Guarda otra vía de escape durante la recarga."
+  },
+  "counter_helix": {
+    "en": "Both outgoing and incoming attacks feed the spin. Build attack damage and fight in reach of several enemies.",
+    "zh": "普攻和挨打都能攒反击螺旋。堆攻击力，贴近多只怪让旋转一起命中。",
+    "ru": "Считаются и твои, и вражеские удары. Повышай урон атаки и задевай вращением несколько целей.",
+    "es": "Tus ataques y los recibidos activan el giro. Sube el daño de ataque y alcanza a varios enemigos a la vez."
+  },
+  "curiosity": {
+    "en": "Cast near teammates to build temporary stacks. Arrange to finish captains with a spell for permanent stacks.",
+    "zh": "靠近频繁施法的队友攒临时层数。提前沟通，用技能收掉队长怪才能攒永久层数。",
+    "ru": "Держись рядом с союзниками, которые часто колдуют. Добивай капитанов заклинаниями для постоянных зарядов.",
+    "es": "Quédate cerca de aliados que lanzan hechizos. Remata capitanes con habilidades para conseguir acumulaciones permanentes."
+  },
+  "dark_rift_scythe": {
+    "en": "Chain melee kills to grow your cleave. Take a captain last hit before sweeping the next group.",
+    "zh": "近战连续收怪扩大分裂范围。先收队长怪，再趁范围加成还在横扫下一群。",
+    "ru": "Добивай врагов подряд, чтобы расширить рассечение. После капитана сразу переходи к следующей группе.",
+    "es": "Encadena bajas cuerpo a cuerpo para ampliar la hendidura. Remata a un capitán y aprovecha el alcance en el siguiente grupo."
+  },
+  "death_ward": {
+    "en": "Your ultimate places a ward at your feet. Cast where it can keep bouncing hits through the pack.",
+    "zh": "开大时死亡守卫落在脚下。先站到怪群会停留的位置附近，让弹射多打几轮。",
+    "ru": "Ульт ставит вард у твоих ног. Применяй его рядом с плотной группой, чтобы атаки отскакивали.",
+    "es": "La definitiva coloca un guardián a tus pies. Lánzala cerca de un grupo que vaya a quedarse para aprovechar los rebotes."
+  },
+  "deploy_turrets": {
+    "en": "Count your casts and trigger the turret drop by a choke. Its landing pushes enemies back.",
+    "zh": "数好施法次数，把触发炮塔的那次技能留到路口，利用落地击退挡住怪群。",
+    "ru": "Считай применения заклинаний и вызывай турели в проходе. При приземлении они оттолкнут врагов.",
+    "es": "Cuenta tus hechizos y activa las torretas en un paso estrecho. Al caer empujan a los enemigos."
+  },
+  "eldwurms_heart": {
+    "en": "Secure kills before a dense wave. Use the dragon’s range to splash from outside the pack.",
+    "zh": "密集波次前先收怪触发变龙。拉开距离，用远程溅射清整群。",
+    "ru": "Добивай врагов перед плотной волной. В облике дракона бей по площади с дистанции.",
+    "es": "Consigue bajas antes de la oleada grande. En forma de dragón aprovecha el alcance y el daño de área."
+  },
+  "fatal_bonds": {
+    "en": "Spread debuffs before focusing a single enemy so damage carries to the other linked targets.",
+    "zh": "先给多只怪挂减益，再集火其中一只，让其余被连接的怪一起掉血。",
+    "ru": "Ослабь сразу нескольких врагов и бей одного, чтобы урон передавался остальным связанным целям.",
+    "es": "Aplica efectos negativos a varios enemigos y concentra el daño en uno para herir al resto de los enlazados."
+  },
+  "fire_remnant": {
+    "en": "After a teleport or allied displacement, check the path back. Right-click the remnant to cut through enemies.",
+    "zh": "传送或被友方技能移位后，先看回程路线。右键残焰冲回去，尽量穿过怪群。",
+    "ru": "После телепорта или перемещения союзником проверь обратный путь. Щёлкни по следу правой кнопкой и пронесись сквозь врагов.",
+    "es": "Tras teletransportarte o ser desplazado por un aliado, revisa la vuelta. Haz clic derecho en el remanente para atravesar al grupo."
+  },
+  "froglings": {
+    "en": "Spells and ally buffs call singing frogs. Track the cycle of damage, speed and healing to help the group.",
+    "zh": "施法或给队友上增益会叫出小蛙。记住增伤、加速、治疗的轮换，让队友靠近吃到歌。",
+    "ru": "Заклинания и усиления союзников зовут лягушат. Держи команду рядом и следи за сменой песен урона, скорости и лечения.",
+    "es": "Los hechizos y las mejoras a aliados invocan ranitas. Agrupa al equipo y sigue el ciclo de daño, velocidad y curación."
+  },
+  "frostbite_skull": {
+    "en": "Use frequent magical or pure hits to stack slows and damage. Intelligence increases the damage over time.",
+    "zh": "靠多段魔法或纯粹伤害叠减速与持续伤害。补智力提高每层伤害。",
+    "ru": "Частый магический или чистый урон накапливает замедление. Интеллект усиливает периодический урон.",
+    "es": "Encadena daño mágico o puro para acumular ralentización y daño. La inteligencia aumenta el daño periódico."
+  },
+  "gatling_core": {
+    "en": "Moving resets your attack speed stacks. Start firing after a mechanic passes and abandon the stacks if the area turns unsafe.",
+    "zh": "移动会清空攻速层数。等危险招式过去再站定连打，下一轮预警出现就走。",
+    "ru": "Движение сбрасывает скорость атаки. Начинай серию после опасного приёма и сразу уходи при новой угрозе.",
+    "es": "Al moverte pierdes la velocidad acumulada. Ataca tras esquivar y muévete en cuanto vuelva el peligro."
+  },
+  "gorgons_gem": {
+    "en": "Mana shields you and spell damage refills it. Hit groups with efficient spells to maintain the barrier.",
+    "zh": "魔法值变成护盾，技能伤害能回蓝。优先用低消耗的范围技能打密集怪群续盾。",
+    "ru": "Мана защищает тебя и восстанавливается уроном заклинаний. Бей по группе недорогими заклинаниями, чтобы пополнять щит.",
+    "es": "El maná te protege y el daño de hechizos lo repone. Usa hechizos de área baratos contra grupos para mantener la barrera."
+  },
+  "gummy_vitamin": {
+    "en": "Keep attacking to spawn zombies. Strength raises their damage, so you can build durability and still contribute.",
+    "zh": "持续普攻召出僵尸。僵尸伤害吃力量，补力量能兼顾站场和输出。",
+    "ru": "Атакуй, чтобы вызывать зомби. Сила повышает их урон и помогает тебе дольше оставаться в бою.",
+    "es": "Ataca para invocar zombis. La fuerza aumenta su daño y te permite resistir en primera línea."
+  },
+  "healing_hammer": {
+    "en": "Attack enemies for charges, then issue an attack on a hurt ally to heal them. Attack damage boosts both jobs.",
+    "zh": "打敌人攒层，再对残血队友下达攻击指令消耗层数治疗。攻击力也能提高治疗量。",
+    "ru": "Бей врагов для зарядов, затем отдай приказ атаковать раненого союзника для лечения. Его сила зависит от урона атаки.",
+    "es": "Golpea a enemigos para cargar el martillo y ordena atacar a un aliado herido para curarlo. Sube el daño de ataque para curar más."
+  },
+  "healing_ward": {
+    "en": "Use a safe lull to stand still without spells or attacks. Once you become a ward, call injured allies over.",
+    "zh": "趁安全空档停下，不普攻也不施法。变成治疗守卫后，让受伤队友靠过来。",
+    "ru": "В безопасной паузе стой без атак и заклинаний. Превратившись в лечебный вард, позови раненых союзников.",
+    "es": "Aprovecha una pausa segura para quedarte quieto sin atacar ni lanzar hechizos. Al convertirte en guardián, reúne a los heridos."
+  },
+  "holy_persuasion": {
+    "en": "Take early kills in a wave for a chance to revive enemies on your side. Let the temporary allies occupy the next pack.",
+    "zh": "波次刚开始时先收小怪，有机会把它们复活成友军。趁它们还在，接着处理下一群。",
+    "ru": "Добивай врагов в начале волны. Некоторые ненадолго встанут на твою сторону и займут следующую группу.",
+    "es": "Remata enemigos al principio de la oleada. Algunos revivirán a tu lado por un tiempo y distraerán al siguiente grupo."
+  },
+  "jaw_of_the_vile": {
+    "en": "Arrange captain last hits for permanent health and keep attacking to recover with lifesteal.",
+    "zh": "提前分配队长怪的尾刀攒永久生命。血量有压力时，找安全目标持续攻击吸血。",
+    "ru": "Договорись о добиваниях капитанов для постоянного запаса здоровья. Восстанавливайся вампиризмом на безопасной цели.",
+    "es": "Acuerda los remates de capitanes para aumentar tu vida máxima. Ataca a un objetivo seguro para aprovechar el robo de vida."
+  },
+  "kazurai_katana": {
+    "en": "Repeated hits stack physical bleeds. Focus a durable target so the stacks keep ticking as you move.",
+    "zh": "普攻能叠物理流血。集中打耐久目标，走位躲招时也能继续掉血。",
+    "ru": "Повторные удары накапливают кровотечение. Бей прочную цель, чтобы она теряла здоровье и во время твоих манёвров.",
+    "es": "Los ataques acumulan sangrado físico. Concéntrate en un objetivo resistente para que siga sangrando cuando te muevas."
+  },
+  "kraken_shell": {
+    "en": "Debuff captains before they die and collect the fish. Eating them adds permanent attack range and damage block.",
+    "zh": "队长怪临死前挂上你的减益，或自己收尾刀。捡鱼吃掉，永久增加射程和伤害格挡。",
+    "ru": "Ослабляй капитанов перед гибелью или добивай их сам. Ешь выпавшую рыбу для постоянной дальности и блока урона.",
+    "es": "Aplica un efecto negativo al capitán antes de que muera o remátalo. Come el pez para ganar alcance y bloqueo permanentes."
+  },
+  "lightning_hands": {
+    "en": "Attack a target near other units to let the lightning jump. Intelligence raises its magical damage.",
+    "zh": "普攻有机会放出连锁闪电。选身边有怪的目标起手，补智力提高闪电伤害。",
+    "ru": "Атакуй цель в группе, чтобы молния перескакивала дальше. Интеллект повышает её магический урон.",
+    "es": "Ataca a un enemigo rodeado de otros para que salte el rayo. La inteligencia aumenta el daño mágico."
+  },
+  "mark": {
+    "en": "Watch for the mark on a high-health enemy. Hit it while nearby units are grouped to catch them in the stun.",
+    "zh": "留意附近高血量敌人身上的标记。等小怪靠近就打标记目标，利用范围眩晕控场。",
+    "ru": "Следи за меткой на самом здоровом враге поблизости. Ударь его, когда вокруг соберутся другие, для массового оглушения.",
+    "es": "Busca la marca en el enemigo con más vida. Golpéalo cuando esté rodeado para aturdir al grupo."
+  },
+  "moon_glaive": {
+    "en": "Aim into dense waves to use the bounces. Add a separate source of damage for an isolated boss.",
+    "zh": "怪扎堆时从中间起手吃满弹射。面对落单首领，另补单体输出。",
+    "ru": "Бей по плотной волне для отскоков. Против одиночного босса добавь урон по одной цели.",
+    "es": "Ataca al centro de las oleadas para aprovechar los rebotes. Busca daño individual para un jefe aislado."
+  },
+  "nishai_totem": {
+    "en": "Cast close to the wave to stun it. Finish a weak unit with a spell so it flies into those behind it.",
+    "zh": "近身施法能震晕周围敌人。找准角度用技能击杀前排小怪，把它撞向后排。",
+    "ru": "Колдуй рядом с врагами для оглушения. Добей заклинанием слабого врага так, чтобы он полетел в задний ряд.",
+    "es": "Lanza habilidades junto al grupo para aturdir. Remata a un enemigo débil con un hechizo y lánzalo contra los de atrás."
+  },
+  "old_pebble": {
+    "en": "Each combat stage adds armor, damage and movement at the cost of attack speed. Take it early and plan to replace the lost speed.",
+    "zh": "每过战斗关会加护甲、攻击力和移速，也会降攻速。早拿收益久，靠普攻就记得补攻速。",
+    "ru": "После боёв растут броня, урон и скорость движения, но снижается скорость атаки. Бери рано и восполняй потерю скорости атаки.",
+    "es": "Cada fase de combate suma armadura, daño y movimiento a cambio de velocidad de ataque. Tómalo pronto y compensa esa pérdida."
+  },
+  "overload": {
+    "en": "Alternate spells and attacks to spend the area hits. More maximum mana increases their damage.",
+    "zh": "施法后穿插普攻打出范围伤害。补魔法上限，提高这些攻击的伤害。",
+    "ru": "Чередуй заклинания и атаки для ударов по площади. Их урон зависит от максимума маны.",
+    "es": "Alterna hechizos y ataques para aprovechar los golpes de área. Más maná máximo aumenta su daño."
+  },
+  "oyo_malt_draught": {
+    "en": "Speed alternates between a bonus and a slow. Use the fast phase to reposition and save mobility for the slow one.",
+    "zh": "加速和减速交替出现。趁加速提前换位，把位移留给减速期。",
+    "ru": "Ускорение сменяется замедлением. Меняй позицию на ускорении, а рывок оставляй на медленную фазу.",
+    "es": "Alterna entre aceleración y ralentización. Cambia de posición en la fase rápida y reserva movilidad para la lenta."
+  },
+  "proximity_mine": {
+    "en": "Walk ahead of pursuing enemies to arm mines in their path. Follow the explosions with magic damage while resistance is reduced.",
+    "zh": "沿怪物追赶路线提前走一圈埋雷。等雷炸出减魔抗，再接魔法爆发。",
+    "ru": "Прокладывай мины перед преследователями. После взрывов используй магический урон, пока сопротивление снижено.",
+    "es": "Siembra minas en la ruta de tus perseguidores. Tras la explosión, usa daño mágico mientras dure la reducción de resistencia."
+  },
+  "purification": {
+    "en": "Heal the ally in the middle of the pack to damage nearby enemies. Bonus health regeneration counts too.",
+    "zh": "治疗被怪包围的队友，让周围敌人受到魔法伤害。额外生命恢复也能触发。",
+    "ru": "Лечи окружённого союзника, чтобы нанести магический урон врагам рядом. Дополнительная регенерация тоже работает.",
+    "es": "Cura al aliado rodeado para causar daño mágico a su alrededor. También cuenta la regeneración de vida adicional."
+  },
+  "shadow_wave": {
+    "en": "Stay in reach of the frontline. Heavy hits trigger a bouncing heal that lowers enemy armor, opening a physical damage window.",
+    "zh": "跟上前排。附近队友挨重击后会触发弹射治疗，趁敌人被减甲时集中打物理伤害。",
+    "ru": "Держись рядом с передовой. После сильного удара волна лечит союзников и снижает броню врагов. Усиль физический натиск.",
+    "es": "Mantente cerca del frente. Los golpes fuertes activan una curación que rebota y reduce la armadura enemiga. Sigue con daño físico."
+  },
+  "side_gunner": {
+    "en": "Side guns fire your attacks periodically. Build for stronger individual hits and keep enemies in reach.",
+    "zh": "侧翼机枪会定时替你攻击。优先提高单次攻击收益，让敌人保持在射程内。",
+    "ru": "Боковые орудия периодически используют твою атаку. Усиливай отдельный удар и держи врагов в пределах досягаемости.",
+    "es": "Los cañones laterales disparan tus ataques a intervalos. Refuerza cada golpe y mantén a los enemigos a tiro."
+  },
+  "stormcrafters_armor": {
+    "en": "When a big hit triggers the knockback, use the brief invulnerability to get clear. Intelligence boosts the retaliation.",
+    "zh": "吃到重击触发击退后，趁短暂无敌撤到安全处。智力能提高反击伤害。",
+    "ru": "Когда сильный удар оттолкнёт врагов, выйди из опасной зоны за время неуязвимости. Интеллект усиливает ответный урон.",
+    "es": "Cuando un golpe fuerte empuje a los enemigos, sal del peligro durante la invulnerabilidad. La inteligencia aumenta el contraataque."
+  },
+  "strygwyrs_tooth": {
+    "en": "Use your first ability where enemies will stay for the delayed rite. Secure kills to heal and boost its damage from current health.",
+    "zh": "用第一技能把血祭铺在敌人会停留的位置。击杀回血，抬高当前生命也能提高血祭伤害。",
+    "ru": "Первым умением ставь ритуал там, где враги задержатся. Добивания лечат, а текущее здоровье усиливает урон ритуала.",
+    "es": "Usa la primera habilidad donde vayan a quedarse los enemigos. Las bajas te curan y la vida actual potencia el daño del ritual."
+  },
+  "tailwind": {
+    "en": "Attacks build movement speed and evasion. Land a few hits before rotating and refresh the stacks between dodges.",
+    "zh": "普攻叠移速和闪避。转场前先打几下，走位间隙再补攻击续层。",
+    "ru": "Атаки дают скорость движения и уклонение. До смены позиции сделай несколько ударов и обновляй эффект между манёврами.",
+    "es": "Los ataques dan movimiento y evasión. Ataca antes de reposicionarte y renueva las acumulaciones mientras esquivas."
+  },
+  "tether": {
+    "en": "Move close to the ally who needs sustain before restoring your own health or mana. Stay in range to share it.",
+    "zh": "先靠近需要续航的队友，连上后再给自己回血回蓝。移动时别把连接拉断。",
+    "ru": "Подойди к раненому союзнику до восстановления своего здоровья или маны. Сохраняй связь, чтобы делиться ими.",
+    "es": "Acércate al aliado que necesite recursos antes de recuperar vida o maná. Mantén el vínculo para compartirlos."
+  },
+  "trample_hooves": {
+    "en": "Distance travelled triggers nearby damage based on attack damage. Circle the edge of a group instead of stopping inside it.",
+    "zh": "移动一定距离就按攻击力造成范围伤害。沿怪群边缘不断绕行，留好出口。",
+    "ru": "Пройденное расстояние вызывает урон вокруг тебя от силы атаки. Двигайся вдоль края группы и оставь выход.",
+    "es": "La distancia recorrida activa daño de área según tu ataque. Rodea al grupo por el borde y deja una salida."
+  },
+  "veil_of_avernus": {
+    "en": "Build health for a larger barrier. Its break or refresh damages nearby enemies, so time your approach for the refresh.",
+    "zh": "补生命上限撑大护盾。破盾和换盾都会炸周围，接近怪群时尽量卡在换盾前。",
+    "ru": "Запас здоровья усиливает щит. Он взрывается при разрушении или замене, поэтому подходи к врагам перед обновлением.",
+    "es": "Sube la vida máxima para reforzar la barrera. Explota al romperse o renovarse, así que acércate antes de la renovación."
+  },
+  "wild_raptors": {
+    "en": "Keep pursuers just inside the birds’ reach. Their dives root enemies and scale with strength.",
+    "zh": "让追兵进入猛禽俯冲范围，借缠绕拉开距离。堆力量能提高俯冲伤害。",
+    "ru": "Подпусти преследователей на дальность птиц. Пикирование обездвиживает врагов и усиливается силой.",
+    "es": "Deja que los perseguidores entren en el alcance de las aves. Sus picados inmovilizan y escalan con fuerza."
+  },
+  "wisp_spirits": {
+    "en": "Let spirits pass through the wave into a captain, where they explode. All attributes contribute to the burst.",
+    "zh": "调整角度，让精灵先穿过小怪再撞队长怪引爆。全属性都能提高爆炸伤害。",
+    "ru": "Направь духов сквозь мелких врагов к капитану, на котором они взорвутся. Урон зависит от всех атрибутов.",
+    "es": "Haz que los espíritus atraviesen a los enemigos menores y estallen contra un capitán. Todos los atributos aumentan el daño."
+  },
+  "flux_repulsor": {
+    "en": "Aim Flux into a tight group to hit everyone in its expanded knockback area.",
+    "zh": "对着扎堆的怪放乱流，利用扩大的击退范围打群体伤害。",
+    "ru": "Применяй Flux в толпе, чтобы задеть больше целей в расширенной зоне отталкивания.",
+    "es": "Usa Flujo en grupos compactos para dañar a más enemigos con el área de empuje ampliada."
+  },
+  "double_bubble": {
+    "en": "Overlap fields where the squad can stay to stack attack speed, damage and range.",
+    "zh": "在队伍能站稳的位置重叠磁场，同时叠攻速、攻击力和射程。",
+    "ru": "Накладывай поля друг на друга там, где команда может задержаться. Скорость, урон и дальность атак складываются.",
+    "es": "Superpón campos donde el equipo pueda quedarse para acumular velocidad, daño y alcance de ataque."
+  },
+  "blastfire_wraith": {
+    "en": "Spark Wraith becomes passive. Build attack speed and shoot a target near the enemy you want the wraith to hit.",
+    "zh": "闪光幽魂变成被动。补攻速，打目标旁边的怪，让幽魂飞向它附近的敌人。",
+    "ru": "Spark Wraith становится пассивным. Набирай скорость атаки и стреляй по соседу цели, которую хочешь задеть духом.",
+    "es": "La chispa pasa a ser pasiva. Sube velocidad de ataque y dispara a un enemigo junto al que quieras alcanzar con ella."
+  },
+  "attunement_core": {
+    "en": "Learn Tempest Double immediately and use its longer duration to cover another approach.",
+    "zh": "开局就能学风暴双雄。利用延长的分身时间，分头守住另一条进怪路线。",
+    "ru": "Сразу изучи Tempest Double и отправь двойника держать другой проход на время продлённого действия.",
+    "es": "Aprende el doble desde el inicio. Aprovecha su mayor duración para cubrir otra entrada."
+  },
+  "raging_rotor": {
+    "en": "Save mana for repeated Helix activations, then move through the wave during the automatic spins.",
+    "zh": "留蓝连续主动释放反击螺旋，触发腾空狂转后沿怪群移动。",
+    "ru": "Оставь ману на несколько активаций Counter Helix и пройдись по волне во время автоматических вращений.",
+    "es": "Reserva maná para activar el giro varias veces. Atraviesa la oleada cuando empieces a girar automáticamente."
+  },
+  "red_mist_war_drum": {
+    "en": "Walk from one group to the next during Call. New taunts extend it and add armor up to the duration cap.",
+    "zh": "吼住第一批后往下一批走。新嘲讽能叠甲并延长吼的时间，延长有上限。",
+    "ru": "После крика иди к следующей группе. Новые провокации дают броню и продлевают крик до предела.",
+    "es": "Avanza al siguiente grupo mientras dura la llamada. Cada provocación nueva añade armadura y prolonga el efecto hasta su límite."
+  },
+  "executioners_whetstone": {
+    "en": "Execute creeps with Culling Blade, then aim the next charged hit near a captain or boss to spend the bonus.",
+    "zh": "用淘汰之刃斩小怪蓄纯粹伤害，再把蓄好的那一斧落在队长怪或首领身边。",
+    "ru": "Добивай мелких врагов с помощью Culling Blade. Накопленный чистый урон потрать ударом рядом с капитаном или боссом.",
+    "es": "Ejecuta criaturas con la hoja y descarga el daño puro acumulado junto a un capitán o jefe."
+  },
+  "bloody_stew": {
+    "en": "Put Battle Hunger on an enemy near injured allies so the healing and lifesteal reach them.",
+    "zh": "把战斗饥渴挂在受伤队友身边的怪上，让队友共享治疗和吸血回复。",
+    "ru": "Применяй Battle Hunger к врагу рядом с ранеными союзниками, чтобы лечение и вампиризм помогли им.",
+    "es": "Aplica Hambre de Batalla al enemigo junto a los aliados heridos para compartir curación y robo de vida."
+  },
+  "bloated_bilesac": {
+    "en": "Place horrors inside a wave so their deaths hit and slow the surrounding enemies.",
+    "zh": "把寰宇魔物投进怪群，让它们阵亡时的爆炸伤到并减速周围敌人。",
+    "ru": "Высаживай чудовищ в толпу, чтобы при гибели они взрывались и замедляли врагов вокруг.",
+    "es": "Invoca horrores en medio de la oleada para que al morir exploten y ralenticen a los enemigos cercanos."
+  },
+  "fertile_wraps": {
+    "en": "Learn Cosmic Horrors first. Finish enemies while Grasp is active for a chance to spawn more horrors.",
+    "zh": "先学寰宇魔物。趁邪异之握还在时击杀敌人，就有机会再生出魔物。",
+    "ru": "Сначала изучи Cosmic Horrors. Добивай врагов под Eldritch Grasp для шанса вызвать ещё одно чудовище.",
+    "es": "Aprende primero Horrores Cósmicos. Remata a los enemigos atrapados para tener la oportunidad de invocar más."
+  },
+  "curse_whistle": {
+    "en": "Angle Shriek through your frontline as it engages to heal allies and grant lifesteal.",
+    "zh": "前排接怪时让尖啸扫过队友，给他们治疗和物理、魔法吸血。",
+    "ru": "Направь визг через передовой отряд в начале схватки для лечения и вампиризма от атак и заклинаний.",
+    "es": "Dirige el grito a través del frente al entrar en combate para curar y otorgar robo de vida físico y mágico."
+  },
+  "engorgers_orb": {
+    "en": "Learn The Howling Mass early and secure nearby kills while it is active to expand and prolong it.",
+    "zh": "早学大招，开启后亲自击杀身边的怪，扩大作用范围并延长持续时间。",
+    "ru": "Рано изучи The Howling Mass и сам добивай врагов рядом во время действия, чтобы расширить область и продлить эффект.",
+    "es": "Aprende pronto la definitiva y remata enemigos cercanos mientras esté activa para ampliar el área y prolongar su duración."
+  },
+  "frosty_locket": {
+    "en": "Nova can reach the whole map. Center it on a threatened ally to add a barrier while hitting the surrounding enemies.",
+    "zh": "冰霜新星可全图施放。瞄准被围的队友，一次兼顾护盾和清怪。",
+    "ru": "Crystal Nova достаёт до любой точки карты. Ставь центр на окружённого союзника, чтобы дать щит и задеть врагов.",
+    "es": "Nova llega a cualquier lugar del mapa. Céntrala en un aliado rodeado para darle una barrera y golpear a sus enemigos."
+  },
+  "miniature_igloo": {
+    "en": "Cast Frostbite on the ally taking hits. It heals without rooting the ally and freezes attackers.",
+    "zh": "对挨打的队友放冰封禁制，能治疗队友并反冻攻击者，队友仍能移动。",
+    "ru": "Применяй Frostbite на союзника под ударами. Он сможет двигаться и восстановит здоровье, а нападающие замёрзнут.",
+    "es": "Lanza Congelación al aliado bajo ataque. Lo cura sin inmovilizarlo y congela a quienes lo ataquen."
+  },
+  "chilling_cane": {
+    "en": "Learn Arcane Aura and toggle the extra damage on for burst windows. Switch it off to conserve mana.",
+    "zh": "学奥术光环后，爆发期打开增伤开关，清零散小怪时关掉省蓝。",
+    "ru": "Изучи Arcane Aura и включай усиление урона в решающий момент. Между волнами отключай его для экономии маны.",
+    "es": "Aprende Aura Arcana y activa el daño extra en los momentos decisivos. Desactívalo para conservar maná."
+  },
+  "arctic_coat": {
+    "en": "Cast Freezing Field from a safe spot. Right-click to steer the storm while your hero stays put.",
+    "zh": "在安全点开极寒领域。冰女留在原地，右键操控暴风雪追着怪群走。",
+    "ru": "Выбери безопасное место для Freezing Field. Перемещай бурю правой кнопкой, пока героиня стоит на месте.",
+    "es": "Lanza el campo desde un lugar seguro y guía la tormenta con el botón derecho mientras tu heroína permanece quieta."
+  },
+  "sun_beam": {
+    "en": "Face through an ally toward the wave before casting on a unit. The beam heals allies and damages enemies in that line.",
+    "zh": "对单位施法前先调朝向，让光束穿过前排队友再扫到怪群，兼顾治疗和伤害。",
+    "ru": "Перед заклинанием на цель повернись так, чтобы луч прошёл через союзника к врагам. Он лечит своих и ранит противников.",
+    "es": "Antes de lanzar una habilidad de objetivo, alinea al aliado y la oleada. El rayo cura a los aliados y daña a los enemigos."
+  },
+  "damathryx_belt": {
+    "en": "Surge heals by distance travelled. Speed up a retreating ally and give them a clear path.",
+    "zh": "奔腾按移动距离回血。给需要撤退的队友加速，留一条能持续跑动的路。",
+    "ru": "Под Surge лечение зависит от пути. Ускорь отходящего союзника и освободи ему дорогу.",
+    "es": "El aumento de velocidad cura según la distancia recorrida. Acelera a quien se retire y abre una ruta despejada."
+  },
+  "quantum_knuckles": {
+    "en": "Pull a whole wave with Vacuum to gain intelligence, then use the temporary cleaving attacks on the cluster.",
+    "zh": "真空尽量多拉怪攒智力，趁增益还在对着聚好的怪群打分裂攻击。",
+    "ru": "Стяни всю волну с помощью Vacuum ради интеллекта и сразу бей собранных врагов рассекающими атаками.",
+    "es": "Agrupa la oleada con Vacío para ganar inteligencia. Aprovecha los ataques con hendidura mientras estén juntos."
+  },
+  "ishkafels_kaleidoscope": {
+    "en": "Place Ion Shell on the ground at a choke to slow the wave. Enemy targeting is disabled.",
+    "zh": "离子外壳改为能放地面、不能套敌人。铺在狭窄路口减速整波怪。",
+    "ru": "Ставь Ion Shell на землю в узком проходе для замедления. На врагов его больше не наложить.",
+    "es": "Coloca el caparazón en el suelo de un paso estrecho para ralentizar. Ya no puedes lanzarlo sobre enemigos."
+  },
+  "pocket_mirror": {
+    "en": "Learn Wall early. Stagger spells to keep replacing the short-lived illusions each cast creates.",
+    "zh": "早学复制之墙。每次施法会出现自己的短时幻象，错开施法持续补充。",
+    "ru": "Рано изучи стену. Разнеси заклинания по времени, чтобы постоянно создавать новые кратковременные иллюзии.",
+    "es": "Aprende pronto el muro. Espacia los hechizos para reponer las ilusiones de corta duración que crea cada lanzamiento."
+  },
+  "gleaming_hammer": {
+    "en": "Leave Celestial Hammer where the frontline fights. Let it pulse healing and damage while you use Starbreaker.",
+    "zh": "把上界重锤留在前排脚下，让它持续治疗和伤敌。锤子没收回也能用星破天惊。",
+    "ru": "Оставь Celestial Hammer там, где сражается команда. Пока молот лечит и наносит урон, используй Starbreaker.",
+    "es": "Deja el martillo en el frente para que cure y cause daño. Puedes usar Rompeestrellas sin recogerlo."
+  },
+  "pulsar_explosion": {
+    "en": "Aim Solar Guardian into a safe opening near the pack. The landing sends hammers outward and fills your stacks.",
+    "zh": "选怪群附近的安全落点开大。落地会向四周甩锤并叠满被动，趁机连打。",
+    "ru": "Приземляйся с Solar Guardian рядом с группой. Молоты разлетятся в стороны, а ты получишь полные заряды для атаки.",
+    "es": "Aterriza con la definitiva en un hueco seguro junto al grupo. El impacto lanza martillos alrededor y llena las cargas."
+  },
+  "solar_battery": {
+    "en": "Activate Luminosity when you can stay in melee and land consecutive empowered attacks.",
+    "zh": "站稳能连续贴身时再主动开启熠熠生辉，让每次普攻都吃到强化。",
+    "ru": "Включай Luminosity, когда можешь остаться рядом с целью и провести серию усиленных атак.",
+    "es": "Activa Luminosidad cuando puedas permanecer junto al objetivo y encadenar golpes potenciados."
+  },
+  "sunward_armor": {
+    "en": "Fight on the edge of a pack so counter-swings and your charged Luminosity smash can catch several targets.",
+    "zh": "贴怪群边缘站，让受击触发的反扫和熠熠生辉蓄满后的重砸能打到多只怪。",
+    "ru": "Встань у края группы, чтобы ответные взмахи и удар заряженной Luminosity задевали нескольких врагов.",
+    "es": "Lucha al borde del grupo para que los contraataques y el golpe cargado de Luminosidad alcancen a varios enemigos."
+  },
+  "dezun_charm": {
+    "en": "Build Weave stacks on the frontline before healing with Shadow Wave for a stronger physical barrier.",
+    "zh": "先给前排叠编织，再用暗影波治疗，层数越多给的物理护盾越厚。",
+    "ru": "Накопи Weave на передовой и лечи через Shadow Wave. Чем больше зарядов, тем прочнее физический щит.",
+    "es": "Acumula Tejer en el frente antes de curar con Onda Sombría para dar una barrera física mayor."
+  },
+  "gravediggers_cloak": {
+    "en": "Leave a weak enemy for the ally under Shallow Grave. Each kill during Grave restores their health.",
+    "zh": "给薄葬中的队友留残血怪。薄葬期间由他完成击杀，就能给自己回血。",
+    "ru": "Оставь слабого врага союзнику под Shallow Grave. Каждое добивание под ним восстанавливает здоровье.",
+    "es": "Deja un enemigo débil al aliado bajo Tumba Vacía. Cada baja que consiga mientras dure lo curará."
+  },
+  "hexbloom_orchid": {
+    "en": "Keep attacking the poisoned target near fresh enemies to spread Poison Touch and reapply Weave.",
+    "zh": "持续普攻带有剧毒之触的目标，趁新怪靠近时扩散毒并重新施加编织。",
+    "ru": "Бей цель под Poison Touch рядом с новыми врагами, чтобы распространить яд и обновить Weave.",
+    "es": "Ataca al objetivo envenenado junto a enemigos nuevos para extender el veneno y volver a aplicar Tejer."
+  },
+  "nothl_sigil": {
+    "en": "Leave the body in cover and keep the projected soul attacking. Its damage restores the body’s health.",
+    "zh": "把本体留在安全处，灵魂投射出去后持续普攻，用造成的伤害治疗本体。",
+    "ru": "Оставь тело в укрытии и непрерывно атакуй душой. Её удары восстанавливают здоровье тела.",
+    "es": "Deja el cuerpo a salvo y ataca de forma continua con la proyección. Su daño cura el cuerpo."
+  },
+  "rocket_rig": {
+    "en": "Put Barrage on a moving ally for pursuit or on the ground as an invulnerable turret to hold a choke.",
+    "zh": "追怪时把火箭弹幕给移动中的队友，守入口时对地放成无敌炮塔。",
+    "ru": "При погоне наложи Rocket Barrage на союзника, а для защиты прохода поставь на землю неуязвимую турель.",
+    "es": "En persecución, lanza la andanada sobre un aliado. Para defender un paso, pon la torreta invulnerable en el suelo."
+  },
+  "aviators_radio": {
+    "en": "Learn Call Down early. Send Homing Missile toward a group to land an extra airstrike on impact.",
+    "zh": "早学召唤飞弹。把追踪导弹送进怪群，命中时在目标位置追加一轮空袭。",
+    "ru": "Рано изучи Call Down. Направь Homing Missile в группу, чтобы при попадании вызвать дополнительный удар с воздуха.",
+    "es": "Aprende pronto la definitiva y lanza el misil hacia un grupo. El impacto provoca un ataque aéreo adicional."
+  },
+  "napalm_array": {
+    "en": "Line up the first Flak Cannon shots along the approaching wave to leave fire across its path.",
+    "zh": "高射火炮开头几次攻击会留下火径。顺着怪群前进的长边开火，让它们沿火径走。",
+    "ru": "Первые выстрелы Flak Cannon оставляют огонь. Стреляй вдоль пути волны, чтобы враги шли по нему дольше.",
+    "es": "Los primeros disparos del cañón dejan fuego. Dispara a lo largo del avance enemigo para que recorra las llamas."
+  },
+  "wingmans_badge": {
+    "en": "Learn Call Down early and aim at clustered waves. Each impact calls in wingmen firing Rocket Barrage.",
+    "zh": "早学召唤飞弹，瞄准聚集的怪群。每次打击都会叫来僚机扫射火箭弹幕。",
+    "ru": "Рано изучи Call Down и целься в скопления. Каждый удар вызывает ведомых с Rocket Barrage.",
+    "es": "Aprende pronto la definitiva y apunta al centro del grupo. Cada impacto llama a pilotos que disparan cohetes."
+  },
+  "seed_repeater": {
+    "en": "Attacks can fire Acorn Shot. Raise attack speed and target a pack where the acorns can bounce.",
+    "zh": "普攻能触发爆栗出击。提高攻速，挑周围有怪的目标让橡果弹射。",
+    "ru": "Атаки могут вызвать Acorn Shot. Повышай скорость атаки и бей в группу ради отскоков.",
+    "es": "Tus ataques pueden disparar bellotas. Sube la velocidad de ataque y apunta a grupos para que reboten."
+  },
+  "bandits_net": {
+    "en": "Bushwhack plants its own tree. Seed a choke with trees to trigger repeated traps as waves arrive.",
+    "zh": "野地奇袭落点自带树。沿入口种树，让经过的怪反复触发树上的网。",
+    "ru": "Bushwhack сам сажает дерево. Засади проход, чтобы ловушки на деревьях срабатывали по следующим волнам.",
+    "es": "La red planta su propio árbol. Llena un paso de árboles para que las trampas se activen con las oleadas."
+  },
+  "conifer_caltrops": {
+    "en": "Run alongside the wave with Scurry active. Each new tree along the route fires an acorn at a nearby foe.",
+    "zh": "开密林奔走沿怪群侧面跑，沿路种下的树会自动朝附近的怪发射橡果。",
+    "ru": "Беги вдоль волны с активным Scurry. Каждое новое дерево на пути выстрелит жёлудем в ближайших врагов.",
+    "es": "Corre junto a la oleada con la movilidad activa. Cada árbol que plantes por el camino lanzará una bellota a un enemigo cercano."
+  },
+  "squirrel_scope": {
+    "en": "Arrange captain finishes with Sharpshooter to refresh it and bank permanent spell amplification before the stage cap.",
+    "zh": "沟通好用一箭穿心收队长怪，既刷新技能又永久加技能增强，每关有上限。",
+    "ru": "Добивай капитанов с помощью Sharpshooter для перезарядки и постоянного усиления заклинаний. У этапа есть предел.",
+    "es": "Remata a los capitanes con el disparo definitivo para recargarlo y ganar amplificación permanente hasta el límite de la fase."
+  },
+  "aggrons_lucky_tibia": {
+    "en": "Check for an immediate refresh after each spell. Keep a second spell ready in case it does not reset.",
+    "zh": "施法后看技能是否立刻刷新。提前切好下一招，没触发也能接上。",
+    "ru": "После заклинания проверяй, сбросилась ли перезарядка. Держи следующее заклинание наготове на случай неудачи.",
+    "es": "Comprueba si el hechizo se recarga al lanzarlo. Prepara otro por si no se reinicia."
+  },
+  "frostbound_compass": {
+    "en": "Cold Snap throws icicles through nearby units and jumps on death. Start on a weak enemy in the middle.",
+    "zh": "急速冷却会甩出冰锥，目标死亡还会跳到附近敌人。先给怪群中央的脆皮。",
+    "ru": "Cold Snap выпускает сосульки и переходит на другую цель после гибели первой. Начни со слабого врага в центре.",
+    "es": "La congelación lanza carámbanos y salta al morir el objetivo. Empieza con un enemigo débil en el centro."
+  },
+  "resounding_gong": {
+    "en": "Deafening Blast goes in all directions and turns enemies on each other. Cast where it can cover several groups.",
+    "zh": "超震声波会向四周释放，让敌人混乱互打。找多群怪交汇的安全位置施放。",
+    "ru": "Deafening Blast расходится во все стороны и заставляет врагов бить друг друга. Применяй на пересечении волн.",
+    "es": "La onda sale en todas direcciones y hace que los enemigos se ataquen entre sí. Lánzala donde confluyan las oleadas."
+  },
+  "emberfall_gauntlets": {
+    "en": "Give Alacrity to a rapid attacker aiming down a long line. Fireballs pass through the target and burn the back row.",
+    "zh": "把灵动迅捷给高攻速队友，让他沿纵列射击，火球穿过首个目标灼烧后排。",
+    "ru": "Дай Alacrity быстро атакующему союзнику. Направь огненные шары вдоль ряда, чтобы они прожигали задние цели.",
+    "es": "Da Alacridad a quien ataque rápido. Alinea los disparos para que las bolas de fuego atraviesen y quemen la retaguardia."
+  },
+  "meteoric_lodestone": {
+    "en": "Parallel meteors cover a wide lane. Aim Chaos Meteor along the direction of the wave to keep it in the trails.",
+    "zh": "混沌陨石旁会追加陨石。顺着怪群移动方向铺开多条火径，覆盖整条通路。",
+    "ru": "Дополнительные метеоры расширяют полосу огня. Направь Chaos Meteor вдоль движения волны.",
+    "es": "Los meteoritos adicionales cubren un frente amplio. Lánzalos en la dirección de avance de la oleada."
+  },
+  "solar_mirror": {
+    "en": "Sun Strike swaps units at the target and at your feet. Check both circles and warn your team before casting.",
+    "zh": "阳炎冲击会交换目标圈和脚下圈内的单位。先确认两边落点，提醒队友再放。",
+    "ru": "Sun Strike меняет местами существ в точке удара и у твоих ног. Проверь оба круга и предупреди команду.",
+    "es": "El impacto intercambia unidades entre tu posición y el objetivo. Comprueba ambos círculos y avisa antes de lanzarlo."
+  },
+  "celestial_saddle": {
+    "en": "Line up Illuminate through allies and enemies to speed up the team and apply Solar Bind to the wave.",
+    "zh": "冲击波尽量同时穿过队友和敌人，给队友加速，给敌人挂上炎阳之缚。",
+    "ru": "Направь Illuminate сквозь союзников к врагам, чтобы ускорить команду и наложить Solar Bind на волну.",
+    "es": "Alinea Iluminar con aliados y enemigos para acelerar al equipo y aplicar Atadura Solar a la oleada."
+  },
+  "sanctified_shroud": {
+    "en": "Center Blinding Light on the threatened ally. Its damage determines the barrier that protects them.",
+    "zh": "致盲之光要圈到受威胁的队友。强化技能伤害也能提高给队友的护盾量。",
+    "ru": "Накрой союзника под угрозой с помощью Blinding Light. Чем выше урон, тем прочнее его щит.",
+    "es": "Centra la luz cegadora en un aliado amenazado. Al mejorar su daño también refuerzas la barrera que le da."
+  },
+  "prayer_beads": {
+    "en": "Chakra Magic affects extra heroes. Cast after teammates spend their spells so more than one benefits.",
+    "zh": "查克拉魔法能覆盖更多英雄。等队友交完一轮技能再用，让多人一起受益。",
+    "ru": "Chakra Magic действует на дополнительных героев. Применяй после того, как союзники потратят заклинания.",
+    "es": "La magia de chakra alcanza a más héroes. Espera a que varios aliados gasten sus hechizos para sacarle partido."
+  },
+  "wizards_staff": {
+    "en": "Move through the edge of the wave in Spirit Form. Stagger spells to grow the damaging aura and its reach.",
+    "zh": "开启灵魂形态后沿怪群边缘穿行，连续施法叠高光环伤害并扩大范围。",
+    "ru": "В Spirit Form двигайся по краю волны и применяй заклинания одно за другим, увеличивая урон и радиус ауры.",
+    "es": "En forma espiritual recorre el borde de la oleada. Encadena hechizos para aumentar el daño y el radio del aura."
+  },
+  "admirals_cutlass": {
+    "en": "When the empowered hit is ready, face down the longest line of enemies. Strength adds damage to that hit.",
+    "zh": "强化攻击就绪时，朝怪群纵深挥刀。补力量提高这一刀的额外伤害。",
+    "ru": "Когда мощный удар готов, развернись вдоль ряда врагов. Сила добавляет урон к этому удару.",
+    "es": "Cuando esté listo el golpe, oriéntate hacia la fila más larga de enemigos. La fuerza aumenta el daño adicional."
+  },
+  "adepts_talon": {
+    "en": "Shodo Sai can now parry any damage type. Follow the parry with an attack on the marked target for lifesteal.",
+    "zh": "翔影之钗现在能格挡各类伤害。格挡后普攻触发印记，利用额外吸血续航。",
+    "ru": "Shodo Sai парирует любой тип урона. Ударь отмеченную цель после парирования для дополнительного вампиризма.",
+    "es": "Shodo Sai bloquea cualquier tipo de daño. Golpea la marca tras bloquear para aprovechar el robo de vida."
+  },
+  "kraws_old_faithful": {
+    "en": "Grapple along the wave to leave images that strike with Raptor Dance after a delay. Check the landing first.",
+    "zh": "沿怪群纵向用制敌爪钩，沿途残影会延迟打出猛禽之舞。先确认落点安全。",
+    "ru": "Протянись крюком вдоль волны, чтобы оставленные образы ударили Raptor Dance. Заранее проверь место приземления.",
+    "es": "Usa el gancho a lo largo de la oleada. Las imágenes lanzarán la danza tras una pausa. Comprueba dónde aterrizas."
+  },
+  "resonant_uchigatana": {
+    "en": "The echoes slash backward from the start. Cast between two packs to use both directions.",
+    "zh": "回音重斩的回响会从起点反向劈出。在前后两拨怪之间施放，两边都能打到。",
+    "ru": "Эхо бьёт назад из исходной точки. Применяй Echo Slash между двумя группами, чтобы задеть обе.",
+    "es": "Los ecos cortan hacia atrás desde el punto inicial. Lanza el tajo entre dos grupos para alcanzar ambos."
+  },
+  "shadowhawks_charm": {
+    "en": "Let Raven’s Veil spread through allies. Trigger marks to regain invisibility and shorten the longest cooldown and its pair.",
+    "zh": "让渡鸦之纱扩散到队友。触发印记可再隐身，还能缩短剩余冷却最长的技能及其配对技能的冷却。",
+    "ru": "Накрой союзников Raven’s Veil. Срабатывание меток вновь скрывает тебя и ускоряет самую долгую перезарядку и парное умение.",
+    "es": "Extiende el velo a los aliados. Activa marcas para volver a ocultarte y acortar la recarga más larga y la de su habilidad pareja."
+  },
+  "sea_legs": {
+    "en": "Move through the wave while marked with X. Distance travelled spawns Torrents along your route.",
+    "zh": "给自己上 X 标记后穿过怪群。标记期间按移动距离在脚下触发洪流。",
+    "ru": "Поставь на себя X и двигайся сквозь волну. Пройденное расстояние вызывает Torrent по пути.",
+    "es": "Márcate con la X y atraviesa la oleada. La distancia recorrida crea torrentes a tu paso."
+  },
+  "captains_wheel": {
+    "en": "Crash Ghostship where enemies will linger. Repeated Torrents land around the wreck.",
+    "zh": "把幽灵船撞在怪群会停留的路口，后续洪流会在撞击点附近接连冒出。",
+    "ru": "Разбей Ghostship там, где задержатся враги. Вокруг места крушения будут появляться потоки.",
+    "es": "Haz que el barco choque donde se queden los enemigos. Surgirán varios torrentes cerca del impacto."
+  },
+  "claddish_cutlass": {
+    "en": "Cleave as many enemies as possible with each Tidebringer charge for temporary speed and damage.",
+    "zh": "每次潮汐使者充能都对准密集怪群，分裂命中越多，短时移速和伤害叠得越快。",
+    "ru": "Каждым зарядом Tidebringer задевай побольше врагов, чтобы накопить скорость движения и урон.",
+    "es": "Con cada carga de la espada alcanza a varios enemigos para acumular velocidad de movimiento y daño."
+  },
+  "tiny_boat": {
+    "en": "A small ship sails to every Torrent. Put the Torrent beyond the frontline so the ship passes through allies and enemies.",
+    "zh": "每次洪流都会派出小船。把洪流放在前排更靠敌方的一侧，让小船沿途给队友上朗姆酒并撞到敌人。",
+    "ru": "К каждому Torrent идёт кораблик. Ставь поток за передовой, чтобы корабль задел врагов и дал ром союзникам.",
+    "es": "Un barco pequeño viaja hasta cada torrente. Apunta más allá del frente para que atraviese a los aliados y a los enemigos."
+  },
+  "bottomless_gullet": {
+    "en": "Finish the primary target of Catchy Lick to gain strength and a barrier. Prioritize captains for the larger gain.",
+    "zh": "用动人之舐收掉主目标，叠永久力量并获得护盾。优先和队友沟通留队长怪的尾刀。",
+    "ru": "Добивай основную цель Catchy Lick для силы и щита. Капитаны дают больше силы.",
+    "es": "Remata al objetivo principal del lametón para ganar fuerza y una barrera. Los capitanes dan más fuerza."
+  },
+  "frogling_flippers": {
+    "en": "Build strength to raise Frogstomp damage and aim the stomp into clustered waves.",
+    "zh": "补力量提高蛙力千钧的伤害，等队友聚怪后再踩。",
+    "ru": "Набирай силу для урона Frogstomp. Дождись, пока команда соберёт врагов вместе.",
+    "es": "Sube fuerza para aumentar el daño del pisotón y espera a que los aliados agrupen a los enemigos."
+  },
+  "swan_song_score": {
+    "en": "Kill targets with Croak of Genius damage still pending, near other enemies, to turn the remainder into an explosion.",
+    "zh": "灵呱一闪的伤害还没跳完时，优先击杀怪群中的受影响目标，让剩余伤害炸到周围。",
+    "ru": "Добей врага в толпе, пока действует урон Croak of Genius. Оставшийся урон превратится во взрыв.",
+    "es": "Remata dentro del grupo mientras quede daño pendiente del croar. El daño restante se convierte en una explosión."
+  },
+  "stomping_metronome": {
+    "en": "Play on the beat in Amphibian Rhapsody. Each accurate note sends a stomp pulse at a nearby enemy.",
+    "zh": "开两栖狂想曲后按节拍演奏。每次踩准拍子都会向附近敌人送出一次蛙力千钧脉冲。",
+    "ru": "Попадай в такт Amphibian Rhapsody. Каждый точный акцент отправляет импульс Frogstomp в ближайших врагов.",
+    "es": "Toca al ritmo de la rapsodia. Cada acierto lanza un pulso del pisotón hacia un enemigo cercano."
+  },
+  "bronze_legion_emblem": {
+    "en": "Keep enemies within Overwhelming Odds range to trigger additional strikes and refresh attack speed.",
+    "zh": "让敌人留在压倒性优势的范围内，持续触发额外打击和攻速增益。",
+    "ru": "Удерживай врагов в радиусе Overwhelming Odds ради дополнительных ударов и скорости атаки.",
+    "es": "Mantén a los enemigos en el radio de Probabilidades Adversas para obtener impactos y velocidad de ataque adicionales."
+  },
+  "pyrebrand": {
+    "en": "Cast Press the Attack on a high-regeneration ally in melee. Their regeneration fuels the burn around them.",
+    "zh": "把强攻给正在近战且回血高的队友。目标的生命恢复越高，对周围的灼烧越强。",
+    "ru": "Усиль сражающегося вблизи союзника с высокой регенерацией. Она повышает урон от огня вокруг него.",
+    "es": "Potencia al aliado cuerpo a cuerpo con más regeneración. Su regeneración alimenta el daño de fuego a su alrededor."
+  },
+  "stonehall_gauntlet": {
+    "en": "Keep the squad attacking. Your hits and allied hits can independently trigger extra Moment of Courage counters.",
+    "zh": "自己和队友的普攻都可能触发额外的勇气之霎。选能让全队持续普攻的站位。",
+    "ru": "Выбери место, откуда вся команда сможет атаковать. Удары союзников тоже могут вызвать Moment of Courage.",
+    "es": "Busca una posición que permita atacar a todo el equipo. Los golpes aliados también pueden activar contraataques de Momento de Coraje."
+  },
+  "commanders_warhorn": {
+    "en": "Gather allies inside the arena as the troopers finish enemies. Allies inside share the rewards from those kills.",
+    "zh": "开竞技场后喊队友进圈。士兵在圈里完成击杀时，场内队友都能分到奖励。",
+    "ru": "Собери союзников на арене. Когда солдаты добивают врагов, участники внутри получают награды.",
+    "es": "Reúne a tus aliados en la arena. Cuando los soldados consigan bajas, quienes estén dentro compartirán las recompensas."
+  },
+  "dancing_dragon": {
+    "en": "Send Dragon Slave down a long lane to trigger repeated stuns. Check the landing before using the riding mode.",
+    "zh": "沿长通道放龙破斩，沿途触发多次光击阵。切换骑乘模式前看好落点。",
+    "ru": "Пускай Dragon Slave вдоль прохода для серии оглушений. Перед полётом на волне проверь точку приземления.",
+    "es": "Lanza la oleada de fuego a lo largo del pasillo para encadenar aturdimientos. Comprueba el destino antes de montarla."
+  },
+  "brightest_core": {
+    "en": "Place Light Strike Array at the front of a line in attack range. Its fireballs attack every unit they pass through.",
+    "zh": "在普攻范围内把光击阵放在怪群前端，让火球穿过后排，沿途触发攻击。",
+    "ru": "Ставь Light Strike Array перед рядом врагов в радиусе атаки. Огненные шары бьют всех на пути.",
+    "es": "Coloca el aturdimiento al frente de una fila dentro de tu alcance de ataque. Las bolas de fuego atacan a todo enemigo que atraviesan."
+  },
+  "smoldering_soul": {
+    "en": "Build Fiery Soul stacks before you start shooting. More stacks strengthen the burn applied by your attacks.",
+    "zh": "先叠炽魂再持续普攻。炽魂层数越多，攻击附加的灼烧越强。",
+    "ru": "Накопи Fiery Soul до серии атак. С каждым зарядом горение от ударов становится сильнее.",
+    "es": "Acumula Alma Ígnea antes de atacar. Cada carga refuerza la quemadura que aplican tus golpes."
+  },
+  "splintered_bolt": {
+    "en": "Clear distractions and face the boss before Laguna Blade. Extra bolts can repeat on an isolated target.",
+    "zh": "神灭斩前先清周围小怪，再正对首领开大。面前没有其他目标时，额外闪电可以重复命中。",
+    "ru": "Перед Laguna Blade убери мелких врагов и повернись к боссу. Дополнительные разряды могут повторно бить одиночную цель.",
+    "es": "Despeja a los enemigos menores y encara al jefe antes de la definitiva. Los rayos extra pueden repetir contra una sola unidad."
+  },
+  "porters_gauntlets": {
+    "en": "Grab a tightly packed group with Dispose, then use Throw to land them inside allied area damage.",
+    "zh": "用过肩摔抓起密集怪群，再用投掷把它们扔进队友的范围技能里。",
+    "ru": "Подними плотную группу с помощью Dispose и брось её в область действия заклинаний союзников.",
+    "es": "Levanta al grupo con la llave y usa el lanzamiento para dejarlo en el área de daño del equipo."
+  },
+  "springstep_boots": {
+    "en": "Learn Unleash early. Rebound grants a combo on landing or extends an active Unleash.",
+    "zh": "早学怒拳破。回身踢落地能获得一套连拳，大招已开时则改为延长持续时间。",
+    "ru": "Рано изучи Unleash. Rebound даёт серию ударов при посадке или продлевает уже активный ульт.",
+    "es": "Aprende pronto la definitiva. Al aterrizar con Rebote ganas un combo o prolongas la definitiva si está activa."
+  },
+  "tempest_wraps": {
+    "en": "Finish combos to speed up and reposition. Land Unleash pulses on enemies to recharge basic abilities.",
+    "zh": "打完一套连拳借加速换位。让怒拳破的脉冲命中敌人，缩短小技能冷却。",
+    "ru": "Завершай серии для ускорения и меняй позицию. Попадания импульсами Unleash ускоряют перезарядку обычных умений.",
+    "es": "Termina los combos para ganar velocidad y moverte. Acierta los pulsos de la definitiva para recargar habilidades básicas."
+  },
+  "royal_escort_sash": {
+    "en": "Stand near allies to share the Bodyguard barrier and have them damage captains to refill it.",
+    "zh": "护卫术改为共享护盾光环。贴近队友，让他们攻击队长怪补盾。",
+    "ru": "Держи союзников в ауре общего щита Bodyguard. Союзники пополняют его уроном по капитанам.",
+    "es": "Mantén a los aliados en el aura de barrera compartida. Pídeles que dañen a los capitanes para recargarla."
+  },
+  "boomstick": {
+    "en": "The spear explodes and scatters enemies at the end of its travel. Aim the endpoint away from allies who need a tight pack.",
+    "zh": "战神迅矛飞到尽头会爆炸击退。需要队友集中清怪时，避开他们的聚怪点。",
+    "ru": "Копьё взрывается в конце пути и разбрасывает врагов. Береги собранные для союзников группы от отталкивания.",
+    "es": "La lanza explota al final del recorrido y dispersa al grupo. Evita separar a los objetivos que tus aliados hayan reunido."
+  },
+  "total_rebuke": {
+    "en": "God’s Rebuke now blinks you to the target point. Land between packs to strike forward and backward.",
+    "zh": "神之谴戒会闪到目标点并前后各打一次。瞄准两群怪之间能安全落脚的空隙。",
+    "ru": "God’s Rebuke переносит тебя в точку удара. Целься между группами, чтобы ударить вперёд и назад.",
+    "es": "La reprimenda te teletransporta al destino. Aterriza entre grupos para golpear por delante y por detrás."
+  },
+  "legion_standard": {
+    "en": "Face the formation toward the wave. Bulwark, Spear and Rebuke cycle it. Soldier hits do not trigger attack effects.",
+    "zh": "开盾对准怪群。开盾、盾下出矛或谴戒都会换阵，士兵攻击不触发攻击特效。",
+    "ru": "Направь строй на волну. Стойка щита, копьё и удар щитом меняют построение. Атаки солдат не вызывают эффекты ударов.",
+    "es": "Orienta la formación a la oleada. El escudo, la lanza y la reprimenda cambian el orden. Los soldados no activan efectos de ataque."
+  },
+  "colosseum": {
+    "en": "Multiple arena walls stack their bonuses inside. Center the fight where allies can stay within several rings.",
+    "zh": "竞技场有多圈围墙，圈内增益可以叠加。把交战点放在队友能站进多圈的地方。",
+    "ru": "Внутри нескольких стен арены бонусы складываются. Расположи центр так, чтобы там могли сражаться союзники.",
+    "es": "Las bonificaciones de los muros se suman dentro de varios anillos. Centra la arena donde puedan mantenerse los aliados."
+  },
+  "starcallers_sight": {
+    "en": "Channel Starstorm from cover onto the path of incoming enemies. More secondary targets add meteors to each strike.",
+    "zh": "在安全位置持续施放群星风暴，把范围放在怪物必经之路。增加次级目标能让每轮多落陨石。",
+    "ru": "Направляй Starstorm из укрытия на путь волны. Дополнительные вторичные цели добавляют метеоры к каждому удару.",
+    "es": "Canaliza la lluvia desde un lugar seguro sobre la ruta enemiga. Los objetivos secundarios añaden meteoritos a cada impacto."
+  },
+  "moonlit_fletching": {
+    "en": "Coordinate Sacred Arrow last hits on captains and bosses to increase arrow damage permanently.",
+    "zh": "提前约好用月神之箭收队长怪或首领，永久提升箭的伤害。",
+    "ru": "Договорись о добивании капитанов и боссов с помощью Sacred Arrow ради постоянного урона стрелы.",
+    "es": "Acuerda los remates de capitanes y jefes con Flecha Sagrada para aumentar su daño permanentemente."
+  },
+  "moonstrider_saddle": {
+    "en": "Leap through danger and land by allies to share bonuses and magic resistance. Invisibility has a delay.",
+    "zh": "用跳跃躲伤害，落在队友身边共享增益和魔抗。隐身有渐隐时间。",
+    "ru": "Прыгай через опасность и приземляйся рядом с союзниками ради общих бонусов и сопротивления магии. Невидимость срабатывает с задержкой.",
+    "es": "Salta sobre el peligro y aterriza junto al equipo para compartir bonificaciones y resistencia mágica. La invisibilidad tarda en activarse."
+  },
+  "sunburst_quiver": {
+    "en": "Time Solar Flare for a team attack window so allies can make repeated use of the extra magical damage.",
+    "zh": "等全队能持续普攻时再开大招，让队友多打几次附加魔法伤害。",
+    "ru": "Применяй Solar Flare, когда команда может долго атаковать и наносить дополнительный магический урон.",
+    "es": "Activa la llamarada cuando el grupo pueda atacar sin pausa para aprovechar el daño mágico adicional."
+  },
+  "revenant_charm": {
+    "en": "The Calling now sends spirits hunting nearby enemies. Cast close enough for them to pursue and silence a moving wave.",
+    "zh": "唤魂改为派出追敌的亡魂。靠近移动中的怪群施放，让亡魂追着它们沉默减速。",
+    "ru": "Духи The Calling теперь преследуют врагов. Призывай их у движущейся волны для замедления и безмолвия.",
+    "es": "Los espíritus ahora persiguen enemigos cercanos. Invócalos junto a la oleada para silenciar y ralentizar a sus objetivos."
+  },
+  "deadeye_flintlocks": {
+    "en": "Gunslinger triggers Dead Shots from the enemies it hits. Attack often near packed groups for extra ricochets.",
+    "zh": "神枪在手触发时，被打中的目标会射出弹无虚发。对着密集怪群持续普攻。",
+    "ru": "При срабатывании Gunslinger поражённые цели выпускают Dead Shot. Атакуй чаще по скоплениям врагов.",
+    "es": "Al activarse la pasiva, los enemigos golpeados disparan un tiro más. Ataca con frecuencia a grupos compactos."
+  },
+  "restless_round": {
+    "en": "Learn The Calling first. Land Dead Shot on a captain for extra spirits circling the impact point.",
+    "zh": "先学唤魂。弹无虚发命中队长怪能多唤出亡魂，让它们绕命中点打伤害和沉默。",
+    "ru": "Сначала изучи The Calling. Попади Dead Shot по капитану, чтобы вокруг точки попадания кружилось больше духов.",
+    "es": "Aprende primero la invocación. Acierta al capitán con el disparo para que más espíritus rodeen el punto de impacto."
+  },
+  "veilwalkers_shroud": {
+    "en": "Use flying movement during Pierce the Veil to reposition and finish enemies to extend the effect, up to its cap.",
+    "zh": "越界期间能飞行，趁机换位并收掉残血怪延长持续时间。延长有上限。",
+    "ru": "Во время Pierce the Veil летай между целями и добивай врагов для продления эффекта до предела.",
+    "es": "Aprovecha el vuelo durante la definitiva para reposicionarte y remata enemigos para prolongar el efecto hasta su límite."
+  },
+  "wheel_of_fortune": {
+    "en": "Fortune’s End can critically strike the entire group. Hold it for a cluster to increase its payoff.",
+    "zh": "气运之末有机会对命中的整群敌人造成暴击。尽量等聚怪再放。",
+    "ru": "Fortune’s End может критически ударить по всей группе. Применяй после стяжки.",
+    "es": "El fin de la fortuna puede infligir un crítico a todo el grupo alcanzado. Espera a que se junten."
+  },
+  "fatespinners_threads": {
+    "en": "Put Fate’s Edict on an ally about to take damage in a pack. Blocked damage hurts nearby enemies.",
+    "zh": "队友被围、即将挨打时给命运敕令。减免的伤害会反射给他身边的敌人。",
+    "ru": "Дай Fate’s Edict окружённому союзнику перед ударом. Предотвращённый урон вернётся во врагов рядом.",
+    "es": "Protege al aliado rodeado justo antes del golpe. El daño reducido se refleja hacia los enemigos cercanos."
+  },
+  "pyromancers_flint": {
+    "en": "Other spells also cast Purifying Flames. Plan the extra hit and heal when choosing an ally or enemy target.",
+    "zh": "其他技能会附带一次涤罪之焰。选目标前把这次额外的伤害和后续治疗都算进去。",
+    "ru": "Другие заклинания также вызывают Purifying Flames. При выборе цели учитывай и дополнительный урон, и лечение.",
+    "es": "Los demás hechizos también lanzan las llamas purificadoras. Al elegir objetivo, ten en cuenta el daño y la curación adicionales."
+  },
+  "false_prophets_manuscripts": {
+    "en": "Use False Promise to save a damage dealer early in the stage. They gain speed and damage when it ends for the rest of that stage.",
+    "zh": "关卡前段就有队友遇险时，用虚妄之诺保主输出。结束后移速和伤害加成会持续到本关结束。",
+    "ru": "Спасай атакующего союзника с помощью False Promise уже в начале этапа. После окончания он получит скорость и урон до конца этапа.",
+    "es": "Salva pronto al aliado que inflige daño con Falsa Promesa. Al terminar ganará velocidad y daño hasta el final de la fase."
+  },
+  "lifeline_chain": {
+    "en": "Target an ally with Timber Chain to shield both of you. Raising chain damage increases the barrier.",
+    "zh": "伐木锯链能钩队友，给自己和队友同时上盾。提高锯链伤害也能加厚护盾。",
+    "ru": "Целься Timber Chain в союзника ради щита для обоих. Урон цепи увеличивает прочность щита.",
+    "es": "Usa la cadena sobre un aliado para daros una barrera a ambos. Mejorar su daño también refuerza el escudo."
+  },
+  "warped_saw": {
+    "en": "Learn Chakram early. Aim the extra curved saw so its outward and return paths cross the wave.",
+    "zh": "早学锯齿飞轮。额外的弧线飞轮会返回，调整角度让去程和回程都扫过怪群。",
+    "ru": "Рано изучи Chakram. Направь изогнутую траекторию второй пилы так, чтобы она прошла через волну и на обратном пути.",
+    "es": "Aprende pronto el disco. Apunta la sierra curva para que cruce la oleada tanto a la ida como a la vuelta."
+  },
+  "barbed_plate": {
+    "en": "Learn Chakram and maintain Reactive Armor stacks. Circle close to enemies so the small saws keep passing through them.",
+    "zh": "学飞轮后维持活性护甲层数。贴怪群边缘绕行，让环身的小飞轮反复切过敌人。",
+    "ru": "Изучи Chakram и поддерживай заряды Reactive Armor. Двигайся у врагов, чтобы малые пилы постоянно их задевали.",
+    "es": "Aprende el disco y mantén las cargas de armadura reactiva. Acércate lo suficiente para que las sierras giratorias alcancen al grupo."
+  },
+  "whirlwind_rig": {
+    "en": "Timber Chain spins a blade on latch and on arrival. Plan the start and endpoint near separate targets.",
+    "zh": "锯链钩住和抵达时各触发一次死亡旋风。选好起点和终点，争取两头都能刮到怪。",
+    "ru": "Timber Chain вызывает Whirling Death при зацепе и прибытии. Старайся зацепить врагов на обоих концах пути.",
+    "es": "La cadena activa un giro al enganchar y otro al llegar. Prepara el inicio y el final junto a objetivos."
+  },
+  "spread_shooter": {
+    "en": "Use Lil’ Shredder when several enemies are in attack range to take advantage of the extra targets.",
+    "zh": "等多个目标同时进入射程再开霹雳铁手，充分利用额外攻击目标。",
+    "ru": "Включай Lil’ Shredder, когда в радиусе атаки несколько врагов, чтобы задействовать добавочные цели.",
+    "es": "Usa la ráfaga cuando haya varios enemigos a tiro para aprovechar los objetivos adicionales."
+  },
+  "sugarsnaps": {
+    "en": "Aim the cookie along a safe escape. Impact damage sets the heal and landing grants speed.",
+    "zh": "沿安全退路给队友喂饼干。落地伤害决定治疗量，落地后还能加速。",
+    "ru": "Дай союзнику печенье по пути отхода. Лечение зависит от урона при посадке, после неё даётся ускорение.",
+    "es": "Usa la galleta hacia una salida segura. El daño del impacto determina la curación y al aterrizar se gana velocidad."
+  },
+  "autocannon": {
+    "en": "While you aim Mortimer Kisses at a distant wave, automatic Scatterblasts target the nearest threat in range.",
+    "zh": "蜥蜴绝吻瞄准远处怪群时，自动电光石火会照顾范围内最近的敌人。记得留退路。",
+    "ru": "Пока направляешь Mortimer Kisses вдаль, Scatterblast автоматически бьёт по ближайшему врагу в радиусе. Оставь себе отход.",
+    "es": "Mientras apuntas los besos de Mortimer a distancia, las descargas automáticas golpean al enemigo más cercano a tu alcance."
+  },
+  "dragon_shells": {
+    "en": "Spend Scatterblast charges to push pursuers away and set them burning. Hold a charge for the next approach.",
+    "zh": "用电光石火的额外充能击退追兵并施加岩浆灼烧。留一次充能防下一拨靠近。",
+    "ru": "Трать заряды Scatterblast для отталкивания и поджога преследователей. Сохрани заряд на следующую волну.",
+    "es": "Usa las cargas de la descarga para alejar y quemar perseguidores. Reserva una carga para la siguiente acometida."
+  },
+  "whirling_death": {
+    "en": "Cast beside trees and enemies to trigger a spin. Armor and trees cut both increase its pure damage.",
+    "zh": "贴着树和怪施法触发旋转。护甲和砍倒的树木都能提高纯粹伤害。",
+    "ru": "Колдуй у деревьев и врагов, чтобы вызвать вращение. Броня и срубленные деревья усиливают чистый урон.",
+    "es": "Lanza habilidades junto a árboles y enemigos para activar el giro. La armadura y los árboles cortados aumentan el daño puro."
+  },
+  "drum_magazine": {
+    "en": "Attacks ramp speed only while Take Aim is active. Choose a safe, uninterrupted firing window before using it.",
+    "zh": "只在瞄准开启期间，连续攻击才会叠攻速。提前选好能站稳连续输出的位置再开。",
+    "ru": "Скорость растёт с каждым выстрелом только во время Take Aim. Сначала выбери место для непрерывной стрельбы.",
+    "es": "La velocidad se acumula al disparar con Apuntar activo. Busca una ventana segura de fuego continuo antes de activarlo."
+  },
+  "sawed_off_barrel": {
+    "en": "Headshot gains an active cone. Face the approaching wave and use the guaranteed knockback to reopen space.",
+    "zh": "爆头可主动对前方扇形开火。面向逼近的怪群使用，靠必定触发的击退拉开距离。",
+    "ru": "Headshot можно активировать по конусу. Повернись к волне и освободи место гарантированным отталкиванием.",
+    "es": "El disparo a la cabeza puede activarse en cono. Enfrenta la oleada y usa el empuje garantizado para ganar espacio."
+  },
+  "training_scope": {
+    "en": "Finish captains with Assassinate to build agility and damage. Line up the cone behind each target and watch the per-stage cap.",
+    "zh": "用暗杀收掉队长怪来叠敏捷和暗杀伤害。瞄准时让后排落在穿透锥形里，注意每关有叠层上限。",
+    "ru": "Добивай капитанов выстрелом Assassinate ради ловкости и урона. Целься вдоль ряда и учитывай лимит этапа.",
+    "es": "Remata capitanes con Asesinar para ganar agilidad y daño. Alinea el cono tras el objetivo y ten presente el límite de la fase."
+  },
+  "flak_bombs": {
+    "en": "Finish enemies inside Shrapnel. Their explosions stun nearby foes and scale with the Shrapnel damage they took.",
+    "zh": "让怪死在榴霰弹范围里。爆炸会晕住周围敌人，敌人此前吃到的榴霰弹伤害越多，爆炸越疼。",
+    "ru": "Добивай врагов под Shrapnel. Взрывы оглушают соседей и зависят от полученного урона шрапнели.",
+    "es": "Remata dentro de la metralla. Las explosiones aturden a los enemigos cercanos y escalan con el daño de metralla recibido."
+  },
+  "frenzied_whistle": {
+    "en": "Budget mana for automatic repeat charges. Later targets are chosen for you, so check where the danger zones are first.",
+    "zh": "暗影冲刺命中后会自动续冲，每次都要蓝。后续目标不由你选，起冲前先看危险区。",
+    "ru": "Оставь ману на автоматические повторные разбеги. Следующие цели выбираются сами, так что заранее проверь опасные зоны.",
+    "es": "Reserva maná para las cargas automáticas. Los siguientes objetivos se eligen solos, así que revisa las zonas peligrosas antes."
+  },
+  "imperators_regalia": {
+    "en": "Move across the approach under Bulldoze to leave clones. Each clone bashes a group when an enemy approaches.",
+    "zh": "开启威吓后沿进怪路线移动，沿途留下分身。怪物靠近分身时会触发范围重击。",
+    "ru": "Двигайся с Bulldoze по пути волны, оставляя копии. При приближении врагов каждая даст массовый удар.",
+    "es": "Avanza por la ruta enemiga con la aceleración activa para dejar copias. Cada copia golpea en área al acercarse un enemigo."
+  },
+  "heavy_dice": {
+    "en": "Greater Bash can repeat on the same target. Keep a follow-up stun ready in case the chain stops.",
+    "zh": "巨力重击有机会对同一目标连续触发。留一个后手控制，在连击中断时补上。",
+    "ru": "Greater Bash может повториться по той же цели. Держи оглушение на случай, если цепочка оборвётся.",
+    "es": "El golpe puede repetirse sobre el mismo objetivo. Reserva otro control por si se corta la cadena."
+  },
+  "planeshifting_gauntlets": {
+    "en": "Attack immediately after Nether Strike. You can keep hitting with extra speed while ethereal.",
+    "zh": "幽冥一击后立刻接普攻。进入虚无状态也能继续攻击，还能利用攻速加成。",
+    "ru": "Атакуй сразу после Nether Strike. В бесплотной форме ты всё ещё можешь бить с повышенной скоростью.",
+    "es": "Ataca justo después de la definitiva. Puedes seguir golpeando con velocidad adicional en forma etérea."
+  },
+  "medic_spring": {
+    "en": "During Blast Off’s windup, right-click willing teammates to carry them. Pick a safe landing that also heals nearby allies.",
+    "zh": "爆破起飞蓄力时，和队友说好再右键把他们带上。选安全落点，兼顾同行和落点附近队友的治疗。",
+    "ru": "Во время подготовки Blast Off выбери согласных союзников правой кнопкой. Приземляйся в безопасной точке, чтобы вылечить пассажиров и тех, кто рядом.",
+    "es": "Durante la preparación del salto, haz clic derecho en los aliados que quieran subir. Aterriza a salvo para curarlos junto con quienes estén cerca."
+  },
+  "cluster_charge": {
+    "en": "Aim Sticky Bomb at the center of the pack so the smaller follow-up bombs have nearby targets.",
+    "zh": "粘性炸弹瞄准怪群中心，让爆炸后分出的次级炸弹也能打到周围敌人。",
+    "ru": "Бросай Sticky Bomb в центр группы, чтобы дополнительные бомбы нашли цели рядом.",
+    "es": "Lanza la bomba adhesiva al centro del grupo para que las bombas secundarias alcancen a los enemigos cercanos."
+  },
+  "bombastic_ordnance": {
+    "en": "Walking near your own mine detonates it and launches you forward. Face a safe landing before approaching.",
+    "zh": "靠近自己的感应地雷会立即引爆并把你向前弹。踩雷前先朝向安全落点。",
+    "ru": "Приближение к своей мине взрывает её и подбрасывает тебя вперёд. Сначала повернись к безопасной точке.",
+    "es": "Al acercarte a tu mina, explota y te lanza hacia delante. Mira hacia un lugar seguro antes de activarla."
+  },
+  "spare_coil": {
+    "en": "Cast Reactive Tazer on the ground to hold a choke with a longer-lasting coil and a final explosion.",
+    "zh": "活性电击对地施放可放下持续更久的线圈。在必经路口电击敌人，结束时还能爆炸。",
+    "ru": "Поставь Reactive Tazer на землю у прохода. Катушка дольше бьёт током и в конце взрывается.",
+    "es": "Lanza la descarga al suelo de un paso estrecho. La bobina dura más, golpea periódicamente y explota al final."
+  },
+  "supernova": {
+    "en": "Ask the squad to protect the sun if you fall. If it survives, you return fully restored. This can trigger once per stage.",
+    "zh": "倒下变成太阳时让队友护住。太阳撑住就能满血满蓝复活并刷新技能，每关只能触发一次。",
+    "ru": "После гибели попроси команду защитить солнце. Если оно уцелеет, ты вернёшься с полными ресурсами. Срабатывает раз за этап.",
+    "es": "Si caes, pide que protejan el sol. Si sobrevive, vuelves con todos los recursos. Solo se activa una vez por fase."
+  },
+  "trick_hatchets": {
+    "en": "The first attack after changing form throws extra axes. Switch to ranged for scattered targets and melee for a close group.",
+    "zh": "切换形态后的第一击能带飞斧。打分散目标切远程，被怪围住时切近战，注意触发冷却。",
+    "ru": "Первая атака после смены стойки выпускает топоры. Бери дальнюю стойку против разрозненных целей и ближнюю в толпе.",
+    "es": "El primer ataque tras cambiar de forma lanza hachas. Usa la forma a distancia contra objetivos dispersos y la de cuerpo a cuerpo si te rodean."
+  },
+  "berserkers_kit": {
+    "en": "Use the ranged axes to maim approaching enemies, then use the melee axes to ensnare them up close.",
+    "zh": "远程飞斧能致残，近战飞斧能缠绕。先远程减速，等靠近再切近战留人。",
+    "ru": "Сначала замедли волну дальними топорами, затем обездвижь подошедших врагов топорами ближнего боя.",
+    "es": "Usa las hachas a distancia para mutilar a quienes se acercan y las de cuerpo a cuerpo para inmovilizarlos de cerca."
+  },
+  "rage_band": {
+    "en": "Build Fervor on a target surrounded by enemies. Its death sends attacks at other targets and switching keeps some stacks.",
+    "zh": "选被怪围住的目标叠热血战魂。目标死亡时会向周围分射，换目标也能保留部分层数。",
+    "ru": "Накапливай Fervor на враге в толпе. После его гибели атаки разлетятся по соседям, а при смене цели сохранится часть зарядов.",
+    "es": "Acumula fervor sobre un enemigo rodeado. Al morir salen ataques contra sus vecinos y al cambiar de objetivo conservas parte de las cargas."
+  },
+  "hypnotic_salts": {
+    "en": "Start Battle Trance near weakened enemies to extend it with kills. Time the cast around the duration cap.",
+    "zh": "残血怪足够多时开战斗专注，靠击杀延长时间。延长有上限，别把整段时间用在赶路上。",
+    "ru": "Включай Battle Trance рядом с ранеными врагами для продления за убийства. Учитывай предел длительности.",
+    "es": "Activa el trance cerca de enemigos heridos para prolongarlo con bajas. Ten presente el límite de duración."
+  },
+  "tag_team": {
+    "en": "Keep a priority target in your aura while allies attack it physically. Nearby foes are slowed and take extra physical damage.",
+    "zh": "贴住集火目标，让全队的物理输出吃到增伤。附近敌人的移速和攻速也会降低。",
+    "ru": "Держи главную цель в ауре под физическими атаками команды. Враги рядом замедляются и получают больше физического урона.",
+    "es": "Mantén al objetivo dentro del aura mientras el equipo usa ataques físicos. Los enemigos cercanos se ralentizan y reciben más daño físico."
+  },
+  "rampage_paws": {
+    "en": "Learn Earthshock alongside Enrage. While enraged you repeatedly stomp around yourself with your current Earthshock upgrades.",
+    "zh": "激怒和震撼大地搭配升级。激怒期间会围绕自己反复触发当前强度的震撼大地。",
+    "ru": "Улучшай Earthshock вместе с Enrage. В ярости вокруг тебя повторяется удар с текущими параметрами Earthshock.",
+    "es": "Mejora el pisotón junto con la furia. Mientras dure la furia, el pisotón se repite a tu alrededor con sus mejoras actuales."
+  },
+  "bear_scouts_sash": {
+    "en": "Activate Fury Swipes to call cubs beside a priority target. Let their attacks build stacks while you dodge.",
+    "zh": "在集火目标旁主动使用怒意狂击召唤小熊。你走位时，小熊也能帮忙叠层。",
+    "ru": "Активируй Fury Swipes у важной цели. Медвежата продолжат накапливать заряды, пока ты уклоняешься.",
+    "es": "Activa los zarpazos junto al objetivo prioritario. Los cachorros seguirán acumulando marcas mientras esquivas."
+  },
+  "dirty_claws": {
+    "en": "Stack Fury Swipes before Earthshock to boost its magical hit and recover health through spell lifesteal.",
+    "zh": "先普攻叠怒意狂击，再用震撼大地打出额外魔法伤害并靠技能吸血回复。",
+    "ru": "Накопи Fury Swipes перед Earthshock, чтобы усилить магический удар и восстановить здоровье вампиризмом от заклинаний.",
+    "es": "Acumula marcas de zarpazos antes del pisotón para mejorar su daño mágico y recuperar vida con el hechizo."
+  },
+  "sharp_shredders": {
+    "en": "Finish a weakened enemy during Overpower to renew its duration and gain extra attacks before switching to the next target.",
+    "zh": "超强力量期间先收残血怪，刷新持续时间并补充攻击次数，再转火硬目标。",
+    "ru": "Добей слабого врага во время Overpower для продления и дополнительных ударов, затем переключись на прочную цель.",
+    "es": "Remata a un enemigo debilitado durante el ataque acelerado para renovar la duración y ganar golpes antes de cambiar de objetivo."
+  },
+  "juxtapose": {
+    "en": "Focus your attacks on a sturdy enemy to give the illusions they spawn time to attack the same target.",
+    "zh": "持续普攻耐久目标，让生成的幻象有时间一起集火它。",
+    "ru": "Атакуй прочного врага, чтобы появившиеся копии успели нанести урон той же цели.",
+    "es": "Concentra tus ataques en un enemigo resistente para que las ilusiones creadas tengan tiempo de golpearlo."
+  },
+  "miasma_fang": {
+    "en": "Kill a Gale victim inside a group to spread a nova. Follow with magic damage while the enemies’ resistance is lower.",
+    "zh": "在怪群中收掉中了瘴气的敌人，引发毒环。趁周围敌人魔抗降低，接魔法爆发。",
+    "ru": "Добей цель под Venomous Gale в толпе. После ядовитой волны бей магией, пока у врагов снижено сопротивление.",
+    "es": "Remata dentro del grupo a quien esté bajo la ráfaga venenosa. Aprovecha la reducción de resistencia de la nova con daño mágico."
+  },
+  "serpent_locket": {
+    "en": "Give Snakekiss to a fast attacker. Their attacks apply missing Poison Stings and consume existing stings for immediate damage.",
+    "zh": "把 Snakekiss 给高攻速队友。目标没中毒刺时普攻会挂毒，已有毒刺时则提前结算剩余伤害。",
+    "ru": "Дай Snakekiss быстро атакующему союзнику. Атаки наложат Poison Sting или сразу нанесут оставшийся урон уже действующего яда.",
+    "es": "Da Snakekiss a quien ataque rápido. Sus golpes aplican el veneno si falta o consumen el existente para causar daño inmediato."
+  },
+  "nesting_urn": {
+    "en": "Place wards together, then recast among them to merge them into a stronger ward and refresh its duration.",
+    "zh": "把瘟疫守卫集中放，接近到期时在中间补一根，合并成更强的守卫并刷新时间。",
+    "ru": "Ставь чумные тотемы рядом. Перед истечением времени поставь ещё один в центре, чтобы объединить их и обновить срок действия.",
+    "es": "Coloca guardianes juntos y vuelve a lanzar en el centro antes de que expiren para fusionarlos y renovar la duración."
+  },
+  "spiteblood_gland": {
+    "en": "Keep Noxious Plague on dangerous attackers to reduce their damage to you. A sudden health loss can spread it back to the attacker.",
+    "zh": "对高威胁目标挂恶性瘟疫，降低它对你的伤害。短时间大量掉血还可能自动把瘟疫传给攻击者。",
+    "ru": "Заражай опасных врагов Noxious Plague, чтобы получать от них меньше урона. Резкая потеря здоровья может заразить нападающего.",
+    "es": "Aplica la plaga a enemigos peligrosos para reducir el daño que te infligen. Perder mucha vida de golpe puede contagiar al atacante."
+  },
+  "dimensional_blade": {
+    "en": "After Astral Step, turn toward the group before attacking. The following cleaves apply more Step marks.",
+    "zh": "太虚之径落地先面向怪群，再普攻。后续分裂攻击也能给命中的敌人挂上标记。",
+    "ru": "После Astral Step повернись к группе перед атакой. Рассекающие удары тоже накладывают метки.",
+    "es": "Tras el paso astral, gira hacia el grupo antes de atacar. Los golpes en área también aplican las marcas del paso."
+  },
+  "rift_aid_kit": {
+    "en": "Bring nearby allies into Dissimilate and announce your exit. Travellers are healed on the way out.",
+    "zh": "用异化带上身边的队友，提前报好出口。一起钻出时，同行队友也能得到治疗。",
+    "ru": "Возьми союзников рядом в Dissimilate и назови выход. При выходе все получат лечение.",
+    "es": "Lleva a los aliados cercanos por el portal y avisa por dónde vas a salir. Quienes viajen contigo recibirán curación al salir."
+  },
+  "reverberating_gloves": {
+    "en": "Attack while the Resonant Pulse barrier lasts. Even a damaged barrier gives speed based on its full value.",
+    "zh": "趁共鸣脉冲护盾还在时连续普攻。盾掉了一部分，攻速仍按完整盾量计算。",
+    "ru": "Атакуй, пока действует щит Resonant Pulse. Даже повреждённый щит даёт скорость атаки от полной прочности.",
+    "es": "Ataca mientras dure la barrera del pulso. Incluso dañada, mantiene la velocidad de ataque basada en su valor completo."
+  },
+  "aether_echoes": {
+    "en": "Learn Aether Remnant. Teleport across a wave to leave two remnants facing each other along the route.",
+    "zh": "先学残阴。用位移穿过怪群，让起点和终点两个残阴相向守住这条线。",
+    "ru": "Изучи Aether Remnant. Переместись через волну, чтобы на концах пути остались два обращённых друг к другу стража.",
+    "es": "Aprende el remanente. Teletranspórtate a través del grupo para dejar dos remanentes enfrentados en los extremos."
+  },
+  "sunbreeze_twine": {
+    "en": "Open with Shackleshot through several targets, then spend the short damage boost on your strongest attack or spell.",
+    "zh": "先让束缚击命中多个目标，趁短时增伤还在接最强的输出技能或普攻。",
+    "ru": "Начни с Shackleshot по нескольким целям и сразу используй усиление урона для мощной атаки или заклинания.",
+    "es": "Abre con el disparo de atadura sobre varios objetivos y aprovecha la mejora temporal con tu ataque o hechizo más fuerte."
+  },
+  "behemoths_sinew": {
+    "en": "Hit elites, captains or bosses with Powershot shortly before they die. A timely hit earns lasting damage even if an ally finishes.",
+    "zh": "精英、队长怪或首领临死前用强力击命中。只要在生效时间内被击杀，队友收尾也能永久加伤。",
+    "ru": "Попади Powershot по элите, капитану или боссу незадолго до гибели. Урон вырастет навсегда, даже если добьёт союзник.",
+    "es": "Acierta un disparo potente a élites, capitanes o jefes poco antes de su muerte. El daño aumenta incluso si remata un aliado."
+  },
+  "bladed_fletchettes": {
+    "en": "Use Windrun as allies face a barrage of attacks. Their evades also fire your counter-arrows with attack effects.",
+    "zh": "队友即将吃到密集普攻时开风行。全队都受益，队友闪避也能让你反射带攻击特效的箭。",
+    "ru": "Включай Windrun под шквалом атак по команде. Уклонения союзников тоже вызывают ответные стрелы с эффектами атаки.",
+    "es": "Activa la carrera cuando el equipo reciba muchos ataques. Las evasiones aliadas también disparan tus flechas con efectos de ataque."
+  },
+  "scattering_prism": {
+    "en": "Self-cast Focus Fire to scatter shots across a group. Use the usual targeted cast to stay focused on a single boss.",
+    "zh": "集中火力对自己施放会改成向周围分射。要持续集火单个首领，就对首领正常施放。",
+    "ru": "Примени Focus Fire на себя для стрельбы по группе. Чтобы бить одного босса, примени на него как обычно.",
+    "es": "Lanza el fuego concentrado sobre ti para repartir disparos. Para centrarte en un jefe, lánzalo directamente sobre él."
+  },
+  "bone_guard": {
+    "en": "Chain kills early in a wave to raise skeletons. Keep the fight close while the temporary army lasts.",
+    "zh": "波次开头连续击杀小怪召出骷髅，趁它们还没消失，在附近接着打。",
+    "ru": "Добивай врагов в начале волны, чтобы поднять скелетов. Продолжай бой рядом, пока они не исчезли.",
+    "es": "Encadena bajas al inicio de la oleada para alzar esqueletos. Sigue luchando cerca mientras duren."
+  },
+  "goblins_greed": {
+    "en": "Your kills drop gold bags. Sweep the cleared area for them before moving on.",
+    "zh": "你击杀的怪会掉落钱袋。清完怪确认安全后，捡完钱再走。",
+    "ru": "С убитых тобой врагов падают мешки золота. Собери их после зачистки.",
+    "es": "Tus bajas dejan bolsas de oro. Recógelas al despejar la zona antes de avanzar."
+  },
+  "runic_infusion": {
+    "en": "Check the random rune at each stage start and when it changes. Time the next fight around the effect you actually have.",
+    "zh": "每关开头和之后定期获得随机神符。先看当前是哪种效果，再选进场时机。",
+    "ru": "Проверяй случайную руну в начале этапа и при смене эффекта. Выбирай момент для атаки с учётом действующей руны.",
+    "es": "Comprueba la runa aleatoria al inicio de la fase y cuando cambie. Elige el momento de entrar según el efecto activo."
+  },
+  "shopkeepers_favor": {
+    "en": "Use the free refreshes each stage before paying. They leave the price of the next reroll unchanged.",
+    "zh": "每关先用免费刷新找核心配件。免费次数不会抬高下一次刷新的价格。",
+    "ru": "Сначала используй бесплатные обновления лавки на этапе. Они не повышают цену следующего обновления.",
+    "es": "Usa las renovaciones gratis de cada fase antes de pagar. No suben el precio de la siguiente."
+  },
+  "shukuchi": {
+    "en": "Use the neutral item key to sprint through a wave, damaging enemies along the way. Plan where to emerge.",
+    "zh": "按中立物品键隐身加速，穿过怪群时造成伤害。先选好现身时的安全落点。",
+    "ru": "Клавишей нейтрального предмета уходи в невидимость и пробегай сквозь волну с уроном. Заранее выбери выход.",
+    "es": "Usa la tecla del objeto neutral para correr invisible y dañar al atravesar enemigos. Decide dónde reaparecer."
+  },
+  "spectral_prowlers": {
+    "en": "Lead the group to leave a speed trail for allies. Draw pursuing enemies along it for pure damage.",
+    "zh": "走在队伍前面给队友铺加速路径。把追兵引上路径，还能造成纯粹伤害。",
+    "ru": "Веди отряд и оставляй союзникам ускоряющий след. Заманивай на него преследователей для чистого урона.",
+    "es": "Avanza al frente para dejar una estela que acelera al equipo. Atrae a los perseguidores sobre ella para causar daño puro."
+  },
+  "unicycle": {
+    "en": "Mount with the neutral item key and aim your turns while attacking. Use Stop or Hold to dismount before a hazard.",
+    "zh": "按中立物品键骑车，边转向边输出。遇到危险前按停止或保持位置下车。",
+    "ru": "Садись на моноцикл клавишей нейтрального предмета и атакуй на ходу. Перед опасностью нажми «Стоп» или «Удерживать позицию».",
+    "es": "Monta con la tecla del objeto neutral y ataca mientras giras. Usa Detener o Mantener posición para bajar antes de un peligro."
+  }
+}

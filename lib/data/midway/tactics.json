@@ -1,0 +1,38 @@
+{
+  "rooms": {
+    "en": "N5 adds more Eldritch enemies with tougher modifiers. Pick a Captain to focus, keep a path open and rotate your wave clears. Save an escape before a boss reaches half health and gains a modifier.",
+    "zh": "N5 的邪异敌人出现更频繁，词缀也更难。先标记要集火的队长怪，留出撤离通道，轮流交清场技能。首领半血会获得邪异词缀，压血线前留一次位移。",
+    "ru": "На пятой сложности чаще появляются враги с усиленными модификаторами. Выберите капитана, оставьте путь отхода и чередуйте массовые умения. При половине здоровья босс получает модификатор, оставьте способ уйти.",
+    "es": "En N5 aparecen más enemigos con modificadores difíciles. Marcad un capitán, dejad una salida y alternad las habilidades de área. Guarda movilidad para cuando el jefe reciba un modificador a media vida."
+  },
+  "shop": {
+    "en": "Choose a core item your hero can finish and buy a component first. Rerolls cost more after each boss. If your favorite souvenir is missing, spend on a useful skill upgrade and leave enough for survival.",
+    "zh": "先定一件本英雄能做的核心装，见到配件先拿。每打完一个首领，刷新底价都会提高。缺关键纪念品时，先买能用的技能强化，留钱补生存。",
+    "ru": "Выбери доступный герою предмет и купи компонент. После каждого босса обновление лавки дорожает. Без нужного сувенира возьми полезное усиление умения и оставь золото на выживание.",
+    "es": "Elige un objeto que tu héroe pueda completar y compra un componente. Renovar la tienda cuesta más tras cada jefe. Si falta el recuerdo ideal, mejora una habilidad y reserva oro para sobrevivir."
+  },
+  "first": {
+    "en": "Against Tidehunter, step across the lines and hit the anchor trapping an ally. Against Pugna, remove the ward and focus him during the drain. Keep the two Lifestealers close in health and move away from an infested ally.",
+    "zh": "潮汐猎人放直线毁灭时横移，有人被困就拆锚。帕格纳先拆幽冥守卫，吸人时全队转火本体。双噬魂鬼尽量均匀压血，被寄生的队友先和人群分开。",
+    "ru": "У Tidehunter уходи поперёк линий и разбивай якорь с союзником. У Pugna убери стража и бей босса при высасывании. Снижай здоровье двух Lifestealer равномерно и отойди от заражённого.",
+    "es": "Contra Tidehunter esquiva de lado y rompe el ancla que atrapa al aliado. Destruye el guardián de Pugna y concentra el daño cuando drene vida. Iguala la vida de los dos Lifestealers y sepárate del aliado infestado."
+  },
+  "second": {
+    "en": "Break Lich’s spires and spread for Chain Frost. Against Sven, attack from the flank and kite during God’s Strength. Leave Morphling’s circles early and watch for a copied spell from your squad.",
+    "zh": "打巫妖先拆冰柱，连环霜冻时分散。斯温从侧后方打，神之力量期间拉开。变体精灵的圈提前走，留意它复制的队友技能。",
+    "ru": "Ломай шпили Lich и разойдитесь при Chain Frost. Бей Sven сбоку, держи дистанцию при God’s Strength. Рано выходи из кругов Morphling и следи за скопированным умением команды.",
+    "es": "Rompe las agujas de Lich y sepárate para Chain Frost. Golpea a Sven de lado y aléjate durante God’s Strength. Sal pronto de los círculos de Morphling y vigila el hechizo que copie."
+  },
+  "finale": {
+    "en": "Follow the spotlight as soon as the arena darkens. Dodge the unicycle sideways and stay off its trail. Assign a ranged player to break boxes with fallen allies. Kill the thief to recover a stolen item.",
+    "zh": "天黑立刻进聚光灯并跟着走。独轮车直冲时横移，别踩车尾留下的区域。约好一名远程拆关着倒地队友的箱子，装备被偷就集火偷东西的小丑。",
+    "ru": "При затемнении следуй за прожектором. Уходи вбок от моноцикла и обходи его след. Назначь стрелка разбивать ящики с павшими союзниками. Убей вора, чтобы вернуть предмет.",
+    "es": "En la oscuridad sigue el foco. Esquiva el monociclo hacia un lado y evita su rastro. Asigna a un tirador las cajas con aliados caídos. Mata al ladrón para recuperar el objeto."
+  },
+  "encore": {
+    "en": "The first health bar is only the opening act. Let the current attack finish during the transformation. Healing is weaker outside the spotlight now. Move through a fresh gap in each wave of knives, then regroup in the light before healing.",
+    "zh": "第一条血打空还有安可。变身前当前招式仍会打完，先躲再输出。真身阶段灯外治疗变弱，每波飞刀重新找缺口，回到灯内再集中治疗。",
+    "ru": "После первой полоски здоровья бой продолжится. При превращении дождись конца текущей атаки. Вне света лечение слабее. В каждой волне ножей ищи новый просвет, лечитесь вместе под прожектором.",
+    "es": "Tras la primera barra llega el bis. Esquiva el ataque que termina durante la transformación. Fuera del foco se cura menos. Busca otro hueco en cada oleada de cuchillos y reagrúpate bajo la luz para curarte."
+  }
+}

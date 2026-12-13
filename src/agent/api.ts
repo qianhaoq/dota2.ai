@@ -36,6 +36,7 @@ export interface Availability {
   match_type?: MatchType;
   match_type_subtype?: string | null;
   match_type_label?: Bi | null;
+  midway_match_id?: string;
 }
 
 export interface RenderedSlot {
@@ -742,12 +743,14 @@ export function fetchEvidence(
 
 /** `clean`: the answer came back with nothing unsupported; `turn_manifest`: server-signed HMAC token of prior deterministic tool calls for multi-turn replay verification (lib/agent/chatManifest.js). */
 export interface ChatTurn { q: string; a: string; clean: boolean; turn_manifest?: string }
+export interface AdvisorEvidence { kind: 'match' | 'community' | 'reported' | 'sample' | 'guide'; label: string; detail: string }
 export interface ChatEvents {
   onStep: (step: ToolStep) => void;
   onText: (text: string, unverified: { kind: string; text: string }[]) => void;
   onDelta?: (delta: string) => void;
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
   onManifest?: (manifest: string) => void;
+  onEvidence?: (rows: AdvisorEvidence[]) => void;
   onDone?: () => void;
   onError: (code: string) => void;
 }
@@ -773,6 +776,7 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) {
         ev.onManifest?.(msg.turn_manifest);
       }
+      if (Array.isArray(msg.evidence)) ev.onEvidence?.(msg.evidence);
       if (msg.step) ev.onStep(msg.step);
       else if (typeof msg.delta === 'string') {
         streamed += msg.delta;

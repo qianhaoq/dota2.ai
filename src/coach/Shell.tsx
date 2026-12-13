@@ -4,6 +4,7 @@ import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL } from '
 import { QuickJump } from './QuickJump';
 import { useCanGoBack } from './panelHistory';
 import { CURRENT_PATCH } from './patch';
+import { MIDWAY } from '../../lib/agent/midway/event.js';
 import type { Bi, Finding } from './types';
 import { SafeImg, useLang, type Lang } from './ui';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -26,6 +27,12 @@ const SHELL_UI = {
   githubAria: { en: 'GitHub repository (open source)', zh: 'GitHub 开源仓库', ru: 'Репозиторий GitHub (открытый код)', es: 'Repositorio en GitHub (código abierto)' },
   langGroup: { en: 'Language', zh: '语言', ru: 'Язык', es: 'Idioma' },
   footerLinks: { en: 'Links', zh: '链接', ru: 'Ссылки', es: 'Enlaces' },
+  eventFooter: {
+    en: 'Fan project unaffiliated with Valve. Event reviews use available match records and your notes.',
+    zh: '粉丝项目，与 Valve 无关。活动复盘依据可获取的对局记录和你的自述。',
+    ru: 'Фан-проект, не связанный с Valve. Разборы события основаны на доступных записях и ваших заметках.',
+    es: 'Proyecto de fans sin afiliación con Valve. El análisis usa registros disponibles y tus notas.',
+  },
   back: { en: 'Back', zh: '返回', ru: 'Назад', es: 'Volver' },
   footer: {
     en: "Not affiliated with Valve. Reviews are read from the game's replay; scoreboards from OpenDota.",
@@ -103,6 +110,12 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           </Link>
           <nav className="cx-top-nav" aria-label={L(SHELL_UI.navMain)}>
             <Link
+              to={`/pve?lang=${lang}`}
+              className={`cx-top-nav-link is-pve${pathname === '/pve' ? ' is-active' : ''}`}
+              aria-current={pathname === '/pve' ? 'page' : undefined}
+              title={L(MIDWAY.title)}
+            >PVE</Link>
+            <Link
               to={`/patch?lang=${lang}`}
               className={`cx-top-nav-link${pathname === '/patch' ? ' is-active' : ''}`}
             >
@@ -167,8 +180,9 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
       </header>
       <main className={wide ? 'cx-main cx-main--wide' : 'cx-main'}>{children}</main>
       <footer className="cx-foot">
-        <span className="cx-foot-note">{L(SHELL_UI.footer)}</span>
+        <span className="cx-foot-note">{L(pathname === '/pve' ? SHELL_UI.eventFooter : SHELL_UI.footer)}</span>
         <nav className="cx-foot-links" aria-label={L(SHELL_UI.footerLinks)}>
+          <Link to={`/pve?lang=${lang}`}>PVE · {L(MIDWAY.title)}</Link>
           <Link to={`/patch?lang=${lang}`}>{patchLabel}</Link>
           {!inDsh && <Link to={`/developers?lang=${lang}`}>{L(SHELL_UI.navDev)}</Link>}
           {!inDsh && <Link to={`/community?lang=${lang}`}>{L(SHELL_UI.navCommunity)}</Link>}

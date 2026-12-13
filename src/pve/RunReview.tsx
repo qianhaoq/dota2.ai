@@ -1,0 +1,269 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
+import { choicesFor, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf } from './guide';
+import { AgentApiError } from '../agent/api';
+import { useLang } from '../coach/ui';
+import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { Conversation } from './Conversation';
+import { Icon, Portrait, SourceLink, T, words } from './ui';
+import { getRun, requestParse, type Hero, type MidwayMatch, type Player, type Stage } from './api';
+
+const C = {
+  mismatch: words('This record does not confirm the listed hero and win. Try another example.', '对局记录未能证实这位英雄通关，请换一个案例。', 'Запись не подтверждает героя и победу. Выбери другой пример.', 'El registro no confirma el héroe y la victoria. Prueba otro ejemplo.'),
+  import: words('Import a run', '导入活动对局', 'Загрузить матч', 'Importar partida'),
+  paste: words('Match ID or match link', '比赛 ID 或对局链接', 'ID или ссылка на матч', 'ID o enlace de partida'),
+  load: words('Load', '读取对局', 'Загрузить', 'Cargar'),
+  example: words('Try a public match', '查看公开示例', 'Открыть пример', 'Ver un ejemplo'),
+  invalid: words('Enter a valid Dota match ID or link.', '请填有效的 Dota 比赛 ID 或链接。', 'Введи верный ID матча или ссылку.', 'Escribe un ID o enlace de Dota válido.'),
+  other: words('Could not confirm a Midway of Madness run. Check the ID or describe the run below.', '未能确认是迷乱奇境对局。请核对 ID，或直接填写下面的局内情况。', 'Не удалось подтвердить режим «Балаган безумия». Проверь ID или опиши забег ниже.', 'No se pudo confirmar una partida del Circo de la Locura. Comprueba el ID o descríbela abajo.'),
+  unavailable: words('Match unavailable. Retry or describe what happened below.', '暂时读不到这局，可以重试或填写下方自述。', 'Матч недоступен. Повтори попытку или опиши забег ниже.', 'Partida no disponible. Vuelve a intentarlo o descríbela abajo.'),
+  remove: words('Remove match', '移除对局', 'Убрать матч', 'Quitar partida'),
+  pick: words('Which hero did you play?', '你玩的是哪一位？', 'За кого ты играл?', '¿Con qué héroe jugaste?'),
+  parse: words('Request replay parsing', '申请解析录像', 'Запросить разбор реплея', 'Solicitar procesamiento'),
+  pending: words('Parsing requested. Check back in a few minutes.', '已申请解析，请稍后刷新对局。', 'Запрос отправлен. Проверь через несколько минут.', 'Solicitud enviada. Vuelve a consultar en unos minutos.'),
+  refresh: words('Reload match', '刷新对局', 'Обновить матч', 'Actualizar partida'),
+  loading: words('Reading the public match record…', '正在读取公开对局记录…', 'Загружаю матч…', 'Consultando el registro público…'),
+  base: words('Only the scoreboard is available. Boss damage and event times require parsed data.', '目前只有记分板。首领伤害和事件时间需要录像解析数据。', 'Есть только таблица матча. Для урона по боссам и времени событий нужен разбор реплея.', 'Solo hay marcador. El daño y los tiempos de jefes requieren datos procesados.'),
+  parsed: words('Match parsed · logs vary by hero', '本场已解析 · 各英雄的记录可能不完整', 'Матч разобран · записи героев могут быть неполными', 'Partida procesada · los registros de héroe pueden estar incompletos'),
+  caveat: words('Difficulty and positioning are unknown. Boss kills are individual log events. The scoreboard counts deaths separately.', '公开记录无法确认难度和走位。首领击杀时间来自单独的事件日志，死亡总数取记分板。', 'Сложность и позиции неизвестны. Время смертей от босса берём из журнала, общий счёт смертей из таблицы.', 'Se desconocen la dificultad y la posición. Las muertes ante jefes provienen del registro de eventos y el total del marcador.'),
+  select: words('Select your hero to see their items and boss log.', '选择英雄后可查看该角色的出装和首领记录。', 'Выбери героя, чтобы посмотреть предметы и журнал боссов.', 'Elige a tu héroe para ver sus objetos y registros.'),
+  bosses: words('Boss combat log', '首领战记录', 'Журнал боёв с боссами', 'Registro de jefes'),
+  noLog: words('Boss events are unavailable for this hero. Their damage and deaths to bosses are unknown.', '这位英雄缺少首领战日志，无法确认对首领的伤害或被首领击杀的时间。', 'Нет записей боёв с боссами для этого героя. Урон и время смертей от боссов неизвестны.', 'Falta el registro de jefes de este héroe. No se conocen el daño ni las muertes ante jefes.'),
+  play: words('How to use these souvenirs', '本局纪念品的打法', 'Как играть с этими сувенирами', 'Cómo usar estos recuerdos'),
+  compare: words('Compare in the guide', '带入攻略对比', 'Сравнить в гайде', 'Comparar en la guía'),
+  stageGuide: words('Try next time', '下局可以试试', 'Попробуй в следующий раз', 'Prueba en el próximo intento'),
+  check: words('Look up souvenirs', '补查纪念品', 'Найти сувениры', 'Consultar recuerdos'),
+  optIn: words('Optional. Shares only this public match ID with Midway Stats.', '可选。仅向 Midway Stats 发送本场公开比赛 ID。', 'По желанию. В Midway Stats уйдёт только ID публичного матча.', 'Opcional. Solo se envía el ID público de esta partida a Midway Stats.'),
+  noSouvenirs: words('No matching souvenir record. Add them to your notes.', '没有匹配的纪念品记录，可在自述中补充。', 'Нет записи сувениров. Укажи их в заметках.', 'No se encontraron recuerdos. Añádelos en las notas.'),
+  manual: words('Or describe your run', '或直接描述这局', 'Или опиши свой забег', 'O describe tu partida'),
+  add: words('Add context', '补充局内情况', 'Дополни запись', 'Añade contexto'),
+  note: words('Your notes', '局内自述', 'Твои заметки', 'Tus notas'),
+  notes: words('Which souvenirs and upgrades did you get? What happened when the fight got difficult?', '拿了什么纪念品和强化？哪一波开始吃力？当时发生了什么？', 'Какие сувениры и улучшения выпали? Где возникли трудности?', '¿Qué recuerdos y mejoras obtuviste? ¿En qué momento te costó avanzar?'),
+  help: words('Choose a stage or add notes to review without a match ID.', '没有比赛 ID 也能复盘，选一个卡关阶段或填写自述。', 'Без ID выбери этап или добавь заметки для разбора.', 'Sin ID, elige una etapa o añade notas para el análisis.'),
+};
+
+function Details({ player, parsed, onCompare }: { player: Player; parsed: boolean | null; onCompare: (keys: string[]) => void }) {
+  const { L, lang } = useLang();
+  const roll = rollFor(player.hero, player.souvenirs?.map(item => item.key));
+  const suggestions = choicesFor(player.hero, lang).filter(o => roll.includes(o.key));
+  const num = (n: number | null) => n == null ? L(labels.unknown) : n.toLocaleString(lang);
+  const row = (name: string, values?: string[] | null) => values?.length ? (
+    <div className="mw-log-row"><dt>{name}</dt><dd>{values.join(' → ')}</dd></div>
+  ) : null;
+  return (
+    <div className="mw-player-log">
+      <div className="mw-totals">
+        <span>{L(labels.level)} <b>{num(player.level)}</b></span>
+        <span>{L(labels.deaths)} <b>{num(player.deaths)}</b></span>
+        <span>{L(labels.spent)} <b>{num(player.spent)}</b></span>
+      </div>
+      {(player.items || player.souvenirs || player.purchases) && <dl>
+        {row(L(labels.inventory), player.items)}
+        {row('Midway Stats · ' + L(labels.souvenirs), player.souvenirs?.map(s => timeOf(s.time) + ' ' + s.name))}
+        {row(L(labels.purchases), player.purchases?.map(s => timeOf(s.time) + ' ' + s.name))}
+      </dl>}
+      {!!suggestions.length && <details className="mw-loadout" open>
+        <summary>{L(C.play)} · {suggestions.length}<Icon name="down" size={15} /></summary>
+        {suggestions.map(({ key, name, detail }) => (
+          <div className="mw-ref" key={key}><strong>{name}</strong><p>{detail}</p></div>
+        ))}
+        <button type="button" className="mw-text" onClick={() => onCompare(roll)}>{L(C.compare)} <Icon name="next" size={15} /></button>
+      </details>}
+      {player.skills && <details><summary>{L(labels.skills)}<Icon name="down" size={15} /></summary>
+        <p>{player.skills.map(v => v ?? '?').join(' → ')}</p>
+      </details>}
+      {player.fights ? (
+        <table>
+          <caption>{L(C.bosses)}</caption>
+          <thead><tr><th scope="col">{L(T.stage)}</th><th scope="col">{L(labels.dealt)}</th>
+            <th scope="col">{L(labels.taken)}</th><th scope="col">{L(labels.lastHits)}</th></tr></thead>
+          <tbody>{player.fights.map(fight => (
+            <tr key={fight.boss}><th scope="row">{fight.boss}</th><td>{num(fight.dealt)}</td>
+              <td>{num(fight.taken)}</td><td>{fight.deaths?.map(timeOf).join(' · ') ?? L(labels.unknown)}</td></tr>
+          ))}</tbody>
+        </table>
+      ) : parsed && <p className="mw-note">{L(C.noLog)}</p>}
+    </div>
+  );
+}
+
+function ParseAction({ id, reload }: { id: string; reload: () => void }) {
+  const { L, lang } = useLang();
+  const [status, setStatus] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const dsh = useDota2AiRuntime().surface === 'dsh';
+  useEffect(() => () => { controller.current?.abort(); window.clearTimeout(timer.current); }, []);
+  const parse = async () => {
+    const ac = new AbortController();
+    controller.current = ac;
+    setStatus('loading');
+    try {
+      const result = await requestParse(id, lang, ac.signal);
+      if (ac.signal.aborted) return;
+      if (result.status === 'parsed') { setStatus(''); reload(); return; }
+      const pending = ['pending', 'requested'].includes(result.status);
+      setStatus(pending ? 'pending' : result.status === 'throttled' ? 'limited' : 'failed');
+      if (pending) {
+        timer.current = window.setTimeout(() => {
+          setStatus('');
+          reload();
+        }, Math.max(60, result.retryAfterSec ?? 120) * 1000);
+      }
+    } catch (e) {
+      if (!ac.signal.aborted) setStatus(e instanceof AgentApiError && e.status === 429 ? 'limited' : 'failed');
+    }
+  };
+  return <div className="mw-parse">
+    <p className="mw-note">{L(C.base)}</p>
+    {!dsh && <div className="mw-actions">
+      <button type="button" className="mw-text" onClick={parse} disabled={['loading', 'pending'].includes(status)}>{L(C.parse)}</button>
+      <button type="button" className="mw-text" onClick={reload} disabled={status === 'loading'}>{L(C.refresh)}</button>
+    </div>}
+    {status && <p role="status" className="mw-note">{L(status === 'pending' ? C.pending : status === 'limited' ? T.limited : status === 'loading' ? T.loading : T.failed)}</p>}
+  </div>;
+}
+
+type Props = {
+  example: string | null;
+  hero: Hero; selected: boolean; active: boolean; matchId: string | null;
+  onMatch: (id: string | null) => void; onSelect: (hero: Hero) => void;
+  onCompare: (keys: string[]) => void;
+};
+export function RunReview({ hero, selected, active, matchId, example, onMatch, onSelect, onCompare }: Props) {
+  const { L, lang } = useLang();
+  const id = normalizeMatchId(matchId);
+  const [input, setInput] = useState(matchId ?? '');
+  const [record, setRecord] = useState<MidwayMatch | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [supplement, setSupplement] = useState(false);
+  const [error, setError] = useState(matchId && !id ? 'invalid_match' : '');
+  const [note, setNote] = useState({ hero: hero.key, text: '' });
+  const notes = note.hero === hero.key ? note.text : '';
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [difficulty, setDifficulty] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+
+  const load = useCallback(async (souvenirs = false) => {
+    if (!id) return;
+    controller.current?.abort();
+    const ac = new AbortController();
+    controller.current = ac;
+    setError('');
+    setBusy(true);
+    try {
+      const match = await getRun(id, lang, ac.signal, souvenirs);
+      if (!ac.signal.aborted) {
+        if (example && (match.win !== true || !match.players.some(p => p.hero === example))) {
+          setRecord(null);
+          setError('example_mismatch');
+          return;
+        }
+        setRecord(match);
+        setSupplement(souvenirs);
+      }
+    } catch (e) {
+      if (!ac.signal.aborted) setError(e instanceof AgentApiError ? e.code : 'match_unavailable');
+    } finally {
+      if (!ac.signal.aborted) setBusy(false);
+    }
+  }, [id, lang, example]);
+  // The parent keys this component by language and match. Start once on
+  // first visit. A retry or optional lookup must not race a second auto-load.
+  useEffect(() => () => {
+    controller.current?.abort();
+    controller.current = null;
+  }, []);
+  useEffect(() => {
+    if (active && id && !controller.current) void load();
+  }, [active, id, load]);
+
+  const submit = () => {
+    const candidate = normalizeMatchId(input);
+    if (!candidate) { setError('invalid_match'); return; }
+    if (candidate === id && !example) void load();
+    else onMatch(candidate);
+  };
+  const player = selected ? record?.players.find(p => p.hero === hero.key) : null;
+  const manual = !record && (!id || !!error) && !busy;
+  const canReview = !!player || (manual && (!!stage || !!notes.trim()));
+  const withSouvenirs = supplement && !!player?.souvenirs?.length;
+  const run = { id: record?.id ?? null, notes: notes.trim(), stage, difficulty, souvenirs: withSouvenirs };
+  return (
+    <div className="mw-body mw-review">
+      <h2 className="cx-sr">{L(T.review)}</h2>
+      {!record && <section>
+        <h3>{L(C.import)}</h3>
+        <form className="mw-import" onSubmit={e => { e.preventDefault(); submit(); }}>
+          <input type="text" aria-label={L(C.paste)} placeholder={L(C.paste)} value={input} maxLength={600}
+            onChange={e => setInput(e.target.value)} disabled={busy} />
+          <button type="submit" className="mw-primary" disabled={busy || !input.trim()}>{L(C.load)}</button>
+        </form>
+        <div className="mw-row">
+          <button type="button" className="mw-text" disabled={busy} onClick={() => {
+            if (id === '9139904700') void load();
+            else onMatch('9139904700');
+          }}>{L(C.example)} · #9139904700</button>
+          {matchId && <button type="button" className="mw-text" onClick={() => onMatch(null)}>{L(C.remove)}</button>}
+        </div>
+      </section>}
+      {busy && <p role="status" className="mw-note">{L(C.loading)}</p>}
+      {error && <p role="alert" className="mw-error">{L(error === 'example_mismatch' ? C.mismatch : error === 'invalid_match' ? C.invalid
+        : error === 'not_midway' ? C.other : error === 'rate_limited' ? T.limited : C.unavailable)}</p>}
+      {record && <section className="mw-record">
+        <div className="mw-row">
+          <h3><SourceLink href={'https://www.opendota.com/matches/' + record.id}>#{record.id}</SourceLink>
+            {L(record.win == null ? labels.unknown : record.win ? labels.win : labels.loss)}
+            {record.duration != null && ' · ' + timeOf(record.duration)}</h3>
+          <button type="button" className="mw-text" onClick={() => onMatch(null)}>{L(C.remove)}</button>
+        </div>
+        {record.parsed && <span className="mw-tag">{L(C.parsed)}</span>}
+        <h4>{L(C.pick)}</h4>
+        <div className="mw-team">
+          {record.players.map(p => {
+            const h = heroFor(p.hero)!;
+            return <button type="button" key={p.hero} aria-pressed={p.hero === player?.hero} className="mw-tile" onClick={() => onSelect(h)}>
+              <Portrait hero={h} /><span className="mw-tile-name">{L(h)}</span>
+            </button>;
+          })}
+        </div>
+        {player ? <Details player={player} key={player.hero} parsed={record.parsed} onCompare={onCompare} /> : <p className="mw-note">{L(C.select)}</p>}
+        {!record.parsed && <ParseAction id={record.id} reload={() => load(supplement)} />}
+        <p className="mw-note">{L(C.caveat)}</p>
+        {record.canSupplement && !supplement && <div className="mw-supplement">
+          <button type="button" className="mw-text" disabled={busy} onClick={() => load(true)}>{L(C.check)}</button>
+          <span className="mw-note">{L(C.optIn)}</span>
+        </div>}
+        {supplement && player && !withSouvenirs && <p className="mw-note">{L(C.noSouvenirs)}</p>}
+      </section>}
+      {(manual || player) && <section className="mw-notepad">
+        <h3>{L(player ? C.add : C.manual)} · {L(hero)}</h3>
+        <div className="mw-columns">
+          <label>{L(T.difficulty)}
+            <select value={difficulty ?? ''} onChange={e => setDifficulty(e.target.value || null)}>
+              <option value="">{L(labels.unknown)}</option>
+              {['N1', 'N2', 'N3', 'N4', 'N5'].map(v => <option key={v}>{v}</option>)}
+              <option value="infinite">{L(labels.infinite)}</option>
+            </select>
+          </label>
+          <label>{L(T.stage)}
+            <select value={stage ?? ''} onChange={e => setStage(e.target.value as Stage || null)}>
+              <option value="">{L(labels.unknown)}</option>
+              {Object.entries(stages).map(([key, label]) => <option key={key} value={key}>{L(label)}</option>)}
+            </select>
+          </label>
+        </div>
+        {stage && <div className="mw-ref mw-stage-advice" aria-live="polite">
+          <strong>{L(C.stageGuide)} · {L(stages[stage])}</strong>
+          <p>{L(tactics[stage])}</p>
+          {(stage === 'encore' || stage === 'finale') && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
+        </div>}
+        <label>{L(C.note)}
+          <textarea value={notes} placeholder={L(C.notes)} onChange={e => setNote({ hero: hero.key, text: e.target.value })} maxLength={1200} rows={3} />
+        </label>
+        {!canReview && <p className="mw-note">{L(C.help)}</p>}
+      </section>}
+      {canReview && <Conversation key={hero.key + JSON.stringify(run)} hero={hero} run={run} />}
+    </div>
+  );
+}

@@ -1,8 +1,7 @@
 /** Client for the patch advisor (lib/patch/router.js). */
-import { readChatStream, type ChatEvents, type ChatTurn } from '../agent/api';
-import { byokHeaders } from '../agent/byokStore';
+import type { ChatEvents, ChatTurn } from '../agent/api';
+import { askOnSurface } from '../agent/advisorClient';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
-import { anonHeaders, internalHeaders } from '../services/analytics';
 
 /** One hero in a list of movers: public win rate and pick rate before and since the patch (shares, not percent). */
 export interface MoverRow {
@@ -39,23 +38,5 @@ export async function askAdvisor(
   signal?: AbortSignal,
   opts?: { allowByok?: boolean },
 ): Promise<void> {
-  const extra = opts?.allowByok === false ? {} : byokHeaders();
-  let res = await runtimeFetch('/api/patch/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...(Object.keys(extra).length > 0 ? anonHeaders() : {}), ...extra },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (res.status === 501 && Object.keys(extra).length > 0) {
-    const errBody = await res.clone().json().catch(() => ({}));
-    if (errBody?.code === 'byok_not_enabled') {
-      res = await runtimeFetch('/api/patch/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-        body: JSON.stringify(body),
-        signal,
-      });
-    }
-  }
-  return readChatStream(res, ev);
+  return askOnSurface('/api/patch/chat', body, ev, signal, opts);
 }

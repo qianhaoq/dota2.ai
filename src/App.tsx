@@ -17,6 +17,9 @@ const PlayerHub = lazy(() =>
 const PatchPage = lazy(() =>
   import('./patch/PatchPage').then((m) => ({ default: m.PatchPage })),
 );
+const MidwayPage = lazy(() =>
+  import('./pve/MidwayPage').then((m) => ({ default: m.MidwayPage })),
+);
 const DevelopersPage = lazy(() =>
   import('./developers/DevelopersPage').then((m) => ({ default: m.DevelopersPage })),
 );
@@ -171,6 +174,7 @@ const PageViewTracker: React.FC = () => {
  *  - `/r/:matchId`          Lazy Match Studio / Deep Replay Review
  *  - `/p/:accountId`        Lazy Player Hub & Cross-Match Coach
  *  - `/patch`               Lazy Patch Notes & Patch Advisor
+ *  - `/pve`                 Midway of Madness hero guides, advisor and run reviews
  *  - `/developers`          Lazy DSH / BYOK / MCP / CLI / HTTP docs
  *  - `/community[/:topicId]` Lazy Community Discussion Board & Threads
  *  - `/stats`               Lazy Public Usage & Channel Monitoring Dashboard
@@ -185,6 +189,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/r/:matchId" element={<LazyRoute><AgentMatchPage /></LazyRoute>} />
         <Route path="/p/:accountId" element={<LazyRoute><PlayerHub /></LazyRoute>} />
         <Route path="/patch" element={<LazyRoute><PatchPage /></LazyRoute>} />
+        <Route path="/pve" element={<LazyRoute><MidwayPage /></LazyRoute>} />
         <Route path="/developers" element={<LazyRoute><DevelopersPage /></LazyRoute>} />
         <Route path="/community" element={<LazyRoute><CommunityPage /></LazyRoute>} />
         <Route path="/community/:topicId" element={<LazyRoute><CommunityPage /></LazyRoute>} />

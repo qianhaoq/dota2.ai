@@ -38,6 +38,8 @@ export interface UserState {
   accounts: LinkedAccount[];
   seenUntilByAccount: Record<string, number>;
   reviewedMeta: Record<string, ReviewedMatchMeta>;
+  /** Event heroes manually marked as cleared on this device. Never inferred from a match. */
+  midwayN5?: number[];
 }
 
 export interface PlayerProfile {
@@ -60,4 +62,5 @@ export interface ExportedUserData {
   seenUntilByAccount: Record<string, number>;
   reviewed: string[];
   reviewedMeta: Record<string, ReviewedMatchMeta>;
+  midwayN5?: number[];
 }

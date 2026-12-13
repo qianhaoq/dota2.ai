@@ -33,6 +33,9 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     entryPoints: [join(root, 'src/index.js')],
     outfile: hostOut,
     bundle: true,
+    // Keep multilingual labels in native UTF-8 instead of expanding each
+    // character into an ASCII escape. Both plugin runtimes read UTF-8.
+    charset: 'utf8',
     minifySyntax: true,
     platform: 'node',
     format: 'esm',
@@ -63,6 +66,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     entryPoints: [join(root, 'src/client/index.tsx')],
     outfile: join(targetDir, 'client.js'),
     bundle: true,
+    charset: 'utf8',
     platform: 'browser',
     format: 'cjs',
     target: 'es2022',

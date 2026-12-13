@@ -264,6 +264,17 @@
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
+.cx-top-nav-link.is-pve {
+  color: #75e2ce;
+  font-family: var(--mono);
+  letter-spacing: .035em;
+}
+
+.cx-top-nav-link.is-pve.is-active {
+  background: #163332;
+  color: #9af3df;
+}
+
 .cx-top-nav-link.is-dev {
   color: var(--gold);
   border-color: rgba(228, 181, 92, 0.32);

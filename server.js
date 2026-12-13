@@ -61,6 +61,10 @@ import { createArchiveScheduler, DEFAULT_PREARCHIVE_DAILY_MAX } from './lib/agen
 import { createBalanceMonitor } from './lib/agent/modelBalance.js';
 import { warmShowcase } from './lib/agent/showcase.js';
 import { createPatchRouter } from './lib/patch/router.js';
+import { createAdvisorChat } from './lib/agent/advisorHttp.js';
+import { createMidwayService } from './lib/agent/midway/service.js';
+import { createMidwayRouter } from './lib/agent/midway/router.js';
+import { webSearchFromEnv } from './lib/agent/webSearch.js';
 import { createPatchNews } from './lib/patch/news.js';
 import { createSiteFeedbackRouter } from './lib/siteFeedback.js';
 import { createDiscussionsRouter } from './lib/discussions.js';
@@ -552,7 +556,7 @@ async function fullerStoredCopy(stored, matchId, options = {}) {
     if (!isMatchParsed(raw)) return stored;
     const fuller = { ...raw, opendota_fetched_at: new Date().toISOString() };
     // Keep it: the next cold instance, or an outage, should find OpenDota's copy.
-    matchStore.replaceMatch(matchId, fuller, isSelfParsed);
+    if (fuller.game_mode !== 19) matchStore.replaceMatch(matchId, fuller, isSelfParsed);
     return fuller;
   } catch (err) {
     if (options.signal?.aborted) throw err;
@@ -570,7 +574,8 @@ const matchDetailCache = createMatchDetailCache({
           ...options, timeoutMs: options.timeoutMs ?? 25000,
         });
         const data = { ...raw, opendota_fetched_at: new Date().toISOString() };
-        matchStore?.putMatch(matchId, data); // only if parsed; fire-and-forget
+        // Event matches may contain unfiltered account data. Use only the transient cache.
+        if (data.game_mode !== 19) matchStore?.putMatch(matchId, data);
         return data;
       },
       steam_gc: () => steamGc.fetchMatch(matchId, { signal: options.signal }),
@@ -636,7 +641,7 @@ const submitSelfHostedParse = steamGc && odotaParser
     heroNpcName: (heroId) => { const slug = heroInfo(heroId).slug; return slug ? `npc_dota_hero_${slug}` : null; },
     onParsed: (matchId, match) => {
       matchDetailCache.put(matchId, match);
-      matchStore?.putMatch(matchId, match);
+      if (match.game_mode !== 19) matchStore?.putMatch(matchId, match);
     },
     log: (msg) => console.log(`[review:parse-request] ${msg}`),
     warn: (msg) => console.warn(`[review:parse-request] ${msg}`),
@@ -1039,13 +1044,25 @@ const valveFetch = createValveFetch();
 // The advisor's notes follow Valve's newest release (7.42 + 7.42a + …); the committed snapshot until then.
 const patchLiveNotes = process.env.PATCH_LIVE_NOTES_DISABLED === '1' ? null : createLiveNotes({ fetchJson: valveFetch, log: (msg) => console.warn(`[patch] ${msg}`) });
 void patchLiveNotes?.ensure(0);
-app.use(createPatchRouter({
+const advisorDeps = {
   engine: agentDefaultEngine,
   complete: agentComplete,
   balanceMonitor,
   modelDown: agentModelDown,
   modelKey: agentOffer.default ?? '',
   manifestSecret: chatManifestSecret,
+  resolveClientIp,
+  llm: answersLlmLimit,
+  chatCallerDaily,
+  byok: byokFactory,
+  byokGuard: byokChatGuard,
+  byokAuthFailLimiter,
+  guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
+  log: (msg) => console.warn(`[advisor] ${msg}`),
+};
+const advisorChat = createAdvisorChat(advisorDeps);
+app.use(createPatchRouter({
+  ...advisorDeps, chat: advisorChat,
   liveNotes: patchLiveNotes,
   // Home page patch news, live from Valve; the model only picks which of Valve's lines to show, once per patch (kept in AGENT_BUCKET).
   news: process.env.PATCH_NEWS_DISABLED === '1' ? null : createPatchNews({
@@ -1054,15 +1071,16 @@ app.use(createPatchRouter({
     store: agentBlobs ? createJsonStore(agentBlobs) : null,
     log: (msg) => console.warn(`[patch] ${msg}`),
   }),
-  resolveClientIp,
-  llm: answersLlmLimit,
-  chatCallerDaily,
-  byok: byokFactory,
-  byokGuard: byokChatGuard,
-  byokAuthFailLimiter,
-  guard: (req) => { const g = validateReviewPostRequest(req); return g.ok ? g : { ok: false, status: g.status, error: g.errorEn }; },
-  log: (msg) => console.warn(`[patch] ${msg}`),
   chatLog: chatLogger.record,
+}));
+app.use(createMidwayRouter({
+  chat: advisorChat, resolveClientIp, guard: advisorDeps.guard, html: readBuiltIndexHtml,
+  service: createMidwayService({
+    getMatchDetail,
+    live: process.env.MIDWAY_LIVE_DISABLED !== '1',
+    search: process.env.AGENT_WEB_SEARCH !== '0' && process.env.DEEPSEEK_API_KEY
+      ? (args, opts) => webSearchFromEnv()(args, opts) : null,
+  }),
 }));
 
 // Homepage feedback / suggestion box (lib/siteFeedback.js): persisted under site-feedback/ in the bucket or AGENT_REVIEW_DIR.

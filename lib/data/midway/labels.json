@@ -1,0 +1,146 @@
+{
+  "start": {
+    "en": "First choice",
+    "zh": "首选开局",
+    "ru": "Первый выбор",
+    "es": "Primera opción"
+  },
+  "pivot": {
+    "en": "Alternative",
+    "zh": "备选路线",
+    "ru": "Альтернатива",
+    "es": "Alternativa"
+  },
+  "build": {
+    "en": "Build",
+    "zh": "出装路线",
+    "ru": "Сборка",
+    "es": "Objetos"
+  },
+  "boss": {
+    "en": "Your job against Cogliacci",
+    "zh": "木偶王战的分工",
+    "ru": "Твоя задача против Кольяччи",
+    "es": "Tu tarea contra Cogliacci"
+  },
+  "win": {
+    "en": "Cleared",
+    "zh": "已通关",
+    "ru": "Победа",
+    "es": "Victoria"
+  },
+  "loss": {
+    "en": "Defeat",
+    "zh": "未通关",
+    "ru": "Поражение",
+    "es": "Derrota"
+  },
+  "unknown": {
+    "en": "Unknown",
+    "zh": "未知",
+    "ru": "Нет данных",
+    "es": "Sin datos"
+  },
+  "record": {
+    "en": "Match record",
+    "zh": "对局记录",
+    "ru": "Матч",
+    "es": "Partida"
+  },
+  "inventory": {
+    "en": "Final items",
+    "zh": "结束时装备",
+    "ru": "Предметы в конце",
+    "es": "Objetos finales"
+  },
+  "skills": {
+    "en": "Skill order",
+    "zh": "技能顺序",
+    "ru": "Порядок умений",
+    "es": "Orden de habilidades"
+  },
+  "level": {
+    "en": "Level",
+    "zh": "等级",
+    "ru": "Уровень",
+    "es": "Nivel"
+  },
+  "spent": {
+    "en": "Gold spent",
+    "zh": "花费金钱",
+    "ru": "Потрачено золота",
+    "es": "Oro gastado"
+  },
+  "deaths": {
+    "en": "Deaths",
+    "zh": "死亡",
+    "ru": "Смерти",
+    "es": "Muertes"
+  },
+  "dealt": {
+    "en": "Damage to boss",
+    "zh": "对首领伤害",
+    "ru": "Урон по боссу",
+    "es": "Daño al jefe"
+  },
+  "taken": {
+    "en": "Damage from boss",
+    "zh": "承受首领伤害",
+    "ru": "Урон от босса",
+    "es": "Daño del jefe"
+  },
+  "lastHits": {
+    "en": "Killed by boss at",
+    "zh": "首领击杀你的时间",
+    "ru": "Смерть от босса",
+    "es": "Muertes ante el jefe"
+  },
+  "purchases": {
+    "en": "Core purchases",
+    "zh": "关键购买时间",
+    "ru": "Ключевые покупки",
+    "es": "Compras clave"
+  },
+  "souvenirs": {
+    "en": "Souvenirs",
+    "zh": "纪念品",
+    "ru": "Сувениры",
+    "es": "Recuerdos"
+  },
+  "opening": {
+    "en": "Starting pool",
+    "zh": "开局池",
+    "ru": "Стартовый набор",
+    "es": "Grupo inicial"
+  },
+  "flex": {
+    "en": "Other souvenirs",
+    "zh": "扩展池",
+    "ru": "Другие сувениры",
+    "es": "Otros recuerdos"
+  },
+  "team": {
+    "en": "Squad",
+    "zh": "小队阵容",
+    "ru": "Команда",
+    "es": "Equipo"
+  },
+  "reported": {
+    "en": "Your account of the run",
+    "zh": "你的自述",
+    "ru": "С твоих слов",
+    "es": "Tu descripción"
+  },
+  "infinite": {
+    "en": "Insanity",
+    "zh": "疯魔",
+    "ru": "Безумие",
+    "es": "Locura"
+  },
+  "popularity": {
+    "en": "All difficulties · times picked / sample",
+    "zh": "混合难度 · 选取局数 / 样本局数",
+    "ru": "Все сложности · выборы / выборка",
+    "es": "Todas las dificultades · elecciones / muestra"
+  }
+}

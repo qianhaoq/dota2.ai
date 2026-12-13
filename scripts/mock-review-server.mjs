@@ -3,7 +3,7 @@
  *
  *   npm run build && npm run preview:mock        # http://localhost:4180
  *
- * Serves ./dist and the real /api/agent/* and /api/patch/* routers over local fixtures.
+ * Serves ./dist and the real /api/agent/*, /api/patch/* and /api/pve/* routers over local fixtures.
  * No outbound fetches or real LLM calls.
  *
  * The review agent (/r/9100904020, /api/agent/*) runs the real router,
@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
 import { createMockAgent } from './mock-agent.mjs';
 import { createMockPatch } from './mock-patch.mjs';
+import { exampleRun, mockMidwayRouter } from './mock-midway.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -35,6 +36,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '64kb' }));
 
 const extraMatches = new Map([
+  [exampleRun.match_id, exampleRun],
   [9091400302, JSON.parse(readFileSync(path.join(ROOT, 'src/fixtures/coach/match9091400302.parsed.json'), 'utf8'))],
 ]);
 const mockAgent = createMockAgent({
@@ -45,6 +47,7 @@ const mockAgent = createMockAgent({
 });
 
 app.use(mockAgent.router);
+app.use(mockMidwayRouter(mockAgent.getMatchDetail));
 app.use(createMockPatch({ resolveClientIp: (req) => req.ip || 'local' }).router);
 
 attachMcp(app, {

@@ -280,3 +280,66 @@
 .hp-samples-none {
   margin: 0;
 }
+
+/* A link shared by the guest portal and the personal cockpit. */
+.hp-midway {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px clamp(16px, 3vw, 30px);
+  border: 1px solid #3f7275;
+  border-radius: var(--r-card);
+  color: #fff6e1;
+  background: radial-gradient(ellipse at 75% 20%, #244244, transparent 50%), #0b222c;
+  text-decoration: none;
+  margin-top: 18px;
+}
+.hp-midway + .hp-first { padding-top: 18px; }
+.hp-midway:not(:has(+ .hp-first)) { margin-bottom: 16px; }
+.hp-midway:hover, .hp-midway:focus-visible { border-color: #77cebf; }
+.hp-midway > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.hp-midway img {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(64%, 750px);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 6%;
+  mask-image: linear-gradient(to right, transparent, black 48%, black 80%, transparent);
+  opacity: .96;
+}
+.hp-midway-rank { padding: 4px 7px; border: 1px solid #ffd18766; border-radius: 5px; color: #ffd187; font: 700 13px/16px var(--mono); letter-spacing: .05em; }
+.hp-midway strong { font-size: clamp(18px, 2vw, 24px); line-height: 32px; text-shadow: 0 1px 4px #000; }
+.hp-midway-detail { flex-basis: 100%; font-size: 14px; line-height: 22px; color: #c3dcde; text-shadow: 0 1px 3px #000; }
+.hp-midway-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: none;
+  padding: 10px 16px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: #0a2821;
+  background: #8ae8d2;
+}
+.hp-midway-go span:last-child { font-size: 21px; }
+.hp-midway:hover .hp-midway-go { background: #acf6e2; }
+@media (max-width: 740px) {
+  .hp-midway { gap: 8px; padding: 13px; margin-top: 12px; }
+  .hp-midway + .hp-first { padding-top: 14px; }
+  .hp-midway > div { gap: 7px 9px; }
+  .hp-midway strong { font-size: 17px; line-height: 24px; }
+  .hp-midway-rank { font-size: 12px; padding: 3px 5px; }
+  .hp-midway-detail { font-size: 13px; line-height: 20px; }
+  .hp-midway img { width: 66%; opacity: .45; mask-image: linear-gradient(to right, transparent, black 75%); }
+  .hp-midway-go { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+  .hp-midway-go span:first-child { display: none; }
+}

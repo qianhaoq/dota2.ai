@@ -23,6 +23,8 @@
 
 ## Qué te muestra dota2.ai
 
+En [**Circo de la Locura · Rey Marioneta (N5)**](https://dota2.ai/pve?lang=es) tienes guías para los 31 héroes del evento. Compara los recuerdos que te salieron, busca recetas de antigüedades por componente y consulta la ruta de objetos y tu tarea en el final y el bis. Marca tus victorias en este dispositivo. Puedes preguntar al entrenador y analizar una partida de cuatro por su ID público o con tus notas. Tú indicas la dificultad. [Novedades](https://dota2.ai/pve?lang=es&tab=updates) actualiza bajo demanda anuncios de Valve, vídeos, victorias recientes y recuentos de elecciones de varias dificultades. [Fuentes y actualización](docs/MIDWAY.md).
+
 Diseñado para cómo los jugadores de Dota 2 revisan de verdad una derrota o una partida cerrada — interfaz táctica **Obsidian Forge** de alto contraste con **iluminación OKLCH para los 128 héroes** e íconos reales de héroes, objetos y habilidades de Valve en toda la página:
 
 - **Inicio enfocado, Foro de la comunidad y Monitor de uso**: portada ligera (`/`) con demo táctica 2D sin red y tarjetas de conexión rápida **MCP / CLI / DeepSeek Harness**, rutas dedicadas `/patch`, `/developers`, `/community` (foro anónimo sin registro con enlaces a IDs de partida y héroes) y `/stats` (panel público sin PII con visitas, usos, usuarios únicos y DAU en Web, BYOK, DSH, MCP remoto/local, CLI y API HTTP), **Copilot en vivo desde el segundo 0** y **selector de los 10 héroes en 1 clic**.

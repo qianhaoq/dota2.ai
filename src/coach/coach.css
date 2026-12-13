@@ -2936,3 +2936,41 @@
   font-size: 12px;
   color: var(--text-3);
 }
+
+/* Fit the additional event link without clipping the language switcher.
+   Account, Quick Jump and GitHub keep their accessible names in icon mode. */
+.cx-top { container: app-bar / inline-size; }
+.cx-top-right, .cx-qj-trigger { flex-shrink: 0; }
+@container app-bar (max-width: 1440px) {
+  .cx-top-right:has(.cx-top-link) .cx-qj-label { display: none; }
+}
+@container app-bar (max-width: 1320px) {
+  .cx-qj-label { display: none; }
+  .cx-top-left .cx-top-nav { gap: 3px; margin-left: 4px; }
+}
+@container app-bar (max-width: 1210px) {
+  .cx-top-gh-label, .ac-bind-label, .ac-user-name, .ac-user-cnt { display: none; }
+  .cx-top-right :is(.cx-top-gh, .ac-bind-pill, .ac-user-pill) { width: 38px; padding: 0; justify-content: center; }
+  .cx-top-nav .cx-top-nav-link { padding-inline: 7px; }
+}
+@container app-bar (max-width: 1050px) {
+  .cx-qj-trigger .cx-kbd { display: none; }
+  .cx-qj-trigger { padding: 0; width: 38px; justify-content: center; }
+  .cx-top-link { display: none; }
+}
+@container app-bar (max-width: 915px) {
+  .cx-top-left { flex-shrink: 1; }
+  .cx-top-left .cx-top-nav { min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .cx-top-nav .cx-top-nav-link { padding-inline: 6px; }
+}
+@container app-bar (max-width: 660px) {
+  .cx-top-left .cx-top-nav { display: none; }
+}
+@container app-bar (max-width: 416px) {
+  .cx-top-right .cx-top-gh { display: none; }
+  .cx-top-left .cx-brand-mark { width: 30px; height: 27px; }
+}
+@container app-bar (max-width: 345px) {
+  .cx-brand-word { display: none; }
+  .cx-top-right .cx-lang button { padding-inline: 5px; }
+}

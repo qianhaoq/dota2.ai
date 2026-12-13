@@ -114,6 +114,11 @@ export const DSH_DATA_LAYOUT = Object.freeze([
     src: 'lib/data/reference/data',
     dest: 'data/reference/data',
   }),
+  Object.freeze({
+    kind: 'dir',
+    src: 'lib/data/midway',
+    dest: 'data/midway',
+  }),
 ]);
 
 /**

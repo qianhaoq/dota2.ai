@@ -12,6 +12,7 @@ import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
+import { MIDWAY_ADVISOR_VERSION, MIDWAY_PLAN, MIDWAY_REPAIR, midwaySystem } from '../../lib/agent/midway/advisor.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
 import { TEAM_AUDIT_DEGRADED_TOOL_SPECS, TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
@@ -48,6 +49,8 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
+  midwayVersion: 2,
+  midway: 'fbaf8b4bba19db8224355f2ab22c7d5d9c28aeb09c9cc5485d884ca31f02ceb9',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
@@ -154,6 +157,13 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
   it('pins advisorSystem across all 4 languages and PATCH_TOOLS schemas with its own ADVISOR_PROMPT_VERSION', () => {
     expect(ADVISOR_PROMPT_VERSION).toBe(SURFACE_PINS.advisorVersion);
     expect(advisorHash()).toBe(SURFACE_PINS.advisor);
+  });
+
+  it('pins the stateless event coach, its plan schema and its repair instruction', () => {
+    expect(MIDWAY_ADVISOR_VERSION).toBe(SURFACE_PINS.midwayVersion);
+    expect(sha256({
+      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem), tool: MIDWAY_PLAN, repair: MIDWAY_REPAIR,
+    })).toBe(SURFACE_PINS.midway);
   });
 
   it('pins teamAuditSystem across all languages, tones, and sides with its own TEAM_AUDIT_PROMPT_VERSION', () => {

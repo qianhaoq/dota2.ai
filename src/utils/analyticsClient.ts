@@ -56,7 +56,7 @@ export function pageKind(pathname: string): 'home' | 'match' | 'other' {
   return /^\/r\/\d+\/?$/.test(pathname) ? 'match' : 'other';
 }
 
-export type TrackedPageKind = 'home' | 'match' | 'player' | 'patch' | 'developers' | 'community' | 'stats' | 'other';
+export type TrackedPageKind = 'home' | 'match' | 'player' | 'patch' | 'pve' | 'developers' | 'community' | 'stats' | 'other';
 
 /** Route bucket for `page_view` telemetry: never the raw pathname or IDs. */
 export function routePageKind(pathname: string): TrackedPageKind {
@@ -64,6 +64,7 @@ export function routePageKind(pathname: string): TrackedPageKind {
   if (/^\/r\/\d+\/?$/.test(pathname)) return 'match';
   if (/^\/p\/[^/]+\/?$/.test(pathname)) return 'player';
   if (pathname === '/patch' || pathname.startsWith('/patch/')) return 'patch';
+  if (pathname === '/pve' || pathname === '/pve/') return 'pve';
   if (pathname === '/developers' || pathname.startsWith('/developers/')) return 'developers';
   if (pathname === '/community' || pathname.startsWith('/community/')) return 'community';
   if (pathname === '/stats' || pathname.startsWith('/stats/')) return 'stats';
