@@ -1,15 +1,15 @@
 {
   "rooms": {
-    "en": "N5 adds more Eldritch enemies with tougher modifiers. Pick a Captain to focus, keep a path open and rotate your wave clears. Save an escape before a boss reaches half health and gains a modifier.",
-    "zh": "N5 的邪异敌人出现更频繁，词缀也更难。先标记要集火的队长怪，留出撤离通道，轮流交清场技能。首领半血会获得邪异词缀，压血线前留一次位移。",
-    "ru": "На пятой сложности чаще появляются враги с усиленными модификаторами. Выберите капитана, оставьте путь отхода и чередуйте массовые умения. При половине здоровья босс получает модификатор, оставьте способ уйти.",
-    "es": "En N5 aparecen más enemigos con modificadores difíciles. Marcad un capitán, dejad una salida y alternad las habilidades de área. Guarda movilidad para cuando el jefe reciba un modificador a media vida."
+    "en": "Ping a Captain before contact. Funnel the first pack down one side. Let one player clear it while the other waits at the exit. If the Captain runs through, turn together before starting a second pull.",
+    "zh": "开怪先标一个队长怪。前排沿一侧把小怪带成一列，第一人顺着怪线清，第二人在出口留技能。队长怪穿到后排就一起回头，先别接第二拨。",
+    "ru": "Отметь капитана до боя. Соберите первую пачку с одной стороны. Один зачищает вдоль ряда, второй ждёт у выхода. Если капитан прорвался, развернитесь вместе до следующей пачки.",
+    "es": "Marca un capitán antes de entrar. Agrupad la primera oleada por un lado. Uno limpia en línea y otro espera en la salida. Si pasa el capitán, girad juntos antes de atraer más enemigos."
   },
   "shop": {
-    "en": "Choose a core item your hero can finish and buy a component first. Rerolls cost more after each boss. If your favorite souvenir is missing, spend on a useful skill upgrade and leave enough for survival.",
-    "zh": "先定一件本英雄能做的核心装，见到配件先拿。每打完一个首领，刷新底价都会提高。缺关键纪念品时，先买能用的技能强化，留钱补生存。",
-    "ru": "Выбери доступный герою предмет и купи компонент. После каждого босса обновление лавки дорожает. Без нужного сувенира возьми полезное усиление умения и оставь золото на выживание.",
-    "es": "Elige un objeto que tu héroe pueda completar y compra un componente. Renovar la tienda cuesta más tras cada jefe. Si falta el recuerdo ideal, mejora una habilidad y reserva oro para sobrevivir."
+    "en": "Check the recipe before spending. If a component completes your next item, take it. Spent the last room running without a safe attack? Check your pool for a movement option before rolling again. Rerolls cost more after bosses.",
+    "zh": "先在配方里搜手上的配件。只差一件就能合成，先买齐再刷新。上一关一直在跑、没机会出手，先看本英雄能买的位移装。过首领后刷新更贵，别把保命钱刷光。",
+    "ru": "Сначала найди свой компонент в рецептах. Если до сборки осталась одна часть, купи до обновления. Всю комнату убегал без возможности ударить? Проверь предметы для перемещения. После боссов обновлять дороже.",
+    "es": "Busca tus componentes en las recetas. Si solo falta una pieza, cómprala antes de renovar. Si pasaste la sala huyendo sin atacar, busca movilidad en tu selección. Renovar cuesta más tras los jefes."
   },
   "first": {
     "en": "Against Tidehunter, step across the lines and hit the anchor trapping an ally. Against Pugna, remove the ward and focus him during the drain. Keep the two Lifestealers close in health and move away from an infested ally.",
@@ -24,15 +24,15 @@
     "es": "Rompe las agujas de Lich y sepárate para Chain Frost. Golpea a Sven de lado y aléjate durante God’s Strength. Sal pronto de los círculos de Morphling y vigila el hechizo que copie."
   },
   "finale": {
-    "en": "Follow the spotlight as soon as the arena darkens. Dodge the unicycle sideways and stay off its trail. Assign a ranged player to break boxes with fallen allies. Kill the thief to recover a stolen item.",
-    "zh": "天黑立刻进聚光灯并跟着走。独轮车直冲时横移，别踩车尾留下的区域。约好一名远程拆关着倒地队友的箱子，装备被偷就集火偷东西的小丑。",
-    "ru": "При затемнении следуй за прожектором. Уходи вбок от моноцикла и обходи его след. Назначь стрелка разбивать ящики с павшими союзниками. Убей вора, чтобы вернуть предмет.",
-    "es": "En la oscuridad sigue el foco. Esquiva el monociclo hacia un lado y evita su rastro. Asigna a un tirador las cajas con aliados caídos. Mata al ladrón para recuperar el objeto."
+    "en": "Before the pull, call a first and backup rescuer. Split to either side of the boss with a clear exit. If the unicycle passes between you, stay on your side. Ping a rescue box by direction and hand it off when you have to dodge.",
+    "zh": "进场先站首领两侧，留出横向退路。约好两人接力拆箱。独轮车从中间穿过就留在自己这边，看到救人提示先报“左箱”或“右箱”，谁要躲招就喊另一人接手。",
+    "ru": "Перед боем назначьте двух спасателей. Встаньте по бокам босса, оставив выход в сторону. Если между вами проехал моноцикл, оставайся на своей стороне. Назови сторону ящика и передай цель напарнику, когда придётся уклоняться.",
+    "es": "Acordad dos rescatadores antes de entrar. Colocaos a los lados del jefe con espacio lateral. Si el monociclo os separa, mantén tu lado. Indica dónde está la caja y pide el relevo al esquivar."
   },
   "encore": {
-    "en": "The first health bar is only the opening act. Let the current attack finish during the transformation. Healing is weaker outside the spotlight now. Move through a fresh gap in each wave of knives, then regroup in the light before healing.",
-    "zh": "第一条血打空还有安可。变身前当前招式仍会打完，先躲再输出。真身阶段灯外治疗变弱，每波飞刀重新找缺口，回到灯内再集中治疗。",
-    "ru": "После первой полоски здоровья бой продолжится. При превращении дождись конца текущей атаки. Вне света лечение слабее. В каждой волне ножей ищи новый просвет, лечитесь вместе под прожектором.",
-    "es": "Tras la primera barra llega el bis. Esquiva el ataque que termina durante la transformación. Fuera del foco se cura menos. Busca otro hueco en cada oleada de cuchillos y reagrúpate bajo la luz para curarte."
+    "en": "Keep your escape for the second bar. On the last hit of phase one, move away from hazards already in play. During Encore, healing, regeneration and lifesteal outside the light are halved. Regroup inside for the big heal and check for trailing hooks before casting.",
+    "zh": "打空第一条血前留位移。转场先躲完场上残留的攻击，别一拥而上。安可阶段灯外治疗、恢复和吸血减半。先回灯里集中治疗，场地重新亮起也要看飞来的钩，再站定开大。",
+    "ru": "Сохрани выход на вторую полоску. После последнего удара первой фазы уйди от оставшихся атак. На бис вне света лечение, регенерация и вампиризм вдвое слабее. Лечитесь в круге. Проверь летящие крюки до ульта.",
+    "es": "Guarda movilidad para la segunda barra. Tras vaciar la primera, esquiva los ataques que sigan activos. En el bis, fuera de la luz la curación, la regeneración y el robo de vida se reducen a la mitad. Cura dentro y comprueba los ganchos antes de usar la definitiva."
   }
 }

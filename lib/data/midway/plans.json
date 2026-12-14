@@ -34,10 +34,10 @@
     "aliases": "冰女 CM 丽莱 rylai цм",
     "souvenirs": ["frosty_locket","miniature_igloo"],
     "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
-    "en": ["Upgrade Crystal Nova damage and cooldown. Center it on the ally meeting each wave so the barrier and the blast both matter.","With Miniature Igloo, invest in Frostbite. Cast it on the ally getting surrounded for healing and a root on attackers.","Shield the player breaking a rescue box. Keep moving with the light and channel Freezing Field only after the wheel has passed."],
-    "zh": ["主升冰霜新星，先拿伤害和冷却强化。对着接怪的前排放，让护盾和爆发同时生效。","微型冰屋就转冰封禁制。队友被围时直接对他施放，边治疗边冻住攻击者。","先给拆救人箱的队友补盾。灯动就走，等独轮车扫过且站位安全再开极寒领域。"],
-    "ru": ["Усиливай урон и перезарядку Crystal Nova. Накрывай ею союзника, принимающего волну, чтобы и щит, и взрыв пригодились.","С Miniature Igloo развивай Frostbite. Применяй к окружённому союзнику для лечения и обездвиживания нападающих.","Дай щит тому, кто разбивает ящик с союзником. Следуй за светом и начинай Freezing Field после прохода колеса."],
-    "es": ["Mejora el daño y la recarga de Crystal Nova. Céntrala en quien recibe la oleada para aprovechar la barrera y la explosión.","Con el iglú, prioriza Frostbite sobre el aliado rodeado para curarlo e inmovilizar a los atacantes.","Protege a quien rompa la caja de rescate. Sigue la luz y canaliza Freezing Field cuando haya pasado la rueda."]
+    "en": ["Upgrade Crystal Nova damage and cooldown. Center it on the ally meeting each wave so the barrier and the blast both matter.","With Miniature Igloo, invest in Frostbite. Cast it on the ally getting surrounded for healing and a root on attackers.","Wait until the unicycle passes and you have an exit on each side for Freezing Field. With Frosty Locket aim Crystal Nova at the box hitter. Otherwise use Nova on the clowns."],
+    "zh": ["主升冰霜新星，先拿伤害和冷却强化。对着接怪的前排放，让护盾和爆发同时生效。","微型冰屋就转冰封禁制。队友被围时直接对他施放，边治疗边冻住攻击者。","等独轮车驶过、两侧都有退路再开极寒领域。拿到霜冻吊坠，用冰霜新星罩住拆箱人。没吊坠时瞄小丑，别等队友吃到盾。"],
+    "ru": ["Усиливай урон и перезарядку Crystal Nova. Накрывай ею союзника, принимающего волну, чтобы и щит, и взрыв пригодились.","С Miniature Igloo развивай Frostbite. Применяй к окружённому союзнику для лечения и обездвиживания нападающих.","Включай Freezing Field после моноцикла, оставив пути отхода. С Frosty Locket накрой Nova союзника у ящика. Без него целься в клоунов."],
+    "es": ["Mejora el daño y la recarga de Crystal Nova. Céntrala en quien recibe la oleada para aprovechar la barrera y la explosión.","Con el iglú, prioriza Frostbite sobre el aliado rodeado para curarlo e inmovilizar a los atacantes.","Usa Freezing Field tras el monociclo con espacio a cada lado. Con Frosty Locket centra Crystal Nova en el aliado que abre la caja. Sin él, apunta a los payasos."]
   },
   "dark_seer": {
     "role": "clear",
@@ -64,20 +64,20 @@
     "aliases": "暗牧 牧师 小戴 SP",
     "souvenirs": ["dezun_charm","gravediggers_cloak"],
     "items": ["guardian_greaves","octarine_core","dc_spell_prism"],
-    "en": ["Prioritize Shadow Wave cooldown. Keep Weave stacks up on the frontline, then use Wave to add a physical barrier before contact.","With the cloak, Grave the ally who can finish a pack. Leave them a low target so a kill restores health during Grave.","Wave before the unicycle hits. Save Grave for the ally cut off from the light, then heal as they get back inside."],
-    "zh": ["优先暗影波冷却。给前排叠好编织，接怪前再放暗影波补物理护盾。","斗篷路线把薄葬交给能清怪的队友，留一只残血怪让他在薄葬期间击杀回血。","独轮车来前用暗影波补盾。薄葬留给被迫掉出灯圈的人，等他回到圈里再抬血线。"],
-    "ru": ["Сокращай перезарядку Shadow Wave. Поддерживай Weave на передней линии, перед ударом добавь волной физический барьер.","С плащом дай Grave союзнику с массовым уроном. Оставь ему раненого крипа для лечения за убийство.","Дай Wave перед моноциклом. Сохрани Grave для отрезанного от света союзника, вылечи его после возвращения."],
-    "es": ["Reduce la recarga de Shadow Wave. Acumula Weave en el frente y aplica la barrera física con la ola antes del contacto.","Con la capa, da Grave a quien limpie la oleada. Déjale un enemigo herido para que se cure al rematarlo.","Lanza Wave antes del monociclo. Reserva Grave para quien se quede fuera del foco y cúralo al volver a la luz."]
+    "en": ["Prioritize Shadow Wave cooldown. Keep Weave stacks up on the frontline, then use Wave to add a physical barrier before contact.","With the cloak, Grave the ally who can finish a pack. Leave them a low target so a kill restores health during Grave.","Check who is cut off by the unicycle. Grave that ally, then use Shadow Wave as they reach the light. Count on a physical barrier from Wave only with Dezun Charm."],
+    "zh": ["优先暗影波冷却。给前排叠好编织，接怪前再放暗影波补物理护盾。","斗篷路线把薄葬交给能清怪的队友，留一只残血怪让他在薄葬期间击杀回血。","独轮车逼近时先看谁被堵，薄葬给来不及撤的人。等他回亮区再接暗影波。只有德尊护符路线才靠暗影波补物理盾。"],
+    "ru": ["Сокращай перезарядку Shadow Wave. Поддерживай Weave на передней линии, перед ударом добавь волной физический барьер.","С плащом дай Grave союзнику с массовым уроном. Оставь ему раненого крипа для лечения за убийство.","Если моноцикл отрезал союзника, дай ему Shallow Grave, затем Shadow Wave на свету. Физический барьер от Wave рассчитывай получить только с Dezun Charm."],
+    "es": ["Reduce la recarga de Shadow Wave. Acumula Weave en el frente y aplica la barrera física con la ola antes del contacto.","Con la capa, da Grave a quien limpie la oleada. Déjale un enemigo herido para que se cure al rematarlo.","Si el monociclo aísla a un aliado, dale Shallow Grave y después Shadow Wave al volver a la luz. Cuenta con la barrera física de Wave solo con Dezun Charm."]
   },
   "gyrocopter": {
     "role": "damage",
     "aliases": "飞机 直升机 矮人飞机 gyro",
     "souvenirs": ["rocket_rig","napalm_array"],
     "items": ["mjollnir","hydras_breath","dc_ballista"],
-    "en": ["Max Rocket Barrage and favor duration. Put the barrage on your tank in moving rooms, or place a turret beside a stationary target.","With Napalm Array, switch to Flak Cannon and attack damage. Fire from the end of a lane so several enemies stay in each trail.","Clear small targets that split the rockets. Deploy the barrage on the boss side of the safe zone and keep walking with the spot."],
-    "zh": ["主火箭弹幕，优先持续时间。移动关把弹幕套给前排，定点战在目标脚下放炮台。","燃油阵列转高射火炮和攻击力。从狭道一端开火，让火线覆盖整列怪。","先清掉分摊弹幕的小怪，在安全区靠首领的一侧布置弹幕，自己跟灯走。"],
-    "ru": ["Усиливай Rocket Barrage и длительность. На ходу давай залп танку, у неподвижной цели ставь турель.","С Napalm Array развивай Flak Cannon и урон атак. Стреляй вдоль коридора, чтобы волна шла по огню.","Убери мелких врагов, отвлекающих ракеты. Ставь турель у края безопасной зоны ближе к боссу и двигайся со светом."],
-    "es": ["Maximiza Rocket Barrage y su duración. Al moverte dáselo al tanque, contra objetivos quietos coloca una torreta.","Con Napalm Array mejora Flak Cannon y el daño de ataque. Dispara a lo largo del pasillo para cubrir la fila con fuego.","Elimina a los que desvían cohetes. Pon la torreta en el borde seguro más cercano al jefe y avanza con el foco."]
+    "en": ["Max Rocket Barrage and favor duration. Put the barrage on your tank in moving rooms, or place a turret beside a stationary target.","With Napalm Array, switch to Flak Cannon and attack damage. Fire from the end of a lane so several enemies stay in each trail.","Use Flak to clear clowns soaking rockets, then approach the boss from inside the light. With Rocket Rig put a turret where he stops and keep moving."],
+    "zh": ["主火箭弹幕，优先持续时间。移动关把弹幕套给前排，定点战在目标脚下放炮台。","燃油阵列转高射火炮和攻击力。从狭道一端开火，让火线覆盖整列怪。","开高射清掉分摊弹幕的小丑，再从亮区贴首领打。拿火箭装置就把炮台放在首领停下的位置，自己继续跟灯走。"],
+    "ru": ["Усиливай Rocket Barrage и длительность. На ходу давай залп танку, у неподвижной цели ставь турель.","С Napalm Array развивай Flak Cannon и урон атак. Стреляй вдоль коридора, чтобы волна шла по огню.","Убери отвлекающих ракеты клоунов с помощью Flak и подойди к боссу со света. С Rocket Rig поставь турель там, где он остановился, и продолжай движение."],
+    "es": ["Maximiza Rocket Barrage y su duración. Al moverte dáselo al tanque, contra objetivos quietos coloca una torreta.","Con Napalm Array mejora Flak Cannon y el daño de ataque. Dispara a lo largo del pasillo para cubrir la fila con fuego.","Usa Flak para eliminar payasos que absorben cohetes y acércate desde la luz. Con Rocket Rig pon la torreta donde pare el jefe y sigue moviéndote."]
   },
   "hoodwink": {
     "role": "damage",
@@ -104,10 +104,10 @@
     "aliases": "光法 老头 kotl ezalor котл",
     "souvenirs": ["celestial_saddle","prayer_beads"],
     "items": ["guardian_greaves","octarine_core","dc_telescope"],
-    "en": ["Favor Illuminate cooldown and damage. Aim through allies into the approaching wave to speed up the group and apply Solar Bind to enemies.","With Prayer Beads, level Chakra Magic. Cast after nearby allies spend their main spells to share its benefits.","Aim along the moving spotlight to help the backline catch up. Release Illuminate early if a wheel cuts across the path."],
-    "zh": ["优先冲击波的冷却和伤害。隔着队友向来怪方向放波，同时给队友加速、给敌人挂炎阳之缚。","念珠路线主查克拉魔法。等身边队友交过主要技能再放，让多人一起吃到收益。","顺着灯圈移动的方向推波，带后排跟上。独轮车切断路线时提前放波，先躲车。"],
-    "ru": ["Усиливай урон и перезарядку Illuminate. Направь волну сквозь команду к врагам, ускоряя своих и накладывая Solar Bind.","С Prayer Beads развивай Chakra Magic. Дождись, пока союзники рядом потратят основные заклинания.","Пускай Illuminate вдоль пути света, помогая отстающим. Выпусти волну раньше, если путь пересекает колесо."],
-    "es": ["Mejora el daño y la recarga de Illuminate. Apunta a través de aliados hacia la oleada para acelerarlos y aplicar Solar Bind a los enemigos.","Con las cuentas, sube Chakra Magic. Espera a que los aliados cercanos gasten sus hechizos principales para beneficiar a varios.","Apunta en el sentido del foco para ayudar a los rezagados. Suelta Illuminate antes si la rueda se cruza en tu camino."]
+    "en": ["Favor Illuminate cooldown and damage. Aim through allies into the approaching wave to speed up the group and apply Solar Bind to enemies.","With Prayer Beads, level Chakra Magic. Cast after nearby allies spend their main spells to share its benefits.","Channel Illuminate only on clear ground. Release early to dodge the unicycle. With Celestial Saddle aim through the trailing ally to speed them into the light."],
+    "zh": ["优先冲击波的冷却和伤害。隔着队友向来怪方向放波，同时给队友加速、给敌人挂炎阳之缚。","念珠路线主查克拉魔法。等身边队友交过主要技能再放，让多人一起吃到收益。","脚下没有预警才蓄冲击波。独轮车切断退路就提前放波撤。拿到天界鞍座时，让冲击波先穿过落在队尾的人，帮他跟灯。"],
+    "ru": ["Усиливай урон и перезарядку Illuminate. Направь волну сквозь команду к врагам, ускоряя своих и накладывая Solar Bind.","С Prayer Beads развивай Chakra Magic. Дождись, пока союзники рядом потратят основные заклинания.","Копи Illuminate только на чистой земле. Выпусти волну раньше, чтобы уйти от моноцикла. С Celestial Saddle направь волну через отставшего союзника для ускорения."],
+    "es": ["Mejora el daño y la recarga de Illuminate. Apunta a través de aliados hacia la oleada para acelerarlos y aplicar Solar Bind a los enemigos.","Con las cuentas, sube Chakra Magic. Espera a que los aliados cercanos gasten sus hechizos principales para beneficiar a varios.","Canaliza Illuminate en terreno seguro. Suelta antes para esquivar el monociclo. Con Celestial Saddle atraviesa al aliado rezagado para acelerarlo hacia la luz."]
   },
   "kez": {
     "role": "damage",
@@ -124,10 +124,10 @@
     "aliases": "船长 船 昆卡 COCO адмирал",
     "souvenirs": ["tiny_boat","claddish_cutlass"],
     "items": ["octarine_core","assault","dc_spell_prism"],
-    "en": ["Learn Ghostship, then favor Torrent cooldown. Aim through the frontline so the small ship shares Rum on its way to the wave.","With the cutlass, take attack damage and Tidebringer. Line up the first swing on a packed row and carry the bonus into the next.","Use X from a safe point to clear adds. Trigger Return before the light moves away from your mark."],
-    "zh": ["早学幽灵船，主洪流并缩短冷却。隔着前排放水，让小船沿路给队友上朗姆酒。","弯刀路线改堆攻击和潮汐使者。第一刀找成排小怪叠加成，再转身劈下一波。","从安全位置给自己标 X 再出圈清怪。注意回程点，灯还没离开标记就提前回去。"],
-    "ru": ["Возьми Ghostship и сокращай перезарядку Torrent. Пускай маленький корабль через союзников к волне, чтобы дать им ром.","С саблей усиливай атаки и Tidebringer. Руби вдоль плотного ряда и используй полученный бонус на следующей группе.","Оставь X в безопасной точке перед выходом к крипам. Нажми Return, пока свет ещё у метки."],
-    "es": ["Aprende Ghostship y reduce la recarga de Torrent. Haz pasar el barco pequeño por el frente para repartir ron antes de impactar.","Con el sable, sube el daño de ataque y Tidebringer. Golpea una fila entera y aprovecha la bonificación en la siguiente.","Marca una zona segura con X antes de salir a limpiar. Vuelve antes de que el foco abandone la marca."]
+    "en": ["Learn Ghostship, then favor Torrent cooldown. Aim through the frontline so the small ship shares Rum on its way to the wave.","With the cutlass, take attack damage and Tidebringer. Line up the first swing on a packed row and carry the bonus into the next.","Skip X while chasing the light. When it settles, check for clouds at the return point before marking yourself and stepping out to the side for Torrent. Skip the combo if the return is unsafe."],
+    "zh": ["早学幽灵船，主洪流并缩短冷却。隔着前排放水，让小船沿路给队友上朗姆酒。","弯刀路线改堆攻击和潮汐使者。第一刀找成排小怪叠加成，再转身劈下一波。","追灯时别给自己标 X。等灯停稳，确认标记点不会被云盖住，再标记、走向侧面放洪流。旧位置不安全就别启动这一套。"],
+    "ru": ["Возьми Ghostship и сокращай перезарядку Torrent. Пускай маленький корабль через союзников к волне, чтобы дать им ром.","С саблей усиливай атаки и Tidebringer. Руби вдоль плотного ряда и используй полученный бонус на следующей группе.","Не ставь X на бегу за светом. Когда круг остановится, проверь точку возврата на облака. Только потом ставь X и отойди в сторону для Torrent."],
+    "es": ["Aprende Ghostship y reduce la recarga de Torrent. Haz pasar el barco pequeño por el frente para repartir ron antes de impactar.","Con el sable, sube el daño de ataque y Tidebringer. Golpea una fila entera y aprovecha la bonificación en la siguiente.","No uses X mientras sigues la luz. Cuando pare, comprueba que el regreso no quedará en una nube. Solo entonces márcate y sal a un lado para Torrent."]
   },
   "largo": {
     "role": "support",
@@ -154,10 +154,10 @@
     "aliases": "火女 秀逗魔导师 lina inverse",
     "souvenirs": ["brightest_core","splintered_bolt"],
     "items": ["mjollnir","greater_crit","dc_ballista"],
-    "en": ["Prioritize Light Strike Array cooldown and attack damage. Drop it in front of a group in attack range so the fireballs pierce the row.","With Splintered Bolt, learn Laguna Blade early and favor its damage. Aim into a cone with the fewest competing targets.","Finish nearby adds before Laguna Blade so extra bolts can hit the boss again. Keep casting from the moving edge of the light."],
-    "zh": ["主光击阵，找冷却和攻击力。让怪进入攻击范围，光击阵砸在队列前端，让火球沿怪线穿透。","碎裂之矢可早学神灭斩，优先大招伤害。调整朝向，让面前锥形内争抢额外闪电的目标尽量少。","先扫掉木偶王身边的小怪，再交神灭斩，让额外闪电有机会重复命中首领。边跟灯边找角度。"],
-    "ru": ["Усиль перезарядку Light Strike Array и урон атак. Бросай заклинание перед группой в радиусе атаки, чтобы огненные шары прошили ряд.","Со Splintered Bolt рано бери Laguna Blade и её урон. Повернись так, чтобы в конусе было мало других целей.","Убей мелких врагов перед Laguna Blade, чтобы дополнительные разряды снова попали по боссу. Ищи угол по ходу света."],
-    "es": ["Reduce la recarga de Light Strike Array y sube el daño de ataque. Lánzalo delante de la fila dentro de tu alcance para que las bolas de fuego la atraviesen.","Con el rayo dividido, aprende Laguna Blade pronto y mejora su daño. Apunta donde haya pocos blancos en el cono.","Limpia los esbirros antes de Laguna Blade para repetir impactos sobre el jefe. Busca el ángulo mientras sigues el foco."]
+    "en": ["Prioritize Light Strike Array cooldown and attack damage. Drop it in front of a group in attack range so the fireballs pierce the row.","With Splintered Bolt, learn Laguna Blade early and favor its damage. Aim into a cone with the fewest competing targets.","Clear clowns with Dragon Slave from the side of the light. Leave after one cast if another attack is coming. With Splintered Bolt, clear the cone before casting Laguna Blade on the boss."],
+    "zh": ["主光击阵，找冷却和攻击力。让怪进入攻击范围，光击阵砸在队列前端，让火球沿怪线穿透。","碎裂之矢可早学神灭斩，优先大招伤害。调整朝向，让面前锥形内争抢额外闪电的目标尽量少。","从亮区侧面用龙破斩扫小丑。下一次预警前只够放一个技能时，打完就走。有碎裂之矢时，清空正面杂兵再对首领交神灭斩。"],
+    "ru": ["Усиль перезарядку Light Strike Array и урон атак. Бросай заклинание перед группой в радиусе атаки, чтобы огненные шары прошили ряд.","Со Splintered Bolt рано бери Laguna Blade и её урон. Повернись так, чтобы в конусе было мало других целей.","Из светлого круга зацепи клоунов Dragon Slave сбоку. Если близка новая атака, уйди после одного заклинания. С Splintered Bolt расчисти сектор до Laguna Blade по боссу."],
+    "es": ["Reduce la recarga de Light Strike Array y sube el daño de ataque. Lánzalo delante de la fila dentro de tu alcance para que las bolas de fuego la atraviesen.","Con el rayo dividido, aprende Laguna Blade pronto y mejora su daño. Apunta donde haya pocos blancos en el cono.","Mata payasos con Dragon Slave desde un lado del círculo. Si se acerca otra alerta, sal tras un lanzamiento. Con Splintered Bolt despeja el cono antes de usar Laguna Blade contra el jefe."]
   },
   "marci": {
     "role": "damage",
@@ -184,10 +184,10 @@
     "aliases": "白虎 pom 米拉娜 potm",
     "souvenirs": ["moonstrider_saddle","moonlit_fletching"],
     "items": ["mjollnir","hydras_breath","dc_ballista"],
-    "en": ["Upgrade Leap charges and attack speed. Leap across danger and land beside your main attacker to share the buff.","With Moonlit Fletching, prioritize Sacred Arrow damage. Arrange to finish Captains with it for permanent arrow damage.","Keep a Leap for the wheel and land inside the moving circle. Break boxes from range while the other carry stays on the boss."],
-    "zh": ["优先跳跃充能和攻速。跳过危险区，落在主输出身边，把跳跃增益分给他。","月光箭羽路线主月神之箭，和队友约好用箭收队长怪，叠永久箭伤。","留一跳躲独轮车，落点选在移动灯圈里。远程帮忙拆箱，让另一名主力继续打首领。"],
-    "ru": ["Бери заряды Leap и скорость атаки. Перепрыгни опасность и приземлись возле стрелка, чтобы поделиться усилением.","С Moonlit Fletching усиливай Sacred Arrow. Добивай ею капитанов ради постоянного урона стрелы.","Оставь прыжок на колесо и приземлись в свете. Ломай ящики издалека, пока второй стрелок атакует босса."],
-    "es": ["Mejora las cargas de Leap y la velocidad de ataque. Salta sobre el peligro y aterriza junto al atacante para compartir la mejora.","Con el plumaje, mejora Sacred Arrow y coordina remates de capitanes para aumentar su daño permanente.","Guarda un salto para la rueda y aterriza dentro del foco. Rompe las cajas desde lejos mientras el otro atacante se centra en el jefe."]
+    "en": ["Upgrade Leap charges and attack speed. Leap across danger and land beside your main attacker to share the buff.","With Moonlit Fletching, prioritize Sacred Arrow damage. Arrange to finish Captains with it for permanent arrow damage.","Save a Leap for the unicycle and face into the light before jumping. Call first hits on a rescue box. If you must dodge, ask for cover so a teammate keeps hitting."],
+    "zh": ["优先跳跃充能和攻速。跳过危险区，落在主输出身边，把跳跃增益分给他。","月光箭羽路线主月神之箭，和队友约好用箭收队长怪，叠永久箭伤。","留一跳躲独轮车，先转向亮区再跳。能打救人箱就报“我先打”，需要躲招就报“接箱”，等队友接上再换位置。"],
+    "ru": ["Бери заряды Leap и скорость атаки. Перепрыгни опасность и приземлись возле стрелка, чтобы поделиться усилением.","С Moonlit Fletching усиливай Sacred Arrow. Добивай ею капитанов ради постоянного урона стрелы.","Сохрани Leap от моноцикла и повернись к свету. Назови ящик, который бьёшь. Перед уходом от атаки попроси союзника продолжить."],
+    "es": ["Mejora las cargas de Leap y la velocidad de ataque. Salta sobre el peligro y aterriza junto al atacante para compartir la mejora.","Con el plumaje, mejora Sacred Arrow y coordina remates de capitanes para aumentar su daño permanente.","Guarda un Leap para el monociclo y mira a la luz antes de saltar. Avisa cuando empieces a abrir la caja y pide relevo si tienes que esquivar."]
   },
   "muerta": {
     "role": "damage",
@@ -234,10 +234,10 @@
     "aliases": "火枪 矮子 卡德尔 小炮 снайпер",
     "souvenirs": ["training_scope","drum_magazine"],
     "items": ["ultimate_scepter","greater_crit","dc_ballista"],
-    "en": ["Learn Assassinate early. Call Captain finishes, aim through them into the wave and take the kill to build Agility and Assassinate damage. Stacks are capped per stage.","With the magazine, upgrade Take Aim duration and Headshot. Set your firing angle first and attack continuously to stack speed.","Take Aim slows you. Wait for the wheel to pass and the light to settle, then commit. On the move, clear boxes before starting a long shot."],
-    "zh": ["早学暗杀，和队友约好留队长怪的尾刀。让队长站在怪群前方，一枪穿透后排，收掉队长叠敏捷和暗杀伤害。每关叠层有上限。","弹鼓就转瞄准持续时间和爆头。先站好输出角度再开瞄准，靠连续普攻叠攻速。","瞄准会减速，等独轮车经过、灯圈位置稳定再开。移动阶段先拆救人箱，再考虑站定读暗杀。"],
-    "ru": ["Рано учи Assassinate. Добивай капитанов сквозным выстрелом вдоль волны, накапливая ловкость и урон Assassinate. На каждом этапе есть предел.","С магазином бери длительность Take Aim и Headshot. Займи позицию заранее и непрерывно атакуй для накопления скорости.","Take Aim замедляет. Дождись прохода колеса и остановки света. На ходу сначала разбей ящики, потом целься."],
-    "es": ["Aprende Assassinate pronto. Remata capitanes con la oleada detrás para acumular agilidad y daño de Assassinate. Hay un límite por etapa.","Con el tambor, mejora la duración de Take Aim y Headshot. Colócate antes de activar y dispara sin pausa para acumular velocidad.","Take Aim te ralentiza. Espera a que pase la rueda y se estabilice el foco. En movimiento rompe las cajas antes de apuntar."]
+    "en": ["Learn Assassinate early. Call Captain finishes, aim through them into the wave and take the kill to build Agility and Assassinate damage. Stacks are capped per stage.","With the magazine, upgrade Take Aim duration and Headshot. Set your firing angle first and attack continuously to stack speed.","If the unicycle crosses left to right, stop shooting and click twice to the same side, up or down. Retarget the boss from outside the fumes. Test one shot before committing to Take Aim."],
+    "zh": ["早学暗杀，和队友约好留队长怪的尾刀。让队长站在怪群前方，一枪穿透后排，收掉队长叠敏捷和暗杀伤害。每关叠层有上限。","弹鼓就转瞄准持续时间和爆头。先站好输出角度再开瞄准，靠连续普攻叠攻速。","独轮车从左往右来，停枪往上或下连点两次。人到尾气外再点首领，防止自动寻路折返。下一轮预警还没出，先试打一枪，再决定开不开瞄准。"],
+    "ru": ["Рано учи Assassinate. Добивай капитанов сквозным выстрелом вдоль волны, накапливая ловкость и урон Assassinate. На каждом этапе есть предел.","С магазином бери длительность Take Aim и Headshot. Займи позицию заранее и непрерывно атакуй для накопления скорости.","Если моноцикл едет слева направо, прерви атаку и дважды нажми вверх или вниз. Снова целься в босса за пределами облаков. Сделай выстрел, прежде чем включать Take Aim."],
+    "es": ["Aprende Assassinate pronto. Remata capitanes con la oleada detrás para acumular agilidad y daño de Assassinate. Hay un límite por etapa.","Con el tambor, mejora la duración de Take Aim y Headshot. Colócate antes de activar y dispara sin pausa para acumular velocidad.","Si el monociclo cruza de izquierda a derecha, deja de disparar y haz dos clics hacia el mismo lado, arriba o abajo. Vuelve a apuntar fuera del humo. Prueba un disparo antes de Take Aim."]
   },
   "spirit_breaker": {
     "role": "front",
@@ -274,10 +274,10 @@
     "aliases": "拍拍 拍拍熊 熊战 熊哥 урса",
     "souvenirs": ["bear_scouts_sash","dirty_claws"],
     "items": ["bfury","satanic","dc_paladin_sword"],
-    "en": ["Prioritize Fury Swipes and Overpower. Summon the cubs when the Captain is isolated so their attacks build stacks on the same target.","With Dirty Claws, improve Earthshock. Open with it to spread stacks, then use it again in the pack for spell lifesteal.","Clear distractions before summoning the cubs. Swipes have a cap and expire, so attack in bursts and keep Enrage for a dangerous exit."],
-    "zh": ["先补怒意狂击和超强力量。队长怪落单再叫小熊，让小熊集中攻击同一个目标叠层。","脏脏利爪转震撼大地，先踩一脚给整群叠层，血量下来再踩一脚利用法术吸血。","先清杂兵再叫熊。怒意狂击有上限也会过期，分段爆发，激怒留给危险的撤离。"],
-    "ru": ["Бери Fury Swipes и Overpower. Призывай медвежат к одинокому капитану, чтобы они копили заряды на одной цели.","С Dirty Claws усиливай Earthshock. Сначала наложи заряды на толпу, затем повтори удар для лечения.","Убери мелких врагов до призыва. У Swipes есть предел и время действия. Бей сериями, сохрани Enrage на выход."],
-    "es": ["Prioriza Fury Swipes y Overpower. Invoca a los oseznos con el capitán aislado para acumular cargas en el mismo objetivo.","Con las garras, mejora Earthshock. Pisa para acumular cargas en el grupo y repite para robar vida con el hechizo.","Despeja antes de invocar. Las cargas tienen límite y caducan. Ataca por ráfagas y guarda Enrage para salir."]
+    "en": ["Prioritize Fury Swipes and Overpower. Summon the cubs when the Captain is isolated so their attacks build stacks on the same target.","With Dirty Claws, improve Earthshock. Open with it to spread stacks, then use it again in the pack for spell lifesteal.","When the boss stops, approach on the clear side and spend one Overpower burst. With Bear Scout’s Sash clear nearby clowns before summoning cubs. Keep Enrage for a blocked exit."],
+    "zh": ["先补怒意狂击和超强力量。队长怪落单再叫小熊，让小熊集中攻击同一个目标叠层。","脏脏利爪转震撼大地，先踩一脚给整群叠层，血量下来再踩一脚利用法术吸血。","等首领停下，沿无云的一边贴近，开超强力量打一轮就撤。熊童军肩带路线先清旁边的小丑再叫熊。把激怒留给撤退被堵的时候。"],
+    "ru": ["Бери Fury Swipes и Overpower. Призывай медвежат к одинокому капитану, чтобы они копили заряды на одной цели.","С Dirty Claws усиливай Earthshock. Сначала наложи заряды на толпу, затем повтори удар для лечения.","Подойди с чистой стороны, когда босс встанет, и дай серию Overpower. С Bear Scout’s Sash убери клоунов перед призывом медвежат. Оставь Enrage на случай перекрытого отхода."],
+    "es": ["Prioriza Fury Swipes y Overpower. Invoca a los oseznos con el capitán aislado para acumular cargas en el mismo objetivo.","Con las garras, mejora Earthshock. Pisa para acumular cargas en el grupo y repite para robar vida con el hechizo.","Cuando pare el jefe, entra por el lado sin humo y usa una tanda de Overpower. Con Bear Scout’s Sash elimina payasos antes de invocar oseznos. Guarda Enrage para retirarte si te cierran el paso."]
   },
   "venomancer": {
     "role": "clear",

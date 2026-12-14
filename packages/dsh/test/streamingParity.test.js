@@ -68,7 +68,7 @@ function makeScriptedCtx(turns) {
 describe('Midway panel', () => {
   it('uses the host model for event questions and four-player reviews and emits only verified frames', async () => {
     const home = makeHome();
-    const advice = 'Regroup in the light before you shoot.';
+    const advice = 'Follow the light with short clicks into its front half. Step across a hook inside the circle. Wait for the hook to pass, even if the arena has lit up.';
     const ctx = makeScriptedCtx(['sniper_boss', 'score', 'forged'].map(ref => [
       { type: 'tool-call-delta', index: 0, id: ref, name: 'submit_midway_plan', argumentsDelta: JSON.stringify({ actions: ['focus_regroup'], refs: [ref] }) },
       { type: 'finish', reason: { kind: 'stop' } },

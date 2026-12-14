@@ -1,12 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
 import { DotaItemIcon } from '../agent/DotaAssetIcons';
 import { shareOrigin } from '../runtime/dota2aiRuntime';
-import { CHECKED_ON, choicesFor, guideFor, labels, plans, recipesFor, references, stages, tactics } from './guide';
+import { planUpgrades } from '../../lib/agent/midway/exchange.js';
+import { CHECKED_ON, catalog, choicesFor, exchange, finalStage, guideFor, labels, plans, recipesFor, references, stages, tactics, type Move } from './guide';
 import type { Hero, Stage, View } from './api';
 import { Icon, SourceLink, T, words } from './ui';
+import { ClearPath } from './ClearPath';
+import { BossPractice } from './BossPractice';
 
 const C = {
+  points: words('Fortune, shop or spells first?', '运气、商店、技能先点哪条？', 'Сначала везение, лавка или заклинания?', '¿Fortuna, tienda o hechizos primero?'),
+  route: words('First N5 clear · cumulative points', '首次冲 N5 · 局外累计点数', 'Первый N5 · сумма очков до забега', 'Primer N5 · puntos acumulados antes de jugar'),
+  practice: words('Practice first', '先练这一点', 'Начни с этого', 'Practica primero'),
   opening: words('Opening souvenir', '开局纪念品', 'Стартовый сувенир', 'Recuerdo inicial'),
   reroute: words('If it doesn’t drop', '没刷到就转', 'Если нет в выборе', 'Si no aparece'),
   compare: words('Compare your souvenirs', '这局刷到别的纪念品？', 'Сравни выпавшие сувениры', 'Compara tus recuerdos'),
@@ -23,10 +29,12 @@ const C = {
   more: words('Community picks & sources', '社区常见选择与资料来源', 'Выбор игроков и источники', 'Elecciones y fuentes'),
 };
 
-function ShareGuide({ hero, roll }: { hero: Hero; roll: string[] }) {
+function ShareGuide({ hero, roll, move }: { hero: Hero; roll: string[]; move: Move | null }) {
   const { lang, L } = useLang();
   const [result, setResult] = useState<'copied' | 'manual' | null>(null);
-  const url = shareOrigin() + '/pve?' + new URLSearchParams({ hero: hero.key, lang, ...(roll.length ? { roll: roll.join(',') } : {}) });
+  const url = shareOrigin() + '/pve?' + new URLSearchParams({
+    hero: hero.key, lang, ...(roll.length ? { roll: roll.join(',') } : {}), ...(move ? { move } : {}),
+  });
   return (
     <>
       <button type="button" className="mw-text" onClick={async () => {
@@ -45,6 +53,9 @@ interface GuideProps {
   roll: string[];
   setRoll: (keys: string[]) => void;
   onView: (view: View) => void;
+  move: Move | null;
+  setMove: (value: Move | null) => void;
+  askMove: (value: Move) => void;
 }
 
 function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
@@ -71,8 +82,12 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
       ))}
     </div>
     <div aria-live="polite">
-      {pool.filter(o => roll.includes(o.key)).map(({ key, name, detail, opening }) => (
-        <div className="mw-ref" key={key}><strong>{name} · {L(opening ? labels.opening : labels.flex)}</strong><p>{detail}</p></div>
+      {pool.filter(o => roll.includes(o.key)).map(({ key, name, detail, opening, early }) => (
+        <div className="mw-ref" key={key}>
+          <strong>{name} · {L(opening ? labels.opening : labels.flex)}</strong>
+          {early && <p className="mw-note">{L(labels.unlock)} · {early}</p>}
+          <p>{detail}</p>
+        </div>
       ))}
     </div>
     {!!roll.length && <div className="mw-row">
@@ -105,14 +120,53 @@ function Recipes({ hero }: { hero: Hero }) {
 }
 
 export function HeroGuide(props: GuideProps) {
-  const { hero, roll, onView } = props;
+  const { hero, roll, onView, move, setMove, askMove } = props;
   const { lang, L } = useLang();
   const [stage, setStage] = useState<Stage>('finale');
+  const practice = useRef<HTMLDivElement>(null);
+  const openMove = useRef(!!move);
+  useEffect(() => {
+    if (!openMove.current) return;
+    const frame = requestAnimationFrame(() => {
+      practice.current?.scrollIntoView?.({ block: 'start' });
+      openMove.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const showPractice = () => {
+    if (!finalStage(stage)) setStage('finale');
+    setMove(move ?? 'spotlight');
+    requestAnimationFrame(() => {
+      practice.current?.focus({ preventScroll: true });
+      practice.current?.scrollIntoView?.({ block: 'start' });
+    });
+  };
   const g = guideFor(hero.key, lang)!;
+  const route = planUpgrades(catalog.exchange, hero.core, 32)!.groups;
   const icons = plans[hero.key as keyof typeof plans].items as string[];
   const sources = references(hero.key, lang);
   return (
     <div className="mw-body mw-guide">
+      <section className="mw-learn">
+        <div className="mw-row">
+          <h3>{L(C.practice)}</h3>
+          <button type="button" className="mw-text" onClick={showPractice}>
+            <Icon name="crown" size={16} />{L(labels.move)} <Icon name="down" size={15} />
+          </button>
+        </div>
+        <p>{g.challenge}</p>
+        <p className="mw-ability"><strong>{L(labels.skillPlan)}</strong> {g.skillPlan}</p>
+        <div className="mw-early-plan">
+          <strong>{L(C.route)}</strong>
+          <ol>{route.map(({ path, spent }) =>
+            <li key={path}><b>{spent}</b> {L(exchange.tracks[path as keyof typeof exchange.tracks])}</li>)}</ol>
+        </div>
+        <button type="button" className="mw-text" onClick={() => onView('points')}>
+          <Icon name="points" size={16} />{L(C.points)} <Icon name="next" size={15} />
+        </button>
+      </section>
+      <ClearPath key={hero.key + ':' + roll.join(',')} hero={hero} roll={roll} />
+      <h3 className="mw-route-title">{L(C.recommended)}</h3>
       <div className="mw-choices">
         <section>
           <p className="mw-tag">{L(C.opening)}</p>
@@ -149,14 +203,20 @@ export function HeroGuide(props: GuideProps) {
         <h3>{L(C.tips)}</h3>
         <div className="mw-stage-switch" role="group" aria-label={L(C.tips)}>
           {(Object.keys(stages) as Stage[]).map(key => (
-            <button type="button" key={key} aria-pressed={stage === key} onClick={() => setStage(key)}>{L(stages[key])}</button>
+            <button type="button" key={key} aria-pressed={stage === key} onClick={() => {
+              setStage(key);
+              if (move && !finalStage(key)) setMove(null);
+            }}>{L(stages[key])}</button>
           ))}
         </div>
         <p aria-live="polite">{L(tactics[stage])}</p>
+        {finalStage(stage) && <div className="mw-practice-anchor" tabIndex={-1} ref={practice}>
+          <BossPractice hero={hero} move={move} select={setMove} ask={askMove} />
+        </div>}
       </section>
       <div className="mw-row mw-guide-foot">
         <button type="button" className="mw-text" onClick={() => onView('updates')}>{L(C.more)} <Icon name="next" size={15} /></button>
-        <ShareGuide key={hero.key + lang + roll.join(',')} hero={hero} roll={roll} />
+        <ShareGuide key={hero.key + lang + roll.join(',') + move} hero={hero} roll={roll} move={move} />
       </div>
       <div className="mw-notes">
         <span>{L(C.recommended)} · {L(T.checked)} {CHECKED_ON}</span>

@@ -1,0 +1,426 @@
+{
+  "spotlight": {
+    "lines": "277-L338",
+    "match": "9142007800",
+    "time": 2198,
+    "en": {
+      "title": "Spotlight & hooks",
+      "signal": "The light is moving right. You’re on its back edge and a hook crosses the middle.",
+      "steps": [
+        "Cancel the attack. Click open ground inside the right half, between the center and the front rim. Leave a step of light behind you.",
+        "If the hook comes from above, move left or right within the light. Pick the side with space, then follow the light again as the hook passes.",
+        "When the arena lights up, check for hooks still in flight. Take one attack after the hook passes and the ground is clear. Read the next cast."
+      ],
+      "fallback": "Pulled out? Once you regain control, click the nearest lit edge, then farther inside. Aim a dash ahead of the light. In Encore, healing, regeneration and lifesteal are halved outside it.",
+      "check": "Pause before the damage. Was your first click at the back rim? Was a hook still coming when Darkness ended?",
+      "example": "Sniper gained Darkness at 36:38, lost it at 36:45 and got hooked at 36:46.7. Check the hook before planting your feet."
+    },
+    "zh": {
+      "title": "追灯躲钩",
+      "signal": "灯圈往右走，你在左后沿。木偶王的钩子正穿过圈心。",
+      "steps": [
+        "松开攻击，先点圈内偏右的空地。把自己放在中心和前沿之间，给身后留出一步。",
+        "钩子从上方来，就在亮区内向左或向右挪。选还有亮地的那边，钩过身再向前跟，别顺着钩往后跑。",
+        "灯亮也先看钩。等飞向你的钩过身、脚下没新预警，再补一发普攻。接着看下一招。"
+      ],
+      "fallback": "被拉出圈，能控制英雄时先点最近的亮边，再点圈内。位移瞄准灯的去向。安可灯外治疗、恢复和吸血减半，别站在暗处对吸。",
+      "check": "回放停在掉血前。第一次点地有没有点到灯圈后沿？灯灭的效果消退时，有没有一支钩还在飞？",
+      "example": "36:38 火枪获得黑暗状态，36:45 解除，36:46.7 又被钩住。先看钩再站定。"
+    },
+    "ru": {
+      "title": "Свет и крюки",
+      "signal": "Свет идёт вправо. Ты у заднего края, крюк летит через центр.",
+      "steps": [
+        "Отмени атаку. Нажми на свободное место в правой части круга, между центром и передним краем. Оставь позади хотя бы шаг света.",
+        "Если крюк летит сверху, шагни влево или вправо внутри круга. Выбери сторону, где больше света. Пропусти крюк и продолжай идти за кругом.",
+        "Когда арена посветлеет, проверь, нет ли ещё летящих крюков. Если крюк прошёл и под ногами чисто, ударь один раз и смотри на следующий замах."
+      ],
+      "fallback": "Вытащили наружу? Как только вернётся управление, нажми на ближайший освещённый край, затем глубже в круг. Направь рывок по ходу света. На бис вне круга лечение, регенерация и вампиризм вдвое слабее.",
+      "check": "Пауза перед уроном. Первый клик пришёлся на задний край? Когда тьма рассеялась, крюк ещё летел?",
+      "example": "Sniper получил эффект тьмы в 36:38. В 36:45 эффект закончился, а в 36:46,7 героя зацепил крюк. Сначала проверь траекторию крюка."
+    },
+    "es": {
+      "title": "Luz y ganchos",
+      "signal": "La luz avanza a la derecha. Estás en el borde trasero y un gancho cruza el centro.",
+      "steps": [
+        "Cancela el ataque. Haz clic en un hueco de la mitad derecha del círculo, entre el centro y el borde delantero. Deja un paso iluminado detrás.",
+        "Si el gancho viene de arriba, da un paso a la izquierda o a la derecha dentro de la luz. Elige el lado con más espacio y sigue la luz al pasar el gancho.",
+        "Al iluminarse la arena, busca ganchos en vuelo. Cuando pase el tuyo y el suelo esté despejado, da un ataque y mira qué lanza después."
+      ],
+      "fallback": "Si te saca, en cuanto recuperes el control pulsa en el borde iluminado más cercano y luego más adentro. Apunta el salto hacia donde va la luz. En el bis, fuera del círculo se reducen a la mitad la curación, la regeneración y el robo de vida.",
+      "check": "Pausa antes del daño. ¿Pulsaste en el borde trasero? ¿Seguía un gancho en el aire cuando terminó la oscuridad?",
+      "example": "Sniper recibió oscuridad a 36:38, la perdió a 36:45 y lo enganchó un gancho a 36:46,7. Comprueba su trayectoria antes de pararte."
+    }
+  },
+  "unicycle": {
+    "lines": "79-L137",
+    "match": "9141280800",
+    "time": 2250,
+    "en": {
+      "title": "Unicycle & trail",
+      "signal": "The unicycle is crossing left to right. There’s room ahead but allies and a cloud behind you.",
+      "steps": [
+        "Read the direction of travel. For a horizontal dash, click above or below the lane. Pick a side clear of allies and old clouds.",
+        "Keep moving on that side after the wheel passes. The hit radius is 225 and the cloud radius is 450. A narrow dodge can still leave you in the trail.",
+        "Attack from outside the cloud. As melee, skirt its edge toward the end of the dash. Cross the old lane only when that cloud fades."
+      ],
+      "fallback": "Each cloud lasts 6 seconds and slows by 35%. Knocked in? Leave through the closest side as soon as you can move. Keep the hook dodge off the lane. Dash if cut off.",
+      "check": "Pause as the wheel passes. Did your second click stay on the same side or did an attack order walk you back through the cloud?",
+      "example": "Marci was slowed by the cloud at 37:32 and hooked at 37:33. Leave room to sidestep a hook when picking your exit."
+    },
+    "zh": {
+      "title": "独轮车与尾气",
+      "signal": "车从左往右冲。你面前有空路，正后方却是队友和云雾。",
+      "steps": [
+        "先看车头朝向。车横着来，第一下就点上方或下方的空地。挑远离队友、没有旧云的一侧。",
+        "车头擦过去，继续往同侧多走一段。碰撞半径 225，云雾半径 450。刚好躲开车的位置仍可能吃到尾气。",
+        "站在云外打。近战沿云边绕向首领停下的一端。想穿回原路，等那团云散了再过。"
+      ],
+      "fallback": "尾气持续 6 秒，减速 35%。被撞进云，能动就从最近的侧边出去。躲钩时也别点回车道，没路才交位移。",
+      "check": "暂停在车刚过身的一帧。第二次点地还在同一侧，还是已经右键首领、让英雄自动穿回云里？",
+      "example": "37:32 玛西中了尾气减速，37:33 又被钩住。选出口时要同时给钩子留一条横向退路。"
+    },
+    "ru": {
+      "title": "Моноцикл и облако",
+      "signal": "Моноцикл едет слева направо. Впереди свободно, а за тобой союзники и облако.",
+      "steps": [
+        "Посмотри, куда едет босс. Если он едет поперёк экрана, нажми выше или ниже его пути. Выбери сторону без союзников и старых облаков.",
+        "Когда колесо проедет, пройди ещё немного в ту же сторону. Радиус удара равен 225, а облака — 450. Даже если колесо не задело, можно попасть в облако.",
+        "Атакуй снаружи. В ближнем бою обогни облако к концу рывка. Пересекай старый путь только после того, как облако рассеется."
+      ],
+      "fallback": "Облако держится 6 секунд и замедляет на 35%. Если отбросило внутрь, выйди через ближайший боковой край. Уклоняясь от крюка, не возвращайся на след. Если путь отрезан, используй рывок.",
+      "check": "Поставь паузу, когда колесо проехало. Второй клик оставил тебя с той же стороны или приказ атаковать повёл через облако?",
+      "example": "В 37:32 Marci замедлило облако, а в 37:33 её зацепил крюк. При выходе оставляй место для шага вбок."
+    },
+    "es": {
+      "title": "Monociclo y rastro",
+      "signal": "El monociclo va de izquierda a derecha. Hay espacio delante, pero detrás hay aliados y una nube.",
+      "steps": [
+        "Mira la dirección de la carga. Si cruza en horizontal, haz clic por encima o por debajo de su camino. Elige un lado sin aliados ni nubes anteriores.",
+        "Cuando pase, avanza un poco más hacia ese mismo lado. El radio del impacto es 225 y el de la nube es 450. Esquivarlo por poco puede dejarte en el rastro.",
+        "Ataca desde fuera. Si eres cuerpo a cuerpo, rodea la nube hacia donde acabó la carga. Vuelve a cruzar solo cuando desaparezca esa nube."
+      ],
+      "fallback": "Cada nube dura 6 segundos y ralentiza un 35 %. Si te lanza dentro, sal por el lado más cercano en cuanto puedas. Esquiva el gancho sin volver al rastro. Usa movilidad si te cortan el paso.",
+      "check": "Pausa justo cuando pase la rueda. ¿El segundo clic te dejó en el mismo lado o una orden de ataque te hizo cruzar la nube?",
+      "example": "La nube ralentizó a Marci a 37:32 y un gancho la atrapó a 37:33. Al salir deja margen para dar un paso lateral."
+    }
+  },
+  "rescue": {
+    "lines": "207-L270",
+    "match": "9142007800",
+    "time": 2360,
+    "en": {
+      "title": "Rescue box",
+      "signal": "The alert names a teammate to revive. Their box is across a row of wheels.",
+      "steps": [
+        "Ping that box and call its side. Whoever can hit it without walking fires first. A second player takes a clear angle from the other side. All melee? Let the closest row pass before going in.",
+        "Both watch the health bar. If it stalls, call for the other player to take over. Alone? Line up with a gap, slip through and hit once between rows.",
+        "When the box breaks, check that the ally is back. Call out their exit before switching back to the boss."
+      ],
+      "fallback": "If a wheel threatens your spot, move into the gap while the other player keeps hitting. Both under threat? Both dodge, then resume.",
+      "check": "Rewind to the alert. Who hit first? Was the second player in range by the first time the bar stopped moving?",
+      "example": "At 39:21–39:35 Snapfire dealt 24,369 of this box’s 38,000 damage and Gyrocopter dealt the other 13,631."
+    },
+    "zh": {
+      "title": "点名救人箱",
+      "signal": "屏幕点名提示打破箱子救队友，箱子在飞轮来路的另一侧。",
+      "steps": [
+        "给那只箱子打信号，报方向。能原地打到的人先点箱，第二个人站到另一侧的安全位置补伤害。没人能远程打，就等最近一排轮子过去再贴近。",
+        "两边都看箱子血条。如果血条停了，喊另一人接手。只剩自己时，先找这波轮子的缺口，过一排打一下。",
+        "箱子破了看人有没有回来。接应的人先给回场路线报点，确认队友能走再把目标切回首领。"
+      ],
+      "fallback": "脚下有轮子就先点缺口，让另一人续打。两边都要躲就都停手，别把救人变成再送两条命。",
+      "check": "倒回提示出现那一刻。第一下谁打的？血条第一次停住时，第二个人已经在射程里了吗？",
+      "example": "39:21–39:35 这只箱子的 38,000 点伤害中，电炎绝手打了 24,369，矮人直升机打了 13,631。"
+    },
+    "ru": {
+      "title": "Ящик союзника",
+      "signal": "Игра называет союзника и просит разбить ящик для его воскрешения. Между вами ряд колёс.",
+      "steps": [
+        "Отметь нужный ящик и назови сторону. Кто достаёт с места, начинает бить. Второй заходит под безопасным углом с другой стороны. Если все ближнего боя, сначала пропустите ближайший ряд.",
+        "Следите за здоровьем ящика. Полоса встала — попроси второго продолжить. Если ты один, сначала выйди в просвет, потом нанеси один удар между рядами.",
+        "Когда ящик разобьют, проверь, вернулся ли союзник. Подскажи, куда ему выйти, затем переключайся на босса."
+      ],
+      "fallback": "На тебя катится колесо? Шагни в просвет, пока напарник бьёт. Если опасность грозит обоим, сначала уклонитесь вместе.",
+      "check": "Отмотай к уведомлению. Кто ударил первым? Когда полоска здоровья впервые замерла, второй игрок уже доставал до ящика?",
+      "example": "С 39:21 по 39:35 по этому ящику прошло 38 000 урона. Snapfire нанесла 24 369, Gyrocopter добавил 13 631."
+    },
+    "es": {
+      "title": "Caja de rescate",
+      "signal": "El aviso nombra a un aliado y pide romper la caja para revivirlo. Una fila de ruedas os separa.",
+      "steps": [
+        "Marca esa caja y di dónde está. Quien llegue desde su posición ataca primero. Otro busca un ángulo libre al otro lado. Si todos sois cuerpo a cuerpo, dejad pasar la primera fila antes de entrar.",
+        "Vigilad la barra de vida de la caja. Si se detiene, pide el relevo. Si estás solo, busca el hueco, pasa y da un golpe entre filas.",
+        "Cuando se rompa, comprueba que el aliado ha vuelto. Indícale por dónde salir antes de volver a atacar al jefe."
+      ],
+      "fallback": "Si viene una rueda hacia ti, ve al hueco mientras el otro sigue pegando. Si ambos estáis en peligro, esquivad primero y volved a atacar.",
+      "check": "Retrocede al aviso. ¿Quién dio el primer golpe? Cuando la barra dejó de bajar, ¿el segundo ya estaba a distancia de ataque?",
+      "example": "De 39:21 a 39:35, Snapfire hizo 24 369 de los 38 000 de daño a esta caja. Gyrocopter hizo los otros 13 631."
+    }
+  },
+  "thief": {
+    "lines": "207-L264",
+    "match": "9142007800",
+    "time": 2247,
+    "en": {
+      "title": "Stolen item",
+      "signal": "You can move again after the box opens, but an item is still locked. Several clowns are out.",
+      "steps": [
+        "Check the locked slot. Call “no escape” or “no lifesteal” as appropriate. Plan the next dodge without that item.",
+        "Track the clown from your box and ping it. Ask for fire from your side. Lost track? Start with the closest clown and focus one at a time.",
+        "Check your inventory after the kill. Wait for the slot to unlock before using it. Still locked? Mark the next clown and ignore the empty box."
+      ],
+      "fallback": "If there’s a rescue alert too, anyone in reach should hit that box first. Lost your escape? Stay inside and shoot across the cloud instead of chasing through it.",
+      "check": "Check the first command after the lock. Did you target a clown, attack an opened box or keep pressing the locked item?",
+      "example": "Around 37:30 Snapfire killed a box clown with Lil’ Shredder. The log identifies the target, but doesn’t say whose item it held."
+    },
+    "zh": {
+      "title": "装备被偷",
+      "signal": "箱子弹开，你能走了，但一件装备仍然锁着。场上有好几个小丑。",
+      "steps": [
+        "先看锁住的是哪一格，报“我没位移”或“我没吸血”。别把这件装备算进下一次保命。",
+        "盯住从自己那只箱子出来的小丑，给目标打信号。队友从同侧补伤害。看丢了就从最近的开始，集火一个，别分头追。",
+        "击杀后看物品栏，等那一格解锁再用。还锁着就重新标下一个，别一直点空箱子。"
+      ],
+      "fallback": "同时有人被点名关进救人箱，能打到救人箱的先救。被偷位移的人走内侧，隔着云打小丑，不跟它穿云。",
+      "check": "回看装备锁住后的第一条指令。你在打小丑、点已经弹开的箱子，还是在反复按锁住的装备？",
+      "example": "37:30 左右，电炎绝手的霹雳铁手击杀了出箱小丑。记录能确认目标，不能确认是谁的哪件装备。"
+    },
+    "ru": {
+      "title": "Украли предмет",
+      "signal": "Ящик открылся, ты снова можешь идти, но предмет заблокирован. Вокруг несколько клоунов.",
+      "steps": [
+        "Посмотри, какой слот заблокирован. Сообщи команде, если остался без отхода или вампиризма. Следующую атаку придётся пережить без этого предмета.",
+        "Отметь клоуна из своего ящика и попроси союзника с твоей стороны помочь. Потерял его из виду? Начните с ближайшего и бейте по одному.",
+        "После убийства проверь инвентарь. Дождись разблокировки слота. Если предмет не вернулся, отметь следующего клоуна и оставь пустой ящик."
+      ],
+      "fallback": "Если появился сигнал о спасении, те, кто достаёт до ящика союзника, бьют его первым. Без предмета для отхода оставайся с ближней стороны облака и стреляй через него.",
+      "check": "Проверь первый приказ после кражи. Ты бил клоуна, пустой ящик или пытался применить заблокированный предмет?",
+      "example": "Около 37:30 Snapfire убила клоуна с помощью Lil’ Shredder. Запись подтверждает цель, но не показывает, чей предмет был у клоуна."
+    },
+    "es": {
+      "title": "Objeto robado",
+      "signal": "La caja se abre y puedes moverte, pero un objeto sigue bloqueado. Hay varios payasos.",
+      "steps": [
+        "Revisa la casilla bloqueada. Avisa si te quedaste sin escape o sin robo de vida. Prepara la siguiente esquiva sin ese objeto.",
+        "Sigue al payaso que salió de tu caja y márcalo. Pide ayuda a los aliados de tu lado. Si lo pierdes, empezad por el más cercano y atacad juntos a uno cada vez.",
+        "Tras la baja, mira el inventario. Espera a que se desbloquee la casilla para usar el objeto. Si sigue bloqueada, marca al siguiente y deja la caja vacía."
+      ],
+      "fallback": "Si también hay aviso de rescate, los que lleguen a la caja del aliado la atacan primero. Si perdiste la movilidad, dispara desde este lado de la nube sin atravesarla.",
+      "check": "Revisa la primera orden tras el robo. ¿Atacaste a un payaso, a una caja abierta o intentaste usar el objeto bloqueado?",
+      "example": "Hacia 37:30 Snapfire eliminó a un payaso con Lil’ Shredder. El registro identifica el objetivo, pero no a quién pertenecía el objeto."
+    }
+  },
+  "wheels": {
+    "lines": "345-L398",
+    "match": "9141929300",
+    "time": 2316,
+    "en": {
+      "title": "Wheel rows",
+      "signal": "Wheels roll down the screen. The near gap is to your right. The next gap is farther left.",
+      "steps": [
+        "Look one row ahead. Click right at your current depth to line up with the nearest gap. Running straight down just keeps you in the path.",
+        "Wait for the two wheels flanking you to pass your row before moving left for the next gap. Cutting diagonally too early clips the first row.",
+        "Read each row. The base pattern has four waves. Resume damage or rescue only after the last nearby wheels are past."
+      ],
+      "fallback": "Wheels deal pure damage through debuff immunity. BKB won’t clear that lane. If you can’t walk out and have Wind Waker, lift yourself and steer to a clear landing away from the next row.",
+      "check": "Pause before the second hit. Did you cross before the first row passed or stop to attack after one gap?",
+      "example": "Mars took wheel hits at 38:37.7 and 38:39.6. Use the gap after the first row to read the next."
+    },
+    "zh": {
+      "title": "成排飞轮",
+      "signal": "飞轮从上往下压。眼前这一排右侧有缺口，下一排的缺口偏左。",
+      "steps": [
+        "把视线放到自己前方一排。在原来的高度往右点，先跟缺口对齐，不要顺着轮子一直往下跑。",
+        "等左右两只轮子过了你这条横线，才往左修正，去接下一排的缺口。提前斜着穿会撞上第一排。",
+        "每排都重新看。基础配置有四波。末排过身、身边没有后续轮子，再转身打首领或接手拆箱。"
+      ],
+      "fallback": "轮子是穿透减益免疫的纯粹伤害。别指望开黑皇杖硬穿。走不及且有风之杖，先吹自己，再往没有下一排轮子的地方移动落地。",
+      "check": "回放停在第二次中轮前。你是上一排还没过就横穿，还是过了一排就停下来攻击？",
+      "example": "38:37.7 和 38:39.6，玛尔斯连续两次受到飞轮伤害。用第一排过去的间隙提前找下一排。"
+    },
+    "ru": {
+      "title": "Ряды колёс",
+      "signal": "Колёса идут сверху вниз. В ближнем ряду проход справа, в следующем левее.",
+      "steps": [
+        "Смотри на один ряд вперёд. Нажми вправо на той же высоте и встань напротив ближнего прохода. Если бежать вниз, колёса будут догонять.",
+        "Дождись, пока оба колеса по бокам пересекут твою линию. Только тогда иди влево к следующему проходу. Ранний шаг по диагонали подставит под первый ряд.",
+        "Ищи проход заново в каждом ряду. Базовая атака состоит из четырёх волн. Возвращайся к боссу или ящику, когда рядом больше нет колёс."
+      ],
+      "fallback": "Чистый урон колёс проходит сквозь невосприимчивость к эффектам. BKB здесь не спасёт. Если пешком не успеть и есть Wind Waker, подними себя и сместись к месту, куда не идёт новый ряд.",
+      "check": "Пауза перед вторым попаданием. Ты пересёк первый ряд слишком рано или остановился бить после первого прохода?",
+      "example": "Mars получил урон колёс в 38:37,7 и 38:39,6. После первого ряда сразу ищи следующий проход."
+    },
+    "es": {
+      "title": "Filas de ruedas",
+      "signal": "Las ruedas bajan por la pantalla. El hueco de la fila cercana está a la derecha y el siguiente queda más a la izquierda.",
+      "steps": [
+        "Mira una fila por delante. Pulsa a la derecha a tu misma altura para alinearte con el primer hueco. Si corres recto hacia abajo sigues en la trayectoria.",
+        "Espera a que las dos ruedas de los lados rebasen tu línea antes de moverte a la izquierda. Cruzar en diagonal demasiado pronto te mete en la primera fila.",
+        "Busca cada hueco de nuevo. El patrón básico tiene cuatro oleadas. Vuelve a atacar o a rescatar cuando hayan pasado las últimas ruedas cercanas."
+      ],
+      "fallback": "Las ruedas hacen daño puro que atraviesa la inmunidad a efectos negativos. La BKB no abre paso. Si no llegas andando y tienes Wind Waker, elévate y muévete hacia una zona de caída libre de la próxima fila.",
+      "check": "Pausa antes del segundo golpe. ¿Cruzaste antes de que pasara la primera fila o te paraste a atacar al superar un hueco?",
+      "example": "Mars recibió daño de ruedas a 38:37,7 y 38:39,6. Aprovecha el tiempo entre filas para localizar el siguiente hueco."
+    }
+  },
+  "whip": {
+    "lines": "6-L72",
+    "match": "9142007800",
+    "time": 2249,
+    "en": {
+      "title": "Whip & fear",
+      "signal": "Cogliacci raises the whip toward you. An ally is directly behind you.",
+      "steps": [
+        "As melee, circle to his flank. At range, step left or right of the strike. Running straight back can leave you on the same line.",
+        "Hold your attacks after dodging the first lash. Check his facing on each swing and change sides if the next line covers you. Stay off your ally’s line.",
+        "A set has three lashes. Wait for the last strike and the danger underfoot to clear, then turn for one hit or a short cast."
+      ],
+      "fallback": "Feared by the first lash? Click off the line as soon as control returns. Allies can protect from the flank without walking through the strike.",
+      "check": "Pause after the first hit. When fear ended, did your first command take you off the line or back to your old firing spot?",
+      "example": "A whip left Sniper at 33 HP at 37:30.7. Fear ended about a second later. The next hit at 37:32.7 killed him."
+    },
+    "zh": {
+      "title": "连鞭与恐惧",
+      "signal": "木偶王朝你扬鞭。你站在他正前方，背后还有队友。",
+      "steps": [
+        "近战从他的侧面绕，远程向出手方向的左侧或右侧挪。沿着鞭子往后退，往往还在攻击线上。",
+        "躲过第一鞭就松开攻击。每次重新看朝向，下一条线扫向自己，再换一侧。别跟队友前后排成直线。",
+        "一组有三鞭。看到最后一次落地、脚边的危险区消失再回身，先打一发或一个短技能。"
+      ],
+      "fallback": "第一鞭吃到恐惧，等控制结束就重新点线外的地面。队友从侧面给保护，别穿过鞭线去接。",
+      "check": "把画面停在第一次被抽中后。控制解除的第一步是走出鞭线，还是回到原位继续打？",
+      "example": "37:30.7 火枪中鞭只剩 33 点生命。约一秒后恐惧结束，37:32.7 再中鞭倒地。"
+    },
+    "ru": {
+      "title": "Кнут и страх",
+      "signal": "Кольяччи заносит кнут в твою сторону. За тобой стоит союзник.",
+      "steps": [
+        "Вблизи смещайся к боку босса. Издалека шагни влево или вправо от удара. Отходя прямо назад, можно остаться на линии кнута.",
+        "После первого удара не спеши атаковать. Следи за направлением каждого замаха. Если следующая линия идёт на тебя, сместись снова. Не стой в одну линию с союзником.",
+        "В серии три удара. Дождись последнего и проверь землю под ногами. Если чисто, развернись для одного удара или быстрого заклинания."
+      ],
+      "fallback": "Первый удар наложил страх? Как только вернётся управление, нажми за пределами линии. Союзники могут прикрыть сбоку, не пересекая её.",
+      "check": "Пауза после первого удара. Когда страх закончился, ты ушёл с линии или вернулся на старую позицию?",
+      "example": "В 37:30,7 после удара кнутом у Sniper осталось 33 здоровья. Примерно через секунду страх прошёл. В 37:32,7 второй удар убил героя."
+    },
+    "es": {
+      "title": "Látigo y miedo",
+      "signal": "El jefe alza el látigo hacia ti y un aliado está justo detrás.",
+      "steps": [
+        "Si luchas cuerpo a cuerpo, rodea al jefe por el flanco. A distancia, da un paso a izquierda o derecha de la línea. Retroceder en línea recta puede dejarte en la trayectoria.",
+        "Después del primer latigazo, espera antes de atacar. Mira hacia dónde apunta en cada golpe y cambia de lado si apunta al tuyo. Evita alinearte con un aliado.",
+        "Cada serie tiene tres latigazos. Cuando pase el último y el suelo esté despejado, gira y da un golpe o usa una habilidad rápida."
+      ],
+      "fallback": "Si te aplica miedo, haz clic fuera de la línea al recuperar el control. Tus aliados pueden protegerte desde un lado sin cruzar el ataque.",
+      "check": "Pausa después del primer golpe. Al acabar el miedo, ¿saliste de la línea o volviste a tu posición de ataque?",
+      "example": "El látigo dejó a Sniper con 33 de vida a 37:30,7. El miedo terminó un segundo después. Otro golpe lo mató a 37:32,7."
+    }
+  },
+  "balls": {
+    "lines": "452-L535",
+    "match": "9142007800",
+    "time": 2381,
+    "en": {
+      "title": "Bouncing balls",
+      "signal": "A ball is still bouncing. You are between it and its next landing.",
+      "steps": [
+        "Read the shadow and landing spot. Take a short step across that line. Avoid running with the bounce or into another landing.",
+        "Once the first ball passes, look for the next roll. Where two paths cross, let the nearer ball through and cut behind it.",
+        "Cast once the last ball rolls past and any ground hazard has cleared. Melee heroes can wait on the flank for the boss."
+      ],
+      "fallback": "Stunned? Click open ground perpendicular to the roll as soon as you can move. Before dashing check the landing for a second ball.",
+      "check": "Pause on the first landing. Did your second click get you off the rolling path or just off the first impact spot?",
+      "example": "Sniper took three hits in two seconds at 39:42.3, 39:42.8 and 39:44.3. The third killed him."
+    },
+    "zh": {
+      "title": "弹球连晕",
+      "signal": "球落地后还在向前弹，你正好站在球与下一处落点的连线上。",
+      "steps": [
+        "先看球影和落点，往这条线的侧面短点。别沿它弹跳的方向跑，也别冲向另一颗球的落点。",
+        "过了眼前这一颗，先看后面一颗往哪滚。两颗交叉时，等近的那颗过身，再从它身后切过去。",
+        "等最后一颗从身边滚走、落点没有残留危险再施法。近战先在侧面等首领靠近。"
+      ],
+      "fallback": "被砸晕，能动马上点垂直于滚动方向的空地。要交位移，先看落点有没有第二颗球。",
+      "check": "回放停在第一颗落地时。你第二次点地是在避开滚动轨迹，还是只离开了最初的落点？",
+      "example": "39:42.3、39:42.8 和 39:44.3，火枪在两秒内吃到三次弹球伤害，第三次倒地。"
+    },
+    "ru": {
+      "title": "Прыгающие мячи",
+      "signal": "Мяч ещё прыгает. Ты стоишь между ним и следующей точкой падения.",
+      "steps": [
+        "Следи за тенью и местом падения. Сделай короткий шаг поперёк линии. Не беги по ходу отскока или под соседний мяч.",
+        "Пропустив первый мяч, проверь, куда катится следующий. Если траектории пересекаются, пропусти ближний и пройди за ним.",
+        "Начинай каст, когда последний мяч прокатился мимо и под ногами чисто. В ближнем бою подожди босса сбоку."
+      ],
+      "fallback": "Оглушили? Как только сможешь идти, нажми на свободное место сбоку от пути мяча. Перед рывком проверь, не летит ли туда другой.",
+      "check": "Пауза при первом падении. Второй клик вывел тебя с пути катящегося мяча или только с места первого удара?",
+      "example": "В 39:42,3, 39:42,8 и 39:44,3 Sniper трижды получил урон от мячей за две секунды. Третий удар стал смертельным."
+    },
+    "es": {
+      "title": "Pelotas y aturdimiento",
+      "signal": "Una pelota sigue rebotando y estás entre ella y el siguiente punto de caída.",
+      "steps": [
+        "Mira la sombra y el lugar de caída. Da un paso corto hacia un lado. Evita correr en la dirección del rebote o hacia otra caída.",
+        "Tras pasar la primera, mira adónde rueda la siguiente. Si se cruzan dos trayectorias, deja pasar la pelota más cercana y cruza por detrás.",
+        "Lanza tu habilidad cuando haya pasado la última pelota y el suelo esté despejado. Si eres cuerpo a cuerpo, espera al jefe en un flanco."
+      ],
+      "fallback": "¿Te aturdió? Al recuperar el control, haz clic en terreno libre perpendicular a la trayectoria. Antes de saltar comprueba que no vaya otra pelota hacia allí.",
+      "check": "Pausa en el primer impacto. ¿El segundo clic te sacó de la trayectoria o solo del punto de caída?",
+      "example": "Sniper recibió tres impactos en dos segundos, a 39:42,3, 39:42,8 y 39:44,3. El tercero lo mató."
+    }
+  },
+  "daggers": {
+    "lines": "112-L137",
+    "match": "9141280800",
+    "time": 2272,
+    "en": {
+      "title": "Side daggers & bleed",
+      "signal": "You cleared the lane, but daggers are flying off the side of the unicycle. Your health is still dropping after a hit.",
+      "steps": [
+        "Read their direction. Pick a gap between two blades outside the lane. Step sideways into that gap and stay off the cloud.",
+        "Call out the bleed if hit. When the slow wears off, keep moving off the blade line and watch your health for more ticks.",
+        "Reengage once your health stabilizes and the next path is clear. As melee, stay wide until the boss stops."
+      ],
+      "fallback": "At low health use an available shield or call for healing. Don’t count on surviving until your next lifesteal hit.",
+      "check": "Review the seconds after the hit. Was it the same bleed ticking or another hit from the wheel or cloud? Leave it unknown if you can’t tell.",
+      "example": "Kez started bleeding at 37:53.4. In this run he took another 130 damage each second for the next three seconds."
+    },
+    "zh": {
+      "title": "车边飞刀与流血",
+      "signal": "已经离开车道，侧面仍有飞刀。挨了一刀，车过去了血还在掉。",
+      "steps": [
+        "先看飞刀的来向，在车道外找两把刀之间的空隙。横向短点进空隙，别为了走远就绕回尾气里。",
+        "中了刀先报流血。减速结束继续挪到刀线一侧，盯住自己的血条，留意后续的伤害跳数。",
+        "血条稳住、下一条路没刀再回头打。近战先沿外围走，等首领停下再接近。"
+      ],
+      "fallback": "残血时先交可用的护盾或叫队友给治疗。别拿剩下的一点血赌能靠下一刀吸回来。",
+      "check": "回放看中刀后几秒。后续掉血是同一次流血还在跳，还是又碰了一次车或云？看不清就先记为未知。",
+      "example": "37:53.4 凯中刀并开始流血。之后连续三秒每秒又掉 130 点血，这是这局的实际伤害。"
+    },
+    "ru": {
+      "title": "Кинжалы и кровь",
+      "signal": "Ты ушёл с пути моноцикла, но сбоку ещё летят кинжалы. После попадания здоровье продолжает убывать.",
+      "steps": [
+        "Посмотри, куда летят кинжалы, и найди просвет между двумя лезвиями вне пути босса. Шагни в него, обходя облако.",
+        "Сообщи о кровотечении. Когда замедление спадёт, уйди с линии кинжалов. Следи за повторным уроном.",
+        "Атакуй, когда здоровье перестанет падать и путь будет свободен. В ближнем бою держись поодаль до остановки босса."
+      ],
+      "fallback": "Если здоровья мало, используй щит или попроси лечение. Можно не дожить до следующего удара с вампиризмом.",
+      "check": "Проверь несколько секунд после удара. Продолжалось кровотечение или тебя снова задело колесо либо облако? Если неясно, так и отметь.",
+      "example": "В 37:53,4 у Kez началось кровотечение. В этом забеге следующие три секунды он получал ещё по 130 урона в секунду."
+    },
+    "es": {
+      "title": "Dagas y sangrado",
+      "signal": "Ya saliste de la trayectoria del monociclo, pero siguen saliendo dagas por los lados. Tras un impacto, sigues perdiendo vida.",
+      "steps": [
+        "Mira de dónde vienen. Busca un hueco entre dos dagas fuera de la trayectoria de la carga. Entra con un paso lateral sin volver a la nube.",
+        "Si te alcanza, avisa del sangrado. Al pasar la ralentización, sal de la línea de las dagas y vigila los siguientes pulsos de daño.",
+        "Vuelve a atacar cuando se estabilice tu vida y la ruta esté libre. En combate cuerpo a cuerpo, mantén distancia hasta que pare el jefe."
+      ],
+      "fallback": "Si te queda poca vida, usa un escudo disponible o pide curación. Puede que no llegues al siguiente golpe con robo de vida.",
+      "check": "Revisa los segundos posteriores al impacto. ¿Seguía el mismo sangrado o te alcanzó el monociclo o la nube? Si no se distingue, déjalo como desconocido.",
+      "example": "Kez empezó a sangrar a 37:53,4. En esta partida recibió otros 130 de daño cada segundo durante los tres siguientes."
+    }
+  }
+}

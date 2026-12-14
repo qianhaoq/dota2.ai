@@ -4,9 +4,18 @@ import { useLang, SafeImg } from '../coach/ui';
 import { useDota2AiRuntime, shareOrigin } from '../runtime/dota2aiRuntime';
 import { posterVars } from '../agent/heroHue';
 import type { Hero } from './api';
+import { labels, tierNames } from './guide';
+
+export function Tier({ value, compact }: { value: number; compact?: boolean }) {
+  const { L } = useLang();
+  const bars = <span className="mw-meter" data-tier={value} aria-hidden="true"><i /><i /><i /></span>;
+  if (compact) return bars;
+  return <span className="mw-tier">{bars}<span className="cx-sr">{L(labels.tier)} </span>{L(tierNames[value - 1])}</span>;
+}
 
 export const words = (en: string, zh: string, ru: string, es: string) => ({ en, zh, ru, es });
 const paths = {
+  points: 'M4 18h3V9H4zM10.5 18h3V5h-3zM17 18h3v-6h-3zM3 21h18',
   crown: 'M3 6l4.5 4L12 4l4.5 6L21 6l-2 11H5L3 6ZM6 20h12',
   guide: 'M12 6C9.4 4 6 4 2 5v14c4-1 7.4-1 10 1 2.6-2 6-2 10-1V5c-4-1-7.4-1-10 1Zm0 0v14',
   ask: 'M6 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4Zm1-9h10M7 13h6',
@@ -47,6 +56,7 @@ export function SourceLink({ href, children }: { href: string; children: React.R
 
 export const T = {
   reward: words('Clear N5 or higher on every hero for Baby Roshan', '全英雄通关 N5 或更高难度，领混乱寰宇肉山宝宝', 'Пройди N5 или выше каждым героем, чтобы получить Baby Roshan', 'Supera N5 o más con cada héroe para conseguir a Baby Roshan'),
+  points: words('How to play', '玩法加点', 'Механики', 'Cómo jugar'),
   guide: words('Hero guide', '英雄攻略', 'Гайд', 'Guía'),
   ask: words('Ask', '问答', 'Вопросы', 'Preguntas'),
   review: words('Run review', '复盘', 'Разбор', 'Análisis'),

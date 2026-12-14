@@ -287,7 +287,7 @@ describe('event HTTP surface', () => {
     const frames = await sse(await post('ok', ask, { origin: new URL(base).origin }));
     expect(frames).toEqual([
       { evidence: [expect.objectContaining({ kind: 'guide' })] },
-      { text: '先跟灯移动，回到灯圈里再停下输出。别为了补最后一下攻击跟队伍脱节。' }, { done: true },
+      { text: '先跟灯移动，短点到亮圈前半边。钩从上方来，就在圈内往左右让一步。场地亮了也等钩过身再站定。' }, { done: true },
     ]);
     const refused = await post('ok', ask);
     expect(refused.status).toBe(429);
@@ -313,5 +313,72 @@ describe('event HTTP surface', () => {
     expect(JSON.stringify({ logs, frames, failure, context: paid.mock.calls })).not.toContain(synthetic);
     expect(complete).not.toHaveBeenCalled();
     expect(acquire).not.toHaveBeenCalled();
+  });
+});
+
+describe('Midway practices in chat and review', () => {
+  it('rejects out-of-range planner values and fabricated or misplaced moves', () => {
+    for (const choice of [
+      { points: -1, goal: 'shop' }, { points: 147, goal: 'fortune' }, { points: 1.5, goal: 'balanced' },
+      { points: 0, goal: '__proto__' }, { points: '12', goal: 'attack' }, { points: 8, goal: ['spells'] },
+    ]) expect(parseMidwayBody({ ...ask, choice }).error).toBe('invalid_run');
+    for (const move of ['__proto__', 'toString', 'fake', ['thief'], true]) {
+      expect(parseMidwayBody({ ...review, run: { stage: 'finale', move } }).error).toBe('invalid_run');
+    }
+    for (const stage of [null, 'rooms', 'first', 'second', 'shop']) {
+      expect(parseMidwayBody({ ...review, run: { id, stage, move: 'rescue' } }).error).toBe('invalid_run');
+    }
+    expect(parseMidwayBody({ ...ask, choice: { points: 0, goal: 'balanced', gain: 'free' } }).choice)
+      .toEqual({ points: 0, goal: 'balanced' });
+    expect(parseMidwayBody({ ...review, choice: { points: 8, goal: 'shop' } }).choice).toBeNull();
+  });
+
+  it('regenerates cumulative prices and the selected goal without taking client copy or confusing luck with drop rates', async () => {
+    const complete = vi.fn(async (_: any) => plan(['path_fortune', 'path_shop'], undefined, ['plan_6', 'rules_luck']));
+    const out = await answer({
+      ...ask, question: '有6点，攒到12点能保证开局拿到想要的纪念品吗？',
+      choice: { points: 6, goal: 'fortune', suggested: 'FREE_GUARANTEE' },
+    }, complete);
+    const context = JSON.parse(complete.mock.calls[0][0].messages[0].content);
+    expect(JSON.stringify(context)).not.toContain('FREE_GUARANTEE');
+    expect(context.facts.plan_6.detail).toContain('6 · 运气');
+    expect(context.facts.plan_12).toBeDefined();
+    expect(context.facts.path_fortune.detail).toContain('6 · 传说强化出现概率翻倍');
+    expect(context.facts.path_shop.detail).toContain('8 · 每局免费刷新 +1');
+    expect(context.facts.rules_shop.detail).toContain('限时特惠不能锁');
+    expect(adviceOf(out)).toContain('不能当成 12% 掉率');
+    expect(adviceOf(out)).toContain('32 齿轮');
+  });
+
+  it('keeps opening skill orders with the named run and does not use the examples as evidence of this attempt', async () => {
+    const complete = vi.fn(async (_: any) => plan(['clear_0'], undefined, ['sniper_tier', 'clear_0']));
+    const out = await answer({ ...ask, question: '狙击手上手难吗？一级能学暗杀吗？' }, complete);
+    const { facts } = JSON.parse(complete.mock.calls[0][0].messages[0].content);
+    expect(facts.clear_0.kind).toBe('guide');
+    expect(facts.clear_0.label).toContain('#9142103400');
+    expect(facts.clear_0.detail).toContain('暗杀 → 榴霰弹 → 榴霰弹 → 瞄准 → 榴霰弹 → 暗杀');
+    expect(facts.clear_1.label).toContain('#9142007800');
+    expect(facts.clear_1.detail).toContain('榴霰弹 → 爆头 → 榴霰弹 → 爆头 → 榴霰弹 → 暗杀');
+    expect(facts.clear_1.detail).not.toContain('一级可学');
+    expect(adviceOf(out)).toContain('需练习');
+    expect(adviceOf(out)).toContain('2:41 攻击之爪');
+    expect((await answer({ ...review, run: { stage: 'encore', move: 'rescue' } }, complete)).status).toBe('unsupported_answer');
+  });
+
+  it('marks a remembered mechanic as reported and distinguishes box and equipment decisions', async () => {
+    const complete = vi.fn(async (_: any) => plan(['reported'], undefined, ['move_thief', 'sniper_thief', 'check_thief']));
+    const out = await answer({ ...review, run: { id, stage: 'encore', move: 'thief' } }, complete);
+    const { facts, reported_move, run_refs } = JSON.parse(complete.mock.calls[0][0].messages[0].content);
+    expect(reported_move).toBe('move_thief');
+    expect(run_refs).toContain('reported');
+    expect(run_refs).not.toContain('move_thief');
+    expect(facts.reported).toMatchObject({ kind: 'reported', detail: '安可 · 装备被偷' });
+    expect(facts.move_rescue.detail).toContain('血条');
+    expect(facts.sniper_aid.detail).not.toBe(facts.sniper_thief.detail);
+    expect(facts.clown_damage).toBeUndefined();
+    expect(facts.box_damage).toBeUndefined();
+    expect(facts.verified_level).toBeUndefined();
+    expect(adviceOf(out)).toContain('先把榴霰弹铺在小丑要经过的地面');
+    expect(adviceOf(out)).not.toContain(facts.check_rescue.detail);
   });
 });

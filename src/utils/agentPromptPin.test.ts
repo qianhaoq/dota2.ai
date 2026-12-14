@@ -13,7 +13,7 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { MIDWAY_ADVISOR_VERSION, MIDWAY_PLAN, MIDWAY_REPAIR, midwaySystem } from '../../lib/agent/midway/advisor.js';
-import { priorities } from '../../lib/agent/midway/data.js';
+import { priorities, tactics, drills, clears, exchange, notes } from '../../lib/agent/midway/data.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
 import { TEAM_AUDIT_DEGRADED_TOOL_SPECS, TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
@@ -50,8 +50,8 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 3,
-  midway: '105b1e3fbf24d6dfa70f402ecddf636c01102e7992ec7dcb4240b41096b29b73',
+  midwayVersion: 4,
+  midway: '9a3df5349f04c2568fea75f6015ed86a0f0eaa35939f4efabbf855a75e68f859',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
@@ -163,7 +163,7 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
   it('pins the stateless event coach, its plan schema and its repair instruction', () => {
     expect(MIDWAY_ADVISOR_VERSION).toBe(SURFACE_PINS.midwayVersion);
     expect(sha256({
-      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem), tool: MIDWAY_PLAN, repair: MIDWAY_REPAIR, priorities,
+      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem), tool: MIDWAY_PLAN, repair: MIDWAY_REPAIR, priorities, tactics, drills, clears, exchange, notes,
     })).toBe(SURFACE_PINS.midway);
   });
 

@@ -4,18 +4,27 @@ import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
-import { heroFor, heroes, references, roles, rollFor } from './guide';
+import { heroFor, heroes, isMove, labels, references, roles, rollFor, tierNames, type Move } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from '../coach/MidwayArt';
-import { Icon, Portrait, SourceLink, T } from './ui';
+import { Icon, Portrait, SourceLink, T, Tier, words } from './ui';
 import type { Hero, View } from './api';
 import { HeroGuide } from './HeroGuide';
 import { Updates } from './Updates';
 import { Conversation } from './Conversation';
 import { RunReview } from './RunReview';
+import { Playbook, pointChoice } from './Playbook';
 import './pve.css';
+import './practice.css';
 
-const views: View[] = ['guide', 'ask', 'review', 'updates'];
+const views: View[] = ['guide', 'points', 'ask', 'review', 'updates'];
+const allTiers = words('All', '全部', 'Все', 'Todos');
+const howToGrade = words(
+  'Based on movement, timing and control of extra units. This rating describes the suggested playstyle. Win rates vary by team.',
+  '按推荐打法的走位、技能时机和多单位操作分档。表示上手难度，不能用来推算通关率。',
+  'Оценка учитывает перемещение, моменты применения умений и контроль юнитов. Шанс победы зависит и от команды.',
+  'Valoramos el movimiento, el momento de usar habilidades y el control de unidades. La probabilidad de ganar también depende del equipo.',
+);
 
 function Roster({ hero, completed, onSelect }: {
   hero: Hero; completed: Set<number>; onSelect: (h: Hero) => void;
@@ -23,13 +32,15 @@ function Roster({ hero, completed, onSelect }: {
   const { L } = useLang();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
+  const [tier, setTier] = useState(0);
   const [remaining, setRemaining] = useState(false);
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const query = search.toLowerCase().trim();
   const resolved = query && heroByInput(query)?.internalSlug;
-  const roster = heroes.filter(h => (!role || h.role === role) && (!remaining || !completed.has(h.id))
+  const candidates = heroes.filter(h => (!role || h.role === role) && (!remaining || !completed.has(h.id))
     && (resolved === h.key || [h.en, h.zh, h.key, h.aliases].join(' ').toLowerCase().includes(query)));
+  const roster = candidates.filter(h => !tier || h.tier === tier);
   const pick = (h: Hero) => {
     onSelect(h);
     setOpen(false);
@@ -58,11 +69,24 @@ function Roster({ hero, completed, onSelect }: {
             {Object.entries(roles).map(([key, label]) => <option key={key} value={key}>{L(label)}</option>)}
           </select>
         </div>
+        <div className="mw-tier-pick" role="group" aria-label={L(labels.tier)}>
+          {[allTiers, ...tierNames].map((name, i) => (
+            <button type="button" key={i} aria-pressed={i === tier} onClick={() => setTier(i)}>
+              {i > 0 && <Tier value={i} compact />}
+              {L(name)} <small>{i ? candidates.filter(h => h.tier === i).length : candidates.length}</small>
+            </button>
+          ))}
+        </div>
+        <details className="mw-tier-help">
+          <summary>{L(labels.tier)} <Icon name="down" size={14} /></summary>
+          <p className="mw-note">{L(howToGrade)}</p>
+        </details>
         <div className="mw-grid">
           {roster.map(h => (
             <button key={h.key} type="button" className="mw-tile" aria-pressed={h.key === hero.key}
-              title={L(h)} onClick={() => pick(h)}>
+              title={L(h) + ' · ' + L(tierNames[h.tier - 1])} onClick={() => pick(h)}>
               <Portrait hero={h} />
+              <Tier value={h.tier} compact />
               <span className="mw-tile-name">{L(h)}</span>
               {completed.has(h.id) && <span className="mw-done"><Icon name="check" size={14} /><span className="cx-sr">{L(T.marked)}</span></span>}
             </button>
@@ -70,7 +94,7 @@ function Roster({ hero, completed, onSelect }: {
         </div>
         {!roster.length && <div className="mw-empty" role="status">
           {completed.size === heroes.length && remaining ? L(T.completed) : L(T.empty)}
-          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); }}>{L(T.reset)}</button>
+          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); setTier(0); }}>{L(T.reset)}</button>
         </div>}
       </div>
     </aside>
@@ -84,6 +108,10 @@ export function MidwayPage() {
   const selected = heroFor(raw) ?? heroFor(raw && heroByInput(raw)?.internalSlug);
   const hero = selected ?? heroFor('sniper')!;
   const roll = rollFor(hero.key, params.get('roll')?.split(','));
+  const requested = params.get('move');
+  const move = isMove(requested) ? requested : null;
+  const [topic, setTopic] = useState<Move | 'points' | null>(null);
+  const choice = pointChoice(params);
   const tab = params.get('tab') as View;
   const view: View = views.includes(tab) ? tab : params.has('match') ? 'review' : 'guide';
   const completed = new Set(useUserState().midwayN5?.filter(id => heroes.some(h => h.id === id)));
@@ -99,8 +127,11 @@ export function MidwayPage() {
     }
     setParams(nextParams, { replace: true });
   };
-  const select = (h: Hero) => change({ hero: h.key, ...(h.key !== hero.key ? { roll: null } : {}) });
-  const visit = (tab: View) => change({ tab });
+  const select = (h: Hero) => {
+    if (h.key !== hero.key) setTopic(null);
+    change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null } : {}) });
+  };
+  const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null } : {}) });
   const tabs = useRef<HTMLElement>(null);
   const previous = useRef(view);
   useEffect(() => {
@@ -150,6 +181,7 @@ export function MidwayPage() {
                   <div className="mw-hero-title">
                     <h2>{L(hero)}</h2>
                     <span>{L(roles[hero.role as keyof typeof roles])}</span>
+                    <Tier value={hero.tier} />
                   </div>
                   <div className="mw-actions">
                     <button type="button" className="mw-mark" aria-pressed={cleared}
@@ -163,12 +195,21 @@ export function MidwayPage() {
                 </div>
               </div>
             )}
-            {view === 'guide' && <HeroGuide hero={hero} roll={roll} setRoll={keys => change({ roll: keys.join(',') || null })} onView={visit} />}
-            <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} key={lang + hero.key + ':' + roll.join(',')} /></div>
+            {view === 'guide' && <HeroGuide hero={hero} roll={roll} move={move} setMove={key => change({ move: key })}
+              askMove={key => { setTopic(key); visit('ask'); }}
+              setRoll={keys => { setTopic(null); change({ roll: keys.join(',') || null }); }}
+              onView={tab => { setTopic(null); visit(tab); }} />}
+            {view === 'points' && <Playbook hero={hero} choice={choice}
+              update={v => change({ points: String(v.points), goal: v.goal })}
+              ask={() => { setTopic('points'); visit('ask'); }}
+              guide={() => change({ tab: 'guide', move: null })} />}
+            <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll}
+              topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
+              key={lang + hero.key + ':' + roll.join(',')} /></div>
             <div hidden={view !== 'review'}>
               <RunReview key={[lang, params.get('match'), params.get('example')].join(':')} example={params.get('example')}
                 hero={hero} selected={!!selected} active={view === 'review'} matchId={params.get('match')}
-                onCompare={keys => change({ tab: 'guide', roll: keys.join(',') })}
+                onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, roll: keys.join(',') }); }}
                 onMatch={id => change({ match: id, tab: 'review', example: null })} onSelect={select} />
             </div>
             {view === 'updates' && <Updates key={hero.key + lang} hero={hero} />}

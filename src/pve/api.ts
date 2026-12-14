@@ -1,24 +1,26 @@
 import { AgentApiError } from '../agent/api';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import type { Lang } from '../coach/ui';
-import { heroFor, type heroes, type stages } from './guide';
+import { heroFor, type heroes, type Move, type stages } from './guide';
 
 export type Hero = typeof heroes[number];
 export type Stage = keyof typeof stages;
-export type View = 'guide' | 'ask' | 'review' | 'updates';
+export type View = 'guide' | 'points' | 'ask' | 'review' | 'updates';
 export interface Timed { time: number; name: string }
 export interface BossLog { boss: string; dealt: number | null; taken: number | null; deaths: number[] | null }
 export interface Player {
   hero: string; level: number | null; deaths: number | null; spent: number | null;
   items: string[] | null; skills: (string | null)[] | null;
   fights: BossLog[] | null; purchases: Timed[] | null; souvenirs: (Timed & { key: string })[] | null;
+  boxDamage?: number | null; clownDamage?: number | null;
 }
 export interface MidwayMatch {
-  id: string; win: boolean | null; duration: number | null; parsed: boolean | null; difficulty: null;
+  id: string; win: boolean | null; duration: number | null; parsed: boolean | null; difficulty: 'N5' | null;
   players: Player[]; canSupplement: boolean;
 }
 export interface Run {
   id: string | null; notes: string; stage: Stage | null; difficulty: string | null; souvenirs: boolean;
+  move?: Move | null;
 }
 export type Source<T> = { data: T; checked: string; stale: boolean };
 export interface Picks { total: number; picks: { key: string; runs: number }[] }

@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
-import { choicesFor, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf } from './guide';
+import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
 import { AgentApiError } from '../agent/api';
 import { useLang } from '../coach/ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { Conversation } from './Conversation';
+import { Recall } from './BossPractice';
 import { Icon, Portrait, SourceLink, T, words } from './ui';
 import { getRun, requestParse, type Hero, type MidwayMatch, type Player, type Stage } from './api';
 
 const C = {
+  verifiedNote: words('Only the difficulty is confirmed by our replay check. The scoreboard and event log cannot establish positioning.', '难度来自已核对的录像。记分板和事件日志无法还原当时的站位。', 'Сложность подтверждена по повтору. Таблица и журнал событий не показывают позицию.', 'La dificultad se verificó en la repetición. El marcador y el registro no establecen tu posición.'),
+  targets: words('Public logs can miss damage. Totals cannot establish successful rescues or item returns.', '公开日志可能漏记伤害。伤害合计不能证明救回了几人或找回了几件装备。', 'Урон может быть записан не полностью. Его сумма не показывает число спасений и возвращённых предметов.', 'Puede faltar daño en el registro público. El total no indica cuántos aliados u objetos se recuperaron.'),
   mismatch: words('This record does not confirm the listed hero and win. Try another example.', '对局记录未能证实这位英雄通关，请换一个案例。', 'Запись не подтверждает героя и победу. Выбери другой пример.', 'El registro no confirma el héroe y la victoria. Prueba otro ejemplo.'),
   import: words('Import a run', '导入活动对局', 'Загрузить матч', 'Importar partida'),
   paste: words('Match ID or match link', '比赛 ID 或对局链接', 'ID или ссылка на матч', 'ID o enlace de partida'),
@@ -83,6 +86,13 @@ function Details({ player, parsed, onCompare }: { player: Player; parsed: boolea
           ))}</tbody>
         </table>
       ) : parsed && <p className="mw-note">{L(C.noLog)}</p>}
+      {(player.boxDamage != null || player.clownDamage != null) && <div className="mw-targets">
+        <dl>
+          {row(L(labels.boxDamage), [num(player.boxDamage ?? null)])}
+          {row(L(labels.clownDamage), [num(player.clownDamage ?? null)])}
+        </dl>
+        <p className="mw-note">{L(C.targets)}</p>
+      </div>}
     </div>
   );
 }
@@ -141,6 +151,8 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const [note, setNote] = useState({ hero: hero.key, text: '' });
   const notes = note.hero === hero.key ? note.text : '';
   const [stage, setStage] = useState<Stage | null>(null);
+  const [recall, setRecall] = useState<{ hero: string; move: Move | null } | null>(null);
+  const move = finalStage(stage) && recall?.hero === hero.key ? recall.move : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
 
@@ -188,7 +200,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const manual = !record && (!id || !!error) && !busy;
   const canReview = !!player || (manual && (!!stage || !!notes.trim()));
   const withSouvenirs = supplement && !!player?.souvenirs?.length;
-  const run = { id: record?.id ?? null, notes: notes.trim(), stage, difficulty, souvenirs: withSouvenirs };
+  const run = { id: record?.id ?? null, notes: notes.trim(), stage, move, difficulty: record?.difficulty ? null : difficulty, souvenirs: withSouvenirs };
   return (
     <div className="mw-body mw-review">
       <h2 className="cx-sr">{L(T.review)}</h2>
@@ -229,7 +241,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </div>
         {player ? <Details player={player} key={player.hero} parsed={record.parsed} onCompare={onCompare} /> : <p className="mw-note">{L(C.select)}</p>}
         {!record.parsed && <ParseAction id={record.id} reload={() => load(supplement)} />}
-        <p className="mw-note">{L(C.caveat)}</p>
+        <p className="mw-note">{L(record.difficulty ? C.verifiedNote : C.caveat)}</p>
         {record.canSupplement && !supplement && <div className="mw-supplement">
           <button type="button" className="mw-text" disabled={busy} onClick={() => load(true)}>{L(C.check)}</button>
           <span className="mw-note">{L(C.optIn)}</span>
@@ -239,15 +251,19 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
       {(manual || player) && <section className="mw-notepad">
         <h3>{L(player ? C.add : C.manual)} · {L(hero)}</h3>
         <div className="mw-columns">
+          {record?.difficulty ? <div className="mw-verified"><strong>{L(labels.verified)}</strong> · {record.difficulty}</div> :
           <label>{L(T.difficulty)}
             <select value={difficulty ?? ''} onChange={e => setDifficulty(e.target.value || null)}>
               <option value="">{L(labels.unknown)}</option>
               {['N1', 'N2', 'N3', 'N4', 'N5'].map(v => <option key={v}>{v}</option>)}
               <option value="infinite">{L(labels.infinite)}</option>
             </select>
-          </label>
+          </label>}
           <label>{L(T.stage)}
-            <select value={stage ?? ''} onChange={e => setStage(e.target.value as Stage || null)}>
+            <select value={stage ?? ''} onChange={e => {
+              setStage(e.target.value as Stage || null);
+              setRecall(null);
+            }}>
               <option value="">{L(labels.unknown)}</option>
               {Object.entries(stages).map(([key, label]) => <option key={key} value={key}>{L(label)}</option>)}
             </select>
@@ -256,8 +272,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         {stage && <div className="mw-ref mw-stage-advice" aria-live="polite">
           <strong>{L(C.stageGuide)} · {L(stages[stage])}</strong>
           <p>{L(tactics[stage])}</p>
-          {(stage === 'encore' || stage === 'finale') && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
+          {finalStage(stage) && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
         </div>}
+        {finalStage(stage) && <Recall hero={hero} move={move} onChange={next => setRecall({ hero: hero.key, move: next })} />}
         <label>{L(C.note)}
           <textarea value={notes} placeholder={L(C.notes)} onChange={e => setNote({ hero: hero.key, text: e.target.value })} maxLength={1200} rows={3} />
         </label>

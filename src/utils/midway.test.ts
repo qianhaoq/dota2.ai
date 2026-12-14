@@ -151,7 +151,7 @@ describe('Midway record boundary', () => {
     const result = projectMatch(match(), ID, 'zh')!;
     expect(result).toMatchObject({ win: false, parsed: true, difficulty: null });
     expect(result.players[3]).toEqual({
-      hero: 'sniper', level: 27, deaths: 8, spent: 40637, souvenirs: null,
+      hero: 'sniper', level: 27, deaths: 8, spent: 40637, souvenirs: null, boxDamage: null, clownDamage: null,
       items: ['艾莫克之鞋', '撒旦之邪力', '代达罗斯之殇', '弩炮', '雷神之锤', '力量腰带'],
       skills: ['榴霰弹', null, '爆头', '瞄准', '暗杀'],
       fights: [{ boss: '帕格纳', dealt: 3481, taken: null, deaths: null },
@@ -166,7 +166,7 @@ describe('Midway record boundary', () => {
     const stripped = { ...match(), duration: null, players, od_data: undefined, radiant_win: null };
     const result = projectMatch(stripped, ID, 'en')!;
     expect(result).toMatchObject({ win: null, parsed: null, duration: null, difficulty: null });
-    expect(result.players[3]).toEqual({ hero: 'sniper', level: null, deaths: null, spent: null, items: null, skills: null, fights: null, purchases: null, souvenirs: null });
+    expect(result.players[3]).toEqual({ hero: 'sniper', level: null, deaths: null, spent: null, items: null, skills: null, fights: null, purchases: null, souvenirs: null, boxDamage: null, clownDamage: null });
     expect(projectMatch({ ...stripped, radiant_win: true }, ID, 'en')).toMatchObject({ win: true, difficulty: null });
     expect(projectMatch({ ...match(), radiant_win: true }, ID, 'en')!.win).toBeNull();
     const base = projectMatch({ ...match(), od_data: { has_parsed: false } }, ID, 'es')!;

@@ -1,39 +1,39 @@
 {
   "focus_regroup": {
-    "en": "Regroup in the light before you shoot.",
-    "zh": "先跟灯移动，回到灯圈里再停下输出。别为了补最后一下攻击跟队伍脱节。",
-    "ru": "Сначала вернись к команде в круг света, потом стреляй.",
-    "es": "Reúnete con tu equipo bajo el foco antes de disparar."
+    "en": "Follow the light with short clicks into its front half. Step across a hook inside the circle. Wait for the hook to pass, even if the arena has lit up.",
+    "zh": "先跟灯移动，短点到亮圈前半边。钩从上方来，就在圈内往左右让一步。场地亮了也等钩过身再站定。",
+    "ru": "Короткими шагами держись в передней половине круга. Уходи от крюка вбок внутри света. Даже если арена посветлела, дождись, пока крюк пройдёт.",
+    "es": "Sigue la luz con clics cortos hacia su mitad delantera. Esquiva el gancho de lado dentro del círculo. Aunque se ilumine la arena, espera a que pase antes de pararte."
   },
   "focus_attack_window": {
-    "en": "Give up the last hit of a combo if the spotlight starts moving. Start the next combo just after a sweep, from the side with a clear exit.",
-    "zh": "灯圈一动就放弃连招的最后一下。等扫场结束，站到有退路的那一侧再打一套。",
-    "ru": "Если свет сдвинулся, прерви серию даже перед последним ударом. После взмаха выбери сторону с путём отхода и начни новую серию.",
-    "es": "Si se mueve el foco, corta el combo aunque falte un golpe. Tras el barrido, vuelve a atacar desde el lado con una salida libre."
+    "en": "Wait for the last nearby projectile to pass. Take one attack, check the floor, then decide if there’s time for a full cast. Break the combo if your exit closes.",
+    "zh": "等身边最后一道攻击过去，先补一发普攻。看完脚下再决定要不要读条，退路被封就立刻打断连招。",
+    "ru": "Пропусти последний снаряд рядом, ударь один раз и проверь землю. Только потом начинай длинный каст. Прерви серию, если выход закрывается.",
+    "es": "Deja pasar el último proyectil cercano, ataca una vez y mira el suelo antes de canalizar. Corta el combo si se cierra la salida."
   },
   "focus_unicycle": {
-    "en": "Move across the unicycle’s route before it reaches you. Wait for the trail to clear before crossing back, even if that delays your burst.",
-    "zh": "独轮车过来前就横移出车道。回身时等车尾的危险区消失，宁可把爆发往后挪。",
-    "ru": "Заранее сойди с пути моноцикла вбок. Дождись исчезновения следа, даже если придётся отложить серию ударов.",
-    "es": "Sal de la trayectoria del monociclo hacia un lado. Espera a que desaparezca el rastro para volver a cruzar, aunque retrases tu combo."
+    "en": "If the unicycle travels left to right, click above or below it. Keep going on that side. Clouds have twice the hit radius and linger for 6 seconds, so skirt them to get back.",
+    "zh": "独轮车从左往右冲就点上方或下方，车过了继续往同一侧走。尾气半径是碰撞半径的两倍，每团留 6 秒，沿边绕回去。",
+    "ru": "Если моноцикл идёт слева направо, нажми выше или ниже и продолжи в ту же сторону. Радиус облака вдвое больше радиуса удара. Обходи каждое облако в течение 6 секунд.",
+    "es": "Si el monociclo va de izquierda a derecha, pulsa arriba o abajo y sigue hacia ese lado. La nube tiene el doble de radio que el impacto y dura 6 segundos. Rodéala para volver."
   },
   "focus_knives": {
-    "en": "Find a fresh gap for each wave of knives. Cross through the gap, then stop near the middle of the light so either side stays open for the next wave.",
-    "zh": "每一波飞刀都重新找缺口。穿过去就往灯圈中间靠，下一波往两边都能躲。",
-    "ru": "В каждой волне ножей ищи новый просвет. Пройдя его, держись ближе к центру света, чтобы можно было уклониться в любую сторону.",
-    "es": "Busca un hueco nuevo en cada oleada de cuchillos. Tras cruzarlo, acércate al centro del foco para poder esquivar hacia ambos lados."
+    "en": "Take the nearest gap between blades without crossing the unicycle trail. If you’re bleeding, move to clear ground and check the next health tick before going back in.",
+    "zh": "在车道外短点进两把飞刀之间的空隙。中了流血先离开刀线，看血条还会不会往下跳，别残血回头追。",
+    "ru": "Войди в ближайший просвет между кинжалами вне следа моноцикла. При кровотечении выйди в безопасное место и проверь повторный урон, прежде чем вернуться.",
+    "es": "Entra en el hueco más cercano entre dagas sin cruzar el rastro. Si sangras, sal de la trayectoria y revisa el siguiente pulso de daño antes de volver."
   },
   "focus_rescue": {
-    "en": "Assign one ranged hero to break boxes. Have a teammate clear their path so the rest can keep hitting the boss.",
-    "zh": "开打前定一名远程负责拆箱救人，再让一个队友清路，其余人继续打首领。",
-    "ru": "Заранее поручите ящики герою дальнего боя. Один союзник расчищает ему путь, остальные бьют босса.",
-    "es": "Asignad las cajas a un héroe a distancia. Que un aliado le abra paso mientras el resto sigue atacando al jefe."
+    "en": "Ping the box named by the rescue alert. One ally starts in range and another covers a second angle. When wheels cross one player’s path, the other keeps hitting. If both have to move, dodge together first.",
+    "zh": "按救人提示标记箱子。能原地打到的先点箱，另一人换个角度补。飞轮逼一人走就由另一人接手，两人都要躲就先一起停手。",
+    "ru": "Отметь ящик союзника по уведомлению. Кто достаёт с места, бьёт первым. Второй помогает с другого угла. Когда один уходит от колёс, другой продолжает бить. Если угроза обоим, сначала уклонитесь.",
+    "es": "Marca la caja señalada por el aviso. Quien llegue ataca primero y otro ayuda desde otro ángulo. Si uno esquiva las ruedas, el otro sigue golpeando. Si amenazan a ambos, esquivad primero."
   },
   "focus_healing": {
-    "en": "During Encore, call which edge of the light to meet at. Keep a save ready for the crossing and use the main heal once the group is back inside.",
-    "zh": "安可阶段提前喊好往灯圈哪一侧集合。转场时留一个保人技能，回灯后再交主要治疗。",
-    "ru": "На бис договоритесь, у какого края света собраться. Оставь защитное умение для перехода, основное лечение дай в кругу.",
-    "es": "En el bis, acordad en qué borde del foco reuniros. Reserva una habilidad de protección para el traslado y la cura principal para la vuelta al círculo."
+    "en": "In Encore, healing, regeneration and lifesteal are halved outside the spotlight. Use protection to cover the return, then heal together in the light.",
+    "zh": "安可阶段灯外治疗、恢复和吸血减半。掉队时先给减伤或护盾争取回灯时间，主治疗留到人回亮区再交。",
+    "ru": "На бис вне света лечение, регенерация и вампиризм вдвое слабее. Прикрой отход защитой, основное лечение дай в круге.",
+    "es": "En el bis, fuera de la luz se reducen a la mitad la curación, la regeneración y el robo de vida. Protege la retirada y cura dentro de la luz."
   },
   "focus_mobility": {
     "en": "If you have to keep moving, take the option you can use in short bursts. If you have a dash, save it for the way out.",
@@ -84,10 +84,10 @@
     "es": "El registro no muestra dónde estabas ni qué habilidad te remató. Describe qué ocurría en ese momento y qué escape tenías disponible."
   },
   "focus_difficulty": {
-    "en": "The public record omits difficulty. Confirm it in the game before marking a Puppet King clear on your checklist.",
-    "zh": "公开记录没有难度信息。请先在游戏里确认难度，再把这位英雄标记为木偶王通关。",
-    "ru": "Сложность не указана в открытых данных. Проверь её в игре, прежде чем отмечать победу над Королём кукол.",
-    "es": "El registro público omite la dificultad. Compruébala en el juego antes de marcar la victoria contra el Rey Marioneta."
+    "en": "Check difficulty in the client before marking a win unless this page has verified the N5 replay. The scoreboard alone omits difficulty.",
+    "zh": "公开计分板没有难度。页面未显示录像已核实 N5 时，先在客户端确认，再标记通关。",
+    "ru": "В таблице нет сложности. Если повтор N5 здесь не проверен, сверь сложность в клиенте перед отметкой о победе.",
+    "es": "El marcador no incluye la dificultad. Si no aparece una repetición N5 verificada, confírmala en el juego antes de marcar la victoria."
   },
   "focus_sample": {
     "en": "The pick counts mix difficulties. Use them to find alternatives. They cannot tell you the Puppet King win rate.",

@@ -3,11 +3,16 @@ import { useLang } from '../coach/ui';
 import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
-import { choicesFor, guideFor, tactics } from './guide';
+import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, labels, moveKeys, tactics, tierNames, timeOf, type Move } from './guide';
+import type { PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
 
 const C = {
+  points: words('How should I allocate these points before the run, and why?', '局外这些点数优先投哪几格？为什么？', 'Куда вложить эти очки перед забегом и почему?', '¿Cómo distribuyo estos puntos antes de jugar y por qué?'),
+  tier: words('How hard is this hero? What should I practice?', '这个英雄难在哪？先练什么？', 'Что трудно у этого героя? С чего начать?', '¿Qué cuesta de este héroe? ¿Qué practico primero?'),
+  order: words('How did a winning team level and shop?', '有通关局的加点和出装顺序吗？', 'Какими были прокачка и покупки в победном забеге?', '¿Qué se mejoró y compró en una victoria?'),
+  apply: words('What should I click first, which skill do I save and when can I attack again?', '第一下点哪儿、留哪个技能、什么时候能打回去？', 'Куда нажать сначала, какое умение сохранить и когда снова бить?', '¿Dónde hago clic, qué habilidad guardo y cuándo vuelvo a atacar?'),
   compare: words('Which of these souvenirs would you take for N5? How should I adapt my build?', '这几件纪念品打 N5 怎么选？拿到后技能和出装怎么调整？', 'Какой из этих сувениров взять на N5? Как изменить прокачку и сборку?', '¿Cuál de estos recuerdos elegirías para N5? ¿Cómo adapto las habilidades y los objetos?'),
   faq: words('Quick answers', '速查问答', 'Быстрые ответы', 'Respuestas rápidas'),
   first: words('Which souvenir should I start with?', '开局选哪个纪念品？', 'Какой сувенир взять первым?', '¿Con qué recuerdo empiezo?'),
@@ -38,11 +43,18 @@ const C = {
 function QuickAnswers({ hero }: { hero: Hero }) {
   const { lang, L } = useLang();
   const g = guideFor(hero.key, lang)!;
+  const runs = clearsFor(hero.key, lang);
   const replies = [
     [L(C.first), g.primary + ' · ' + g.opening],
     [L(C.pivot), g.pivot + ' · ' + g.alternate],
     [L(C.buy), g.items.join(' → ') + '. ' + g.items[2] + ' = ' + g.parts.join(' + ')],
     [L(C.final), g.boss + ' ' + L(tactics.encore)],
+    [L(C.tier), L(tierNames[hero.tier - 1]) + ' · ' + g.challenge],
+    [L(labels.skillPlan), g.skillPlan],
+    ...(['luck', 'offers'] as const).map(key => {
+      const item = exchange.lessons[key];
+      return [L(item.title), L(item.body)];
+    }),
   ];
   return <section className="mw-faq">
     <h3>{L(C.faq)} · {L(hero)}</h3>
@@ -52,6 +64,29 @@ function QuickAnswers({ hero }: { hero: Hero }) {
         <p>{a}</p>
       </details>
     ))}
+    {!!runs.length && <details>
+      <summary>{L(C.order)}<Icon name="down" size={16} /></summary>
+      {runs.map(run => <p key={run.id}>
+        <strong>#{run.id} · {run.name}</strong><br />
+        {run.early && <>{L(labels.unlock)} · {run.early}<br /></>}
+        {L(labels.levels)} · {run.skills.slice(0, 6).join(' → ')}<br />
+        {L(labels.earlyBuys)} · {run.opening.map(p => timeOf(p.time) + ' ' + p.name).join(' → ')}<br />
+        {L(labels.shopLog)} · {run.purchases.map(p => timeOf(p.time) + ' ' + p.name).join(' → ')}<br />
+        {L(labels.inventory)} · {run.inventory.filter(Boolean).join(' · ')}
+      </p>)}
+    </details>}
+    <details>
+      <summary>{L(labels.move)}<Icon name="down" size={16} /></summary>
+      {moveKeys.map(k => {
+        const d = drillFor(k, hero.key, lang)!;
+        return <details key={k}>
+          <summary>{d.title}<Icon name="down" size={14} /></summary>
+          <p>{d.signal}</p>
+          <ol>{drills[k][lang].steps.map(s => <li key={s}>{s}</li>)}</ol>
+          <p>{d.skill}</p><p>{d.fallback}</p>
+        </details>;
+      })}
+    </details>
   </section>;
 }
 
@@ -65,10 +100,20 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll }: { hero: Hero; run?: Run; roll?: string[] }) {
+export function Conversation({ hero, run, roll, topic, choice }: {
+  hero: Hero; run?: Run; roll?: string[]; topic?: Move | null; choice?: PointChoice;
+}) {
   const { lang, L } = useLang();
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
-  const [question, setQuestion] = useState(options.length ? L(C.compare) : '');
+  const suggested = choice ? [choice.points + ' ' + L(labels.points), L(exchange.goals[choice.goal]), L(C.points)].join(' · ')
+    : topic ? drills[topic][lang].title + ' · ' + L(C.apply) : options.length ? L(C.compare) : '';
+  const [question, setQuestion] = useState(suggested);
+  const lastSuggestion = useRef(suggested);
+  useEffect(() => {
+    const last = lastSuggestion.current;
+    setQuestion(text => !text || text === last ? suggested : text);
+    lastSuggestion.current = suggested;
+  }, [suggested]);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,7 +134,7 @@ export function Conversation({ hero, run, roll }: { hero: Hero; run?: Run; roll?
     let failure = '';
     try {
       await askOnSurface('/api/pve/chat', {
-        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
+        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll, choice,
         history: turns.slice(-4).map(({ q, a }) => ({ q, a })),
       }, {
         onStep: () => {},
@@ -114,12 +159,14 @@ export function Conversation({ hero, run, roll }: { hero: Hero; run?: Run; roll?
   };
   return (
     <div className={run ? 'mw-talk' : 'mw-body mw-talk'}>
-      {!run && !options.length && !turns.length && <QuickAnswers hero={hero} />}
+      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
       <div className="mw-row">
         <h3><Icon name="ask" />{L(run ? C.review : C.ask)} · {L(hero)}</h3>
         {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
       </div>
       {!!options.length && <p className="mw-tag">{options.join(' · ')}</p>}
+      {(topic || choice) && suggested !== question && <button type="button" className="mw-text" disabled={busy}
+        onClick={() => setQuestion(suggested)}>{suggested}</button>}
       <div className="mw-history" aria-live="polite">
         {turns.map(({ q, a, evidence }, i) => (
           <article key={i}>

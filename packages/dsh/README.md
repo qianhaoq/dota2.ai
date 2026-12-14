@@ -9,7 +9,7 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 - **Powered by your DSH host models (`ctx.llm`)**: deep replay investigations (`runDeepReview` + `verifyReview`), follow-up chat (`runChat` + `verifyText`) and the patch advisor all run locally using the models you configured in DSH — defaulting to your selected DSH model, with an in-page switcher to compare any model in your DSH profile on the same match.
 - **Session tools, skill & clickable chat cards**: eleven `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match or player page in one click.
 
-The panel's **PVE** tab covers Midway of Madness. Pick a hero for a Puppet King (N5) guide and local checklist, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
+The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning difficulty, plan Strange Exchange upgrades and compare skill and item orders from verified Puppet King (N5) wins. Step through eight boss attacks, mark local clears, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
 
 ## Install
 

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { bindAccount, clearLocalIdentity, exportUserData, getUserState, importUserData, toggleMidwayClear } from '../user/userStore';
-import { guideFor, heroes, tactics } from './guide';
+import { drillFor, exchange, guideFor, heroes, labels, tactics } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { T } from './ui';
 import { MidwayPage } from './MidwayPage';
@@ -316,5 +316,155 @@ describe('Midway of Madness', () => {
     mount('lang=zh&tab=updates');
     await screen.findByText(/攻略核对后/);
     expect(element('.mw-updates .mw-ref a').textContent).toContain('2026-12-14');
+  });
+});
+
+describe('Midway N5 practice', () => {
+  it('combines the learning tier with nickname, role and local progress', () => {
+    mount('lang=zh&hero=sniper');
+    const tiers = () => Array.from(document.querySelectorAll('.mw-tier-pick small'), n => Number(n.textContent));
+    expect(tiers()).toEqual([31, 7, 18, 6]);
+    fireEvent.click(element('.mw-tier-pick button:nth-child(2)'));
+    expect(roster()).toHaveLength(7);
+    expect(roster().every(tile => tile.title.includes('易上手'))).toBe(true);
+    change('.mw-roster .mw-search input', '火枪');
+    expect(tiers()).toEqual([1, 0, 1, 0]);
+    expect(roster()).toHaveLength(0);
+    fireEvent.click(element('.mw-tier-pick button:nth-child(3)'));
+    expect(roster()).toHaveLength(1);
+    const other = heroes.find(h => h.role !== 'damage')!;
+    change('.mw-filters select', other.role);
+    expect(tiers()).toEqual([0, 0, 0, 0]);
+    change('.mw-filters select', 'damage');
+    fireEvent.click(element('.mw-mark'));
+    fireEvent.click(element('.mw-check input'));
+    expect(roster()).toHaveLength(0);
+    expect(tiers()).toEqual([0, 0, 0, 0]);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('keeps purchases, first six upgrades and early ultimate unlocks tied to one run', () => {
+    mount('lang=zh&hero=sniper&roll=lightning_hands');
+    expect(Array.from(document.querySelectorAll('.mw-early-plan li'), li => li.textContent))
+      .toEqual(['6 相关资源', '12 强化', '18 进攻', '26 商店', '32 运气']);
+    const run = () => element('.mw-clear-path');
+    const skills = () => Array.from(run().querySelectorAll('.mw-case-route > ol li'), n => n.textContent?.slice(1));
+    expect(run().textContent).toContain('#9142007800');
+    expect(skills()).toEqual(['榴霰弹', '爆头', '榴霰弹', '爆头', '榴霰弹', '暗杀']);
+    expect(run().querySelector('.mw-unlock')).toBeNull();
+    expect(element('.mw-case-buys').textContent).toContain('16:54金箍棒');
+    fireEvent.click(element('.mw-case-pick button'));
+    expect(skills()).toEqual(['暗杀', '榴霰弹', '榴霰弹', '瞄准', '榴霰弹', '暗杀']);
+    expect(element('.mw-unlock').textContent).toContain('暗杀');
+    expect(element('.mw-first-buys').textContent).toContain('2:41 攻击之爪 → 4:47 吸血面具 → 7:19 治疗指环');
+    expect(element('.mw-case-route dl').textContent).toContain('36:32');
+    expect(element('.mw-case-route a').getAttribute('href')).toContain('match=9142103400');
+    expect(within(element('.mw-roll')).getByRole('checkbox', { checked: true, name: '奥林匹斯护手' })).toBeTruthy();
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('switches the diagram, action and recovery together and shares no review context', async () => {
+    const writeText = vi.fn(async (_str: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      mount('lang=zh&hero=sniper&move=rescue&roll=gatling_core&tab=guide&match=' + id + '&points=12');
+      const guide = guideFor('sniper', 'zh')!;
+      const drill = drillFor('rescue', 'sniper', 'zh')!;
+      expect(element('.mw-practice .mw-fix').textContent).toContain(guide.aid);
+      expect(element('.mw-film').textContent).toContain('24,369');
+      const picture = () => element('.mw-map').innerHTML;
+      const opening = picture();
+      fireEvent.click(element('.mw-steps li:nth-child(2) button'));
+      expect(picture()).not.toBe(opening);
+      expect(element('.mw-steps [aria-pressed=true]').textContent).toContain(drill.steps[1]);
+      fireEvent.click(element('.mw-practice .mw-moves button:nth-child(4)'));
+      expect(element('.mw-practice .mw-fix').textContent).toContain(guide.thief);
+      expect(element('.mw-practice .mw-fix').textContent).not.toContain(guide.aid);
+      expect(element('.mw-steps li:first-child button').getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(screen.getByText(T.share.zh));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(Object.fromEntries(new URL(writeText.mock.calls[0][0]).searchParams))
+        .toEqual({ hero: 'sniper', lang: 'zh', roll: 'gatling_core', move: 'thief' });
+      fireEvent.click(element('.mw-practice > .mw-text'));
+      expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toContain('装备被偷');
+      change('.mw-talk textarea', '我的问题还没有写完');
+      tab(T.guide.zh);
+      fireEvent.click(element('.mw-practice > .mw-text'));
+      expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toBe('我的问题还没有写完');
+      expect(transport).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it.each(['en', 'zh', 'ru', 'es'] as const)('separates gameplay, before-run spending and hero skills in %s', lang => {
+    mount('lang=' + lang + '&hero=sniper&tab=points&points=999&goal=constructor');
+    expect(element('.mw-basics').textContent).toContain(exchange.lessons.loop.body[lang]);
+    expect(element('.mw-playbook').textContent).toContain(guideFor('sniper', lang)!.skillPlan);
+    expect(element('.mw-plan-result').textContent).toContain('18 / 18');
+    expect(element('.mw-allocation li:last-child summary').textContent).toContain(exchange.tracks.attack[lang]);
+    expect(element('.mw-encyclopedia').querySelectorAll('.mw-nodes > li')).toHaveLength(8);
+    change('.mw-plan-budget input', '147');
+    expect(document.querySelector('.mw-plan-result')).toBeNull();
+    expect(element('.mw-plan-budget input').getAttribute('aria-invalid')).toBe('true');
+    change('.mw-plan-budget input', '0');
+    expect(element('.mw-next').textContent).toContain('20');
+    change('.mw-plan-budget input', '146');
+    expect(element('.mw-plan-result').textContent).toContain('146 / 146');
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('prices unspent points, limits another reroll to the reserve and sends just the requested settings on submit', async () => {
+    transport.mockResolvedValueOnce(reply());
+    mount('lang=zh&hero=sniper&tab=points&points=6&goal=fortune');
+    expect(element('.mw-plan-result').textContent).toContain('6 / 6');
+    expect(element('.mw-allocation').textContent).toMatch(/运气.*传说/);
+    expect(element('.mw-plan').textContent).toContain('不能当成 12% 掉率');
+    fireEvent.click(element('.mw-goals button:nth-child(5)'));
+    change('.mw-plan-budget input', '7');
+    expect(element('.mw-next').textContent).toMatch(/商店.*免费.*留点 1.*还差 1 点.*34/);
+    change('.mw-plan-budget input', '8');
+    expect(element('.mw-allocation').textContent).toContain('免费');
+    expect(element('.mw-shop-budget output').textContent).toContain('差 125 金');
+    change('.mw-shop-budget input', '1925');
+    expect(element('.mw-shop-budget output').textContent).toContain('还剩 0 金');
+    change('.mw-shop-budget input', '-1');
+    expect(element('.mw-shop-budget output').textContent).toContain('正整数');
+    fireEvent.click(element('.mw-plan-result > button'));
+    expect(transport).not.toHaveBeenCalled();
+    expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toContain(exchange.goals.shop.zh);
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(0)).toMatchObject({ mode: 'ask', hero: 'sniper', choice: { points: 8, goal: 'shop' } });
+    expect(transport.mock.calls[0][1]?.body).not.toContain('1925');
+  });
+
+  it('never infers an attack from damage, keeps missing data unknown and clears recall on a stage change', async () => {
+    transport.mockResolvedValueOnce(Response.json({
+      ...record, difficulty: 'N5',
+      players: record.players.map(p => p.hero === 'sniper' ? { ...p, boxDamage: 1054, clownDamage: null } : p),
+    })).mockResolvedValueOnce(reply());
+    mount('lang=zh&hero=sniper&match=' + id);
+    await waitFor(() => expect(team()).toHaveLength(4));
+    expect(element('.mw-verified').textContent).toContain('N5');
+    expect(document.querySelectorAll('.mw-notepad select')).toHaveLength(1);
+    expect(element('.mw-targets').textContent).toMatch(/1,?054/);
+    expect(element('.mw-targets').textContent).toContain(labels.unknown.zh);
+    change('.mw-notepad select', 'encore');
+    expect(document.querySelector('.mw-recall .mw-ref')).toBeNull();
+    fireEvent.click(element('.mw-recall .mw-moves button:nth-child(3)'));
+    expect(element('.mw-recall .mw-ref').textContent).toContain(drillFor('rescue', 'sniper', 'zh')!.check);
+    fireEvent.click(element('.mw-recall .mw-moves button:nth-child(3)'));
+    expect(document.querySelector('.mw-recall .mw-ref')).toBeNull();
+    fireEvent.click(element('.mw-recall .mw-moves button:nth-child(4)'));
+    change('.mw-notepad select', 'shop');
+    expect(document.querySelector('.mw-recall')).toBeNull();
+    change('.mw-notepad select', 'finale');
+    expect(document.querySelector('.mw-recall .mw-ref')).toBeNull();
+    fireEvent.click(element('.mw-recall .mw-moves button:nth-child(3)'));
+    fireEvent.submit(element('.mw-review .mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(1).run).toMatchObject({ difficulty: null, move: 'rescue', stage: 'finale' });
+    expect(getUserState().midwayN5).toBeUndefined();
   });
 });

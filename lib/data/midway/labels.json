@@ -108,10 +108,10 @@
     "es": "Recuerdos"
   },
   "opening": {
-    "en": "Starting pool",
-    "zh": "开局池",
-    "ru": "Стартовый набор",
-    "es": "Grupo inicial"
+    "en": "Main pool",
+    "zh": "主池",
+    "ru": "Основной набор",
+    "es": "Grupo principal"
   },
   "flex": {
     "en": "Other souvenirs",
@@ -142,5 +142,167 @@
     "zh": "混合难度 · 选取局数 / 样本局数",
     "ru": "Все сложности · выборы / выборка",
     "es": "Todas las dificultades · elecciones / muestra"
+  },
+  "tier": {
+    "en": "Learning curve",
+    "zh": "上手难度",
+    "ru": "Сложность освоения",
+    "es": "Dificultad de manejo"
+  },
+  "easy": {
+    "en": "Easy",
+    "zh": "易上手",
+    "ru": "Легко",
+    "es": "Fácil"
+  },
+  "medium": {
+    "en": "Intermediate",
+    "zh": "需练习",
+    "ru": "Средне",
+    "es": "Intermedia"
+  },
+  "hard": {
+    "en": "Advanced",
+    "zh": "高难度",
+    "ru": "Сложно",
+    "es": "Avanzada"
+  },
+  "clear": {
+    "en": "N5 winning run",
+    "zh": "N5 通关实录",
+    "ru": "Победа на N5",
+    "es": "Victoria en N5"
+  },
+  "levels": {
+    "en": "First six upgrades",
+    "zh": "前六次加点",
+    "ru": "Первые шесть улучшений",
+    "es": "Primeras seis mejoras"
+  },
+  "shopLog": {
+    "en": "Major purchases",
+    "zh": "大件购买记录",
+    "ru": "Ключевые покупки",
+    "es": "Compras principales"
+  },
+  "escape": {
+    "en": "Dodging",
+    "zh": "躲招",
+    "ru": "Уклонение",
+    "es": "Esquiva"
+  },
+  "aid": {
+    "en": "Rescues",
+    "zh": "救人和转火",
+    "ru": "Спасение и смена цели",
+    "es": "Rescate y cambio de objetivo"
+  },
+  "move": {
+    "en": "Boss mechanics",
+    "zh": "木偶王拆招",
+    "ru": "Атаки босса",
+    "es": "Ataques del jefe"
+  },
+  "reviewCheck": {
+    "en": "Replay check",
+    "zh": "回看这一刻",
+    "ru": "Момент на повторе",
+    "es": "Revisa este instante"
+  },
+  "recovery": {
+    "en": "If caught",
+    "zh": "失误后",
+    "ru": "Если задело",
+    "es": "Si te alcanza"
+  },
+  "verified": {
+    "en": "Difficulty verified in the replay",
+    "zh": "录像已核实难度",
+    "ru": "Сложность проверена по повтору",
+    "es": "Dificultad verificada en la repetición"
+  },
+  "boxDamage": {
+    "en": "Box damage",
+    "zh": "对箱子的伤害",
+    "ru": "Урон по ящику",
+    "es": "Daño a la caja"
+  },
+  "clownDamage": {
+    "en": "Clown damage dealt",
+    "zh": "对出箱小丑的伤害",
+    "ru": "Урон по клоунам",
+    "es": "Daño a los payasos"
+  },
+  "points": {
+    "en": "Upgrade points",
+    "zh": "升级点数",
+    "ru": "Очки улучшений",
+    "es": "Puntos de mejora"
+  },
+  "node": {
+    "en": "Node",
+    "zh": "格",
+    "ru": "Ступень",
+    "es": "Nodo"
+  },
+  "nextNode": {
+    "en": "Next node",
+    "zh": "下一格",
+    "ru": "Следующая ступень",
+    "es": "Siguiente nodo"
+  },
+  "cogs": {
+    "en": "Cogs",
+    "zh": "齿轮",
+    "ru": "Шестерёнки",
+    "es": "Engranajes"
+  },
+  "preset": {
+    "en": "Recommended order",
+    "zh": "推荐点法",
+    "ru": "Порядок улучшений",
+    "es": "Orden sugerido"
+  },
+  "skillPlan": {
+    "en": "Skill priority",
+    "zh": "局内技能优先级",
+    "ru": "Приоритет навыков",
+    "es": "Prioridad de habilidades"
+  },
+  "cumulative": {
+    "en": "Points spent so far",
+    "zh": "累计点数",
+    "ru": "Всего очков",
+    "es": "Puntos acumulados"
+  },
+  "heroPath": {
+    "en": "Before the run",
+    "zh": "局外加点",
+    "ru": "Перед забегом",
+    "es": "Preparación"
+  },
+  "unlock": {
+    "en": "Available at level 1 with this souvenir",
+    "zh": "持有这件纪念品，一级可学",
+    "ru": "С этим сувениром доступно с 1-го уровня",
+    "es": "Con este recuerdo se puede aprender al nivel 1"
+  },
+  "earlyBuys": {
+    "en": "Opening purchases",
+    "zh": "前 3 笔购买",
+    "ru": "Первые покупки",
+    "es": "Primeras compras"
+  },
+  "later": {
+    "en": "Later souvenirs logged",
+    "zh": "后续纪念品记录",
+    "ru": "Другие сувениры в записи",
+    "es": "Recuerdos posteriores"
+  },
+  "bossCasts": {
+    "en": "Casts in the Cogliacci fight",
+    "zh": "木偶王战施法记录",
+    "ru": "Заклинания в финальном бою",
+    "es": "Lanzamientos ante Cogliacci"
   }
 }
