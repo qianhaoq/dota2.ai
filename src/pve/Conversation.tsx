@@ -10,7 +10,7 @@ import type { Hero, Run } from './api';
 
 const C = {
   points: words('How should I allocate these points before the run, and why?', '局外这些点数优先投哪几格？为什么？', 'Куда вложить эти очки перед забегом и почему?', '¿Cómo distribuyo estos puntos antes de jugar y por qué?'),
-  tier: words('How hard is this hero? What should I practice?', '这个英雄难在哪？先练什么？', 'Что трудно у этого героя? С чего начать?', '¿Qué cuesta de este héroe? ¿Qué practico primero?'),
+  tier: words('How do I play this hero? How hard is it?', '这个英雄怎么打？上手难吗？', 'Как играть за этого героя? Насколько это сложно?', '¿Cómo juego con este héroe? ¿Qué tan difícil es?'),
   order: words('How did a winning team level and shop?', '有通关局的加点和出装顺序吗？', 'Какими были прокачка и покупки в победном забеге?', '¿Qué se mejoró y compró en una victoria?'),
   apply: words('What should I click first, which skill do I save and when can I attack again?', '第一下点哪儿、留哪个技能、什么时候能打回去？', 'Куда нажать сначала, какое умение сохранить и когда снова бить?', '¿Dónde hago clic, qué habilidad guardo y cuándo vuelvo a atacar?'),
   compare: words('Which of these souvenirs would you take for N5? How should I adapt my build?', '这几件纪念品打 N5 怎么选？拿到后技能和出装怎么调整？', 'Какой из этих сувениров взять на N5? Как изменить прокачку и сборку?', '¿Cuál de estos recuerdos elegirías para N5? ¿Cómo adapto las habilidades y los objetos?'),
@@ -159,7 +159,6 @@ export function Conversation({ hero, run, roll, topic, choice }: {
   };
   return (
     <div className={run ? 'mw-talk' : 'mw-body mw-talk'}>
-      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
       <div className="mw-row">
         <h3><Icon name="ask" />{L(run ? C.review : C.ask)} · {L(hero)}</h3>
         {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
@@ -204,6 +203,7 @@ export function Conversation({ hero, run, roll, topic, choice }: {
       {busy && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />
+      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
     </div>
   );
 }

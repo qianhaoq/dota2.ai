@@ -1,6 +1,6 @@
 # Midway of Madness · Puppet King (N5)
 
-[迷乱奇境专区](https://dota2.ai/pve?lang=zh) 收录本次活动的 31 位英雄。按上手难度选英雄，查看与开局纪念品对应的 N5 胜局、技能顺序、购买时间、出装和终场分工。点[玩法加点](https://dota2.ai/pve?lang=zh&tab=points)试算局外点数或商店预算，点[木偶王拆招](https://dota2.ai/pve?lang=zh&hero=sniper&move=rescue)逐步练习走位。可以按手里的配件查古董，选这局刷到的纪念品对照打法，也能把选择带到问答里。
+[迷乱奇境专区](https://dota2.ai/pve?lang=zh) 收录本次活动的 31 位英雄。按上手难度选英雄，先看开局打法、技能优先级和三件装备。点首选或备选纪念品切换打法，点累计点数试算每格收益。展开「N5 通关实录」，查看对应胜局的开局纪念品、技能顺序、购买时间和终场施法。点[玩法加点](https://dota2.ai/pve?lang=zh&tab=points)试算局外点数或商店预算，点[木偶王拆招](https://dota2.ai/pve?lang=zh&hero=sniper&move=rescue)逐步查看走位。可以按手里的配件查古董，选这局刷到的纪念品对照打法，也能把选择带到问答里。
 
 [导入公开对局](https://dota2.ai/pve?lang=zh&tab=review) 后点自己的英雄。没有比赛 ID 时，选择卡关阶段或描述当时的情况即可。核对过的 N5 录像与对局完全匹配时会标出难度，其余可自行补充。胜局不会自动计入进度。通关进度由玩家手动勾选，保存在本机。[攻略动态](https://dota2.ai/pve?lang=zh&tab=updates) 会更新公告、实战视频、选取样本和近期胜局。固定攻略保留核对日期，社区样本混合不同难度。
 
@@ -20,6 +20,22 @@ The home page links to [the event](https://dota2.ai/pve) above both the guest se
 | [Read recent sources](https://dota2.ai/pve?hero=sniper&tab=updates) | Dated sources, examples and optional guide discovery |
 
 The guide's Copy link button includes only the hero, language, validated souvenir keys and an optional boss mechanic. It omits match ID, notes, chat, checklist and internal flags. Use **Mark N5 clear** after beating it. Select **Uncleared only** for the remaining roster. This is a personal checklist, independent of the in-game achievement and reward.
+
+### Reading a build
+
+Choose an opening to preview its tactics. The preview does not count as a drop. The separate comparison checkboxes control the souvenirs sent with an explicit question. The five cumulative totals each open the balanced planner at that budget. Rules, shop decisions and the full upgrade tree expand separately. On phones the selected step and its diagram change together.
+
+Open the N5 record on either the hero or the planning tab to see the first six skills and the first three purchases. Select the starting souvenir inside the record to change runs. The full timeline, inventory and sources expand under the purchase log. A linked roll opens the record and looks for a matching start. If none matches, a warning explains why the skill order may differ.
+
+### Game icons
+
+The local [icon index](../src/pve/icons.json) groups Valve artwork into three WebP sheets so the opening advice loads independently of extra rolls and skill timelines. The site and DSH display localized names even when the artwork cannot load. No player query or match ID is sent to an image service.
+
+- `s-` plus the event souvenir key selects the [Midway Wiki artwork](https://midwaywiki.com/zh/souvenirs). The source file is `icons/souvenirs/item_dark_carnival_relic_<key>.png` on the wiki image host.
+- `i-` plus the event shop key selects an item. Resolve `AbilityTextureName` from [the event items](https://github.com/SteamTracking/GameTracking-Dota2/blob/0e84057648b457117a73390f7bc6299cc03e7eb2/game/dota_addons/dark_carnival/scripts/npc/npc_items_custom.txt) before looking up the [Valve item texture](https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/greater_crit.png). The event-specific textures use the [wiki's item images](https://midway-of-madness-wiki.pages.dev/icons/items/item_dc_trident.png).
+- `a-` plus the numeric ability ID uses the same upgrade in the same observed run as the text. Match the game ID to the base or event ability, then use the explicit texture name or the base [Valve ability icon](https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/abilities/sniper_assassinate.png). The event has its own [Gladiators Unite icon](https://midway-of-madness-wiki.pages.dev/icons/abilities/legion_commander_gladiators_unite.png).
+
+Store tiles in index order, left to right, with transparent padding to preserve the aspect ratio. Suggested builds use 88 px squares, extra souvenirs 60 px and skills 76 px. The file name carries the first eight hex digits of its SHA-256. The Midway practice tests check every souvenir, suggested item, observed opening skill and file digest.
 
 ## What the guide is based on
 

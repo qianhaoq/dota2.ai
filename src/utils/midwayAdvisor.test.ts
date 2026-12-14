@@ -360,7 +360,8 @@ describe('Midway practices in chat and review', () => {
     expect(facts.clear_1.label).toContain('#9142007800');
     expect(facts.clear_1.detail).toContain('榴霰弹 → 爆头 → 榴霰弹 → 爆头 → 榴霰弹 → 暗杀');
     expect(facts.clear_1.detail).not.toContain('一级可学');
-    expect(adviceOf(out)).toContain('需练习');
+    expect(adviceOf(out)).toContain('狙击手 · 上手难度 · 中等难度');
+    expect(adviceOf(out)).toContain('射一枪就点地走一步');
     expect(adviceOf(out)).toContain('2:41 攻击之爪');
     expect((await answer({ ...review, run: { stage: 'encore', move: 'rescue' } }, complete)).status).toBe('unsupported_answer');
   });

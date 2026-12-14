@@ -1,20 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
-import { DotaItemIcon } from '../agent/DotaAssetIcons';
 import { shareOrigin } from '../runtime/dota2aiRuntime';
 import { planUpgrades } from '../../lib/agent/midway/exchange.js';
 import { CHECKED_ON, catalog, choicesFor, exchange, finalStage, guideFor, labels, plans, recipesFor, references, stages, tactics, type Move } from './guide';
 import type { Hero, Stage, View } from './api';
-import { Icon, SourceLink, T, words } from './ui';
+import { GuideIcon, Icon, SkillPlan, SourceLink, T, words } from './ui';
 import { ClearPath } from './ClearPath';
 import { BossPractice } from './BossPractice';
 
 const C = {
-  points: words('Fortune, shop or spells first?', '运气、商店、技能先点哪条？', 'Сначала везение, лавка или заклинания?', '¿Fortuna, tienda o hechizos primero?'),
+  points: words('Compare fortune, shop and spells', '按我的点数比较运气、商店和技能', 'Сравнить везение, лавку и заклинания', 'Comparar fortuna, tienda y hechizos'),
   route: words('First N5 clear · cumulative points', '首次冲 N5 · 局外累计点数', 'Первый N5 · сумма очков до забега', 'Primer N5 · puntos acumulados antes de jugar'),
-  practice: words('Practice first', '先练这一点', 'Начни с этого', 'Practica primero'),
+  first: words('First pick', '首选', 'Приоритет', 'Primera opción'),
   opening: words('Opening souvenir', '开局纪念品', 'Стартовый сувенир', 'Recuerdo inicial'),
-  reroute: words('If it doesn’t drop', '没刷到就转', 'Если нет в выборе', 'Si no aparece'),
+  reroute: words('Alternative', '备选', 'Замена', 'Alternativa'),
   compare: words('Compare your souvenirs', '这局刷到别的纪念品？', 'Сравни выпавшие сувениры', 'Compara tus recuerdos'),
   pick: words('Select what you rolled to compare tactics.', '勾选这局刷到的纪念品，对照打法。', 'Отметь варианты, чтобы сравнить тактику.', 'Marca lo que te salió para comparar tácticas.'),
   clear: words('Clear selection', '清空选择', 'Сбросить выбор', 'Borrar selección'),
@@ -56,6 +55,7 @@ interface GuideProps {
   move: Move | null;
   setMove: (value: Move | null) => void;
   askMove: (value: Move) => void;
+  plan: (points: number) => void;
 }
 
 function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
@@ -77,7 +77,7 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
         <label key={key}>
           <input type="checkbox" checked={roll.includes(key)}
             onChange={e => setRoll(e.target.checked ? [...roll, key] : roll.filter(k => k !== key))} />
-          {name}
+          <GuideIcon id={'s-' + key} />{name}
         </label>
       ))}
     </div>
@@ -90,11 +90,33 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
         </div>
       ))}
     </div>
-    {!!roll.length && <div className="mw-row">
+    {!!roll.length && <div className="mw-actions">
       <button className="mw-text" type="button" onClick={() => setRoll([])}>{L(C.clear)}</button>
       <button className="mw-secondary" type="button" onClick={() => onView('ask')}><Icon name="ask" size={17} /> {L(C.ask)}</button>
     </div>}
   </details>;
+}
+
+function Opening({ hero, roll }: Pick<GuideProps, 'hero' | 'roll'>) {
+  const { lang, L } = useLang();
+  const g = guideFor(hero.key, lang)!;
+  const ids = plans[hero.key as keyof typeof plans].souvenirs;
+  const [active, select] = useState(roll.includes(ids[1]) && !roll.includes(ids[0]) ? 1 : 0);
+  return <div className="mw-choices">
+    <div className="mw-pair" role="group" aria-label={L(C.opening)}>
+      {[g.primary, g.pivot].map((name, i) => <h3 key={ids[i]}>
+        <button type="button" aria-pressed={active === i} onClick={() => select(i)}>
+          <GuideIcon id={'s-' + ids[i]} />
+          <span><span className="mw-tag">{L(i ? C.reroute : C.first)}{active === i && <Icon name="check" size={14} />}</span>
+            <strong>{name}</strong></span>
+        </button>
+      </h3>)}
+    </div>
+    <div aria-live="polite">
+      <p hidden={active !== 0}>{g.opening}</p>
+      <p hidden={active !== 1}>{g.alternate}</p>
+    </div>
+  </div>;
 }
 
 function Recipes({ hero }: { hero: Hero }) {
@@ -149,45 +171,25 @@ export function HeroGuide(props: GuideProps) {
     <div className="mw-body mw-guide">
       <section className="mw-learn">
         <div className="mw-row">
-          <h3>{L(C.practice)}</h3>
+          <h3>{L(C.opening)}</h3>
           <button type="button" className="mw-text" onClick={showPractice}>
             <Icon name="crown" size={16} />{L(labels.move)} <Icon name="down" size={15} />
           </button>
         </div>
-        <p>{g.challenge}</p>
-        <p className="mw-ability"><strong>{L(labels.skillPlan)}</strong> {g.skillPlan}</p>
-        <div className="mw-early-plan">
-          <strong>{L(C.route)}</strong>
-          <ol>{route.map(({ path, spent }) =>
-            <li key={path}><b>{spent}</b> {L(exchange.tracks[path as keyof typeof exchange.tracks])}</li>)}</ol>
-        </div>
-        <button type="button" className="mw-text" onClick={() => onView('points')}>
-          <Icon name="points" size={16} />{L(C.points)} <Icon name="next" size={15} />
-        </button>
+        <Opening key={hero.key + ':' + roll.join(',')} hero={hero} roll={roll} />
+        <CompareRoll key={hero.key} {...props} />
       </section>
-      <ClearPath key={hero.key + ':' + roll.join(',')} hero={hero} roll={roll} />
-      <h3 className="mw-route-title">{L(C.recommended)}</h3>
-      <div className="mw-choices">
-        <section>
-          <p className="mw-tag">{L(C.opening)}</p>
-          <h3><Icon name="gem" />{g.primary}</h3>
-          <p>{g.opening}</p>
-        </section>
-        <section>
-          <p className="mw-tag">{L(C.reroute)}</p>
-          <h3><Icon name="gem" />{g.pivot}</h3>
-          <p>{g.alternate}</p>
-        </section>
-      </div>
-      <CompareRoll key={hero.key} {...props} />
+      <section className="mw-ability">
+        <h3>{L(labels.skillPlan)}</h3>
+        <SkillPlan>{g.skillPlan}</SkillPlan>
+      </section>
       <section className="mw-build">
         <h3>{L(labels.build)}</h3>
         <ol>
           {g.items.map((name: string, i: number) => (
             <li key={name}>
               {i > 0 && <Icon name="next" size={15} />}
-              {icons[i] === 'dc_arcanists_armor' ? <Icon name="gem" /> :
-                <DotaItemIcon itemKey={icons[i].replace(/^dc_/, '')} label={name} size="hud" />}
+              <GuideIcon id={'i-' + icons[i]} />
               <strong>{name}</strong>
             </li>
           ))}
@@ -195,6 +197,17 @@ export function HeroGuide(props: GuideProps) {
         <p className="mw-note"><span>{L(C.antique)}</span> {g.items[2]} = {g.parts.join(' + ')}</p>
         <Recipes hero={hero} key={hero.key} />
       </section>
+      <section className="mw-early-plan">
+        <h3>{L(C.route)}</h3>
+        <ol>{route.map(({ path, spent }) =>
+          <li key={path}><button type="button" onClick={() => props.plan(spent)}>
+            <b>{spent}</b> {L(exchange.tracks[path as keyof typeof exchange.tracks])}
+          </button></li>)}</ol>
+        <button type="button" className="mw-text" onClick={() => onView('points')}>
+          <Icon name="points" size={16} />{L(C.points)} <Icon name="next" size={15} />
+        </button>
+      </section>
+      <ClearPath key={hero.key + ':' + roll.join(',')} hero={hero} roll={roll} />
       <section className="mw-boss">
         <h3><Icon name="crown" />{L(labels.boss)}</h3>
         <p>{g.boss}</p>

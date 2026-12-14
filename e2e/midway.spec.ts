@@ -95,9 +95,46 @@ test('a four-player event ID from the regular review route opens a player picker
   await checkLayout(page);
 });
 
+test('Midway puts actionable advice first and reveals whole records without losing either build', async ({ page }) => {
+  await page.goto('/pve?internal=1&lang=zh&hero=sniper');
+  const guide = page.locator('.mw-guide');
+  const opener = page.locator('.mw-opener');
+  const choices = guide.locator('.mw-choices');
+  const alternate = choices.getByRole('button', { name: /备选.*弹鼓/ });
+  await expect(opener).toBeInViewport();
+  await expect(alternate).toBeInViewport();
+  await expect(page.locator('.mw-content')).not.toContainText('先练');
+  await expect(choices.locator('p:visible')).toContainText('队长');
+  await expect(guide.locator('.mw-art[data-icon=s-training_scope]')).toHaveCount(3);
+  await expect(choices.locator('.mw-art[data-icon=s-training_scope]')).toHaveCSS('background-image', /midway-icons-.*\.webp/);
+  await alternate.focus();
+  await page.keyboard.press('Space');
+  await expect(alternate).toHaveAttribute('aria-pressed', 'true');
+  await expect(choices.locator('p:visible')).toHaveCount(1);
+  await expect(choices.locator('p:visible')).toContainText('连续普攻叠攻速');
+  await expect(guide.locator('.mw-skill-plan li')).toHaveCount(3);
+  await expect(guide.locator('.mw-build li strong')).toHaveText(['阿哈利姆神杖', '代达罗斯之殇', '弩炮']);
+  await expect(guide.locator('.mw-clear-path')).toBeHidden();
+  await expect(guide.locator('.mw-map')).toBeHidden();
+  await guide.locator('.mw-examples > summary').click();
+  await expect(guide.locator('.mw-clear-path')).toBeVisible();
+  await expect(guide.locator('.mw-skill .mw-art')).toHaveCount(6);
+  await expect(guide.locator('.mw-first-buys b')).toHaveText(['2:41', '4:47', '7:19']);
+  await checkLayout(page);
+  await guide.locator('.mw-early-plan').getByRole('button', { name: /26.*商店/ }).click();
+  await expect(page.locator('.mw-plan-result')).toContainText('26 / 26');
+  await page.getByText('进局后怎么玩', { exact: true }).click();
+  await expect(page.locator('.mw-basics details[open] p')).toBeVisible();
+  await page.locator('.mw-tabs').getByText('问答').click();
+  const ask = page.locator('.mw-talk:visible textarea');
+  await expect(ask).toBeInViewport();
+  expect(await ask.evaluate(el => el.getBoundingClientRect().top < document.querySelector('.mw-faq')!.getBoundingClientRect().top)).toBe(true);
+});
+
 test('Midway links an opening to a winning route, a boss walkthrough and an unsent question', async ({ page }) => {
   await page.goto('/pve?internal=1&lang=zh&hero=sniper&roll=lightning_hands');
-  await expect(page.locator('.mw-hero')).toContainText('需练习');
+  await expect(page.locator('.mw-hero .mw-tier')).toHaveText('上手难度 中等难度');
+  await expect(page.locator('.mw-hero')).toContainText('射一枪就点地走一步');
   const expand = page.locator('.mw-choose');
   if (await expand.isVisible()) await expand.click();
   await page.locator('.mw-tier-pick').getByRole('button', { name: /易上手/ }).click();
@@ -121,6 +158,11 @@ test('Midway links an opening to a winning route, a boss walkthrough and an unse
   const step = practice.locator('.mw-steps button').nth(1);
   await step.click();
   await expect(step).toHaveAttribute('aria-pressed', 'true');
+  const mobile = (page.viewportSize()?.width ?? 0) < 600;
+  await expect(practice.locator('.mw-step-detail')).toBeVisible({ visible: mobile });
+  await expect(practice.locator('.mw-step-copy:visible')).toHaveCount(mobile ? 0 : 3);
+  await practice.locator('.mw-film summary').click();
+  await expect(practice.locator('.mw-film p')).toBeVisible();
   await checkLayout(page);
   await practice.locator('button.mw-text').click();
   await expect(page.locator('.mw-talk textarea')).toHaveValue(/点名救人箱/);

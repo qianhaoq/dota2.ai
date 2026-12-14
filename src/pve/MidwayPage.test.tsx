@@ -60,6 +60,9 @@ describe('Midway of Madness', () => {
     reset = configureDota2AiRuntime({ surface: 'dsh', apiFetch: transport });
     mount();
     expect(element('.mw-banner img').getAttribute('src')).toBe('https://dota2.ai/midway-22899be7.png');
+    for (const sel of ['.mw-choices', '.mw-build', '.mw-skill']) {
+      expect(element(sel + ' .mw-art').style.backgroundImage).toContain('https://dota2.ai/midway-icons-');
+    }
   });
 
   it.each(['en', 'zh', 'ru', 'es'] as const)('opens a shareable localized hero guide in %s without an API call', lang => {
@@ -68,12 +71,50 @@ describe('Midway of Madness', () => {
     expect(screen.getByRole('heading', { name: MIDWAY.title[lang] })).toBeTruthy();
     expect(element('.mw-banner img').getAttribute('src')).toBe('/midway-22899be7.png');
     expect(element('.mw-hero h2').textContent).toBe(guide.hero);
+    expect(element('.mw-hero .mw-opener').textContent).toBe(guide.challenge);
+    expect(element('.mw-skill-plan').textContent).toBe(guide.skillPlan);
+    expect(element('.mw-choices p:not([hidden])').textContent).toBe(guide.opening);
     expect(element('.mw-choices').textContent).toContain(guide.alternate);
+    fireEvent.click(element('.mw-pair button[aria-pressed=false]'));
+    expect(element('.mw-choices p:not([hidden])').textContent).toBe(guide.alternate);
+    expect(element('.mw-choices p[hidden]').textContent).toBe(guide.opening);
+    expect(element('.mw-pair button[aria-pressed=true] strong').textContent).toBe(guide.pivot);
+    expect(document.querySelectorAll('.mw-roll input:checked')).toHaveLength(0);
+    expect(element('.mw-examples').hasAttribute('open')).toBe(false);
+    expect(element('.mw-practice').hasAttribute('open')).toBe(false);
     expect(element('.mw-build').textContent).toContain(guide.parts.join(' + '));
     expect(element('.mw-boss').textContent).toContain(guide.boss);
     expect(roster()).toHaveLength(heroes.length);
     fireEvent.click(element('.mw-stage-switch button:last-child'));
     expect(element('.mw-stages').textContent).toContain(tactics.encore[lang]);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('starts on a rolled alternate, without changing the souvenir in the documented win', () => {
+    mount('lang=zh&hero=sniper&roll=drum_magazine');
+    expect(element('.mw-choices p:not([hidden])').textContent).toBe(guideFor('sniper', 'zh')!.alternate);
+    expect(element('.mw-pair button[aria-pressed=true] .mw-art').dataset.icon).toBe('s-drum_magazine');
+    expect(element('.mw-examples').hasAttribute('open')).toBe(true);
+    expect(element('.mw-case-route').textContent).toContain('与你勾选的不同');
+    expect(element('.mw-case-pick button[aria-pressed=true]').textContent).toBe('训练瞄准镜');
+    fireEvent.click(roster().find(tile => tile.textContent?.includes('斧王'))!);
+    expect(element('.mw-choices p:not([hidden])').textContent).toBe(guideFor('axe', 'zh')!.opening);
+    expect(element('.mw-examples').hasAttribute('open')).toBe(false);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('opens the exact cumulative budget from the route and preserves the original guide and all rules', () => {
+    mount('lang=zh&hero=sniper&goal=fortune&points=7');
+    fireEvent.click(element('.mw-early-plan li:nth-child(4) button'));
+    expect(element('.mw-plan-result').textContent).toContain('26 / 26');
+    expect(element('.mw-allocation li:last-child summary').textContent).toContain('商店');
+    expect(element('.mw-goals button[aria-pressed=true]').textContent).toBe(exchange.goals.balanced.zh);
+    for (const lesson of Object.values(exchange.lessons)) {
+      const trigger = within(element('.mw-playbook')).getByText(lesson.title.zh);
+      expect(trigger.closest('details')?.textContent).toContain(lesson.body.zh);
+    }
+    expect(element('.mw-playbook .mw-case-route').textContent).toContain('2:41 攻击之爪');
+    expect(element('.mw-playbook .mw-skill-plan').textContent).toBe(guideFor('sniper', 'zh')!.skillPlan);
     expect(transport).not.toHaveBeenCalled();
   });
 
@@ -351,10 +392,13 @@ describe('Midway N5 practice', () => {
     const skills = () => Array.from(run().querySelectorAll('.mw-case-route > ol li'), n => n.textContent?.slice(1));
     expect(run().textContent).toContain('#9142007800');
     expect(skills()).toEqual(['榴霰弹', '爆头', '榴霰弹', '爆头', '榴霰弹', '暗杀']);
+    const icons = () => Array.from(run().querySelectorAll('.mw-skill .mw-art'), n => n.getAttribute('data-icon'));
+    expect(icons()).toEqual(['a-5154', 'a-13073', 'a-5154', 'a-13073', 'a-5154', 'a-12020']);
     expect(run().querySelector('.mw-unlock')).toBeNull();
     expect(element('.mw-case-buys').textContent).toContain('16:54金箍棒');
     fireEvent.click(element('.mw-case-pick button'));
     expect(skills()).toEqual(['暗杀', '榴霰弹', '榴霰弹', '瞄准', '榴霰弹', '暗杀']);
+    expect(icons()).toEqual(['a-12020', 'a-5154', 'a-5154', 'a-12019', 'a-5154', 'a-12020']);
     expect(element('.mw-unlock').textContent).toContain('暗杀');
     expect(element('.mw-first-buys').textContent).toContain('2:41 攻击之爪 → 4:47 吸血面具 → 7:19 治疗指环');
     expect(element('.mw-case-route dl').textContent).toContain('36:32');

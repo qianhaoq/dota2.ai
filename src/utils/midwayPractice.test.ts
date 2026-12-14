@@ -1,10 +1,13 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGS } from '../../lib/aiLanguage.js';
 import { goals, paths, planUpgrades, price } from '../../lib/agent/midway/exchange.js';
 import { projectMatch } from '../../lib/agent/midway/match.js';
 import { book, clears } from '../../lib/agent/midway/data.js';
+import sheets from '../pve/icons.json';
 import {
-  catalog, choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, moveKeys,
+  catalog, choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, moveKeys, plans,
 } from '../pve/guide';
 
 const tree = catalog.exchange;
@@ -67,6 +70,28 @@ describe('Midway upgrade paths', () => {
 });
 
 describe('Midway verified examples and practice material', () => {
+  it('indexes every souvenir, build item and first-six ability exactly once in a local game icon sheet', () => {
+    const needed = new Set(Object.keys(catalog.souvenirs).map(key => 's-' + key));
+    for (const hero of heroes) {
+      const g = guideFor(hero.key, 'zh')!;
+      expect(g.challenge).not.toMatch(/先练|只练|练习/);
+      for (const key of plans[heroKey(hero.key)].items) needed.add('i-' + key);
+      for (const run of clearsFor(hero.key, 'zh')) {
+        for (const id of run.skillIds) needed.add('a-' + id);
+      }
+    }
+    const actual = sheets.flatMap(sheet => sheet.keys);
+    expect(actual.sort()).toEqual([...needed].sort());
+    for (const { file, keys, columns, rows } of sheets) {
+      const bytes = readFileSync('public' + file);
+      expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+      expect(file).toBe('/midway-icons-' + createHash('sha256').update(bytes).digest('hex').slice(0, 8) + '.webp');
+      expect(columns).toBeGreaterThan(1);
+      expect(rows).toBeGreaterThan(1);
+      expect(Math.ceil(keys.length / columns)).toBe(rows);
+    }
+  });
+
   it('keeps the sample to the 13 reviewed runs and drops uncertain opening choices', () => {
     expect(Object.keys(clears)).toHaveLength(13);
     let eligible = 0;
@@ -85,6 +110,7 @@ describe('Midway verified examples and practice material', () => {
         eligible++;
         expect([...pool.opening, ...pool.flex]).toContain(data.souvenir);
         expect(found!.skills.length).toBeGreaterThanOrEqual(6);
+        expect(found!.skillIds).toEqual(data.skills.slice(0, 6));
         expect(found!.skills.every(Boolean)).toBe(true);
         expect(found!.inventory).toHaveLength(6);
         expect(found!.inventory.some(Boolean)).toBe(true);

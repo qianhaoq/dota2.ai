@@ -5,6 +5,36 @@ import { useDota2AiRuntime, shareOrigin } from '../runtime/dota2aiRuntime';
 import { posterVars } from '../agent/heroHue';
 import type { Hero } from './api';
 import { labels, tierNames } from './guide';
+import sheets from './icons.json';
+
+// Local sheets for the suggested build, extra rolls and observed skills. A
+// closed disclosure doesn't fetch its background. Names always stay visible.
+const art = new Map(sheets.flatMap(({ file, columns, rows, keys }) => keys.map((key, i) =>
+  [key, {
+    file,
+    backgroundSize: `${columns * 100}% ${rows * 100}%`,
+    backgroundPosition: `${(i % columns) * 100 / (columns - 1)}% ${Math.floor(i / columns) * 100 / (rows - 1)}%`,
+  }] as const)));
+
+export function GuideIcon({ id }: { id: string }) {
+  const dsh = useDota2AiRuntime().surface === 'dsh';
+  const tile = art.get(id);
+  if (!tile) return null;
+  const { file, ...position } = tile;
+  return <span className="mw-art" data-icon={id} aria-hidden="true"
+    style={{ ...position, backgroundImage: `url("${dsh ? shareOrigin() : ''}${file}")` }} />;
+}
+
+/** The same localized text goes to Q&A. Keep each condition with its action. */
+export function SkillPlan({ children }: { children: string }) {
+  const { lang, L } = useLang();
+  const lines = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(children), item => item.segment)
+    : [children];
+  return <ul className="mw-skill-plan" aria-label={L(labels.skillPlan)}>
+    {lines.map((line, i) => <li key={i}>{line}</li>)}
+  </ul>;
+}
 
 export function Tier({ value, compact }: { value: number; compact?: boolean }) {
   const { L } = useLang();

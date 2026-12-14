@@ -18,6 +18,8 @@ const C = {
   ask: words('Ask about this move', '带着这一招去提问', 'Спросить об этой атаке', 'Preguntar por este ataque'),
   recall: words('Which attack do you remember?', '你记得当时是哪一招？', 'Какую атаку ты помнишь?', '¿Qué ataque recuerdas?'),
   steps: words('What to do', '操作步骤', 'Порядок действий', 'Pasos'),
+  step: words('Step @', '第 @ 步', 'Шаг @', 'Paso @'),
+  example: words('Match example', '实战片段', 'Пример из матча', 'Ejemplo de partida'),
 };
 
 interface PickerProps {
@@ -51,19 +53,24 @@ function Walkthrough({ hero, move }: { hero: Hero; move: Move }) {
         </figcaption>
         <p className="mw-note">{L(C.diagram)}</p>
       </figure>
-      <ol className="mw-steps" aria-label={L(C.steps)}>
-        {drills[move][lang].steps.map((s, i) => (
-          <li key={i}>
-            <button type="button" onClick={() => setStep(i)} aria-pressed={step === i}>
-              <b>{i + 1}</b><span>{s}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
+      <div>
+        <ol className="mw-steps" aria-label={L(C.steps)}>
+          {drills[move][lang].steps.map((s, i) => (
+            <li key={i}>
+              <button type="button" onClick={() => setStep(i)} aria-pressed={step === i}>
+                <b>{i + 1}</b><span className="mw-step-copy">{s}</span>
+                <span className="mw-step-tab">{L(C.step).replace('@', String(i + 1))}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <p className="mw-step-detail" aria-live="polite">{drills[move][lang].steps[step]}</p>
+      </div>
     </div>
     <div className="mw-fix"><strong>{L(hero)}</strong> {drill.skill}</div>
     <p className="mw-if"><strong>{L(labels.recovery)}</strong> {drill.fallback}</p>
-    <div className="mw-film">
+    <details className="mw-film">
+      <summary><span>{L(C.example)} · {timeOf(drill.time)}</span><Icon name="down" size={16} /></summary>
       <div className="mw-row">
         <SourceLink href={'https://www.opendota.com/matches/' + drill.match}>
           {L(C.demo)} · #{drill.match} · {timeOf(drill.time)}
@@ -71,19 +78,25 @@ function Walkthrough({ hero, move }: { hero: Hero; move: Move }) {
         <SourceLink href={drill.source}>{L(C.source)}</SourceLink>
       </div>
       <p>{drill.example}</p>
-    </div>
+    </details>
   </>;
 }
 
-export function BossPractice({ hero, move, select, ask }: PickerProps & { hero: Hero; ask: (key: Move) => void }) {
-  const { L } = useLang();
+export function BossPractice({ hero, move, select, ask }: {
+  hero: Hero; move: Move | null; select: (key: Move | null) => void; ask: (key: Move) => void;
+}) {
+  const { L, lang } = useLang();
   const current = move ?? 'spotlight';
-  return <section className="mw-practice">
-    <h3><Icon name="crown" />{L(labels.move)} · {L(hero)}</h3>
+  return <details className="mw-practice" open={!!move} onToggle={e => {
+    if (!e.currentTarget.open && move) select(null);
+  }}>
+    <summary>
+      <span><Icon name="crown" />{L(labels.move)} · {moveKeys.length}{lang === 'zh' && ' 招'}</span><Icon name="down" size={18} />
+    </summary>
     <MovePicker move={current} select={select} />
     <Walkthrough key={current} hero={hero} move={current} />
     <button type="button" className="mw-text" onClick={() => ask(current)}><Icon name="ask" size={16} />{L(C.ask)}</button>
-  </section>;
+  </details>;
 }
 
 // A remembered mechanic is optional and explicit. The replay summary alone

@@ -4,7 +4,7 @@ import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
-import { heroFor, heroes, isMove, labels, references, roles, rollFor, tierNames, type Move } from './guide';
+import { guideFor, heroFor, heroes, isMove, labels, references, roles, rollFor, tierNames, type Move } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from '../coach/MidwayArt';
 import { Icon, Portrait, SourceLink, T, Tier, words } from './ui';
@@ -49,7 +49,7 @@ function Roster({ hero, completed, onSelect }: {
   return (
     <aside className="mw-roster" aria-label={L(T.choose)}>
       <button className="mw-choose" aria-expanded={open} aria-controls="mw-roster-list" ref={toggle} onClick={() => setOpen(v => !v)}>
-        <Portrait hero={hero} /><strong>{L(hero)}</strong><span>{L(T.choose)}</span><Icon name={open ? 'up' : 'down'} />
+        <Icon name="search" /><strong>{L(T.choose)}</strong><span>{L(hero)}</span><Icon name={open ? 'up' : 'down'} />
       </button>
       <div className={'mw-pick' + (open ? ' is-open' : '')} id="mw-roster-list">
         <div className="mw-row">
@@ -133,14 +133,14 @@ export function MidwayPage() {
   };
   const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null } : {}) });
   const tabs = useRef<HTMLElement>(null);
-  const previous = useRef(view);
+  const previous = useRef({ view, hero });
   useEffect(() => {
     const nav = tabs.current;
-    if (previous.current !== view && nav && nav.getBoundingClientRect().top < 60) {
+    if ((previous.current.view !== view || previous.current.hero !== hero) && nav && nav.getBoundingClientRect().top < 60) {
       nav.scrollIntoView?.({ block: 'start' });
     }
-    previous.current = view;
-  }, [view]);
+    previous.current = { view, hero };
+  }, [view, hero]);
   const title = L(MIDWAY.title);
   const difficulty = L(MIDWAY.difficulty);
   useEffect(() => {
@@ -155,8 +155,10 @@ export function MidwayPage() {
         <header className="mw-banner">
           <MidwayArt />
           <div className="mw-banner-copy">
-            <div className="mw-kicker"><Icon name="crown" size={19} /> PVE <i /> N5 <i /> {difficulty}</div>
-            <h1>{title}</h1>
+            <div className="mw-title">
+              <h1>{title}</h1>
+              <div className="mw-kicker"><Icon name="crown" size={18} /> PVE <i /> N5 <i /> {difficulty}</div>
+            </div>
             <SourceLink href={references(hero.key, lang).achievement}>{L(T.reward)}</SourceLink>
             <div className="mw-progress">
               <span>{completed.size === total ? L(T.completed) : L(T.progress)}</span>
@@ -183,6 +185,7 @@ export function MidwayPage() {
                     <span>{L(roles[hero.role as keyof typeof roles])}</span>
                     <Tier value={hero.tier} />
                   </div>
+                  {view === 'guide' && <p className="mw-opener">{guideFor(hero.key, lang)!.challenge}</p>}
                   <div className="mw-actions">
                     <button type="button" className="mw-mark" aria-pressed={cleared}
                       onClick={() => toggleMidwayClear(hero.id)} title={cleared ? L(T.unmark) : L(T.mark)}>
@@ -198,8 +201,9 @@ export function MidwayPage() {
             {view === 'guide' && <HeroGuide hero={hero} roll={roll} move={move} setMove={key => change({ move: key })}
               askMove={key => { setTopic(key); visit('ask'); }}
               setRoll={keys => { setTopic(null); change({ roll: keys.join(',') || null }); }}
+              plan={points => { setTopic(null); change({ tab: 'points', points: String(points), goal: 'balanced' }); }}
               onView={tab => { setTopic(null); visit(tab); }} />}
-            {view === 'points' && <Playbook hero={hero} choice={choice}
+            {view === 'points' && <Playbook hero={hero} roll={roll} choice={choice}
               update={v => change({ points: String(v.points), goal: v.goal })}
               ask={() => { setTopic('points'); visit('ask'); }}
               guide={() => change({ tab: 'guide', move: null })} />}

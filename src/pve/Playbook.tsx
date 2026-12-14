@@ -3,9 +3,12 @@ import { useLang } from '../coach/ui';
 import { goals, paths, planUpgrades, price } from '../../lib/agent/midway/exchange.js';
 import { catalog, exchange, guideFor, labels, references } from './guide';
 import type { Hero } from './api';
-import { Icon, SourceLink, T, words } from './ui';
+import { Icon, SkillPlan, SourceLink, T, words } from './ui';
+import { ClearPath } from './ClearPath';
 
 const C = {
+  basics: words('How the event works', '玩法与关卡机制', 'Правила события', 'Reglas del evento'),
+  costs: words('Point costs and resets', '齿轮花费与重置', 'Стоимость и сброс очков', 'Costes y reinicio de puntos'),
   title: words('Before the run · Strange Exchange', '局外加点 · 奇异交易所', 'До забега · Обменник', 'Antes de jugar · Intercambio'),
   pick: words('Total points available', '你有多少升级点数', 'Сколько всего очков', 'Puntos disponibles'),
   pickGoal: words('What do you need most?', '这次最想解决什么', 'Что важнее сейчас', 'Qué necesitas ahora'),
@@ -36,7 +39,7 @@ const C = {
     'El siguiente punto cuesta 20 engranajes más el doble de los puntos actuales. Aplica el plan en el juego.',
   ),
   inRun: words('Inside the run', '局内决策', 'В забеге', 'Dentro de la partida'),
-  guide: words('See skill orders and winning runs', '看前六次加点和通关实录', 'Прокачка и победные забеги', 'Ver habilidades y victorias'),
+  guide: words('Compare souvenirs and builds', '对比纪念品和出装', 'Сравнить сувениры и сборки', 'Comparar recuerdos y objetos'),
   calculator: words('Can I afford one more reroll?', '还能不能再刷一次？', 'Хватит ли золота на обновление?', '¿Puedo renovar otra vez?'),
   example: words(
     'Example only. Enter current shop prices. Set reserves to zero if you have enough lives. Check again after each roll.',
@@ -67,10 +70,10 @@ export function pointChoice(params: URLSearchParams): PointChoice {
   };
 }
 
-function Lesson({ topic, open }: { topic: LessonKey; open?: boolean }) {
+function Lesson({ topic }: { topic: LessonKey }) {
   const { L } = useLang();
   const entry = exchange.lessons[topic];
-  return <details open={open}>
+  return <details>
     <summary>{L(entry.title)}<Icon name="down" size={16} /></summary>
     <p>{L(entry.body)}</p>
   </details>;
@@ -128,13 +131,14 @@ function Encyclopedia({ counts }: { counts: Record<string, number> }) {
 
 interface Props {
   hero: Hero;
+  roll: string[];
   choice: PointChoice;
   update: (settings: PointChoice) => void;
   ask: () => void;
   guide: () => void;
 }
 
-export function Playbook({ hero, choice, update, ask, guide }: Props) {
+export function Playbook({ hero, roll, choice, update, ask, guide }: Props) {
   const { lang, L } = useLang();
   const { points, goal } = choice;
   const [draft, setDraft] = useState<string | null>(null);
@@ -145,15 +149,8 @@ export function Playbook({ hero, choice, update, ask, guide }: Props) {
   const change = (v: PointChoice) => { setDraft(null); update(v); };
   const track = (key: string) => L(exchange.tracks[key as TreeKey]);
   return <div className="mw-body mw-playbook">
-    <section className="mw-basics">
-      <h3>{L(exchange.lessons.loop.title)}</h3>
-      <p>{L(exchange.lessons.loop.body)}</p>
-      <Lesson topic="stage" />
-      <Lesson topic="last" />
-    </section>
     <section className="mw-plan">
       <h3><Icon name="points" />{L(C.title)}</h3>
-      <p>{L(exchange.lessons.cogs.body)}</p>
       <div className="mw-plan-budget">
         <label>{L(C.pick)}
           <input type="number" inputMode="numeric" min={0} max={146} step="1" value={draft ?? points}
@@ -181,7 +178,7 @@ export function Playbook({ hero, choice, update, ask, guide }: Props) {
             <strong>{spent} / {points} {L(C.per)}</strong>
           </div>
           <p>{L(exchange.reasons[goal])}</p>
-          {!!spent && <p className="mw-note">{L(C.allocation)}</p>}
+          {!!spent && <p className="mw-note">{L(C.total)}</p>}
           <ol aria-label={L(labels.preset)} className="mw-allocation">
             {plan.groups.map(({ path, first, last, spent: total }) => {
               const end = tree.paths[path as TreeKey][last - 1];
@@ -206,19 +203,32 @@ export function Playbook({ hero, choice, update, ask, guide }: Props) {
           </div> : <div className="mw-next">{L(C.saved)}</div>}
           <button className="mw-text" type="button" onClick={ask}><Icon name="ask" size={16} />{L(C.use)}</button>
         </div>
-        <p className="mw-note">{L(C.formula)}</p>
+        <details>
+          <summary>{L(C.costs)}<Icon name="down" size={16} /></summary>
+          <p>{L(C.formula)}</p>
+          <p>{L(C.allocation)}</p>
+        </details>
         <Encyclopedia counts={counts} />
       </>}
+      <Lesson topic="cogs" />
       <Lesson topic="luck" />
       <Lesson topic="offers" />
     </section>
     <section className="mw-basics">
+      <h3>{L(C.basics)}</h3>
+      <Lesson topic="loop" />
+      <Lesson topic="stage" />
+      <Lesson topic="last" />
+    </section>
+    <section className="mw-basics">
       <h3>{L(C.inRun)} · {L(hero)}</h3>
-      <p>{L(exchange.lessons.skill.body)}</p>
-      <p><strong>{L(labels.skillPlan)}</strong> {g.skillPlan}</p>
+      <h4>{L(labels.skillPlan)}</h4>
+      <SkillPlan>{g.skillPlan}</SkillPlan>
       <div className="mw-fix"><strong>{g.primary}</strong> {g.opening}</div>
       <button className="mw-text" onClick={guide} type="button">{L(C.guide)}<Icon name="next" size={16} /></button>
-      <Lesson topic="shop" open />
+      <ClearPath key={hero.key} hero={hero} roll={roll} />
+      <Lesson topic="skill" />
+      <Lesson topic="shop" />
       <ShopBudget />
       <Lesson topic="life" />
     </section>
