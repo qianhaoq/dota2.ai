@@ -11,6 +11,7 @@ import posterHomeCss from '../../../../src/coach/poster.css';
 import patchCss from '../../../../src/patch/patch.css';
 import pveCss from '../../../../src/pve/pve.css';
 import practiceCss from '../../../../src/pve/practice.css';
+import combatCss from '../../../../src/pve/combat.css';
 import studioCss from '../../../../src/studio/studio.css';
 import communityCss from '../../../../src/community/community.css';
 import statsCss from '../../../../src/stats/stats.css';
@@ -36,7 +37,7 @@ export const inject = [
 const PANEL_ID = 'dota2ai';
 // Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
 // (src/utils/dshCss.test.ts holds this list to the app's own imports).
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, communityCss, statsCss, pveCss, practiceCss, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, communityCss, statsCss, pveCss, practiceCss, combatCss, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);
