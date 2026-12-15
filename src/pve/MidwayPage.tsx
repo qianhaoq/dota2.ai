@@ -4,11 +4,12 @@ import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
-import { guideFor, heroFor, heroes, isMove, labels, references, roles, rollFor, tierNames, type Move } from './guide';
+import { guideFor, heroFor, heroes, isMove, labels, loadoutFor, references, roles, rollFor, tierNames, type Move } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from '../coach/MidwayArt';
 import { Icon, Portrait, SourceLink, T, Tier, words } from './ui';
 import type { Hero, View } from './api';
+import { encounters, isBoss, isRoom, type AttackTopic } from './combat';
 import { HeroGuide } from './HeroGuide';
 import { Updates } from './Updates';
 import { Conversation } from './Conversation';
@@ -16,6 +17,7 @@ import { RunReview } from './RunReview';
 import { Playbook, pointChoice } from './Playbook';
 import './pve.css';
 import './practice.css';
+import './combat.css';
 
 const views: View[] = ['guide', 'points', 'ask', 'review', 'updates'];
 const allTiers = words('All', '全部', 'Все', 'Todos');
@@ -108,9 +110,15 @@ export function MidwayPage() {
   const selected = heroFor(raw) ?? heroFor(raw && heroByInput(raw)?.internalSlug);
   const hero = selected ?? heroFor('sniper')!;
   const roll = rollFor(hero.key, params.get('roll')?.split(','));
+  const loadout = loadoutFor(hero.key, roll, params.get('build'));
   const requested = params.get('move');
   const move = isMove(requested) ? requested : null;
-  const [topic, setTopic] = useState<Move | 'points' | null>(null);
+  const rawBoss = params.get('boss');
+  const boss = !move && isBoss(rawBoss) ? rawBoss : null;
+  const attack = boss && encounters[boss].attacks.find(a => a.key === params.get('attack'))?.key || null;
+  const rawRoom = params.get('room');
+  const room = !move && !boss && isRoom(rawRoom) ? rawRoom : null;
+  const [topic, setTopic] = useState<Move | 'points' | AttackTopic | null>(null);
   const choice = pointChoice(params);
   const tab = params.get('tab') as View;
   const view: View = views.includes(tab) ? tab : params.has('match') ? 'review' : 'guide';
@@ -129,9 +137,9 @@ export function MidwayPage() {
   };
   const select = (h: Hero) => {
     if (h.key !== hero.key) setTopic(null);
-    change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null } : {}) });
+    change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, build: null, phase: null } : {}) });
   };
-  const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null } : {}) });
+  const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null, boss: null, attack: null, room: null, phase: null } : {}) });
   const tabs = useRef<HTMLElement>(null);
   const previous = useRef({ view, hero });
   useEffect(() => {
@@ -198,22 +206,27 @@ export function MidwayPage() {
                 </div>
               </div>
             )}
-            {view === 'guide' && <HeroGuide hero={hero} roll={roll} move={move} setMove={key => change({ move: key })}
+            {view === 'guide' && <HeroGuide key={hero.key} hero={hero} roll={roll} move={move}
+              room={room} setRoom={room => change({ room, boss: null, attack: null, move: null, phase: null })}
+              boss={boss} attack={attack} encore={!boss && !room && params.get('phase') === 'encore'} build={loadout.shared}
+              setBuild={build => { setTopic(null); change({ build }); }}
+              combat={(boss, move, encore, attack) => change({ boss, move, room: null, attack: attack ?? null, phase: encore ? 'encore' : null })}
+              askBoss={topic => { setTopic(topic); visit('ask'); }}
               askMove={key => { setTopic(key); visit('ask'); }}
-              setRoll={keys => { setTopic(null); change({ roll: keys.join(',') || null }); }}
+              setRoll={keys => { setTopic(null); change({ roll: keys.join(',') || null, build: null }); }}
               plan={points => { setTopic(null); change({ tab: 'points', points: String(points), goal: 'balanced' }); }}
               onView={tab => { setTopic(null); visit(tab); }} />}
-            {view === 'points' && <Playbook hero={hero} roll={roll} choice={choice}
+            {view === 'points' && <Playbook hero={{ ...hero, core: loadout.core }} roll={roll} choice={choice}
               update={v => change({ points: String(v.points), goal: v.goal })}
               ask={() => { setTopic('points'); visit('ask'); }}
-              guide={() => change({ tab: 'guide', move: null })} />}
-            <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll}
+              guide={() => visit('guide')} />}
+            <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} build={loadout.shared}
               topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
-              key={lang + hero.key + ':' + roll.join(',')} /></div>
+              key={[lang, hero.key, roll, loadout.active].join(':')} /></div>
             <div hidden={view !== 'review'}>
               <RunReview key={[lang, params.get('match'), params.get('example')].join(':')} example={params.get('example')}
                 hero={hero} selected={!!selected} active={view === 'review'} matchId={params.get('match')}
-                onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, roll: keys.join(',') }); }}
+                onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, boss: null, attack: null, room: null, phase: null, build: null, roll: keys.join(',') }); }}
                 onMatch={id => change({ match: id, tab: 'review', example: null })} onSelect={select} />
             </div>
             {view === 'updates' && <Updates key={hero.key + lang} hero={hero} />}

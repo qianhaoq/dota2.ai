@@ -1,0 +1,76 @@
+{
+  "spotlight": {
+    "type": "magic",
+    "hit": [
+      2400,
+      2550
+    ],
+    "tool": "force_staff",
+    "cue": {"en":"Shadow hook","zh":"暗影钩爪","ru":"Теневой крюк","es":"Gancho sombrío"},
+    "save": {"en":"Face the leading half of the light and Force if behind. Dodge hooks sideways inside it. Steer Wind Waker to the next lit patch. Eul’s lands where you started.","zh":"慢一步就朝灯的前半圈转身再推。钩子和灯边重叠时，灯内横移，必要时用大吹风飘进下个亮区。小吹风落点不跟灯走。","ru":"Отстал — повернись к передней половине света и толкнись. Уходи от крюков вбок внутри круга. С Wind Waker лети за светом. Eul’s оставит на месте.","es":"Gira hacia la mitad delantera de la luz y empújate si te quedas atrás. Esquiva de lado dentro. Sigue la luz con Despiertavientos. Eul te deja atrás."}
+  },
+  "unicycle": {
+    "type": "physical",
+    "hit": [
+      2860,
+      3120
+    ],
+    "tool": "blink",
+    "cue": {"en":"Direct collision","zh":"车身撞击","ru":"Наезд","es":"Atropello"},
+    "save": {"en":"Armor helps against the impact. The cloud adds magic damage. Blink sideways as it lines up, beyond the 450-radius cloud. Otherwise turn and Force across. BKB won’t stop the collision.","zh":"撞击吃护甲，尾气还会造成魔法伤害。别开 BKB 迎车。车头对准你就向车道两侧预跳，落点避开半径 450 的云。没跳刀就先转身横推，别沿车道跑。","ru":"Броня помогает от наезда, облако наносит магический урон. Прыгни вбок за радиус 450 или развернись и толкнись поперёк. BKB не защитит от наезда.","es":"La armadura mitiga el golpe. La nube añade daño mágico. Salta de lado fuera de su radio de 450 o gira y empújate de lado. BKB no detiene el impacto."}
+  },
+  "rescue": {
+    "type": "mechanic",
+    "hit": null,
+    "tool": "force_staff",
+    "cue": {"en":"Rescue box","zh":"救人箱","ru":"Ящик союзника","es":"Caja de rescate"},
+    "save": {"en":"If only one hero can reach the box, Force yourself to its clear flank and take over. The push repositions you. Break the box with damage to free the ally.","zh":"只剩一人能打到箱子时，另一人先推自己到箱侧空地再接力。推推只能帮你换位，救人要直接打掉箱子的血条。","ru":"Если до ящика достаёт один, подтолкни себя к свободной стороне и смени его. Толчок меняет позицию. Союзника освободит урон по ящику.","es":"Si solo uno alcanza la caja, empújate al flanco libre y toma el relevo. El empuje solo te coloca. Rompe la caja con daño para liberar al aliado."}
+  },
+  "thief": {
+    "type": "mechanic",
+    "hit": null,
+    "tool": "blink",
+    "cue": {"en":"Item thief","zh":"偷装备的小丑","ru":"Вор предмета","es":"Ladrón de objetos"},
+    "save": {"en":"Check the missing slot. A hero with Blink cuts off the thief from the side. If yours was stolen, attack from the light. Skip the chase without a clear landing.","zh":"先看被偷的是哪格。还握着跳刀的人跳到小丑的退路侧面截击，被偷位移的人留在亮区用远程输出。没有安全落点就不追。","ru":"Проверь пустой слот. Герой с блинком отрезает путь вору сбоку. Если забрали твой блинк, бей из света. Нет чистого места — не гонись.","es":"Revisa el hueco robado. Quien conserve la daga corta la retirada por el flanco. Si perdiste la tuya, ataca desde la luz. Sin destino seguro, no persigas."}
+  },
+  "wheels": {
+    "type": "pure",
+    "hit": [
+      1900,
+      2000
+    ],
+    "tool": "cyclone",
+    "cue": {"en":"Each wheel","zh":"单个飞轮","ru":"Одно колесо","es":"Cada rueda"},
+    "save": {"en":"Wheels pierce debuff immunity. Armor, magic resistance and BKB do not reduce the hit. Take a gap or self-cyclone just before contact. Steer Wind Waker away from the next row.","zh":"飞轮穿透减益免疫，护甲、魔抗和 BKB 都不减这一下。先走缺口。实在过不去，在轮子临身前自吹，下一排也封落点就用大吹风移开。","ru":"Колёса пробивают иммунитет. Броня, сопротивление магии и BKB не помогут. Иди в просвет или подними себя перед ударом. Улети от следующего ряда с Wind Waker.","es":"Las ruedas atraviesan la inmunidad. Armadura, resistencia mágica y BKB no reducen el impacto. Cruza un hueco o elévate justo antes. Evita la siguiente fila con Despiertavientos."}
+  },
+  "whip": {
+    "type": "magic",
+    "hit": [
+      2900,
+      3100
+    ],
+    "tool": "black_king_bar",
+    "cue": {"en":"One whip","zh":"单次鞭击","ru":"Один хлыст","es":"Un latigazo"},
+    "save": {"en":"Fear can lock you into the next two whips, 0.5s apart. If trapped, BKB before the first impact and move off the next lines while attacking. Alternatively cyclone before the first.","zh":"第一鞭会恐惧，三鞭只隔 0.5 秒。已经没空隙跑，就在第一鞭命中前开 BKB，边打边离开后两条线。没 BKB 可在第一鞭前自吹。","ru":"Страх загонит под два следующих удара через 0,5 с. Если зажат, нажми BKB перед первым ударом и уходи с остальных линий. Без BKB подними себя до первого.","es":"El miedo puede dejarte ante dos latigazos más a intervalos de 0,5 s. Si te encierran, activa BKB antes del primero y sal de las líneas. Sin BKB elévate antes del primer impacto."}
+  },
+  "balls": {
+    "type": "magic",
+    "hit": [
+      2300,
+      2500
+    ],
+    "tool": "black_king_bar",
+    "cue": {"en":"Each landing or roll","zh":"落地或滚动，单次","ru":"Падение или прокат","es":"Cada caída o rodadura"},
+    "save": {"en":"Landing stuns for 0.5s and a roll for 1s. For overlapping balls use BKB before contact and leave the lane. Cyclone one hit. Steer Wind Waker away from burning ground.","zh":"落地晕 0.5 秒，滚过再晕 1 秒。两颗封路就提前开 BKB 走出滚动路线。只躲一颗可自吹，落点有持续火焰就用大吹风移开。","ru":"Падение оглушает на 0,5 с, прокат на 1 с. Перед двумя шарами нажми BKB и выйди с пути. От одного подними себя. Из огня улетай с Wind Waker.","es":"La caída aturde 0,5 s y la rodadura 1 s. Si se cruzan dos, activa BKB y sal del carril. Usa ciclón para una. Aléjate del suelo en llamas con Despiertavientos."}
+  },
+  "daggers": {
+    "type": "magic",
+    "hit": [
+      2600,
+      2800
+    ],
+    "tool": "blink",
+    "cue": {"en":"Dagger hit before bleed","zh":"飞刀直击，不含流血","ru":"Удар без кровотечения","es":"Impacto sin sangrado"},
+    "save": {"en":"You have 1s of warning. Walk the first gap. The next wave rotates 45°. Blink before impact if both sides close. Use BKB before contact. Ask for a barrier and heals if bleeding.","zh":"预警到飞刀有 1 秒。第一波先走空隙，下一波方向偏 45°，两边封死再预跳。BKB 要在中刀前开，已流血先叫盾和治疗。","ru":"Предупреждение за 1 с. Пройди первый просвет, следующий ряд повёрнут на 45°. Если зажат, прыгни или нажми BKB до удара. При кровотечении проси барьер и лечение.","es":"Tienes 1 s de aviso. Cruza el primer hueco. La siguiente oleada gira 45°. Salta si se cierran ambos lados. Activa BKB antes del impacto. Si sangras, pide barrera y curación."}
+  }
+}

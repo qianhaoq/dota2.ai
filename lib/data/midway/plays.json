@@ -858,10 +858,10 @@
     "es": "La velocidad se acumula al disparar con Apuntar activo. Busca una ventana segura de fuego continuo antes de activarlo."
   },
   "sawed_off_barrel": {
-    "en": "Headshot gains an active cone. Face the approaching wave and use the guaranteed knockback to reopen space.",
-    "zh": "爆头可主动对前方扇形开火。面向逼近的怪群使用，靠必定触发的击退拉开距离。",
-    "ru": "Headshot можно активировать по конусу. Повернись к волне и освободи место гарантированным отталкиванием.",
-    "es": "El disparo a la cabeza puede activarse en cono. Enfrenta la oleada y usa el empuje garantizado para ganar espacio."
+    "en": "Turn toward a pack within 600 and cast Headshot into the cone. Each target takes an empowered Headshot. Back off during the slow and knockback.",
+    "zh": "怪群逼近 600 内先转脸，主动开爆头扫扇形。每个目标必吃强化爆头，趁减速和击退拉开。",
+    "ru": "Повернись к группе в пределах 600 и дай Headshot по конусу. Каждый получит усиленный выстрел. Отойди во время толчка и замедления.",
+    "es": "Gira hacia el grupo a menos de 600 y lanza Disparo a la Cabeza en cono. Cada enemigo recibe el disparo potenciado. Aléjate durante la ralentización y el empuje."
   },
   "training_scope": {
     "en": "Finish captains with Assassinate to build agility and damage. Line up the cone behind each target and watch the per-stage cap.",
@@ -888,16 +888,16 @@
     "es": "Avanza por la ruta enemiga con la aceleración activa para dejar copias. Cada copia golpea en área al acercarse un enemigo."
   },
   "heavy_dice": {
-    "en": "Greater Bash can repeat on the same target. Keep a follow-up stun ready in case the chain stops.",
-    "zh": "巨力重击有机会对同一目标连续触发。留一个后手控制，在连击中断时补上。",
-    "ru": "Greater Bash может повториться по той же цели. Держи оглушение на случай, если цепочка оборвётся.",
-    "es": "El golpe puede repetirse sobre el mismo objetivo. Reserva otro control por si se corta la cadena."
+    "en": "Greater Bash heals you for 50% of its damage and can chain on the same target. Follow up when the chain ends.",
+    "zh": "巨力重击用伤害的 50% 回血，还可能连续击晕同一目标。等连晕断了再补控制。",
+    "ru": "Greater Bash лечит на 50% урона и может повториться по той же цели. Добавь контроль в конце серии.",
+    "es": "Gran Golpetazo cura un 50% del daño y puede repetirse sobre el mismo objetivo. Añade control al final de la cadena."
   },
   "planeshifting_gauntlets": {
-    "en": "Attack immediately after Nether Strike. You can keep hitting with extra speed while ethereal.",
-    "zh": "幽冥一击后立刻接普攻。进入虚无状态也能继续攻击，还能利用攻速加成。",
-    "ru": "Атакуй сразу после Nether Strike. В бесплотной форме ты всё ещё можешь бить с повышенной скоростью.",
-    "es": "Ataca justo después de la definitiva. Puedes seguir golpeando con velocidad adicional en forma etérea."
+    "en": "Learn Nether Strike at level one. Use the next 6s of ethereal form to chase and attack with bonus attack speed, movement speed and proc chance. Avoid magic zones.",
+    "zh": "一级可学幽冥一击。打完有 6 秒虚无，能普攻，还有移速、攻速和触发概率加成。追着落单目标打，别冲进魔法伤害区。",
+    "ru": "Возьми Nether Strike на первом уровне. Следующие 6 с в бесплотной форме бей с бонусом к скорости атак, движения и шансу эффектов. Обходи магические зоны.",
+    "es": "Aprende Ataque Abisal al nivel uno. En los 6 s etéreos sigue atacando con más velocidad de movimiento, ataque y probabilidad de activación. Evita las zonas mágicas."
   },
   "medic_spring": {
     "en": "During Blast Off’s windup, right-click willing teammates to carry them. Pick a safe landing that also heals nearby allies.",
@@ -930,10 +930,10 @@
     "es": "Si caes, pide que protejan el sol. Si sobrevive, vuelves con todos los recursos. Solo se activa una vez por fase."
   },
   "trick_hatchets": {
-    "en": "The first attack after changing form throws extra axes. Switch to ranged for scattered targets and melee for a close group.",
-    "zh": "切换形态后的第一击能带飞斧。打分散目标切远程，被怪围住时切近战，注意触发冷却。",
-    "ru": "Первая атака после смены стойки выпускает топоры. Бери дальнюю стойку против разрозненных целей и ближнюю в толпе.",
-    "es": "El primer ataque tras cambiar de forma lanza hachas. Usa la forma a distancia contra objetivos dispersos y la de cuerpo a cuerpo si te rodean."
+    "en": "Your first hit after a swap throws axes at nearby random enemies in ranged mode or spins one around you in melee. Base cooldown 3s. Attack between swaps.",
+    "zh": "切远程后普攻会向附近随机敌人扔斧，切近战后第一击会甩出环身飞斧。基础冷却 3 秒，别反复空切。",
+    "ru": "Первая атака после смены стойки бросает топоры в случайных врагов вдали или крутит топор вокруг тебя вблизи. Базовая перезарядка 3 с. Бей между сменами.",
+    "es": "El primer ataque tras cambiar lanza hachas a enemigos al azar a distancia o hace girar una en melé. Recarga base de 3 s. Ataca entre cambios."
   },
   "berserkers_kit": {
     "en": "Use the ranged axes to maim approaching enemies, then use the melee axes to ensnare them up close.",
@@ -942,10 +942,10 @@
     "es": "Usa las hachas a distancia para mutilar a quienes se acercan y las de cuerpo a cuerpo para inmovilizarlos de cerca."
   },
   "rage_band": {
-    "en": "Build Fervor on a target surrounded by enemies. Its death sends attacks at other targets and switching keeps some stacks.",
-    "zh": "选被怪围住的目标叠热血战魂。目标死亡时会向周围分射，换目标也能保留部分层数。",
-    "ru": "Накапливай Fervor на враге в толпе. После его гибели атаки разлетятся по соседям, а при смене цели сохранится часть зарядов.",
-    "es": "Acumula fervor sobre un enemigo rodeado. Al morir salen ataques contra sus vecinos y al cambiar de objetivo conservas parte de las cargas."
+    "en": "Keep half your Fervor stacks on retargeting. A kill fires one attack per stack at distinct enemies in range. Finish stacked targets in a pack.",
+    "zh": "切目标保留一半热血战魂层数。打死目标时每层向射程内不同敌人散射一次。叠高后在怪群里收掉目标。",
+    "ru": "При смене цели остаётся половина зарядов Fervor. За каждый заряд после убийства летит атака в отдельного врага. Добивай в толпе.",
+    "es": "Al cambiar de objetivo conservas la mitad de Fervor. Cada carga lanza un ataque a un enemigo distinto al matar. Remata dentro de un grupo."
   },
   "hypnotic_salts": {
     "en": "Start Battle Trance near weakened enemies to extend it with kills. Time the cast around the duration cap.",

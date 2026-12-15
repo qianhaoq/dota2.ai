@@ -5,6 +5,8 @@ import { SUPPORTED_LANGS } from '../../lib/aiLanguage.js';
 import { goals, paths, planUpgrades, price } from '../../lib/agent/midway/exchange.js';
 import { projectMatch } from '../../lib/agent/midway/match.js';
 import { book, clears } from '../../lib/agent/midway/data.js';
+import augments from '../../lib/data/midway/augments.json';
+import { battlesFor, combat, toolKeys } from '../pve/combat';
 import sheets from '../pve/icons.json';
 import {
   catalog, choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, moveKeys, plans,
@@ -70,14 +72,22 @@ describe('Midway upgrade paths', () => {
 });
 
 describe('Midway verified examples and practice material', () => {
-  it('indexes every souvenir, build item and first-six ability exactly once in a local game icon sheet', () => {
+  it('indexes every souvenir, build, socket target, encounter icon and first-six ability exactly once in a local game icon sheet', () => {
     const needed = new Set(Object.keys(catalog.souvenirs).map(key => 's-' + key));
+    for (const key of [...toolKeys, ...combat.trollExample.items]) needed.add('i-' + key);
+    for (const { targets } of Object.values(augments.options)) for (const id of targets) needed.add(id);
     for (const hero of heroes) {
       const g = guideFor(hero.key, 'zh')!;
       expect(g.challenge).not.toMatch(/先练|只练|练习/);
-      for (const key of plans[heroKey(hero.key)].items) needed.add('i-' + key);
+      const plan = plans[heroKey(hero.key)];
+      for (const key of [...plan.items, ...plan.alternative]) needed.add('i-' + key);
       for (const run of clearsFor(hero.key, 'zh')) {
         for (const id of run.skillIds) needed.add('a-' + id);
+        for (const fight of battlesFor(run.id, hero.key)!) {
+          for (const { key } of fight.items) needed.add('i-' + key);
+          for (const { item } of fight.used ?? []) needed.add('i-' + item);
+          for (const { source } of fight.damage ?? []) if (source) needed.add(source);
+        }
       }
     }
     const actual = sheets.flatMap(sheet => sheet.keys);

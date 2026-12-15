@@ -1,0 +1,26 @@
+{
+  "black_king_bar": {
+    "name": {"en":"BKB","zh":"BKB","ru":"BKB","es":"BKB"},
+    "use": {"en":"Magic & disables","zh":"连续魔法控制","ru":"Магия и контроль","es":"Magia y control"},
+    "press": {"en":"Activate before the first hammer, whip or ice hit when you need to keep attacking through several spells. Basic dispel, debuff immunity and 60% extra magic resistance.","zh":"锤子、连鞭、冰弹要接连命中，且你需要持续出手时，第一下命中前开。弱驱散，获得减益免疫和 60% 魔抗加成。","ru":"Нажми до первого молота, хлыста или льдинки, если нужно бить под серией заклинаний. Дает обычное развеивание, невосприимчивость к эффектам и 60% сопротивления магии.","es":"Actívala antes del primer martillo, látigo o impacto de hielo si necesitas seguir atacando. Disipación básica, inmunidad a efectos negativos y 60% de resistencia mágica adicional."},
+    "risk": {"en":"You cannot activate it while stunned. Sven’s physical cleave and the piercing wheels still hit.","zh":"被晕后就按不出来。挡不住斯温物理劈砍，也挡不住穿透减益免疫的飞轮。","ru":"В оглушении нажать не получится. Физические удары Свена и пробивающие колёса всё равно попадут.","es":"No se activa bajo aturdimiento. El tajo físico de Sven y las ruedas que ignoran inmunidad siguen haciendo daño."}
+  },
+  "cyclone": {
+    "name": {"en":"Eul’s","zh":"吹风","ru":"Eul’s","es":"Eul"},
+    "use": {"en":"One lethal hit","zh":"躲一次爆发","ru":"Один удар","es":"Un golpe letal"},
+    "press": {"en":"Cyclone yourself just before one lethal impact. You are invulnerable for 2.5s and land where you started. Wind Waker lets you steer yourself or cyclone an ally.","zh":"预警快结束、只剩一次致命命中时自吹。2.5 秒无敌，落回原地。想在空中移到灯里或吹队友，选大吹风（风之杖）。","ru":"Подними себя прямо перед смертельным ударом. Через 2,5 с неуязвимости вернёшься на то же место. Wind Waker позволяет лететь в свет или поднять союзника.","es":"Usa el ciclón sobre ti justo antes del impacto letal. Tienes 2,5 s de invulnerabilidad y caes donde estabas. Con Despiertavientos puedes desplazarte en el aire o elevar a un aliado."},
+    "risk": {"en":"Move first if a six-second cloud or another row of wheels covers your landing. Eul’s ends too soon.","zh":"脚下有 6 秒尾气或下一排轮子将到，先离开这块地。别靠小吹风拖完持续伤害。","ru":"Если внизу облако на 6 с или идёт ещё ряд колёс, сначала сместись. Eul’s закончится раньше.","es":"Sal primero si caes sobre una nube de 6 s u otra fila de ruedas. Eul termina antes."}
+  },
+  "blink": {
+    "name": {"en":"Blink","zh":"跳刀","ru":"Блинк","es":"Daga"},
+    "use": {"en":"Cross a hazard","zh":"跨过危险区","ru":"Через зону","es":"Cruzar peligro"},
+    "press": {"en":"Blink before the swing or before lines cut off your route. While the icon is ready, choose a visible clear spot within 1,200 with an exit beyond it.","zh":"看到扇形抬手或多条危险线封路，跳刀亮着就预跳。选 1200 内看得见的净空地，越过危险带，落点留一条退路。","ru":"Прыгай до замаха или перекрытия пути линиями. Пока кнопка доступна, выбери видимое чистое место в пределах 1200 с выходом дальше.","es":"Salta antes del tajo o de que las líneas te cierren el paso. Con la daga lista, elige suelo visible y despejado a 1200 o menos y con salida."},
+    "risk": {"en":"If the icon is dark, sidestep or use Force. Hero or Roshan damage disables Blink for 3s. Check availability against event enemies.","zh":"图标变灰就横走或改用推推。受敌方英雄或肉山伤害有 3 秒禁用，活动怪以图标为准。","ru":"Если кнопка серая, иди вбок или используй Force. Урон героев или Рошана блокирует прыжок на 3 с. Смотри на кнопку против монстров.","es":"Si está apagada, muévete de lado o usa el Bastón. El daño de héroes o Roshan la bloquea 3 s. Ante monstruos mira el icono."}
+  },
+  "force_staff": {
+    "name": {"en":"Force","zh":"推推","ru":"Форс","es":"Fuerza"},
+    "use": {"en":"Slows & saves","zh":"脱减速、救人","ru":"Спасти из замедления","es":"Frenos y rescates"},
+    "press": {"en":"Slowed outside the light or on the edge of a cloud? Turn toward safety, then push yourself 600. For a save, check which way the ally is facing.","zh":"被减速追不上灯或卡在尾气边，先点安全方向让英雄转脸，再推自己 600。救人先看队友脸朝哪边。","ru":"Отстал от света или застрял в облаке под замедлением? Повернись в безопасную сторону и толкни себя на 600. Перед спасением проверь, куда смотрит союзник.","es":"Si la ralentización te deja fuera de la luz o al borde del gas, gira hacia la salida y empújate 600. Para salvar a otro mira primero hacia dónde apunta."},
+    "risk": {"en":"Check the whole path. Force gives no invulnerability. Avoid the lane and never push an ally facing the boss into it.","zh":"整段路径都要安全。推推没有无敌，别顺着车道推，也别把面朝首领的队友往前送。","ru":"Проверь весь путь. Неуязвимости нет. Не толкай вдоль колеи или в босса, если союзник смотрит на него.","es":"Revisa todo el trayecto. El empuje no da invulnerabilidad. Evita el carril y no lances a un aliado hacia el jefe."}
+  }
+}

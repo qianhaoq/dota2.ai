@@ -84,7 +84,7 @@ describe('Midway N5 editorial routes', () => {
     expect(guideFor('constructor', 'en')).toBeNull();
   });
 
-  it.each(SUPPORTED_LANGS)('serves distinct plans and full names for every hero in %s', lang => {
+  it.each(SUPPORTED_LANGS as (keyof typeof stages.first)[])('serves distinct plans and full names for every hero in %s', lang => {
     const guides = heroes.map(h => guideFor(h.key, lang)!);
     const allAntiques = new Set<string>();
     for (const hero of heroes) {

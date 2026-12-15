@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { bindAccount, clearLocalIdentity, exportUserData, getUserState, importUserData, toggleMidwayClear } from '../user/userStore';
-import { drillFor, exchange, guideFor, heroes, labels, tactics } from './guide';
+import { CHECKED_ON, drillFor, exchange, guideFor, heroes, labels, tactics } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { T } from './ui';
 import { MidwayPage } from './MidwayPage';
@@ -348,6 +348,19 @@ describe('Midway of Madness', () => {
   });
 
   it('flags a Valve notice newer than the editorial snapshot', async () => {
+    const dayAfter = new Date(Date.parse(CHECKED_ON) + 86_400_000).toISOString().slice(0, 10);
+    transport.mockResolvedValueOnce(Response.json({
+      hero: 'sniper', canSearch: false,
+      valve: { stale: false, checked: dayAfter + 'T14:00:00Z', data: [
+        { title: '迷乱奇境更新', date: dayAfter, url: 'https://store.steampowered.com/news/app/570/view/689775938650508005' },
+      ] },
+    }));
+    mount('lang=zh&tab=updates');
+    await screen.findByText(/攻略核对后/);
+    expect(element('.mw-updates .mw-ref a').textContent).toContain(dayAfter);
+  });
+
+  it('keeps an already covered notice in the feed without a stale-guide warning', async () => {
     transport.mockResolvedValueOnce(Response.json({
       hero: 'sniper', canSearch: false,
       valve: { stale: false, checked: '2026-12-14T14:00:00Z', data: [
@@ -355,8 +368,9 @@ describe('Midway of Madness', () => {
       ] },
     }));
     mount('lang=zh&tab=updates');
-    await screen.findByText(/攻略核对后/);
-    expect(element('.mw-updates .mw-ref a').textContent).toContain('2026-12-14');
+    await screen.findByText('迷乱奇境更新');
+    expect(element('.mw-updates .mw-article time').textContent).toBe('2026-12-14');
+    expect(screen.queryByText(/攻略核对后/)).toBeNull();
   });
 });
 
@@ -510,5 +524,163 @@ describe('Midway N5 practice', () => {
     await screen.findByText(advice);
     expect(body(1).run).toMatchObject({ difficulty: null, move: 'rescue', stage: 'finale' });
     expect(getUserState().midwayN5).toBeUndefined();
+  });
+});
+
+describe('Midway builds and encounter counters', () => {
+  const click = (s: string) => fireEvent.click(element(s));
+  const press = (s: string, text: string) => fireEvent.click(within(element(s)).getByText(text));
+  const input = () => (element('.mw-talk textarea') as HTMLTextAreaElement).value;
+  const gear = () => Array.from(document.querySelectorAll('.mw-build > ol strong'), n => n.textContent);
+
+  it('changes the gear, recommended sockets and point path together, without inventing a drop', async () => {
+    transport.mockResolvedValueOnce(reply());
+    mount('lang=zh&hero=troll_warlord&build=constructor');
+    expect(gear()).toEqual(['阿哈利姆神杖', '风之杖', '法术棱镜']);
+    expect(element('.mw-early-plan li:nth-child(3)').textContent).toContain(exchange.tracks.spells.zh);
+    expect(element('.mw-aug-grid button').textContent).toContain('冷却与蓝耗');
+    click('.mw-aug-grid button:nth-child(2)');
+    expect(element('.mw-ranks').textContent).toContain('稀有+200');
+    expect(element('.mw-axes-example a').getAttribute('href')).toBe('https://midwaymadness.org/zh/publications/3f2fd18b2294d342d10ec7a747030226/');
+    expect(document.querySelectorAll('.mw-report-items .mw-art')).toHaveLength(6);
+    expect(Array.from(document.querySelectorAll('.mw-report-dist b'), n => n.textContent)).toEqual(['7', '7', '1']);
+    expect(element('.mw-report-items .mw-socket-list').textContent).toContain('移速↓ −12');
+    press('.mw-report-items', '阿哈利姆神杖');
+    expect(element('.mw-report-items .mw-socket-list').textContent).toContain('物品价格↑ +1%');
+    press('.mw-tool-kit', '吹风');
+    expect(element('.mw-tool-info').textContent).toContain('这套出装已经包含它');
+    press('.mw-pair', '狂暴乐队');
+    expect(gear()).toEqual(['雷神之锤', '撒旦之邪力', '骑士剑']);
+    expect(element('.mw-tool-info').textContent).toContain('撒旦之邪力之前');
+    expect(element('.mw-early-plan li:nth-child(3)').textContent).toContain(exchange.tracks.attack.zh);
+    expect(element('.mw-aug-grid button').textContent).toContain('每层攻速');
+    expect(document.querySelector('.mw-axes-example, .mw-augment .mw-ranks, .mw-roll input:checked')).toBeNull();
+    tab(T.ask.zh);
+    change('.mw-talk textarea', '升级什么？');
+    expect(transport).not.toHaveBeenCalled();
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(0)).toMatchObject({ mode: 'ask', hero: 'troll_warlord', build: 'rage_band', roll: [] });
+  });
+
+  it('uses the attack’s damage type, clears incompatible resistance and withholds uncertain estimates', () => {
+    mount('lang=zh&hero=sniper&boss=sven&attack=constructor');
+    expect(element('.mw-stage-switch [aria-pressed=true]').textContent).toBe('第二幕首领');
+    expect(element('.mw-escape').textContent).toContain('跳刀');
+    click('.mw-hit-check summary');
+    change('.mw-hit-check input', '1800');
+    change('.mw-hit-check label:last-child input', '40');
+    expect(element('.mw-hit-check output').textContent).toContain('预计掉血 1638 · 剩余生命 162');
+    change('.mw-hit-check input', '1638');
+    expect(element('.mw-hit-check output').getAttribute('data-lethal')).toBe('true');
+    press('.mw-attack-list', '风暴之拳');
+    expect(element('.mw-escape').textContent).toContain('BKB');
+    expect(element('.mw-hit-check summary').textContent).toContain('1090');
+    expect((element('.mw-hit-check label:last-child input') as HTMLInputElement).value).toBe('');
+    press('.mw-attack-list', '直线剑气');
+    expect(element('.mw-attack-panel').textContent).toContain('44 次');
+    expect(document.querySelector('.mw-hit-check')).toBeNull();
+    click('.mw-encounter .mw-text');
+    expect(input()).toContain('斯温 · 直线剑气');
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('shares just validated build and boss options, keeping HP, notes and match out', async () => {
+    const writeText = vi.fn(async (_str: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      mount('lang=zh&hero=troll_warlord&tab=guide&boss=sven&attack=hammer&build=rage_band&match=' + id + '&phase=encore&room=bad');
+      change('.mw-hit-check input', '1901');
+      click('.mw-guide-foot button:last-of-type');
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(Object.fromEntries(new URL(writeText.mock.calls[0][0]).searchParams))
+        .toEqual({ hero: 'troll_warlord', lang: 'zh', build: 'rage_band', boss: 'sven', attack: 'hammer' });
+      press('.mw-stage-switch', '小怪关');
+      press('.mw-rooms', '第三幕');
+      press('.mw-room-table', '原始兽');
+      expect(element('.mw-room-advice').textContent).toContain('冲锋有两段');
+      click('.mw-guide-foot button:last-of-type');
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+      expect(Object.fromEntries(new URL(writeText.mock.calls[1][0]).searchParams))
+        .toEqual({ hero: 'troll_warlord', lang: 'zh', build: 'rage_band', room: 'combat_11_primal_beast' });
+      click('.mw-rooms .mw-text');
+      expect(input()).toContain('原始兽');
+      expect(transport).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('uses Encore values for the second bar and never offers resistance for piercing pure damage', () => {
+    mount('lang=zh&hero=sniper&move=wheels&phase=encore&boss=lich');
+    expect(element('.mw-stage-switch [aria-pressed=true]').textContent).toBe('安可');
+    expect(element('.mw-hit-check summary').textContent).toContain('纯粹 · 单次基础伤害 2000');
+    expect(document.querySelectorAll('.mw-hit-check input')).toHaveLength(1);
+    expect(element('.mw-escape').textContent).toContain('吹风');
+    press('.mw-stage-switch', '盛大终场');
+    expect(element('.mw-hit-check summary').textContent).toContain('1900');
+    press('.mw-stage-switch', '第一幕首领');
+    expect(document.querySelector('.mw-practice')).toBeNull();
+    press('.mw-boss-list', '潮汐猎人');
+    expect(element('.mw-attack-panel').textContent).toContain('合计 3 次普攻');
+    expect(document.querySelector('.mw-hit-check')).toBeNull();
+  });
+
+  it('shows the correct item sockets and preserves an unknown damage source in each victory', () => {
+    mount('lang=zh&hero=sniper&roll=training_scope');
+    const find = (s: string) => element('.mw-clear-path ' + s);
+    expect(find('.mw-contact [aria-pressed=true]').textContent).toContain('36:30');
+    expect(find('.mw-dmg-line').textContent).toMatch(/暗杀47,?864/);
+    click('.mw-clear-path .mw-contact button:first-child');
+    expect(find('.mw-dmg-line').textContent).toContain('来源未标明');
+    expect(document.querySelectorAll('.mw-clear-path .mw-snapshot-items button')).toHaveLength(4);
+    click('.mw-clear-path .mw-snapshot-items button:nth-child(3)');
+    expect(find('.mw-socket-list').textContent).toContain('吸血面具');
+    expect(find('.mw-socket-list').textContent).toContain('暗杀 · 冷却与蓝耗');
+    click('.mw-clear-path .mw-contact button:nth-child(2)');
+    click('.mw-clear-path .mw-snapshot-items button:last-child');
+    expect(find('.mw-socket-list').textContent).toContain('镶嵌未记录');
+    click('.mw-clear-path .mw-contact button:last-child');
+    click('.mw-clear-path .mw-snapshot-items button:last-child');
+    expect(find('.mw-socket-list').textContent).toContain('空孔');
+    expect(find('.mw-socket-list').textContent).not.toContain('镶嵌未记录');
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'N5'])('requires the server cross-check for reviewed match inventories (%s)', async difficulty => {
+    const verified = '9142103400';
+    transport.mockResolvedValueOnce(Response.json({ ...record, id: verified, difficulty }));
+    mount('lang=zh&hero=sniper&match=' + verified);
+    await waitFor(() => expect(team()).toHaveLength(4));
+    if (difficulty) {
+      expect(element('.mw-review .mw-contact').textContent).toContain('36:30');
+    } else {
+      change('.mw-notepad select', 'N5');
+      expect(document.querySelector('.mw-review .mw-snapshot')).toBeNull();
+    }
+  });
+
+  it('resets room, boss and attack on stage changes, sending only an explicitly reported move', async () => {
+    transport.mockResolvedValueOnce(reply());
+    mount('lang=zh&tab=review&hero=axe');
+    const stage = (value: string) => change('.mw-notepad .mw-columns label:last-child select', value);
+    stage('rooms');
+    expect((element('.mw-room-recall select') as HTMLSelectElement).value).toBe('');
+    change('.mw-room-recall select', 'combat_11_undying');
+    expect(element('.mw-room-recall p').textContent).toContain('12 下');
+    stage('second');
+    expect(document.querySelector('.mw-early-recall [aria-pressed=true]')).toBeNull();
+    press('.mw-early-recall', '斯温');
+    press('.mw-early-recall', '风暴之拳');
+    expect(element('.mw-early-recall .mw-escape').textContent).toContain('BKB');
+    stage('first');
+    expect(document.querySelector('.mw-early-recall [aria-pressed=true]')).toBeNull();
+    press('.mw-early-recall', '帕格纳');
+    press('.mw-early-recall', '绿线开始吸血');
+    expect(transport).not.toHaveBeenCalled();
+    fireEvent.submit(element('.mw-review .mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(0).run).toMatchObject({ stage: 'first', boss: 'pugna', attack: 'drain', move: null });
+    expect(body(0).run.room).toBeUndefined();
   });
 });

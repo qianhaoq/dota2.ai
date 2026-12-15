@@ -1,3 +1,7 @@
+import { EarlyRecall } from './Encounters';
+import type { Boss, Room } from './combat';
+import { RoomRecall } from './Rooms';
+import { BattleView } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
 import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
@@ -153,6 +157,10 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const [stage, setStage] = useState<Stage | null>(null);
   const [recall, setRecall] = useState<{ hero: string; move: Move | null } | null>(null);
   const move = finalStage(stage) && recall?.hero === hero.key ? recall.move : null;
+  const [wave, setWave] = useState<{ hero: string; room: Room | null } | null>(null);
+  const room = wave?.hero === hero.key && stage === 'rooms' ? wave.room : null;
+  const [early, setEarly] = useState<{ hero: string; boss: Boss | null; attack: string | null } | null>(null);
+  const selectedBoss = early?.hero === hero.key && (stage === 'first' || stage === 'second') ? early : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
 
@@ -200,7 +208,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const manual = !record && (!id || !!error) && !busy;
   const canReview = !!player || (manual && (!!stage || !!notes.trim()));
   const withSouvenirs = supplement && !!player?.souvenirs?.length;
-  const run = { id: record?.id ?? null, notes: notes.trim(), stage, move, difficulty: record?.difficulty ? null : difficulty, souvenirs: withSouvenirs };
+  const run = { id: record?.id ?? null, notes: notes.trim(), stage, move,
+    ...(room ? { room } : {}),
+    ...(selectedBoss?.boss ? { boss: selectedBoss.boss, attack: selectedBoss.attack } : {}), difficulty: record?.difficulty ? null : difficulty, souvenirs: withSouvenirs };
   return (
     <div className="mw-body mw-review">
       <h2 className="cx-sr">{L(T.review)}</h2>
@@ -246,6 +256,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           <button type="button" className="mw-text" disabled={busy} onClick={() => load(true)}>{L(C.check)}</button>
           <span className="mw-note">{L(C.optIn)}</span>
         </div>}
+        {player && record.difficulty === 'N5' && <BattleView id={record.id} hero={player.hero} />}
         {supplement && player && !withSouvenirs && <p className="mw-note">{L(C.noSouvenirs)}</p>}
       </section>}
       {(manual || player) && <section className="mw-notepad">
@@ -263,6 +274,8 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             <select value={stage ?? ''} onChange={e => {
               setStage(e.target.value as Stage || null);
               setRecall(null);
+              setEarly(null);
+              setWave(null);
             }}>
               <option value="">{L(labels.unknown)}</option>
               {Object.entries(stages).map(([key, label]) => <option key={key} value={key}>{L(label)}</option>)}
@@ -274,7 +287,11 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           <p>{L(tactics[stage])}</p>
           {finalStage(stage) && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
         </div>}
-        {finalStage(stage) && <Recall hero={hero} move={move} onChange={next => setRecall({ hero: hero.key, move: next })} />}
+        {stage === 'rooms' && <RoomRecall room={room} select={room => setWave({ hero: hero.key, room })} />}
+        {(stage === 'first' || stage === 'second') &&
+          <EarlyRecall stage={stage} boss={selectedBoss?.boss ?? null} attack={selectedBoss?.attack ?? null}
+            onChange={(boss, attack) => setEarly({ hero: hero.key, boss, attack })} />}
+        {finalStage(stage) && <Recall encore={stage === 'encore'} hero={hero} move={move} onChange={next => setRecall({ hero: hero.key, move: next })} />}
         <label>{L(C.note)}
           <textarea value={notes} placeholder={L(C.notes)} onChange={e => setNote({ hero: hero.key, text: e.target.value })} maxLength={1200} rows={3} />
         </label>

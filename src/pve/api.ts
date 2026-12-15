@@ -20,7 +20,7 @@ export interface MidwayMatch {
 }
 export interface Run {
   id: string | null; notes: string; stage: Stage | null; difficulty: string | null; souvenirs: boolean;
-  move?: Move | null;
+  move?: Move | null; room?: string; boss?: string | null; attack?: string | null;
 }
 export type Source<T> = { data: T; checked: string; stale: boolean };
 export interface Picks { total: number; picks: { key: string; runs: number }[] }

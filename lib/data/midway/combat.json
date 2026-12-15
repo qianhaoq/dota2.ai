@@ -1,0 +1,47 @@
+{
+  "augment": {"en":"Augment order","zh":"技能强化顺序","ru":"Порядок усилений","es":"Orden de mejoras"},
+  "special": {"en":"Souvenir augment","zh":"纪念品专属强化","ru":"Усиление сувенира","es":"Mejora de recuerdo"},
+  "base": {"en":"Base damage per hit","zh":"单次基础伤害","ru":"Базовый урон за удар","es":"Daño base por impacto"},
+  "magic": {"en":"Magic","zh":"魔法","ru":"Магический","es":"Mágico"},
+  "physical": {"en":"Physical","zh":"物理","ru":"Физический","es":"Físico"},
+  "pure": {"en":"Pure","zh":"纯粹","ru":"Чистый","es":"Puro"},
+  "observed": {"en":"Physical in logs","zh":"实录物理","ru":"Физ. в записи","es":"Físico en registro"},
+  "mechanic": {"en":"Mechanic","zh":"机制","ru":"Механика","es":"Mecánica"},
+  "rarity": [
+    {"en":"Common","zh":"普通","ru":"Обычное","es":"Común"},
+    {"en":"Uncommon","zh":"罕见","ru":"Необычное","es":"Poco común"},
+    {"en":"Rare","zh":"稀有","ru":"Редкое","es":"Raro"},
+    {"en":"Legendary","zh":"传说","ru":"Легендарное","es":"Legendario"},
+    {"en":"Ancient","zh":"远古","ru":"Древнее","es":"Ancestral"}
+  ],
+  "deal": {"en":"Limited offer","zh":"限时特惠","ru":"Временное предложение","es":"Oferta por tiempo limitado"},
+  "pool": {"en":"In this hero’s pool","zh":"本英雄池内","ru":"В пуле героя","es":"Disponible para este héroe"},
+  "offer": {"en":"Limited offers are random and cannot be pinned.","zh":"限时特惠随机出现，不能锁定。","ru":"Временные предложения случайны, закрепить их нельзя.","es":"Las ofertas son aleatorias y no se pueden fijar."},
+  "upgrade": {"en":"Limited offer upgrade","zh":"特惠升级去向","ru":"Улучшение спецпредложения","es":"Mejora de oferta limitada"},
+  "swap": {"en":"If you keep dying, buy the save before @.","zh":"频繁倒地就把保命装提前到@之前。","ru":"Если часто гибнешь, купи защиту до @.","es":"Si caes a menudo, compra la defensa antes de @."},
+  "priority": {"en":"Already in this build. Move it up if you keep dying.","zh":"这套出装已经包含它，频繁倒地就提前做。","ru":"Уже в сборке. Если часто гибнешь, собери раньше.","es":"Ya está en el plan. Adelántalo si caes a menudo."},
+  "damage": {"en":"Recorded direct damage","zh":"直伤记录","ru":"Прямой урон в журнале","es":"Daño directo registrado"},
+  "other": {"en":"Unspecified source","zh":"来源未标明","ru":"Источник не указан","es":"Fuente sin especificar"},
+  "recorded": {"en":"Item activations","zh":"保命装使用时刻","ru":"Активации предметов","es":"Activaciones de objetos"},
+  "note": {"en":"Equipped items at first damage between the team and boss. Shares use damage logged under this hero against that boss, including both twins. Summons may be missing. Item use alone does not establish a save.","zh":"装备取队伍与首领首次发生伤害时。占比只算日志归到该英雄名下的对首领直伤，双子合并，可能不含召唤物。使用时间无法证明躲招成功。","ru":"Предметы при первом уроне между командой и боссом. Доли по урону героя по боссу, близнецы вместе. Призывы могут быть не учтены. Нажатие предмета не доказывает спасение.","es":"Equipo al primer daño entre grupo y jefe. Porcentajes del daño directo atribuido al héroe contra el jefe o ambos gemelos. Pueden faltar invocaciones. Usar un objeto no prueba que salvara al jugador."},
+  "missed": {"en":"Sockets not recorded","zh":"镶嵌未记录","ru":"Нет данных о гнёздах","es":"Engarces sin registrar"},
+  "snapshot": {"en":"Gear at first contact","zh":"开打时的装备","ru":"Предметы к началу боя","es":"Equipo al primer contacto"},
+  "cogliacci": {"en":"Cogliacci","zh":"木偶王","ru":"Кольяччи","es":"Cogliacci"},
+  "trollExample": {
+    "url":"https://midwaymadness.org/zh/publications/3f2fd18b2294d342d10ec7a747030226/",
+    "title":{"en":"Troll N5 report · 98.5% from melee axes","zh":"巨魔 N5 战报 · 近战飞斧占尾王伤害的 98.5%","ru":"Отчёт N5 · 98,5% от ближних топоров","es":"Informe N5 · 98,5% de hachas cuerpo a cuerpo"},
+    "detail":{"en":"Melee axes dealt 205,404 of 208,507 damage to Cogliacci. Fifteen shared axe augments covered damage ×7, cooldown and mana ×7, range ×1. Watcher’s Gaze held two rare +200 damage augments next to a +25% Amplifier, making them +250 each.","zh":"打木偶王的 208,507 伤害中，205,404 来自近战飞斧。两种飞斧共用 15 条强化，伤害 7 条、冷却和蓝耗 7 条、距离 1 条。守卫之眼里两条稀有伤害各加 200，同件装备镶了 25% 强化增幅后，各加 250。","ru":"Из 208 507 урона по Кольяччи 205 404 дали ближние топоры. Общие усиления топоров — 7 на урон, 7 на перезарядку и ману, 1 на дальность. В Watcher’s Gaze два редких усиления по +200 дали по +250 благодаря усилителю +25% в этом же предмете.","es":"Las hachas de melé hicieron 205 404 de 208 507 de daño a Cogliacci. Compartieron 7 mejoras de daño, 7 de recarga y maná y 1 de alcance. Dos mejoras raras de +200 en Watcher’s Gaze subieron a +250 por el amplificador del 25% en ese mismo objeto."},
+    "damage": 205404,
+    "total": 208507,
+    "sockets": {
+      "falcon_blade": [{"id":12718,"rank":1},{"id":12715,"rank":2}],
+      "vampire_fangs": [{"id":12715,"rank":1},{"id":12718,"rank":1}],
+      "dc_spell_prism": [{"id":12718,"rank":2},{"id":12715,"rank":1},{"id":12729,"rank":1}],
+      "phase_boots": [{"id":12716,"rank":4},{"id":12715,"rank":2},{"id":12715,"rank":2}],
+      "watchers_gaze": [{"id":12715,"rank":3,"value":"+250"},{"id":12877,"rank":3,"value":"+25%"},{"id":13245,"rank":5,"value":"+10%"},{"id":12715,"rank":3,"value":"+250","penalty":12993,"cost":"−12"}],
+      "ultimate_scepter": [{"id":12718,"rank":3},{"id":12718,"rank":3},{"id":12718,"rank":4},{"id":12718,"rank":1,"penalty":13008,"cost":"+1%"}]
+    },
+    "items":["falcon_blade","vampire_fangs","dc_spell_prism","phase_boots","watchers_gaze","ultimate_scepter"],
+    "limit":{"en":"Final gear only. The starting souvenir and purchase order are unconfirmed.","zh":"下列为结算装备，战报未确认开局纪念品和购买顺序。","ru":"Это итоговые предметы. Стартовый сувенир и порядок покупок неизвестны.","es":"Equipo final. El recuerdo inicial y el orden de compra están sin confirmar."}
+  }
+}

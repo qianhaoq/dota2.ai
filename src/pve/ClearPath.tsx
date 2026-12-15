@@ -3,12 +3,13 @@ import { useLang } from '../coach/ui';
 import { shareOrigin } from '../runtime/dota2aiRuntime';
 import type { Hero } from './api';
 import { clearsFor, labels, references, timeOf } from './guide';
+import { BattleView } from './BattleView';
 import { GuideIcon, Icon, SourceLink, words } from './ui';
 
 const C = {
   pick: words('Pick the souvenir from the run', '按开局纪念品选实录', 'Выбери стартовый сувенир забега', 'Elige el recuerdo inicial de la partida'),
   item: words('First souvenir', '开局纪念品', 'Первый сувенир', 'Primer recuerdo'),
-  log: words('First six skills & purchase times', '前六次加点与购买时间', 'Первые шесть улучшений и время покупок', 'Seis primeras mejoras y tiempos de compra'),
+  log: words('First six skills, buys & boss loadouts', '前六次加点、购买时间与三场首领战镶嵌', 'Прокачка, покупки и усиления на боссах', 'Habilidades, compras y mejoras contra jefes'),
   view: words('Review this win', '复盘这场胜局', 'Разобрать победу', 'Analizar esta victoria'),
   facts: words(
     'Replay data gives difficulty, three early purchases, major items and up to four known hero casts after first contact with Cogliacci. Recipes omitted. Skill order and final slots from OpenDota, souvenirs from Midway Stats. Timings are examples.',
@@ -64,6 +65,7 @@ export function ClearPath({ hero, roll }: { hero: Hero; roll: string[] }) {
             {i > 0 && <span className="mw-separator"> → </span>}<b>{timeOf(p.time)}</b> {p.name}
           </li>)}</ol>
         </div>
+        <BattleView id={run.id} hero={hero.key} />
         <details>
           <summary><span>{L(labels.shopLog)} · {run.purchases.length}</span><Icon name="down" size={16} /></summary>
           <ol className="mw-case-buys">{run.purchases.map((p, i) =>

@@ -3,12 +3,15 @@ import { useLang } from '../coach/ui';
 import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
-import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, labels, moveKeys, tactics, tierNames, timeOf, type Move } from './guide';
+import { combat, counters, defense, encounters, gem, rooms, type AttackTopic } from './combat';
+import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
 import type { PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
 
 const C = {
+  room: words('How do I play this room and what should I watch for?', '这关怎么打，有哪些容易踩的坑？', 'Как пройти этот этап и чего опасаться?', '¿Cómo paso esta sala y qué peligros hay?'),
+  vs: words('How do I survive this attack? Which item should I delay for a save?', '这招怎么扛，保命装应该替掉或推迟哪件？', 'Как пережить эту атаку и покупку чего отложить ради защиты?', '¿Cómo sobrevivo a este golpe y qué compra aplazo para defenderme?'),
   points: words('How should I allocate these points before the run, and why?', '局外这些点数优先投哪几格？为什么？', 'Куда вложить эти очки перед забегом и почему?', '¿Cómo distribuyo estos puntos antes de jugar y por qué?'),
   tier: words('How do I play this hero? How hard is it?', '这个英雄怎么打？上手难吗？', 'Как играть за этого героя? Насколько это сложно?', '¿Cómo juego con este héroe? ¿Qué tan difícil es?'),
   order: words('How did a winning team level and shop?', '有通关局的加点和出装顺序吗？', 'Какими были прокачка и покупки в победном забеге?', '¿Qué se mejoró y compró en una victoria?'),
@@ -40,14 +43,19 @@ const C = {
   privacy: words('Omit names, Steam IDs and account details.', '请勿填写姓名、Steam ID 或账号信息。', 'Не указывай имя, Steam ID и личные данные.', 'Omite nombres, Steam ID y datos de cuenta.'),
 };
 
-function QuickAnswers({ hero }: { hero: Hero }) {
+function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
   const { lang, L } = useLang();
-  const g = guideFor(hero.key, lang)!;
+  const g = guideFor(hero.key, lang, !!active)!;
+  const plan = plans[hero.key as keyof typeof plans];
+  const save = defense[hero.key as keyof typeof defense];
   const runs = clearsFor(hero.key, lang);
   const replies = [
     [L(C.first), g.primary + ' · ' + g.opening],
     [L(C.pivot), g.pivot + ' · ' + g.alternate],
     [L(C.buy), g.items.join(' → ') + '. ' + g.items[2] + ' = ' + g.parts.join(' + ')],
+    [L(combat.augment) + ' · ' + (active ? g.pivot : g.primary), plan.augments[active].map(n => gem(n, lang).label).join(' → ')],
+    [L(words('Which save?', '保命装买什么？', 'Что купить для спасения?', '¿Qué defensa compro?')),
+      L(counters[save.tool as keyof typeof counters].name) + ' · ' + L(save.tip)],
     [L(C.final), g.boss + ' ' + L(tactics.encore)],
     [L(C.tier), L(tierNames[hero.tier - 1]) + ' · ' + g.challenge],
     [L(labels.skillPlan), g.skillPlan],
@@ -100,12 +108,18 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice }: {
-  hero: Hero; run?: Run; roll?: string[]; topic?: Move | null; choice?: PointChoice;
+export function Conversation({ hero, run, roll, topic, choice, build }: {
+  hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
 }) {
   const { lang, L } = useLang();
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
+  const threatQuestion = (t: AttackTopic) => {
+    if ('room' in t) return [L(rooms[t.room].name), L(C.room)].join(' · ');
+    const boss = encounters[t.boss];
+    return [L(boss.name), L(boss.attacks.find(m => m.key === t.attack)!.cue), L(C.vs)].join(' · ');
+  };
   const suggested = choice ? [choice.points + ' ' + L(labels.points), L(exchange.goals[choice.goal]), L(C.points)].join(' · ')
+    : topic && typeof topic === 'object' ? threatQuestion(topic)
     : topic ? drills[topic][lang].title + ' · ' + L(C.apply) : options.length ? L(C.compare) : '';
   const [question, setQuestion] = useState(suggested);
   const lastSuggestion = useRef(suggested);
@@ -134,7 +148,7 @@ export function Conversation({ hero, run, roll, topic, choice }: {
     let failure = '';
     try {
       await askOnSurface('/api/pve/chat', {
-        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll, choice,
+        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll, choice, ...(build ? { build } : {}),
         history: turns.slice(-4).map(({ q, a }) => ({ q, a })),
       }, {
         onStep: () => {},
@@ -203,7 +217,7 @@ export function Conversation({ hero, run, roll, topic, choice }: {
       {busy && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />
-      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
+      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
     </div>
   );
 }

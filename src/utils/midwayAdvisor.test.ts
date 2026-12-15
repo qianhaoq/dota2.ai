@@ -253,6 +253,24 @@ describe('event HTTP surface', () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
+  it('keeps the canonical encounter and alternate build in public link cards without importing private context', async () => {
+    const preview = async (params: string) => (await fetch(new URL('/pve?lang=zh&' + params, base))).text();
+    const attack = await preview('hero=troll_warlord&build=rage_band&boss=sven&attack=hammer&room=combat_11_undying&phase=encore&hp=99999&notes=private&match=' + id);
+    expect(attack).toContain('巨魔战将 · 狂暴乐队 · 斯温 · 风暴之拳');
+    expect(attack).toContain('锤子快碰到才开 BKB');
+    expect(attack).toContain('hero=troll_warlord&amp;lang=zh&amp;build=rage_band&amp;boss=sven&amp;attack=hammer"');
+    expect(attack).not.toMatch(/private|combat_11_|99999|9139904700|encore/);
+    const room = await preview('room=combat_11_undying&move=constructor&boss=__proto__&attack=bad');
+    expect(room).toContain('合计打满 12 下普攻');
+    expect(room).toContain('lang=zh&amp;room=combat_11_undying"');
+    const finale = await preview('move=wheels&phase=encore&boss=sven&attack=hammer&build=missing');
+    expect(finale).toContain('lang=zh&amp;move=wheels&amp;phase=encore"');
+    expect(finale).not.toMatch(/sven|hammer|missing/);
+    expect(await preview('boss=lich&attack=hammer')).toBe(await preview('boss=lich'));
+    expect(getMatchDetail).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('returns only the allowlisted fields on valid GETs, no paid actions, no cache', async () => {
     const res = await fetch(base + '/matches/' + id + '?lang=zh');
     expect(res.headers.get('cache-control')).toBe('no-store');
@@ -381,5 +399,98 @@ describe('Midway practices in chat and review', () => {
     expect(facts.verified_level).toBeUndefined();
     expect(adviceOf(out)).toContain('先把榴霰弹铺在小丑要经过的地面');
     expect(adviceOf(out)).not.toContain(facts.check_rescue.detail);
+  });
+});
+
+describe('Midway event kit and counters', () => {
+  it('checks the room rotation and attack against the stage before a model request', () => {
+    for (const run of [
+      { stage: 'first', boss: 'sven' }, { stage: 'second', boss: 'lich', attack: 'hammer' },
+      { stage: 'second', attack: 'hammer' }, { stage: 'encore', boss: 'pugna' },
+      { stage: 'first', boss: '__proto__' }, { stage: 'first', boss: ['pugna'] },
+      { stage: 'first', boss: 'pugna', attack: ['drain'] }, { stage: 'rooms', room: 'constructor' },
+      { stage: 'rooms', room: 'combat_12_smash_bashy' }, { stage: 'rooms', room: ['combat_11_undying'] },
+      { stage: 'first', room: 'combat_11_undying' },
+    ]) expect(parseMidwayBody({ ...review, run }).error).toBe('invalid_run');
+    expect(parseMidwayBody({ ...review, run: { stage: 'first', boss: 'pugna' } }).run).toMatchObject({ boss: 'pugna', attack: null });
+  });
+
+  it('uses the chosen souvenir and core, separates the public report, and ignores a forged preview', async () => {
+    const troll = { ...ask, hero: 'troll_warlord', question: '飞斧和普攻流，出来保命装怎么选？', build: 'rage_band' };
+    const complete = vi.fn(async (_: any) => plan(['troll_report'], undefined, ['troll_warlord_augments_1', 'troll_warlord_gear_1']));
+    const result = await answer(troll, complete);
+    const { facts, preview, options_to_compare } = JSON.parse(complete.mock.calls[0][0].messages[0].content);
+    expect(options_to_compare).toBeUndefined();
+    expect(preview).toBe('troll_warlord_augments_1');
+    expect(facts.troll_warlord_augments_0.detail).toContain('冷却与蓝耗');
+    expect(facts.troll_report.kind).toBe('guide');
+    expect(facts.troll_report.detail).toContain('205,404');
+    expect(facts.troll_report.detail).toContain('未确认开局纪念品和购买顺序');
+    expect(facts.kit_0_cogliacci.label).toContain('#9141974100');
+    expect(facts.counter_cyclone.detail).toContain('撒旦之邪力之前');
+    expect(facts.counter_force_staff.detail).toContain('特惠升级去向 · 原力鞋');
+    expect(facts.plan_18.detail).toContain('18 · 进攻');
+    expect(adviceOf(result)).toContain('热血战魂 · 每层攻速');
+    expect(adviceOf(result)).toContain('雷神之锤 → 撒旦之邪力');
+    expect(parseMidwayBody({ ...troll, build: 'FAKE_ITEM' }).loadout).toMatchObject({ active: 0, core: 'spells' });
+    expect(parseMidwayBody({ ...troll, mode: 'review', run: { stage: 'shop' } }).loadout).toMatchObject({ active: 0, core: 'spells' });
+  });
+
+  it('keeps a recalled attack distinct from the guide and a different player’s example', async () => {
+    const run = { stage: 'second', boss: 'sven', attack: 'hammer', hit: 'FORGED_HIT' };
+    const complete = vi.fn(async (_: any) => plan(['reported'], undefined, ['boss_sven_hammer', 'counter_black_king_bar']));
+    const out = await answer({ ...review, run }, complete);
+    const ctx = JSON.parse(complete.mock.calls[0][0].messages[0].content);
+    expect(ctx.reported_move).toBe('boss_sven_hammer');
+    expect(ctx.run_refs).toEqual(['reported']);
+    expect(ctx.facts.reported).toMatchObject({ kind: 'reported', detail: '第二幕首领 · 斯温 · 风暴之拳' });
+    expect(ctx.facts.boss_sven_hammer.label).toContain('魔法 · N5 单次基础伤害 1090');
+    expect(ctx.facts.boss_sven_wave.label).toContain('实录物理');
+    expect(ctx.facts.boss_sven_wave.label).not.toContain('1715');
+    expect(ctx.facts.kit_0_cogliacci.kind).toBe('guide');
+    expect(ctx.facts.hits_cogliacci).toBeUndefined();
+    expect(JSON.stringify(ctx)).not.toContain('FORGED_HIT');
+    expect(adviceOf(out)).toContain('锤子快碰到才开 BKB');
+    expect((await answer({ ...review, run }, async () => plan(['kit_0_cogliacci']))).status).toBe('unsupported_answer');
+    const other = vi.fn(async (_: any) => plan(['reported'], undefined, ['combat_11_undying']));
+    expect(adviceOf(await answer({ ...review, run: { stage: 'rooms', room: 'combat_11_undying' } }, other))).toContain('12 下普攻');
+    expect(JSON.parse(other.mock.calls[0][0].messages[0].content).facts.reported.detail).toBe('小怪关 · 腐烂小丑');
+  });
+
+  it('attaches replay evidence only to the verified slot of the same win, including missing use logs', async () => {
+    const match = {
+      match_id: 9142103400, start_time: 1797205935, duration: 2715, lobby_type: 12, game_mode: 19,
+      radiant_win: true, od_data: { has_parsed: true },
+      players: [35, 72, 128, 104].map((hero_id, player_slot) => ({ hero_id, player_slot, item_neutral: 12422 })),
+    };
+    const run = { id: String(match.match_id), difficulty: 'N5' };
+    const get = async (hero: string, patch = {}) => {
+      const s = createMidwayService({ getMatchDetail: async () => ({ ...match, ...patch }), live: false });
+      const complete = vi.fn(async (_: any) => plan(['hits_cogliacci']));
+      const out = await s.answer({ body: s.parse({ ...review, hero, run }), complete, signal: new AbortController().signal });
+      return { out, ...JSON.parse(complete.mock.calls[0][0].messages[0].content) };
+    };
+    const sniper = await get('sniper');
+    expect(sniper.out.status).toBe('ok');
+    expect(sniper.facts.hits_cogliacci.detail).toContain('暗杀 47864');
+    expect(sniper.facts.uses_cogliacci).toBeUndefined();
+    expect(sniper.run_refs).toContain('kit_0_cogliacci');
+    expect(sniper.run_refs).not.toContain('kit_1_cogliacci');
+    expect(sniper.facts.kit_0_morphling.detail).toContain('镶嵌未记录');
+    expect(sniper.facts.kit_0_cogliacci.detail).toContain('罕见 · 暗杀');
+    expect((await get('gyrocopter')).facts.uses_cogliacci.detail).toContain('39:00 风之杖');
+    // A missing start is not a recognizable event. Reject even before the model gets a context.
+    const missing = createMidwayService({ getMatchDetail: async () => ({ ...match, start_time: undefined }), live: false });
+    const never = vi.fn();
+    const rejected = await missing.answer({ body: missing.parse({ ...review, run }), complete: never, signal: new AbortController().signal });
+    expect(rejected.status).toBe('not_midway');
+    expect(never).not.toHaveBeenCalled();
+    for (const patch of [{ duration: 2714 }, { start_time: match.start_time + 1 }, { radiant_win: false }]) {
+      const ctx = await get('sniper', patch);
+      expect(ctx.out.status).toBe('unsupported_answer');
+      expect(ctx.facts.hits_cogliacci).toBeUndefined();
+      expect(ctx.facts.kit_0_cogliacci.kind).toBe('guide');
+      expect(ctx.run_refs).not.toContain('kit_0_cogliacci');
+    }
   });
 });

@@ -3,6 +3,7 @@ import { useLang } from '../coach/ui';
 import type { Hero } from './api';
 import { drillFor, drills, labels, moveKeys, timeOf, type Move } from './guide';
 import { Icon, SourceLink, words } from './ui';
+import { MoveResponse } from './Encounters';
 import { PositionMap } from './PositionMap';
 
 const C = {
@@ -34,7 +35,7 @@ export function MovePicker({ move, select }: PickerProps) {
   </div>;
 }
 
-function Walkthrough({ hero, move }: { hero: Hero; move: Move }) {
+function Walkthrough({ hero, move, encore }: { hero: Hero; move: Move; encore: boolean }) {
   const { lang, L } = useLang();
   const drill = drillFor(move, hero.key, lang)!;
   const [step, setStep] = useState(0);
@@ -69,6 +70,7 @@ function Walkthrough({ hero, move }: { hero: Hero; move: Move }) {
     </div>
     <div className="mw-fix"><strong>{L(hero)}</strong> {drill.skill}</div>
     <p className="mw-if"><strong>{L(labels.recovery)}</strong> {drill.fallback}</p>
+    <MoveResponse move={move} encore={encore} />
     <details className="mw-film">
       <summary><span>{L(C.example)} · {timeOf(drill.time)}</span><Icon name="down" size={16} /></summary>
       <div className="mw-row">
@@ -82,26 +84,28 @@ function Walkthrough({ hero, move }: { hero: Hero; move: Move }) {
   </>;
 }
 
-export function BossPractice({ hero, move, select, ask }: {
+export function BossPractice({ hero, move, select, ask, encore }: {
+  encore: boolean;
   hero: Hero; move: Move | null; select: (key: Move | null) => void; ask: (key: Move) => void;
 }) {
   const { L, lang } = useLang();
   const current = move ?? 'spotlight';
   return <details className="mw-practice" open={!!move} onToggle={e => {
     if (!e.currentTarget.open && move) select(null);
+    if (e.currentTarget.open && !move) select('spotlight');
   }}>
     <summary>
       <span><Icon name="crown" />{L(labels.move)} · {moveKeys.length}{lang === 'zh' && ' 招'}</span><Icon name="down" size={18} />
     </summary>
     <MovePicker move={current} select={select} />
-    <Walkthrough key={current} hero={hero} move={current} />
+    <Walkthrough key={current} hero={hero} move={current} encore={encore} />
     <button type="button" className="mw-text" onClick={() => ask(current)}><Icon name="ask" size={16} />{L(C.ask)}</button>
   </details>;
 }
 
 // A remembered mechanic is optional and explicit. The replay summary alone
 // cannot tell us which attack landed or where the player stood.
-export function Recall({ hero, move, onChange }: { hero: Hero; move: Move | null; onChange: (v: Move | null) => void }) {
+export function Recall({ hero, move, onChange, encore }: { encore: boolean; hero: Hero; move: Move | null; onChange: (v: Move | null) => void }) {
   const { L, lang } = useLang();
   const selected = move && drillFor(move, hero.key, lang);
   return <div className="mw-recall">
@@ -112,6 +116,7 @@ export function Recall({ hero, move, onChange }: { hero: Hero; move: Move | null
       <p>{selected.check}</p>
       <p><strong>{L(hero)}</strong> {selected.skill}</p>
       <p><strong>{L(labels.recovery)}</strong> {selected.fallback}</p>
+      <MoveResponse move={move!} encore={encore} />
       <details><summary>{L(C.steps)}<Icon name="down" size={16} /></summary>
         <ol>{drills[move!][lang].steps.map(s => <li key={s}>{s}</li>)}</ol>
       </details>

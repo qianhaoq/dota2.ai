@@ -2,10 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
 import { shareOrigin } from '../runtime/dota2aiRuntime';
 import { planUpgrades } from '../../lib/agent/midway/exchange.js';
-import { CHECKED_ON, catalog, choicesFor, exchange, finalStage, guideFor, labels, plans, recipesFor, references, stages, tactics, type Move } from './guide';
+import { CHECKED_ON, catalog, choicesFor, exchange, finalStage, guideFor, labels, loadoutFor, plans, recipesFor, references, stages, tactics, type Move } from './guide';
 import type { Hero, Stage, View } from './api';
 import { GuideIcon, Icon, SkillPlan, SourceLink, T, words } from './ui';
 import { ClearPath } from './ClearPath';
+import { bossKeys, encounters, roomKeys, type AttackTopic, type Boss, type Room } from './combat';
+import { AugmentPlan } from './AugmentPlan';
+import { BossGuide, CounterItems } from './Encounters';
+import { RoomGuide } from './Rooms';
 import { BossPractice } from './BossPractice';
 
 const C = {
@@ -22,17 +26,19 @@ const C = {
   allRecipes: words('All antiques for this hero', '本英雄全部古董配方', 'Весь антиквариат героя', 'Antigüedades de este héroe'),
   findRecipe: words('Search by component or antique', '输入已有配件或古董名', 'Название компонента или предмета', 'Buscar por componente o antigüedad'),
   none: words('No recipe for that item in this hero’s pool.', '在这位英雄的古董池中没有找到对应配方。', 'В списке героя такой рецепт не найден.', 'No hay una receta así para este héroe.'),
-  tips: words('Stage tactics', '分关打法', 'Тактика по этапам', 'Tácticas por etapa'),
+  tips: words('Boss counters by stage', '分关打法与克制装备', 'Тактика и предметы по этапам', 'Tácticas y objetos por etapa'),
+  find: words('Boss counters', '首领克制', 'Тактика на боссах', 'Contra los jefes'),
   recommended: words('Suggested route', '推荐路线', 'Рекомендации', 'Ruta sugerida'),
   itemPool: words('Item pools', '活动物品池', 'Предметы события', 'Objetos del evento'),
   more: words('Community picks & sources', '社区常见选择与资料来源', 'Выбор игроков и источники', 'Elecciones y fuentes'),
 };
 
-function ShareGuide({ hero, roll, move }: { hero: Hero; roll: string[]; move: Move | null }) {
+function ShareGuide({ hero, roll, move, build, boss, attack, room, encore }: Pick<GuideProps, 'hero' | 'roll' | 'move' | 'build' | 'boss' | 'attack' | 'room' | 'encore'>) {
   const { lang, L } = useLang();
   const [result, setResult] = useState<'copied' | 'manual' | null>(null);
   const url = shareOrigin() + '/pve?' + new URLSearchParams({
-    hero: hero.key, lang, ...(roll.length ? { roll: roll.join(',') } : {}), ...(move ? { move } : {}),
+    hero: hero.key, lang, ...(roll.length ? { roll: roll.join(',') } : {}), ...(build ? { build } : {}),
+    ...(move ? { move } : {}), ...(boss ? { boss } : {}), ...(attack ? { attack } : {}), ...(room ? { room } : {}), ...(encore ? { phase: 'encore' } : {}),
   });
   return (
     <>
@@ -53,7 +59,15 @@ interface GuideProps {
   setRoll: (keys: string[]) => void;
   onView: (view: View) => void;
   move: Move | null;
-  setMove: (value: Move | null) => void;
+  build: string | null;
+  setBuild: (value: string | null) => void;
+  room: Room | null;
+  setRoom: (room: Room) => void;
+  boss: Boss | null;
+  attack: string | null;
+  encore: boolean;
+  combat: (boss: Boss | null, move: Move | null, encore: boolean, attack?: string) => void;
+  askBoss: (topic: AttackTopic) => void;
   askMove: (value: Move) => void;
   plan: (points: number) => void;
 }
@@ -97,11 +111,10 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
   </details>;
 }
 
-function Opening({ hero, roll }: Pick<GuideProps, 'hero' | 'roll'>) {
+function Opening({ hero, active, select }: { hero: Hero; active: number; select: (i: number) => void }) {
   const { lang, L } = useLang();
   const g = guideFor(hero.key, lang)!;
   const ids = plans[hero.key as keyof typeof plans].souvenirs;
-  const [active, select] = useState(roll.includes(ids[1]) && !roll.includes(ids[0]) ? 1 : 0);
   return <div className="mw-choices">
     <div className="mw-pair" role="group" aria-label={L(C.opening)}>
       {[g.primary, g.pivot].map((name, i) => <h3 key={ids[i]}>
@@ -142,47 +155,72 @@ function Recipes({ hero }: { hero: Hero }) {
 }
 
 export function HeroGuide(props: GuideProps) {
-  const { hero, roll, onView, move, setMove, askMove } = props;
+  const { hero, roll, onView, move, askMove, boss, attack, room, encore, combat } = props;
   const { lang, L } = useLang();
-  const [stage, setStage] = useState<Stage>('finale');
+  const [page, setPage] = useState<Stage>('finale');
+  const stage = room ? 'rooms' : boss ? encounters[boss].stage as Stage : encore ? 'encore' : move ? 'finale' : page;
+  const setStage = (key: Stage) => {
+    if (stage === key) return;
+    if (key === 'rooms') return props.setRoom(roomKeys[0]);
+    const next = bossKeys.find(k => encounters[k].stage === key) ?? null;
+    setPage(key === 'shop' ? key : 'finale');
+    combat(next, finalStage(key) ? move : null, key === 'encore');
+  };
+  const setMove = (key: Move | null) => {
+    setPage('finale');
+    combat(null, key, encore);
+  };
+  const stageAnchor = useRef<HTMLElement>(null);
   const practice = useRef<HTMLDivElement>(null);
-  const openMove = useRef(!!move);
+  const openMove = useRef(!!move || !!boss || !!room || encore);
   useEffect(() => {
     if (!openMove.current) return;
     const frame = requestAnimationFrame(() => {
-      practice.current?.scrollIntoView?.({ block: 'start' });
+      (move ? practice : stageAnchor).current?.scrollIntoView?.({ block: 'start' });
       openMove.current = false;
     });
     return () => cancelAnimationFrame(frame);
   }, []);
+  const showBosses = () => {
+    if (!boss) setStage('first');
+    requestAnimationFrame(() => {
+      stageAnchor.current?.focus({ preventScroll: true });
+      stageAnchor.current?.scrollIntoView?.({ block: 'start' });
+    });
+  };
   const showPractice = () => {
-    if (!finalStage(stage)) setStage('finale');
     setMove(move ?? 'spotlight');
     requestAnimationFrame(() => {
       practice.current?.focus({ preventScroll: true });
       practice.current?.scrollIntoView?.({ block: 'start' });
     });
   };
-  const g = guideFor(hero.key, lang)!;
-  const route = planUpgrades(catalog.exchange, hero.core, 32)!.groups;
-  const icons = plans[hero.key as keyof typeof plans].items as string[];
+  const build = plans[hero.key as keyof typeof plans];
+  const { active, preferred, shared, core } = loadoutFor(hero.key, roll, props.build);
+  const g = guideFor(hero.key, lang, !!active)!;
+  const route = planUpgrades(catalog.exchange, core, 32)!.groups;
+  const icons = active ? build.alternative : build.items;
   const sources = references(hero.key, lang);
   return (
     <div className="mw-body mw-guide">
       <section className="mw-learn">
-        <div className="mw-row">
+        <div className="mw-guide-head">
           <h3>{L(C.opening)}</h3>
-          <button type="button" className="mw-text" onClick={showPractice}>
-            <Icon name="crown" size={16} />{L(labels.move)} <Icon name="down" size={15} />
-          </button>
+          <button type="button" className="mw-text" onClick={showBosses}>{L(C.find)} <Icon name="down" size={14} /></button>
+          <div className="mw-row">
+            <button type="button" className="mw-text" onClick={showPractice}>
+              <Icon name="crown" size={16} />{L(labels.move)} <Icon name="down" size={14} />
+            </button>
+          </div>
         </div>
-        <Opening key={hero.key + ':' + roll.join(',')} hero={hero} roll={roll} />
+        <Opening hero={hero} active={active} select={i => props.setBuild(i === preferred ? null : build.souvenirs[i])} />
         <CompareRoll key={hero.key} {...props} />
       </section>
       <section className="mw-ability">
         <h3>{L(labels.skillPlan)}</h3>
         <SkillPlan>{g.skillPlan}</SkillPlan>
       </section>
+      <AugmentPlan key={active} hero={hero.key} active={active} />
       <section className="mw-build">
         <h3>{L(labels.build)}</h3>
         <ol>
@@ -197,6 +235,7 @@ export function HeroGuide(props: GuideProps) {
         <p className="mw-note"><span>{L(C.antique)}</span> {g.items[2]} = {g.parts.join(' + ')}</p>
         <Recipes hero={hero} key={hero.key} />
       </section>
+      <CounterItems hero={hero.key} second={icons[1]} />
       <section className="mw-early-plan">
         <h3>{L(C.route)}</h3>
         <ol>{route.map(({ path, spent }) =>
@@ -212,24 +251,23 @@ export function HeroGuide(props: GuideProps) {
         <h3><Icon name="crown" />{L(labels.boss)}</h3>
         <p>{g.boss}</p>
       </section>
-      <section className="mw-stages">
+      <section className="mw-stages" ref={stageAnchor} tabIndex={-1}>
         <h3>{L(C.tips)}</h3>
         <div className="mw-stage-switch" role="group" aria-label={L(C.tips)}>
           {(Object.keys(stages) as Stage[]).map(key => (
-            <button type="button" key={key} aria-pressed={stage === key} onClick={() => {
-              setStage(key);
-              if (move && !finalStage(key)) setMove(null);
-            }}>{L(stages[key])}</button>
+            <button type="button" key={key} aria-pressed={stage === key} onClick={() => setStage(key)}>{L(stages[key])}</button>
           ))}
         </div>
-        <p aria-live="polite">{L(tactics[stage])}</p>
+        {room ? <RoomGuide room={room} select={props.setRoom} ask={props.askBoss} />
+          : boss ? <BossGuide key={boss} boss={boss} attack={attack} select={(key, cue) => combat(key, null, false, cue)} ask={props.askBoss} />
+          : <p aria-live="polite">{L(tactics[stage])}</p>}
         {finalStage(stage) && <div className="mw-practice-anchor" tabIndex={-1} ref={practice}>
-          <BossPractice hero={hero} move={move} select={setMove} ask={askMove} />
+          <BossPractice encore={encore} hero={hero} move={move} select={setMove} ask={askMove} />
         </div>}
       </section>
       <div className="mw-row mw-guide-foot">
         <button type="button" className="mw-text" onClick={() => onView('updates')}>{L(C.more)} <Icon name="next" size={15} /></button>
-        <ShareGuide key={hero.key + lang + roll.join(',') + move} hero={hero} roll={roll} move={move} />
+        <ShareGuide key={[hero.key, lang, roll, move, shared, boss, attack, room, encore].join(':')} {...props} build={shared} />
       </div>
       <div className="mw-notes">
         <span>{L(C.recommended)} · {L(T.checked)} {CHECKED_ON}</span>

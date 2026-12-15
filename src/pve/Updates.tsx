@@ -188,6 +188,8 @@ export function Updates({ hero }: { hero: Hero }) {
           <SourceLink href={sources.hero}>{L(hero)} · {L(C.hero)}</SourceLink>
           <SourceLink href={sources.builds}>{L(C.builds)}</SourceLink>
           <SourceLink href={sources.wiki}>{L(labels.souvenirs)}</SourceLink>
+          <SourceLink href={sources.augments}>{L(words('Augment catalog', '强化图鉴', 'Каталог усилений', 'Catálogo de mejoras'))}</SourceLink>
+          <SourceLink href={sources.bestiary}>{L(words('Enemy abilities', '关卡敌人与技能', 'Враги и способности', 'Enemigos y habilidades'))}</SourceLink>
           <SourceLink href={sources.bosses}>{L(C.bosses)}</SourceLink>
           <SourceLink href={sources.strategy}>DotaFlix · {L(C.strategy)}</SourceLink>
           <SourceLink href={sources.video}>DotaCinema · {L(C.video)}</SourceLink>

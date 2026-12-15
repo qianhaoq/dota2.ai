@@ -4,9 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { checkCombat } from './midway-combat.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const revision = '0e84057648b457117a73390f7bc6299cc03e7eb2';
+const revision = '515b8c96e5fa643afa442ce969f49e7e892f7a8e';
 const source = 'https://raw.githubusercontent.com/SteamTracking/GameTracking-Dota2/' + revision + '/game/';
 const addon = 'dota_addons/dark_carnival/';
 const game = 'dota/pak01_dir/scripts/';
@@ -155,7 +156,8 @@ for (const [, slug, block] of pool.matchAll(/m_sHeroName\s*=\s*"npc_dota_hero_(\
   for (const [key, n] of Object.entries(ids)) {
     if (n < 12000 || !key.startsWith(slug + '_') || !words.has(key)) continue;
     const name = words.get(key);
-    const standard = (abilities.heroes[id] ?? []).find(a => a.en === name);
+    const standard = (abilities.heroes[id] ?? []).find(a => a.en === name)
+      ?? Object.values(abilities.granted).find(a => a.hero === Number(id) && a.en === name);
     skills[n] = { en: name, zh: standard?.zh || name };
   }
 }
@@ -197,7 +199,24 @@ for (const { players } of Object.values(clears)) {
     }
   }
 }
-const index = { revision, activator: ids.item_dark_carnival_souvenir_activator, roster, items, souvenirs, skills, early, exchange, parts };
+await checkCombat({
+  npc: name => download(source + addon + 'scripts/npc/npc_' + name + '.txt'),
+  mode, finale, ids,
+  baseItems: await download(source + game + 'npc/items.txt'),
+  roomsData: await download(source + game + 'dark_carnival_game_mode_encounters.vdata'),
+});
+// Per-hero upgrades for special offers can point outside the ordinary
+// shop and antique pools (for example Troll's Force Staff).
+const offerUpgrades = {};
+const overrides = mode.split('m_mapLimitedTimeOfferUpgrades =')[1].split('m_mapLimitedTimeSlotTypeToWeight')[0];
+for (const [, item, block] of overrides.matchAll(/\bitem_(\w+)\s*=\s*\{\s*m_mapHeroToUpgrade\s*=\s*\{([^}]*)\}/g)) {
+  const pairs = [...block.matchAll(/npc_dota_hero_(\w+)\s*=\s*"item_(\w+)"/g)];
+  for (const [, hero, key] of pairs) assert(roster[hero] && items[key], hero + ' ' + key);
+  offerUpgrades[item] = Object.fromEntries(pairs.map(([, hero, key]) => [hero, key]));
+}
+assert.equal(Object.keys(offerUpgrades.blink).length, 3);
+assert.equal(Object.keys(offerUpgrades.force_staff).length, 11);
+const index = { revision, activator: ids.item_dark_carnival_souvenir_activator, roster, items, souvenirs, skills, early, exchange, parts, offerUpgrades };
 // One record per line keeps both changes and the generated file small.
 const field = ([name, v]) => '  "' + name + '": ' + (typeof v === 'object'
   ? '{\n' + Object.entries(v).map(([k, row]) => '    "' + k + '": ' + JSON.stringify(row)).join(',\n') + '\n  }'

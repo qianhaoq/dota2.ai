@@ -1,0 +1,126 @@
+{
+  "arc_warden": {
+    "tool": "blink",
+    "tip": {"en":"Save Blink for the real hero. If a line cuts the field, Blink first, then move the Double.","zh":"本体留跳刀。警示线穿过磁场就先跳本体，再框分身走，别两边一起贪输出。","ru":"Оставь блинк основному герою. Линия пересекла поле — прыгни сам, потом уведи копию.","es":"Guarda la daga para el héroe real. Si la línea cruza el campo, salta primero y luego mueve al doble."}
+  },
+  "axe": {
+    "tool": "force_staff",
+    "tip": {"en":"Turn toward allies and Force out after Call if surrounded. For chain stuns, BKB before going in.","zh":"吼完被怪围住就朝队友转身自推。若死因是连晕，进怪群前开 BKB。","ru":"После Call в окружении повернись к своим и толкни себя. Против череды оглушений жми BKB до входа.","es":"Rodeado tras la llamada, gira hacia aliados y empújate. Contra aturdimientos seguidos activa BKB antes de entrar."}
+  },
+  "bex": {
+    "tool": "force_staff",
+    "tip": {"en":"Let the horrors attack while you Force into the light. If a single ice bomb keeps killing you, buy Eul’s.","zh":"让魔物继续打，自己朝灯前推。跟得上灯却总被冰弹秒，再买吹风。","ru":"Пока твари бьют, толкни себя в свет. Если добивает ледяная бомба, купи Eul’s.","es":"Deja atacar a los horrores y empújate a la luz. Si te mata una bomba de hielo, compra Eul."}
+  },
+  "crystal_maiden": {
+    "tool": "force_staff",
+    "tip": {"en":"Cancel Freezing Field, turn and Force out. With Scepter, buy BKB if disables keep interrupting the spell.","zh":"先停极寒领域，转向退路自推。已经有神杖但开大总被控制打断，再补 BKB。","ru":"Прерви Freezing Field, развернись и толкни себя. Если со скипетром мешает контроль, добавь BKB.","es":"Cancela Campo Congelante, gira y empújate. Con Cetro, si te interrumpen los controles, compra BKB."}
+  },
+  "dark_seer": {
+    "tool": "cyclone",
+    "tip": {"en":"Surge follows the light. Cyclone yourself for a blocked wheel gap. Pick Force if allies fall behind.","zh":"奔腾用来跟灯，吹风留给自己过不去的飞轮。总有人掉队就改买推推救人。","ru":"Surge помогает идти за светом. Подними себя при закрытом проходе между колёсами. Для отстающих бери Force.","es":"Usa Acelerón para seguir la luz y elévate si las ruedas cierran el paso. Compra Bastón para rezagados."}
+  },
+  "dawnbreaker": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Keep Hammer for an exit. BKB before a close combo into ice or stuns. Step out of physical swings.","zh":"锤子留作退路。近身连招会被冰球或锤子打断，再提前开 BKB，别迎着物理劈砍打。","ru":"Оставь молот на выход. Перед комбо под лёд и оглушения нажми BKB. Из-под ударов выйди.","es":"Guarda el martillo para salir. Activa BKB antes del combo bajo hielo o controles. Evita los tajos físicos."}
+  },
+  "dazzle": {
+    "tool": "force_staff",
+    "tip": {"en":"Grave the chased ally and Force once they face out. Buy Eul’s if you need to dodge one hammer yourself.","zh":"薄葬给被追的人，确认他面朝出口再推。缺的是自己躲一锤的时间，就换吹风。","ru":"Дай Grave убегающему и толкни лицом к выходу. От отдельного молота по себе бери Eul’s.","es":"Salva al perseguido con Tumba y empújalo cuando mire a la salida. Usa Eul para esquivar tú un martillo."}
+  },
+  "gyrocopter": {
+    "tool": "blink",
+    "tip": {"en":"Hand Barrage to the frontliner or leave a turret, then Blink out. Add BKB if magic disables chain together.","zh":"先把弹幕交给前排或留在地上，自己跳出车道。能走出去却被魔法连控，再补 BKB。","ru":"Отдай залп переднему герою или поставь турель, затем прыгни из колеи. От серии заклинаний добавь BKB.","es":"Aplica la andanada a un aliado o planta la torreta y salta fuera del carril. Añade BKB ante controles mágicos."}
+  },
+  "hoodwink": {
+    "tool": "cyclone",
+    "tip": {"en":"Use Scurry to sidestep first. Cyclone for a blocked wheel row. Adjust your ult angle to keep recoil safe.","zh":"先用密林奔走横移。只剩一排飞轮封路再自吹，大招后坐力会把你推回危险区时先换角度。","ru":"Сначала выйди вбок со Scurry. При закрытом ряде колёс подними себя. Учти отдачу ульта.","es":"Muévete primero con Escabullida. Usa Eul ante una fila sin hueco. Ajusta la definitiva para no retroceder al peligro."}
+  },
+  "invoker": {
+    "tool": "blink",
+    "tip": {"en":"Prepare Meteor before moving. Blink to a flank and cast along the boss’s path. Eul’s handles a single impact.","zh":"提前切好陨石。跳到危险线侧面，沿首领前进方向放陨石。只差躲一下就用吹风。","ru":"Заранее собери метеор. Прыгни на фланг и пусти его по пути босса. От одного удара хватит Eul’s.","es":"Prepara el meteoro, salta al flanco y lánzalo siguiendo la ruta del jefe. Para un solo golpe basta Eul."}
+  },
+  "keeper_of_the_light": {
+    "tool": "force_staff",
+    "tip": {"en":"Release Illuminate early and Force sideways when cut off. For repeated crossings of two lanes, take Blink.","zh":"蓄波时出口被封，提早放波再横推。经常要隔两条危险线换角度就选跳刀。","ru":"При закрытом выходе отпусти волну раньше и толкнись вбок. Для прыжка через две линии бери блинк.","es":"Suelta la onda antes y empújate de lado si te encierran. Si cruzas dos carriles con frecuencia, compra la daga."}
+  },
+  "kez": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Grapple to a flank. BKB before entry against chain disables. If there is no safe grapple target, take Blink.","zh":"钩到侧面再打。连续魔法控制会打断贴身输出，就在进场前开 BKB。没有安全钩点就补跳刀。","ru":"Цепляйся сбоку. Перед входом под серию контроля нажми BKB. Нет безопасной цели для крюка — бери блинк.","es":"Engánchate al flanco. Activa BKB antes de entrar bajo controles seguidos. Sin anclaje seguro, compra daga."}
+  },
+  "kunkka": {
+    "tool": "blink",
+    "tip": {"en":"Blink off the lane before Torrent. Avoid using X on yourself where the cloud will land.","zh":"先跳到车道侧面再放洪流。尾气会覆盖标记点时，别给自己标 X。","ru":"Если облако накроет метку, прыгни до Torrent. Не возвращайся заранее на опасную точку.","es":"Si el gas va a cubrir la marca, salta a salvo antes de Torrente. No actives antes el regreso al peligro."}
+  },
+  "largo": {
+    "tool": "force_staff",
+    "tip": {"en":"Use speed to lead the group. Force the last ally. Upgrade into Force Boots when ready, after covering the immediate save.","zh":"靠加速带队跟灯，推推留给最后一人。能合原力鞋再升级，别为合成耽误眼前救人。","ru":"Ускоряй группу и толкай отставшего. Сначала спаси его, потом собирай Force Boots.","es":"Acelera al grupo y empuja al último. Primero sálvalo, luego mejora a Botas de Fuerza."}
+  },
+  "legion_commander": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Save Press the Attack for a carry. BKB before disables inside your ring. Sidestep physical waves.","zh":"强攻留给能持续输出的队友。自己要在圈里扛魔法控制时提前开 BKB，物理刀波先横移。","ru":"Press the Attack оставь союзнику. Перед контролем в круге нажми BKB. От физических волн уходи вбок.","es":"Reserva Intensifica el Ataque para un aliado. Activa BKB antes del control dentro del círculo. Esquiva ondas físicas."}
+  },
+  "lina": {
+    "tool": "blink",
+    "tip": {"en":"Use Fiery Soul speed for the first line. Blink past a second. Pick BKB for repeated disables.","zh":"靠炽魂移速走第一条线，第二条封路才跳。能走位但总被连晕打断输出，改选 BKB。","ru":"С Fiery Soul выйди из первой линии, вторую перепрыгни. От череды оглушений бери BKB.","es":"Cruza la primera línea con Alma Ígnea y salta la segunda. Elige BKB ante controles consecutivos."}
+  },
+  "marci": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Rebound to a flank. Use BKB before Unleash if a hammer threatens. Take Force when you lack a Rebound target.","zh":"先用队友作跳板到侧面。准备开怒拳破时若会被锤晕，先开 BKB。没人可借力时补推推撤。","ru":"Через Rebound выйди сбоку. Под молот жми BKB до Unleash. Нет цели для отскока — бери Force.","es":"Rebota al flanco. Activa BKB antes de Desatar si amenaza el martillo. Sin aliado para rebotar, usa el Bastón."}
+  },
+  "mars": {
+    "tool": "blink",
+    "tip": {"en":"Lower Bulwark, Blink to the open side and place Arena there. Keep the ring clear of persistent disables.","zh":"先关主动举盾，预跳到安全边再放竞技场。队友被连续魔法控制困住时，别把圈套在危险区。","ru":"Опусти щит, прыгни на свободную сторону и поставь арену. Оставь круг вне опасной зоны.","es":"Baja el escudo, salta al lado libre y coloca allí la arena. Evita zonas de control continuo."}
+  },
+  "mirana": {
+    "tool": "cyclone",
+    "tip": {"en":"Save a Leap for lines. Moonstrider Saddle protects you mid-leap. Cyclone for the next impact when out of charges.","zh":"留一次跳跃躲直线。月行者鞍座让跳跃途中免伤，充能用光后才需要吹风兜下一击。","ru":"Оставь прыжок на линии. Седло защищает в полёте. Когда заряды кончатся, подними себя перед следующим ударом.","es":"Reserva un Salto para las líneas. La montura protege durante el salto. Al agotar las cargas, usa Eul para el siguiente golpe."}
+  },
+  "muerta": {
+    "tool": "black_king_bar",
+    "tip": {"en":"BKB if spells interrupt your firing window during Pierce the Veil. Still take the gap through wheels.","zh":"越界期间仍怕魔法连控，必须站定开火才叠 BKB。飞轮来了就走缝，别拿两段免疫硬吃。","ru":"Если заклинания мешают стрелять в ульте, добавь BKB. От колёс всё равно уходи в просвет.","es":"Activa BKB si los hechizos interrumpen los disparos durante Atravesar el Velo. Usa el hueco ante las ruedas."}
+  },
+  "oracle": {
+    "tool": "force_staff",
+    "tip": {"en":"Protect the ally with Fate’s Edict. Force them once they face safety. Choose BKB if disabled before you can cast.","zh":"先把命运敕令给承伤的人，等他朝安全区转身再推。自己常先被控就改买 BKB 保施法。","ru":"Защити союзника Fate’s Edict и толкни лицом к выходу. Если не дают нажать заклинания, купи BKB.","es":"Protege al aliado con Edicto y empújalo al girarse hacia la salida. Elige BKB si te controlan antes de lanzar."}
+  },
+  "shredder": {
+    "tool": "force_staff",
+    "tip": {"en":"Chain to a safe tree. When the route is cut or there are no trees, turn and Force out. Force Boots keep a push.","zh":"有安全树就用锯链，没树或直线被封就转向空地自推。原力鞋适合保留这个位移。","ru":"Иди цепью к безопасному дереву. Нет дерева или пути — развернись и толкнись. Force Boots сохранят толчок.","es":"Usa la cadena con un árbol seguro. Sin árbol o ruta, gira y empújate. Botas de Fuerza conserva el empuje."}
+  },
+  "snapfire": {
+    "tool": "force_staff",
+    "tip": {"en":"Keep Cookie for an ally. Force yourself out. BKB before your ultimate when the ground is safe but disables interrupt it.","zh":"饼干留着救人，自己用推推出圈。地上安全却一直被魔法控制打断大招，才提前开 BKB。","ru":"Печенье оставь союзнику, сам выйди с Force. При безопасной позиции и постоянном контроле нажми BKB перед ультом.","es":"Guarda Galleta para un aliado y empújate fuera. Activa BKB antes de la definitiva si hay control pero el suelo es seguro."}
+  },
+  "sniper": {
+    "tool": "blink",
+    "tip": {"en":"Blink to a flank in range before Take Aim. With Concussive Grenade, buy Eul’s if all you need is a hammer dodge.","zh":"先跳到能打到首领的侧面，再开瞄准。已有震荡手雷、只缺躲一记锤子时，买吹风。","ru":"Прыгни на фланг в дальности выстрела и включи Take Aim. Если уже есть граната и мешает один молот, бери Eul’s.","es":"Salta al flanco dentro de alcance y activa Apuntar. Con granada, compra Eul si solo necesitas esquivar un martillo."}
+  },
+  "spirit_breaker": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Start with Bulldoze. Use BKB for repeated disables at the end of Charge. Cancel if wheels cross the destination.","zh":"威吓先开，冲刺落点有连续魔法控制再开 BKB。落点在飞轮线上就取消冲刺。","ru":"Начни с Bulldoze. Нажми BKB против контроля в конце разбега. Если там колёса, отмени разбег.","es":"Empieza con Arrollar. Activa BKB ante controles al terminar la carga. Cancela si las ruedas cruzan el destino."}
+  },
+  "techies": {
+    "tool": "cyclone",
+    "tip": {"en":"Save Blast Off! for a long exit. Self-cyclone a single ice bomb on clear ground. Jump away from fire first.","zh":"爆破起飞留作长距离撤离。落点已经安全、只差躲一次冰弹就自吹，脚下有火先跳走。","ru":"Береги Blast Off! для дальнего выхода. На чистом месте подними себя от бомбы. Из огня сначала выпрыгни.","es":"Guarda el salto para retiradas largas. Esquiva una bomba con Eul en suelo libre. Si hay fuego salta primero."}
+  },
+  "troll_warlord": {
+    "tool": "cyclone",
+    "tip": {"en":"Scepter first for the melee axes’ self-dispel. Eul’s covers a wheel. Upgrade to Wind Waker to follow light. BKB fits a right-click build facing chain disables.","zh":"飞斧流先拿神杖，近战飞斧能弱驱散自己。缺一次躲飞轮用小吹风，追灯要移动再升大吹风。普攻流怕连控才出 BKB。","ru":"Скипетр даёт самоочищение ближним топорам. От колеса бери Eul’s, для движения за светом улучши до Wind Waker. Для атак под контролем бери BKB.","es":"El Cetro permite disiparte con hachas de melé. Eul cubre una rueda. Mejora a Despiertavientos para seguir la luz. BKB para ataques bajo control continuo."}
+  },
+  "ursa": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Keep Earthshock to sidestep. BKB against chain stuns in melee. Hold Enrage for your exit on the next cycle.","zh":"震撼大地留给横移。贴脸输出会被连晕就开 BKB，激怒留给下一轮撤离，别同时交光。","ru":"Оставь Earthshock для шага вбок. Вблизи жми BKB от серии оглушений. Побереги Enrage на следующий выход.","es":"Reserva Sacudida para esquivar de lado. Activa BKB ante controles en melé. Guarda Enfurecer para salir en la siguiente ronda."}
+  },
+  "venomancer": {
+    "tool": "force_staff",
+    "tip": {"en":"Leave wards firing and Force toward the front of the light. If allies handle movement, cyclone for a single bomb.","zh":"让守卫继续打，自己转向灯的前缘再推。有人稳定带你跟灯时，吹风留给躲单发冰弹。","ru":"Оставь варды стрелять и толкнись к переднему краю света. Если союзники помогают идти, возьми Eul’s против бомбы.","es":"Deja que disparen las guardianas y empújate al frente de la luz. Si te ayudan a moverte, usa Eul contra una bomba."}
+  },
+  "void_spirit": {
+    "tool": "cyclone",
+    "tip": {"en":"Reserve Dissimilate and one Astral Step. Cyclone only if both are down. Stagger all three escapes.","zh":"异化和太虚之径各留一次脱险。两招都在冷却时才用吹风躲单次爆发，别把三招交在同一波。","ru":"Сохрани Dissimilate и один Astral Step. Поднимай себя, когда оба на перезарядке. Разнеси три выхода.","es":"Reserva Disimular y un Paso Astral. Usa Eul cuando ambos estén en recarga. Escalona las tres salidas."}
+  },
+  "windrunner": {
+    "tool": "black_king_bar",
+    "tip": {"en":"Sidestep with Windrun. Pick BKB for disables during Focus Fire. Take Eul’s if rows of wheels trap you.","zh":"先靠风行横移，开集中火力后怕被魔法控制才补 BKB。连排飞轮没路走，买吹风更直接。","ru":"Уходи вбок с Windrun. BKB нужен против контроля во время Focus Fire. Если зажимают колёса, бери Eul’s.","es":"Esquiva con Correvientos. Usa BKB ante controles durante Fuego Concentrado. Si las ruedas te encierran, elige Eul."}
+  }
+}

@@ -23,7 +23,11 @@
 
 ## 玩家打开复盘能看到什么
 
-[**迷乱奇境 · 木偶王（N5）专区**](https://dota2.ai/pve?lang=zh) 位于首页顶部，在搜索框或个人面板上方。31 位活动英雄可按上手难度筛选。选好英雄就能看到开局操作。切换首选和备选纪念品看对应打法，按图标和名称认装备，点累计点数查看每格收益。每位英雄都有核实过的 N5 胜局，能对照开局纪念品、前六次技能加点和购买时间。[玩法加点](https://dota2.ai/pve?lang=zh&hero=sniper&tab=points) 讲解关卡、复活和商店，按英雄、点数和目标试算局外升级。[木偶王拆招](https://dota2.ai/pve?lang=zh&hero=sniper&move=rescue) 用三步走位图讲解八种机制。勾选刷到的纪念品对照打法，按配件查古董配方，查看出装和终场、安可阶段的分工，在本机标记通关进度。可向教练连续提问，也能用四人局 ID 或自述复盘。教练根据本局记录挑选打法，引用单独列出。与已核实录像完全匹配的胜局会显示 N5，其他对局可自行补充难度。[攻略动态](https://dota2.ai/pve?lang=zh&tab=updates) 按需更新 Valve 公告、社区实战视频、近期胜局和混合难度选取样本。[资料来源与更新方式](docs/MIDWAY.md)。
+[**迷乱奇境 · 木偶王（N5）专区**](https://dota2.ai/pve?lang=zh) 位于首页顶部，在搜索框或个人面板上方。按上手难度筛选 31 位活动英雄，通关进度保存在本机。
+
+- **选纪念品和出装**　以[巨魔战将](https://dota2.ai/pve?lang=zh&hero=troll_warlord)为例，切换开局纪念品就能对照操作、技能强化顺序、各品质数值和出装。可勾选实际掉落，按配件查古董配方。[玩法加点](https://dota2.ai/pve?lang=zh&hero=sniper&tab=points) 讲解复活和商店，按英雄、预算和目标试算局外点数。
+- **查这一关**　从[普通关](https://dota2.ai/pve?lang=zh&room=combat_11_primal_beast)到六个随机首领和[木偶王八招](https://dota2.ai/pve?lang=zh&hero=sniper&move=rescue)，按敌人和招式查走位、分工与交装时机。点[斯温的劈砍](https://dota2.ai/pve?lang=zh&boss=sven&attack=cleave)可以输入生命和面板减伤，估算一刀后剩多少血。对照 BKB、吹风、跳刀、推推各自适用的情况。
+- **看实录、提问和复盘**　每位英雄都有核实过的 N5 胜局，可查开局纪念品、前六次加点、购买时间、三场首领战的装备与镶嵌。用四人局 ID 或自述复盘，教练给出建议并单列依据。与已核实录像完全匹配的胜局会显示 N5，其余对局可自行补充难度。[攻略动态](https://dota2.ai/pve?lang=zh&tab=updates) 按需更新 Valve 公告、社区视频、近期胜局和混合难度选取样本。[资料来源与更新方式](docs/MIDWAY.md)。
 
 按玩家真实复盘动线设计的 **黑曜石锻炉（Obsidian Forge）** 战术战报界面，搭配 **128 位英雄动态 OKLCH 气场** 与全站真实 Valve 英雄/装备/技能图标：
 
