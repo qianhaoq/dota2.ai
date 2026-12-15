@@ -27,7 +27,7 @@
 
 - **选纪念品和出装**　以[巨魔战将](https://dota2.ai/pve?lang=zh&hero=troll_warlord)为例，切换开局纪念品就能对照操作、技能强化顺序、各品质数值和出装。可勾选实际掉落，按配件查古董配方。[玩法加点](https://dota2.ai/pve?lang=zh&hero=sniper&tab=points) 讲解复活和商店，按英雄、预算和目标试算局外点数。
 - **查这一关**　从[普通关](https://dota2.ai/pve?lang=zh&room=combat_11_primal_beast)到六个随机首领和[木偶王八招](https://dota2.ai/pve?lang=zh&hero=sniper&move=rescue)，按敌人和招式查走位、分工与交装时机。点[斯温的劈砍](https://dota2.ai/pve?lang=zh&boss=sven&attack=cleave)可以输入生命和面板减伤，估算一刀后剩多少血。对照 BKB、吹风、跳刀、推推各自适用的情况。
-- **看实录、提问和复盘**　每位英雄都有核实过的 N5 胜局，可查开局纪念品、前六次加点、购买时间、三场首领战的装备与镶嵌。用四人局 ID 或自述复盘，教练给出建议并单列依据。与已核实录像完全匹配的胜局会显示 N5，其余对局可自行补充难度。[攻略动态](https://dota2.ai/pve?lang=zh&tab=updates) 按需更新 Valve 公告、社区视频、近期胜局和混合难度选取样本。[资料来源与更新方式](docs/MIDWAY.md)。
+- **看实录、提问和复盘**　每位英雄都有核实过的 N5 胜局，可查开局纪念品、前六次加点、购买时间、三场首领战的装备与镶嵌。用四人局 ID 或自述复盘，教练按招式分段答复，长说明可以展开。[狙击手复盘示例](https://dota2.ai/pve?lang=zh&tab=review&hero=sniper&match=9142103400) 中选第二幕首领，点 21:22 开战时的神杖查镶嵌。教练引用本场装备时也能在依据中逐件查看。与已核实录像完全匹配的胜局会显示 N5，其余对局可自行补充难度。[攻略动态](https://dota2.ai/pve?lang=zh&tab=updates) 按需更新 Valve 公告、社区视频、近期胜局和混合难度选取样本。[资料来源与更新方式](docs/MIDWAY.md)。
 
 按玩家真实复盘动线设计的 **黑曜石锻炉（Obsidian Forge）** 战术战报界面，搭配 **128 位英雄动态 OKLCH 气场** 与全站真实 Valve 英雄/装备/技能图标：
 

@@ -1,5 +1,5 @@
 import { EarlyRecall } from './Encounters';
-import type { Boss, Room } from './combat';
+import { battlesFor, encounters, type Boss, type Room } from './combat';
 import { RoomRecall } from './Rooms';
 import { BattleView } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,7 +14,8 @@ import { Icon, Portrait, SourceLink, T, words } from './ui';
 import { getRun, requestParse, type Hero, type MidwayMatch, type Player, type Stage } from './api';
 
 const C = {
-  verifiedNote: words('Only the difficulty is confirmed by our replay check. The scoreboard and event log cannot establish positioning.', '难度来自已核对的录像。记分板和事件日志无法还原当时的站位。', 'Сложность подтверждена по повтору. Таблица и журнал событий не показывают позицию.', 'La dificultad se verificó en la repetición. El marcador y el registro no establecen tu posición.'),
+  verifiedNote: words('The replay confirms the difficulty. The scoreboard and event log cannot establish positioning.', '难度来自已核对的录像。记分板和事件日志无法还原当时的站位。', 'Сложность подтверждена по повтору. Таблица и журнал событий не показывают позицию.', 'La dificultad se verificó en la repetición. El marcador y el registro no establecen tu posición.'),
+  otherBoss: words('The replay shows @. The tactics below follow your selection.', '本局录像中是 @。下方按你选的首领讲打法。', 'В повторе указан другой босс — @. Ниже тактика для выбранного тобой босса.', 'En la repetición aparece @. Los consejos corresponden al jefe elegido.'),
   targets: words('Public logs can miss damage. Totals cannot establish successful rescues or item returns.', '公开日志可能漏记伤害。伤害合计不能证明救回了几人或找回了几件装备。', 'Урон может быть записан не полностью. Его сумма не показывает число спасений и возвращённых предметов.', 'Puede faltar daño en el registro público. El total no indica cuántos aliados u objetos se recuperaron.'),
   mismatch: words('This record does not confirm the listed hero and win. Try another example.', '对局记录未能证实这位英雄通关，请换一个案例。', 'Запись не подтверждает героя и победу. Выбери другой пример.', 'El registro no confirma el héroe y la victoria. Prueba otro ejemplo.'),
   import: words('Import a run', '导入活动对局', 'Загрузить матч', 'Importar partida'),
@@ -38,7 +39,7 @@ const C = {
   noLog: words('Boss events are unavailable for this hero. Their damage and deaths to bosses are unknown.', '这位英雄缺少首领战日志，无法确认对首领的伤害或被首领击杀的时间。', 'Нет записей боёв с боссами для этого героя. Урон и время смертей от боссов неизвестны.', 'Falta el registro de jefes de este héroe. No se conocen el daño ni las muertes ante jefes.'),
   play: words('How to use these souvenirs', '本局纪念品的打法', 'Как играть с этими сувенирами', 'Cómo usar estos recuerdos'),
   compare: words('Compare in the guide', '带入攻略对比', 'Сравнить в гайде', 'Comparar en la guía'),
-  stageGuide: words('Try next time', '下局可以试试', 'Попробуй в следующий раз', 'Prueba en el próximo intento'),
+  stageGuide: words('Tactics', '关卡打法', 'Тактика', 'Táctica'),
   check: words('Look up souvenirs', '补查纪念品', 'Найти сувениры', 'Consultar recuerdos'),
   optIn: words('Optional. Shares only this public match ID with Midway Stats.', '可选。仅向 Midway Stats 发送本场公开比赛 ID。', 'По желанию. В Midway Stats уйдёт только ID публичного матча.', 'Opcional. Solo se envía el ID público de esta partida a Midway Stats.'),
   noSouvenirs: words('No matching souvenir record. Add them to your notes.', '没有匹配的纪念品记录，可在自述中补充。', 'Нет записи сувениров. Укажи их в заметках.', 'No se encontraron recuerdos. Añádelos en las notas.'),
@@ -205,6 +206,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
     else onMatch(candidate);
   };
   const player = selected ? record?.players.find(p => p.hero === hero.key) : null;
+  const verifiedId = player && record?.difficulty === 'N5' ? record.id : null;
+  const recorded = verifiedId && selectedBoss?.boss
+    ? battlesFor(verifiedId, hero.key)?.find(f => f.boss !== 'cogliacci' && encounters[f.boss].stage === stage) : null;
   const manual = !record && (!id || !!error) && !busy;
   const canReview = !!player || (manual && (!!stage || !!notes.trim()));
   const withSouvenirs = supplement && !!player?.souvenirs?.length;
@@ -256,7 +260,6 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           <button type="button" className="mw-text" disabled={busy} onClick={() => load(true)}>{L(C.check)}</button>
           <span className="mw-note">{L(C.optIn)}</span>
         </div>}
-        {player && record.difficulty === 'N5' && <BattleView id={record.id} hero={player.hero} />}
         {supplement && player && !withSouvenirs && <p className="mw-note">{L(C.noSouvenirs)}</p>}
       </section>}
       {(manual || player) && <section className="mw-notepad">
@@ -282,12 +285,21 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             </select>
           </label>
         </div>
+        {verifiedId && <BattleView id={verifiedId} hero={hero.key} reviewStage={stage} />}
         {stage && <div className="mw-ref mw-stage-advice" aria-live="polite">
-          <strong>{L(C.stageGuide)} · {L(stages[stage])}</strong>
-          <p>{L(tactics[stage])}</p>
+          <strong>{L(C.stageGuide)} · {selectedBoss?.boss ? L(encounters[selectedBoss.boss].name) : L(stages[stage])}</strong>
+          {selectedBoss?.boss ? <>
+            <p>{L(encounters[selectedBoss.boss].lead)}</p>
+            <details>
+              <summary>{L(stages[stage])}<Icon name="down" size={14} /></summary>
+              <p>{L(tactics[stage])}</p>
+            </details>
+          </> : <p>{L(tactics[stage])}</p>}
           {finalStage(stage) && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
         </div>}
         {stage === 'rooms' && <RoomRecall room={room} select={room => setWave({ hero: hero.key, room })} />}
+        {recorded && recorded.boss !== 'cogliacci' && recorded.boss !== selectedBoss?.boss &&
+          <p className="mw-recalled-boss" role="status">{L(C.otherBoss).replace('@', timeOf(recorded.time) + ' · ' + L(encounters[recorded.boss].name))}</p>}
         {(stage === 'first' || stage === 'second') &&
           <EarlyRecall stage={stage} boss={selectedBoss?.boss ?? null} attack={selectedBoss?.attack ?? null}
             onChange={(boss, attack) => setEarly({ hero: hero.key, boss, attack })} />}
@@ -297,7 +309,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </label>
         {!canReview && <p className="mw-note">{L(C.help)}</p>}
       </section>}
-      {canReview && <Conversation key={hero.key + JSON.stringify(run)} hero={hero} run={run} />}
+      {canReview && <Conversation key={hero.key + JSON.stringify(run)} hero={hero} run={run} verifiedId={verifiedId} />}
     </div>
   );
 }

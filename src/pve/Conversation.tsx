@@ -3,6 +3,7 @@ import { useLang } from '../coach/ui';
 import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
+import { CoachReply, CoachSource } from './CoachReply';
 import { combat, counters, defense, encounters, gem, rooms, type AttackTopic } from './combat';
 import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
 import type { PointChoice } from './Playbook';
@@ -108,8 +109,9 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice, build }: {
+export function Conversation({ hero, run, roll, topic, choice, build, verifiedId }: {
   hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
+  verifiedId?: string | null;
 }) {
   const { lang, L } = useLang();
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
@@ -185,13 +187,11 @@ export function Conversation({ hero, run, roll, topic, choice, build }: {
           <article key={i}>
             <p className="mw-question">{q}</p>
             <p className="mw-tag">{L(T.coach)}</p>
-            <p className="mw-answer">{a}</p>
+            <CoachReply answer={a} />
             <details open={!!run}>
               <summary>{L(C.refs)} · {evidence.length}<Icon name="down" size={15} /></summary>
-              {evidence.map((row, idx) => <div className="mw-ref" key={idx}>
-                <strong>{L(C[row.kind])} · {row.label}</strong>
-                <p>{row.detail}</p>
-              </div>)}
+              {evidence.map((row, idx) => <CoachSource key={idx} row={row} label={L(C[row.kind])} hero={hero}
+                verifiedId={verifiedId && verifiedId === run?.id ? verifiedId : null} />)}
             </details>
           </article>
         ))}

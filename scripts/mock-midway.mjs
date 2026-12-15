@@ -20,8 +20,22 @@ export const exampleRun = {
   })),
 };
 
+// Independently verified 4-slot win. The service must still check the ID,
+// clock, outcome and every slot before the inventory can be cited.
+export const equipmentRun = {
+  match_id: 9142103400, start_time: 1797205935, duration: 2715,
+  lobby_type: 12, game_mode: 19, human_players: 4, radiant_win: true, od_data: { has_parsed: true },
+  players: [35, 72, 128, 104].map((hero_id, player_slot) => ({ hero_id, player_slot, item_neutral: 12422 })),
+};
+
 async function complete({ messages }) {
   const { facts, mode } = JSON.parse(messages[0].content);
+  if (mode === 'review' && facts.kit_0_morphling?.kind === 'match') {
+    return { toolCalls: [{ name: 'submit_midway_plan', args: {
+      actions: ['boss_morphling_strike', 'counter_force_staff'],
+      refs: ['kit_0_morphling', 'boss_morphling_strike'],
+    } }] };
+  }
   const guide = Object.keys(facts).find(key => key.endsWith('_boss'));
   const refs = mode === 'review' ? [facts.boss_log_0 ? 'boss_log_0' : facts.team ? 'team' : 'reported', guide] : [guide];
   return { toolCalls: [{ name: 'submit_midway_plan', args: { actions: ['focus_regroup', guide], refs } }] };

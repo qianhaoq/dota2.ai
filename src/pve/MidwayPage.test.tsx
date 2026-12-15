@@ -8,6 +8,7 @@ import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { bindAccount, clearLocalIdentity, exportUserData, getUserState, importUserData, toggleMidwayClear } from '../user/userStore';
 import { CHECKED_ON, drillFor, exchange, guideFor, heroes, labels, tactics } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
+import { battlesFor, equipmentRecord } from './combat';
 import { T } from './ui';
 import { MidwayPage } from './MidwayPage';
 
@@ -658,6 +659,88 @@ describe('Midway builds and encounter counters', () => {
       change('.mw-notepad select', 'N5');
       expect(document.querySelector('.mw-review .mw-snapshot')).toBeNull();
     }
+  });
+
+  it('opens the right recorded fight without setting or overwriting a reported boss', async () => {
+    transport.mockResolvedValueOnce(Response.json({ ...record, id: '9142103400', difficulty: 'N5' })).mockResolvedValueOnce(reply());
+    mount('lang=zh&tab=review&hero=sniper&match=9142103400');
+    await screen.findByText('21:22');
+    const stage = (value: string) => change('.mw-notepad select', value);
+    const active = () => document.querySelector('.mw-notepad .mw-contact [aria-pressed=true] time')?.textContent;
+    expect(active()).toBeUndefined();
+    stage('first');
+    expect(active()).toBe('7:47');
+    stage('second');
+    expect(active()).toBe('21:22');
+    expect(document.querySelector('.mw-early-recall [aria-pressed=true]')).toBeNull();
+    press('.mw-early-recall', '斯温');
+    press('.mw-early-recall', '开大抬剑');
+    expect(element('.mw-recalled-boss').textContent).toContain('21:22 · 变体精灵');
+    expect(element('.mw-stage-advice > p').textContent).toContain('劈砍靠绕后');
+    expect(element('.mw-stage-advice details p').textContent).toBe(tactics.second.zh);
+    click('.mw-notepad .mw-contact button:first-child');
+    expect(active()).toBe('7:47');
+    expect(element('.mw-early-recall .mw-attack-list [aria-pressed=true]').textContent).toBe('开大抬剑');
+    fireEvent.submit(element('.mw-review .mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(1).run).toMatchObject({ stage: 'second', boss: 'sven', attack: 'cleave' });
+    stage('finale');
+    expect(active()).toBe('36:30');
+    expect(document.querySelector('.mw-recalled-boss')).toBeNull();
+    click('.mw-notepad .mw-contact button:last-child');
+    expect(active()).toBeUndefined();
+    for (const phase of ['encore', 'rooms', 'shop', '']) {
+      stage(phase);
+      expect(active()).toBeUndefined();
+      expect(document.querySelector('.mw-review .mw-socket-list')).toBeNull();
+    }
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders an interactive citation only for the verified match, hero, label and exact equipment record', async () => {
+    const id = '9142103400';
+    const ref = equipmentRecord({ id, name: '训练瞄准镜' }, '狙击手', '变体精灵', battlesFor(id, 'sniper')![1], 'zh');
+    const exact = { kind: 'match', label: ref.label, detail: ref.detail };
+    const frames = () => sendFrames([{ evidence: [
+      exact, { ...exact, kind: 'reported' }, { ...exact, label: ref.label.replace('21:22', '21:23') },
+      { ...exact, detail: ref.detail.replace('镶嵌未记录', '空孔') },
+    ] }, { text: advice }]);
+    expect(ref.detail).toContain('镶嵌未记录');
+    transport.mockResolvedValueOnce(Response.json({ ...record, id, difficulty: 'N5' }))
+      .mockResolvedValueOnce(frames()).mockResolvedValueOnce(frames());
+    mount('lang=zh&hero=sniper&match=' + id);
+    await waitFor(() => expect(team()).toHaveLength(4));
+    const submit = () => fireEvent.submit(element('.mw-review .mw-talk form'));
+    submit();
+    await screen.findByText(advice);
+    expect(document.querySelectorAll('.mw-history .mw-ref')).toHaveLength(4);
+    expect(document.querySelectorAll('.mw-cited-kit')).toHaveLength(1);
+    expect(element('.mw-cited-kit details p').textContent).toBe(exact.detail);
+    expect(element('.mw-cited-kit .mw-socket-list').textContent).toContain('阿哈利姆神杖');
+    expect(element('.mw-long-source p').textContent).toBe(exact.detail);
+    fireEvent.click(team()[0]);
+    submit();
+    await screen.findByText(advice);
+    expect(document.querySelector('.mw-cited-kit')).toBeNull();
+    expect(element('.mw-long-source p').textContent).toBe(exact.detail);
+  });
+
+  it('keeps the full answer for follow-ups when longer guides are folded', async () => {
+    const a = '斯温 · 抬剑\n横走。\n跳刀 · 预跳。\n\n强化\n攻速 → 吸血\n专属强化\n\nBKB · 何时用\n锤子快碰到时开。\n离开落点。';
+    const evidence = [{ kind: 'guide', label: '抬剑', detail: '预跳。' }];
+    transport.mockResolvedValueOnce(sendFrames([{ evidence }, { text: a }])).mockResolvedValueOnce(reply());
+    mount('lang=zh&hero=sniper&tab=ask');
+    change('.mw-talk textarea', '怎么打？');
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText('斯温 · 抬剑');
+    expect(element('.mw-tip-item [data-icon]').dataset.icon).toBe('i-blink');
+    expect(element('.mw-answer > div:nth-child(2)').textContent).toContain('攻速 → 吸血');
+    expect(element('details.mw-tip').hasAttribute('open')).toBe(false);
+    expect(element('details.mw-tip .mw-tip-body').textContent).toContain('离开落点。');
+    change('.mw-talk textarea', '然后呢？');
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(1).history).toEqual([{ q: '怎么打？', a }]);
   });
 
   it('resets room, boss and attack on stage changes, sending only an explicitly reported move', async () => {

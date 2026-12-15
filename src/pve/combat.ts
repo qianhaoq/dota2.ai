@@ -20,7 +20,7 @@ export const isBoss = (key: string | null): key is Boss => key !== null && Objec
 export const isTool = (key: string | null): key is Tool => key !== null && Object.hasOwn(counters, key);
 export const bossKeys = Object.keys(encounters) as Boss[];
 export const toolKeys = Object.keys(counters) as Tool[];
-export const { target, gem, availability, offerUpgrade, timing } = createCombat(catalog, augments, combat);
+export const { target, gem, equipmentRecord, availability, offerUpgrade, timing } = createCombat(catalog, augments, combat);
 
 // The combat tests verify these records against the roster and icon catalog.
 // null item sockets = unreadable, a null socket inside an array = confirmed empty.

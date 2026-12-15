@@ -3,9 +3,11 @@ import { useLang } from '../coach/ui';
 import { labels, timeOf } from './guide';
 import { battlesFor, combat, encounters, gem, target, type Battle } from './combat';
 import { GuideIcon, Icon, words } from './ui';
+import type { Stage } from './api';
 
 const C = {
   choose: words('Check sockets by item', '点装备看镶嵌', 'Выбери предмет для осмотра', 'Elige un objeto para ver sus mejoras'),
+  pick: words('Select a boss', '点首领查看', 'Выбери босса', 'Elige un jefe'),
   empty: words('Empty socket', '空孔', 'Пустое гнездо', 'Hueco vacío'),
   none: words('No sockets', '无插孔', 'Без гнёзд', 'Sin huecos'),
   plus: words('Damage & item use', '直伤与保命装时刻', 'Урон и предметы', 'Daño y activaciones'),
@@ -79,28 +81,38 @@ function Breakdown({ fight }: { fight: Battle }) {
   </div>;
 }
 
-function Snapshots({ list }: { list: Battle[] }) {
+function Snapshots({ list, reviewStage }: { list: Battle[]; reviewStage?: Stage | null }) {
   const { L } = useLang();
-  const [stage, select] = useState(2);
-  const fight = list[stage];
+  // A guide opens on the final boss. A review starts compact until the
+  // player picks a boss or a matching stage. Encore has no separate sample.
+  const reviewing = reviewStage !== undefined;
+  const [stage, select] = useState<number | null>(() => {
+    if (!reviewing || reviewStage === 'finale') return 2;
+    if (reviewStage === 'first') return 0;
+    if (reviewStage === 'second') return 1;
+    return null;
+  });
+  const fight = stage === null ? null : list[stage];
   return <div className="mw-snapshot">
     <div className="mw-row">
-      <h4>{L(combat.snapshot)}</h4><span className="mw-note">{L(C.choose)}</span>
+      <h4>{L(combat.snapshot)}</h4><span className="mw-note">{L(fight ? C.choose : C.pick)}</span>
     </div>
     <div className="mw-contact" role="group" aria-label={L(combat.snapshot)}>
       {list.map(({ boss, time }, i) => (
-        <button type="button" aria-pressed={stage === i} key={boss} onClick={() => select(i)}>
+        <button type="button" aria-pressed={stage === i} key={boss} onClick={() => select(reviewing && stage === i ? null : i)}>
           <span>{L(boss === 'cogliacci' ? combat.cogliacci : encounters[boss].name)}</span><time>{timeOf(time)}</time>
         </button>
       ))}
     </div>
-    <Inventory key={fight.boss} items={fight.items} />
-    <Breakdown key={'hits-' + fight.boss} fight={fight} />
+    {fight && <React.Fragment key={fight.boss}>
+      <Inventory items={fight.items} />
+      <Breakdown fight={fight} />
+    </React.Fragment>}
   </div>;
 }
 
 // Only the approved replay AND hero pair can open these observations.
-export function BattleView({ id, hero }: { id: string; hero: string }) {
+export function BattleView({ id, hero, reviewStage }: { id: string; hero: string; reviewStage?: Stage | null }) {
   const rows = battlesFor(id, hero);
-  return rows && <Snapshots key={id + hero} list={rows} />;
+  return rows && <Snapshots key={id + hero + ':' + reviewStage} list={rows} reviewStage={reviewStage} />;
 }

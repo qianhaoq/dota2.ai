@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
 import { createMockAgent } from './mock-agent.mjs';
 import { createMockPatch } from './mock-patch.mjs';
-import { exampleRun, mockMidwayRouter } from './mock-midway.mjs';
+import { equipmentRun, exampleRun, mockMidwayRouter } from './mock-midway.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -37,6 +37,7 @@ app.use(express.json({ limit: '64kb' }));
 
 const extraMatches = new Map([
   [exampleRun.match_id, exampleRun],
+  [equipmentRun.match_id, equipmentRun],
   [9091400302, JSON.parse(readFileSync(path.join(ROOT, 'src/fixtures/coach/match9091400302.parsed.json'), 'utf8'))],
 ]);
 const mockAgent = createMockAgent({

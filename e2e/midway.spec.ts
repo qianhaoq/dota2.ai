@@ -249,3 +249,47 @@ test('Midway navigates the active room rotation and the three inventories of a v
   await expect(sample.locator('.mw-socket-list')).toContainText('暗杀 · 冷却与蓝耗');
   await expect(sample.locator('.mw-dmg-line').first()).toContainText('来源未标明');
 });
+
+test('Midway links a review stage and a checked answer to the same opening inventory', async ({ page }) => {
+  const posts: string[] = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/api/pve/')) posts.push(new URL(req.url()).pathname);
+  });
+  await page.goto('/pve?internal=1&lang=zh&tab=review&hero=sniper&match=9142103400');
+  const pad = page.locator('.mw-notepad');
+  const active = pad.locator('.mw-contact [aria-pressed=true]');
+  await expect(pad.locator('.mw-verified')).toContainText('N5');
+  await expect(pad.locator('.mw-contact time')).toHaveText(['7:47', '21:22', '36:30']);
+  await expect(active).toHaveCount(0);
+  await pad.locator('select').selectOption('second');
+  await expect(active).toContainText('变体精灵');
+  await pad.locator('.mw-early-recall').getByText('斯温', { exact: true }).click();
+  await expect(pad.getByRole('status')).toContainText('21:22 · 变体精灵');
+  await expect(active).toContainText('21:22');
+  await pad.locator('.mw-early-recall').getByText('变体精灵', { exact: true }).click();
+  await expect(pad.locator('.mw-recalled-boss')).toHaveCount(0);
+  await pad.locator('.mw-early-recall').getByText('脚下连续两次落圈').click();
+  await pad.getByRole('button', { name: '阿哈利姆神杖' }).click();
+  const before = await pad.locator('.mw-socket-list').innerText();
+  expect(before).toContain('训练瞄准镜');
+  expect(before).toContain('攻速↓');
+  expect(posts).toEqual([]);
+
+  const talk = page.locator('.mw-review .mw-talk');
+  await talk.locator('textarea').fill('脚下两圈怎么躲？开打时神杖镶了什么？');
+  await talk.locator('button[type=submit]').click();
+  await expect(talk.locator('.mw-tip-item')).toContainText('空边推');
+  await expect(talk.locator('details.mw-tip')).not.toHaveAttribute('open');
+  await talk.locator('details.mw-tip summary').click();
+  await expect(talk.getByText(/推自己 600/)).toBeVisible();
+  const kit = talk.locator('.mw-cited-kit');
+  await expect(kit).toContainText('变体精灵 · 21:22');
+  await kit.getByRole('button', { name: '阿哈利姆神杖' }).click();
+  expect(await kit.locator('.mw-socket-list').innerText()).toEqual(before);
+  await kit.getByRole('button', { name: '易碎的蛋' }).click();
+  await expect(kit.locator('.mw-socket-list')).toContainText('镶嵌未记录');
+  await kit.getByText('完整装备记录').click();
+  await expect(kit.locator('details p')).toContainText('阿哈利姆神杖 — 传说');
+  expect(posts).toEqual(['/api/pve/chat']);
+  await checkLayout(page);
+});
