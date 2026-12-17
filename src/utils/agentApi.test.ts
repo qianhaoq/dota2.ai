@@ -355,7 +355,9 @@ describe('agent API', () => {
     for (let i = 0; i < 50; i += 1) { now = (await get(`/api/agent/${MATCH}/review?hero=beastmaster&lang=zh`)).body; if (now.status === 'ready') break; await new Promise((r) => setTimeout(r, 20)); }
     expect(now).toMatchObject({ status: 'ready', model: 'test-model', tool_calls: 2, verification: { repaired: false, dropped: 0 }, review: { schema: 'dota2.ai/deep-review@1', hero: 'beastmaster', lang: 'zh', verdict: submit.verdict } });
     expect(now.review.findings[0].evidence[0]).toEqual({ refs: ['cast:beastmaster:primal_roar:6'], clock: '27:27', fact: finding.evidence[0].fact });
-    // The job, its marker and the stored review are the language's.
+    // The job, its marker and the stored review are the language's. The job's last state is written just after
+    // the review (to a temporary name, then renamed): the listing is read once no write is on its way.
+    for (let i = 0; i < 50 && readdirSync(reviewDir).some((f) => f.endsWith('.tmp')); i += 1) await new Promise((r) => setTimeout(r, 20));
     expect(readdirSync(reviewDir).sort()).toEqual([expect.stringMatching(/^9100904020\.beastmaster\.zh\.p\d+\.job\.json$/), expect.stringMatching(/^9100904020\.beastmaster\.zh\.p\d+\.review\.json$/)]);
     const calls = m.seen.length;
     budget = { ok: false, reason: 'client', retryAfterSec: 9 };
