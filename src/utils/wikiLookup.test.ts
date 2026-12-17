@@ -40,11 +40,14 @@ describe('Dota 2 Wiki lossless snapshot integrity', () => {
       .sort();
 
     expect(meta.wiki_patch).toBeTruthy();
-    expect(meta.counts.mechanisms).toBeGreaterThanOrEqual(150);
-    expect(meta.counts.tables).toBeGreaterThanOrEqual(280);
+    // The counts say what the files hold. How many pages and tables the wiki has is the wiki's to decide: a fixed
+    // floor here (280 tables, three under the count of the day) failed the refresh on an ordinary edit (#738).
+    // A snapshot that shrank is refused where it is fetched, against the committed one (data-refresh.cjs, wikiShrink).
+    expect(meta.counts.mechanisms).toBe(Object.keys(mechanisms).length);
+    expect(meta.counts.tables).toBe(Object.keys(tables).length);
     expect(meta.counts.heroes).toBe(expectedHeroSlugs.length);
     expect(Object.keys(heroes).sort()).toEqual(expectedHeroSlugs);
-    expect(meta.counts.items).toBeGreaterThanOrEqual(270);
+    expect(meta.counts.items).toBe(Object.keys(items).length);
     expect(meta.counts.formulas).toBeGreaterThanOrEqual(70);
 
     // Zero raw tag-icon HTML in tables.json

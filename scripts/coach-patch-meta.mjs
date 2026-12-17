@@ -25,109 +25,216 @@
  * are half the games (every match has five winners among its ten heroes).
  * Not filtered by game mode (the same games as the other STRATZ snapshots).
  *
+ * STRATZ keeps about thirty days. So a few weeks into a patch (#738):
+ * - the days before the patch are gone: their counts are carried from the
+ *   committed file when it is of this same patch and window (`before_fetched`
+ *   says when they were read) — those days were long over when it was written.
+ *   A hero the committed file does not count is one released since (no game on
+ *   the first day after the patch: zero games before); were it not, what it
+ *   played before the patch would be unknown, and it would get no row;
+ * - then the first days since the patch go too, and the window since the patch
+ *   can no longer be counted whole: the file is left as it is, and the step
+ *   says so instead of failing every day;
+ * - once the file holds every day there is to count, nothing is asked at all.
+ *
+ * A day whose wins are not half its hero games (DAY_TOLERANCE) is not counted,
+ * and the window since the patch stops before the first such day.
+ *
  * One request. Needs STRATZ_API_TOKEN (never printed):
  *   STRATZ_API_TOKEN=... node scripts/coach-patch-meta.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-
-const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
-if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
-const NOTES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/patch-notes.json', import.meta.url)));
-const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
-const OUT = new URL('../lib/data/reference/data/patch-meta.json', import.meta.url);
+import { pathToFileURL } from 'node:url';
 
 const DAY = 86400;
-const BEFORE_DAYS = 7;
-const MAX_AFTER_DAYS = 28;
+export const BEFORE_DAYS = 7;
+export const MAX_AFTER_DAYS = 28;
 /** A day is used once it has been over this long: STRATZ is still counting the latest games. */
-const SETTLE_HOURS = 6;
-const BRACKETS = { all: null, hg: ['HERALD', 'GUARDIAN'], ca: ['CRUSADER', 'ARCHON'], la: ['LEGEND', 'ANCIENT'], di: ['DIVINE', 'IMMORTAL'] };
+export const SETTLE_HOURS = 6;
+/**
+ * How far from half a day's wins may be of its hero games before the day is not what this file takes it to be.
+ * Every match has five winners among its ten heroes, and a day STRATZ has counted whole is 50.0% in every
+ * bracket; from 2026-12-03 its days read 41% to 54% (#738) — games counted in part, or of a mode that is not
+ * five against five. Such a day says nothing about a hero's win rate.
+ */
+export const DAY_TOLERANCE = 0.005;
+export const BRACKETS = { all: null, hg: ['HERALD', 'GUARDIAN'], ca: ['CRUSADER', 'ARCHON'], la: ['LEGEND', 'ANCIENT'], di: ['DIVINE', 'IMMORTAL'] };
 const iso = (s) => new Date(s * 1000).toISOString().slice(0, 10);
 
-const released = Math.floor(Date.parse(NOTES.released) / 1000);
-if (!Number.isFinite(released)) throw new Error('patch-notes.json has no release time');
-const patchDay = Math.floor(released / DAY) * DAY;
-const now = Math.floor(Date.now() / 1000);
-const beforeDays = Array.from({ length: BEFORE_DAYS }, (_, i) => patchDay - (i + 1) * DAY).reverse();
-const afterDays = [];
-for (let d = patchDay + DAY; d + DAY + SETTLE_HOURS * 3600 <= now && afterDays.length < MAX_AFTER_DAYS; d += DAY) afterDays.push(d);
-if (!afterDays.length) throw new Error(`no whole day of ${NOTES.major ?? NOTES.version} has been counted yet`);
-
-const take = Math.ceil((now - beforeDays[0]) / DAY) + 2;
-const query = `{ heroStats { ${Object.entries(BRACKETS).map(([k, ids]) => `${k}: winDay(take: ${take}${ids ? `, bracketIds: [${ids.join(', ')}]` : ''}) { day heroId matchCount winCount }`).join(' ')} } }`;
-const res = await fetch('https://api.stratz.com/graphql', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}`, 'user-agent': 'STRATZ_API' },
-  body: JSON.stringify({ query }),
-});
-if (res.status === 401 || res.status === 403) throw new Error(`STRATZ rejected the token (${res.status})`);
-const body = await res.json().catch(() => null);
-if (!res.ok || !body?.data?.heroStats || body.errors) throw new Error(`STRATZ: HTTP ${res.status} ${body?.errors?.map((e) => e.message).join(' | ') ?? ''}`);
-
-const known = new Set(Object.keys(NAMES.heroes).map(Number));
-const heroes = {}; const games = {};
-for (const k of Object.keys(BRACKETS)) {
-  const rows = body.data.heroStats[k] ?? [];
-  const seen = new Set(rows.map((r) => r.day));
-  // The last day wanted may simply not be counted yet: the window ends at the last day STRATZ has.
-  const after = afterDays.filter((d) => seen.has(d));
-  if (after.length !== afterDays.length) {
-    const missing = afterDays.filter((d) => !seen.has(d));
-    if (missing.some((d) => d < after.at(-1)) || !after.length) throw new Error(`${k}: STRATZ has no data for ${missing.map(iso).join(', ')}`);
-  }
-  for (const d of beforeDays) if (!seen.has(d)) throw new Error(`${k}: STRATZ has no data for ${iso(d)}`);
-  heroes[k] = { after };
-  const acc = new Map();
-  for (const r of rows) {
-    if (!known.has(r.heroId)) continue;
-    const i = beforeDays.includes(r.day) ? 0 : after.includes(r.day) ? 2 : -1;
-    if (i < 0) continue;
-    const a = acc.get(r.heroId) ?? [0, 0, 0, 0];
-    a[i] += r.matchCount; a[i + 1] += r.winCount;
-    acc.set(r.heroId, a);
-  }
-  heroes[k].rows = acc;
+/**
+ * The two windows of a patch, as UTC day starts (unix seconds): the BEFORE_DAYS whole days before the day it
+ * landed, and the whole days since that are settled at `now`, MAX_AFTER_DAYS at most.
+ */
+export function patchWindows(releasedIso, now) {
+  const released = Math.floor(Date.parse(releasedIso) / 1000);
+  if (!Number.isFinite(released)) throw new Error('patch-notes.json has no release time');
+  const patchDay = Math.floor(released / DAY) * DAY;
+  const beforeDays = Array.from({ length: BEFORE_DAYS }, (_, i) => patchDay - (i + 1) * DAY).reverse();
+  const afterDays = [];
+  for (let d = patchDay + DAY; d + DAY + SETTLE_HOURS * 3600 <= now && afterDays.length < MAX_AFTER_DAYS; d += DAY) afterDays.push(d);
+  return { patchDay, beforeDays, afterDays };
 }
-// Every bracket must cover the same days: the windows are stated once for the whole file.
-const lastAfter = Math.min(...Object.values(heroes).map((h) => h.after.at(-1)));
-const after = afterDays.filter((d) => d <= lastAfter);
-if (Object.values(heroes).some((h) => h.after.length !== after.length)) {
-  // A bracket ahead of another by a day: count again over the days all of them have.
-  for (const k of Object.keys(BRACKETS)) {
+
+/** Whether the committed file is of this patch and release (its windows are then the same days). */
+const sameRelease = (previous, notes) => Boolean(previous) && previous.patch === (notes.major ?? notes.version) && previous.released === notes.released;
+
+/**
+ * Whether the committed file already counts every day since the patch there is to count at `now`: nothing to ask.
+ */
+export function upToDate(previous, notes, now) {
+  const { afterDays } = patchWindows(notes.released, now);
+  if (!afterDays.length || !sameRelease(previous, notes)) return false;
+  return previous.after?.from === iso(afterDays[0]) && typeof previous.after?.to === 'string' && previous.after.to >= iso(afterDays.at(-1));
+}
+
+/**
+ * The file from STRATZ's rows (`byBracket[k]`: `{ day, heroId, matchCount, winCount }`), or the reason the
+ * committed one is kept. Throws when the rows are not what the file takes them to be (a day missing in the
+ * middle of a window, wins that are not half the games): the step is then tried again later.
+ * @param {{ notes: any, names: any, previous: any, byBracket: Record<string, any[]>, now: number }} input
+ * @returns {{ status: 'written', out: any, carried: boolean, left_out: number[], cut: null | { day: string, bracket: string, share: number } } | { status: 'kept', why: string }}
+ */
+export function buildPatchMeta({ notes, names, previous, byBracket, now }) {
+  const { beforeDays, afterDays } = patchWindows(notes.released, now);
+  if (!afterDays.length) throw new Error(`no whole day of ${notes.major ?? notes.version} has been counted yet`);
+  const known = new Set(Object.keys(names.heroes).map(Number));
+  const keys = Object.keys(BRACKETS);
+  const same = sameRelease(previous, notes);
+
+  let after = afterDays;
+  let beforeGone = false;
+  /** The first day since the patch whose counts are not sound, when the window was cut there. */
+  let cut = null;
+  for (const k of keys) {
+    const perDay = new Map();
+    for (const r of byBracket[k] ?? []) {
+      const d = perDay.get(r.day) ?? [0, 0];
+      d[0] += r.matchCount; d[1] += r.winCount;
+      perDay.set(r.day, d);
+    }
+    const seen = new Set(perDay.keys());
+    const share = (d) => perDay.get(d)[1] / perDay.get(d)[0];
+    const sound = (d) => Math.abs(share(d) - 0.5) < DAY_TOLERANCE;
+    // The last days wanted may simply not be counted yet: the window ends at the last day STRATZ has.
+    const have = afterDays.filter((d) => seen.has(d));
+    const missing = afterDays.filter((d) => !seen.has(d));
+    if (have.length && missing.length && missing.every((d) => d < have[0])) {
+      // The first days since the patch are past what STRATZ keeps: the window cannot be counted whole again.
+      if (same) return { status: 'kept', why: `${k}: STRATZ no longer holds ${iso(missing[0])}${missing.length > 1 ? ` .. ${iso(missing.at(-1))}` : ''}, the first day${missing.length > 1 ? 's' : ''} since ${previous.patch}; the committed file stays at ${previous.after?.from} .. ${previous.after?.to}` };
+      throw new Error(`${k}: STRATZ has no data for ${missing.map(iso).join(', ')}`);
+    }
+    if (!have.length || missing.some((d) => d < have.at(-1))) throw new Error(`${k}: STRATZ has no data for ${missing.map(iso).join(', ')}`);
+    // The window runs from the first day since the patch to the last day before one whose counts are not sound.
+    const firstBad = have.findIndex((d) => !sound(d));
+    const good = firstBad < 0 ? have : have.slice(0, firstBad);
+    if (!good.length) throw new Error(`${k}: STRATZ's counts for ${iso(have[0])} are not a day of whole matches (wins are ${(share(have[0]) * 100).toFixed(1)}% of hero games)`);
+    if (firstBad >= 0 && (cut == null || have[firstBad] < cut.day)) cut = { day: have[firstBad], bracket: k, share: share(have[firstBad]) };
+    // Every bracket must cover the same days: the windows are stated once for the whole file.
+    if (good.length < after.length) after = good;
+    for (const d of beforeDays) {
+      if (!seen.has(d)) beforeGone = true;
+      else if (!sound(d)) throw new Error(`${k}: STRATZ's counts for ${iso(d)} are not a day of whole matches (wins are ${(share(d) * 100).toFixed(1)}% of hero games)`);
+    }
+  }
+  // Nothing new that is sound: the committed file already counts these days (or more).
+  if (same && cut && typeof previous.after?.to === 'string' && previous.after.from === iso(after[0]) && previous.after.to >= iso(after.at(-1))) {
+    return { status: 'kept', why: `${cut.bracket}: STRATZ's counts for ${iso(cut.day)} are not a day of whole matches (wins are ${(cut.share * 100).toFixed(1)}% of hero games); the committed file stays at ${previous.after.from} .. ${previous.after.to}` };
+  }
+  const carry = beforeGone;
+  if (carry) {
+    const gone = beforeDays.filter((d) => keys.some((k) => !(byBracket[k] ?? []).some((r) => r.day === d)));
+    const fits = same && previous.before?.from === iso(beforeDays[0]) && previous.before?.to === iso(beforeDays.at(-1)) && previous.before?.days === beforeDays.length
+      && keys.every((k) => previous.heroes?.[k] && typeof previous.heroes[k] === 'object');
+    if (!fits) throw new Error(`STRATZ has no data for ${gone.map(iso).join(', ')}, and the committed file has no counts of those days to keep`);
+  }
+
+  const out = {
+    source: 'STRATZ (https://stratz.com) heroStats.winDay, public matches by day and rank bracket; not filtered by game mode',
+    attribution: { en: 'Data: STRATZ', url: 'https://stratz.com' },
+    patch: notes.major ?? notes.version,
+    released: notes.released,
+    before: { from: iso(beforeDays[0]), to: iso(beforeDays.at(-1)), days: beforeDays.length },
+    after: { from: iso(after[0]), to: iso(after.at(-1)), days: after.length },
+    fetched: new Date(now * 1000).toISOString().slice(0, 10),
+    // The days before the patch, when their counts are carried from an earlier read.
+    ...(carry ? { before_fetched: previous.before_fetched ?? previous.fetched } : {}),
+    brackets: keys,
+    games: {},
+    heroes: {},
+  };
+  const leftOut = new Set();
+  for (const k of keys) {
     const acc = new Map();
-    for (const r of body.data.heroStats[k]) {
+    for (const r of byBracket[k]) {
       if (!known.has(r.heroId)) continue;
-      const i = beforeDays.includes(r.day) ? 0 : after.includes(r.day) ? 2 : -1;
+      const i = !carry && beforeDays.includes(r.day) ? 0 : after.includes(r.day) ? 2 : -1;
       if (i < 0) continue;
       const a = acc.get(r.heroId) ?? [0, 0, 0, 0];
       a[i] += r.matchCount; a[i + 1] += r.winCount;
       acc.set(r.heroId, a);
     }
-    heroes[k].rows = acc;
+    if (carry) {
+      // A hero the committed file has no row for. With no game on the first day since the patch it was not in the
+      // game then, so not before it either: zero games before, by the rows themselves. Otherwise what it played
+      // before the patch is not known, and it gets no row.
+      const onFirstDay = new Set(byBracket[k].filter((r) => r.day === after[0] && r.matchCount > 0).map((r) => r.heroId));
+      for (const h of [...acc.keys()]) if (!Array.isArray(previous.heroes[k][h]) && onFirstDay.has(h)) { acc.delete(h); leftOut.add(h); }
+      for (const [h, row] of Object.entries(previous.heroes[k])) {
+        if (!known.has(Number(h)) || !Array.isArray(row)) continue;
+        const a = acc.get(Number(h)) ?? [0, 0, 0, 0];
+        a[0] = row[0]; a[1] = row[1];
+        acc.set(Number(h), a);
+      }
+    }
+    const rows = [...acc].sort((a, b) => a[0] - b[0]);
+    const sum = (i) => rows.reduce((a, [, r]) => a + r[i], 0);
+    for (const [w, g, n] of [['before', 0, 1], ['after', 2, 3]]) {
+      const share = sum(n) / sum(g);
+      // A hero left out takes its wins and games with it, and the rest are then not exactly half.
+      if (!(Math.abs(share - 0.5) < 0.01)) throw new Error(`${k} ${w}: wins are ${(share * 100).toFixed(1)}% of hero games, not half — not what this file takes the counts to be`);
+    }
+    out.games[k] = [Math.round(sum(0) / 10), Math.round(sum(2) / 10)];
+    out.heroes[k] = Object.fromEntries(rows);
   }
+  return {
+    status: 'written', out, carried: carry, left_out: [...leftOut].sort((a, b) => a - b),
+    cut: cut ? { day: iso(cut.day), bracket: cut.bracket, share: cut.share } : null,
+  };
 }
-const out = {
-  source: 'STRATZ (https://stratz.com) heroStats.winDay, public matches by day and rank bracket; not filtered by game mode',
-  attribution: { en: 'Data: STRATZ', url: 'https://stratz.com' },
-  patch: NOTES.major ?? NOTES.version,
-  released: NOTES.released,
-  before: { from: iso(beforeDays[0]), to: iso(beforeDays.at(-1)), days: beforeDays.length },
-  after: { from: iso(after[0]), to: iso(after.at(-1)), days: after.length },
-  fetched: new Date().toISOString().slice(0, 10),
-  brackets: Object.keys(BRACKETS),
-  games: {},
-  heroes: {},
-};
-for (const k of Object.keys(BRACKETS)) {
-  const rows = [...heroes[k].rows].sort((a, b) => a[0] - b[0]);
-  const sum = (i) => rows.reduce((a, [, r]) => a + r[i], 0);
-  for (const [w, g, n] of [['before', 0, 1], ['after', 2, 3]]) {
-    const share = sum(n) / sum(g);
-    if (!(Math.abs(share - 0.5) < 0.01)) throw new Error(`${k} ${w}: wins are ${(share * 100).toFixed(1)}% of hero games, not half — not what this file takes the counts to be`);
+
+async function main() {
+  const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
+  if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
+  const NOTES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/patch-notes.json', import.meta.url)));
+  const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
+  const OUT = new URL('../lib/data/reference/data/patch-meta.json', import.meta.url);
+  let previous = null;
+  try { previous = JSON.parse(readFileSync(OUT, 'utf8')); } catch { previous = null; }
+
+  const now = Math.floor(Date.now() / 1000);
+  const { beforeDays, afterDays } = patchWindows(NOTES.released, now);
+  if (!afterDays.length) throw new Error(`no whole day of ${NOTES.major ?? NOTES.version} has been counted yet`);
+  if (upToDate(previous, NOTES, now)) {
+    console.error(`kept ${OUT.pathname}: it counts every day since ${previous.patch} there is to count (${previous.after.from} .. ${previous.after.to}, ${previous.after.days} days)`);
+    return;
   }
-  games[k] = [Math.round(sum(0) / 10), Math.round(sum(2) / 10)];
-  out.heroes[k] = Object.fromEntries(rows);
+
+  const take = Math.ceil((now - beforeDays[0]) / DAY) + 2;
+  const query = `{ heroStats { ${Object.entries(BRACKETS).map(([k, ids]) => `${k}: winDay(take: ${take}${ids ? `, bracketIds: [${ids.join(', ')}]` : ''}) { day heroId matchCount winCount }`).join(' ')} } }`;
+  const res = await fetch('https://api.stratz.com/graphql', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}`, 'user-agent': 'STRATZ_API' },
+    body: JSON.stringify({ query }),
+  });
+  if (res.status === 401 || res.status === 403) throw new Error(`STRATZ rejected the token (${res.status})`);
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.data?.heroStats || body.errors) throw new Error(`STRATZ: HTTP ${res.status} ${body?.errors?.map((e) => e.message).join(' | ') ?? ''}`);
+
+  const built = buildPatchMeta({ notes: NOTES, names: NAMES, previous, byBracket: body.data.heroStats, now });
+  if (built.status === 'kept') { console.error(`kept ${OUT.pathname}: ${built.why}`); return; }
+  const { out } = built;
+  writeFileSync(OUT, `${JSON.stringify(out)}\n`);
+  console.error(`wrote ${OUT.pathname}: ${out.patch}, before ${out.before.from}..${out.before.to}${built.carried ? ` (carried from the read of ${out.before_fetched})` : ''}, after ${out.after.from}..${out.after.to}; ${Object.entries(out.games).map(([k, g]) => `${k} ${g[0]}/${g[1]} matches`).join(', ')}${built.left_out.length ? `; no row for hero ${built.left_out.join(', ')}: in the game on the first day since the patch, and not counted before it by the committed file` : ''}${built.cut ? `; the window stops before ${built.cut.day}: ${built.cut.bracket} wins are ${(built.cut.share * 100).toFixed(1)}% of hero games that day, not half` : ''}`);
 }
-out.games = games;
-writeFileSync(OUT, `${JSON.stringify(out)}\n`);
-console.error(`wrote ${OUT.pathname}: ${out.patch}, before ${out.before.from}..${out.before.to}, after ${out.after.from}..${out.after.to}; ${Object.entries(games).map(([k, g]) => `${k} ${g[0]}/${g[1]} matches`).join(', ')}`);
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

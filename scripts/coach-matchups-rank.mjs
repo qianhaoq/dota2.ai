@@ -33,6 +33,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
 if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
@@ -51,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const iso = (s) => new Date(s * 1000).toISOString().slice(0, 10);
 
 // Patch windows (OpenDota constants), to keep every week inside one patch.
-const patches = await (await fetch('https://api.opendota.com/api/constants/patch')).json();
+const patches = await opendotaPatches();
 const starts = patches.map((p) => ({ name: p.name, at: Math.floor(Date.parse(p.date) / 1000) })).sort((a, b) => a.at - b.at);
 const patchAt = (s) => starts.filter((p) => p.at <= s).at(-1);
 
@@ -155,6 +156,13 @@ for (const h of heroes) {
 
 // The five outcomes must partition matchCount, or the shares below mean something else.
 if (laneMismatch > laneRows * 0.001) throw new Error(`laneOutcome: ${laneMismatch}/${laneRows} rows do not add up to matchCount`);
+// Every match has five winners among its ten heroes: over all heroes of a bracket the wins are half the games.
+// STRATZ's own daily and weekly win counts stopped being that on 2026-12-03 (#738); these did not, and this
+// is what would say so if they do.
+for (const k of Object.keys(BRACKETS)) {
+  const [g, w] = Object.values(base[k]).reduce((s, [n, wn]) => [s[0] + n, s[1] + wn], [0, 0]);
+  if (!(Math.abs(w / g - 0.5) < 0.01)) throw new Error(`${k}: wins are ${((w / g) * 100).toFixed(1)}% of hero games, not half — not what this file takes the counts to be`);
+}
 const games = Object.fromEntries(Object.keys(BRACKETS).map((k) => [k, Object.values(base[k]).reduce((s, [g]) => s + g, 0) / 10 | 0]));
 writeFileSync(OUT, JSON.stringify({
   source: 'STRATZ (https://stratz.com) heroStats.matchUp and heroStats.laneOutcome, public matches by rank bracket; not filtered by game mode',

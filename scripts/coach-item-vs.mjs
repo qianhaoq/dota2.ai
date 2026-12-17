@@ -23,6 +23,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
 const OUT = new URL('../lib/data/reference/data/item-vs.json', import.meta.url);
@@ -42,7 +43,7 @@ const MIN_GAMES = 30;
 const MIN_LIFT = 0.10;
 const TOP = 4;
 
-const patches = await get('https://api.opendota.com/api/constants/patch');
+const patches = await opendotaPatches();
 const current = patches.at(-1);
 const previous = patches.at(-2);
 const since = Math.floor(Date.parse(previous.date) / 1000);

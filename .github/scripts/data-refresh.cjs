@@ -31,9 +31,76 @@ function steps(version) {
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
     { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
     { name: 'Hero & role benchmark snapshot', cmd: ['scripts/compile-benchmarks.mjs'], source: 'offline repo compiler' },
-    { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn' },
+    { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn', after: wikiStepSettles },
     { name: 'Compiled 2-layer structured Dota 2 Knowledge Base', cmd: ['scripts/kb-compile.mjs'], source: 'offline repo compiler' },
   ];
+}
+
+const WIKI_META = 'lib/data/wiki/data/meta.json';
+const WIKI_SKILL = 'packages/cli/skills/dota2-wiki/SKILL.md';
+/** How much smaller than the committed snapshot a refreshed one may be before it is taken for a broken read. */
+const WIKI_MAX_SHRINK = 0.1;
+/**
+ * The places the wiki skill states the snapshot's counts, each by the words around it (the test
+ * src/utils/phaseA3DeprecationAndPins.test.ts holds them to the snapshot). Only these places: the skill also
+ * says "the 10 heroes in the match", which is not a count of the snapshot.
+ */
+const WIKI_SKILL_COUNTS = [
+  ['mechanisms', /\b\d+(?= mechanisms \+)/g],
+  ['formulas', /\b\d+(?= visually transcribed formulas\b)/g],
+  ['tables', /\b\d+(?= embedded interaction tables\b)/g],
+  ['heroes', /(?<=\()\d+(?= heroes\))/g],
+  ['heroes', /\b\d+(?= heroes' ability notes\b)/g],
+  ['heroes', /(?<=across all )\d+(?= heroes and \d+ items\b)/g],
+  ['items', /\b\d+(?= active shop\/neutral\/drop items\b)/g],
+  ['items', /(?<=across all \d+ heroes and )\d+(?= items\b)/g],
+];
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+
+/**
+ * Why a refreshed wiki snapshot is not taken, or null. The wiki is edited by hand and its pages come and go by
+ * ones and twos (2026-12-15: one page rewritten, seven tables out, two in); a read that lost a tenth of
+ * anything, or any hero, or a count altogether, is a broken read and the committed snapshot stays. This is what
+ * guards against a truncated snapshot — a fixed floor in a test sat three under the live count and failed the
+ * refresh on an ordinary edit (#738).
+ */
+function wikiShrink(before, after) {
+  if (!after || typeof after !== 'object') return 'the refreshed wiki snapshot states no counts';
+  for (const k of ['mechanisms', 'formulas', 'tables', 'heroes', 'items']) {
+    if (!isCount(after[k])) return `the refreshed wiki snapshot states no count of ${k}`;
+    // A count the committed snapshot does not state has nothing to be compared with.
+    if (!isCount(before?.[k])) continue;
+    if (k === 'heroes' ? after[k] < before[k] : after[k] < before[k] * (1 - WIKI_MAX_SHRINK)) {
+      return `the refreshed wiki snapshot has ${after[k]} ${k}, the committed one ${before[k]}: taken for a broken read, not an edit`;
+    }
+  }
+  return null;
+}
+
+/** The skill's text with the snapshot's counts in the places it states them. A count that is not one leaves its place as it is. */
+function wikiSkillWithCounts(text, counts) {
+  let out = text;
+  for (const [k, re] of WIKI_SKILL_COUNTS) if (isCount(counts?.[k])) out = out.replace(re, String(counts[k]));
+  return out;
+}
+
+/**
+ * After the wiki step wrote its files: the reason they are not taken, or null once the skill that states the
+ * snapshot's counts states the new ones (kept by hand until #738: every page the wiki gained left the refresh red).
+ */
+function wikiStepSettles(root = '.') {
+  const at = (f) => path.join(root, f);
+  let after; let before = null;
+  try { after = JSON.parse(readFileSync(at(WIKI_META), 'utf8')).counts; } catch { return 'the refreshed wiki snapshot cannot be read'; }
+  try { before = JSON.parse(execFileSync('git', ['show', `HEAD:${WIKI_META}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).counts; } catch { before = null; }
+  const why = wikiShrink(before, after);
+  if (why) return why;
+  if (existsSync(at(WIKI_SKILL))) {
+    const text = readFileSync(at(WIKI_SKILL), 'utf8');
+    const next = wikiSkillWithCounts(text, after);
+    if (next !== text) writeFileSync(at(WIKI_SKILL), next);
+  }
+  return null;
 }
 
 const DAY_SEC = 86400;
@@ -88,7 +155,20 @@ function onlyDateChanged(before, after) {
   try { a = JSON.parse(before); b = JSON.parse(after); } catch { return false; }
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return JSON.stringify(a) === JSON.stringify(b);
   for (const k of DATE_ONLY) { delete a[k]; delete b[k]; }
+  if (everyRolloutPlaced(a) && everyRolloutPlaced(b)) { delete a.ids_checked_to; delete b.ids_checked_to; }
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * `ids_checked_to` in the release list (lib/data/constants/patches/index.json) is the newest match the search for
+ * each rollout's first match has looked at. It is read for one thing: to place a game against a release or hotfix
+ * whose match ids are not found yet (lib/agent/patchData.js, gamePatch). With every release and hotfix placed it
+ * changes no answer, and a run that only moved it has brought no new data: counted as a change, it raised the
+ * review version on every run for nothing (#738).
+ */
+function everyRolloutPlaced(doc) {
+  return Array.isArray(doc.releases) && doc.releases.length > 0
+    && doc.releases.every((r) => r && r.first_match_id_after && (r.hotfixes ?? []).every((h) => h && h.first_match_id_after));
 }
 
 /** Seconds to wait before each new try of a step that failed: upstreams fail for a while and come back (#419). */
@@ -159,6 +239,14 @@ function refresh(reportPath, env = process.env, deps = {}) {
       const before = dirty();
       r = run(s, env);
       tries += 1;
+      // What the step wrote is looked at before it is taken: a reason not to take it is a failure that waiting
+      // will not mend, so it is not tried again.
+      const refused = r.status === 0 && typeof s.after === 'function' ? s.after() : null;
+      if (refused) {
+        restore([...dirty()].filter((f) => !before.has(f)));
+        r = { status: 1, stderr: `Error: ${refused}` };
+        break;
+      }
       if (r.status === 0) break;
       // Only what this try wrote: files an earlier step changed stay.
       restore([...dirty()].filter((f) => !before.has(f)));
@@ -337,6 +425,9 @@ module.exports = {
   steps,
   sitePatch,
   onlyDateChanged,
+  wikiShrink,
+  wikiSkillWithCounts,
+  wikiStepSettles,
   latestCompletedStratzWeekEnd,
   weeklySnapshotFresh,
   ROLLING_BASELINE_DATA,

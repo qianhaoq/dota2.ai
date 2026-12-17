@@ -20,6 +20,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 const OUT = new URL('../lib/data/constants/', import.meta.url);
 const key = process.env.OPENDOTA_API_KEY || '';
@@ -41,7 +42,7 @@ if (process.argv.includes('--all') && !process.env.DOTACONSTANTS_DIR) {
   process.exit(2);
 }
 mkdirSync(OUT, { recursive: true });
-const patches = await get('patch');
+const patches = await opendotaPatches();
 const patch = patches.at(-1)?.name;
 // Abilities: only the fields the server reads (/api/meta/abilities and hero
 // detail). The rest (attrib tables etc.) is 1MB+ the server never uses.

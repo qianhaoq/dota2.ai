@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
 import { BRACKET_ITEMS_MIN_BUYS, BRACKET_ITEMS_MIN_GAMES } from '../lib/data/reference/bracketItems.js';
 import { isBigItemIn, patchData } from '../lib/agent/patchData.js';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 export const BRACKETS = Object.freeze({
   hg: 'HERALD_GUARDIAN',
@@ -693,7 +694,7 @@ async function main() {
     throw new Error('STRATZ GraphQL request failed after 6 attempts');
   }
 
-  const patches = await (await fetch('https://api.opendota.com/api/constants/patch', { headers: { 'user-agent': 'dota2.ai data refresh' } })).json();
+  const patches = await opendotaPatches();
   const nowSec = Math.floor(Date.now() / 1000);
   const { patch, weeks } = selectCompletedWeeks(patches, nowSec, WEEKS);
   console.error(`patch ${patch}, weeks starting ${weeks.map(iso).join(', ')} (${bigItemIds.length} big items)`);
