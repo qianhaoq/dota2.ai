@@ -197,7 +197,12 @@ describe('patch tools', () => {
     const sky = tool('item_patch', { item: 'Skypiercer' }, 'zh');
     expect(sky).toMatchObject({ ref: 'item_patch:skypiercer', name: '破天之矛', label: '全新物品' });
     expect(sky.notes).toEqual(NOTES.items.skypiercer.lines.map((l: any) => l.zh));
-    expect(sky.gaps).toEqual([{ topic: 'item_win_rates_and_purchase_rates', reason: 'not_in_data' }]);
+    // Whether the public mid-game snapshot holds enough purchases of it is the snapshot's to say (it did not until
+    // the refresh of 2026-12-17): with none, the gap says the numbers are not in the data and no number is given.
+    const skyBare = runPatchTool('item_patch', { item: 'Skypiercer' }, { lang: 'zh', bracketItemsData: { heroes: {} } });
+    expect(skyBare.gaps).toEqual([{ topic: 'item_win_rates_and_purchase_rates', reason: 'not_in_data' }]);
+    expect(skyBare.public_item_stats).toBeUndefined();
+    expect(sky.gaps.some((g: any) => g.topic === 'item_win_rates_and_purchase_rates')).toBe(sky.public_item_stats === undefined);
     // An item the notes do not mention cannot be looked up: no guess about it.
     expect(tool('item_patch', { item: 'not_a_real_item' })).toMatchObject({ error: 'item_not_in_the_patch_notes' });
 

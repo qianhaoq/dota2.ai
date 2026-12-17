@@ -70,10 +70,17 @@ describe('P0-C: Knowledge, Benchmarks & 7.42a Data Unification', () => {
       reason: 'stratz_bracket_items_is_midgame_10_to_25m_snapshot_not_before_after_patch_delta',
     });
 
-    // Late-game item absent from 10-25m bracket-items honestly keeps not_in_data gap
-    const skyPatch: any = itemPatch({ item: 'skypiercer' }, { lang: 'en' });
+    // An item absent from the 10-25m bracket-items honestly keeps the not_in_data gap. The absence is given here
+    // (a snapshot with no purchases of it), not read off the live snapshot: Skypiercer was absent from it until the
+    // refresh of 2026-12-17 and is bought often enough since.
+    const skyPatch: any = itemPatch({ item: 'skypiercer' }, { lang: 'en', bracketItemsData: { heroes: {} } });
     expect(skyPatch.public_item_stats).toBeUndefined();
     expect(skyPatch.gaps).toEqual([{ topic: 'item_win_rates_and_purchase_rates', reason: 'not_in_data' }]);
+    // On the live snapshot the answer follows what the snapshot holds, either way.
+    const skyLive: any = itemPatch({ item: 'skypiercer' }, { lang: 'en' });
+    const skyStats: any = publicItemStats('skypiercer', 'all', 'en');
+    expect(skyLive.public_item_stats).toEqual(skyStats ?? undefined);
+    expect(skyLive.gaps.some((g: any) => g.topic === 'item_win_rates_and_purchase_rates')).toBe(!skyStats);
 
     // 2. Deterministic release snapshot diff (`7.42` -> `7.42a`)
     const snapDiff: any = patchDiff({ hero: 'snapfire', from: '7.42', to: '7.42a' }, { lang: 'en' });
