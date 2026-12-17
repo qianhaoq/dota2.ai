@@ -1,0 +1,23 @@
+{
+  "displayName": "dota2.ai: a deploy left the new revision not ready",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "Cloud Run: Ready changed to False",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"dota2-ai\" AND logName:\"cloudaudit.googleapis.com%2Fsystem_event\" AND severity>=ERROR AND protoPayload.status.message:\"Ready condition status changed to False\""
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "1800s"
+    },
+    "autoClose": "86400s"
+  },
+  "documentation": {
+    "content": "A new revision of the site did not start (for example the container crashed on boot), so Cloud Run keeps serving the previous revision and what was merged is not live (#630: eleven hours on 2026-12-01). See the message in the log entry, fix `main`, and check afterwards that the ready revision is the created one: `gcloud run services describe dota2-ai --region asia-east1 --format='value(status.latestReadyRevisionName,status.latestCreatedRevisionName)'`.",
+    "mimeType": "text/markdown"
+  }
+}
