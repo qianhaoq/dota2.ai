@@ -77,9 +77,12 @@ describe('MyCockpit (bound-user home)', () => {
     // Even if legacy focus/check entries exist in localStorage, MyCockpit never renders retired focus UI.
     window.localStorage.setItem('dota2ai.coach.focus', JSON.stringify({ id: '9100900000:axe:buyback_discipline', title: 'legacy' }));
 
-    recent.mockResolvedValue({ account_id: 86745912, empty_hint: null, matches: [MATCH_A, MATCH_B] });
+    // The profile, the recent games and the trends are three requests that answer in any order. Here the games
+    // and the trends come after the profile, so nothing below can lean on all three landing in one render.
+    const later = <T,>(value: T, ms: number) => new Promise<T>((resolve) => { setTimeout(() => resolve(value), ms); });
+    recent.mockImplementation(() => later({ account_id: 86745912, empty_hint: null, matches: [MATCH_A, MATCH_B] }, 40));
     profile.mockResolvedValue({ account_id: 86745912, name: 'Somnus', avatar: 'https://avatars.steamstatic.com/s.jpg', rank_tier: 80, source: 'opendota' });
-    trends.mockResolvedValue({
+    trends.mockImplementation(() => later({
       schema: 'dota2.ai/player-trends@1',
       games_parsed: 4,
       games_considered: 4,
@@ -92,7 +95,7 @@ describe('MyCockpit (bound-user home)', () => {
       wards: null,
       key_items: {},
       buyback_discipline: { late_deaths_without_buyback_per_late_game: null, diebacks_within_60s_total: null },
-    });
+    }, 80));
 
     const { container } = renderHome();
 
@@ -101,10 +104,10 @@ describe('MyCockpit (bound-user home)', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getByText('冠绝一世')).toBeTruthy();
     expect(screen.getByText('我的复盘工作台')).toBeTruthy();
-    // Latest game card renders cleanly with direct review CTA.
-    expect(screen.getByText('复盘这局').closest('a')?.getAttribute('href')).toBe('/r/9101000001?p=0&lang=zh');
-    // Habits snapshot rendered; legacy focus card & practice log stay completely absent.
-    expect(screen.getByText('近期习惯快照')).toBeTruthy();
+    // Latest game card renders cleanly with direct review CTA, once the recent games are in.
+    expect((await screen.findByText('复盘这局')).closest('a')?.getAttribute('href')).toBe('/r/9101000001?p=0&lang=zh');
+    // Habits snapshot rendered, once the trends are in; legacy focus card & practice log stay completely absent.
+    expect(await screen.findByText('近期习惯快照')).toBeTruthy();
     expect(screen.getByText('62.5')).toBeTruthy();
     expect(container.querySelector('.ck-card--focus')).toBeNull();
     expect(container.querySelector('.ck-practice')).toBeNull();
