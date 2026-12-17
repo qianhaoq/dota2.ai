@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { collectFacts, deepReviewSystem, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, TEMPO_PHASES } from '../../lib/agent/deepReview.js';
 import { highlightsOf, tempoCheckOf } from '../../lib/agent/review/verify.js';
+import { keyClockTimes, minuteFieldTimes, summaryFactsOf } from '../../lib/agent/review/factEnvelope.js';
 import { ZH_HERO_MISNAMES, findZhHeroMisnames, normalizeZhHeroMisnames } from '../../lib/agent/review/zhHeroNames.js';
 import { KNOWN_ZH_NAMES } from '../../lib/agent/evidence.js';
 import { STATIC_HEROES, heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
@@ -248,6 +249,49 @@ describe('review findings on #233', () => {
     expect(f('11 次阵亡里有 5 次是被三个以上敌人打死的：8:27、22:06、25:30、30:42、36:05；2:51 那次在团战之外。')).toEqual([]);
     // A death's own time is in its record, not in the summary: 0:47 is not one the summary lists.
     expect(f('0:47 那次也是。')).toEqual([{ where: 'finding', index: 0, kind: 'moment', text: '0:47 (not in deaths:beastmaster)' }]);
+  });
+
+  it('a summary backs its own rows — the ones with no ref of their own — and still not its child records', () => {
+    // Two kinds of list in one summary: `placements` are records (each has a ref and speaks for itself);
+    // `placed_by_ten_minutes` and `lanes_at_10` are rows only the summary states, with no other record to cite.
+    const src = { tool: 'ward_report', ref: 'wards:x', ref_scope: 'summary', observers_placed: 7,
+      placed_by_ten_minutes: [{ from: '0:00', to: '10:00', observers: 0, sentries: 3 }, { from: '10:00', to: '20:00', observers: 3, sentries: 2 }],
+      lanes_at_10: [{ lane: 'top', at_10_00: { my_team_gold: 2369, enemy_gold: 3522 } }],
+      placements: [{ ref: 'wards:x:1', t: 754, clock: '12:34', lasted_s: 366, gold_nearby: 4821 }] };
+    const at = (refs: string[], fact: string) => verifyReview(review([{ title: 't', claim: 'c', evidence: [{ refs, fact }], fix: 'f' }], { verdict: 'v', mainline: [] }), [src]).problems.map((p: any) => p.text);
+    expect(at(['wards:x'], '0:00–10:00 插了 3 个真眼、没有假眼；上路 10:00 线上金 2369 对 3522。')).toEqual([]);
+    // A row's numbers are the summary's; a time no row states is still not.
+    expect(at(['wards:x'], '30:00 线上金 2369。')).toEqual(['30:00 (not in wards:x)']);
+    // A placement has its own record: its time and what it holds are not the summary's, as before.
+    expect(at(['wards:x'], '12:34 那个眼旁边有 4821 金。')).toEqual(['12:34 (not in wards:x)', '4821 (not in wards:x)']);
+    expect(at(['wards:x:1'], '12:34 那个眼旁边有 4821 金。')).toEqual([]);
+    // What a whole answer backs for text that cites nothing is as it was: lists stay closed there.
+    expect([...summaryFactsOf(src).numbers]).not.toContain(2369);
+    expect([...summaryFactsOf(src).times]).toEqual([]);
+    expect([...summaryFactsOf(src, null, { ownRows: true }).numbers]).toEqual(expect.arrayContaining([2369, 3522]));
+    expect([...summaryFactsOf(src, null, { ownRows: true }).times].sort((a, b) => a - b)).toEqual([0, 600, 1200]);
+    expect([...summaryFactsOf(src, null, { ownRows: true }).numbers]).not.toContain(4821);
+  });
+
+  it('a clock written into a field name, and a minute field, are times the record states', () => {
+    const build = { ref: 'build:x', my_economy: { gold_per_min: 126, gold_at_20_00: 1658 }, deaths: { my_team_deaths_before_10_00: 4 }, item_had_by: { player_had_it_by_24_59: false } };
+    const bench = { ref: 'benchmark:x', matched_built: [{ item: 'force_staff', player_clock: '24:43', player_minute: 24.7, median_minute_range: [20, 21] }], notable_unbuilt: [{ item: 'blink', median_minute: 19 }],
+      by_minute: [{ minute: 12, net_worth: 5310 }], idle: { minutes: 33 }, target: { net_worth_rank_at_minute: 7 } };
+    const at = (refs: string[], fact: string) => verifyReview(review([{ title: 't', claim: 'c', evidence: [{ refs, fact }], fix: 'f' }], { verdict: 'v', mainline: [] }), [build, bench]).problems.map((p: any) => p.text);
+    expect(at(['build:x'], '20:00 时手上 1658 金，10:00 前死了 4 次，24:59 前没做出来。')).toEqual([]);
+    expect(at(['build:x'], '21:00 时手上 1658 金。')).toEqual(['21:00 (not in build:x)']);
+    expect(at(['benchmark:x'], '原力法杖 24:43 上手，同段位中位 21:00；闪烁中位 19:00；12:00 净值 5310。')).toEqual([]);
+    // A length of time and a value read at a minute are not clocks; nor is a fraction of a minute.
+    expect(at(['benchmark:x'], '33:00 那次。')).toEqual(['33:00 (not in benchmark:x)']);
+    expect(at(['benchmark:x'], '7:00 那次。')).toEqual(['7:00 (not in benchmark:x)']);
+    expect(keyClockTimes('gold_at_20_00')).toEqual([1200]);
+    expect(keyClockTimes('share_of_public_games_with_it_by_24_59')).toEqual([1499]);
+    expect(keyClockTimes('lane_consumables_0_10')).toEqual([]);
+    expect(keyClockTimes('win_rate_from_35_to_45_min')).toEqual([]);
+    expect(minuteFieldTimes('median_minute_range', [20, 21])).toEqual([1200, 1260]);
+    expect(minuteFieldTimes('player_minute', 24)).toEqual([]);
+    expect(minuteFieldTimes('median_minute', 24.7)).toEqual([]);
+    expect(minuteFieldTimes('median_minute', null)).toEqual([]);
   });
 
   it('a finding with no cited evidence is not accepted, whatever it says', async () => {
