@@ -248,6 +248,67 @@ describe('funnel by distinct browsers (#753)', () => {
     expect(stats.pages.other).toBe(1);
   });
 
+  it('the steps and the page first counted with the sketches are unknown on a day recorded before them, not zero', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-stats-funnel-since-'));
+    try {
+      let clock = Date.parse('2026-12-20T10:00:00Z');
+      const fresh = () => createUsageStatsService({ store: createJsonStore(createFileStore(dir)), storageKind: 'file', salt: 'funnel-salt', now: () => clock, cacheTtlMs: 0 });
+      const svc = fresh();
+      svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: A });
+      svc.recordAnalyticsEvent({ event: 'page_view', props: { page: 'match' }, anonId: A });
+      await svc.flush();
+
+      // The stored day as the revision before #753 wrote it: no sketches, and neither the two steps nor the page.
+      const file = join(dir, 'day-2026-12-20.json');
+      const doc = JSON.parse(readFileSync(file, 'utf8'));
+      delete doc.funnel_users; delete doc.funnel.review_refused; delete doc.funnel.return_visit; delete doc.pages.pve;
+      writeFileSync(file, JSON.stringify(doc));
+
+      const old = await fresh().getStats(7);
+      expect(old.funnel).toMatchObject({ match_opened: 1, review_requested: 0, review_ready: 0, review_refused: null, return_visit: null });
+      expect(old.pages.pve).toBeNull();
+      expect(old.pages.match).toBe(1);
+
+      // The new revision takes over in the middle of that day: what it counts from then on is part of a day,
+      // and a part is not the day's count.
+      const sameDay = fresh();
+      sameDay.recordAnalyticsEvent({ event: 'review_refused', props: { matchId: '9100904020' }, anonId: B });
+      sameDay.recordAnalyticsEvent({ event: 'return_visit', props: { days_since_first: 3 }, anonId: B });
+      sameDay.recordAnalyticsEvent({ event: 'page_view', props: { page: 'pve' }, anonId: B });
+      sameDay.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: B });
+      await sameDay.flush();
+      const still = await fresh().getStats(7);
+      expect(still.funnel).toMatchObject({ match_opened: 2, review_refused: null, return_visit: null });
+      expect(still.pages.pve).toBeNull();
+
+      // From the first day recorded whole they are counted, over the days funnel_users covers; the earlier day stays out.
+      clock += 86_400_000;
+      const nextDay = fresh();
+      nextDay.recordAnalyticsEvent({ event: 'review_refused', props: { matchId: '9100904021' }, anonId: C });
+      nextDay.recordAnalyticsEvent({ event: 'page_view', props: { page: 'pve' }, anonId: C });
+      nextDay.recordAnalyticsEvent({ event: 'page_view', props: { page: 'pve' }, anonId: C });
+      await nextDay.flush();
+      const after = await fresh().getStats(7);
+      expect(after.funnel_users).toMatchObject({ since: '2026-12-21', days_known: 1, days_unknown: 1 });
+      expect(after.funnel).toMatchObject({ match_opened: 2, review_refused: 1, return_visit: 0 });
+      expect(after.pages.pve).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('with nothing recorded yet they are unknown too, and a quiet day that was recorded whole says zero', async () => {
+    let clock = Date.parse('2026-12-20T10:00:00Z');
+    const svc = createUsageStatsService({ store: null, storageKind: 'memory', salt: 'funnel-salt', now: () => clock, cacheTtlMs: 0 });
+    const empty = await svc.getStats(7);
+    expect(empty.funnel).toMatchObject({ match_opened: 0, review_refused: null, return_visit: null });
+    expect(empty.pages.pve).toBeNull();
+    svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: A });
+    const one = await svc.getStats(7);
+    expect(one.funnel).toMatchObject({ match_opened: 1, review_refused: 0, return_visit: 0 });
+    expect(one.pages.pve).toBe(0);
+  });
+
   it('a day recorded before the sketches were kept is unknown, not zero browsers', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'dota2ai-stats-funnel-'));
     try {

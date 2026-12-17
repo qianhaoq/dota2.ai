@@ -51,10 +51,14 @@ export interface UsageStatsResponse {
   };
   channels: ChannelStatsRow[];
   daily: DailyStatsPoint[];
-  pages: Record<string, number>;
+  /** Views per page. Null: a page no day of the window counted (it began to be counted later), not zero views. */
+  pages: Record<string, number | null>;
   sources: Record<string, number>;
-  /** How often each step's event came. A step an older server does not count is absent. */
-  funnel: Partial<Record<FunnelStep, number>>;
+  /**
+   * How often each step's event came. A step an older server does not count is absent; a step no day of the
+   * window counted is null. Neither is zero. The two steps added with `funnel_users` cover the same days it does.
+   */
+  funnel: Partial<Record<FunnelStep, number | null>>;
   /**
    * Distinct browsers per step, over the days of the window whose records hold them (`days_known`, from `since`);
    * `days_unknown` days with activity are left out. Null (or absent, from an older server): not known.

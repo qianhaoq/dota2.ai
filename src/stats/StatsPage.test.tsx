@@ -165,6 +165,26 @@ describe('StatsPage (/stats)', () => {
     }
   });
 
+  it('leaves out a step and a page that no day of the window counted, instead of showing zero', async () => {
+    // What the server answers until the first day recorded whole: the two newer steps and the event page are null.
+    const answer = {
+      ...MOCK_STATS,
+      funnel_users: null,
+      funnel: { ...MOCK_STATS.funnel, review_refused: null, return_visit: null },
+      pages: { ...MOCK_STATS.pages, pve: null },
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)));
+    const { container } = render(<MemoryRouter initialEntries={['/stats?lang=en']}>
+      <I18nProvider><StatsPage /></I18nProvider>
+    </MemoryRouter>);
+    await screen.findByText('512');
+    expect([...container.querySelectorAll('.st-funnel-step')].map((el) => el.getAttribute('data-step'))).toEqual(['match_opened', 'review_requested', 'review_ready', 'chat_asked', 'report_shared']);
+    expect(container.querySelector('.st-funnel-step[data-step="review_refused"]')).toBeNull();
+    expect(screen.queryByText('Midway (/pve)')).toBeNull();
+    // The pages that were counted are still listed.
+    expect(container.querySelectorAll('.st-rank-list')[0].textContent).toContain('1,800');
+  });
+
   it('shows a failed window change instead of presenting the previous totals, and retries', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json(MOCK_STATS))
