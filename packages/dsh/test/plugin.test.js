@@ -2297,7 +2297,15 @@ describe('bundle', () => {
       expect(code).not.toMatch(/from "dota2ai\//);
       expect(code).not.toMatch(/createRequire\(import\.meta\.url\)\(['"][^'"]+\.json['"]\)/);
       // ADR-005 lazy-loading slimming guard: JSON snapshots stay on disk, never inlined into lib/index.js.
-      expect(Buffer.byteLength(code, 'utf8')).toBeLessThan(2_500_000);
+      // The bundle names every module it holds (`// path/to/module`), so an inlined snapshot shows by name,
+      // whatever its size. These two small tables of the review engine are the ones bundled on purpose.
+      expect([...code.matchAll(/^\/\/ (\S+\.json)$/gm)].map((m) => m[1]).sort()).toEqual([
+        'packages/review-engine/data/static-heroes.json',
+        'packages/review-engine/src/value/wp.v1.json',
+      ]);
+      // The size is a backstop for the same thing, not a budget for code: the bundle's own code was 2,499,182
+      // bytes on 2026-12-17 and grows with every tool, and the larger snapshots are 0.4–2.5 MB each.
+      expect(Buffer.byteLength(code, 'utf8')).toBeLessThan(3_000_000);
       expect(selectDshPatchSnapshots(
         ['index.json', '7.40.json', '7.41f.json', '7.42.json', '7.42.2026-11-18T2200.json', '7.42a.json', '7.42a.2026-12-03T0040.json'],
         '7.42',
