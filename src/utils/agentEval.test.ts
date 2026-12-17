@@ -490,6 +490,23 @@ describe('the game\'s main cause in the story (#437 P5)', () => {
       game_plan: { main_reason: 'your_play', why: 'Late mistake.' },
     }), rubric)).toMatchObject({ cause_named: false, story_ok: false });
   });
+  it('a story of beats (title, detail, evidence — what a review has now) is read, and owned by the plan\'s main reason', () => {
+    const beat = (extra: any) => ({ clock: '0:00–10:00', title: 'The lane was lost', detail: 'Seven deaths, down 5126 at 10:00.', evidence: [{ refs: ['lane:x'], clock: '5:00', fact: 'Died at 5:00.' }], ...extra });
+    const plan = (main_reason: string) => ({ game_plan: { main_reason, why: 'w' } });
+    // A beat carries no owner: the rubric's accepted owners are held against game_plan.main_reason.
+    expect(rubricOf(stored({ story: [beat({})], ...plan('your_play') }), rubric)).toMatchObject({ cause_named: true, story_ok: true });
+    expect(rubricOf(stored({ story: [beat({})], ...plan('enemy_play') }), rubric)).toMatchObject({ cause_named: true, story_ok: false });
+    // No main reason stated: the cause is named, nobody is said to own it.
+    expect(rubricOf(stored({ story: [beat({})] }), rubric)).toMatchObject({ cause_named: true, story_ok: false });
+    // The words may be in the beat's evidence rather than in its own text.
+    expect(rubricOf(stored({ story: [beat({ title: 'Early game', detail: 'Seven deaths.', evidence: [{ refs: ['lane:x'], clock: '5:00', fact: 'The lane was down 5126.' }] })], ...plan('team_play') }), rubric))
+      .toMatchObject({ cause_named: true, story_ok: true });
+    // Outside the window, or not naming it: neither, whatever the plan says.
+    expect(rubricOf(stored({ story: [beat({ clock: '24:00–27:47', evidence: [{ refs: ['fights:x:9'], clock: '24:30', fact: 'Lost the lane fight.' }] , detail: 'Lost.' })], ...plan('your_play') }), rubric))
+      .toMatchObject({ cause_named: false, story_ok: false });
+    expect(rubricOf(stored({ story: [beat({ title: 'Early game', detail: 'Seven deaths.', evidence: [] })], ...plan('your_play') }), rubric))
+      .toMatchObject({ cause_named: false, story_ok: false });
+  });
   it('no story_cause in the rubric: neither is scored', () => {
     const { story_cause: _c, ...plain } = rubric;
     expect(rubricOf(stored({ story: [link({})] }), plain)).toMatchObject({ cause_named: null, story_ok: null });
