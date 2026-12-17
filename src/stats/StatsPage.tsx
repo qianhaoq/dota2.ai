@@ -386,8 +386,9 @@ export const StatsPage: React.FC = () => {
 
   const sortedPages = useMemo(() => {
     if (!data) return [];
+    // A page no day of the window counted (null) is left out: not known is not "no views".
     const entries = Object.entries(data.pages)
-      .filter(([, v]) => v > 0)
+      .filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
       .sort((a, b) => b[1] - a[1]);
     return entries.length > 0
       ? entries
@@ -581,7 +582,7 @@ export const StatsPage: React.FC = () => {
                 <div className="st-funnel-grid">
                   {FUNNEL_STEPS.map((key) => {
                     const times = data.funnel[key];
-                    // A step this server does not count is left out, not shown as zero.
+                    // A step this server does not count, or no day of the window counted, is left out: not shown as zero.
                     if (typeof times !== 'number') return null;
                     const browsers = data.funnel_users?.counts?.[key];
                     const known = typeof browsers === 'number';

@@ -21,6 +21,7 @@
  * after a patch:  node scripts/coach-matchups.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
 const OUT = new URL('../lib/data/reference/data/matchups.json', import.meta.url);
@@ -37,7 +38,7 @@ const get = async (url) => {
 };
 const sql = async (q) => (await get(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(q)}`)).rows;
 
-const patches = await get('https://api.opendota.com/api/constants/patch');
+const patches = await opendotaPatches();
 const previous = patches.at(-2);
 const since = Math.floor(Date.parse(previous.date) / 1000);
 const heroIds = Object.keys(NAMES.heroes).map(Number).sort((a, b) => a - b);

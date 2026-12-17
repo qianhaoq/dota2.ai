@@ -36,7 +36,7 @@ Or via MCP / DSH / Review Agent tools:
 - DSH: `dota2ai_wiki_lookup({ mode: "interact", heroes: ["axe", "bristleback"], topics: ["bkb", "break"], lang: "zh" })`
 - Review agent: `mechanics_lookup({ source: "wiki", mode: "interact", topics: ["bkb", "break", "dispel"] })` (auto-scopes to the 10 heroes in the match with `me` / `ally` / `enemy` sides!)
 
-Use `interact` whenever checking **which heroes or items** pierce BKB, apply/suffer Break, apply/suffer Basic/Strong Dispel, trigger Linken's/Lotus/Soulbind, inherit on illusions, or are blocked by Root / castable while Stunned — it compiles structured tags across all 127 heroes and 279 items, replacing severely under-populated upstream tables (`#146`, `#147`, `#156`, `#182`, `#188`).
+Use `interact` whenever checking **which heroes or items** pierce BKB, apply/suffer Break, apply/suffer Basic/Strong Dispel, trigger Linken's/Lotus/Soulbind, inherit on illusions, or are blocked by Root / castable while Stunned — it compiles structured tags across all 128 heroes and 279 items, replacing severely under-populated upstream tables (`#146`, `#147`, `#156`, `#182`, `#188`).
 
 ### Layer 2 — Read Focused Entry + Formulas + Jump Links (2–12 KB)
 ```sh

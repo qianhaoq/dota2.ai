@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createRequire as requireOf } from 'node:module';
 const require = requireOf(import.meta.url);
 import { createRequire } from 'node:module';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -20,6 +21,9 @@ const {
   refresh,
   RETRY_WAITS,
   spawnStep,
+  wikiShrink,
+  wikiSkillWithCounts,
+  wikiStepSettles,
 } = createRequire(import.meta.url)('../../.github/scripts/data-refresh.cjs');
 
 describe('data refresh: what counts as a change', () => {
@@ -40,6 +44,28 @@ describe('data refresh: what counts as a change', () => {
     expect(onlyDateChanged(a, 'not json')).toBe(false);
     expect(onlyDateChanged('[1,2]', '[1,2]')).toBe(true);
     expect(onlyDateChanged('[1,2]', '[1,3]')).toBe(false);
+  });
+
+  it('the release list: how far the match-id search has looked is no change once every rollout is placed (#738)', () => {
+    const index = (checked: number, more: Record<string, unknown> = {}, hotfix: Record<string, unknown> = { first_match_id_after: 120 }) => JSON.stringify({
+      source: 's',
+      releases_checked_at: `2026-12-${checked}T06:00:00Z`,
+      ids_checked_to: { match_id: 9_000_000_000 + checked, started: `2026-12-${checked}T05:00:00Z` },
+      releases: [{ name: '7.42', rollout_by: '2026-11-18T20:00:48Z', last_match_id_before: 90, first_match_id_after: 100, hotfixes: [{ rollout_by: '2026-11-18T22:00:23Z', ...hotfix }], ...more }],
+    });
+    // Every release and hotfix has its first match: the mark is read by nothing, and a run that only moved it brought nothing.
+    expect(onlyDateChanged(index(11), index(17))).toBe(true);
+    // A release that changed is a change, whatever the mark did.
+    expect(onlyDateChanged(index(11), index(17, { first_match_id_after: 101 }))).toBe(false);
+    expect(onlyDateChanged(index(11), index(11, { first_match_id_after: 101 }))).toBe(false);
+    // A hotfix (or a release) whose ids are not found yet is placed against the mark: moving it changes answers.
+    const open = { last_match_id_before: undefined, first_match_id_after: undefined };
+    expect(onlyDateChanged(index(11, {}, open), index(17, {}, open))).toBe(false);
+    expect(onlyDateChanged(index(11, { first_match_id_after: undefined }), index(17, { first_match_id_after: undefined }))).toBe(false);
+    // Found in this run: the list itself changed.
+    expect(onlyDateChanged(index(11, {}, open), index(17))).toBe(false);
+    // A file that is not a release list keeps the field as data.
+    expect(onlyDateChanged(JSON.stringify({ ids_checked_to: 1, x: 1 }), JSON.stringify({ ids_checked_to: 2, x: 1 }))).toBe(false);
   });
 });
 
@@ -357,4 +383,121 @@ describe('data refresh: a step that runs out of time is stopped with what it sta
       expect(require('node:fs').existsSync(out)).toBe(false);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }, 20_000);
+});
+
+describe('data refresh: the wiki snapshot (#738)', () => {
+  const committed = { mechanisms: 157, tables: 283, heroes: 128, hero_abilities: 743, items: 279, item_abilities: 230, tags: 1001, formulas: 77 };
+  // What the wiki held on 2026-12-15: one page rewritten (seven tables out, two in) and one mechanism added.
+  const edited = { ...committed, mechanisms: 158, tables: 278 };
+  const skillPath = 'packages/cli/skills/dota2-wiki/SKILL.md';
+  const metaPath = 'lib/data/wiki/data/meta.json';
+  const skill = readFileSync(new URL(`../../${skillPath}`, import.meta.url), 'utf8');
+
+  it('an ordinary edit is taken; a read that lost a tenth, a hero or a count is not', () => {
+    expect(wikiShrink(committed, edited)).toBeNull();
+    expect(wikiShrink(committed, committed)).toBeNull();
+    expect(wikiShrink(committed, { ...committed, tables: 255 })).toBeNull();
+    expect(wikiShrink(committed, { ...committed, tables: 254 })).toMatch(/254 tables, the committed one 283/);
+    expect(wikiShrink(committed, { ...committed, mechanisms: 12 })).toMatch(/12 mechanisms/);
+    expect(wikiShrink(committed, { ...committed, items: 0 })).toMatch(/0 items/);
+    // Every hero has a page: one fewer is a page that did not load.
+    expect(wikiShrink(committed, { ...committed, heroes: 127 })).toMatch(/127 heroes, the committed one 128/);
+    expect(wikiShrink(committed, { ...committed, heroes: 129 })).toBeNull();
+    // A count the refreshed snapshot does not state is not a count of nothing, and not one to wave through.
+    const { tables: _t, ...noTables } = committed;
+    expect(wikiShrink(committed, noTables)).toMatch(/no count of tables/);
+    expect(wikiShrink(committed, { ...committed, formulas: null })).toMatch(/no count of formulas/);
+    expect(wikiShrink(committed, null)).toMatch(/states no counts/);
+    // Nothing committed to compare with (a first snapshot, or a count an older one lacks): not a shrink.
+    expect(wikiShrink(null, edited)).toBeNull();
+    expect(wikiShrink(noTables, { ...committed, tables: 3 })).toBeNull();
+  });
+
+  it('the skill states the snapshot\'s counts where it states them, and nothing else moves', () => {
+    const live = JSON.parse(readFileSync(new URL(`../../${metaPath}`, import.meta.url), 'utf8')).counts;
+    // The committed skill already says what the committed snapshot holds.
+    expect(wikiSkillWithCounts(skill, live)).toBe(skill);
+
+    const next = wikiSkillWithCounts(skill, { mechanisms: 901, formulas: 902, tables: 903, heroes: 904, items: 905 });
+    expect(next).toContain('901 mechanisms + 902 visually transcribed formulas/flowcharts + 903 embedded interaction tables + 904 heroes\' ability notes + 905 active shop/neutral/drop items');
+    expect(next).toContain('(904 heroes)');
+    expect(next).toContain('across all 904 heroes and 905 items');
+    // Not a count of the snapshot.
+    expect(next).toContain('the 10 heroes in the match');
+    const moved = skill.split('\n').map((l: string, i: number) => (l === next.split('\n')[i] ? null : i + 1)).filter(Boolean);
+    expect(moved).toEqual([3, 8, 39]);
+    // A count that is not one leaves its place as it was.
+    const partial = wikiSkillWithCounts(skill, { ...live, tables: null, heroes: undefined });
+    expect(partial).toBe(skill);
+  });
+
+  function repo(counts: unknown) {
+    const root = mkdtempSync(join(tmpdir(), 'refresh-wiki-'));
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
+    mkdirSync(join(root, 'lib/data/wiki/data'), { recursive: true });
+    mkdirSync(join(root, 'packages/cli/skills/dota2-wiki'), { recursive: true });
+    writeFileSync(join(root, metaPath), JSON.stringify({ wiki_patch: '7.41', counts }));
+    writeFileSync(join(root, skillPath), wikiSkillWithCounts(skill, committed));
+    git('init', '-q'); git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'snapshot');
+    return root;
+  }
+
+  it('after the wiki step: the skill follows the new counts, and a shrunken snapshot is refused untouched', () => {
+    const root = repo(committed);
+    try {
+      const before = readFileSync(join(root, skillPath), 'utf8');
+      // Nothing changed upstream: nothing is written.
+      expect(wikiStepSettles(root)).toBeNull();
+      expect(readFileSync(join(root, skillPath), 'utf8')).toBe(before);
+
+      writeFileSync(join(root, metaPath), JSON.stringify({ wiki_patch: '7.41', counts: edited }));
+      expect(wikiStepSettles(root)).toBeNull();
+      const after = readFileSync(join(root, skillPath), 'utf8');
+      expect(after).toContain('158 mechanisms + 77 visually transcribed formulas/flowcharts + 278 embedded interaction tables');
+      expect(after).not.toContain('283 embedded interaction tables');
+
+      // Compared with the committed snapshot, not with the one the step just wrote over.
+      writeFileSync(join(root, metaPath), JSON.stringify({ wiki_patch: '7.41', counts: { ...committed, tables: 40 } }));
+      expect(wikiStepSettles(root)).toMatch(/40 tables, the committed one 283/);
+      expect(readFileSync(join(root, skillPath), 'utf8')).toBe(after);
+
+      writeFileSync(join(root, metaPath), '{ not json');
+      expect(wikiStepSettles(root)).toMatch(/cannot be read/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('a snapshot with nothing committed before it is taken as it is', () => {
+    const root = mkdtempSync(join(tmpdir(), 'refresh-wiki-new-'));
+    try {
+      mkdirSync(join(root, 'lib/data/wiki/data'), { recursive: true });
+      writeFileSync(join(root, metaPath), JSON.stringify({ counts: edited }));
+      execFileSync('git', ['init', '-q'], { cwd: root, stdio: 'ignore' });
+      expect(wikiStepSettles(root)).toBeNull();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('a step whose output is refused fails once, is not tried again, and leaves its files as they were', () => {
+    const tree = new Set<string>(); const slept: number[] = []; const calls: string[] = [];
+    const deps = {
+      version: '7.42',
+      run: (s: any) => { calls.push(s.name); for (const f of s.writes) tree.add(f); return { status: 0, stderr: '' }; },
+      sleep: (sec: number) => slept.push(sec),
+      dirty: () => new Set(tree),
+      restore: (files: string[]) => { for (const f of files) tree.delete(f); },
+    };
+    const list = [
+      { name: 'A', source: 'OpenDota', cmd: ['a'], writes: ['lib/a.json'] },
+      { name: 'Wiki', source: 'wiki.dota2.com.cn', cmd: ['w'], writes: [metaPath, 'lib/data/wiki/data/tables.json'], after: () => 'the refreshed wiki snapshot has 40 tables, the committed one 283: taken for a broken read, not an edit' },
+      { name: 'C', source: 'offline', cmd: ['c'], writes: ['lib/c.json'], after: () => null },
+    ];
+    const r = refresh(null, {}, { ...deps, list });
+    expect(calls).toEqual(['A', 'Wiki', 'C']);
+    expect(slept).toEqual([]);
+    expect(r.steps.map((s: any) => [s.name, s.outcome, s.tries])).toEqual([['A', 'ok', 1], ['Wiki', 'failed', 1], ['C', 'ok', 1]]);
+    expect(r.steps[1].detail).toContain('40 tables, the committed one 283');
+    expect([...tree].sort()).toEqual(['lib/a.json', 'lib/c.json']);
+    // The real list checks the wiki step, and only it.
+    expect(steps('7.42').filter((s: any) => typeof s.after === 'function').map((s: any) => s.cmd[0])).toEqual(['scripts/coach-wiki.mjs']);
+  });
 });

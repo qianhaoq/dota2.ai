@@ -30,6 +30,7 @@
  *   STRATZ_API_TOKEN=... node scripts/coach-hero-timing.mjs [--weeks 4]
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { opendotaPatches } from './opendota-patches.mjs';
 
 const TOKEN = process.env.STRATZ_API_TOKEN?.trim();
 if (!TOKEN) { console.error('STRATZ_API_TOKEN is not set'); process.exit(2); }
@@ -48,7 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const iso = (s) => new Date(s * 1000).toISOString().slice(0, 10);
 
 // Patch windows (OpenDota constants), to keep every week inside one patch.
-const patches = await (await fetch('https://api.opendota.com/api/constants/patch')).json();
+const patches = await opendotaPatches();
 const starts = patches.map((p) => ({ name: p.name, at: Math.floor(Date.parse(p.date) / 1000) })).sort((a, b) => a.at - b.at);
 const patchAt = (s) => starts.filter((p) => p.at <= s).at(-1);
 
@@ -95,6 +96,11 @@ for (const w of weeks) {
     // The answer must be for the week asked for: STRATZ answers an unknown week with the current, unfinished one.
     const wrong = rows.find((r) => r.week !== Math.floor(w / WEEK));
     if (wrong) throw new Error(`week ${iso(w)} ${k}: STRATZ answered for week ${wrong.week}, not ${Math.floor(w / WEEK)}`);
+    // Every match has five winners among its ten heroes: over all heroes the wins are half the games. STRATZ's
+    // own daily and weekly win counts stopped being that on 2026-12-03 (#738); a week of these that is not
+    // is not a week of whole matches.
+    const [allGames, allWins] = rows.filter((r) => r.time === 0).reduce((s, r) => [s[0] + r.matchCount, s[1] + r.winCount], [0, 0]);
+    if (!(Math.abs(allWins / allGames - 0.5) < 0.01)) throw new Error(`week ${iso(w)} ${k}: wins are ${((allWins / allGames) * 100).toFixed(1)}% of hero games, not half — not what this file takes the counts to be`);
     const byHero = new Map();
     for (const r of rows) { if (!byHero.has(r.heroId)) byHero.set(r.heroId, new Map()); byHero.get(r.heroId).set(r.time, [r.matchCount, r.winCount]); }
     for (const [h, at] of byHero) {
