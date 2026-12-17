@@ -112,6 +112,20 @@ describe('coach-patch-meta: when STRATZ no longer holds the days (#738)', () => 
       // No row anywhere states games before the patch that were not read.
       expect(Object.values<number[]>(built.out.heroes[k]).every((r) => r[0] > 0)).toBe(true);
     }
+    // The matches are counted from every hero game seen, the left-out heroes' too: they were in those matches.
+    // Counted from the two heroes with a row alone it would be 280 matches, and both would read as picked more
+    // (Codex P1 on #759).
+    const days = afterDays.length;
+    const heroGames = days * (200 + 20) + (days - 1) * 100 + (days - 7) * 50;
+    for (const k of built.out.brackets) expect(built.out.games[k]).toEqual([140, Math.round(heroGames / 10)]);
+    expect(built.out.games.all[1]).toBeGreaterThan(days * 20);
+    // A hero the names do not list gets no row either, and its games still count as games played.
+    const unlisted: any = buildPatchMeta({ notes: NOTES, names: NAMES, previous: committed(), byBracket: every(afterDays, (d) => dayRows(d, [{ heroId: 999, matchCount: 40, winCount: 20 }])), now });
+    expect(unlisted.out.games.all).toEqual([140, days * 24]);
+    expect(999 in unlisted.out.heroes.all).toBe(false);
+    // The committed file must say how many matches its days before the patch held, or there is nothing to keep.
+    expect(() => buildPatchMeta({ notes: NOTES, names, previous: committed({ games: undefined }), byBracket: rows, now })).toThrow('the committed file has no counts of those days to keep');
+
     // A hero the committed file does count as having had no game then keeps that: it was read, when the days were there.
     const prev: any = committed();
     for (const k of Object.keys(prev.heroes)) prev.heroes[k][3] = [0, 0, 0, 0];

@@ -144,7 +144,7 @@ export function buildPatchMeta({ notes, names, previous, byBracket, now }) {
   if (carry) {
     const gone = beforeDays.filter((d) => keys.some((k) => !(byBracket[k] ?? []).some((r) => r.day === d)));
     const fits = same && previous.before?.from === iso(beforeDays[0]) && previous.before?.to === iso(beforeDays.at(-1)) && previous.before?.days === beforeDays.length
-      && keys.every((k) => previous.heroes?.[k] && typeof previous.heroes[k] === 'object');
+      && keys.every((k) => previous.heroes?.[k] && typeof previous.heroes[k] === 'object' && previous.games?.[k]?.[0] > 0);
     if (!fits) throw new Error(`STRATZ has no data for ${gone.map(iso).join(', ')}, and the committed file has no counts of those days to keep`);
   }
 
@@ -165,10 +165,13 @@ export function buildPatchMeta({ notes, names, previous, byBracket, now }) {
   const leftOut = new Set();
   for (const k of keys) {
     const acc = new Map();
+    // Every hero game STRATZ counted in each window, whoever the hero: what the matches are counted from.
+    const seen = [0, 0, 0, 0];
     for (const r of byBracket[k]) {
-      if (!known.has(r.heroId)) continue;
       const i = !carry && beforeDays.includes(r.day) ? 0 : after.includes(r.day) ? 2 : -1;
       if (i < 0) continue;
+      seen[i] += r.matchCount; seen[i + 1] += r.winCount;
+      if (!known.has(r.heroId)) continue;
       const a = acc.get(r.heroId) ?? [0, 0, 0, 0];
       a[i] += r.matchCount; a[i + 1] += r.winCount;
       acc.set(r.heroId, a);
@@ -187,12 +190,16 @@ export function buildPatchMeta({ notes, names, previous, byBracket, now }) {
     }
     const rows = [...acc].sort((a, b) => a[0] - b[0]);
     const sum = (i) => rows.reduce((a, [, r]) => a + r[i], 0);
-    for (const [w, g, n] of [['before', 0, 1], ['after', 2, 3]]) {
-      const share = sum(n) / sum(g);
-      // A hero left out takes its wins and games with it, and the rest are then not exactly half.
+    // Ten heroes a match, so the wins are half of the hero games — over every hero counted, not only those that
+    // get a row. The days carried from the committed file are held to it through their rows there.
+    for (const [w, g, n] of [['before', carry ? sum(0) : seen[0], carry ? sum(1) : seen[1]], ['after', seen[2], seen[3]]]) {
+      const share = n / g;
       if (!(Math.abs(share - 0.5) < 0.01)) throw new Error(`${k} ${w}: wins are ${(share * 100).toFixed(1)}% of hero games, not half — not what this file takes the counts to be`);
     }
-    out.games[k] = [Math.round(sum(0) / 10), Math.round(sum(2) / 10)];
+    // Matches in each window: a hero that gets no row (its games before the patch are not known, or the names do
+    // not list it) was still in the matches it played, and leaving its games out would count fewer matches and
+    // raise every other hero's pick rate. Before the patch, when carried: the committed count, of the same days.
+    out.games[k] = [carry ? previous.games[k][0] : Math.round(seen[0] / 10), Math.round(seen[2] / 10)];
     out.heroes[k] = Object.fromEntries(rows);
   }
   return {
