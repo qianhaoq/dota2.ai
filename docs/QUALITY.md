@@ -92,6 +92,17 @@ Tier-0 测试覆盖的关键不变量：
    - `scripts/feedback-to-rubric.mjs` 保留为兼容薄封装，内部直接委托 `runFeedbackFlywheel`。
    - **安全红线**：无论是否传入 `--overwrite-drafts`，绝不覆盖任何 `status: "approved"` 的已批准 rubric。
 
+3. **线上复盘的现状（`scripts/prod-quality.mjs`，零模型、零联网）**：读者没有点评价的那些复盘，也自己带着读数——每份已存的复盘（`<match>.<hero>.<lang>.p<version>.review.json`）记了首稿有几处没过校验、是哪几类、修复轮之后还剩什么、等了多久、用了多少 token。按提示词版本汇总 | What the stored reviews say about themselves, by prompt version:
+     ```bash
+     gcloud storage cp 'gs://<agent 桶>/agent/*.p161.review.json' <目录>/
+     node scripts/prod-quality.mjs <目录> [--version 161 | --since-version 150] \
+       [--by version,lang,model,source] [--kinds 8] [--json] [--out report.md]
+     ```
+   - 一行一个版本：走了修复轮的比例、修复后仍有事实校验没过的比例、丢掉过一段的比例、等待 p50 / p90、工具调用数、输入输出 token、修复轮占输入和输出 token 的比例、首稿平均问题数；下面是首稿和修复后各类问题出现在多少份复盘里。
+   - 每个比例都带「几份里的几份」。老版本的复盘没有记某个字段时，那份不进这个比例，全都没记就显示 `–`，不是 0%。
+   - 复盘只记了总等待时间，没有记首稿和修复轮各花了多久；报告给的是修复轮占输出 token 的比例，不把它说成时间占比。
+   - 改提示词、工具回答或校验器之前先跑一遍留底，上线几天后再跑一遍对比（首稿通过率是 #625 的目标）。
+
 ---
 
 ## 5. 本地开发与多会话提示 | Local Verification
