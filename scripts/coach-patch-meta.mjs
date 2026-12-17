@@ -174,11 +174,10 @@ export function buildPatchMeta({ notes, names, previous, byBracket, now }) {
       acc.set(r.heroId, a);
     }
     if (carry) {
-      // A hero the committed file has no row for. With no game on the first day since the patch it was not in the
-      // game then, so not before it either: zero games before, by the rows themselves. Otherwise what it played
-      // before the patch is not known, and it gets no row.
-      const onFirstDay = new Set(byBracket[k].filter((r) => r.day === after[0] && r.matchCount > 0).map((r) => r.heroId));
-      for (const h of [...acc.keys()]) if (!Array.isArray(previous.heroes[k][h]) && onFirstDay.has(h)) { acc.delete(h); leftOut.add(h); }
+      // A hero the committed file has no row for: what it played before the patch is not known — the days are
+      // gone, and no row on some day since is not evidence that it was not in the game (nobody picked it in this
+      // bracket that day, or the row is missing upstream). Zero games before would be a statement; it gets no row.
+      for (const h of [...acc.keys()]) if (!Array.isArray(previous.heroes[k][h])) { acc.delete(h); leftOut.add(h); }
       for (const [h, row] of Object.entries(previous.heroes[k])) {
         if (!known.has(Number(h)) || !Array.isArray(row)) continue;
         const a = acc.get(Number(h)) ?? [0, 0, 0, 0];

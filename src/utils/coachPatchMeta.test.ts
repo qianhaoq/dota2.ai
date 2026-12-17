@@ -94,19 +94,30 @@ describe('coach-patch-meta: when STRATZ no longer holds the days (#738)', () => 
     }
   });
 
-  it('a hero the committed file does not count: zero games before only if it was not in the game on the first day since the patch', () => {
-    // Hero 3 appears a week into the patch (a new hero): it had no game before it either.
+  it('a hero the committed file does not count gets no row: what it played before the patch is not known, which is not zero games', () => {
     const late = afterDays[7];
     const rows = every(afterDays, (d) => dayRows(d, [
+      // Hero 3 has rows from a week into the patch, hero 5 from the second day, hero 4 from the first. None of
+      // that says what they played before it: a hero nobody picked on a day, or whose row is missing upstream,
+      // looks the same as a hero that was not in the game (Codex P1 on #759).
       ...(d >= late ? [{ heroId: 3, matchCount: 50, winCount: 25 }] : []),
-      // Hero 4 is played from the first day and the committed file has no row for it: what it played before is not known.
+      ...(d > afterDays[0] ? [{ heroId: 5, matchCount: 100, winCount: 50 }] : []),
       { heroId: 4, matchCount: 20, winCount: 10 },
     ]));
-    const built: any = buildPatchMeta({ notes: NOTES, names: NAMES, previous: committed(), byBracket: rows, now });
-    expect(built.left_out).toEqual([4]);
-    expect(built.out.heroes.all[3]).toEqual([0, 0, 350, 175]);
-    expect(4 in built.out.heroes.all).toBe(false);
-    expect(Object.keys(built.out.heroes.di)).toEqual(['1', '2', '3']);
+    const names = { heroes: { ...NAMES.heroes, 5: { slug: 'e', en: 'E' } } };
+    const built: any = buildPatchMeta({ notes: NOTES, names, previous: committed(), byBracket: rows, now });
+    expect(built.left_out).toEqual([3, 4, 5]);
+    for (const k of built.out.brackets) {
+      expect(Object.keys(built.out.heroes[k])).toEqual(['1', '2']);
+      // No row anywhere states games before the patch that were not read.
+      expect(Object.values<number[]>(built.out.heroes[k]).every((r) => r[0] > 0)).toBe(true);
+    }
+    // A hero the committed file does count as having had no game then keeps that: it was read, when the days were there.
+    const prev: any = committed();
+    for (const k of Object.keys(prev.heroes)) prev.heroes[k][3] = [0, 0, 0, 0];
+    const kept: any = buildPatchMeta({ notes: NOTES, names, previous: prev, byBracket: rows, now });
+    expect(kept.out.heroes.all[3]).toEqual([0, 0, 350, 175]);
+    expect(kept.left_out).toEqual([4, 5]);
   });
 
   it('once the first days since the patch are gone, the committed file is kept and the step says so instead of failing', () => {
