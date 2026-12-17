@@ -6,7 +6,7 @@
     {
       "displayName": "a request ended in model_out_of_credit",
       "conditionMatchedLog": {
-        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"dota2-ai\" AND textPayload:\" error \" AND textPayload:\"reason=model_out_of_credit\""
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"dota2-ai\" AND textPayload:\" error \" AND textPayload:\"reason=model_out_of_credit\" AND NOT textPayload:\"byok=1\""
       }
     }
   ],

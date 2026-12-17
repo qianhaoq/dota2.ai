@@ -24,7 +24,7 @@ gcloud run services describe dota2-ai --region asia-east1 \
 
 - 余额那条只在站点实例有请求、读数在跑时才会写日志；没有访问的时段不响。Gemini 没有余额接口，它欠费只会出现在「providers rests」的日志和第二条告警里。
 - 对话（问教练、版本问问）因欠费失败时日志里不带原因，第二条告警不读它；同一账户的复盘会先响。
-- 读者自带 Key 欠费（`byok_insufficient_balance`）不算。
+- 读者自带 Key 欠费不算：自带 Key 的复盘、开黑复盘和对话各有自己的日志行（`byok … failed … byok_insufficient_balance`）；玩家教练两种请求写同一行，自带 Key 的那行带 `byok=1`，过滤条件把它排除。
 - 「合并了但没有部署、也没有任何失败」的情况不在其中：没有构建就没有日志。
 
 ## 改日志文字之前 / Before rewording a log line

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createBalanceMonitor } from '../../lib/agent/modelBalance.js';
+import { createAgentService } from '../../lib/agent/service.js';
 
 /**
  * The email alerts in infra/alerts/ (docs/ALERTS.md) each match one log line by its words. Nothing else ties a
@@ -96,6 +97,9 @@ describe('alert policies (infra/alerts)', () => {
       '[agent] player-coach fallback mode=diagnosis scope=ranked: reason=model_out_of_credit; retrying on fallback provider',
       // A reader's own key, and failures for other reasons.
       '[agent] byok chat failed match=9100904020: byok_insufficient_balance',
+      '[agent] byok review failed match=9100904020 hero=axe -> byok_insufficient_balance',
+      '[agent] byok team-audit-stream failed match=9100904020: byok_insufficient_balance',
+      '[agent] player-coach error mode=diagnosis scope=ranked byok=1: reason=model_out_of_credit status=402',
       '[agent] deep-review error match=1 hero=axe model=deepseek-flash: reason=timeout (Error)',
       '[agent] player-coach mode=diagnosis scope=ranked games=28 cached=4 -> unavailable reason=model_out_of_credit ms=5052',
     ];
@@ -109,12 +113,44 @@ describe('alert policies (infra/alerts)', () => {
     const ending = 'reason=${why.reason}${why.status != null ? ` status=${why.status}` : \'\'}';
     expect(src('lib/agent/service/reviewRunner.js')).toContain('log(`deep-review error match=${matchId} hero=${key}${tag}: ' + ending);
     expect(src('lib/agent/service.js')).toContain('log(`team-audit error match=${matchId} side=${resolved.side} tone=${normTone}: ' + ending);
-    expect(src('lib/agent/service.js')).toContain('log(`player-coach error mode=${mode} scope=${scope}: ' + ending);
+    expect(src('lib/agent/service.js')).toContain('log(`player-coach error mode=${mode} scope=${scope}${isByok ? \' byok=1\' : \'\'}: ' + ending);
     // A request a second provider takes over says "fallback", never "error": the filter tells the two apart by that word.
     for (const p of ['lib/agent/service.js', 'lib/agent/service/reviewRunner.js', 'lib/agent/advisorHttp.js']) {
       for (const line of src(p).split('\n').filter((l) => l.includes('fallback provider'))) expect(line, p).not.toMatch(/ error /);
     }
     expect(src('lib/agent/modelFailure.js')).toContain("'model_out_of_credit'");
+  });
+
+  it('model-out-of-credit: the player coach on a reader\'s own key that has run dry is not the site\'s account', async () => {
+    // The player coach ends both kinds of request in one place: the same line, told apart by `byok=1`
+    // (Codex P1 on #755: without it a reader's empty account would have mailed "the site has no credit").
+    const f = filterOf('model-out-of-credit');
+    const noCredit = () => Object.assign(new Error('Insufficient Balance'), { status: 402 });
+    const game = (id: number, at: number) => ({ match_id: id, start_time: at, duration: 2200, hero: { id: 44, en: 'Phantom Assassin', zh: '幻影刺客', slug: 'phantom_assassin' }, slot: 0, radiant: true, won: false, kda: [2, 10, 4], game_mode: 22, lobby_type: 7, match_type: 'ranked', ranked: true, is_turbo: false, is_pve: false, is_standard_pvp: true });
+    const ask = { recentData: { account_id: 86745912, source: 'opendota', matches: [game(9100000101, 1_796_000_000), game(9100000102, 1_795_995_000)] }, accountId: 86745912, scope: 'ranked', mode: 'diagnosis', lang: 'en' };
+    const lines: string[] = [];
+    const blobs = new Map<string, unknown>();
+    const svc: any = createAgentService({
+      traces: { get: async () => null },
+      docs: { get: async (k: string) => blobs.get(k) ?? null, put: async (k: string, v: unknown) => { blobs.set(k, v); } },
+      models: { 'deepseek-flash': { complete: async () => { throw noCredit(); } } },
+      defaultModel: 'deepseek-flash',
+      now: () => 1_000_000,
+      log: (m: string) => lines.push(`[agent] ${m}`),
+    } as any);
+
+    // The site's own model refuses for lack of credit: the reader is turned away, and the alert fires.
+    expect(await svc.playerCoach(ask)).toMatchObject({ reason: 'model_out_of_credit' });
+    const site = lines.filter((l) => l.includes('player-coach error'));
+    expect(site).toEqual(['[agent] player-coach error mode=diagnosis scope=ranked: reason=model_out_of_credit status=402']);
+    expect(textMatches(f, site[0])).toBe(true);
+
+    // The reader's own key refuses for lack of credit: theirs to top up, and the alert stays quiet.
+    lines.length = 0;
+    await expect(svc.playerCoach({ ...ask, byokComplete: async () => { throw noCredit(); } })).rejects.toMatchObject({ status: 402 });
+    const own = lines.filter((l) => l.includes('player-coach error'));
+    expect(own).toEqual(['[agent] player-coach error mode=diagnosis scope=ranked byok=1: reason=model_out_of_credit status=402']);
+    expect(textMatches(f, own[0])).toBe(false);
   });
 
   it('deploy-not-ready and build-failed: fire on what a failed deploy left in the log on 2026-12-01', () => {
