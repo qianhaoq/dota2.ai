@@ -72,9 +72,15 @@ const MOCK_STATS = {
       },
     },
   ],
-  pages: { home: 1800, match: 1500, player: 450, patch: 250, developers: 100, community: 70, stats: 30, other: 0 },
+  pages: { home: 1800, match: 1500, player: 450, patch: 250, pve: 333, developers: 100, community: 70, stats: 30, other: 0 },
   sources: { nga: 140, bili: 85 },
-  funnel: { match_opened: 1500, review_requested: 620, review_ready: 540, chat_asked: 300, report_shared: 95 },
+  funnel: { match_opened: 1500, review_requested: 620, review_refused: 210, review_ready: 540, chat_asked: 300, report_shared: 95, return_visit: 130 },
+  funnel_users: {
+    since: '2026-12-18',
+    days_known: 12,
+    days_unknown: 0,
+    counts: { match_opened: 473, review_requested: 271, review_refused: 47, review_ready: 222, chat_asked: 75, report_shared: 14, return_visit: 84 },
+  },
 };
 
 describe('StatsPage (/stats)', () => {
@@ -120,6 +126,43 @@ describe('StatsPage (/stats)', () => {
     // Switch window to 7D and verify API call
     fireEvent.click(screen.getByRole('button', { name: '7D' }));
     await waitFor(() => expect(calls).toContain('/api/stats?days=7'));
+  });
+
+  it('shows each funnel step by distinct browsers with how often it happened beside it, and the event page by name', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(MOCK_STATS)));
+    const { container } = render(<MemoryRouter initialEntries={['/stats?lang=en']}>
+      <I18nProvider><StatsPage /></I18nProvider>
+    </MemoryRouter>);
+    await screen.findByText('512');
+    const step = (key: string) => container.querySelector(`.st-funnel-step[data-step="${key}"]`) as HTMLElement;
+    expect(step('review_requested').querySelector('strong')?.textContent).toBe('271');
+    expect(step('review_requested').querySelector('small')?.textContent).toBe('620 times');
+    expect(step('review_refused').querySelector('strong')?.textContent).toBe('47');
+    expect(step('return_visit').querySelector('strong')?.textContent).toBe('84');
+    expect(container.querySelectorAll('.st-funnel-step')).toHaveLength(7);
+    expect(container.querySelector('.st-funnel-note')?.textContent).toContain('distinct browsers since 2026-12-18');
+    expect(screen.getByText('Midway (/pve)')).toBeTruthy();
+  });
+
+  it('shows how often each step happened, and says so, while distinct browsers are not known', async () => {
+    // An answer with no sketches yet (null), and one from a server that does not send the new steps at all.
+    for (const answer of [
+      { ...MOCK_STATS, funnel_users: null },
+      { ...MOCK_STATS, funnel_users: undefined, funnel: { match_opened: 1500, review_requested: 620, review_ready: 540, chat_asked: 300, report_shared: 95 } },
+    ]) {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json(answer)));
+      const { container, unmount } = render(<MemoryRouter initialEntries={['/stats?lang=en']}>
+        <I18nProvider><StatsPage /></I18nProvider>
+      </MemoryRouter>);
+      await screen.findByText('512');
+      const requested = container.querySelector('.st-funnel-step[data-step="review_requested"]') as HTMLElement;
+      expect(requested.querySelector('strong')?.textContent).toBe('620');
+      expect(requested.querySelector('small')).toBeNull();
+      expect(container.querySelector('.st-funnel-note')?.textContent).toContain('not of people');
+      // A step the server does not count is left out, never shown as zero.
+      expect(container.querySelectorAll('.st-funnel-step')).toHaveLength(Object.keys(answer.funnel).length);
+      unmount();
+    }
   });
 
   it('shows a failed window change instead of presenting the previous totals, and retries', async () => {
