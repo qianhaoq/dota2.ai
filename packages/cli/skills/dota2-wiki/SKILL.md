@@ -5,7 +5,7 @@ description: Look up exact Dota 2 game mechanics, formulas, dispel/debuff-immuni
 
 # Dota 2 Wiki Progressive Lookup Skill
 
-This skill gives review and Q&A agents fast (<5 ms), offline-first access to **DOTA2 刀塔百科** (`https://wiki.dota2.com.cn/`, 157 mechanisms + 77 visually transcribed formulas/flowcharts + 283 embedded interaction tables + 128 heroes' ability notes + 279 active shop/neutral/drop items).
+This skill gives review and Q&A agents fast (<5 ms), offline-first access to **DOTA2 刀塔百科** (`https://wiki.dota2.com.cn/`, 158 mechanisms + 77 visually transcribed formulas/flowcharts + 278 embedded interaction tables + 128 heroes' ability notes + 279 active shop/neutral/drop items).
 
 ## When to Use
 

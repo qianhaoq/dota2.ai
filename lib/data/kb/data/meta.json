@@ -4,13 +4,13 @@
   "target_hotfix": "2026-12-09T23:40:16.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
-  "compiled_at": "2026-12-12",
+  "compiled_at": "2026-12-17",
   "wiki_patch": "7.42a",
-  "content_hash": "95b7eab21856f06a03ce16dc206d7af4ffacf0d87250cf95b9177b101397506f",
+  "content_hash": "3d8d41e57a0e82c01e9b5b81a33a359bf131ef2a9df435820d77727c7d15b58e",
   "freshness_summary": {
-    "fresh": 31,
-    "timeless_verified": 38,
-    "stale_unverified": 88
+    "fresh": 34,
+    "timeless_verified": 37,
+    "stale_unverified": 87
   },
   "conflicts_overridden": [
     {
@@ -46,7 +46,7 @@
       "target_patch": "7.42a"
     }
   ],
-  "untranscribed_formula_images": 140,
+  "untranscribed_formula_images": 153,
   "counts": {
     "rules": 13,
     "heroes": 128,
