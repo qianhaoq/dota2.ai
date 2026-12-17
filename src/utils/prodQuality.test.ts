@@ -123,6 +123,48 @@ describe('prod-quality: what the stored reviews say about themselves (#623 0.4)'
     expect(g.tokens.repair_share_of_output.known).toBe(1);
   });
 
+  it('counts the findings that give the player nothing to do, in either shape the advice has had', () => {
+    const file = '9100904024.lina.en.p161.review.json';
+    const withAdvice = { title: 't', actions: [{ when: 'w', do: 'Buy Black King Bar after Radiance', why: 'y' }] };
+    const row = (findings: unknown) => reviewRow(file, bundle({ review: { findings } }))!;
+    expect(row([withAdvice, withAdvice]).findings_without_advice).toBe(0);
+    // Today's shape with nothing in it, the older `fix` line left blank, and the "0" a bug once shipped as advice.
+    expect(row([withAdvice, { title: 't', actions: [] }, { title: 't', actions: [{ when: 'w', do: '  ' }] }, { title: 't', fix: '' }, { title: 't', fix: '0' }, { title: 't' }]).findings_without_advice).toBe(5);
+    expect(row([{ title: 't', fix: 'Carry a Town Portal Scroll from minute 10' }]).findings_without_advice).toBe(0);
+    // A finding that cannot be read, or no list of findings: not known, which is not "all of them have advice".
+    expect(row([withAdvice, null]).findings_without_advice).toBeNull();
+    expect(row('none').findings_without_advice).toBeNull();
+    expect(reviewRow(file, bundle({ review: undefined }))!.findings_without_advice).toBeNull();
+  });
+
+  it('names the tools whose answer was cut for length, and leaves a bundle without that list out', () => {
+    const file = '9100904025.juggernaut.en.p161.review.json';
+    const cut = bundle({ tool_stats: { answers: 15, largest: 40_158, cut: [{ tool: 'economy_and_tempo', hero: 'juggernaut', chars: 40_158 }, { tool: 'economy_and_tempo', chars: 39_000 }, 'fight_report', { chars: 5 }] } });
+    expect(reviewRow(file, cut)!.tool_answers_cut).toEqual({ economy_and_tempo: 2, fight_report: 1, unnamed: 1 });
+    expect(reviewRow(file, bundle())!.tool_answers_cut).toEqual({});
+    expect(reviewRow(file, bundle({ tool_stats: { answers: 3 } }))!.tool_answers_cut).toBeNull();
+    expect(reviewRow(file, bundle({ tool_stats: undefined }))!.tool_answers_cut).toBeNull();
+
+    const withAdvice = { title: 't', actions: [{ when: 'w', do: 'd' }] };
+    const report = buildProdQualityReport([
+      { file: '1.axe.en.p161.review.json', data: bundle({ review: { findings: [withAdvice] } }) },
+      { file: '2.lina.en.p161.review.json', data: bundle({ review: { findings: [withAdvice, { title: 't', fix: '0' }] }, truncation_retries: 2 }) },
+      { file: '3.juggernaut.en.p161.review.json', data: { ...cut, review: { findings: [withAdvice] } } },
+      // No findings: nothing to give advice on, so it is not in the advice rate's count.
+      { file: '4.zeus.en.p161.review.json', data: bundle({ review: { findings: [] }, tool_stats: undefined }) },
+    ]);
+    const g = report.groups[0];
+    expect(g.advice_missing).toEqual({ known: 3, yes: 1, rate: 1 / 3 });
+    expect(g.no_findings).toMatchObject({ known: 4, yes: 1 });
+    expect(g.tool_answer_cut).toEqual({ known: 3, yes: 1, rate: 1 / 3 });
+    expect(g.tools_cut.kinds.map((x: any) => [x.kind, x.reviews, x.total])).toEqual([['economy_and_tempo', 1, 2], ['fight_report', 1, 1], ['unnamed', 1, 1]]);
+    const md = formatProdQualityMarkdown(report);
+    expect(md).toContain('- A finding with no advice: 33% (1/3)');
+    expect(md).toContain('- No findings at all: 25% (1/4)');
+    expect(md).toContain('- A tool answer cut for length: 33% (1/3): `economy_and_tempo` in 1, `fight_report` in 1, `unnamed` in 1');
+    expect(md).toContain('- The model\'s output ran into its limit and was asked again: 25% (1/4)');
+  });
+
   it('an older bundle states the repair round only through its round count', () => {
     const b = bundle({ verification: undefined, repair_rounds: 0 });
     expect(reviewRow('9100904020.sand_king.en.p150.review.json', b)?.repaired).toBe(false);
