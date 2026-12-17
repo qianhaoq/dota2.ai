@@ -91,6 +91,38 @@ describe('prod-quality: what the stored reviews say about themselves (#623 0.4)'
     expect(page).not.toMatch(/\b0%/);
   });
 
+  it('token counts a provider did not report are unknown, not zero and not a total', () => {
+    // lib/agent/usage.js marks them `source: null`: the counters beside it are placeholders, or only part of the run.
+    const file = '9100904023.zeus.en.p161.review.json';
+    const placeholders = bundle({ usage_source: null, usage: { input: 0, output: 0, input_uncached: null, source: null, stages: { first: { input: 0, output: 0, source: null } } } });
+    const partial = bundle({ usage_source: null, usage: { input: 120_000, output: 9_000, input_uncached: 30_000, source: null, stages: { first: { input: 120_000, output: 9_000, source: 'provider_usage' }, repair: { input: 0, output: 0, source: null } } } });
+    for (const b of [placeholders, partial]) {
+      expect(reviewRow(file, b)).toMatchObject({ input: null, input_uncached: null, output: null, repair_input: null, repair_output: null });
+    }
+    // Only the top-level marker, or only the one inside `usage`, says the same.
+    expect(reviewRow(file, bundle({ usage_source: null }))!.input).toBeNull();
+    expect(reviewRow(file, bundle({ usage: { input: 5, output: 5, source: null, stages: {} } }))!.output).toBeNull();
+    // Counters with no marker at all and nothing counted: nothing was measured.
+    expect(reviewRow(file, bundle({ usage: { input: 0, output: 0, stages: {} } }))!.input).toBeNull();
+    // The whole run reported, the repair round's own share not: the totals are known, its share is not.
+    const repairUnknown = bundle({ usage_source: 'provider_usage', usage: { input: 400_000, output: 40_000, input_uncached: 80_000, source: 'provider_usage', stages: { first: { input: 300_000, output: 30_000, source: 'provider_usage' }, repair: { input: 0, output: 0, source: null } } } });
+    expect(reviewRow(file, repairUnknown)).toMatchObject({ input: 400_000, output: 40_000, repair_input: null, repair_output: null });
+
+    // In the report they stay out of the percentiles and the shares, and the rest of the bundle still counts.
+    const report = buildProdQualityReport([
+      { file: '1.axe.en.p161.review.json', data: bundle() },
+      { file: '2.lina.en.p161.review.json', data: placeholders },
+      { file: '3.zeus.en.p161.review.json', data: partial },
+    ]);
+    const g = report.groups[0];
+    expect(g.reviews).toBe(3);
+    expect(g.repaired.known).toBe(3);
+    expect(g.tokens.input).toEqual({ known: 1, p50: 400_000, p90: 400_000 });
+    expect(g.tokens.output).toEqual({ known: 1, p50: 40_000, p90: 40_000 });
+    expect(g.tokens.repair_share_of_input).toEqual({ known: 1, p50: 0.25, p90: 0.25 });
+    expect(g.tokens.repair_share_of_output.known).toBe(1);
+  });
+
   it('an older bundle states the repair round only through its round count', () => {
     const b = bundle({ verification: undefined, repair_rounds: 0 });
     expect(reviewRow('9100904020.sand_king.en.p150.review.json', b)?.repaired).toBe(false);
