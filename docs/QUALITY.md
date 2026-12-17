@@ -92,7 +92,7 @@ Tier-0 测试覆盖的关键不变量：
    - `scripts/feedback-to-rubric.mjs` 保留为兼容薄封装，内部直接委托 `runFeedbackFlywheel`。
    - **安全红线**：无论是否传入 `--overwrite-drafts`，绝不覆盖任何 `status: "approved"` 的已批准 rubric。
 
-3. **线上复盘的现状（`scripts/prod-quality.mjs`，零模型、零联网）**：读者没有点评价的那些复盘，也自己带着读数——每份已存的复盘（`<match>.<hero>.<lang>.p<version>.review.json`）记了首稿有几处没过校验、是哪几类、修复轮之后还剩什么、等了多久、用了多少 token。按提示词版本汇总 | What the stored reviews say about themselves, by prompt version:
+3. **线上复盘的现状（`scripts/prod-quality.mjs`，零模型、零联网）**：读者没有点评价的那些复盘，也自己带着读数——每份已存的复盘（`<match>.<hero>.<lang>.p<version>.review.json`）记了首稿有几处没过校验、是哪几类、修复轮之后还剩什么、等了多久、用了多少 token，以及有没有不带建议的发现、有没有工具回答因过长被截断。按提示词版本汇总 | What the stored reviews say about themselves, by prompt version:
      ```bash
      gcloud storage cp 'gs://<agent 桶>/agent/*.p161.review.json' <目录>/
      node scripts/prod-quality.mjs <目录> [--version 161 | --since-version 150] \
