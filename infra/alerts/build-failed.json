@@ -1,0 +1,23 @@
+{
+  "displayName": "dota2.ai: a Cloud Build failed",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "Cloud Build: a build step failed",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"build\" AND textPayload:\"ERROR: build step\""
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "1800s"
+    },
+    "autoClose": "86400s"
+  },
+  "documentation": {
+    "content": "A Cloud Build in this project failed at a step: the site's deploy on a merge to `main`, or the replay worker's (`cloudbuild.trace-worker.yaml`). Until a later build succeeds, what was merged is not live. `gcloud builds list --limit 5`, then `gcloud builds log <id>`.",
+    "mimeType": "text/markdown"
+  }
+}

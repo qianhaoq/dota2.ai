@@ -2,6 +2,7 @@ import { runtimeFetch } from '../runtime/dota2aiRuntime';
 
 export type UsageChannel = 'web' | 'byok' | 'dsh' | 'grok' | 'remote_mcp' | 'local_mcp' | 'cli' | 'http_api';
 export type StatsWindowDays = 7 | 14 | 30 | 90;
+export type FunnelStep = 'match_opened' | 'review_requested' | 'review_refused' | 'review_ready' | 'chat_asked' | 'report_shared' | 'return_visit';
 
 export interface ChannelStatsRow {
   channel: UsageChannel;
@@ -52,13 +53,18 @@ export interface UsageStatsResponse {
   daily: DailyStatsPoint[];
   pages: Record<string, number>;
   sources: Record<string, number>;
-  funnel: {
-    match_opened: number;
-    review_requested: number;
-    review_ready: number;
-    chat_asked: number;
-    report_shared: number;
-  };
+  /** How often each step's event came. A step an older server does not count is absent. */
+  funnel: Partial<Record<FunnelStep, number>>;
+  /**
+   * Distinct browsers per step, over the days of the window whose records hold them (`days_known`, from `since`);
+   * `days_unknown` days with activity are left out. Null (or absent, from an older server): not known.
+   */
+  funnel_users?: {
+    since: string | null;
+    days_known: number;
+    days_unknown: number;
+    counts: Partial<Record<FunnelStep, number>>;
+  } | null;
 }
 
 export async function fetchUsageStats(days: StatsWindowDays = 30, signal?: AbortSignal): Promise<UsageStatsResponse> {

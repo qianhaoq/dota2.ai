@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error express has no bundled .d.ts in devDependencies
 import express from 'express';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -180,6 +180,137 @@ describe('usageStatsService persistence, multi-instance CAS merge & privacy', ()
         expect(diskDay1).not.toContain(forbidden);
         expect(diskDay2).not.toContain(forbidden);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('funnel by distinct browsers (#753)', () => {
+  const A = 'anon_aaaaaaaa-1111-4111-8111-111111111111';
+  const B = 'anon_bbbbbbbb-2222-4222-8222-222222222222';
+  const C = 'anon_cccccccc-3333-4333-8333-333333333333';
+  const memory = (at: () => number) => createUsageStatsService({ store: null, storageKind: 'memory', salt: 'funnel-salt', now: at, cacheTtlMs: 0 });
+
+  it('counts a browser once per step however often it asks, beside how often the step happened', async () => {
+    const t = Date.parse('2026-12-20T10:00:00Z');
+    const svc = memory(() => t);
+    for (const anonId of [A, B, C]) svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId });
+    // One browser asks three times and is turned away twice; another asks once and gets its review.
+    for (let i = 0; i < 3; i += 1) svc.recordAnalyticsEvent({ event: 'review_requested', props: { matchId: '9100904020' }, anonId: A });
+    for (let i = 0; i < 2; i += 1) svc.recordAnalyticsEvent({ event: 'review_refused', props: { matchId: '9100904020', reason: 'caller_daily_cap', waits: false }, anonId: A });
+    svc.recordAnalyticsEvent({ event: 'review_requested', props: { matchId: '9100904020' }, anonId: B });
+    svc.recordAnalyticsEvent({ event: 'review_ready', props: { matchId: '9100904020' }, anonId: B });
+    await svc.flush();
+
+    const stats = await svc.getStats(7);
+    expect(stats.funnel).toMatchObject({ match_opened: 3, review_requested: 4, review_refused: 2, review_ready: 1, chat_asked: 0, report_shared: 0, return_visit: 0 });
+    expect(stats.funnel_users).toEqual({
+      since: '2026-12-20',
+      days_known: 1,
+      days_unknown: 0,
+      counts: { match_opened: 3, review_requested: 2, review_refused: 1, review_ready: 1, chat_asked: 0, report_shared: 0, return_visit: 0 },
+    });
+  });
+
+  it('counts the same browser once across days, and a return only on a later day than its first', async () => {
+    let clock = Date.parse('2026-12-20T10:00:00Z');
+    const svc = memory(() => clock);
+    svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: A });
+    // A second session on the first day sends return_visit with 0 days: not coming back.
+    svc.recordAnalyticsEvent({ event: 'return_visit', props: { days_since_first: 0 }, anonId: A });
+    await svc.flush();
+    clock += 86_400_000;
+    svc.recordAnalyticsEvent({ event: 'return_visit', props: { days_since_first: 1 }, anonId: A });
+    svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904021' }, anonId: A });
+    svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904021' }, anonId: B });
+    await svc.flush();
+
+    const stats = await svc.getStats(7);
+    expect(stats.funnel.match_opened).toBe(3);
+    expect(stats.funnel.return_visit).toBe(1);
+    expect(stats.funnel_users).toMatchObject({ since: '2026-12-20', days_known: 2, days_unknown: 0 });
+    expect(stats.funnel_users.counts.match_opened).toBe(2);
+    expect(stats.funnel_users.counts.return_visit).toBe(1);
+    // The first-day session still counts toward the day's users, as any event does.
+    expect(stats.daily.find((d: any) => d.day === '2026-12-20').dau).toBe(1);
+  });
+
+  it('counts a visit to the event page under its own page, and an unknown page under other', async () => {
+    const t = Date.parse('2026-12-20T10:00:00Z');
+    const svc = memory(() => t);
+    svc.recordAnalyticsEvent({ event: 'page_view', props: { page: 'pve' }, anonId: A });
+    svc.recordAnalyticsEvent({ event: 'page_view', props: { page: 'pve' }, anonId: B });
+    svc.recordAnalyticsEvent({ event: 'page_view', props: { page: 'somewhere_new' }, anonId: B });
+    await svc.flush();
+    const stats = await svc.getStats(7);
+    expect(stats.pages.pve).toBe(2);
+    expect(stats.pages.other).toBe(1);
+  });
+
+  it('a day recorded before the sketches were kept is unknown, not zero browsers', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-stats-funnel-'));
+    try {
+      const store = createJsonStore(createFileStore(dir));
+      let clock = Date.parse('2026-12-20T10:00:00Z');
+      const svc = createUsageStatsService({ store, storageKind: 'file', salt: 'funnel-salt', now: () => clock, cacheTtlMs: 0 });
+      svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: A });
+      svc.recordAnalyticsEvent({ event: 'review_requested', props: { matchId: '9100904020' }, anonId: A });
+      await svc.flush();
+
+      // Blank the source: the stored day as a revision before this one wrote it.
+      const file = join(dir, 'day-2026-12-20.json');
+      const doc = JSON.parse(readFileSync(file, 'utf8'));
+      expect(Object.keys(doc.funnel_users).sort()).toEqual(['chat_asked', 'match_opened', 'report_shared', 'return_visit', 'review_ready', 'review_refused', 'review_requested']);
+      delete doc.funnel_users;
+      writeFileSync(file, JSON.stringify(doc));
+
+      const fresh = () => createUsageStatsService({ store: createJsonStore(createFileStore(dir)), storageKind: 'file', salt: 'funnel-salt', now: () => clock, cacheTtlMs: 0 });
+      const before = await fresh().getStats(7);
+      expect(before.funnel.match_opened).toBe(1);
+      expect(before.funnel.review_requested).toBe(1);
+      expect(before.funnel_users).toBeNull();
+
+      // More events on that same day do not make it known: sketches for part of a day would read low.
+      const sameDay = fresh();
+      sameDay.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: B });
+      await sameDay.flush();
+      const still = await fresh().getStats(7);
+      expect(still.funnel.match_opened).toBe(2);
+      expect(still.funnel_users).toBeNull();
+      expect('funnel_users' in JSON.parse(readFileSync(file, 'utf8'))).toBe(false);
+
+      // The next day is recorded whole: counted from then, with the earlier day named as left out.
+      clock += 86_400_000;
+      const nextDay = fresh();
+      nextDay.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904021' }, anonId: C });
+      await nextDay.flush();
+      const after = await fresh().getStats(7);
+      expect(after.funnel.match_opened).toBe(3);
+      expect(after.funnel_users).toEqual({
+        since: '2026-12-21',
+        days_known: 1,
+        days_unknown: 1,
+        counts: { match_opened: 1, review_requested: 0, review_refused: 0, review_ready: 0, chat_asked: 0, report_shared: 0, return_visit: 0 },
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a stored day whose step sketch is not a sketch', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-stats-funnel-bad-'));
+    try {
+      const t = Date.parse('2026-12-20T10:00:00Z');
+      const svc = createUsageStatsService({ store: createJsonStore(createFileStore(dir)), storageKind: 'file', salt: 'funnel-salt', now: () => t, cacheTtlMs: 0 });
+      svc.recordAnalyticsEvent({ event: 'match_opened', props: { matchId: '9100904020' }, anonId: A });
+      await svc.flush();
+      const file = join(dir, 'day-2026-12-20.json');
+      const doc = JSON.parse(readFileSync(file, 'utf8'));
+      doc.funnel_users.match_opened = { s: [[5000, 1]] };
+      writeFileSync(file, JSON.stringify(doc));
+      const reader = createUsageStatsService({ store: createJsonStore(createFileStore(dir)), storageKind: 'file', salt: 'funnel-salt', now: () => t, cacheTtlMs: 0 });
+      await expect(reader.getStats(7)).rejects.toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

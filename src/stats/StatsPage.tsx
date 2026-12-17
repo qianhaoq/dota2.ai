@@ -8,6 +8,7 @@ import {
   type StatsWindowDays,
   type UsageChannel,
   type UsageStatsResponse,
+  type FunnelStep,
 } from './api';
 import './stats.css';
 
@@ -66,6 +67,19 @@ const T = {
   colShare: { en: 'Share', zh: '占比', ru: 'Доля', es: 'Cuota' },
   colActions: { en: 'Reviews / Chats / Parses / Lookups', zh: '复盘 / 问答 / 解析 / 查询', ru: 'Разб / Чат / Парс / Запр', es: 'Rev / Chat / Parse / Cons' },
   pagesTitle: { en: 'Page Views & Web Funnel', zh: '页面访问量与复盘漏斗', ru: 'Просмотры страниц и воронка', es: 'Vistas por página y embudo' },
+  funnelTimes: { en: '{n} times', zh: '{n} 次', ru: '{n} раз', es: '{n} veces' },
+  funnelBrowsers: {
+    en: 'Large: distinct browsers since {day} (estimated). Small: how often it happened. One browser can ask several times, or be turned away by the daily allowance and ask again.',
+    zh: '大字是自 {day} 起的独立浏览器数（估算），小字是发生的次数。同一个浏览器可以发起多次，也可能被每日额度拒绝后再试。',
+    ru: 'Крупно: уникальные браузеры с {day} (оценка). Мелко: сколько раз это произошло. Один браузер может запросить разбор несколько раз.',
+    es: 'Grande: navegadores distintos desde {day} (estimado). Pequeño: cuántas veces ocurrió. Un mismo navegador puede pedirlo varias veces.',
+  },
+  funnelTimesOnly: {
+    en: 'These are counts of how often each step happened, not of people: one browser can ask several times. Distinct browsers are shown once a full day has been recorded.',
+    zh: '这里是每一步发生的次数，不是人数：同一个浏览器可以发起多次。独立浏览器数要等记满一个完整的统计日才有。',
+    ru: 'Это число событий, а не людей: один браузер может запросить разбор несколько раз. Уникальные браузеры появятся после первого полного дня учёта.',
+    es: 'Son veces que ocurrió cada paso, no personas: un mismo navegador puede pedirlo varias veces. Los navegadores distintos aparecerán tras un día completo de registro.',
+  },
   sourcesTitle: { en: 'Community Sources & Methodology', zh: '引流来源与统计口径', ru: 'Источники трафика и методика', es: 'Fuentes y metodología' },
   noSources: { en: 'No ?src= community referrals recorded in this window yet.', zh: '当前周期暂无带 ?src= 社区来源的访问记录。', ru: 'Пока нет переходов с ?src= за этот период.', es: 'Sin visitas con ?src= en este período.' },
   trackingSince: { en: 'Tracking since {day}', zh: '统计起始日 {day}', ru: 'Данные с {day}', es: 'Datos desde {day}' },
@@ -129,6 +143,7 @@ const T = {
     match: { en: 'Match Review (/r/:id)', zh: '对局复盘 (/r/:id)', ru: 'Разбор (/r/:id)', es: 'Análisis (/r/:id)' },
     player: { en: 'Player Hub (/p/:id)', zh: '玩家主页 (/p/:id)', ru: 'Игрок (/p/:id)', es: 'Jugador (/p/:id)' },
     patch: { en: 'Patch Advisor (/patch)', zh: '版本顾问 (/patch)', ru: 'Патч (/patch)', es: 'Parche (/patch)' },
+    pve: { en: 'Midway (/pve)', zh: '迷乱奇境 (/pve)', ru: 'PvE-событие (/pve)', es: 'Evento PvE (/pve)' },
     developers: { en: 'Developers (/developers)', zh: '接入指南 (/developers)', ru: 'Разработчикам', es: 'Desarrolladores' },
     community: { en: 'Community (/community)', zh: '讨论区 (/community)', ru: 'Сообщество', es: 'Comunidad' },
     stats: { en: 'Monitor (/stats)', zh: '监控看板 (/stats)', ru: 'Статистика', es: 'Monitor' },
@@ -137,11 +152,15 @@ const T = {
   funnel: {
     match_opened: { en: 'Opened', zh: '打开对局', ru: 'Открыто', es: 'Abiertos' },
     review_requested: { en: 'Requested', zh: '发起复盘', ru: 'Запрошено', es: 'Pedidos' },
+    review_refused: { en: 'Turned away', zh: '被拒绝', ru: 'Отказано', es: 'Rechazados' },
     review_ready: { en: 'Ready', zh: '复盘完成', ru: 'Готово', es: 'Listos' },
     chat_asked: { en: 'Asked Chat', zh: '追问教练', ru: 'Вопросы', es: 'Preguntas' },
     report_shared: { en: 'Shared', zh: '分享战报', ru: 'Поделились', es: 'Compartidos' },
+    return_visit: { en: 'Came back', zh: '改天回来', ru: 'Вернулись', es: 'Volvieron' },
   },
 } as const;
+
+const FUNNEL_STEPS: FunnelStep[] = ['match_opened', 'review_requested', 'review_refused', 'review_ready', 'chat_asked', 'report_shared', 'return_visit'];
 
 const fmtNum = (n: number) => (Number.isFinite(n) ? n.toLocaleString('en-US') : '0');
 
@@ -560,19 +579,26 @@ export const StatsPage: React.FC = () => {
                   ))}
                 </div>
                 <div className="st-funnel-grid">
-                  {([
-                    ['match_opened', data.funnel.match_opened],
-                    ['review_requested', data.funnel.review_requested],
-                    ['review_ready', data.funnel.review_ready],
-                    ['chat_asked', data.funnel.chat_asked],
-                    ['report_shared', data.funnel.report_shared],
-                  ] as const).map(([key, val]) => (
-                    <div key={key} className="st-funnel-step">
-                      <span>{L(T.funnel[key])}</span>
-                      <strong>{fmtNum(val)}</strong>
-                    </div>
-                  ))}
+                  {FUNNEL_STEPS.map((key) => {
+                    const times = data.funnel[key];
+                    // A step this server does not count is left out, not shown as zero.
+                    if (typeof times !== 'number') return null;
+                    const browsers = data.funnel_users?.counts?.[key];
+                    const known = typeof browsers === 'number';
+                    return (
+                      <div key={key} className="st-funnel-step" data-step={key}>
+                        <span>{L(T.funnel[key])}</span>
+                        <strong>{fmtNum(known ? browsers : times)}</strong>
+                        {known && <small>{L(T.funnelTimes).replace('{n}', fmtNum(times))}</small>}
+                      </div>
+                    );
+                  })}
                 </div>
+                <p className="st-funnel-note">
+                  {data.funnel_users?.since
+                    ? L(T.funnelBrowsers).replace('{day}', data.funnel_users.since)
+                    : L(T.funnelTimesOnly)}
+                </p>
               </section>
 
               <section className="st-panel" aria-labelledby="st-sources-h">

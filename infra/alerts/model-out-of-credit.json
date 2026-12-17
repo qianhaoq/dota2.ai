@@ -1,0 +1,23 @@
+{
+  "displayName": "dota2.ai: readers refused, no model provider has credit",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "a request ended in model_out_of_credit",
+      "conditionMatchedLog": {
+        "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"dota2-ai\" AND textPayload:\" error \" AND textPayload:\"reason=model_out_of_credit\" AND NOT textPayload:\"byok=1\""
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "7200s"
+    },
+    "autoClose": "86400s"
+  },
+  "documentation": {
+    "content": "A reader's review, team audit or player coach answer ended with `reason=model_out_of_credit`: every provider in the chain refused for lack of credit (`lib/agent/failover.js`), so nothing was written. A request another provider went on to answer (`… fallback …: reason=model_out_of_credit; retrying on fallback provider`) is not counted, nor is a reader's own key running dry. Which providers are resting: `gcloud logging read 'textPayload:\"model provider\" AND textPayload:\"rests\"' --freshness=1h`. Top up the provider that answers last in the chain first. Repeats every 2 hours while it lasts.",
+    "mimeType": "text/markdown"
+  }
+}
