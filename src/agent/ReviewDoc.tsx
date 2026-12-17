@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fetchEvidence, type AgentHero, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type FindingAction, type ReviewRunMeta, type ReviewStoryBeat, type TempoPhase } from './api';
+import { fetchEvidence, openRefsOf, type AgentHero, type DeepReview, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord, type FindingAction, type ReviewRunMeta, type ReviewStoryBeat, type TempoPhase } from './api';
 import { SafeImg } from '../coach/ui';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { EvidenceCard, EvidenceRecordView, stripLeadingClock } from './EvidenceCard';
@@ -131,7 +131,8 @@ const PosterFindingCard: React.FC<{
     return () => { alive = false; };
   }, [matchId, hero, lang, glanceRef, ctxKey]);
 
-  const stageRefsKey = stage?.mode === 'data' ? stage.item.refs.join('\u0000') : '';
+  const stageRefs = stage ? openRefsOf(stage.item) : [];
+  const stageRefsKey = stage?.mode === 'data' ? stageRefs.join('\u0000') : '';
   useEffect(() => {
     if (!stage || stage.mode !== 'data') {
       setStageRecords(null);
@@ -139,7 +140,7 @@ const PosterFindingCard: React.FC<{
     }
     let alive = true;
     setStageRecords(null);
-    Promise.all(stage.item.refs.map((ref) => (
+    Promise.all(stageRefs.map((ref) => (
       evidenceContext
         ? fetchEvidence(matchId, hero, lang, ref, evidenceContext)
         : fetchEvidence(matchId, hero, lang, ref)
@@ -275,7 +276,7 @@ const PosterFindingCard: React.FC<{
                 <button
                   type="button"
                   className="pz-stage-ask"
-                  onClick={() => onAsk(stage.item.clock ?? stage.item.refs[0], stage.item.refs)}
+                  onClick={() => onAsk(stage.item.clock ?? stage.item.refs[0], stageRefs)}
                 >
                   <CoachChatIcon size={14} />
                   <span>{P.stageAsk[lang]}</span>
@@ -313,8 +314,8 @@ const PosterFindingCard: React.FC<{
               {!stageRecords && <p className="ag-none">{EV_T.loading[lang]}</p>}
               {stageRecords?.map((rec, idx) => (
                 rec
-                  ? <EvidenceRecordView key={stage.item.refs[idx]} data={rec} lang={lang} />
-                  : <p key={stage.item.refs[idx]} className="ag-none">{EV_T.failed[lang]}</p>
+                  ? <EvidenceRecordView key={stageRefs[idx]} data={rec} lang={lang} />
+                  : <p key={stageRefs[idx]} className="ag-none">{EV_T.failed[lang]}</p>
               ))}
             </div>
           )}

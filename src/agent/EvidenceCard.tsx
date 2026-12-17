@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchEvidence, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from './api';
+import { fetchEvidence, openRefsOf, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from './api';
 import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 import { splitClockSegments } from './reviewShareCard';
@@ -89,7 +89,8 @@ export const EvidenceCard: React.FC<{
   const isDataOpen = controlled ? stagedMode === 'data' : open;
   const isReplayOpen = controlled ? stagedMode === 'replay' : replay;
   const moment = disableMomentReplay ? null : momentOf(item);
-  const refsKey = item.refs.join('\u0000');
+  const openRefs = openRefsOf(item);
+  const refsKey = openRefs.join('\u0000');
   const [records, setRecords] = useState<(EvidenceRecord | null)[] | null>(null);
   const ctxKey = evidenceContext
     ? `${evidenceContext.model ?? ''}|${evidenceContext.version ?? ''}|${evidenceContext.snapshot ?? ''}|${evidenceContext.localSnapshot ? '1' : '0'}`
@@ -100,13 +101,13 @@ export const EvidenceCard: React.FC<{
   useEffect(() => {
     if (controlled || !open || records) return;
     let alive = true;
-    Promise.all(item.refs.map((ref) => (
+    Promise.all(openRefs.map((ref) => (
       evidenceContext
         ? fetchEvidence(matchId, hero, lang, ref, evidenceContext)
         : fetchEvidence(matchId, hero, lang, ref)
     ).catch(() => null))).then((rs) => { if (alive) setRecords(rs); });
     return () => { alive = false; };
-  }, [controlled, open, records, item.refs, refsKey, matchId, hero, lang, ctxKey]);
+  }, [controlled, open, records, refsKey, matchId, hero, lang, ctxKey]);
   const toggleOpen = () => {
     if (controlled) {
       onToggleStage('data', item, moment);
@@ -204,7 +205,7 @@ export const EvidenceCard: React.FC<{
                 {t(isReplayOpen ? T.replayHide : T.replayShort)}
               </button>
             )}
-            <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], item.refs)}>
+            <button type="button" className="pz-ev-act" onClick={() => onAsk(item.clock ?? item.refs[0], openRefs)}>
               {t(T.askShort)}
             </button>
           </div>
@@ -214,7 +215,7 @@ export const EvidenceCard: React.FC<{
       {!controlled && open && (
         <div className="ag-ev-records pz-ev-records">
           {!records && <p className="ag-none">{t(T.loading)}</p>}
-          {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
+          {records?.map((rec, i) => (rec ? <Record key={openRefs[i]} data={rec} lang={lang} /> : <p key={openRefs[i]} className="ag-none">{t(T.failed)}</p>))}
         </div>
       )}
     </li>

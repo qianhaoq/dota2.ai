@@ -332,7 +332,10 @@ describe('roshan_report on a real game', () => {
     expect(resolveRef(trace, 'roshan:beastmaster:2', { hero: 'beastmaster' })).toBeNull();
     const record = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' })!.runTool('roshan_report', { hero: 'beastmaster' });
     const ev = (refs: string[], fact: string) => verifyReview({ verdict: 'v', mainline: [], findings: [], game_plan: { course: 'c', evidence: [{ refs, fact }] } }, [record]).problems.filter((p: any) => p.where === 'plan_evidence');
-    expect(ev(['roshan:beastmaster'], '32:18 对面打掉肉山。')).not.toEqual([]);
+    // Under the summary, a take is named by the clock the summary lists it at (#625): the line is then held to
+    // that take's record. A clock the summary lists no take at is not the summary's.
+    expect(ev(['roshan:beastmaster'], '32:18 对面打掉肉山。')).toEqual([]);
+    expect(ev(['roshan:beastmaster'], '33:18 对面打掉肉山。')).not.toEqual([]);
     expect(ev(['roshan:beastmaster:1'], '32:18 对面打掉肉山，36:43 盾用掉。')).toEqual([]);
     expect(KNOWLEDGE_TOOLS).toContain(ROSHAN_TOOL);
     expect(deepReviewSystem('zh')).toContain('roshan_report');
