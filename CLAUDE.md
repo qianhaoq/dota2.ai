@@ -26,7 +26,7 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - A test run's temp files go into one directory of its own, removed when the run ends (`scripts/vitest-tmp-root.mjs`, #735): in a test, make them under `os.tmpdir()`, never under a fixed `/tmp/...` path. `DOTA2AI_KEEP_TEST_TMP=1` keeps that directory until the next run, for a look at what a test wrote.
 - E2E (Playwright, `e2e/`): `npm run test:e2e` builds the app and serves it with the zero-outbound fixture server `scripts/mock-review-server.mjs` on :4180 — the real agent over the trace of match 9100904020 with a scripted model (`scripts/mock-agent.mjs`). Projects `mobile-390` and `desktop-1280`, visual baselines and axe. Update baselines with `npm run test:e2e:update`.
 - `server.js` does not load `.env` itself — export env vars into the process (or use a loader) when running it.
-- Without a model: `node scripts/calibrate.mjs <traces dir>` (what each situation feature explains), `node packages/cli/bin/dota2ai.js trace <tool> --trace <file>` (one lookup tool on a trace).
+- Without a model: `node scripts/calibrate.mjs <traces dir>` (what each situation feature explains), `node packages/cli/bin/dota2ai.js trace <tool> --trace <file>` (one lookup tool on a trace), `node scripts/prod-quality.mjs <stored reviews dir>` (per prompt version: how many reviews needed the repair round, what a first draft gets wrong, the wait and the tokens).
 - With a model (spends tokens): `node scripts/deep-review.mjs <trace.json.gz> --hero <hero> --lang zh --steps`, `node scripts/probe-chat.mjs`.
 
 ## Architecture
