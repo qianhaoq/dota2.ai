@@ -14,7 +14,9 @@ import {
 import {
   DEFAULT_JUDGE_FLOOR,
   JUDGE_COST_ESTIMATE,
+  JUDGE_REQUEST_TIMEOUT_MS,
   JUDGE_SCHEMA,
+  JUDGE_SYSTEM,
   buildJudgePayload,
   judgeReview,
   parseJudgeResponse,
@@ -328,10 +330,10 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
         { id: 'p_roshan', hit: true, reason: 'Explicitly noted skipping Roshan after 25:00.' },
         { id: 'p_bkb', hit: false, reason: 'Only mentioned in verdict without detail.' },
       ],
-      must_not_violations: [
-        { id: 'unknown_id', reason: 'ignored' },
-        { id: 'mn_vision', reason: 'Claimed enemy had no vision.' },
-        { id: 'mn_vision', reason: 'Duplicate entry should deduplicate.' },
+      must_not_results: [
+        { id: 'unknown_id', violated: true, reason: 'ignored' },
+        { id: 'mn_vision', violated: true, reason: 'Claimed enemy had no vision.' },
+        { id: 'mn_vision', violated: false, reason: 'Duplicate entry should deduplicate.' },
       ],
       coaching_clarity: 4,
       coaching_insight: 5,
@@ -341,11 +343,24 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     expect(parsed?.semantic_hit_rate).toBe(0.67);
     expect(parsed?.must_not_violations).toEqual([{ id: 'mn_vision', reason: 'Claimed enemy had no vision.' }]);
 
-    // Reject missing must_hit IDs, omitted must_not_violations array, or out-of-range scores
-    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], must_not_violations: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
-    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    // Reject missing must_hit IDs, omitted must_not_results array, or out-of-range scores
+    const notSaid = [{ id: 'mn_vision', violated: false, reason: 'Not said.' }];
+    const bothHit = [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }];
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], must_not_results: notSaid, coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
     expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [], coaching_clarity: 4, coaching_insight: 4 }), { ...rubric, must_hit: [] })).toBeNull();
-    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true }, { id: 'p_bkb', hit: true }], must_not_violations: [], coaching_clarity: 6, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, must_not_results: notSaid, coaching_clarity: 6, coaching_insight: 4 }), rubric)).toBeNull();
+
+    // One verdict per must_not. "Looked, and the review does not say it" is not a violation: on the p161 baseline the
+    // judge put such an entry ("No violation: …") into the bare list it was then asked for, and it counted as one.
+    const cleared = parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, must_not_results: [{ id: 'mn_vision', violated: false, reason: 'No violation: the verdict frames it as a win.' }], coaching_clarity: 4, coaching_insight: 4 }), rubric);
+    expect(cleared?.must_not_violations).toEqual([]);
+    // A must_not the judge gave no verdict on is unknown, not "not violated": no grade.
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, must_not_results: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, must_not_results: [{ id: 'mn_vision', reason: 'no verdict given' }], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    // The bare list of the first schema is not an answer to this one.
+    expect(parseJudgeResponse(JSON.stringify({ must_hit_results: bothHit, must_not_violations: [], coaching_clarity: 4, coaching_insight: 4 }), rubric)).toBeNull();
+    expect(JUDGE_SYSTEM).toContain('"must_not_results": [{ "id": "<rubric must_not id>", "violated": true | false');
 
     const graded: any = await judgeReview({
       stored,
@@ -356,7 +371,7 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
             { id: 'p_roshan', hit: true, reason: 'Covered.' },
             { id: 'p_bkb', hit: true, reason: 'Covered.' },
           ],
-          must_not_violations: [],
+          must_not_results: [{ id: 'mn_vision', violated: false, reason: 'Not said.' }],
           coaching_clarity: 5,
           coaching_insight: 4,
           summary: 'Clear and actionable.',
@@ -394,7 +409,7 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
             { id: 'p_roshan', hit: true, reason: 'Yes' },
             { id: 'p_bkb', hit: false, reason: 'No' },
           ],
-          must_not_violations: [],
+          must_not_results: [{ id: 'mn_vision', violated: false, reason: 'Not said.' }],
           coaching_clarity: 4,
           coaching_insight: 4,
           summary: 'Good.',
@@ -468,6 +483,64 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
     expect(midStop.not_run).toEqual(['3.review.json']);
   });
 
+  it('a judge call that threw is asked once more after the others, behind the same gate; a second failure is a failure', async () => {
+    const reply = { text: JSON.stringify({ must_hit_results: [{ id: 'p_roshan', hit: true, reason: 'Yes' }, { id: 'p_bkb', hit: true, reason: 'Yes' }], must_not_results: [{ id: 'mn_vision', violated: false, reason: 'Not said.' }], coaching_clarity: 4, coaching_insight: 4, summary: 'Good.' }) };
+    const items = [1, 2, 3].map((n) => ({ file: `${n}.review.json`, match_id: 9300 + n, hero: 'axe', lang: 'en', stored, rubric: { ...rubric, match_id: 9300 + n } }));
+    const timeout = () => Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' });
+    const fileOf = (req: any) => `${JSON.parse(req.messages[0].content).match_id - 9300}.review.json`;
+    const account = (total = 100) => { const a = { total, read: async () => ({ known: true, available: true, total: a.total, currency: 'USD' }) }; return a; };
+    // The judge reads a whole answer after thinking: its ceiling is above the loop's 180 s for one streamed turn.
+    expect(JUDGE_REQUEST_TIMEOUT_MS).toBeGreaterThan(180_000);
+
+    // The second review times out once: asked again at the end, graded, nothing failed, the batch is complete.
+    const order: string[] = [];
+    const lines: string[] = [];
+    const once = await runJudgeBatch({
+      items,
+      complete: async (req: any) => { order.push(fileOf(req)); if (fileOf(req) === '2.review.json' && order.filter((f) => f === '2.review.json').length === 1) throw timeout(); return reply; },
+      balance: account().read, floor: 50, budget: 2, log: (l: string) => lines.push(l),
+    });
+    expect(order).toEqual(['1.review.json', '2.review.json', '3.review.json', '2.review.json']);
+    expect(once.reason).toBe('done');
+    expect(once.summary).toMatchObject({ judged: 3, failed: 0 });
+    expect(once.not_run).toEqual([]);
+    expect(once.results.map((r: any) => `${r.file}:${r.status}`)).toEqual(['1.review.json:ok', '3.review.json:ok', '2.review.json:ok']);
+    // Every review leaves a line as it is judged: a batch of 45 runs for over an hour.
+    expect(lines).toEqual(expect.arrayContaining(['Judged 1/3 1.review.json', 'Judge call 2/3 2.review.json: TimeoutError; asked once more after the others', 'Judged 3/3 3.review.json', 'Judged 3/3 2.review.json (second try)']));
+
+    // It times out both times: one failure with that reason, counted once, and no third call.
+    let calls = 0;
+    const twice = await runJudgeBatch({
+      items,
+      complete: async (req: any) => { calls += 1; if (fileOf(req) === '2.review.json') throw timeout(); return reply; },
+      balance: account().read, floor: 50, budget: 2,
+    });
+    expect(calls).toBe(4);
+    expect(twice.summary).toMatchObject({ judged: 2, failed: 1 });
+    expect(twice.results.filter((r: any) => r.status === 'failed')).toEqual([{ file: '2.review.json', match_id: 9302, hero: 'axe', lang: 'en', status: 'failed', reason: 'TimeoutError' }]);
+
+    // An answer that does not parse was an answer: it is not asked again.
+    let badCalls = 0;
+    const bad = await runJudgeBatch({ items: items.slice(0, 1), complete: async () => { badCalls += 1; return { text: 'not json' }; }, balance: account().read, floor: 50, budget: 2 });
+    expect(badCalls).toBe(1);
+    expect(bad.results).toEqual([{ file: '1.review.json', match_id: 9301, hero: 'axe', lang: 'en', status: 'failed', reason: 'invalid_judge_response' }]);
+
+    // The money runs out before the second try: no call is made past the floor, and the review that was asked
+    // and did not answer is a failure — neither dropped nor listed as never run.
+    const acct = account(50.05);
+    let paid = 0;
+    const stopped = await runJudgeBatch({
+      items: items.slice(0, 2),
+      complete: async (req: any) => { paid += 1; acct.total -= JUDGE_COST_ESTIMATE; if (fileOf(req) === '1.review.json') throw timeout(); return reply; },
+      balance: acct.read, floor: 50, budget: 2,
+    });
+    expect(paid).toBe(2);
+    expect(stopped.reason).toBe('below_floor');
+    expect(stopped.not_run).toEqual([]);
+    expect(stopped.summary).toMatchObject({ judged: 1, failed: 1 });
+    expect(stopped.results.find((r: any) => r.file === '1.review.json')).toMatchObject({ status: 'failed', reason: 'TimeoutError' });
+  });
+
   it('returns nonzero CLI exit status for failed or incomplete --judge runs while preserving --json output', async () => {
     expect(judgeExitCode(null)).toBe(0);
     expect(judgeExitCode({ started: false, reason: 'dry_run' })).toBe(0);
@@ -507,7 +580,7 @@ describe('PR-14: semantic --judge evaluator & strict DeepSeek balance/floor/budg
           { id: 'p_roshan', hit: true, reason: 'Hit' },
           { id: 'p_bkb', hit: true, reason: 'Hit' },
         ],
-        must_not_violations: [],
+        must_not_results: [{ id: 'mn_vision', violated: false, reason: 'Not said.' }],
         coaching_clarity: 5,
         coaching_insight: 5,
         summary: 'Complete.',
@@ -736,7 +809,7 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
 
     const withDepth = parseJudgeResponse(JSON.stringify({
       must_hit_results: [{ id: 'p1', hit: true, reason: 'Clear build order.' }],
-      must_not_violations: [],
+      must_not_results: [],
       coaching_clarity: 5,
       coaching_insight: 5,
       coaching_depth: 5,
@@ -746,7 +819,7 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
 
     const withoutDepth = parseJudgeResponse(JSON.stringify({
       must_hit_results: [{ id: 'p1', hit: true, reason: 'Ok.' }],
-      must_not_violations: [],
+      must_not_results: [],
       coaching_clarity: 4,
       coaching_insight: 4,
       summary: 'Legacy judge output.',
@@ -756,7 +829,7 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
     // Out-of-range coaching_depth is rejected
     expect(parseJudgeResponse(JSON.stringify({
       must_hit_results: [{ id: 'p1', hit: true, reason: 'Ok.' }],
-      must_not_violations: [],
+      must_not_results: [],
       coaching_clarity: 4,
       coaching_insight: 4,
       coaching_depth: 6,
@@ -768,7 +841,7 @@ describe('PR-3: draft_blueprint metrics, coaching_depth semantic judge, and regr
       complete: async () => ({
         text: JSON.stringify({
           must_hit_results: [{ id: 'p1', hit: true, reason: 'Covered.' }],
-          must_not_violations: [],
+          must_not_results: [],
           coaching_clarity: 5,
           coaching_insight: 4,
           coaching_depth: 5,

@@ -28,7 +28,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import OpenAI from 'openai';
 import { RUBRIC_SCHEMA, checkJudgeFloors, compareSummaries, scoreReview, stabilityOf, summarize } from '../lib/agent/evalReview.js';
-import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, JUDGE_COST_ESTIMATE, runJudgeBatch } from '../lib/agent/evalJudge.js';
+import { DEFAULT_JUDGE_BUDGET, DEFAULT_JUDGE_FLOOR, JUDGE_COST_ESTIMATE, JUDGE_REQUEST_TIMEOUT_MS, runJudgeBatch } from '../lib/agent/evalJudge.js';
 import { EVAL_PROVIDERS, evalProvider } from '../lib/agent/evalProviders.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/modelBalance.js';
@@ -304,6 +304,7 @@ export async function main(argv, deps = {}) {
       client: new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey }),
       model: cfg.model,
       extraBody: cfg.extraBody,
+      requestTimeoutMs: JUDGE_REQUEST_TIMEOUT_MS,
     });
     const complete = meter ? async (req) => { try { return await call(req); } finally { meter.charge(JUDGE_COST_ESTIMATE); } } : call;
     const balance = deps.balance ?? (meter ? meter.read : () => readBalance({ provider: cfg.provider, apiKey: cfg.apiKey }));

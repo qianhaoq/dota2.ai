@@ -94,7 +94,7 @@ describe('a run on an account whose balance cannot be read is held to its budget
   });
 
   it('eval-review --judge: the judge runs within its budget and not past it', async () => {
-    const reply = { text: JSON.stringify({ must_hit_results: [{ id: 'a', hit: true, reason: 'r' }], must_not_violations: [], coaching_clarity: 4, coaching_insight: 4, coaching_depth: 4, summary: 's' }) };
+    const reply = { text: JSON.stringify({ must_hit_results: [{ id: 'a', hit: true, reason: 'r' }], must_not_results: [], coaching_clarity: 4, coaching_insight: 4, coaching_depth: 4, summary: 's' }) };
     const item = (i: number) => ({ file: `f${i}`, match_id: 1, hero: 'axe', lang: 'en', stored: { review: { findings: [{ title: 't', claim: 'c', evidence: [], fix: 'f' }], verdict: 'v' } }, rubric: { match_id: 1, hero: 'axe', must_hit: [{ id: 'a', says: 's' }], must_not: [] } });
     const meter = estimatedBalance({ budget: 2, floor: 10 });
     let calls = 0;

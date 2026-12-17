@@ -283,7 +283,7 @@ describe('PR-A1: --judge gates in compareSummaries and eval-review CLI', () => {
         complete: async () => ({
           text: JSON.stringify({
             must_hit_results: [{ id: 'p1', hit: true, reason: 'Covered' }],
-            must_not_violations: [],
+            must_not_results: [{ id: 'n1', violated: false, reason: 'Not said.' }],
             coaching_clarity: 4,
             coaching_insight: 4,
             coaching_depth: 4,
