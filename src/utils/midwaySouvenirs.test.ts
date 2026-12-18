@@ -295,9 +295,13 @@ describe('the souvenir table in the repository', () => {
         for (const tier of stat.tiers) if (tier !== null) expect(tier, key).toMatch(/^[+−]\d+(\.\d+)?%?$/);
       }
     }
-    const options = Object.values(augments.options as Record<string, { key: string; values?: Array<string | null> }>)
-      .filter(option => option.values?.length && mine.has(option.key));
-    expect(options.length).toBeGreaterThanOrEqual(60);
+    const known = Object.values(augments.options as Record<string, { key: string; values?: Array<string | null>; unread?: boolean }>)
+      .filter(option => mine.has(option.key));
+    const options = known.filter(option => option.values?.length);
+    // An augment the game restructured carries no numbers in the hand table until it is read again
+    // (scripts/midway-update.mjs): it is still one of the table's, and there is nothing of it to compare.
+    expect(options.length + known.filter(option => option.unread && !option.values).length).toBeGreaterThanOrEqual(60);
+    expect(options.length).toBeGreaterThan(0);
     for (const option of options) {
       const stats = mine.get(option.key)!.stats;
       const joined = [0, 1, 2, 3].map((i) => {

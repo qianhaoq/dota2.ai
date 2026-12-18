@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createCombat } from '../../lib/agent/midway/combat.js';
 import { book, clears, kit } from '../../lib/agent/midway/data.js';
 import augments from '../../lib/data/midway/augments.json';
 import battles from '../../lib/data/midway/battles.json';
@@ -46,7 +47,12 @@ describe('Midway combat routes', () => {
       expect(isTool(defense[key].tool)).toBe(true);
     }
     expect(recommendations.size).toBe(245);
-    expect([...recommendations].filter(id => !gem(id, 'en').values).sort()).toEqual([13053, 13065]);
+    // Two attack-interval augments are told in words. Any other recommended augment without numbers is one the game
+    // restructured that nobody has read yet (scripts/midway-update.mjs marks it): it has to say so in every language.
+    const wordless = [...recommendations].filter(id => !gem(id, 'en').values).sort();
+    const unread = wordless.filter(id => (option(id) as { unread?: boolean }).unread);
+    expect(wordless.filter(id => !unread.includes(id))).toEqual([13053, 13065]);
+    for (const id of unread) for (const lang of langs) expect(gem(id, lang).perk.endsWith('(' + combat.unread[lang] + ')'), id + ' ' + lang).toBe(true);
     expect(loadoutFor('troll_warlord', [], null).core).toBe('spells');
     expect(loadoutFor('troll_warlord', [], 'rage_band').core).toBe('attack');
     expect(gem(12718, 'zh')).toMatchObject({
@@ -195,15 +201,18 @@ describe('Midway verified boss inventories', () => {
   it('still names an augment the game has removed where a run recorded it, and recommends it nowhere', () => {
     const retired = Object.entries(augments.options as Record<string, { retired?: boolean }>)
       .filter(([, entry]) => entry.retired).map(([id]) => Number(id));
-    // Ursa's stack-duration augment was folded into the stack-limit one on 2026-12-17.
-    expect(retired).toEqual([13200]);
-    for (const lang of langs) {
-      expect(gem(13200, lang).perk.endsWith('(' + combat.retired[lang] + ')')).toBe(true);
-      expect(gem(13199, lang).perk).not.toContain(combat.retired[lang]);
+    // Ursa's stack-duration augment was folded into the stack-limit one on 2026-12-17. The daily update retires an
+    // augment by itself when it leaves the game files, so the list can grow: each one is named, marked and numberless.
+    expect(retired).toContain(13200);
+    for (const id of retired) {
+      for (const lang of langs) expect(gem(id, lang).perk.endsWith('(' + combat.retired[lang] + ')'), id + ' ' + lang).toBe(true);
+      expect(gem(id, 'en').values, String(id)).toBeUndefined();
     }
+    for (const lang of langs) expect(gem(13199, lang).perk).not.toContain(combat.retired[lang]);
     expect(gem(13200, 'zh').label).toBe('怒意狂击 · 叠层保留时间 (现已从游戏中移除)');
-    expect(gem(13200, 'en').values).toBeUndefined();
-    expect(gem(13199, 'en')).toMatchObject({ perk: 'Stack limit & stack duration', values: ['+1 / +1s', '+2 / +1.5s', '+3 / +2s', '+4 / +2.5s'] });
+    // The one it was folded into names both things now. Its rank numbers are the game files' (midway-combat.mjs holds
+    // them to the pinned revision), not a day's numbers repeated here.
+    expect(gem(13199, 'en').perk).toContain('Stack limit & stack duration');
     const recorded = Object.entries(battles as Record<string, Record<string, Array<{ boss: string; items: Array<{ sockets: Array<{ id: number } | null> | null }> }>>>)
       .flatMap(([id, run]) => Object.entries(run).flatMap(([hero, fights]) => fights
         .filter(fight => fight.items.some(item => item.sockets?.some(socket => socket?.id === 13200)))
@@ -214,6 +223,23 @@ describe('Midway verified boss inventories', () => {
     const fight = battlesFor(id, hero as never)!.find(f => f.boss === boss)!;
     expect(equipmentRecord({ id, name: '' }, 'Ursa', boss, fight, 'en').detail).toContain('Fury Swipes · Stack duration (since removed from the game)');
     for (const key of keys) for (const n of [...plans[key].augments.flat(), ...plans[key].specials]) expect(retired).not.toContain(n);
+  });
+
+  it('shows an augment the game restructured without its old numbers, and says they are being rechecked', () => {
+    // What scripts/midway-update.mjs writes when an augment's values change in more than magnitude.
+    const id = '12561', { values, ...entry } = augments.options[id];
+    expect(values).toHaveLength(4);
+    const marked = createCombat(catalog, { ...augments, options: { ...augments.options, [id]: { ...entry, unread: true } } }, combat);
+    for (const lang of langs) {
+      const shown = marked.gem(id, lang);
+      expect(shown.values).toBeUndefined();
+      expect(shown.perk).toBe(gem(Number(id), lang).perk + ' (' + combat.unread[lang] + ')');
+      expect(shown.skill).toBe(gem(Number(id), lang).skill);
+      expect(combat.unread[lang]).toBeTruthy();
+    }
+    expect(marked.gem(id, 'zh').perk).toBe('施法与拉回距离 (数值待核对)');
+    // Nothing on main is left in that state without the list in the update's pull request and its issue.
+    expect(new Set(langs.map(lang => combat.unread[lang])).size).toBe(4);
   });
 
   it('distinguishes first contact, final inventory, unspecified damage and missing sockets', () => {

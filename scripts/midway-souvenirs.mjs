@@ -101,7 +101,7 @@ export function readable(text, tooltip) {
 
 /** Two spellings of one text: 0.10000 and 0.1, one space or two. */
 const plain = text => tidy(text).replace(/\d+(?:\.\d+)?/g, n => String(Number(n)));
-const numbersOf = text => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => String(Number(n.replace(',', '.'))));
+export const numbersOf = text => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => String(Number(n.replace(',', '.'))));
 /**
  * Check 2 of the header: null when the localized text can stand for the English one, else what is wrong. It has to
  * print each value the English tooltip prints, as often (a number the English text only spells out, like "level 1",

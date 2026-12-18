@@ -9,7 +9,7 @@ async function data(name) {
 
 // The event tables use nested, quoted KeyValues. Comments can include
 // example keys. Only take records in these named addon tables.
-function table(raw) {
+export function table(raw) {
   const tokens = raw.replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]*)"|([{}])/g);
   function record() {
     const row = new Map();
@@ -22,6 +22,26 @@ function table(raw) {
   }
   return record().get('DOTAAbilities');
 }
+
+// Merged equal fields (both axe forms, two radii, etc.) and localized
+// display order. A mirrored field must keep matching its partner.
+const ORDER = {
+  12486: [0], 12561: [0, 1], 12620: [1, 0], 12715: [0], 12716: [0, 2, 1],
+  12791: [0], 13111: [0], 13199: [0, 1], 13420: [0, 2], 13458: [0, 1, 4],
+};
+
+/**
+ * What the game files give one augment: its value groups, each field's four rank numbers, and which fields its
+ * labels print, in their order. `row` is the augment's record in an affix table.
+ */
+export function ranksOf(id, row) {
+  const values = [...row.get('AbilityValues')].filter(([, v]) => v instanceof Map);
+  const fields = [...new Map(values.flatMap(([, v]) => [...v])).values()].map(t => t.trim().split(/\s+/).map(Number));
+  return { values, fields, order: ORDER[id] ?? fields.map((_, i) => i) };
+}
+
+/** The numbers a rank label prints, without sign or unit: "+125 / +65" is [125, 65]. */
+export const shownIn = label => label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
 
 export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData }) {
   const [augments, plans, encounters, saves, common, pugna, morph, abilityGems, souvenirGems] = await Promise.all([
@@ -62,24 +82,20 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
       continue;
     }
     assert(row && row.get('AffixDropDisabled') !== '1', name);
-    const values = [...row.get('AbilityValues')].filter(([, v]) => v instanceof Map);
+    const { values, fields, order } = ranksOf(id, row);
     const relic = values.find(([k]) => k.startsWith('item_dark_carnival_relic_'));
     assert.deepEqual(entry.targets, relic ? ['s-' + relic[0].slice('item_dark_carnival_relic_'.length)]
       : values.map(([k]) => 'a-' + lookup.get(k.toLowerCase())), name);
     if (!priority.has(id)) continue;
     // Two attack-interval special cases only use text. The client field
     // alone doesn't establish whether an increase changes rate or period.
+    // An augment whose values the game restructured shows no numbers until a person has read the new ones
+    // (midway-update.mjs marks it `unread`): its name stays, nothing is held to the files, nothing is claimed.
     if (!entry.values) {
-      assert([13053, 13065].includes(id), name);
+      assert([13053, 13065].includes(id) || entry.unread === true, name);
       continue;
     }
-    const fields = [...new Map(values.flatMap(([, v]) => [...v])).values()].map(t => t.trim().split(/\s+/).map(Number));
-    // Merged equal fields (both axe forms, two radii, etc.) and localized
-    // display order. A mirrored field must keep matching its partner.
-    const order = {
-      12486: [0], 12561: [0, 1], 12620: [1, 0], 12715: [0], 12716: [0, 2, 1],
-      12791: [0], 13111: [0], 13199: [0, 1], 13420: [0, 2], 13458: [0, 1, 4],
-    }[id] ?? fields.map((_, i) => i);
+    assert(!entry.unread, name + ' is marked unread and has values');
     for (const f of fields) assert(order.some(i => String(f) === String(fields[i])), name);
     for (const [, group] of values) {
       for (const [field, raw] of group) assert.equal(new Map(values.flatMap(([, v]) => [...v])).get(field), raw, name);
@@ -87,8 +103,7 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     assert.equal(entry.values.length, 4, name);
     entry.values.forEach((label, i) => {
       const actual = order.map(k => Math.abs(fields[k][i]));
-      const shown = label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
-      assert.deepEqual(shown, actual.some(n => n !== 0) ? actual : null, name + ' rank ' + (i + 1));
+      assert.deepEqual(shownIn(label), actual.some(n => n !== 0) ? actual : null, name + ' rank ' + (i + 1));
     });
   }
 
@@ -173,5 +188,6 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     const item = baseItems.split('"item_' + key + '"').find((block, i) => i && /^\s*\{/.test(block)).split('\n\t}')[0];
     assert.equal(item.split('"' + field + '"')[1]?.trim().split('"')[1], value, key);
   }
-  console.log('Midway verified', priority.size, 'recommended augments,', live.length, 'room variants and N5 boss values');
+  const unread = Object.values(augments.options).filter(entry => entry.unread).length;
+  console.log('Midway verified', priority.size, 'recommended augments' + (unread ? ' (' + unread + ' unread, shown without numbers)' : '') + ',', live.length, 'room variants and N5 boss values');
 }
