@@ -58,6 +58,8 @@ const DAMAGE_TYPE_NAMES = Object.freeze({
 
 const PRE_DEATH_STATE_MAX_GAP_SEC = 2.0;
 const DEATH_DAMAGE_LOOKBACK_SEC = 5.0;
+const LETHAL_DAMAGE_MAX_GAP_SEC = 0.5;
+const SAVE_ACTIVATION_JITTER_SEC = 0.15;
 const MAX_COGLIACCI_CASTS = 4;
 
 /** @param {unknown} v */
@@ -180,6 +182,8 @@ export function createMidwayTraceBuilder() {
   const bossToHeroDmg = new Map();
   /** @type {Map<string, Array<{ time: number, item: string }>>} hero -> defensive item uses */
   const itemUseEvents = new Map();
+  /** @type {Map<string, Array<{ t: number, item: string }>>} hero -> exact-timestamp ready-save activations */
+  const readySaveUseEvents = new Map();
   /** @type {Map<string, Array<{ time: number, key: string }>>} hero -> item purchases */
   const purchaseEvents = new Map();
   /** @type {Map<string, Array<{ time: number, ability: string }>>} hero -> ability casts */
@@ -367,6 +371,11 @@ export function createMidwayTraceBuilder() {
     if (type === 'DOTA_COMBATLOG_ITEM' && row.attacker_hero === true && row.attacker_illusion !== true) {
       const hero = normalizeMidwayHeroName(attacker);
       const itemKey = stripItemPrefix(inflictor ?? row.value_name ?? '');
+      if (hero && READY_SAVE_ITEMS.has(itemKey)) {
+        let preciseList = readySaveUseEvents.get(hero);
+        if (!preciseList) { preciseList = []; readySaveUseEvents.set(hero, preciseList); }
+        preciseList.push({ t: round2(t), item: itemKey });
+      }
       if (hero && MIDWAY_SAVE_ITEMS.has(itemKey)) {
         let list = itemUseEvents.get(hero);
         if (!list) { list = []; itemUseEvents.set(hero, list); }
@@ -539,14 +548,38 @@ export function createMidwayTraceBuilder() {
       };
     });
 
-    // Build per-death diagnostics with recent incoming damage + pre-death state / unused ready saves.
+    // Build per-death diagnostics with strictly correlated lethal damage + pre-death state reconciled
+    // against any defensive item activations observed between the state sample and death.
     const deaths = heroDeathEvents.map((d) => {
       const recent = incomingHeroDamage
         .filter((e) => e.hero === d.hero && e.t <= d.t + 0.1 && e.t >= d.t - DEATH_DAMAGE_LOOKBACK_SEC)
         .slice(-8);
-      const lethal = recent.length > 0 ? recent[recent.length - 1] : null;
+      // Only treat an incoming hit as the lethal blow when it is close to the death tick AND
+      // consistent with the recorded death's killer and inflictor. Otherwise leave lethal_damage
+      // and damage_type null rather than misattributing an earlier unrelated hit.
+      const lethalCandidates = recent.filter((e) => {
+        if (d.t - e.t > LETHAL_DAMAGE_MAX_GAP_SEC) return false;
+        if (d.killer && e.attacker && e.attacker !== d.killer) return false;
+        if (d.inflictor && e.inflictor !== d.inflictor) return false;
+        return true;
+      });
+      const lethal = lethalCandidates.length > 0 ? lethalCandidates[lethalCandidates.length - 1] : null;
       const bossKey = midwayBossOfUnit(d.killer) ?? (lethal ? midwayBossOfUnit(lethal.attacker) : null);
       const pre = preDeathStateOf(d.hero, d.t);
+      let readyDefensiveItems = pre ? pre.sample.ready_saves : null;
+      const readyDefensiveIncomplete = pre ? pre.sample.ready_saves_incomplete : true;
+      if (pre && Array.isArray(readyDefensiveItems) && readyDefensiveItems.length > 0) {
+        const heroActivations = readySaveUseEvents.get(d.hero) ?? [];
+        const activatedBetween = new Set(
+          heroActivations
+            .filter((u) => u.t >= pre.sample.t - SAVE_ACTIVATION_JITTER_SEC && u.t <= d.t + SAVE_ACTIVATION_JITTER_SEC)
+            .map((u) => u.item),
+        );
+        if (activatedBetween.size > 0) {
+          const remaining = readyDefensiveItems.filter((k) => !activatedBetween.has(k));
+          readyDefensiveItems = readyDefensiveIncomplete && remaining.length === 0 ? null : remaining;
+        }
+      }
       return {
         t: d.t,
         hero: d.hero,
@@ -566,8 +599,8 @@ export function createMidwayTraceBuilder() {
         pre_death_hp: pre?.sample.hp ?? null,
         pre_death_max_hp: pre?.sample.max_hp ?? null,
         pre_death_controls: pre?.sample.controls ?? null,
-        ready_defensive_items: pre ? pre.sample.ready_saves : null,
-        ready_defensive_incomplete: pre ? pre.sample.ready_saves_incomplete : true,
+        ready_defensive_items: readyDefensiveItems,
+        ready_defensive_incomplete: readyDefensiveIncomplete,
         state_sample_gap_sec: pre ? pre.gap : null,
       };
     });
@@ -755,6 +788,9 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
   }
   if (filtered.some((/** @type {any} */ d) => d.state_sample_gap_sec != null && (d.ready_defensive_items === null || d.ready_defensive_incomplete === true))) {
     gaps.push('some_deaths_lack_complete_item_cooldown_telemetry');
+  }
+  if (filtered.some((/** @type {any} */ d) => d.lethal_damage == null)) {
+    gaps.push('some_deaths_lack_correlated_lethal_damage_event');
   }
   gaps.push('ready_defensive_item_does_not_prove_cast_was_possible_if_instant_kill_or_locked');
 

@@ -610,4 +610,195 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(isMidwayTrace(stored)).toBe(true);
     expect(stored?.difficulty_label).toBe('N5');
   });
+
+  it('excludes defensive items activated between the pre-death state sample and death from ready-unused saves', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999015)) b.addMidwayRow(row);
+    b.addState({
+      t: 9.5,
+      hero: 'npc_dota_hero_sniper',
+      entity_kind: 'real_hero',
+      hp: 2000,
+      max_hp: 2400,
+      controls: { stunned: false, silenced: false },
+      items: [{ slot: 0, name: 'item_black_king_bar', cooldown: 0 }],
+    });
+    b.addEvent({
+      t: 9.8,
+      type: 'DOTA_COMBATLOG_ITEM',
+      attacker: 'npc_dota_hero_sniper',
+      attacker_hero: true,
+      attacker_illusion: false,
+      inflictor: 'item_black_king_bar',
+    });
+    b.addEvent({
+      t: 10.0,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_sven_automaton',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+      value: 2500,
+      damage_type: 1,
+    });
+    b.addEvent({
+      t: 10.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+    });
+    const trace = b.finish();
+    const audit = midwayDeathAudit(trace, { hero: 'sniper' });
+    expect(audit?.total_deaths).toBe(1);
+    expect(audit?.deaths?.[0].ready_defensive_items).toEqual([]);
+    expect(audit?.deaths_with_ready_unused_save).toBe(0);
+  });
+
+  it('correlates lethal damage strictly by proximity, killer, and inflictor instead of misattributing earlier hits', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999016)) b.addMidwayRow(row);
+    // Unrelated 30-point magical hit from Sven 4s before death
+    b.addEvent({
+      t: 6.0,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_sven_automaton',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_storm_bolt',
+      value: 30,
+      damage_type: 2,
+    });
+    // Death at 10.0s attributed to a different Cogliacci ability, with no matching damage event
+    b.addEvent({
+      t: 10.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_boss_cogliacci',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'cogliacci_wheel',
+    });
+    // Second death with no inflictor and only a 3s-old Sven hit
+    b.addEvent({
+      t: 20.0,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_sven_automaton',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_storm_bolt',
+      value: 50,
+      damage_type: 2,
+    });
+    b.addEvent({
+      t: 23.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+    });
+
+    const trace = b.finish();
+    const audit = midwayDeathAudit(trace, { hero: 'sniper' });
+    expect(audit?.total_deaths).toBe(2);
+    expect(audit?.deaths?.[0].fatal_ability).toBe('cogliacci_wheel');
+    expect(audit?.deaths?.[0].lethal_damage).toBeNull();
+    expect(audit?.deaths?.[0].damage_type).toBeNull();
+    expect(audit?.deaths?.[1].fatal_ability).toBeNull();
+    expect(audit?.deaths?.[1].lethal_damage).toBeNull();
+    expect(audit?.gaps).toContain('some_deaths_lack_correlated_lethal_damage_event');
+  });
+
+  it('rejects unresolved language violations after repair in Midway advisor', async () => {
+    const { createMidwayAdvisor } = await import('../../lib/agent/midway/advisor.js');
+    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }) });
+    let turn = 0;
+    const out = await advisor({
+      body: { mode: 'ask', hero: 'sniper', lang: 'zh', question: '狙击手开局选什么纪念品？', history: [] },
+      complete: async ({ messages }: any) => {
+        const hasTool = messages.some((m: any) => m.role === 'tool');
+        if (!hasTool) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'c1', name: 'pve_hero_guide', args: { hero: 'sniper' } }],
+            usage: { input: 100, output: 20 },
+          };
+        }
+        turn += 1;
+        return {
+          text: turn === 1
+            ? 'Start with Training Scope and build Maelstrom into Dragon Lance for Sniper.'
+            : 'Still answering in English despite the Chinese UI language setting.',
+          toolCalls: [],
+          usage: { input: 120, output: 30 },
+        };
+      },
+    });
+    expect(out.status).toBe('unsupported_answer');
+  });
+
+  it('preserves the Midway exemption through Cloud Tasks queued parse delivery while keeping PvP review blocked', async () => {
+    const storeDir = makeTempDir();
+    const traceStore = createTraceStore(createFileStore(storeDir));
+    const docStore = createFileStore(makeTempDir());
+    const dispatched: any[] = [];
+    const pipelineRunCalls: any[] = [];
+    const midwayMatch = {
+      match_id: 9149999017,
+      start_time: 1797205935,
+      game_mode: 19,
+      lobby_type: 12,
+      human_players: 4,
+      duration: 2100,
+      radiant_win: true,
+      players: [
+        { player_slot: 0, hero_id: 35, item_neutral: catalog.activator },
+        { player_slot: 1, hero_id: 72, item_neutral: catalog.activator },
+        { player_slot: 2, hero_id: 128, item_neutral: catalog.activator },
+        { player_slot: 3, hero_id: 104, item_neutral: catalog.activator },
+      ],
+    };
+    const agent = createAgentService({
+      traces: traceStore,
+      docs: docStore,
+      getMatchDetail: async () => midwayMatch,
+      dispatch: async (job: any) => { dispatched.push(job); },
+      pipeline: {
+        async run(id: string | number, opts?: any) {
+          pipelineRunCalls.push({ id: String(id), allowMidway: Boolean(opts?.allowMidway) });
+          const b = createMidwayTraceBuilder();
+          for (const row of sampleMidwayJSONL(Number(id))) b.addMidwayRow(row);
+          for (const row of sampleEventsJSONL()) b.addEvent(row);
+          await traceStore.put(id, gzipSync(Buffer.from(JSON.stringify(b.finish()))));
+          return { ok: true };
+        },
+      },
+    });
+
+    const prep = await agent.prepareMidway('9149999017');
+    expect(prep.status).toBe('running');
+    expect(dispatched).toEqual([{ kind: 'parse', matchId: '9149999017', allowMidway: true }]);
+
+    // Queued PvP parse (without allowMidway) and queued PvP review are STILL refused.
+    const pvpParseRefused = await agent.run({ kind: 'parse', matchId: '9149999017' });
+    expect(pvpParseRefused.status).toBe('unsupported_mode');
+    const pvpReviewRefused = await agent.run({ kind: 'review', matchId: '9149999017', hero: 'sniper', lang: 'zh' });
+    expect(pvpReviewRefused.status).toBe('unsupported_mode');
+    expect(pipelineRunCalls).toHaveLength(0);
+
+    // Queued Midway parse honors the exemption and executes the pipeline!
+    const ran = await agent.run(dispatched[0]);
+    expect(ran.status).toBe('ready');
+    expect(pipelineRunCalls).toEqual([{ id: '9149999017', allowMidway: true }]);
+    expect(isMidwayTrace(await agent.readMidwayTrace('9149999017'))).toBe(true);
+  });
 });
