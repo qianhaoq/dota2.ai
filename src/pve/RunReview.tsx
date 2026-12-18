@@ -172,22 +172,43 @@ function LiveReplayBar({
   id: string;
   heroKey: string;
   traceState: MidwayTraceResponse | null;
-  onRefresh: () => void;
+  onRefresh: () => Promise<boolean>;
 }) {
   const { L, lang } = useLang();
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [pollTick, setPollTick] = useState(0);
+  const pollFails = useRef(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<number | undefined>(undefined);
 
   useEffect(() => () => { window.clearTimeout(pollRef.current); }, []);
 
   useEffect(() => {
-    if (traceState?.status === 'running') {
-      pollRef.current = window.setTimeout(onRefresh, 3000);
-      return () => { window.clearTimeout(pollRef.current); };
+    if (traceState?.status !== 'running') {
+      pollFails.current = 0;
+      return;
     }
-  }, [traceState?.status, traceState?.stage, onRefresh]);
+    if (pollFails.current >= 10) return;
+    let active = true;
+    pollRef.current = window.setTimeout(() => {
+      void onRefresh().then((ok) => {
+        if (!active) return;
+        if (ok) {
+          pollFails.current = 0;
+          setStatusMsg('');
+        } else {
+          pollFails.current += 1;
+          if (pollFails.current >= 2) setStatusMsg(L(C.demFailed));
+        }
+        setPollTick((n) => n + 1);
+      });
+    }, 3000);
+    return () => {
+      active = false;
+      window.clearTimeout(pollRef.current);
+    };
+  }, [traceState?.status, traceState?.stage, pollTick, onRefresh, L]);
 
   if (!traceState) return null;
   if (traceState.status === 'ready' && traceState.trace) {
@@ -395,13 +416,23 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
     if (active && id && !controller.current) void load();
   }, [active, id, load]);
 
-  const loadTrace = useCallback(async (matchIdToLoad: string, heroKey: string) => {
+  const loadTrace = useCallback(async (matchIdToLoad: string, heroKey: string): Promise<boolean> => {
     traceController.current?.abort();
     const ac = new AbortController();
     traceController.current = ac;
     const res = await getMidwayTrace(matchIdToLoad, heroKey, lang, ac.signal);
-    if (!ac.signal.aborted) setTraceState(res);
+    if (ac.signal.aborted) return false;
+    if (res) {
+      setTraceState(res);
+      return true;
+    }
+    return false;
   }, [lang]);
+
+  const refreshTrace = useCallback(
+    () => (record ? loadTrace(record.id, hero.key) : Promise.resolve(false)),
+    [record, hero.key, loadTrace],
+  );
 
   const submit = () => {
     const candidate = normalizeMatchId(input);
@@ -469,7 +500,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </div>
         {player ? <Details player={player} key={player.hero} parsed={record.parsed} onCompare={onCompare} /> : <p className="mw-note">{L(C.select)}</p>}
         {!record.parsed && <ParseAction id={record.id} reload={() => load(supplement)} />}
-        {player && <LiveReplayBar id={record.id} heroKey={hero.key} traceState={traceState} onRefresh={() => void loadTrace(record.id, hero.key)} />}
+        {player && <LiveReplayBar id={record.id} heroKey={hero.key} traceState={traceState} onRefresh={refreshTrace} />}
         {liveTrace && <ReplayDeathAudit trace={liveTrace} />}
         <p className="mw-note">{L(verifiedDifficulty ? C.verifiedNote : C.caveat)}</p>
         {record.canSupplement && !supplement && <div className="mw-supplement">

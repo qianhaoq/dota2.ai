@@ -16,7 +16,9 @@ import { createFileStore, createTraceStore } from '../../lib/agent/stores.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
 import { projectMidwayTrace, runMidwayTool, stripToolEvidence } from '../../lib/agent/midway/tools.js';
+import { verifyMidwayReply } from '../../lib/agent/midway/verify.js';
 import { catalog, kit } from '../../lib/agent/midway/data.js';
+import { createDshTracePipeline, normalizeTraceGzip } from '../../packages/dsh/src/traceSource.js';
 
 const tempDirs: string[] = [];
 function makeTempDir() {
@@ -422,5 +424,190 @@ describe('Midway live .dem replay trace pipeline', () => {
       const visible = stripToolEvidence(runMidwayTool(tool, { boss: 'sven' }, { body, trace: loaded }));
       expect(JSON.stringify(visible)).not.toContain('9149999002');
     }
+  });
+
+  it('rejects N5 difficulty confirmation in verifyMidwayReply when replay verifies N1-N4', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999010)) {
+      b.addMidwayRow(row.type === 'meta' ? { ...row, difficulty: 1 } : row);
+    }
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const n1Trace = b.finish();
+    expect(n1Trace.difficulty).toBe(1);
+    expect(n1Trace.difficulty_label).toBe('N1');
+
+    const body = { mode: 'review', hero: 'sniper', lang: 'zh', run: { id: '9149999010', stage: 'second', boss: 'sven', notes: '' } };
+    const toolOut = stripToolEvidence(runMidwayTool('pve_run_inspection', {}, { body, trace: n1Trace }));
+    expect(toolOut.live_replay_trace?.difficulty_verified).toBe('N1');
+
+    const bad = verifyMidwayReply('公开记录确认这局是 N5。', {
+      sources: [toolOut],
+      body,
+      trace: n1Trace,
+      transcript: [{ name: 'pve_run_inspection' }],
+      lang: 'zh',
+    });
+    expect(bad.ok).toBe(false);
+    expect(bad.problems.some((p) => p.text === 'unverified_n5_difficulty_claim')).toBe(true);
+
+    const n5Builder = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999011)) n5Builder.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) n5Builder.addEvent(row);
+    const n5Trace = n5Builder.finish();
+    const n5ToolOut = stripToolEvidence(runMidwayTool('pve_run_inspection', {}, { body, trace: n5Trace }));
+    const ok = verifyMidwayReply('录像确认这局是 N5。', {
+      sources: [n5ToolOut],
+      body,
+      trace: n5Trace,
+      transcript: [{ name: 'pve_run_inspection' }],
+      lang: 'zh',
+    });
+    expect(ok.ok).toBe(true);
+  });
+
+  it('recognizes Dark Carnival dc_force_boots in pre-death readiness and defensive item activations', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999012)) b.addMidwayRow(row);
+    b.addEvent({
+      t: 1300,
+      type: 'DOTA_COMBATLOG_ITEM',
+      attacker: 'npc_dota_hero_sniper',
+      attacker_hero: true,
+      attacker_illusion: false,
+      inflictor: 'item_dc_force_boots',
+    });
+    b.addEvent({
+      t: 1319.8,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_sven_automaton',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+      value: 2600,
+      damage_type: 1,
+    });
+    b.addEvent({
+      t: 1320.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+    });
+    b.addState({
+      t: 1319.5,
+      hero: 'npc_dota_hero_sniper',
+      entity_kind: 'real_hero',
+      hp: 2100,
+      max_hp: 2500,
+      controls: { stunned: false, silenced: false },
+      items: [{ slot: 2, name: 'item_dc_force_boots', cooldown: 0 }],
+    });
+    const trace = b.finish();
+    const bossAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'sven' });
+    expect(bossAudit?.boss_fights[0].defensive_uses).toEqual([{ time: 1300, item: 'dc_force_boots' }]);
+
+    const deathAudit = midwayDeathAudit(trace, { hero: 'sniper', boss: 'sven' });
+    expect(deathAudit?.deaths_with_ready_unused_save).toBe(1);
+    expect(deathAudit?.deaths?.[0].ready_defensive_items).toEqual(['dc_force_boots']);
+  });
+
+  it('rejects incomplete Midway extracts missing events.jsonl and preserves unknown death counts when combat events are absent', async () => {
+    const extractDir = makeTempDir();
+    const traceDir = join(extractDir, 'trace');
+    mkdirSync(traceDir, { recursive: true });
+    writeFileSync(join(traceDir, 'midway.jsonl'), sampleMidwayJSONL(9149999013).map((r) => JSON.stringify(r)).join('\n') + '\n');
+    await expect(buildTraceFromExtract(extractDir)).rejects.toThrow();
+
+    // Direct builder without any combat events also preserves unknown (null) death counts, never 0.
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999013)) b.addMidwayRow(row);
+    const trace = b.finish();
+    expect(trace.has_combat_events).toBe(false);
+    expect(trace.deaths).toBeNull();
+
+    const deathAudit = midwayDeathAudit(trace, { hero: 'sniper' });
+    expect(deathAudit?.total_deaths).toBeNull();
+    expect(deathAudit?.deaths).toBeNull();
+    expect(deathAudit?.gaps).toContain('combat_events_missing_deaths_unknown');
+
+    const bossAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'sven' });
+    expect(bossAudit?.boss_fights[0].deaths_in_fight).toBeNull();
+    expect(bossAudit?.gaps).toContain('combat_events_missing_damage_and_deaths_unknown');
+
+    const projected = projectMidwayTrace(trace, 'sniper', 'zh');
+    expect(projected?.deaths).toBeNull();
+    expect(projected?.gaps).toContain('combat_events_missing_deaths_unknown');
+
+    const body = { mode: 'review', hero: 'sniper', lang: 'zh', run: { id: '9149999013', stage: 'second', boss: 'sven', notes: '' } };
+    const toolOut = stripToolEvidence(runMidwayTool('pve_replay_death_audit', { boss: 'sven' }, { body, trace }));
+    expect(toolOut.total_deaths).toBeNull();
+    expect(toolOut.deaths).toBeNull();
+    expect(toolOut.gaps).toContain('combat_events_missing_deaths_unknown');
+  });
+
+  it('adapts DSH hosted trace pipeline and normalizeTraceGzip for Midway traces', async () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999014)) b.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const built = b.finish();
+    const gz = gzipSync(Buffer.from(JSON.stringify(built)));
+
+    // PvP default rejects Midway schema; allowMidway accepts it.
+    expect(() => normalizeTraceGzip(gz, '9149999014')).toThrow('invalid_trace');
+    expect(normalizeTraceGzip(gz, '9149999014', { allowMidway: true })).toBeInstanceOf(Buffer);
+
+    const storeDir = makeTempDir();
+    const traceStore = createTraceStore(createFileStore(storeDir));
+    const seenUrls: string[] = [];
+    let pollCount = 0;
+    const fetchImpl = async (url: string, init?: any) => {
+      seenUrls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url.endsWith('/api/pve/matches/9149999014/trace')) {
+        pollCount += 1;
+        if (pollCount === 1) {
+          return new Response(JSON.stringify({ status: 'none', can_parse: true }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ status: 'ready', can_parse: true }), { status: 200 });
+      }
+      if (url.endsWith('/api/pve/matches/9149999014/prepare') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ status: 'running', stage: 'downloading' }), { status: 200 });
+      }
+      if (url.endsWith('/api/agent/9149999014/trace')) {
+        return new Response(gz, { status: 200, headers: { 'Content-Type': 'application/gzip' } });
+      }
+      return new Response(JSON.stringify({ error: 'unexpected' }), { status: 404 });
+    };
+
+    const hosted = createDshTracePipeline({
+      apiBase: 'https://dota2.ai',
+      fetchImpl: fetchImpl as any,
+      traceStore,
+      getMatchDetail: undefined,
+      workRoot: undefined,
+      pollIntervalMs: 1,
+    });
+    const agent = createAgentService({
+      traces: traceStore,
+      docs: null,
+      pipeline: hosted,
+      getMatchDetail: async () => null,
+    });
+    const prep = await agent.prepareMidway('9149999014');
+    expect(prep.status).toBe('running');
+    await agent.waitForParse('9149999014');
+
+    expect(seenUrls).toEqual([
+      'GET https://dota2.ai/api/pve/matches/9149999014/trace',
+      'POST https://dota2.ai/api/pve/matches/9149999014/prepare',
+      'GET https://dota2.ai/api/pve/matches/9149999014/trace',
+      'GET https://dota2.ai/api/agent/9149999014/trace',
+    ]);
+    const stored = await agent.readMidwayTrace('9149999014');
+    expect(isMidwayTrace(stored)).toBe(true);
+    expect(stored?.difficulty_label).toBe('N5');
   });
 });

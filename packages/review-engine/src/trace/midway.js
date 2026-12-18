@@ -35,6 +35,8 @@ export const MIDWAY_SAVE_ITEMS = Object.freeze(new Set([
   'force_staff',
   'hurricane_pike',
   'force_boots',
+  'dc_force_boots',
+  'dc_minotaur_horn',
 ]));
 
 const READY_SAVE_ITEMS = Object.freeze(new Set([
@@ -45,6 +47,7 @@ const READY_SAVE_ITEMS = Object.freeze(new Set([
   'glimmer_cape',
   'ghost',
   'ethereal_blade',
+  'dc_trickster_cloak',
 ]));
 
 const DAMAGE_TYPE_NAMES = Object.freeze({
@@ -421,8 +424,9 @@ export function createMidwayTraceBuilder() {
     return { sample, gap };
   }
 
-  /** @param {{ match_id?: number | null, extractor?: Record<string, any> | null }} [meta] */
+  /** @param {{ match_id?: number | null, extractor?: Record<string, any> | null, has_combat_events?: boolean }} [meta] */
   function finish(meta = {}) {
+    const hasCombatEvents = meta?.has_combat_events === false ? false : combatEventsCount > 0;
     const matchId = posInt(metaRow?.match_id) ?? posInt(meta?.match_id);
     const difficulty = posInt(metaRow?.difficulty);
     const gameMode = nonNegInt(metaRow?.game_mode);
@@ -502,9 +506,9 @@ export function createMidwayTraceBuilder() {
           defensiveUses = uses.length > 0 ? uses : null;
         }
 
-        const deathsInFight = contactT != null && endT != null
+        const deathsInFight = hasCombatEvents && contactT != null && endT != null
           ? heroDeathEvents.filter((d) => d.hero === heroKey && d.t >= contactT - 1 && d.t <= endT + 1).length
-          : 0;
+          : null;
 
         return {
           slot: nonNegInt(snap?.slot) ?? slotByHero.get(heroKey) ?? null,
@@ -636,11 +640,12 @@ export function createMidwayTraceBuilder() {
       duration_sec: durationSec,
       game_start_source: typeof metaRow?.game_start_source === 'string' ? metaRow.game_start_source : null,
       affix_manager_seen: metaRow?.affix_manager_seen === true,
+      has_combat_events: hasCombatEvents,
       warnings: Array.isArray(metaRow?.warnings) ? metaRow.warnings.map(String) : [],
       heroes,
       relics,
       boss_fights: bossFights,
-      deaths,
+      deaths: hasCombatEvents ? deaths : null,
       purchases,
       cogliacci_casts: cogliacciCasts,
       box_damage: boxDamage,
@@ -667,6 +672,8 @@ export function midwayBossAudit(trace, { hero, boss = null }) {
   const fights = Array.isArray(trace.boss_fights) ? trace.boss_fights : [];
   const filtered = boss ? fights.filter((/** @type {any} */ f) => f.boss === boss) : fights;
   const gaps = [];
+  const hasCombatEvents = trace.has_combat_events !== false;
+  if (!hasCombatEvents) gaps.push('combat_events_missing_damage_and_deaths_unknown');
   if (trace.difficulty == null) gaps.push('difficulty_not_in_replay_rules');
   if (!trace.affix_manager_seen) gaps.push('affix_manager_not_observed_sockets_unknown');
   if (Array.isArray(trace.warnings) && trace.warnings.length > 0) {
@@ -691,12 +698,12 @@ export function midwayBossAudit(trace, { hero, boss = null }) {
       max_hp_at_contact: h?.max_hp ?? null,
       level_at_contact: h?.level ?? null,
       items: h?.items ?? null,
-      damage_dealt_total: h?.damage_dealt_total ?? null,
-      damage_dealt_by_source: h?.damage_dealt_by_source ?? null,
-      damage_taken_total: h?.damage_taken_total ?? null,
-      damage_taken_by_source: h?.damage_taken_by_source ?? null,
-      defensive_uses: h?.defensive_uses ?? null,
-      deaths_in_fight: h?.deaths_in_fight ?? null,
+      damage_dealt_total: hasCombatEvents ? (h?.damage_dealt_total ?? null) : null,
+      damage_dealt_by_source: hasCombatEvents ? (h?.damage_dealt_by_source ?? null) : null,
+      damage_taken_total: hasCombatEvents ? (h?.damage_taken_total ?? null) : null,
+      damage_taken_by_source: hasCombatEvents ? (h?.damage_taken_by_source ?? null) : null,
+      defensive_uses: hasCombatEvents ? (h?.defensive_uses ?? null) : null,
+      deaths_in_fight: hasCombatEvents ? (h?.deaths_in_fight ?? null) : null,
       ...(f.boss === 'cogliacci' ? {
         box_damage: trace.box_damage?.[heroKey] ?? null,
         clown_damage: trace.clown_damage?.[heroKey] ?? null,
@@ -729,7 +736,18 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
   if (!isMidwayTrace(trace)) return null;
   const heroKey = normalizeMidwayHeroName(hero);
   if (!heroKey) return null;
-  const all = Array.isArray(trace.deaths) ? trace.deaths.filter((/** @type {any} */ d) => d.hero === heroKey) : [];
+  if (trace.has_combat_events === false || !Array.isArray(trace.deaths)) {
+    return {
+      verified_difficulty: trace.difficulty_label ?? null,
+      hero: heroKey,
+      total_deaths: null,
+      deaths_with_pre_death_state: null,
+      deaths_with_ready_unused_save: null,
+      deaths: null,
+      gaps: ['combat_events_missing_deaths_unknown'],
+    };
+  }
+  const all = trace.deaths.filter((/** @type {any} */ d) => d.hero === heroKey);
   const filtered = boss ? all.filter((/** @type {any} */ d) => d.boss === boss) : all;
   const gaps = [];
   if (filtered.some((/** @type {any} */ d) => d.state_sample_gap_sec == null)) {
