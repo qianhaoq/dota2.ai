@@ -1063,4 +1063,138 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(audit?.deaths?.[1].state_sample_gap_sec).toBeNull();
     expect(audit?.gaps).toContain('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
   });
+
+  it('rejects Russian and Spanish N5 difficulty overclaims against an N1 trace', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999022)) {
+      b.addMidwayRow(row.type === 'meta' ? { ...row, difficulty: 1 } : row);
+    }
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const n1Trace = b.finish();
+    for (const [lang, reply] of [
+      ['ru', 'Запись подтверждает N5.'],
+      ['es', 'El registro confirma N5.'],
+    ] as const) {
+      const body = { mode: 'review', hero: 'sniper', lang, run: { id: '9149999022', stage: 'second', boss: 'sven', notes: '' } };
+      const toolOut = stripToolEvidence(runMidwayTool('pve_run_inspection', {}, { body, trace: n1Trace }));
+      const check = verifyMidwayReply(reply, {
+        sources: [toolOut],
+        body,
+        trace: n1Trace,
+        transcript: [{ name: 'pve_run_inspection' }],
+        lang,
+      });
+      expect(check.ok).toBe(false);
+      expect(check.problems.some((p) => p.text === 'unverified_n5_difficulty_claim')).toBe(true);
+    }
+  });
+
+  it('includes boss-summon deaths in boss-filtered death audits matching deaths_in_fight', () => {
+    const b = createMidwayTraceBuilder();
+    b.addMidwayRow({
+      type: 'meta',
+      schema: MIDWAY_TRACE_SCHEMA,
+      match_id: 9149999023,
+      game_mode: 19,
+      game_winner: 3,
+      difficulty: 5,
+      heroes: [{ slot: 0, hero: 'sniper', hero_unit: 'npc_dota_hero_sniper' }],
+      affix_manager_seen: true,
+      warnings: [],
+    });
+    b.addMidwayRow({
+      type: 'boss_window',
+      boss: 'cogliacci',
+      boss_unit: 'npc_dota_boss_cogliacci',
+      first_damage_t: 2100,
+      last_damage_t: 2250,
+      death_t: null,
+      deaths_t: [],
+      killed: false,
+    });
+    b.addEvent({
+      t: 2180.0,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_cogliacci_box_clown',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      value: 1200,
+      damage_type: 1,
+    });
+    b.addEvent({
+      t: 2180.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_cogliacci_box_clown',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+    });
+    const trace = b.finish();
+    const bossAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'cogliacci' });
+    expect(bossAudit?.boss_fights[0].deaths_in_fight).toBe(1);
+    const deathAudit = midwayDeathAudit(trace, { hero: 'sniper', boss: 'cogliacci' });
+    expect(deathAudit?.total_deaths).toBe(1);
+    expect(deathAudit?.deaths?.[0].boss).toBe('cogliacci');
+    expect(deathAudit?.deaths?.[0].killer).toBe('npc_dota_cogliacci_box_clown');
+  });
+
+  it('preserves run evidence in review mode even when six guide cards are collected before pve_run_inspection', async () => {
+    const { createMidwayAdvisor } = await import('../../lib/agent/midway/advisor.js');
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999024)) b.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const trace = b.finish();
+    const advisor = createMidwayAdvisor({
+      readMatch: async () => ({
+        match: {
+          id: '9149999024',
+          win: false,
+          duration: 1410,
+          parsed: true,
+          difficulty: null,
+          players: [
+            { hero: 'sniper', level: 20, deaths: 1, spent: 18000 },
+            { hero: 'gyrocopter', level: 20, deaths: 0, spent: 18000 },
+            { hero: 'snapfire', level: 20, deaths: 0, spent: 18000 },
+            { hero: 'legion_commander', level: 20, deaths: 0, spent: 18000 },
+          ],
+        },
+      }),
+      readTrace: async () => trace,
+    });
+    let step = 0;
+    const out = await advisor({
+      body: { mode: 'review', hero: 'sniper', lang: 'zh', history: [], run: { id: '9149999024', stage: 'second', boss: 'sven', notes: '' }, question: '复盘斯温这波' },
+      complete: async () => {
+        step += 1;
+        if (step === 1) {
+          return {
+            text: '',
+            toolCalls: [
+              { id: 'g1', name: 'pve_hero_guide', args: { hero: 'sniper' } },
+              { id: 'g2', name: 'pve_hero_guide', args: { hero: 'gyrocopter' } },
+              { id: 'g3', name: 'pve_hero_guide', args: { hero: 'snapfire' } },
+            ],
+            usage: { input: 100, output: 30 },
+          };
+        }
+        if (step === 2) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'r1', name: 'pve_run_inspection', args: { boss: 'sven' } }],
+            usage: { input: 120, output: 20 },
+          };
+        }
+        return {
+          text: '录像核实为 N5，你在斯温战阵亡 1 次。',
+          toolCalls: [],
+          usage: { input: 140, output: 30 },
+        };
+      },
+    });
+    expect(out.status).toBe('ok');
+    expect((out as any).evidence?.some((e: any) => ['match', 'reported', 'community'].includes(e.kind))).toBe(true);
+  });
 });

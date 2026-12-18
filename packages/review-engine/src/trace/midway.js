@@ -553,6 +553,21 @@ export function createMidwayTraceBuilder() {
       };
     });
 
+    // Map boss summons (e.g. Cogliacci box/clown) and in-window deaths to their encounter boss
+    // without polluting direct boss-body damage totals.
+    const bossOfDeathUnit = (/** @type {unknown} */ unit) => {
+      const direct = midwayBossOfUnit(unit);
+      if (direct) return direct;
+      if (typeof unit === 'string' && unit.startsWith('npc_dota_cogliacci_')) return 'cogliacci';
+      return null;
+    };
+    const bossWindowForTime = (/** @type {number} */ deathT) => {
+      const hit = bossFights.find(
+        (bf) => bf.contact_t != null && bf.end_t != null && deathT >= bf.contact_t - 1 && deathT <= bf.end_t + 1,
+      );
+      return hit?.boss ?? null;
+    };
+
     // Build per-death diagnostics with strictly correlated lethal damage + pre-death state reconciled
     // against any defensive item activations observed between the state sample and death.
     const deaths = heroDeathEvents.map((d) => {
@@ -569,7 +584,9 @@ export function createMidwayTraceBuilder() {
         return true;
       });
       const lethal = lethalCandidates.length > 0 ? lethalCandidates[lethalCandidates.length - 1] : null;
-      const bossKey = midwayBossOfUnit(d.killer) ?? (lethal ? midwayBossOfUnit(lethal.attacker) : null);
+      const bossKey = bossOfDeathUnit(d.killer)
+        ?? (lethal ? bossOfDeathUnit(lethal.attacker) : null)
+        ?? bossWindowForTime(d.t);
       const pre = preDeathStateOf(d.hero, d.t);
       let readyDefensiveItems = pre ? pre.sample.ready_saves : null;
       const readyDefensiveIncomplete = pre ? pre.sample.ready_saves_incomplete : true;
