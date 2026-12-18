@@ -293,3 +293,26 @@ test('Midway links a review stage and a checked answer to the same opening inven
   expect(posts).toEqual(['/api/pve/chat']);
   await checkLayout(page);
 });
+
+test('Midway quotes what each souvenir does and opens its numbers, augments and pools', async ({ page }) => {
+  await page.goto('/pve?internal=1&lang=zh&hero=sniper&roll=gatling_core');
+  const choices = page.locator('.mw-choices');
+  await expect(choices.locator('.mw-sv-text')).toContainText('暗杀可在1级时学习');
+  await expect(choices.locator('.mw-sv-facts')).toBeHidden();
+  await choices.locator('.mw-sv-more > summary').click();
+  await expect(choices.locator('.mw-sv-facts .mw-log-row')).toHaveCount(9);
+  await expect(choices.locator('.mw-sv-facts li')).toContainText('稀有 +2 · 传说 +3');
+  await expect(choices.locator('.mw-sv-facts a')).toHaveAttribute('href', /GameTracking-Dota2\/blob\/[0-9a-f]{40}\/.*npc_items_relics\.txt$/);
+  const roll = page.locator('.mw-roll');
+  await expect(roll.locator('.mw-ref')).toHaveCount(1);
+  await expect(roll.locator('.mw-ref .mw-sv-text')).toHaveText('每次攻击时获得一层20攻击速度（最高为10层）。移动会移除所有层数。');
+  await roll.getByRole('button', { name: /展开这一池 16 件的说明/ }).click();
+  await expect(roll.locator('.mw-ref .mw-sv-text')).toHaveCount(16);
+  await roll.locator('.mw-ref .mw-sv-more > summary').first().click();
+  await expect(roll.locator('.mw-ref .mw-sv-facts').first()).toBeVisible();
+  await checkLayout(page);
+  await page.goto('/pve?internal=1&lang=ru&hero=axe');
+  await expect(page.locator('.mw-choices .mw-sv-text')).toContainText("Berserker's Call");
+  await page.locator('.mw-choices .mw-sv-more > summary').click();
+  await checkLayout(page);
+});

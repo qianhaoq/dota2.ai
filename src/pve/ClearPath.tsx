@@ -4,6 +4,7 @@ import { shareOrigin } from '../runtime/dota2aiRuntime';
 import type { Hero } from './api';
 import { clearsFor, labels, references, timeOf } from './guide';
 import { BattleView } from './BattleView';
+import { SouvenirNote } from './Souvenir';
 import { GuideIcon, Icon, SourceLink, words } from './ui';
 
 const C = {
@@ -58,7 +59,7 @@ export function ClearPath({ hero, roll }: { hero: Hero; roll: string[] }) {
           <span className="mw-skill"><GuideIcon id={'a-' + run.skillIds[i]} /><b>{i + 1}</b></span>{s}
         </li>)}</ol>
         {run.early && <p className="mw-note mw-unlock">{L(labels.unlock)} · {run.early}</p>}
-        <p><strong>{L(C.use)}</strong> {run.use}</p>
+        <SouvenirNote id={run.souvenir} brief><p><strong>{L(C.use)}</strong> {run.use}</p></SouvenirNote>
         <div className="mw-first-buys">
           <h4>{L(labels.earlyBuys)}</h4>
           <ol>{run.opening.map((p, i) => <li key={i}>

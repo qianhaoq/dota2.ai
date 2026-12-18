@@ -1,5 +1,6 @@
 import type { Lang } from '../coach/ui';
 import { createGuide, fieldSlug, nameOf } from '../../lib/agent/midway/guide.js';
+import { createSouvenirs } from '../../lib/agent/midway/souvenirs.js';
 import catalog from '../../lib/data/midway/catalog.json';
 import plans from '../../lib/data/midway/plans.json';
 import plays from '../../lib/data/midway/plays.json';
@@ -9,6 +10,7 @@ import notes from '../../lib/data/midway/heroes.json';
 import clears from '../../lib/data/midway/clears.json';
 import exchange from '../../lib/data/midway/exchange.json';
 import drills from '../../lib/data/midway/drills.json';
+import tooltips from '../../lib/data/midway/souvenirs.json';
 
 export { CHECKED_ON, finalStage, nameOf, roles, stages, timeOf } from '../../lib/agent/midway/guide.js';
 export { catalog, plans, plays, labels, tactics, drills, exchange };
@@ -18,6 +20,8 @@ export const isMove = (key: string | null): key is Move => key !== null && Objec
 export const tierNames = [labels.easy, labels.medium, labels.hard];
 export const { heroes, heroFor, choicesFor, rollFor, loadoutFor, recipesFor, guideFor, clearsFor, drillFor } =
   createGuide(catalog, plans, plays, notes, clears, drills);
+/** What the game says a souvenir does, its numbers and its augments. Null for a key the game tables do not hold. */
+export const { souvenirFor } = createSouvenirs(catalog, tooltips);
 
 // These are reader links. The model only receives the reviewed facts.
 export function references(key: string, lang: Lang) {
