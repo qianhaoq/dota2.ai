@@ -127,12 +127,26 @@ export function MidwayPage() {
   const total = heroes.length;
   const next = Array.from({ length: total - 1 }, (_, i) => heroes[(heroes.indexOf(hero) + 1 + i) % total])
     .find(h => !completed.has(h.id));
-  const change = (patch: Record<string, string | null>) => {
-    const nextParams = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
+  // The router hands a new address to the page as a transition, so a second change can arrive while this render
+  // still holds the old one: pick a goal and type a budget straight after, or tick two drops in a row. Applied to
+  // the render's copy, the second would write the first one back. `asked` is the address already asked for, with
+  // the addresses on the way to it. A change builds on it until the router has caught up or gone elsewhere, and a
+  // value that depends on the address (the other half of a pair, a list) is worked out from it.
+  type Patch = Record<string, string | null>;
+  const asked = useRef<{ trail: string[]; next: URLSearchParams } | null>(null);
+  useEffect(() => {
+    if (asked.current?.next.toString() === params.toString()) asked.current = null;
+  }, [params]);
+  const change = (patch: Patch | ((address: URLSearchParams) => Patch)) => {
+    const now = params.toString();
+    const pending = asked.current && asked.current.trail.includes(now) && asked.current.next.toString() !== now ? asked.current : null;
+    const base = pending ? pending.next : params;
+    const nextParams = new URLSearchParams(base);
+    for (const [key, value] of Object.entries(typeof patch === 'function' ? patch(base) : patch)) {
       if (value) nextParams.set(key, value);
       else nextParams.delete(key);
     }
+    asked.current = { trail: pending ? [...pending.trail, pending.next.toString()] : [now], next: nextParams };
     setParams(nextParams, { replace: true });
   };
   const select = (h: Hero) => {
@@ -213,11 +227,20 @@ export function MidwayPage() {
               combat={(boss, move, encore, attack) => change({ boss, move, room: null, attack: attack ?? null, phase: encore ? 'encore' : null })}
               askBoss={topic => { setTopic(topic); visit('ask'); }}
               askMove={key => { setTopic(key); visit('ask'); }}
-              setRoll={keys => { setTopic(null); change({ roll: keys.join(',') || null, build: null }); }}
+              setRoll={keys => {
+                setTopic(null);
+                change(address => {
+                  const list = typeof keys === 'function' ? keys(rollFor(hero.key, address.get('roll')?.split(','))) : keys;
+                  return { roll: list.join(',') || null, build: null };
+                });
+              }}
               plan={points => { setTopic(null); change({ tab: 'points', points: String(points), goal: 'balanced' }); }}
               onView={tab => { setTopic(null); visit(tab); }} />}
             {view === 'points' && <Playbook hero={{ ...hero, core: loadout.core }} roll={roll} choice={choice}
-              update={v => change({ points: String(v.points), goal: v.goal })}
+              update={v => change(address => {
+                const now = pointChoice(address);
+                return { points: String(v.points ?? now.points), goal: v.goal ?? now.goal };
+              })}
               ask={() => { setTopic('points'); visit('ask'); }}
               guide={() => visit('guide')} />}
             <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} build={loadout.shared}

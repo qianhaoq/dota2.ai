@@ -56,7 +56,7 @@ export function changedPaths(rows) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.path.localeCompare(b.path));
 }
 
-/** The issue text: what moved, since when, and what to do about it. Empty when nothing moved. */
+/** The issue text: what moved, since when, and what happens about it. Empty when nothing moved. */
 export function reportBody({ pin, pinDate, changed }) {
   if (!changed.length) return '';
   const link = sha => '[`' + sha.slice(0, 8) + '`](https://github.com/' + UPSTREAM + '/commit/' + sha + ')';
@@ -71,8 +71,9 @@ export function reportBody({ pin, pinDate, changed }) {
     '',
     '[对比固定版本和上游](https://github.com/' + UPSTREAM + '/compare/' + pin + '...master)',
     '',
-    '页面上的纪念品说明、强化数值和打法可能有一部分已经不是现在的游戏。更新步骤见 `docs/MIDWAY.md` 的「Updating and checking the data」：',
-    '改 `scripts/midway-data.mjs` 里的固定版本 → `node scripts/midway-data.mjs` → `node scripts/midway-souvenirs.mjs`，按两个脚本报出的差异逐条核对。',
+    '页面上的纪念品说明、强化数值和打法可能有一部分已经不是现在的游戏。',
+    '',
+    '`.github/workflows/midway-update.yml` 每天跑一次 `node scripts/midway-update.mjs`：只是数值变了的，直接开出更新 PR（合并后这条 issue 自动关闭）；它停下时会在这里留言说明停在哪一步。手工步骤见 `docs/MIDWAY.md` 的「Updating and checking the data」。',
     '',
     '这条 issue 由 `.github/workflows/midway-drift.yml` 每天更新，固定版本跟上后自动关闭。',
   ].join('\n');
@@ -106,15 +107,34 @@ const lastCommit = async (path, at) => {
   return commit ? { sha: commit.sha, date: commit.commit.committer.date } : null;
 };
 
-async function main() {
+/** When a commit of the game files was made. */
+export const commitDate = async sha => (await api('/commits/' + sha)).commit.committer.date;
+
+/** The revision catalog.json is pinned to. */
+export async function pinnedRevision() {
   const { revision: pin } = JSON.parse(await readFile(resolve(root, 'lib/data/midway/catalog.json'), 'utf8'));
   if (!/^[0-9a-f]{40}$/.test(pin)) throw Error('catalog.json has no pinned revision');
-  const [pinned, head] = await Promise.all([api('/commits/' + pin), api('/commits', { per_page: '1' })]);
+  return pin;
+}
+
+/** Each watched path's last commit at the pin and upstream now, and the paths that have moved. */
+export async function upstreamState(pin) {
   const rows = [];
   // One path at a time: the unauthenticated API answers a burst of parallel requests with 403.
   for (const path of WATCHED) rows.push({ path, pinned: await lastCommit(path, pin), latest: await lastCommit(path) });
-  const changed = changedPaths(rows);
-  const result = { changed, body: reportBody({ pin, pinDate: pinned.commit.committer.date, changed }) };
+  return { pin, pinDate: await commitDate(pin), rows, changed: changedPaths(rows) };
+}
+
+/**
+ * The newest commit among the changed paths: where the pin goes next. Null when nothing moved.
+ * @param {Array<{ path: string, sha: string | null, date: string | null }>} changed
+ */
+export const newest = changed => changed.find(row => row.sha) ?? null;
+
+async function main() {
+  const pin = await pinnedRevision();
+  const [{ pinDate, changed }, head] = [await upstreamState(pin), await api('/commits', { per_page: '1' })];
+  const result = { changed, body: reportBody({ pin, pinDate, changed }) };
   console.log(changed.length ? result.body : 'Midway pin ' + pin.slice(0, 10) + ' is current: none of ' + WATCHED.length + ' watched paths changed upstream');
   if (!process.argv.includes('--issue')) return;
   const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
