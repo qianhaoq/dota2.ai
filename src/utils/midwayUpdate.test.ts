@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ranksOf, shownIn, table } from '../../scripts/midway-combat.mjs';
+import { gone, ranksOf, shownIn, table } from '../../scripts/midway-combat.mjs';
 import { newest } from '../../scripts/midway-drift.mjs';
 import { midwayPin } from '../../scripts/midway-pin.mjs';
 import {
-  coveredDay, needsBody, numberMap, relabelAugments, relabelRanks, retip, souvenirChanges, updateBody, writeAugments, writeTips,
+  coveredDay, needsBody, needsFrom, numberMap, relabelAugments, relabelRanks, retip, souvenirChanges, updateBody, writeAugments, writeTips,
 } from '../../scripts/midway-update.mjs';
 
 const read = (path: string) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
@@ -94,6 +94,27 @@ describe('the rank labels of an augment when the game moves its numbers', () => 
     expect(result.blocked).toEqual([{ id: '5', augment: 'gone_but_wanted', why: '游戏文件里已经没有它' }]);
     // Nothing moved: nothing to do, whatever the label says.
     expect(relabelAugments(options, before, before, new Set([1]))).toEqual({ moved: [], unread: [], retired: [], blocked: [] });
+  });
+
+  it('does not take the same four numbers under another field, or another skill, for the same effect', () => {
+    const one = { 4: options[4] };
+    const renamed = affixes({ same: { skill: { damage: '1 2 3 4' } } });
+    expect(relabelAugments(one, before, renamed).unread).toEqual([{ id: '4', augment: 'same', why: '字段变了' }]);
+    const moved = affixes({ same: { other_skill: { x: '1 2 3 4' } } });
+    expect(relabelAugments(one, before, moved).unread).toEqual([{ id: '4', augment: 'same', why: '字段变了' }]);
+    expect(relabelAugments(one, before, affixes({ same: { skill: { x: '1 2 3 4' } } }))).toEqual({ moved: [], unread: [], retired: [], blocked: [] });
+  });
+
+  it('calls an augment gone the way the catalog’s own check does: no definition, or one that is switched off', () => {
+    // The update retires what `gone` says is gone, and midway-combat.mjs then holds a retired entry to the same test:
+    // were they two rules, an augment switched off upstream would be retired here and refused there, every day.
+    expect(gone(undefined)).toBe(true);
+    expect(gone(disabled.get('item_dark_carnival_affix_switched_off'))).toBe(true);
+    expect(gone(before.get('item_dark_carnival_affix_switched_off'))).toBe(false);
+    const check = read('scripts/midway-combat.mjs');
+    expect(check).toContain("assert(gone(row) && !priority.has(id), 'Review retired ' + name);");
+    expect(check).toContain('assert(!gone(row), name);');
+    expect(read('scripts/midway-update.mjs')).toContain('if (gone(now)) {');
   });
 
   it('rewrites only those entries, each on its own line, and refuses a line that is not what it read', () => {
@@ -250,6 +271,33 @@ describe('what the update reports', () => {
     expect(needs).toContain('#812');
     expect(needs).toContain('- [ ] **`sugarsnaps`**：说明改写了');
     expect(needs).toContain('- [ ] **`scope`**：数值的结构变了');
+  });
+
+  it('lists what is left for a person from each step’s findings, and from the generator’s own lists', () => {
+    const needs = needsFrom({
+      labels: { moved: [], unread: [{ id: '2', augment: 'scope', why: '字段变了' }], retired: [{ id: '3', augment: 'reset', why: '游戏文件里已经没有它' }], blocked: [] },
+      souvenirs: [{ key: 'came', kind: 'added' }, { key: 'left', kind: 'removed' }, { key: 'bigger', kind: 'numbers', english: [] }],
+      reread: [{ key: 'sugarsnaps', why: '说明改写了' }],
+      // The generator's lists as it wrote them: a text that has been in English since an earlier run is still listed,
+      // and a hand translation the game reworded past is named by souvenir and language, not by a line of its source.
+      generator: { english: ['sugarsnaps ru', 'old_one es'], stale: ['sugarsnaps ru', 'squirrel_scope.max_captains_per_round'], rejected: [], renumbered: [] },
+    });
+    expect(needs.map(n => n.augment ?? n.souvenir ?? n.what)).toEqual(['scope', 'reset', 'came', 'left', 'sugarsnaps ru', 'old_one es', 'sugarsnaps ru', 'squirrel_scope.max_captains_per_round', 'sugarsnaps']);
+    expect(needs[4].why).toContain('显示英文原文');
+    expect(needs[6].why).toContain('按新的英文重写');
+    expect(needsFrom({ labels: { moved: [], unread: [], retired: [], blocked: [] }, souvenirs: [], reread: [], generator: { english: [], stale: [] } })).toEqual([]);
+    // The update reads those lists from a file the generator writes, never from the text of a failed run.
+    const script = read('scripts/midway-update.mjs');
+    expect(script).toContain("run('scripts/midway-souvenirs.mjs', '--report', listed)");
+    expect(script).not.toMatch(/tooltips\.out\.match/);
+    expect(read('scripts/midway-souvenirs.mjs')).toMatch(/if \(listed\) await writeFile\(listed, JSON\.stringify\(report\) \+ '\\n'\);\n\s+if \(report\.stale\.length\) throw/);
+  });
+
+  it('says in each README what the page shows while a value waits to be read', () => {
+    const combat = JSON.parse(read('lib/data/midway/combat.json'));
+    for (const [file, lang] of [['README.md', 'en'], ['README.zh-CN.md', 'zh'], ['README.ru.md', 'ru'], ['README.es.md', 'es']]) {
+      expect(read(file), file).toContain(combat.unread[lang]);
+    }
   });
 
   it('hashes what the event coach reads to one pin, the one the pin test holds', () => {

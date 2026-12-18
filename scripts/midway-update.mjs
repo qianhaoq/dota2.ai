@@ -23,10 +23,11 @@
  * Exit 0 when the data is current or was moved, 2 when it could not be moved (the report says where it stopped).
  */
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ranksOf, shownIn, table } from './midway-combat.mjs';
+import { gone, ranksOf, shownIn, table } from './midway-combat.mjs';
 import { UPSTREAM, commitDate, newest, pinnedRevision, upstreamState } from './midway-drift.mjs';
 import { numbersOf } from './midway-souvenirs.mjs';
 
@@ -77,17 +78,19 @@ export function relabelAugments(options, before, after, recommended = new Set())
   for (const [id, entry] of Object.entries(options)) {
     if (entry.retired || !entry.targets?.length) continue;
     const name = AFFIX + entry.key, old = before.get(name), now = after.get(name);
-    if (!now || now.get('AffixDropDisabled') === '1') {
+    if (gone(now)) {
       (recommended.has(Number(id)) ? blocked : retired).push({ id, augment: entry.key, why: '游戏文件里已经没有它' });
       continue;
     }
     if (!entry.values) continue;
     if (!old) { unread.push({ id, augment: entry.key, why: '旧文件里没有它' }); continue; }
     const a = ranksOf(Number(id), old), b = ranksOf(Number(id), now);
-    if (JSON.stringify(a.fields) === JSON.stringify(b.fields)) continue;
     const ranks = ({ fields, order }) => entry.values.map((_, i) => order.map(k => fields[k]?.[i] ?? NaN));
+    // Which fields of which skill or souvenir, before how large: the same four numbers under another field name are
+    // another effect, and the label names the old one.
     const sameShape = a.fields.length === b.fields.length && a.values.length === b.values.length
       && a.values.every(([group, map], g) => b.values[g][0] === group && JSON.stringify([...map.keys()]) === JSON.stringify([...b.values[g][1].keys()]));
+    if (sameShape && JSON.stringify(a.fields) === JSON.stringify(b.fields)) continue;
     const result = sameShape ? relabelRanks(entry.values, ranks(a), ranks(b)) : { why: '字段变了' };
     if (result.why) unread.push({ id, augment: entry.key, why: result.why });
     else if (JSON.stringify(result.labels) !== JSON.stringify(entry.values)) moved.push({ id, augment: entry.key, from: entry.values, to: result.labels });
@@ -193,6 +196,23 @@ const excerpt = (error) => {
   const from = Math.max(0, lines.findIndex(line => /Error/.test(line)));
   return lines.slice(from, from + 14).join('\n');
 };
+
+/**
+ * What the update leaves for a person, from what each step found: the augments it could not relabel, the souvenirs
+ * that came or went, the tips under a tooltip it could not follow, and the generator's own lists — every text shown
+ * in English for want of a translation (not only the ones that fell back in this run), and the hand translations
+ * the game has reworded past.
+ */
+export function needsFrom({ labels, souvenirs, reread, generator }) {
+  return [
+    ...labels.unread.map(n => ({ augment: n.augment, why: '数值的结构变了（' + n.why + '），页面先不显示它的档位数字、标「数值待核对」：读新数值，补回 `values`（必要时改效果名），去掉 `unread`' })),
+    ...labels.retired.map(n => ({ augment: n.augment, why: '已从游戏移除，标为 `retired`（没有打法推荐它）' })),
+    ...souvenirs.filter(s => s.kind === 'added' || s.kind === 'removed').map(s => ({ souvenir: s.key, why: s.kind === 'added' ? '新纪念品，还没有打法提示' : '已从游戏移除' })),
+    ...(generator.english ?? []).map(entry => ({ what: entry, why: '这种语言还没有当前措辞的译文，页面显示英文原文' })),
+    ...(generator.stale ?? []).map(entry => ({ what: entry, why: '`midway-souvenirs.mjs` 里手写的译文或行名对应的英文已改，现在不生效：按新的英文重写' })),
+    ...reread.map(n => ({ souvenir: n.key, why: '打法提示可能已不符（' + n.why + '），没有自动改' })),
+  ];
+}
 
 /** The pull request text, or the note for the issue when nothing could be moved. */
 export function updateBody(report) {
@@ -308,30 +328,28 @@ async function main() {
   // 2. The generators. Either stopping leaves everything as it was.
   const catalog = run('scripts/midway-data.mjs');
   if (!catalog.ok) return stop('scripts/midway-data.mjs', catalog.out);
-  const tooltips = run('scripts/midway-souvenirs.mjs');
-  // A hand translation the game has reworded past is reported and the run fails, by design; the file is written, in English there.
-  const stale = tooltips.out.match(/These no longer apply, read them again: (.*)/)?.[1]?.split(', ') ?? [];
-  if (!tooltips.ok && !stale.length) return stop('scripts/midway-souvenirs.mjs', tooltips.out);
+  // The generator's own lists, as it wrote them: what a failed run printed is Node's rendering of an error, not data.
+  const listed = resolve(tmpdir(), 'midway-souvenirs-' + process.pid + '.json');
+  const tooltips = run('scripts/midway-souvenirs.mjs', '--report', listed);
+  const generator = await readFile(listed, 'utf8').then(JSON.parse, () => null);
+  await rm(listed, { force: true });
+  // A hand translation the game has reworded past is reported and the run fails, by design; the file is written, in
+  // English there. Any other failure is one of the generator's checks.
+  if (!generator || (!tooltips.ok && !generator.stale?.length)) return stop('scripts/midway-souvenirs.mjs', tooltips.out);
 
   // 3. Tips that quote their tooltip.
   const after = (await read('lib/data/midway/souvenirs.json')).souvenirs;
   const souvenirs = souvenirChanges(before.souvenirs, after);
   const plays = await read('lib/data/midway/plays.json');
-  const needs = [
-    ...labels.unread.map(n => ({ augment: n.augment, why: '数值的结构变了（' + n.why + '），页面先不显示它的档位数字、标「数值待核对」：读新数值，补回 `values`（必要时改效果名），去掉 `unread`' })),
-    ...labels.retired.map(n => ({ augment: n.augment, why: '已从游戏移除，标为 `retired`（没有打法推荐它）' })),
-  ];
-  const tips = {}, quoted = [];
+  const tips = {}, quoted = [], reread = [];
   for (const change of souvenirs) {
     const { key } = change;
-    if (change.kind === 'added' || change.kind === 'removed') { needs.push({ souvenir: key, why: change.kind === 'added' ? '新纪念品，还没有打法提示' : '已从游戏移除' }); continue; }
-    if (change.english.length) needs.push({ souvenir: key, why: '说明改写了，' + change.english.join('/') + ' 还没有新措辞的译文，暂时显示英文原文' });
-    if (!plays[key]) continue;
+    if (change.kind === 'added' || change.kind === 'removed' || !plays[key]) continue;
     const result = retip(plays[key], before.souvenirs[key].text.en, after[key].text.en);
-    if (result.why) needs.push({ souvenir: key, why: '打法提示可能已不符（' + result.why + '），没有自动改' });
+    if (result.why) reread.push({ key, why: result.why });
     else if (result.quoted.length) { tips[key] = result.tip; quoted.push({ key, numbers: result.quoted.map(n => n + ' → ' + numberMap(before.souvenirs[key].text.en, after[key].text.en).get(n)) }); }
   }
-  for (const entry of stale) needs.push({ what: entry, why: '`midway-souvenirs.mjs` 里手写的译文对应的英文已改，需要重写（这条现在不生效）' });
+  const needs = needsFrom({ labels, souvenirs, reread, generator });
   if (Object.keys(tips).length) await edit('lib/data/midway/plays.json', text => writeTips(text, tips));
 
   // 4. The day the data is good for, the coach's version with its pin, and the links in the docs.

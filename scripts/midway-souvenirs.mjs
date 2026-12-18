@@ -5,6 +5,7 @@
  *
  *   node scripts/midway-souvenirs.mjs            rewrite lib/data/midway/souvenirs.json
  *   node scripts/midway-souvenirs.mjs --check    compare it with upstream (needs network)
+ *   node scripts/midway-souvenirs.mjs --report <file>   also write the run's lists (below) as JSON
  *
  * English text and every number come from the game files at the revision catalog.json is pinned to, so this file and
  * the catalog always describe one snapshot. The game files in that repository carry English only. The Chinese,
@@ -412,6 +413,9 @@ async function main() {
     Object.values(souvenirs).reduce((n, s) => n + (s.rows?.length ?? 0), 0), 'rows,',
     Object.values(souvenirs).reduce((n, s) => n + (s.augments?.length ?? 0), 0), 'augments');
   for (const [name, list] of Object.entries(report)) if (list.length) console.log(' ', name + ':', list.join('; '));
+  // For midway-update.mjs: the lists themselves, before the run can fail on them.
+  const listed = process.argv.includes('--report') ? process.argv[process.argv.indexOf('--report') + 1] : null;
+  if (listed) await writeFile(listed, JSON.stringify(report) + '\n');
   if (report.stale.length) throw Error('These no longer apply, read them again: ' + report.stale.join(', '));
 }
 

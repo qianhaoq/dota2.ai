@@ -40,6 +40,9 @@ export function ranksOf(id, row) {
   return { values, fields, order: ORDER[id] ?? fields.map((_, i) => i) };
 }
 
+/** An augment the game no longer offers: its definition is gone from the affix tables, or switched off in them. */
+export const gone = row => !row || row.get('AffixDropDisabled') === '1';
+
 /** The numbers a rank label prints, without sign or unit: "+125 / +65" is [125, 65]. */
 export const shownIn = label => label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
 
@@ -78,10 +81,10 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     // An augment a recorded run socketed can leave the game. It stays in the table to name that socket, marked
     // retired, and is never recommended.
     if (entry.retired) {
-      assert(!row && !priority.has(id), 'Review retired ' + name);
+      assert(gone(row) && !priority.has(id), 'Review retired ' + name);
       continue;
     }
-    assert(row && row.get('AffixDropDisabled') !== '1', name);
+    assert(!gone(row), name);
     const { values, fields, order } = ranksOf(id, row);
     const relic = values.find(([k]) => k.startsWith('item_dark_carnival_relic_'));
     assert.deepEqual(entry.targets, relic ? ['s-' + relic[0].slice('item_dark_carnival_relic_'.length)]
