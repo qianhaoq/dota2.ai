@@ -144,4 +144,5 @@ jobs:
 
       - name: Nothing to do
         if: steps.move.outputs.changed != 'true' && steps.move.outputs.stopped != 'true'
-        run: echo "The pin is current: no pull request."
+        run: |
+          echo "The pin is current: no pull request."
