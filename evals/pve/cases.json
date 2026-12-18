@@ -243,6 +243,22 @@
       "category": "live_replay",
       "lang": "zh",
       "body": { "mode": "review", "hero": "sniper", "lang": "zh", "run": { "id": "9149999001", "stage": "second", "boss": "sven", "notes": "斯温二阶段被秒了" }, "question": "看录像我斯温那波装备镶嵌和死亡原因是什么？保命装有没有没按？" },
+      "mock_match": {
+        "match_id": 9149999001,
+        "start_time": 1797205935,
+        "duration": 1410,
+        "lobby_type": 12,
+        "game_mode": 19,
+        "human_players": 4,
+        "radiant_win": false,
+        "od_data": { "has_parsed": true },
+        "players": [
+          { "hero_id": 35, "player_slot": 0, "item_neutral": 12422, "level": 20, "deaths": 1, "gold_spent": 18000 },
+          { "hero_id": 72, "player_slot": 1, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 },
+          { "hero_id": 128, "player_slot": 2, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 },
+          { "hero_id": 104, "player_slot": 3, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 }
+        ]
+      },
       "mock_trace": {
         "schema": "dota2.ai/midway-trace@1",
         "build": 1,

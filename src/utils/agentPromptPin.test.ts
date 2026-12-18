@@ -12,7 +12,7 @@ import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
-import { MIDWAY_ADVISOR_VERSION, MIDWAY_REPAIR_NOTE, MIDWAY_TOOLS, midwaySystem } from '../../lib/agent/midway/advisor.js';
+import { MIDWAY_ADVISOR_VERSION, MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../../lib/agent/midway/advisor.js';
 import { midwayPin } from '../../scripts/midway-pin.mjs';
 import { catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips } from '../../lib/agent/midway/data.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
@@ -52,7 +52,7 @@ const SURFACE_PINS = {
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
   midwayVersion: 11,
-  midway: '53dcd45caf6c99de53a57cf6666248cebd4ba103adfec3b61d9e6a3831cc42e4',
+  midway: 'f604013e1ae1f473501d665ddf4411de4d6dc71e824f384885e18135083c2a7b',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
@@ -166,8 +166,20 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
     // The hash is scripts/midway-pin.mjs's, the one the daily data update (scripts/midway-update.mjs) writes here
     // together with the version: prompts in four languages, tool schemas, repair instruction and every data file.
     expect(midwayPin()).toBe(SURFACE_PINS.midway);
+    const repairProblems = [
+      { kind: 'number', text: '9999' },
+      { kind: 'missing_run_grounding', text: 'pve_run_inspection_not_called' },
+      { kind: 'pve_epistemic', text: 'unverified_n5_difficulty_claim' },
+      { kind: 'raw_key', text: 'pve_hero_guide' },
+      { kind: 'sight', text: 'vision' },
+      { kind: 'url', text: 'https://example.com' },
+      { kind: 'language', text: 'wrong_lang' },
+    ];
     expect(sha256({
-      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem), tools: MIDWAY_TOOLS.map(stripTool), repair: MIDWAY_REPAIR_NOTE, catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
+      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
+      tools: MIDWAY_TOOLS.map(stripTool),
+      repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(repairProblems, lang)),
+      catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
     })).toBe(midwayPin());
   });
 

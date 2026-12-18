@@ -132,7 +132,7 @@ function normalizeSockets(rawSockets) {
 
 /** @param {unknown} rawItems */
 function normalizeItems(rawItems) {
-  if (!Array.isArray(rawItems)) return [];
+  if (!Array.isArray(rawItems)) return null;
   /** @type {Array<{ slot: number, key: string, sockets: Array<{ key: string | null, entity: string | null, rank: number | null, penalty: number | null } | null> | null }>} */
   const out = [];
   for (const raw of rawItems) {
@@ -227,6 +227,11 @@ export function createMidwayTraceBuilder() {
     const hero = normalizeMidwayHeroName(row.hero);
     if (t == null || !hero) return;
     if (row.entity_kind && row.entity_kind !== 'real_hero') return;
+    // Exclude dead / dying hero state samples (Source 2 life_state: 0 = alive; 1 = dying; 2 = dead)
+    // so corpse snapshots at the death timestamp never replace live pre-death HP/controls/saves.
+    const lifeState = nonNegInt(row.life_state);
+    const hp = finiteNum(row.hp);
+    if ((lifeState != null && lifeState !== 0) || (lifeState == null && hp === 0)) return;
     let list = heroStates.get(hero);
     if (!list) {
       list = [];
@@ -268,7 +273,7 @@ export function createMidwayTraceBuilder() {
     const controls = row.controls && typeof row.controls === 'object' ? /** @type {Record<string, boolean>} */ (row.controls) : null;
     list.push({
       t: round2(t),
-      hp: finiteNum(row.hp),
+      hp,
       max_hp: finiteNum(row.max_hp),
       controls,
       ready_saves: readySaves,
@@ -717,7 +722,9 @@ export function midwayBossAudit(trace, { hero, boss = null }) {
 
   const rows = filtered.map((/** @type {any} */ f) => {
     const h = Array.isArray(f.heroes) ? f.heroes.find((/** @type {any} */ x) => x.hero === heroKey) ?? null : null;
-    if (h?.items && h.items.some((/** @type {any} */ it) => it.sockets === null)) {
+    if (!h || h.items === null) {
+      if (!gaps.includes('some_boss_contacts_missing_inventory_snapshot')) gaps.push('some_boss_contacts_missing_inventory_snapshot');
+    } else if (h.items.some((/** @type {any} */ it) => it.sockets === null)) {
       if (!gaps.includes('some_items_missing_socket_records')) gaps.push('some_items_missing_socket_records');
     }
     return {

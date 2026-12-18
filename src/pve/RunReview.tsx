@@ -445,7 +445,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
     ? (traceState.by_hero?.[hero.key] ?? (traceState.trace?.hero === hero.key ? traceState.trace : null))
     : null;
   const liveBattles: LiveBattle[] | null = liveTrace?.battles?.length
-    ? liveTrace.battles.map(b => ({ boss: b.boss, time: b.time, items: b.items, damage: b.damage, used: b.used }))
+    ? liveTrace.battles.map(b => ({ boss: b.boss, time: b.time, items: b.items ?? [], damage: b.damage, used: b.used }))
     : null;
   const verifiedDifficulty = record?.difficulty ?? liveTrace?.difficulty_label ?? null;
   const verifiedId = player && record?.difficulty === 'N5' && !liveBattles ? record.id : null;

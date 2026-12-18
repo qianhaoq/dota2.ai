@@ -99,6 +99,7 @@ async function main() {
     }
     const svc = createMidwayService({
       getMatchDetail: async (id) => (c.mock_match && Number(c.mock_match.match_id) === Number(id) ? c.mock_match : null),
+      readTrace: async (id) => (c.mock_trace && String(c.mock_trace.match_id) === String(id) ? c.mock_trace : null),
       live: false,
     });
     const parsed = svc.parse(c.body);

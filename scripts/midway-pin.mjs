@@ -9,17 +9,26 @@
  */
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { MIDWAY_REPAIR_NOTE, MIDWAY_TOOLS, midwaySystem } from '../lib/agent/midway/advisor.js';
+import { MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../lib/agent/midway/advisor.js';
 import {
   catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
 } from '../lib/agent/midway/data.js';
 
 const stripTool = ({ name, description, input_schema }) => ({ name, description, input_schema });
+const ALL_REPAIR_PROBLEMS = [
+  { kind: 'number', text: '9999' },
+  { kind: 'missing_run_grounding', text: 'pve_run_inspection_not_called' },
+  { kind: 'pve_epistemic', text: 'unverified_n5_difficulty_claim' },
+  { kind: 'raw_key', text: 'pve_hero_guide' },
+  { kind: 'sight', text: 'vision' },
+  { kind: 'url', text: 'https://example.com' },
+  { kind: 'language', text: 'wrong_lang' },
+];
 
 export const midwayPin = () => createHash('sha256').update(JSON.stringify({
   prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
   tools: MIDWAY_TOOLS.map(stripTool),
-  repair: MIDWAY_REPAIR_NOTE,
+  repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(ALL_REPAIR_PROBLEMS, lang)),
   catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
 })).digest('hex');
 

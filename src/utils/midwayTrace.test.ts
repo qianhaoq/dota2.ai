@@ -956,4 +956,111 @@ describe('Midway live .dem replay trace pipeline', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('preserves null boss-contact inventories and emits an explicit inventory gap instead of empty arrays', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999020)) {
+      if (row.type === 'boss_contact') {
+        b.addMidwayRow({
+          ...row,
+          heroes: [{ slot: 0, hero: 'sniper', hp: 2000, max_hp: 2400, level: 19, items: null }],
+        });
+      } else {
+        b.addMidwayRow(row);
+      }
+    }
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const trace = b.finish();
+
+    const bossAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'sven' });
+    expect(bossAudit?.boss_fights[0].items).toBeNull();
+    expect(bossAudit?.gaps).toContain('some_boss_contacts_missing_inventory_snapshot');
+
+    const projected = projectMidwayTrace(trace, 'sniper', 'en');
+    expect(projected?.battles[0].items).toBeNull();
+    expect(projected?.gaps).toContain('some_boss_contacts_missing_inventory_snapshot');
+
+    const body = { mode: 'review', hero: 'sniper', lang: 'en', run: { id: '9149999020', stage: 'second', boss: 'sven', notes: '' } };
+    const toolOut = stripToolEvidence(runMidwayTool('pve_replay_boss_audit', { boss: 'sven' }, { body, trace }));
+    expect(toolOut.boss_fights[0].items).toBeNull();
+    expect(toolOut.gaps).toContain('some_boss_contacts_missing_inventory_snapshot');
+  });
+
+  it('excludes dead hero state samples from pre-death state selection', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999021)) b.addMidwayRow(row);
+    // Live sample at 9.5s with 800 HP and stunned: true
+    b.addState({
+      t: 9.5,
+      hero: 'npc_dota_hero_sniper',
+      entity_kind: 'real_hero',
+      life_state: 0,
+      hp: 800,
+      max_hp: 2400,
+      controls: { stunned: true, silenced: false },
+      items: [{ slot: 0, name: 'item_black_king_bar', cooldown: 0 }],
+    });
+    // Corpse sample at 10.0s (life_state: 2, hp: 0, stunned: false) must be excluded!
+    b.addState({
+      t: 10.0,
+      hero: 'npc_dota_hero_sniper',
+      entity_kind: 'real_hero',
+      life_state: 2,
+      hp: 0,
+      max_hp: 2400,
+      controls: { stunned: false, silenced: false },
+      items: [{ slot: 0, name: 'item_black_king_bar', cooldown: 0 }],
+    });
+    b.addEvent({
+      t: 10.0,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_sven_automaton',
+      attacker_hero: false,
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+      value: 1500,
+      damage_type: 1,
+    });
+    b.addEvent({
+      t: 10.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+    });
+    // Second death at 50.0s where ONLY a dead sample exists at 50.0s -> must preserve null pre-death state
+    b.addState({
+      t: 50.0,
+      hero: 'npc_dota_hero_sniper',
+      entity_kind: 'real_hero',
+      life_state: 2,
+      hp: 0,
+      max_hp: 2400,
+      controls: { stunned: false, silenced: false },
+      items: [{ slot: 0, name: 'item_black_king_bar', cooldown: 0 }],
+    });
+    b.addEvent({
+      t: 50.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_great_cleave',
+    });
+
+    const trace = b.finish();
+    const audit = midwayDeathAudit(trace, { hero: 'sniper' });
+    expect(audit?.deaths).toHaveLength(2);
+    expect(audit?.deaths?.[0].pre_death_hp).toBe(800);
+    expect(audit?.deaths?.[0].pre_death_controls).toEqual({ stunned: true, silenced: false });
+    expect(audit?.deaths?.[0].state_sample_gap_sec).toBe(0.5);
+    expect(audit?.deaths?.[1].pre_death_hp).toBeNull();
+    expect(audit?.deaths?.[1].state_sample_gap_sec).toBeNull();
+    expect(audit?.gaps).toContain('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
+  });
 });

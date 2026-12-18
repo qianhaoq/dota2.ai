@@ -87,7 +87,7 @@ export interface MidwayTraceBattle {
   duration_sec: number | null;
   hp_at_contact: number | null;
   max_hp_at_contact: number | null;
-  items: { key: string; sockets: ({ id?: number; key?: string; rank: number | null; penalty?: number } | null)[] | null }[];
+  items: { key: string; sockets: ({ id?: number; key?: string; rank: number | null; penalty?: number } | null)[] | null }[] | null;
   damage: { source: string | null; label?: string | null; amount: number }[] | null;
   damage_dealt_total: number | null;
   damage_taken_total: number | null;
