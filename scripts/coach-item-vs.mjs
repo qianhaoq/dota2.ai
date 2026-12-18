@@ -18,27 +18,19 @@
  * patch (same rule as coach-pro-items-by-release.mjs), so an item a patch removed —
  * still in names.json and in older games — is never suggested.
  *
- * About 130 queries. The coach engine is pure and never fetches; run this
- * after a patch:  node scripts/coach-item-vs.mjs
+ * Up to 146 queries, about 27 minutes of them. A run that is stopped goes on
+ * from the answers it already has when it is tried again the same day
+ * (scripts/opendota-explorer.mjs): the daily refresh gives a step 25 minutes,
+ * three times. The coach engine is pure and never fetches; run this after a
+ * patch:  node scripts/coach-item-vs.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
+import { explorer, resumable } from './opendota-explorer.mjs';
 import { opendotaPatches } from './opendota-patches.mjs';
 
 const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
 const OUT = new URL('../lib/data/reference/data/item-vs.json', import.meta.url);
-const get = async (url) => {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });
-    const body = await res.json().catch(() => null);
-    if (res.ok && !body?.err) return body;
-    if (body?.err && res.status !== 429 && !/timeout/i.test(body.err)) throw new Error(`${url.slice(0, 120)}: ${body.err}`);
-    await new Promise((r) => setTimeout(r, res.status === 429 ? 30000 : 3000 * (attempt + 1)));
-  }
-  throw new Error(`${url.slice(0, 160)} failed`);
-};
-const sql = async (q) => (await get(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(q)}`)).rows;
-
 const MIN_GAMES = 30;
 const MIN_LIFT = 0.10;
 const TOP = 4;
@@ -48,6 +40,10 @@ const current = patches.at(-1);
 const previous = patches.at(-2);
 const since = Math.floor(Date.parse(previous.date) / 1000);
 const currentSince = Math.floor(Date.parse(current.date) / 1000);
+// Every count below is over games since one of these two moments: answers from an earlier try are good for the
+// same two, on the same day.
+const answers = resumable({ name: 'coach-item-vs', scope: `${since}:${currentSince}` });
+const sql = q => answers.rows(q, explorer);
 const available = new Set((await sql(`select distinct e->>'key' k
   from player_matches pm join matches m using(match_id), unnest(pm.purchase_log) e
   where m.start_time >= ${currentSince}`)).map((r) => r.k));
@@ -124,4 +120,5 @@ writeFileSync(OUT, `${JSON.stringify({
   rule: { min_games: MIN_GAMES, min_lift: MIN_LIFT, se: 2, top: TOP },
   item_vs: out,
 })}\n`);
-console.log(`item-vs: ${kept} item lifts across ${Object.keys(out).length} heroes since ${previous.name}`);
+console.log(`item-vs: ${kept} item lifts across ${Object.keys(out).length} heroes since ${previous.name}${answers.reused ? ` (${answers.reused} answers from an earlier try today)` : ''}`);
+answers.done();
