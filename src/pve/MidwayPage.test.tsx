@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -881,5 +881,70 @@ describe('Midway souvenir descriptions', () => {
         }
       }
     }
+  });
+});
+
+// The router gives the page a new address as a transition. Two changes inside one `act` land the way two quick
+// taps do on a slow phone: the second handler still belongs to the render from before the first (#774).
+describe('Midway changes that arrive before the page has rendered the last one', () => {
+  const pressed = (s: string) => element(s + ' button[aria-pressed=true]').textContent;
+  const budget = () => (element('.mw-plan-budget input') as HTMLInputElement).value;
+
+  it('keeps a goal picked an instant before the budget is typed, and a budget picked before the goal', () => {
+    mount('lang=zh&hero=sniper&tab=points&points=6&goal=fortune');
+    act(() => {
+      fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.shop.zh }));
+      change('.mw-plan-budget input', '7');
+    });
+    expect(pressed('.mw-goals')).toBe(exchange.goals.shop.zh);
+    expect(budget()).toBe('7');
+    expect(element('.mw-next').textContent).toMatch(/商店.*免费.*留点 1.*还差 1 点.*34/);
+    act(() => {
+      fireEvent.click(within(element('.mw-point-sizes')).getByRole('button', { name: '12' }));
+      fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.lives.zh }));
+    });
+    expect(pressed('.mw-goals')).toBe(exchange.goals.lives.zh);
+    expect(pressed('.mw-point-sizes')).toBe('12');
+    expect(element('.mw-plan-result').textContent).toContain('/ 12');
+    // Three in a row, the last one undoing the first.
+    act(() => {
+      fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.attack.zh }));
+      change('.mw-plan-budget input', '24');
+      fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.lives.zh }));
+    });
+    expect(pressed('.mw-goals')).toBe(exchange.goals.lives.zh);
+    expect(budget()).toBe('24');
+  });
+
+  it('counts both drops ticked in a row, and one unticked right after another is ticked', () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      mount('lang=zh&hero=sniper');
+      const roll = within(element('.mw-roll'));
+      const [first, second, third] = roll.getAllByRole('checkbox') as HTMLInputElement[];
+      act(() => { fireEvent.click(first); fireEvent.click(second); });
+      expect(roll.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
+      act(() => { fireEvent.click(third); fireEvent.click(first); });
+      expect((roll.getAllByRole('checkbox', { checked: true }) as HTMLInputElement[])).toEqual([second, third]);
+      fireEvent.click(screen.getByText(T.share.zh));
+      const keys = choicesFor('sniper', 'zh').filter(c => c.opening).map(c => c.key);
+      expect(new URL(writeText.mock.calls[0][0]).searchParams.get('roll')).toBe([keys[1], keys[2]].join(','));
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('builds on the address the router went to by itself, not on a change it has already taken in', () => {
+    mount('lang=zh&hero=sniper&tab=points&points=6&goal=fortune');
+    fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.shop.zh }));
+    expect(pressed('.mw-goals')).toBe(exchange.goals.shop.zh);
+    // The page has rendered the goal. A later change starts from what is on screen.
+    change('.mw-plan-budget input', '9');
+    expect(pressed('.mw-goals')).toBe(exchange.goals.shop.zh);
+    expect(budget()).toBe('9');
+    fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.fortune.zh }));
+    expect(pressed('.mw-goals')).toBe(exchange.goals.fortune.zh);
+    expect(budget()).toBe('9');
   });
 });

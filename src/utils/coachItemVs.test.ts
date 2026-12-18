@@ -40,12 +40,16 @@ describe('item-vs.json: only items still sold in the current patch (review #199)
 
 describe('itemLifts / answersByPro', () => {
   it("reads pro Tidehunter's Eul's Scepter against Ursa from the snapshot", () => {
-    const [key, rate, base, n] = DATA.item_vs[TIDE][URSA][0];
-    expect(key).toBe('cyclone');
-    expect(itemLifts(TIDE, URSA)[0]).toEqual({ key, rate, base, n });
+    // The pair's lifts as the snapshot has them that day: how many there are and which comes first move with the
+    // pro games (Eul's stood alone on 12-02 and on 12-18), so nothing here counts on its place.
+    const lifts = itemLifts(TIDE, URSA);
+    expect(lifts).toEqual(DATA.item_vs[TIDE][URSA].map(([key, rate, base, n]: [string, number, number, number]) => ({ key, rate, base, n })));
+    expect(lifts.map((x) => x.key), "Eul's no longer stands out for pro Tidehunter against Ursa: read the pair again").toContain('cyclone');
     expect(itemLifts(TIDE, 99999)).toEqual([]);
-    expect(proItemsLine(NAMES.heroes[TIDE], NAMES.heroes[URSA], itemLifts(TIDE, URSA))!.zh)
-      .toBe(`职业比赛里潮汐猎人对上熊战士（${DATA.since} 以来 ${n} 场）：${Math.round(rate * 100)}% 出了Eul的神圣法杖（平时 ${Math.round(base * 100)}%）`);
+    const said = lifts.map((x) => `${Math.round(x.rate * 100)}% 出了${NAMES.items[x.key].zh}（平时 ${Math.round(x.base * 100)}%）`);
+    expect(said.join('')).toContain('出了Eul的神圣法杖');
+    expect(proItemsLine(NAMES.heroes[TIDE], NAMES.heroes[URSA], lifts)!.zh)
+      .toBe(`职业比赛里潮汐猎人对上熊战士（${DATA.since} 以来 ${lifts[0].n} 场）：${said.join('，')}`);
   });
 
   it('moves the answer pros measurably reach for to the front, and adds nothing that is not an answer', () => {

@@ -21,26 +21,17 @@
  * after a patch:  node scripts/coach-matchups.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { explorer, resumable } from './opendota-explorer.mjs';
 import { opendotaPatches } from './opendota-patches.mjs';
 
 const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
 const OUT = new URL('../lib/data/reference/data/matchups.json', import.meta.url);
-const get = async (url) => {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });
-    const body = await res.json().catch(() => null);
-    if (res.ok && !body?.err) return body;
-    // A timeout is worth one more try; a syntax error is not.
-    if (body?.err && res.status !== 429 && !/timeout/i.test(body.err)) throw new Error(`${url.slice(0, 120)}: ${body.err}`);
-    await new Promise((r) => setTimeout(r, res.status === 429 ? 30000 : 3000 * (attempt + 1)));
-  }
-  throw new Error(`${url.slice(0, 160)} failed`);
-};
-const sql = async (q) => (await get(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(q)}`)).rows;
-
 const patches = await opendotaPatches();
 const previous = patches.at(-2);
 const since = Math.floor(Date.parse(previous.date) / 1000);
+// Every count is over games since that moment: answers from an earlier try are good for it, on the same day.
+const answers = resumable({ name: 'coach-matchups', scope: String(since) });
+const sql = q => answers.rows(q, explorer);
 const heroIds = Object.keys(NAMES.heroes).map(Number).sort((a, b) => a - b);
 const WIN = '(case when (p.player_slot < 128) = m.radiant_win then 1 else 0 end)';
 
@@ -100,4 +91,5 @@ writeFileSync(OUT, `${JSON.stringify({
   games: Number(games),
   base, vs, lane,
 })}\n`);
-console.log(`matchups: ${games} games since ${previous.name}; vs for ${Object.keys(vs).length} heroes, lane for ${Object.keys(lane).length}`);
+console.log(`matchups: ${games} games since ${previous.name}; vs for ${Object.keys(vs).length} heroes, lane for ${Object.keys(lane).length}${answers.reused ? ` (${answers.reused} answers from an earlier try today)` : ''}`);
+answers.done();

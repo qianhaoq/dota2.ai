@@ -58,7 +58,8 @@ function ShareGuide({ hero, roll, move, build, boss, attack, room, encore }: Pic
 interface GuideProps {
   hero: Hero;
   roll: string[];
-  setRoll: (keys: string[]) => void;
+  /** The drops to compare, or how the list as it will be changes: two ticks in a row must both count. */
+  setRoll: (keys: string[] | ((now: string[]) => string[])) => void;
   onView: (view: View) => void;
   move: Move | null;
   build: string | null;
@@ -93,7 +94,10 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
       {visible.map(({ key, name }) => (
         <label key={key}>
           <input type="checkbox" checked={roll.includes(key)}
-            onChange={e => setRoll(e.target.checked ? [...roll, key] : roll.filter(k => k !== key))} />
+            onChange={(e) => {
+              const { checked } = e.target;
+              setRoll(now => checked ? [...now.filter(k => k !== key), key] : now.filter(k => k !== key));
+            }} />
           <GuideIcon id={'s-' + key} />{name}
         </label>
       ))}

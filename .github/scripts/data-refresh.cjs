@@ -139,6 +139,36 @@ function sitePatch(root = '.') {
   return m[1];
 }
 
+/**
+ * Heroes the game's data has that the site has not taken up: missing from the hero table, or without a colour or a
+ * render. Those are made by hand (#738), and until they are, the tests that count heroes fail and the refresh's pull
+ * request stays a draft — so the pull request says which hero and what is missing. `null` when a file could not
+ * be read: unknown, not "none".
+ */
+function heroesNotTakenUp(root = '.', deps = {}) {
+  const read = deps.read ?? ((f) => readFileSync(f, 'utf8'));
+  const exists = deps.exists ?? existsSync;
+  try {
+    const game = JSON.parse(read(`${root}/lib/data/constants/heroes.json`));
+    const names = JSON.parse(read(`${root}/lib/data/reference/data/names.json`)).heroes;
+    const table = JSON.parse(read(`${root}/packages/review-engine/data/static-heroes.json`)).heroes;
+    const hues = JSON.parse(read(`${root}/src/agent/heroHues.json`));
+    if (![game, names, table, hues].every((x) => x && typeof x === 'object' && !Array.isArray(x))) return null;
+    const out = [];
+    for (const [id, hero] of Object.entries(game)) {
+      const key = typeof hero?.name === 'string' ? hero.name.replace(/^npc_dota_hero_/, '') : null;
+      if (!key) return null;
+      const missing = [
+        ...(table[id] ? [] : ['hero table']),
+        ...(Object.hasOwn(hues, key) ? [] : ['colour']),
+        ...(exists(`${root}/public/renders/${key}.webp`) ? [] : ['render']),
+      ];
+      if (missing.length) out.push({ id: Number(id), key, name: names?.[id]?.en ?? null, missing });
+    }
+    return out.sort((a, b) => a.id - b.id);
+  } catch { return null; }
+}
+
 /** Top-level fields that only say when a file was made. */
 // releases_checked_at: when Valve's release list was read (lib/data/constants/patches/index.json).
 // compiled_at: when the offline KB compiler ran (lib/data/kb/data/meta.json).
@@ -261,6 +291,8 @@ function refresh(reportPath, env = process.env, deps = {}) {
   }
   // A new game patch is not taken up here: the site's patch page (highlights, new items) is written by hand.
   try { out.game_patch = JSON.parse(readFileSync('lib/data/constants/meta.json', 'utf8')).patch ?? null; } catch { out.game_patch = null; }
+  // Nor is a new hero: the hero table, its colour and its render are made by hand (#738).
+  out.heroes_not_taken_up = heroesNotTakenUp();
   if (reportPath) writeFileSync(reportPath, JSON.stringify(out, null, 2));
   return out;
 }
@@ -392,6 +424,12 @@ function body(report, tests) {
   if (report.game_patch && report.game_patch !== report.version) {
     lines.push(`> **A new game patch: ${report.game_patch}.** The site still presents ${report.version} (\`src/coach/patch.ts\`), and the patch notes and their win rates follow it. Write ${report.game_patch}'s highlights and new items there; the next refresh then fetches its notes and numbers.`, '');
   }
+  if (Array.isArray(report.heroes_not_taken_up) && report.heroes_not_taken_up.length) {
+    const said = report.heroes_not_taken_up.map((h) => `${h.name ?? h.key} (id ${h.id}, \`${h.key}\`: no ${h.missing.join(', no ')})`).join('; ');
+    lines.push(`> **A hero the site has not taken up: ${said}.** The tests that count heroes fail until it is, and this pull request then stays a draft. By hand (#738): add it to \`packages/review-engine/data/static-heroes.json\` with the names from \`lib/data/reference/data/names.json\`; run \`node scripts/hero-hues.mjs\` and \`node scripts/hero-renders.mjs\`; raise the stated hero counts (the KB and situation tests, \`packages/cli/skills/dota2-wiki/SKILL.md\`, \`packages/cli/src/toolDocs.js\` and its pin in \`src/utils/agentPromptPin.test.ts\`, the four READMEs).`, '');
+  } else if (report.heroes_not_taken_up === null) {
+    lines.push('> Whether the data has a hero the site has not taken up could not be checked (a hero file did not read).', '');
+  }
   const failed = report.steps.filter((s) => s.outcome === 'failed');
   if (failed.length) lines.push(`> ${failed.length} step(s) still failed after ${Math.max(...failed.map((s) => s.tries ?? 1))} tries (${failed.map((s) => s.source).join(', ')}): their files were put back as they were, so those numbers stay at their last good refresh and the next run tries again. The rest is new.`, '');
   const retried = report.steps.filter((s) => s.outcome === 'ok' && (s.tries ?? 1) > 1);
@@ -424,6 +462,7 @@ function body(report, tests) {
 module.exports = {
   steps,
   sitePatch,
+  heroesNotTakenUp,
   onlyDateChanged,
   wikiShrink,
   wikiSkillWithCounts,

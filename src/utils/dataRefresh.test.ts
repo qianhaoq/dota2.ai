@@ -10,6 +10,7 @@ import { join } from 'node:path';
 const {
   steps,
   sitePatch,
+  heroesNotTakenUp,
   onlyDateChanged,
   latestCompletedStratzWeekEnd,
   weeklySnapshotFresh,
@@ -106,6 +107,61 @@ describe('data refresh: the steps', () => {
   it('reads the patch the site presents from src/coach/patch.ts', () => {
     const fromFile = readFileSync('src/coach/patch.ts', 'utf8').match(/version:\s*'([^']+)'/)![1];
     expect(sitePatch()).toBe(fromFile);
+  });
+});
+
+describe('data refresh: a hero the game has and the site has not taken up (#738)', () => {
+  // The four files it reads, small: Anti-Mage is everywhere, the others are what a release leaves undone.
+  const files = (over: Record<string, unknown> = {}): Record<string, string> => Object.fromEntries(Object.entries({
+    'lib/data/constants/heroes.json': { 1: { id: 1, name: 'npc_dota_hero_antimage' }, 150: { id: 150, name: 'npc_dota_hero_bex' }, 151: { id: 151, name: 'npc_dota_hero_new_one' } },
+    'lib/data/reference/data/names.json': { heroes: { 1: { en: 'Anti-Mage' }, 150: { en: 'Bex & Bogg' } } },
+    'packages/review-engine/data/static-heroes.json': { heroes: { 1: { id: 1 }, 150: { id: 150 } } },
+    'src/agent/heroHues.json': { antimage: {}, bex: {} },
+    ...over,
+  }).map(([name, value]) => [`./${name}`, typeof value === 'string' ? value : JSON.stringify(value)]));
+  const deps = (over: Record<string, unknown> = {}, renders = ['antimage']) => {
+    const held = files(over);
+    return {
+      read: (f: string) => { if (!(f in held)) throw new Error(`ENOENT ${f}`); return held[f]; },
+      exists: (f: string) => renders.some((key) => f === `./public/renders/${key}.webp`),
+    };
+  };
+
+  it('names each one and what it lacks: the hero table, the colour, the render', () => {
+    expect(heroesNotTakenUp('.', deps())).toEqual([
+      { id: 150, key: 'bex', name: 'Bex & Bogg', missing: ['render'] },
+      // Not in names.json either: its name is unknown, and it is still reported by its key.
+      { id: 151, key: 'new_one', name: null, missing: ['hero table', 'colour', 'render'] },
+    ]);
+    expect(heroesNotTakenUp('.', deps({}, ['antimage', 'bex', 'new_one']))).toEqual([{ id: 151, key: 'new_one', name: null, missing: ['hero table', 'colour'] }]);
+  });
+
+  it('is empty when every hero is taken up, and unknown — not empty — when a file does not read', () => {
+    const done = { 'lib/data/constants/heroes.json': { 1: { id: 1, name: 'npc_dota_hero_antimage' } } };
+    expect(heroesNotTakenUp('.', deps(done))).toEqual([]);
+    for (const name of ['lib/data/constants/heroes.json', 'lib/data/reference/data/names.json', 'packages/review-engine/data/static-heroes.json', 'src/agent/heroHues.json']) {
+      expect(heroesNotTakenUp('.', deps({ [name]: '{ not json' })), name).toBeNull();
+    }
+    const d = deps();
+    expect(heroesNotTakenUp('.', { ...d, read: (f: string) => { if (f.endsWith('heroHues.json')) throw new Error('ENOENT'); return d.read(f); } })).toBeNull();
+    // A hero row without its game name cannot be placed: the whole answer is unknown, not the others' "all there".
+    expect(heroesNotTakenUp('.', deps({ 'lib/data/constants/heroes.json': { 1: { id: 1, name: 'npc_dota_hero_antimage' }, 9: { id: 9 } } }))).toBeNull();
+    expect(heroesNotTakenUp('.', deps({ 'src/agent/heroHues.json': [] }))).toBeNull();
+  });
+
+  it('finds none in the repository as it stands: every hero of the data has its row, colour and render', () => {
+    expect(heroesNotTakenUp()).toEqual([]);
+  });
+
+  it('is said in the pull request, with the steps; nothing is said when there is none, and unknown is said as unknown', () => {
+    const report = (extra: Record<string, unknown>) => ({ version: '7.42', game_patch: '7.42', changed: [], steps: [], ...extra });
+    const b = body(report({ heroes_not_taken_up: [{ id: 150, key: 'bex', name: 'Bex & Bogg', missing: ['hero table', 'colour', 'render'] }, { id: 151, key: 'new_one', name: null, missing: ['render'] }] }), 'failed');
+    expect(b).toContain('> **A hero the site has not taken up: Bex & Bogg (id 150, `bex`: no hero table, no colour, no render); new_one (id 151, `new_one`: no render).**');
+    for (const step of ['packages/review-engine/data/static-heroes.json', 'node scripts/hero-hues.mjs', 'node scripts/hero-renders.mjs', 'packages/cli/skills/dota2-wiki/SKILL.md', 'packages/cli/src/toolDocs.js', 'the four READMEs']) expect(b).toContain(step);
+    expect(body(report({ heroes_not_taken_up: [] }), 'ok')).not.toContain('has not taken up');
+    // A report written before this check has no such field: nothing is claimed either way.
+    expect(body(report({}), 'ok')).not.toContain('taken up');
+    expect(body(report({ heroes_not_taken_up: null }), 'ok')).toContain('> Whether the data has a hero the site has not taken up could not be checked');
   });
 });
 

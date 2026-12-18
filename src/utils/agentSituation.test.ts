@@ -69,7 +69,12 @@ describe('build_check: the build against what killed the player', () => {
     const lifts = itemLifts(38, 36);
     expect(necro.pro_items_against_this_killer.map((i: any) => i.item)).toEqual(lifts.map((x) => x.key));
     expect(Object.values(ANSWERS).some((byRole: any) => [...byRole.core, ...byRole.support].includes('helm_of_the_dominator'))).toBe(false);
-    expect(necro.pro_items_against_this_killer.find((i: any) => i.item === 'helm_of_the_dominator')).toMatchObject({ share_of_pro_games_against_this_hero: lifts[1].rate, share_usually: lifts[1].base, pro_games: lifts[1].n, cost: items.helm_of_the_dominator.cost, player_first_held: null });
+    // Found by its key: where it stands among the lifts moves with each day's pro games (second on 12-02, first on 12-18).
+    const helm = lifts.find((x) => x.key === 'helm_of_the_dominator')!;
+    expect(helm, 'Helm of the Dominator no longer stands out against Necrophos: pick another item that is on no answer list').toBeDefined();
+    expect(necro.pro_items_against_this_killer.find((i: any) => i.item === 'helm_of_the_dominator')).toMatchObject({ share_of_pro_games_against_this_hero: helm.rate, share_usually: helm.base, pro_games: helm.n, cost: items.helm_of_the_dominator.cost, player_first_held: null });
+    // And every row is the lift's own share, usual share and sample, whichever items they are that day.
+    for (const x of lifts) expect(necro.pro_items_against_this_killer.find((i: any) => i.item === x.key)).toMatchObject({ share_of_pro_games_against_this_hero: x.rate, share_usually: x.base, pro_games: x.n });
     // No item stood out against Phantom Assassin: that is unknown (null, and said under gaps), not "nothing works".
     expect(pa.pro_items_against_this_killer).toBeNull();
     expect(r.gaps).toContainEqual(expect.objectContaining({ topic: 'pro_items_against_phantom_assassin' }));
