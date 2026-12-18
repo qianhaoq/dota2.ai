@@ -801,4 +801,159 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(pipelineRunCalls).toEqual([{ id: '9149999017', allowMidway: true }]);
     expect(isMidwayTrace(await agent.readMidwayTrace('9149999017'))).toBe(true);
   });
+
+  it('preserves rank: null on rankless sockets in projectMidwayTrace and pve_run_inspection and guards unknown penalty IDs in gem()', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999018)) {
+      if (row.type === 'boss_contact') {
+        b.addMidwayRow({
+          ...row,
+          heroes: [
+            {
+              slot: 0,
+              hero: 'sniper',
+              hp: 2400,
+              max_hp: 2400,
+              level: 20,
+              items: [
+                {
+                  slot: 0,
+                  key: 'black_king_bar',
+                  sockets: [{ id: 12718, key: 'eldritch_move_speed', rank: null, penalty: 999999 }],
+                },
+              ],
+            },
+          ],
+        });
+      } else {
+        b.addMidwayRow(row);
+      }
+    }
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    const trace = b.finish();
+
+    expect(kit.gem(999999, 'en')).toMatchObject({ unknown: true, perk: '#999999' });
+
+    const projected = projectMidwayTrace(trace, 'sniper', 'en');
+    const sock = projected?.battles[0].items[0].sockets?.[0];
+    expect(sock?.rank).toBeNull();
+    expect(sock?.penalty).toBe(999999);
+
+    const body = { mode: 'review', hero: 'sniper', lang: 'en', run: { id: '9149999018', stage: 'second', boss: 'sven', notes: '' } };
+    const inspection = stripToolEvidence(runMidwayTool('pve_run_inspection', { boss: 'sven' }, { body, trace }));
+    const summary = inspection.live_replay_trace?.boss_fights?.[0]?.equipment_summary ?? '';
+    expect(summary).toContain('Black King Bar');
+    expect(summary).not.toContain('Common');
+  });
+
+  it('enforces shared parseDaily and uploadSignDaily admission on Midway prepare and upload routes', async () => {
+    // @ts-expect-error express ships without TypeScript declarations in this repo
+    const express = (await import('express')).default;
+    const { createServer } = await import('node:http');
+    const { createAgentRouter } = await import('../../lib/agent/router.js');
+    const { createMidwayRouter } = await import('../../lib/agent/midway/router.js');
+    const { createAdvisorChat } = await import('../../lib/agent/advisorHttp.js');
+
+    const exhaustedCap = {
+      full: () => true,
+      tryConsume: () => ({ ok: false, retryAfterSec: 120 }),
+      retryAfterSec: () => 120,
+      isAsync: false,
+    };
+    const midwayMatch = {
+      match_id: 9149999019,
+      start_time: 1797205935,
+      game_mode: 19,
+      lobby_type: 12,
+      human_players: 4,
+      duration: 2100,
+      radiant_win: true,
+      players: [
+        { player_slot: 0, hero_id: 35, item_neutral: catalog.activator },
+        { player_slot: 1, hero_id: 72, item_neutral: catalog.activator },
+        { player_slot: 2, hero_id: 128, item_neutral: catalog.activator },
+        { player_slot: 3, hero_id: 104, item_neutral: catalog.activator },
+      ],
+    };
+
+    const runSpy = vi.fn(async () => ({ ok: true }));
+    const runUploadedSpy = vi.fn(async () => ({ ok: true }));
+    const signPutSpy = vi.fn(async () => ({ url: 'https://storage.googleapis.com/signed' }));
+
+    const traceStore = createTraceStore(createFileStore(makeTempDir()));
+    const agent = createAgentService({
+      traces: traceStore,
+      docs: createFileStore(makeTempDir()),
+      getMatchDetail: async () => midwayMatch,
+      pipeline: { run: runSpy, runUploaded: runUploadedSpy },
+      demUpload: {
+        bucket: 'test-bucket',
+        serviceAccountEmail: 'sa@test.iam.gserviceaccount.com',
+        signPutUrl: signPutSpy,
+      },
+    });
+    const guard = () => ({ ok: true as const });
+    const resolveClientIp = () => '127.0.0.1';
+    const agentRouter = createAgentRouter({
+      service: agent,
+      resolveClientIp,
+      guard,
+      parseDaily: exhaustedCap as any,
+      uploadSignDaily: exhaustedCap as any,
+    });
+    const midwayRouter = createMidwayRouter({
+      chat: createAdvisorChat({ complete: async () => ({ text: '', toolCalls: [] }), guard, resolveClientIp }),
+      resolveClientIp,
+      guard,
+      admitParse: agentRouter.admitParse,
+      admitUploadSign: agentRouter.admitUploadSign,
+      service: createMidwayService({
+        getMatchDetail: async () => midwayMatch,
+        live: false,
+        readTrace: agent.readMidwayTrace,
+        traceState: agent.midwayTraceState,
+        prepareTrace: agent.prepareMidway,
+        createUploadUrl: agent.createMidwayUploadUrl,
+        prepareUploaded: agent.prepareMidwayUploaded,
+      }),
+    });
+
+    const app = express();
+    app.use(express.json());
+    app.use(agentRouter);
+    app.use(midwayRouter);
+    const server = createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const port = (server.address() as any).port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      const r1 = await fetch(`${base}/api/pve/matches/9149999019/prepare`, { method: 'POST', headers, body: '{}' });
+      expect(r1.status).toBe(503);
+      expect((await r1.json()).code).toBe('busy');
+      expect(r1.headers.get('retry-after')).toBe('120');
+
+      const r2 = await fetch(`${base}/api/pve/matches/9149999019/upload-url`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ bytes: 200_000 }),
+      });
+      expect(r2.status).toBe(503);
+      expect((await r2.json()).code).toBe('busy');
+
+      const r3 = await fetch(`${base}/api/pve/matches/9149999019/prepare-uploaded`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ upload_key: 'uploads/9149999019/abcdef0123456789abcdef0123456789.dem' }),
+      });
+      expect(r3.status).toBe(503);
+      expect((await r3.json()).code).toBe('busy');
+
+      expect(runSpy).not.toHaveBeenCalled();
+      expect(signPutSpy).not.toHaveBeenCalled();
+      expect(runUploadedSpy).not.toHaveBeenCalled();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

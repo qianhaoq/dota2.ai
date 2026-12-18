@@ -13,7 +13,7 @@ const C = {
   plus: words('Damage & item use', '直伤与保命装时刻', 'Урон и предметы', 'Daño y activaciones'),
 };
 
-type Slot = { id?: number; key?: string; rank: number; penalty?: number; value?: string; cost?: string } | null;
+type Slot = { id?: number; key?: string; rank: number | null; penalty?: number; value?: string; cost?: string } | null;
 type Equipment = { key: string; sockets: Slot[] | null }[];
 export type LiveBattle = {
   boss: Battle['boss'];
@@ -40,7 +40,7 @@ export function Inventory({ items, published = false }: { items: Equipment; publ
           <GuideIcon id={'i-' + key} />
           {published && <span className="mw-item-name">{target('i-' + key, lang)}</span>}
           <span className="mw-sockets" aria-hidden="true">{sockets?.map((s, j) =>
-            <i key={j} data-rank={s?.rank} />) ?? '?'}</span>
+            <i key={j} data-rank={s?.rank ?? undefined} />) ?? '?'}</span>
         </button>)}
     </div>
     <div className="mw-socket-list" aria-live="polite">
@@ -49,13 +49,19 @@ export function Inventory({ items, published = false }: { items: Equipment; publ
       {item.sockets?.map((socket, i) => {
         if (!socket) return <div key={i} className="mw-note">{L(C.empty)}</div>;
         const { id, key: rawKey, rank, penalty } = socket;
-        const perk = id != null ? gem(id, lang) : null;
-        const value = published && perk && (socket.value ?? perk.values?.[rank - 1]);
-        const rarity = combat.rarity[rank - 1];
-        return <div key={i}><span data-rank={rank}>{rarity ? L(rarity) : `T${rank}`}</span>
-          <span>{perk ? (published && perk.targets.length === 2 ? perk.perk : perk.label) : (rawKey?.replace(/_/g, ' ') ?? '?')}
+        const rawPerk = id != null ? gem(id, lang) : null;
+        const perk = rawPerk && !rawPerk.unknown ? rawPerk : null;
+        const rawPenalty = penalty != null ? gem(penalty, lang) : null;
+        const penaltyLabel = rawPenalty && !rawPenalty.unknown ? rawPenalty.perk : `${L(labels.unknown)} (#${penalty})`;
+        const value = published && perk && rank != null && (socket.value ?? perk.values?.[rank - 1]);
+        const rarity = rank != null ? combat.rarity[rank - 1] : null;
+        return <div key={i}>
+          {rank != null
+            ? <span data-rank={rank}>{rarity ? L(rarity) : `T${rank}`}</span>
+            : <span className="mw-note">{L(labels.unknown)}</span>}
+          <span>{perk ? (published && perk.targets.length === 2 ? perk.perk : perk.label) : (rawKey?.replace(/_/g, ' ') ?? (id != null ? `#${id}` : '?'))}
             {value && <b> {value}</b>}
-            {penalty != null && <span className="mw-penalty"> · {gem(penalty, lang).perk} {socket.cost}</span>}
+            {penalty != null && <span className="mw-penalty"> · {penaltyLabel}{socket.cost ? ` ${socket.cost}` : ''}</span>}
           </span>
         </div>;
       })}

@@ -1053,4 +1053,75 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(element('.mw-dem-audit').textContent).toContain('黑皇杖');
     expect(element('.mw-snapshot')).toBeTruthy();
   });
+
+  it('renders rankless live sockets as unknown rarity and guards uncatalogued penalty IDs without crashing', async () => {
+    const liveTraceData = {
+      schema: 'dota2.ai/midway-trace@1',
+      difficulty: 5,
+      difficulty_label: 'N5',
+      win: false,
+      duration_sec: 1410,
+      affix_manager_seen: true,
+      warnings: [],
+      hero: 'sniper',
+      relics: [],
+      unattributable_relics_count: 0,
+      battles: [
+        {
+          boss: 'sven',
+          boss_name: '斯温',
+          time: 1290,
+          contact_t: 1290,
+          end_t: 1410,
+          death_t: null,
+          killed: false,
+          duration_sec: 120,
+          hp_at_contact: 2400,
+          max_hp_at_contact: 2400,
+          items: [
+            { key: 'black_king_bar', sockets: [{ id: 12718, rank: null, penalty: 999999 }] },
+          ],
+          damage: [{ source: 'a-12020', label: '暗杀', amount: 12000 }],
+          damage_dealt_total: 12000,
+          damage_taken_total: 2500,
+          used: null,
+          deaths_in_fight: 0,
+        },
+      ],
+      deaths: null,
+      gaps: [],
+    };
+    transport.mockResolvedValueOnce(Response.json({
+      id: '9149999018',
+      win: false,
+      duration: 1410,
+      parsed: true,
+      difficulty: 'N5',
+      canSupplement: false,
+      players: [
+        { hero: 'sniper', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'gyrocopter', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'snapfire', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'legion_commander', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+      ],
+      replay_trace: {
+        id: '9149999018',
+        status: 'ready',
+        stage: null,
+        reason: null,
+        retry_in_sec: null,
+        can_parse: true,
+        can_upload_dem: true,
+        trace: liveTraceData,
+        by_hero: { sniper: liveTraceData },
+      },
+    }));
+    mount('lang=zh&tab=review&hero=sniper&match=9149999018');
+    await screen.findByText(/已完成本场 \.dem 录像解析/);
+    fireEvent.click(screen.getByRole('button', { name: /斯温/ }));
+    const socketsText = element('.mw-socket-list').textContent ?? '';
+    expect(socketsText).toContain('未知');
+    expect(socketsText).not.toContain('普通');
+    expect(socketsText).toContain('#999999');
+  });
 });

@@ -1075,6 +1075,8 @@ app.use(createPatchRouter({
 }));
 app.use(createMidwayRouter({
   chat: advisorChat, resolveClientIp, guard: advisorDeps.guard, html: readBuiltIndexHtml,
+  admitParse: agentRouter.admitParse,
+  admitUploadSign: agentRouter.admitUploadSign,
   service: createMidwayService({
     getMatchDetail,
     live: process.env.MIDWAY_LIVE_DISABLED !== '1',
