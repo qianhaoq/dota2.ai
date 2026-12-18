@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { checkCombat } from './midway-combat.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const revision = '515b8c96e5fa643afa442ce969f49e7e892f7a8e';
+const revision = '6b7e8b19cf7bc6bec917a9c9b6a3adef253d7edc';
 const source = 'https://raw.githubusercontent.com/SteamTracking/GameTracking-Dota2/' + revision + '/game/';
 const addon = 'dota_addons/dark_carnival/';
 const game = 'dota/pak01_dir/scripts/';
@@ -176,7 +176,8 @@ assert.equal(ids.item_dark_carnival_souvenir_activator, 12422);
 // Some opening souvenirs lift the normal level requirement on a specific
 // skill. Keep this exception with that souvenir, never with the hero alone.
 const early = {};
-const descriptions = /"DOTA_Tooltip_ability_item_dark_carnival_relic_(\w+)_Description"\s+"([^"\n]+?) can be learned at level 1(?: and gains \+1 max level)?\./gi;
+// "… can be learned at level 1." or "…, gains +1 max level, and costs 50% less mana."
+const descriptions = /"DOTA_Tooltip_ability_item_dark_carnival_relic_(\w+)_Description"\s+"([^"\n]+?) can be learned at level 1(?=[ ,.])/gi;
 for (const [, rawKey, name] of strings.matchAll(descriptions)) {
   const key = rawKey.toLowerCase();
   const skill = Object.values(skills).find(s => s.en === name);

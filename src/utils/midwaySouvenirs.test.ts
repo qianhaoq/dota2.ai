@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  buildSouvenirs, describe as fill, fingerprint, label, mismatch, number, parseKV, publishedTexts, readable, serialize,
+  buildSouvenirs, CORRECTIONS, describe as fill, fingerprint, label, mismatch, number, parseKV, publishedTexts, readable,
+  renumber, serialize,
 } from '../../scripts/midway-souvenirs.mjs';
 import { createSouvenirs } from '../../lib/agent/midway/souvenirs.js';
 import { evidenceFor } from '../../lib/agent/midway/evidence.js';
@@ -42,8 +43,9 @@ const relics = `
   }
   "item_dark_carnival_relic_spark_plug" { "AbilityValues" { "range" "0" } }
 }`;
+const template = 'Deals %bonus_damage% damage and slows by %slow_pct%%% every %AbilityCooldown% seconds.<br><br>Level 1 only.';
 const strings = `
-"DOTA_Tooltip_ability_item_dark_carnival_relic_spark_Description" "Deals %bonus_damage% damage and slows by %slow_pct%%% every %AbilityCooldown% seconds.<br><br>Level 1 only."
+"DOTA_Tooltip_ability_item_dark_carnival_relic_spark_Description" "${template}"
 "DOTA_Tooltip_ability_item_dark_carnival_relic_spark_bonus_damage" "+BONUS DAMAGE:"
 "DOTA_Tooltip_ability_item_dark_carnival_relic_spark_slow_pct" "%SLOW:"
 "DOTA_Tooltip_ability_item_dark_carnival_relic_spark_burn_interval" "DAMAGE PER BURN:"
@@ -141,12 +143,15 @@ describe('the souvenir tooltips built from the game files', () => {
       ] }],
     });
     const unpublished = ['spark ru', 'spark es', 'spark_plug zh', 'spark_plug ru', 'spark_plug es'];
-    expect(report).toEqual({ rejected: unpublished.map(row => row + ': no text'), reviewed: [], corrected: [], english: unpublished, stale: [] });
+    expect(report).toEqual({
+      rejected: unpublished.map(row => row + ': no text'), renumbered: [], reviewed: [], corrected: [], english: unpublished, stale: [],
+    });
   });
 
   it('never ships a localized text it could not hold to the pinned English: reviewed, corrected, or English', () => {
     const short = '造成40点伤害，每12秒减速。';
-    const from = fingerprint(english);
+    // A review and a correction are tied to the English template, not to the values a patch fills it with.
+    const from = fingerprint(template);
     // Fails a check and nobody looked: that language reads the English text.
     const plain = build({ zh: published(short), ru: published('Наносит 40 урона, 25%, 12.', 'Deals 50 damage.') });
     expect(plain.souvenirs.spark.text).toEqual({ en: english });
@@ -161,19 +166,68 @@ describe('the souvenir tooltips built from the game files', () => {
     const moved = build({ zh: published(short + '新的一句。') }, { reviewed: [{ key: 'spark', lang: 'zh', from, text: fingerprint(short) }] });
     expect(moved.souvenirs.spark.text.zh).toBeUndefined();
     expect(moved.report.stale).toEqual(['spark zh']);
-    // A translation of the pinned English replaces the published one, and is held to the same numbers.
+    // A translation of the English template replaces the published one, is filled from the same values, and is
+    // held to the same numbers.
     const fixed = '造成40点伤害，每12秒减速25%。\n\n仅限1级。';
-    const corrected = build({ zh: published(short) }, { corrections: [{ key: 'spark', lang: 'zh', from, text: fixed }] });
+    const written = '造成%bonus_damage%点伤害，每%AbilityCooldown%秒减速%slow_pct%%%。\n\n仅限1级。';
+    const corrections = [{ key: 'spark', lang: 'zh', from, text: written }];
+    const corrected = build({ zh: published(short) }, { corrections });
     expect(corrected.souvenirs.spark.text.zh).toBe(fixed);
     expect(corrected.report.corrected).toEqual(['spark zh']);
     expect(() => build({ zh: published(short) }, { corrections: [{ key: 'spark', lang: 'zh', from, text: short }] })).toThrow(/correction for spark zh lacks 25/);
+    expect(() => build({ zh: published(short) }, { corrections: [{ key: 'spark', lang: 'zh', from, text: '造成%damage%点伤害' }] })).toThrow(/Review spark zh %damage%/);
+    // The game changed the values and kept the sentence: the correction prints the new ones.
+    const stronger = build({ zh: published(short) }, { relics: relics.replace('"bonus_damage" "40"', '"bonus_damage" "55"'), corrections });
+    expect(stronger.souvenirs.spark.text).toEqual({ en: english.replace('40', '55'), zh: fixed.replace('40', '55') });
+    expect(stronger.report.stale).toEqual([]);
     // The game changed the English text: neither applies any more, and the run says so.
-    const old = build({ zh: published(short) }, { corrections: [{ key: 'spark', lang: 'zh', from: 'an older text', text: fixed }] });
+    const old = build({ zh: published(short) }, { corrections: [{ key: 'spark', lang: 'zh', from: 'an older text', text: written }] });
     expect(old.souvenirs.spark.text.zh).toBeUndefined();
     expect(old.report.stale).toEqual(['spark zh']);
     // A correction for a text that now passes is reported too, so the list does not rot.
-    expect(build({ zh: published(fixed) }, { corrections: [{ key: 'spark', lang: 'zh', from, text: fixed }] }).report.stale).toEqual(['spark zh']);
+    expect(build({ zh: published(fixed) }, { corrections }).report.stale).toEqual(['spark zh']);
     expect(build({}, { rowLabels: { 'spark.slow_pct': { en: 'OLD LABEL', zh: '旧' } } }).report.stale).toEqual(['spark.slow_pct']);
+  });
+
+  it('gives a published translation the pinned values when the wiki is a patch away, and only when that is not a guess', () => {
+    const zh = '造成40点伤害，每12秒减速25%。\n\n仅限1级。';
+    // The same sentence with other values: every old number has one new one.
+    expect(renumber(zh, 'Deals 40 damage and slows by 25% every 12 seconds.', 'Deals 55 damage and slows by 25% every 9.5 seconds.'))
+      .toBe('造成55点伤害，每9.5秒减速25%。\n\n仅限1级。');
+    // A decimal comma stays one, and a language that writes the values in another order is followed.
+    expect(renumber('Cada 1,5 s inflige 40.', 'Deals 40 every 1.5 s.', 'Deals 55 every 2.5 s.')).toBe('Cada 2,5 s inflige 55.');
+    expect(renumber('造成40点伤害。', 'Deals 40.', 'Deals 40.')).toBe('造成40点伤害。');
+    // The English wording differs: another sentence, not another value.
+    expect(renumber(zh, 'Deals 40 damage.', 'Deals 55 damage and more.')).toBeNull();
+    // One old number became two: "level 1" stays and "every 1 s" moves, and nothing says which is which in Chinese.
+    expect(renumber('1级可学，每1秒一次。', 'Learned at level 1, fires every 1 s.', 'Learned at level 1, fires every 0.75 s.')).toBeNull();
+    // The translation does not print the changed number as often as the English: it is not known which it left out.
+    expect(renumber('造成40点伤害，减速。', 'Deals 40 and slows by 40%.', 'Deals 55 and slows by 55%.')).toBeNull();
+    expect(renumber('造成40点伤害，共40次，减速40%。', 'Deals 40 and slows by 40%.', 'Deals 55 and slows by 55%.')).toBeNull();
+
+    const later = relics.replace('"bonus_damage" "40"', '"bonus_damage" "55"');
+    const built = build({ zh: published(zh), ru: published('Наносит 40 урона и замедляет раз в 12 сек.') }, { relics: later });
+    expect(built.souvenirs.spark.text).toEqual({ en: english.replace('40', '55'), zh: zh.replace('40', '55') });
+    expect(built.report.renumbered).toEqual(['spark zh']);
+    // Renumbered, the Russian text still lacks the slow: it fails the same check as before.
+    expect(built.report.rejected).toContain('spark ru: lacks 25');
+    // A review covers the published text at the pinned values only.
+    const ru = 'Наносит 40 урона и замедляет раз в 12 сек.';
+    const reviewed = [{ key: 'spark', lang: 'ru', from: fingerprint(template), text: fingerprint(ru) }];
+    expect(build({ ru: published(ru) }, { reviewed }).souvenirs.spark.text.ru).toBe(ru);
+    const moved = build({ ru: published(ru) }, { relics: later, reviewed });
+    expect(moved.souvenirs.spark.text.ru).toBeUndefined();
+    expect(moved.report.stale).toEqual(['spark ru']);
+  });
+
+  it('writes every correction as a template of the souvenir’s own values', () => {
+    expect(CORRECTIONS.length).toBe(34);
+    for (const { key, lang, text } of CORRECTIONS) {
+      // No number of the game is typed into one: a value comes from the files, by name.
+      const typed = (text.replace(/%\w+%/g, '').match(/\d+(?:[.,]\d+)?/g) ?? []).filter(n => !['1', '100'].includes(n));
+      expect(typed, key + ' ' + lang).toEqual([]);
+      expect(text, key + ' ' + lang).toMatch(/%\w+%/);
+    }
   });
 
   it('stops at a souvenir the files lack and at an augment it cannot read', () => {

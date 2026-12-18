@@ -348,10 +348,10 @@
     "es": "Nova llega a cualquier lugar del mapa. Céntrala en un aliado rodeado para darle una barrera y golpear a sus enemigos."
   },
   "miniature_igloo": {
-    "en": "Cast Frostbite on the ally taking hits. It heals without rooting the ally and freezes attackers.",
-    "zh": "对挨打的队友放冰封禁制，能治疗队友并反冻攻击者，队友仍能移动。",
-    "ru": "Применяй Frostbite на союзника под ударами. Он сможет двигаться и восстановит здоровье, а нападающие замёрзнут.",
-    "es": "Lanza Congelación al aliado bajo ataque. Lo cura sin inmovilizarlo y congela a quienes lo ataquen."
+    "en": "Cast Frostbite on the ally taking hits. It heals them for its full damage and freezes attackers.",
+    "zh": "对挨打的队友放冰封禁制，治疗量等于它的全部伤害，并反冻攻击者。",
+    "ru": "Применяй Frostbite на союзника под ударами. Он восстановит здоровье в размере всего урона способности, а нападающие замёрзнут.",
+    "es": "Lanza Congelación al aliado bajo ataque. Lo cura por todo su daño y congela a quienes lo ataquen."
   },
   "chilling_cane": {
     "en": "Learn Arcane Aura and toggle the extra damage on for burst windows. Switch it off to conserve mana.",
@@ -858,10 +858,10 @@
     "es": "La velocidad se acumula al disparar con Apuntar activo. Busca una ventana segura de fuego continuo antes de activarlo."
   },
   "sawed_off_barrel": {
-    "en": "Turn toward a pack within 600 and cast Headshot into the cone. Each target takes an empowered Headshot. Back off during the slow and knockback.",
-    "zh": "怪群逼近 600 内先转脸，主动开爆头扫扇形。每个目标必吃强化爆头，趁减速和击退拉开。",
-    "ru": "Повернись к группе в пределах 600 и дай Headshot по конусу. Каждый получит усиленный выстрел. Отойди во время толчка и замедления.",
-    "es": "Gira hacia el grupo a menos de 600 y lanza Disparo a la Cabeza en cono. Cada enemigo recibe el disparo potenciado. Aléjate durante la ralentización y el empuje."
+    "en": "Turn toward a pack within 750 and cast Headshot into the cone. Each target takes an empowered Headshot. Back off during the slow and knockback.",
+    "zh": "怪群逼近 750 内先转脸，主动开爆头扫扇形。每个目标必吃强化爆头，趁减速和击退拉开。",
+    "ru": "Повернись к группе в пределах 750 и дай Headshot по конусу. Каждый получит усиленный выстрел. Отойди во время толчка и замедления.",
+    "es": "Gira hacia el grupo a menos de 750 y lanza Disparo a la Cabeza en cono. Cada enemigo recibe el disparo potenciado. Aléjate durante la ralentización y el empuje."
   },
   "training_scope": {
     "en": "Finish captains with Assassinate to build agility and damage. Line up the cone behind each target and watch the per-stage cap.",
@@ -888,10 +888,10 @@
     "es": "Avanza por la ruta enemiga con la aceleración activa para dejar copias. Cada copia golpea en área al acercarse un enemigo."
   },
   "heavy_dice": {
-    "en": "Greater Bash heals you for 50% of its damage and can chain on the same target. Follow up when the chain ends.",
-    "zh": "巨力重击用伤害的 50% 回血，还可能连续击晕同一目标。等连晕断了再补控制。",
-    "ru": "Greater Bash лечит на 50% урона и может повториться по той же цели. Добавь контроль в конце серии.",
-    "es": "Gran Golpetazo cura un 50% del daño y puede repetirse sobre el mismo objetivo. Añade control al final de la cadena."
+    "en": "Greater Bash heals you for 65% of its damage and can chain on the same target. Follow up when the chain ends.",
+    "zh": "巨力重击用伤害的 65% 回血，还可能连续击晕同一目标。等连晕断了再补控制。",
+    "ru": "Greater Bash лечит на 65% урона и может повториться по той же цели. Добавь контроль в конце серии.",
+    "es": "Gran Golpetazo cura un 65% del daño y puede repetirse sobre el mismo objetivo. Añade control al final de la cadena."
   },
   "planeshifting_gauntlets": {
     "en": "Learn Nether Strike at level one. Use the next 6s of ethereal form to chase and attack with bonus attack speed, movement speed and proc chance. Avoid magic zones.",
@@ -930,16 +930,16 @@
     "es": "Si caes, pide que protejan el sol. Si sobrevive, vuelves con todos los recursos. Solo se activa una vez por fase."
   },
   "trick_hatchets": {
-    "en": "Your first hit after a swap throws axes at nearby random enemies in ranged mode or spins one around you in melee. Base cooldown 3s. Attack between swaps.",
-    "zh": "切远程后普攻会向附近随机敌人扔斧，切近战后第一击会甩出环身飞斧。基础冷却 3 秒，别反复空切。",
-    "ru": "Первая атака после смены стойки бросает топоры в случайных врагов вдали или крутит топор вокруг тебя вблизи. Базовая перезарядка 3 с. Бей между сменами.",
-    "es": "El primer ataque tras cambiar lanza hachas a enemigos al azar a distancia o hace girar una en melé. Recarga base de 3 s. Ataca entre cambios."
+    "en": "Your first hit after a swap throws axes at nearby random enemies in ranged mode or spins one around you in melee. Base cooldown 2.25s. Attack between swaps.",
+    "zh": "切远程后普攻会向附近随机敌人扔斧，切近战后第一击会甩出环身飞斧。基础冷却 2.25 秒，别反复空切。",
+    "ru": "Первая атака после смены стойки бросает топоры в случайных врагов вдали или крутит топор вокруг тебя вблизи. Базовая перезарядка 2.25 с. Бей между сменами.",
+    "es": "El primer ataque tras cambiar lanza hachas a enemigos al azar a distancia o hace girar una en melé. Recarga base de 2.25 s. Ataca entre cambios."
   },
   "berserkers_kit": {
-    "en": "Use the ranged axes to maim approaching enemies, then use the melee axes to ensnare them up close.",
-    "zh": "远程飞斧能致残，近战飞斧能缠绕。先远程减速，等靠近再切近战留人。",
-    "ru": "Сначала замедли волну дальними топорами, затем обездвижь подошедших врагов топорами ближнего боя.",
-    "es": "Usa las hachas a distancia para mutilar a quienes se acercan y las de cuerpo a cuerpo para inmovilizarlos de cerca."
+    "en": "Throw Whirling Axes through a pack. Each enemy hit takes an instant attack at half damage and Berserker’s Rage effects at half strength.",
+    "zh": "把旋风飞斧甩进怪堆。每个命中的敌人会挨一次 50% 伤害的攻击，并吃到效果减半的狂战士之怒。",
+    "ru": "Бросай Whirling Axes в гущу врагов. Каждый задетый получит мгновенную атаку с половиной урона и эффекты Berserker’s Rage половинной силы.",
+    "es": "Lanza Hachas Giratorias contra el grupo. Cada enemigo alcanzado recibe un ataque instantáneo con la mitad del daño y los efectos de Furia del Berserker a media potencia."
   },
   "rage_band": {
     "en": "Keep half your Fervor stacks on retargeting. A kill fires one attack per stack at distinct enemies in range. Finish stacked targets in a pack.",
