@@ -102,4 +102,6 @@ npx vitest run src/utils/midway.test.ts src/utils/midwaySouvenirs.test.ts src/ut
 npm run test:e2e -- e2e/midway.spec.ts
 ```
 
+Nothing moves the pin by itself. Once a day [midway-drift.yml](../.github/workflows/midway-drift.yml) runs [midway-drift.mjs](../scripts/midway-drift.mjs), which asks GitHub whether any game file the generators read has a newer commit upstream than at the pin, and keeps one issue listing those files until the pin has caught up. `node scripts/midway-drift.mjs` prints the same report locally and changes nothing.
+
 `MIDWAY_LIVE_DISABLED=1` disables optional external feeds, search and souvenir lookup. Normal match lookup remains available. `AGENT_WEB_SEARCH=0` disables the wider search across the site. DSH requires its existing web search opt-in. The local guides, comparison, recipe search, checklist and quick answers work without an API key.
