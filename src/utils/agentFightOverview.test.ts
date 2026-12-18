@@ -24,7 +24,10 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
     const fullLen = JSON.stringify(full).length;
     const briefLen = JSON.stringify(got).length;
     expect(fullLen).toBeGreaterThan(30_000);
-    expect(briefLen).toBeLessThan(20_000);
+    // 20 000 until #781: the rows stood at 19 996 and each of the 16 now also says when its fight ended (19 characters a
+    // row, 56 in the rule line). Nothing else in a row could go without losing a fact; the limit that cuts an answer is
+    // maxToolChars, below.
+    expect(briefLen).toBeLessThan(20_400);
     expect(briefLen).toBeLessThan(AGENT_DEFAULTS.maxToolChars);
 
     // Level 0 summary counts are preserved whole.
@@ -49,6 +52,8 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
       expect(r.fight).toBe(f.fight);
       expect(r.clock).toBe(f.clock);
       expect(r.engaged_at).toBe(f.engaged_at);
+      expect(r.ended_at).toBe(f.ended_at);
+      expect(r.ended_at).toMatch(/^\d+:\d\d$/);
       expect(r.lost_fewer_heroes).toBe(f.lost_fewer_heroes);
       expect(r.more_heroes_took_part).toBe(f.more_heroes_took_part);
       expect(r.me).toBe(f.me);

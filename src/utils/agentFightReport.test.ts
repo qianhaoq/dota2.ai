@@ -85,6 +85,36 @@ describe('fight_report on a real game', () => {
     expect(f.my_team.not_in_it).toContainEqual(expect.objectContaining({ hero: 'skywrath_mage', doing: 'trading_damage_with_enemy_heroes' }));
   });
 
+  it('each fight says when it was over: the end the team\'s own row prints after the dash (#781)', () => {
+    const raw = matchFights(trace);
+    expect(r.fights).toHaveLength(16);
+    for (const f of r.fights) {
+      const n = Number(f.fight.split(':')[1]);
+      const team: any = resolveRef(trace, f.fight, { hero: 'beastmaster', lang: 'en' });
+      expect(team.record.clock).toBe(`${f.clock}–${f.ended_at}`);
+      expect(team.record.to).toBe(raw[n - 1].to);
+    }
+    expect(r.fights[8]).toMatchObject({ fight: 'fight:9', clock: '25:25', ended_at: '25:30' });
+    // The record opened through its ref carries it too.
+    const opened: any = resolveRef(trace, 'fights:beastmaster:9', { hero: 'beastmaster', lang: 'en' });
+    expect(opened.record.ended_at).toBe('25:30');
+  });
+
+  it('a line citing the hero\'s fight record may say when that fight ended, and only that end (#781)', () => {
+    const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
+    const rows = kit.runTool('fight_report', { hero: 'beastmaster' });
+    const moments = (refs: string[], fact: string) => verifyReview({ verdict: 'v', mainline: [], findings: [], game_plan: { course: 'c', evidence: [{ refs, fact }] } }, [rows]).problems.filter((p: any) => p.kind === 'moment').map((p: any) => p.text);
+    for (const row of rows.fights) {
+      expect(moments([row.ref], `The fight was over at ${row.ended_at}.`)).toEqual([]);
+      expect(moments([row.ref], `这波团战打到 ${row.ended_at} 才结束。`)).toEqual([]);
+    }
+    // Another fight's end is still not this record's: 27:48 is where fight 10 ended.
+    expect(rows.fights[9].ended_at).toBe('27:48');
+    expect(moments(['fights:beastmaster:9'], 'The fight was over at 27:48.')).toEqual(['27:48 (not in fights:beastmaster:9)']);
+    // And the summary does not carry one fight's end.
+    expect(moments(['fights:beastmaster'], 'The fight was over at 25:30.')).not.toEqual([]);
+  });
+
   it('a claim about one fight cannot be carried by the summary ref; it needs that fight\'s own (review of #296)', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
     const record = kit.runTool('fight_report', { hero: 'beastmaster' });
