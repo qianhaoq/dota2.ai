@@ -20,6 +20,7 @@
  * after a release:  node scripts/coach-pro-items-by-release.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { explorer, resumable } from './opendota-explorer.mjs';
 
 const PATCHES = new URL('../lib/data/constants/patches/', import.meta.url);
 const INDEX = JSON.parse(readFileSync(new URL('index.json', PATCHES)));
@@ -27,18 +28,6 @@ const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.
 const OUT = new URL('../lib/data/reference/data/pro-items-by-release.json', import.meta.url);
 const MID_GAME = [600, 1499];
 const HEROES_PER_QUERY = 4;
-
-const get = async (url) => {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(url, { headers: { 'user-agent': 'dota2.ai data refresh' } });
-    const body = await res.json().catch(() => null);
-    if (res.ok && !body?.err) return body;
-    if (body?.err && res.status !== 429 && !/timeout/i.test(body.err)) throw new Error(`${url.slice(0, 120)}: ${body.err}`);
-    await new Promise((r) => setTimeout(r, res.status === 429 ? 30000 : 3000 * (attempt + 1)));
-  }
-  throw new Error(`${url.slice(0, 160)} failed`);
-};
-const sql = async (q) => (await get(`https://api.opendota.com/api/explorer?sql=${encodeURIComponent(q)}`)).rows;
 
 const epoch = (iso) => Math.floor(Date.parse(iso) / 1000);
 const releases = [...INDEX.releases].sort((a, b) => epoch(a.rollout_by) - epoch(b.rollout_by)).map((r, i, all) => ({
@@ -55,6 +44,9 @@ if (!/^[a-z0-9_]+$/.test(anyFinished.join(''))) throw new Error('unexpected item
 // Which release a pro game belongs to, in SQL; null in a rollout window or before the first release.
 const releaseOf = `case ${releases.map((r) => `when m.start_time >= ${r.from}${r.to ? ` and m.start_time < ${r.to}` : ''} then '${r.name}'`).join(' ')} end`;
 const first = releases[0].from;
+// Every count is of games in these releases' windows: answers from an earlier try are good for the same windows, on the same day.
+const answers = resumable({ name: 'coach-pro-items-by-release', scope: releases.map((r) => `${r.name}@${r.from}-${r.to ?? ''}`).join(',') });
+const sql = (q) => answers.rows(q, explorer);
 
 const games = {}; // release -> hero -> games
 const bought = {}; // release -> hero -> item -> games
@@ -97,3 +89,5 @@ writeFileSync(OUT, `${JSON.stringify({
   releases: out,
 })}\n`);
 console.log(out.map((r) => `${r.name}: ~${r.pro_games} games, ${Object.keys(r.heroes).length} heroes`).join('\n'));
+if (answers.reused) console.log(`(${answers.reused} answers from an earlier try today)`);
+answers.done();

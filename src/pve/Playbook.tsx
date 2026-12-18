@@ -133,7 +133,8 @@ interface Props {
   hero: Hero;
   roll: string[];
   choice: PointChoice;
-  update: (settings: PointChoice) => void;
+  /** Only what the reader changed: the page fills in the other half from the address as it will be. */
+  update: (settings: Partial<PointChoice>) => void;
   ask: () => void;
   guide: () => void;
 }
@@ -146,7 +147,7 @@ export function Playbook({ hero, roll, choice, update, ask, guide }: Props) {
   const { next, counts, spent } = plan;
   const sources = references(hero.key, lang);
   const g = guideFor(hero.key, lang)!;
-  const change = (v: PointChoice) => { setDraft(null); update(v); };
+  const change = (v: Partial<PointChoice>) => { setDraft(null); update(v); };
   const track = (key: string) => L(exchange.tracks[key as TreeKey]);
   return <div className="mw-body mw-playbook">
     <section className="mw-plan">
@@ -156,19 +157,19 @@ export function Playbook({ hero, roll, choice, update, ask, guide }: Props) {
           <input type="number" inputMode="numeric" min={0} max={146} step="1" value={draft ?? points}
             aria-invalid={draft !== null} onChange={e => {
               const s = e.target.value;
-              if (/^\d{1,3}$/.test(s) && Number(s) <= 146) change({ points: Number(s), goal });
+              if (/^\d{1,3}$/.test(s) && Number(s) <= 146) change({ points: Number(s) });
               else setDraft(s);
             }} />
         </label>
         <div className="mw-point-sizes">{[6, 12, 18, 24, 40, 80].map(size =>
           <button key={size} type="button" aria-pressed={draft === null && size === points}
-            onClick={() => change({ points: size, goal })}>{size}</button>)}</div>
+            onClick={() => change({ points: size })}>{size}</button>)}</div>
       </div>
       {draft === null ? <p className="mw-note">{L(C.cost)} · {price(tree, points)} {L(labels.cogs)}</p>
         : <p className="mw-error" role="alert">{L(C.range)}</p>}
       <h4>{L(C.pickGoal)}</h4>
       <div className="mw-goals" role="group" aria-label={L(C.pickGoal)}>{goals.map(key =>
-        <button key={key} type="button" aria-pressed={goal === key} onClick={() => change({ points, goal: key as PointChoice['goal'] })}>
+        <button key={key} type="button" aria-pressed={goal === key} onClick={() => change({ goal: key as PointChoice['goal'] })}>
           {L(exchange.goals[key as PointChoice['goal']])}
         </button>)}</div>
       {draft === null && <>
