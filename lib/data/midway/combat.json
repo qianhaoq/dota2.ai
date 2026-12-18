@@ -25,6 +25,7 @@
   "recorded": {"en":"Item activations","zh":"保命装使用时刻","ru":"Активации предметов","es":"Activaciones de objetos"},
   "note": {"en":"Equipped items at first damage between the team and boss. Shares use damage logged under this hero against that boss, including both twins. Summons may be missing. Item use alone does not establish a save.","zh":"装备取队伍与首领首次发生伤害时。占比只算日志归到该英雄名下的对首领直伤，双子合并，可能不含召唤物。使用时间无法证明躲招成功。","ru":"Предметы при первом уроне между командой и боссом. Доли по урону героя по боссу, близнецы вместе. Призывы могут быть не учтены. Нажатие предмета не доказывает спасение.","es":"Equipo al primer daño entre grupo y jefe. Porcentajes del daño directo atribuido al héroe contra el jefe o ambos gemelos. Pueden faltar invocaciones. Usar un objeto no prueba que salvara al jugador."},
   "missed": {"en":"Sockets not recorded","zh":"镶嵌未记录","ru":"Нет данных о гнёздах","es":"Engarces sin registrar"},
+  "retired": {"en":"since removed from the game","zh":"现已从游戏中移除","ru":"позже убрано из игры","es":"ya retirada del juego"},
   "snapshot": {"en":"Gear at first contact","zh":"开打时的装备","ru":"Предметы к началу боя","es":"Equipo al primer contacto"},
   "cogliacci": {"en":"Cogliacci","zh":"木偶王","ru":"Кольяччи","es":"Cogliacci"},
   "trollExample": {

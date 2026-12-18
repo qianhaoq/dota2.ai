@@ -12,6 +12,7 @@ import { Conversation } from './Conversation';
 import { Recall } from './BossPractice';
 import { Icon, Portrait, SourceLink, T, words } from './ui';
 import { getRun, requestParse, type Hero, type MidwayMatch, type Player, type Stage } from './api';
+import { SouvenirNote, playIt } from './Souvenir';
 
 const C = {
   verifiedNote: words('The replay confirms the difficulty. The scoreboard and event log cannot establish positioning.', '难度来自已核对的录像。记分板和事件日志无法还原当时的站位。', 'Сложность подтверждена по повтору. Таблица и журнал событий не показывают позицию.', 'La dificultad se verificó en la repetición. El marcador y el registro no establecen tu posición.'),
@@ -73,7 +74,7 @@ function Details({ player, parsed, onCompare }: { player: Player; parsed: boolea
       {!!suggestions.length && <details className="mw-loadout" open>
         <summary>{L(C.play)} · {suggestions.length}<Icon name="down" size={15} /></summary>
         {suggestions.map(({ key, name, detail }) => (
-          <div className="mw-ref" key={key}><strong>{name}</strong><p>{detail}</p></div>
+          <div className="mw-ref" key={key}><strong>{name}</strong><SouvenirNote id={key}><p><span className="mw-tag">{L(playIt)}</span>{detail}</p></SouvenirNote></div>
         ))}
         <button type="button" className="mw-text" onClick={() => onCompare(roll)}>{L(C.compare)} <Icon name="next" size={15} /></button>
       </details>}

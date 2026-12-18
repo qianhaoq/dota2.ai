@@ -356,6 +356,23 @@
 .mw-ref { background: #182a35; border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
 .mw-ref strong { font-size: 13px; font-weight: 650; color: var(--sand); }
 .mw-ref p { margin-top: 4px; white-space: pre-wrap; }
+.mw-ref > strong { display: flex; align-items: center; gap: 8px; }
+.mw-ref .mw-tag { margin-right: 8px; }
+/* What the game says a souvenir does (Souvenir.tsx): its tooltip, the advice, then the numbers on demand. */
+.mw-sv { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.mw-sv > .mw-tag { color: var(--sand); }
+.mw-sv-text { margin: 0; padding-left: 12px; border-left: 2px solid #3a5362; line-height: 1.78; white-space: pre-line; overflow-wrap: anywhere; }
+.mw .mw-sv-more { border-bottom: 0; }
+.mw .mw-sv-more > summary { justify-content: flex-start; padding-block: 6px; min-height: 36px; font-size: 13px; color: var(--teal); }
+.mw-sv-facts { display: grid; gap: 4px; padding: 2px 0 8px; }
+.mw-sv-facts h4 { margin-top: 12px; font-size: 13px; font-weight: 650; color: var(--sand); }
+.mw-sv-facts dl { margin: 0; }
+.mw-sv-facts .mw-log-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); padding: 7px 0; border-bottom: 1px solid var(--edge); }
+.mw-sv-facts .mw-log-row dd { overflow-wrap: anywhere; }
+.mw-sv-facts ul { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.mw-sv-facts li { display: grid; gap: 3px; padding: 8px 10px; border-radius: 6px; background: var(--raised); font-size: 14px; line-height: 1.5; }
+.mw-sv-facts li b { margin-right: 6px; font-weight: 600; color: var(--text); }
+.mw-sv-facts .mw-notes { margin-top: 10px; }
 .mw-talk .om-byok-bar { margin: 0; }
 .mw-talk .om-byok-link { font-size: 13px; color: var(--sub); }
 .mw-talk .om-byok-link:hover { color: var(--text); }

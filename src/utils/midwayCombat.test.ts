@@ -4,7 +4,7 @@ import augments from '../../lib/data/midway/augments.json';
 import battles from '../../lib/data/midway/battles.json';
 import { catalog, heroes, loadoutFor, moveKeys, plans } from '../pve/guide';
 import {
-  availability, offerUpgrade, battlesFor, bossKeys, combat, counters, defense, encounters, gem, isBoss, isRoom,
+  availability, offerUpgrade, battlesFor, bossKeys, combat, counters, defense, encounters, equipmentRecord, gem, isBoss, isRoom,
   isTool, roomKeys, rooms, saves, target, toolKeys,
 } from '../pve/combat';
 import { hitEstimate } from '../pve/Encounters';
@@ -190,6 +190,30 @@ describe('Midway verified boss inventories', () => {
     expect(totals).toEqual({ heroes: 49, fights: 147, items: 689, sockets: 1446, penalties: 348, missing: 13, uses: 198 });
     expect(missingDamage).toEqual(['9142035000/axe/tidehunter']);
     expect(JSON.stringify(battles)).not.toMatch(/steam|account|profile|persona|replay_salt|https:/i);
+  });
+
+  it('still names an augment the game has removed where a run recorded it, and recommends it nowhere', () => {
+    const retired = Object.entries(augments.options as Record<string, { retired?: boolean }>)
+      .filter(([, entry]) => entry.retired).map(([id]) => Number(id));
+    // Ursa's stack-duration augment was folded into the stack-limit one on 2026-12-17.
+    expect(retired).toEqual([13200]);
+    for (const lang of langs) {
+      expect(gem(13200, lang).perk.endsWith('(' + combat.retired[lang] + ')')).toBe(true);
+      expect(gem(13199, lang).perk).not.toContain(combat.retired[lang]);
+    }
+    expect(gem(13200, 'zh').label).toBe('怒意狂击 · 叠层保留时间 (现已从游戏中移除)');
+    expect(gem(13200, 'en').values).toBeUndefined();
+    expect(gem(13199, 'en')).toMatchObject({ perk: 'Stack limit & stack duration', values: ['+1 / +1s', '+2 / +1.5s', '+3 / +2s', '+4 / +2.5s'] });
+    const recorded = Object.entries(battles as Record<string, Record<string, Array<{ boss: string; items: Array<{ sockets: Array<{ id: number } | null> | null }> }>>>)
+      .flatMap(([id, run]) => Object.entries(run).flatMap(([hero, fights]) => fights
+        .filter(fight => fight.items.some(item => item.sockets?.some(socket => socket?.id === 13200)))
+        .map(fight => [id, hero, fight.boss])));
+    expect(recorded.length).toBeGreaterThan(0);
+    expect(new Set(recorded.map(([, hero]) => hero))).toEqual(new Set(['ursa']));
+    const [id, hero, boss] = recorded[0];
+    const fight = battlesFor(id, hero as never)!.find(f => f.boss === boss)!;
+    expect(equipmentRecord({ id, name: '' }, 'Ursa', boss, fight, 'en').detail).toContain('Fury Swipes · Stack duration (since removed from the game)');
+    for (const key of keys) for (const n of [...plans[key].augments.flat(), ...plans[key].specials]) expect(retired).not.toContain(n);
   });
 
   it('distinguishes first contact, final inventory, unspecified damage and missing sockets', () => {

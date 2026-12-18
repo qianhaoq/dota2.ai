@@ -1,0 +1,42 @@
+# Once a day, asks whether the game files the Midway (PVE) pages are built from
+# have changed upstream since the revision lib/data/midway/catalog.json is
+# pinned to, and keeps one issue about it: opened when they have, updated while
+# they keep changing, closed when the pin has caught up.
+#
+# It reads and reports only. Moving the pin stays a person's job
+# (docs/MIDWAY.md, "Updating and checking the data"): advice written against one
+# snapshot has to be read again against the next. Without this the pin lagged
+# three upstream updates before anyone looked (#772).
+#
+# Logic and tests: scripts/midway-drift.mjs, src/utils/midwayDrift.test.ts.
+
+name: Midway Drift
+
+on:
+  schedule:
+    # Valve's updates have landed in the tracked repository between 23:00 and 03:00 UTC.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: midway-drift
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Compare the pin with upstream and keep the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/midway-drift.mjs --issue

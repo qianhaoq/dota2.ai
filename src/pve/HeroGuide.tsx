@@ -11,6 +11,7 @@ import { AugmentPlan } from './AugmentPlan';
 import { BossGuide, CounterItems } from './Encounters';
 import { RoomGuide } from './Rooms';
 import { BossPractice } from './BossPractice';
+import { SouvenirNote, playIt } from './Souvenir';
 
 const C = {
   points: words('Compare fortune, shop and spells', '按我的点数比较运气、商店和技能', 'Сравнить везение, лавку и заклинания', 'Comparar fortuna, tienda y hechizos'),
@@ -22,6 +23,7 @@ const C = {
   pick: words('Select what you rolled to compare tactics.', '勾选这局刷到的纪念品，对照打法。', 'Отметь варианты, чтобы сравнить тактику.', 'Marca lo que te salió para comparar tácticas.'),
   clear: words('Clear selection', '清空选择', 'Сбросить выбор', 'Borrar selección'),
   ask: words('Ask about these options', '带着选择去提问', 'Спросить о выборе', 'Consultar estas opciones'),
+  describe: words('Describe all @ in this pool', '展开这一池 @ 件的说明', 'Описание всех @ в этом наборе', 'Describir los @ de este grupo'),
   antique: words('Antique recipe', '古董合成', 'Рецепт антиквариата', 'Receta de antigüedad'),
   allRecipes: words('All antiques for this hero', '本英雄全部古董配方', 'Весь антиквариат героя', 'Antigüedades de este héroe'),
   findRecipe: words('Search by component or antique', '输入已有配件或古董名', 'Название компонента или предмета', 'Buscar por componente o antigüedad'),
@@ -77,6 +79,7 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
   const pool = choicesFor(hero.key, lang);
   const [open, setOpen] = useState(roll.length > 0);
   const [opening, setOpening] = useState(!pool.find(o => o.key === roll[0] && !o.opening));
+  const [all, setAll] = useState(false);
   const visible = pool.filter(o => o.opening === opening);
   return <details className="mw-roll" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
     <summary><span>{L(C.compare)} · {roll.length || pool.length}</span><Icon name="down" size={16} /></summary>
@@ -95,12 +98,15 @@ function CompareRoll({ hero, roll, setRoll, onView }: GuideProps) {
         </label>
       ))}
     </div>
+    <button type="button" className="mw-text" aria-expanded={all} onClick={() => setAll(!all)}>
+      {L(C.describe).replace('@', String(visible.length))} <Icon name={all ? 'up' : 'down'} size={14} />
+    </button>
     <div aria-live="polite">
-      {pool.filter(o => roll.includes(o.key)).map(({ key, name, detail, opening, early }) => (
+      {pool.filter(o => roll.includes(o.key) || (all && o.opening === opening)).map(({ key, name, detail, opening, early }) => (
         <div className="mw-ref" key={key}>
-          <strong>{name} · {L(opening ? labels.opening : labels.flex)}</strong>
+          <strong><GuideIcon id={'s-' + key} />{name} · {L(opening ? labels.opening : labels.flex)}</strong>
           {early && <p className="mw-note">{L(labels.unlock)} · {early}</p>}
-          <p>{detail}</p>
+          <SouvenirNote id={key}><p><span className="mw-tag">{L(playIt)}</span>{detail}</p></SouvenirNote>
         </div>
       ))}
     </div>
@@ -126,8 +132,11 @@ function Opening({ hero, active, select }: { hero: Hero; active: number; select:
       </h3>)}
     </div>
     <div aria-live="polite">
-      <p hidden={active !== 0}>{g.opening}</p>
-      <p hidden={active !== 1}>{g.alternate}</p>
+      <SouvenirNote id={ids[active]} key={ids[active]}>
+        <span className="mw-tag">{L(playIt)}</span>
+        <p hidden={active !== 0}>{g.opening}</p>
+        <p hidden={active !== 1}>{g.alternate}</p>
+      </SouvenirNote>
     </div>
   </div>;
 }

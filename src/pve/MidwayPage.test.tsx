@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { bindAccount, clearLocalIdentity, exportUserData, getUserState, importUserData, toggleMidwayClear } from '../user/userStore';
-import { CHECKED_ON, drillFor, exchange, guideFor, heroes, labels, tactics } from './guide';
+import { CHECKED_ON, catalog, choicesFor, clearsFor, drillFor, exchange, guideFor, heroes, labels, souvenirFor, tactics } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { battlesFor, equipmentRecord } from './combat';
 import { T } from './ui';
@@ -765,5 +765,121 @@ describe('Midway builds and encounter counters', () => {
     await screen.findByText(advice);
     expect(body(0).run).toMatchObject({ stage: 'first', boss: 'pugna', attack: 'drain', move: null });
     expect(body(0).run.room).toBeUndefined();
+  });
+});
+
+describe('Midway souvenir descriptions', () => {
+  const note = (within_: string) => element(within_ + ' .mw-sv');
+  const quote = (within_: string) => element(within_ + ' .mw-sv-text').textContent;
+
+  it.each(['en', 'zh', 'ru', 'es'] as const)('quotes the game’s tooltip over the advice for the chosen opening in %s', (lang) => {
+    mount('hero=sniper&lang=' + lang);
+    const guide = guideFor('sniper', lang)!;
+    expect(note('.mw-choices').dataset.souvenir).toBe('training_scope');
+    expect(quote('.mw-choices')).toBe(souvenirFor('training_scope', lang)!.text);
+    expect(element('.mw-choices p:not([hidden])').textContent).toBe(guide.opening);
+    expect(element('.mw-choices .mw-sv-more').hasAttribute('open')).toBe(false);
+    fireEvent.click(element('.mw-pair button[aria-pressed=false]'));
+    expect(note('.mw-choices').dataset.souvenir).toBe('drum_magazine');
+    expect(quote('.mw-choices')).toBe(souvenirFor('drum_magazine', lang)!.text);
+    expect(element('.mw-choices .mw-sv-more summary').textContent).toContain(souvenirFor('drum_magazine', lang)!.name);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('lists a souvenir’s numbers, what each augment adds per rarity, its unlock and who is offered it', () => {
+    mount('hero=sniper&lang=zh');
+    const facts = element('.mw-choices .mw-sv-facts');
+    const rows = Array.from(facts.querySelectorAll('.mw-log-row'), row => [row.querySelector('dt')!.textContent, row.querySelector('dd')!.textContent]);
+    expect(rows).toEqual([
+      ['解锁', '持有这件纪念品，一级可学 · 暗杀'],
+      ['每个队长阵亡获得敏捷', '3'], ['每个队长阵亡额外暗杀伤害', '30'], ['每个关卡队长击杀', '5'], ['每次击杀队长减少施法前摇', '5%'],
+      ['最高施法前摇减少', '50%'], ['锥形伤害', '60%'], ['锥形距离', '400'],
+      ['主池 · 1', '狙击手'],
+    ]);
+    expect(Array.from(facts.querySelectorAll('li span'), line => line.textContent)).toEqual([
+      '每个队长阵亡获得敏捷 稀有 +2 · 传说 +3', '锥形伤害 稀有 +25% · 传说 +33%',
+      '每个队长阵亡额外暗杀伤害 稀有 +20 · 传说 +30', '每次击杀队长减少施法前摇 稀有 +2.5% · 传说 +5%',
+    ]);
+    expect(facts.textContent).toContain(CHECKED_ON);
+    expect(facts.querySelector('a')!.getAttribute('href')).toBe('https://github.com/SteamTracking/GameTracking-Dota2/blob/'
+      + catalog.revision + '/game/dota_addons/dark_carnival/scripts/npc/npc_items_relics.txt');
+  });
+
+  it('says how a souvenir is used only where the game files do: a cooldown, an activation, never “passive”', () => {
+    mount('hero=sniper&lang=en&roll=sawed_off_barrel,gatling_core');
+    const card = (key: string) => element('.mw-roll [data-souvenir=' + key + '] .mw-sv-facts');
+    // Headshot becomes castable; the souvenir itself has no cooldown in the files. Nothing is claimed about it.
+    expect(card('sawed_off_barrel').querySelector('dl')!.textContent).not.toMatch(/Cooldown|Activated|Passive/);
+    expect(card('gatling_core').textContent).not.toMatch(/Cooldown|Activated|Passive|Unlocks/);
+    const timed = Object.keys(catalog.souvenirs).find(key => souvenirFor(key, 'en')!.cooldown && !souvenirFor(key, 'en')!.active)!;
+    const hero = heroes.find(h => choicesFor(h.key, 'en').some(choice => choice.key === timed))!;
+    cleanup();
+    mount('hero=' + hero.key + '&lang=en&roll=' + timed);
+    expect(card(timed).querySelector('.mw-log-row')!.textContent).toBe('Cooldown' + souvenirFor(timed, 'en')!.cooldown + ' s');
+    expect(card(timed).textContent).not.toContain('Activated');
+    const active = Object.keys(catalog.souvenirs).find(key => souvenirFor(key, 'en')!.active)!;
+    const owner = heroes.find(h => choicesFor(h.key, 'en').some(choice => choice.key === active))!;
+    cleanup();
+    mount('hero=' + owner.key + '&lang=en&roll=' + active);
+    expect(card(active).querySelector('.mw-log-row')!.textContent).toBe('UseActivated by the player');
+  });
+
+  it('describes each ticked souvenir with its advice, and the whole pool on request', () => {
+    mount('hero=sniper&lang=zh&roll=gatling_core');
+    const cards = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-roll .mw-ref'));
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0].querySelector('.mw-sv-text')!.textContent).toBe('每次攻击时获得一层20攻击速度（最高为10层）。移动会移除所有层数。');
+    expect(cards()[0].textContent).toContain('移动会清空攻速层数');
+    expect(cards()[0].querySelector('.mw-art')!.getAttribute('data-icon')).toBe('s-gatling_core');
+    const all = within(element('.mw-roll')).getByRole('button', { name: /展开这一池 16 件的说明/ });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(all);
+    expect(all.getAttribute('aria-expanded')).toBe('true');
+    const main = choicesFor('sniper', 'zh').filter(choice => choice.opening);
+    expect(cards().map(card => card.querySelector('.mw-sv')!.getAttribute('data-souvenir'))).toEqual(main.map(choice => choice.key));
+    for (const [i, card] of cards().entries()) {
+      expect(card.querySelector('.mw-sv-text')!.textContent).toBe(souvenirFor(main[i].key, 'zh')!.text);
+      expect(card.textContent).toContain(main[i].detail);
+    }
+    // The other pool: its own souvenirs, plus the one still ticked in the first.
+    fireEvent.click(within(element('.mw-roll')).getByRole('button', { name: /扩展池/ }));
+    const flex = choicesFor('sniper', 'zh').filter(choice => !choice.opening);
+    expect(cards().map(card => card.querySelector('.mw-sv')!.getAttribute('data-souvenir')).sort())
+      .toEqual(['gatling_core', ...flex.map(choice => choice.key)].sort());
+    expect(document.querySelectorAll('.mw-roll input:checked')).toHaveLength(0);
+    expect(new URLSearchParams(location.search).get('roll')).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('quotes the souvenir of a recorded clear without repeating the numbers, and of a souvenir found in a run', async () => {
+    transport.mockResolvedValueOnce(Response.json(record)).mockResolvedValueOnce(Response.json({
+      ...record, players: record.players.map(p => p.hero === 'sniper'
+        ? { ...p, souvenirs: [{ key: 'drum_magazine', name: '弹鼓', time: 19 }] } : p),
+    }));
+    mount('lang=zh&hero=sniper&match=' + id);
+    await waitFor(() => expect(team()).toHaveLength(4));
+    fireEvent.click(element('.mw-supplement button'));
+    await screen.findByText('带入攻略对比');
+    expect(note('.mw-loadout').dataset.souvenir).toBe('drum_magazine');
+    expect(quote('.mw-loadout')).toBe(souvenirFor('drum_magazine', 'zh')!.text);
+    expect(element('.mw-loadout .mw-sv-more')).toBeTruthy();
+    tab(T.guide.zh);
+    const run = clearsFor('sniper', 'zh')[0];
+    expect(note('.mw-clear-path').dataset.souvenir).toBe(run.souvenir);
+    expect(quote('.mw-clear-path')).toBe(souvenirFor(run.souvenir, 'zh')!.text);
+    expect(element('.mw-clear-path .mw-sv').textContent).toContain(run.use);
+    expect(document.querySelector('.mw-clear-path .mw-sv-more')).toBeNull();
+  });
+
+  it('has a description for every souvenir of every hero, in the reader’s language', () => {
+    for (const lang of ['zh', 'ru', 'es'] as const) {
+      for (const hero of heroes) {
+        for (const choice of choicesFor(hero.key, lang)) {
+          const record = souvenirFor(choice.key, lang)!;
+          expect(record.text, hero.key + ' ' + choice.key).toBeTruthy();
+          expect(record.text, hero.key + ' ' + choice.key + ' ' + lang).not.toBe(souvenirFor(choice.key, 'en')!.text);
+        }
+      }
+    }
   });
 });
