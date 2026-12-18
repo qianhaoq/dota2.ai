@@ -55,6 +55,12 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     assert.equal(lookup.get(name.toLowerCase()), id, name);
     if (!entry.targets.length) continue;
     const row = definitions.get(name);
+    // An augment a recorded run socketed can leave the game. It stays in the table to name that socket, marked
+    // retired, and is never recommended.
+    if (entry.retired) {
+      assert(!row && !priority.has(id), 'Review retired ' + name);
+      continue;
+    }
     assert(row && row.get('AffixDropDisabled') !== '1', name);
     const values = [...row.get('AbilityValues')].filter(([, v]) => v instanceof Map);
     const relic = values.find(([k]) => k.startsWith('item_dark_carnival_relic_'));
@@ -72,7 +78,7 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     // display order. A mirrored field must keep matching its partner.
     const order = {
       12486: [0], 12561: [0, 1], 12620: [1, 0], 12715: [0], 12716: [0, 2, 1],
-      12791: [0], 13111: [0], 13420: [0, 2], 13458: [0, 1, 4],
+      12791: [0], 13111: [0], 13199: [0, 1], 13420: [0, 2], 13458: [0, 1, 4],
     }[id] ?? fields.map((_, i) => i);
     for (const f of fields) assert(order.some(i => String(f) === String(fields[i])), name);
     for (const [, group] of values) {
