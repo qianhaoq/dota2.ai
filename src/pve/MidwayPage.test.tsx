@@ -947,4 +947,110 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(pressed('.mw-goals')).toBe(exchange.goals.fortune.zh);
     expect(budget()).toBe('9');
   });
+
+  it('preserves review conversation history when typing notes or adjusting stage context', async () => {
+    transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply());
+    mount('lang=zh&tab=review&hero=axe');
+    change('.mw-notepad textarea', '第一波打斯温');
+    fireEvent.submit(element('.mw-review .mw-talk form'));
+    await screen.findByText(advice);
+    expect(document.querySelectorAll('.mw-history article')).toHaveLength(1);
+    change('.mw-notepad textarea', '第一波打斯温，没开吹风');
+    expect(document.querySelectorAll('.mw-history article')).toHaveLength(1);
+    change('.mw-review .mw-talk textarea', '那保命装先买什么？');
+    fireEvent.submit(element('.mw-review .mw-talk form'));
+    await waitFor(() => expect(document.querySelectorAll('.mw-review .mw-history article')).toHaveLength(2));
+    expect(body(1).run.notes).toBe('第一波打斯温，没开吹风');
+    expect(body(1).history).toHaveLength(1);
+  });
+
+  it('displays live .dem replay verified difficulty, interactive sockets, and ready-save death audit on review tab', async () => {
+    const liveTraceData = {
+      schema: 'dota2.ai/midway-trace@1',
+      difficulty: 5,
+      difficulty_label: 'N5',
+      win: false,
+      duration_sec: 1410,
+      affix_manager_seen: true,
+      warnings: [],
+      hero: 'sniper',
+      relics: [{ key: 'training_scope', name: '训练瞄准镜', time: 18 }],
+      unattributable_relics_count: 0,
+      battles: [
+        {
+          boss: 'sven',
+          boss_name: '斯温',
+          time: 1280,
+          contact_t: 1280,
+          end_t: 1410,
+          death_t: null,
+          killed: false,
+          duration_sec: 130,
+          hp_at_contact: 2150,
+          max_hp_at_contact: 2400,
+          items: [
+            { key: 'ultimate_scepter', sockets: [{ id: 12993, rank: 3, penalty: 13008 }, null] },
+          ],
+          damage: [{ source: null, amount: 31200 }],
+          damage_dealt_total: 31200,
+          damage_taken_total: 4850,
+          used: [{ time: 1310, item: 'force_staff' }],
+          deaths_in_fight: 1,
+        },
+      ],
+      deaths: {
+        total_deaths: 1,
+        deaths_with_pre_death_state: 1,
+        deaths_with_ready_unused_save: 1,
+        items: [
+          {
+            t: 1365.4,
+            clock: '22:45',
+            boss: 'sven',
+            boss_name: '斯温',
+            killer: 'npc_dota_sven_automaton',
+            fatal_ability: 'sven_automaton_cleave_wave',
+            lethal_damage: 2450,
+            damage_type: 'physical',
+            pre_death_hp: 2150,
+            pre_death_max_hp: 2400,
+            ready_defensive_items: [{ key: 'black_king_bar', name: '黑皇杖' }],
+            state_sample_gap_sec: 0.4,
+          },
+        ],
+      },
+      gaps: [],
+    };
+    transport.mockResolvedValueOnce(Response.json({
+      id: '9149999001',
+      win: false,
+      duration: 1410,
+      parsed: true,
+      difficulty: 'N5',
+      canSupplement: false,
+      players: [
+        { hero: 'sniper', level: 20, deaths: 1, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'gyrocopter', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'snapfire', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'legion_commander', level: 20, deaths: 0, spent: 18000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+      ],
+      replay_trace: {
+        id: '9149999001',
+        status: 'ready',
+        stage: null,
+        reason: null,
+        retry_in_sec: null,
+        can_parse: true,
+        can_upload_dem: true,
+        trace: liveTraceData,
+        by_hero: { sniper: liveTraceData },
+      },
+    }));
+    mount('lang=zh&tab=review&hero=sniper&match=9149999001');
+    await screen.findByText(/已完成本场 \.dem 录像解析/);
+    expect(element('.mw-verified').textContent).toContain('N5');
+    expect(element('.mw-dem-audit').textContent).toContain('22:45');
+    expect(element('.mw-dem-audit').textContent).toContain('黑皇杖');
+    expect(element('.mw-snapshot')).toBeTruthy();
+  });
 });

@@ -1,7 +1,7 @@
 import { EarlyRecall } from './Encounters';
 import { battlesFor, encounters, type Boss, type Room } from './combat';
 import { RoomRecall } from './Rooms';
-import { BattleView } from './BattleView';
+import { BattleView, type LiveBattle } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
 import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
@@ -11,7 +11,20 @@ import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { Conversation } from './Conversation';
 import { Recall } from './BossPractice';
 import { Icon, Portrait, SourceLink, T, words } from './ui';
-import { getRun, requestParse, type Hero, type MidwayMatch, type Player, type Stage } from './api';
+import {
+  createMidwayUploadUrl,
+  getMidwayTrace,
+  getRun,
+  prepareMidwayTrace,
+  prepareMidwayUploaded,
+  requestParse,
+  type Hero,
+  type MidwayMatch,
+  type MidwayTraceData,
+  type MidwayTraceResponse,
+  type Player,
+  type Stage,
+} from './api';
 import { SouvenirNote, playIt } from './Souvenir';
 
 const C = {
@@ -49,6 +62,16 @@ const C = {
   note: words('Your notes', '局内自述', 'Твои заметки', 'Tus notas'),
   notes: words('Which souvenirs and upgrades did you get? What happened when the fight got difficult?', '拿了什么纪念品和强化？哪一波开始吃力？当时发生了什么？', 'Какие сувениры и улучшения выпали? Где возникли трудности?', '¿Qué recuerdos y mejoras obtuviste? ¿En qué momento te costó avanzar?'),
   help: words('Choose a stage or add notes to review without a match ID.', '没有比赛 ID 也能复盘，选一个卡关阶段或填写自述。', 'Без ID выбери этап или добавь заметки для разбора.', 'Sin ID, elige una etapa o añade notas para el análisis.'),
+  demTitle: words('Live .dem replay audit', '实时 .dem 录像深度解析', 'Живой разбор .dem реплея', 'Análisis en vivo del replay .dem'),
+  demParse: words('Parse .dem replay', '解析本场 .dem 录像', 'Разобрать .dem реплей', 'Analizar replay .dem'),
+  demUpload: words('Upload .dem file', '上传本地 .dem', 'Загрузить .dem', 'Subir archivo .dem'),
+  demRunning: words('Parsing .dem replay…', '正在解析 .dem 录像…', 'Разбираю .dem реплей…', 'Analizando replay .dem…'),
+  demReady: words('Live .dem replay parsed · contact sockets & death audit unlocked', '已完成本场 .dem 录像解析 · 已解锁开战镶嵌与死亡保命装审计', 'Реплей .dem разобран · доступны гнёзда и аудит смертей', 'Replay .dem analizado · engarces y auditoría de muertes listos'),
+  demDeathAudit: words('Replay death & ready-save audit', '录像死亡与保命装冷却审计', 'Аудит смертей и готовых сейвов', 'Auditoría de muertes y defensas listas'),
+  demReadySaves: words('Off CD before death', '阵亡前未交保命装', 'Готовы до смерти', 'Listos antes de morir'),
+  demNoDeaths: words('No hero deaths recorded in this replay.', '本场录像中未记录该英雄死亡。', 'В повторе нет смертей этого героя.', 'No se registraron muertes de este héroe.'),
+  demRelics: words('Replay-attributed souvenirs', '录像归属纪念品', 'Сувениры из повтора', 'Recuerdos atribuidos del replay'),
+  demFailed: words('Could not parse this .dem replay right now. You can upload a local .dem file or continue with scoreboard/notes.', '暂时无法自动解析该 .dem 录像，可上传本地 .dem 文件或继续基于记分板/自述复盘。', 'Не удалось разобрать .dem автоматически. Загрузи локальный .dem или продолжай по таблице и заметкам.', 'No se pudo analizar este .dem automáticamente. Puedes subir tu .dem local o seguir con el marcador y notas.'),
 };
 
 function Details({ player, parsed, onCompare }: { player: Player; parsed: boolean | null; onCompare: (keys: string[]) => void }) {
@@ -140,6 +163,173 @@ function ParseAction({ id, reload }: { id: string; reload: () => void }) {
   </div>;
 }
 
+function LiveReplayBar({
+  id,
+  heroKey,
+  traceState,
+  onRefresh,
+}: {
+  id: string;
+  heroKey: string;
+  traceState: MidwayTraceResponse | null;
+  onRefresh: () => void;
+}) {
+  const { L, lang } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const pollRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => { window.clearTimeout(pollRef.current); }, []);
+
+  useEffect(() => {
+    if (traceState?.status === 'running') {
+      pollRef.current = window.setTimeout(onRefresh, 3000);
+      return () => { window.clearTimeout(pollRef.current); };
+    }
+  }, [traceState?.status, traceState?.stage, onRefresh]);
+
+  if (!traceState) return null;
+  if (traceState.status === 'ready' && traceState.trace) {
+    return <p className="mw-tag mw-dem-ready">{L(C.demReady)}</p>;
+  }
+  if (!traceState.can_parse && !traceState.can_upload_dem) return null;
+
+  const startParse = async () => {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const ac = new AbortController();
+      const res = await prepareMidwayTrace(id, lang, ac.signal);
+      if (res.status === 'ready' || res.status === 'running') {
+        onRefresh();
+      } else {
+        setStatusMsg(L(C.demFailed));
+      }
+    } catch {
+      setStatusMsg(L(C.demFailed));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const uploadFile = async (file: File) => {
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const ac = new AbortController();
+      const signed = await createMidwayUploadUrl(id, file.size, lang, ac.signal);
+      if (signed.status === 'already_parsed') { onRefresh(); return; }
+      if (signed.status !== 'ok' || !signed.upload_url || !signed.upload_key) {
+        setStatusMsg(L(C.demFailed));
+        return;
+      }
+      const putRes = await fetch(signed.upload_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      if (!putRes.ok) {
+        setStatusMsg(L(C.demFailed));
+        return;
+      }
+      const parsed = await prepareMidwayUploaded(id, signed.upload_key, lang, ac.signal);
+      if (parsed.status === 'ready' || parsed.status === 'running') {
+        onRefresh();
+      } else {
+        setStatusMsg(L(C.demFailed));
+      }
+    } catch {
+      setStatusMsg(L(C.demFailed));
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const running = busy || traceState.status === 'running';
+  return (
+    <div className="mw-dem-bar" data-hero={heroKey}>
+      <strong>{L(C.demTitle)}</strong>
+      <div className="mw-actions">
+        {traceState.can_parse && (
+          <button type="button" className="mw-text" onClick={startParse} disabled={running}>
+            {running ? L(C.demRunning) : L(C.demParse)}
+          </button>
+        )}
+        {traceState.can_upload_dem && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".dem,.bz2,.zst"
+              className="cx-sr"
+              aria-label={L(C.demUpload)}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void uploadFile(f);
+              }}
+            />
+            <button type="button" className="mw-text" onClick={() => fileRef.current?.click()} disabled={running}>
+              {L(C.demUpload)}
+            </button>
+          </>
+        )}
+      </div>
+      {traceState.status === 'running' && traceState.stage && (
+        <p role="status" className="mw-note">{L(C.demRunning)} ({traceState.stage})</p>
+      )}
+      {statusMsg && <p role="status" className="mw-note">{statusMsg}</p>}
+    </div>
+  );
+}
+
+function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
+  const { L } = useLang();
+  const deaths = trace.deaths;
+  if (!deaths && !trace.relics.length) return null;
+  return (
+    <div className="mw-dem-audit">
+      {trace.relics.length > 0 && (
+        <div className="mw-log-row">
+          <dt>{L(C.demRelics)}</dt>
+          <dd>{trace.relics.map(r => (r.time != null ? `${timeOf(r.time)} ` : '') + r.name).join(' → ')}</dd>
+        </div>
+      )}
+      {deaths && (
+        <details open={deaths.total_deaths > 0 && deaths.total_deaths <= 4}>
+          <summary>
+            {L(C.demDeathAudit)} · {deaths.total_deaths}
+            {deaths.deaths_with_ready_unused_save != null && deaths.deaths_with_ready_unused_save > 0
+              ? ` (${L(C.demReadySaves)}: ${deaths.deaths_with_ready_unused_save})`
+              : ''}
+            <Icon name="down" size={14} />
+          </summary>
+          {deaths.items.length === 0 ? (
+            <p className="mw-note">{L(C.demNoDeaths)}</p>
+          ) : (
+            <ul className="mw-dem-deaths">
+              {deaths.items.map((d, idx) => (
+                <li key={idx}>
+                  <time>{d.clock}</time>
+                  <strong>{d.boss_name ?? d.killer ?? L(labels.unknown)}</strong>
+                  {d.fatal_ability && <span>{d.fatal_ability}{d.lethal_damage != null ? ` (${d.lethal_damage}${d.damage_type ? ` · ${d.damage_type}` : ''})` : ''}</span>}
+                  {d.pre_death_hp != null && d.pre_death_max_hp != null && (
+                    <span className="mw-note">HP {Math.round(d.pre_death_hp)}/{Math.round(d.pre_death_max_hp)}</span>
+                  )}
+                  {d.ready_defensive_items && d.ready_defensive_items.length > 0 && (
+                    <span className="mw-tag">{L(C.demReadySaves)}: {d.ready_defensive_items.map(s => s.name).join(', ')}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
 type Props = {
   example: string | null;
   hero: Hero; selected: boolean; active: boolean; matchId: string | null;
@@ -164,7 +354,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const [early, setEarly] = useState<{ hero: string; boss: Boss | null; attack: string | null } | null>(null);
   const selectedBoss = early?.hero === hero.key && (stage === 'first' || stage === 'second') ? early : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
+  const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const traceController = useRef<AbortController | null>(null);
 
   const load = useCallback(async (souvenirs = false) => {
     if (!id) return;
@@ -182,6 +374,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           return;
         }
         setRecord(match);
+        setTraceState(match.replay_trace ?? null);
         setSupplement(souvenirs);
       }
     } catch (e) {
@@ -195,10 +388,20 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   useEffect(() => () => {
     controller.current?.abort();
     controller.current = null;
+    traceController.current?.abort();
+    traceController.current = null;
   }, []);
   useEffect(() => {
     if (active && id && !controller.current) void load();
   }, [active, id, load]);
+
+  const loadTrace = useCallback(async (matchIdToLoad: string, heroKey: string) => {
+    traceController.current?.abort();
+    const ac = new AbortController();
+    traceController.current = ac;
+    const res = await getMidwayTrace(matchIdToLoad, heroKey, lang, ac.signal);
+    if (!ac.signal.aborted) setTraceState(res);
+  }, [lang]);
 
   const submit = () => {
     const candidate = normalizeMatchId(input);
@@ -207,15 +410,25 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
     else onMatch(candidate);
   };
   const player = selected ? record?.players.find(p => p.hero === hero.key) : null;
-  const verifiedId = player && record?.difficulty === 'N5' ? record.id : null;
+  const liveTrace = traceState?.status === 'ready'
+    ? (traceState.by_hero?.[hero.key] ?? (traceState.trace?.hero === hero.key ? traceState.trace : null))
+    : null;
+  const liveBattles: LiveBattle[] | null = liveTrace?.battles?.length
+    ? liveTrace.battles.map(b => ({ boss: b.boss, time: b.time, items: b.items, damage: b.damage, used: b.used }))
+    : null;
+  const verifiedDifficulty = record?.difficulty ?? liveTrace?.difficulty_label ?? null;
+  const verifiedId = player && record?.difficulty === 'N5' && !liveBattles ? record.id : null;
   const recorded = verifiedId && selectedBoss?.boss
-    ? battlesFor(verifiedId, hero.key)?.find(f => f.boss !== 'cogliacci' && encounters[f.boss].stage === stage) : null;
+    ? battlesFor(verifiedId, hero.key)?.find(f => f.boss !== 'cogliacci' && encounters[f.boss].stage === stage)
+    : (liveBattles && selectedBoss?.boss
+      ? liveBattles.find(f => f.boss !== 'cogliacci' && encounters[f.boss].stage === stage)
+      : null);
   const manual = !record && (!id || !!error) && !busy;
   const canReview = !!player || (manual && (!!stage || !!notes.trim()));
   const withSouvenirs = supplement && !!player?.souvenirs?.length;
   const run = { id: record?.id ?? null, notes: notes.trim(), stage, move,
     ...(room ? { room } : {}),
-    ...(selectedBoss?.boss ? { boss: selectedBoss.boss, attack: selectedBoss.attack } : {}), difficulty: record?.difficulty ? null : difficulty, souvenirs: withSouvenirs };
+    ...(selectedBoss?.boss ? { boss: selectedBoss.boss, attack: selectedBoss.attack } : {}), difficulty: verifiedDifficulty ? null : difficulty, souvenirs: withSouvenirs };
   return (
     <div className="mw-body mw-review">
       <h2 className="cx-sr">{L(T.review)}</h2>
@@ -256,7 +469,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </div>
         {player ? <Details player={player} key={player.hero} parsed={record.parsed} onCompare={onCompare} /> : <p className="mw-note">{L(C.select)}</p>}
         {!record.parsed && <ParseAction id={record.id} reload={() => load(supplement)} />}
-        <p className="mw-note">{L(record.difficulty ? C.verifiedNote : C.caveat)}</p>
+        {player && <LiveReplayBar id={record.id} heroKey={hero.key} traceState={traceState} onRefresh={() => void loadTrace(record.id, hero.key)} />}
+        {liveTrace && <ReplayDeathAudit trace={liveTrace} />}
+        <p className="mw-note">{L(verifiedDifficulty ? C.verifiedNote : C.caveat)}</p>
         {record.canSupplement && !supplement && <div className="mw-supplement">
           <button type="button" className="mw-text" disabled={busy} onClick={() => load(true)}>{L(C.check)}</button>
           <span className="mw-note">{L(C.optIn)}</span>
@@ -266,7 +481,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
       {(manual || player) && <section className="mw-notepad">
         <h3>{L(player ? C.add : C.manual)} · {L(hero)}</h3>
         <div className="mw-columns">
-          {record?.difficulty ? <div className="mw-verified"><strong>{L(labels.verified)}</strong> · {record.difficulty}</div> :
+          {verifiedDifficulty ? <div className="mw-verified"><strong>{L(labels.verified)}</strong> · {verifiedDifficulty}</div> :
           <label>{L(T.difficulty)}
             <select value={difficulty ?? ''} onChange={e => setDifficulty(e.target.value || null)}>
               <option value="">{L(labels.unknown)}</option>
@@ -286,7 +501,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             </select>
           </label>
         </div>
-        {verifiedId && <BattleView id={verifiedId} hero={hero.key} reviewStage={stage} />}
+        {(verifiedId || liveBattles) && record && <BattleView id={verifiedId ?? record.id} hero={hero.key} reviewStage={stage} liveBattles={liveBattles} />}
         {stage && <div className="mw-ref mw-stage-advice" aria-live="polite">
           <strong>{L(C.stageGuide)} · {selectedBoss?.boss ? L(encounters[selectedBoss.boss].name) : L(stages[stage])}</strong>
           {selectedBoss?.boss ? <>
@@ -310,7 +525,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </label>
         {!canReview && <p className="mw-note">{L(C.help)}</p>}
       </section>}
-      {canReview && <Conversation key={hero.key + JSON.stringify(run)} hero={hero} run={run} verifiedId={verifiedId} />}
+      {canReview && <Conversation key={`${hero.key}:${record?.id ?? 'manual'}`} hero={hero} run={run} verifiedId={verifiedId} />}
     </div>
   );
 }

@@ -426,7 +426,13 @@ export const AgentMatchPage: React.FC = () => {
   }
   // A Midway run has four teammates. It has its own facts and never needs the PvP scoreboard.
   if (avail?.midway_match_id === matchId) {
-    return <Navigate replace to={`/pve?lang=${lang}&tab=review&match=${matchId}`} />;
+    const slotParam = search.get('p');
+    const slotHero = slotParam != null && /^\d+$/.test(slotParam)
+      ? avail.midway_players?.find((p) => p.slot === Number(slotParam))?.hero ?? null
+      : null;
+    const redirectHero = search.get('hero') || slotHero || heroKey;
+    const target = new URLSearchParams({ lang, tab: 'review', match: matchId, ...(redirectHero ? { hero: redirectHero } : {}) });
+    return <Navigate replace to={`/pve?${target.toString()}`} />;
   }
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 

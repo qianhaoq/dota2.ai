@@ -586,6 +586,9 @@ export function createDshService({
   const midway = createMidwayService({
     getMatchDetail, fetchImpl, now, live: env.MIDWAY_LIVE_DISABLED !== '1',
     search: webSearchApiKey ? (args, opts) => resolveWebSearch()(args, opts) : null,
+    readTrace: (id) => agent.readMidwayTrace(id),
+    traceState: (id) => agent.midwayTraceState(id),
+    prepareTrace: (id) => agent.prepareMidway(id),
   });
 
   // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
@@ -1268,14 +1271,28 @@ export function createDshService({
         return data ? { status: 200, body: data } : { status: 404, body: { code: 'unknown_hero' } };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)$/))) {
-        const result = await midway.readMatch(match[1], u.searchParams.get('lang'), {
-          signal, souvenirs: u.searchParams.get('souvenirs') === '1',
+        const result = await midway.readMatchWithTrace(match[1], u.searchParams.get('lang'), {
+          signal, souvenirs: u.searchParams.get('souvenirs') === '1', hero: u.searchParams.get('hero'),
         });
         if (result.error) {
           const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
           return { status, body: { code: result.error } };
         }
         return { status: 200, body: result.match };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/trace$/))) {
+        const result = await midway.readTraceSummary(match[1], u.searchParams.get('hero'), u.searchParams.get('lang'));
+        if (result.error) return { status: 400, body: { code: result.error } };
+        return { status: 200, body: result.data };
+      }
+      if (m === 'POST' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/prepare$/))) {
+        const body = parseBody();
+        const result = await midway.prepareTrace(match[1], body?.lang ?? u.searchParams.get('lang'), { signal });
+        if (result.error) {
+          const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
+          return { status, body: { code: result.error } };
+        }
+        return { status: result.data?.status === 'unavailable' ? 503 : 200, body: result.data };
       }
       // --- /api/patch/* ---
       if (m === 'GET' && path === '/api/patch') {
@@ -1577,14 +1594,52 @@ export function createDshService({
       } else {
         await models.refresh();
         const complete = models.defaultComplete();
-        try {
-          const out = complete ? await midway.answer({ body, complete, signal }) : { status: 'unavailable' };
-          if (out.status === 'ok') {
-            yield { evidence: out.evidence };
-            yield { text: out.text };
-          } else yield { error: out.status };
-        } catch {
-          if (!signal?.aborted) yield { error: 'failed' };
+        if (!complete) {
+          yield { error: 'unavailable' };
+        } else {
+          let sentDelta = false;
+          try {
+            let out;
+            for await (const frame of runWithSteps(async (push) => {
+              out = await midway.answer({
+                body,
+                complete,
+                signal,
+                onEvent: (e) => {
+                  if (e.type === 'tool_start') {
+                    const about = midway.aboutOf?.(e.name, e.args, body.lang);
+                    push({ step: { tool: e.name, args: e.args, ...(about ? { about } : {}) } });
+                  } else if (e.type === 'text_delta' && typeof e.delta === 'string' && e.delta) {
+                    sentDelta = true;
+                    push({ delta: e.delta });
+                  } else if (e.type === 'text_reset' && sentDelta) {
+                    sentDelta = false;
+                    push({ replace_text: '' });
+                  }
+                },
+              });
+            })) {
+              yield frame;
+            }
+            if (out?.status === 'ok') {
+              const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
+              if (out.evidence?.length) yield { evidence: out.evidence };
+              if (sentDelta) {
+                if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
+                else if (out.turn_manifest) yield manifestField;
+              } else {
+                yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
+              }
+            } else {
+              if (sentDelta) yield { replace_text: '' };
+              yield { error: out?.status ?? 'failed' };
+            }
+          } catch {
+            if (!signal?.aborted) {
+              if (sentDelta) yield { replace_text: '' };
+              yield { error: 'failed' };
+            }
+          }
         }
       }
       yield { done: true };

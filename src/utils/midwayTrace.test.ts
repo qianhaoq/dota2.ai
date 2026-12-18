@@ -1,0 +1,426 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  MIDWAY_TRACE_SCHEMA,
+  createMidwayTraceBuilder,
+  isMidwayTrace,
+  midwayBossAudit,
+  midwayDeathAudit,
+} from '../../packages/review-engine/src/trace/index.js';
+import { buildTraceFromExtract, traceIsOutdated } from '../../lib/agent/traceBuild.js';
+import { createTracePipeline, parseLocalDemFile } from '../../lib/agent/tracePipeline.js';
+import { createFileStore, createTraceStore } from '../../lib/agent/stores.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { createMidwayService } from '../../lib/agent/midway/service.js';
+import { projectMidwayTrace, runMidwayTool, stripToolEvidence } from '../../lib/agent/midway/tools.js';
+import { catalog, kit } from '../../lib/agent/midway/data.js';
+
+const tempDirs: string[] = [];
+function makeTempDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'dota2ai-midway-trace-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+function sampleMidwayJSONL(matchId = 9149999001) {
+  return [
+    {
+      type: 'meta',
+      schema: 'dota2.ai/midway-extract@1',
+      match_id: matchId,
+      game_mode: 19,
+      game_winner: 2,
+      difficulty: 5,
+      cogliacci_ability_level: 5,
+      cogliacci_ability_count: 9,
+      game_start_source: 'combatlog_game_state_5',
+      game_start_time: 100,
+      playback_time: 2350,
+      heroes: [
+        { slot: 0, hero: 'sniper', hero_unit: 'npc_dota_hero_sniper' },
+        { slot: 1, hero: 'gyrocopter', hero_unit: 'npc_dota_hero_gyrocopter' },
+        { slot: 2, hero: 'snapfire', hero_unit: 'npc_dota_hero_snapfire' },
+        { slot: 3, hero: 'legion_commander', hero_unit: 'npc_dota_hero_legion_commander' },
+      ],
+      affix_manager_seen: true,
+      warnings: [],
+    },
+    {
+      type: 'boss_contact',
+      boss: 'sven',
+      boss_unit: 'npc_dota_sven_automaton',
+      t: 1280,
+      tick: 41400,
+      heroes: [
+        {
+          slot: 0,
+          hero: 'sniper',
+          hp: 2100,
+          max_hp: 2400,
+          level: 19,
+          items: [
+            {
+              slot: 0,
+              key: 'ultimate_scepter',
+              sockets: [
+                { entity: 'item_dark_carnival_affix_eldritch_move_speed', key: 'eldritch_move_speed', rank: 3, penalty: 13008 },
+                null,
+              ],
+            },
+            { slot: 1, key: 'black_king_bar', sockets: null },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'boss_window',
+      boss: 'sven',
+      boss_unit: 'npc_dota_sven_automaton',
+      first_damage_t: 1280,
+      last_damage_t: 1370,
+      deaths_t: [1370],
+      death_t: 1370,
+      killed: true,
+    },
+    {
+      type: 'boss_contact',
+      boss: 'cogliacci',
+      boss_unit: 'npc_dota_boss_cogliacci',
+      t: 2100,
+      tick: 66000,
+      heroes: [
+        { slot: 0, hero: 'sniper', hp: 2800, max_hp: 2800, level: 25, items: [{ slot: 0, key: 'hurricane_pike', sockets: [] }] },
+      ],
+    },
+    {
+      type: 'boss_window',
+      boss: 'cogliacci',
+      boss_unit: 'npc_dota_boss_cogliacci',
+      first_damage_t: 2100,
+      last_damage_t: 2290,
+      deaths_t: [2290],
+      death_t: 2290,
+      killed: true,
+    },
+    { type: 'relic', key: 'training_scope', entity_id: '10:1', t: 22, owner_slot: 0, owner_hero: 'sniper', attributable: true },
+    { type: 'relic', key: 'dragon_shells', entity_id: '11:1', t: 25, owner_slot: null, owner_hero: null, attributable: false },
+  ];
+}
+
+function sampleEventsJSONL() {
+  return [
+    { t: 1280.2, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_sven_automaton', inflictor: 'sniper_assassinate', value: 18500, damage_type: 2 },
+    { t: 1320.0, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_sven_automaton', target: 'npc_dota_hero_sniper', target_hero: true, target_illusion: false, inflictor: 'sven_automaton_cleave_wave', value: 2350, damage_type: 1 },
+    { t: 1320.1, type: 'DOTA_COMBATLOG_DEATH', attacker: 'npc_dota_sven_automaton', target: 'npc_dota_hero_sniper', target_hero: true, target_illusion: false, inflictor: 'sven_automaton_cleave_wave' },
+    { t: 1345.0, type: 'DOTA_COMBATLOG_ITEM', attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: false, inflictor: 'item_force_staff' },
+    { t: 2110.0, type: 'DOTA_COMBATLOG_ABILITY', attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: false, inflictor: 'sniper_take_aim' },
+    { t: 2140.0, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_cogliacci_summon_box', value: 4200 },
+    { t: 2180.0, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_hero_sniper', attacker_hero: true, attacker_illusion: false, target: 'npc_dota_cogliacci_box_clown', value: 1950 },
+  ];
+}
+
+function sampleStatesJSONL() {
+  return [
+    {
+      t: 1319.5,
+      hero: 'sniper',
+      entity_kind: 'real_hero',
+      hp: 2100,
+      max_hp: 2400,
+      controls: { stunned: false, silenced: false },
+      items: [
+        { slot: 1, name: 'item_black_king_bar', cooldown: 0 },
+        { slot: 2, name: 'item_force_staff', cooldown: 12.5 },
+      ],
+    },
+  ];
+}
+
+describe('Midway live .dem replay trace pipeline', () => {
+  it('builds dota2.ai/midway-trace@1 with verified difficulty, sockets, physical Sven wave, and ready-unused saves', () => {
+    const builder = createMidwayTraceBuilder();
+    for (const r of sampleMidwayJSONL()) builder.addMidwayRow(r);
+    for (const e of sampleEventsJSONL()) builder.addEvent(e);
+    for (const s of sampleStatesJSONL()) builder.addState(s);
+    const trace = builder.finish();
+
+    expect(isMidwayTrace(trace)).toBe(true);
+    expect(trace.schema).toBe(MIDWAY_TRACE_SCHEMA);
+    expect(trace.difficulty).toBe(5);
+    expect(trace.difficulty_label).toBe('N5');
+    expect(trace.win).toBe(true);
+    expect(trace.duration_sec).toBe(2290);
+
+    const bossAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'sven' })!;
+    expect(bossAudit.verified_difficulty).toBe('N5');
+    expect(bossAudit.boss_fights).toHaveLength(1);
+    const sven = bossAudit.boss_fights[0];
+    expect(sven.damage_dealt_total).toBe(18500);
+    expect(sven.damage_taken_by_source?.[0]).toEqual({
+      source: 'sven_automaton_cleave_wave',
+      amount: 2350,
+      damage_types: ['physical'],
+    });
+    expect(sven.defensive_uses).toEqual([{ time: 1345, item: 'force_staff' }]);
+    expect(sven.items?.[0].sockets?.[0]?.penalty).toBe(13008);
+    expect(sven.items?.[0].sockets?.[1]).toBeNull();
+    expect(sven.items?.[1].sockets).toBeNull();
+
+    const deathAudit = midwayDeathAudit(trace, { hero: 'sniper', boss: 'sven' })!;
+    expect(deathAudit.total_deaths).toBe(1);
+    expect(deathAudit.deaths_with_ready_unused_save).toBe(1);
+    expect(deathAudit.deaths[0].fatal_ability).toBe('sven_automaton_cleave_wave');
+    expect(deathAudit.deaths[0].damage_type).toBe('physical');
+    expect(deathAudit.deaths[0].ready_defensive_items).toEqual(['black_king_bar']);
+    expect(deathAudit.deaths[0].pre_death_hp).toBe(2100);
+
+    const cogAudit = midwayBossAudit(trace, { hero: 'sniper', boss: 'cogliacci' })!;
+    expect(cogAudit.boss_fights[0].box_damage).toBe(4200);
+    expect(cogAudit.boss_fights[0].clown_damage).toBe(1950);
+    expect(cogAudit.boss_fights[0].opening_casts).toEqual([{ time: 2110, ability: 'sniper_take_aim' }]);
+  });
+
+  it('keeps missing states, missing affix manager, and unattributable relics strictly null/unknown (never false or 0)', () => {
+    const builder = createMidwayTraceBuilder();
+    const rows = sampleMidwayJSONL();
+    rows[0].difficulty = null as any;
+    rows[0].affix_manager_seen = false;
+    for (const r of rows) builder.addMidwayRow(r);
+    for (const e of sampleEventsJSONL()) builder.addEvent(e);
+    // Deliberately omit states.jsonl!
+    const trace = builder.finish();
+
+    expect(trace.difficulty).toBeNull();
+    expect(trace.difficulty_label).toBeNull();
+    const deathAudit = midwayDeathAudit(trace, { hero: 'sniper' })!;
+    expect(deathAudit.total_deaths).toBe(1);
+    expect(deathAudit.deaths[0].ready_defensive_items).toBeNull();
+    expect(deathAudit.deaths[0].pre_death_hp).toBeNull();
+    expect(deathAudit.deaths_with_ready_unused_save).toBeNull();
+    expect(deathAudit.gaps).toContain('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
+
+    const proj = projectMidwayTrace(trace, 'sniper', 'en')!;
+    expect(proj.relics).toHaveLength(1);
+    expect(proj.relics[0].key).toBe('training_scope');
+    expect(proj.unattributable_relics_count).toBe(1);
+    expect(proj.gaps).toContain('affix_manager_not_observed_sockets_unknown');
+    expect(proj.gaps).toContain('difficulty_not_in_replay_rules');
+  });
+
+  it('preserves null readiness and explicit gap when nearby state lacks items or defensive cooldowns', () => {
+    for (const badState of [
+      { t: 1319.5, hero: 'sniper', entity_kind: 'real_hero', hp: 2100, max_hp: 2400 }, // missing items
+      { t: 1319.5, hero: 'sniper', entity_kind: 'real_hero', hp: 2100, max_hp: 2400, items: [{ slot: 1, name: 'item_black_king_bar', cooldown: null }] }, // missing cooldown
+    ]) {
+      const builder = createMidwayTraceBuilder();
+      for (const r of sampleMidwayJSONL()) builder.addMidwayRow(r);
+      for (const e of sampleEventsJSONL()) builder.addEvent(e);
+      builder.addState(badState);
+      const trace = builder.finish();
+      const audit = midwayDeathAudit(trace, { hero: 'sniper', boss: 'sven' })!;
+      expect(audit.total_deaths).toBe(1);
+      expect(audit.deaths[0].ready_defensive_items).toBeNull();
+      expect(audit.deaths_with_ready_unused_save).toBeNull();
+      expect(audit.gaps).toContain('some_deaths_lack_complete_item_cooldown_telemetry');
+    }
+  });
+
+  it('normalizes live ability damage sources into catalog IDs + localized labels with safe fallback', () => {
+    const builder = createMidwayTraceBuilder();
+    for (const r of sampleMidwayJSONL()) builder.addMidwayRow(r);
+    for (const e of sampleEventsJSONL()) builder.addEvent(e);
+    builder.addEvent({
+      t: 1285,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_hero_sniper',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: 'npc_dota_sven_automaton',
+      inflictor: 'custom_uncataloged_blast',
+      value: 4200,
+    });
+    const trace = builder.finish();
+    const projZh = projectMidwayTrace(trace, 'sniper', 'zh')!;
+    const svenDmg = projZh.battles[0].damage!;
+    expect(svenDmg[0].source).toMatch(/^a-\d+$/);
+    expect(svenDmg[0].label).toBe('暗杀');
+    expect(kit.target(svenDmg[0].source, 'zh')).toBe('暗杀');
+    expect(svenDmg[0].amount).toBe(18500);
+    expect(svenDmg[1]).toEqual({ source: null, label: 'custom uncataloged blast', amount: 4200 });
+  });
+
+  it('accepts 4-hero Midway traces in parseLocalDemFile and createTracePipeline and attaches them in midway.answer', async () => {
+    const workDir = makeTempDir();
+    const demPath = join(workDir, '9149999004.dem');
+    writeFileSync(demPath, Buffer.concat([Buffer.from('PBDEMS2\x00'), Buffer.alloc(2048)]));
+    const storeDir = makeTempDir();
+    const store = createTraceStore(createFileStore(storeDir));
+
+    const writeFakeExtract = async (_bin: string, argv: string[]) => {
+      const outDir = argv[1];
+      const traceDir = join(outDir, 'trace');
+      mkdirSync(traceDir, { recursive: true });
+      writeFileSync(join(traceDir, 'midway.jsonl'), sampleMidwayJSONL(9149999004).map((r) => JSON.stringify(r)).join('\n') + '\n');
+      writeFileSync(join(traceDir, 'events.jsonl'), sampleEventsJSONL().map((r) => JSON.stringify(r)).join('\n') + '\n');
+      writeFileSync(join(traceDir, 'states.jsonl'), sampleStatesJSONL().map((r) => JSON.stringify(r)).join('\n') + '\n');
+      return { ok: true, match_id: 9149999004, trace_version: 5 };
+    };
+
+    const localRes = await parseLocalDemFile({
+      matchId: 9149999004,
+      demPath,
+      extractorBin: '/fake/dota-extract',
+      store,
+      runExtractorImpl: writeFakeExtract as any,
+    });
+    expect(localRes.ok).toBe(true);
+    const stored = await store.get(9149999004);
+    expect(isMidwayTrace(stored)).toBe(true);
+
+    // createTracePipeline path also accepts 4-hero Midway traces.
+    const storeDir2 = makeTempDir();
+    const store2 = createTraceStore(createFileStore(storeDir2));
+    const pipeline = createTracePipeline({
+      getMatchDetail: async () => ({ match_id: 9149999004, replay_url: 'http://replay202.valve.net/570/9149999004_12345.dem.bz2' }),
+      extractorBin: '/fake/dota-extract',
+      store: store2,
+      downloadImpl: async (_url: string, dest: string) => {
+        writeFileSync(dest, Buffer.concat([Buffer.from('PBDEMS2\x00'), Buffer.alloc(2048)]));
+        return { bytes: 2056, edges: [] };
+      },
+      runExtractorImpl: writeFakeExtract as any,
+    });
+    const pipeRes = await pipeline.run(9149999004);
+    expect(pipeRes.ok).toBe(true);
+    expect(isMidwayTrace(await store2.get(9149999004))).toBe(true);
+
+    // Rejects a 3-hero malformed Midway trace in parseLocalDemFile.
+    const badRes = await parseLocalDemFile({
+      matchId: 9149999004,
+      demPath,
+      extractorBin: '/fake/dota-extract',
+      store: store2,
+      runExtractorImpl: writeFakeExtract as any,
+      buildImpl: async () => ({ schema: MIDWAY_TRACE_SCHEMA, match_id: 9149999004, heroes: [{ slot: 0, hero: 'sniper' }] }) as any,
+    });
+    expect(badRes).toEqual({ ok: false, reason: 'extract_failed' });
+
+    // End-to-end midway.answer attaches builder-produced trace (checking loaded.heroes) and exposes it to tools.
+    let briefSeen = '';
+    let turn = 0;
+    const midway = createMidwayService({
+      getMatchDetail: async () => ({
+        match_id: 9149999004,
+        start_time: 1796860800,
+        duration: 2290,
+        game_mode: 19,
+        lobby_type: 12,
+        radiant_win: true,
+        players: [
+          { player_slot: 0, hero_id: 35, level: 25, deaths: 1, item_neutral: catalog.activator },
+          { player_slot: 1, hero_id: 72, level: 25, deaths: 0, item_neutral: catalog.activator },
+          { player_slot: 2, hero_id: 128, level: 25, deaths: 0, item_neutral: catalog.activator },
+          { player_slot: 3, hero_id: 104, level: 25, deaths: 0, item_neutral: catalog.activator },
+        ],
+      }),
+      live: false,
+      readTrace: async (id) => store.get(id),
+    });
+    const parsedBody = midway.parse({
+      mode: 'review',
+      hero: 'sniper',
+      lang: 'zh',
+      run: { id: '9149999004', stage: 'second', boss: 'sven', notes: '' },
+      question: '我斯温那波为什么死的？',
+    });
+    const out: any = await midway.answer({
+      body: parsedBody,
+      complete: async ({ messages }: any) => {
+        turn += 1;
+        if (turn === 1) {
+          briefSeen = String(messages.find((m: any) => m.role === 'user')?.content ?? '');
+          return {
+            text: '',
+            toolCalls: [{ id: 'c1', name: 'pve_replay_death_audit', args: { boss: 'sven' } }],
+            usage: { input: 100, output: 20 },
+          };
+        }
+        return {
+          text: '本场录像核实为 N5，你在 22:00 斯温战阵亡前黑皇杖已经转好未开启，建议提前交出。',
+          toolCalls: [],
+          usage: { input: 200, output: 40 },
+        };
+      },
+    });
+    expect(briefSeen).toContain('"has_live_replay_trace":true');
+    expect(out.status).toBe('ok');
+    expect(out.tool_calls.map((t: any) => t.name)).toContain('pve_replay_death_audit');
+  });
+
+  it('auto-detects trace/midway.jsonl in buildTraceFromExtract and round-trips through createTraceStore while keeping PvP blocked', async () => {
+    const extractDir = makeTempDir();
+    const traceDir = join(extractDir, 'trace');
+    mkdirSync(traceDir, { recursive: true });
+    writeFileSync(join(traceDir, 'midway.jsonl'), sampleMidwayJSONL(9149999002).map((r) => JSON.stringify(r)).join('\n') + '\n');
+    writeFileSync(join(traceDir, 'events.jsonl'), sampleEventsJSONL().map((r) => JSON.stringify(r)).join('\n') + '\n');
+    writeFileSync(join(traceDir, 'states.jsonl'), sampleStatesJSONL().map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+    const built = await buildTraceFromExtract(extractDir);
+    expect(isMidwayTrace(built)).toBe(true);
+    expect(built.match_id).toBe(9149999002);
+    expect(traceIsOutdated(built)).toBe(false);
+
+    const storeDir = makeTempDir();
+    const traceStore = createTraceStore(createFileStore(storeDir));
+    await traceStore.put(9149999002, gzipSync(Buffer.from(JSON.stringify(built))));
+    const loaded = await traceStore.get(9149999002);
+    expect(isMidwayTrace(loaded)).toBe(true);
+    expect(loaded?.difficulty_label).toBe('N5');
+    // Mismatched match_id in blob is rejected
+    await traceStore.put(9149999003, gzipSync(Buffer.from(JSON.stringify(built))));
+    expect(await traceStore.get(9149999003)).toBeNull();
+
+    // Agent service keeps PvP /r/:id blocked even when a Midway trace exists in the store!
+    const agent = createAgentService({
+      traces: traceStore,
+      docs: null,
+      getMatchDetail: async () => null,
+    });
+    const avail: any = await agent.availability(9149999002);
+    expect(avail.review_supported).toBe(false);
+    expect(avail.unsupported_reason).toBe('pve_not_supported');
+    expect(avail.midway_match_id).toBe('9149999002');
+    expect(avail.midway_players).toHaveLength(4);
+    expect(await agent.readMidwayTrace(9149999002)).not.toBeNull();
+
+    // Midway service exposes trace summary & privacy-safe AI tools (no visitor match_id leaked to LLM!)
+    const prepareSpy = vi.fn(async () => ({ status: 'running', stage: 'locating' }));
+    const midway = createMidwayService({
+      getMatchDetail: async () => null,
+      live: false,
+      readTrace: agent.readMidwayTrace,
+      traceState: agent.midwayTraceState,
+      prepareTrace: prepareSpy,
+    });
+    const summaryRes = await midway.readTraceSummary('9149999002', 'sniper', 'zh');
+    expect(summaryRes.data?.status).toBe('ready');
+    expect(summaryRes.data?.trace?.difficulty_label).toBe('N5');
+    expect(summaryRes.data?.trace?.battles[0].boss).toBe('sven');
+    expect(summaryRes.data?.trace?.deaths?.deaths_with_ready_unused_save).toBe(1);
+
+    const body = { mode: 'review', hero: 'sniper', lang: 'zh', run: { id: '9149999002', stage: 'second', boss: 'sven', notes: '' } };
+    for (const tool of ['pve_run_inspection', 'pve_replay_boss_audit', 'pve_replay_death_audit']) {
+      const visible = stripToolEvidence(runMidwayTool(tool, { boss: 'sven' }, { body, trace: loaded }));
+      expect(JSON.stringify(visible)).not.toContain('9149999002');
+    }
+  });
+});

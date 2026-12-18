@@ -1080,6 +1080,11 @@ app.use(createMidwayRouter({
     live: process.env.MIDWAY_LIVE_DISABLED !== '1',
     search: process.env.AGENT_WEB_SEARCH !== '0' && process.env.DEEPSEEK_API_KEY
       ? (args, opts) => webSearchFromEnv()(args, opts) : null,
+    readTrace: agentService.readMidwayTrace,
+    traceState: agentService.midwayTraceState,
+    prepareTrace: agentService.prepareMidway,
+    createUploadUrl: agentService.createMidwayUploadUrl,
+    prepareUploaded: agentService.prepareMidwayUploaded,
   }),
 }));
 

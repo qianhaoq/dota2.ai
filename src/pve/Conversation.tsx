@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar } from '../coach/OwnModel';
-import { AgentApiError, type AdvisorEvidence } from '../agent/api';
+import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
 import { CoachReply, CoachSource } from './CoachReply';
 import { combat, counters, defense, encounters, gem, rooms, type AttackTopic } from './combat';
-import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
+import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
 import type { PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
@@ -42,6 +42,23 @@ const C = {
   unsupported: words('The answer could not be verified. Try a more specific question.', '这次回答未能通过核验。可以换一个更具体的问题重试。', 'Ответ не удалось проверить. Попробуй задать более точный вопрос.', 'No se pudo verificar la respuesta. Prueba con una pregunta más concreta.'),
   failed: words('Could not complete this turn. Check the match or try again.', '本次回答未完成，请检查对局信息或重试。', 'Не удалось получить ответ. Проверь матч или повтори попытку.', 'No se pudo responder. Revisa la partida o vuelve a intentarlo.'),
   privacy: words('Omit names, Steam IDs and account details.', '请勿填写姓名、Steam ID 或账号信息。', 'Не указывай имя, Steam ID и личные данные.', 'Omite nombres, Steam ID y datos de cuenta.'),
+  squad: words('Teammates (optional, up to 3)', '队友阵容（可选，最多 3 位）', 'Союзники (до 3, необязательно)', 'Compañeros (opcional, hasta 3)'),
+  squadPrompt: words('How should our squad split roles, wave clear, saves and souvenirs for N5?', '我们这套阵容打 N5 怎么分工清场、保命、救箱子和选纪念品？', 'Как нашей команде распределить роли, зачистку, спасения и сувениры на N5?', '¿Cómo debería repartir roles, limpieza, salvadas y recuerdos este equipo para N5?'),
+  clearSquad: words('Clear teammates', '清空队友', 'Сбросить союзников', 'Quitar compañeros'),
+  checking: words('Checking', '查阅', 'Проверка', 'Consultando'),
+};
+
+const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
+  pve_hero_guide: words('Hero guide', '英雄打法', 'Гайд героя', 'Guía del héroe'),
+  pve_souvenir_compare: words('Souvenirs', '纪念品对比', 'Сувениры', 'Recuerdos'),
+  pve_items_and_augments: words('Items & augments', '装备与强化', 'Предметы и усиления', 'Objetos y mejoras'),
+  pve_encounter_math: words('Boss & survival math', '首领与承伤算力', 'Босс и расчёт урона', 'Jefe y cálculo de daño'),
+  pve_squad_analysis: words('Squad synergy', '4 人阵容协同', 'Синергия отряда', 'Sinergia del equipo'),
+  pve_exchange_planner: words('Strange Exchange', '局外点数规划', 'Обмен диковин', 'Intercambio'),
+  pve_verified_clears: words('N5 clear examples', 'N5 通关实录', 'Победы на N5', 'Victorias N5'),
+  pve_run_inspection: words('Run record', '本局战报与记录', 'Запись забега', 'Registro de partida'),
+  pve_replay_boss_audit: words('Replay boss audit', '录像首领审计', 'Разбор боссов из реплея', 'Auditoría de jefes del replay'),
+  pve_replay_death_audit: words('Replay death audit', '录像阵亡审计', 'Разбор смертей из реплея', 'Auditoría de muertes del replay'),
 };
 
 function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
@@ -99,7 +116,7 @@ function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
   </section>;
 }
 
-type Turn = { q: string; a: string; evidence: AdvisorEvidence[] };
+type Turn = { q: string; a: string; evidence: AdvisorEvidence[]; turn_manifest?: string };
 function errorCopy(code: string) {
   if (code.startsWith('byok_')) return C.key;
   if (['rate_limited', 'caller_daily_cap', 'daily_cap', 'busy'].includes(code)) return T.limited;
@@ -114,6 +131,7 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   verifiedId?: string | null;
 }) {
   const { lang, L } = useLang();
+  const [squad, setSquad] = useState<string[]>([]);
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
   const threatQuestion = (t: AttackTopic) => {
     if ('room' in t) return [L(rooms[t.room].name), L(C.room)].join(' · ');
@@ -122,7 +140,9 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   };
   const suggested = choice ? [choice.points + ' ' + L(labels.points), L(exchange.goals[choice.goal]), L(C.points)].join(' · ')
     : topic && typeof topic === 'object' ? threatQuestion(topic)
-    : topic ? drills[topic][lang].title + ' · ' + L(C.apply) : options.length ? L(C.compare) : '';
+    : topic ? drills[topic][lang].title + ' · ' + L(C.apply)
+    : options.length ? L(C.compare)
+    : squad.length ? L(C.squadPrompt) : '';
   const [question, setQuestion] = useState(suggested);
   const lastSuggestion = useRef(suggested);
   useEffect(() => {
@@ -131,12 +151,17 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     lastSuggestion.current = suggested;
   }, [suggested]);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [steps, setSteps] = useState<ToolStep[]>([]);
+  const [draftStream, setDraftStream] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const startReview = run && !turns.length;
   const prompt = startReview ? L(C.prompt) : turns.length ? L(C.follow) : L(C.question);
+  const toggleTeammate = (key: string) => {
+    setSquad(prev => prev.includes(key) ? prev.filter(k => k !== key) : prev.length < 3 ? [...prev, key] : prev);
+  };
   const send = async () => {
     if (busy || controller.current) return;
     const q = question.trim() || (startReview ? L(C.prompt) : '');
@@ -145,23 +170,37 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     controller.current = ac;
     setBusy(true);
     setError('');
+    setSteps([]);
+    setDraftStream('');
     let answer = '';
     let evidence: AdvisorEvidence[] = [];
+    let manifest: string | undefined;
     let failure = '';
     try {
       await askOnSurface('/api/pve/chat', {
-        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll, choice, ...(build ? { build } : {}),
-        history: turns.slice(-4).map(({ q, a }) => ({ q, a })),
+        lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
+        ...(!run && squad.length ? { squad } : {}),
+        choice, ...(build ? { build } : {}),
+        history: turns.slice(-4).map(({ q, a, turn_manifest }) => ({ q, a, ...(turn_manifest ? { turn_manifest } : {}) })),
       }, {
-        onStep: () => {},
+        onStep: step => { if (!ac.signal.aborted) setSteps(prev => [...prev, step]); },
+        onDelta: delta => {
+          answer += delta;
+          if (!ac.signal.aborted) setDraftStream(answer);
+        },
+        onReplace: text => {
+          answer = text;
+          if (!ac.signal.aborted) setDraftStream(answer);
+        },
         onText: text => { answer = text; },
         onEvidence: rows => { evidence = rows; },
+        onManifest: m => { manifest = m; },
         onError: code => { failure = code; },
       }, ac.signal);
       if (ac.signal.aborted) return;
       if (failure || !answer || !evidence.length) setError(failure || 'unsupported_answer');
       else {
-        setTurns(prev => [...prev, { q, a: answer, evidence }]);
+        setTurns(prev => [...prev, { q, a: answer, evidence, ...(manifest ? { turn_manifest: manifest } : {}) }]);
         setQuestion('');
       }
     } catch (e) {
@@ -169,7 +208,11 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     } finally {
       if (controller.current === ac) {
         controller.current = null;
-        if (!ac.signal.aborted) setBusy(false);
+        if (!ac.signal.aborted) {
+          setBusy(false);
+          setSteps([]);
+          setDraftStream('');
+        }
       }
     }
   };
@@ -180,6 +223,17 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
         {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
       </div>
       {!!options.length && <p className="mw-tag">{options.join(' · ')}</p>}
+      {!run && <details className="mw-squad-picker">
+        <summary>{L(C.squad)}{squad.length ? ` · ${squad.map(k => L(heroes.find(h => h.key === k)!)).join(' · ')}` : ''}<Icon name="down" size={14} /></summary>
+        <div className="mw-squad-grid">
+          {heroes.filter(h => h.key !== hero.key).map(h => (
+            <button key={h.key} type="button" aria-pressed={squad.includes(h.key)}
+              disabled={!squad.includes(h.key) && squad.length >= 3}
+              onClick={() => toggleTeammate(h.key)}>{L(h)}</button>
+          ))}
+        </div>
+        {!!squad.length && <button type="button" className="mw-text" onClick={() => setSquad([])}>{L(C.clearSquad)}</button>}
+      </details>}
       {(topic || choice) && suggested !== question && <button type="button" className="mw-text" disabled={busy}
         onClick={() => setQuestion(suggested)}>{suggested}</button>}
       <div className="mw-history" aria-live="polite">
@@ -195,6 +249,18 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
             </details>
           </article>
         ))}
+        {busy && (steps.length > 0 || draftStream) && (
+          <article className="mw-stream-draft">
+            {steps.length > 0 && <div className="mw-steps" role="status">
+              {steps.map((s, idx) => (
+                <span key={idx} className="mw-step-chip">
+                  {L(C.checking)} {TOOL_LABELS[s.tool] ? L(TOOL_LABELS[s.tool]) : s.tool}{s.about ? ` · ${s.about}` : ''}
+                </span>
+              ))}
+            </div>}
+            {draftStream && <CoachReply answer={draftStream} />}
+          </article>
+        )}
       </div>
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
         <textarea aria-label={prompt} rows={startReview ? 2 : 3} maxLength={600} placeholder={prompt}
@@ -207,17 +273,17 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
           }} />
         <div className="mw-row">
           <span className="mw-note">{L(C.privacy)}</span>
-          {busy ? <button type="button" className="mw-secondary" onClick={() => { controller.current?.abort(); controller.current = null; setBusy(false); }}>
+          {busy ? <button type="button" className="mw-secondary" onClick={() => { controller.current?.abort(); controller.current = null; setBusy(false); setSteps([]); setDraftStream(''); }}>
             <Icon name="close" size={16} /> {L(T.stop)}
           </button> : <button className="mw-primary" type="submit" disabled={!startReview && !question.trim()}>
             <Icon name={startReview ? 'review' : 'send'} size={16} />{L(startReview ? C.review : T.submit)}
           </button>}
         </div>
       </form>
-      {busy && <p role="status" className="mw-note">{L(C.thinking)}</p>}
+      {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />
-      {!run && !options.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
+      {!run && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
     </div>
   );
 }
