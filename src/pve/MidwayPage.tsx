@@ -12,7 +12,7 @@ import type { Hero, View } from './api';
 import { encounters, isBoss, isRoom, type AttackTopic } from './combat';
 import { HeroGuide } from './HeroGuide';
 import { Updates } from './Updates';
-import { Conversation } from './Conversation';
+import { Conversation, MY_RUNS_QUESTION } from './Conversation';
 import { RunReview } from './RunReview';
 import { MyRuns, tallyLabel } from './MyRuns';
 import { unbeaten, useMyRuns, useRunsAccount } from './runsStore';
@@ -129,6 +129,8 @@ export function MidwayPage() {
   const rawRoom = params.get('room');
   const room = !move && !boss && isRoom(rawRoom) ? rawRoom : null;
   const [topic, setTopic] = useState<Move | 'points' | AttackTopic | null>(null);
+  const [asking, setAsking] = useState<{ id: number; hero: string; text: string } | null>(null);
+  const askSeq = useRef(0);
   const choice = pointChoice(params);
   const tab = params.get('tab') as View;
   const view: View = views.includes(tab) ? tab : params.has('match') ? 'review' : 'guide';
@@ -263,9 +265,18 @@ export function MidwayPage() {
               guide={() => visit('guide')} />}
             <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} build={loadout.shared}
               topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
+              externalPrompt={asking} onExternalPromptConsumed={() => setAsking(null)}
               key={[lang, hero.key, roll, loadout.active].join(':')} /></div>
             <div hidden={view !== 'review'}>
               <MyRuns hero={hero} collapsed={!!params.get('match')} onSelect={select}
+                onAsk={h => {
+                  // To the coach with this hero and the question about the reader's own record. The coach's box is
+                  // made anew for another hero; the question waits for it and is asked once.
+                  askSeq.current += 1;
+                  setAsking({ id: askSeq.current, hero: h.key, text: L(MY_RUNS_QUESTION) });
+                  setTopic(null);
+                  change({ hero: h.key, tab: 'ask', ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, build: null, phase: null } : {}) });
+                }}
                 onReview={(id, h) => { if (h.key !== hero.key) setTopic(null); change({ hero: h.key, match: id, tab: 'review', example: null }); }} />
               <RunReview key={[lang, params.get('match'), params.get('example')].join(':')} example={params.get('example')}
                 hero={hero} selected={!!selected} active={view === 'review'} matchId={params.get('match')}

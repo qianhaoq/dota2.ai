@@ -149,6 +149,12 @@
     "ru": "Только N5 · победы / забеги с героем",
     "es": "Solo N5 · victorias / partidas con el héroe"
   },
+  "myRuns": {
+    "en": "My runs",
+    "zh": "我的对局",
+    "ru": "Мои забеги",
+    "es": "Mis partidas"
+  },
   "n5Sample": {
     "en": "N5 only · runs won / runs started with it",
     "zh": "仅 N5 · 胜场 / 以它开局的场次",

@@ -9,6 +9,7 @@ import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, la
 import type { PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
+import { useRunsAccount } from './runsStore';
 
 const C = {
   room: words('How do I play this room and what should I watch for?', '这关怎么打，有哪些容易踩的坑？', 'Как пройти этот этап и чего опасаться?', '¿Cómo paso esta sala y qué peligros hay?'),
@@ -47,6 +48,13 @@ const C = {
   clearSquad: words('Clear teammates', '清空队友', 'Сбросить союзников', 'Quitar compañeros'),
   checking: words('Checking', '查阅', 'Проверка', 'Consultando'),
   chipsLabel: words('Quick questions', '一键诊断提问', 'Быстрые вопросы', 'Preguntas rápidas'),
+  chipMine: words('My record with this hero', '我这个英雄的战绩', 'Мои забеги этим героем', 'Mi historial con este héroe'),
+  chipMineQ: words(
+    'Look at my own runs with this hero: how many have I played and won, where do my latest runs end, and what should I change first?',
+    '看看我自己用这个英雄的对局记录：打了几把、赢了几把，最近几把都打到哪里输的，我最该先改什么？',
+    'Посмотри мои забеги этим героем: сколько сыграно и выиграно, где заканчиваются последние и что менять первым?',
+    'Mira mis partidas con este héroe: cuántas he jugado y ganado, dónde terminan las últimas y qué debo cambiar primero.',
+  ),
   chipBreakthrough: words('0→1 clear plan', '0→1 卡关突破路线', 'План первого прохождения', 'Plan 0→1 para pasar N5'),
   chipBreakthroughQ: words('I keep getting stuck in Midway of Madness. Give me a concrete 0-to-1 plan: easiest 4-hero starter squad, opening souvenirs, personal saves, and how to beat the boss that wipes me.', '我一直卡在迷乱奇境打不过，请给我一套最稳的 0 到 1 突破路线：最易上手的 4 人入门阵容、当前英雄开局纪念品与保命装、以及通关最关键的生存要点。', 'Я застрял в «Балагане безумия». Дай чёткий план с 0 до 1: самый простой отряд из 4 героев, стартовые сувениры, сейв-предметы и главные правила выживания.', 'Me quedo atascado en el Circo de la Locura. Dame un plan 0→1: escuadrón inicial más fácil de 4 héroes, recuerdos iniciales, objetos defensivos y claves de supervivencia.'),
   chipHeroPlan: words('Hero N5 build', '当前英雄 N5 路线', 'Билд героя на N5', 'Ruta N5 del héroe'),
@@ -64,6 +72,9 @@ const C = {
   revClearDiffQ: words('Compare my run against this hero’s N5 guide and verified N5 clear: what are the top 3 concrete fixes for my next attempt?', '把本场出装、保命装和强化对照该英雄的攻略和 N5 通关实录，给出下局最优先改的三件事。', 'Сравни мой забег с гайдом героя и подтверждённой победой на N5: какие 3 конкретных изменения сделать в следующей попытке?', 'Compara mi partida con la guía y una victoria verificada de N5: ¿cuáles son los 3 cambios prioritarios para el próximo intento?'),
 };
 
+/** What "Ask the coach" under My runs asks: the same question as the chip, so the two never drift apart. */
+export const MY_RUNS_QUESTION = C.chipMineQ;
+
 const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_hero_guide: words('Hero guide', '英雄打法', 'Гайд героя', 'Guía del héroe'),
   pve_souvenir_compare: words('Souvenirs', '纪念品对比', 'Сувениры', 'Recuerdos'),
@@ -77,6 +88,7 @@ const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_replay_death_audit: words('Replay death audit', '录像阵亡审计', 'Разбор смертей из реплея', 'Auditoría de muertes del replay'),
   pve_replay_team_audit: words('4-hero replay audit', '4 人录像全队审计', 'Аудит всего отряда', 'Auditoría del equipo'),
   pve_breakthrough_plan: words('0→1 breakthrough plan', '0→1 突破方案', 'План прохождения', 'Plan 0→1'),
+  pve_my_runs: words('Your runs', '你的对局记录', 'Ваши забеги', 'Tus partidas'),
 };
 
 function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
@@ -169,6 +181,7 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     setQuestion(text => !text || text === last ? suggested : text);
     lastSuggestion.current = suggested;
   }, [suggested]);
+  const account = useRunsAccount();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [steps, setSteps] = useState<ToolStep[]>([]);
   const [draftStream, setDraftStream] = useState('');
@@ -200,6 +213,8 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
         lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
         ...(!run && squad.length ? { squad } : {}),
         choice, ...(build ? { build } : {}),
+        // The account bound under "My runs": the coach can then read the reader's own runs from the public record.
+        ...(account ? { account } : {}),
         history: turns.slice(-4).map(({ q, a, turn_manifest }) => ({ q, a, ...(turn_manifest ? { turn_manifest } : {}) })),
       }, {
         onStep: step => { if (!ac.signal.aborted) setSteps(prev => [...prev, step]); },
@@ -263,6 +278,8 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
         { label: L(C.revClearDiff), text: L(C.revClearDiffQ) },
       ]
     : [
+        // Only with an account bound: without one the coach has no record of the reader to look at.
+        ...(account ? [{ label: L(C.chipMine), text: L(C.chipMineQ) }] : []),
         { label: L(C.chipBreakthrough), text: L(C.chipBreakthroughQ) },
         { label: L(C.chipHeroPlan), text: L(C.chipHeroPlanQ) },
         { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },

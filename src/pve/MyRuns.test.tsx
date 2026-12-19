@@ -299,6 +299,61 @@ describe('My runs on the event page (#794)', () => {
     }
   });
 
+  it('takes a hero never won with to the coach, with the question about the reader\'s own record (#809)', async () => {
+    bindAccount('12345678');
+    const onAsk = vi.fn();
+    transport.mockResolvedValueOnce(Response.json(history));
+    render(<MemoryRouter initialEntries={['/pve?lang=zh']}><I18nProvider>
+      <div className="mw"><MyRuns hero={heroFor('axe')!} collapsed={false} onReview={onReview} onSelect={onSelect} onAsk={onAsk} /></div>
+    </I18nProvider></MemoryRouter>);
+    await waitFor(() => expect(block().textContent).toContain('打过还没赢过'));
+    fireEvent.click(screen.getByRole('button', { name: '问教练为什么 · ' + heroFor('lina')!.zh }));
+    expect(onAsk).toHaveBeenLastCalledWith(heroFor('lina'));
+    cleanup();
+
+    // Without the callback (a host with no coach beside the list) there is no such button.
+    resetMyRunsForTests();
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount();
+    await waitFor(() => expect(block().textContent).toContain('打过还没赢过'));
+    expect(screen.queryByRole('button', { name: /问教练为什么/ })).toBeNull();
+  });
+
+  it('asks the coach from the page: the hero, the question and the bound account go with the request (#809)', async () => {
+    bindAccount('12345678');
+    const sent: { url: string; body: any }[] = [];
+    transport.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/pve/players/12345678/runs') return Response.json(history);
+      if (url === '/api/pve/chat') {
+        sent.push({ url, body: JSON.parse(String(init?.body)) });
+        return new Response([{ evidence: [{ kind: 'guide', label: '我的对局', detail: '莉娜 0/1' }] }, { text: '莉娜你打了 1 把，还没赢过。' }, { done: true }].map(f => 'data: ' + JSON.stringify(f) + '\n\n').join(''),
+          { headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      return Response.json({ code: 'failed' }, { status: 502 });
+    });
+    render(<MemoryRouter initialEntries={['/pve?lang=zh&hero=axe&tab=review']}><I18nProvider><MidwayPage /></I18nProvider></MemoryRouter>);
+    await waitFor(() => expect(block().textContent).toContain('打过还没赢过'));
+    fireEvent.click(screen.getByRole('button', { name: '问教练为什么 · ' + heroFor('lina')!.zh }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toMatchObject({ hero: 'lina', mode: 'ask', lang: 'zh', account: '12345678' });
+    expect(sent[0].body.question).toContain('我自己用这个英雄的对局记录');
+    expect(sent[0].body.run).toBeUndefined();
+    // Asked once: the answer arriving does not ask again.
+    await waitFor(() => expect(document.querySelector('.mw-history article')).not.toBeNull());
+    expect(sent).toHaveLength(1);
+  });
+
+  it('offers the question about the reader\'s record only with an account bound (#809)', async () => {
+    const page = () => render(<MemoryRouter initialEntries={['/pve?lang=zh&hero=axe&tab=ask']}><I18nProvider><MidwayPage /></I18nProvider></MemoryRouter>);
+    page();
+    expect(screen.queryByRole('button', { name: '我这个英雄的战绩' })).toBeNull();
+    cleanup();
+    bindAccount('12345678');
+    transport.mockResolvedValue(Response.json(history));
+    page();
+    expect(screen.getByRole('button', { name: '我这个英雄的战绩' })).toBeTruthy();
+  });
+
   it('tells an empty list from a list that could not be read', async () => {
     bindAccount('12345678');
     transport.mockResolvedValueOnce(Response.json(none));

@@ -49,6 +49,7 @@ const M = {
   stuck: words('Played, not won yet', '打过还没赢过', 'Играл, но ещё не побеждал', 'Jugados sin victoria'),
   noneStuck: words('You have won with every hero you have played.', '你打过的英雄都赢过。', 'Ты побеждал каждым героем, которым играл.', 'Has ganado con todos los héroes que has jugado.'),
   reviewLast: words('Review the latest loss', '复盘最近输的一把', 'Разобрать последнее поражение', 'Analizar la última derrota'),
+  askCoach: words('Ask the coach why', '问教练为什么', 'Спросить тренера почему', 'Preguntar al entrenador por qué'),
   reviewThis: words('Review', '复盘这把', 'Разобрать', 'Analizar'),
   refresh: words('Refresh', '刷新', 'Обновить', 'Actualizar'),
   change: words('Use another account', '换一个账号', 'Другой аккаунт', 'Usar otra cuenta'),
@@ -151,9 +152,11 @@ function RunRow({ run, hero, onReview }: { run: MyRun; hero: Hero; onReview: (id
  * from a lost run into its review. Shows facts from the public list only: it has no difficulty, so nothing here
  * marks an N5 clear.
  */
-export function MyRuns({ hero, collapsed, onReview, onSelect }: {
+export function MyRuns({ hero, collapsed, onReview, onSelect, onAsk }: {
   hero: Hero; collapsed: boolean;
   onReview: (id: string, hero: Hero) => void; onSelect: (hero: Hero) => void;
+  /** Take the hero to the coach with the question about the reader's own record. Absent: no such button. */
+  onAsk?: (hero: Hero) => void;
 }) {
   const { lang, L } = useLang();
   const supported = useRunsSupported();
@@ -239,8 +242,12 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
                         </small>}
                       </span>
                     </button>
-                    {row.last_loss && <button type="button" className="mw-secondary" onClick={() => onReview(row.last_loss!, h)}
-                      aria-label={L(M.reviewLast) + ' · ' + L(h)}>{L(M.reviewLast)}</button>}
+                    {(row.last_loss || onAsk) && <span className="mw-mine-acts">
+                      {row.last_loss && <button type="button" className="mw-secondary" onClick={() => onReview(row.last_loss!, h)}
+                        aria-label={L(M.reviewLast) + ' · ' + L(h)}>{L(M.reviewLast)}</button>}
+                      {onAsk && <button type="button" className="mw-secondary" onClick={() => onAsk(h)}
+                        aria-label={L(M.askCoach) + ' · ' + L(h)}>{L(M.askCoach)}</button>}
+                    </span>}
                   </li>
                 );
               })}
