@@ -1,6 +1,6 @@
 ---
 name: dota2ai
-description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, role-segmented cross-match player trends, live patch & meta advisor, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, inspect multi-game trends, ask about the current patch/meta, why they lost, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
+description: Review a player's own public Dota 2 games with dota2.ai inside DSH — the replay review with checked evidence, replay-backed follow-up questions, role-segmented cross-match player trends, live patch & meta advisor, Midway of Madness (迷乱奇境 · Puppet King N5) PvE coach & live .dem replay reviewer, match scoreboards, recent games, hero-vs-hero matchups, and offline Dota 2 Wiki mechanics & hero/item interaction lookups. Use when someone asks to review a Dota 2 match, inspect multi-game trends, ask about the current patch/meta, get Midway of Madness PvE help or replay review, why they lost, how their last game went, or how Dota 2 mechanics, dispels, BKB, Break, or hero/item interactions work.
 ---
 
 # dota2.ai coach (DSH plugin)
@@ -8,8 +8,8 @@ description: Review a player's own public Dota 2 games with dota2.ai inside DSH 
 dota2.ai reviews one player's public Dota 2 game from its Valve replay and backs
 every point with numbers from that replay. Inside DSH:
 
-- `dota2ai_replay_review`, `dota2ai_replay_ask`, and `dota2ai_patch_advisor`
-  run locally using **DSH's own
+- `dota2ai_replay_review`, `dota2ai_replay_ask`, `dota2ai_patch_advisor`, and
+  `dota2ai_pve_coach` run locally using **DSH's own
   configured model** (no separate `dota2.ai` API key needed), checking replay
   claims against the parsed replay trace cached under `$DSH_HOME/dota2ai`.
   Structured numeric match metrics (never prior LLM prose) are stored locally in
@@ -22,11 +22,13 @@ every point with numbers from that replay. Inside DSH:
   percentile checkup benchmarks, checked evidence drawers, copyable battle
   summary (without public links), model switcher, follow-up coach Q&A, and the
   player page's cross-match habits snapshot.
-- For **Midway of Madness** (迷乱奇境), open **PVE** in the panel. Pick the
-  event hero to see its Puppet King (N5) guide, check recent sources or ask
-  the host model. In **Run review**, paste the public match ID and choose
-  one of the four heroes, or describe the attempt. Treat difficulty and notes
-  as self-reported. The ten-player replay tools do not score this event.
+- For **Midway of Madness** (迷乱奇境 · Puppet King N5), call `dota2ai_pve_coach`
+  directly in chat (or open **PVE** in the panel). It runs locally on your DSH
+  model with all 12 PvE lookup & live `.dem` audit tools: 0-to-1 starter squads,
+  opening souvenirs, Strange Exchange allocation, boss/Encore survival math, and
+  4-player replay review (live `.dem` boss sockets, eldritch penalties, deaths
+  with ready-unused saves, and full-team audits). Never claim N5 difficulty
+  without a verified replay; the 10-player PvP replay tools do not score this event.
 
 You relay and organise what the tools return; you do not add Dota knowledge of
 your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`, or `es`).
@@ -46,6 +48,7 @@ your own. Answer in the user's language and pass it as `lang` (`en`, `zh`, `ru`,
 | Role-segmented cross-match habits & trajectory (`core` vs `support`) | `dota2ai_player_trends({account, lang?})` |
 | Player-level cross-match diagnosis & losing-streak coach over up to 30 Standard PvP games (`standard` or `ranked` scope; excludes Turbo/PVE/Custom) | `dota2ai_player_coach({account, scope?, hero?, question?, lang?})` |
 | Live patch notes, meta deltas & patch Q&A (DSH host model) | `dota2ai_patch_advisor({question, lang?})` |
+| Midway of Madness (迷乱奇境 · N5) 0-to-1 PvE coach & live `.dem` replay reviewer (DSH host model) | `dota2ai_pve_coach({question?, hero?, match_id?, stage?, boss?, squad?, points?, goal?, notes?, parse_dem?, lang?})` |
 
 `hero`: key (`queen_of_pain`), English or Chinese name, or hero id. `account`:
 a Steam friend code (the number in Dota 2's friends tab) or a
@@ -160,6 +163,13 @@ resolved, so ask for the friend code.
 - `dota2ai_patch_advisor`: answers patch and meta questions locally via your DSH
   model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.
   Quote exact numbers and surface any `unverified` notes honestly.
+- `dota2ai_pve_coach`: agent-native Midway of Madness (迷乱奇境 · N5) coach and
+  replay reviewer running locally via your DSH model. Pass `question` (and
+  optional `hero`, `squad`, `points`, `goal`, `boss`, `stage`) for 0-to-1
+  breakthrough plans, or pass `match_id` (plus `hero`, optional `parse_dem: true`)
+  for full 4-player replay audits (live `.dem` verified difficulty, boss sockets,
+  eldritch penalties, ready-unused defensive saves, and full-team boss DPS share).
+  Never claim N5 difficulty unless confirmed by a parsed replay (`evidence` / `trace_status`).
 
 ## Workflows
 

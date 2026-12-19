@@ -51,13 +51,13 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 12,
-  midway: '7e214d6859568c12439db3fa42ed63469544d336af58a32c0bb5aa76241b08f0',
+  midwayVersion: 13,
+  midway: '7ba4ef6accc20fb54d656bde332265fa379b454c56e9309ae412c2822214b685',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
-  externalToolDocs: 'b803f1c0114ba6bcc0100178ce511531e9728b183f5fa8f7b9762cb8d54f37b3',
+  externalToolDocs: 'd2159df4eb7658053a2870fdd77eab2783c6dddbedd6275cabf13f380d64805f',
 };
 
 function promptHash() {

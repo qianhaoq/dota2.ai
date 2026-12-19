@@ -97,6 +97,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 | `dota2ai_player_trends` | Role-segmented cross-match habits & trajectory (`by_role_group.core` vs `support`, `up` / `down` / `flat` deltas) from already-cached replays |
 | `dota2ai_player_coach` | Player-level in-game root-cause diagnosis & "how to win" playbook across up to 30 recent Standard PvP matches (excludes Turbo, Bot/PVE & Custom), combining role-isolated 1 Hz replay diagnostics, STRATZ item/length benchmarks, Dota 2 Wiki/KB mechanics, and local `$DSH_HOME/dota2ai/player-history.json` |
 | `dota2ai_patch_advisor` | Live patch & meta advisor powered by your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data |
+| `dota2ai_pve_coach` | Agent-native Midway of Madness (迷乱奇境 · N5) 0-to-1 PvE coach and live `.dem` replay reviewer powered by your DSH model (starter squads, souvenirs, items/augments, Strange Exchange, boss/Encore math, and 4-player replay audits) |
 
 ## Settings
 

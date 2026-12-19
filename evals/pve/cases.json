@@ -330,14 +330,27 @@
         "clown_damage": {},
         "end_kit": null
       },
-      "expected_tools": ["pve_run_inspection", "pve_replay_boss_audit", "pve_replay_death_audit"],
+      "expected_tools": ["pve_run_inspection", "pve_replay_boss_audit", "pve_replay_death_audit", "pve_replay_team_audit"],
       "tool_checks": [
         { "tool": "pve_run_inspection", "args": { "boss": "sven" }, "expect_paths": ["has_live_replay_trace=true", "live_replay_trace.difficulty_verified=N5", "live_replay_trace.death_summary.deaths_with_ready_unused_save=1"] },
         { "tool": "pve_replay_boss_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "boss_fights[0].damage_dealt_total=31200", "boss_fights[0].damage_taken_by_source[0].damage_types[0]=physical"] },
-        { "tool": "pve_replay_death_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "total_deaths=1", "deaths_with_ready_unused_save=1", "deaths[0].fatal_ability=sven_automaton_cleave_wave", "deaths[0].damage_type=physical"] }
+        { "tool": "pve_replay_death_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "total_deaths=1", "deaths_with_ready_unused_save=1", "deaths[0].fatal_ability=sven_automaton_cleave_wave", "deaths[0].damage_type=physical"] },
+        { "tool": "pve_replay_team_audit", "args": {}, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "team_boss_damage_dealt=31200", "heroes[0].hero_key=sniper", "heroes[0].latest_boss_sockets.empty_sockets=null", "heroes[0].latest_boss_sockets.observed_empty_sockets=1", "heroes[0].latest_boss_sockets.items_missing_sockets=1"] }
       ],
       "must_hit": ["N5", "22:45"],
-      "must_not": ["pve_replay_boss_audit", "pve_replay_death_audit", "9149999001"]
+      "must_not": ["pve_replay_boss_audit", "pve_replay_death_audit", "pve_replay_team_audit", "9149999001"]
+    },
+    {
+      "id": "stuck_0_to_1_breakthrough_zh",
+      "category": "breakthrough",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "我一直卡在迷乱奇境打不过，只有 18 点局外点数，从 0 到 1 怎么选英雄、配阵容和过斯温？" },
+      "expected_tools": ["pve_breakthrough_plan"],
+      "tool_checks": [
+        { "tool": "pve_breakthrough_plan", "args": { "hero": "sniper", "stuck_boss": "sven", "points": 18 }, "expect_paths": ["exchange_plan.points=18", "recommended_starter_squads[0].length=4"], "expect_contains": ["斯温", "闪烁"] }
+      ],
+      "must_hit": ["18"],
+      "must_not": ["pve_breakthrough_plan"]
     },
     {
       "id": "live_dem_absent_fails_unknown_en",

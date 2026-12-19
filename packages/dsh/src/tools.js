@@ -9,7 +9,7 @@ const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'intege
 const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 
-export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'player_coach', 'patch_advisor'];
+export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'player_coach', 'patch_advisor', 'pve_coach'];
 
 export const DSH_TOOL_DOCS = {
   player_history: {
@@ -23,6 +23,9 @@ export const DSH_TOOL_DOCS = {
   },
   patch_advisor: {
     description: `Answer Dota 2 patch and meta questions locally using your DSH model grounded in Valve patch notes, STRATZ deltas, and offline Wiki/KB data.${UNTRUSTED_DATA_HINT}`,
+  },
+  pve_coach: {
+    description: `Agent-native Midway of Madness (迷乱奇境 · Puppet King N5) PvE coach and live .dem replay reviewer running locally on your DSH model. Helps stuck players go 0-to-1 (starter 4-hero squads, opening souvenirs, items, augments, Strange Exchange upgrades, boss/Encore survival math) and audits real 4-player Midway runs (including live parsed .dem boss sockets, eldritch penalties, death/ready-save audits, and full 4-hero team audits).${UNTRUSTED_DATA_HINT}`,
   },
 };
 
@@ -131,6 +134,19 @@ export const PARAMETERS = {
     question: { type: 'string', required: true, description: 'Patch or meta question (at most 500 characters)' },
     lang: LANG,
   },
+  pve_coach: {
+    question: { type: 'string', description: 'Midway of Madness PvE question or review focus (e.g. stuck on N5, 0-to-1 starter plan, boss attack survival, 4-hero squad, or replay diagnosis; optional when match_id is given, at most 600 characters)' },
+    hero: idOrName('Midway of Madness hero key or name (e.g. sniper, troll_warlord, 狙击手; defaults to sniper in ask mode)'),
+    match_id: idOrName('Optional public Midway of Madness match ID to review (activates review mode and loads live .dem replay trace when cached)'),
+    stage: { type: 'string', enum: ['rooms', 'shop', 'first', 'second', 'finale', 'encore'], description: 'Optional stage where the run struggled' },
+    boss: { type: 'string', enum: ['pugna', 'tidehunter', 'life_stealer', 'sven', 'lich', 'morphling', 'cogliacci'], description: 'Optional boss focus' },
+    squad: { type: 'array', items: { type: 'string' }, description: 'Optional 1–3 teammate hero keys/names for 4-hero squad synergy analysis' },
+    points: { type: 'integer', description: 'Optional Strange Exchange point budget (0–146) for pre-run upgrade planning' },
+    goal: { type: 'string', enum: ['balanced', 'lives', 'attack', 'spells', 'shop', 'fortune'], description: 'Optional Strange Exchange goal when points is given' },
+    notes: { type: 'string', description: 'Optional self-reported run context (souvenirs/augments/what happened; omit names and Steam IDs)' },
+    parse_dem: { type: 'boolean', description: 'When true with match_id and no cached .dem trace yet, triggers live Valve .dem replay parsing in the background' },
+    lang: LANG,
+  },
 };
 
 const OUTPUT = {
@@ -164,7 +180,7 @@ export function toolOptions({ coach, replay, lang = 'en', log = () => {} }) {
       description: doc.dsh ?? doc.description,
       parameters: PARAMETERS[name],
       output: OUTPUT,
-      timeoutMs: name === 'player_coach' ? 240_000 : name === 'replay_ask' ? 200_000 : name === 'patch_advisor' ? 120_000 : 60_000,
+      timeoutMs: name === 'player_coach' ? 240_000 : name === 'replay_ask' ? 200_000 : (name === 'patch_advisor' || name === 'pve_coach') ? 120_000 : 60_000,
       async execute(args, exec) {
         try {
           return withUntrustedDataBoundary(await coach[name](withLang(args), exec?.signal));

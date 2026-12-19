@@ -74,13 +74,68 @@ export interface MidwayTraceDeath {
   boss: string | null;
   boss_name: string | null;
   killer: string | null;
+  killer_label?: string | null;
   fatal_ability: string | null;
+  fatal_ability_label?: string | null;
   lethal_damage: number | null;
   damage_type: string | null;
   pre_death_hp: number | null;
   pre_death_max_hp: number | null;
   ready_defensive_items: { key: string; name: string }[] | null;
   state_sample_gap_sec: number | null;
+}
+
+export interface MidwayTraceTeamBoss {
+  boss: string;
+  boss_name: string;
+  contact_clock: string | null;
+  killed: boolean;
+  duration_sec: number | null;
+  team_deaths: number | null;
+}
+
+export interface MidwayTraceTeamHero {
+  slot: number | null;
+  hero: string;
+  hero_name: string;
+  role: string | null;
+  total_boss_damage_dealt: number | null;
+  observed_boss_damage_dealt?: number | null;
+  boss_damage_fights_observed?: number | null;
+  boss_fights_total?: number;
+  boss_damage_share_pct: number | null;
+  total_boss_damage_taken: number | null;
+  observed_boss_damage_taken?: number | null;
+  total_deaths: number | null;
+  ready_saves_telemetry_complete?: boolean | null;
+  deaths_with_ready_unused_save: number | null;
+  observed_deaths_with_ready_unused_save?: number | null;
+  defensive_activations: number | null;
+  box_damage: number | null;
+  clown_damage: number | null;
+  has_defensive_save_at_latest_boss: boolean | null;
+  held_defensive_saves: string[] | null;
+  latest_boss_sockets: {
+    boss: string;
+    boss_name: string;
+    total_items: number;
+    sockets_complete?: boolean;
+    total_sockets: number | null;
+    empty_sockets: number | null;
+    observed_empty_sockets?: number | null;
+    penalty_count: number | null;
+    penalties: string[] | null;
+    observed_penalties?: string[] | null;
+    items_missing_sockets: number;
+  } | null;
+}
+
+export interface MidwayTraceTeamAudit {
+  team_boss_damage_dealt: number | null;
+  observed_team_boss_damage_dealt?: number | null;
+  boss_progression: MidwayTraceTeamBoss[];
+  heroes: MidwayTraceTeamHero[];
+  gaps: string[];
 }
 
 export interface MidwayTraceBattle {
@@ -94,7 +149,7 @@ export interface MidwayTraceBattle {
   duration_sec: number | null;
   hp_at_contact: number | null;
   max_hp_at_contact: number | null;
-  items: { key: string; sockets: ({ id?: number; key?: string; rank: number | null; penalty?: number } | null)[] | null }[] | null;
+  items: { key: string; label?: string | null; sockets: ({ id?: number; key?: string; rank: number | null; penalty?: number } | null)[] | null }[] | null;
   damage: { source: string | null; label?: string | null; amount: number }[] | null;
   damage_dealt_total: number | null;
   damage_taken_total: number | null;
@@ -120,6 +175,7 @@ export interface MidwayTraceData {
     deaths_with_ready_unused_save: number | null;
     items: MidwayTraceDeath[];
   } | null;
+  team_audit?: MidwayTraceTeamAudit | null;
   gaps: string[];
 }
 
