@@ -10,6 +10,7 @@ import { heroFor, heroes } from './guide';
 import { MidwayPage } from './MidwayPage';
 import { MyRuns } from './MyRuns';
 import { parseMyRuns, resetMyRunsForTests, unbeaten, type HeroRuns, type MyRun, type MyRuns as Runs } from './runsStore';
+import { resetN5HeroesForTests } from './n5HeroesStore';
 
 const START = 1_797_000_000;
 const run = (id: string, hero: string, day: number, extra: Partial<MyRun> = {}): MyRun => ({
@@ -42,12 +43,20 @@ const history: Runs = {
 const none: Runs = { runs: [], heroes: {}, totals: { runs: 0, wins: 0, losses: 0, unknown: 0 }, empty_hint: 'private_or_no_runs', checked: history.checked };
 
 const transport = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ code: 'failed' }, { status: 502 }));
+// The N5 table of all heroes (#800) is a read of its own: it has its own mock, so the counts and the order
+// of the requests the tests below state for the runs and the review stay exactly what they were.
+const N5_ROUTE = '/api/pve/n5/heroes';
+const noTable = async (_url: string, _init?: RequestInit) => Response.json({ n5: null });
+const heroTable = vi.fn(noTable);
 let reset: () => void;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   resetMyRunsForTests();
-  reset = configureDota2AiRuntime({ apiFetch: transport });
+  resetN5HeroesForTests();
+  heroTable.mockReset();
+  heroTable.mockImplementation(noTable);
+  reset = configureDota2AiRuntime({ apiFetch: (url: string, init?: RequestInit) => (url === N5_ROUTE ? heroTable(url, init) : transport(url, init)) });
 });
 afterEach(() => {
   cleanup();
@@ -176,6 +185,84 @@ describe('My runs on the event page (#794)', () => {
     await waitFor(() => expect(document.querySelectorAll('.mw-mine-run')).toHaveLength(3));
     expect(block().textContent).toContain('斧王的 9 把');
     expect(block().textContent).toContain('只列出最近的 3 把。');
+  });
+
+  it('sets every player’s N5 rate with a hero beside the player’s own tally for it (#800)', async () => {
+    const n5 = { checked: '2026-12-19T16:30:00.000Z', stale: false, data: {
+      since: '2026-12-14', updated: '2026-12-19T16:21:20.765Z', runs: 20769,
+      heroes: { axe: { runs: 3600, wins: 1834 }, sniper: { runs: 4534, wins: 2198 } }, // no row for Lina
+    } };
+    heroTable.mockImplementation(async () => Response.json({ n5 }));
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(document.querySelector('.mw-mine-n5')).toBeTruthy());
+    expect(heroTable).toHaveBeenCalledTimes(1);
+    const rows = [...document.querySelectorAll<HTMLElement>('.mw-mine-stuck li')];
+    expect(rows.map(li => li.querySelector('strong')!.textContent)).toEqual(['斧王', '莉娜']);
+    // Axe: the player's 0 of 3 beside every player's 51% at N5. Lina has no row: nothing is printed, not 0%.
+    expect(rows[0].querySelector('.mw-mine-n5')!.textContent).toBe('N5 整体 51%');
+    expect(rows[0].querySelector<HTMLElement>('.mw-mine-n5')!.title).toBe('这个英雄的 3,600 把 N5 里胜 1,834 把');
+    expect(rows[1].querySelector('.mw-mine-n5')).toBeNull();
+    const note = document.querySelector('.mw-mine-n5-note')!.textContent!;
+    expect(note).toContain('所在队伍赢下的比例');
+    expect(note).toContain('Midway Stats，2026-12-14 – 2026-12-19');
+    expect(note).toContain('你自己上面的胜局不一定是 N5');
+  });
+
+  it('prints no N5 rate when the table is unreadable or old, and does not ask for it without a hero to set it against', async () => {
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe'); // the table answers { n5: null }
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-stuck li')).toHaveLength(2));
+    await waitFor(() => expect(heroTable).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.mw-mine-n5')).toBeNull();
+    expect(document.querySelector('.mw-mine-n5-note')).toBeNull();
+    cleanup();
+
+    // A table older than a day is not shown as today's rate.
+    resetMyRunsForTests(); resetN5HeroesForTests();
+    heroTable.mockImplementation(async () => Response.json({ n5: { checked: '2026-12-19T16:30:00.000Z', stale: true, data: {
+      since: '2026-12-10', updated: '2026-12-15T16:21:20.765Z', runs: 9000, heroes: { axe: { runs: 3600, wins: 1834 } } } } }));
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(heroTable).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-stuck li')).toHaveLength(2));
+    expect(document.querySelector('.mw-mine-n5')).toBeNull();
+    cleanup();
+
+    // The read failing is the same as no table: the list is as it was.
+    resetMyRunsForTests(); resetN5HeroesForTests();
+    heroTable.mockImplementation(async () => Response.json({ code: 'failed' }, { status: 502 }));
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(heroTable).toHaveBeenCalledTimes(3));
+    expect(document.querySelectorAll('.mw-mine-stuck li')).toHaveLength(2);
+    expect(document.querySelector('.mw-mine-n5')).toBeNull();
+    cleanup();
+
+    // No hero lost-and-not-won, and no account at all: the table is not asked for.
+    resetMyRunsForTests(); resetN5HeroesForTests(); heroTable.mockClear();
+    const allWon: Runs = { ...history, runs: history.runs.filter(r => r.hero === 'sniper'), heroes: { sniper: history.heroes.sniper }, totals: { runs: 2, wins: 1, losses: 1, unknown: 0 } };
+    transport.mockResolvedValueOnce(Response.json(allWon));
+    mount('sniper');
+    await waitFor(() => expect(block().textContent).toContain('你打过的英雄都赢过。'));
+    expect(heroTable).not.toHaveBeenCalled();
+  });
+
+  it('reads the N5 rate in English, Russian and Spanish', async () => {
+    const n5 = { checked: '2026-12-19T16:30:00.000Z', stale: false, data: {
+      since: '2026-12-14', updated: '2026-12-19T16:21:20.765Z', runs: 20769, heroes: { axe: { runs: 3600, wins: 1834 } } } };
+    heroTable.mockImplementation(async () => Response.json({ n5 }));
+    for (const [lang, text] of [['en', 'N5 overall 51%'], ['ru', 'N5 в целом 51%'], ['es', 'N5 en general 51 %']]) {
+      resetMyRunsForTests();
+      bindAccount('12345678');
+      transport.mockResolvedValueOnce(Response.json(history));
+      mount('axe', lang);
+      await waitFor(() => expect(document.querySelector('.mw-mine-n5')?.textContent, lang).toBe(text));
+      expect(document.querySelector('.mw-mine-n5-note')!.textContent, lang).toContain('Midway Stats');
+      cleanup();
+    }
   });
 
   it('tells an empty list from a list that could not be read', async () => {

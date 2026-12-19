@@ -19,6 +19,7 @@
 .mw-mine-hero > span:last-child { display: grid; min-width: 0; }
 .mw-mine-hero strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .mw-mine-hero small { color: #ffb4a6; font: 600 12px var(--mono, ui-monospace, monospace); }
+.mw-mine-hero small.mw-mine-n5 { color: var(--sub); font-weight: 500; }
 .mw .mw-mine-hero:hover strong, .mw .mw-mine-hero[aria-pressed=true] strong { color: var(--teal); }
 .mw-mine-stuck .mw-secondary { flex: none; min-height: 32px; padding: 6px 10px; font-size: 13px; }
 .mw-mine-run { display: grid; grid-template-columns: 4.5em 3.5em 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--canvas); font-size: 14px; }

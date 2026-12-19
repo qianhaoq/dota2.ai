@@ -143,6 +143,12 @@
     "ru": "Все сложности · выборы / выборка",
     "es": "Todas las dificultades · elecciones / muestra"
   },
+  "n5Heroes": {
+    "en": "N5 only · runs won / runs the hero was in",
+    "zh": "仅 N5 · 胜场 / 该英雄参与的场次",
+    "ru": "Только N5 · победы / забеги с героем",
+    "es": "Solo N5 · victorias / partidas con el héroe"
+  },
   "n5Sample": {
     "en": "N5 only · runs won / runs started with it",
     "zh": "仅 N5 · 胜场 / 以它开局的场次",

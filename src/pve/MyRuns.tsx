@@ -6,6 +6,7 @@ import { heroFor, heroes, labels, timeOf } from './guide';
 import type { Hero } from './api';
 import { Icon, Portrait, T, words } from './ui';
 import { refreshMyRuns, unbeaten, useMyRuns, useRunsAccount, useRunsSupported, type HeroRuns, type MyRun } from './runsStore';
+import { useN5Heroes } from './n5HeroesStore';
 import './mine.css';
 
 const M = {
@@ -57,6 +58,25 @@ const M = {
 };
 type Lang = keyof typeof M.title;
 const F = {
+  // Every player's N5 runs with this hero, beside this player's own tally: is the hero hard for everyone?
+  n5: {
+    en: (pct: number) => `N5 overall ${pct}%`,
+    zh: (pct: number) => `N5 整体 ${pct}%`,
+    ru: (pct: number) => `N5 в целом ${pct}%`,
+    es: (pct: number) => `N5 en general ${pct} %`,
+  },
+  n5Counts: {
+    en: (wins: string, runs: string) => `${wins} won of ${runs} N5 runs with this hero`,
+    zh: (wins: string, runs: string) => `这个英雄的 ${runs} 把 N5 里胜 ${wins} 把`,
+    ru: (wins: string, runs: string) => `${wins} побед из ${runs} забегов N5 с этим героем`,
+    es: (wins: string, runs: string) => `${wins} victorias en ${runs} partidas N5 con este héroe`,
+  },
+  n5Note: {
+    en: (since: string, until: string) => `"N5 overall" is every player's N5 runs with that hero (Midway Stats, ${since} – ${until}): the share won by the teams that had it. It is there for comparison; your own wins above are not N5 unless a replay says so.`,
+    zh: (since: string, until: string) => `「N5 整体」是所有玩家用这个英雄打 N5 的对局里，所在队伍赢下的比例（Midway Stats，${since} – ${until}），用来对照；你自己上面的胜局不一定是 N5。`,
+    ru: (since: string, until: string) => `«N5 в целом» — доля побед команд с этим героем во всех забегах N5 (Midway Stats, ${since} – ${until}). Это для сравнения; твои победы выше могут быть не на N5.`,
+    es: (since: string, until: string) => `«N5 en general» es la proporción de victorias de los equipos con ese héroe en todas las partidas N5 (Midway Stats, ${since} – ${until}). Sirve de comparación; tus victorias de arriba pueden no ser de N5.`,
+  },
   summary: {
     en: (n: number, w: number, l: number) => `${n} runs · ${w} won · ${l} lost`,
     zh: (n: number, w: number, l: number) => `共 ${n} 把 · 胜 ${w} · 负 ${l}`,
@@ -176,6 +196,13 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
   const mineTotal = data?.heroes[hero.key]?.runs ?? mine.length;
   const untried = data ? heroes.filter(h => !data.heroes[h.key]).length : 0;
   const L2 = lang as Lang;
+  // Asked for only when there is a hero to set it against; unread, unreadable or stale, nothing is shown.
+  const n5 = useN5Heroes(supported && stuck.length > 0);
+  const n5Of = (key: string) => {
+    const row = n5?.data.heroes[key];
+    return row && row.runs > 0 ? row : null;
+  };
+  const anyN5 = stuck.some(({ key }) => n5Of(key));
   if (!supported) return null;
 
   return (
@@ -206,7 +233,11 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
                   <li key={key}>
                     <button type="button" className="mw-mine-hero" aria-pressed={key === hero.key} onClick={() => onSelect(h)}>
                       <Portrait hero={h} />
-                      <span><strong>{L(h)}</strong><small>{tallyLabel(row, L2)}</small></span>
+                      <span><strong>{L(h)}</strong><small>{tallyLabel(row, L2)}</small>
+                        {n5Of(key) && <small className="mw-mine-n5" title={F.n5Counts[L2](n5Of(key)!.wins.toLocaleString(lang), n5Of(key)!.runs.toLocaleString(lang))}>
+                          {F.n5[L2](Math.round((n5Of(key)!.wins / n5Of(key)!.runs) * 100))}
+                        </small>}
+                      </span>
                     </button>
                     {row.last_loss && <button type="button" className="mw-secondary" onClick={() => onReview(row.last_loss!, h)}
                       aria-label={L(M.reviewLast) + ' · ' + L(h)}>{L(M.reviewLast)}</button>}
@@ -217,6 +248,7 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
             {!everyone && stuck.length > SHOWN && <button type="button" className="mw-text" onClick={() => setEveryone(true)}>
               {L(M.all)} <small>{stuck.length}</small>
             </button>}
+            {anyN5 && n5 && <p className="mw-note mw-mine-n5-note">{F.n5Note[L2](n5.data.since, n5.data.updated.slice(0, 10))}</p>}
             {mine.length > 0 && <>
               <h4>{F.heroRuns[L2](L(hero), Math.max(mineTotal, mine.length))}</h4>
               <ul className="mw-mine-runs">
