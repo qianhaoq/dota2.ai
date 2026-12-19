@@ -143,6 +143,12 @@
     "ru": "Все сложности · выборы / выборка",
     "es": "Todas las dificultades · elecciones / muestra"
   },
+  "n5Sample": {
+    "en": "N5 only · runs won / runs started with it",
+    "zh": "仅 N5 · 胜场 / 以它开局的场次",
+    "ru": "Только N5 · победы / забеги с этим стартом",
+    "es": "Solo N5 · victorias / partidas con ese inicio"
+  },
   "tier": {
     "en": "Learning curve",
     "zh": "上手难度",

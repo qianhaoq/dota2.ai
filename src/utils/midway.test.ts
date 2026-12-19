@@ -275,10 +275,12 @@ describe('Midway live sources', () => {
     const feed = await service.updates(hero.key, 'zh', {});
     expect(feed?.clears?.data).toEqual(expected);
     expect(getMatchDetail).not.toHaveBeenCalled();
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    // Five upstream reads: the clears, the mixed sample, the N5-only sample (#797), Valve's news and the video feed.
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
     expect(fetchImpl).toHaveBeenCalledWith('https://midwaystats.com/data/matches/35.json', expect.objectContaining({ redirect: 'error' }));
+    expect(fetchImpl).toHaveBeenCalledWith('https://midwaystats.com/data/levels/5/heroes/35.json', expect.objectContaining({ redirect: 'error' }));
     await service.updates(hero.key, 'zh', {});
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 
   it('flags a stale upstream sample even when the download succeeded', async () => {
@@ -314,25 +316,28 @@ describe('Midway live sources', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     const [a, b] = await Promise.all([updates.get('sniper', 'zh'), updates.get('sniper', 'zh')]);
     expect(a).toEqual(b);
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    // One read more than before #797 at every step below: the N5-only sample is a source of its own. This
+    // fixture answers it with the mixed file, which is not an N5 file: read as "none", retried like a failure.
+    expect(a?.n5).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
     expect(a?.valve.data).toEqual([{ title: '更新', url: 'https://store.steampowered.com/news/app/570/view/689775938650508005?l=schinese', date: '2026-12-13' }]);
     expect(a?.videos.data).toEqual([{ title: 'Midway of Madness & N5', date: '2026-12-10', url: 'https://www.youtube.com/watch?v=IPYsch6cb00' }]);
     expect(a?.puppetVideos).toEqual(a?.videos);
     await updates.get('sniper', 'en');
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
     failed = true;
     now += 31 * 60_000;
     const partial = await updates.get('sniper', 'zh');
     expect(partial?.stats.stale).toBe(false);
     expect(partial?.valve).toEqual({ ...a?.valve, stale: true });
-    expect(fetchImpl).toHaveBeenCalledTimes(5);
+    expect(fetchImpl).toHaveBeenCalledTimes(7);
     now += 30 * 60_000;
     const stale = await updates.get('sniper', 'zh');
     expect(stale?.stats).toEqual({ ...a?.stats, stale: true });
     expect(stale?.videos).toEqual({ ...a?.videos, stale: true });
-    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
     await updates.get('sniper', 'zh');
-    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
     failed = false;
     now += 11 * 60_000;
     const fresh = await updates.get('sniper', 'zh');

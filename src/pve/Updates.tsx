@@ -5,9 +5,11 @@ import { AgentApiError } from '../agent/api';
 import { CHECKED_ON, catalog, labels, references, timeOf } from './guide';
 import { getUpdates, type Article, type Hero, type Picks, type Source, type Updates as Feed } from './api';
 import { ErrorNotice, Icon, SourceLink, T, words } from './ui';
+import { N5Table } from './N5Sample';
 
 const C = {
   sample: words('Community picks', '社区常见选择', 'Выбор игроков', 'Elecciones de la comunidad'),
+  n5: words('N5 sample · win rate by opening souvenir', 'N5 样本 · 每件开局纪念品的胜率', 'Выборка N5 · победы по стартовому сувениру', 'Muestra N5 · victorias por recuerdo inicial'),
   clears: words('Recent clears', '近期通关局', 'Недавние победы', 'Victorias recientes'),
   examples: words(
     'Midway Stats lists these as wins. Difficulty is unknown. Open a match to check the result and inspect the build.',
@@ -144,6 +146,10 @@ export function Updates({ hero }: { hero: Hero }) {
         <strong>{L(C.newer)}</strong>
         <p><SourceLink href={announcement.url}>{announcement.date} · {announcement.title}</SourceLink></p>
       </div>}
+      {feed?.n5 && <section className="mw-n5-section">
+        <h3>{L(C.n5)}</h3>
+        <N5Table hero={hero} source={feed.n5} />
+      </section>}
       <section>
         <div className="mw-row">
           <h3>{L(C.sample)} · {L(hero)}</h3>

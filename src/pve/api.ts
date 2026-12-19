@@ -26,10 +26,17 @@ export interface Run {
 export type Source<T> = { data: T; checked: string; stale: boolean };
 export interface Picks { total: number; picks: { key: string; runs: number }[] }
 export interface Sample { since: string; updated: string; opening: Picks | null; final: Picks | null }
+/** One hero's N5-only sample: runs and wins of the hero, and of each opening souvenir with enough runs. */
+export interface N5Sample {
+  since: string; updated: string; runs: number; wins: number;
+  opening: { total: number; rows: { key: string; runs: number; wins: number }[] } | null;
+}
 export interface Article { title: string; date: string; url: string }
 export interface Clear { id: string; start: number; duration: number; items: string[] | null }
 export interface Updates {
   hero: string; stats: Source<Sample> | null; valve: Source<Article[]> | null; guides: Source<Article[]> | null;
+  /** Absent from a host that predates it: read as "none here". */
+  n5?: Source<N5Sample> | null;
   basics: Source<Article[]> | null; puppetVideos: Source<Article[]> | null;
   videos: Source<Article[]> | null; clears: Source<Clear[]> | null; canSearch: boolean;
 }

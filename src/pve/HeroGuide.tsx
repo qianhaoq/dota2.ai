@@ -12,6 +12,7 @@ import { BossGuide, CounterItems } from './Encounters';
 import { RoomGuide } from './Rooms';
 import { BossPractice } from './BossPractice';
 import { SouvenirNote, playIt } from './Souvenir';
+import { OpeningSample } from './N5Sample';
 
 const C = {
   points: words('Compare fortune, shop and spells', '按我的点数比较运气、商店和技能', 'Сравнить везение, лавку и заклинания', 'Comparar fortuna, tienda y hechizos'),
@@ -227,6 +228,7 @@ export function HeroGuide(props: GuideProps) {
           </div>
         </div>
         <Opening hero={hero} active={active} select={i => props.setBuild(i === preferred ? null : build.souvenirs[i])} />
+        <OpeningSample key={'n5:' + hero.key} hero={hero} />
         <CompareRoll key={hero.key} {...props} />
       </section>
       <section className="mw-ability">
