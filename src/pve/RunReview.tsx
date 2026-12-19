@@ -4,9 +4,12 @@ import { RoomRecall } from './Rooms';
 import { BattleView, type LiveBattle } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
-import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
+import { choicesFor, finalStage, guideFor, heroFor, heroes, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
 import { AgentApiError } from '../agent/api';
+import { fetchRecentMatches } from '../coach/api';
+import type { RecentMatch } from '../coach/types';
 import { useLang } from '../coach/ui';
+import { useUserState } from '../user/userStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { Conversation } from './Conversation';
 import { Recall } from './BossPractice';
@@ -72,7 +75,30 @@ const C = {
   demNoDeaths: words('No hero deaths recorded in this replay.', '本场录像中未记录该英雄死亡。', 'В повторе нет смертей этого героя.', 'No se registraron muertes de este héroe.'),
   demRelics: words('Replay-attributed souvenirs', '录像归属纪念品', 'Сувениры из повтора', 'Recuerdos atribuidos del replay'),
   demFailed: words('Could not parse this .dem replay right now. You can upload a local .dem file or continue with scoreboard/notes.', '暂时无法自动解析该 .dem 录像，可上传本地 .dem 文件或继续基于记分板/自述复盘。', 'Не удалось разобрать .dem автоматически. Загрузи локальный .dem или продолжай по таблице и заметкам.', 'No se pudo analizar este .dem automáticamente. Puedes subir tu .dem local o seguir con el marcador y notas.'),
+  demDeepReview: words('AI deep review this replay', 'AI 深度复盘本场录像', 'Глубокий ИИ-разбор реплея', 'Revisión IA de este replay'),
+  demDeepReviewQ: words('Give a complete live .dem replay review: check verified difficulty, every death and ready-unused defensive save, boss-contact sockets and eldritch penalties, and the 4-hero squad audit. Then tell me the top 3 concrete adjustments for my next N5 run.', '请基于本场已解析的 .dem 录像做完整深度复盘：核对已证实难度、逐条分析阵亡与未按保命装、检查开战镶嵌与诡异惩罚词条、并做 4 人全队审计，最后给出下局冲关最优先改的三件事。', 'Сделай полный разбор по разобранному .dem реплею: подтверждённая сложность, все смерти и готовые неиспользованные сейвы, гнёзда и штрафы на боссах, аудит всех 4 игроков и 3 главных вывода на следующий забег.', 'Haz un análisis profundo del replay .dem: dificultad verificada, todas las muertes y defensas sin usar, engarces y penalizaciones en jefes, auditoría de los 4 jugadores y 3 ajustes prioritarios para el próximo intento.'),
+  teamAudit: words('4-hero replay squad audit', '4 人全队录像审计', 'Аудит всех 4 героев из реплея', 'Auditoría de los 4 héroes'),
+  teamBossDmg: words('Boss DMG', '首领直伤', 'Урон по боссам', 'Daño a jefes'),
+  teamSaves: words('Saves / Penalties', '保命装 / 惩罚词条', 'Сейвы / штрафы', 'Defensas / penaliz.'),
+  teamEmptySock: words('empty sockets', '个空孔', 'пуст. гнёзд', 'huecos vacíos'),
+  teamPenalties: words('penalties', '项惩罚', 'штраф.', 'penaliz.'),
+  recentPve: words('Your recent Midway runs', '你最近的迷乱奇境对局', 'Твои недавние забеги', 'Tus partidas recientes del Circo'),
+  stageQueued: words('queued', '排队等待解析', 'в очереди', 'en cola'),
+  stageLocating: words('locating Valve replay', '定位官方录像地址', 'поиск реплея Valve', 'buscando replay'),
+  stageDownloading: words('downloading .dem', '下载 .dem 录像', 'загрузка .dem', 'descargando .dem'),
+  stageExtracting: words('extracting boss & death timeline', '提取首领镶嵌与阵亡时间轴', 'разбор боёв и смертей', 'extrayendo jefes y muertes'),
+  stageStoring: words('saving replay trace', '保存录像追踪', 'сохранение данных', 'guardando traza'),
 };
+
+function localizeStage(stage: string | null, L: (w: ReturnType<typeof words>) => string): string | null {
+  if (!stage) return null;
+  if (stage === 'queued') return L(C.stageQueued);
+  if (stage === 'locating') return L(C.stageLocating);
+  if (stage === 'downloading') return L(C.stageDownloading);
+  if (stage === 'extracting') return L(C.stageExtracting);
+  if (stage === 'storing') return L(C.stageStoring);
+  return stage;
+}
 
 function Details({ player, parsed, onCompare }: { player: Player; parsed: boolean | null; onCompare: (keys: string[]) => void }) {
   const { L, lang } = useLang();
@@ -168,11 +194,13 @@ function LiveReplayBar({
   heroKey,
   traceState,
   onRefresh,
+  onDeepReview,
 }: {
   id: string;
   heroKey: string;
   traceState: MidwayTraceResponse | null;
   onRefresh: () => Promise<boolean>;
+  onDeepReview?: () => void;
 }) {
   const { L, lang } = useLang();
   const [busy, setBusy] = useState(false);
@@ -212,7 +240,16 @@ function LiveReplayBar({
 
   if (!traceState) return null;
   if (traceState.status === 'ready' && traceState.trace) {
-    return <p className="mw-tag mw-dem-ready">{L(C.demReady)}</p>;
+    return (
+      <div className="mw-dem-ready-bar">
+        <p className="mw-tag mw-dem-ready">{L(C.demReady)}</p>
+        {onDeepReview && (
+          <button type="button" className="mw-primary mw-dem-cta" onClick={onDeepReview}>
+            <Icon name="review" size={15} />{L(C.demDeepReview)}
+          </button>
+        )}
+      </div>
+    );
   }
   if (!traceState.can_parse && !traceState.can_upload_dem) return null;
 
@@ -298,7 +335,7 @@ function LiveReplayBar({
         )}
       </div>
       {traceState.status === 'running' && traceState.stage && (
-        <p role="status" className="mw-note">{L(C.demRunning)} ({traceState.stage})</p>
+        <p role="status" className="mw-note">{L(C.demRunning)} ({localizeStage(traceState.stage, L)})</p>
       )}
       {statusMsg && <p role="status" className="mw-note">{statusMsg}</p>}
     </div>
@@ -333,8 +370,8 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
               {deaths.items.map((d, idx) => (
                 <li key={idx}>
                   <time>{d.clock}</time>
-                  <strong>{d.boss_name ?? d.killer ?? L(labels.unknown)}</strong>
-                  {d.fatal_ability && <span>{d.fatal_ability}{d.lethal_damage != null ? ` (${d.lethal_damage}${d.damage_type ? ` · ${d.damage_type}` : ''})` : ''}</span>}
+                  <strong>{d.boss_name ?? d.killer_label ?? d.killer ?? L(labels.unknown)}</strong>
+                  {(d.fatal_ability_label ?? d.fatal_ability) && <span>{d.fatal_ability_label ?? d.fatal_ability}{d.lethal_damage != null ? ` (${d.lethal_damage}${d.damage_type ? ` · ${d.damage_type}` : ''})` : ''}</span>}
                   {d.pre_death_hp != null && d.pre_death_max_hp != null && (
                     <span className="mw-note">HP {Math.round(d.pre_death_hp)}/{Math.round(d.pre_death_max_hp)}</span>
                   )}
@@ -345,6 +382,62 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
               ))}
             </ul>
           )}
+        </details>
+      )}
+      {trace.team_audit && trace.team_audit.heroes.length > 0 && (
+        <details className="mw-team-audit">
+          <summary>{L(C.teamAudit)} · {trace.team_audit.heroes.length}<Icon name="down" size={14} /></summary>
+          {trace.team_audit.boss_progression.length > 0 && (
+            <div className="mw-boss-prog">
+              {trace.team_audit.boss_progression.map((bp) => (
+                <span key={bp.boss} className="mw-boss-pill" data-killed={bp.killed ? '1' : '0'}>
+                  {bp.boss_name}{bp.contact_clock ? ` ${bp.contact_clock}` : ''} {bp.killed ? '✓' : '✕'}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="mw-team-table-wrap">
+            <table className="mw-team-table">
+              <thead>
+                <tr>
+                  <th scope="col">{L(labels.team)}</th>
+                  <th scope="col">{L(C.teamBossDmg)}</th>
+                  <th scope="col">{L(labels.deaths)}</th>
+                  <th scope="col">{L(C.teamSaves)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trace.team_audit.heroes.map((h) => {
+                  const sock = h.latest_boss_sockets;
+                  const metaParts = [
+                    h.held_defensive_saves?.length ? h.held_defensive_saves.join(', ') : null,
+                    sock && sock.penalty_count > 0 ? `${sock.penalty_count} ${L(C.teamPenalties)}` : null,
+                    sock && sock.empty_sockets > 0 ? `${sock.empty_sockets} ${L(C.teamEmptySock)}` : null,
+                  ].filter(Boolean);
+                  return (
+                    <tr key={h.hero}>
+                      <th scope="row">
+                        <span>{h.hero_name}</span>
+                        {h.role && <small className="mw-note"> · {h.role}</small>}
+                      </th>
+                      <td>
+                        {h.total_boss_damage_dealt != null
+                          ? `${h.total_boss_damage_dealt.toLocaleString()}${h.boss_damage_share_pct != null ? ` (${h.boss_damage_share_pct}%)` : ''}`
+                          : L(labels.unknown)}
+                      </td>
+                      <td>
+                        {h.total_deaths != null ? h.total_deaths : L(labels.unknown)}
+                        {h.deaths_with_ready_unused_save != null && h.deaths_with_ready_unused_save > 0
+                          ? ` (${h.deaths_with_ready_unused_save})`
+                          : ''}
+                      </td>
+                      <td>{metaParts.length ? metaParts.join(' · ') : L(labels.unknown)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </details>
       )}
     </div>
@@ -376,8 +469,28 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const selectedBoss = early?.hero === hero.key && (stage === 'first' || stage === 'second') ? early : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
+  const [recentPve, setRecentPve] = useState<RecentMatch[]>([]);
+  const [externalPrompt, setExternalPrompt] = useState<{ id: number; text: string } | null>(null);
+  const userState = useUserState();
+  const activeAccountId = userState.primaryAccountId ?? userState.accounts[0]?.accountId ?? null;
+  const talkRef = useRef<HTMLDivElement | null>(null);
   const controller = useRef<AbortController | null>(null);
   const traceController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!active || record || matchId || !activeAccountId) return;
+    const ac = new AbortController();
+    fetchRecentMatches(activeAccountId, ac.signal)
+      .then((res) => {
+        if (ac.signal.aborted) return;
+        const pve = (res.matches ?? [])
+          .filter((m) => m.game_mode === 19 && m.lobby_type === 12 && heroes.some((h) => h.id === m.hero?.id))
+          .slice(0, 5);
+        setRecentPve(pve);
+      })
+      .catch(() => { /* silent fallback when profile is private or unreachable */ });
+    return () => ac.abort();
+  }, [active, record, matchId, activeAccountId]);
 
   const load = useCallback(async (souvenirs = false) => {
     if (!id) return;
@@ -477,6 +590,37 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           }}>{L(C.example)} · #9139904700</button>
           {matchId && <button type="button" className="mw-text" onClick={() => onMatch(null)}>{L(C.remove)}</button>}
         </div>
+        {recentPve.length > 0 && (
+          <div className="mw-recent-pve">
+            <h4>{L(C.recentPve)}</h4>
+            <div className="mw-recent-list">
+              {recentPve.map((m) => {
+                const h = heroes.find((x) => x.id === m.hero?.id);
+                if (!h) return null;
+                return (
+                  <button
+                    key={m.match_id}
+                    type="button"
+                    className="mw-recent-item"
+                    onClick={() => {
+                      onSelect(h);
+                      onMatch(String(m.match_id));
+                    }}
+                  >
+                    <Portrait hero={h} />
+                    <span>
+                      <strong>{L(h)}</strong>
+                      <small>
+                        #{m.match_id} · {L(m.won == null ? labels.unknown : m.won ? labels.win : labels.loss)}
+                        {m.duration != null ? ` · ${timeOf(m.duration)}` : ''}
+                      </small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>}
       {busy && <p role="status" className="mw-note">{L(C.loading)}</p>}
       {error && <p role="alert" className="mw-error">{L(error === 'example_mismatch' ? C.mismatch : error === 'invalid_match' ? C.invalid
@@ -500,7 +644,18 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </div>
         {player ? <Details player={player} key={player.hero} parsed={record.parsed} onCompare={onCompare} /> : <p className="mw-note">{L(C.select)}</p>}
         {!record.parsed && <ParseAction id={record.id} reload={() => load(supplement)} />}
-        {player && <LiveReplayBar id={record.id} heroKey={hero.key} traceState={traceState} onRefresh={refreshTrace} />}
+        {player && (
+          <LiveReplayBar
+            id={record.id}
+            heroKey={hero.key}
+            traceState={traceState}
+            onRefresh={refreshTrace}
+            onDeepReview={liveTrace ? () => {
+              setExternalPrompt((prev) => ({ id: (prev?.id ?? 0) + 1, text: L(C.demDeepReviewQ) }));
+              talkRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            } : undefined}
+          />
+        )}
         {liveTrace && <ReplayDeathAudit trace={liveTrace} />}
         <p className="mw-note">{L(verifiedDifficulty ? C.verifiedNote : C.caveat)}</p>
         {record.canSupplement && !supplement && <div className="mw-supplement">
@@ -556,7 +711,18 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </label>
         {!canReview && <p className="mw-note">{L(C.help)}</p>}
       </section>}
-      {canReview && <Conversation key={`${hero.key}:${record?.id ?? 'manual'}`} hero={hero} run={run} verifiedId={verifiedId} />}
+      {canReview && (
+        <div ref={talkRef}>
+          <Conversation
+            key={`${hero.key}:${record?.id ?? 'manual'}`}
+            hero={hero}
+            run={run}
+            verifiedId={verifiedId}
+            hasLiveTrace={!!liveTrace}
+            externalPrompt={externalPrompt}
+          />
+        </div>
+      )}
     </div>
   );
 }

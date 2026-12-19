@@ -1124,4 +1124,133 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(socketsText).not.toContain('普通');
     expect(socketsText).toContain('#999999');
   });
+
+  it('renders Markdown AI replies cleanly, triggers 0-to-1 diagnostic chips on click, and surfaces 4-hero team audit + humanized deaths', async () => {
+    const mdReply = () => new Response(
+      [
+        `data: ${JSON.stringify({ evidence: [{ kind: 'guide', label: '狙击手 · 攻略', detail: '训练瞄准镜' }] })}\n\n`,
+        `data: ${JSON.stringify({ text: '### 0→1 突破路线\n\n- 开局优先 **训练瞄准镜**\n- 必带保命装：`风之杖`' })}\n\n`,
+        'data: {"done":true}\n\n',
+      ].join(''),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
+    transport.mockResolvedValueOnce(mdReply());
+    mount('lang=zh&hero=sniper&tab=ask');
+    expect(transport).not.toHaveBeenCalled();
+    const chip = screen.getByRole('button', { name: '0→1 卡关突破路线' });
+    fireEvent.click(chip);
+    await waitFor(() => expect(element('.mw-answer').textContent).toContain('0→1 突破路线'));
+    expect(element('.mw-answer h4').textContent).toBe('0→1 突破路线');
+    expect(element('.mw-answer strong').textContent).toBe('训练瞄准镜');
+    expect(element('.mw-answer code').textContent).toBe('风之杖');
+    expect(element('.mw-answer').textContent).not.toContain('**');
+    expect(document.querySelectorAll('.mw-answer li')).toHaveLength(2);
+    expect(transport).toHaveBeenCalledTimes(1);
+
+    // Live .dem review with team_audit + humanized killer/ability + 1-click deep review CTA
+    const liveTraceData = {
+      schema: 'dota2.ai/midway-trace@1',
+      difficulty: 5,
+      difficulty_label: 'N5',
+      win: false,
+      duration_sec: 1510,
+      affix_manager_seen: true,
+      warnings: [],
+      hero: 'sniper',
+      relics: [],
+      unattributable_relics_count: 0,
+      battles: [],
+      deaths: {
+        total_deaths: 1,
+        deaths_with_pre_death_state: 1,
+        deaths_with_ready_unused_save: 1,
+        items: [{
+          t: 1490,
+          clock: '24:50',
+          boss: null,
+          boss_name: null,
+          killer: 'npc_dota_cosmic_roshan',
+          killer_label: '寰宇肉山',
+          fatal_ability: 'dark_carnival_roshan_grab_and_throw',
+          fatal_ability_label: '肉山抓投',
+          lethal_damage: 1850,
+          damage_type: 'physical',
+          pre_death_hp: 1600,
+          pre_death_max_hp: 2400,
+          ready_defensive_items: [{ key: 'black_king_bar', name: '黑皇杖' }],
+          state_sample_gap_sec: 0.4,
+        }],
+      },
+      team_audit: {
+        team_boss_damage_dealt: 40000,
+        boss_progression: [{ boss: 'sven', boss_name: '斯温', contact_clock: '21:22', killed: true, duration_sec: 95, team_deaths: 1 }],
+        heroes: [
+          {
+            slot: 0, hero: 'sniper', hero_name: '狙击手', role: '打首领',
+            total_boss_damage_dealt: 24000, boss_damage_share_pct: 60, total_boss_damage_taken: 2000,
+            total_deaths: 1, deaths_with_ready_unused_save: 1, defensive_activations: 2,
+            box_damage: null, clown_damage: null, has_defensive_save_at_latest_boss: true,
+            held_defensive_saves: ['黑皇杖'],
+            latest_boss_sockets: { boss: 'sven', boss_name: '斯温', total_items: 4, total_sockets: 6, empty_sockets: 1, penalty_count: 2, penalties: ['攻速↓'], items_missing_sockets: 0 },
+          },
+        ],
+        gaps: [],
+      },
+      gaps: [],
+    };
+    transport.mockResolvedValueOnce(Response.json({
+      id: '9149999031',
+      win: false,
+      duration: 1510,
+      parsed: true,
+      difficulty: 'N5',
+      canSupplement: false,
+      players: [
+        { hero: 'sniper', level: 22, deaths: 1, spent: 21000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'gyrocopter', level: 22, deaths: 0, spent: 21000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'snapfire', level: 22, deaths: 0, spent: 21000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'legion_commander', level: 22, deaths: 0, spent: 21000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+      ],
+      replay_trace: {
+        id: '9149999031',
+        status: 'ready',
+        stage: null,
+        reason: null,
+        retry_in_sec: null,
+        can_parse: true,
+        can_upload_dem: true,
+        trace: liveTraceData,
+        by_hero: { sniper: liveTraceData },
+      },
+    })).mockResolvedValueOnce(mdReply());
+    mount('lang=zh&tab=review&hero=sniper&match=9149999031');
+    await screen.findByText(/已完成本场 \.dem 录像解析/);
+    expect(element('.mw-dem-audit').textContent).toContain('寰宇肉山');
+    expect(element('.mw-dem-audit').textContent).toContain('肉山抓投');
+    expect(element('.mw-dem-audit').textContent).not.toContain('npc_dota_cosmic_roshan');
+    expect(element('.mw-team-audit').textContent).toContain('60%');
+    expect(element('.mw-team-audit').textContent).toContain('2 项惩罚');
+    // No auto-POST on mount — only the GET match call happened so far
+    expect(transport).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: /AI 深度复盘本场录像/ }));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(3));
+    expect(String(transport.mock.calls[2][0])).toBe('/api/pve/chat');
+  });
+
+  it('auto-surfaces recent Midway PvE runs from the saved Steam account without any auto-POST', async () => {
+    localStorage.setItem('dota2ai.coach.account', '86745912');
+    transport.mockResolvedValueOnce(Response.json({
+      account_id: 86745912,
+      matches: [
+        { match_id: 9149999040, start_time: 1796860800, duration: 1840, hero: { id: 35, slug: 'sniper' }, won: false, game_mode: 19, lobby_type: 12 },
+        { match_id: 9149999041, start_time: 1796860700, duration: 2200, hero: { id: 2, slug: 'axe' }, won: true, game_mode: 22, lobby_type: 7 },
+      ],
+    }));
+    mount('lang=zh&tab=review');
+    await screen.findByText(/#9149999040/);
+    expect(element('.mw-recent-pve').textContent).toContain('狙击手');
+    expect(element('.mw-recent-pve').textContent).not.toContain('9149999041');
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(String(transport.mock.calls[0][0])).toContain('/api/agent/players/86745912/recent');
+  });
 });

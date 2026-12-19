@@ -116,6 +116,7 @@ describe('DSH tool definitions', () => {
       'dota2ai_player_trends',
       'dota2ai_player_coach',
       'dota2ai_patch_advisor',
+      'dota2ai_pve_coach',
     ]);
     for (const t of tools) {
       const short = t.name.replace('dota2ai_', '');
@@ -1559,6 +1560,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       player_trends: async () => ({ _data_boundary: forged, account_id: 42, games_parsed: 3, enough_sample: true }),
       player_coach: async () => ({ _data_boundary: forged, status: 'ready', account_id: 42, review: { verdict: 'Stop quick requeuing.' } }),
       patch_advisor: async () => ({ _data_boundary: forged, status: 'ok', answer: 'Patch 7.42a.' }),
+      pve_coach: async () => ({ _data_boundary: forged, status: 'ok', mode: 'ask', hero: 'sniper', answer: 'Start with Training Scope.' }),
     };
     const replay = {
       review: async () => ({
@@ -1589,6 +1591,7 @@ describe('DSH local service end-to-end (service.js)', () => {
       ['dota2ai_player_trends', { account: '42' }],
       ['dota2ai_player_coach', { account: '42', scope: 'ranked' }],
       ['dota2ai_patch_advisor', { question: 'What changed?' }],
+      ['dota2ai_pve_coach', { question: 'How do I beat N5?', hero: 'sniper' }],
     ];
 
     for (const [name, args] of invocations) {
@@ -1868,6 +1871,52 @@ describe('DSH local service end-to-end (service.js)', () => {
 
       const paEsHtml = renderNewCard('dota2ai_patch_advisor', { question: '7.42?' }, pa, dshEs);
       expect(paEsHtml).toContain('dota2.ai · Asesor de parche');
+
+      // 5. dota2ai_pve_coach executes locally on DSH host model and renders 4-language ToolCard!
+      const pveLlm = scriptedDshLlm((opts) => {
+        const hasToolMsg = opts.messages.some((m) => m.role === 'tool');
+        if (!hasToolMsg) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'pve-1', name: 'pve_breakthrough_plan', args: { hero: 'sniper', points: 12 } }],
+            usage: { input: 90, output: 20 },
+          };
+        }
+        return {
+          text: 'Start with Sniper using Training Scope and build Black King Bar for safety.',
+          toolCalls: [],
+          usage: { input: 160, output: 30 },
+        };
+      });
+      const pveDsh = createDshService({
+        ctx: {
+          llm: pveLlm,
+          agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) },
+        },
+        config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: false },
+        fetchImpl: async () => new Response('{}', { status: 404 }),
+      });
+      const pveTools = byName(toolOptions({ coach: pveDsh.coach, replay: pveDsh.replay }));
+      const pveOut = await pveTools.dota2ai_pve_coach.execute({
+        question: 'I am stuck on Midway PvE, give me a 0-to-1 plan.',
+        hero: 'sniper',
+        points: 12,
+        lang: 'en',
+      });
+      expect(pveOut.status).toBe('ok');
+      expect(pveOut.mode).toBe('ask');
+      expect(pveOut.hero).toBe('sniper');
+      expect(pveOut.surface).toBe('native_dsh');
+      expect(pveOut.panel_route).toBe('/pve?tab=ask&hero=sniper&lang=en');
+      expect(pveOut.answer).toContain('Training Scope');
+      expect(pveOut.tool_calls.map((t) => t.name)).toContain('pve_breakthrough_plan');
+      await expect(pveTools.dota2ai_pve_coach.execute({ question: '   ' })).rejects.toThrow(/question is required/i);
+      await expect(pveTools.dota2ai_pve_coach.execute({ question: 'help', hero: 'nonexistent_hero_xyz' })).rejects.toThrow(/31 Midway/i);
+
+      const pveCardZh = renderNewCard('dota2ai_pve_coach', { hero: 'sniper', question: 'help' }, pveOut, dshZh);
+      expect(pveCardZh).toContain('dota2.ai · 迷乱奇境 PvE 教练');
+      expect(pveCardZh).toContain('Training Scope');
+      await pveDsh.shutdown();
 
       await dsh.shutdown();
     } finally {

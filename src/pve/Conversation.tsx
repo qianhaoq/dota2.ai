@@ -46,6 +46,22 @@ const C = {
   squadPrompt: words('How should our squad split roles, wave clear, saves and souvenirs for N5?', '我们这套阵容打 N5 怎么分工清场、保命、救箱子和选纪念品？', 'Как нашей команде распределить роли, зачистку, спасения и сувениры на N5?', '¿Cómo debería repartir roles, limpieza, salvadas y recuerdos este equipo para N5?'),
   clearSquad: words('Clear teammates', '清空队友', 'Сбросить союзников', 'Quitar compañeros'),
   checking: words('Checking', '查阅', 'Проверка', 'Consultando'),
+  chipsLabel: words('Quick questions', '一键诊断提问', 'Быстрые вопросы', 'Preguntas rápidas'),
+  chipBreakthrough: words('0→1 clear plan', '0→1 卡关突破路线', 'План первого прохождения', 'Plan 0→1 para pasar N5'),
+  chipBreakthroughQ: words('I keep getting stuck in Midway of Madness. Give me a concrete 0-to-1 plan: easiest 4-hero starter squad, opening souvenirs, personal saves, and how to beat the boss that wipes me.', '我一直卡在迷乱奇境打不过，请给我一套最稳的 0 到 1 突破路线：最易上手的 4 人入门阵容、当前英雄开局纪念品与保命装、以及通关最关键的生存要点。', 'Я застрял в «Балагане безумия». Дай чёткий план с 0 до 1: самый простой отряд из 4 героев, стартовые сувениры, сейв-предметы и главные правила выживания.', 'Me quedo atascado en el Circo de la Locura. Dame un plan 0→1: escuadrón inicial más fácil de 4 héroes, recuerdos iniciales, objetos defensivos y claves de supervivencia.'),
+  chipHeroPlan: words('Hero N5 build', '当前英雄 N5 路线', 'Билд героя на N5', 'Ruta N5 del héroe'),
+  chipHeroPlanQ: words('How do I clear N5 with this hero? Give the opening souvenir, item order, antique recipe, personal save, and Finale role.', '用这个英雄打通 N5，开局纪念品、出装顺序、古董合成、保命装和终场分工怎么安排？', 'Как пройти N5 этим героем? Назови стартовый сувенир, порядок предметов, рецепт антиквариата, сейв и роль в финале.', '¿Cómo paso N5 con este héroe? Indica recuerdo inicial, orden de objetos, receta de reliquia, defensa personal y rol en el final.'),
+  chipEarlyBoss: words('Act I–II boss survival', '前两幕首领防暴毙', 'Выживание на боссах актов I–II', 'Sobrevivir a jefes Acto I–II'),
+  chipEarlyBossQ: words('Which Act I and Act II boss attacks deal the highest burst and which save item stops them?', '第一、二幕首领哪些高伤技能最容易暴毙，分别该交什么保命装怎么躲？', 'Какие атаки боссов I и II актов наносят больше всего урона и каким сейвом их контрить?', '¿Qué ataques de los jefes del Acto I y II hacen más daño y con qué objeto defensivo se contrarrestan?'),
+  chipEncore: words('Cogliacci & Encore', '木偶王与安可要点', 'Кольяччи и «На бис»', 'Cogliacci y Bis'),
+  chipEncoreQ: words('What causes most wipes on Cogliacci Grand Finale and Encore, and how should this hero react?', '打木偶王终场和安可最容易团灭的机制是什么，这个英雄具体怎么应对？', 'Из-за каких механик чаще всего гибнут на Кольяччи и «На бис», и как действовать этим героем?', '¿Qué mecánicas causan más derrotas en Cogliacci y Bis, y cómo debe reaccionar este héroe?'),
+  revFull: words('Full replay audit', '全面复盘本场', 'Полный разбор матча', 'Análisis completo'),
+  revDeaths: words('Deaths & ready saves', '死亡与未交保命装审计', 'Смерти и неиспользованные сейвы', 'Muertes y defensas sin usar'),
+  revDeathsQ: words('Audit every death in this run: what killed me, what damage type was it, and where did I die with a defensive save off cooldown?', '逐条排查我本场每次阵亡：是被什么伤害类型击杀的，哪些时候保命装已经转好却没按？', 'Разбери каждую мою смерть в этом забеге: от какого типа урона я погиб и где умер с готовым сейвом?', 'Audita cada muerte de esta partida: qué me mató, qué tipo de daño fue y dónde morí con una defensa lista sin usar.'),
+  revTeam: words('4-hero team & penalties', '4 人全队与惩罚词条审计', 'Аудит отряда и штрафов', 'Auditoría de equipo y penalizaciones'),
+  revTeamQ: words('Audit all 4 players in this replay: boss damage shares, deaths, empty sockets, eldritch penalties, and what held the squad back.', '审计本场 4 名队友的首领伤害占比、死亡次数、空插孔和诡异惩罚词条，找出全队最主要的卡点。', 'Разбери всех 4 игроков из реплея: доли урона по боссам, смерти, пустые гнёзда, жуткие штрафы и главное слабое место команды.', 'Audita a los 4 jugadores del replay: porcentaje de daño al jefe, muertes, huecos vacíos, penalizaciones y el mayor cuello de botella.'),
+  revClearDiff: words('Diff vs N5 clear', '对照 N5 通关差距', 'Сравнение с победой N5', 'Diferencia vs victoria N5'),
+  revClearDiffQ: words('Compare my run against this hero’s N5 guide and verified N5 clear: what are the top 3 concrete fixes for my next attempt?', '把本场出装、保命装和强化对照该英雄的攻略和 N5 通关实录，给出下局最优先改的三件事。', 'Сравни мой забег с гайдом героя и подтверждённой победой на N5: какие 3 конкретных изменения сделать в следующей попытке?', 'Compara mi partida con la guía y una victoria verificada de N5: ¿cuáles son los 3 cambios prioritarios para el próximo intento?'),
 };
 
 const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
@@ -59,6 +75,8 @@ const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_run_inspection: words('Run record', '本局战报与记录', 'Запись забега', 'Registro de partida'),
   pve_replay_boss_audit: words('Replay boss audit', '录像首领审计', 'Разбор боссов из реплея', 'Auditoría de jefes del replay'),
   pve_replay_death_audit: words('Replay death audit', '录像阵亡审计', 'Разбор смертей из реплея', 'Auditoría de muertes del replay'),
+  pve_replay_team_audit: words('4-hero replay audit', '4 人录像全队审计', 'Аудит всего отряда', 'Auditoría del equipo'),
+  pve_breakthrough_plan: words('0→1 breakthrough plan', '0→1 突破方案', 'План прохождения', 'Plan 0→1'),
 };
 
 function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
@@ -126,9 +144,9 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice, build, verifiedId }: {
+export function Conversation({ hero, run, roll, topic, choice, build, verifiedId, hasLiveTrace, externalPrompt }: {
   hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
-  verifiedId?: string | null;
+  verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; text: string } | null;
 }) {
   const { lang, L } = useLang();
   const [squad, setSquad] = useState<string[]>([]);
@@ -162,9 +180,9 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   const toggleTeammate = (key: string) => {
     setSquad(prev => prev.includes(key) ? prev.filter(k => k !== key) : prev.length < 3 ? [...prev, key] : prev);
   };
-  const send = async () => {
+  const send = async (overrideQ?: string) => {
     if (busy || controller.current) return;
-    const q = question.trim() || (startReview ? L(C.prompt) : '');
+    const q = (overrideQ ?? question).trim() || (startReview ? L(C.prompt) : '');
     if (!q) return;
     const ac = new AbortController();
     controller.current = ac;
@@ -216,6 +234,30 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
       }
     }
   };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  const lastExternalId = useRef<number>(0);
+  useEffect(() => {
+    if (externalPrompt && externalPrompt.id > lastExternalId.current && externalPrompt.text.trim()) {
+      lastExternalId.current = externalPrompt.id;
+      void sendRef.current(externalPrompt.text);
+    }
+  }, [externalPrompt]);
+  const promptChips = run
+    ? [
+        { label: L(C.revFull), text: L(C.prompt) },
+        ...(hasLiveTrace ? [
+          { label: L(C.revDeaths), text: L(C.revDeathsQ) },
+          { label: L(C.revTeam), text: L(C.revTeamQ) },
+        ] : []),
+        { label: L(C.revClearDiff), text: L(C.revClearDiffQ) },
+      ]
+    : [
+        { label: L(C.chipBreakthrough), text: L(C.chipBreakthroughQ) },
+        { label: L(C.chipHeroPlan), text: L(C.chipHeroPlanQ) },
+        { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },
+        { label: L(C.chipEncore), text: L(C.chipEncoreQ) },
+      ];
   return (
     <div className={run ? 'mw-talk' : 'mw-body mw-talk'}>
       <div className="mw-row">
@@ -280,6 +322,15 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
           </button>}
         </div>
       </form>
+      {!busy && !turns.length && !topic && !choice && (
+        <div className="mw-chips" role="group" aria-label={L(C.chipsLabel)}>
+          {promptChips.map((chip) => (
+            <button key={chip.label} type="button" className="mw-chip" onClick={() => void send(chip.text)}>
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
       {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />

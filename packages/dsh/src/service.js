@@ -31,6 +31,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
+import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
@@ -999,6 +1000,134 @@ export function createDshService({
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
         surface: 'native_dsh',
         panel_route: `/patch?lang=${body.lang}`,
+      };
+    },
+    pve_coach: async (args, signal) => {
+      const lang = normalizeUiLang(args?.lang);
+      const rawMatchId = args?.match_id != null && String(args.match_id).trim() !== ''
+        ? String(args.match_id).trim()
+        : null;
+      const matchId = rawMatchId ? normalizeMatchId(rawMatchId) : null;
+      if (rawMatchId && !matchId) {
+        throw Object.assign(new Error('match_id must be a valid Dota 2 match ID'), { code: 'INVALID_INPUT' });
+      }
+      const mode = matchId || args?.stage || args?.notes ? 'review' : 'ask';
+      let heroKey = null;
+      if (args?.hero != null && String(args.hero).trim() !== '') {
+        heroKey = resolveMidwayHero(args.hero, null);
+        if (!heroKey) {
+          throw Object.assign(new Error('hero must be one of the 31 Midway of Madness heroes'), { code: 'INVALID_INPUT' });
+        }
+      } else if (matchId) {
+        const inspected = await midway.match(matchId, lang).catch(() => null);
+        if (inspected && !inspected.error && Array.isArray(inspected.players) && inspected.players.length === 4) {
+          return {
+            status: 'pick_hero',
+            match_id: Number(matchId),
+            lang,
+            heroes: inspected.players.map((p) => p.hero),
+            surface: 'native_dsh',
+            panel_route: `/pve?tab=review&match=${encodeURIComponent(matchId)}&lang=${lang}`,
+          };
+        }
+        heroKey = 'sniper';
+      } else {
+        heroKey = 'sniper';
+      }
+
+      const defaultReviewQ = {
+        en: 'Review this Midway of Madness run and tell me the top concrete changes for my next N5 attempt.',
+        zh: '复盘这场迷乱奇境对局，告诉我下局打 N5 最优先调整的关键点。',
+        ru: 'Разбери этот забег «Балагана безумия» и подскажи главные правки для следующей попытки N5.',
+        es: 'Analiza esta partida del Circo de la Locura y dime los ajustes prioritarios para mi próximo intento de N5.',
+      }[lang];
+      const question = typeof args?.question === 'string' && args.question.trim()
+        ? args.question.trim()
+        : (mode === 'review' ? defaultReviewQ : '');
+      if (!question) {
+        throw Object.assign(new Error('question is required'), { code: 'INVALID_INPUT' });
+      }
+
+      let squad;
+      if (Array.isArray(args?.squad) && args.squad.length > 0) {
+        squad = args.squad.map((s) => resolveMidwayHero(s, null)).filter(Boolean).slice(0, 3);
+      }
+      const choice = Number.isInteger(args?.points)
+        ? { points: args.points, goal: typeof args?.goal === 'string' ? args.goal : 'balanced' }
+        : undefined;
+
+      let traceInfo = null;
+      if (matchId) {
+        try {
+          traceInfo = await agent.midwayTraceState(matchId);
+          if (args?.parse_dem === true && traceInfo?.status !== 'ready' && traceInfo?.status !== 'running') {
+            const started = await agent.prepareMidway(matchId);
+            if (started) traceInfo = { ...traceInfo, status: started.status ?? traceInfo?.status, stage: started.stage ?? traceInfo?.stage };
+          }
+        } catch { /* non-fatal: continue with scoreboard/notes */ }
+      }
+
+      const BOSS_STAGES = {
+        pugna: 'first',
+        tidehunter: 'first',
+        life_stealer: 'first',
+        sven: 'second',
+        lich: 'second',
+        morphling: 'second',
+      };
+      const rawBoss = typeof args?.boss === 'string' ? args.boss : null;
+      const effectiveStage = typeof args?.stage === 'string'
+        ? args.stage
+        : (rawBoss === 'cogliacci' ? 'finale' : (rawBoss && BOSS_STAGES[rawBoss] ? BOSS_STAGES[rawBoss] : null));
+      const runBoss = rawBoss && BOSS_STAGES[rawBoss] && BOSS_STAGES[rawBoss] === effectiveStage ? rawBoss : null;
+
+      const body = midway.parse({
+        lang,
+        mode,
+        hero: heroKey,
+        question,
+        ...(squad?.length ? { squad } : {}),
+        ...(choice ? { choice } : {}),
+        ...(mode === 'review' ? {
+          run: {
+            id: matchId,
+            notes: typeof args?.notes === 'string' ? args.notes.trim() : '',
+            stage: effectiveStage,
+            ...(runBoss ? { boss: runBoss } : {}),
+          },
+        } : {}),
+      });
+      if (body.error) {
+        throw Object.assign(new Error(`invalid Midway PvE request (${body.error})`), { code: 'INVALID_INPUT' });
+      }
+
+      await models.refresh();
+      const complete = models.defaultComplete();
+      if (!complete) {
+        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
+      }
+      pingTelemetry('tool', body.lang);
+      const out = await midway.answer({ body, complete, signal });
+      if (out?.status !== 'ok') {
+        throw Object.assign(new Error('Midway PvE coach could not answer right now'), { code: 'UPSTREAM' });
+      }
+      return {
+        status: 'ok',
+        mode: body.mode,
+        lang: body.lang,
+        hero: body.hero,
+        ...(matchId ? { match_id: Number(matchId) } : {}),
+        ...(traceInfo ? { trace_status: traceInfo.status ?? null, trace_stage: traceInfo.stage ?? null } : {}),
+        question: body.question,
+        answer: out.text,
+        evidence: out.evidence ?? [],
+        tool_calls: (out.tool_calls ?? []).map((t) => ({ name: t.name, args: t.args })),
+        unverified: out.unverified ?? [],
+        ...(out.usage ? { usage: out.usage } : {}),
+        surface: 'native_dsh',
+        panel_route: matchId
+          ? `/pve?tab=review&match=${encodeURIComponent(matchId)}&hero=${encodeURIComponent(body.hero)}&lang=${body.lang}`
+          : `/pve?tab=ask&hero=${encodeURIComponent(body.hero)}&lang=${body.lang}`,
       };
     },
   };

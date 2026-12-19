@@ -9,13 +9,20 @@ import {
   isMidwayTrace,
   midwayBossAudit,
   midwayDeathAudit,
+  midwayTeamAudit,
 } from '../../packages/review-engine/src/trace/index.js';
 import { buildTraceFromExtract, traceIsOutdated } from '../../lib/agent/traceBuild.js';
 import { createTracePipeline, parseLocalDemFile } from '../../lib/agent/tracePipeline.js';
 import { createFileStore, createTraceStore } from '../../lib/agent/stores.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
-import { projectMidwayTrace, runMidwayTool, stripToolEvidence } from '../../lib/agent/midway/tools.js';
+import {
+  humanizeMidwayAbility,
+  humanizeMidwayUnit,
+  projectMidwayTrace,
+  runMidwayTool,
+  stripToolEvidence,
+} from '../../lib/agent/midway/tools.js';
 import { verifyMidwayReply } from '../../lib/agent/midway/verify.js';
 import { catalog, kit } from '../../lib/agent/midway/data.js';
 import { createDshTracePipeline, normalizeTraceGzip } from '../../packages/dsh/src/traceSource.js';
@@ -1196,5 +1203,114 @@ describe('Midway live .dem replay trace pipeline', () => {
     });
     expect(out.status).toBe('ok');
     expect((out as any).evidence?.some((e: any) => ['match', 'reported', 'community'].includes(e.kind))).toBe(true);
+  });
+
+  it('computes 4-hero midwayTeamAudit, pve_replay_team_audit, and preserves strict null + gaps when telemetry is blank', () => {
+    const b = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999025)) b.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    for (const row of sampleStatesJSONL()) b.addState(row);
+    // Add teammate gyrocopter boss damage so boss_damage_share_pct is nontrivial
+    b.addEvent({
+      t: 1285,
+      type: 'DOTA_COMBATLOG_DAMAGE',
+      attacker: 'npc_dota_hero_gyrocopter',
+      attacker_hero: true,
+      attacker_illusion: false,
+      target: 'npc_dota_sven_automaton',
+      inflictor: 'gyrocopter_flak_cannon',
+      value: 18500,
+      damage_type: 1,
+    });
+    const trace = b.finish();
+
+    const team = midwayTeamAudit(trace)!;
+    expect(team.verified_difficulty).toBe('N5');
+    expect(team.team_boss_damage_dealt).toBe(37000);
+    expect(team.boss_progression).toHaveLength(2);
+    expect(team.boss_progression[0].boss).toBe('sven');
+    expect(team.boss_progression[0].killed).toBe(true);
+    const sniperRow = team.heroes.find((h: any) => h.hero === 'sniper')!;
+    expect(sniperRow.boss_damage_share_pct).toBe(50);
+    expect(sniperRow.deaths_with_ready_unused_save).toBe(1);
+    expect(sniperRow.defensive_activations).toBe(1);
+    expect(sniperRow.box_damage).toBe(4200);
+    expect(sniperRow.clown_damage).toBe(1950);
+    expect(sniperRow.has_defensive_save_at_latest_boss).toBe(true);
+    expect(sniperRow.held_defensive_saves_at_latest_boss).toEqual(['hurricane_pike']);
+
+    // Tool #11 pve_replay_team_audit
+    const body = { mode: 'review', hero: 'sniper', lang: 'zh', run: { id: '9149999025', stage: 'finale', notes: '' } };
+    const toolOut = stripToolEvidence(runMidwayTool('pve_replay_team_audit', {}, { body, trace }));
+    expect(toolOut.trace_available).toBe(true);
+    expect(toolOut.heroes).toHaveLength(4);
+    expect(toolOut.boss_progression[1].boss).toBe('木偶王');
+
+    // No-trace fallback returns strict null fields + explicit gap
+    const noTraceOut = stripToolEvidence(runMidwayTool('pve_replay_team_audit', {}, { body, trace: null }));
+    expect(noTraceOut.trace_available).toBe(false);
+    expect(noTraceOut.heroes).toBeNull();
+    expect(noTraceOut.gaps).toContain('live_dem_trace_not_parsed');
+
+    // Blank combat events + missing boss contacts keep derived fields strictly null (never 0 or false)
+    const blankBuilder = createMidwayTraceBuilder();
+    blankBuilder.addMidwayRow(sampleMidwayJSONL(9149999027)[0]);
+    const blankTrace = blankBuilder.finish();
+    const blankAudit = midwayTeamAudit(blankTrace)!;
+    expect(blankAudit.team_boss_damage_dealt).toBeNull();
+    expect(blankAudit.heroes[0].total_boss_damage_dealt).toBeNull();
+    expect(blankAudit.heroes[0].total_deaths).toBeNull();
+    expect(blankAudit.heroes[0].has_defensive_save_at_latest_boss).toBeNull();
+    expect(blankAudit.heroes[0].latest_boss_sockets).toBeNull();
+    expect(blankAudit.gaps).toContain('combat_events_missing_damage_and_deaths_unknown');
+    expect(blankAudit.gaps).toContain('no_boss_fights_recorded_in_trace');
+  });
+
+  it('builds 0-to-1 pve_breakthrough_plan (4-role starter squads, exchange plan, and live .dem clear diff) + humanizes real .dem units & parts', () => {
+    // 1. Ask mode 0-to-1 breakthrough plan
+    const askBody = { mode: 'ask', hero: 'sniper', lang: 'zh', question: '一直卡在pve打不过怎么办' };
+    const planOut = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper', stuck_boss: 'sven', points: 24 }, { body: askBody }));
+    expect(planOut.easiest_tier1_heroes.length).toBeGreaterThan(0);
+    expect(planOut.recommended_starter_squads.length).toBeGreaterThanOrEqual(1);
+    expect(planOut.recommended_starter_squads[0]).toHaveLength(4);
+    expect(planOut.exchange_plan.points).toBe(24);
+    expect(planOut.stuck_checklist.focus).toBe('斯温');
+    expect(planOut.current_hero_plan.hero).toBe('狙击手');
+
+    // 2. Review mode live .dem clear diff + intermediate part localization + unit/ability humanization
+    const b = createMidwayTraceBuilder();
+    const rows = sampleMidwayJSONL(9149999026);
+    // Inject an intermediate part (`lifesteal` / Morbid Mask) like real replay 9142103400
+    (rows[1] as any).heroes[0].items.push({ slot: 2, key: 'lifesteal', sockets: [] });
+    for (const row of rows) b.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) b.addEvent(row);
+    b.addEvent({
+      t: 1500.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_cosmic_roshan',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'dark_carnival_roshan_grab_and_throw',
+    });
+    for (const row of sampleStatesJSONL()) b.addState(row);
+    const trace = b.finish();
+
+    const reviewBody = { mode: 'review', hero: 'sniper', lang: 'zh', run: { id: '9149999026', stage: 'second', boss: 'sven', notes: '' } };
+    const diffOut = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper' }, { body: reviewBody, trace }));
+    expect(diffOut.replay_clear_diff.source).toBe('live_dem_replay');
+    expect(diffOut.replay_clear_diff.verified_difficulty).toBe('N5');
+    expect(diffOut.replay_clear_diff.deaths_with_ready_unused_save).toBe(1);
+    expect(diffOut.replay_clear_diff.held_defensive_saves).toContain('飓风长戟');
+
+    const projZh = projectMidwayTrace(trace, 'sniper', 'zh')!;
+    expect(projZh.team_audit?.heroes).toHaveLength(4);
+    const lifestealItem = projZh.battles[0].items?.find((it: any) => it.key === 'lifesteal');
+    expect(lifestealItem?.label).toBe('吸血面具');
+    const roshanDeath = projZh.deaths?.items.find((d: any) => d.killer === 'npc_dota_cosmic_roshan');
+    expect(roshanDeath?.killer_label).toBe('寰宇肉山');
+    expect(roshanDeath?.fatal_ability_label).toBe('肉山抓投');
+    expect(humanizeMidwayUnit('npc_dota_cosmic_roshan', 'en')).toBe('Cosmic Roshan');
+    expect(humanizeMidwayAbility('dark_carnival_roshan_grab_and_throw', 'en')).toBe('Roshan Grab & Throw');
   });
 });

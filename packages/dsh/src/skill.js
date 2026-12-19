@@ -24,7 +24,7 @@ const FRONTMATTER = parseSkillFrontmatter(RAW_SKILL_MD);
 export const SKILL = {
   name: FRONTMATTER.name || 'dota2ai',
   description: FRONTMATTER.description || 'Review a player\'s own public Dota 2 games with dota2.ai inside DSH.',
-  whenToUse: 'Someone asks to review a Dota 2 match, why they lost, inspect multi-game player trends, ask about the current patch or meta, how their last game went, how one hero plays against another, or how Dota 2 mechanics, dispels, BKB/debuff immunity, Break, illusions, or hero/item interactions work.',
+  whenToUse: 'Someone asks to review a Dota 2 match, why they lost, inspect multi-game player trends, ask about the current patch or meta, ask for Midway of Madness (迷乱奇境) PvE advice or PvE replay review, how their last game went, how one hero plays against another, or how Dota 2 mechanics, dispels, BKB/debuff immunity, Break, illusions, or hero/item interactions work.',
   source: 'runtime',
 };
 
