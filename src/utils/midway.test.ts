@@ -142,9 +142,22 @@ describe('Midway record boundary', () => {
     } as any);
     expect(await svc.availability(ID)).toMatchObject({
       midway_match_id: ID, can_parse: false, review_supported: false, degraded_available: false,
+      midway_players: [
+        { slot: 0, hero: 'axe' },
+        { slot: 1, hero: 'techies' },
+        { slot: 2, hero: 'shredder' },
+        { slot: 3, hero: 'sniper' },
+      ],
     });
     expect(await svc.prepare(ID)).toMatchObject({ status: 'unsupported_mode', reason: 'pve_not_supported' });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('localizes boss names into all four UI languages in projected boss combat logs', () => {
+    const ru = projectMatch(match(), ID, 'ru')!;
+    const es = projectMatch(match(), ID, 'es')!;
+    expect(ru.players[3].fights?.map((f: any) => f.boss)).toEqual(['Пугна', 'Кольяччи']);
+    expect(es.players[3].fights?.map((f: any) => f.boss)).toEqual(['Pugna', 'Cogliacci']);
   });
 
   it('keeps the scoreboard independent of boss log events, filters other units and maps event items and upgrades', () => {

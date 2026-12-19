@@ -37,6 +37,7 @@ export interface Availability {
   match_type_subtype?: string | null;
   match_type_label?: Bi | null;
   midway_match_id?: string;
+  midway_players?: { slot: number; hero: string }[];
 }
 
 export interface RenderedSlot {

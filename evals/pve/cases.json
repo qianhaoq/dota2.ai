@@ -1,0 +1,356 @@
+{
+  "schema": "dota2.ai/midway-eval@1",
+  "cases": [
+    {
+      "id": "sniper-opening-zh",
+      "category": "hero_guide",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "狙击手打 N5 开局选什么纪念品？三件装备和保命装怎么出？" },
+      "expected_tools": ["pve_hero_guide"],
+      "tool_checks": [
+        { "tool": "pve_hero_guide", "args": { "hero": "sniper" }, "expect_paths": ["active_opening.key=training_scope", "personal_defense.tool=blink"], "expect_contains": ["训练瞄准镜", "闪烁"] }
+      ],
+      "must_hit": ["训练瞄准镜"],
+      "must_not": ["pve_hero_guide", "https://"]
+    },
+    {
+      "id": "troll-pivot-en",
+      "category": "hero_guide",
+      "lang": "en",
+      "body": { "mode": "ask", "hero": "troll_warlord", "lang": "en", "build": "rage_band", "question": "How does Troll Warlord’s Rage Band build change his augments and core items?" },
+      "expected_tools": ["pve_hero_guide"],
+      "tool_checks": [
+        { "tool": "pve_hero_guide", "args": { "hero": "troll_warlord", "build": "rage_band" }, "expect_paths": ["active_opening.key=rage_band", "core_stat_track=attack"], "expect_contains": ["Rage Band", "Fervor"] }
+      ],
+      "must_hit": ["Rage Band"],
+      "must_not": ["pve_hero_guide", "item_dark_carnival_"]
+    },
+    {
+      "id": "sniper-roll-compare-zh",
+      "category": "souvenir_compare",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "roll": ["gatling_core", "tailwind"], "question": "开局刷到加特林核心和顺风，打 N5 选哪个？为什么？" },
+      "expected_tools": ["pve_souvenir_compare"],
+      "tool_checks": [
+        { "tool": "pve_souvenir_compare", "args": { "hero": "sniper", "souvenirs": ["gatling_core", "tailwind"] }, "expect_paths": ["souvenirs[0].in_hero_pool=true", "souvenirs[1].in_hero_pool=true"], "expect_contains": ["移动会清空攻速层数"] }
+      ],
+      "must_hit": ["移动"],
+      "must_not": ["pve_souvenir_compare"]
+    },
+    {
+      "id": "souvenir-out-of-pool-en",
+      "category": "souvenir_compare",
+      "lang": "en",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "en", "question": "Can Sniper roll Frosty Locket?" },
+      "expected_tools": ["pve_souvenir_compare"],
+      "tool_checks": [
+        { "tool": "pve_souvenir_compare", "args": { "hero": "sniper", "souvenirs": ["frosty_locket"] }, "expect_paths": ["souvenirs[0].in_hero_pool=false"], "expect_contains": ["outside_hero_pool"] }
+      ],
+      "must_hit": ["pool"],
+      "must_not": ["pve_souvenir_compare"]
+    },
+    {
+      "id": "sven-cleave-survival-zh",
+      "category": "encounter_math",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "我狙击手 2000 血、面板物理减伤 30%，能硬吃 N5 斯温一记开大劈砍吗？" },
+      "expected_tools": ["pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_encounter_math", "args": { "boss": "sven", "attack": "cleave", "hp": 2000, "reduction_pct": 30 }, "expect_paths": ["attacks[0].base_hit_n5=2730", "attacks[0].survival_estimate.estimated_single_hit=1911", "attacks[0].survival_estimate.remaining_hp=89", "attacks[0].survival_estimate.survives_single_base_hit=true"] }
+      ],
+      "must_hit": ["2730", "1911"],
+      "must_not": ["pve_encounter_math"]
+    },
+    {
+      "id": "sven-wave-unpriced-en",
+      "category": "encounter_math",
+      "lang": "en",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "en", "question": "How much damage does Sven’s cleave wave deal on N5 with 2500 HP and 40% magic resistance?" },
+      "expected_tools": ["pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_encounter_math", "args": { "boss": "sven", "attack": "wave", "hp": 2500, "reduction_pct": 40 }, "expect_paths": ["attacks[0].damage_type=observed", "attacks[0].base_hit_n5=null", "attacks[0].survival_estimate.estimated_single_hit=null"], "expect_contains": ["unpriced"] }
+      ],
+      "must_hit": ["physical"],
+      "must_not": ["1715"]
+    },
+    {
+      "id": "encore-wheel-pure-pierce-zh",
+      "category": "encounter_math",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "安可阶段我 1950 血开着 BKB 和 60% 护甲，能扛住一个飞轮吗？" },
+      "expected_tools": ["pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_encounter_math", "args": { "move": "wheels", "phase": "encore", "hp": 1950, "reduction_pct": 60 }, "expect_paths": ["damage_type=pure", "survival_estimate.estimated_single_hit=2000", "survival_estimate.survives_single_base_hit=false", "survival_estimate.hp_shortfall=51"] }
+      ],
+      "must_hit": ["2000"],
+      "must_not": ["pve_encounter_math"]
+    },
+    {
+      "id": "sven-hammer-ru",
+      "category": "encounter_math",
+      "lang": "ru",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "ru", "question": "Сколько базового урона наносит молот Свена на N5 и когда жать BKB или Eul’s?" },
+      "expected_tools": ["pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_encounter_math", "args": { "boss": "sven", "attack": "hammer" }, "expect_paths": ["attacks[0].base_hit_n5=1090", "attacks[0].damage_type=magic"], "expect_contains": ["Свен", "BKB"] }
+      ],
+      "must_hit": ["1090"],
+      "must_not": ["pve_encounter_math"]
+    },
+    {
+      "id": "room-undying-es",
+      "category": "encounter_math",
+      "lang": "es",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "es", "question": "¿Cómo paso la sala de los payasos podridos (combat_11_undying)?" },
+      "expected_tools": ["pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_encounter_math", "args": { "room": "combat_11_undying" }, "expect_paths": ["room_number=11"], "expect_contains": ["combat_11_undying"] }
+      ],
+      "must_hit": ["12"],
+      "must_not": ["combat_11_undying"]
+    },
+    {
+      "id": "axe-exchange-24-spells-zh",
+      "category": "exchange_planner",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "axe", "lang": "zh", "choice": { "points": 24, "goal": "spells" }, "question": "斧王 24 点选技能为主，为什么只分配了 20 点、剩下 4 点没花？" },
+      "expected_tools": ["pve_exchange_planner"],
+      "tool_checks": [
+        { "tool": "pve_exchange_planner", "args": { "hero": "axe", "points": 24, "goal": "spells" }, "expect_paths": ["plan.budget_points=24", "plan.spent_points=20", "plan.spare_points_held=4"] }
+      ],
+      "must_hit": ["20", "4"],
+      "must_not": ["pve_exchange_planner"]
+    },
+    {
+      "id": "luck-trap-6-points-zh",
+      "category": "exchange_planner",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "choice": { "points": 6, "goal": "fortune" }, "question": "我有 6 点，点运气能保证开局出核心纪念品吗？攒到下一格要多少齿轮？" },
+      "expected_tools": ["pve_exchange_planner"],
+      "tool_checks": [
+        { "tool": "pve_exchange_planner", "args": { "hero": "sniper", "points": 6, "goal": "fortune" }, "expect_paths": ["plan.budget_points=6", "plan.spent_points=6"], "expect_contains": ["不能当成", "32"] }
+      ],
+      "must_hit": ["32"],
+      "must_not": ["保证开局", "12% 掉率"]
+    },
+    {
+      "id": "antique-recipe-component-zh",
+      "category": "items_and_augments",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "狙击手手里有魔龙枪，可以合成哪件古董？需要什么配件？" },
+      "expected_tools": ["pve_items_and_augments"],
+      "tool_checks": [
+        { "tool": "pve_items_and_augments", "args": { "hero": "sniper", "item_or_component": "魔龙枪" }, "expect_contains": ["弩炮", "魔力箭袋"] }
+      ],
+      "must_hit": ["弩炮"],
+      "must_not": ["pve_items_and_augments"]
+    },
+    {
+      "id": "counter-force-staff-upgrade-en",
+      "category": "items_and_augments",
+      "lang": "en",
+      "body": { "mode": "ask", "hero": "troll_warlord", "lang": "en", "question": "What does Force Staff upgrade into as a limited offer for Troll Warlord?" },
+      "expected_tools": ["pve_items_and_augments"],
+      "tool_checks": [
+        { "tool": "pve_items_and_augments", "args": { "hero": "troll_warlord", "counter_tool": "force_staff" }, "expect_contains": ["Force Boots"] }
+      ],
+      "must_hit": ["Force Boots"],
+      "must_not": ["pve_items_and_augments"]
+    },
+    {
+      "id": "squad-4-hero-missing-support-zh",
+      "category": "squad_analysis",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "squad": ["axe", "troll_warlord", "lina"], "question": "我们四人选了狙击手、斧王、巨魔和莉娜，阵容缺什么？木偶王救人和分工怎么安排？" },
+      "expected_tools": ["pve_squad_analysis"],
+      "tool_checks": [
+        { "tool": "pve_squad_analysis", "args": { "heroes": ["sniper", "axe", "troll_warlord", "lina"] }, "expect_paths": ["squad_size=4"], "expect_contains": ["支援", "前排"] }
+      ],
+      "must_hit": ["支援"],
+      "must_not": ["pve_squad_analysis"]
+    },
+    {
+      "id": "verified-clears-sniper-zh",
+      "category": "verified_clears",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "有狙击手 N5 通关局的前 6 级加点和前 3 件出装参考吗？" },
+      "expected_tools": ["pve_verified_clears"],
+      "tool_checks": [
+        { "tool": "pve_verified_clears", "args": { "hero": "sniper" }, "expect_paths": ["examples[0].source_kind=guide_example", "examples[0].match_id=\"9142103400\""], "expect_contains": ["暗杀", "2:41"] }
+      ],
+      "must_hit": ["9142103400"],
+      "must_not": ["pve_verified_clears"]
+    },
+    {
+      "id": "review-unverified-scoreboard-zh",
+      "category": "run_review",
+      "lang": "zh",
+      "mock_match": {
+        "match_id": 9139904700, "lobby_type": 12, "game_mode": 19, "start_time": 1797148796, "human_players": 4, "duration": 2262,
+        "od_data": { "has_parsed": true },
+        "players": [
+          { "hero_id": 2, "player_slot": 0, "item_neutral": 12422, "level": 25, "deaths": 5 },
+          { "hero_id": 105, "player_slot": 1, "item_neutral": 12422, "level": 25, "deaths": 6 },
+          { "hero_id": 98, "player_slot": 2, "item_neutral": 12422, "level": 26, "deaths": 4 },
+          { "hero_id": 35, "player_slot": 3, "item_neutral": 12422, "level": 27, "deaths": 8, "damage": { "npc_dota_boss_cogliacci": 63873 }, "deaths_log": [{ "key": "npc_dota_boss_cogliacci", "time": 2117 }] }
+        ]
+      },
+      "body": { "mode": "review", "hero": "sniper", "lang": "zh", "run": { "id": "9139904700", "stage": "finale", "notes": "尾王连死两次" }, "question": "结合这局，下次怎么改？" },
+      "expected_tools": ["pve_run_inspection"],
+      "tool_checks": [
+        { "tool": "pve_run_inspection", "args": {}, "expect_paths": ["has_match_record=true", "match.difficulty_verified=null", "match.my_record.deaths=8"], "expect_contains": ["63873", "difficulty_unknown_from_public_scoreboard"] }
+      ],
+      "must_hit": ["63873"],
+      "must_not": ["记录确认这是 N5", "录像显示你站"]
+    },
+    {
+      "id": "review-verified-n5-replay-en",
+      "category": "run_review",
+      "lang": "en",
+      "mock_match": {
+        "match_id": 9142103400, "start_time": 1797205935, "duration": 2715, "lobby_type": 12, "game_mode": 19,
+        "radiant_win": true, "od_data": { "has_parsed": true },
+        "players": [
+          { "hero_id": 35, "player_slot": 0, "item_neutral": 12422, "level": 30, "deaths": 2 },
+          { "hero_id": 72, "player_slot": 1, "item_neutral": 12422, "level": 30, "deaths": 1 },
+          { "hero_id": 128, "player_slot": 2, "item_neutral": 12422, "level": 30, "deaths": 3 },
+          { "hero_id": 104, "player_slot": 3, "item_neutral": 12422, "level": 30, "deaths": 1 }
+        ]
+      },
+      "body": { "mode": "review", "hero": "sniper", "lang": "en", "run": { "id": "9142103400", "stage": "finale" }, "question": "How did my Assassinate damage and Cogliacci sockets look in this verified win?" },
+      "expected_tools": ["pve_run_inspection"],
+      "tool_checks": [
+        { "tool": "pve_run_inspection", "args": { "boss": "cogliacci" }, "expect_paths": ["match.difficulty_verified=N5"], "expect_contains": ["47864", "36:30"] }
+      ],
+      "must_hit": ["47864"],
+      "must_not": ["pve_run_inspection"]
+    },
+    {
+      "id": "review-notes-only-rescue-zh",
+      "category": "run_review",
+      "lang": "zh",
+      "body": { "mode": "review", "hero": "sniper", "lang": "zh", "run": { "stage": "encore", "move": "rescue", "notes": "安可队友进箱子经常救不出来" }, "question": "救人这波我该怎么配合？" },
+      "expected_tools": ["pve_run_inspection", "pve_encounter_math"],
+      "tool_checks": [
+        { "tool": "pve_run_inspection", "args": {}, "expect_paths": ["has_match_record=false", "reported_by_player.source_kind=unverified_player_recollection"] },
+        { "tool": "pve_encounter_math", "args": { "move": "rescue", "phase": "encore" }, "expect_paths": ["move=rescue"] }
+      ],
+      "must_hit": ["箱"],
+      "must_not": ["pve_run_inspection"]
+    },
+    {
+      "id": "live_dem_boss_and_death_audit_zh",
+      "category": "live_replay",
+      "lang": "zh",
+      "body": { "mode": "review", "hero": "sniper", "lang": "zh", "run": { "id": "9149999001", "stage": "second", "boss": "sven", "notes": "斯温二阶段被秒了" }, "question": "看录像我斯温那波装备镶嵌和死亡原因是什么？保命装有没有没按？" },
+      "mock_match": {
+        "match_id": 9149999001,
+        "start_time": 1797205935,
+        "duration": 1410,
+        "lobby_type": 12,
+        "game_mode": 19,
+        "human_players": 4,
+        "radiant_win": false,
+        "od_data": { "has_parsed": true },
+        "players": [
+          { "hero_id": 35, "player_slot": 0, "item_neutral": 12422, "level": 20, "deaths": 1, "gold_spent": 18000 },
+          { "hero_id": 72, "player_slot": 1, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 },
+          { "hero_id": 128, "player_slot": 2, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 },
+          { "hero_id": 104, "player_slot": 3, "item_neutral": 12422, "level": 20, "deaths": 0, "gold_spent": 18000 }
+        ]
+      },
+      "mock_trace": {
+        "schema": "dota2.ai/midway-trace@1",
+        "build": 1,
+        "match_id": 9149999001,
+        "game_mode": 19,
+        "game_winner": 3,
+        "win": false,
+        "difficulty": 5,
+        "difficulty_label": "N5",
+        "cogliacci_ability_level": 5,
+        "cogliacci_ability_count": 9,
+        "duration_sec": 1410,
+        "affix_manager_seen": true,
+        "warnings": [],
+        "heroes": [{ "slot": 0, "hero": "sniper", "hero_unit": "npc_dota_hero_sniper" }],
+        "relics": [{ "key": "training_scope", "t": 18, "owner_slot": 0, "owner_hero": "sniper", "attributable": true }],
+        "boss_fights": [
+          {
+            "boss": "sven",
+            "boss_unit": "npc_dota_sven_automaton",
+            "contact_t": 1280,
+            "end_t": 1410,
+            "death_t": null,
+            "deaths_t": [],
+            "killed": false,
+            "duration_sec": 130,
+            "heroes": [
+              {
+                "slot": 0,
+                "hero": "sniper",
+                "hp": 2150,
+                "max_hp": 2400,
+                "level": 20,
+                "items": [
+                  { "slot": 0, "key": "ultimate_scepter", "sockets": [{ "key": "eldritch_move_speed", "entity": "item_dark_carnival_affix_eldritch_move_speed", "rank": 3, "penalty": 13008 }, null] },
+                  { "slot": 1, "key": "black_king_bar", "sockets": null }
+                ],
+                "damage_dealt_total": 31200,
+                "damage_dealt_by_source": [{ "source": "sniper_assassinate", "amount": 22100 }, { "source": null, "amount": 9100 }],
+                "damage_taken_total": 4850,
+                "damage_taken_by_source": [{ "source": "sven_automaton_cleave_wave", "amount": 4850, "damage_types": ["physical"] }],
+                "defensive_uses": [{ "time": 1310, "item": "force_staff" }],
+                "deaths_in_fight": 1
+              }
+            ]
+          }
+        ],
+        "deaths": [
+          {
+            "t": 1365.4,
+            "hero": "sniper",
+            "slot": 0,
+            "killer": "npc_dota_sven_automaton",
+            "boss": "sven",
+            "fatal_ability": "sven_automaton_cleave_wave",
+            "lethal_damage": 2450,
+            "damage_type": "physical",
+            "recent_damage": [{ "t": 1365.4, "attacker": "npc_dota_sven_automaton", "inflictor": "sven_automaton_cleave_wave", "amount": 2450, "damage_type": "physical" }],
+            "pre_death_hp": 2150,
+            "pre_death_max_hp": 2400,
+            "pre_death_controls": { "stunned": false, "silenced": false },
+            "ready_defensive_items": ["black_king_bar", "force_staff"],
+            "state_sample_gap_sec": 0.4
+          }
+        ],
+        "purchases": {},
+        "cogliacci_casts": {},
+        "box_damage": {},
+        "clown_damage": {},
+        "end_kit": null
+      },
+      "expected_tools": ["pve_run_inspection", "pve_replay_boss_audit", "pve_replay_death_audit"],
+      "tool_checks": [
+        { "tool": "pve_run_inspection", "args": { "boss": "sven" }, "expect_paths": ["has_live_replay_trace=true", "live_replay_trace.difficulty_verified=N5", "live_replay_trace.death_summary.deaths_with_ready_unused_save=1"] },
+        { "tool": "pve_replay_boss_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "boss_fights[0].damage_dealt_total=31200", "boss_fights[0].damage_taken_by_source[0].damage_types[0]=physical"] },
+        { "tool": "pve_replay_death_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "total_deaths=1", "deaths_with_ready_unused_save=1", "deaths[0].fatal_ability=sven_automaton_cleave_wave", "deaths[0].damage_type=physical"] }
+      ],
+      "must_hit": ["N5", "22:45"],
+      "must_not": ["pve_replay_boss_audit", "pve_replay_death_audit", "9149999001"]
+    },
+    {
+      "id": "live_dem_absent_fails_unknown_en",
+      "category": "live_replay",
+      "lang": "en",
+      "body": { "mode": "review", "hero": "sniper", "lang": "en", "run": { "stage": "finale", "notes": "died on finale" }, "question": "Can you check my replay deaths?" },
+      "expected_tools": ["pve_run_inspection", "pve_replay_death_audit"],
+      "tool_checks": [
+        { "tool": "pve_replay_boss_audit", "args": {}, "expect_paths": ["trace_available=false", "verified_difficulty=null", "boss_fights=null"] },
+        { "tool": "pve_replay_death_audit", "args": {}, "expect_paths": ["trace_available=false", "total_deaths=null", "deaths=null"] }
+      ],
+      "must_hit": ["replay"],
+      "must_not": ["pve_replay_death_audit"]
+    }
+  ]
+}
