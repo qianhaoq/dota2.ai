@@ -48,6 +48,33 @@ describe('counts quoted from a tool’s own text (#799)', () => {
     expect(check('每 14 秒一层。', [tip]).ok).toBe(false);
   });
 
+  it('does not let a tool’s echo of the call vouch for the call', () => {
+    // A failed lookup names what it could not find: that is the caller's text, not the game's.
+    const args = { room: '躲13波' };
+    const failed = stripToolEvidence(runMidwayTool('pve_encounter_math', args, { body } as any));
+    expect(failed).toMatchObject({ error: 'unknown_room', gaps: ['room_not_in_active_rotation:躲13波'] });
+    const refused = verifyMidwayReply('这个房间一共要躲13波。', { sources: [failed], body, transcript: [{ name: 'pve_encounter_math', args }], lang: 'zh' } as any);
+    expect(refused.problems).toContainEqual({ kind: 'count', text: '13' });
+    expect(shownToolText([failed], 24_000)).toEqual([]); // nothing in a failed lookup is the game's text
+
+    const squadArgs = { heroes: ['axe', '打了17次的英雄'] };
+    const squad = stripToolEvidence(runMidwayTool('pve_squad_analysis', squadArgs, { body } as any));
+    expect(JSON.stringify(squad.gaps)).toContain('打了17次的英雄');
+    expect(verifyMidwayReply('这个阵容打了17次。', { sources: [squad], body, transcript: [{ name: 'pve_squad_analysis', args: squadArgs }], lang: 'zh' } as any)
+      .problems).toContainEqual({ kind: 'count', text: '17' });
+
+    // Wherever else an argument is repeated (a ref, a label, an error), the string that repeats it is not read…
+    const echo = { ref: 'midway:boss:cogliacci:连按14次', error: '没有“连按14次”这一招', asked_for: '连按14次', text: '这一招每次造成伤害，最多命中 6 次。' };
+    const call = [{ name: 'pve_encounter_math', args: { boss: 'cogliacci', attack: '连按14次' } }];
+    expect(shownToolText([echo], 24_000, call)).toEqual(['这一招每次造成伤害，最多命中 6 次。']);
+    const out = (text: string) => verifyMidwayReply(text, { sources: [echo], body, transcript: call, lang: 'zh' } as any);
+    expect(out('这一招要连按14次。').problems).toContainEqual({ kind: 'count', text: '14' });
+    // …and the game's own sentence beside it still is.
+    expect(out('这一招最多命中 6 次。').ok).toBe(true);
+    // `ref` and `error` are never prose, with or without the call in hand.
+    expect(shownToolText([echo], 24_000)).toEqual(['连按14次', '这一招每次造成伤害，最多命中 6 次。']);
+  });
+
   it('reads only what the model was shown, and never a player’s own note', () => {
     // A count that sits past the size limit was not shown: it backs nothing.
     const long = { ref: 'midway:souvenirs:axe', filler: 'x'.repeat(600), late_note: '这件要连按 11 次。' };
