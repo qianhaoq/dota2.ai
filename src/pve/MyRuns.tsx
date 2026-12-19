@@ -81,6 +81,19 @@ const F = {
     ru: (n: number) => `Ещё не сыграно героев: ${n}`,
     es: (n: number) => `${n} héroes sin jugar`,
   },
+  // No hero is "lost, not won yet", but some have runs with no result: a win is not established for those.
+  noneStuckUnknown: {
+    en: (n: number) => `No hero has a recorded loss without a win. Heroes whose runs have no recorded result: ${n}.`,
+    zh: (n: number) => `没有「输过但还没赢过」的英雄。另有 ${n} 个英雄的对局没有胜负记录。`,
+    ru: (n: number) => `Нет героев с поражениями без побед. Героев, у чьих забегов нет записанного результата: ${n}.`,
+    es: (n: number) => `Ningún héroe tiene derrotas sin victoria. Héroes cuyas partidas no tienen resultado registrado: ${n}.`,
+  },
+  listed: {
+    en: (n: number) => `Showing the latest ${n}.`,
+    zh: (n: number) => `只列出最近的 ${n} 把。`,
+    ru: (n: number) => `Показаны последние ${n}.`,
+    es: (n: number) => `Se muestran las últimas ${n}.`,
+  },
   deaths: {
     en: (n: number) => `${n} deaths`,
     zh: (n: number) => `阵亡 ${n}`,
@@ -156,7 +169,11 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
 
   const data = state.status === 'ready' ? state.data : null;
   const stuck = data ? unbeaten(data) : [];
+  // A hero whose runs all lack a result has no win on record, and no loss either: it is in neither list.
+  const unresolved = data ? Object.values(data.heroes).filter(h => h.wins === 0 && h.losses === 0).length : 0;
   const mine = data ? data.runs.filter(r => r.hero === hero.key) : [];
+  // The counts are over every run; the list may hold only the newest of them.
+  const mineTotal = data?.heroes[hero.key]?.runs ?? mine.length;
   const untried = data ? heroes.filter(h => !data.heroes[h.key]).length : 0;
   const L2 = lang as Lang;
   if (!supported) return null;
@@ -181,7 +198,7 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
           {data && data.totals.runs > 0 && <>
             <p className="mw-note">{L(M.noDifficulty)}</p>
             <h4>{L(M.stuck)}{stuck.length > 0 && <small> {stuck.length}</small>}</h4>
-            {stuck.length === 0 && <p className="mw-note">{L(M.noneStuck)}</p>}
+            {stuck.length === 0 && <p className="mw-note">{unresolved ? F.noneStuckUnknown[L2](unresolved) : L(M.noneStuck)}</p>}
             {stuck.length > 0 && <ul className="mw-mine-stuck">
               {(everyone ? stuck : stuck.slice(0, SHOWN)).map(({ key, row }) => {
                 const h = heroFor(key)!;
@@ -201,13 +218,14 @@ export function MyRuns({ hero, collapsed, onReview, onSelect }: {
               {L(M.all)} <small>{stuck.length}</small>
             </button>}
             {mine.length > 0 && <>
-              <h4>{F.heroRuns[L2](L(hero), mine.length)}</h4>
+              <h4>{F.heroRuns[L2](L(hero), Math.max(mineTotal, mine.length))}</h4>
               <ul className="mw-mine-runs">
                 {(allRuns ? mine : mine.slice(0, SHOWN)).map(run => <RunRow key={run.id} run={run} hero={hero} onReview={onReview} />)}
               </ul>
               {!allRuns && mine.length > SHOWN && <button type="button" className="mw-text" onClick={() => setAllRuns(true)}>
                 {L(M.all)} <small>{mine.length}</small>
               </button>}
+              {(allRuns || mine.length <= SHOWN) && mine.length < mineTotal && <p className="mw-note">{F.listed[L2](mine.length)}</p>}
             </>}
             {untried > 0 && <p className="mw-note">{F.notPlayed[L2](untried)}</p>}
           </>}

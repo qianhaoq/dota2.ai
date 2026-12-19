@@ -137,6 +137,47 @@ describe('My runs on the event page (#794)', () => {
     expect(transport).toHaveBeenCalledTimes(1); // one read serves every hero
   });
 
+  it('claims a win with every hero only when each one has a win on record', async () => {
+    bindAccount('12345678');
+    // Sniper has a win; Mars has one run with no result. No hero is "lost, not won yet", and Mars has no win either.
+    const noLossOnly: Runs = {
+      ...history, runs: history.runs.filter(r => r.hero === 'sniper' || r.hero === 'mars'),
+      heroes: { sniper: history.heroes.sniper, mars: history.heroes.mars }, totals: { runs: 3, wins: 1, losses: 1, unknown: 1 },
+    };
+    transport.mockResolvedValueOnce(Response.json(noLossOnly));
+    mount('sniper');
+    await waitFor(() => expect(block().textContent).toContain('没有「输过但还没赢过」的英雄。另有 1 个英雄的对局没有胜负记录。'));
+    expect(block().textContent).not.toContain('你打过的英雄都赢过');
+    expect(document.querySelector('.mw-mine-stuck')).toBeNull();
+
+    // Nothing but runs without a result: still no claim of a win.
+    const allUnknown: Runs = {
+      ...history, runs: history.runs.filter(r => r.hero === 'mars'), heroes: { mars: history.heroes.mars }, totals: { runs: 1, wins: 0, losses: 0, unknown: 1 },
+    };
+    transport.mockResolvedValueOnce(Response.json(allUnknown));
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => expect(block().textContent).toContain('共 1 把 · 胜 0 · 负 0'));
+    expect(block().textContent).not.toContain('你打过的英雄都赢过');
+    expect(block().textContent).toContain('另有 1 个英雄的对局没有胜负记录');
+
+    const allWon: Runs = {
+      ...history, runs: history.runs.filter(r => r.hero === 'sniper'), heroes: { sniper: history.heroes.sniper }, totals: { runs: 2, wins: 1, losses: 1, unknown: 0 },
+    };
+    transport.mockResolvedValueOnce(Response.json(allWon));
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => expect(block().textContent).toContain('你打过的英雄都赢过。'));
+  });
+
+  it('says so when the list holds only the newest runs of a hero', async () => {
+    bindAccount('12345678');
+    const capped: Runs = { ...history, heroes: { ...history.heroes, axe: { ...history.heroes.axe, runs: 9, losses: 9 } }, totals: { runs: 13, wins: 1, losses: 11, unknown: 1 } };
+    transport.mockResolvedValueOnce(Response.json(capped));
+    mount('axe');
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-run')).toHaveLength(3));
+    expect(block().textContent).toContain('斧王的 9 把');
+    expect(block().textContent).toContain('只列出最近的 3 把。');
+  });
+
   it('tells an empty list from a list that could not be read', async () => {
     bindAccount('12345678');
     transport.mockResolvedValueOnce(Response.json(none));

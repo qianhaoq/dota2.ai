@@ -115,6 +115,18 @@ describe('a player’s event runs (#794)', () => {
     expect((await read('79')).data?.totals.runs).toBe(2); // the failures were not kept
   });
 
+  it('counts every run when the list is longer than what it shows: an old win still counts', async () => {
+    // Axe won once, then lost 400 times. The list shows the newest 400; the counts read all 401.
+    const rows = [row(1000, axe.id, 0, { radiant_win: true }), ...Array.from({ length: 400 }, (_, i) => row(1001 + i, axe.id, 1, { start_time: EVENT_START + DAY + i }))];
+    const read = createRunsReader({ fetchPlayerMatches: async () => rows });
+    const { data } = await read('7');
+    expect(data!.runs).toHaveLength(400);
+    expect(data!.runs.some((r: { id: string }) => r.id === '1000')).toBe(false);
+    expect(data!.heroes.axe).toMatchObject({ runs: 401, wins: 1, losses: 400, first_win: 1, last_win: '1000', last_loss: '1400' });
+    expect(data!.totals).toEqual({ runs: 401, wins: 1, losses: 400, unknown: 0 });
+    expect(shapeRuns(rows)).toHaveLength(401);
+  });
+
   it('says an empty list may be a private profile, refuses a bad id before asking, and says so when it has no source', async () => {
     const fetchPlayerMatches = vi.fn(async () => []);
     const read = createRunsReader({ fetchPlayerMatches });
