@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMidwayTraceBuilder } from '../../packages/review-engine/src/trace/index.js';
+import { gzipSync } from 'node:zlib';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
+import { createAgentService } from '../../lib/agent/service.js';
+import { createBucketStore, createTraceStore } from '../../lib/agent/stores.js';
 import { MIDWAY_TOOLS, createMidwayAdvisor, midwaySystem, parseMidwayBody } from '../../lib/agent/midway/advisor.js';
 import { HISTORY_RUNS, myRunsAnswer, readHistory } from '../../lib/agent/midway/history.js';
 import { shapeRuns, summarizeRuns } from '../../lib/agent/midway/runs.js';
@@ -95,11 +98,12 @@ describe('reading the record and the stored replays for a turn', () => {
       if (id === '9150000001') throw new Error('store unavailable');
       return null;
     };
-    const out: any = await readHistory({ readRuns: async () => ({ data }), readTrace, account: ACCOUNT, hero: 'lina' });
-    expect(asked.sort()).toEqual(['9150000001', '9150000002', '9150000003', '9150000004']);
+    const out: any = await readHistory({ readRuns: async () => ({ data: listOf([...rows, row(9150000000, 'lina', 0, false)]) }), readTrace, account: ACCOUNT, hero: 'lina' });
+    expect(asked.sort()).toEqual(['9150000000', '9150000001', '9150000002', '9150000003', '9150000004']);
     expect([...out.traces.keys()]).toEqual(['9150000004']);
-    // Looked for and not found is "not parsed"; a read that failed is not among them.
-    expect([...out.read].sort()).toEqual(['9150000002', '9150000003', '9150000004']);
+    // "Not parsed" is only the run nothing is stored for. A read that failed, and a stored trace that is not this
+    // hero's run, are not among the runs read: their replays stay unknown.
+    expect([...out.read].sort()).toEqual(['9150000000', '9150000004']);
     expect(out.hero).toBe('lina');
   });
 
@@ -178,12 +182,49 @@ describe('what the coach is told (pve_my_runs)', () => {
       ],
       your_deaths: 3,
       your_deaths_outside_boss_fights: 1,
+      gaps: [],
     });
     expect(third.replay).toEqual({ parsed: false });
     expect(second.replay).toEqual({ parsed: false });
     expect(oldest.replay).toBeNull(); // not read this turn: unknown, never "not parsed"
     expect(out.gaps).toContain('some_replays_not_read_now');
     expect(out.gaps.some((g: string) => g.startsWith('a_run_not_parsed_has_no_boss_or_death_detail'))).toBe(true);
+  });
+
+  it('keeps what a replay could not establish unknown, with the audits\' gaps beside it', () => {
+    const at = (trace: any) => tool({}, { data, hero: 'lina', traces: new Map([['9150000004', trace]]), read: new Set(['9150000004']) }).hero_runs.latest_first[0];
+    // A trace from before squad-contest deaths were told apart: its count may include them, so it is no count.
+    // The record's own deaths stay in the row.
+    const { deaths_off_scoreboard: _a, deaths_without_team: _b, ...older } = traceOf(9150000004) as any;
+    const old = at({ ...older, build: 1 });
+    expect(old.replay.your_deaths).toBeNull();
+    expect(old.replay.your_deaths_outside_boss_fights).toBeNull();
+    expect(old.replay.gaps).toContain('trace_predates_scoreboard_death_filter_total_may_include_squad_contest_deaths');
+    expect(old.replay.gaps).toContain('deaths_outside_boss_fights_not_established');
+    expect(old.replay.bosses_met.map((b: any) => b.your_deaths_in_fight)).toEqual([0, 2]);
+    expect(old.replay.difficulty).toBe('N5');
+
+    // A trace with no boss fight recorded: the deaths are not "all outside the boss fights".
+    const b = createMidwayTraceBuilder();
+    b.addMidwayRow({ type: 'meta', schema: 'dota2.ai/midway-extract@1', match_id: 9150000004, game_mode: 19, game_winner: 3, difficulty: 5,
+      heroes: ['lina', 'axe', 'sniper', 'techies'].map((h, slot) => ({ slot, hero: h, hero_unit: 'npc_dota_hero_' + h })), affix_manager_seen: true, warnings: [] });
+    b.addEvent({ t: 600, type: 'DOTA_COMBATLOG_DEATH', attacker: 'npc_dota_frog_melee_creep', attacker_team: 3, target: 'npc_dota_hero_lina', target_hero: true, target_illusion: false, target_team: 2, inflictor: null });
+    const bare = at(b.finish());
+    expect(bare.replay.your_deaths).toBe(1);
+    expect(bare.replay.your_deaths_outside_boss_fights).toBeNull();
+    expect(bare.replay.bosses_met).toEqual([]);
+    expect(bare.replay.gaps).toEqual(expect.arrayContaining(['no_boss_fights_recorded_in_trace', 'deaths_outside_boss_fights_not_established']));
+
+    // No combat log at all: no death count, and no difficulty where the replay's rules did not say one.
+    const mute = at({ ...(traceOf(9150000004) as any), has_combat_events: false, deaths: null, difficulty: null, difficulty_label: null });
+    expect(mute.replay.your_deaths).toBeNull();
+    expect(mute.replay.difficulty).toBeNull();
+    expect(mute.replay.gaps).toEqual(expect.arrayContaining(['combat_events_missing_deaths_unknown', 'difficulty_not_in_replay_rules']));
+    // Gaps about what the row does not show (damage, sockets, saves) are not repeated on it; an extractor's
+    // warning about anything else is.
+    const warned = at({ ...(traceOf(9150000004) as any), warnings: ['affix_owner_mismatch', 'boss_window_truncated'] });
+    expect(warned.replay.gaps).toEqual(['extractor_warning:boss_window_truncated']);
+    for (const row of [old, bare, mute, warned]) expect(row.replay.gaps.join(' ')).not.toMatch(/socket|affix|defensive|damage_may|cooldown/);
   });
 
   it('lists a hero whose replays were not read, without making anything up about them', () => {
@@ -220,7 +261,7 @@ describe('a question about the player\'s own record, end to end', () => {
   it('reads the record once with the bound account, hands the model the tallies and never the account', async () => {
     const readRuns = vi.fn(async (_account: string, _opts?: any) => ({ data }));
     const readTrace = vi.fn(async (id: string, _opts?: any) => (id === '9150000004' ? traceOf(9150000004) : null));
-    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }), readTrace, readRuns });
+    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }), readRunTrace: readTrace, readRuns });
     const seen: string[] = [];
     let step = 0;
     const out: any = await advisor({
@@ -246,7 +287,7 @@ describe('a question about the player\'s own record, end to end', () => {
   it('reads nothing when the coach does not ask for the record, and each hero asked about once', async () => {
     const readRuns = vi.fn(async (_account: string, _opts?: any) => ({ data }));
     const readTrace = vi.fn(async (_id: string, _opts?: any) => null);
-    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }), readTrace, readRuns });
+    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }), readRunTrace: readTrace, readRuns });
     const body = () => parseMidwayBody({ mode: 'ask', hero: 'lina', lang: 'zh', question: '莉娜开局选什么纪念品？', history: [], account: ACCOUNT });
     let step = 0;
     await advisor({
@@ -284,32 +325,72 @@ describe('a question about the player\'s own record, end to end', () => {
     expect(String(seen[0].content)).not.toContain('replays_of_this_hero_not_read_now');
   });
 
-  it('through the service: the store failing for a run leaves that run unknown, not "not parsed"', async () => {
+  it('through the store, the service and the coach: a bucket that fails for a run leaves that run unknown, not "not parsed"', async () => {
+    // The chain production runs: bucket → trace store → agent service → event service → coach.
+    const gz = (trace: any) => gzipSync(Buffer.from(JSON.stringify(trace)));
+    const objects: Record<string, () => Buffer> = {
+      '9150000004.trace.json.gz': () => gz(traceOf(9150000004)),
+      '9150000003.trace.json.gz': () => { throw Object.assign(new Error('backend unavailable'), { code: 503 }); },
+      '9150000002.trace.json.gz': () => Buffer.from('not a trace'), // stored, and unreadable
+    };
+    const downloads: string[] = [];
+    const bucket = { file: (key: string) => ({ download: async () => {
+      downloads.push(key);
+      if (!objects[key]) throw Object.assign(new Error('No such object'), { code: 404 });
+      return [objects[key]()];
+    } }) };
+    const traces = createTraceStore(createBucketStore(bucket as any));
+    // The lenient read answers null for all three kinds: that is why the history does not use it.
+    expect(await traces.get('9150000003')).toBeNull();
+    expect(await traces.get('9150000001')).toBeNull();
+    await expect(traces.readStrict('9150000003')).rejects.toMatchObject({ code: 503 });
+    await expect(traces.readStrict('9150000002')).rejects.toThrow('trace_unreadable');
+    expect(await traces.readStrict('9150000001')).toBeNull();
+    expect((await traces.readStrict('9150000004')).match_id).toBe(9150000004);
+
+    const agent: any = createAgentService({
+      traces, docs: { get: async () => null, put: async () => {} }, getMatchDetail: async () => null, dispatch: async () => {},
+    } as any);
+    await expect(agent.readStoredMidwayTrace('9150000003')).rejects.toMatchObject({ code: 503 });
+    expect(await agent.readStoredMidwayTrace('9150000001')).toBeNull();
+    // A store with no strict read cannot tell the two apart: it is refused, not read leniently.
+    const lenient: any = createAgentService({
+      traces: { get: async () => null }, docs: { get: async () => null, put: async () => {} }, getMatchDetail: async () => null, dispatch: async () => {},
+    } as any);
+    await expect(lenient.readStoredMidwayTrace('9150000001')).rejects.toThrow('trace_store_unavailable');
+
     const fetchPlayerMatches = vi.fn(async (_account: string, _query?: any, _opts?: any) => rows);
-    const readTrace = vi.fn(async (id: string) => {
-      if (id === '9150000004') return traceOf(9150000004);
-      if (id === '9150000003') throw new Error('store unavailable');
-      return null;
-    });
-    const service: any = createMidwayService({ getMatchDetail: vi.fn(), live: false, readTrace, fetchPlayerMatches } as any);
-    let step = 0;
-    let handed = '';
-    const out = await service.answer({
-      body: service.parse({ mode: 'ask', hero: 'lina', lang: 'zh', question: '我的莉娜为什么一直打不过？', history: [], account: ACCOUNT }),
-      complete: async ({ messages }: any) => {
-        step += 1;
-        if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'pve_my_runs', args: {} }], usage: { input: 100, output: 20 } };
-        handed = String(messages.find((m: any) => m.role === 'tool').content);
-        return { text: '莉娜你打了 4 把，都没赢。', toolCalls: [], usage: { input: 200, output: 20 } };
-      },
-    });
-    expect(out.status).toBe('ok');
-    expect(fetchPlayerMatches).toHaveBeenCalledTimes(1);
+    const ask = async (service: any) => {
+      let step = 0;
+      let handed = '';
+      const out = await service.answer({
+        body: service.parse({ mode: 'ask', hero: 'lina', lang: 'zh', question: '我的莉娜为什么一直打不过？', history: [], account: ACCOUNT }),
+        complete: async ({ messages }: any) => {
+          step += 1;
+          if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'pve_my_runs', args: {} }], usage: { input: 100, output: 20 } };
+          handed = String(messages.find((m: any) => m.role === 'tool').content);
+          return { text: '莉娜你打了 4 把，都没赢。', toolCalls: [], usage: { input: 200, output: 20 } };
+        },
+      });
+      expect(out.status).toBe('ok');
+      expect(handed).not.toContain(ACCOUNT);
+      return JSON.parse(handed);
+    };
+    const wired: any = createMidwayService({
+      getMatchDetail: vi.fn(), live: false, fetchPlayerMatches,
+      readTrace: agent.readMidwayTrace, readStoredTrace: agent.readStoredMidwayTrace,
+    } as any);
+    const answer = await ask(wired);
     expect(fetchPlayerMatches.mock.calls[0][0]).toBe(ACCOUNT);
-    const answer = JSON.parse(handed);
-    expect(answer.hero_runs.latest_first.map((r: any) => r.replay?.parsed ?? null)).toEqual([true, null, false, false]);
+    // Newest first: parsed · the bucket failed (unknown) · stored and unreadable (unknown) · nothing stored.
+    expect(answer.hero_runs.latest_first.map((r: any) => (r.replay ? r.replay.parsed : null))).toEqual([true, null, null, false]);
     expect(answer.gaps).toContain('some_replays_not_read_now');
-    expect(handed).not.toContain(ACCOUNT);
+
+    // A host wired with the lenient reader only reads no replay for the history: every one stays unknown.
+    const before = downloads.length;
+    const loose = await ask(createMidwayService({ getMatchDetail: vi.fn(), live: false, fetchPlayerMatches, readTrace: agent.readMidwayTrace } as any));
+    expect(loose.hero_runs.latest_first.map((r: any) => r.replay)).toEqual([null, null, null, null]);
+    expect(downloads.length).toBe(before);
   });
 
   it('does not read anybody\'s record when no account came with the question', async () => {

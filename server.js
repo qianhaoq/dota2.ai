@@ -1083,6 +1083,7 @@ app.use(createMidwayRouter({
     search: process.env.AGENT_WEB_SEARCH !== '0' && process.env.DEEPSEEK_API_KEY
       ? (args, opts) => webSearchFromEnv()(args, opts) : null,
     readTrace: agentService.readMidwayTrace,
+    readStoredTrace: agentService.readStoredMidwayTrace,
     traceState: agentService.midwayTraceState,
     prepareTrace: agentService.prepareMidway,
     createUploadUrl: agentService.createMidwayUploadUrl,
