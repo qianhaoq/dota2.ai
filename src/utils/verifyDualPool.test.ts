@@ -270,6 +270,22 @@ describe('Phase 2.3: Dual-pool verifyReview (replayFacts + patch-matched fresh k
     expect(realDur.ok).toBe(true);
   });
 
+  it('a duration in already-accepted text backs no count, and is still a duration (#799)', () => {
+    // The other way round from the case above: text that was checked says "every 22 seconds" and "17 times".
+    const accepted = ['The shield comes back every 22 seconds, and he cast it 17 times.', '护盾每 22 秒回来一次，他一共放了 17 次。'];
+    for (const [counted, lang] of [['He cast it 22 times.', 'en'], ['他一共放了 22 次。', 'zh']] as const) {
+      const out = verifyText(counted, baseSources, accepted, { lang });
+      expect(out.ok, counted).toBe(false);
+      expect(out.problems, counted).toContainEqual(expect.objectContaining({ kind: 'count', text: '22' }));
+    }
+    for (const [repeated, lang] of [
+      ['The shield comes back every 22 seconds.', 'en'], ['He cast it 17 times.', 'en'],
+      ['护盾每 22 秒回来一次。', 'zh'], ['他一共放了 17 次。', 'zh'],
+    ] as const) expect(verifyText(repeated, baseSources, accepted, { lang }).ok, repeated).toBe(true);
+    // And a count in accepted text does not become a duration.
+    expect(verifyText('The shield comes back every 17 seconds.', baseSources, accepted, { lang: 'en' }).ok).toBe(false);
+  });
+
   it('Hole #3 fix (signMismatches): catches directional sign flip even when an unrelated unsigned value collides', () => {
     // baseSources has BOTH `my_team_gold_lead: -4500` (signed) AND `item_cost_reference: 4500` (unsigned)!
     const flippedZh = verifyText('10:00 我方领先 4500 经济。', baseSources, [], { lang: 'zh' });

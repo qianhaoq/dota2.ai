@@ -32,6 +32,22 @@ describe('counts quoted from a tool’s own text (#799)', () => {
     expect(check('狂暴旋翼：2 秒内主动放 5 次反击螺旋就进入癫狂状态。', [guide]).problems.some(p => p.kind === 'count' && p.text === '5')).toBe(true);
   });
 
+  it('does not take a duration in the text for a count', () => {
+    // The opening pool's answer says a shield comes "每22秒"; no souvenir asks for 22 of anything.
+    expect(JSON.stringify(compare)).toContain('每22秒');
+    expect(JSON.stringify(compare)).not.toMatch(/22\s*次/);
+    const invented = check('狂暴旋翼要连按 22 次才进入癫狂。');
+    expect(invented.ok).toBe(false);
+    expect(invented.problems).toContainEqual({ kind: 'count', text: '22' });
+    // The duration itself may be repeated as a duration.
+    expect(check('这面护盾每 22 秒才有一次。').ok).toBe(true);
+    // Same in a small made-up answer, both ways round: seconds do not back a count, a count does not back seconds.
+    const tip = { ref: 'midway:test', text: '每12秒获得一层，最多叠加14次。' };
+    expect(check('最多叠 14 次，每 12 秒一层。', [tip]).ok).toBe(true);
+    expect(check('最多叠 12 次。', [tip]).problems).toContainEqual({ kind: 'count', text: '12' });
+    expect(check('每 14 秒一层。', [tip]).ok).toBe(false);
+  });
+
   it('reads only what the model was shown, and never a player’s own note', () => {
     // A count that sits past the size limit was not shown: it backs nothing.
     const long = { ref: 'midway:souvenirs:axe', filler: 'x'.repeat(600), late_note: '这件要连按 11 次。' };
