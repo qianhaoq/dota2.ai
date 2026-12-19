@@ -956,14 +956,19 @@ export function midwayTeamAudit(trace) {
       if (itemsMissingSockets > 0 && !gaps.includes('some_items_missing_socket_records')) {
         gaps.push('some_items_missing_socket_records');
       }
+      const socketsComplete = trace.affix_manager_seen === true && itemsMissingSockets === 0;
+      const anySocketsObserved = trace.affix_manager_seen === true && itemsMissingSockets < latestBossWithItems.items.length;
       hasDefensiveSave = savesHeld.length > 0;
       heldDefensiveSaves = savesHeld;
       latestBossSockets = {
         boss: latestBossWithItems.boss,
         total_items: latestBossWithItems.items.length,
-        total_sockets: totalSockets,
-        empty_sockets: emptySockets,
-        penalty_ids: penalties,
+        sockets_complete: socketsComplete,
+        total_sockets: socketsComplete ? totalSockets : null,
+        empty_sockets: socketsComplete ? emptySockets : null,
+        observed_empty_sockets: anySocketsObserved ? emptySockets : null,
+        penalty_ids: socketsComplete ? penalties : null,
+        observed_penalty_ids: anySocketsObserved && penalties.length > 0 ? penalties : null,
         items_missing_sockets: itemsMissingSockets,
       };
     } else if (fights.length > 0 && !gaps.includes('some_heroes_missing_boss_contact_inventory')) {

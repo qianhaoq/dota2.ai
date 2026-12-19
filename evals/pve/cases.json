@@ -335,7 +335,7 @@
         { "tool": "pve_run_inspection", "args": { "boss": "sven" }, "expect_paths": ["has_live_replay_trace=true", "live_replay_trace.difficulty_verified=N5", "live_replay_trace.death_summary.deaths_with_ready_unused_save=1"] },
         { "tool": "pve_replay_boss_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "boss_fights[0].damage_dealt_total=31200", "boss_fights[0].damage_taken_by_source[0].damage_types[0]=physical"] },
         { "tool": "pve_replay_death_audit", "args": { "boss": "sven" }, "expect_paths": ["trace_available=true", "total_deaths=1", "deaths_with_ready_unused_save=1", "deaths[0].fatal_ability=sven_automaton_cleave_wave", "deaths[0].damage_type=physical"] },
-        { "tool": "pve_replay_team_audit", "args": {}, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "team_boss_damage_dealt=31200", "heroes[0].hero_key=sniper", "heroes[0].latest_boss_sockets.empty_sockets=1"] }
+        { "tool": "pve_replay_team_audit", "args": {}, "expect_paths": ["trace_available=true", "verified_difficulty=N5", "team_boss_damage_dealt=31200", "heroes[0].hero_key=sniper", "heroes[0].latest_boss_sockets.empty_sockets=null", "heroes[0].latest_boss_sockets.observed_empty_sockets=1", "heroes[0].latest_boss_sockets.items_missing_sockets=1"] }
       ],
       "must_hit": ["N5", "22:45"],
       "must_not": ["pve_replay_boss_audit", "pve_replay_death_audit", "pve_replay_team_audit", "9149999001"]

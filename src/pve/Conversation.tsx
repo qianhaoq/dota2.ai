@@ -144,9 +144,10 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice, build, verifiedId, hasLiveTrace, externalPrompt }: {
+export function Conversation({ hero, run, roll, topic, choice, build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed }: {
   hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
-  verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; text: string } | null;
+  verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; hero: string; text: string } | null;
+  onExternalPromptConsumed?: () => void;
 }) {
   const { lang, L } = useLang();
   const [squad, setSquad] = useState<string[]>([]);
@@ -236,13 +237,21 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   };
   const sendRef = useRef(send);
   sendRef.current = send;
+  const onConsumedRef = useRef(onExternalPromptConsumed);
+  onConsumedRef.current = onExternalPromptConsumed;
   const lastExternalId = useRef<number>(0);
   useEffect(() => {
-    if (externalPrompt && externalPrompt.id > lastExternalId.current && externalPrompt.text.trim()) {
+    if (
+      externalPrompt
+      && externalPrompt.hero === hero.key
+      && externalPrompt.id > lastExternalId.current
+      && externalPrompt.text.trim()
+    ) {
       lastExternalId.current = externalPrompt.id;
+      onConsumedRef.current?.();
       void sendRef.current(externalPrompt.text);
     }
-  }, [externalPrompt]);
+  }, [externalPrompt, hero.key]);
   const promptChips = run
     ? [
         { label: L(C.revFull), text: L(C.prompt) },

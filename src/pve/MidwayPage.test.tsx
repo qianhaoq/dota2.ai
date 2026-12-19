@@ -1235,6 +1235,10 @@ describe('Midway changes that arrive before the page has rendered the last one',
     fireEvent.click(screen.getByRole('button', { name: /AI 深度复盘本场录像/ }));
     await waitFor(() => expect(transport).toHaveBeenCalledTimes(3));
     expect(String(transport.mock.calls[2][0])).toBe('/api/pve/chat');
+    // Switching hero after clicking deep review must NOT replay externalPrompt on Conversation remount
+    fireEvent.click(within(element('.mw-team')).getByRole('button', { name: /矮人直升机/ }));
+    await waitFor(() => expect(element('.mw-review .mw-talk h3').textContent).toContain('矮人直升机'));
+    expect(transport).toHaveBeenCalledTimes(3);
   });
 
   it('auto-surfaces recent Midway PvE runs from the saved Steam account without any auto-POST', async () => {

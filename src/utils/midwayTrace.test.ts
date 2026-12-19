@@ -1312,5 +1312,25 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(roshanDeath?.fatal_ability_label).toBe('肉山抓投');
     expect(humanizeMidwayUnit('npc_dota_cosmic_roshan', 'en')).toBe('Cosmic Roshan');
     expect(humanizeMidwayAbility('dark_carnival_roshan_grab_and_throw', 'en')).toBe('Roshan Grab & Throw');
+
+    // Regression: when any boss-contact item has `sockets: null`, empty sockets & penalties stay strictly null + gaps preserved
+    const missingSockBuilder = createMidwayTraceBuilder();
+    const missingRows = sampleMidwayJSONL(9149999028).filter((r) => !(r.type === 'boss_contact' && r.boss === 'cogliacci'));
+    for (const row of missingRows) missingSockBuilder.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) missingSockBuilder.addEvent(row);
+    const missingTrace = missingSockBuilder.finish();
+    const missTeam = midwayTeamAudit(missingTrace)!;
+    const missSniper = missTeam.heroes.find((h: any) => h.hero === 'sniper')!;
+    expect(missSniper.latest_boss_sockets?.sockets_complete).toBe(false);
+    expect(missSniper.latest_boss_sockets?.empty_sockets).toBeNull();
+    expect(missSniper.latest_boss_sockets?.penalty_ids).toBeNull();
+    expect(missSniper.latest_boss_sockets?.items_missing_sockets).toBe(1);
+    expect(missTeam.gaps).toContain('some_items_missing_socket_records');
+
+    const missPlan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper' }, { body: reviewBody, trace: missingTrace }));
+    expect(missPlan.replay_clear_diff.sockets_complete_at_latest_boss).toBe(false);
+    expect(missPlan.replay_clear_diff.empty_sockets_at_latest_boss).toBeNull();
+    expect(missPlan.replay_clear_diff.eldritch_penalties_at_latest_boss).toBeNull();
+    expect(missPlan.gaps).toContain('some_items_missing_socket_records');
   });
 });

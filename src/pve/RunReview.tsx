@@ -409,10 +409,12 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
               <tbody>
                 {trace.team_audit.heroes.map((h) => {
                   const sock = h.latest_boss_sockets;
+                  const knownPenCount = sock?.penalty_count ?? (sock?.observed_penalties?.length ?? null);
+                  const knownEmpty = sock?.empty_sockets ?? sock?.observed_empty_sockets ?? null;
                   const metaParts = [
                     h.held_defensive_saves?.length ? h.held_defensive_saves.join(', ') : null,
-                    sock && sock.penalty_count > 0 ? `${sock.penalty_count} ${L(C.teamPenalties)}` : null,
-                    sock && sock.empty_sockets > 0 ? `${sock.empty_sockets} ${L(C.teamEmptySock)}` : null,
+                    knownPenCount != null && knownPenCount > 0 ? `${knownPenCount}${sock?.penalty_count == null ? '+' : ''} ${L(C.teamPenalties)}` : null,
+                    knownEmpty != null && knownEmpty > 0 ? `${knownEmpty}${sock?.empty_sockets == null ? '+' : ''} ${L(C.teamEmptySock)}` : null,
                   ].filter(Boolean);
                   return (
                     <tr key={h.hero}>
@@ -470,12 +472,16 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
   const [recentPve, setRecentPve] = useState<RecentMatch[]>([]);
-  const [externalPrompt, setExternalPrompt] = useState<{ id: number; text: string } | null>(null);
+  const [externalPrompt, setExternalPrompt] = useState<{ id: number; hero: string; text: string } | null>(null);
   const userState = useUserState();
   const activeAccountId = userState.primaryAccountId ?? userState.accounts[0]?.accountId ?? null;
   const talkRef = useRef<HTMLDivElement | null>(null);
   const controller = useRef<AbortController | null>(null);
   const traceController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setExternalPrompt((prev) => (prev && prev.hero === hero.key ? prev : null));
+  }, [hero.key, record?.id]);
 
   useEffect(() => {
     if (!active || record || matchId || !activeAccountId) return;
@@ -651,7 +657,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             traceState={traceState}
             onRefresh={refreshTrace}
             onDeepReview={liveTrace ? () => {
-              setExternalPrompt((prev) => ({ id: (prev?.id ?? 0) + 1, text: L(C.demDeepReviewQ) }));
+              setExternalPrompt((prev) => ({ id: (prev?.id ?? 0) + 1, hero: hero.key, text: L(C.demDeepReviewQ) }));
               talkRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
             } : undefined}
           />
@@ -720,6 +726,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             verifiedId={verifiedId}
             hasLiveTrace={!!liveTrace}
             externalPrompt={externalPrompt}
+            onExternalPromptConsumed={() => setExternalPrompt(null)}
           />
         </div>
       )}

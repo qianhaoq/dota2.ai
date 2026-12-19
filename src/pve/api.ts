@@ -106,10 +106,13 @@ export interface MidwayTraceTeamHero {
     boss: string;
     boss_name: string;
     total_items: number;
-    total_sockets: number;
-    empty_sockets: number;
-    penalty_count: number;
+    sockets_complete?: boolean;
+    total_sockets: number | null;
+    empty_sockets: number | null;
+    observed_empty_sockets?: number | null;
+    penalty_count: number | null;
     penalties: string[] | null;
+    observed_penalties?: string[] | null;
     items_missing_sockets: number;
   } | null;
 }

@@ -1873,9 +1873,11 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(paEsHtml).toContain('dota2.ai · Asesor de parche');
 
       // 5. dota2ai_pve_coach executes locally on DSH host model and renders 4-language ToolCard!
+      const seenPvePrompts = [];
       const pveLlm = scriptedDshLlm((opts) => {
         const hasToolMsg = opts.messages.some((m) => m.role === 'tool');
         if (!hasToolMsg) {
+          seenPvePrompts.push(opts.messages.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'));
           return {
             text: '',
             toolCalls: [{ id: 'pve-1', name: 'pve_breakthrough_plan', args: { hero: 'sniper', points: 12 } }],
@@ -1888,18 +1890,38 @@ describe('DSH local service end-to-end (service.js)', () => {
           usage: { input: 160, output: 30 },
         };
       });
+      const midwayRawMatch = {
+        match_id: 9149999050,
+        start_time: 1796860800,
+        duration: 1920,
+        game_mode: 19,
+        lobby_type: 12,
+        radiant_win: false,
+        players: [
+          { player_slot: 0, hero_id: 35, level: 22, deaths: 3, item_neutral: 12422 },
+          { player_slot: 1, hero_id: 72, level: 22, deaths: 2, item_neutral: 12422 },
+          { player_slot: 2, hero_id: 128, level: 22, deaths: 1, item_neutral: 12422 },
+          { player_slot: 3, hero_id: 104, level: 22, deaths: 2, item_neutral: 12422 },
+        ],
+      };
       const pveDsh = createDshService({
         ctx: {
           llm: pveLlm,
           agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) },
         },
         config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: false },
-        fetchImpl: async () => new Response('{}', { status: 404 }),
+        fetchImpl: async (url) => {
+          if (String(url).includes('/matches/9149999050')) {
+            return new Response(JSON.stringify(midwayRawMatch), { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+          return new Response('{}', { status: 404 });
+        },
       });
       const pveTools = byName(toolOptions({ coach: pveDsh.coach, replay: pveDsh.replay }));
       const pveOut = await pveTools.dota2ai_pve_coach.execute({
         question: 'I am stuck on Midway PvE, give me a 0-to-1 plan.',
         hero: 'sniper',
+        boss: 'sven',
         points: 12,
         lang: 'en',
       });
@@ -1910,8 +1932,64 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(pveOut.panel_route).toBe('/pve?tab=ask&hero=sniper&lang=en');
       expect(pveOut.answer).toContain('Training Scope');
       expect(pveOut.tool_calls.map((t) => t.name)).toContain('pve_breakthrough_plan');
+      // Ask-mode boss focus must be forwarded into the prompt instead of dropped
+      expect(seenPvePrompts[0]).toContain('Sven');
       await expect(pveTools.dota2ai_pve_coach.execute({ question: '   ' })).rejects.toThrow(/question is required/i);
       await expect(pveTools.dota2ai_pve_coach.execute({ question: 'help', hero: 'nonexistent_hero_xyz' })).rejects.toThrow(/31 Midway/i);
+      await expect(pveTools.dota2ai_pve_coach.execute({ question: 'help', boss: 'roshan' })).rejects.toThrow(/boss/i);
+
+      // Match-only review without hero uses midway.readMatch and returns pick_hero cleanly
+      const pickRes = await pveTools.dota2ai_pve_coach.execute({ match_id: 9149999050, lang: 'en' });
+      expect(pickRes.status).toBe('pick_hero');
+      expect(pickRes.heroes).toEqual(['sniper', 'gyrocopter', 'snapfire', 'legion_commander']);
+
+      // Nested midwayTraceState ({ trace, parse: { status, stage } }) is normalized and guards prepareMidway
+      const origState = pveDsh.agent.midwayTraceState;
+      const prepareSpy = vi.spyOn(pveDsh.agent, 'prepareMidway');
+      pveDsh.agent.midwayTraceState = async () => ({
+        trace: null,
+        parse: { status: 'running', stage: 'extracting' },
+        can_parse: true,
+        can_upload_dem: false,
+      });
+      const revLlm = scriptedDshLlm((opts) => {
+        const hasToolMsg = opts.messages.some((m) => m.role === 'tool');
+        if (!hasToolMsg) {
+          return { text: '', toolCalls: [{ id: 'r1', name: 'pve_run_inspection', args: {} }], usage: { input: 80, output: 20 } };
+        }
+        return { text: 'Your Sniper run ended with 3 deaths; difficulty is not verified from the scoreboard alone.', toolCalls: [], usage: { input: 140, output: 25 } };
+      });
+      const pveDsh2 = createDshService({
+        ctx: { llm: revLlm, agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) } },
+        config: { homeDir: dir, apiBase: 'https://dota2.ai', telemetry: false },
+        fetchImpl: async (url) => {
+          if (String(url).includes('/matches/9149999050')) {
+            return new Response(JSON.stringify(midwayRawMatch), { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+          return new Response('{}', { status: 404 });
+        },
+      });
+      const prepareSpy2 = vi.spyOn(pveDsh2.agent, 'prepareMidway');
+      pveDsh2.agent.midwayTraceState = async () => ({
+        trace: null,
+        parse: { status: 'running', stage: 'extracting' },
+        can_parse: true,
+        can_upload_dem: false,
+      });
+      const pveTools2 = byName(toolOptions({ coach: pveDsh2.coach, replay: pveDsh2.replay }));
+      const revRes = await pveTools2.dota2ai_pve_coach.execute({
+        match_id: 9149999050,
+        hero: 'sniper',
+        parse_dem: true,
+        lang: 'en',
+      });
+      expect(revRes.status).toBe('ok');
+      expect(revRes.trace_status).toBe('running');
+      expect(revRes.trace_stage).toBe('extracting');
+      expect(prepareSpy2).not.toHaveBeenCalled();
+      pveDsh.agent.midwayTraceState = origState;
+      prepareSpy.mockRestore();
+      await pveDsh2.shutdown();
 
       const pveCardZh = renderNewCard('dota2ai_pve_coach', { hero: 'sniper', question: 'help' }, pveOut, dshZh);
       expect(pveCardZh).toContain('dota2.ai · 迷乱奇境 PvE 教练');

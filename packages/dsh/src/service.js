@@ -1019,13 +1019,13 @@ export function createDshService({
           throw Object.assign(new Error('hero must be one of the 31 Midway of Madness heroes'), { code: 'INVALID_INPUT' });
         }
       } else if (matchId) {
-        const inspected = await midway.match(matchId, lang).catch(() => null);
-        if (inspected && !inspected.error && Array.isArray(inspected.players) && inspected.players.length === 4) {
+        const inspected = await midway.readMatch(matchId, lang, { signal, souvenirs: false }).catch(() => null);
+        if (inspected && !inspected.error && Array.isArray(inspected.match?.players) && inspected.match.players.length === 4) {
           return {
             status: 'pick_hero',
             match_id: Number(matchId),
             lang,
-            heroes: inspected.players.map((p) => p.hero),
+            heroes: inspected.match.players.map((p) => p.hero),
             surface: 'native_dsh',
             panel_route: `/pve?tab=review&match=${encodeURIComponent(matchId)}&lang=${lang}`,
           };
@@ -1033,38 +1033,6 @@ export function createDshService({
         heroKey = 'sniper';
       } else {
         heroKey = 'sniper';
-      }
-
-      const defaultReviewQ = {
-        en: 'Review this Midway of Madness run and tell me the top concrete changes for my next N5 attempt.',
-        zh: '复盘这场迷乱奇境对局，告诉我下局打 N5 最优先调整的关键点。',
-        ru: 'Разбери этот забег «Балагана безумия» и подскажи главные правки для следующей попытки N5.',
-        es: 'Analiza esta partida del Circo de la Locura y dime los ajustes prioritarios para mi próximo intento de N5.',
-      }[lang];
-      const question = typeof args?.question === 'string' && args.question.trim()
-        ? args.question.trim()
-        : (mode === 'review' ? defaultReviewQ : '');
-      if (!question) {
-        throw Object.assign(new Error('question is required'), { code: 'INVALID_INPUT' });
-      }
-
-      let squad;
-      if (Array.isArray(args?.squad) && args.squad.length > 0) {
-        squad = args.squad.map((s) => resolveMidwayHero(s, null)).filter(Boolean).slice(0, 3);
-      }
-      const choice = Number.isInteger(args?.points)
-        ? { points: args.points, goal: typeof args?.goal === 'string' ? args.goal : 'balanced' }
-        : undefined;
-
-      let traceInfo = null;
-      if (matchId) {
-        try {
-          traceInfo = await agent.midwayTraceState(matchId);
-          if (args?.parse_dem === true && traceInfo?.status !== 'ready' && traceInfo?.status !== 'running') {
-            const started = await agent.prepareMidway(matchId);
-            if (started) traceInfo = { ...traceInfo, status: started.status ?? traceInfo?.status, stage: started.stage ?? traceInfo?.stage };
-          }
-        } catch { /* non-fatal: continue with scoreboard/notes */ }
       }
 
       const BOSS_STAGES = {
@@ -1075,7 +1043,75 @@ export function createDshService({
         lich: 'second',
         morphling: 'second',
       };
-      const rawBoss = typeof args?.boss === 'string' ? args.boss : null;
+      const BOSS_LABELS = {
+        pugna: { en: 'Pugna', zh: '帕格纳', ru: 'Пугна', es: 'Pugna' },
+        tidehunter: { en: 'Tidehunter', zh: '潮汐猎人', ru: 'Тайдхантер', es: 'Tidehunter' },
+        life_stealer: { en: 'Lifestealer', zh: '噬魂鬼', ru: 'Лайфстилер', es: 'Lifestealer' },
+        sven: { en: 'Sven', zh: '斯温', ru: 'Свен', es: 'Sven' },
+        lich: { en: 'Lich', zh: '巫妖', ru: 'Лич', es: 'Lich' },
+        morphling: { en: 'Morphling', zh: '变体精灵', ru: 'Морфлинг', es: 'Morphling' },
+        cogliacci: { en: 'Cogliacci', zh: '木偶王', ru: 'Кольяччи', es: 'Cogliacci' },
+      };
+      const rawBoss = args?.boss != null && String(args.boss).trim() !== '' ? String(args.boss).trim() : null;
+      if (rawBoss && !Object.hasOwn(BOSS_LABELS, rawBoss)) {
+        throw Object.assign(new Error('boss must be a valid Midway of Madness boss'), { code: 'INVALID_INPUT' });
+      }
+
+      const defaultReviewQ = {
+        en: 'Review this Midway of Madness run and tell me the top concrete changes for my next N5 attempt.',
+        zh: '复盘这场迷乱奇境对局，告诉我下局打 N5 最优先调整的关键点。',
+        ru: 'Разбери этот забег «Балагана безумия» и подскажи главные правки для следующей попытки N5.',
+        es: 'Analiza esta partida del Circo de la Locura y dime los ajustes prioritarios para mi próximo intento de N5.',
+      }[lang];
+      const baseQuestion = typeof args?.question === 'string' && args.question.trim()
+        ? args.question.trim()
+        : (mode === 'review' ? defaultReviewQ : '');
+      if (!baseQuestion) {
+        throw Object.assign(new Error('question is required'), { code: 'INVALID_INPUT' });
+      }
+      // Forward boss focus in ask mode (and for Cogliacci when not already mentioned) so the advisor brief never drops it.
+      const bossLabel = rawBoss ? (BOSS_LABELS[rawBoss][lang] ?? BOSS_LABELS[rawBoss].en) : null;
+      const shouldPrefixBoss = Boolean(
+        bossLabel
+        && (mode === 'ask' || rawBoss === 'cogliacci')
+        && !baseQuestion.toLowerCase().includes(bossLabel.toLowerCase())
+        && !baseQuestion.toLowerCase().includes(rawBoss.replace('_', ' ')),
+      );
+      const question = shouldPrefixBoss
+        ? `${bossLabel} · ${baseQuestion}`.slice(0, 600)
+        : baseQuestion;
+
+      let squad;
+      if (Array.isArray(args?.squad) && args.squad.length > 0) {
+        squad = args.squad.map((s) => resolveMidwayHero(s, null)).filter(Boolean).slice(0, 3);
+      }
+      const choice = Number.isInteger(args?.points)
+        ? { points: args.points, goal: typeof args?.goal === 'string' ? args.goal : 'balanced' }
+        : undefined;
+
+      const normalizeMidwayTraceState = (raw) => {
+        if (!raw || typeof raw !== 'object') return null;
+        const status = raw.trace ? 'ready' : (raw.parse?.status ?? raw.status ?? 'none');
+        const stage = status === 'running' ? (raw.parse?.stage ?? raw.stage ?? null) : null;
+        return { status, stage };
+      };
+      let traceInfo = null;
+      if (matchId) {
+        try {
+          traceInfo = normalizeMidwayTraceState(await agent.midwayTraceState(matchId));
+          if (args?.parse_dem === true && traceInfo?.status !== 'ready' && traceInfo?.status !== 'running') {
+            const started = await agent.prepareMidway(matchId);
+            if (started) {
+              const nextStatus = started.status ?? traceInfo?.status ?? 'none';
+              traceInfo = {
+                status: nextStatus,
+                stage: nextStatus === 'running' ? (started.stage ?? traceInfo?.stage ?? null) : null,
+              };
+            }
+          }
+        } catch { /* non-fatal: continue with scoreboard/notes */ }
+      }
+
       const effectiveStage = typeof args?.stage === 'string'
         ? args.stage
         : (rawBoss === 'cogliacci' ? 'finale' : (rawBoss && BOSS_STAGES[rawBoss] ? BOSS_STAGES[rawBoss] : null));
