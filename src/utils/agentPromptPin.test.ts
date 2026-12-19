@@ -51,7 +51,7 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 17,
+  midwayVersion: 18,
   midway: 'ebcab8484a7390124c096b6277dc91622386eef02693313dadc44abe4a274026',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',

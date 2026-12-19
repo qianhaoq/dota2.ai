@@ -165,8 +165,11 @@ describe('what the coach is told (pve_my_runs)', () => {
     const out = tool({}, history);
     expect(out.hero_runs).toMatchObject({ hero: '莉娜', runs: 4, wins: 0, losses: 4, result_unknown: 0 });
     const [newest, third, second, oldest] = out.hero_runs.latest_first;
-    expect(newest).toMatchObject({ result: 'lost', length: null, deaths: null, party_size: null, left_early: null });
-    expect(third).toMatchObject({ result: 'lost', length: '37:42', deaths: 8, party_size: 4, left_early: false });
+    expect(newest).toMatchObject({ result: 'lost', length: null, deaths: null, left_early: null });
+    expect(third).toMatchObject({ result: 'lost', length: '37:42', deaths: 8, left_early: false });
+    // The size of the party the player queued with is not a fact about the run: a 1 was read as "a solo run" (#816).
+    for (const run of out.hero_runs.latest_first) expect(Object.keys(run).sort()).toEqual(['date', 'deaths', 'left_early', 'length', 'replay', 'result']);
+    expect(JSON.stringify(out)).not.toMatch(/party/);
     expect(second).toMatchObject({ length: '23:30', deaths: 9 });
     expect(oldest).toMatchObject({ length: '21:40', deaths: 6 });
     expect(out.hero_runs.latest_first.map((r: any) => r.date)).toEqual([...out.hero_runs.latest_first.map((r: any) => r.date)].sort().reverse());
