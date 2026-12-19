@@ -31,6 +31,8 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
+import { book } from '../../../lib/agent/midway/data.js';
+import { nameOf } from '../../../lib/agent/midway/guide.js';
 import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
@@ -1090,7 +1092,13 @@ export function createDshService({
         choice = { points: args.points, goal };
       }
 
-      // Forward boss focus in ask mode (and Cogliacci), plus Strange Exchange budget in review mode (since parseMidwayBody only keeps choice in ask mode).
+      let squad;
+      if (Array.isArray(args?.squad) && args.squad.length > 0) {
+        squad = [...new Set(args.squad.map((s) => resolveMidwayHero(s, null)).filter((k) => k && k !== heroKey))].slice(0, 3);
+      }
+
+      // Forward boss focus in ask mode (and Cogliacci), plus Strange Exchange budget & manual-review teammates in review mode
+      // (since parseMidwayBody only keeps choice/squad in ask mode).
       const bossLabel = rawBoss ? (BOSS_LABELS[rawBoss][lang] ?? BOSS_LABELS[rawBoss].en) : null;
       const shouldPrefixBoss = Boolean(
         bossLabel
@@ -1100,6 +1108,16 @@ export function createDshService({
       );
       const prefixes = [];
       if (shouldPrefixBoss) prefixes.push(bossLabel);
+      if (mode === 'review' && !matchId && squad?.length) {
+        const names = squad.map((k) => nameOf(book.heroFor(k), lang) ?? k).join(', ');
+        const squadText = {
+          en: `Teammates: ${names}`,
+          zh: `队友：${names}`,
+          ru: `Союзники: ${names}`,
+          es: `Compañeros: ${names}`,
+        }[lang];
+        prefixes.push(squadText);
+      }
       if (mode === 'review' && choice) {
         const gLabel = EXCHANGE_GOAL_LABELS[choice.goal][lang] ?? choice.goal;
         const ptsText = {
@@ -1113,11 +1131,6 @@ export function createDshService({
       const question = prefixes.length > 0
         ? `${prefixes.join(' · ')} · ${baseQuestion}`.slice(0, 600)
         : baseQuestion;
-
-      let squad;
-      if (Array.isArray(args?.squad) && args.squad.length > 0) {
-        squad = args.squad.map((s) => resolveMidwayHero(s, null)).filter(Boolean).slice(0, 3);
-      }
 
       const normalizeMidwayTraceState = (raw) => {
         if (!raw || typeof raw !== 'object') return null;

@@ -1994,6 +1994,19 @@ describe('DSH local service end-to-end (service.js)', () => {
       // Exchange budget & goal must be preserved in review-mode prompt instead of dropped by parseMidwayBody
       expect(seenRevPrompts[0]).toContain('24 points');
       expect(seenRevPrompts[0]).toContain('lives');
+
+      // Manual review (stage/notes without match_id) preserves supplied squad teammates in the advisor prompt
+      const manualRev = await pveTools2.dota2ai_pve_coach.execute({
+        hero: 'sniper',
+        stage: 'finale',
+        squad: ['axe', 'snapfire', 'crystal_maiden'],
+        question: 'How should our squad handle boxes?',
+        lang: 'en',
+      });
+      expect(manualRev.status).toBe('ok');
+      expect(seenRevPrompts[1]).toContain('Axe');
+      expect(seenRevPrompts[1]).toContain('Snapfire');
+      expect(seenRevPrompts[1]).toContain('Crystal Maiden');
       pveDsh.agent.midwayTraceState = origState;
       prepareSpy.mockRestore();
       await pveDsh2.shutdown();
