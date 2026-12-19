@@ -12,7 +12,8 @@
  */
 
 export const MIDWAY_TRACE_SCHEMA = 'dota2.ai/midway-trace@1';
-export const MIDWAY_TRACE_BUILD_VERSION = 1;
+// 2: deaths the scoreboard does not count (the squad's own contest, a removal with no killer) are kept apart.
+export const MIDWAY_TRACE_BUILD_VERSION = 2;
 
 export const MIDWAY_BOSS_UNITS = Object.freeze({
   npc_dota_pugna_automaton: 'pugna',
@@ -55,6 +56,35 @@ const DAMAGE_TYPE_NAMES = Object.freeze({
   2: 'magical',
   4: 'pure',
 });
+
+/**
+ * Dota's custom teams (DOTA_TEAM_CUSTOM_1..8). The squad plays the event on a standard team. In the event's
+ * contest between the squad's own heroes each hero is moved to a custom team of its own, and they kill one
+ * another: the combat log records those as hero deaths, the scoreboard does not count them.
+ */
+const FIRST_CUSTOM_TEAM = 6;
+const LAST_CUSTOM_TEAM = 13;
+
+/**
+ * Why a hero-death row of the combat log is not a death of the run, or null when it is one.
+ *
+ * Measured on three N4/N5 replays against their scoreboards (2026-12-19, 12 heroes, 174 rows): the rows left
+ * after these two cases equal the scoreboard's deaths for every hero; with them the trace over-counted 8 of
+ * the 12 (13 for a hero whose scoreboard says 8).
+ *  - `squad_contest`: the hero was on a custom team when it died (26 rows) — the squad's heroes fighting
+ *    one another.
+ *  - `no_killer`: nothing killed it — attacker unknown, on no team (12 rows): the game removed the hero.
+ * A row that does not say the target's team is counted as before; the trace says how many there were.
+ * @param {Record<string, any>} row
+ * @param {string} attacker
+ * @returns {'squad_contest' | 'no_killer' | null}
+ */
+function offScoreboardDeath(row, attacker) {
+  const team = row.target_team;
+  if (Number.isInteger(team) && team >= FIRST_CUSTOM_TEAM && team <= LAST_CUSTOM_TEAM) return 'squad_contest';
+  if ((!attacker || attacker === 'dota_unknown') && row.attacker_team === 0) return 'no_killer';
+  return null;
+}
 
 const PRE_DEATH_STATE_MAX_GAP_SEC = 2.0;
 const DEATH_DAMAGE_LOOKBACK_SEC = 5.0;
@@ -176,6 +206,10 @@ export function createMidwayTraceBuilder() {
   const incomingHeroDamage = [];
   /** @type {Array<{ t: number, hero: string, killer: string, inflictor: string | null }>} */
   const heroDeathEvents = [];
+  /** @type {Array<{ t: number, hero: string, why: 'squad_contest' | 'no_killer' }>} hero-death rows that are not deaths of the run */
+  const offScoreboardDeaths = [];
+  /** Counted deaths whose row did not say which team the hero was on: a contest death among them would not be seen. */
+  let deathsWithoutTeam = 0;
   /** @type {Map<string, Map<string, Map<string, number>>>} boss -> hero -> source -> dmg */
   const heroToBossDmg = new Map();
   /** @type {Map<string, Map<string, Map<string, { amount: number, types: Set<number> }>>>} boss -> hero -> source -> {amount, types} */
@@ -361,7 +395,11 @@ export function createMidwayTraceBuilder() {
       }
       if (row.target_hero === true && row.target_illusion !== true) {
         const targetHero = normalizeMidwayHeroName(target);
-        if (targetHero) {
+        const why = targetHero ? offScoreboardDeath(row, attacker) : null;
+        if (targetHero && why) {
+          offScoreboardDeaths.push({ t: round2(t), hero: targetHero, why });
+        } else if (targetHero) {
+          if (!Number.isInteger(row.target_team)) deathsWithoutTeam += 1;
           heroDeathEvents.push({
             t: round2(t),
             hero: targetHero,
@@ -701,6 +739,9 @@ export function createMidwayTraceBuilder() {
       relics,
       boss_fights: bossFights,
       deaths: hasCombatEvents ? deaths : null,
+      // Hero-death rows the scoreboard does not count: never in `deaths`, never in a fight's `deaths_in_fight`.
+      deaths_off_scoreboard: hasCombatEvents ? offScoreboardDeaths : null,
+      deaths_without_team: hasCombatEvents ? deathsWithoutTeam : null,
       purchases,
       cogliacci_casts: cogliacciCasts,
       box_damage: boxDamage,
@@ -801,6 +842,7 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
       total_deaths: null,
       deaths_with_pre_death_state: null,
       deaths_with_ready_unused_save: null,
+      not_counted_as_deaths: null,
       deaths: null,
       gaps: ['combat_events_missing_deaths_unknown'],
     };
@@ -808,6 +850,22 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
   const all = trace.deaths.filter((/** @type {any} */ d) => d.hero === heroKey);
   const filtered = boss ? all.filter((/** @type {any} */ d) => d.boss === boss) : all;
   const gaps = [];
+  // What the combat log calls a hero death and the scoreboard does not: the whole run's, whatever boss was asked for.
+  const off = Array.isArray(trace.deaths_off_scoreboard)
+    ? trace.deaths_off_scoreboard.filter((/** @type {any} */ d) => d.hero === heroKey)
+    : null;
+  const notCounted = off
+    ? {
+        in_squad_contest: off.filter((/** @type {any} */ d) => d.why === 'squad_contest').length,
+        removed_with_no_killer: off.filter((/** @type {any} */ d) => d.why === 'no_killer').length,
+      }
+    : null;
+  if (!off) {
+    // A trace from before these were told apart: its deaths may include them.
+    gaps.push('trace_predates_scoreboard_death_filter_total_may_include_squad_contest_deaths');
+  } else if (Number.isInteger(trace.deaths_without_team) && trace.deaths_without_team > 0) {
+    gaps.push('some_death_rows_lack_team_squad_contest_deaths_may_be_counted');
+  }
   if (filtered.some((/** @type {any} */ d) => d.state_sample_gap_sec == null)) {
     gaps.push('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
   }
@@ -838,6 +896,7 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
     total_deaths: filtered.length,
     deaths_with_pre_death_state: knownStateDeathCount,
     deaths_with_ready_unused_save: knownStateDeathCount > 0 ? unusedSaveDeathCount : null,
+    not_counted_as_deaths: notCounted,
     deaths: filtered,
     gaps,
   };
