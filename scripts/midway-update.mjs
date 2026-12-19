@@ -9,7 +9,8 @@
  *   node scripts/midway-update.mjs --needs <file> <n> print its list for a person as an issue, naming pull request n
  *
  * What it changes by itself is what follows from the files with no judgment:
- *   - the pin in midway-data.mjs, then catalog.json (midway-data.mjs) and souvenirs.json (midway-souvenirs.mjs);
+ *   - the pin in midway-data.mjs, then catalog.json (midway-data.mjs), souvenirs.json (midway-souvenirs.mjs) and
+ *     names.json (midway-names.mjs: what the game calls its units, abilities and items);
  *   - the rank labels of an augment whose numbers moved, when nothing but the magnitude did: as many values, the
  *     same signs, and the old label printed the old numbers;
  *   - a number a play tip quotes from its souvenir's tooltip, when the tooltip changed in numbers only, each old
@@ -311,8 +312,8 @@ async function main() {
     await restore();
     return finish({ from, to: target.sha, date: target.date, stopped: { step, error } }, 2);
   };
-  // The generators write these two themselves.
-  for (const path of ['lib/data/midway/catalog.json', 'lib/data/midway/souvenirs.json']) await edit(path, text => text);
+  // The generators write these themselves.
+  for (const path of ['lib/data/midway/catalog.json', 'lib/data/midway/souvenirs.json', 'lib/data/midway/names.json']) await edit(path, text => text);
 
   // 1. The pin, and the augment labels the catalog's own check will hold to the new files.
   await edit('scripts/midway-data.mjs', (text) => {
@@ -336,6 +337,10 @@ async function main() {
   // A hand translation the game has reworded past is reported and the run fails, by design; the file is written, in
   // English there. Any other failure is one of the generator's checks.
   if (!generator || (!tooltips.ok && !generator.stale?.length)) return stop('scripts/midway-souvenirs.mjs', tooltips.out);
+  // The game's own names, read at the new pin and against the new catalog. A unit the game renamed ships in English
+  // until the mirror with the other languages has the same name: nothing here is for a person to translate.
+  const naming = run('scripts/midway-names.mjs');
+  if (!naming.ok) return stop('scripts/midway-names.mjs', naming.out);
 
   // 3. Tips that quote their tooltip.
   const after = (await read('lib/data/midway/souvenirs.json')).souvenirs;

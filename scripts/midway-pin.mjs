@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../lib/agent/midway/advisor.js';
 import {
-  catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
+  catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips, names,
 } from '../lib/agent/midway/data.js';
 
 const stripTool = ({ name, description, input_schema }) => ({ name, description, input_schema });
@@ -29,7 +29,7 @@ export const midwayPin = () => createHash('sha256').update(JSON.stringify({
   prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
   tools: MIDWAY_TOOLS.map(stripTool),
   repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(ALL_REPAIR_PROBLEMS, lang)),
-  catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
+  catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips, names,
 })).digest('hex');
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(midwayPin());
