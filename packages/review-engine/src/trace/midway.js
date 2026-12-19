@@ -872,9 +872,13 @@ export function midwayTeamAudit(trace) {
   const bossProgression = fights.map((/** @type {any} */ f) => {
     const fHeroes = Array.isArray(f.heroes) ? f.heroes : [];
     let teamDeaths = null;
-    if (hasCombatEvents) {
+    if (hasCombatEvents && fHeroes.length > 0) {
       const counts = fHeroes.map((/** @type {any} */ h) => h?.deaths_in_fight).filter((/** @type {any} */ n) => typeof n === 'number');
-      teamDeaths = counts.length > 0 ? counts.reduce((a, b) => a + b, 0) : null;
+      if (counts.length === fHeroes.length) {
+        teamDeaths = counts.reduce((a, b) => a + b, 0);
+      } else if (!gaps.includes('some_boss_fights_missing_hero_death_counts')) {
+        gaps.push('some_boss_fights_missing_hero_death_counts');
+      }
     }
     return {
       boss: f.boss,
@@ -887,6 +891,7 @@ export function midwayTeamAudit(trace) {
     };
   });
 
+  const latestFight = fights.length > 0 ? fights[fights.length - 1] : null;
   const rawRows = heroesList.map((/** @type {any} */ h) => {
     const heroKey = normalizeMidwayHeroName(h.hero) ?? String(h.hero);
     const deathAudit = midwayDeathAudit(trace, { hero: heroKey });
@@ -898,13 +903,11 @@ export function midwayTeamAudit(trace) {
     const readySavesComplete = totalDeaths != null && knownStateDeaths != null && knownStateDeaths === totalDeaths;
     const observedUnusedSaves = deathAudit?.deaths_with_ready_unused_save ?? null;
     let dealtSum = 0;
-    let hasDealt = false;
+    let dealtFightsCount = 0;
     let takenSum = 0;
-    let hasTaken = false;
+    let takenFightsCount = 0;
     let defUses = 0;
-    let hasDefUsesObserved = false;
-    /** @type {{ boss: string, items: any[] } | null} */
-    let latestBossWithItems = null;
+    let defUsesFightsCount = 0;
 
     for (const f of fights) {
       const fh = Array.isArray(f.heroes) ? f.heroes.find((/** @type {any} */ x) => x.hero === heroKey) : null;
@@ -912,23 +915,37 @@ export function midwayTeamAudit(trace) {
       if (hasCombatEvents) {
         if (typeof fh.damage_dealt_total === 'number') {
           dealtSum += fh.damage_dealt_total;
-          hasDealt = true;
+          dealtFightsCount += 1;
         }
         if (typeof fh.damage_taken_total === 'number') {
           takenSum += fh.damage_taken_total;
-          hasTaken = true;
+          takenFightsCount += 1;
         }
         if (Array.isArray(fh.defensive_uses)) {
           defUses += fh.defensive_uses.length;
-          hasDefUsesObserved = true;
+          defUsesFightsCount += 1;
         } else if (f.contact_t != null && f.end_t != null) {
-          hasDefUsesObserved = true;
+          defUsesFightsCount += 1;
         }
       }
-      if (Array.isArray(fh.items)) {
-        latestBossWithItems = { boss: f.boss, items: fh.items };
+    }
+
+    const damageDealtComplete = hasCombatEvents && fights.length > 0 && dealtFightsCount === fights.length;
+    const damageTakenComplete = hasCombatEvents && fights.length > 0 && takenFightsCount === fights.length;
+    const defUsesComplete = hasCombatEvents && fights.length > 0 && defUsesFightsCount === fights.length;
+    if (hasCombatEvents && fights.length > 0 && (!damageDealtComplete || !damageTakenComplete)) {
+      if (!gaps.includes('partial_boss_damage_telemetry_some_fights_or_heroes_unrecorded')) {
+        gaps.push('partial_boss_damage_telemetry_some_fights_or_heroes_unrecorded');
       }
     }
+
+    // Strictly evaluate the latest boss contact only — never fall back to an earlier boss snapshot and label it as the latest boss.
+    const latestFh = latestFight && Array.isArray(latestFight.heroes)
+      ? latestFight.heroes.find((/** @type {any} */ x) => x.hero === heroKey) ?? null
+      : null;
+    const latestBossWithItems = latestFh && Array.isArray(latestFh.items)
+      ? { boss: latestFight.boss, items: latestFh.items }
+      : null;
 
     let latestBossSockets = null;
     let hasDefensiveSave = null;
@@ -978,21 +995,26 @@ export function midwayTeamAudit(trace) {
         observed_penalty_ids: anySocketsObserved && penalties.length > 0 ? penalties : null,
         items_missing_sockets: itemsMissingSockets,
       };
-    } else if (fights.length > 0 && !gaps.includes('some_heroes_missing_boss_contact_inventory')) {
-      gaps.push('some_heroes_missing_boss_contact_inventory');
+    } else if (fights.length > 0 && !gaps.includes('some_heroes_missing_latest_boss_contact_inventory')) {
+      gaps.push('some_heroes_missing_latest_boss_contact_inventory');
     }
 
     return {
       slot: nonNegInt(h.slot),
       hero: heroKey,
-      total_boss_damage_dealt: hasCombatEvents && hasDealt ? dealtSum : null,
-      total_boss_damage_taken: hasCombatEvents && hasTaken ? takenSum : null,
+      total_boss_damage_dealt: damageDealtComplete ? dealtSum : null,
+      observed_boss_damage_dealt: hasCombatEvents && dealtFightsCount > 0 ? dealtSum : null,
+      boss_damage_fights_observed: hasCombatEvents ? dealtFightsCount : null,
+      boss_fights_total: fights.length,
+      total_boss_damage_taken: damageTakenComplete ? takenSum : null,
+      observed_boss_damage_taken: hasCombatEvents && takenFightsCount > 0 ? takenSum : null,
       total_deaths: totalDeaths,
       deaths_with_pre_death_state: knownStateDeaths,
       ready_saves_telemetry_complete: totalDeaths != null ? readySavesComplete : null,
       deaths_with_ready_unused_save: readySavesComplete ? observedUnusedSaves : null,
       observed_deaths_with_ready_unused_save: observedUnusedSaves,
-      defensive_activations: hasCombatEvents && hasDefUsesObserved ? defUses : null,
+      defensive_activations: defUsesComplete ? defUses : null,
+      observed_defensive_activations: hasCombatEvents && defUsesFightsCount > 0 ? defUses : null,
       box_damage: hasCombatEvents ? (trace.box_damage?.[heroKey] ?? null) : null,
       clown_damage: hasCombatEvents ? (trace.clown_damage?.[heroKey] ?? null) : null,
       has_defensive_save_at_latest_boss: hasDefensiveSave,
@@ -1001,9 +1023,13 @@ export function midwayTeamAudit(trace) {
     };
   });
 
-  const knownDealtRows = rawRows.filter((r) => typeof r.total_boss_damage_dealt === 'number');
-  const teamBossDamageDealt = knownDealtRows.length > 0
-    ? knownDealtRows.reduce((s, r) => s + /** @type {number} */ (r.total_boss_damage_dealt), 0)
+  const allHeroesDealtComplete = rawRows.length > 0 && rawRows.every((r) => typeof r.total_boss_damage_dealt === 'number');
+  const teamBossDamageDealt = allHeroesDealtComplete
+    ? rawRows.reduce((s, r) => s + /** @type {number} */ (r.total_boss_damage_dealt), 0)
+    : null;
+  const observedDealtRows = rawRows.filter((r) => typeof r.observed_boss_damage_dealt === 'number');
+  const observedTeamBossDamageDealt = observedDealtRows.length > 0
+    ? observedDealtRows.reduce((s, r) => s + /** @type {number} */ (r.observed_boss_damage_dealt), 0)
     : null;
 
   const heroesOut = rawRows.map((r) => ({
@@ -1019,6 +1045,7 @@ export function midwayTeamAudit(trace) {
     win: trace.win ?? null,
     duration_sec: trace.duration_sec ?? null,
     team_boss_damage_dealt: teamBossDamageDealt,
+    observed_team_boss_damage_dealt: observedTeamBossDamageDealt,
     boss_progression: bossProgression,
     heroes: heroesOut,
     gaps,

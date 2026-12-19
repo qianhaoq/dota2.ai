@@ -425,7 +425,9 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
                       <td>
                         {h.total_boss_damage_dealt != null
                           ? `${h.total_boss_damage_dealt.toLocaleString()}${h.boss_damage_share_pct != null ? ` (${h.boss_damage_share_pct}%)` : ''}`
-                          : L(labels.unknown)}
+                          : h.observed_boss_damage_dealt != null
+                            ? `${h.observed_boss_damage_dealt.toLocaleString()}${h.boss_damage_fights_observed != null && h.boss_fights_total ? ` (${h.boss_damage_fights_observed}/${h.boss_fights_total})` : '+'}`
+                            : L(labels.unknown)}
                       </td>
                       <td>
                         {h.total_deaths != null ? h.total_deaths : L(labels.unknown)}

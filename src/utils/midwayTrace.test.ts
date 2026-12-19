@@ -1210,28 +1210,35 @@ describe('Midway live .dem replay trace pipeline', () => {
     for (const row of sampleMidwayJSONL(9149999025)) b.addMidwayRow(row);
     for (const row of sampleEventsJSONL()) b.addEvent(row);
     for (const row of sampleStatesJSONL()) b.addState(row);
-    // Add teammate gyrocopter boss damage so boss_damage_share_pct is nontrivial
-    b.addEvent({
-      t: 1285,
-      type: 'DOTA_COMBATLOG_DAMAGE',
-      attacker: 'npc_dota_hero_gyrocopter',
-      attacker_hero: true,
-      attacker_illusion: false,
-      target: 'npc_dota_sven_automaton',
-      inflictor: 'gyrocopter_flak_cannon',
-      value: 18500,
-      damage_type: 1,
-    });
+    // Give all 4 heroes boss damage on both Sven & Cogliacci so full-team damage totals & share % are complete
+    for (const [hero, svenDmg, cogDmg] of [
+      ['sniper', 0, 11500],
+      ['gyrocopter', 20000, 10000],
+      ['snapfire', 10000, 10000],
+      ['legion_commander', 10000, 10000],
+    ] as const) {
+      if (svenDmg > 0) {
+        b.addEvent({
+          t: 1285, type: 'DOTA_COMBATLOG_DAMAGE', attacker: `npc_dota_hero_${hero}`, attacker_hero: true,
+          attacker_illusion: false, target: 'npc_dota_sven_automaton', inflictor: null, value: svenDmg, damage_type: 1,
+        });
+      }
+      b.addEvent({
+        t: 2120, type: 'DOTA_COMBATLOG_DAMAGE', attacker: `npc_dota_hero_${hero}`, attacker_hero: true,
+        attacker_illusion: false, target: 'npc_dota_boss_cogliacci', inflictor: null, value: cogDmg, damage_type: 1,
+      });
+    }
     const trace = b.finish();
 
     const team = midwayTeamAudit(trace)!;
     expect(team.verified_difficulty).toBe('N5');
-    expect(team.team_boss_damage_dealt).toBe(37000);
+    expect(team.team_boss_damage_dealt).toBe(100000);
     expect(team.boss_progression).toHaveLength(2);
     expect(team.boss_progression[0].boss).toBe('sven');
     expect(team.boss_progression[0].killed).toBe(true);
     const sniperRow = team.heroes.find((h: any) => h.hero === 'sniper')!;
-    expect(sniperRow.boss_damage_share_pct).toBe(50);
+    expect(sniperRow.total_boss_damage_dealt).toBe(30000);
+    expect(sniperRow.boss_damage_share_pct).toBe(30);
     expect(sniperRow.deaths_with_ready_unused_save).toBe(1);
     expect(sniperRow.defensive_activations).toBe(1);
     expect(sniperRow.box_damage).toBe(4200);
@@ -1274,6 +1281,10 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(planOut.recommended_starter_squads.length).toBeGreaterThanOrEqual(1);
     expect(planOut.recommended_starter_squads[0]).toHaveLength(4);
     expect(planOut.exchange_plan.points).toBe(24);
+    expect(planOut.exchange_plan.groups[0].points_cost).toBeGreaterThan(0);
+    expect(planOut.exchange_plan.groups[0].cumulative_points).toBe(planOut.exchange_plan.groups[0].points_cost);
+    expect(planOut.exchange_plan.groups.at(-1).cumulative_points).toBe(24);
+    expect(planOut.exchange_plan.groups.reduce((s: number, g: any) => s + g.points_cost, 0)).toBe(24);
     expect(planOut.stuck_checklist.focus).toBe('斯温');
     expect(planOut.current_hero_plan.hero).toBe('狙击手');
 
@@ -1316,12 +1327,33 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(humanizeMidwayUnit('npc_dota_cosmic_roshan', 'en')).toBe('Cosmic Roshan');
     expect(humanizeMidwayAbility('dark_carnival_roshan_grab_and_throw', 'en')).toBe('Roshan Grab & Throw');
 
-    // Regression: when any boss-contact item has `sockets: null`, empty sockets & penalties stay strictly null + gaps preserved
+    // Regression: when the latest boss (Cogliacci) lacks an inventory snapshot while an earlier boss (Sven) has one,
+    // latest boss equipment MUST stay strictly null (never fall back to Sven), and partial damage sums stay null + observed!
     const missingSockBuilder = createMidwayTraceBuilder();
     const missingRows = sampleMidwayJSONL(9149999028).filter((r) => !(r.type === 'boss_contact' && r.boss === 'cogliacci'));
     for (const row of missingRows) missingSockBuilder.addMidwayRow(row);
     for (const row of sampleEventsJSONL()) missingSockBuilder.addEvent(row);
-    const missingTrace = missingSockBuilder.finish();
+    const missingLatestTrace = missingSockBuilder.finish();
+    const missLatestTeam = midwayTeamAudit(missingLatestTrace)!;
+    const missLatestSniper = missLatestTeam.heroes.find((h: any) => h.hero === 'sniper')!;
+    expect(missLatestSniper.has_defensive_save_at_latest_boss).toBeNull();
+    expect(missLatestSniper.held_defensive_saves_at_latest_boss).toBeNull();
+    expect(missLatestSniper.latest_boss_sockets).toBeNull();
+    expect(missLatestTeam.gaps).toContain('some_heroes_missing_latest_boss_contact_inventory');
+    // Partial boss damage (Sniper only damaged Sven, not Cogliacci; teammates had no recorded damage) keeps totals & share null
+    expect(missLatestSniper.total_boss_damage_dealt).toBeNull();
+    expect(missLatestSniper.observed_boss_damage_dealt).toBe(18500);
+    expect(missLatestSniper.boss_damage_share_pct).toBeNull();
+    expect(missLatestTeam.team_boss_damage_dealt).toBeNull();
+    expect(missLatestTeam.observed_team_boss_damage_dealt).toBe(18500);
+    expect(missLatestTeam.gaps).toContain('partial_boss_damage_telemetry_some_fights_or_heroes_unrecorded');
+
+    // Regression: when the latest boss IS present (Sven only) and one item has `sockets: null`, empty sockets & penalties stay null + gaps preserved
+    const missingSockOnlySvenBuilder = createMidwayTraceBuilder();
+    const svenOnlyRows = sampleMidwayJSONL(9149999030).filter((r) => r.boss !== 'cogliacci');
+    for (const row of svenOnlyRows) missingSockOnlySvenBuilder.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) missingSockOnlySvenBuilder.addEvent(row);
+    const missingTrace = missingSockOnlySvenBuilder.finish();
     const missTeam = midwayTeamAudit(missingTrace)!;
     const missSniper = missTeam.heroes.find((h: any) => h.hero === 'sniper')!;
     expect(missSniper.latest_boss_sockets?.sockets_complete).toBe(false);

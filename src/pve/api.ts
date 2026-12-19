@@ -93,8 +93,12 @@ export interface MidwayTraceTeamHero {
   hero_name: string;
   role: string | null;
   total_boss_damage_dealt: number | null;
+  observed_boss_damage_dealt?: number | null;
+  boss_damage_fights_observed?: number | null;
+  boss_fights_total?: number;
   boss_damage_share_pct: number | null;
   total_boss_damage_taken: number | null;
+  observed_boss_damage_taken?: number | null;
   total_deaths: number | null;
   ready_saves_telemetry_complete?: boolean | null;
   deaths_with_ready_unused_save: number | null;
@@ -121,6 +125,7 @@ export interface MidwayTraceTeamHero {
 
 export interface MidwayTraceTeamAudit {
   team_boss_damage_dealt: number | null;
+  observed_team_boss_damage_dealt?: number | null;
   boss_progression: MidwayTraceTeamBoss[];
   heroes: MidwayTraceTeamHero[];
   gaps: string[];
