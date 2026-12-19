@@ -81,11 +81,13 @@ describe('the N5 sample table (#797)', () => {
     expect(document.querySelector('.mw-stale')).toBeNull();
   });
 
-  it('says so when no souvenir has enough runs, and when the data is old', () => {
+  it('says the rows cannot be read, not that no souvenir has enough runs, and marks old data', () => {
     wrap(<N5Table hero={heroFor('axe')!} source={{ ...sample, stale: true, data: { ...sample.data, opening: null } }} />);
     const text = document.querySelector('.mw-n5-table')!.textContent!;
     expect(text).toContain('斧王在 N5：3,600 把，胜 1,834 把（51%）');
-    expect(text).toContain('还没有哪件开局纪念品满 30 把');
+    // Unknown is not "none": the table may be missing or its rows may not add up.
+    expect(text).toContain('现在读不到每件开局纪念品的分项');
+    expect(text).not.toContain('满 30 把');
     expect(text).toContain('资料可能已过期');
     expect(rows()).toHaveLength(0);
   });

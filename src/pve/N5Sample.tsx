@@ -25,7 +25,8 @@ const C = {
   first: words('Guide: first pick', '攻略首选', 'Гайд: приоритет', 'Guía: primera opción'),
   second: words('Guide: alternative', '攻略备选', 'Гайд: замена', 'Guía: alternativa'),
   none: words('No N5 sample for this hero right now.', '现在读不到这个英雄的 N5 样本。', 'Сейчас нет выборки N5 для этого героя.', 'Ahora no hay muestra N5 de este héroe.'),
-  noRows: words('No opening souvenir has 30 runs in this window yet.', '这个时间段内还没有哪件开局纪念品满 30 把。', 'Пока ни у одного стартового сувенира нет 30 забегов.', 'Ningún recuerdo inicial llega aún a 30 partidas.'),
+  // No rows is not a finding about the souvenirs: the table may be missing, or its rows may not add up.
+  noRows: words('The rows per opening souvenir cannot be read right now.', '现在读不到每件开局纪念品的分项。', 'Строки по стартовым сувенирам сейчас недоступны.', 'Ahora no se pueden leer las filas por recuerdo inicial.'),
   stale: words('Older data · check the date', '资料可能已过期，请核对日期', 'Данные могли устареть', 'Los datos podrían estar desactualizados'),
 };
 const F = {

@@ -178,6 +178,29 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
     expect(none.gaps).toContain('n5_sample_not_available_for_this_hero_now');
   });
 
+  it('keeps refusing an N5 win rate argued from pick counts, with the N5 table in the same answer', () => {
+    // The run inspection returns both: the mixed-difficulty pick counts and the N5-only table.
+    const sample = { stale: false, data: { since: '2026-12-08', updated: '2026-12-19T12:00:00.000Z',
+      opening: { total: 6000, picks: [{ key: third, runs: 1500 }, { key: first, runs: 900 }] }, final: null } };
+    const run = { ...body, mode: 'review', run: { id: null, notes: '', stage: 'final', difficulty: null, souvenirs: false } };
+    const both = stripToolEvidence(runMidwayTool('pve_run_inspection', {}, { body: run, sample, n5 } as any));
+    expect(both.community_popularity_sample.opening.picks).toHaveLength(2);
+    expect(both.n5_sample.opening_souvenirs).toHaveLength(3);
+    const check = (text: string) => verifyMidwayReply(text, { sources: [both], body: run, transcript: [{ name: 'pve_run_inspection' }], lang: 'zh' });
+    const flagged = (text: string) => check(text).problems.some(p => p.text === 'sample_as_winrate_claim');
+    // No figure of the N5 table in it: an inference from popularity, refused as before the table existed.
+    expect(flagged('社区样本的选取次数证明这个开局的 N5 胜率更高。')).toBe(true);
+    expect(flagged('Midway Stats 的选取次数说明它的 N5 胜率最高。')).toBe(true);
+    // A figure that is only in the pick counts does not make it a statement of the N5 table.
+    expect(flagged('社区样本里它被选了 1500 次，所以 N5 胜率更高。')).toBe(true);
+    // Quoting the table is stating what the tool returned.
+    expect(flagged(`社区样本里，${name(third)}开局的 N5 胜率是 66%（900 把胜 597 把）。`)).toBe(false);
+    expect(check(`社区样本里，${name(third)}开局的 N5 胜率是 66%（900 把胜 597 把）。`).ok).toBe(true);
+    expect(flagged('Midway Stats 里斧王的 N5 胜率是 51%（3,600 把）。')).toBe(false);
+    // The denial is fine either way.
+    expect(flagged('社区样本的选取次数混合了不同难度，不能用来推算 N5 胜率。')).toBe(false);
+  });
+
   it('lets a sentence state the N5 table only when a tool of this turn returned it, and still holds its figures to it', () => {
     const withTable = stripToolEvidence(guide());
     const without = stripToolEvidence(guide({}));
@@ -190,5 +213,8 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
     const invented = check(`社区样本里，${name(third)}开局的 N5 胜率是 83%。`, withTable);
     expect(invented.ok).toBe(false);
     expect(invented.problems.some(p => p.text.includes('83'))).toBe(true);
+    // Hero totals without rows are not a table to quote from: the guard stands.
+    const bare = stripToolEvidence(guide({ n5: { ...n5, data: { ...n5.data, opening: null } } }));
+    expect(check('社区样本里斧王的 N5 胜率是 51%。', bare).problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
   });
 });
