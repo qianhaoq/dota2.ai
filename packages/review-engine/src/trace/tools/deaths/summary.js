@@ -161,7 +161,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
   const all = real.filter((d) => d[1] === npc).sort((a, b) => a[0] - b[0]);
   const myRawDeaths = (trace.deaths ?? []).filter((d) => d[1] === npc);
   const hasReincarnation = trace.heroes[h].key === 'skeleton_king' || Boolean(trace.abilities?.[h]?.skeleton_king_reincarnation);
-  if (args.index != null && !all[args.index - 1]) return fail('no_such_death', { deaths: all.length });
+  // Deaths are numbered from 1, as their refs are (`death:<hero>:1`): the refusal says which numbers exist (#766).
+  if (args.index != null && !all[args.index - 1]) return fail('no_such_death', { deaths: all.length, ...(all.length ? { first_index: 1, last_index: all.length } : {}) });
   // Every death is worked out, also when one is asked for: the order below is over all of them.
   const pick = all.map((d, i) => [d, i + 1]);
   const can = castable(trace, h, npc);
