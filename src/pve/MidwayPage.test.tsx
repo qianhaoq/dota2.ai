@@ -1247,21 +1247,4 @@ describe('Midway changes that arrive before the page has rendered the last one',
     await waitFor(() => expect(element('.mw-review .mw-talk h3').textContent).toContain('矮人直升机'));
     expect(transport).toHaveBeenCalledTimes(4);
   });
-
-  it('auto-surfaces recent Midway PvE runs from the saved Steam account without any auto-POST', async () => {
-    localStorage.setItem('dota2ai.coach.account', '86745912');
-    transport.mockResolvedValueOnce(Response.json({
-      account_id: 86745912,
-      matches: [
-        { match_id: 9149999040, start_time: 1796860800, duration: 1840, hero: { id: 35, slug: 'sniper' }, won: false, game_mode: 19, lobby_type: 12 },
-        { match_id: 9149999041, start_time: 1796860700, duration: 2200, hero: { id: 2, slug: 'axe' }, won: true, game_mode: 22, lobby_type: 7 },
-      ],
-    }));
-    mount('lang=zh&tab=review');
-    await screen.findByText(/#9149999040/);
-    expect(element('.mw-recent-pve').textContent).toContain('狙击手');
-    expect(element('.mw-recent-pve').textContent).not.toContain('9149999041');
-    expect(transport).toHaveBeenCalledTimes(1);
-    expect(String(transport.mock.calls[0][0])).toContain('/api/agent/players/86745912/recent');
-  });
 });

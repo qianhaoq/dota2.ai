@@ -4,12 +4,9 @@ import { RoomRecall } from './Rooms';
 import { BattleView, type LiveBattle } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
-import { choicesFor, finalStage, guideFor, heroFor, heroes, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
+import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
 import { AgentApiError } from '../agent/api';
-import { fetchRecentMatches } from '../coach/api';
-import type { RecentMatch } from '../coach/types';
 import { useLang } from '../coach/ui';
-import { useUserState } from '../user/userStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { Conversation } from './Conversation';
 import { Recall } from './BossPractice';
@@ -82,7 +79,6 @@ const C = {
   teamSaves: words('Saves / Penalties', '保命装 / 惩罚词条', 'Сейвы / штрафы', 'Defensas / penaliz.'),
   teamEmptySock: words('empty sockets', '个空孔', 'пуст. гнёзд', 'huecos vacíos'),
   teamPenalties: words('penalties', '项惩罚', 'штраф.', 'penaliz.'),
-  recentPve: words('Your recent Midway runs', '你最近的迷乱奇境对局', 'Твои недавние забеги', 'Tus partidas recientes del Circo'),
   stageQueued: words('queued', '排队等待解析', 'в очереди', 'en cola'),
   stageLocating: words('locating Valve replay', '定位官方录像地址', 'поиск реплея Valve', 'buscando replay'),
   stageDownloading: words('downloading .dem', '下载 .dem 录像', 'загрузка .dem', 'descargando .dem'),
@@ -476,11 +472,8 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const selectedBoss = early?.hero === hero.key && (stage === 'first' || stage === 'second') ? early : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
-  const [recentPve, setRecentPve] = useState<RecentMatch[]>([]);
   const [externalPrompt, setExternalPrompt] = useState<{ id: number; hero: string; text: string } | null>(null);
   const externalPromptSeq = useRef(0);
-  const userState = useUserState();
-  const activeAccountId = userState.primaryAccountId ?? userState.accounts[0]?.accountId ?? null;
   const talkRef = useRef<HTMLDivElement | null>(null);
   const controller = useRef<AbortController | null>(null);
   const traceController = useRef<AbortController | null>(null);
@@ -488,21 +481,6 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   useEffect(() => {
     setExternalPrompt((prev) => (prev && prev.hero === hero.key ? prev : null));
   }, [hero.key, record?.id]);
-
-  useEffect(() => {
-    if (!active || record || matchId || !activeAccountId) return;
-    const ac = new AbortController();
-    fetchRecentMatches(activeAccountId, ac.signal)
-      .then((res) => {
-        if (ac.signal.aborted) return;
-        const pve = (res.matches ?? [])
-          .filter((m) => m.game_mode === 19 && m.lobby_type === 12 && heroes.some((h) => h.id === m.hero?.id))
-          .slice(0, 5);
-        setRecentPve(pve);
-      })
-      .catch(() => { /* silent fallback when profile is private or unreachable */ });
-    return () => ac.abort();
-  }, [active, record, matchId, activeAccountId]);
 
   const load = useCallback(async (souvenirs = false) => {
     if (!id) return;
@@ -602,37 +580,6 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           }}>{L(C.example)} · #9139904700</button>
           {matchId && <button type="button" className="mw-text" onClick={() => onMatch(null)}>{L(C.remove)}</button>}
         </div>
-        {recentPve.length > 0 && (
-          <div className="mw-recent-pve">
-            <h4>{L(C.recentPve)}</h4>
-            <div className="mw-recent-list">
-              {recentPve.map((m) => {
-                const h = heroes.find((x) => x.id === m.hero?.id);
-                if (!h) return null;
-                return (
-                  <button
-                    key={m.match_id}
-                    type="button"
-                    className="mw-recent-item"
-                    onClick={() => {
-                      onSelect(h);
-                      onMatch(String(m.match_id));
-                    }}
-                  >
-                    <Portrait hero={h} />
-                    <span>
-                      <strong>{L(h)}</strong>
-                      <small>
-                        #{m.match_id} · {L(m.won == null ? labels.unknown : m.won ? labels.win : labels.loss)}
-                        {m.duration != null ? ` · ${timeOf(m.duration)}` : ''}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>}
       {busy && <p role="status" className="mw-note">{L(C.loading)}</p>}
       {error && <p role="alert" className="mw-error">{L(error === 'example_mismatch' ? C.mismatch : error === 'invalid_match' ? C.invalid

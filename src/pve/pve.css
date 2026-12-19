@@ -566,19 +566,6 @@
   text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--edge);
 }
 .mw-team-table thead th { color: var(--sub); font-weight: 600; }
-.mw-recent-pve { margin-top: 12px; display: grid; gap: 8px; }
-.mw-recent-pve h4 { margin: 0; font-size: 13px; color: var(--sub); }
-.mw-recent-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
-.mw .mw-recent-item {
-  display: flex; align-items: center; gap: 8px; padding: 6px 10px; text-align: left;
-  border-radius: 10px; border: 1px solid var(--edge); background: var(--raised);
-  color: #e9f0f5; cursor: pointer;
-}
-.mw .mw-recent-item:hover { border-color: var(--teal); background: #1b2c3a; }
-.mw-recent-item .mw-portrait { width: 42px; height: 26px; flex: none; border-radius: 5px; overflow: hidden; }
-.mw-recent-item span { display: grid; gap: 2px; min-width: 0; }
-.mw-recent-item strong { font-size: 13px; color: #f5f7f9; }
-.mw-recent-item small { font-size: 11.5px; color: var(--sub); }
 @media (prefers-reduced-motion: reduce) {
   .mw button, .mw-tile .mw-portrait img { transition: none; }
 }

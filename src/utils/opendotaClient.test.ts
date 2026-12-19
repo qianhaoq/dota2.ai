@@ -19,6 +19,11 @@ describe('opendota client helpers', () => {
     expect(endpointOf(`${BASE}/matches/9091400302`)).toBe('/matches/:id');
     expect(endpointOf(`${BASE}/players/123/recentMatches?x=1`)).toBe('/players/:id/recentMatches');
     expect(redact(`${BASE}/explorer?sql=1&api_key=secret`)).toBe(`${BASE}/explorer`);
+    // A player's account id is not in a log line either; a match id stays (it names no person).
+    expect(redact(`${BASE}/players/123456789/matches?significant=0&game_mode=19`)).toBe(`${BASE}/players/:account/matches`);
+    expect(redact(`${BASE}/players/123456789`)).toBe(`${BASE}/players/:account`);
+    expect(redact('/api/players/123456789/recentMatches?x=1')).toBe('/api/players/:account/recentMatches');
+    expect(redact(`${BASE}/matches/9091400302`)).toBe(`${BASE}/matches/9091400302`);
     expect(retryAfterMs('7')).toBe(7000);
     expect(retryAfterMs(new Date(Date.now() + 5000).toUTCString(), Date.now())).toBeGreaterThan(3000);
     expect(retryAfterMs('soon')).toBeNull();
