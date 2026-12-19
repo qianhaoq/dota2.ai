@@ -14,6 +14,8 @@ import { HeroGuide } from './HeroGuide';
 import { Updates } from './Updates';
 import { Conversation } from './Conversation';
 import { RunReview } from './RunReview';
+import { MyRuns, tallyLabel } from './MyRuns';
+import { unbeaten, useMyRuns, useRunsAccount } from './runsStore';
 import { Playbook, pointChoice } from './Playbook';
 import './pve.css';
 import './practice.css';
@@ -31,7 +33,10 @@ const howToGrade = words(
 function Roster({ hero, completed, onSelect }: {
   hero: Hero; completed: Set<number>; onSelect: (h: Hero) => void;
 }) {
-  const { L } = useLang();
+  const { lang, L } = useLang();
+  // Heroes the bound account has tried and not won with yet (#794). No account, or no list: no badge.
+  const mine = useMyRuns(useRunsAccount());
+  const tried = new Map(mine.status === 'ready' ? unbeaten(mine.data).map(({ key, row }) => [key, row] as const) : []);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [tier, setTier] = useState(0);
@@ -91,6 +96,9 @@ function Roster({ hero, completed, onSelect }: {
               <Tier value={h.tier} compact />
               <span className="mw-tile-name">{L(h)}</span>
               {completed.has(h.id) && <span className="mw-done"><Icon name="check" size={14} /><span className="cx-sr">{L(T.marked)}</span></span>}
+              {tried.has(h.key) && !completed.has(h.id) && <span className="mw-tally" title={tallyLabel(tried.get(h.key)!, lang)}>
+                <span aria-hidden="true">{tried.get(h.key)!.wins}/{tried.get(h.key)!.runs}</span><span className="cx-sr">{tallyLabel(tried.get(h.key)!, lang)}</span>
+              </span>}
             </button>
           ))}
         </div>
@@ -247,6 +255,8 @@ export function MidwayPage() {
               topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
               key={[lang, hero.key, roll, loadout.active].join(':')} /></div>
             <div hidden={view !== 'review'}>
+              <MyRuns hero={hero} collapsed={!!params.get('match')} onSelect={select}
+                onReview={(id, h) => { if (h.key !== hero.key) setTopic(null); change({ hero: h.key, match: id, tab: 'review', example: null }); }} />
               <RunReview key={[lang, params.get('match'), params.get('example')].join(':')} example={params.get('example')}
                 hero={hero} selected={!!selected} active={view === 'review'} matchId={params.get('match')}
                 onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, boss: null, attack: null, room: null, phase: null, build: null, roll: keys.join(',') }); }}

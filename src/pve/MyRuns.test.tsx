@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { I18nProvider } from '../v2/i18n/I18nProvider';
+import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { bindAccount, getUserState, toggleMidwayClear } from '../user/userStore';
+import { heroFor, heroes } from './guide';
+import { MidwayPage } from './MidwayPage';
+import { MyRuns } from './MyRuns';
+import { parseMyRuns, resetMyRunsForTests, unbeaten, type HeroRuns, type MyRun, type MyRuns as Runs } from './runsStore';
+
+const START = 1_797_000_000;
+const run = (id: string, hero: string, day: number, extra: Partial<MyRun> = {}): MyRun => ({
+  id, hero, start: START + day * 86_400, duration: 2262, won: false, deaths: 8, party: 1, left: false, ...extra,
+});
+const per = (row: Partial<HeroRuns>): HeroRuns => ({
+  runs: 0, wins: 0, losses: 0, unknown: 0, last: null, last_win: null, last_loss: null, first_win: null, ...row,
+});
+/** Axe: three losses. Lina: one loss. Sniper: lost, then won. Mars: one run with no result. */
+const history: Runs = {
+  runs: [
+    run('9007', 'axe', 7, { duration: 1503, deaths: 11 }),
+    run('9006', 'mars', 6, { won: null, deaths: null, duration: null, left: null }),
+    run('9005', 'sniper', 5, { won: true, deaths: 0 }),
+    run('9004', 'axe', 4, { left: true }),
+    run('9003', 'lina', 3),
+    run('9002', 'axe', 2),
+    run('9001', 'sniper', 1),
+  ],
+  heroes: {
+    axe: per({ runs: 3, losses: 3, last: START + 7 * 86_400, last_loss: '9007' }),
+    lina: per({ runs: 1, losses: 1, last: START + 3 * 86_400, last_loss: '9003' }),
+    sniper: per({ runs: 2, wins: 1, losses: 1, last: START + 5 * 86_400, last_win: '9005', last_loss: '9001', first_win: 2 }),
+    mars: per({ runs: 1, unknown: 1, last: START + 6 * 86_400 }),
+  },
+  totals: { runs: 7, wins: 1, losses: 5, unknown: 1 },
+  empty_hint: null,
+  checked: '2026-12-19T17:00:00.000Z',
+};
+const none: Runs = { runs: [], heroes: {}, totals: { runs: 0, wins: 0, losses: 0, unknown: 0 }, empty_hint: 'private_or_no_runs', checked: history.checked };
+
+const transport = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ code: 'failed' }, { status: 502 }));
+let reset: () => void;
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  resetMyRunsForTests();
+  reset = configureDota2AiRuntime({ apiFetch: transport });
+});
+afterEach(() => {
+  cleanup();
+  reset();
+  transport.mockReset();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+const onReview = vi.fn();
+const onSelect = vi.fn();
+const mount = (hero = 'axe', lang = 'zh') => render(
+  <MemoryRouter initialEntries={['/pve?lang=' + lang]}><I18nProvider>
+    <div className="mw"><MyRuns hero={heroFor(hero)!} collapsed={false} onReview={onReview} onSelect={onSelect} /></div>
+  </I18nProvider></MemoryRouter>,
+);
+const urls = () => transport.mock.calls.map(c => c[0]);
+const block = () => document.querySelector<HTMLElement>('.mw-mine')!;
+
+describe('My runs on the event page (#794)', () => {
+  it('asks for a friend code first and reads nothing until one is given', async () => {
+    mount();
+    expect(transport).not.toHaveBeenCalled();
+    const input = screen.getByLabelText('好友码或个人资料链接');
+    fireEvent.change(input, { target: { value: 'not an id' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(screen.getByRole('alert').textContent).toBe('这不是好友码或个人资料链接。');
+    fireEvent.change(input, { target: { value: 'https://steamcommunity.com/id/somebody' } });
+    expect(screen.queryByRole('alert')).toBeNull(); // typing again clears the complaint
+    fireEvent.submit(input.closest('form')!);
+    expect(screen.getByRole('alert').textContent).toContain('自定义的 Steam 链接读不出来');
+    expect(getUserState().primaryAccountId).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+
+    transport.mockResolvedValueOnce(Response.json(history));
+    fireEvent.change(input, { target: { value: 'https://www.opendota.com/players/12345678' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(getUserState().primaryAccountId).toBe('12345678');
+    await waitFor(() => expect(block().textContent).toContain('共 7 把 · 胜 1 · 负 5'));
+    expect(urls()).toEqual(['/api/pve/players/12345678/runs']);
+  });
+
+  it('puts the heroes tried and not won with first, most losses first, and says the list has no difficulty', async () => {
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-stuck li')).toHaveLength(2));
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('.mw-mine-stuck li'));
+    // Sniper has a win and Mars has no result at all: neither is "not won yet".
+    expect(rows.map(li => li.querySelector('strong')!.textContent)).toEqual(['斧王', '莉娜']);
+    expect(rows.map(li => li.querySelector('small')!.textContent)).toEqual(['0 胜 / 3 把', '0 胜 / 1 把']);
+    expect(block().textContent).toContain('公开记录里没有难度，这里的胜局不一定是 N5。');
+    expect(block().textContent).toContain('还有 ' + (heroes.length - 4) + ' 个英雄没打过');
+    expect(getUserState().midwayN5).toBeUndefined(); // a listed win never ticks the N5 checklist
+
+    fireEvent.click(within(rows[1]).getByRole('button', { name: '复盘最近输的一把 · 莉娜' }));
+    expect(onReview).toHaveBeenLastCalledWith('9003', heroFor('lina'));
+    fireEvent.click(rows[1].querySelector('.mw-mine-hero')!);
+    expect(onSelect).toHaveBeenLastCalledWith(heroFor('lina'));
+  });
+
+  it('lists the selected hero’s runs with what the record has, and prints nothing for what it lacks', async () => {
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    const view = mount('axe');
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-run')).toHaveLength(3));
+    const lines = Array.from(document.querySelectorAll<HTMLElement>('.mw-mine-run'));
+    expect(lines.map(li => li.dataset.won)).toEqual(['false', 'false', 'false']);
+    expect(lines[0].querySelector('.mw-mine-facts')!.textContent).toBe('25:03 · 阵亡 11');
+    expect(lines[1].querySelector('.mw-mine-facts')!.textContent).toBe('37:42 · 阵亡 8 · 中途离开');
+    fireEvent.click(within(lines[0]).getByRole('button', { name: '复盘这把 #9007' }));
+    expect(onReview).toHaveBeenLastCalledWith('9007', heroFor('axe'));
+
+    view.rerender(<MemoryRouter initialEntries={['/pve?lang=zh']}><I18nProvider>
+      <div className="mw"><MyRuns hero={heroFor('mars')!} collapsed={false} onReview={onReview} onSelect={onSelect} /></div>
+    </I18nProvider></MemoryRouter>);
+    const mars = document.querySelector<HTMLElement>('.mw-mine-run')!;
+    // No result, no length, no deaths: "unknown" and an empty line, never a loss, 0:00 or 0 deaths.
+    expect(mars.dataset.won).toBe('unknown');
+    expect(mars.querySelector('strong')!.textContent).toBe('未知');
+    expect(mars.querySelector('.mw-mine-facts')!.textContent).toBe('');
+    // A zero the record does give is printed.
+    view.rerender(<MemoryRouter initialEntries={['/pve?lang=zh']}><I18nProvider>
+      <div className="mw"><MyRuns hero={heroFor('sniper')!} collapsed={false} onReview={onReview} onSelect={onSelect} /></div>
+    </I18nProvider></MemoryRouter>);
+    expect(document.querySelector('.mw-mine-run[data-won=true] .mw-mine-facts')!.textContent).toBe('37:42 · 阵亡 0');
+    expect(transport).toHaveBeenCalledTimes(1); // one read serves every hero
+  });
+
+  it('tells an empty list from a list that could not be read', async () => {
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(none));
+    mount();
+    await waitFor(() => expect(block().textContent).toContain('没有读到迷乱奇境的对局'));
+    expect(block().textContent).toContain('公开比赛数据');
+    expect(block().textContent).not.toMatch(/共 0 把|打过还没赢过/);
+
+    // A host that answers something else (an older site, a panel without the route) is "unavailable", not "no runs".
+    for (const [answer, text] of [
+      [Response.json({ code: 'runs_unavailable' }, { status: 502 }), '暂时读不到你的对局。'],
+      [Response.json({ code: 'rate_limited', retryAfterSec: 30 }, { status: 429 }), '请求频繁，请稍后重试。'],
+      [Response.json({ runs: 'x' }), '暂时读不到你的对局。'],
+      [new Response('<html>', { status: 200 }), '暂时读不到你的对局。'],
+    ] as const) {
+      transport.mockResolvedValueOnce(answer);
+      fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(text));
+      expect(block().textContent).not.toContain('没有读到迷乱奇境的对局');
+    }
+    transport.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('暂时读不到你的对局。'));
+  });
+
+  it.each([
+    ['en', '7 runs · 1 won · 5 lost', 'Played, not won yet', '0 won of 3'],
+    ['ru', 'Забегов: 7 · побед: 1 · поражений: 5', 'Играл, но ещё не побеждал', 'побед: 0 из 3'],
+    ['es', '7 partidas · 1 ganadas · 5 perdidas', 'Jugados sin victoria', '0 de 3 ganadas'],
+  ])('reads the same in %s', async (lang, summary, title, tally) => {
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe', lang);
+    await waitFor(() => expect(block().textContent).toContain(summary));
+    expect(block().textContent).toContain(title);
+    expect(block().querySelector('.mw-mine-stuck small')!.textContent).toBe(tally);
+  });
+
+  it('refuses a list that is not the shape it shows', () => {
+    expect(parseMyRuns(history)).toBe(history);
+    expect(parseMyRuns(none)).toBe(none);
+    for (const bad of [
+      null, [], { runs: [] }, { ...history, totals: null }, { ...history, runs: [{ ...history.runs[0], hero: 'antimage' }] },
+      { ...history, runs: [{ ...history.runs[0], id: 9007 }] }, { ...history, runs: [{ ...history.runs[0], won: 0 }] },
+      { ...history, runs: [{ ...history.runs[0], deaths: -1 }] }, { ...history, heroes: { axe: { runs: 3 } } },
+      { ...history, heroes: { nobody: history.heroes.axe } }, { ...history, totals: { runs: '7', wins: 1, losses: 5, unknown: 1 } },
+    ]) expect(parseMyRuns(bad)).toBeNull();
+    expect(unbeaten(history).map(x => x.key)).toEqual(['axe', 'lina']);
+    expect(unbeaten(none)).toEqual([]);
+  });
+});
+
+describe('My runs inside the event page', () => {
+  const page = (query: string) => render(
+    <MemoryRouter initialEntries={['/pve?' + query]}><I18nProvider><MidwayPage /></I18nProvider></MemoryRouter>,
+  );
+  const tile = (name: string) => Array.from(document.querySelectorAll<HTMLElement>('.mw-pick .mw-tile'))
+    .find(t => t.querySelector('.mw-tile-name')!.textContent === name)!;
+
+  it('makes no request for a visitor with no account', () => {
+    page('lang=zh&hero=axe');
+    expect(transport).not.toHaveBeenCalled();
+    expect(document.querySelector('.mw-tally')).toBeNull();
+  });
+
+  it('stays out of the desktop panel, whose host does not serve the list', () => {
+    reset();
+    reset = configureDota2AiRuntime({ surface: 'dsh', apiFetch: transport });
+    bindAccount('12345678');
+    page('lang=zh&hero=axe&tab=review');
+    expect(document.querySelector('.mw-mine')).toBeNull();
+    expect(document.querySelector('.mw-tally')).toBeNull();
+    expect(urls().filter(u => u.includes('/players/'))).toEqual([]);
+  });
+
+  it('badges the heroes not won with yet on the roster, except one already marked as an N5 clear', async () => {
+    bindAccount('12345678');
+    toggleMidwayClear(heroFor('lina')!.id);
+    transport.mockImplementation(async (url: string) => url === '/api/pve/players/12345678/runs'
+      ? Response.json(history) : Response.json({ code: 'failed' }, { status: 502 }));
+    page('lang=zh&hero=sniper');
+    await waitFor(() => expect(tile('斧王').querySelector('.mw-tally')).not.toBeNull());
+    expect(tile('斧王').querySelector('.mw-tally')!.textContent).toBe('0/30 胜 / 3 把'); // the figure, then the same for a screen reader
+    expect(tile('斧王').querySelector('.mw-tally [aria-hidden]')!.textContent).toBe('0/3');
+    expect(tile('莉娜').querySelector('.mw-tally')).toBeNull(); // the player's own tick outranks the public list
+    expect(tile('狙击手').querySelector('.mw-tally')).toBeNull(); // has a win
+    expect(tile('玛尔斯').querySelector('.mw-tally')).toBeNull(); // one run, no result
+    expect(document.querySelectorAll('.mw-tally')).toHaveLength(1);
+  });
+
+  it('goes from a lost run to its review with the match and the hero filled in', async () => {
+    bindAccount('12345678');
+    transport.mockImplementation(async (url: string) => url === '/api/pve/players/12345678/runs'
+      ? Response.json(history) : Response.json({ code: 'failed' }, { status: 502 }));
+    page('lang=zh&hero=sniper&tab=review');
+    await waitFor(() => expect(document.querySelectorAll('.mw-mine-stuck li')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: '复盘最近输的一把 · 斧王' }));
+    await waitFor(() => expect(urls()).toContain('/api/pve/matches/9007?lang=zh'));
+    expect(tile('斧王').getAttribute('aria-pressed')).toBe('true');
+    // With a run open the list folds away so the review is not pushed down the page.
+    await waitFor(() => expect((document.querySelector('.mw-mine') as HTMLDetailsElement).open).toBe(false));
+  });
+});
