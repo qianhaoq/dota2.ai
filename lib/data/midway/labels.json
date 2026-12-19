@@ -155,6 +155,18 @@
     "ru": "Мои забеги",
     "es": "Mis partidas"
   },
+  "n5Checklist": {
+    "en": "All-hero challenge",
+    "zh": "全英雄挑战",
+    "ru": "Испытание всех героев",
+    "es": "Desafío de todos los héroes"
+  },
+  "notTicked": {
+    "en": "Not marked",
+    "zh": "未标记",
+    "ru": "Не отмечены",
+    "es": "Sin marcar"
+  },
   "n5Sample": {
     "en": "N5 only · runs won / runs started with it",
     "zh": "仅 N5 · 胜场 / 以它开局的场次",

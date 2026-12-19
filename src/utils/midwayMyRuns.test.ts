@@ -108,15 +108,18 @@ describe('reading the record and the stored replays for a turn', () => {
   });
 
   it('reads at most the latest few, and leaves a replay that is late unknown', async () => {
-    const many = listOf(Array.from({ length: 9 }, (_, i) => row(9150001000 + i, 'lina', i + 1, false)));
+    const count = HISTORY_RUNS + 4;
+    const many = listOf(Array.from({ length: count }, (_, i) => row(9150001000 + i, 'lina', (i + 1) / 2, false)));
+    const newest = String(9150001000 + count - 1);
     const asked: string[] = [];
     const out: any = await readHistory({
       readRuns: async () => ({ data: many }), account: ACCOUNT, hero: 'lina', budgetMs: 60,
-      readTrace: async (id: string) => { asked.push(id); if (id === '9150001008') await new Promise((r) => setTimeout(r, 500)); return null; },
+      readTrace: async (id: string) => { asked.push(id); if (id === newest) await new Promise((r) => setTimeout(r, 500)); return null; },
     });
+    expect(HISTORY_RUNS).toBe(8);
     expect(asked).toHaveLength(HISTORY_RUNS);
-    expect(asked).toContain('9150001008');
-    expect(out.read.has('9150001008')).toBe(false);
+    expect(asked.sort()).toEqual(Array.from({ length: HISTORY_RUNS }, (_, i) => String(9150001000 + count - 1 - i)).sort());
+    expect(out.read.has(newest)).toBe(false);
     expect(out.read.size).toBe(HISTORY_RUNS - 1);
   });
 });
@@ -133,7 +136,7 @@ describe('what the coach is told (pve_my_runs)', () => {
 
   it('says so when no account is bound, and where one is bound', () => {
     const out = tool({}, null);
-    expect(out).toMatchObject({ account_bound: false, gaps: ['no_account_bound'] });
+    expect(out).toMatchObject({ account_bound: false, n5_checklist: null, gaps: ['no_account_bound', 'n5_checklist_not_sent'] });
     expect(out.note).toContain('我的对局');
     expect(tool({}, null, 'lina', 'en').note).toContain('"My runs"');
     expect(out.totals).toBeUndefined();
@@ -141,7 +144,7 @@ describe('what the coach is told (pve_my_runs)', () => {
 
   it('says the record was not read now, without a tally', () => {
     const out = tool({}, { error: 'runs_busy' });
-    expect(out).toEqual({ ref: 'midway:my_runs', account_bound: true, available: false, gaps: ['runs_not_read_now:runs_busy'] });
+    expect(out).toEqual({ ref: 'midway:my_runs', account_bound: true, available: false, n5_checklist: null, gaps: ['runs_not_read_now:runs_busy', 'n5_checklist_not_sent'] });
   });
 
   it('gives the tallies per hero and names the heroes never won with — not one whose result is unknown', () => {
@@ -254,6 +257,128 @@ describe('what the coach is told (pve_my_runs)', () => {
     expect(evidence[0].detail).toContain('莉娜 0/4');
     expect(evidence[1].detail.split('\n')).toHaveLength(4);
     expect(evidence[1].detail).toContain('N5');
+  });
+});
+
+/**
+ * The N5 checklist (#812). The public record has no difficulty, so a player who cleared every hero on a lower one
+ * and is stuck at N5 has nobody on the "never won with" list. The page has a checklist they tick themselves; the
+ * coach is now told what is on it.
+ */
+describe('the reader\'s N5 checklist', () => {
+  const roster = book.heroes.map((h: any) => h.key);
+  const ask = { hero: 'lina', mode: 'ask', question: '我还剩哪些英雄，先打哪个？', lang: 'zh' };
+  const table = { stale: false, checked: '2026-12-19T16:30:00.000Z', data: {
+    since: '2026-12-14', updated: '2026-12-19T16:21:20.765Z', runs: 20769,
+    heroes: { oracle: { runs: 1316, wins: 883 }, axe: { runs: 3600, wins: 1834 }, lina: { runs: 4183, wins: 1999 } } } };
+  const history = { data, hero: 'lina', traces: new Map(), read: new Set() };
+  const tool = (ctx: Record<string, any>, cleared: string[] | null, lang = 'zh') =>
+    stripToolEvidence(runMidwayTool('pve_my_runs', {}, { body: { hero: 'lina', lang, mode: 'ask', cleared }, ...ctx }));
+
+  it('comes with the question as hero keys, each once and in roster order', () => {
+    expect(parseMidwayBody({ ...ask, cleared: ['sniper', 'axe', 'axe'] }).cleared).toEqual(roster.filter((k: string) => k === 'axe' || k === 'sniper'));
+    expect(parseMidwayBody({ ...ask, cleared: [] }).cleared).toEqual([]);
+    // None sent is unknown: not "nothing ticked".
+    expect(parseMidwayBody(ask).cleared).toBeNull();
+    expect(parseMidwayBody({ ...ask, cleared: null }).cleared).toBeNull();
+    for (const cleared of ['axe', ['not_a_hero'], [35], [null], { axe: true }, Array(3 * roster.length).fill('axe')]) {
+      expect(parseMidwayBody({ ...ask, cleared })).toEqual({ error: 'invalid_cleared' });
+    }
+  });
+
+  it('needs no account: ticked and not ticked heroes, as the reader\'s own marks', () => {
+    const out = tool({}, ['axe', 'sniper']);
+    expect(out.account_bound).toBe(false);
+    const list = out.n5_checklist;
+    expect(list.source).toContain('their own mark, not checked against any record');
+    expect(list.note).toContain('not a hero they failed with');
+    expect(list).toMatchObject({ ticked: 2, of: roster.length });
+    expect(list.ticked_heroes).toEqual(roster.filter((k: string) => k === 'axe' || k === 'sniper').map((k: string) => book.heroFor(k)!.zh));
+    // Every other hero, in roster order: no ranking of ours.
+    expect(list.not_ticked.map((r: any) => r.hero)).toEqual(roster.filter((k: string) => k !== 'axe' && k !== 'sniper').map((k: string) => book.heroFor(k)!.zh));
+    // No record and no table here: both unknown for every hero, never a zero.
+    for (const row of list.not_ticked) expect(row).toMatchObject({ n5_sample: null, your_record: null });
+    expect(list.n5_sample).toBeNull();
+    expect(out.gaps).toEqual(['no_account_bound', 'n5_sample_of_heroes_not_known_now']);
+  });
+
+  it('puts the N5 sample row beside a hero not ticked, and nothing when the table is stale or has no row', () => {
+    const rowOf = (ctx: Record<string, any>, hero: string) => tool(ctx, ['axe']).n5_checklist.not_ticked.find((r: any) => r.hero === book.heroFor(hero)!.zh);
+    expect(rowOf({ n5Heroes: table }, 'oracle').n5_sample).toEqual({ runs: 1316, wins: 883, win_rate_pct: 67, place: 1 });
+    expect(rowOf({ n5Heroes: table }, 'lina').n5_sample).toEqual({ runs: 4183, wins: 1999, win_rate_pct: 48, place: 3 });
+    expect(rowOf({ n5Heroes: table }, 'sniper').n5_sample).toBeNull(); // no row for this hero: unknown
+    const block = tool({ n5Heroes: table }, ['axe']);
+    expect(block.n5_checklist.n5_sample).toEqual({ source: 'Midway Stats', difficulty: 'N5 only', window: '2026-12-14 – 2026-12-19', heroes_with_a_row: 3 });
+    expect(block.n5_checklist.note).toContain('a reference, not this player\'s result');
+    expect(block.gaps).not.toContain('n5_sample_of_heroes_not_known_now');
+    for (const n5Heroes of [{ ...table, stale: true }, null, { stale: false, data: null }]) {
+      const stale = tool({ n5Heroes }, ['axe']);
+      expect(stale.n5_checklist.not_ticked.every((r: any) => r.n5_sample === null)).toBe(true);
+      expect(stale.n5_checklist.n5_sample).toBeNull();
+      expect(stale.gaps).toContain('n5_sample_of_heroes_not_known_now');
+    }
+  });
+
+  it('puts the reader\'s own tally beside it when their record was read', () => {
+    const list = tool({ history, n5Heroes: table }, ['axe']).n5_checklist;
+    const rowOf = (hero: string) => list.not_ticked.find((r: any) => r.hero === book.heroFor(hero)!.zh);
+    expect(rowOf('lina').your_record).toEqual({ runs: 4, wins: 0, losses: 4, result_unknown: 0 });
+    expect(rowOf('sniper').your_record).toEqual({ runs: 2, wins: 0, losses: 1, result_unknown: 1 });
+    // Not on a record that lists other runs: no run with this hero.
+    expect(rowOf('oracle').your_record).toEqual({ runs: 0, wins: 0, losses: 0, result_unknown: 0 });
+    // A record with no run at all may be a private profile: nothing is known of any hero.
+    const empty = tool({ history: { data: listOf([]), hero: 'lina', traces: new Map(), read: new Set() } }, ['axe']).n5_checklist;
+    expect(empty.not_ticked.every((r: any) => r.your_record === null)).toBe(true);
+    // A record that could not be read: the checklist is still told, the tallies are unknown.
+    const unread = tool({ history: { error: 'runs_busy' } }, ['axe']);
+    expect(unread).toMatchObject({ account_bound: true, available: false });
+    expect(unread.n5_checklist.ticked).toBe(1);
+    expect(unread.n5_checklist.not_ticked.every((r: any) => r.your_record === null)).toBe(true);
+  });
+
+  it('tells nothing ticked from no checklist, and everything ticked', () => {
+    expect(tool({}, null).n5_checklist).toBeNull();
+    expect(tool({}, null).gaps).toContain('n5_checklist_not_sent');
+    const none = tool({}, []).n5_checklist;
+    expect(none).toMatchObject({ ticked: 0, ticked_heroes: [] });
+    expect(none.not_ticked).toHaveLength(roster.length);
+    const all = tool({}, roster).n5_checklist;
+    expect(all).toMatchObject({ ticked: roster.length, not_ticked: [] });
+  });
+
+  it('shows a card in the reader\'s language, and names no account', () => {
+    const card = (lang: string, cleared: string[]) => myRunsAnswer(history as any, 'lina', lang, { cleared, n5Heroes: table }).evidence.at(-1)!;
+    const zh = card('zh', ['axe']);
+    expect(zh).toMatchObject({ kind: 'reported', label: `全英雄挑战 · 1/${roster.length}` });
+    expect(zh.detail.startsWith('未标记 · ')).toBe(true);
+    expect(zh.detail).toContain('莉娜');
+    expect(zh.detail).not.toContain('斧王');
+    expect(card('en', ['axe']).label).toBe(`All-hero challenge · 1/${roster.length}`);
+    expect(card('ru', ['axe']).detail.startsWith('Не отмечены · ')).toBe(true);
+    expect(card('es', roster).detail).toBe(`${roster.length}/${roster.length}`);
+    expect(JSON.stringify(myRunsAnswer(history as any, 'lina', 'zh', { cleared: ['axe'], n5Heroes: table }))).not.toContain(ACCOUNT);
+    // No checklist: no card.
+    expect(myRunsAnswer(null, 'lina', 'zh').evidence).toEqual([]);
+  });
+
+  it('reaches the coach with the question, beside the N5 table it already holds', async () => {
+    const advisor = createMidwayAdvisor({ readMatch: async () => ({ error: 'not_found' }), updates: { n5Heroes: async () => table } as any });
+    let step = 0;
+    let handed: any = null;
+    const out: any = await advisor({
+      body: parseMidwayBody({ ...ask, history: [], cleared: ['axe', 'sniper'] }),
+      complete: async ({ messages }: any) => {
+        step += 1;
+        if (step === 1) return { text: '', toolCalls: [{ id: 'c1', name: 'pve_my_runs', args: {} }], usage: { input: 100, output: 20 } };
+        handed = JSON.parse(String(messages.find((m: any) => m.role === 'tool').content));
+        return { text: `你标记了 2 个英雄，还有 ${roster.length - 2} 个没标记。神谕者在 N5 样本里是 1316 局 883 胜。`, toolCalls: [], usage: { input: 200, output: 40 } };
+      },
+    });
+    expect(out.status).toBe('ok');
+    expect(out.unverified ?? []).toEqual([]);
+    expect(handed.n5_checklist.ticked).toBe(2);
+    expect(handed.n5_checklist.not_ticked.find((r: any) => r.hero === book.heroFor('oracle')!.zh).n5_sample.wins).toBe(883);
+    expect(midwaySystem('en')).toContain('N5 checklist they ticked on the page');
   });
 });
 

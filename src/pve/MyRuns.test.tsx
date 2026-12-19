@@ -354,6 +354,43 @@ describe('My runs on the event page (#794)', () => {
     expect(screen.getByRole('button', { name: '我这个英雄的战绩' })).toBeTruthy();
   });
 
+  it('sends the N5 checklist with a question once something is ticked, and offers "which hero next" (#812)', async () => {
+    const sent: any[] = [];
+    transport.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url !== '/api/pve/chat') return Response.json({ code: 'failed' }, { status: 502 });
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response([{ evidence: [{ kind: 'reported', label: '全英雄挑战 · 2/31', detail: '未标记 · 莉娜' }] }, { text: '还有 29 个没标记。' }, { done: true }].map(f => 'data: ' + JSON.stringify(f) + '\n\n').join(''),
+        { headers: { 'Content-Type': 'text/event-stream' } });
+    });
+    const page = () => render(<MemoryRouter initialEntries={['/pve?lang=zh&hero=lina&tab=ask']}><I18nProvider><MidwayPage /></I18nProvider></MemoryRouter>);
+    const askBox = () => document.querySelector<HTMLTextAreaElement>('.mw-talk form textarea')!;
+
+    // Nothing ticked: no chip, and the question says nothing of a checklist (not "none cleared").
+    page();
+    expect(screen.queryByRole('button', { name: '还没通关的先打哪个' })).toBeNull();
+    fireEvent.change(askBox(), { target: { value: '莉娜开局选什么？' } });
+    fireEvent.submit(askBox().closest('form')!);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect('cleared' in sent[0]).toBe(false);
+    cleanup();
+
+    // Two ticked: the keys go with the question, and the chip asks about the rest.
+    toggleMidwayClear(heroFor('sniper')!.id);
+    toggleMidwayClear(heroFor('axe')!.id);
+    page();
+    fireEvent.click(screen.getByRole('button', { name: '还没通关的先打哪个' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect([...sent[1].cleared].sort()).toEqual(['axe', 'sniper']);
+    expect(sent[1].question).toContain('我的 N5 清单');
+    expect(sent[1].account).toBeUndefined(); // no account is needed for the checklist
+    cleanup();
+
+    // Everything ticked: nothing left to choose between.
+    for (const h of heroes) if (h.key !== 'sniper' && h.key !== 'axe') toggleMidwayClear(h.id);
+    page();
+    expect(screen.queryByRole('button', { name: '还没通关的先打哪个' })).toBeNull();
+  });
+
   it('tells an empty list from a list that could not be read', async () => {
     bindAccount('12345678');
     transport.mockResolvedValueOnce(Response.json(none));
