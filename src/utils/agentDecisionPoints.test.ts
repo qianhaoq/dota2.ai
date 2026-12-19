@@ -106,7 +106,13 @@ describe('decision_points: what each side did with the fights it won', () => {
     const record = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' })!.runTool('decision_points', { hero: 'beastmaster' });
     const ev = (refs: string[], fact: string) => verifyReview({ verdict: 'v', mainline: [], findings: [], game_plan: { course: 'c', evidence: [{ refs, fact }] } }, [record]).problems.filter((x: any) => x.where === 'plan_evidence');
     expect(ev([r.points[0].ref], `${r.points[0].clock} 那波团后对面还有 ${r.points[0].losers_still_dead_10s_after} 人没复活。`)).toEqual([]);
-    expect(ev(['decision:beastmaster'], `${r.points[0].clock} 那波团后对面还有 ${r.points[0].losers_still_dead_10s_after} 人没复活。`)).not.toEqual([]);
+    // Under the summary, a moment is named by the clock the summary lists it at (#625): the line is then held to
+    // that moment's record. A clock the summary lists no moment at is not the summary's.
+    expect(ev(['decision:beastmaster'], `${r.points[0].clock} 那波团后对面还有 ${r.points[0].losers_still_dead_10s_after} 人没复活。`)).toEqual([]);
+    const [min, sec] = String(r.points[0].clock).split(':').map(Number);
+    const aMinuteOff = `${min + 1}:${String(sec).padStart(2, '0')}`;
+    expect(r.points.map((x: any) => x.clock)).not.toContain(aMinuteOff);
+    expect(ev(['decision:beastmaster'], `${aMinuteOff} 那波团后对面还有 ${r.points[0].losers_still_dead_10s_after} 人没复活。`)).not.toEqual([]);
     expect(KNOWLEDGE_TOOLS).toContain(DECISION_TOOL);
     expect(deepReviewSystem('zh')).toContain('decision_points');
     expect(deepReviewSystem('zh')).toContain('"neither" means no building/Roshan taken (not "did nothing")');

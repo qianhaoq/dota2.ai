@@ -193,7 +193,10 @@ describe('siege_report on a real game', () => {
     const record = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' })!.runTool('siege_report', { hero: 'beastmaster' });
     const ev = (refs: string[], fact: string) => verifyReview({ verdict: 'v', mainline: [], findings: [], game_plan: { course: 'c', evidence: [{ refs, fact }] } }, [record]).problems.filter((p: any) => p.where === 'plan_evidence');
     const mid = r.pushes.indexOf(r.pushes.find((x: any) => x.building === 'badguys_tower1_mid' && x.took_it)) + 1;
-    expect(ev(['sieges:beastmaster'], 'The mid tower fell at 20:02.')).not.toEqual([]);
+    // Under the summary, a push is named by the clock the summary lists it at (#625): the line is then held to
+    // that push's record. A clock the summary lists no push at is not the summary's.
+    expect(ev(['sieges:beastmaster'], 'The mid tower fell at 20:02.')).toEqual([]);
+    expect(ev(['sieges:beastmaster'], 'The mid tower fell at 21:02.')).not.toEqual([]);
     expect(ev([`sieges:beastmaster:${mid}`], 'The mid tower fell at 20:02.')).toEqual([]);
     expect(ev(['sieges:beastmaster'], 'They pushed 19 times and took 17.')).toEqual([]);
   });
