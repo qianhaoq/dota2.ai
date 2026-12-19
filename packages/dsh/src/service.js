@@ -1069,7 +1069,28 @@ export function createDshService({
       if (!baseQuestion) {
         throw Object.assign(new Error('question is required'), { code: 'INVALID_INPUT' });
       }
-      // Forward boss focus in ask mode (and for Cogliacci when not already mentioned) so the advisor brief never drops it.
+      const VALID_EXCHANGE_GOALS = new Set(['balanced', 'lives', 'attack', 'spells', 'shop', 'fortune']);
+      const EXCHANGE_GOAL_LABELS = {
+        balanced: { en: 'balanced', zh: '均衡', ru: 'баланс', es: 'equilibrado' },
+        lives: { en: 'lives', zh: '生命', ru: 'жизни', es: 'vidas' },
+        attack: { en: 'attack', zh: '攻击', ru: 'атака', es: 'ataque' },
+        spells: { en: 'spells', zh: '技能', ru: 'способности', es: 'hechizos' },
+        shop: { en: 'shop', zh: '商店', ru: 'лавка', es: 'tienda' },
+        fortune: { en: 'fortune', zh: '运气', ru: 'удача', es: 'suerte' },
+      };
+      let choice;
+      if (args?.points != null) {
+        if (!Number.isInteger(args.points) || args.points < 0 || args.points > 146) {
+          throw Object.assign(new Error('points must be an integer between 0 and 146'), { code: 'INVALID_INPUT' });
+        }
+        const goal = typeof args?.goal === 'string' && args.goal.trim() ? args.goal.trim() : 'balanced';
+        if (!VALID_EXCHANGE_GOALS.has(goal)) {
+          throw Object.assign(new Error('goal must be one of balanced, lives, attack, spells, shop, fortune'), { code: 'INVALID_INPUT' });
+        }
+        choice = { points: args.points, goal };
+      }
+
+      // Forward boss focus in ask mode (and Cogliacci), plus Strange Exchange budget in review mode (since parseMidwayBody only keeps choice in ask mode).
       const bossLabel = rawBoss ? (BOSS_LABELS[rawBoss][lang] ?? BOSS_LABELS[rawBoss].en) : null;
       const shouldPrefixBoss = Boolean(
         bossLabel
@@ -1077,17 +1098,26 @@ export function createDshService({
         && !baseQuestion.toLowerCase().includes(bossLabel.toLowerCase())
         && !baseQuestion.toLowerCase().includes(rawBoss.replace('_', ' ')),
       );
-      const question = shouldPrefixBoss
-        ? `${bossLabel} · ${baseQuestion}`.slice(0, 600)
+      const prefixes = [];
+      if (shouldPrefixBoss) prefixes.push(bossLabel);
+      if (mode === 'review' && choice) {
+        const gLabel = EXCHANGE_GOAL_LABELS[choice.goal][lang] ?? choice.goal;
+        const ptsText = {
+          en: `Strange Exchange ${choice.points} points (${gLabel})`,
+          zh: `局外点数 ${choice.points} 点（${gLabel}）`,
+          ru: `Обмен диковин: ${choice.points} очк. (${gLabel})`,
+          es: `Intercambio: ${choice.points} puntos (${gLabel})`,
+        }[lang];
+        prefixes.push(ptsText);
+      }
+      const question = prefixes.length > 0
+        ? `${prefixes.join(' · ')} · ${baseQuestion}`.slice(0, 600)
         : baseQuestion;
 
       let squad;
       if (Array.isArray(args?.squad) && args.squad.length > 0) {
         squad = args.squad.map((s) => resolveMidwayHero(s, null)).filter(Boolean).slice(0, 3);
       }
-      const choice = Number.isInteger(args?.points)
-        ? { points: args.points, goal: typeof args?.goal === 'string' ? args.goal : 'balanced' }
-        : undefined;
 
       const normalizeMidwayTraceState = (raw) => {
         if (!raw || typeof raw !== 'object') return null;

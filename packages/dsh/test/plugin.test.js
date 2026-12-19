@@ -1952,9 +1952,11 @@ describe('DSH local service end-to-end (service.js)', () => {
         can_parse: true,
         can_upload_dem: false,
       });
+      const seenRevPrompts = [];
       const revLlm = scriptedDshLlm((opts) => {
         const hasToolMsg = opts.messages.some((m) => m.role === 'tool');
         if (!hasToolMsg) {
+          seenRevPrompts.push(opts.messages.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'));
           return { text: '', toolCalls: [{ id: 'r1', name: 'pve_run_inspection', args: {} }], usage: { input: 80, output: 20 } };
         }
         return { text: 'Your Sniper run ended with 3 deaths; difficulty is not verified from the scoreboard alone.', toolCalls: [], usage: { input: 140, output: 25 } };
@@ -1980,6 +1982,8 @@ describe('DSH local service end-to-end (service.js)', () => {
       const revRes = await pveTools2.dota2ai_pve_coach.execute({
         match_id: 9149999050,
         hero: 'sniper',
+        points: 24,
+        goal: 'lives',
         parse_dem: true,
         lang: 'en',
       });
@@ -1987,6 +1991,9 @@ describe('DSH local service end-to-end (service.js)', () => {
       expect(revRes.trace_status).toBe('running');
       expect(revRes.trace_stage).toBe('extracting');
       expect(prepareSpy2).not.toHaveBeenCalled();
+      // Exchange budget & goal must be preserved in review-mode prompt instead of dropped by parseMidwayBody
+      expect(seenRevPrompts[0]).toContain('24 points');
+      expect(seenRevPrompts[0]).toContain('lives');
       pveDsh.agent.midwayTraceState = origState;
       prepareSpy.mockRestore();
       await pveDsh2.shutdown();

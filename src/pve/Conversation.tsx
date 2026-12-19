@@ -242,16 +242,17 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   const lastExternalId = useRef<number>(0);
   useEffect(() => {
     if (
-      externalPrompt
-      && externalPrompt.hero === hero.key
-      && externalPrompt.id > lastExternalId.current
-      && externalPrompt.text.trim()
-    ) {
-      lastExternalId.current = externalPrompt.id;
-      onConsumedRef.current?.();
-      void sendRef.current(externalPrompt.text);
-    }
-  }, [externalPrompt, hero.key]);
+      busy
+      || controller.current
+      || !externalPrompt
+      || externalPrompt.hero !== hero.key
+      || externalPrompt.id <= lastExternalId.current
+      || !externalPrompt.text.trim()
+    ) return;
+    lastExternalId.current = externalPrompt.id;
+    onConsumedRef.current?.();
+    void sendRef.current(externalPrompt.text);
+  }, [externalPrompt, hero.key, busy]);
   const promptChips = run
     ? [
         { label: L(C.revFull), text: L(C.prompt) },
