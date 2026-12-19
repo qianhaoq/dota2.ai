@@ -31,6 +31,8 @@ export interface N5Sample {
   since: string; updated: string; runs: number; wins: number;
   opening: { total: number; rows: { key: string; runs: number; wins: number }[] } | null;
 }
+/** The N5-only table of all heroes: per hero, its N5 runs and wins (the rate of the teams that had it). */
+export interface N5Heroes { since: string; updated: string; runs: number; heroes: Record<string, { runs: number; wins: number }> }
 export interface Article { title: string; date: string; url: string }
 export interface Clear { id: string; start: number; duration: number; items: string[] | null }
 export interface Updates {
@@ -48,6 +50,11 @@ async function request<T>(url: string, signal: AbortSignal, body?: object): Prom
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new AgentApiError(data?.code ?? 'unavailable', res.status, data?.retryAfterSec);
   return data as T;
+}
+
+/** `n5: null` is "not readable now"; a host without the route answers with an error, read the same way by the caller. */
+export function getN5Heroes(signal: AbortSignal) {
+  return request<{ n5: Source<N5Heroes> | null }>('/api/pve/n5/heroes', signal);
 }
 
 export function getUpdates(key: string, lang: Lang, signal: AbortSignal, discover = false) {
