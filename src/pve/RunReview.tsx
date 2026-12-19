@@ -370,7 +370,7 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
               {deaths.items.map((d, idx) => (
                 <li key={idx}>
                   <time>{d.clock}</time>
-                  <strong>{d.boss_name ?? d.killer_label ?? d.killer ?? L(labels.unknown)}</strong>
+                  <strong>{d.killer_label ?? d.boss_name ?? d.killer ?? L(labels.unknown)}</strong>
                   {(d.fatal_ability_label ?? d.fatal_ability) && <span>{d.fatal_ability_label ?? d.fatal_ability}{d.lethal_damage != null ? ` (${d.lethal_damage}${d.damage_type ? ` · ${d.damage_type}` : ''})` : ''}</span>}
                   {d.pre_death_hp != null && d.pre_death_max_hp != null && (
                     <span className="mw-note">HP {Math.round(d.pre_death_hp)}/{Math.round(d.pre_death_max_hp)}</span>
@@ -429,9 +429,12 @@ function ReplayDeathAudit({ trace }: { trace: MidwayTraceData }) {
                       </td>
                       <td>
                         {h.total_deaths != null ? h.total_deaths : L(labels.unknown)}
-                        {h.deaths_with_ready_unused_save != null && h.deaths_with_ready_unused_save > 0
-                          ? ` (${h.deaths_with_ready_unused_save})`
-                          : ''}
+                        {(() => {
+                          const shownUnused = h.deaths_with_ready_unused_save ?? h.observed_deaths_with_ready_unused_save;
+                          return shownUnused != null && shownUnused > 0
+                            ? ` (${shownUnused}${h.deaths_with_ready_unused_save == null ? '+' : ''})`
+                            : '';
+                        })()}
                       </td>
                       <td>{metaParts.length ? metaParts.join(' · ') : L(labels.unknown)}</td>
                     </tr>
@@ -473,6 +476,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
   const [recentPve, setRecentPve] = useState<RecentMatch[]>([]);
   const [externalPrompt, setExternalPrompt] = useState<{ id: number; hero: string; text: string } | null>(null);
+  const externalPromptSeq = useRef(0);
   const userState = useUserState();
   const activeAccountId = userState.primaryAccountId ?? userState.accounts[0]?.accountId ?? null;
   const talkRef = useRef<HTMLDivElement | null>(null);
@@ -657,7 +661,8 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             traceState={traceState}
             onRefresh={refreshTrace}
             onDeepReview={liveTrace ? () => {
-              setExternalPrompt((prev) => ({ id: (prev?.id ?? 0) + 1, hero: hero.key, text: L(C.demDeepReviewQ) }));
+              externalPromptSeq.current += 1;
+              setExternalPrompt({ id: externalPromptSeq.current, hero: hero.key, text: L(C.demDeepReviewQ) });
               talkRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
             } : undefined}
           />

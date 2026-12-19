@@ -1232,13 +1232,20 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(element('.mw-team-audit').textContent).toContain('2 项惩罚');
     // No auto-POST on mount — only the GET match call happened so far
     expect(transport).toHaveBeenCalledTimes(2);
+    transport.mockResolvedValueOnce(mdReply());
     fireEvent.click(screen.getByRole('button', { name: /AI 深度复盘本场录像/ }));
     await waitFor(() => expect(transport).toHaveBeenCalledTimes(3));
     expect(String(transport.mock.calls[2][0])).toBe('/api/pve/chat');
+    // Re-clicking deep review after clearing chat must use a fresh monotonic ID and send a new request
+    await waitFor(() => expect(element('.mw-review .mw-answer').textContent).toContain('0→1 突破路线'));
+    fireEvent.click(within(element('.mw-review .mw-talk')).getByRole('button', { name: '清空对话' }));
+    fireEvent.click(screen.getByRole('button', { name: /AI 深度复盘本场录像/ }));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(4));
+    expect(String(transport.mock.calls[3][0])).toBe('/api/pve/chat');
     // Switching hero after clicking deep review must NOT replay externalPrompt on Conversation remount
     fireEvent.click(within(element('.mw-team')).getByRole('button', { name: /矮人直升机/ }));
     await waitFor(() => expect(element('.mw-review .mw-talk h3').textContent).toContain('矮人直升机'));
-    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport).toHaveBeenCalledTimes(4);
   });
 
   it('auto-surfaces recent Midway PvE runs from the saved Steam account without any auto-POST', async () => {

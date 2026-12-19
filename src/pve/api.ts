@@ -96,7 +96,9 @@ export interface MidwayTraceTeamHero {
   boss_damage_share_pct: number | null;
   total_boss_damage_taken: number | null;
   total_deaths: number | null;
+  ready_saves_telemetry_complete?: boolean | null;
   deaths_with_ready_unused_save: number | null;
+  observed_deaths_with_ready_unused_save?: number | null;
   defensive_activations: number | null;
   box_damage: number | null;
   clown_damage: number | null;

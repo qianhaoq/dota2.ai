@@ -890,6 +890,13 @@ export function midwayTeamAudit(trace) {
   const rawRows = heroesList.map((/** @type {any} */ h) => {
     const heroKey = normalizeMidwayHeroName(h.hero) ?? String(h.hero);
     const deathAudit = midwayDeathAudit(trace, { hero: heroKey });
+    for (const g of deathAudit?.gaps ?? []) {
+      if (!gaps.includes(g)) gaps.push(g);
+    }
+    const totalDeaths = deathAudit?.total_deaths ?? null;
+    const knownStateDeaths = deathAudit?.deaths_with_pre_death_state ?? null;
+    const readySavesComplete = totalDeaths != null && knownStateDeaths != null && knownStateDeaths === totalDeaths;
+    const observedUnusedSaves = deathAudit?.deaths_with_ready_unused_save ?? null;
     let dealtSum = 0;
     let hasDealt = false;
     let takenSum = 0;
@@ -980,9 +987,11 @@ export function midwayTeamAudit(trace) {
       hero: heroKey,
       total_boss_damage_dealt: hasCombatEvents && hasDealt ? dealtSum : null,
       total_boss_damage_taken: hasCombatEvents && hasTaken ? takenSum : null,
-      total_deaths: deathAudit?.total_deaths ?? null,
-      deaths_with_pre_death_state: deathAudit?.deaths_with_pre_death_state ?? null,
-      deaths_with_ready_unused_save: deathAudit?.deaths_with_ready_unused_save ?? null,
+      total_deaths: totalDeaths,
+      deaths_with_pre_death_state: knownStateDeaths,
+      ready_saves_telemetry_complete: totalDeaths != null ? readySavesComplete : null,
+      deaths_with_ready_unused_save: readySavesComplete ? observedUnusedSaves : null,
+      observed_deaths_with_ready_unused_save: observedUnusedSaves,
       defensive_activations: hasCombatEvents && hasDefUsesObserved ? defUses : null,
       box_damage: hasCombatEvents ? (trace.box_damage?.[heroKey] ?? null) : null,
       clown_damage: hasCombatEvents ? (trace.clown_damage?.[heroKey] ?? null) : null,

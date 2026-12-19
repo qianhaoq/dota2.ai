@@ -1300,7 +1300,10 @@ describe('Midway live .dem replay trace pipeline', () => {
     const diffOut = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper' }, { body: reviewBody, trace }));
     expect(diffOut.replay_clear_diff.source).toBe('live_dem_replay');
     expect(diffOut.replay_clear_diff.verified_difficulty).toBe('N5');
-    expect(diffOut.replay_clear_diff.deaths_with_ready_unused_save).toBe(1);
+    // Only 1 of the 2 deaths in this trace (Sven @ 1320s, not Roshan @ 1500s) has a pre-death state sample
+    expect(diffOut.replay_clear_diff.ready_saves_telemetry_complete).toBe(false);
+    expect(diffOut.replay_clear_diff.deaths_with_ready_unused_save).toBeNull();
+    expect(diffOut.replay_clear_diff.observed_deaths_with_ready_unused_save).toBe(1);
     expect(diffOut.replay_clear_diff.held_defensive_saves).toContain('飓风长戟');
 
     const projZh = projectMidwayTrace(trace, 'sniper', 'zh')!;
@@ -1332,5 +1335,55 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(missPlan.replay_clear_diff.empty_sockets_at_latest_boss).toBeNull();
     expect(missPlan.replay_clear_diff.eldritch_penalties_at_latest_boss).toBeNull();
     expect(missPlan.gaps).toContain('some_items_missing_socket_records');
+
+    // Regression: partial death telemetry keeps deaths_with_ready_unused_save null + propagates death gaps,
+    // and summon kills during a boss window preserve the summon's killer_label instead of overwriting with bossName.
+    const partialBuilder = createMidwayTraceBuilder();
+    for (const row of sampleMidwayJSONL(9149999029)) partialBuilder.addMidwayRow(row);
+    // Death 1 at 1320.1 with pre-death state showing NO ready saves (both on CD)
+    partialBuilder.addEvent({
+      t: 1320.1,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_sven_automaton',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+      inflictor: 'sven_automaton_cleave_wave',
+    });
+    partialBuilder.addState({
+      t: 1319.5,
+      hero: 'sniper',
+      entity_kind: 'real_hero',
+      hp: 1500,
+      max_hp: 2400,
+      controls: { stunned: false, silenced: false },
+      items: [{ slot: 1, name: 'item_black_king_bar', cooldown: 15 }],
+    });
+    // Death 2 at 2180.0 killed by Cogliacci box clown with NO pre-death state sample
+    partialBuilder.addEvent({
+      t: 2180.0,
+      type: 'DOTA_COMBATLOG_DEATH',
+      attacker: 'npc_dota_cogliacci_box_clown',
+      target: 'npc_dota_hero_sniper',
+      target_hero: true,
+      target_illusion: false,
+    });
+    const partialTrace = partialBuilder.finish();
+    const partialTeam = midwayTeamAudit(partialTrace)!;
+    const partialSniper = partialTeam.heroes.find((h: any) => h.hero === 'sniper')!;
+    expect(partialSniper.total_deaths).toBe(2);
+    expect(partialSniper.deaths_with_pre_death_state).toBe(1);
+    expect(partialSniper.ready_saves_telemetry_complete).toBe(false);
+    expect(partialSniper.deaths_with_ready_unused_save).toBeNull();
+    expect(partialSniper.observed_deaths_with_ready_unused_save).toBe(0);
+    expect(partialTeam.gaps).toContain('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
+
+    const partialPlan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper' }, { body: reviewBody, trace: partialTrace }));
+    expect(partialPlan.replay_clear_diff.deaths_with_ready_unused_save).toBeNull();
+    expect(partialPlan.gaps).toContain('some_deaths_lack_pre_death_state_sample_ready_saves_unknown');
+
+    const clownDeaths = stripToolEvidence(runMidwayTool('pve_replay_death_audit', { boss: 'cogliacci' }, { body: reviewBody, trace: partialTrace }));
+    expect(clownDeaths.deaths[0].boss).toBe('木偶王');
+    expect(clownDeaths.deaths[0].killer_label).toBe('盒中小丑');
   });
 });
