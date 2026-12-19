@@ -1,4 +1,4 @@
-/** Offline preview only. The event router, projection and answer checks are real. */
+/** Offline preview only. The event router, projection, multi-tool loop and answer verifier are real. */
 import { createAdvisorChat } from '../lib/agent/advisorHttp.js';
 import { createMidwayRouter } from '../lib/agent/midway/router.js';
 import { createMidwayService } from '../lib/agent/midway/service.js';
@@ -29,23 +29,75 @@ export const equipmentRun = {
 };
 
 async function complete({ messages }) {
-  const { facts, mode } = JSON.parse(messages[0].content);
-  if (mode === 'review' && facts.kit_0_morphling?.kind === 'match') {
-    return { toolCalls: [{ name: 'submit_midway_plan', args: {
-      actions: ['boss_morphling_strike', 'counter_force_staff'],
-      refs: ['kit_0_morphling', 'boss_morphling_strike'],
-    } }] };
+  const userMsg = messages.find(m => m.role === 'user');
+  const brief = JSON.parse(userMsg.content);
+  const toolMessages = messages.filter(m => m.role === 'tool');
+
+  if (toolMessages.length === 0) {
+    if (brief.mode === 'review' && brief.run_attached?.has_verified_n5_replay && brief.run_attached?.reported_boss === 'morphling') {
+      return {
+        text: '',
+        toolCalls: [
+          { id: 'c1', name: 'pve_run_inspection', args: { boss: 'morphling' } },
+          { id: 'c2', name: 'pve_encounter_math', args: { boss: 'morphling', attack: 'strike' } },
+        ],
+      };
+    }
+    if (brief.mode === 'review') {
+      return {
+        text: '',
+        toolCalls: [
+          { id: 'c1', name: 'pve_run_inspection', args: {} },
+          { id: 'c2', name: 'pve_hero_guide', args: {} },
+        ],
+      };
+    }
+    return {
+      text: '',
+      toolCalls: [
+        { id: 'c1', name: 'pve_encounter_math', args: { move: 'spotlight' } },
+      ],
+    };
   }
-  const guide = Object.keys(facts).find(key => key.endsWith('_boss'));
-  const refs = mode === 'review' ? [facts.boss_log_0 ? 'boss_log_0' : facts.team ? 'team' : 'reported', guide] : [guide];
-  return { toolCalls: [{ name: 'submit_midway_plan', args: { actions: ['focus_regroup', guide], refs } }] };
+
+  const parsedTools = toolMessages.map(m => {
+    try { return JSON.parse(m.content); } catch { return {}; }
+  });
+  const guide = parsedTools.find(t => String(t.ref || '').startsWith('midway:hero:'));
+  const encounter = parsedTools.find(t => /^midway:(?:boss|stage|move|room):/.test(String(t.ref || '')));
+
+  if (brief.mode === 'review' && encounter?.attacks?.[0]) {
+    const atk = encounter.attacks[0];
+    return {
+      text: [
+        `${atk.cue}\n${atk.play}\n${atk.counter_name} · ${atk.save_timing}`,
+        `${atk.counter_name} · ${atk.counter_use}\n${atk.counter_press}\n${atk.counter_risk}`,
+      ].join('\n\n'),
+      toolCalls: [],
+    };
+  }
+  if (brief.mode === 'review' && guide) {
+    return {
+      text: `${guide.hero}\n${guide.finale_role}`,
+      toolCalls: [],
+    };
+  }
+  const drillText = encounter?.regroup_tip || (Array.isArray(encounter?.steps) ? encounter.steps.join(' ') : (encounter?.stage_tactics || ''));
+  const heroTip = encounter?.hero_action || guide?.finale_role || '';
+  return {
+    text: [drillText, heroTip].filter(Boolean).join('\n\n'),
+    toolCalls: [],
+  };
 }
 
 export function mockMidwayRouter(getMatchDetail) {
   const resolveClientIp = req => req.ip || 'local';
   const guard = validateReviewPostRequest;
+  const service = createMidwayService({ getMatchDetail, live: false });
   return createMidwayRouter({
-    service: createMidwayService({ getMatchDetail, live: false }),
-    chat: createAdvisorChat({ complete, guard, resolveClientIp }), guard, resolveClientIp,
+    service,
+    chat: createAdvisorChat({ complete, guard, resolveClientIp }),
+    guard,
+    resolveClientIp,
   });
 }

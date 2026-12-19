@@ -378,6 +378,14 @@
 .mw-talk .om-byok-link:hover { color: var(--text); }
 .mw-talk .om-byok-btn { font-size: 14px; padding: 6px 12px; background-color: #223745; }
 .mw-talk .om-byok-btn.is-primary { color: #092124; background-color: var(--teal); }
+.mw-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.mw-step-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #19303c; color: var(--teal); font-size: 12px; }
+.mw-squad-picker { border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; background: #13212c; }
+.mw-squad-picker summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #d2e2ef; }
+.mw-squad-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mw-squad-grid button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--text); font-size: 13px; cursor: pointer; }
+.mw-squad-grid button[aria-pressed='true'] { border-color: var(--teal); background: #183642; color: var(--teal); font-weight: 600; }
+.mw-squad-grid button:disabled { opacity: .45; cursor: not-allowed; }
 .mw-review > section + section, .mw-review > .mw-talk { border-top: 1px solid var(--edge); padding-top: 20px; }
 .mw-import { display: flex; align-items: stretch; gap: 10px; margin: 14px 0 8px; }
 .mw-import button { flex: none; }
@@ -403,6 +411,13 @@
 .mw-player-log td { color: #dfeaf2; }
 .mw-player-log td:last-child { color: var(--sand); }
 .mw-parse { padding: 12px 16px; border-radius: 10px; background: #162731; gap: 4px; }
+.mw-dem-bar { display: grid; gap: 6px; padding: 12px 16px; border-radius: 10px; background: #132531; border: 1px solid var(--edge); }
+.mw-dem-bar strong { font-size: 14px; color: var(--sand); }
+.mw-dem-ready { color: var(--teal); }
+.mw-dem-audit { display: grid; gap: 8px; padding: 10px 14px; border-radius: 10px; background: #13212c; border: 1px solid var(--edge); }
+.mw-dem-deaths { display: grid; gap: 6px; margin: 4px 0 8px; padding: 0; list-style: none; }
+.mw-dem-deaths li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 10px; border-radius: 6px; background: var(--raised); font-size: 13px; }
+.mw-dem-deaths time { font-family: var(--mono); color: var(--teal); font-weight: 600; }
 .mw-supplement { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .mw-notepad label { display: grid; align-content: start; gap: 6px; font-size: 14px; color: #d2e2ef; }
 
