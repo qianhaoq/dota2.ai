@@ -14,7 +14,7 @@ const C = {
 };
 
 type Slot = { id?: number; key?: string; rank: number | null; penalty?: number; value?: string; cost?: string } | null;
-type Equipment = { key: string; sockets: Slot[] | null }[];
+type Equipment = { key: string; label?: string | null; sockets: Slot[] | null }[];
 export type LiveBattle = {
   boss: Battle['boss'];
   time: number;
@@ -33,18 +33,20 @@ export function Inventory({ items, published = false }: { items: Equipment; publ
   });
   const item = items[slot];
   if (!item) return null;
+  const itemLabel = (row: { key: string; label?: string | null }) =>
+    target('i-' + row.key, lang) || row.label || row.key.replace(/_/g, ' ');
   return <>
     <div className="mw-snapshot-items" role="group" aria-label={L(C.choose)}>
-      {items.map(({ key, sockets }, i) =>
-        <button type="button" key={i} onClick={() => choose(i)} aria-pressed={slot === i} aria-label={target('i-' + key, lang)}>
-          <GuideIcon id={'i-' + key} />
-          {published && <span className="mw-item-name">{target('i-' + key, lang)}</span>}
-          <span className="mw-sockets" aria-hidden="true">{sockets?.map((s, j) =>
+      {items.map((row, i) =>
+        <button type="button" key={i} onClick={() => choose(i)} aria-pressed={slot === i} aria-label={itemLabel(row)}>
+          <GuideIcon id={'i-' + row.key} />
+          {published && <span className="mw-item-name">{itemLabel(row)}</span>}
+          <span className="mw-sockets" aria-hidden="true">{row.sockets?.map((s, j) =>
             <i key={j} data-rank={s?.rank ?? undefined} />) ?? '?'}</span>
         </button>)}
     </div>
     <div className="mw-socket-list" aria-live="polite">
-      <strong>{target('i-' + item.key, lang)}</strong>
+      <strong>{itemLabel(item)}</strong>
       {!item.sockets?.length && <span className="mw-note">{L(item.sockets ? C.none : combat.missed)}</span>}
       {item.sockets?.map((socket, i) => {
         if (!socket) return <div key={i} className="mw-note">{L(C.empty)}</div>;

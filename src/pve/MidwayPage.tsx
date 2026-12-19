@@ -23,6 +23,8 @@ import './combat.css';
 
 const views: View[] = ['guide', 'points', 'ask', 'review', 'updates'];
 const allTiers = words('All', '全部', 'Все', 'Todos');
+const askCoachCta = words('Stuck? Ask AI coach', '卡关了？问 AI 教练', 'Застрял? Спроси ИИ-тренера', '¿Atascado? Pregunta a la IA');
+const reviewRunCta = words('Review replay', '录像复盘', 'Разбор реплея', 'Analizar replay');
 const howToGrade = words(
   'Based on movement, timing and control of extra units. This rating describes the suggested playstyle. Win rates vary by team.',
   '按推荐打法的走位、技能时机和多单位操作分档。表示上手难度，不能用来推算通关率。',
@@ -224,6 +226,14 @@ export function MidwayPage() {
                     {cleared && next && <button type="button" className="mw-text" onClick={() => select(next)}>
                       {L(T.next)} <Icon name="next" size={15} />
                     </button>}
+                    {view === 'guide' && <>
+                      <button type="button" className="mw-text" onClick={() => visit('ask')}>
+                        <Icon name="ask" size={15} /> {L(askCoachCta)}
+                      </button>
+                      <button type="button" className="mw-text" onClick={() => visit('review')}>
+                        <Icon name="review" size={15} /> {L(reviewRunCta)}
+                      </button>
+                    </>}
                   </div>
                 </div>
               </div>

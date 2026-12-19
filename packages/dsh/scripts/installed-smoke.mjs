@@ -365,6 +365,7 @@ try {
     'player_trends',
     'player_coach',
     'patch_advisor',
+    'pve_coach',
   ].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
   const call = async (name, a) => {
