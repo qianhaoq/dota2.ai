@@ -891,7 +891,20 @@ export function midwayTeamAudit(trace) {
     };
   });
 
-  const latestFight = fights.length > 0 ? fights[fights.length - 1] : null;
+  const fightTimestamp = (/** @type {any} */ f) => finiteNum(f?.end_t) ?? finiteNum(f?.death_t) ?? finiteNum(f?.contact_t);
+  /** @type {any} */
+  let latestFight = null;
+  if (fights.length === 1) {
+    latestFight = fights[0];
+  } else if (fights.length > 1) {
+    const timed = fights.map((/** @type {any} */ f) => ({ f, ts: fightTimestamp(f) }));
+    if (timed.every((x) => x.ts != null)) {
+      timed.sort((a, b) => /** @type {number} */ (a.ts) - /** @type {number} */ (b.ts));
+      latestFight = timed[timed.length - 1].f;
+    } else if (!gaps.includes('boss_fight_order_unknown_missing_timestamps')) {
+      gaps.push('boss_fight_order_unknown_missing_timestamps');
+    }
+  }
   const rawRows = heroesList.map((/** @type {any} */ h) => {
     const heroKey = normalizeMidwayHeroName(h.hero) ?? String(h.hero);
     const deathAudit = midwayDeathAudit(trace, { hero: heroKey });

@@ -1273,7 +1273,7 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(blankAudit.gaps).toContain('no_boss_fights_recorded_in_trace');
   });
 
-  it('builds 0-to-1 pve_breakthrough_plan (4-role starter squads, exchange plan, and live .dem clear diff) + humanizes real .dem units & parts', () => {
+  it('builds 0-to-1 pve_breakthrough_plan (4-role starter squads, exchange plan, and live .dem clear diff) + humanizes real .dem units & parts', async () => {
     // 1. Ask mode 0-to-1 breakthrough plan
     const askBody = { mode: 'ask', hero: 'sniper', lang: 'zh', question: '一直卡在pve打不过怎么办' };
     const planOut = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper', stuck_boss: 'sven', points: 24 }, { body: askBody }));
@@ -1417,5 +1417,34 @@ describe('Midway live .dem replay trace pipeline', () => {
     const clownDeaths = stripToolEvidence(runMidwayTool('pve_replay_death_audit', { boss: 'cogliacci' }, { body: reviewBody, trace: partialTrace }));
     expect(clownDeaths.deaths[0].boss).toBe('木偶王');
     expect(clownDeaths.deaths[0].killer_label).toBe('盒中小丑');
+
+    // Regression: latest boss selection uses timestamp rather than array position when earlier boss lacks contact snapshot
+    const outOfOrderBuilder = createMidwayTraceBuilder();
+    const oooRows = sampleMidwayJSONL(9149999031).filter((r) => !(r.type === 'boss_contact' && r.boss === 'sven'));
+    for (const row of oooRows) outOfOrderBuilder.addMidwayRow(row);
+    for (const row of sampleEventsJSONL()) outOfOrderBuilder.addEvent(row);
+    const oooTrace = outOfOrderBuilder.finish();
+    // Builder orders bosses with contacts first ([cogliacci @ 2100s, sven @ 1280s])
+    expect(oooTrace.boss_fights[0].boss).toBe('cogliacci');
+    expect(oooTrace.boss_fights[1].boss).toBe('sven');
+    const oooTeam = midwayTeamAudit(oooTrace)!;
+    const oooSniper = oooTeam.heroes.find((h: any) => h.hero === 'sniper')!;
+    expect(oooSniper.latest_boss_sockets?.boss).toBe('cogliacci');
+    expect(oooSniper.has_defensive_save_at_latest_boss).toBe(true);
+    expect(oooSniper.held_defensive_saves_at_latest_boss).toEqual(['hurricane_pike']);
+
+    // Regression: pve_breakthrough_plan honors selected alternate build's core stat track (Dawnbreaker + solar_battery -> attack)
+    const { parseMidwayBody } = await import('../../lib/agent/midway/advisor.js');
+    const dawnBody = parseMidwayBody({
+      mode: 'ask',
+      hero: 'dawnbreaker',
+      build: 'solar_battery',
+      lang: 'en',
+      question: 'How should I spend 24 points?',
+    });
+    expect((dawnBody as any).loadout?.core).toBe('attack');
+    const dawnPlan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'dawnbreaker', points: 24 }, { body: dawnBody }));
+    expect(dawnPlan.exchange_plan.groups.map((g: any) => g.track)).toContain('Attack');
+    expect(dawnPlan.exchange_plan.groups.map((g: any) => g.track)).not.toContain('Spells');
   });
 });
