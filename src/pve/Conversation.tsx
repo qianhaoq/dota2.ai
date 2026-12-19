@@ -10,6 +10,7 @@ import type { PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
 import { useRunsAccount } from './runsStore';
+import { useUserState } from '../user/userStore';
 
 const C = {
   room: words('How do I play this room and what should I watch for?', '这关怎么打，有哪些容易踩的坑？', 'Как пройти этот этап и чего опасаться?', '¿Cómo paso esta sala y qué peligros hay?'),
@@ -54,6 +55,13 @@ const C = {
     '看看我自己用这个英雄的对局记录：打了几把、赢了几把，最近几把都打到哪里输的，我最该先改什么？',
     'Посмотри мои забеги этим героем: сколько сыграно и выиграно, где заканчиваются последние и что менять первым?',
     'Mira mis partidas con este héroe: cuántas he jugado y ganado, dónde terminan las últimas y qué debo cambiar primero.',
+  ),
+  chipNext: words('Which hero next?', '还没通关的先打哪个', 'Кого проходить следующим?', '¿Qué héroe sigue?'),
+  chipNextQ: words(
+    'Look at my N5 checklist: which heroes have I not marked yet, and which one should I take on next, and why?',
+    '看看我的 N5 清单：还有哪些英雄没标记，下一个该打哪个，为什么？',
+    'Посмотри мой список N5: какие герои ещё не отмечены и кого проходить следующим — и почему?',
+    'Mira mi lista de N5: ¿qué héroes me faltan por marcar y cuál debería intentar ahora, y por qué?',
   ),
   chipBreakthrough: words('0→1 clear plan', '0→1 卡关突破路线', 'План первого прохождения', 'Plan 0→1 para pasar N5'),
   chipBreakthroughQ: words('I keep getting stuck in Midway of Madness. Give me a concrete 0-to-1 plan: easiest 4-hero starter squad, opening souvenirs, personal saves, and how to beat the boss that wipes me.', '我一直卡在迷乱奇境打不过，请给我一套最稳的 0 到 1 突破路线：最易上手的 4 人入门阵容、当前英雄开局纪念品与保命装、以及通关最关键的生存要点。', 'Я застрял в «Балагане безумия». Дай чёткий план с 0 до 1: самый простой отряд из 4 героев, стартовые сувениры, сейв-предметы и главные правила выживания.', 'Me quedo atascado en el Circo de la Locura. Dame un plan 0→1: escuadrón inicial más fácil de 4 héroes, recuerdos iniciales, objetos defensivos y claves de supervivencia.'),
@@ -182,6 +190,9 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     lastSuggestion.current = suggested;
   }, [suggested]);
   const account = useRunsAccount();
+  // The N5 checklist the reader keeps on this device, as hero keys: the coach is told which heroes are ticked.
+  const ticked = useUserState().midwayN5;
+  const cleared = heroes.filter(h => ticked?.includes(h.id)).map(h => h.key);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [steps, setSteps] = useState<ToolStep[]>([]);
   const [draftStream, setDraftStream] = useState('');
@@ -215,6 +226,8 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
         choice, ...(build ? { build } : {}),
         // The account bound under "My runs": the coach can then read the reader's own runs from the public record.
         ...(account ? { account } : {}),
+        // Nothing ticked is not sent: a reader who never used the checklist has not said "none cleared".
+        ...(cleared.length ? { cleared } : {}),
         history: turns.slice(-4).map(({ q, a, turn_manifest }) => ({ q, a, ...(turn_manifest ? { turn_manifest } : {}) })),
       }, {
         onStep: step => { if (!ac.signal.aborted) setSteps(prev => [...prev, step]); },
@@ -280,6 +293,8 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
     : [
         // Only with an account bound: without one the coach has no record of the reader to look at.
         ...(account ? [{ label: L(C.chipMine), text: L(C.chipMineQ) }] : []),
+        // Only with something ticked and something left: otherwise the checklist has nothing to choose between.
+        ...(cleared.length > 0 && cleared.length < heroes.length ? [{ label: L(C.chipNext), text: L(C.chipNextQ) }] : []),
         { label: L(C.chipBreakthrough), text: L(C.chipBreakthroughQ) },
         { label: L(C.chipHeroPlan), text: L(C.chipHeroPlanQ) },
         { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },
