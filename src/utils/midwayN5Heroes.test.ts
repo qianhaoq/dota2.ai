@@ -177,6 +177,12 @@ describe('the coach’s reference to the N5 hero table (#800)', () => {
     expect(check('社区样本的选取次数证明这个开局的 N5 胜率有 51%。').problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
     // Another hero's figure beside this hero's name is not this hero's row either (67 is Oracle's).
     expect(check('社区样本说明莉娜的 N5 胜率是 67%。').problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
+    // Nor does her correct run count carry Oracle's rate: every rate given must be the rate of a hero named.
+    expect(check('Midway Stats 里莉娜的 N5 胜率是 67%（4183 把）。').problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
+    expect(check('Midway Stats 里莉娜的 N5 胜率是 48%（4183 把），比 67% 的英雄低。').problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
+    // Counts alone, of the hero named, are a quotation; so are two heroes each with its own rate.
+    expect(check('Midway Stats 里莉娜的 N5 通关率不高：4183 把里赢了 1999 把。').ok).toBe(true);
+    expect(check('Midway Stats 里斧王的 N5 胜率是 51%，莉娜是 48%。').ok).toBe(true);
     const invented = check('Midway Stats 里莉娜的 N5 胜率是 31%。');
     expect(invented.ok).toBe(false);
     expect(invented.problems.some(p => p.text.includes('31'))).toBe(true);

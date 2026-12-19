@@ -250,6 +250,40 @@ describe('My runs on the event page (#794)', () => {
     expect(heroTable).not.toHaveBeenCalled();
   });
 
+  it('asks for the N5 table again when a read ran out while the list is still on screen', async () => {
+    const n5 = { checked: '2026-12-19T16:30:00.000Z', stale: false, data: {
+      since: '2026-12-14', updated: '2026-12-19T16:21:20.765Z', runs: 20769, heroes: { axe: { runs: 3600, wins: 1834 } } } };
+    // A failed read is kept for 40 ms here (a minute on the page): the first answer fails, the second is the table.
+    resetN5HeroesForTests({ retry: 40, ttl: 60_000 });
+    heroTable.mockImplementationOnce(async () => Response.json({ code: 'failed' }, { status: 502 }));
+    heroTable.mockImplementation(async () => Response.json({ n5 }));
+    bindAccount('12345678');
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(heroTable).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.mw-mine-n5')).toBeNull();
+    // Nothing else changes on the page: the retry comes from the store's own timer.
+    await waitFor(() => expect(document.querySelector('.mw-mine-n5')?.textContent).toBe('N5 整体 51%'));
+    expect(heroTable).toHaveBeenCalledTimes(2);
+    // A good read is kept: no third request while it is fresh.
+    await new Promise(resolve => setTimeout(resolve, 120));
+    expect(heroTable).toHaveBeenCalledTimes(2);
+    cleanup();
+
+    // A good read is refreshed when it runs out, and the timer stops with the list.
+    resetMyRunsForTests(); resetN5HeroesForTests({ ttl: 40, retry: 40 }); heroTable.mockClear();
+    transport.mockResolvedValueOnce(Response.json(history));
+    mount('axe');
+    await waitFor(() => expect(heroTable.mock.calls.length).toBeGreaterThanOrEqual(3));
+    cleanup();
+    const after = heroTable.mock.calls.length;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(heroTable.mock.calls.length).toBeLessThanOrEqual(after + 1); // at most a read already under way
+    const settled = heroTable.mock.calls.length;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(heroTable.mock.calls.length).toBe(settled);
+  });
+
   it('reads the N5 rate in English, Russian and Spanish', async () => {
     const n5 = { checked: '2026-12-19T16:30:00.000Z', stale: false, data: {
       since: '2026-12-14', updated: '2026-12-19T16:21:20.765Z', runs: 20769, heroes: { axe: { runs: 3600, wins: 1834 } } } };
