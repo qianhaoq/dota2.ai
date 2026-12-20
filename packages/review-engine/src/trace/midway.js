@@ -903,6 +903,30 @@ export function midwayDeathAudit(trace, { hero, boss = null }) {
 }
 
 /**
+ * Select the latest boss fight in a Midway trace using the canonical `end_t ?? death_t ?? contact_t`
+ * timestamp priority. If multiple fights exist and any lacks a finite timestamp, ordering is unknown
+ * (`latestFight: null, orderUnknown: true`) rather than guessing.
+ *
+ * @param {any[]} fights
+ * @returns {{ latestFight: any | null, orderUnknown: boolean }}
+ */
+export function selectLatestMidwayBossFight(fights) {
+  if (!Array.isArray(fights) || fights.length === 0) {
+    return { latestFight: null, orderUnknown: false };
+  }
+  if (fights.length === 1) {
+    return { latestFight: fights[0], orderUnknown: false };
+  }
+  const fightTimestamp = (/** @type {any} */ f) => finiteNum(f?.end_t) ?? finiteNum(f?.death_t) ?? finiteNum(f?.contact_t);
+  const timed = fights.map((/** @type {any} */ f) => ({ f, ts: fightTimestamp(f) }));
+  if (timed.every((x) => x.ts != null)) {
+    timed.sort((a, b) => /** @type {number} */ (a.ts) - /** @type {number} */ (b.ts));
+    return { latestFight: timed[timed.length - 1].f, orderUnknown: false };
+  }
+  return { latestFight: null, orderUnknown: true };
+}
+
+/**
  * Full 4-player live `.dem` squad audit across every hero and boss fight in the trace:
  * boss progression, direct boss damage share, total deaths, ready-unused defensive saves,
  * defensive activations, Cogliacci box/clown damage, and latest boss-contact socket/penalty health.
@@ -950,19 +974,9 @@ export function midwayTeamAudit(trace) {
     };
   });
 
-  const fightTimestamp = (/** @type {any} */ f) => finiteNum(f?.end_t) ?? finiteNum(f?.death_t) ?? finiteNum(f?.contact_t);
-  /** @type {any} */
-  let latestFight = null;
-  if (fights.length === 1) {
-    latestFight = fights[0];
-  } else if (fights.length > 1) {
-    const timed = fights.map((/** @type {any} */ f) => ({ f, ts: fightTimestamp(f) }));
-    if (timed.every((x) => x.ts != null)) {
-      timed.sort((a, b) => /** @type {number} */ (a.ts) - /** @type {number} */ (b.ts));
-      latestFight = timed[timed.length - 1].f;
-    } else if (!gaps.includes('boss_fight_order_unknown_missing_timestamps')) {
-      gaps.push('boss_fight_order_unknown_missing_timestamps');
-    }
+  const { latestFight, orderUnknown } = selectLatestMidwayBossFight(fights);
+  if (orderUnknown && !gaps.includes('boss_fight_order_unknown_missing_timestamps')) {
+    gaps.push('boss_fight_order_unknown_missing_timestamps');
   }
   const rawRows = heroesList.map((/** @type {any} */ h) => {
     const heroKey = normalizeMidwayHeroName(h.hero) ?? String(h.hero);

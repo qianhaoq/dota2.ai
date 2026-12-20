@@ -226,5 +226,50 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     expect(inc.replay_clear_diff.held_farm_bridge_at_cogliacci).toBeNull();
     expect(inc.replay_clear_diff.team_auras_at_latest_boss).toBeNull();
     expect(inc.gaps).toContain('incomplete_team_inventories_at_latest_boss_auras_unknown');
+
+    // Latest-boss ordering must match midwayTeamAudit (`end_t ?? death_t ?? contact_t`):
+    // Sven at contact_t 1200 followed by Cogliacci with contact_t: null, end_t: 2200 picks Cogliacci's auras.
+    const traceNullContactOnLatest = {
+      ...traceWithBridge,
+      boss_fights: [
+        {
+          boss: 'sven',
+          contact_t: 1200,
+          end_t: 1300,
+          killed: true,
+          heroes: [
+            { slot: 0, hero: 'troll_warlord', items: [{ slot: 0, key: 'bfury', sockets: [] }], damage_dealt_total: 15000, deaths_in_fight: 0 },
+            { slot: 1, hero: 'mars', items: [{ slot: 0, key: 'vladmir', sockets: [] }], damage_dealt_total: 5000, deaths_in_fight: 0 },
+          ],
+        },
+        {
+          boss: 'cogliacci',
+          contact_t: null,
+          end_t: 2200,
+          killed: false,
+          heroes: [
+            { slot: 0, hero: 'troll_warlord', items: [{ slot: 0, key: 'greater_crit', sockets: [] }], damage_dealt_total: 42000, deaths_in_fight: 1 },
+            { slot: 1, hero: 'mars', items: [{ slot: 0, key: 'ristuls_devotion', sockets: [] }, { slot: 1, key: 'dc_arcanists_armor', sockets: [] }], damage_dealt_total: 12000, deaths_in_fight: 0 },
+          ],
+        },
+      ],
+    };
+    const ordered = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'troll_warlord' }, { body, trace: traceNullContactOnLatest }));
+    expect(ordered.replay_clear_diff.team_auras_at_latest_boss).toEqual([
+      { hero: 'Mars', item: "Ristul's Devotion" },
+      { hero: 'Mars', item: "Arcanist's Armor" },
+    ]);
+
+    // When a boss fight lacks all timestamps, latest-boss ordering is unknown -> null + explicit gap.
+    const traceUnordered = {
+      ...traceWithBridge,
+      boss_fights: [
+        traceNullContactOnLatest.boss_fights[0],
+        { ...traceNullContactOnLatest.boss_fights[1], contact_t: null, end_t: null, death_t: null },
+      ],
+    };
+    const unordered = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'troll_warlord' }, { body, trace: traceUnordered }));
+    expect(unordered.replay_clear_diff.team_auras_at_latest_boss).toBeNull();
+    expect(unordered.gaps).toContain('boss_fight_order_unknown_missing_timestamps');
   });
 });
