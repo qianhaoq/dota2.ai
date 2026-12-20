@@ -49,10 +49,10 @@
         "es": "Extrae una mejora engarzada de vuelta al inventario sin destruir el objeto."
       },
       "decision_note": {
-        "en": "Use when keeping the item or pulling a single top-tier augment before replacing an Act I–III farm bridge. If retiring an item with 2+ keeper sockets, Recycleseus saves >= 1,000g.",
-        "zh": "需要保留原装备、或只拆 1 颗极品强化时买。如果要卖掉一至三幕过渡装且上面有 2 颗以上好强化，找破烂王免费全拆至少省 1,000 金。",
-        "ru": "Покупай, если предмет остаётся или нужно вытащить 1 топ-усиление. Если продаёшь переходный предмет с 2+ ценными гнёздами, Переработус сэкономит от 1 000 золота.",
-        "es": "Úsalo si conservas el objeto o solo sacas 1 mejora clave. Si retiras un puente de Actos I–III con 2+ mejoras útiles, Recicleseo ahorra >= 1.000 de oro."
+        "en": "Use when keeping the item, or when retiring an expensive item whose resale gold exceeds 500g × keeper augments (extract + sell nets more gold than destroying it at Recycleseus).",
+        "zh": "需要保留原装备，或要淘汰的高价装备卖店返金高于「500 金 × 保留强化数」时买提取器再卖店，比直接找破烂王销毁更赚。",
+        "ru": "Покупай, если предмет остаётся или его цена продажи выше «500 золота × число нужных гнёзд» (извлечь и продать выгоднее, чем уничтожить у Переработуса).",
+        "es": "Úsalo si conservas el objeto o si su valor de reventa supera «500 de oro × mejoras útiles» (extraer y vender da más oro que destruirlo con Recicleseo)."
       }
     },
     {
@@ -379,10 +379,10 @@
         "es": "Extrae TODAS las mejoras de un objeto gratis destruyéndolo"
       },
       "tip": {
-        "en": "Best exit for Act I–III farm bridges (Battle Fury, Maelstrom, Radiance) holding 2+ keeper augments: saves 500g per Extractor (1,000g+ saved vs selling + extracting).",
-        "zh": "退役一至三幕清怪过渡装（狂战、雷锤、辉耀）的神级 NPC：只要上面有 2 颗以上好强化，免费全拆比买提取器（500 金/个）直接省 1,000 金以上。",
-        "ru": "Идеален при отказе от фарм-предметов актов I–III (Battle Fury, Maelstrom) с 2+ нужными гнёздами: экономит по 500 золота за каждый извлекатель.",
-        "es": "Salida ideal para puentes de Actos I–III (Battle Fury, Maelstrom) con 2+ mejoras útiles: ahorra 500 de oro por cada Extractor."
+        "en": "Compare net gold before destroying: Recycleseus saves (500g × keeper augments − item resale value). Use him when total Extractor cost exceeds the item's resale value (e.g., cheap multi-socket items); on expensive Act I–III bridges with high resale gold and only 1–2 keeper sockets, extracting + selling nets more gold.",
+        "zh": "销毁前先算净收益：净省 =「500 金 × 保留强化数 − 装备卖店返金」。只有提取器总价高于卖店返金（例如低价多孔装）时才找破烂王；高价过渡装如果只有 1–2 颗好强化，买提取器拆完再卖店反而净赚更多。",
+        "ru": "Считай чистую выгоду: 500 золота × нужные усиления − цена продажи предмета. Отдавай Переработусу, только если стоимость извлекателей выше цены продажи (дешёвые предметы с кучей гнёзд); дорогие переходные предметы с 1–2 гнёздами выгоднее извлечь и продать.",
+        "es": "Calcula el oro neto: 500 de oro × mejoras útiles − valor de reventa del objeto. Úsalo solo si el coste de Extractores supera la reventa (objetos baratos con muchos huecos); en puentes caros con solo 1–2 mejoras útiles, extraer y vender rinde más oro."
       }
     },
     {

@@ -330,6 +330,7 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     const scrappy = stripToolEvidence(runMidwayTool('pve_inrun_decisions', { query: '破烂王' }, { body: zhBody }));
     expect(scrappy.backstage_npcs).toHaveLength(1);
     expect(scrappy.backstage_npcs[0].key).toBe('scrappy');
+    expect(scrappy.backstage_npcs[0].tip).toContain('卖店返金');
     const miss = stripToolEvidence(runMidwayTool('pve_inrun_decisions', { query: 'nonexistent_npc_xyz' }, { body: zhBody }));
     expect(miss.gaps).toContain('no_inrun_entry_matched:nonexistent_npc_xyz');
 
