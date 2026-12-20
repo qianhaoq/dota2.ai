@@ -89,21 +89,25 @@ export function HeroMetaPlan({ hero, onViewPlaybook }: { hero: Hero; onViewPlayb
           {L(C.playbookLink)} <Icon name="next" size={14} />
         </button>
       </div>
-      <div className="mw-meta-badges">
+      <p className="mw-meta-badges">
         <span className="mw-arch-badge" data-arch={meta.archetype}>{meta.archetype_label}</span>
+        <span aria-hidden="true"> · </span>
         <span className="mw-solo-badge" data-solo={meta.solo}>{meta.solo_label}</span>
         {sample && (
-          <span className="mw-sample-badge" title={L(C.sampleNote)}>
-            {n(sample.max_damage)}
-            {sample.max_damage_share_pct != null
-              ? ` (${sample.max_damage_share_pct}%)`
-              : sample.max_share_pct != null
-                ? ` · max ${sample.max_share_pct}% (4/4 n=${sample.share_sample_n})`
-                : ''}
-            {' · n='}{sample.n}
-          </span>
+          <>
+            <span aria-hidden="true"> · </span>
+            <span className="mw-sample-badge" title={L(C.sampleNote)}>
+              {n(sample.max_damage)}
+              {sample.max_damage_share_pct != null
+                ? ` (${sample.max_damage_share_pct}%)`
+                : sample.max_share_pct != null
+                  ? ` · max ${sample.max_share_pct}% (4/4 n=${sample.share_sample_n})`
+                  : ''}
+              {' · n='}{sample.n}
+            </span>
+          </>
         )}
-      </div>
+      </p>
       {!meta.has_any_lifesteal_in_pool && (
         <p className="mw-alert-pill" role="note">{L(C.noLifesteal)}</p>
       )}

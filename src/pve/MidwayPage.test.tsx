@@ -10,6 +10,7 @@ import { CHECKED_ON, catalog, choicesFor, clearsFor, drillFor, exchange, guideFo
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { battlesFor, equipmentRecord } from './combat';
 import { T } from './ui';
+import { resetN5HeroesForTests } from './n5HeroesStore';
 import { MidwayPage } from './MidwayPage';
 
 const id = '9139904700';
@@ -35,6 +36,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   reset();
+  resetN5HeroesForTests();
   transport.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -283,7 +285,7 @@ describe('Midway of Madness', () => {
     transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(sendFrames([{ text: 'UNVERIFIED' }]));
     mount('lang=zh&tab=ask');
     fireEvent.click(element('.mw-faq summary'));
-    expect(element('.mw-faq details[open] p').textContent).toContain(guideFor('sniper', 'zh')!.opening);
+    expect(element('.mw-faq details[open] p').textContent).toContain(guideFor('legion_commander', 'zh')!.opening);
     expect(transport).not.toHaveBeenCalled();
     change('.mw-talk textarea', '我该怎么站？');
     fireEvent.submit(element('.mw-talk form'));
@@ -313,7 +315,7 @@ describe('Midway of Madness', () => {
   });
 
   it('requests a wider search only on click and sends nothing beyond the selected hero and language', async () => {
-    const feed = { hero: 'sniper', stats: null, valve: null, videos: null, guides: null, canSearch: true };
+    const feed = { hero: 'legion_commander', stats: null, valve: null, videos: null, guides: null, canSearch: true };
     transport.mockResolvedValueOnce(Response.json(feed)).mockResolvedValueOnce(Response.json({
       ...feed, guides: { stale: false, checked: '2026-12-13T01:00:00Z', data: [
         { title: '木偶王打法', date: '2026-12-12', url: 'https://www.youtube.com/watch?v=IPYsch6cb00' },
@@ -321,7 +323,7 @@ describe('Midway of Madness', () => {
     }));
     mount('lang=zh&tab=updates');
     await waitFor(() => expect(document.querySelector('.mw-updates .mw-primary')).toBeTruthy());
-    expect(transport.mock.calls[0][0]).toBe('/api/pve/updates/sniper?lang=zh');
+    expect(transport.mock.calls[0][0]).toBe('/api/pve/updates/legion_commander?lang=zh');
     expect(transport.mock.calls[0][1]?.body).toBeUndefined();
     fireEvent.click(element('.mw-updates .mw-primary'));
     await screen.findByText('木偶王打法');
@@ -351,7 +353,7 @@ describe('Midway of Madness', () => {
   it('flags a Valve notice newer than the editorial snapshot', async () => {
     const dayAfter = new Date(Date.parse(CHECKED_ON) + 86_400_000).toISOString().slice(0, 10);
     transport.mockResolvedValueOnce(Response.json({
-      hero: 'sniper', canSearch: false,
+      hero: 'legion_commander', canSearch: false,
       valve: { stale: false, checked: dayAfter + 'T14:00:00Z', data: [
         { title: '迷乱奇境更新', date: dayAfter, url: 'https://store.steampowered.com/news/app/570/view/689775938650508005' },
       ] },
@@ -363,7 +365,7 @@ describe('Midway of Madness', () => {
 
   it('keeps an already covered notice in the feed without a stale-guide warning', async () => {
     transport.mockResolvedValueOnce(Response.json({
-      hero: 'sniper', canSearch: false,
+      hero: 'legion_commander', canSearch: false,
       valve: { stale: false, checked: '2026-12-14T14:00:00Z', data: [
         { title: '迷乱奇境更新', date: '2026-12-14', url: 'https://store.steampowered.com/news/app/570/view/689775938650508005' },
       ] },
@@ -1346,5 +1348,58 @@ describe('Midway changes that arrive before the page has rendered the last one',
     });
     expect(body(1).question).toContain('80');
     expect(body(1).question).toContain('木偶王与安可');
+  });
+
+  it('defaults to Legion Commander in the AI-Native Command Deck, syncs global 40/80 runbar with inline guide & docked Co-Pilot, and loads live N5 win-rate sorting only on click', async () => {
+    transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(Response.json({
+      n5: {
+        checked: '2026-12-20T06:40:00Z',
+        stale: false,
+        data: {
+          since: '2026-12-15',
+          updated: '2026-12-20T06:40:00Z',
+          runs: 22343,
+          heroes: {
+            oracle: { runs: 1480, wins: 1021 },
+            legion_commander: { runs: 5027, wins: 3283 },
+            sniper: { runs: 4800, wins: 2400 },
+          },
+        },
+      },
+    }));
+    mount('lang=zh');
+    // Defaults to Tier-1 Solo Carry Legion Commander with 0 network calls on mount
+    expect(element('.mw-hero h2').textContent).toBe('军团指挥官');
+    expect(element('.mw-early-plan h3').textContent).toContain('40');
+    expect(element('.mw-dock-brief').textContent).toContain('40');
+    expect(transport).not.toHaveBeenCalled();
+
+    // Quick-switch to Marci via Top-5 N5 quick picks bar
+    fireEvent.click(within(element('.mw-quick-heroes')).getByRole('button', { name: '玛西' }));
+    expect(element('.mw-hero h2').textContent).toBe('玛西');
+
+    // Switching global runbar to 80 points live-updates BOTH inline HeroGuide plan AND docked Co-Pilot
+    fireEvent.click(within(element('.mw-runbar')).getByRole('button', { name: '80' }));
+    expect(element('.mw-early-plan h3').textContent).toContain('80');
+    expect(element('.mw-dock-brief').textContent).toContain('80');
+
+    // 1-click docked Co-Pilot CTA streams plan with exact 80pt + solo + finale_encore context
+    fireEvent.click(element('.mw-dock-cta'));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+    expect(body(0)).toMatchObject({
+      mode: 'ask',
+      hero: 'marci',
+      choice: { points: 80, goal: 'balanced' },
+      profile: { queue: 'solo', stuck: 'finale_encore' },
+    });
+
+    // Live N5 win-rate sorting inside Hero Command Drawer fetches /api/pve/n5/heroes only on explicit click
+    fireEvent.click(element('.mw-sort-n5'));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
+    expect(transport.mock.calls[1][0]).toBe('/api/pve/n5/heroes');
+    await waitFor(() => expect(roster()[0].textContent).toContain('神谕者'));
+    expect(roster()[0].textContent).toContain('69%');
+    expect(roster()[1].textContent).toContain('军团指挥官');
+    expect(roster()[1].textContent).toContain('65%');
   });
 });

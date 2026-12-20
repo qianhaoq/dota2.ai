@@ -564,8 +564,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
     ...(room ? { room } : {}),
     ...(selectedBoss?.boss ? { boss: selectedBoss.boss, attack: selectedBoss.attack } : {}), difficulty: verifiedDifficulty ? null : difficulty, souvenirs: withSouvenirs };
   return (
-    <div className="mw-body mw-review">
+    <div className={'mw-body mw-review' + (canReview ? ' is-split' : '')}>
       <h2 className="cx-sr">{L(T.review)}</h2>
+      <div className="mw-review-main">
       {!record && <section>
         <h3>{L(C.import)}</h3>
         <form className="mw-import" onSubmit={e => { e.preventDefault(); submit(); }}>
@@ -671,8 +672,9 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         </label>
         {!canReview && <p className="mw-note">{L(C.help)}</p>}
       </section>}
+      </div>
       {canReview && (
-        <div ref={talkRef}>
+        <div className="mw-review-coach" ref={talkRef}>
           <Conversation
             key={`${hero.key}:${record?.id ?? 'manual'}`}
             hero={hero}

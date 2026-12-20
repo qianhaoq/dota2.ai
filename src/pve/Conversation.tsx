@@ -91,10 +91,12 @@ const C = {
   setupRooms: words('Act I–II rooms', '前两幕清杂', 'Комнаты I–II актов', 'Salas Actos I–II'),
   setupRunCta: words('Build my N5 plan', '按此配置生成 N5 通关方案', 'Собрать мой план N5', 'Generar mi plan N5'),
   setupPtsInvalid: words('Enter 0–146', '请填 0–146', 'От 0 до 146', 'Usa 0–146'),
+  copilotTitle: words('AI PvE Co-Pilot', 'AI 实战副驾驶', 'ИИ-помощник PvE', 'Copiloto IA PvE'),
+  copilotHint: words('Live with your hero, points & boss view', '随当前英雄、点数与首领联动', 'Связано с героем, очками и боссом', 'Conectado a tu héroe, puntos y jefe'),
 };
 
-type QueueMode = 'solo' | 'party';
-type StuckFocus = 'finale_encore' | 'second' | 'rooms';
+export type QueueMode = 'solo' | 'party';
+export type StuckFocus = 'finale_encore' | 'second' | 'rooms';
 
 function buildSetupQuestion(
   lang: 'en' | 'zh' | 'ru' | 'es',
@@ -202,9 +204,17 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice, defaultPoints, onSelectPoints, build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed }: {
+export function Conversation({
+  hero, run, roll, topic, choice, defaultPoints, pointsValid = true, docked = false,
+  queueMode: propQueue, stuckFocus: propStuck, setupTouched: propTouched,
+  onSetupTouched, onSelectPoints, onSelectQueue, onSelectStuck,
+  build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed,
+}: {
   hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
-  defaultPoints?: number; onSelectPoints?: (points: number) => void;
+  defaultPoints?: number; pointsValid?: boolean; docked?: boolean;
+  queueMode?: QueueMode; stuckFocus?: StuckFocus; setupTouched?: boolean;
+  onSetupTouched?: () => void; onSelectPoints?: (points: number) => void;
+  onSelectQueue?: (q: QueueMode) => void; onSelectStuck?: (s: StuckFocus) => void;
   verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; hero: string; text: string } | null;
   onExternalPromptConsumed?: () => void;
 }) {
@@ -213,9 +223,15 @@ export function Conversation({ hero, run, roll, topic, choice, defaultPoints, on
   const initialPts = choice?.points ?? defaultPoints ?? DEFAULT_EXCHANGE_POINTS;
   const [setupPoints, setSetupPoints] = useState<number>(initialPts);
   const [setupDraft, setSetupDraft] = useState<string | null>(null);
-  const [queueMode, setQueueMode] = useState<QueueMode>('solo');
-  const [stuckFocus, setStuckFocus] = useState<StuckFocus>('finale_encore');
-  const [setupTouched, setSetupTouched] = useState(false);
+  const [localQueue, setLocalQueue] = useState<QueueMode>('solo');
+  const [localStuck, setLocalStuck] = useState<StuckFocus>('finale_encore');
+  const [localTouched, setLocalTouched] = useState(false);
+  const queueMode = propQueue ?? localQueue;
+  const stuckFocus = propStuck ?? localStuck;
+  const setupTouched = propTouched ?? localTouched;
+  const markTouched = () => { setLocalTouched(true); onSetupTouched?.(); };
+  const setQueue = (q: QueueMode) => { setLocalQueue(q); onSelectQueue?.(q); markTouched(); };
+  const setStuck = (s: StuckFocus) => { setLocalStuck(s); onSelectStuck?.(s); markTouched(); };
   const syncedPoints = choice?.points ?? defaultPoints;
   useEffect(() => {
     if (syncedPoints != null) {
@@ -226,7 +242,7 @@ export function Conversation({ hero, run, roll, topic, choice, defaultPoints, on
   const pickSetupPoints = (pts: number) => {
     setSetupPoints(pts);
     setSetupDraft(null);
-    setSetupTouched(true);
+    markTouched();
     onSelectPoints?.(pts);
   };
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
@@ -366,12 +382,26 @@ export function Conversation({ hero, run, roll, topic, choice, defaultPoints, on
         { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },
         { label: L(C.chipEncore), text: L(C.chipEncoreQ) },
       ];
+  const queueSummary = L(queueMode === 'solo' ? C.setupSolo : C.setupParty);
+  const stuckSummary = L(stuckFocus === 'finale_encore' ? C.setupFinaleEncore : stuckFocus === 'second' ? C.setupSecond : C.setupRooms);
+  const runSetupPlan = () => {
+    markTouched();
+    void send(buildSetupQuestion(lang, L(hero), setupPoints, queueMode, stuckFocus), { includeSetup: true });
+  };
   return (
-    <div className={run ? 'mw-talk' : 'mw-body mw-talk'}>
-      <div className="mw-row">
-        <h3><Icon name="ask" />{L(run ? C.review : C.ask)} · {L(hero)}</h3>
+    <div className={run ? 'mw-talk' : docked ? 'mw-talk mw-talk-docked' : 'mw-body mw-talk'}>
+      <div className="mw-row mw-talk-head">
+        <h3><Icon name="ask" size={17} />{L(run ? C.review : docked ? C.copilotTitle : C.ask)} · {L(hero)}</h3>
         {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
       </div>
+      {!run && docked && (
+        <div className="mw-dock-brief">
+          <p className="mw-note">{setupPoints} {L(labels.points)} · {queueSummary} · {stuckSummary}</p>
+          <button type="button" className="mw-primary mw-dock-cta" disabled={busy || !pointsValid || setupDraft !== null} onClick={runSetupPlan}>
+            <Icon name="crown" size={15} /> {L(C.setupRunCta)}
+          </button>
+        </div>
+      )}
       {!!options.length && <p className="mw-tag">{options.join(' · ')}</p>}
       {!run && <details className="mw-squad-picker">
         <summary>{L(C.squad)}{squad.length ? ` · ${squad.map(k => L(heroes.find(h => h.key === k)!)).join(' · ')}` : ''}<Icon name="down" size={14} /></summary>
@@ -430,46 +460,43 @@ export function Conversation({ hero, run, roll, topic, choice, defaultPoints, on
           </button>}
         </div>
       </form>
-      {!run && (
+      {!run && !docked && (
         <section className="mw-coach-setup" aria-label={L(C.setupHeading)}>
           <div className="mw-setup-row">
             <span className="mw-setup-label">{L(C.setupPoints)}</span>
-            <div className="mw-setup-pills" role="group" aria-label={L(C.setupPoints)}>
+            <div className="mw-seg mw-setup-pills" role="group" aria-label={L(C.setupPoints)}>
               {POINT_PRESETS.map((pts) => (
                 <button key={pts} type="button" aria-pressed={setupDraft === null && setupPoints === pts}
                   onClick={() => pickSetupPoints(pts)}>{pts}</button>
               ))}
-              <input className="mw-setup-input" type="number" inputMode="numeric" min={0} max={146} step={1}
-                aria-label={L(C.setupPoints)} aria-invalid={setupDraft !== null}
-                value={setupDraft ?? setupPoints}
-                onChange={(e) => {
-                  const s = e.target.value;
-                  if (/^\d{1,3}$/.test(s) && Number(s) <= 146) pickSetupPoints(Number(s));
-                  else setSetupDraft(s);
-                }} />
             </div>
+            <input className="mw-setup-input" type="number" inputMode="numeric" min={0} max={146} step={1}
+              aria-label={L(C.setupPoints)} aria-invalid={setupDraft !== null}
+              value={setupDraft ?? setupPoints}
+              onChange={(e) => {
+                const s = e.target.value;
+                if (/^\d{1,3}$/.test(s) && Number(s) <= 146) pickSetupPoints(Number(s));
+                else setSetupDraft(s);
+              }} />
             {setupDraft !== null && <span className="mw-error" role="alert">{L(C.setupPtsInvalid)}</span>}
           </div>
           <div className="mw-setup-row">
             <span className="mw-setup-label">{L(C.setupQueue)}</span>
-            <div className="mw-setup-pills" role="group" aria-label={L(C.setupQueue)}>
+            <div className="mw-seg mw-setup-pills" role="group" aria-label={L(C.setupQueue)}>
               {([['solo', C.setupSolo], ['party', C.setupParty]] as const).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={queueMode === key}
-                  onClick={() => { setQueueMode(key); setSetupTouched(true); }}>{L(label)}</button>
+                  onClick={() => setQueue(key)}>{L(label)}</button>
               ))}
             </div>
             <span className="mw-setup-label">{L(C.setupStuck)}</span>
-            <div className="mw-setup-pills" role="group" aria-label={L(C.setupStuck)}>
+            <div className="mw-seg mw-setup-pills" role="group" aria-label={L(C.setupStuck)}>
               {([['finale_encore', C.setupFinaleEncore], ['second', C.setupSecond], ['rooms', C.setupRooms]] as const).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={stuckFocus === key}
-                  onClick={() => { setStuckFocus(key); setSetupTouched(true); }}>{L(label)}</button>
+                  onClick={() => setStuck(key)}>{L(label)}</button>
               ))}
             </div>
-            <button type="button" className="mw-secondary mw-setup-cta" disabled={busy || setupDraft !== null}
-              onClick={() => {
-                setSetupTouched(true);
-                void send(buildSetupQuestion(lang, L(hero), setupPoints, queueMode, stuckFocus), { includeSetup: true });
-              }}>
+            <button type="button" className="mw-primary mw-setup-cta" disabled={busy || !pointsValid || setupDraft !== null}
+              onClick={runSetupPlan}>
               <Icon name="crown" size={15} /> {L(C.setupRunCta)}
             </button>
           </div>
@@ -487,7 +514,7 @@ export function Conversation({ hero, run, roll, topic, choice, defaultPoints, on
       {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />
-      {!run && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
+      {!run && !docked && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
     </div>
   );
 }

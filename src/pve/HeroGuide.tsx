@@ -35,6 +35,8 @@ const C = {
   recommended: words('Suggested route', '推荐路线', 'Рекомендации', 'Ruta sugerida'),
   itemPool: words('Item pools', '活动物品池', 'Предметы события', 'Objetos del evento'),
   more: words('Community picks & sources', '社区常见选择与资料来源', 'Выбор игроков и источники', 'Elecciones y fuentes'),
+  livePts: words('Your @-pt Exchange plan', '当前 @ 点奇异交易所速览', 'План на @ очк. Обменника', 'Tu plan de @ pts'),
+  ptsMilestones: words('Early milestones', '前期里程碑', 'Ранние вехи', 'Hitos iniciales'),
 };
 
 function ShareGuide({ hero, roll, move, build, boss, attack, room, encore }: Pick<GuideProps, 'hero' | 'roll' | 'move' | 'build' | 'boss' | 'attack' | 'room' | 'encore'>) {
@@ -60,6 +62,7 @@ function ShareGuide({ hero, roll, move, build, boss, attack, room, encore }: Pic
 interface GuideProps {
   hero: Hero;
   roll: string[];
+  points?: number;
   /** The drops to compare, or how the list as it will be changes: two ticks in a row must both count. */
   setRoll: (keys: string[] | ((now: string[]) => string[])) => void;
   onView: (view: View) => void;
@@ -170,9 +173,10 @@ function Recipes({ hero }: { hero: Hero }) {
 }
 
 export function HeroGuide(props: GuideProps) {
-  const { hero, roll, onView, move, askMove, boss, attack, room, encore, combat } = props;
+  const { hero, roll, points = 40, onView, move, askMove, boss, attack, room, encore, combat } = props;
   const { lang, L } = useLang();
   const [page, setPage] = useState<Stage>('finale');
+  const [inlineGoal, setInlineGoal] = useState<'balanced' | 'lives'>('balanced');
   const stage = room ? 'rooms' : boss ? encounters[boss].stage as Stage : encore ? 'encore' : move ? 'finale' : page;
   const setStage = (key: Stage) => {
     if (stage === key) return;
@@ -214,6 +218,7 @@ export function HeroGuide(props: GuideProps) {
   const { active, preferred, shared, core } = loadoutFor(hero.key, roll, props.build);
   const g = guideFor(hero.key, lang, !!active)!;
   const route = planUpgrades(catalog.exchange, core, 32)!.groups;
+  const livePlan = planUpgrades(catalog.exchange, core, points, inlineGoal)!;
   const icons = active ? build.alternative : build.items;
   const sources = references(hero.key, lang);
   return (
@@ -232,11 +237,13 @@ export function HeroGuide(props: GuideProps) {
         <OpeningSample key={'n5:' + hero.key} hero={hero} />
         <CompareRoll key={hero.key} {...props} />
       </section>
-      <section className="mw-ability">
-        <h3>{L(labels.skillPlan)}</h3>
-        <SkillPlan>{g.skillPlan}</SkillPlan>
-      </section>
-      <AugmentPlan key={active} hero={hero.key} active={active} />
+      <div className="mw-skill-pair">
+        <section className="mw-ability">
+          <h3>{L(labels.skillPlan)}</h3>
+          <SkillPlan>{g.skillPlan}</SkillPlan>
+        </section>
+        <AugmentPlan key={active} hero={hero.key} active={active} />
+      </div>
       <section className="mw-build">
         <h3>{L(labels.build)}</h3>
         <ol>
@@ -251,10 +258,28 @@ export function HeroGuide(props: GuideProps) {
         <p className="mw-note"><span>{L(C.antique)}</span> {g.items[2]} = {g.parts.join(' + ')}</p>
         <Recipes hero={hero} key={hero.key} />
       </section>
-      <CounterItems hero={hero.key} second={icons[1]} />
       <HeroMetaPlan key={'meta:' + hero.key} hero={hero} onViewPlaybook={() => onView('points')} />
+      <CounterItems hero={hero.key} second={icons[1]} />
       <section className="mw-early-plan">
-        <h3>{L(C.route)}</h3>
+        <div className="mw-row">
+          <h3>{L(C.livePts).replace('@', String(points))}</h3>
+          <div className="mw-seg" role="group" aria-label={L(C.route)}>
+            {(['balanced', 'lives'] as const).map((gk) => (
+              <button key={gk} type="button" aria-pressed={inlineGoal === gk} onClick={() => setInlineGoal(gk)}>
+                {L(exchange.goals[gk])}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mw-live-pts-line">
+          {livePlan.groups.map(({ path, first, last, spent }, idx) => (
+            <span key={path + first}>
+              {idx > 0 && ' → '}
+              <strong>{L(exchange.tracks[path as keyof typeof exchange.tracks])}</strong> #{first === last ? first : `${first}–${last}`} ({spent})
+            </span>
+          ))}
+        </p>
+        <p className="mw-note">{L(C.ptsMilestones)}</p>
         <ol>{route.map(({ path, spent }) =>
           <li key={path}><button type="button" onClick={() => props.plan(spent)}>
             <b>{spent}</b> {L(exchange.tracks[path as keyof typeof exchange.tracks])}
