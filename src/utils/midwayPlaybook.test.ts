@@ -272,4 +272,41 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     expect(unordered.replay_clear_diff.team_auras_at_latest_boss).toBeNull();
     expect(unordered.gaps).toContain('boss_fight_order_unknown_missing_timestamps');
   });
+
+  it('parses optional ask-mode player profile and supplies balanced + lives 40/80pt plans and Cogliacci/Encore drills', () => {
+    const valid = parseMidwayBody({
+      mode: 'ask',
+      hero: 'legion_commander',
+      lang: 'zh',
+      choice: { points: 80, goal: 'balanced' },
+      profile: { queue: 'solo', stuck: 'finale_encore' },
+      question: '单排 80 点卡木偶王和安可怎么过？',
+    });
+    expect(valid.profile).toEqual({ queue: 'solo', stuck: 'finale_encore' });
+    const plan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', {}, { body: valid }));
+    expect(plan.queue).toBe('solo');
+    expect(plan.exchange_plan.points).toBe(80);
+    expect(plan.exchange_lives_alternative.points).toBe(80);
+    expect(plan.stuck_checklist.finale_tactics).toBeTruthy();
+    expect(plan.stuck_checklist.encore_tactics).toBeTruthy();
+    expect(plan.stuck_checklist.key_drills).toHaveLength(5);
+    expect(plan.stuck_checklist.key_drills.map((d: any) => d.move)).toEqual(['spotlight', 'wheels', 'unicycle', 'rescue', 'thief']);
+
+    // Act II boss focus also exposes Act II boss base-hit table
+    const act2Body = parseMidwayBody({
+      mode: 'ask',
+      hero: 'legion_commander',
+      lang: 'zh',
+      profile: { queue: 'solo', stuck: 'second' },
+      question: '二幕首领怎么防暴毙？',
+    });
+    const act2 = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', {}, { body: act2Body }));
+    expect(act2.stuck_checklist.bosses).toHaveLength(3);
+
+    // Invalid profile rejects cleanly; omitted profile remains null (unknown is not false)
+    expect(parseMidwayBody({ mode: 'ask', hero: 'sniper', lang: 'en', profile: { queue: 'duo' }, question: 'hi' })).toEqual({ error: 'invalid_profile' });
+    expect(parseMidwayBody({ mode: 'ask', hero: 'sniper', lang: 'en', profile: 'solo', question: 'hi' })).toEqual({ error: 'invalid_profile' });
+    const plain = parseMidwayBody({ mode: 'ask', hero: 'sniper', lang: 'en', question: 'hi' });
+    expect(plain.profile).toBeNull();
+  });
 });

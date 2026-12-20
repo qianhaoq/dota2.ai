@@ -60,13 +60,15 @@ const C = {
 type LessonKey = keyof typeof exchange.lessons;
 type TreeKey = keyof typeof exchange.tracks;
 const tree = catalog.exchange;
+export const DEFAULT_EXCHANGE_POINTS = 40;
+export const POINT_PRESETS = [20, 40, 60, 80, 100, 146] as const;
 export type PointChoice = { points: number; goal: keyof typeof exchange.goals };
 
 export function pointChoice(params: URLSearchParams): PointChoice {
   const n = params.get('points') ?? '';
   const goal = params.get('goal');
   return {
-    points: /^\d{1,3}$/.test(n) && Number(n) <= 146 ? Number(n) : 18,
+    points: /^\d{1,3}$/.test(n) && Number(n) <= 146 ? Number(n) : DEFAULT_EXCHANGE_POINTS,
     goal: goal && goals.includes(goal) ? goal as PointChoice['goal'] : 'balanced',
   };
 }
@@ -164,7 +166,7 @@ export function Playbook({ hero, roll, choice, update, ask, guide, onSelectHero 
               else setDraft(s);
             }} />
         </label>
-        <div className="mw-point-sizes">{[6, 12, 18, 24, 40, 80].map(size =>
+        <div className="mw-point-sizes">{POINT_PRESETS.map(size =>
           <button key={size} type="button" aria-pressed={draft === null && size === points}
             onClick={() => change({ points: size })}>{size}</button>)}</div>
       </div>

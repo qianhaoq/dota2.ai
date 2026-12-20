@@ -460,7 +460,7 @@ describe('Midway N5 practice', () => {
     mount('lang=' + lang + '&hero=sniper&tab=points&points=999&goal=constructor');
     expect(element('.mw-basics').textContent).toContain(exchange.lessons.loop.body[lang]);
     expect(element('.mw-playbook').textContent).toContain(guideFor('sniper', lang)!.skillPlan);
-    expect(element('.mw-plan-result').textContent).toContain('18 / 18');
+    expect(element('.mw-plan-result').textContent).toContain('40 / 40');
     expect(element('.mw-allocation li:last-child summary').textContent).toContain(exchange.tracks.attack[lang]);
     expect(element('.mw-encyclopedia').querySelectorAll('.mw-nodes > li')).toHaveLength(8);
     change('.mw-plan-budget input', '147');
@@ -900,12 +900,12 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(budget()).toBe('7');
     expect(element('.mw-next').textContent).toMatch(/商店.*免费.*留点 1.*还差 1 点.*34/);
     act(() => {
-      fireEvent.click(within(element('.mw-point-sizes')).getByRole('button', { name: '12' }));
+      fireEvent.click(within(element('.mw-point-sizes')).getByRole('button', { name: '80' }));
       fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.lives.zh }));
     });
     expect(pressed('.mw-goals')).toBe(exchange.goals.lives.zh);
-    expect(pressed('.mw-point-sizes')).toBe('12');
-    expect(element('.mw-plan-result').textContent).toContain('/ 12');
+    expect(pressed('.mw-point-sizes')).toBe('80');
+    expect(element('.mw-plan-result').textContent).toContain('/ 80');
     // Three in a row, the last one undoing the first.
     act(() => {
       fireEvent.click(within(element('.mw-goals')).getByRole('button', { name: exchange.goals.attack.zh }));
@@ -1313,5 +1313,38 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(element('.mw-hero h2').textContent).toBe('军团指挥官');
     expect(element('.mw-meta-plan').textContent).toContain('单核主C');
     expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('lets players pick 40/80 integer points, solo/party and Cogliacci/Encore focus in the AI Coach setup bar without fabricating freeform context', async () => {
+    transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply());
+    mount('lang=zh&tab=ask&hero=legion_commander');
+    const setup = within(element('.mw-coach-setup'));
+    // Default integer budget is 40, with clean round presets (20/40/60/80/100/146)
+    expect((element('.mw-setup-input') as HTMLInputElement).value).toBe('40');
+    expect(setup.getByRole('button', { name: '40' }).getAttribute('aria-pressed')).toBe('true');
+    expect(setup.getByRole('button', { name: '80' }).getAttribute('aria-pressed')).toBe('false');
+    expect(setup.getByRole('button', { name: '单排为主' }).getAttribute('aria-pressed')).toBe('true');
+    expect(setup.getByRole('button', { name: '木偶王与安可' }).getAttribute('aria-pressed')).toBe('true');
+
+    // Freeform question without touching setup bar must NOT fabricate profile or choice
+    change('.mw-talk textarea', '随便问一句');
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText(advice);
+    expect(body(0).profile).toBeUndefined();
+    expect(body(0).choice).toBeUndefined();
+
+    // Selecting 80 points + clicking one-click N5 clear plan sends exact structured choice & profile
+    fireEvent.click(setup.getByRole('button', { name: '80' }));
+    expect((element('.mw-setup-input') as HTMLInputElement).value).toBe('80');
+    fireEvent.click(setup.getByRole('button', { name: /按此配置生成 N5 通关方案/ }));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
+    expect(body(1)).toMatchObject({
+      mode: 'ask',
+      hero: 'legion_commander',
+      choice: { points: 80, goal: 'balanced' },
+      profile: { queue: 'solo', stuck: 'finale_encore' },
+    });
+    expect(body(1).question).toContain('80');
+    expect(body(1).question).toContain('木偶王与安可');
   });
 });

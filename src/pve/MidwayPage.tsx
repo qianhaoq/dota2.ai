@@ -277,6 +277,8 @@ export function MidwayPage() {
               onSelectHero={(h) => { select(h); visit('guide'); }} />}
             <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} build={loadout.shared}
               topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
+              defaultPoints={choice.points}
+              onSelectPoints={pts => change({ points: String(pts) })}
               externalPrompt={asking} onExternalPromptConsumed={() => setAsking(null)}
               key={[lang, hero.key, roll, loadout.active].join(':')} /></div>
             <div hidden={view !== 'review'}>

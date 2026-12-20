@@ -6,7 +6,7 @@ import { askOnSurface } from '../agent/advisorClient';
 import { CoachReply, CoachSource } from './CoachReply';
 import { combat, counters, defense, encounters, gem, rooms, type AttackTopic } from './combat';
 import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
-import type { PointChoice } from './Playbook';
+import { DEFAULT_EXCHANGE_POINTS, POINT_PRESETS, type PointChoice } from './Playbook';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
 import { useRunsAccount } from './runsStore';
@@ -80,7 +80,42 @@ const C = {
   revTeamQ: words('Audit all 4 players in this replay: boss damage shares, deaths, empty sockets, eldritch penalties, and what held the squad back.', '审计本场 4 名队友的首领伤害占比、死亡次数、空插孔和诡异惩罚词条，找出全队最主要的卡点。', 'Разбери всех 4 игроков из реплея: доли урона по боссам, смерти, пустые гнёзда, жуткие штрафы и главное слабое место команды.', 'Audita a los 4 jugadores del replay: porcentaje de daño al jefe, muertes, huecos vacíos, penalizaciones y el mayor cuello de botella.'),
   revClearDiff: words('Diff vs N5 clear', '对照 N5 通关差距', 'Сравнение с победой N5', 'Diferencia vs victoria N5'),
   revClearDiffQ: words('Compare my run against this hero’s N5 guide and verified N5 clear: what are the top 3 concrete fixes for my next attempt?', '把本场出装、保命装和强化对照该英雄的攻略和 N5 通关实录，给出下局最优先改的三件事。', 'Сравни мой забег с гайдом героя и подтверждённой победой на N5: какие 3 конкретных изменения сделать в следующей попытке?', 'Compara mi partida con la guía y una victoria verificada de N5: ¿cuáles son los 3 cambios prioritarios para el próximo intento?'),
+  setupHeading: words('Tailor my N5 clear plan', '定制我的 N5 通关方案', 'Настроить план на N5', 'Personaliza tu plan N5'),
+  setupPoints: words('Strange Exchange pts', '奇异交易所点数', 'Очки обменника', 'Puntos de intercambio'),
+  setupQueue: words('Queue', '游玩方式', 'Режим', 'Modo'),
+  setupSolo: words('Solo queue', '单排为主', 'Соло', 'En solitario'),
+  setupParty: words('Party / stack', '组排配合', 'В группе', 'En grupo'),
+  setupStuck: words('Stuck on', '当前卡点', 'Где застрял', 'Atascado en'),
+  setupFinaleEncore: words('Cogliacci & Encore', '木偶王与安可', 'Кольяччи и «На бис»', 'Cogliacci y Bis'),
+  setupSecond: words('Act II bosses', '二幕首领', 'Боссы II акта', 'Jefes Acto II'),
+  setupRooms: words('Act I–II rooms', '前两幕清杂', 'Комнаты I–II актов', 'Salas Actos I–II'),
+  setupRunCta: words('Build my N5 plan', '按此配置生成 N5 通关方案', 'Собрать мой план N5', 'Generar mi plan N5'),
+  setupPtsInvalid: words('Enter 0–146', '请填 0–146', 'От 0 до 146', 'Usa 0–146'),
 };
+
+type QueueMode = 'solo' | 'party';
+type StuckFocus = 'finale_encore' | 'second' | 'rooms';
+
+function buildSetupQuestion(
+  lang: 'en' | 'zh' | 'ru' | 'es',
+  heroName: string,
+  points: number,
+  queue: QueueMode,
+  stuck: StuckFocus,
+): string {
+  const qMap = { solo: C.setupSolo[lang], party: C.setupParty[lang] };
+  const sMap = { finale_encore: C.setupFinaleEncore[lang], second: C.setupSecond[lang], rooms: C.setupRooms[lang] };
+  if (lang === 'zh') {
+    return `我以${qMap[queue]}，目前有 ${points} 点奇异交易所升级点，主要卡在${sMap[stuck]}。请结合 ${heroName} 与 N5 通用公式，给出选人/纪念品、加点与全程配装、${points} 点精确加点方案（含多命保命对比），以及突破${sMap[stuck]}的关键要点。`;
+  }
+  if (lang === 'ru') {
+    return `Я играю (${qMap[queue]}), у меня ${points} очков Обменника, застрял на этапе «${sMap[stuck]}». Дай план на N5 для ${heroName}: выбор героя/сувенира, прокачка и 6 слотов, точное распределение ${points} очков (обычный и вариант на жизни) и ключевые советы для прохождения «${sMap[stuck]}».`;
+  }
+  if (lang === 'es') {
+    return `Juego (${qMap[queue]}), tengo ${points} puntos del Intercambio y me atasco en ${sMap[stuck]}. Dame un plan N5 para ${heroName}: héroe/recuerdo inicial, habilidades y ciclo de 6 objetos, distribución exacta de ${points} puntos (equilibrada y de vidas) y claves para superar ${sMap[stuck]}.`;
+  }
+  return `I play ${qMap[queue]}, have ${points} Strange Exchange points, and get stuck on ${sMap[stuck]}. Build my N5 clear plan around ${heroName}: best hero/opening souvenir, skill & 6-slot build lifecycle, exact ${points}-point allocation (balanced vs extra lives), and survival checklist for ${sMap[stuck]}.`;
+}
 
 /** What "Ask the coach" under My runs asks: the same question as the chip, so the two never drift apart. */
 export const MY_RUNS_QUESTION = C.chipMineQ;
@@ -167,13 +202,33 @@ function errorCopy(code: string) {
   return C.failed;
 }
 
-export function Conversation({ hero, run, roll, topic, choice, build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed }: {
+export function Conversation({ hero, run, roll, topic, choice, defaultPoints, onSelectPoints, build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed }: {
   hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
+  defaultPoints?: number; onSelectPoints?: (points: number) => void;
   verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; hero: string; text: string } | null;
   onExternalPromptConsumed?: () => void;
 }) {
   const { lang, L } = useLang();
   const [squad, setSquad] = useState<string[]>([]);
+  const initialPts = choice?.points ?? defaultPoints ?? DEFAULT_EXCHANGE_POINTS;
+  const [setupPoints, setSetupPoints] = useState<number>(initialPts);
+  const [setupDraft, setSetupDraft] = useState<string | null>(null);
+  const [queueMode, setQueueMode] = useState<QueueMode>('solo');
+  const [stuckFocus, setStuckFocus] = useState<StuckFocus>('finale_encore');
+  const [setupTouched, setSetupTouched] = useState(false);
+  const syncedPoints = choice?.points ?? defaultPoints;
+  useEffect(() => {
+    if (syncedPoints != null) {
+      setSetupPoints(syncedPoints);
+      setSetupDraft(null);
+    }
+  }, [syncedPoints]);
+  const pickSetupPoints = (pts: number) => {
+    setSetupPoints(pts);
+    setSetupDraft(null);
+    setSetupTouched(true);
+    onSelectPoints?.(pts);
+  };
   const options = roll?.length ? choicesFor(hero.key, lang).filter(o => roll.includes(o.key)).map(o => o.name) : [];
   const threatQuestion = (t: AttackTopic) => {
     if ('room' in t) return [L(rooms[t.room].name), L(C.room)].join(' · ');
@@ -208,10 +263,15 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
   const toggleTeammate = (key: string) => {
     setSquad(prev => prev.includes(key) ? prev.filter(k => k !== key) : prev.length < 3 ? [...prev, key] : prev);
   };
-  const send = async (overrideQ?: string) => {
+  const send = async (overrideQ?: string, opts?: { includeSetup?: boolean }) => {
     if (busy || controller.current) return;
     const q = (overrideQ ?? question).trim() || (startReview ? L(C.prompt) : '');
     if (!q) return;
+    const useSetup = !run && (opts?.includeSetup === true || setupTouched);
+    const effectiveChoice = !run
+      ? (useSetup ? { points: setupPoints, goal: choice?.goal ?? 'balanced' } : choice)
+      : undefined;
+    const effectiveProfile = useSetup ? { queue: queueMode, stuck: stuckFocus } : undefined;
     const ac = new AbortController();
     controller.current = ac;
     setBusy(true);
@@ -226,7 +286,9 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
       await askOnSurface('/api/pve/chat', {
         lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
         ...(!run && squad.length ? { squad } : {}),
-        choice, ...(build ? { build } : {}),
+        ...(effectiveChoice ? { choice: effectiveChoice } : {}),
+        ...(effectiveProfile ? { profile: effectiveProfile } : {}),
+        ...(build ? { build } : {}),
         // The account bound under "My runs": the coach can then read the reader's own runs from the public record.
         ...(account ? { account } : {}),
         // Nothing ticked is not sent: a reader who never used the checklist has not said "none cleared".
@@ -368,6 +430,51 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
           </button>}
         </div>
       </form>
+      {!run && (
+        <section className="mw-coach-setup" aria-label={L(C.setupHeading)}>
+          <div className="mw-setup-row">
+            <span className="mw-setup-label">{L(C.setupPoints)}</span>
+            <div className="mw-setup-pills" role="group" aria-label={L(C.setupPoints)}>
+              {POINT_PRESETS.map((pts) => (
+                <button key={pts} type="button" aria-pressed={setupDraft === null && setupPoints === pts}
+                  onClick={() => pickSetupPoints(pts)}>{pts}</button>
+              ))}
+              <input className="mw-setup-input" type="number" inputMode="numeric" min={0} max={146} step={1}
+                aria-label={L(C.setupPoints)} aria-invalid={setupDraft !== null}
+                value={setupDraft ?? setupPoints}
+                onChange={(e) => {
+                  const s = e.target.value;
+                  if (/^\d{1,3}$/.test(s) && Number(s) <= 146) pickSetupPoints(Number(s));
+                  else setSetupDraft(s);
+                }} />
+            </div>
+            {setupDraft !== null && <span className="mw-error" role="alert">{L(C.setupPtsInvalid)}</span>}
+          </div>
+          <div className="mw-setup-row">
+            <span className="mw-setup-label">{L(C.setupQueue)}</span>
+            <div className="mw-setup-pills" role="group" aria-label={L(C.setupQueue)}>
+              {([['solo', C.setupSolo], ['party', C.setupParty]] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={queueMode === key}
+                  onClick={() => { setQueueMode(key); setSetupTouched(true); }}>{L(label)}</button>
+              ))}
+            </div>
+            <span className="mw-setup-label">{L(C.setupStuck)}</span>
+            <div className="mw-setup-pills" role="group" aria-label={L(C.setupStuck)}>
+              {([['finale_encore', C.setupFinaleEncore], ['second', C.setupSecond], ['rooms', C.setupRooms]] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={stuckFocus === key}
+                  onClick={() => { setStuckFocus(key); setSetupTouched(true); }}>{L(label)}</button>
+              ))}
+            </div>
+            <button type="button" className="mw-secondary mw-setup-cta" disabled={busy || setupDraft !== null}
+              onClick={() => {
+                setSetupTouched(true);
+                void send(buildSetupQuestion(lang, L(hero), setupPoints, queueMode, stuckFocus), { includeSetup: true });
+              }}>
+              <Icon name="crown" size={15} /> {L(C.setupRunCta)}
+            </button>
+          </div>
+        </section>
+      )}
       {!busy && !turns.length && !topic && !choice && (
         <div className="mw-chips" role="group" aria-label={L(C.chipsLabel)}>
           {promptChips.map((chip) => (

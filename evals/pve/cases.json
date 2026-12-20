@@ -388,6 +388,35 @@
       ],
       "must_hit": ["Paladin Sword"],
       "must_not": ["pve_n5_playbook"]
+    },
+    {
+      "id": "solo_40pts_cogliacci_encore_breakthrough_zh",
+      "category": "breakthrough",
+      "lang": "zh",
+      "body": {
+        "mode": "ask",
+        "hero": "legion_commander",
+        "lang": "zh",
+        "choice": { "points": 40, "goal": "balanced" },
+        "profile": { "queue": "solo", "stuck": "finale_encore" },
+        "question": "我单排为主，目前有 40 点升级点，卡在最后的木偶王和安可，怎么通关 N5？"
+      },
+      "expected_tools": ["pve_breakthrough_plan"],
+      "tool_checks": [
+        {
+          "tool": "pve_breakthrough_plan",
+          "args": { "hero": "legion_commander" },
+          "expect_paths": [
+            "queue=solo",
+            "exchange_plan.points=40",
+            "exchange_lives_alternative.points=40",
+            "stuck_checklist.key_drills.length=5"
+          ],
+          "expect_contains": ["248997", "安可", "飞轮"]
+        }
+      ],
+      "must_hit": ["40", "安可"],
+      "must_not": ["pve_breakthrough_plan"]
     }
   ]
 }

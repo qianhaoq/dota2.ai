@@ -381,6 +381,17 @@
 .mw-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .mw-step-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #19303c; color: var(--teal); font-size: 12px; }
 .mw-squad-picker { border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; background: #13212c; }
+.mw-coach-setup { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 10px; background: #13212c; }
+.mw-setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.mw-setup-label { font-size: 13px; font-weight: 600; color: var(--sand); }
+.mw-setup-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mw-setup-pills button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: #d5e2ec; font-size: 13px; cursor: pointer; }
+.mw-setup-pills button:hover { border-color: var(--teal); }
+.mw-setup-pills button[aria-pressed='true'] { border-color: #568982; background: #173936; color: var(--teal); font-weight: 650; }
+.mw .mw-setup-input { width: 68px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--edge); background: #0e1a24; color: var(--sand); font: 650 14px var(--mono); }
+.mw .mw-setup-input[aria-invalid='true'] { border-color: #f79884; }
+.mw-setup-cta { margin-left: auto; font-size: 13px; padding: 6px 12px; }
+@media (max-width: 600px) { .mw-setup-cta { margin-left: 0; width: 100%; justify-content: center; } }
 .mw-squad-picker summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #d2e2ef; }
 .mw-squad-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .mw-squad-grid button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--text); font-size: 13px; cursor: pointer; }
