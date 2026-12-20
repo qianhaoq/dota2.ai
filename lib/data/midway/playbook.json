@@ -557,10 +557,10 @@
         "es": "El daño sin canalizar de Chakram te deja concentrarte en esquivar. Sube Q y W pronto para borrar oleadas y luego arma Octarine Core, Spell Prism, Shiva’s, Arcanist’s Armor, Force Boots y Wind Waker."
       },
       "pitfall": {
-        "en": "Do not over-invest early levels in Reactive Armor hoping to face-tank N5 packs, and do not rely on Bloodstone for spell lifesteal tanking — position around Chakram range and Wind Waker.",
-        "zh": "前期只点活性护甲并扛不住 N5 怪潮，也别把血精石当成无敌吸血装；靠飞轮距离、秘术师铠甲与吹风规避伤害才是正解。",
-        "ru": "Не рассчитывай танчить ранние волны только через Reactive Armor и не полагайся на Bloodstone как на бесконечный отхил — держи дистанцию Chakram.",
-        "es": "No confíes solo en Reactive Armor al inicio ni esperes tanquear con robo de vida de Bloodstone; juega al alcance de Chakram."
+        "en": "Do not over-invest early levels in Reactive Armor hoping to face-tank N5 packs, and do not try to face-tank lethal boss bursts — use Chakram’s range, Arcanist’s Armor, and Wind Waker to dodge.",
+        "zh": "前期只点活性护甲并扛不住 N5 怪潮，后期也别硬吃首领致命爆发；靠飞轮距离、秘术师铠甲与风之杖拉扯躲招才是正解。",
+        "ru": "Не рассчитывай танчить ранние волны только через Reactive Armor и не принимай смертельные прокасты лицом — играй от дистанции Chakram, Arcanist’s Armor и Wind Waker.",
+        "es": "No confíes solo en Reactive Armor al inicio ni tanques ráfagas letales de cara; juega al alcance de Chakram con Arcanist’s Armor y Wind Waker."
       }
     },
     "snapfire": {
@@ -625,10 +625,10 @@
         "es": "Sus 4 recuerdos rinden y la reducción mágica de minas ayuda a aliados mágicos. Arma Guardian Greaves, Arcanist’s Armor, Octarine Core, Spell Prism y Wind Waker, o híbrido con Trident, Telescope y Apex."
       },
       "pitfall": {
-        "en": "Slow attack projectile and delayed mine burst make early Act I clunky, plus ZERO lifesteal in pool — match your level-1 skill to whichever souvenir drops and keep Blast Off! for escapes.",
-        "zh": "前期弹道慢出伤延迟且物品池无吸血；前期按刷到的专属决定主技能，爆破起飞留作长距离撤离。",
-        "ru": "Медленный снаряд и задержка урона в начале плюс ноль вампиризма в пуле: качай навык под выпавший сувенир и береги Blast Off! на отход.",
-        "es": "Proyectil lento al inicio y cero robo de vida en piscina: sube la habilidad según el recuerdo inicial y guarda Blast Off! para escapar."
+        "en": "Slow attack projectile and delayed mine burst make early Act I clunky, and his pool has no attack lifesteal (only Bloodstone for spell lifesteal) — match your level-1 skill to whichever souvenir drops and keep Blast Off! for escapes.",
+        "zh": "前期弹道慢出伤延迟，且物品池没有攻击吸血（仅有血精石提供法术吸血）；前期按刷到的专属决定主技能，爆破起飞留作长距离撤离。",
+        "ru": "Медленный снаряд и задержка урона в начале, а в пуле нет физического вампиризма (только Bloodstone для магического): качай навык под выпавший сувенир и береги Blast Off! на отход.",
+        "es": "Proyectil lento al inicio y sin robo de vida físico (solo Bloodstone para robo de vida por hechizo): sube la habilidad según el recuerdo inicial y guarda Blast Off! para escapar."
       }
     },
     "troll_warlord": {
@@ -653,10 +653,10 @@
       "attack": "melee",
       "solo": "medium",
       "win": {
-        "en": "Pure single-target boss specialist (83k–96k / 39%–47% boss DPS in verified N5 clears). Best paired with a strong wave-clear squad so you stack Fury Swipes + Enrage augments; if your lobby lacks AoE, build Battle Fury + lifesteal early (or rush Scepter with ult souvenir), then finish Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, and Satanic.",
-        "zh": "纯单体首领攻坚手（已核实 N5 通关局稳定打出 8.3 万至 9.6 万 / 39%–47% 尾王直伤）。最适合在队友清杂充足的阵容里抓被动与大招词条专攻单体；若队里缺清兵就尽早补狂战+吸血（大招专属则早出神杖），后期臂章鞋、大炮、鱼叉、大黯灭、撒旦。",
-        "ru": "Чистый специалист по одиночной цели (83–96 тыс. / 39%–47% урона по боссу в победах N5). Лучше брать к сильной зачистке и качать Fury Swipes + Enrage; без AoE у команды бери ранний Battle Fury и вампиризм (или Scepter с ульт-сувениром).",
-        "es": "Especialista puro contra un objetivo (83k–96k / 39 %–47 % en victorias N5 verificadas). Ideal con aliados de buena limpieza para centrarte en Fury Swipes + Enrage; si falta AoE, compra Battle Fury y robo de vida pronto (o Scepter con recuerdo de definitiva)."
+        "en": "Pure single-target boss specialist (83k–96k direct Cogliacci damage across verified N5 clears; 39% in a complete 4-hero clear). Best paired with a strong wave-clear squad so you stack Fury Swipes + Enrage augments; if your lobby lacks AoE, build Battle Fury + lifesteal early (or rush Scepter with ult souvenir), then finish Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, and Satanic.",
+        "zh": "纯单体首领攻坚手（已核实 N5 通关局稳定打出 8.3 万至 9.6 万尾王直伤，完整 4 人局占比 39%）。最适合在队友清杂充足的阵容里抓被动与大招词条专攻单体；若队里缺清兵就尽早补狂战+吸血（大招专属则早出神杖），后期臂章鞋、大炮、鱼叉、大黯灭、撒旦。",
+        "ru": "Чистый специалист по одиночной цели (83–96 тыс. прямого урона по Кольяччи в проверенных победах N5; 39% в полном забеге на четверых). Лучше брать к сильной зачистке и качать Fury Swipes + Enrage; без AoE у команды бери ранний Battle Fury и вампиризм (или Scepter с ульт-сувениром).",
+        "es": "Especialista puro contra un objetivo (83k–96k de daño directo a Cogliacci en victorias N5 verificadas; 39 % en una victoria completa de 4 héroes). Ideal con aliados de buena limpieza para centrarte en Fury Swipes + Enrage; si falta AoE, compra Battle Fury y robo de vida pronto (o Scepter con recuerdo de definitiva)."
       },
       "pitfall": {
         "en": "Most painful Act I–II solo-queue hero because Earthshock barely scratches packs and Fury Swipes cannot stack across swarms — never draft Ursa into a zero-AoE pug without planning an early Battle Fury.",

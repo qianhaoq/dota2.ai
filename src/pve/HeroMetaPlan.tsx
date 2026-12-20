@@ -94,14 +94,20 @@ export function HeroMetaPlan({ hero, onViewPlaybook }: { hero: Hero; onViewPlayb
         <span className="mw-solo-badge" data-solo={meta.solo}>{meta.solo_label}</span>
         {sample && (
           <span className="mw-sample-badge" title={L(C.sampleNote)}>
-            {n(sample.max_damage)}{sample.max_share_pct != null ? ` (${sample.max_share_pct}%)` : ''} · n={sample.n}
+            {n(sample.max_damage)}
+            {sample.max_damage_share_pct != null
+              ? ` (${sample.max_damage_share_pct}%)`
+              : sample.max_share_pct != null
+                ? ` · max ${sample.max_share_pct}% (4/4 n=${sample.share_sample_n})`
+                : ''}
+            {' · n='}{sample.n}
           </span>
         )}
       </div>
       {!meta.has_any_lifesteal_in_pool && (
         <p className="mw-alert-pill" role="note">{L(C.noLifesteal)}</p>
       )}
-      {meta.has_any_lifesteal_in_pool && meta.has_daedalus_in_pool && !meta.has_satanic_in_pool && (
+      {meta.has_attack_lifesteal_in_pool && meta.has_daedalus_in_pool && !meta.has_satanic_in_pool && (
         <p className="mw-alert-pill" role="note">{L(C.noSatanic)}</p>
       )}
       <div className="mw-meta-copy">

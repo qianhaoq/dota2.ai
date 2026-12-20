@@ -47,7 +47,7 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
       const pool = catalog.roster[hk as keyof typeof catalog.roster];
       const allowed = new Set([...pool.store, ...pool.antiques]);
       const meta = playbook.heroMeta(hk, 'en')!;
-      for (const bucket of ['boots', 'core', 'auras', 'saves', 'lifesteal', 'luxury', 'socket_anchors'] as const) {
+      for (const bucket of ['boots', 'core', 'auras', 'saves', 'lifesteal', 'spell_lifesteal', 'luxury', 'socket_anchors'] as const) {
         for (const it of meta.lifecycle[bucket]) {
           expect(allowed.has(it.key), `${hk}.${bucket} illegal item ${it.key}`).toBe(true);
           expect(it.name).toBeTruthy();
@@ -69,21 +69,35 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     }
   });
 
-  it('surfaces accurate game-file lifesteal alerts and measured verified N5 Cogliacci damage samples', () => {
+  it('surfaces accurate game-file attack/spell lifesteal alerts and complete-4-hero verified N5 Cogliacci shares', () => {
     expect(playbook.heroMeta('hoodwink', 'zh')).toMatchObject({
       archetype: 'hybrid_carry',
       has_daedalus_in_pool: true,
+      has_attack_lifesteal_in_pool: false,
+      has_spell_lifesteal_in_pool: false,
       has_any_lifesteal_in_pool: false,
     });
     expect(playbook.heroMeta('dazzle', 'en')).toMatchObject({
       archetype: 'hybrid_carry',
       has_daedalus_in_pool: true,
+      has_attack_lifesteal_in_pool: false,
+      has_spell_lifesteal_in_pool: false,
       has_any_lifesteal_in_pool: false,
     });
+    // Techies lacks attack lifesteal but DOES have Bloodstone spell lifesteal in its store pool.
+    expect(playbook.heroMeta('techies', 'en')).toMatchObject({
+      archetype: 'team_enabler',
+      has_attack_lifesteal_in_pool: false,
+      has_spell_lifesteal_in_pool: true,
+      has_any_lifesteal_in_pool: true,
+    });
+    expect(playbook.heroMeta('techies', 'en')!.lifecycle.spell_lifesteal.map((x: any) => x.key)).toEqual(['bloodstone']);
     expect(playbook.heroMeta('muerta', 'en')).toMatchObject({
       archetype: 'solo_carry',
       has_daedalus_in_pool: true,
       has_satanic_in_pool: false,
+      has_attack_lifesteal_in_pool: true,
+      has_spell_lifesteal_in_pool: true,
       has_any_lifesteal_in_pool: true,
     });
     expect(playbook.heroMeta('muerta', 'en')!.lifecycle.lifesteal.map((x: any) => x.key)).toEqual([
@@ -97,15 +111,28 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     });
     expect(playbook.heroMeta('dawnbreaker', 'en')!.verified_cogliacci_sample).toMatchObject({
       n: 2,
+      share_sample_n: 2,
       min_damage: 38019,
       max_damage: 94679,
+      max_damage_share_pct: 38,
       max_share_pct: 38,
       cogliacci_verified_hp: 248997,
     });
+    // Incomplete 3-of-4 teammate clear 9142018800 must NOT produce a team damage share for Invoker (only complete 4/4 clears do: 46%).
     expect(playbook.heroMeta('invoker', 'en')!.verified_cogliacci_sample).toMatchObject({
       n: 3,
+      share_sample_n: 2,
       max_damage: 138535,
-      max_share_pct: 61,
+      max_damage_share_pct: null,
+      max_share_pct: 46,
+    });
+    // Arc Warden only appears in incomplete 3-of-4 clear 9142018400 -> team share stays null (unknown is not false).
+    expect(playbook.heroMeta('arc_warden', 'en')!.verified_cogliacci_sample).toMatchObject({
+      n: 1,
+      share_sample_n: 0,
+      max_damage: 47872,
+      max_damage_share_pct: null,
+      max_share_pct: null,
     });
   });
 
@@ -118,6 +145,19 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     expect(visible.hero_playbook.archetype).toBe('hybrid_carry');
     expect(visible.hero_playbook.has_daedalus_in_pool).toBe(true);
     expect(visible.gaps).toContain('archetype_and_meta_playbook_are_editorial_guidance_not_guaranteed_win_rates');
+    expect(visible.gaps).toContain('team_damage_share_omitted_when_teammate_boss_damage_is_missing_in_clear');
+
+    const techiesGuide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'techies' }, { body }));
+    expect(techiesGuide.n5_meta).toMatchObject({
+      has_attack_lifesteal_in_pool: false,
+      has_spell_lifesteal_in_pool: true,
+      has_any_lifesteal_in_pool: true,
+    });
+    expect(techiesGuide.n5_meta.pool_spell_lifesteal.length).toBe(1);
+
+    const arcGuide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'arc_warden' }, { body }));
+    expect(arcGuide.n5_meta.verified_cogliacci_sample.max_share_pct).toBeNull();
+    expect(arcGuide.gaps).toContain('team_damage_share_omitted_when_teammate_boss_damage_is_missing_in_clear');
 
     const badHero = runMidwayTool('pve_n5_playbook', { hero: 'lion' }, { body });
     expect(badHero.error).toBe('unknown_hero');

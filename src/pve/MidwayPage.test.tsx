@@ -1293,6 +1293,14 @@ describe('Midway changes that arrive before the page has rendered the last one',
     fireEvent.click(roster().find(tile => tile.textContent?.includes('琼英碧灵'))!);
     expect(element('.mw-meta-plan .mw-alert-pill').textContent).toContain('无撒旦');
 
+    // Switch to Techies -> has Bloodstone (spell lifesteal), so must NOT show zero-lifesteal alert
+    fireEvent.click(roster().find(tile => tile.textContent?.includes('工程师'))!);
+    expect(document.querySelector('.mw-meta-plan .mw-alert-pill')).toBeNull();
+
+    // Switch to Arc Warden -> incomplete 3/4 clear record must NOT fabricate a team share percentage
+    fireEvent.click(roster().find(tile => tile.textContent?.includes('天穹守望者'))!);
+    expect(element('.mw-meta-plan .mw-sample-badge').textContent).not.toContain('%');
+
     // Open Playbook tab -> Universal N5 Playbook + 3-tab formula switch + 31-hero jump
     fireEvent.click(within(element('.mw-meta-plan')).getByRole('button', { name: /N5 通用公式/ }));
     expect(element('.mw-meta-playbook').textContent).toContain('248,997');

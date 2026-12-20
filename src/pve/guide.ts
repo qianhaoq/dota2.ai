@@ -28,7 +28,7 @@ export const { heroes, heroFor, choicesFor, rollFor, loadoutFor, recipesFor, gui
 /** What the game says a souvenir does, its numbers and its augments. Null for a key the game tables do not hold. */
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
 /** Game-file-verified N5 meta playbook & per-hero full-run lifecycle shared with the AI coach. */
-export const playbook = createPlaybook(catalog, plans, notes, battles, playbookData);
+export const playbook = createPlaybook(catalog, plans, notes, battles, clears, playbookData);
 
 // These are reader links. The model only receives the reviewed facts.
 export function references(key: string, lang: Lang) {
