@@ -25,10 +25,24 @@ function renderInline(text: string): React.ReactNode {
 const BULLET_RE = /^\s*[-*•]\s+(.*)$/;
 const ORDERED_RE = /^\s*\d+[.)]\s+(.*)$/;
 const HEADING_RE = /^#{1,4}\s+(.*)$/;
+const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$/;
 
-// Renders both live AI Markdown (headings, bullet/numbered lists, bold, inline code) and
-// structured counter-tool cards (collapsing secondary counter-tool cards cleanly while
-// keeping general AI prose and lists fully visible).
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function isTableStart(lines: string[], idx: number): boolean {
+  if (idx + 1 >= lines.length) return false;
+  const header = lines[idx];
+  const sep = lines[idx + 1];
+  if (!header.includes('|') || !TABLE_SEP_RE.test(sep)) return false;
+  return splitTableRow(header).length >= 2;
+}
+
+// Renders both live AI Markdown (headings, pipe tables, bullet/numbered lists, bold, inline code)
+// and structured counter-tool cards (collapsing secondary counter-tool cards cleanly while
+// keeping general AI prose, tables and lists fully visible).
 export function CoachReply({ answer }: { answer: string }) {
   const { L } = useLang();
   const toolFor = (line: string) => toolKeys.find(key => line.startsWith(L(counters[key].name) + ' · '));
@@ -39,6 +53,38 @@ export function CoachReply({ answer }: { answer: string }) {
     let idx = 0;
     while (idx < lines.length) {
       const line = lines[idx];
+      if (isTableStart(lines, idx)) {
+        const headers = splitTableRow(lines[idx]);
+        idx += 2; // Skip header + separator row.
+        const bodyRows: string[][] = [];
+        while (idx < lines.length && lines[idx].includes('|') && !HEADING_RE.test(lines[idx])) {
+          const cells = splitTableRow(lines[idx]);
+          if (cells.length >= 2) bodyRows.push(cells);
+          else break;
+          idx += 1;
+        }
+        out.push(
+          <div key={`${keyPrefix}-tbl-${idx}`} className="mw-md-table-wrap">
+            <table className="mw-md-table">
+              <thead>
+                <tr>
+                  {headers.map((h, ci) => <th key={ci} scope="col">{renderInline(h)}</th>)}
+                </tr>
+              </thead>
+              {bodyRows.length > 0 && (
+                <tbody>
+                  {bodyRows.map((row, ri) => (
+                    <tr key={ri}>
+                      {headers.map((_, ci) => <td key={ci}>{renderInline(row[ci] ?? '')}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              )}
+            </table>
+          </div>,
+        );
+        continue;
+      }
       const heading = HEADING_RE.exec(line);
       if (heading) {
         out.push(<h4 key={`${keyPrefix}-h-${idx}`} className="mw-md-h">{renderInline(heading[1])}</h4>);
@@ -97,7 +143,8 @@ export function CoachReply({ answer }: { answer: string }) {
       const rawLines = part.split('\n').filter((l) => l.trim().length > 0);
       if (!rawLines.length) return null;
       const [title, ...lines] = rawLines;
-      const isMdBlock = HEADING_RE.test(title) || BULLET_RE.test(title) || ORDERED_RE.test(title)
+      const hasTable = rawLines.some((_, idx) => isTableStart(rawLines, idx));
+      const isMdBlock = hasTable || HEADING_RE.test(title) || BULLET_RE.test(title) || ORDERED_RE.test(title)
         || lines.some((l) => HEADING_RE.test(l) || BULLET_RE.test(l) || ORDERED_RE.test(l));
       if (isMdBlock) {
         return <div key={i} className="mw-md-block">{renderLines(rawLines, `b${i}`)}</div>;

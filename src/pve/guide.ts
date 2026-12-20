@@ -1,7 +1,9 @@
 import type { Lang } from '../coach/ui';
 import { createGuide, fieldSlug, nameOf } from '../../lib/agent/midway/guide.js';
+import { ARCHETYPES, createPlaybook } from '../../lib/agent/midway/playbook.js';
 import { createSouvenirs } from '../../lib/agent/midway/souvenirs.js';
 import catalog from '../../lib/data/midway/catalog.json';
+import battles from '../../lib/data/midway/battles.json';
 import plans from '../../lib/data/midway/plans.json';
 import plays from '../../lib/data/midway/plays.json';
 import labels from '../../lib/data/midway/labels.json';
@@ -11,9 +13,12 @@ import clears from '../../lib/data/midway/clears.json';
 import exchange from '../../lib/data/midway/exchange.json';
 import drills from '../../lib/data/midway/drills.json';
 import tooltips from '../../lib/data/midway/souvenirs.json';
+import playbookData from '../../lib/data/midway/playbook.json';
 
 export { CHECKED_ON, finalStage, nameOf, roles, stages, timeOf } from '../../lib/agent/midway/guide.js';
-export { catalog, plans, plays, labels, tactics, drills, exchange };
+export { ARCHETYPES };
+export type Archetype = 'solo_carry' | 'hybrid_carry' | 'team_enabler';
+export { catalog, plans, plays, labels, tactics, drills, exchange, playbookData };
 export type Move = keyof typeof drills;
 export const moveKeys = Object.keys(drills) as Move[];
 export const isMove = (key: string | null): key is Move => key !== null && Object.hasOwn(drills, key);
@@ -22,6 +27,8 @@ export const { heroes, heroFor, choicesFor, rollFor, loadoutFor, recipesFor, gui
   createGuide(catalog, plans, plays, notes, clears, drills);
 /** What the game says a souvenir does, its numbers and its augments. Null for a key the game tables do not hold. */
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
+/** Game-file-verified N5 meta playbook & per-hero full-run lifecycle shared with the AI coach. */
+export const playbook = createPlaybook(catalog, plans, notes, battles, playbookData);
 
 // These are reader links. The model only receives the reviewed facts.
 export function references(key: string, lang: Lang) {

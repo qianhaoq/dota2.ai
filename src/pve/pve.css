@@ -544,6 +544,83 @@
   padding: 1px 5px; border-radius: 5px; font-size: 0.9em;
   background: var(--raised); color: var(--teal);
 }
+.mw-md-table-wrap { overflow-x: auto; max-width: 100%; margin: 6px 0; border-radius: 8px; border: 1px solid var(--edge); }
+.mw-md-table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; text-align: left; }
+.mw-md-table thead th { background: #182834; color: #c7d9e6; font-weight: 650; padding: 8px 10px; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+.mw-md-table tbody td { padding: 7px 10px; border-bottom: 1px solid #223241; color: #e2edf4; vertical-align: top; }
+.mw-md-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Roster N5 carry archetype filter */
+.mw-arch-pick { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 12px; }
+.mw-arch-pick button {
+  padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--raised); border-color: #324455; color: #c4d5e2;
+}
+.mw-arch-pick button:hover, .mw-arch-pick button[aria-pressed='true'] {
+  background: #173936; border-color: var(--teal); color: #91ffdd;
+}
+
+/* Per-hero N5 meta strategy & pool-verified full-run lifecycle */
+.mw-meta-plan, .mw-meta-playbook {
+  display: grid; gap: 12px; padding: 16px 18px; border-radius: 12px;
+  background: #13212d; border: 1px solid var(--edge);
+}
+.mw-meta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.mw-arch-badge, .mw-solo-badge, .mw-sample-badge {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 700;
+}
+.mw-arch-badge[data-arch='solo_carry'] { background: #3b2a14; color: #ffd996; border: 1px solid #8a632c; }
+.mw-arch-badge[data-arch='hybrid_carry'] { background: #143638; color: #93f7de; border: 1px solid #2e7874; }
+.mw-arch-badge[data-arch='team_enabler'] { background: #1d2d44; color: #b7d7ff; border: 1px solid #3c5d87; }
+.mw-solo-badge { background: var(--raised); color: #d5e3ed; border: 1px solid #364a5d; font-weight: 600; }
+.mw-sample-badge { background: #152532; color: #c7d9e6; border: 1px solid #314557; font-family: var(--mono); font-weight: 600; }
+.mw-alert-pill {
+  margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 13.5px; line-height: 1.55;
+  background: #36221b; border: 1px solid #8a4b38; color: #ffd3c4;
+}
+.mw-meta-copy { display: grid; gap: 8px; }
+.mw-meta-copy .mw-tag { margin-right: 6px; }
+.mw-meta-pitfall .mw-tag { color: var(--sand); }
+.mw .mw-lifecycle { border-bottom: 0; }
+.mw .mw-lifecycle > summary { color: var(--teal); font-size: 14px; padding-block: 6px; }
+.mw-lc-list { display: grid; gap: 10px; margin: 6px 0 10px; }
+.mw-lc-row { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #223342; }
+.mw-lc-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.mw-lc-row dt { font-size: 12.5px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: .04em; }
+.mw-lc-row dd { display: flex; flex-wrap: wrap; gap: 7px; }
+.mw-lc-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px;
+  border-radius: 8px; background: var(--raised); border: 1px solid #2e4152;
+  font-size: 13px; color: #e6f0f7;
+}
+.mw-lc-pill .mw-art { width: 24px; border-radius: 4px; }
+.mw-lc-parts { color: var(--sub); font-size: 12px; }
+.mw-lc-flag {
+  margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-style: normal;
+  font-size: 11px; font-weight: 650; background: #362712; color: #ffd58c; border: 1px solid #755524;
+}
+
+/* Universal N5 Playbook card on Playbook tab */
+.mw-win-cond { display: grid; gap: 5px; padding: 11px 14px; border-radius: 8px; background: #162834; border-left: 3px solid var(--sand); }
+.mw-win-cond strong { color: var(--sand); font-size: 14px; }
+.mw-formula-panel { display: grid; gap: 8px; }
+.mw-formula-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 7px; color: #d6e4ee; line-height: 1.65; font-size: 14px; }
+.mw-formula-steps li::marker { color: var(--teal); font-weight: 700; }
+.mw .mw-arch-directory { border-bottom: 0; }
+.mw .mw-arch-directory > summary { color: var(--teal); font-size: 14px; }
+.mw-arch-groups { display: grid; gap: 14px; margin: 8px 0 10px; }
+.mw-arch-group { display: grid; gap: 8px; }
+.mw-arch-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mw-arch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mw-arch-hero-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
+  background: var(--raised); border-color: #324455; color: #d9e7f2; font-size: 13px; font-weight: 600;
+}
+.mw-arch-hero-chip small { color: var(--sand); font-family: var(--mono); font-size: 11.5px; }
+.mw-arch-hero-chip:hover, .mw-arch-hero-chip[aria-pressed='true'] {
+  background: #173936; border-color: var(--teal); color: #ffffff;
+}
 .mw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mw .mw-chip {
   border: 1px solid #30555c; background: #132830;

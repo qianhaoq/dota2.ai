@@ -1,0 +1,720 @@
+{
+  "cogliacci_verified_hp": 248997,
+  "cogliacci_hp_sample_n": 6,
+  "verified_clears_sample_n": 13,
+  "archetypes": {
+    "solo_carry": {
+      "label": {
+        "en": "Solo Carry",
+        "zh": "单核主C",
+        "ru": "Соло-керри",
+        "es": "Carry solitario"
+      },
+      "summary": {
+        "en": "High single-target boss DPS ceiling; reliable for carrying solo-queue N5 lobbies.",
+        "zh": "单体打首领上限高，野排/单排最有能力独自扛起尾王输出。",
+        "ru": "Высокий урон по боссу в одну цель; лучший выбор для соло-игры на N5.",
+        "es": "Alto daño a un objetivo contra jefes; fiable para cargar partidas N5 en solitario."
+      }
+    },
+    "hybrid_carry": {
+      "label": {
+        "en": "Flexible Carry",
+        "zh": "摇摆核心",
+        "ru": "Гибкий кор",
+        "es": "Núcleo flexible"
+      },
+      "summary": {
+        "en": "Can pivot between boss-killing carry and wave-clear or team utility depending on drops and squad.",
+        "zh": "视纪念品与队友阵容，可在主输出与清场/团队功能之间灵活切换。",
+        "ru": "Может идти в урон по боссу или в зачистку и поддержку в зависимости от сувениров и отряда.",
+        "es": "Puede alternar entre daño al jefe, limpieza de oleadas o utilidad según recuerdos y equipo."
+      }
+    },
+    "team_enabler": {
+      "label": {
+        "en": "Team Enabler",
+        "zh": "团队光环位",
+        "ru": "Командная опора",
+        "es": "Soporte de equipo"
+      },
+      "summary": {
+        "en": "Wins N5 reliably by stacking team auras, control and saves so 1–2 carries stay alive and firing.",
+        "zh": "靠团队光环、控制与救人托举 1–2 名核心稳定输出，避免硬拼单体面板。",
+        "ru": "Выигрывает N5 за счёт командных аур, контроля и спасений для 1–2 керри.",
+        "es": "Gana N5 acumulando auras, control y salvadas para mantener vivos a 1 o 2 carries."
+      }
+    }
+  },
+  "solo_labels": {
+    "high": {
+      "en": "High solo agency",
+      "zh": "单排易带队",
+      "ru": "Легко тащить соло",
+      "es": "Alto impacto en solitario"
+    },
+    "medium": {
+      "en": "Needs wave-clear or frontline partner",
+      "zh": "单排需配合清线或前排",
+      "ru": "Нужен напарник по фронту или зачистке",
+      "es": "Mejor con aliado de frente o limpieza"
+    },
+    "team_reliant": {
+      "en": "Enable carries (3-protect-1 / party)",
+      "zh": "偏向保核（三保一/组排更稳）",
+      "ru": "Играет на керри (лучше в группе)",
+      "es": "Apoya a carries (mejor en grupo)"
+    }
+  },
+  "universal": {
+    "win_condition": {
+      "title": {
+        "en": "N5 Win Condition: Beat Cogliacci’s 248,997 HP",
+        "zh": "N5 通关底层逻辑：击穿木偶王 248,997 血量",
+        "ru": "Условие победы на N5: пробить 248 997 HP Кольяччи",
+        "es": "Clave de victoria en N5: superar los 248.997 PV de Cogliacci"
+      },
+      "body": {
+        "en": "Across 6 full 4-hero verified N5 clears, Cogliacci’s Finale + Encore pool measures exactly 248,997 HP. Most N5 wipes happen against high-HP late Captains and boss bars, not small creeps. Aim for 1–2 heroes who can sustain 80k–160k direct boss damage while the other 2–3 cover frontline control, team survival auras, and saves.",
+        "zh": "在 6 场完整 4 人已核实 N5 通关录像中，木偶王终场加安可总血量实测为 248,997。N5 真正导致翻车的不是清杂兵，而是后期高血量队长怪与首领血条。最稳的通关结构是队内有 1–2 名能稳定打出 8 万至 16 万直伤的大核，其余 2–3 人拉满前排控制、团队生存光环和救人装。",
+        "ru": "В 6 полных проверенных победах на N5 запас здоровья Кольяччи за финал и «На бис» равен ровно 248 997. Поражения обычно случаются на толстых капитанах и боссах, а не на мелких волнах. Стабильнее всего состав с 1–2 героями на 80–160 тыс. урона по боссу и 2–3 союзниками с аурами, контролем и сейвами.",
+        "es": "En 6 victorias verificadas de 4 jugadores en N5, la vida total de Cogliacci (Final + Bis) mide exactamente 248.997. Las derrotas llegan ante capitanes resistentes y barras de jefe, no por oleadas pequeñas. Busca 1 o 2 héroes capaces de sostener 80k–160k de daño directo al jefe mientras el resto aporta control, auras y salvadas."
+      }
+    },
+    "physical_carry": {
+      "title": {
+        "en": "Universal Physical Carry Lifecycle",
+        "zh": "物理平A大核通用出装节奏",
+        "ru": "Универсальная сборка физического керри",
+        "es": "Ciclo universal de carry físico"
+      },
+      "steps": {
+        "en": [
+          "Act I–III wave-clear bridge: Melee carries with Battle Fury in their shop pool can buy it for smooth cleave + 5 sockets; ranged carries can use Specialist’s Array or Mjollnir. Sell pure farm bridges (Battle Fury / Specialist’s Array) after Act III if you need a 6th boss-DPS or save slot.",
+          "Endgame boots (check your hero’s pool): Melee prefers Sabatons of Mordiggian or Slippers of the Abyss; ranged prefers Treads of Ermacor (Power Treads + Vambrace).",
+          "Core boss-kill quartet: Daedalus (#1 most equipped item in verified N5 clears), Watcher’s Gaze (Desolator + Helm of Iron Will), Satanic (or Paladin Sword / Slippers of the Abyss / Vindicator’s Axe when Satanic is not in pool), plus Harpoon (melee) or Ballista / Hydra’s Breath (ranged).",
+          "Late-game gold sinks & saves: Trident, Apex, or Moon Shard when in pool; always slot BKB, Wind Waker, Blink, or Hurricane Pike against lethal boss patterns."
+        ],
+        "zh": [
+          "一至三幕清怪过渡：商店池有狂战斧的近战可用狂战平滑清怪（还带 5 孔）；远程可用行家阵列或雷神之锤过渡。打完第三幕进尾王前，如格子紧张可直接卖掉纯清杂过渡件（狂战斧 / 行家阵列）换第 6 件打首领核心或保命装。",
+          "毕业鞋（以本英雄物品池为准）：近战优先莫尔迪基安的护足（臂章鞋）或深渊便鞋；远程优先艾莫克之鞋（大假腿 = 动力鞋 + 臂甲）。",
+          "打首领核心四件套：代达罗斯之殇（大炮，已核实 N5 通关局出场率第一）、守卫之眼（大黯灭 = 黯灭 + 铁意头盔）、撒旦之邪力（物品池无撒旦时改出骑士剑 / 深渊便鞋 / 正义之斧），近战补鱼叉、远程补弩炮或怪蛇之息。",
+          "大后期溢金与保命：物品池里有则补三叉戟、极或银月之晶；面对致命首领技能必留黑皇杖、风之杖、跳刀或飓风长戟位。"
+        ],
+        "ru": [
+          "Мост на зачистку в актах I–III: ближний бой с Battle Fury в лавке берёт его ради зачистки и 5 гнёзд; дальний бой — Specialist’s Array или Mjollnir. После III акта продай временный предмет на фарм ради 6-го слота под босса или сейв.",
+          "Финальные сапоги (по пулу героя): ближнему бою — Sabatons of Mordiggian или Slippers of the Abyss; дальнему — Treads of Ermacor (Power Treads + Vambrace).",
+          "Ядро урона по боссу: Daedalus (№1 по частоте в проверенных победах N5), Watcher’s Gaze (Desolator + Helm of Iron Will), Satanic (если его нет в пуле — Paladin Sword / Slippers of the Abyss / Vindicator’s Axe), плюс Harpoon (ближний бой) или Ballista / Hydra’s Breath (дальний).",
+          "Поздний слот и защита: Trident, Apex или Moon Shard при наличии в пуле; обязательно держи BKB, Wind Waker, Blink или Hurricane Pike."
+        ],
+        "es": [
+          "Puente de limpieza en Actos I–III: cuerpo a cuerpo con Battle Fury en su tienda puede comprarlo por limpieza y 5 huecos; a distancia, Specialist’s Array o Mjollnir. Vende el puente tras el Acto III si necesitas el 6.º hueco para jefe o defensa.",
+          "Botas finales (según tu tienda): cuerpo a cuerpo prefiere Sabatons of Mordiggian o Slippers of the Abyss; a distancia, Treads of Ermacor (Power Treads + Vambrace).",
+          "Cuarteto contra jefes: Daedalus (objeto n.º 1 en victorias N5 verificadas), Watcher’s Gaze (Desolator + Helm of Iron Will), Satanic (o Paladin Sword / Slippers of the Abyss / Vindicator’s Axe si no está en tienda), más Harpoon (melé) o Ballista / Hydra’s Breath (distancia).",
+          "Oro tardío y defensa: Trident, Apex o Moon Shard si están en tu piscina; guarda siempre hueco para BKB, Wind Waker, Blink o Hurricane Pike."
+        ]
+      }
+    },
+    "team_enabler": {
+      "title": {
+        "en": "Universal Team Aura & Save Enabler Blueprint",
+        "zh": "团队光环与保核功能位通用公式",
+        "ru": "Универсальная сборка командной опоры и аур",
+        "es": "Plantilla universal de auras y soporte de equipo"
+      },
+      "steps": {
+        "en": [
+          "Core team survival auras (check hero pool): Ristul’s Devotion (lifesteal & damage aura), Arcanist’s Armor (Consecrated Wraps + Pipe + Buckler), Guardian Greaves, Assault Cuirass, or Shiva’s Guard.",
+          "Ability uptime & control: Aghanim’s Scepter, Spell Prism (Quickening Charm + Ultimate Orb), and Octarine Core (especially high value on discount offers) to cycle disables, heals, and arenas.",
+          "Anti-oneshot saves: Wind Waker (saves yourself or allies through wheels and box pressure), Wand of the Brine (Mystic Staff + Kaya), or Force Boots (Boots + Force Staff + Aether Lens).",
+          "Team synergy rule: Even a carry-leaning squad benefits massively when one teammate picks up a discounted Vladmir’s Offering / Ristul’s Devotion early for Act I–III sustain."
+        ],
+        "zh": [
+          "核心团队生存光环（按英雄物品池选取）：瑞斯图尔的奉献（大祭品，全队吸血增伤）、秘术师铠甲（圣化护服 + 洞察烟斗 + 玄冥盾牌）、卫士胫甲、强袭胸甲或希瓦的守护。",
+          "技能循环与控场：阿哈利姆神杖、法术棱镜（加速护符 + 极限法球）以及玲珑心（特惠打折时性价比极高），保证大招、治疗与护盾无缝衔接。",
+          "防秒杀自保与救人：风之杖（大吹风，躲飞轮和救人箱压力）、苍洋魔杖（神秘法杖 + 慧光）或原力鞋（速度之靴 + 原力法杖 + 以太透镜）。",
+          "团队节奏铁律：哪怕是偏核心的队伍，只要前中期有人趁打折补出弗拉迪米尔的祭品 / 大祭品，全队一至三幕的容错都会质变。"
+        ],
+        "ru": [
+          "Главные командные ауры (по пулу героя): Ristul’s Devotion (вампиризм и урон), Arcanist’s Armor (Consecrated Wraps + Pipe + Buckler), Guardian Greaves, Assault Cuirass или Shiva’s Guard.",
+          "Перезарядка и контроль: Aghanim’s Scepter, Spell Prism (Quickening Charm + Ultimate Orb) и Octarine Core (особенно по скидке) для частого контроля, арен и лечения.",
+          "Сейвы от ваншота: Wind Waker (спасает себя и союзников от колёс и ящиков), Wand of the Brine (Mystic Staff + Kaya) или Force Boots (Boots + Force Staff + Aether Lens).",
+          "Правило команды: даже составу с сильными керри резко помогает ранний скидочный Vladmir’s Offering / Ristul’s Devotion на акты I–III."
+        ],
+        "es": [
+          "Auras clave del equipo (según tienda): Ristul’s Devotion (robo de vida y daño), Arcanist’s Armor (Consecrated Wraps + Pipe + Buckler), Guardian Greaves, Assault Cuirass o Shiva’s Guard.",
+          "Recarga y control: Aghanim’s Scepter, Spell Prism (Quickening Charm + Ultimate Orb) y Octarine Core (gran valor en oferta) para encadenar control, curas y arenas.",
+          "Salvadas contra letales: Wind Waker (salva a ti o aliados de ruedas y cajas), Wand of the Brine (Mystic Staff + Kaya) o Force Boots (Boots + Force Staff + Aether Lens).",
+          "Regla de sinergia: incluso con carries fuertes, comprar pronto un Vladmir’s Offering / Ristul’s Devotion en oferta dispara el aguante en Actos I–III."
+        ]
+      }
+    },
+    "sockets_and_exchange": {
+      "title": {
+        "en": "Socket Placement, Penalties & Pre-Run Points",
+        "zh": "强化镶嵌优先级、惩罚词条与局外加点",
+        "ru": "Гнёзда улучшений, штрафы и очки до забега",
+        "es": "Huecos de mejoras, penalizaciones y puntos previos"
+      },
+      "steps": {
+        "en": [
+          "Never waste Mythical or Legendary augments on temporary wave-clear bridge items (Battle Fury, Specialist’s Array, un-upgraded parts) that you plan to sell before Cogliacci.",
+          "Item Stats (observed 28× in verified N5 clears) belongs on your highest base-stat permanent anchor (Daedalus, Trident, Octarine Core, Timeless Relic, Treads of Ermacor).",
+          "Augment Amplification (observed 32× in verified N5 clears) boosts every other augment socketed in the SAME item — stack it with your strongest skill or stat augments inside one permanent anchor.",
+          "Extra Item Charge (Legendary, observed 6× in verified N5 clears) is huge on Wind Waker, Satanic, Blink, Harpoon, or Ballista; Item Active (8×) shines on Bloodthorn, Sabatons of Mordiggian, Arcanist’s Armor, and Wind Waker.",
+          "Audit Eldritch penalties before Cogliacci (especially Move Speed ↓, Attack Damage ↓, Attack Speed ↓, Max HP ↓). For low Strange Exchange budgets, prioritize Shop slots/rerolls, then Discounts & Fortune, then Power."
+        ],
+        "zh": [
+          "绝不要把神话或传说强化镶在第三幕后会卖掉的过渡装（如狂战斧、行家阵列或未合成散件）上。",
+          "「装备属性」强化（已核实 N5 通关局出现 28 次）优先打在常驻高面板核心大件上（如代达罗斯之殇、三叉戟、玲珑心、永恒遗物、艾莫克之鞋）。",
+          "「强化增幅」词条（已核实 N5 通关局出现 32 次）只放大同一件装备上的其余强化——务必与你最强的技能/属性强化集中镶在同一件常驻大件里。",
+          "「装备额外充能」（传说级，已核实通关局出现 6 次）极适合风之杖、撒旦、跳刀、鱼叉或弩炮；「装备主动效果」（8 次）适合血棘、臂章鞋、秘术师铠甲与风之杖。",
+          "进木偶王前检查诡异惩罚词条（避开严重拖累手感的移速↓、攻击力↓、攻速↓、生命上限↓）。局外点数紧张时，优先补商店格数/刷新，其次折扣与运气，再点强化。"
+        ],
+        "ru": [
+          "Не трать мифические и легендарные усиления на временные предметы зачистки (Battle Fury, Specialist’s Array), которые продашь перед Кольяччи.",
+          "Усиление «Характеристики предмета» (28× в проверенных победах N5) ставь в постоянный слот с лучшими статами (Daedalus, Trident, Octarine Core, Timeless Relic, Treads of Ermacor).",
+          "«Усиление улучшений» (32× в проверенных победах N5) усиливает остальные гнёзда в ТОМ ЖЕ предмете — объединяй его с лучшими усилениями в одном постоянном предмете.",
+          "«Дополнительный заряд предмета» (легендарное, 6× в победах N5) отлично ложится в Wind Waker, Satanic, Blink, Harpoon или Ballista; «Активный эффект предмета» (8×) — в Bloodthorn, Sabatons of Mordiggian, Arcanist’s Armor и Wind Waker.",
+          "Перед Кольяччи проверь жуткие штрафы (особенно скорость, урон, скорость атаки и HP). При малом запасе очков до забега приоритет: лавка, затем скидки и везение, потом усиления."
+        ],
+        "es": [
+          "Nunca gastes mejoras míticas o legendarias en puentes temporales de limpieza (Battle Fury, Specialist’s Array) que venderás antes de Cogliacci.",
+          "«Atributos del objeto» (28× en victorias N5 verificadas) va en tu pieza permanente con más estadísticas base (Daedalus, Trident, Octarine Core, Timeless Relic, Treads of Ermacor).",
+          "«Potencia de mejoras» (32× en victorias N5 verificadas) amplifica el resto de mejoras del MISMO objeto: concéntrala con tus mejores mejoras en una pieza permanente.",
+          "«Carga extra de objeto» (legendaria, 6× en victorias N5) brilla en Wind Waker, Satanic, Blink, Harpoon o Ballista; «Efecto activo del objeto» (8×) rinde en Bloodthorn, Sabatons of Mordiggian, Arcanist’s Armor y Wind Waker.",
+          "Revisa penalizaciones antes de Cogliacci (sobre todo velocidad, daño, velocidad de ataque y vida máxima). Con pocos puntos previos, prioriza Tienda, luego Descuentos y Fortuna, y después Mejoras."
+        ]
+      }
+    }
+  },
+  "heroes": {
+    "arc_warden": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "All four exclusive souvenirs are viable. Build full ranged physical carry (Daedalus, Ballista, Watcher’s Gaze, Satanic, Trident) and overlap Magnetic Fields with your Double to melt bosses.",
+        "zh": "四件专属纪念品都有强度。走标准远程物理大核（大炮、弩炮、大黯灭、撒旦、三叉戟），本体与分身重叠铺磁场打穿首领。",
+        "ru": "Все четыре личных сувенира рабочие. Собирай полного дальнего физ-керри (Daedalus, Ballista, Watcher’s Gaze, Satanic, Trident) и накладывай Magnetic Field с двойником.",
+        "es": "Sus cuatro recuerdos exclusivos rinden bien. Arma carry físico a distancia completo (Daedalus, Ballista, Watcher’s Gaze, Satanic, Trident) y superpón Magnetic Field con la copia."
+      },
+      "pitfall": {
+        "en": "Rougher without a frontline partner to soak aggro; avoid tunnel-visioning on your Double and leaving the main hero inside boss telegraphs.",
+        "zh": "缺少前排扛怪时前期压力大；切忌只顾操作分身，把本体忘在首领预警圈里。",
+        "ru": "Без передней линии тяжело в начале; не увлекайся контролем двойника, оставляя основу под атакой.",
+        "es": "Sin frente sufre al principio; evita centrarte en la copia y dejar al héroe principal en la alerta."
+      }
+    },
+    "axe": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Dependable aura frontline: build Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass, and Wind Waker, and keep Battle Hunger on carries or bosses. Raging Rotor is the one exclusive souvenir that unlocks high personal DPS.",
+        "zh": "稳健的团队光环前排：补大祭品、秘术师铠甲、强袭胸甲和大吹风，打首领时给核心或首领挂好技能。四件专属里只有狂暴旋翼能解锁高自C输出，其余情况优先拿清兵或肉度通用纪念品。",
+        "ru": "Надёжный фронт с аурами: Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass и Wind Waker. Лишь Raging Rotor раскрывает высокий личный урон; иначе бери зачистку или живучесть.",
+        "es": "Frente fiable de auras: Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass y Wind Waker. Solo Raging Rotor desbloquea alto daño propio; si no, prioriza limpieza o aguante."
+      },
+      "pitfall": {
+        "en": "No Daedalus in shop pool — trying to force raw right-click carry without Raging Rotor falls off hard against Cogliacci’s 248,997 HP.",
+        "zh": "商店池没有大炮，没拿到狂暴旋翼时强行硬堆输出在木偶王 248,997 血量面前极易乏力。",
+        "ru": "В лавке нет Daedalus: попытка идти в чистый физ-урон без Raging Rotor проседает на 248 997 HP Кольяччи.",
+        "es": "No tiene Daedalus en tienda: forzar daño físico puro sin Raging Rotor decae frente a los 248.997 PV de Cogliacci."
+      }
+    },
+    "bex": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "medium",
+      "win": {
+        "en": "Strong Act I–III wave clear because event creeps lack BKB, plus elite team utility. Flex between Q, E, or Ultimate builds, then anchor late rooms with Ristul’s Devotion, Arcanist’s Armor, Octarine Core, Spell Prism, and Wind Waker.",
+        "zh": "道中数值扎实且怪物无 BKB，主 1、主 3 或主大招都能稳渡前中期；后期补齐大祭品、秘术师铠甲、玲珑心、法术棱镜和大吹风为全队兜底。",
+        "ru": "Сильная зачистка актов I–III (у крипов нет BKB) и командная поддержка. Гибко качай Q, E или ульт, а к финалу бери Ristul’s Devotion, Arcanist’s Armor, Octarine Core, Spell Prism и Wind Waker.",
+        "es": "Gran limpieza en Actos I–III (los enemigos no tienen BKB) y utilidad grupal. Sube Q, E o definitiva y cierra con Ristul’s Devotion, Arcanist’s Armor, Octarine Core, Spell Prism y Wind Waker."
+      },
+      "pitfall": {
+        "en": "No Daedalus or Satanic in pool and low direct boss DPS in verified N5 clears — make sure a teammate handles single-target boss shred.",
+        "zh": "物品池无大炮无撒旦，已核实通关局中对木偶王直伤占比偏低，必须靠团队装保住队内主C。",
+        "ru": "В пуле нет Daedalus и Satanic, а прямой урон по боссу невысок — обязательно поддерживай главного керри аурами.",
+        "es": "Sin Daedalus ni Satanic y con bajo daño directo al jefe; asegúrate de potenciar a un carry aliado."
+      }
+    },
+    "crystal_maiden": {
+      "archetype": "team_enabler",
+      "attack": "ranged",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Prioritize Frostbite early to survive aggressive waves, grab discounted Aghanim’s Shard, then build Aghanim’s Scepter, Boots of Bearing / Guardian Greaves, Arcanist’s Armor, Octarine Core, and Wind Waker / Wand of the Brine. Gorgon’s Gem fixes her fragility.",
+        "zh": "前期比起主 1 更推荐主 2（冰封禁制）控怪保命，遇到打折魔晶必买，中后期出神杖、大绿鞋/卫士胫甲、秘术师铠甲、玲珑心与大吹风/苍洋魔杖；拿蛇发女妖宝石可大幅提升坦度。",
+        "ru": "Рано качай Frostbite ради выживания, бери скидочный Shard, затем Scepter, Boots of Bearing / Guardian Greaves, Arcanist’s Armor, Octarine Core и Wind Waker / Wand of the Brine. Gorgon’s Gem решает проблему хрупкости.",
+        "es": "Prioriza Frostbite pronto para sobrevivir, compra Shard en oferta y arma Scepter, Boots of Bearing / Guardian Greaves, Arcanist’s Armor, Octarine Core y Wind Waker / Wand of the Brine. Gorgon’s Gem corrige su fragilidad."
+      },
+      "pitfall": {
+        "en": "Slow move speed and tiny HP pool punish careless positioning — never channel stationary Freezing Field without Scepter and clear exits.",
+        "zh": "腿短身板脆的缺点在 PVE 被成倍放大；无神杖且无退路时切忌原地开大。",
+        "ru": "Низкая скорость и малое здоровье не прощают ошибок: не стой в Freezing Field без Scepter и выхода.",
+        "es": "Baja velocidad y poca vida castigan cualquier fallo: nunca canalices Freezing Field sin Scepter ni salida."
+      }
+    },
+    "dark_seer": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Natural aura carrier (Ristul’s Devotion, Arcanist’s Armor, Force Boots, Octarine Core, Spell Prism, Wind Waker). Use illusions to bait dangerous room casts, and keep Surge for spotlight stragglers. Gorgon’s Gem is his best personal-damage pivot.",
+        "zh": "天生团队装载体（大祭品、秘术师铠甲、原力鞋、玲珑心、法术棱镜、大吹风）；善用幻象提前吃掉棘手怪物的技能，奔腾留给跟灯慢的队友。想自己打输出时蛇发女妖宝石最合适。",
+        "ru": "Природный носитель аур (Ristul’s Devotion, Arcanist’s Armor, Force Boots, Octarine Core, Spell Prism, Wind Waker). Иллюзиями выманивай опасные умения; для личного урона лучше всего Gorgon’s Gem.",
+        "es": "Portador nato de auras (Ristul’s Devotion, Arcanist’s Armor, Force Boots, Octarine Core, Spell Prism, Wind Waker). Usa ilusiones para atraer hechizos peligrosos; Gorgon’s Gem es su mejor vía de daño."
+      },
+      "pitfall": {
+        "en": "Surge and Ion Shell exclusive souvenirs scale poorly into N5 bosses compared to team auras or Gorgon’s Gem.",
+        "zh": "奔腾与离子外壳类专属纪念品到 N5 后期偏乏力，不如专注团队光环或蛇发女妖宝石。",
+        "ru": "Личные сувениры на Surge и Ion Shell слабо масштабируются к боссам N5 по сравнению с аурами и Gorgon’s Gem.",
+        "es": "Los recuerdos de Surge e Ion Shell escalan peor contra jefes N5 frente a auras o Gorgon’s Gem."
+      }
+    },
+    "dawnbreaker": {
+      "archetype": "hybrid_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Her shop pool holds the full melee physical carry kit (Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex) AND team auras (Ristul’s Devotion, Arcanist’s Armor). With Solar Battery or Sunward Armor, play her as a primary physical carry.",
+        "zh": "物品池同时拥有完整近战物理大核套件（臂章鞋、大炮、鱼叉、大黯灭、撒旦、极）与团队光环（大祭品、秘术师铠甲）。拿到太阳能电池或向阳铠甲直接当物理主C打（已核实通关局物理大锤直伤高达 94,679）。",
+        "ru": "В лавке есть и полный набор физ-керри (Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex), и ауры (Ristul’s Devotion, Arcanist’s Armor). С Solar Battery или Sunward Armor играй как основной физ-керри.",
+        "es": "Su tienda incluye el kit completo de carry físico (Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex) y auras (Ristul’s Devotion, Arcanist’s Armor). Con Solar Battery o Sunward Armor juega como carry principal."
+      },
+      "pitfall": {
+        "en": "No Wind Waker in shop pool and locking into pure healing support wastes her huge right-click carry ceiling in solo queue.",
+        "zh": "商店池没有风之杖；单排时只当纯奶锤而不转物理大核，往往会缺尾王输出。",
+        "ru": "В пуле нет Wind Waker; игра только в лечение в соло лишает команду огромного физ-урона по боссу.",
+        "es": "No tiene Wind Waker en tienda; limitarse a curar en solitario desaprovecha su gran techo de daño físico."
+      }
+    },
+    "dazzle": {
+      "archetype": "hybrid_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Unique dual-threat support: rush Aghanim’s Scepter for wave clear either way, stack Shallow Grave augments toward near-permanent saves, and either stack team auras (Arcanist’s Armor, Wind Waker, Wand of the Brine) or pivot physical carry with Daedalus, Watcher’s Gaze, Treads of Ermacor, Hurricane Pike, and Trident.",
+        "zh": "罕见的能辅能C双形态英雄：无论辅或C都建议早出神杖补清怪，强化优先抓薄葬词条冲永续救人；队友够C就出秘术师铠甲/大吹风/苍洋魔杖，缺输出可直接转大炮、大黯灭、大假腿、大推推、三叉戟自C。",
+        "ru": "Уникальный гибрид: рано бери Scepter для зачистки и усиления Shallow Grave ради почти непрерывного сейва. Поддерживай аурами (Arcanist’s Armor, Wind Waker, Wand of the Brine) или переходи в физ-урон через Daedalus, Watcher’s Gaze, Treads of Ermacor и Trident.",
+        "es": "Híbrido único: compra Scepter pronto para limpiar y busca mejoras de Shallow Grave casi permanentes. Juega con auras (Arcanist’s Armor, Wind Waker, Wand of the Brine) o pivota a carry con Daedalus, Watcher’s Gaze, Treads of Ermacor y Trident."
+      },
+      "pitfall": {
+        "en": "ZERO lifesteal items in shop/antique pool — if pivoting to physical carry, rely on Shadow Wave, Shallow Grave, and a teammate’s Ristul’s Devotion.",
+        "zh": "物品池里没有任何吸血装备——转物理自C时必须靠暗影波、薄葬与队友的大祭品维持血线。",
+        "ru": "В пуле нет НИ ОДНОГО предмета на вампиризм — в физ-сборке опирайся на Shadow Wave, Grave и Ristul’s Devotion союзника.",
+        "es": "CERO objetos de robo de vida en su piscina: si vas físico, apóyate en Shadow Wave, Grave y Ristul’s Devotion aliado."
+      }
+    },
+    "gyrocopter": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "high",
+      "win": {
+        "en": "Three strong exclusive souvenirs: Rocket Rig or Wingman’s Badge excel as mobile spell/turret DPS, while Napalm Array slashes Act I–III wave pressure for a full physical carry (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Moon Shard).",
+        "zh": "除飞行员电台外三件专属都很强：火箭装置或僚机徽章走高机动法系/炮台，燃油阵列则大幅减轻清兵压力并直通远程物理大核（大假腿、大炮、弩炮、大黯灭、撒旦、银月）。",
+        "ru": "Три сильных личных сувенира: Rocket Rig и Wingman’s Badge хороши в мобильном маге/турелях, а Napalm Array облегчает волны для физ-керри (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Moon Shard).",
+        "es": "Tres recuerdos fuertes: Rocket Rig y Wingman’s Badge brillan en magia móvil, y Napalm Array alivia las oleadas para el carry físico (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Moon Shard)."
+      },
+      "pitfall": {
+        "en": "Short attack range on physical builds — prioritize Ballista right after Daedalus so you can hit Cogliacci from safe lanes.",
+        "zh": "物理飞机天生射程偏短，大炮之外务必尽早做弩炮补足安全输出距离。",
+        "ru": "Малая дальность атаки в физ-сборке: после Daedalus обязательно собирай Ballista для безопасной дистанции.",
+        "es": "Corto alcance en físico: prioriza Ballista junto a Daedalus para golpear a Cogliacci desde zonas seguras."
+      }
+    },
+    "hoodwink": {
+      "archetype": "hybrid_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Seed Repeater is her clear top exclusive souvenir (Conifer Caltrops is usable). Her shop pool carries Daedalus, Ballista, Watcher’s Gaze, Mjollnir, and Hydra’s Breath for strong ranged boss DPS alongside Scurry mobility.",
+        "zh": "种子连发器是明显最强的专属纪念品（针叶铁蒺藜次之）。物品池有大炮、弩炮、大黯灭、雷神之锤与怪蛇之息，配合密林奔走拉扯可打出稳定远程首领输出。",
+        "ru": "Seed Repeater — лучший личный сувенир (Conifer Caltrops терпим). В пуле есть Daedalus, Ballista, Watcher’s Gaze, Mjollnir и Hydra’s Breath для уверенного урона по боссу.",
+        "es": "Seed Repeater es su mejor recuerdo exclusivo (Conifer Caltrops es viable). Su tienda ofrece Daedalus, Ballista, Watcher’s Gaze, Mjollnir e Hydra’s Breath."
+      },
+      "pitfall": {
+        "en": "ZERO lifesteal items in her entire shop/antique pool! Either play beside a teammate’s Ristul’s Devotion or lock in Wind Waker / Wand of the Brine to survive boss chip.",
+        "zh": "整个商店与古董池没有任何吸血装备！要么吃队友大祭品，要么固定留格出风之杖或苍洋魔杖保命。",
+        "ru": "В её пуле НЕТ НИ ОДНОГО предмета на вампиризм! Либо играй под Ristul’s Devotion союзника, либо бери Wind Waker / Wand of the Brine.",
+        "es": "¡CERO objetos de robo de vida en toda su piscina! Juega junto al Ristul’s Devotion de un aliado o asegura Wind Waker / Wand of the Brine."
+      }
+    },
+    "invoker": {
+      "archetype": "hybrid_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Two verified N5 paths: (1) Right-click WWE Forged Spirits + Alacrity carry with Ballista, Bloodthorn, Trident, Paladin Sword, and Treads of Ermacor (proven 138k & 115k Cogliacci DPS in verified N5 clears!), or (2) beginner-friendly Quas-Wex control + Bloodthorn (with Item Active augment) + Alacrity on your squad’s carry.",
+        "zh": "两条经实战验证的 N5 路线：① 挂火雷召火人 + 灵动迅捷的远程平A炮台（弩炮、血棘、三叉戟、骑士剑、大假腿，已核实 N5 通关局实测打出 138k 与 115k 尾王直伤）；② 新手友好主雷副冰控场流，用磁暴/吹风/极冷保命，后期血棘（打装备主动强化）点首领并给主C挂灵动迅捷。",
+        "ru": "Два проверенных пути на N5: 1) физ-турель через WWE, Alacrity, Ballista, Bloodthorn, Trident и Paladin Sword (доказано 138k и 115k урона по Кольяччи в проверенных победах N5); 2) простой Quas-Wex контроль с Bloodthorn (усиление активки) и Alacrity на керри.",
+        "es": "Dos rutas probadas en N5: 1) torreta física WWE + Alacrity con Ballista, Bloodthorn, Trident y Paladin Sword (138k y 115k en victorias N5 verificadas); 2) Quas-Wex sencillo con control, Bloodthorn (mejora de activo) y Alacrity al carry."
+      },
+      "pitfall": {
+        "en": "Meteor souvenir looks flashier than it scales against moving N5 bosses; Cold Snap, Alacrity, and Deafening Blast souvenirs are far more consistent.",
+        "zh": "陨石专属往往华而不实，打高机动 N5 首领时极冷、灵动迅捷与推波专属以及血棘/刷新球上限更稳。",
+        "ru": "Сувенир на Meteor выглядит ярче, чем работает по подвижным боссам N5; Cold Snap, Alacrity и Deafening Blast надёжнее.",
+        "es": "El recuerdo de Meteor luce más de lo que escala contra jefes móviles; Cold Snap, Alacrity y Deafening Blast rinden más."
+      }
+    },
+    "keeper_of_the_light": {
+      "archetype": "team_enabler",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "One of the cheapest Act I–III wave clearers in the roster. Prayer Beads supercharges spellcasters and spin Axe; Celestial Saddle or Wizard’s Staff unlock serious spell-carry output alongside Ristul’s Devotion, Arcanist’s Armor, Octarine Core, and Wind Waker.",
+        "zh": "前中期最廉价高效的清场法师之一。念珠极配法系队友与旋转斧王；天界鞍座与巫师法杖则能打出可观法核伤害，搭配大祭品、秘术师铠甲、玲珑心和风之杖非常全面。",
+        "ru": "Один из лучших бюджетных зачистчиков актов I–III. Prayer Beads усиливает магов и Акса, а Celestial Saddle и Wizard’s Staff дают высокий маг-урон вместе с Ristul’s Devotion, Arcanist’s Armor и Wind Waker.",
+        "es": "Gran limpiador económico en Actos I–III. Prayer Beads potencia magos y a Axe; Celestial Saddle o Wizard’s Staff dan gran daño mágico junto a Ristul’s Devotion, Arcanist’s Armor y Wind Waker."
+      },
+      "pitfall": {
+        "en": "Never hold full Illuminate channel inside boss telegraphs — release early to dodge and preserve your team-aura uptime.",
+        "zh": "绝不要为了蓄满冲击波硬吃首领预警，提前放波躲招、保持团队光环和查克拉循环更关键。",
+        "ru": "Не держи заряд Illuminate под предупреждением босса: отпусти раньше, уклонись и сохрани цикл Chakra.",
+        "es": "No mantengas Illuminate bajo una alerta del jefe: suéltalo antes, esquiva y conserva el ciclo de Chakra."
+      }
+    },
+    "kez": {
+      "archetype": "solo_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Even without standout exclusive souvenirs, his kit stats and deep physical shop pool (Battle Fury bridge, Sabatons of Mordiggian, Daedalus, Watcher’s Gaze, Satanic, Vindicator’s Axe, Trident, Moon Shard) make him a straightforward melee boss shredder.",
+        "zh": "专属纪念品虽不算逆天，但自身技能组与超深物理物品池（狂战过渡、臂章鞋、大炮、大黯灭、撒旦、正义之斧、三叉戟、银月）足以支撑朴实无华的近战主C强度，数值成型后甚至不刚需鱼叉。",
+        "ru": "Даже без имбовых личных сувениров база и глубокий физ-пул (Battle Fury на переход, Sabatons of Mordiggian, Daedalus, Watcher’s Gaze, Satanic, Vindicator’s Axe, Trident, Moon Shard) делают его сильным ближним керри.",
+        "es": "Incluso sin recuerdos exclusivos rotos, sus estadísticas y tienda física (Battle Fury, Sabatons of Mordiggian, Daedalus, Watcher’s Gaze, Satanic, Vindicator’s Axe, Trident, Moon Shard) lo hacen un gran carry melé."
+      },
+      "pitfall": {
+        "en": "Grappling blindly across Cogliacci’s wheel lanes causes avoidable deaths — plan entry and exit separately and swap Battle Fury before Finale if slot-capped.",
+        "zh": "爪钩切忌跨飞轮车道盲目进场；进场与撤退路线要分开想好，格子紧时尾王前卖掉狂战换输出或保命装。",
+        "ru": "Не прыгай крюком через линии колёс Кольяччи — планируй вход и выход отдельно, а перед финалом замени Battle Fury.",
+        "es": "No te enganches cruzando carriles de ruedas; planea entrada y salida aparte y cambia Battle Fury antes del final."
+      }
+    },
+    "kunkka": {
+      "archetype": "hybrid_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Every exclusive souvenir is strong and his shop pool spans both full melee physical carry (Battle Fury bridge, Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic) and team aura/control (Ristul’s Devotion, Octarine Core, Spell Prism, Shiva’s, Wind Waker).",
+        "zh": "四件专属纪念品没有弱项，前后期极其全能：前期兼顾物理、法系清场与大范围控制，后期进可狂战过渡转臂章鞋/大炮/鱼叉/大黯灭/撒旦当主C，退可大祭品/玲珑心/法术棱镜/希瓦打团队。",
+        "ru": "Все личные сувениры сильны, а пул позволяет идти как в физ-керри (Battle Fury, Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic), так и в командные ауры (Ristul’s Devotion, Octarine Core, Spell Prism, Shiva’s).",
+        "es": "Todos sus recuerdos exclusivos rinden y su tienda permite tanto carry físico completo (Battle Fury, Sabatons, Daedalus, Harpoon, Watcher’s Gaze, Satanic) como soporte de auras (Ristul’s Devotion, Octarine, Spell Prism, Shiva’s)."
+      },
+      "pitfall": {
+        "en": "Never mark yourself with X while the spotlight is moving — returning into poison clouds or wheel lanes is a classic throw.",
+        "zh": "灯圈移动期间绝不要给自己标 X，避免被拉回毒云或飞轮车道直接暴毙。",
+        "ru": "Не ставь на себя X при движущемся прожекторе — возврат в облако или колесо стоит жизни.",
+        "es": "No te marques con X mientras el foco se mueve: volver a nubes o ruedas cuesta la vida."
+      }
+    },
+    "largo": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Best with early-ultimate souvenir (Stomping Metronome). Do not chase solo boss damage — stack Ristul’s Devotion, Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism, and Wind Waker / Wand of the Brine, and hug your squad’s carries.",
+        "zh": "开局解锁大招的纪念品最好用。不要强求自己打尾王输出，直接拉满大祭品、秘术师铠甲、卫士胫甲、玲珑心、法术棱镜与大吹风/苍洋魔杖，紧贴队内物理/法系核心切歌保驾护航。",
+        "ru": "Лучше всего сувенир на ранний ульт (Stomping Metronome). Не гонись за личным уроном: бери Ristul’s Devotion, Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism и Wind Waker / Wand of the Brine.",
+        "es": "Brilla con el recuerdo de definitiva temprana (Stomping Metronome). No persigas daño propio: acumula Ristul’s Devotion, Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism y Wind Waker / Wand of the Brine."
+      },
+      "pitfall": {
+        "en": "No Daedalus or Satanic in pool and very low boss damage in verified clears — in solo queue, stick tightly to whoever deals the most boss DPS.",
+        "zh": "物品池无大炮无撒旦、尾王直伤极低，野排时务必认准队内最能打的大哥贴身保核。",
+        "ru": "Нет Daedalus и Satanic и очень низкий урон по боссу — в соло держись рядом с главным дамагером отряда.",
+        "es": "Sin Daedalus ni Satanic y daño mínimo al jefe; en solitario pégate al aliado con mayor DPS."
+      }
+    },
+    "legion_commander": {
+      "archetype": "solo_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Top-tier solo-carry powerhouse: all four exclusive souvenirs excel (rush Shard for Q builds, Scepter for W builds), built-in dispel + lifesteal + scaling damage, and a full melee carry pool (Battle Fury bridge, Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex). Pull early room creeps into Gladiators, Unite! every room to stack permanent attack damage.",
+        "zh": "T0 级单排大核：四件专属强度都极高（1 技能专属早出魔晶、2 技能专属早出神杖），自带强驱散、吸血和永久成长攻击力，且物理物品池全满（狂战过渡、臂章鞋、大炮、鱼叉、大黯灭、撒旦、极）。每关进房先往中间拉怪开一次大招攒永久攻击力，顺带抓大招词条。",
+        "ru": "Топовый соло-керри: сильны все 4 личных сувенира (ранний Shard под Q, Scepter под W), встроенное развеивание, вампиризм и полный физ-пул (Battle Fury, Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex). В каждой комнате собирай крипов под Gladiators, Unite! ради постоянного урона.",
+        "es": "Carry solitario de élite: sus 4 recuerdos brillan (Shard pronto para Q, Scepter para W), tiene disipación, robo de vida y tienda física total (Battle Fury, Sabatons, Daedalus, Harpoon, Watcher’s Gaze, Satanic, Apex). Agrupa cada sala dentro de Gladiators, Unite! para acumular daño permanente."
+      },
+      "pitfall": {
+        "en": "No Wind Waker in shop pool — rely on BKB, Minotaur Horn, Press the Attack, and stepping out of your ring whenever the spotlight moves.",
+        "zh": "商店池没有风之杖，保命靠 BKB、恶牛角与强攻；木偶王关灯走位时别贪圈，灯走立刻跟灯。",
+        "ru": "Нет Wind Waker в пуле: защищайся через BKB, Minotaur Horn и Press the Attack, и выходи из арены за прожектором.",
+        "es": "Sin Wind Waker en tienda: confía en BKB, Minotaur Horn y Press the Attack, y sal del círculo cuando el foco avance."
+      }
+    },
+    "lina": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "high",
+      "win": {
+        "en": "Top ceiling is physical turret via Smoldering Soul (or Brightest Core) with Daedalus, Ballista, Satanic, Mjollnir / Hydra’s Breath, Aghanim’s Shard, and passive Fiery Soul augments — max move speed makes dodging Cogliacci effortless while hitting 100k–123k boss DPS in verified N5 clears.",
+        "zh": "上限最高的是隐燃之魂（或最亮核心）物理炮台流：大炮、弩炮、撒旦、雷神之锤/怪蛇之息、魔晶配炽魂被动强化，满移速走位躲招极丝滑，已核实 N5 通关局多次打出 10 万至 12.3 万尾王直伤。",
+        "ru": "Пик силы — физическая турель через Smoldering Soul (или Brightest Core): Daedalus, Ballista, Satanic, Mjollnir / Hydra’s Breath, Shard и усиления Fiery Soul. Максимальная скорость упрощает уклонения и даёт 100–123 тыс. урона по Кольяччи в проверенных победах N5.",
+        "es": "Su mayor techo es torreta física con Smoldering Soul (o Brightest Core): Daedalus, Ballista, Satanic, Mjollnir / Hydra’s Breath, Shard y mejoras de Fiery Soul; velocidad máxima para esquivar y 100k–123k de daño en victorias N5 verificadas."
+      },
+      "pitfall": {
+        "en": "Pure spell nuke builds fall off harder after balance adjustments than Fiery Soul right-click carries against Cogliacci’s 248,997 HP.",
+        "zh": "纯法系爆发在平衡调整后对木偶王 248,997 血条更吃力，想稳过 N5 优先转炽魂物理炮台。",
+        "ru": "Чисто магические сборки после правок слабее пробивают 248 997 HP Кольяччи, чем физ-турель через Fiery Soul.",
+        "es": "Las builds puras de hechizos decaen más tras los ajustes frente a los 248.997 PV de Cogliacci que la torreta física."
+      }
+    },
+    "marci": {
+      "archetype": "solo_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Three top-tier exclusive souvenirs (skip the Dispose one). Focus Unleash and Bodyguard augments, build Sabatons of Mordiggian, Daedalus, Harpoon, Satanic, and Ristul’s Devotion (proven 115,841 boss DPS in verified N5 clear), and aim early Special Delivery across dense lines.",
+        "zh": "除过肩摔专属外其余三件都是顶级。强化主找大招与健体术，装备走臂章鞋、大炮、鱼叉、撒旦、大祭品（已核实 N5 通关局实测打出 115,841 尾王直伤），前期善用特快专递找角度扫怪补爆发。",
+        "ru": "Три сильных личных сувенира (кроме Dispose). Фокус на усилениях Unleash и Bodyguard; сборка Sabatons of Mordiggian, Daedalus, Harpoon, Satanic и Ristul’s Devotion (115 841 урона по боссу в проверенной победе N5).",
+        "es": "Tres recuerdos excelentes (salta el de Dispose). Prioriza mejoras de Unleash y Bodyguard; arma Sabatons of Mordiggian, Daedalus, Harpoon, Satanic y Ristul’s Devotion (115.841 de daño al jefe en victoria N5 verificada)."
+      },
+      "pitfall": {
+        "en": "Do not chase the final Unleash punch outside the spotlight or jump without a flank ally to Rebound out.",
+        "zh": "别为了贪最后一段怒拳破留在灯外，进场前确认侧面有可借力跳出的队友。",
+        "ru": "Не гонись за последним ударом Unleash вне света и держи союзника на фланге для Rebound.",
+        "es": "No persigas el último golpe de Unleash fuera de la luz y mantén un aliado en el flanco para Rebound."
+      }
+    },
+    "mars": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Premier N5 team enabler: Colosseum (plus Spear/Rebuke souvenirs) with Aghanim’s Scepter, Spell Prism, Ristul’s Devotion, Arcanist’s Armor, Wind Waker, and discounted Octarine Core lets you chain Arenas and neutralize waves for your carries.",
+        "zh": "高难常客与顶级团队前排：大角斗场（及 1/2 技能专属）配神杖、法术棱镜、大祭品、秘术师铠甲、风之杖与打折玲珑心，主抓大招词条做到连环竞技场，让队友输出环境极其安逸。",
+        "ru": "Лучший командный танк N5: Colosseum вместе с Scepter, Spell Prism, Ristul’s Devotion, Arcanist’s Armor, Wind Waker и скидочным Octarine Core позволяет держать арену почти без перерыва.",
+        "es": "Mejor facilitador de equipo en N5: Colosseum con Scepter, Spell Prism, Ristul’s Devotion, Arcanist’s Armor, Wind Waker y Octarine Core en oferta permite encadenar arenas sin pausa."
+      },
+      "pitfall": {
+        "en": "No Daedalus in shop pool and forgetting to toggle off active Bulwark during spotlight movement gets you caught outside the circle.",
+        "zh": "物品池无大炮不适合硬当主C；转灯跑路前务必关掉主动举盾，否则减速极易掉队。",
+        "ru": "Нет Daedalus в пуле, а забытый активный Bulwark при смене света оставляет тебя в темноте.",
+        "es": "Sin Daedalus en tienda; olvidar desactivar Bulwark al moverse el foco te deja atrás."
+      }
+    },
+    "mirana": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Sunburst Quiver is her standout exclusive souvenir; Moonstrider Saddle gives great Leap safety. Bridge Act I–III wave clear with Mjollnir / Specialist’s Array, then scale into Treads of Ermacor, Daedalus, Ballista, Satanic, Trident, and Moon Shard with ult/attack augments.",
+        "zh": "旭日箭袋是明显最强的专属纪念品，月行者鞍座胜在跳跃免伤。道中缺清兵时补雷神之锤或行家阵列过渡，后期成型大假腿、大炮、弩炮、撒旦、三叉戟、银月并补大招/攻速词条。",
+        "ru": "Sunburst Quiver — сильнейший личный сувенир, а Moonstrider Saddle даёт сейв на Leap. Зачистку закрой через Mjollnir / Specialist’s Array, затем Treads of Ermacor, Daedalus, Ballista, Satanic, Trident и Moon Shard.",
+        "es": "Sunburst Quiver destaca entre sus recuerdos, y Moonstrider Saddle da seguridad en Leap. Cubre oleadas con Mjollnir / Specialist’s Array y escala a Treads of Ermacor, Daedalus, Ballista, Satanic, Trident y Moon Shard."
+      },
+      "pitfall": {
+        "en": "Weak early Starstorm wave clear — if your squad lacks AoE, buy Mjollnir early instead of greeding straight for single-target pieces, and clear clowns so they do not soak Starstorm.",
+        "zh": "前期群星风暴基础数值偏低、清杂乏力；队里缺 AOE 时务必尽早出雷神之锤过渡，尾王前先清小丑避免分摊伤害。",
+        "ru": "Слабая ранняя зачистка через Starstorm: при нехватке AoE бери Mjollnir рано и убирай клоунов.",
+        "es": "Limpieza temprana floja con Starstorm: compra Mjollnir pronto si falta AoE y limpia payasos."
+      }
+    },
+    "muerta": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Highest late-game burst ceiling in verified N5 clears (up to 166,104 / 68% of Cogliacci’s HP!). Veilwalker’s Shroud is her best exclusive souvenir; if missed, grab Claszureme Cloak or Gorgon’s Gem to survive Act I–II, then melt bosses with Daedalus, Ballista, Mjollnir, Hydra’s Breath, and Parasma.",
+        "zh": "成型后爆发天花板最高的核心（已核实 N5 通关局单人打出 166,104 / 68% 尾王血量！）。专属首选越界行者之衣，没刷到时推荐超维视界披风或蛇发女妖宝石保命过渡，后期大炮、弩炮、雷神之锤、怪蛇之息与圣斧融化首领。",
+        "ru": "Пиковый урон в лейте среди проверенных побед N5 (до 166 104 / 68% HP Кольяччи!). Лучший личный сувенир — Veilwalker’s Shroud; без него бери Claszureme Cloak или Gorgon’s Gem, а затем Daedalus, Ballista, Mjollnir, Hydra’s Breath и Parasma.",
+        "es": "Mayor pico de daño tardío en victorias N5 verificadas (¡hasta 166.104 / 68 % de Cogliacci!). Prioriza Veilwalker’s Shroud; si no sale, Claszureme Cloak o Gorgon’s Gem para sobrevivir y luego Daedalus, Ballista, Mjollnir, Hydra’s Breath y Parasma."
+      },
+      "pitfall": {
+        "en": "NO Satanic in her shop pool! Plan lifesteal via Paladin Sword, Slippers of the Abyss, or Vindicator’s Axe, and avoid drafting her without a frontline tank for weak early rooms.",
+        "zh": "商店池没有撒旦！吸血只能靠骑士剑、深渊便鞋（疯脸鞋）或正义之斧（疯脸斧）；前中期腿短脆皮缺清兵，尽量在有前排扛怪的队伍里选。",
+        "ru": "В лавке НЕТ Satanic! Вампиризм бери через Paladin Sword, Slippers of the Abyss или Vindicator’s Axe; без танка в начале очень тяжело.",
+        "es": "¡NO tiene Satanic en tienda! Consigue robo de vida con Paladin Sword, Slippers of the Abyss o Vindicator’s Axe; sufre en salas tempranas sin frente."
+      }
+    },
+    "oracle": {
+      "archetype": "team_enabler",
+      "attack": "ranged",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Pure anti-wipe protector: stack Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism, Wind Waker, and Wand of the Brine. Stacking False Promise augments lets a lifestealing carry survive heavy Phase 2 wheel transitions.",
+        "zh": "纯粹的防团灭保护位：出齐秘术师铠甲、卫士胫甲、玲珑心、法术棱镜、大吹风与苍洋魔杖。多抓虚妄之诺词条后，转安可时给自带吸血的大核套大可助其硬抗开场高压。",
+        "ru": "Чистый защитник от вайпа: Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism, Wind Waker и Wand of the Brine. Усиленный False Promise позволяет керри с вампиризмом пережить старт 2-й фазы.",
+        "es": "Protector puro contra derrotas: Arcanist’s Armor, Guardian Greaves, Octarine Core, Spell Prism, Wind Waker y Wand of the Brine. Mejorar False Promise permite a un carry con robo de vida aguantar la transición de fase 2."
+      },
+      "pitfall": {
+        "en": "Lowest personal boss DPS in verified N5 clears (1%) — never waste gold on Scepter attack gimmicks over saves and team auras.",
+        "zh": "已核实通关局中个人尾王伤害最低（1%），绝不要在没做好救人装与团队光环前乱花钱买神杖凑输出。",
+        "ru": "Минимальный личный урон по боссу (1% в проверке) — не трать золото на Scepter раньше сейвов и аур.",
+        "es": "Menor daño propio al jefe (1 % verificado): nunca priorices Scepter sobre salvadas y auras de equipo."
+      }
+    },
+    "shredder": {
+      "archetype": "hybrid_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Hands-free Chakram DPS lets you focus 100% on dodging! Max Q and W early to burst packs fast (killing creeps beats early armor stacks), then stack spell amp, Octarine Core, Spell Prism, Shiva’s, Arcanist’s Armor, Force Boots, and Wind Waker with Chakram augments.",
+        "zh": "大招飞轮脱手打伤害、本体专注走位的单排强将！前期不如一二技能对点秒小怪（清掉怪比前期点皮更稳），中后期抓法伤装与大招强化，出玲珑心、法术棱镜、希瓦、秘术师铠甲、原力鞋与大吹风防盒子。",
+        "ru": "Бесконтактный урон Chakram позволяет полностью следить за уклонениями. В начале качай Q и W ради быстрого убийства волн, затем бери Octarine Core, Spell Prism, Shiva’s, Arcanist’s Armor, Force Boots и Wind Waker.",
+        "es": "El daño sin canalizar de Chakram te deja concentrarte en esquivar. Sube Q y W pronto para borrar oleadas y luego arma Octarine Core, Spell Prism, Shiva’s, Arcanist’s Armor, Force Boots y Wind Waker."
+      },
+      "pitfall": {
+        "en": "Do not over-invest early levels in Reactive Armor hoping to face-tank N5 packs, and do not rely on Bloodstone for spell lifesteal tanking — position around Chakram range and Wind Waker.",
+        "zh": "前期只点活性护甲并扛不住 N5 怪潮，也别把血精石当成无敌吸血装；靠飞轮距离、秘术师铠甲与吹风规避伤害才是正解。",
+        "ru": "Не рассчитывай танчить ранние волны только через Reactive Armor и не полагайся на Bloodstone как на бесконечный отхил — держи дистанцию Chakram.",
+        "es": "No confíes solo en Reactive Armor al inicio ni esperes tanquear con robo de vida de Bloodstone; juega al alcance de Chakram."
+      }
+    },
+    "snapfire": {
+      "archetype": "hybrid_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Terrifying late-game ranged boss shredder once 6-slotted (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Hydra’s Breath). Spread Shooter is her clear best exclusive souvenir (Dragon Shells is workable); focus Lil’ Shredder and right-click scaling.",
+        "zh": "大成型后融化木偶王的顶级远程炮台（大假腿、大炮、弩炮、大黯灭、撒旦、怪蛇之息）。专属最优选散射铁手（龙炎炮弹勉强可用），主物理平A与霹雳铁手输出。",
+        "ru": "Чудовищный урон по боссу в 6 слотах (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Hydra’s Breath). Лучший сувенир — Spread Shooter (Dragon Shells терпим); играй через физ-урон.",
+        "es": "Aterradora contra jefes con 6 objetos (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Hydra’s Breath). Spread Shooter es su mejor recuerdo; prioriza escalado físico."
+      },
+      "pitfall": {
+        "en": "Stationary spell-ultimate builds get punished during mobile boss phases, and physical Snapfire struggles to clear early packs without Spread Shooter or a frontline tank.",
+        "zh": "法系站桩轰炮在高压首领战极难有输出环境；而物理老奶奶没刷到散射铁手时前期清杂较慢，非常需要前排兜底。",
+        "ru": "Статичный маг-ульт плохо работает на подвижных боссах, а физ-версии без Spread Shooter тяжело чистить ранние волны без танка.",
+        "es": "La definitiva mágica inmóvil sufre contra jefes móviles, y la versión física sin Spread Shooter necesita un frente en salas tempranas."
+      }
+    },
+    "sniper": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "Once 6-slotted with Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, and Moon Shard (plus early Mjollnir / Specialist’s Array bridge), Sniper shreds every boss from long range. Training Scope or Drum Magazine both scale smoothly.",
+        "zh": "后期成型大假腿、大炮、弩炮、大黯灭、撒旦、银月（前中期用雷神之锤或行家阵列过渡）后远距离站撸极强；训练瞄准镜与弹鼓两条路线都很平滑。",
+        "ru": "В 6 слотах (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Moon Shard после Mjollnir / Specialist’s Array) легко разбирает боссов с дистанции. И Training Scope, и Drum Magazine надёжны.",
+        "es": "Con 6 objetos (Treads of Ermacor, Daedalus, Ballista, Watcher’s Gaze, Satanic, Moon Shard tras Mjollnir / Specialist’s Array) derrite jefes a distancia. Training Scope y Drum Magazine escalan bien."
+      },
+      "pitfall": {
+        "en": "High positioning skill floor in Act I–II (slow, fragile, low AoE) — never lock yourself into Take Aim when a boss telegraph lands beside you!",
+        "zh": "前期腿短脆皮缺清怪最考验走位功底——绝不要在首领预警圈落到身边时原地开瞄准自缚双脚！",
+        "ru": "Высокие требования к позиции в актах I–II: никогда не жми Take Aim, когда рядом падает предупреждение босса.",
+        "es": "Exige buena posición en Actos I–II: nunca actives Take Aim cuando caiga una alerta del jefe a tu lado."
+      }
+    },
+    "spirit_breaker": {
+      "archetype": "team_enabler",
+      "attack": "melee",
+      "solo": "team_reliant",
+      "win": {
+        "en": "Fun, chaotic Act I–III wave control with Charge souvenirs, but pivot cleanly into team auras and saves (Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass, Shiva’s, Wind Waker, Octarine Core) for Cogliacci.",
+        "zh": "道中拿冲刺相关纪念品拉扯清怪很有趣，但面对尾王时务必老老实实出大祭品、秘术师铠甲、强袭、希瓦、大吹风与玲珑心做团队功能前排。",
+        "ru": "Весёлый контроль волн в актах I–III, но к Кольяччи переходи в командные ауры и сейвы (Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass, Shiva’s, Wind Waker, Octarine Core).",
+        "es": "Buen control caótico en Actos I–III, pero contra Cogliacci enfócate en auras y salvadas (Ristul’s Devotion, Arcanist’s Armor, Assault Cuirass, Shiva’s, Wind Waker, Octarine Core)."
+      },
+      "pitfall": {
+        "en": "No Daedalus or Satanic in pool and very weak single-target boss DPS against Cogliacci — cancel Charge if wheels cross the landing spot.",
+        "zh": "物品池无大炮无撒旦，打木偶王单体非常乏力；冲刺落点有飞轮横穿时务必立刻取消冲刺。",
+        "ru": "Нет Daedalus и Satanic, слабый урон по Кольяччи; отменяй Charge, если по пути идут колёса.",
+        "es": "Sin Daedalus ni Satanic y poco daño a Cogliacci; cancela Charge si hay ruedas en el destino."
+      }
+    },
+    "techies": {
+      "archetype": "team_enabler",
+      "attack": "ranged",
+      "solo": "medium",
+      "win": {
+        "en": "All four exclusive souvenirs are solid, and Proximity Mines’ magic resistance reduction boosts spell-heavy teammates. Build Guardian Greaves, Arcanist’s Armor, Octarine Core, Spell Prism, and Wind Waker — or flex hybrid right-click/spell with Trident, Telescope, Apex, and Spell Prism.",
+        "zh": "四件专属都不错，感应地雷的减魔抗对法系队友很有价值。常规走卫士胫甲、秘术师铠甲、玲珑心、法术棱镜与大吹风；想补输出也可出三叉戟、望远镜、极、法术棱镜物法双修。",
+        "ru": "Все 4 личных сувенира достойны, а снижение маг-сопротивления от мин усиливает магов. Собирай Guardian Greaves, Arcanist’s Armor, Octarine Core, Spell Prism и Wind Waker, либо гибрид через Trident, Telescope и Apex.",
+        "es": "Sus 4 recuerdos rinden y la reducción mágica de minas ayuda a aliados mágicos. Arma Guardian Greaves, Arcanist’s Armor, Octarine Core, Spell Prism y Wind Waker, o híbrido con Trident, Telescope y Apex."
+      },
+      "pitfall": {
+        "en": "Slow attack projectile and delayed mine burst make early Act I clunky, plus ZERO lifesteal in pool — match your level-1 skill to whichever souvenir drops and keep Blast Off! for escapes.",
+        "zh": "前期弹道慢出伤延迟且物品池无吸血；前期按刷到的专属决定主技能，爆破起飞留作长距离撤离。",
+        "ru": "Медленный снаряд и задержка урона в начале плюс ноль вампиризма в пуле: качай навык под выпавший сувенир и береги Blast Off! на отход.",
+        "es": "Proyectil lento al inicio y cero robo de vida en piscina: sube la habilidad según el recuerdo inicial y guarda Blast Off! para escapar."
+      }
+    },
+    "troll_warlord": {
+      "archetype": "solo_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Even after Whirling Axes tweaks, physical Troll with Rage Band or Hypnotic Salts is a top solo-carry (up to 118,929 / 48% boss DPS in verified N5 clears). Use Battle Fury (smooth buildup + 5 sockets) for Act I–III wave clear, grab discounted Vladmir’s / Ristul’s Devotion if nobody else builds it, and scale into Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, and Satanic.",
+        "zh": "哪怕飞斧流被削，回归物理本行依然是顶级单排大核（已核实 N5 通关局实测打出 118,929 / 48% 尾王直伤）。专属用狂暴乐队或迷幻盐，前期缺清怪直接出狂战（合成平滑还带 5 孔），队里没人出大祭品时遇到打折祭品必买，后期转臂章鞋、大炮、鱼叉、大黯灭、撒旦。",
+        "ru": "Даже после ослабления топоров физ-Тролль с Rage Band или Hypnotic Salts — топовый соло-керри (до 118 929 / 48% в проверке). Бери Battle Fury на волны (5 гнёзд) и скидочный Vladmir’s при нехватке ауры, затем Sabatons, Daedalus, Harpoon, Watcher’s Gaze и Satanic.",
+        "es": "Incluso tras ajustes a las hachas, Troll físico con Rage Band o Hypnotic Salts es un gran carry solitario (hasta 118.929 / 48 % verificado). Usa Battle Fury (5 huecos) para limpiar y Vladmir’s en oferta si falta aura; cierra con Sabatons, Daedalus, Harpoon, Watcher’s Gaze y Satanic."
+      },
+      "pitfall": {
+        "en": "Holding onto an early Battle Fury into Cogliacci with wasted top augments or skipping Eul’s / Wind Waker / BKB against chain stuns costs winnable runs.",
+        "zh": "后期格子紧张时别把高阶核心强化锁死在过渡狂战上，也别省掉吹风或 BKB 被连控秒掉。",
+        "ru": "Не трать лучшие усиления на временный Battle Fury и не экономь на Eul’s / Wind Waker / BKB против контроля.",
+        "es": "No gastes tus mejores mejoras en un Battle Fury temporal ni omitas Eul’s / Wind Waker / BKB."
+      }
+    },
+    "ursa": {
+      "archetype": "solo_carry",
+      "attack": "melee",
+      "solo": "medium",
+      "win": {
+        "en": "Pure single-target boss specialist (83k–96k / 39%–47% boss DPS in verified N5 clears). Best paired with a strong wave-clear squad so you stack Fury Swipes + Enrage augments; if your lobby lacks AoE, build Battle Fury + lifesteal early (or rush Scepter with ult souvenir), then finish Sabatons of Mordiggian, Daedalus, Harpoon, Watcher’s Gaze, and Satanic.",
+        "zh": "纯单体首领攻坚手（已核实 N5 通关局稳定打出 8.3 万至 9.6 万 / 39%–47% 尾王直伤）。最适合在队友清杂充足的阵容里抓被动与大招词条专攻单体；若队里缺清兵就尽早补狂战+吸血（大招专属则早出神杖），后期臂章鞋、大炮、鱼叉、大黯灭、撒旦。",
+        "ru": "Чистый специалист по одиночной цели (83–96 тыс. / 39%–47% урона по боссу в победах N5). Лучше брать к сильной зачистке и качать Fury Swipes + Enrage; без AoE у команды бери ранний Battle Fury и вампиризм (или Scepter с ульт-сувениром).",
+        "es": "Especialista puro contra un objetivo (83k–96k / 39 %–47 % en victorias N5 verificadas). Ideal con aliados de buena limpieza para centrarte en Fury Swipes + Enrage; si falta AoE, compra Battle Fury y robo de vida pronto (o Scepter con recuerdo de definitiva)."
+      },
+      "pitfall": {
+        "en": "Most painful Act I–II solo-queue hero because Earthshock barely scratches packs and Fury Swipes cannot stack across swarms — never draft Ursa into a zero-AoE pug without planning an early Battle Fury.",
+        "zh": "前中期单排最坐牢的英雄之一：踩地板清不掉小怪、被动又叠不起来；野排缺 AOE 时没做狂战过渡极易中期崩盘。",
+        "ru": "Самый тяжёлый герой в соло в актах I–II: Earthshock почти не чистит волны, а Fury Swipes не стакается — без раннего Battle Fury в слабом по AoE отряде очень трудно.",
+        "es": "El inicio más duro en solitario en Actos I–II: Earthshock apenas limpia y Fury Swipes no acumula bien; sin Battle Fury temprano sufre si falta AoE."
+      }
+    },
+    "venomancer": {
+      "archetype": "hybrid_carry",
+      "attack": "ranged",
+      "solo": "high",
+      "win": {
+        "en": "All three non-ward exclusive souvenirs are strong, and he works both spell and physical. Spell route cruises Act I–III with Octarine Core, Timeless Relic, Shiva’s, and Wind Waker; physical Serpent Locket buffs your frontliner early, then self-buffs with Ballista, Trident / Apex, and Slippers of the Abyss / Vindicator’s Axe for heavy single-target DPS.",
+        "zh": "除蛇棒专属外其余三件强度都在线，物法双修皆可：法系用玲珑心、永恒遗物、希瓦、大吹风平推前中期；物理走毒蛇挂坠开局，前期给前排套蛇吻，后期补出弩炮、三叉戟/极与深渊便鞋/正义之斧后自套蛇吻对单输出相当可观。",
+        "ru": "Все три не-вардовых личных сувенира сильны, работают и маг-, и физ-сборки. Маг спокойно чистит акты I–III (Octarine Core, Timeless Relic, Shiva’s), а физический Serpent Locket в лейте с Ballista, Trident / Apex и Vindicator’s Axe даёт мощный урон в одну цель.",
+        "es": "Los tres recuerdos que no son de guardianas rinden bien, en magia o físico. En magia domina Actos I–III (Octarine, Timeless Relic, Shiva’s); en físico, Serpent Locket con Ballista, Trident / Apex y Vindicator’s Axe golpea duro a un objetivo."
+      },
+      "pitfall": {
+        "en": "Skip the Plague Ward exclusive souvenir trap, and note his shop pool has neither Daedalus nor Satanic — rely on Ballista + stats/lifesteal antiques or spell utility.",
+        "zh": "避开较弱的蛇棒专属陷阱；另注意物品池无大炮无撒旦，物理流靠弩炮+三叉戟/极+深渊便鞋/正义之斧。",
+        "ru": "Избегай слабого сувенира на Plague Ward и помни, что в пуле нет Daedalus и Satanic.",
+        "es": "Evita la trampa del recuerdo de Plague Ward y recuerda que su tienda no tiene ni Daedalus ni Satanic."
+      }
+    },
+    "void_spirit": {
+      "archetype": "hybrid_carry",
+      "attack": "melee",
+      "solo": "high",
+      "win": {
+        "en": "Ultra-safe solo-queue carry: both early-ultimate souvenirs (plus universal Xin’s Flame) are strong, and Dissimilate + Astral Step let you survive Cogliacci without mandating Wind Waker. Prioritize Remnant early + discounted Shard, stack ultimate augments, and scale into Trident, Apex, Paladin Sword, and Spell Prism (or Daedalus + Satanic).",
+        "zh": "单排容错极高的核心：两件开局给大招的专属（以及通用炘之烈焰）都很好用，异化与太虚之径让紫猫不刚需吹风或苍洋魔杖。前期主残阴、早补魔晶，抓大招强化，后期理想装为三叉戟、极、骑士剑、法术棱镜（或大炮+撒旦）。",
+        "ru": "Сверхустойчивый соло-керри: оба сувенира на ранний ульт (и общий Xin’s Flame) сильны, а Dissimilate позволяет обходиться без Wind Waker. Рано бери Shard и усиления ульта, в лейте — Trident, Apex, Paladin Sword и Spell Prism (или Daedalus + Satanic).",
+        "es": "Carry muy seguro en solitario: ambos recuerdos de definitiva temprana (y Xin’s Flame) son fuertes, y Dissimilate evita depender de Wind Waker. Compra Shard pronto, mejora la definitiva y arma Trident, Apex, Paladin Sword y Spell Prism (o Daedalus + Satanic)."
+      },
+      "pitfall": {
+        "en": "Spending both Dissimilate and every Astral Step charge aggressively leaves you trapped when wheels and hooks overlap — always hold one escape charge.",
+        "zh": "切忌为了贪伤害把异化和所有太虚之径充能一次交光，面对飞轮+钩子组合务必常留至少一层位移。",
+        "ru": "Не трать Dissimilate и все заряды Astral Step на урон — всегда оставляй один заряд на выход.",
+        "es": "No gastes Dissimilate y todas las cargas de Astral Step atacando; guarda siempre una carga para escapar."
+      }
+    },
+    "windrunner": {
+      "archetype": "solo_carry",
+      "attack": "ranged",
+      "solo": "high",
+      "win": {
+        "en": "Focus Fire and group Windrun aura souvenirs carry hard — group Windrun massively elevates your whole team’s Act I–III survivability. Prioritize Focus Fire augments (plus Windrun with the aura souvenir) and build Treads of Ermacor, Daedalus, Watcher’s Gaze, Satanic, Trident, and Moon Shard.",
+        "zh": "风步与大招专属强度极高，尤其是群体风步光环能让全队前中期生存环境质变。强化主抓大招副抓风步，出装走大假腿、大炮、大黯灭、撒旦配三叉戟/极/银月堆属性。",
+        "ru": "Сувениры на Focus Fire и групповой Windrun очень сильны: аура Windrun резко повышает живучесть команды в актах I–III. Усиливай ульт и Windrun, собирай Treads of Ermacor, Daedalus, Watcher’s Gaze, Satanic, Trident и Moon Shard.",
+        "es": "Los recuerdos de Focus Fire y Windrun grupal destacan: el aura de Windrun dispara el aguante del equipo en Actos I–III. Mejora definitiva y Windrun con Treads of Ermacor, Daedalus, Watcher’s Gaze, Satanic, Trident y Moon Shard."
+      },
+      "pitfall": {
+        "en": "Shackleshot and Powershot exclusive souvenirs are far weaker than Windrun and Focus Fire; also carry BKB or Eul’s so chain disables do not cancel your Focus Fire window.",
+        "zh": "束缚击与强力击专属较尴尬，优先风步与大招路线；开集中火力时怕连控务必配好 BKB 或吹风。",
+        "ru": "Сувениры на Shackleshot и Powershot заметно слабее; возьми BKB или Eul’s, чтобы контроль не срывал Focus Fire.",
+        "es": "Los recuerdos de Shackleshot y Powershot son más flojos; lleva BKB o Eul’s para que el control no corte Focus Fire."
+      }
+    }
+  }
+}

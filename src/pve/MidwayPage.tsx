@@ -4,7 +4,7 @@ import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
-import { guideFor, heroFor, heroes, isMove, labels, loadoutFor, references, roles, rollFor, tierNames, type Move } from './guide';
+import { ARCHETYPES, guideFor, heroFor, heroes, isMove, labels, loadoutFor, playbook, playbookData, references, roles, rollFor, tierNames, type Archetype, type Move } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from '../coach/MidwayArt';
 import { Icon, Portrait, SourceLink, T, Tier, words } from './ui';
@@ -23,6 +23,7 @@ import './combat.css';
 
 const views: View[] = ['guide', 'points', 'ask', 'review', 'updates'];
 const allTiers = words('All', '全部', 'Все', 'Todos');
+const archFilterLabel = words('N5 carry archetype', 'N5 通关定位', 'Роль на N5', 'Arquetipo N5');
 const askCoachCta = words('Stuck? Ask AI coach', '卡关了？问 AI 教练', 'Застрял? Спроси ИИ-тренера', '¿Atascado? Pregunta a la IA');
 const reviewRunCta = words('Review replay', '录像复盘', 'Разбор реплея', 'Analizar replay');
 const howToGrade = words(
@@ -42,12 +43,14 @@ function Roster({ hero, completed, onSelect }: {
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [tier, setTier] = useState(0);
+  const [arch, setArch] = useState<Archetype | ''>('');
   const [remaining, setRemaining] = useState(false);
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const query = search.toLowerCase().trim();
   const resolved = query && heroByInput(query)?.internalSlug;
-  const candidates = heroes.filter(h => (!role || h.role === role) && (!remaining || !completed.has(h.id))
+  const candidates = heroes.filter(h => (!role || h.role === role) && (!arch || playbook.archetypeOf(h.key) === arch)
+    && (!remaining || !completed.has(h.id))
     && (resolved === h.key || [h.en, h.zh, h.key, h.aliases].join(' ').toLowerCase().includes(query)));
   const roster = candidates.filter(h => !tier || h.tier === tier);
   const pick = (h: Hero) => {
@@ -90,6 +93,14 @@ function Roster({ hero, completed, onSelect }: {
           <summary>{L(labels.tier)} <Icon name="down" size={14} /></summary>
           <p className="mw-note">{L(howToGrade)}</p>
         </details>
+        <div className="mw-arch-pick" role="group" aria-label={L(archFilterLabel)}>
+          <button type="button" aria-pressed={arch === ''} onClick={() => setArch('')}>{L(allTiers)}</button>
+          {(ARCHETYPES as Archetype[]).map((key) => (
+            <button key={key} type="button" aria-pressed={arch === key} onClick={() => setArch(key)}>
+              {L(playbookData.archetypes[key].label)}
+            </button>
+          ))}
+        </div>
         <div className="mw-grid">
           {roster.map(h => (
             <button key={h.key} type="button" className="mw-tile" aria-pressed={h.key === hero.key}
@@ -106,7 +117,7 @@ function Roster({ hero, completed, onSelect }: {
         </div>
         {!roster.length && <div className="mw-empty" role="status">
           {completed.size === heroes.length && remaining ? L(T.completed) : L(T.empty)}
-          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); setTier(0); }}>{L(T.reset)}</button>
+          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); setTier(0); setArch(''); }}>{L(T.reset)}</button>
         </div>}
       </div>
     </aside>
@@ -262,7 +273,8 @@ export function MidwayPage() {
                 return { points: String(v.points ?? now.points), goal: v.goal ?? now.goal };
               })}
               ask={() => { setTopic('points'); visit('ask'); }}
-              guide={() => visit('guide')} />}
+              guide={() => visit('guide')}
+              onSelectHero={(h) => { select(h); visit('guide'); }} />}
             <div hidden={view !== 'ask'}><Conversation hero={hero} roll={roll} build={loadout.shared}
               topic={topic === 'points' ? null : topic} choice={topic === 'points' ? choice : undefined}
               externalPrompt={asking} onExternalPromptConsumed={() => setAsking(null)}

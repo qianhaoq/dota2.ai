@@ -364,6 +364,30 @@
       ],
       "must_hit": ["replay"],
       "must_not": ["pve_replay_death_audit"]
+    },
+    {
+      "id": "n5_playbook_hoodwink_lifesteal_zh",
+      "category": "n5_playbook",
+      "lang": "zh",
+      "body": { "mode": "ask", "hero": "hoodwink", "lang": "zh", "question": "森海飞霞打 N5 通用物理流怎么出装？商店池里有没有吸血装？" },
+      "expected_tools": ["pve_n5_playbook"],
+      "tool_checks": [
+        { "tool": "pve_n5_playbook", "args": { "hero": "hoodwink", "focus": "physical_carry" }, "expect_paths": ["cogliacci_verified_hp=248997", "hero_playbook.archetype=hybrid_carry", "hero_playbook.has_daedalus_in_pool=true", "hero_playbook.has_any_lifesteal_in_pool=false"], "expect_contains": ["248997", "大炮", "风之杖"] }
+      ],
+      "must_hit": ["吸血"],
+      "must_not": ["pve_n5_playbook"]
+    },
+    {
+      "id": "n5_playbook_muerta_no_satanic_en",
+      "category": "n5_playbook",
+      "lang": "en",
+      "body": { "mode": "ask", "hero": "muerta", "lang": "en", "question": "What is Muerta’s full N5 carry lifecycle and socket anchor plan? Can she buy Satanic?" },
+      "expected_tools": ["pve_n5_playbook"],
+      "tool_checks": [
+        { "tool": "pve_n5_playbook", "args": { "hero": "muerta", "focus": "overview" }, "expect_paths": ["hero_playbook.archetype=solo_carry", "hero_playbook.has_satanic_in_pool=false", "hero_playbook.has_any_lifesteal_in_pool=true"], "expect_contains": ["Paladin Sword", "Daedalus", "248997"] }
+      ],
+      "must_hit": ["Paladin Sword"],
+      "must_not": ["pve_n5_playbook"]
     }
   ]
 }

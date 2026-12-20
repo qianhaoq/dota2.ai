@@ -5,6 +5,7 @@ import { catalog, exchange, guideFor, labels, references } from './guide';
 import type { Hero } from './api';
 import { Icon, SkillPlan, SourceLink, T, words } from './ui';
 import { ClearPath } from './ClearPath';
+import { N5PlaybookCard } from './N5PlaybookCard';
 
 const C = {
   basics: words('How the event works', '玩法与关卡机制', 'Правила события', 'Reglas del evento'),
@@ -137,9 +138,10 @@ interface Props {
   update: (settings: Partial<PointChoice>) => void;
   ask: () => void;
   guide: () => void;
+  onSelectHero?: (h: Hero) => void;
 }
 
-export function Playbook({ hero, roll, choice, update, ask, guide }: Props) {
+export function Playbook({ hero, roll, choice, update, ask, guide, onSelectHero }: Props) {
   const { lang, L } = useLang();
   const { points, goal } = choice;
   const [draft, setDraft] = useState<string | null>(null);
@@ -150,6 +152,7 @@ export function Playbook({ hero, roll, choice, update, ask, guide }: Props) {
   const change = (v: Partial<PointChoice>) => { setDraft(null); update(v); };
   const track = (key: string) => L(exchange.tracks[key as TreeKey]);
   return <div className="mw-body mw-playbook">
+    <N5PlaybookCard hero={hero} onSelectHero={onSelectHero} />
     <section className="mw-plan">
       <h3><Icon name="points" />{L(C.title)}</h3>
       <div className="mw-plan-budget">

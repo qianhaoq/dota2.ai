@@ -11,6 +11,7 @@ import { AugmentPlan } from './AugmentPlan';
 import { BossGuide, CounterItems } from './Encounters';
 import { RoomGuide } from './Rooms';
 import { BossPractice } from './BossPractice';
+import { HeroMetaPlan } from './HeroMetaPlan';
 import { SouvenirNote, playIt } from './Souvenir';
 import { OpeningSample } from './N5Sample';
 
@@ -251,6 +252,7 @@ export function HeroGuide(props: GuideProps) {
         <Recipes hero={hero} key={hero.key} />
       </section>
       <CounterItems hero={hero.key} second={icons[1]} />
+      <HeroMetaPlan key={'meta:' + hero.key} hero={hero} onViewPlaybook={() => onView('points')} />
       <section className="mw-early-plan">
         <h3>{L(C.route)}</h3>
         <ol>{route.map(({ path, spent }) =>

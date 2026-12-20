@@ -65,6 +65,8 @@ const C = {
   ),
   chipBreakthrough: words('0→1 clear plan', '0→1 卡关突破路线', 'План первого прохождения', 'Plan 0→1 para pasar N5'),
   chipBreakthroughQ: words('I keep getting stuck in Midway of Madness. Give me a concrete 0-to-1 plan: easiest 4-hero starter squad, opening souvenirs, personal saves, and how to beat the boss that wipes me.', '我一直卡在迷乱奇境打不过，请给我一套最稳的 0 到 1 突破路线：最易上手的 4 人入门阵容、当前英雄开局纪念品与保命装、以及通关最关键的生存要点。', 'Я застрял в «Балагане безумия». Дай чёткий план с 0 до 1: самый простой отряд из 4 героев, стартовые сувениры, сейв-предметы и главные правила выживания.', 'Me quedo atascado en el Circo de la Locura. Dame un plan 0→1: escuadrón inicial más fácil de 4 héroes, recuerdos iniciales, objetos defensivos y claves de supervivencia.'),
+  chipPlaybook: words('N5 meta & 6-slot build', 'N5 通用公式与全程配装', 'Мета N5 и 6 слотов', 'Meta N5 y 6 objetos'),
+  chipPlaybookQ: words('Give me this hero’s full N5 lifecycle: carry vs team-aura role, Act I–III wave-clear bridge (and when to sell), boots, 6-slot endgame items from its shop pool, lifesteal options, socket anchor priority, and traps to avoid.', '结合 N5 通关总纲和这个英雄的物品池，给我完整全程出装节奏：定位是主C还是团队光环、一至三幕清怪过渡与卖装时机、毕业鞋与六神核心、吸血装情况、高阶强化镶嵌锚点和避坑要点。', 'Дай полный цикл сборки этого героя на N5: роль керри или аур, мост на зачистку в актах I–III и когда продавать, сапоги, 6 слотов из его лавки, вампиризм, приоритет гнёзд и главные ошибки.', 'Dame el ciclo completo de este héroe en N5: rol carry o auras, puente de limpieza en Actos I–III y cuándo venderlo, botas, 6 objetos de su tienda, robo de vida, prioridad de engarces y trampas.'),
   chipHeroPlan: words('Hero N5 build', '当前英雄 N5 路线', 'Билд героя на N5', 'Ruta N5 del héroe'),
   chipHeroPlanQ: words('How do I clear N5 with this hero? Give the opening souvenir, item order, antique recipe, personal save, and Finale role.', '用这个英雄打通 N5，开局纪念品、出装顺序、古董合成、保命装和终场分工怎么安排？', 'Как пройти N5 этим героем? Назови стартовый сувенир, порядок предметов, рецепт антиквариата, сейв и роль в финале.', '¿Cómo paso N5 con este héroe? Indica recuerdo inicial, orden de objetos, receta de reliquia, defensa personal y rol en el final.'),
   chipEarlyBoss: words('Act I–II boss survival', '前两幕首领防暴毙', 'Выживание на боссах актов I–II', 'Sobrevivir a jefes Acto I–II'),
@@ -97,6 +99,7 @@ const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_replay_team_audit: words('4-hero replay audit', '4 人录像全队审计', 'Аудит всего отряда', 'Auditoría del equipo'),
   pve_breakthrough_plan: words('0→1 breakthrough plan', '0→1 突破方案', 'План прохождения', 'Plan 0→1'),
   pve_my_runs: words('Your runs', '你的对局记录', 'Ваши забеги', 'Tus partidas'),
+  pve_n5_playbook: words('N5 meta playbook', 'N5 实战总纲', 'Руководство N5', 'Manual N5'),
 };
 
 function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
@@ -296,6 +299,7 @@ export function Conversation({ hero, run, roll, topic, choice, build, verifiedId
         // Only with something ticked and something left: otherwise the checklist has nothing to choose between.
         ...(cleared.length > 0 && cleared.length < heroes.length ? [{ label: L(C.chipNext), text: L(C.chipNextQ) }] : []),
         { label: L(C.chipBreakthrough), text: L(C.chipBreakthroughQ) },
+        { label: L(C.chipPlaybook), text: L(C.chipPlaybookQ) },
         { label: L(C.chipHeroPlan), text: L(C.chipHeroPlanQ) },
         { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },
         { label: L(C.chipEncore), text: L(C.chipEncoreQ) },

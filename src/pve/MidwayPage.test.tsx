@@ -1247,4 +1247,63 @@ describe('Midway changes that arrive before the page has rendered the last one',
     await waitFor(() => expect(element('.mw-review .mw-talk h3').textContent).toContain('矮人直升机'));
     expect(transport).toHaveBeenCalledTimes(4);
   });
+
+  it('renders Markdown pipe tables safely inside CoachReply alongside headings and inline code', async () => {
+    const mdTable = [
+      '### 推荐四人阵容',
+      '| 英雄 | N5 定位 | 核心装 |',
+      '| --- | --- | --- |',
+      '| **军团指挥官** | 单核主C | `代达罗斯之殇` |',
+      '| **玛尔斯** | 团队光环位 | 秘术师铠甲 |',
+    ].join('\n');
+    transport.mockResolvedValueOnce(sendFrames([
+      { evidence: [{ kind: 'guide', label: 'N5 总纲', detail: '木偶王 248,997 血量' }] },
+      { text: mdTable },
+    ]));
+    mount('lang=zh&tab=ask&hero=sniper');
+    change('.mw-talk textarea', '给我一套阵容表');
+    fireEvent.submit(element('.mw-talk form'));
+    await waitFor(() => expect(document.querySelector('.mw-md-table')).toBeTruthy());
+    const headers = Array.from(document.querySelectorAll('.mw-md-table thead th'), th => th.textContent);
+    expect(headers).toEqual(['英雄', 'N5 定位', '核心装']);
+    const rows = Array.from(document.querySelectorAll('.mw-md-table tbody tr'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelector('strong')?.textContent).toBe('军团指挥官');
+    expect(rows[0].querySelector('code')?.textContent).toBe('代达罗斯之殇');
+    expect(rows[1].textContent).toContain('秘术师铠甲');
+  });
+
+  it('shows per-hero N5 meta lifecycle, lifesteal alerts, roster archetype filter and universal N5 playbook', () => {
+    mount('lang=zh&hero=hoodwink');
+    expect(element('.mw-meta-plan').textContent).toContain('摇摆核心');
+    expect(element('.mw-meta-plan .mw-alert-pill').textContent).toContain('无任何吸血装');
+    fireEvent.click(element('.mw-lifecycle summary'));
+    expect(element('.mw-lifecycle').textContent).toContain('行家阵列');
+    expect(element('.mw-lifecycle').textContent).toContain('代达罗斯之殇');
+
+    // Roster N5 archetype filter (12 solo carry, 9 flexible, 10 team enabler)
+    fireEvent.click(within(element('.mw-arch-pick')).getByRole('button', { name: '单核主C' }));
+    expect(roster()).toHaveLength(12);
+    fireEvent.click(within(element('.mw-arch-pick')).getByRole('button', { name: '团队光环位' }));
+    expect(roster()).toHaveLength(10);
+    fireEvent.click(within(element('.mw-arch-pick')).getByRole('button', { name: '全部' }));
+    expect(roster()).toHaveLength(31);
+
+    // Switch to Muerta -> no Satanic alert
+    fireEvent.click(roster().find(tile => tile.textContent?.includes('琼英碧灵'))!);
+    expect(element('.mw-meta-plan .mw-alert-pill').textContent).toContain('无撒旦');
+
+    // Open Playbook tab -> Universal N5 Playbook + 3-tab formula switch + 31-hero jump
+    fireEvent.click(within(element('.mw-meta-plan')).getByRole('button', { name: /N5 通用公式/ }));
+    expect(element('.mw-meta-playbook').textContent).toContain('248,997');
+    fireEvent.click(within(element('.mw-meta-playbook')).getByRole('button', { name: '团队光环保核公式' }));
+    expect(element('.mw-formula-panel').textContent).toContain('瑞斯图尔的奉献');
+    fireEvent.click(within(element('.mw-meta-playbook')).getByRole('button', { name: '强化镶嵌与局外加点' }));
+    expect(element('.mw-formula-panel').textContent).toContain('强化增幅');
+    fireEvent.click(element('.mw-arch-directory summary'));
+    fireEvent.click(within(element('.mw-arch-directory')).getByRole('button', { name: /军团指挥官/ }));
+    expect(element('.mw-hero h2').textContent).toBe('军团指挥官');
+    expect(element('.mw-meta-plan').textContent).toContain('单核主C');
+    expect(transport).not.toHaveBeenCalled();
+  });
 });
