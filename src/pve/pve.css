@@ -805,6 +805,64 @@
   text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--edge);
 }
 .mw-team-table thead th { color: var(--sub); font-weight: 600; }
+
+/* In-Run Agent Decision Card (Socket Tools, 15 NPCs & Anti-Synergies) */
+.mw-inrun-card {
+  display: grid; gap: 12px; padding: 18px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.mw-inrun-panel { display: grid; gap: 12px; }
+.mw-inrun-panel h4 { margin: 2px 0 0; font-size: 13.5px; color: var(--teal); letter-spacing: .01em; }
+.mw-inrun-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+.mw-inrun-item {
+  display: grid; gap: 6px; align-content: start;
+  padding: 11px 13px; border-radius: 10px;
+  background: var(--raised); border: 1px solid #2b3f50;
+  font-size: 13.5px; line-height: 1.55; color: #dbe7f0;
+}
+.mw-inrun-item-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.mw-inrun-item-head strong { color: #f4f9fc; font-size: 14px; }
+.mw-inrun-price, .mw-inrun-tiers {
+  font-family: var(--mono); font-size: 12px; font-weight: 700;
+  padding: 2px 7px; border-radius: 6px;
+  background: #142833; border: 1px solid #355966; color: #ffd791;
+}
+.mw-inrun-offers { color: #eef5fa; font-weight: 600; font-size: 13px; }
+.mw-inrun-tip { color: #c4d7e6; font-size: 13px; }
+.mw-inrun-meta { font-size: 12px; color: var(--teal); font-weight: 600; }
+.mw-trap-pill {
+  padding: 6px 9px; border-radius: 7px; font-size: 12.5px; line-height: 1.48;
+  background: #301c1a; border-left: 3px solid #e67e63; color: #ffd9ce;
+}
+.mw-inrun-anti-list { display: grid; gap: 10px; }
+.mw-inrun-anti {
+  display: grid; gap: 6px; padding: 11px 13px; border-radius: 10px;
+  background: #182330; border: 1px solid #33485a; border-left: 3px solid var(--sand);
+  font-size: 13.5px; line-height: 1.55; color: #dde9f2;
+}
+.mw-inrun-anti[data-severity='fatal'] { background: #29181b; border-color: #6a3239; border-left-color: #f06d6d; }
+.mw-inrun-anti[data-severity='severe'] { background: #271e19; border-color: #654531; border-left-color: #f0a45d; }
+.mw-sev-badge {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 800; letter-spacing: .04em;
+  padding: 2px 7px; border-radius: 999px;
+  background: #2b2416; color: #ffd791; border: 1px solid #6b5530;
+}
+.mw-sev-badge[data-severity='fatal'] { background: #46171d; color: #ffd3d3; border-color: #9e3d47; }
+.mw-sev-badge[data-severity='severe'] { background: #412716; color: #ffe0bd; border-color: #9b6032; }
+.mw-inrun-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 14px; padding-top: 4px;
+}
+.mw-inrun-ask { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; font-size: 13.5px; }
+.mw-codex-strip { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.5; }
+.mw-codex-strip a { color: var(--teal); font-weight: 600; }
+
 @media (prefers-reduced-motion: reduce) {
   .mw button, .mw-tile .mw-portrait img { transition: none; }
 }

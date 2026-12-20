@@ -69,6 +69,10 @@ const C = {
   chipPlaybookQ: words('Give me this hero’s full N5 lifecycle: carry vs team-aura role, Act I–III wave-clear bridge (and when to sell), boots, 6-slot endgame items from its shop pool, lifesteal options, socket anchor priority, and traps to avoid.', '结合 N5 通关总纲和这个英雄的物品池，给我完整全程出装节奏：定位是主C还是团队光环、一至三幕清怪过渡与卖装时机、毕业鞋与六神核心、吸血装情况、高阶强化镶嵌锚点和避坑要点。', 'Дай полный цикл сборки этого героя на N5: роль керри или аур, мост на зачистку в актах I–III и когда продавать, сапоги, 6 слотов из его лавки, вампиризм, приоритет гнёзд и главные ошибки.', 'Dame el ciclo completo de este héroe en N5: rol carry o auras, puente de limpieza en Actos I–III y cuándo venderlo, botas, 6 objetos de su tienda, robo de vida, prioridad de engarces y trampas.'),
   chipHeroPlan: words('Hero N5 build', '当前英雄 N5 路线', 'Билд героя на N5', 'Ruta N5 del héroe'),
   chipHeroPlanQ: words('How do I clear N5 with this hero? Give the opening souvenir, item order, antique recipe, personal save, and Finale role.', '用这个英雄打通 N5，开局纪念品、出装顺序、古董合成、保命装和终场分工怎么安排？', 'Как пройти N5 этим героем? Назови стартовый сувенир, порядок предметов, рецепт антиквариата, сейв и роль в финале.', '¿Cómo paso N5 con este héroe? Indica recuerdo inicial, orden de objetos, receta de reliquia, defensa personal y rol en el final.'),
+  chipInRun: words('NPCs & socket tools', '局内 NPC 与强化工具', 'NPC и инструменты', 'NPC y herramientas'),
+  chipInRunQ: words('For this hero on N5, how should I spend Augment Socket Tools (Upgrader 1,500g, Extractor 500g, Duplicator 3,125g, Cleanser 625g), avoid Item Augment traps (0% Common Amp, Legendary-only Extra Charge), and pick the best Quest/Backstage NPC offers?', '这个英雄打 N5 时，4 种强化工具（升级器/提取器/复制器/净化器）和装备级强化陷阱（白装强化增幅 0%、仅传说额外充能 +1）怎么规划，15 位任务/后台 NPC 哪些必拿哪些该跳？', 'Для этого героя на N5: как тратить инструменты гнёзд (1500/500/3125/625), избежать ловушек усилений предметов и что выбирать у квестовых и закулисных NPC?', 'Para este héroe en N5, ¿cómo priorizo las herramientas de engarce (1500/500/3125/625), evito las trampas de mejoras de objeto y qué elijo en los NPC?'),
+  chipAntiSynergy: words('Souvenir trap audit', '纪念品负协同避坑', 'Проверка анти-синергий', 'Trampas de recuerdos'),
+  chipAntiSynergyQ: words('Check my hero’s souvenir pool and drops for fatal anti-synergies (like Gorgon’s Gem + Nothl Spear, Gorgon’s Gem + Phoenix Ash, Fragile Egg, Hexed Bargain, and Gatling Core on Encore) and tell me how to recover if picked.', '帮我排查当前英雄纪念品池与掉落里的致命负协同与陷阱（如蛇发女妖宝石+虚无之矛、凤凰余烬、易碎蛋、诅咒交易、安可期加特林核心等），以及误拿后如何止损。', 'Проверь пул сувениров и выпавшие варианты на фатальные анти-синергии (Gorgon’s Gem + Nothl Spear, Phoenix Ash, Хрупкое яйцо, Проклятая сделка, Gatling Core на «На бис») и как это исправить.', 'Audita los recuerdos de este héroe contra antisinergias letales (Gema de la Gorgona + Lanza de Nothl, Ceniza de Fénix, Huevo frágil, Pacto maldito y Núcleo Multicañón en Bis) y cómo remediarlas.'),
   chipEarlyBoss: words('Act I–II boss survival', '前两幕首领防暴毙', 'Выживание на боссах актов I–II', 'Sobrevivir a jefes Acto I–II'),
   chipEarlyBossQ: words('Which Act I and Act II boss attacks deal the highest burst and which save item stops them?', '第一、二幕首领哪些高伤技能最容易暴毙，分别该交什么保命装怎么躲？', 'Какие атаки боссов I и II актов наносят больше всего урона и каким сейвом их контрить?', '¿Qué ataques de los jefes del Acto I y II hacen más daño y con qué objeto defensivo se contrarrestan?'),
   chipEncore: words('Cogliacci & Encore', '木偶王与安可要点', 'Кольяччи и «На бис»', 'Cogliacci y Bis'),
@@ -137,6 +141,7 @@ const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_breakthrough_plan: words('0→1 breakthrough plan', '0→1 突破方案', 'План прохождения', 'Plan 0→1'),
   pve_my_runs: words('Your runs', '你的对局记录', 'Ваши забеги', 'Tus partidas'),
   pve_n5_playbook: words('N5 meta playbook', 'N5 实战总纲', 'Руководство N5', 'Manual N5'),
+  pve_inrun_decisions: words('In-run NPCs & tools', '局内 NPC 与强化工具', 'NPC и инструменты', 'NPC y herramientas'),
 };
 
 function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
@@ -378,6 +383,8 @@ export function Conversation({
         ...(cleared.length > 0 && cleared.length < heroes.length ? [{ label: L(C.chipNext), text: L(C.chipNextQ) }] : []),
         { label: L(C.chipBreakthrough), text: L(C.chipBreakthroughQ) },
         { label: L(C.chipPlaybook), text: L(C.chipPlaybookQ) },
+        { label: L(C.chipInRun), text: L(C.chipInRunQ) },
+        { label: L(C.chipAntiSynergy), text: L(C.chipAntiSynergyQ) },
         { label: L(C.chipHeroPlan), text: L(C.chipHeroPlanQ) },
         { label: L(C.chipEarlyBoss), text: L(C.chipEarlyBossQ) },
         { label: L(C.chipEncore), text: L(C.chipEncoreQ) },

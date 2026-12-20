@@ -304,6 +304,10 @@ describe('home: open-source repo, feedback, GitHub Issues, X, email & message bo
       expect(within(fb).getByRole('link', { name: /qianhao1229@gmail\.com/ }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
       // P2-A Decision 4: WatchSpectra outbound promo card is removed from the homepage.
       expect(container.querySelector('.hm-spectra')).toBeNull();
+      // Companion PvE encyclopedia recommendation strip for miluantujian.com sits cleanly below .hp-midway.
+      const codex = container.querySelector('.hp-midway-codex') as HTMLElement;
+      expect(codex).toBeTruthy();
+      expect(codex.querySelector('a[href="https://miluantujian.com/en/"]')).toBeTruthy();
       const foot = container.querySelector('footer.cx-foot') as HTMLElement;
       expect(within(foot).getByRole('link', { name: /GitHub repository/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
 

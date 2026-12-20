@@ -5,6 +5,7 @@ import { catalog, exchange, guideFor, labels, references } from './guide';
 import type { Hero } from './api';
 import { Icon, SkillPlan, SourceLink, T, words } from './ui';
 import { ClearPath } from './ClearPath';
+import { InRunAgentCard } from './InRunAgentCard';
 import { N5PlaybookCard } from './N5PlaybookCard';
 
 const C = {
@@ -139,11 +140,12 @@ interface Props {
   /** Only what the reader changed: the page fills in the other half from the address as it will be. */
   update: (settings: Partial<PointChoice>) => void;
   ask: () => void;
+  askPrompt?: (prompt: string) => void;
   guide: () => void;
   onSelectHero?: (h: Hero) => void;
 }
 
-export function Playbook({ hero, roll, choice, update, ask, guide, onSelectHero }: Props) {
+export function Playbook({ hero, roll, choice, update, ask, askPrompt, guide, onSelectHero }: Props) {
   const { lang, L } = useLang();
   const { points, goal } = choice;
   const [draft, setDraft] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export function Playbook({ hero, roll, choice, update, ask, guide, onSelectHero 
   const track = (key: string) => L(exchange.tracks[key as TreeKey]);
   return <div className="mw-body mw-playbook">
     <N5PlaybookCard hero={hero} onSelectHero={onSelectHero} />
+    <InRunAgentCard hero={hero} onAskPrompt={askPrompt} />
     <section className="mw-plan">
       <h3><Icon name="points" />{L(C.title)}</h3>
       <div className="mw-plan-budget">

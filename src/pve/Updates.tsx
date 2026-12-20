@@ -48,6 +48,7 @@ const C = {
   achievement: words('All-hero achievement', '全英雄成就条件', 'Достижение за всех героев', 'Logro de todos los héroes'),
   pool: words('Shop & souvenir pools', '商店和纪念品池', 'Предметы и сувениры', 'Tienda y recuerdos'),
   hero: words('Hero reference', '英雄图鉴', 'Справочник героя', 'Ficha del héroe'),
+  codex: words('Miluan Tujian · Codex & Build Plaza', '迷乱奇境图鉴 · 全量图鉴与构筑广场', 'Miluan Tujian · База и билды', 'Miluan Tujian · Enciclopedia y builds'),
   builds: words('N5 leaderboard', 'N5 通关榜', 'Рейтинг N5', 'Clasificación N5'),
   strategy: words('High difficulty guide', '高难度打法', 'Высокая сложность', 'Dificultad alta'),
   bosses: words('Boss mechanics', '首领机制', 'Боссы', 'Mecánicas de jefes'),
@@ -191,6 +192,7 @@ export function Updates({ hero }: { hero: Hero }) {
           </button>}
         </div>
         <div className="mw-source-links">
+          <SourceLink href={sources.codex}>{L(C.codex)}</SourceLink>
           <SourceLink href={sources.hero}>{L(hero)} · {L(C.hero)}</SourceLink>
           <SourceLink href={sources.builds}>{L(C.builds)}</SourceLink>
           <SourceLink href={sources.wiki}>{L(labels.souvenirs)}</SourceLink>

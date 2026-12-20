@@ -417,6 +417,68 @@
       ],
       "must_hit": ["40", "安可"],
       "must_not": ["pve_breakthrough_plan"]
+    },
+    {
+      "id": "inrun_socket_tools_and_npcs_zh",
+      "category": "inrun_decisions",
+      "lang": "zh",
+      "body": {
+        "mode": "ask",
+        "hero": "legion_commander",
+        "lang": "zh",
+        "question": "局内 4 种强化工具分别多少钱？白装强化增幅和额外充能有什么数值陷阱？遇到破烂王和复印哥怎么用？"
+      },
+      "expected_tools": ["pve_inrun_decisions"],
+      "tool_checks": [
+        {
+          "tool": "pve_inrun_decisions",
+          "args": { "topic": "all" },
+          "expect_paths": [
+            "socket_tools.length=4",
+            "item_augments.length=4",
+            "quest_npcs.length=7",
+            "backstage_npcs.length=8",
+            "anti_synergies.length=5"
+          ],
+          "expect_contains": ["1500", "3125", "破烂王", "复印哥"]
+        }
+      ],
+      "must_hit": ["1500", "破烂王"],
+      "must_not": ["pve_inrun_decisions"]
+    },
+    {
+      "id": "souvenir_antisynergy_gorgon_nothl_en",
+      "category": "inrun_decisions",
+      "lang": "en",
+      "body": {
+        "mode": "ask",
+        "hero": "marci",
+        "lang": "en",
+        "question": "Should I combine Gorgon's Gem and Nothl Spear on N5? What happens?"
+      },
+      "expected_tools": ["pve_souvenir_compare", "pve_inrun_decisions"],
+      "tool_checks": [
+        {
+          "tool": "pve_souvenir_compare",
+          "args": { "souvenirs": ["gorgons_gem", "berserkers_blood"] },
+          "expect_paths": [
+            "anti_synergy_warnings.length=3",
+            "anti_synergy_warnings[0].key=gorgon_nothl_fatal",
+            "anti_synergy_warnings[0].severity=fatal"
+          ],
+          "expect_contains": ["FATAL TRAP", "0 Mana", "Crumpy"]
+        },
+        {
+          "tool": "pve_inrun_decisions",
+          "args": { "souvenirs": ["gorgons_gem", "berserkers_blood"] },
+          "expect_paths": [
+            "anti_synergy_warnings[0].key=gorgon_nothl_fatal"
+          ],
+          "expect_contains": ["Gorgon's Gem", "Nothl Spear"]
+        }
+      ],
+      "must_hit": ["Crumpy"],
+      "must_not": ["pve_inrun_decisions", "pve_souvenir_compare"]
     }
   ]
 }

@@ -309,4 +309,51 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
     const plain = parseMidwayBody({ mode: 'ask', hero: 'sniper', lang: 'en', question: 'hi' });
     expect(plain.profile).toBeNull();
   });
+
+  it('exposes Valve-verified pve_inrun_decisions (socket tools, item-augment traps, 15 NPCs, anti-synergies) and auto-warns in pve_souvenir_compare', () => {
+    for (const lang of SUPPORTED_LANGS) {
+      const body = parseMidwayBody({ mode: 'ask', hero: 'legion_commander', lang, question: 'In-run NPCs and socket tools?' });
+      const raw = runMidwayTool('pve_inrun_decisions', { topic: 'all' }, { body });
+      expect(raw._evidence.length).toBeGreaterThanOrEqual(4);
+      const vis = stripToolEvidence(raw);
+      expect(vis.socket_tools.map((t: any) => t.gold_cost)).toEqual([1500, 500, 3125, 625]);
+      expect(vis.item_augments).toHaveLength(4);
+      expect(vis.item_augments.find((a: any) => a.key === 'support_all').tiers).toEqual({ common: 0, uncommon: 15, rare: 25, legendary: 35 });
+      expect(vis.item_augments.find((a: any) => a.key === 'item_extra_charge').tiers).toEqual({ common: 0, uncommon: 0, rare: 0, legendary: 1 });
+      expect(vis.quest_npcs).toHaveLength(7);
+      expect(vis.backstage_npcs).toHaveLength(8);
+      expect(vis.anti_synergies).toHaveLength(5);
+    }
+
+    // Localized NPC query + missing query gap
+    const zhBody = parseMidwayBody({ mode: 'ask', hero: 'legion_commander', lang: 'zh', question: '破烂王怎么用？' });
+    const scrappy = stripToolEvidence(runMidwayTool('pve_inrun_decisions', { query: '破烂王' }, { body: zhBody }));
+    expect(scrappy.backstage_npcs).toHaveLength(1);
+    expect(scrappy.backstage_npcs[0].key).toBe('scrappy');
+    const miss = stripToolEvidence(runMidwayTool('pve_inrun_decisions', { query: 'nonexistent_npc_xyz' }, { body: zhBody }));
+    expect(miss.gaps).toContain('no_inrun_entry_matched:nonexistent_npc_xyz');
+
+    // Deterministic anti-synergy auto-warning inside pve_souvenir_compare + pve_inrun_decisions
+    const enBody = parseMidwayBody({ mode: 'ask', hero: 'marci', lang: 'en', question: 'Compare Gorgon Gem and Nothl Spear' });
+    const cmpRaw = runMidwayTool('pve_souvenir_compare', { souvenirs: ['gorgons_gem', 'berserkers_blood'] }, { body: enBody });
+    expect(cmpRaw._evidence[0].label).toContain("Gorgon's Gem");
+    const cmp = stripToolEvidence(cmpRaw);
+    expect(cmp.anti_synergy_warnings.some((w: any) => w.key === 'gorgon_nothl_fatal' && w.severity === 'fatal')).toBe(true);
+    expect(cmp.anti_synergy_warnings.some((w: any) => w.key === 'nothl_fragile_egg')).toBe(true);
+
+    // Single Gorgon's Gem flags Hexed Bargain warning AND pair watchouts (Nothl Spear & Phoenix Ash)
+    const single = stripToolEvidence(runMidwayTool('pve_inrun_decisions', { souvenirs: ['gorgons_gem'] }, { body: enBody }));
+    expect(single.anti_synergy_warnings.map((w: any) => w.key)).toEqual(['gorgon_hexed_bargain']);
+    expect(single.anti_synergy_watchouts.map((w: any) => w.key).sort()).toEqual(['gorgon_nothl_fatal', 'gorgon_phoenix_severe']);
+
+    // Raw tool key leak is blocked by verifyMidwayReply
+    const leaked = verifyMidwayReply('调用 pve_inrun_decisions 看到强化升级器 1500 金。', {
+      sources: [stripToolEvidence(runMidwayTool('pve_inrun_decisions', { topic: 'socket_tools' }, { body: zhBody }))],
+      body: zhBody,
+      transcript: [{ name: 'pve_inrun_decisions', args: { topic: 'socket_tools' } }],
+      lang: 'zh',
+    });
+    expect(leaked.ok).toBe(false);
+    expect(leaked.problems.some((p: any) => p.kind === 'raw_key' && p.text === 'pve_inrun_decisions')).toBe(true);
+  });
 });

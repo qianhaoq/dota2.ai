@@ -16,10 +16,10 @@ describe('Midway PvE Tier-0 eval & verifier mutation suite ($0 LLM cost)', () =>
     const failures = report.results.filter((r) => !r.ok);
     expect(failures).toEqual([]);
     expect(report.ok).toBe(true);
-    // Covers all 4 supported UI languages and all 13 eval tool categories.
+    // Covers all 4 supported UI languages and all 14 eval tool categories.
     expect(new Set(fixture.cases.map((c: any) => c.lang))).toEqual(new Set(['en', 'zh', 'ru', 'es']));
     const toolsCovered = new Set(fixture.cases.flatMap((c: any) => c.expected_tools));
-    expect(toolsCovered.size).toBe(13);
+    expect(toolsCovered.size).toBe(14);
   });
 
   it('catches 100% of adversarial PvE verifier mutations with zero false positives on clean controls', () => {

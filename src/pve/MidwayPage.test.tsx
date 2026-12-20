@@ -1426,4 +1426,29 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(element('.mw-copilot').classList.contains('is-docked')).toBe(true);
     expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toContain('40');
   });
+
+  it('renders InRunAgentCard (socket tools, 15 NPCs, fatal anti-synergies, miluantujian.com link) and dispatches 1-click AI Co-Pilot prompt', async () => {
+    transport.mockResolvedValueOnce(reply());
+    mount('lang=zh&hero=legion_commander&tab=points&points=40');
+    const card = element('.mw-inrun-card');
+    expect(transport).not.toHaveBeenCalled();
+    expect(card.textContent).toContain('1,500g');
+    expect(card.textContent).toContain('3,125g');
+    expect(card.textContent).toContain('0%');
+    expect(card.querySelector('a[href="https://miluantujian.com/#home"]')).toBeTruthy();
+
+    // Switch to 15 Event NPCs tab (Backstage + Quest)
+    fireEvent.click(within(card).getByRole('button', { name: '15 位局内 NPC' }));
+    expect(card.textContent).toContain('破烂王');
+    expect(card.textContent).toContain('复印哥');
+    fireEvent.click(within(card).getByRole('button', { name: /7 位任务 NPC/ }));
+    expect(card.textContent).toContain('波戈');
+
+    // Switch to Anti-Synergy traps tab and click 1-click AI Co-Pilot button
+    fireEvent.click(within(card).getByRole('button', { name: '致命负协同避坑' }));
+    expect(card.textContent).toContain('蛇发女妖宝石 + 虚无之矛');
+    fireEvent.click(card.querySelector('.mw-inrun-ask')!);
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+    expect(body(0).question).toContain('蛇发女妖宝石');
+  });
 });

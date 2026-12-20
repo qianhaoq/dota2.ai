@@ -407,6 +407,12 @@ export function MidwayPage() {
                   return { points: String(v.points ?? now.points), goal: v.goal ?? now.goal };
                 })}
                 ask={() => { setTopic('points'); openCoach(); }}
+                askPrompt={(text) => {
+                  askSeq.current += 1;
+                  setAsking({ id: askSeq.current, hero: hero.key, text });
+                  setTopic(null);
+                  openCoach();
+                }}
                 guide={() => visit('guide')}
                 onSelectHero={(h) => { select(h); visit('guide'); }} />}
               {view === 'updates' && <Updates key={hero.key + lang} hero={hero} />}

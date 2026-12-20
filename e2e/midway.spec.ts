@@ -21,6 +21,10 @@ test('Midway guide, local N5 checklist, source links and evidence-backed Q&A', a
   await expect(hub.locator('img')).toHaveJSProperty('naturalWidth', 800);
   await expect(hub.locator('img')).toBeVisible();
   await expect(hub).toContainText('迷乱奇境 · 木偶王');
+  const codex = page.locator('.hp-midway-codex');
+  await expect(codex).toBeVisible();
+  await expect(codex.locator('a[href="https://miluantujian.com/#home"]')).toBeVisible();
+  expect(await hub.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.hp-midway-codex')!.getBoundingClientRect().top)).toBe(true);
   expect(await hub.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.hp-top')!.getBoundingClientRect().top)).toBe(true);
   await hub.click();
   await expect(page.locator('h1')).toHaveText('迷乱奇境');

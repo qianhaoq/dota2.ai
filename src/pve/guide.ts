@@ -1,9 +1,12 @@
 import type { Lang } from '../coach/ui';
 import { createGuide, fieldSlug, nameOf } from '../../lib/agent/midway/guide.js';
+import { createInRun } from '../../lib/agent/midway/inrun.js';
 import { ARCHETYPES, createPlaybook } from '../../lib/agent/midway/playbook.js';
 import { createSouvenirs } from '../../lib/agent/midway/souvenirs.js';
+import augments from '../../lib/data/midway/augments.json';
 import catalog from '../../lib/data/midway/catalog.json';
 import battles from '../../lib/data/midway/battles.json';
+import names from '../../lib/data/midway/names.json';
 import plans from '../../lib/data/midway/plans.json';
 import plays from '../../lib/data/midway/plays.json';
 import labels from '../../lib/data/midway/labels.json';
@@ -14,11 +17,12 @@ import exchange from '../../lib/data/midway/exchange.json';
 import drills from '../../lib/data/midway/drills.json';
 import tooltips from '../../lib/data/midway/souvenirs.json';
 import playbookData from '../../lib/data/midway/playbook.json';
+import inrunData from '../../lib/data/midway/inrun.json';
 
 export { CHECKED_ON, finalStage, nameOf, roles, stages, timeOf } from '../../lib/agent/midway/guide.js';
 export { ARCHETYPES };
 export type Archetype = 'solo_carry' | 'hybrid_carry' | 'team_enabler';
-export { catalog, plans, plays, labels, tactics, drills, exchange, playbookData };
+export { catalog, plans, plays, labels, tactics, drills, exchange, playbookData, inrunData };
 export type Move = keyof typeof drills;
 export const moveKeys = Object.keys(drills) as Move[];
 export const isMove = (key: string | null): key is Move => key !== null && Object.hasOwn(drills, key);
@@ -29,6 +33,8 @@ export const { heroes, heroFor, choicesFor, rollFor, loadoutFor, recipesFor, gui
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
 /** Game-file-verified N5 meta playbook & per-hero full-run lifecycle shared with the AI coach. */
 export const playbook = createPlaybook(catalog, plans, notes, battles, clears, playbookData);
+/** Valve-verified in-run socket tools, item augment scaling traps, 15 Event NPCs & deterministic souvenir anti-synergy checks. */
+export const inrun = createInRun(catalog, augments, names, inrunData);
 
 // These are reader links. The model only receives the reviewed facts.
 export function references(key: string, lang: Lang) {
@@ -48,6 +54,7 @@ export function references(key: string, lang: Lang) {
       : gameFiles + 'dota/pak01_dir/resource/localization/dark_carnival_game_mode_english.txt#L825',
     pool: gameFiles + 'dota/pak01_dir/scripts/dark_carnival_game_mode_item_pool.vdata',
     skills: gameFiles + 'dota_addons/dark_carnival/resource/addon_english.txt',
+    codex: lang === 'zh' ? 'https://miluantujian.com/#home' : 'https://miluantujian.com/en/',
     wiki: 'https://midwaywiki.com' + locale + '/souvenirs',
     hero: 'https://midwaymadness.org' + locale + '/heroes/' + fieldSlug(key),
     augments: 'https://midwaymadness.org' + locale + '/augments',
