@@ -335,7 +335,7 @@
 .mw-live-pts-line { font-size: 14px; line-height: 1.7; color: #d7e5ef; margin: 8px 0 6px; }
 .mw-live-pts-line strong { color: var(--sand); }
 
-@media (min-width: 1080px) {
+@container (min-width: 1020px) {
   .mw-deck[data-view='guide'],
   .mw-deck[data-view='points'],
   .mw-deck[data-view='updates'] {
@@ -571,7 +571,7 @@
 .mw .mw-setup-input { width: 64px; min-height: 32px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--edge); background: #0e1a24; color: var(--sand); font-size: 14px; font-weight: 700; }
 .mw .mw-setup-input[aria-invalid='true'] { border-color: #f79884; }
 .mw-setup-cta { margin-left: auto; font-size: 13px; padding: 6px 14px; }
-@media (max-width: 600px) { .mw-setup-cta { margin-left: 0; width: 100%; justify-content: center; } }
+@container (max-width: 600px) { .mw-setup-cta { margin-left: 0; width: 100%; justify-content: center; } }
 .mw-squad-picker summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #d2e2ef; }
 .mw-squad-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .mw-squad-grid button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--text); font-size: 13px; cursor: pointer; }

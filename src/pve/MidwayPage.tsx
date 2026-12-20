@@ -182,6 +182,7 @@ export function MidwayPage() {
   const [setupTouched, setSetupTouched] = useState(false);
   const [ptsDraft, setPtsDraft] = useState<string | null>(null);
   const askSeq = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const toggleBtn = useRef<HTMLButtonElement>(null);
   const copilotRef = useRef<HTMLDivElement>(null);
   const choice = pointChoice(params);
@@ -216,13 +217,13 @@ export function MidwayPage() {
     change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, build: null, phase: null } : {}) });
   };
   const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null, boss: null, attack: null, room: null, phase: null } : {}) });
-  // On wide desktop (>= 1080px), the AI Co-Pilot dock stays open side-by-side so priming a question
-  // keeps your guide/exchange/boss diagram visible while focusing the Co-Pilot input directly.
+  // When the `.mw` panel container itself is wide (>= 1020px, matching `@container (min-width: 1020px)`
+  // in pve.css — never viewport width, so narrow DSH panels inside wide desktop windows stay single-column),
+  // keep the guide/exchange/boss view visible and focus the sticky side-by-side Co-Pilot directly.
   const openCoach = () => {
-    const isDesktopDock = typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia('(min-width: 1080px)').matches;
-    if (isDesktopDock && view !== 'review' && view !== 'ask') {
+    const panelWidth = rootRef.current?.getBoundingClientRect().width ?? 0;
+    const isDockedVisible = panelWidth >= 1020;
+    if (isDockedVisible && view !== 'review' && view !== 'ask') {
       requestAnimationFrame(() => {
         const box = copilotRef.current?.querySelector<HTMLTextAreaElement>('textarea');
         box?.focus({ preventScroll: true });
@@ -260,7 +261,7 @@ export function MidwayPage() {
 
   return (
     <Shell wide>
-      <div className="mw" lang={lang}>
+      <div className="mw" ref={rootRef} lang={lang}>
         <header className="mw-banner">
           <MidwayArt />
           <div className="mw-banner-copy">

@@ -1402,4 +1402,28 @@ describe('Midway changes that arrive before the page has rendered the last one',
     expect(roster()[1].textContent).toContain('军团指挥官');
     expect(roster()[1].textContent).toContain('65%');
   });
+
+  it('uses the .mw panel width (not viewport width) in openCoach so narrow DSH panels switch to the Ask tab while wide panels keep the side-by-side dock', () => {
+    // Narrow DSH panel (440px) inside a wide window: clicking "Ask about this plan" switches to tab=ask
+    mount('lang=zh&hero=sniper&tab=points&points=40');
+    const mwNarrow = element('.mw');
+    vi.spyOn(mwNarrow, 'getBoundingClientRect').mockReturnValue({
+      width: 440, height: 800, top: 0, left: 0, right: 440, bottom: 800, x: 0, y: 0, toJSON: () => ({}),
+    });
+    fireEvent.click(element('.mw-plan-result > button'));
+    expect(element('.mw-deck').getAttribute('data-view')).toBe('ask');
+    expect(element('.mw-copilot').classList.contains('is-full')).toBe(true);
+
+    cleanup();
+    // Wide panel (1200px): clicking "Ask about this plan" keeps Playbook visible alongside the docked Co-Pilot
+    mount('lang=zh&hero=sniper&tab=points&points=40');
+    const mwWide = element('.mw');
+    vi.spyOn(mwWide, 'getBoundingClientRect').mockReturnValue({
+      width: 1200, height: 800, top: 0, left: 0, right: 1200, bottom: 800, x: 0, y: 0, toJSON: () => ({}),
+    });
+    fireEvent.click(element('.mw-plan-result > button'));
+    expect(element('.mw-deck').getAttribute('data-view')).toBe('points');
+    expect(element('.mw-copilot').classList.contains('is-docked')).toBe(true);
+    expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toContain('40');
+  });
 });
