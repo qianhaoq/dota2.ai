@@ -1803,26 +1803,28 @@ export function createDshService({
       return;
     }
 
-    if (path === '/api/pve/guide') {
-      const body = midway.parseGuide(parsed);
+    if (path === '/api/pve/guide' || path === '/api/pve/chat') {
+      const isGuide = path === '/api/pve/guide';
+      const body = isGuide ? midway.parseGuide(parsed) : midway.parse(parsed);
       if (body.error) {
         yield { error: body.error };
         yield { done: true };
         return;
       }
-      const hit = await midway.readCachedGuide(body).catch(() => null);
-      if (hit && typeof hit.text === 'string' && hit.text) {
-        if (hit.evidence?.length) yield { evidence: hit.evidence };
-        yield {
-          text: hit.text,
-          cached: true,
-          ...(hit.guide_spec ? { guide_spec: hit.guide_spec } : {}),
-          ...(hit.version != null ? { version: hit.version } : {}),
-          ...(hit.generated_at ? { generated_at: hit.generated_at } : {}),
-          ...(hit.turn_manifest ? { turn_manifest: hit.turn_manifest } : {}),
-        };
-        yield { done: true };
-        return;
+      if (isGuide) {
+        const hit = await midway.readCachedGuide(body).catch(() => null);
+        if (hit && typeof hit.text === 'string' && hit.text) {
+          if (hit.evidence?.length) yield { evidence: hit.evidence };
+          yield {
+            text: hit.text, cached: true,
+            ...(hit.guide_spec ? { guide_spec: hit.guide_spec } : {}),
+            ...(hit.version != null ? { version: hit.version } : {}),
+            ...(hit.generated_at ? { generated_at: hit.generated_at } : {}),
+            ...(hit.turn_manifest ? { turn_manifest: hit.turn_manifest } : {}),
+          };
+          yield { done: true };
+          return;
+        }
       }
       await models.refresh();
       const complete = models.defaultComplete();
@@ -1835,10 +1837,8 @@ export function createDshService({
       try {
         let out;
         for await (const frame of runWithSteps(async (push) => {
-          out = await midway.generateGuide({
-            body,
-            complete,
-            signal,
+          out = await (isGuide ? midway.generateGuide : midway.answer)({
+            body, complete, signal,
             onEvent: (e) => {
               if (e.type === 'tool_start') {
                 const about = midway.aboutOf?.(e.name, e.args, body.lang);
@@ -1856,7 +1856,7 @@ export function createDshService({
           yield frame;
         }
         if (out?.status === 'ok') {
-          const metaFields = {
+          const meta = {
             ...(out.cached ? { cached: true } : {}),
             ...(out.guide_spec ? { guide_spec: out.guide_spec } : {}),
             ...(out.version != null ? { version: out.version } : {}),
@@ -1865,10 +1865,10 @@ export function createDshService({
           };
           if (out.evidence?.length) yield { evidence: out.evidence };
           if (sentDelta) {
-            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...metaFields };
-            else if (Object.keys(metaFields).length) yield metaFields;
+            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...meta };
+            else if (Object.keys(meta).length) yield meta;
           } else {
-            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...metaFields };
+            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...meta };
           }
         } else {
           if (sentDelta) yield { replace_text: '' };
@@ -1878,65 +1878,6 @@ export function createDshService({
         if (!signal?.aborted) {
           if (sentDelta) yield { replace_text: '' };
           yield { error: 'failed' };
-        }
-      }
-      yield { done: true };
-      return;
-    }
-
-    if (path === '/api/pve/chat') {
-      const body = midway.parse(parsed);
-      if (body.error) {
-        yield { error: body.error };
-      } else {
-        await models.refresh();
-        const complete = models.defaultComplete();
-        if (!complete) {
-          yield { error: 'unavailable' };
-        } else {
-          let sentDelta = false;
-          try {
-            let out;
-            for await (const frame of runWithSteps(async (push) => {
-              out = await midway.answer({
-                body,
-                complete,
-                signal,
-                onEvent: (e) => {
-                  if (e.type === 'tool_start') {
-                    const about = midway.aboutOf?.(e.name, e.args, body.lang);
-                    push({ step: { tool: e.name, args: e.args, ...(about ? { about } : {}) } });
-                  } else if (e.type === 'text_delta' && typeof e.delta === 'string' && e.delta) {
-                    sentDelta = true;
-                    push({ delta: e.delta });
-                  } else if (e.type === 'text_reset' && sentDelta) {
-                    sentDelta = false;
-                    push({ replace_text: '' });
-                  }
-                },
-              });
-            })) {
-              yield frame;
-            }
-            if (out?.status === 'ok') {
-              const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
-              if (out.evidence?.length) yield { evidence: out.evidence };
-              if (sentDelta) {
-                if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
-                else if (out.turn_manifest) yield manifestField;
-              } else {
-                yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
-              }
-            } else {
-              if (sentDelta) yield { replace_text: '' };
-              yield { error: out?.status ?? 'failed' };
-            }
-          } catch {
-            if (!signal?.aborted) {
-              if (sentDelta) yield { replace_text: '' };
-              yield { error: 'failed' };
-            }
-          }
         }
       }
       yield { done: true };
