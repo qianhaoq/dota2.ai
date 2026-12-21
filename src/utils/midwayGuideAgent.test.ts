@@ -1,6 +1,10 @@
 import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createAdvisorChat } from '../../lib/agent/advisorHttp.js';
+import { createBucketStore, createFileStore, createJsonStore } from '../../lib/agent/stores.js';
 import {
   GUIDE_SECTION_TITLES,
   createMidwayGuideAgent,
@@ -241,5 +245,67 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(parsed).toHaveLength(4);
     expect(parsed[1].title).toBe('终局出装与逐件词条强化思路');
     expect(parsed[1].body).toContain('代达罗斯之殇');
+  });
+
+  it('persists and reads default guides through real createFileStore and createBucketStore key validation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dota2ai-midway-guide-'));
+    try {
+      const fileStore = createJsonStore(createFileStore(dir));
+      const logs: string[] = [];
+      const agent = createMidwayGuideAgent({ store: fileStore, version: 24, log: (m) => logs.push(m) });
+      const defBody = parseMidwayGuideBody({ hero: 'legion_commander', lang: 'zh' });
+      const gen = await agent.generate({ body: defBody, complete: makeScriptedGuideComplete(), manifestSecret: 'file-secret' });
+      expect(gen.status).toBe('ok');
+      expect(logs).toEqual([]);
+
+      // Cold instance reads back from disk cleanly (no invalid_key errors)
+      const coldFileAgent = createMidwayGuideAgent({ store: fileStore, version: 24, log: (m) => logs.push(m) });
+      const fileHit = await coldFileAgent.readCached(defBody, { manifestSecret: 'file-secret' });
+      expect(fileHit?.cached).toBe(true);
+      expect(fileHit?.text).toBe(gen.text);
+      expect(fileHit?.turn_manifest).toBeTruthy();
+
+      // Same flat key works identically with createBucketStore('midway-guides/')
+      const objects = new Map<string, Buffer>();
+      const fakeBucket = {
+        file: (name: string) => ({
+          save: async (body: Buffer) => { objects.set(name, Buffer.from(body)); },
+          download: async () => {
+            const buf = objects.get(name);
+            if (!buf) throw Object.assign(new Error('not found'), { code: 404 });
+            return [buf];
+          },
+        }),
+      };
+      const bucketStore = createJsonStore(createBucketStore(fakeBucket, 'midway-guides/'));
+      const gcsAgent = createMidwayGuideAgent({ store: bucketStore, version: 24, log: (m) => logs.push(m) });
+      const gcsGen = await gcsAgent.generate({ body: defBody, complete: makeScriptedGuideComplete() });
+      expect(gcsGen.status).toBe('ok');
+      expect(objects.has(`midway-guides/${guideCacheKey(24, 'zh', 'legion_commander')}`)).toBe(true);
+      const coldGcs = createMidwayGuideAgent({ store: bucketStore, version: 24, log: (m) => logs.push(m) });
+      const gcsHit = await coldGcs.readCached(defBody);
+      expect(gcsHit?.cached).toBe(true);
+      expect(gcsHit?.text).toBe(gcsGen.text);
+      expect(logs).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects fallback-only unverified omission replies and never caches them as default guides', async () => {
+    const store = makeMemoryStore();
+    const hallucinatingComplete = async ({ messages }: { messages: { role: string; content: string }[] }) => {
+      const toolMsgs = messages.filter((m) => m.role === 'tool');
+      if (toolMsgs.length === 0) {
+        return { text: '', toolCalls: [{ id: 't1', name: 'pve_hero_guide', args: { hero: 'legion_commander' } }] };
+      }
+      return { text: 'Daedalus grants 987654 damage.', toolCalls: [] };
+    };
+    const agent = createMidwayGuideAgent({ store, version: 24 });
+    const defBody = parseMidwayGuideBody({ hero: 'legion_commander', lang: 'en' });
+    const res = await agent.generate({ body: defBody, complete: hallucinatingComplete });
+    expect(res.status).toBe('unsupported_answer');
+    expect(await agent.readCached(defBody)).toBeNull();
+    expect(store.map.size).toBe(0);
   });
 });

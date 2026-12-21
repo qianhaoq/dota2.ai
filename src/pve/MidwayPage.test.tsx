@@ -651,4 +651,42 @@ describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
     await screen.findByText(advice);
     expect(body(1).run).toMatchObject({ difficulty: null, move: 'rescue', stage: 'finale' });
   });
+
+  it('aborts an in-flight guide follow-up when rewriting the guide so stale answers never attach to the replacement guide', async () => {
+    let followSignal: AbortSignal | undefined;
+    let resolveFollow!: (r: Response) => void;
+    transport.mockImplementation((url: string, init?: RequestInit) => {
+      const cached = cachedGuideResponse(url);
+      if (cached) return Promise.resolve(cached);
+      if (url === '/api/pve/chat' && init?.method === 'POST') {
+        followSignal = init.signal ?? undefined;
+        return new Promise<Response>((resolve) => { resolveFollow = resolve; });
+      }
+      if (url === '/api/pve/guide' && init?.method === 'POST') {
+        return Promise.resolve(sendFrames([{ text: sampleGuideMarkdown('军团指挥官 · 80点定制', 'zh') }]));
+      }
+      return Promise.resolve(Response.json({ code: 'failed' }, { status: 502 }));
+    });
+    mount('lang=zh&hero=legion_commander');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
+
+    // Submit a follow-up that remains in flight
+    const followInput = element('.mw-ag-follow-form input') as HTMLInputElement;
+    fireEvent.change(followInput, { target: { value: '旧条件追问：斯温怎么打？' } });
+    fireEvent.submit(element('.mw-ag-follow-form'));
+    await waitFor(() => expect(followSignal).toBeDefined());
+    expect(followSignal!.aborted).toBe(false);
+
+    // Change run setup to 80 points and click Rewrite while follow-up is still pending
+    fireEvent.click(within(element('.mw-runbar')).getByRole('button', { name: '80' }));
+    fireEvent.click(within(element('.mw-ag-dirty-bar')).getByRole('button', { name: /按本局条件让 Agent 重写攻略/ }));
+    expect(followSignal!.aborted).toBe(true);
+    await waitFor(() => expect(element('.mw-ag-stage').textContent).toContain('军团指挥官 · 80点定制'));
+
+    // Even if the stale follow-up promise resolves afterward, its text must never appear under the new guide
+    resolveFollow(sendFrames([{ text: '不应出现的旧上下文回答' }]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(element('.mw-ag-stage').textContent).not.toContain('不应出现的旧上下文回答');
+    expect(document.querySelectorAll('.mw-ag-turn')).toHaveLength(0);
+  });
 });

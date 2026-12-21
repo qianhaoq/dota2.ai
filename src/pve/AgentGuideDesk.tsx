@@ -218,12 +218,22 @@ export function AgentGuideDesk({
   const activeAbort = useRef<AbortController | null>(null);
   const followAbort = useRef<AbortController | null>(null);
 
+  const resetFollowUp = () => {
+    followAbort.current?.abort();
+    followAbort.current = null;
+    setFollowBusy(false);
+    setFollowDraft('');
+    setFollowTurns([]);
+    setFollowError(null);
+  };
+
   const runGuideStream = async (opts: {
     sig: string;
     custom: boolean;
     payload: { hero: string; lang: string; roll: string[]; points: number; goal: string; queue: QueueMode; stuck: StuckFocus };
     signal: AbortSignal;
   }) => {
+    resetFollowUp();
     setStatus('streaming');
     setGuideText('');
     setEvidence([]);
@@ -232,8 +242,6 @@ export function AgentGuideDesk({
     setIsCustomGuide(opts.custom);
     setManifest(null);
     setErrorCode(null);
-    setFollowTurns([]);
-    setFollowError(null);
 
     let receivedText = '';
     let gotError = false;
@@ -292,7 +300,7 @@ export function AgentGuideDesk({
   // Load default cached guide immediately on hero/lang change (0ms cache hit via GET; settle 150ms before POST on miss).
   useEffect(() => {
     activeAbort.current?.abort();
-    followAbort.current?.abort();
+    resetFollowUp();
     const ac = new AbortController();
     activeAbort.current = ac;
 
@@ -358,6 +366,7 @@ export function AgentGuideDesk({
     onResetRunContext();
     setRoll([]);
     activeAbort.current?.abort();
+    resetFollowUp();
     const ac = new AbortController();
     activeAbort.current = ac;
     const defSig = `${hero.key}|${lang}||${DEFAULT_POINTS}|${DEFAULT_GOAL}|${DEFAULT_QUEUE}|${DEFAULT_STUCK}`;
@@ -421,13 +430,14 @@ export function AgentGuideDesk({
         profile: { queue: queueMode, stuck: stuckFocus },
       }, {
         onStep: () => {},
-        onDelta: (d) => { answer += d; setFollowDraft(answer); },
-        onReplace: (txt) => { answer = txt; setFollowDraft(txt); },
-        onText: (txt) => { answer = txt; setFollowDraft(txt); },
-        onEvidence: (rows) => { turnEv = rows; },
-        onManifest: (m) => { turnManifest = m; },
-        onError: (code) => { failed = true; setFollowError(code); },
+        onDelta: (d) => { if (ac.signal.aborted) return; answer += d; setFollowDraft(answer); },
+        onReplace: (txt) => { if (ac.signal.aborted) return; answer = txt; setFollowDraft(txt); },
+        onText: (txt) => { if (ac.signal.aborted) return; answer = txt; setFollowDraft(txt); },
+        onEvidence: (rows) => { if (ac.signal.aborted) return; turnEv = rows; },
+        onManifest: (m) => { if (ac.signal.aborted) return; turnManifest = m; },
+        onError: (code) => { if (ac.signal.aborted) return; failed = true; setFollowError(code); },
         onDone: () => {
+          if (ac.signal.aborted) return;
           if (!failed && answer.trim()) {
             setFollowTurns((prev) => [...prev, { q, a: answer.trim(), evidence: turnEv, turn_manifest: turnManifest }]);
             setFollowInput('');
