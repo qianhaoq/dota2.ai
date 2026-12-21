@@ -289,13 +289,24 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
         { item_key: '艾莫克之鞋', role: '主容器', augments: [{ label: '传说强化增幅 +35%', tier: 'legendary' }], tip: '满孔配增幅' },
         { item_key: '代达罗斯之殇', role: '属性锚', augments: [{ label: '装备属性 +100%', tier: 'rare' }], tip: '堆面板' },
         { item_key: 'satanic', role: '保命装', augments: [{ label: '传说额外充能 +1', tier: 'legendary' }], tip: '双充能' },
+        { item_key: 'black_king_bar', role: '免疫控', augments: [{ label: '物品冷却缩减', tier: 'core' }], tip: '挡终场连控' },
       ],
-      socket_tools: [{ tool: '升级器 1,500g', action: '升增幅' }],
-      skills: { shard_scepter: '魔晶必买', top_augments: [{ name: '勇气之霎·吸血', value: '+21%' }] },
-      exchange: { budget_title: '40 点均衡', tracks: ['资源 1-4'], survival_alt: '多命补资源 5-8' },
+      socket_tools: [
+        { tool: '升级器 1,500g', action: '升增幅' },
+        { tool: '净化器 625g', action: '洗负面词条' },
+      ],
+      skills: {
+        shard_scepter: '魔晶必买',
+        top_augments: [
+          { name: '勇气之霎·吸血', value: '+21%' },
+          { name: '勇气之霎·几率', value: '+15%' },
+        ],
+      },
+      exchange: { budget_title: '40 点均衡', tracks: ['资源 1-4', '强化 1-4'], survival_alt: '多命补资源 5-8' },
       boss_rules: [
         { cue: '飞轮', action: '走缺口', danger: 'high' },
         { cue: '连鞭', action: '提前开 BKB', danger: 'med' },
+        { cue: '聚光灯', action: '走位进圈', danger: 'med' },
       ],
     }, { hero: 'legion_commander', lang: 'zh' });
     expect(hydrated?.openings[0].key).toBe('stonehall_gauntlet');
@@ -303,6 +314,21 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(hydrated?.build[0].sockets).toBe(7);
     expect(hydrated?.build[1].item_key).toBe('greater_crit');
     expect(hydrated?.build[1].sockets).toBe(3);
+
+    // Incomplete submission omitting required sections (socket_tools/skills/exchange) or below schema minimums must be rejected
+    expect(hydrateGuideSpec({
+      verdict: '用勇气之霎持续打穿首领。',
+      openings: [{ key: 'stonehall_gauntlet', badge: 'best', note: '核心开局' }],
+      build: [
+        { item_key: 'treads_of_ermacor', role: '主容器', augments: [], tip: '缺词条' },
+        { item_key: 'greater_crit', role: '属性锚', augments: [], tip: '缺词条' },
+        { item_key: 'satanic', role: '保命装', augments: [], tip: '仅三件' },
+      ],
+      boss_rules: [
+        { cue: '飞轮', action: '走缺口', danger: 'high' },
+        { cue: '连鞭', action: '开 BKB', danger: 'med' },
+      ],
+    }, { hero: 'legion_commander', lang: 'zh' })).toBeNull();
 
     const parsed = parseGuideSections([
       '## 核心定调与开局决策\n- 优先石堂城护手',
@@ -432,12 +458,22 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
               { item_key: 'ultimate_scepter', role: 'Core', augments: [{ label: 'Item stats', tier: 'rare' }], tip: 'Boost spell output' },
               { item_key: 'force_staff', role: 'Save', augments: [{ label: 'Item active', tier: 'core' }], tip: 'Push into light' },
             ],
-            socket_tools: [{ tool: 'Upgrader', action: 'Upgrade amp' }],
-            skills: { shard_scepter: 'Buy Shard', top_augments: [{ name: 'False Promise', value: 'Core' }] },
-            exchange: { budget_title: '40 pts', tracks: ['Resources 1-4'], survival_alt: 'Add lives' },
+            socket_tools: [
+              { tool: 'Upgrader', action: 'Upgrade amp' },
+              { tool: 'Cleanser', action: 'Remove penalties' },
+            ],
+            skills: {
+              shard_scepter: 'Buy Shard',
+              top_augments: [
+                { name: 'False Promise', value: 'Core' },
+                { name: 'Purifying Flames', value: 'Core' },
+              ],
+            },
+            exchange: { budget_title: '40 pts', tracks: ['Resources 1-4', 'Augments 1-4'], survival_alt: 'Add lives' },
             boss_rules: [
               { cue: 'Wheels', action: 'Use Wind Waker', danger: 'high' },
               { cue: 'Spotlight', action: 'Force Staff into light', danger: 'med' },
+              { cue: 'Whip combo', action: 'Save False Promise', danger: 'high' },
             ],
           },
         }],
@@ -461,23 +497,68 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('satanic');
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('greater_crit');
 
-    // Also verify hydrateGuideSpec rejects off-hero opening souvenir even when build items are valid
+    // Also verify hydrateGuideSpec rejects off-hero opening souvenir even when all other required sections are valid
     expect(hydrateGuideSpec({
       verdict: 'Oracle supports the team through N5.',
       openings: [{ key: 'stonehall_gauntlet', badge: 'best', note: 'Off-hero opening' }],
       build: [
         { item_key: 'octarine_core', role: 'Core', augments: [{ label: 'Augment amp', tier: 'legendary' }], tip: 'CDR' },
         { item_key: 'wind_waker', role: 'Save', augments: [{ label: 'Item active', tier: 'rare' }], tip: 'Dodge wheels' },
+        { item_key: 'ultimate_scepter', role: 'Core', augments: [{ label: 'Item stats', tier: 'rare' }], tip: 'Output' },
         { item_key: 'force_staff', role: 'Save', augments: [{ label: 'Item active', tier: 'core' }], tip: 'Push' },
       ],
-      socket_tools: [{ tool: 'Upgrader', action: 'Upgrade amp' }],
-      skills: { shard_scepter: 'Buy Shard', top_augments: [{ name: 'False Promise', value: 'Core' }] },
-      exchange: { budget_title: '40 pts', tracks: ['Resources 1-4'], survival_alt: 'Add lives' },
+      socket_tools: [
+        { tool: 'Upgrader', action: 'Upgrade amp' },
+        { tool: 'Cleanser', action: 'Remove penalties' },
+      ],
+      skills: {
+        shard_scepter: 'Buy Shard',
+        top_augments: [
+          { name: 'False Promise', value: 'Core' },
+          { name: 'Purifying Flames', value: 'Core' },
+        ],
+      },
+      exchange: { budget_title: '40 pts', tracks: ['Resources 1-4', 'Augments 1-4'], survival_alt: 'Add lives' },
       boss_rules: [
         { cue: 'Wheels', action: 'Use Wind Waker', danger: 'high' },
         { cue: 'Spotlight', action: 'Force Staff', danger: 'med' },
+        { cue: 'Whip', action: 'Save False Promise', danger: 'high' },
       ],
     }, { hero: 'oracle', lang: 'en' })).toBeNull();
+
+    // Verify an incomplete submission missing socket_tools/skills/exchange triggers repair and is never accepted as-is
+    let partialAttempts = 0;
+    const partialComplete = async ({ messages }: { messages: any[] }) => {
+      const toolMsgs = messages.filter((m) => m.role === 'tool');
+      if (toolMsgs.length === 0) {
+        return { text: '', toolCalls: [{ id: 'p1', name: 'pve_hero_guide', args: { hero: 'oracle' } }] };
+      }
+      partialAttempts += 1;
+      return {
+        text: '',
+        toolCalls: [{
+          id: `submit_partial_${partialAttempts}`,
+          name: SUBMIT_PVE_GUIDE_TOOL.name,
+          args: {
+            verdict: 'Oracle supports allies cleanly.',
+            openings: [{ key: 'wheel_of_fortune', badge: 'best', note: 'Best start' }],
+            build: [
+              { item_key: 'octarine_core', role: 'Core', augments: [], tip: 'CDR' },
+              { item_key: 'wind_waker', role: 'Save', augments: [], tip: 'Dodge' },
+              { item_key: 'force_staff', role: 'Save', augments: [], tip: 'Push' },
+            ],
+            boss_rules: [
+              { cue: 'Wheels', action: 'Use Wind Waker', danger: 'high' },
+              { cue: 'Spotlight', action: 'Force Staff', danger: 'med' },
+            ],
+          },
+        }],
+      };
+    };
+    const partialRes = await agent.generate({ body: parseMidwayGuideBody({ hero: 'oracle', lang: 'en', points: 60 }), complete: partialComplete });
+    expect(partialRes.status).toBe('unsupported_answer');
+    expect(partialRes.repair_rounds).toBe(1);
+    expect(partialAttempts).toBe(2);
 
     // Fabricated timestamp ("At 99:59") fails verification (kind: 'time') and is NEVER returned ok or cached
     const fakeClockComplete = async ({ messages }: { messages: any[] }) => {

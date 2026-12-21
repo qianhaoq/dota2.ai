@@ -126,17 +126,24 @@ function PlayerSnapshot({
   const traceHeroRow = liveTrace?.team_audit?.heroes?.find((h) => h.hero === player.hero) ?? null;
   const hasCompleteTraceDmg = traceHeroRow?.total_boss_damage_dealt != null;
   const hasObservedTraceDmg = !hasCompleteTraceDmg && traceHeroRow?.observed_boss_damage_dealt != null;
-  const odBossDmg = player.fights?.reduce((acc, f) => acc + (f.dealt ?? 0), 0) ?? null;
+  const odFights = player.fights ?? [];
+  const odKnownFights = odFights.filter((f) => typeof f.dealt === 'number');
+  const odMissingFights = odFights.length - odKnownFights.length;
+  const odKnownDmg = odKnownFights.length > 0 ? odKnownFights.reduce((acc, f) => acc + (f.dealt as number), 0) : null;
   const bossDmgDisplay = hasCompleteTraceDmg
     ? traceHeroRow!.total_boss_damage_dealt!.toLocaleString(lang)
     : hasObservedTraceDmg
       ? `${traceHeroRow!.observed_boss_damage_dealt!.toLocaleString(lang)}+`
-      : (odBossDmg && odBossDmg > 0 ? odBossDmg.toLocaleString(lang) : L(labels.unknown));
+      : odKnownDmg != null
+        ? (odMissingFights > 0 ? `${odKnownDmg.toLocaleString(lang)}+` : odKnownDmg.toLocaleString(lang))
+        : L(labels.unknown);
   const bossDmgSub = hasCompleteTraceDmg && traceHeroRow?.boss_damage_share_pct != null
     ? `${traceHeroRow.boss_damage_share_pct}%`
     : hasObservedTraceDmg && traceHeroRow?.boss_damage_fights_observed != null && traceHeroRow?.boss_fights_total
       ? `${traceHeroRow.boss_damage_fights_observed}/${traceHeroRow.boss_fights_total}`
-      : null;
+      : !hasCompleteTraceDmg && !hasObservedTraceDmg && odKnownDmg != null && odMissingFights > 0
+        ? `${odKnownFights.length}/${odFights.length}`
+        : null;
   const unusedSaves = liveTrace?.deaths?.deaths_with_ready_unused_save ?? null;
   const displayDeaths = liveTrace?.deaths?.total_deaths ?? player.deaths;
 
