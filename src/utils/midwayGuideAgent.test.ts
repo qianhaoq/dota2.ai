@@ -377,18 +377,20 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(store.map.size).toBe(0);
   });
 
-  it('rejects out-of-pool hero build items, replies to pending tool_call_ids before repair, and rejects fabricated timestamps', async () => {
+  it('rejects out-of-pool hero build items and opening souvenirs, preserves INTERACTIVE_LLM_PROFILE on initial & repair calls, replies to pending tool_call_ids, and rejects fabricated timestamps', async () => {
     const store = makeMemoryStore();
     const seenRepairMessages: any[][] = [];
+    const seenProfiles: { extraBody: any; reasoningEffort: any }[] = [];
     let attempt = 0;
-    const oracleRepairComplete = async ({ messages }: { messages: any[] }) => {
+    const oracleRepairComplete = async ({ messages, extraBody, reasoningEffort }: { messages: any[]; extraBody?: any; reasoningEffort?: any }) => {
+      seenProfiles.push({ extraBody, reasoningEffort });
       const toolMsgs = messages.filter((m) => m.role === 'tool');
       if (toolMsgs.length === 0) {
         return { text: '', toolCalls: [{ id: 't1', name: 'pve_hero_guide', args: { hero: 'oracle' } }] };
       }
       attempt += 1;
       if (attempt === 1) {
-        // First submission illegally puts Satanic & Daedalus on Oracle (absent from Oracle's pool)
+        // First submission illegally puts Stonehall Gauntlet + Satanic & Daedalus on Oracle (all absent from Oracle's pool)
         return {
           text: '',
           toolCalls: [{
@@ -396,7 +398,7 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
             name: SUBMIT_PVE_GUIDE_TOOL.name,
             args: {
               verdict: 'Oracle supports the team through N5.',
-              openings: [{ key: 'wheel_of_fortune', badge: 'best', note: 'Top opener' }],
+              openings: [{ key: 'stonehall_gauntlet', badge: 'best', note: 'Invalid on Oracle' }],
               build: [
                 { item_key: 'satanic', role: 'Save', augments: [{ label: 'Extra charge', tier: 'legendary' }], tip: 'Invalid on Oracle' },
                 { item_key: 'greater_crit', role: 'DPS', augments: [{ label: 'Item stats', tier: 'rare' }], tip: 'Invalid on Oracle' },
@@ -447,11 +449,35 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     const repaired = await agent.generate({ body: oracleBody, complete: oracleRepairComplete });
     expect(repaired.status).toBe('ok');
     expect(repaired.repair_rounds).toBe(1);
+    expect(seenProfiles.length).toBeGreaterThanOrEqual(3);
+    for (const prof of seenProfiles) {
+      expect(prof.extraBody).toEqual({ thinking: { type: 'disabled' } });
+      expect(prof.reasoningEffort).toBe('low');
+    }
     expect(seenRepairMessages).toHaveLength(1);
     const lastRepairToolMsg = seenRepairMessages[0].at(-1);
     expect(lastRepairToolMsg).toMatchObject({ role: 'tool', tool_call_id: 'submit_bad' });
+    expect(repaired.guide_spec?.openings.map((o: any) => o.key)).toEqual(['wheel_of_fortune']);
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('satanic');
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('greater_crit');
+
+    // Also verify hydrateGuideSpec rejects off-hero opening souvenir even when build items are valid
+    expect(hydrateGuideSpec({
+      verdict: 'Oracle supports the team through N5.',
+      openings: [{ key: 'stonehall_gauntlet', badge: 'best', note: 'Off-hero opening' }],
+      build: [
+        { item_key: 'octarine_core', role: 'Core', augments: [{ label: 'Augment amp', tier: 'legendary' }], tip: 'CDR' },
+        { item_key: 'wind_waker', role: 'Save', augments: [{ label: 'Item active', tier: 'rare' }], tip: 'Dodge wheels' },
+        { item_key: 'force_staff', role: 'Save', augments: [{ label: 'Item active', tier: 'core' }], tip: 'Push' },
+      ],
+      socket_tools: [{ tool: 'Upgrader', action: 'Upgrade amp' }],
+      skills: { shard_scepter: 'Buy Shard', top_augments: [{ name: 'False Promise', value: 'Core' }] },
+      exchange: { budget_title: '40 pts', tracks: ['Resources 1-4'], survival_alt: 'Add lives' },
+      boss_rules: [
+        { cue: 'Wheels', action: 'Use Wind Waker', danger: 'high' },
+        { cue: 'Spotlight', action: 'Force Staff', danger: 'med' },
+      ],
+    }, { hero: 'oracle', lang: 'en' })).toBeNull();
 
     // Fabricated timestamp ("At 99:59") fails verification (kind: 'time') and is NEVER returned ok or cached
     const fakeClockComplete = async ({ messages }: { messages: any[] }) => {
